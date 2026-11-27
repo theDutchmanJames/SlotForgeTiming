@@ -5416,7 +5416,7 @@ const say = (m, c) => {
       !E('app-footer').hidden &&
       !E('app-credits').hidden &&
       E('app-credits').innerHTML ===
-        'This App has been made by theDutchmanJames, Codex &amp; Claude.<br>Special thanks to Bjorn and Joanne and the members of:<br>@SlotForum.com: Kevan, Roguejackal, Dangermouse, Dopamine, LMP &amp; Superslab, Slotranger, Angelsoft'
+        'This App has been made by theDutchmanJames, Codex &amp; Claude.<br>Special thanks to Bjorn and Joanne and the members of:<br>@SlotForum.com: Kevan, Roguejackal, Jivko, Dangermouse,<br>Slotranger, Angelsoft, DeanJ, pfuetze, beardy56 and many more!'
   );
   {
     const before = exported.length;
