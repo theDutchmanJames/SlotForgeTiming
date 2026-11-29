@@ -164,8 +164,26 @@ async function renderRecordBook(box, o = {}) {
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
   const raced = drivers.filter(d => sessions.some(s => (s.standings || []).some(x => x.driverId === d.id)));
   const shownRecs = f.allRecs ? recs : recs.slice(0, 4);
+  // (2.5.3, SlotForgeRestyle.md "Record Book") the three fastest drivers of a track by their personal best, next to the records: the track of the Track
+  // filter, else the track of the first record card. Beside one or two record cards; under three or more (they keep the whole width, as before)
+  const topTrack = (f.track && recs.find(r => r.track.id === f.track)) || shownRecs[0] || null,
+    tops = topTrack ? RecordBook.topBests(personal, topTrack.track.id, 3) : [],
+    topHtml = (l, k) => {
+      const rec = topTrack.lap,
+        isRec = rec && rec.id === l.id,
+        gap =
+          !rec || isRec || Number(l.time) < Number(rec.time)
+            ? ''
+            : Number(l.time) === Number(rec.time)
+              ? 'equals the record'
+              : '+' + ((l.time - rec.time) / 1000).toFixed(3);
+      return `<button type="button" class="rb-top3" data-rb-driver="${esc(l.driverId)}" title="All the races of ${esc(nameOfDriver(l.driverId))}"><span class="hd"><span class="rb-pos p${k + 1}">${k + 1}</span>${helmet(l.driverId)}<b>${esc(nameOfDriver(l.driverId))}</b></span><span class="t">${esc(RecordBook.lap(l.time))}</span><small>${esc([carOf(l.carId), isRec ? 'track record' : gap, RecordBook.day(l.date)].filter(Boolean).join(' · '))}</small></button>`;
+    },
+    topsHtml = tops.length
+      ? `<div class="rb-tops" role="group" aria-label="Personal bests on ${esc(topTrack.track.name || 'the track')}"><div class="rb-tops-h">Personal bests · ${esc(topTrack.track.name || 'Track')}</div><div class="rb-tops-row">${tops.map(topHtml).join('')}</div></div>`
+      : '';
   box.innerHTML = `<div class="rb">
-<section aria-label="Track records"><div class="rb-h"><h3>Track records</h3><span>The fastest lap ever driven on each track${recs.length > 4 ? ` · <button type="button" class="rb-link" data-rb-allrecs>${f.allRecs ? 'Show 4' : `All ${recs.length} tracks ›`}</button>` : ''}</span><span class="rb-asof">Data as of ${esc(rbAsOf())}<button type="button" class="btn" data-rb-refresh title="Read the results again now">↻ Refresh</button></span></div>${recs.length ? `<div class="rb-recs">${shownRecs.map(recHtml).join('')}</div>` : '<p class="muted">No records yet.</p>'}</section>
+<section aria-label="Track records"><div class="rb-h"><h3>Track records</h3><span>The fastest lap ever driven on each track${recs.length > 4 ? ` · <button type="button" class="rb-link" data-rb-allrecs>${f.allRecs ? 'Show 4' : `All ${recs.length} tracks ›`}</button>` : ''}</span><span class="rb-asof">Data as of ${esc(rbAsOf())}<button type="button" class="btn" data-rb-refresh title="Read the results again now">↻ Refresh</button></span></div>${recs.length ? `<div class="rb-top${topsHtml && shownRecs.length <= 2 ? ' side' : ''}"><div class="rb-recs" style="--n:${shownRecs.length}">${shownRecs.map(recHtml).join('')}</div>${topsHtml}</div>` : '<p class="muted">No records yet.</p>'}</section>
 <div class="rb-strip" role="search"><label class="rb-search">${RB_ICON.search}<span class="hs-vh">Find a race</span><input type="search" data-rb-q value="${esc(f.q)}" placeholder="Race or driver" maxlength="100"></label>
 <label class="rb-sel"><span>Track</span><select data-rb-f="track">${opt('', 'All', f.track)}${tracks.map(t => opt(t.id, t.name || 'Track', f.track)).join('')}</select></label>
 <label class="rb-sel"><span>Driver</span><select data-rb-f="driver">${opt('', 'All', f.driver)}${raced.map(d => opt(d.id, d.name || 'Driver', f.driver)).join('')}</select></label>

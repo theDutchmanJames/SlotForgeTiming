@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Record Book:** the three fastest drivers of a track, by their personal best, next to the track records. It shows the track of the Track filter, else the first track; a card opens that driver.
 - **Changed:** Start a race no longer has **Draw lanes** and **Clear all**: the card is as it was before 2.5.2. Drivers and cars already on another lane stay greyed out.
 
 ## 2.5.2 — 2026-11-26

@@ -2856,4 +2856,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Grid Slot | Removed again: **Draw lanes** and **Clear all**, and with them the bar over the lanes of a single race (it broke up the Start a race card); the grey *on lane 2* in the lists stays |
 | 2026-11 | Live Pages | New: the Race Director and Tokens pages say the race, the heat and the leader's lap in the status line (*Club night · Heat 3 of 8 · lap 14*) |
 | 2026-11 | Record Book | New: *Data as of 20:14* and **↻ Refresh** at the right of the Track records head |
+| 2026-11 | Record Book | New: **Personal bests · track** — three podium cards beside the Track records (P1–P3 badge, helmet, name in the condensed italic, the lap in purple mono, car · gap to the record · date); they sit beside one or two record cards (and wrap under them on a narrow window), under three or more, and follow the Track filter |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |

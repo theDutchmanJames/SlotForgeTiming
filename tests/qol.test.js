@@ -107,3 +107,17 @@ test('D1: the Record Book says when it read its data, and Refresh reads it again
   assert(has(R, 'Data as of ${esc(rbAsOf())}'));
   assert(has(R, 'rbCache = null; // (2.5.2: read again now)'));
 });
+
+test('Record Book: the three fastest drivers of a track by their personal best, next to the records', () => {
+  const RB = require('../renderer/recordbook.js');
+  const l = (id, t, d, ms, date) => ({ id, trackId: t, driverId: d, time: ms, date });
+  const pb = [l('a', 't1', 'd1', 6700, '2026-11-01'), l('b', 't1', 'd2', 6574, '2026-11-07'), l('c', 't2', 'd3', 3900, ''), l('d', 't1', 'd3', 6700, '2026-10-01'), l('e', 't1', 'd4', 6900, ''), l('f', 't1', '', 6000, ''), l('g', 't1', 'shared:["pc2",""]', 6100, '')];
+  assert.deepEqual(RB.topBests(pb, 't1').map(x => x.id), ['b', 'd', 'a'], 'fastest first, the earlier lap first on a tie, only three, never a Guest (also not one of another computer)');
+  assert.deepEqual(RB.topBests(pb, 't2').map(x => x.id), ['c'], 'a track with one driver shows one');
+  assert.deepEqual(RB.topBests(null, 't1'), []);
+  const V = code('renderer/database/recordbookview.js');
+  assert(has(V, "const topTrack = (f.track && recs.find(r => r.track.id === f.track)) || shownRecs[0] || null,"), 'the track of the Track filter, else the first record card');
+  assert(has(V, "'equals the record'"), 'a lap as fast as the record does not say +0.000');
+  assert(has(V, "topsHtml && shownRecs.length <= 2 ? ' side' : ''"), 'beside one or two record cards, under more (the records keep the whole width)');
+  assert(has(V, '<button type="button" class="rb-top3" data-rb-driver="${esc(l.driverId)}"'), 'a card opens the driver');
+});

@@ -68,6 +68,14 @@
       });
     return out;
   }
+  // (2.5.3) the fastest drivers of a track: their personal bests (one per driver), fastest first; the earlier lap first on a tie. Never a Guest, also not one
+  // of another computer of the shared library (its driver is then shared:["source",""])
+  function topBests(personal, trackId, n = 3) {
+    return (Array.isArray(personal) ? personal : [])
+      .filter(l => l && l.trackId === trackId && l.driverId && !/^shared:\[.*,""\]$/.test(l.driverId) && Number(l.time) > 0)
+      .sort((a, b) => Number(a.time) - Number(b.time) || String(a.date || '').localeCompare(String(b.date || '')))
+      .slice(0, n);
+  }
   // the card of a track record: the track drawn, its name and lanes, the time, the holder with their helmet, set and stood, how often it was beaten
   function recordCard(r, o = {}) {
     const cur = r.history[r.history.length - 1],
@@ -346,6 +354,7 @@
     inChamp,
     history,
     recordCard,
+    topBests,
     filter,
     kinds,
     months,
