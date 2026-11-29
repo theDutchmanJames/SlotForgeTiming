@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.3 — 2026-11-30
 
 - **Race over: Photo finish.** A track strip with the finish line shows where every car was when the winner crossed it, with the gap in time and in metres (or feet), worked out from the length of its lane and its best lap.
 - **Home, Personal bests:** with two drivers on the grid the card is a timing screen: two columns in their lane colours, each with the picture, the best lap large with its car and day, and the record or the gap to it; the gap between the two in the middle. In a light theme the columns fade into white.
@@ -8,6 +8,7 @@
 - **Fixed:** Start a race sits halfway over the cover photo of Home again (since 2.5.0 it sat under it).
 - **Record Book:** the three fastest drivers of a track, by their personal best, next to the track records. It shows the track of the Track filter, else the first track; a card opens that driver.
 - **Changed:** Start a race no longer has **Draw lanes** and **Clear all**: the card is as it was before 2.5.2. Drivers and cars already on another lane stay greyed out.
+- **Credits:** the SlotForum thanks are updated.
 
 ## 2.5.2 — 2026-11-26
 
