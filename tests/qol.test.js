@@ -121,3 +121,13 @@ test('Record Book: the three fastest drivers of a track by their personal best, 
   assert(has(V, "topsHtml && shownRecs.length <= 2 ? ' side' : ''"), 'beside one or two record cards, under more (the records keep the whole width)');
   assert(has(V, '<button type="button" class="rb-top3" data-rb-driver="${esc(l.driverId)}"'), 'a card opens the driver');
 });
+
+test('Home: Start a race sits halfway over the cover photo (its rule no longer waits for the old update notice, gone in 2.5.0)', () => {
+  const css = code('renderer/styles.css'),
+    home = code('renderer/landing.js');
+  assert(has(css, '.hm-hero+#hm-detect[hidden]+#hmc-start{margin-top:-62px}'));
+  assert.equal(css.split('.hm-hero:has(+#hm-detect[hidden]+#hmc-start)').length - 1, 3, 'the band and the logo make room by the same rule');
+  assert(has(home, "${display ? '' : customHtml() + resumeHtml}"), 'the second screen has nothing between the photo and the card');
+  assert(!has(css, '#hm-update'), 'no rule waits for an element Home no longer has');
+  assert(has(home, '<div id="hm-detect" hidden></div>') && !has(home, 'id="hm-update"'));
+});

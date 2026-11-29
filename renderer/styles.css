@@ -2493,7 +2493,7 @@ dialog.ss-choose{width:min(620px,94vw)}
 .hm-hero.has-pic>.homehead:not(.withlogo){position:relative}
 .hm-hero.has-pic>.homehead:not(.withlogo)::after,.hm-hero.has-pic>.homehead.withlogo>.hcell:not(.hlogo)::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(8,10,13,.88) 0%,rgba(8,10,13,.5) 40%,rgba(8,10,13,0) 75%),linear-gradient(0deg,rgba(8,10,13,.7) 0%,rgba(8,10,13,0) 55%)}
 .hm-hero.logo-left>.homehead.withlogo>.hcell:not(.hlogo)::after{background:linear-gradient(270deg,rgba(8,10,13,.88) 0%,rgba(8,10,13,.5) 40%,rgba(8,10,13,0) 75%),linear-gradient(0deg,rgba(8,10,13,.7) 0%,rgba(8,10,13,0) 55%)}
-.hm-hero:has(+#hm-update[hidden]+#hm-detect[hidden]+#hmc-start)>.homehead.withlogo>.hlogo>img{height:calc(100% - 62px)}
+.hm-hero:has(+#hm-detect[hidden]+#hmc-start)>.homehead.withlogo>.hlogo>img{height:calc(100% - 62px)}
 .hm-hero.has-pic>.hm-band{--ink:#f4f2ee;--muted:rgba(244,242,238,.8);color:var(--ink);position:relative;z-index:1;text-shadow:0 2px 12px rgba(0,0,0,.45)}
 .hm-hero.has-pic .hm-flag{display:none}
 .hm-hero.logo-left>.hm-band{align-items:flex-end;text-align:right}
@@ -2502,8 +2502,8 @@ dialog.ss-choose{width:min(620px,94vw)}
 .hm-hero .hm-customize-btn{z-index:2}
 .hm-hero.has-pic .hm-customize-btn{background:rgba(8,10,13,.5);border-color:rgba(255,255,255,.22);color:#f4f2ee;backdrop-filter:blur(6px)}
 /* Start a race rises into the picture when nothing stands between them */
-.hm-hero:has(+#hm-update[hidden]+#hm-detect[hidden]+#hmc-start)>.hm-band{padding-bottom:84px}
-.hm-hero+#hm-update[hidden]+#hm-detect[hidden]+#hmc-start{margin-top:-62px}
+.hm-hero:has(+#hm-detect[hidden]+#hmc-start)>.hm-band{padding-bottom:84px}
+.hm-hero+#hm-detect[hidden]+#hmc-start{margin-top:-62px}
 /* Start a race: one bar */
 #hmc-start{--hm-cond:'SF Barlow Condensed','Bahnschrift',sans-serif;position:relative;z-index:2;display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr) minmax(190px,max-content);grid-template-rows:auto 1fr;grid-template-areas:"head sub go" "head lanes go";gap:0;padding:0;border:1px solid var(--line);border-radius:16px;overflow:clip;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 #hmc-start>*{grid-column:1/-1;margin:14px 20px 0}
@@ -2597,7 +2597,7 @@ dialog.ss-choose{width:min(620px,94vw)}
 /* 2.4.0: a club logo on the header picture: the picture fills the header, the logo stands on it at the left or the right (as wide as its share) */
 .homehead.withlogo>.hlogo.over{z-index:1;grid-row:1}
 .homehead.withlogo>.hlogo.over>img{inset:auto;left:4%;top:8%;width:92%;height:84%}
-.hm-hero:has(+#hm-update[hidden]+#hm-detect[hidden]+#hmc-start)>.homehead.withlogo>.hlogo.over>img{height:calc(84% - 62px)}
+.hm-hero:has(+#hm-detect[hidden]+#hmc-start)>.homehead.withlogo>.hlogo.over>img{height:calc(84% - 62px)}
 .hm-hero.has-pic>.homehead.withlogo:has(>.hlogo.over)>.hcell:not(.hlogo)::after{background:linear-gradient(90deg,rgba(8,10,13,.88) 0%,rgba(8,10,13,.5) 40%,rgba(8,10,13,0) 75%),linear-gradient(0deg,rgba(8,10,13,.7) 0%,rgba(8,10,13,0) 55%)}
 .hm-hero.has-pic.logo-left>.homehead.withlogo:has(>.hlogo.over)>.hcell:not(.hlogo)::after{background:linear-gradient(270deg,rgba(8,10,13,.88) 0%,rgba(8,10,13,.5) 40%,rgba(8,10,13,0) 75%),linear-gradient(0deg,rgba(8,10,13,.7) 0%,rgba(8,10,13,0) 55%)}
 /* 2.4.0: the championship in Start a race: two lines, the session on now and the one up next, with the leader and a few small actions beside them */
@@ -7897,7 +7897,7 @@ html body.app-shell>header>#tabs .mb-lights.mb-lights-one{padding:0;background:n
 /* 2.5.0 Second-screen Home (SlotForgeRestyle.md "Audience Home"): the race computer's Home read-only on the second screen until a race starts */
 .lv-clean .lv-head.lv-homehead{justify-content:flex-end;gap:8px}
 .lv-body.lv-home{padding:0}
-.hm-display :is(.hm-customize-btn,.hs-chev,.hs-more,.hs-tick,.hs-note,#addrow,.hint2,.issues,.mc-home,.resumecard,#hm-detect,#hm-update,.hm-customize,.heatplan,.hs-cside .btn,#champpick){display:none!important}
+.hm-display :is(.hm-customize-btn,.hs-chev,.hs-more,.hs-tick,.hs-note,#addrow,.hint2,.issues,.mc-home,.resumecard,#hm-detect,.hm-customize,.heatplan,.hs-cside .btn,#champpick){display:none!important}
 .hm-display select{pointer-events:none;-webkit-appearance:none;appearance:none;background:none!important;border-color:transparent!important;padding-right:0!important;cursor:default}
 .hm-display :is(button,a,input){pointer-events:none}
 .hm-display #hmc-start>.hm-go>:not(.hm-wait){display:none!important}

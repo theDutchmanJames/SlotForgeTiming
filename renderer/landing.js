@@ -1061,12 +1061,12 @@ async function renderHome(opts = {}) {
       })()
     : '';
   if (into) into.classList.add('hm-display');
+  // (the second screen draws neither Customize nor the resume card: Start a race then sits over the cover photo there too)
   (into || view).innerHTML =
     `<div class="hm-hero${heroCls}">${headerHtml}
     <div class="hm-band"><div class="hm-flag" aria-hidden="true"></div><button type="button" class="btn hm-customize-btn" id="hmcustom" aria-expanded="${hc.open}" aria-controls="hm-customize" title="Choose the cards of Home and where they sit">Customize</button><h2>${esc(welcomeOf())}</h2>
       <p class="hm-sub">${esc(today)}${track ? ' · ' + esc(track.name) : ''}</p></div></div>
-    ${customHtml()}
-    ${resumeHtml}
+    ${display ? '' : customHtml() + resumeHtml}
     <div id="hm-detect" hidden></div>
     <section class="card hm-start${seats ? ' seats' : ''}" id="hmc-start">` +
     (setups.length
