@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Home, Head to head:** with two drivers on the grid the card is new: split in their lane colours with a helmet each, the score in the middle and a tale of the tape (wins, best lap, podiums and the run they are on) in the races they drove together.
 - **Fixed:** Start a race sits halfway over the cover photo of Home again (since 2.5.0 it sat under it).
 - **Record Book:** the three fastest drivers of a track, by their personal best, next to the track records. It shows the track of the Track filter, else the first track; a card opens that driver.
 - **Changed:** Start a race no longer has **Draw lanes** and **Clear all**: the card is as it was before 2.5.2. Drivers and cars already on another lane stay greyed out.

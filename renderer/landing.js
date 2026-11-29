@@ -2069,6 +2069,8 @@ async function renderHome(opts = {}) {
         if (!r.absent && r.driverId && !(r.driverId in d.laneOf)) d.laneOf[r.driverId] = { lane: i + 1, color: laneHue(i) };
       });
       d.laneColor = i => laneHue(i);
+      d.avatarOf = id =>
+        homeAvatarCache.get(id) || (d.laneOf[id] && typeof Avatars !== 'undefined' ? Avatars.forLane(null, d.laneOf[id].lane - 1) : ''); // (2.5.3: the picture of a driver, as in the lanes: their own, else the helmet of their lane)
       d.now = now;
       if (referenceRevision('slotcars') && ['mileage', 'service'].includes(key) && HG.optionOf(b, 'pics'))
         pictureCards.push({ key, data: { ...d }, board: b });

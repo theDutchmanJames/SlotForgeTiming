@@ -501,20 +501,43 @@
       return l ? laneHue(d, l.lane - 1) : '#98a0ab';
     };
     if (k === 2) {
+      // (2.5.3, SlotForgeRestyle.md "Fight Night") two drivers: the card split in their lane colours, each with their helmet and lane, the score in a badge in the
+      // middle, and a tale of the tape under it (wins, best lap, podiums, the run they are on), the bars meeting in the middle
       const a = h.wins[0][1],
         b = h.wins[1][0],
         met = h.met[0][1],
-        share = a + b ? Math.round((a / (a + b)) * 100) : 50;
-      const side = i =>
-        `<div class="hm-h2hs"><span class="hm-rec-avatar" style="--c:${esc(col(i))}" aria-hidden="true">${esc(initials(h.names[i]))}</span><strong>${esc(h.names[i])}</strong></div>`;
-      return card(
-        'hm-h2h',
-        'Head to head',
-        `${met} ${met === 1 ? 'race' : 'races'} together`,
+        pod = [h.podiums ? h.podiums[0][1] : 0, h.podiums ? h.podiums[1][0] : 0],
+        run = [h.run ? h.run[0][1] : 0, h.run ? h.run[1][0] : 0];
+      const colour = i => {
+        const c = String(col(i)).trim();
+        return SAFE.test(c) ? c : '#98a0ab';
+      };
+      // (review: data-avatar-driver: a driver's own picture that is still being read is painted in here too when it comes, as in the lanes)
+      const side = i => {
+        const l = d.laneOf && d.laneOf[h.ids[i]],
+          pic = d.avatarOf ? d.avatarOf(h.ids[i]) : '';
+        return `<div class="hm-fns s${i}">${pic ? `<span class="hm-fnh" data-avatar-driver="${esc(h.ids[i])}"><img src="${esc(pic)}" alt=""></span>` : `<span class="hm-fnh none">${esc(initials(h.names[i]))}</span>`}<strong>${esc(h.names[i])}</strong>${l ? `<small>Lane ${esc(l.lane)}</small>` : ''}</div>`;
+      };
+      const say = a === b ? 'All square' : `${esc(h.names[a > b ? 0 : 1])} leads`;
+      // a row of the tape: the value of each, the bar of each as a share of the larger (a time: the faster is the whole bar)
+      const tape = (label, x, y, o = {}) => {
+        const nx = Number(x) || 0,
+          ny = Number(y) || 0,
+          has = o.time ? nx > 0 && ny > 0 : nx + ny > 0,
+          wx = !has ? 0 : o.time ? Math.round((Math.min(nx, ny) / nx) * 100) : Math.round((nx / Math.max(nx, ny)) * 100),
+          wy = !has ? 0 : o.time ? Math.round((Math.min(nx, ny) / ny) * 100) : Math.round((ny / Math.max(nx, ny)) * 100),
+          txt = v => (o.time ? (Number(v) > 0 ? secs(v) : '–') : String(v || 0)),
+          fast = v => (o.time && has && v === Math.min(nx, ny) ? ' fast' : '');
+        return `<div class="hm-fnt"><b class="v${fast(nx)}">${esc(txt(x))}</b><i class="l" style="width:${wx}%"></i><span>${esc(label)}</span><i class="r" style="width:${wy}%"></i><b class="v r${fast(ny)}">${esc(txt(y))}</b></div>`;
+      };
+      return `<section class="card hm-h2h hm-fn" style="--a:${esc(colour(0))};--b:${esc(colour(1))}"><h3>Head to head${tag(met ? `${met} ${met === 1 ? 'race' : 'races'}${h.last[0][1] ? ' · last ' + d.fmtShort(h.last[0][1]) : ''}` : 'No race together yet')}</h3><div class="hm-fnv">${side(0)}<div class="hm-fnsc"><b>${a}<span>–</span>${b}</b><small>${met ? say : 'Not met yet'}</small></div>${side(1)}</div><div class="hm-fntape">${
         met
-          ? `<div class="hm-h2hv">${side(0)}<div class="hm-h2hsc">${a}<span>–</span>${b}</div>${side(1)}</div><div class="hm-h2hbar"><i style="width:${share}%;background:${esc(col(0))}"></i><i style="width:${100 - share}%;background:${esc(col(1))}"></i></div><p class="hm-h2hf"><span>Best lap <b>${h.best[0] ? esc(secs(h.best[0])) : '–'}</b></span><span>Last met <b>${esc(d.fmtShort(h.last[0][1]))}</b></span><span>Best lap <b>${h.best[1] ? esc(secs(h.best[1])) : '–'}</b></span></p>`
-          : `<div class="hm-h2hv">${side(0)}<div class="hm-h2hsc">0<span>–</span>0</div>${side(1)}</div><p class="muted">They have not raced each other yet.</p>`
-      );
+          ? tape('Wins', a, b) +
+            tape('Best lap', h.best[0], h.best[1], { time: true }) +
+            tape('Podiums', pod[0], pod[1]) +
+            tape('On a run', run[0], run[1])
+          : '<p class="muted">They have not raced each other yet. The tape fills in after their first race together.</p>'
+      }</div></section>`;
     }
     const head = h.ids.map((_, i) => `<th style="color:${esc(col(i))}">${esc(initials(h.names[i]))}</th>`).join('');
     const body = h.ids

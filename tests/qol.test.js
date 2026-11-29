@@ -131,3 +131,12 @@ test('Home: Start a race sits halfway over the cover photo (its rule no longer w
   assert(!has(css, '#hm-update'), 'no rule waits for an element Home no longer has');
   assert(has(home, '<div id="hm-detect" hidden></div>') && !has(home, 'id="hm-update"'));
 });
+
+test('Head to head counts the podiums of each in the races together, and the run of races in a row one finished ahead, the latest first', () => {
+  const H = require('../renderer/homestats.js');
+  const race = (date, order) => ({ sessionType: 'race', date, standings: order.map(([id, pos]) => ({ driverId: id, pos, best: 6600 + pos })) });
+  const r = H.headToHead({ sessions: [race('2026-11-07', [['a', 1], ['b', 2]]), race('2026-10-30', [['c', 1], ['a', 2], ['x', 3], ['b', 4]]), race('2026-10-20', [['b', 1], ['a', 2]]), race('2026-10-10', [['a', 1], ['b', 2]])], driverIds: ['a', 'b'], driverName: x => x });
+  assert.deepEqual(r.wins, [[0, 3], [1, 0]]);
+  assert.deepEqual(r.podiums, [[0, 4], [3, 0]], 'a 4th place is no podium');
+  assert.deepEqual(r.run, [[0, 2], [0, 0]], 'the run ends at the first race the other was ahead');
+});

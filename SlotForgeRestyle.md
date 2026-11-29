@@ -44,6 +44,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Audience Home](#audience-home) | Home read-only on the second screen before a race: no menu or controls, "Next race" and a pulsing Starting soon panel where Start race was | The second screen (Live Race window) |
 | [Lane Cars](#lane-cars) | Swap Seats: a row of Grid Slots for the car of every lane, above the participants; the line-up between heats names the lane car | Home › Start a race, the break between heats |
 | [Safety Nets](#safety-nets) | The race night safety nets: Stop asks End this heat or End the event, Retire car on the lane cards, the recovery pill and Reconnect in the race bar, Save results to a file, the Live / Reconnecting pill and answering buttons on phones | Race tab, Race Director on a phone, the second screen |
+| [Fight Night](#fight-night) | Head to head with two drivers: the card split in their lane colours, a helmet each, the score badge, a tale of the tape | Home |
 | [Home Cards](#home-cards) | Every card under Start a race with an idea of its own, and seven new cards | Home |
 | [Pit Wall](#pit-wall) | The main menu as one slim bar: grouped tabs, status lights, Find, ON AIR, and a race strip while a race runs | The top of every page |
 | [Start Lights](#start-lights) | A step-by-step card with a gantry of step lights, lane-coloured name rows, choice tiles and a ticket; connect inside, cars from the library, Commentary, Back to the guide | The setup guide on Home |
@@ -2684,6 +2685,21 @@ html .ss-sheet>.ss-row:has(>.ss-ctl>input[type=radio]:checked){background:color-
 html .ss-sheet:has(input[name=dstype]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
 ```
 
+## Fight Night
+
+Head to head on Home when **two** drivers are on the grid (three or more keep the Rivalry table). It replaces the face-off of 2.4.0. The top of
+the card is split on a slant in the two **lane colours** (each 62 % over a near-black), with the card title in white on it. Each side has the driver's
+picture as in the lanes (their own, else the helmet of their lane) in a ring, the name in the condensed italic and *Lane 1* in mono. The score sits in a
+**badge** in the middle (the page background, a thin white edge) with *All square* or *Anna leads* under it. Under the split, the **tale of the tape**:
+Wins, Best lap, Podiums and On a run, each value at the outside, the label in small capitals in the middle, and two bars in the lane colours that meet
+there; a bar is its share of the larger value (a time: the faster is the whole bar, and its value is purple). In a narrow cell (300 px or less) the helmets and the score are smaller and the tape keeps its values and labels without the bars.
+
+```css
+html .hm-fnv{height:clamp(130px,46%,200px);background:linear-gradient(105deg,color-mix(in srgb,var(--a) 62%,#11151b) 0 calc(50% - 3px),var(--panel) calc(50% - 3px) calc(50% + 3px),color-mix(in srgb,var(--b) 62%,#11151b) calc(50% + 3px))}
+html .hm-fnsc{padding:6px 14px 7px;border-radius:12px;background:var(--bg);border:1px solid #ffffff26}
+html .hm-fnt{display:grid;grid-template-columns:56px minmax(0,1fr) 84px minmax(0,1fr) 56px}
+```
+
 ## Light themes
 
 The dark **tracks** behind groups and switches (Pit Wall groups and lights, the Gear Selectors of Parc Fermé and the Parallel Port, the phase pills)
@@ -2857,4 +2873,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Live Pages | New: the Race Director and Tokens pages say the race, the heat and the leader's lap in the status line (*Club night · Heat 3 of 8 · lap 14*) |
 | 2026-11 | Record Book | New: *Data as of 20:14* and **↻ Refresh** at the right of the Track records head |
 | 2026-11 | Record Book | New: **Personal bests · track** — three podium cards beside the Track records (P1–P3 badge, helmet, name in the condensed italic, the lap in purple mono, car · gap to the record · date); they sit beside one or two record cards (and wrap under them on a narrow window), under three or more, and follow the Track filter |
+| 2026-11 | Fight Night | New: Head to head with two drivers is a fight poster — the card split in the lane colours with a helmet each, the score badge, a tale of the tape (wins, best lap, podiums, the run); replaces the face-off of 2.4.0 |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |

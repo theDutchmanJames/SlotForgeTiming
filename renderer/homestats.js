@@ -623,7 +623,8 @@
     });
   }
   // Head to head: of every two drivers of the grid, how often the one finished ahead of the other in a race they both drove, when they last met, and the best lap of each in those races.
-  // ctx: { sessions, driverIds, driverName(id) } -> { ids, names, wins: [[n]] (wins[a][b]: a ahead of b), met: [[n]], last: [[date]], best: [time | null] }
+  // ctx: { sessions, driverIds, driverName(id) } -> { ids, names, wins: [[n]] (wins[a][b]: a ahead of b), met: [[n]], last: [[date]], best: [time | null],
+  // podiums: [[n]] (a on the podium in a race with b), run: [[n]] (2.5.3: the races in a row, the latest first, that a finished ahead of b) }
   function headToHead(ctx) {
     const ids = [...new Set((ctx.driverIds || []).filter(Boolean))].slice(0, 8),
       k = ids.length,
@@ -631,7 +632,10 @@
     const wins = grid(),
       met = grid(),
       last = ids.map(() => new Array(k).fill('')),
-      best = new Array(k).fill(null);
+      best = new Array(k).fill(null),
+      podiums = grid(),
+      run = grid(),
+      open = ids.map(() => new Array(k).fill(true));
     races(ctx.sessions).forEach(s => {
       const place = ids.map(id => placeOf(s, id)),
         rowOf = ids.map(id => s.standings.find(r => r && !r.asTeam && r.driverId === id));
@@ -645,11 +649,16 @@
           const pa = place[a] === 'dq' ? Infinity : place[a],
             pb = place[b] === 'dq' ? Infinity : place[b];
           if (pa < pb) wins[a][b]++;
+          if (pa <= 3) podiums[a][b]++;
+          if (open[a][b]) {
+            if (pa < pb) run[a][b]++;
+            else open[a][b] = false; // (the races are the latest first: the run ends at the first race a was not ahead)
+          }
           if (Number.isFinite(b0) && b0 > 0 && (best[a] === null || b0 < best[a])) best[a] = b0;
         }
       }
     });
-    return { ids, names: ids.map(id => (ctx.driverName && ctx.driverName(id)) || ''), wins, met, last, best };
+    return { ids, names: ids.map(id => (ctx.driverName && ctx.driverName(id)) || ''), wins, met, last, best, podiums, run };
   }
   // Milestones: the next round number of races and wins of every driver of the grid, and of laps of the cars of the grid; the nearest first.
   // ctx: { sessions, driverIds, driverName(id), cars: [{ id, name, laps }] } -> [{ kind ('races' | 'wins' | 'laps'), name, at (the round number), now (where it is), left, tonight }]
