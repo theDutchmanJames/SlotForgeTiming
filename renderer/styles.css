@@ -8011,5 +8011,16 @@ html .hm-tsc.rec{color:#d3b6ff;background:#b76cff33}
 html .hm-tsg{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:5px 10px;border-radius:10px;text-align:center;background:#11151b;border:1px solid #ffffff26}
 html .hm-tsg b{display:block;font:700 17px 'SF Roboto Mono',Consolas,monospace;color:#ff8f93}
 html .hm-tsg small{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--tsm)}
+/* (2.5.3) a light theme (light panels, also a light Custom theme): the columns fade from a soft lane colour into white, with dark text; the purple, the red
+   and the grey are mixed with the theme's own ink, so they also read on the grey panel of a Custom theme (review) */
+html[data-header-brand-ink='dark'] .hm-grid .hm-cell>.card.hm-ts{color:var(--ink);--tsm:color-mix(in srgb,var(--muted) 70%,var(--ink));background:linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--ink) 10%,transparent) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(180deg,color-mix(in srgb,var(--a) 24%,var(--panel)),var(--panel) 74%) 0 0/50% 100% no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--b) 24%,var(--panel)),var(--panel) 74%) 100% 0/50% 100% no-repeat,var(--panel)}
+html[data-header-brand-ink='dark'] .hm-ts>h3{color:var(--ink);text-shadow:none}
+html[data-header-brand-ink='dark'] .hm-ts>h3 .hm-tag{color:var(--muted)}
+html[data-header-brand-ink='dark'] .hm-ts .hm-fnh{box-shadow:0 0 0 3px color-mix(in srgb,var(--panel) 85%,transparent),0 1px 4px #0002}
+html[data-header-brand-ink='dark'] .hm-tsx .t.fast{color:color-mix(in srgb,#8b4fe6 72%,var(--ink))}
+html[data-header-brand-ink='dark'] .hm-tsc{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+html[data-header-brand-ink='dark'] .hm-tsc.rec{color:color-mix(in srgb,#7a3fd6 72%,var(--ink));background:color-mix(in srgb,#b76cff 16%,transparent)}
+html[data-header-brand-ink='dark'] .hm-tsg{background:var(--panel);border-color:color-mix(in srgb,var(--ink) 16%,transparent);box-shadow:0 2px 8px #0001}
+html[data-header-brand-ink='dark'] .hm-tsg b{color:color-mix(in srgb,#d93a40 75%,var(--ink))}
 /* (review, as Fight Night) a narrow cell: smaller pictures, names and times; the gap badge moves under the columns */
 @container (max-width:300px){html .hm-ts .hm-fnh{width:38px;height:38px}html .hm-tsx{padding:8px 6px 40px}html .hm-tsx strong{font-size:18px}html .hm-tsx .t{font-size:24px}html .hm-tsc{white-space:normal;font-size:10px}html .hm-tsg{top:auto;bottom:8px;transform:translateX(-50%)}}

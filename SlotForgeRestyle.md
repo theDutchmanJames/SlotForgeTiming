@@ -45,7 +45,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Lane Cars](#lane-cars) | Swap Seats: a row of Grid Slots for the car of every lane, above the participants; the line-up between heats names the lane car | Home › Start a race, the break between heats |
 | [Safety Nets](#safety-nets) | The race night safety nets: Stop asks End this heat or End the event, Retire car on the lane cards, the recovery pill and Reconnect in the race bar, Save results to a file, the Live / Reconnecting pill and answering buttons on phones | Race tab, Race Director on a phone, the second screen |
 | [Fight Night](#fight-night) | Head to head with two drivers: the card split in their lane colours, a helmet each, the score badge, a tale of the tape | Home |
-| [Timing Screen](#timing-screen) | Personal Bests with two drivers: two tall columns in the lane colours, the best lap large, the gap badge | Home |
+| [Timing Screen](#timing-screen) | Personal Bests with two drivers: two tall columns in the lane colours (dark, or into white in a light theme), the best lap large, the gap badge | Home |
 | [Home Cards](#home-cards) | Every card under Start a race with an idea of its own, and seven new cards | Home |
 | [Pit Wall](#pit-wall) | The main menu as one slim bar: grouped tabs, status lights, Find, ON AIR, and a race strip while a race runs | The top of every page |
 | [Start Lights](#start-lights) | A step-by-step card with a gantry of step lights, lane-coloured name rows, choice tiles and a ticket; connect inside, cars from the library, Commentary, Back to the guide | The setup guide on Home |
@@ -2703,9 +2703,10 @@ html .hm-fnt{display:grid;grid-template-columns:56px minmax(0,1fr) 84px minmax(0
 
 ## Timing Screen
 
-Personal Bests for Drivers on the Grid when **two** drivers are on the grid (three or more keep the timing tower list). The card is a screen of
-its own, **dark in every theme** like the split of [Fight Night](#fight-night): two tall columns, each a gradient from its lane colour (58 % over
-#11151b) into #171b22, with a thin light line between them. Each column, centred: the driver's picture in the Fight Night ring, the name in the
+Personal Bests for Drivers on the Grid when **two** drivers are on the grid (three or more keep the timing tower list). Two tall columns,
+each a gradient from its lane colour into the card, with a thin line between them: in a dark theme from the lane colour 58 % over #11151b into #171b22
+with light text; in a **light theme** (light panels, `data-header-brand-ink="dark"`, also a light Custom theme) from the lane colour 24 % over the
+panel into white, with dark text, a white gap badge and a darker purple. Each column, centred: the driver's picture in the Fight Night ring, the name in the
 condensed italic, *Lane 1* in mono, the best lap in 38 px mono (the faster in purple), the car and *set 7 Nov*, and a chip: *track record* in purple or
 *+0.193 to the record*. The **gap** between the two sits in a badge at the top between the pictures (*0.000 dead heat* when equal; none when one has
 no lap yet). In a narrow cell the pictures, names and times are smaller and the badge moves to the bottom.
@@ -2891,4 +2892,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Record Book | New: **Personal bests · track** — three podium cards beside the Track records (P1–P3 badge, helmet, name in the condensed italic, the lap in purple mono, car · gap to the record · date); they sit beside one or two record cards (and wrap under them on a narrow window), under three or more, and follow the Track filter |
 | 2026-11 | Fight Night | New: Head to head with two drivers is a fight poster — the card split in the lane colours with a helmet each, the score badge, a tale of the tape (wins, best lap, podiums, the run); replaces the face-off of 2.4.0 |
 | 2026-11 | Timing Screen | New: Personal Bests with two drivers is a timing screen — two columns in the lane colours with the picture, the best lap large, its car and day, the record or the gap to it, and the gap badge; dark in every theme |
+| 2026-11 | Timing Screen | Changed: in a light theme the columns fade from a soft lane colour into white with dark text (it was dark in every theme) |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |
