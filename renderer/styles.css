@@ -8024,3 +8024,25 @@ html[data-header-brand-ink='dark'] .hm-tsg{background:var(--panel);border-color:
 html[data-header-brand-ink='dark'] .hm-tsg b{color:color-mix(in srgb,#d93a40 75%,var(--ink))}
 /* (review, as Fight Night) a narrow cell: smaller pictures, names and times; the gap badge moves under the columns */
 @container (max-width:300px){html .hm-ts .hm-fnh{width:38px;height:38px}html .hm-tsx{padding:8px 6px 40px}html .hm-tsx strong{font-size:18px}html .hm-tsx .t{font-size:24px}html .hm-tsc{white-space:normal;font-size:10px}html .hm-tsg{top:auto;bottom:8px;transform:translateX(-50%)}}
+/* (2.5.3) Photo Finish on Race over (SlotForgeRestyle.md "Photo Finish"): where every car was when the winner crossed the line */
+html .ro-pf{margin-top:18px;padding:16px 18px 14px}
+html .ro-pf .ro-ch small{margin-left:auto;text-align:right}
+html .ro-pfs{position:relative;border-radius:10px;overflow:hidden;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,var(--bg)) 0 64px,color-mix(in srgb,var(--ink) 7%,var(--bg)) 64px 128px);padding:6px 0}
+html .ro-pfline{position:absolute;top:0;bottom:0;right:84px;width:10px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/10px 10px;z-index:2}
+html .ro-pffin{position:absolute;right:14px;top:8px;font:700 10px/1 'SF Roboto Mono',Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+html .ro-pfr{position:relative;display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);align-items:center;height:40px;padding:0 0 0 14px;border-top:1px solid color-mix(in srgb,var(--ink) 6%,transparent)}
+html .ro-pfr:first-of-type{border-top:0}
+html .ro-pfr .who{position:relative;z-index:3;display:flex;align-items:center;gap:9px;min-width:0;font-size:13px;white-space:nowrap}
+html .ro-pfr .who .ro-pos{transform:scale(.85);flex:none}
+html .ro-pfr .who b{font:italic 700 18px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+html .ro-pfr .who small{color:var(--muted);font:500 12px 'SF Roboto Mono',Consolas,monospace}
+html .ro-pfr .who em{font:700 12.5px 'SF Roboto Mono',Consolas,monospace;font-style:normal;color:#f2b33d}
+html[data-header-brand-ink='dark'] .ro-pfr .who em{color:#9a6700}
+html .ro-pfl{position:relative;height:100%}
+html .ro-pfcar{position:absolute;top:11px;right:calc(94px + var(--p) * max(0px, 100% - 140px));width:40px;height:18px;border-radius:5px 11px 11px 5px;background:var(--c,#98a0ab);box-shadow:0 0 0 2px color-mix(in srgb,var(--c,#98a0ab) 30%,transparent),0 2px 6px #0006;z-index:2}
+html .ro-pfcar::after{content:'';position:absolute;right:7px;top:4px;width:9px;height:10px;border-radius:3px;background:#0007}
+html .ro-pfgap{position:absolute;top:20px;right:94px;width:calc(var(--p) * max(0px, 100% - 140px));height:0;border-top:1.5px dashed color-mix(in srgb,var(--c,#98a0ab) 70%,#fff);z-index:1}
+html .ro-pfr.down{opacity:.55}
+html .ro-pfr.down .who em{color:var(--muted)}
+html .ro-pfnote{margin:8px 0 0;font-size:12px;color:var(--muted)}
+@media (max-width:900px){html .ro-pfr{grid-template-columns:minmax(0,1fr) minmax(90px,40%)}html .ro-pfr .who small.t{display:none}}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Race over: Photo finish.** A track strip with the finish line shows where every car was when the winner crossed it, with the gap in time and in metres (or feet), worked out from the length of its lane and its best lap.
 - **Home, Personal bests:** with two drivers on the grid the card is a timing screen: two columns in their lane colours, each with the picture, the best lap large with its car and day, and the record or the gap to it; the gap between the two in the middle. In a light theme the columns fade into white.
 - **Home, Head to head:** with two drivers on the grid the card is new: split in their lane colours with a helmet each, the score in the middle and a tale of the tape (wins, best lap, podiums and the run they are on) in the races they drove together.
 - **Fixed:** Start a race sits halfway over the cover photo of Home again (since 2.5.0 it sat under it).

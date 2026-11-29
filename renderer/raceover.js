@@ -28,6 +28,7 @@
       avatar: x.avatar || '',
       laps: x.laps,
       total: typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : null,
+      raw: typeof x.total === 'number' ? x.total : null, // (2.5.3: the time on the track, without penalties or corrections: the Photo finish)
       best: Number(x.best) > 0 ? Number(x.best) : null,
       points: x.points,
       gap: RR.gapText(session, all, i),
@@ -238,6 +239,88 @@
     }</div><p class="ro-sub ro-nhint">${esc(next.goLabel || 'Go to the next round')} opens Home with its first session loaded.</p></section>`;
   }
 
+  // (2.5.3, SlotForgeRestyle.md "Photo Finish") where every car was when the winner crossed the line: a track strip with the finish line, each car of the
+  // winner's lap at its place, the gap in time and, with the length of its lane, in metres (the gap at the car's own speed on its best lap). A car more
+  // than a lap away, a lap or more down, or out of the race is a dimmed line without a car. o.photo: { lens: [metres per lane], unit: 'm' | 'ft' }.
+  function photoFinish(f, o = {}) {
+    const p = o.photo,
+      rows = f.rows || [],
+      w = rows[0];
+    if (!p || rows.length < 2 || !w || !Number.isFinite(w.total) || w.out) return '';
+    const lens = (Array.isArray(p.lens) ? p.lens : []).map(Number),
+      anyLen = lens.find(x => x > 0) || null,
+      lenOf = x => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen);
+    const ft = p.unit === 'ft',
+      dist = m =>
+        ft
+          ? m < 0.3048
+            ? Math.round(m * 39.3701) + ' in'
+            : (m * 3.28084).toFixed(1) + ' ft'
+          : m < 1
+            ? Math.round(m * 100) + ' cm'
+            : m.toFixed(1) + ' m';
+    // every row: its gap in ms (the same laps only, the time on the track: penalties and corrections are not where the car was), the metres, and whether
+    // it is on the strip (within a lap of the line). When a penalty or correction put a car behind that was on the track ahead, there is no photo.
+    const raw = x => (Number.isFinite(x.raw) ? x.raw : x.total),
+      wr = raw(w);
+    if (rows.some(x => x !== w && !x.out && x.laps === w.laps && Number.isFinite(raw(x)) && raw(x) < wr)) return '';
+    const at = rows.map((x, i) => {
+      if (i === 0) return { x, gap: 0, m: 0, on: true };
+      if (x.out || x.laps !== w.laps || !Number.isFinite(raw(x))) return { x, on: false };
+      const gap = raw(x) - wr,
+        len = lenOf(x),
+        m = len && x.best ? (len * gap) / x.best : null,
+        within = x.best ? gap <= x.best : false;
+      return { x, gap, m, on: within, laps: x.best ? gap / x.best : null };
+    });
+    const metric = a => (anyLen ? a.m : a.gap),
+      shown = at.filter(a => a.on),
+      far = Math.max(anyLen ? 1.5 : 300, ...shown.map(a => Number(metric(a)) || 0));
+    const line = a => {
+      const x = a.x,
+        c = colorOf(o, x.lane),
+        has = a.m !== null && a.m !== undefined,
+        back = a.laps ? (a.laps < 1.05 ? 'a lap back' : `${a.laps.toFixed(1)} laps back`) : '',
+        s =
+          x === w
+            ? '<small>Winner</small>'
+            : a.on
+              ? a.gap === 0
+                ? '<small>Dead heat</small>'
+                : `<small${has ? ' class="t"' : ''}>${esc('+' + s3(a.gap) + ' s')}</small>${has ? `<em>${esc(dist(a.m))} behind</em>` : ''}`
+              : `<small>${esc(x.out || x.gap || '')}</small>${back ? `<em>${esc(back)}</em>` : ''}`;
+      const where = a.on ? Math.min(1, (Number(metric(a)) || 0) / far) : 0;
+      return `<div class="ro-pfr${a.on ? '' : ' down'}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="who"><span class="ro-pos p${esc(x.pos)}">${esc(x.pos)}</span><b>${esc(x.name)}</b>${s}</span><span class="ro-pfl" style="--p:${where.toFixed(3)}">${a.on ? `<i class="ro-pfcar"></i>${x !== w ? '<i class="ro-pfgap"></i>' : ''}` : ''}</span></div>`;
+    };
+    // the length of a lap in the note: one length, or the shortest and the longest lane when they differ
+    const used = [
+        ...new Set(
+          rows
+            .map(lenOf)
+            .filter(x => x > 0)
+            .map(x => Math.round(x * 100) / 100)
+        )
+      ],
+      lapText = !used.length
+        ? ''
+        : used.length === 1
+          ? dist(used[0]) + ' lap'
+          : `lanes ${dist(Math.min(...used))} to ${dist(Math.max(...used))}`;
+    // the line under the strip: the first car behind the winner on the strip; a dead heat; or nobody within a lap
+    const next = at.slice(1).find(a => a.on);
+    const say = !next
+      ? `No other car was within a lap of ${w.name} at the line.`
+      : next.gap === 0
+        ? `${w.name} and ${next.x.name} crossed the line together.`
+        : `${w.name} beat ${next.x.name} by ${next.m !== null && next.m !== undefined ? dist(next.m) : s3(next.gap) + ' s'}.`;
+    return card(
+      'Photo finish',
+      `where every car was when ${esc(w.name)} crossed the line${lapText ? ' · ' + esc(lapText) : ''}`,
+      `<div class="ro-pfs" role="img" aria-label="${esc(say)}"><i class="ro-pfline" aria-hidden="true"></i><span class="ro-pffin" aria-hidden="true">Finish</span>${at.map(line).join('')}</div><p class="ro-pfnote">${esc(say)}${anyLen ? ' The distance is the gap in time at each car’s own speed on its best lap.' : ''}</p>`,
+      'ro-pf'
+    );
+  }
+
   // ---- the screens ----
   // Race over (a race, or the event of heats when o.event): o = { session, f (figures), kicker, champ: { view, awarded, next, name }, again, announce, saved, laneColor }
   function overHtml(o) {
@@ -284,7 +367,8 @@
       : o.event
         ? o.finalCard || ''
         : storyCard(f, o) || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`);
-    return `<div class="ro-screen">${top}${o.event ? o.trackCard || '' : ''}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    const photo = o.event || o.tv ? '' : photoFinish(f, o); // (2.5.3: not on the second screen, its screen has no room to spare)
+    return `<div class="ro-screen">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
   }
   // nothing to show (no driver in the standings): the actions only
   function emptyHtml(o) {
@@ -413,6 +497,7 @@
     nextRound,
     tower,
     storyCard,
+    photoFinish,
     raceChips,
     winLine,
     pictureOf,

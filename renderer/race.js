@@ -3581,6 +3581,18 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       saved: `✓ Saved · ${o.laps} ${o.laps === 1 ? 'lap' : 'laps'}${roCheckedLine(o.session)}`,
       checked: !heats && o.session.checked ? o.session.checked : null,
       laneColor: roColor,
+      // (2.5.3) the Photo finish: a race by laps or time, not by points or by distance (the lanes then drive different laps), not Time Tokens or Solo; the
+      // lane lengths in metres and the unit of the screen
+      photo:
+        !heats &&
+        !tokens &&
+        !solo &&
+        ['race', 'timed', 'endurance'].includes(setup.sessionType) &&
+        setup.resultBy !== 'points' &&
+        !Distance.isOn(setup) &&
+        !Distance.compareOn(setup)
+          ? { lens: laneLens, unit: Speed.distUnitOf(state.settings) }
+          : null,
       ...extra
     };
     ui('raceover').innerHTML = RaceOver.overHtml(opts);

@@ -46,6 +46,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Safety Nets](#safety-nets) | The race night safety nets: Stop asks End this heat or End the event, Retire car on the lane cards, the recovery pill and Reconnect in the race bar, Save results to a file, the Live / Reconnecting pill and answering buttons on phones | Race tab, Race Director on a phone, the second screen |
 | [Fight Night](#fight-night) | Head to head with two drivers: the card split in their lane colours, a helmet each, the score badge, a tale of the tape | Home |
 | [Timing Screen](#timing-screen) | Personal Bests with two drivers: two tall columns in the lane colours (dark, or into white in a light theme), the best lap large, the gap badge | Home |
+| [Photo Finish](#photo-finish) | Race over: a track strip with the finish line, every car where it was when the winner crossed it, the gap in time and metres | Race tab after a race |
 | [Home Cards](#home-cards) | Every card under Start a race with an idea of its own, and seven new cards | Home |
 | [Pit Wall](#pit-wall) | The main menu as one slim bar: grouped tabs, status lights, Find, ON AIR, and a race strip while a race runs | The top of every page |
 | [Start Lights](#start-lights) | A step-by-step card with a gantry of step lights, lane-coloured name rows, choice tiles and a ticket; connect inside, cars from the library, Commentary, Back to the guide | The setup guide on Home |
@@ -2717,6 +2718,22 @@ html .hm-tsx .t{font:700 38px/1 'SF Roboto Mono',Consolas,monospace}
 html .hm-tsg{position:absolute;left:50%;top:22px;transform:translateX(-50%);border-radius:10px;background:#11151b}
 ```
 
+## Photo Finish
+
+On the **Race over** screen ([Chequered Flag](#chequered-flag)), between the hero and the classification, for a race by laps or time (not
+by points, not Time Tokens or Solo, not the second screen or Event over). A card with a **track strip**: alternating light bands of 64 px over
+`--bg`, a chequered **finish line** (a 10 px conic checker) 84 px from the right with *FINISH* in small mono beside it, and one 40 px row per car in
+finishing order. A row has the place badge (the tower's, a little smaller), the name in the condensed italic, the gap in mono and, in amber, *4.1 m
+behind*; on the strip, a small car in the lane colour (a rounded block with a dark window) at its place, with a dashed line in the lane colour to the
+finish. The distance is the gap in time at the car's own speed on its best lap, from the length of its lane (metres, or feet and inches on a screen in
+feet). A car more than a lap away, a lap or more down, or out of the race is dimmed, without a car (*2.3 laps back*, *+1 lap*, *Retired*). A
+line under the strip says who beat whom by how much. A track without a length shows the time only. In a light theme the amber is darker (#9a6700).
+
+```css
+html .ro-pfline{position:absolute;top:0;bottom:0;right:84px;width:10px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/10px 10px}
+html .ro-pfcar{position:absolute;top:11px;right:calc(94px + var(--p) * (100% - 140px));width:40px;height:18px;border-radius:5px 11px 11px 5px;background:var(--c)}
+```
+
 ## Light themes
 
 The dark **tracks** behind groups and switches (Pit Wall groups and lights, the Gear Selectors of Parc Fermé and the Parallel Port, the phase pills)
@@ -2893,4 +2910,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Fight Night | New: Head to head with two drivers is a fight poster — the card split in the lane colours with a helmet each, the score badge, a tale of the tape (wins, best lap, podiums, the run); replaces the face-off of 2.4.0 |
 | 2026-11 | Timing Screen | New: Personal Bests with two drivers is a timing screen — two columns in the lane colours with the picture, the best lap large, its car and day, the record or the gap to it, and the gap badge; dark in every theme |
 | 2026-11 | Timing Screen | Changed: in a light theme the columns fade from a soft lane colour into white with dark text (it was dark in every theme) |
+| 2026-11 | Photo Finish | New: a Photo finish card on Race over — a track strip with the finish line, each car where it was when the winner crossed it, the gap in time and metres |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |
