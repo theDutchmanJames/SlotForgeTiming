@@ -2000,7 +2000,7 @@ async function renderHome(opts = {}) {
             grid2.push({ driverId: id, color: laneHue(i) })
           );
         });
-        d.bests = HomeStats.gridBests({ laps, trackId: track && track.id, grid: grid2, driverName: dn });
+        d.bests = HomeStats.gridBests({ laps, trackId: track && track.id, grid: grid2, driverName: dn, carName: cn });
         // (2.4.0: the track record sits above the drivers of the grid)
         if (!d.rec && track)
           d.rec = HomeStats.recordCard({

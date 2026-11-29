@@ -335,13 +335,22 @@ async function homeStatistics(base, client, options) {
       : { rows: [] };
     let r = p.rows.sort((a, b) => a.durationMs - b.durationMs)[0];
     const mine = pending.personal.find(x => x.driverId === g.driverId);
-    if (mine && (!r || Number(mine.time) < r.durationMs)) r = { durationMs: Number(mine.time) };
+    if (mine && (!r || Number(mine.time) < r.durationMs)) {
+      const car = (pending.refs.slotcars || []).find(c => c.id === mine.carId);
+      r = {
+        durationMs: Number(mine.time),
+        carName: car ? car.name || [car.brand, car.manufacturer, car.model].filter(Boolean).join(' ') : '',
+        startedAt: mine.date || ((pending.refs.sessions || []).find(x => x.id === mine.sessionId) || {}).date || ''
+      };
+    }
     grid.push({
       driverId: g.driverId,
       name: driverName(g.driverId),
       color: g.color,
       time: r?.durationMs ?? null,
-      text: r ? E.fmtTime(r.durationMs) : '–'
+      text: r ? E.fmtTime(r.durationMs) : '–',
+      car: (r && r.carName) || '', // (2.5.3: the car and the day of that lap, for the two-driver card)
+      date: (r && (r.startedAt || r.savedAt)) || ''
     });
   }
   for (const b of o.boards) {

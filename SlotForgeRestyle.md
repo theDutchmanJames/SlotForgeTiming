@@ -45,6 +45,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Lane Cars](#lane-cars) | Swap Seats: a row of Grid Slots for the car of every lane, above the participants; the line-up between heats names the lane car | Home › Start a race, the break between heats |
 | [Safety Nets](#safety-nets) | The race night safety nets: Stop asks End this heat or End the event, Retire car on the lane cards, the recovery pill and Reconnect in the race bar, Save results to a file, the Live / Reconnecting pill and answering buttons on phones | Race tab, Race Director on a phone, the second screen |
 | [Fight Night](#fight-night) | Head to head with two drivers: the card split in their lane colours, a helmet each, the score badge, a tale of the tape | Home |
+| [Timing Screen](#timing-screen) | Personal Bests with two drivers: two tall columns in the lane colours, the best lap large, the gap badge | Home |
 | [Home Cards](#home-cards) | Every card under Start a race with an idea of its own, and seven new cards | Home |
 | [Pit Wall](#pit-wall) | The main menu as one slim bar: grouped tabs, status lights, Find, ON AIR, and a race strip while a race runs | The top of every page |
 | [Start Lights](#start-lights) | A step-by-step card with a gantry of step lights, lane-coloured name rows, choice tiles and a ticket; connect inside, cars from the library, Commentary, Back to the guide | The setup guide on Home |
@@ -2700,6 +2701,21 @@ html .hm-fnsc{padding:6px 14px 7px;border-radius:12px;background:var(--bg);borde
 html .hm-fnt{display:grid;grid-template-columns:56px minmax(0,1fr) 84px minmax(0,1fr) 56px}
 ```
 
+## Timing Screen
+
+Personal Bests for Drivers on the Grid when **two** drivers are on the grid (three or more keep the timing tower list). The card is a screen of
+its own, **dark in every theme** like the split of [Fight Night](#fight-night): two tall columns, each a gradient from its lane colour (58 % over
+#11151b) into #171b22, with a thin light line between them. Each column, centred: the driver's picture in the Fight Night ring, the name in the
+condensed italic, *Lane 1* in mono, the best lap in 38 px mono (the faster in purple), the car and *set 7 Nov*, and a chip: *track record* in purple or
+*+0.193 to the record*. The **gap** between the two sits in a badge at the top between the pictures (*0.000 dead heat* when equal; none when one has
+no lap yet). In a narrow cell the pictures, names and times are smaller and the badge moves to the bottom.
+
+```css
+html .hm-grid .hm-cell>.card.hm-ts{padding:0;color:#eef1f5;background:linear-gradient(180deg,color-mix(in srgb,var(--a) 58%,#11151b),#171b22 74%) 0 0/50% 100% no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--b) 58%,#11151b),#171b22 74%) 100% 0/50% 100% no-repeat,#171b22}
+html .hm-tsx .t{font:700 38px/1 'SF Roboto Mono',Consolas,monospace}
+html .hm-tsg{position:absolute;left:50%;top:22px;transform:translateX(-50%);border-radius:10px;background:#11151b}
+```
+
 ## Light themes
 
 The dark **tracks** behind groups and switches (Pit Wall groups and lights, the Gear Selectors of Parc Fermé and the Parallel Port, the phase pills)
@@ -2874,4 +2890,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Record Book | New: *Data as of 20:14* and **↻ Refresh** at the right of the Track records head |
 | 2026-11 | Record Book | New: **Personal bests · track** — three podium cards beside the Track records (P1–P3 badge, helmet, name in the condensed italic, the lap in purple mono, car · gap to the record · date); they sit beside one or two record cards (and wrap under them on a narrow window), under three or more, and follow the Track filter |
 | 2026-11 | Fight Night | New: Head to head with two drivers is a fight poster — the card split in the lane colours with a helmet each, the score badge, a tale of the tape (wins, best lap, podiums, the run); replaces the face-off of 2.4.0 |
+| 2026-11 | Timing Screen | New: Personal Bests with two drivers is a timing screen — two columns in the lane colours with the picture, the best lap large, its car and day, the record or the gap to it, and the gap badge; dark in every theme |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |

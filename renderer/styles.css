@@ -7992,3 +7992,24 @@ html .hm-fnt b.fast{color:#b48cff}
 html .hm-fntape>p{margin:0;text-align:center}
 /* (review) a narrow cell (a grid of five or six columns): smaller helmets and score, the tape as values and labels without the bars */
 @container (max-width:300px){html .hm-fnv{padding:38px 10px 12px;gap:4px}html .hm-fnh{width:38px;height:38px;box-shadow:0 0 0 2px #ffffff38}html .hm-fns strong{font-size:19px}html .hm-fnsc{padding:4px 8px 5px}html .hm-fnsc b{font-size:30px}html .hm-fnsc b span{margin:0 3px}html .hm-fnsc small{font-size:9.5px;letter-spacing:.04em}html .hm-fntape{padding:8px 10px 10px}html .hm-fnt{grid-template-columns:auto minmax(0,1fr) auto;gap:6px}html .hm-fnt i{display:none}html .hm-fnt b{font-size:12px}}
+/* (2.5.3) Timing Screen: Personal Bests with two drivers on the grid (SlotForgeRestyle.md "Timing Screen"): two tall columns in the lane colours, the gap badge.
+   A screen of its own: dark in every theme (as the split of Fight Night), so its light text reads on a light Home too */
+html .hm-grid .hm-cell>.card.hm-ts{position:relative;padding:0;overflow:hidden;container-type:inline-size;color:#eef1f5;--tsm:#b9c2cd;background:linear-gradient(90deg,transparent calc(50% - .5px),#ffffff1c calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(180deg,color-mix(in srgb,var(--a) 58%,#11151b),#171b22 74%) 0 0/50% 100% no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--b) 58%,#11151b),#171b22 74%) 100% 0/50% 100% no-repeat,#171b22}
+html .hm-ts>h3{position:relative;margin:0;padding:14px 16px 0;color:#fff;text-shadow:0 1px 2px #0006}
+html .hm-ts>h3 .hm-tag{color:#ffffffd0}
+html .hm-tsv{position:relative;flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}
+html .hm-tsx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;padding:10px 12px 16px;text-align:center}
+html .hm-tsx strong{max-width:100%;font:italic 700 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .hm-tsx .ln{font:500 11px 'SF Roboto Mono',Consolas,monospace;color:var(--tsm)}
+html .hm-tsx .t{margin-top:6px;font:700 38px/1 'SF Roboto Mono',Consolas,monospace;letter-spacing:-.02em}
+html .hm-tsx .t.fast{color:#c29dff}
+html .hm-tsx .t.none{color:var(--tsm)}
+html .hm-tsx .cd{display:flex;flex-direction:column;max-width:100%;font-size:11.5px;color:var(--tsm)}
+html .hm-tsx .cd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .hm-tsc{margin-top:4px;padding:2px 9px;border-radius:6px;font-size:11px;white-space:nowrap;color:var(--tsm);background:#ffffff14}
+html .hm-tsc.rec{color:#d3b6ff;background:#b76cff33}
+html .hm-tsg{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:5px 10px;border-radius:10px;text-align:center;background:#11151b;border:1px solid #ffffff26}
+html .hm-tsg b{display:block;font:700 17px 'SF Roboto Mono',Consolas,monospace;color:#ff8f93}
+html .hm-tsg small{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--tsm)}
+/* (review, as Fight Night) a narrow cell: smaller pictures, names and times; the gap badge moves under the columns */
+@container (max-width:300px){html .hm-ts .hm-fnh{width:38px;height:38px}html .hm-tsx{padding:8px 6px 40px}html .hm-tsx strong{font-size:18px}html .hm-tsx .t{font-size:24px}html .hm-tsc{white-space:normal;font-size:10px}html .hm-tsg{top:auto;bottom:8px;transform:translateX(-50%)}}

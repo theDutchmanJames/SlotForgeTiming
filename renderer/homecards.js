@@ -192,44 +192,83 @@
     );
   };
 
+  // (2.5.3, SlotForgeRestyle.md "Timing Screen") two drivers on the grid: two tall columns in their lane colours, each with the picture, the name, the lane, the
+  // best lap large with its car and day, and the track record or the gap to it; the gap between the two in a badge between the columns
+  const bestsTwo = d => {
+    const ok = b => b.time !== null && Number.isFinite(b.time) && b.time > 0,
+      [x, y] = d.bests,
+      rec = d.rec && d.rec.record,
+      fast = ok(x) && ok(y) ? Math.min(x.time, y.time) : null;
+    const colour = b => {
+      const c = String(b.color || '').trim();
+      return SAFE.test(c) ? c : '#98a0ab';
+    };
+    const col = (b, i) => {
+      const l = d.laneOf && d.laneOf[b.driverId],
+        pic = d.avatarOf ? d.avatarOf(b.driverId) : '',
+        isRec = ok(b) && rec && Number(b.time) === Number(rec.time) && (!rec.driverId || rec.driverId === b.driverId), // (the holder only: not a lap taken out of the records, nor a tie of someone else's record)
+        day = b.date ? d.fmtShort(b.date) : '',
+        chip = !ok(b)
+          ? '<span class="hm-tsc">no lap yet</span>'
+          : isRec
+            ? '<span class="hm-tsc rec">track record</span>'
+            : rec && Number(rec.time) > 0
+              ? `<span class="hm-tsc">+${((b.time - rec.time) / 1000).toFixed(3)} to the record</span>`
+              : '';
+      return `<div class="hm-tsx s${i}">${pic ? `<span class="hm-fnh" data-avatar-driver="${esc(b.driverId)}"><img src="${esc(pic)}" alt=""></span>` : `<span class="hm-fnh none">${esc(initials(b.name))}</span>`}<strong>${esc(b.name)}</strong>${l ? `<small class="ln">Lane ${esc(l.lane)}</small>` : ''}<b class="t${ok(b) && b.time === fast ? ' fast' : ''}${ok(b) ? '' : ' none'}">${esc(ok(b) ? b.text : '–')}</b>${ok(b) && (b.car || day) ? `<small class="cd">${b.car ? `<span>${esc(b.car)}</span>` : ''}${day ? `<span>set ${esc(day)}</span>` : ''}</small>` : ''}${chip}</div>`;
+    };
+    const gap =
+      fast !== null && x.time !== y.time
+        ? `<div class="hm-tsg"><b>+${((Math.max(x.time, y.time) - fast) / 1000).toFixed(3)}</b><small>gap</small></div>`
+        : fast !== null
+          ? '<div class="hm-tsg"><b>0.000</b><small>dead heat</small></div>'
+          : '';
+    return `<section class="card hm-bests hm-ts" style="--a:${esc(colour(x))};--b:${esc(colour(y))}"><h3>Personal Bests for Drivers on the Grid${tag(d.trackName)}</h3><div class="hm-tsv">${col(x, 0)}${col(y, 1)}${gap}</div></section>`;
+  };
   const bests = d =>
-    card(
-      'hm-bests',
-      'Personal Bests for Drivers on the Grid',
-      d.trackName,
-      !d.hasTrack
-        ? '<p class="muted">This race setup has no track yet.</p>'
-        : !d.bests.length
-          ? '<p class="muted">Choose the drivers for the lanes to see their personal bests here.</p>'
-          : (() => {
-              // (2.4.0) a timing tower: the drivers in order of pace (a driver with no lap yet last), the fastest of the grid in purple, the others with their gap
-              const ok = b => b.time !== null && Number.isFinite(b.time) && b.time > 0,
-                order = d.bests
-                  .map((b, i) => ({ b, i }))
-                  .sort((x, y) => (ok(x.b) ? (ok(y.b) ? x.b.time - y.b.time : -1) : ok(y.b) ? 1 : x.i - y.i)),
-                best = order.length && ok(order[0].b) ? order[0].b.time : null,
-                rec = d.rec && d.rec.record;
-              let pos = 0;
-              return (
-                (rec
-                  ? `<div class="hm-pbrec"><i aria-hidden="true"></i>Track record <b>${esc(rec.text)}</b>${rec.driver ? ' · ' + esc(rec.driver) : ''}</div>`
-                  : '') +
-                `<div class="hm-pblist">${order
-                  .map(({ b }) => {
-                    const has = ok(b) && best !== null,
-                      c = SAFE.test(String(b.color).trim()) ? '--c:' + esc(String(b.color).trim()) : '';
-                    if (has) pos++;
-                    const chip = !has
-                      ? '<span class="hm-pbchip none">no lap</span>'
-                      : b.time === best
-                        ? '<span class="hm-pbchip best">fastest</span>'
-                        : `<span class="hm-pbchip down">+${((b.time - best) / 1000).toFixed(3)}</span>`;
-                    return `<div class="hm-kv"><span class="hm-pbpos">${has ? pos : '–'}</span><span class="who"><i class="hm-dot" style="${c}"></i>${esc(b.name)}</span><strong${b.time === null ? ' class="muted"' : ''}>${esc(b.text)}</strong>${chip}</div>`;
-                  })
-                  .join('')}</div>`
-              );
-            })()
-    );
+    d.hasTrack &&
+    d.bests &&
+    d.bests.length === 2 &&
+    d.bests.every(b => d.laneOf && d.laneOf[b.driverId]) &&
+    d.laneOf[d.bests[0].driverId].lane !== d.laneOf[d.bests[1].driverId].lane // (two drivers on two lanes: not two members of one team)
+      ? bestsTwo(d)
+      : card(
+          'hm-bests',
+          'Personal Bests for Drivers on the Grid',
+          d.trackName,
+          !d.hasTrack
+            ? '<p class="muted">This race setup has no track yet.</p>'
+            : !d.bests.length
+              ? '<p class="muted">Choose the drivers for the lanes to see their personal bests here.</p>'
+              : (() => {
+                  // (2.4.0) a timing tower: the drivers in order of pace (a driver with no lap yet last), the fastest of the grid in purple, the others with their gap
+                  const ok = b => b.time !== null && Number.isFinite(b.time) && b.time > 0,
+                    order = d.bests
+                      .map((b, i) => ({ b, i }))
+                      .sort((x, y) => (ok(x.b) ? (ok(y.b) ? x.b.time - y.b.time : -1) : ok(y.b) ? 1 : x.i - y.i)),
+                    best = order.length && ok(order[0].b) ? order[0].b.time : null,
+                    rec = d.rec && d.rec.record;
+                  let pos = 0;
+                  return (
+                    (rec
+                      ? `<div class="hm-pbrec"><i aria-hidden="true"></i>Track record <b>${esc(rec.text)}</b>${rec.driver ? ' · ' + esc(rec.driver) : ''}</div>`
+                      : '') +
+                    `<div class="hm-pblist">${order
+                      .map(({ b }) => {
+                        const has = ok(b) && best !== null,
+                          c = SAFE.test(String(b.color).trim()) ? '--c:' + esc(String(b.color).trim()) : '';
+                        if (has) pos++;
+                        const chip = !has
+                          ? '<span class="hm-pbchip none">no lap</span>'
+                          : b.time === best
+                            ? '<span class="hm-pbchip best">fastest</span>'
+                            : `<span class="hm-pbchip down">+${((b.time - best) / 1000).toFixed(3)}</span>`;
+                        return `<div class="hm-kv"><span class="hm-pbpos">${has ? pos : '–'}</span><span class="who"><i class="hm-dot" style="${c}"></i>${esc(b.name)}</span><strong${b.time === null ? ' class="muted"' : ''}>${esc(b.text)}</strong>${chip}</div>`;
+                      })
+                      .join('')}</div>`
+                  );
+                })()
+        );
 
   // Rules of this race: a race brief. A tile per rule in its own colour, with the one value that matters; a system that is off fades.
   const BRIEF = {

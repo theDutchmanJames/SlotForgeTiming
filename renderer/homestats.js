@@ -54,6 +54,7 @@
     const record = {
       time: Number(rec.time),
       text: E.fmtTime(Number(rec.time)),
+      driverId: rec.driverId || '', // (2.5.3: the Timing Screen marks the record holder by id)
       driver: nameOf(rec.driverId),
       car: (ctx.carName && ctx.carName(rec.carId)) || '',
       date: rec.date || (ses && ses.date) || '',
@@ -337,7 +338,8 @@
     }
     return best;
   }
-  // ctx: { laps, trackId, grid: [{ driverId, color }], driverName(id) } -> [{ driverId, name, color, time (null: no lap yet), text }] in the order of the lanes; a driver once
+  // ctx: { laps, trackId, grid: [{ driverId, color }], driverName(id), carName(id) } -> [{ driverId, name, color, time (null: no lap yet), text, car, date (2.5.3: of
+  // that lap) }] in the order of the lanes; a driver once
   function gridBests(ctx) {
     const seen = new Set(),
       out = [];
@@ -350,7 +352,9 @@
         name: (ctx.driverName && ctx.driverName(g.driverId)) || '(deleted)',
         color: g.color || '',
         time: b ? Number(b.time) : null,
-        text: b ? E.fmtTime(Number(b.time)) : '–'
+        text: b ? E.fmtTime(Number(b.time)) : '–',
+        car: b && ctx.carName ? ctx.carName(b.carId) || '' : '',
+        date: (b && (b.date || ((ctx.sessions || []).find(x => x && x.id === b.sessionId) || {}).date)) || '' // (a lap without a date of its own: the day of its race)
       });
     });
     return out;
