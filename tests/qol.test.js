@@ -1,5 +1,5 @@
 'use strict';
-// The small quality-of-life batch of 2.5.2 (docs/qol-2026-11-26.md: A1–A6, B1–B3, C1, C2, D1).
+// The small quality-of-life batch of 2.5.2 (docs/qol-2026-11-26.md: A1–A6, B1, C1, C2, D1; B2 and B3, Draw lanes and Clear all, were taken out again).
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   vm = require('node:vm');
@@ -75,7 +75,7 @@ test('A4–A6: the race in the phone header, a quick reconnect, Saving the resul
   assert(has(code('renderer/race.js'), "ui('msg').textContent = 'Saving the results…';"));
 });
 
-test('B1–B3, C1: greyed-out drivers and cars, Draw lanes and Clear all, a deleted layout or system in the race check', () => {
+test('B1, C1: greyed-out drivers and cars, a deleted layout or system in the race check', () => {
   const L = code('renderer/landing.js');
   // optionsOf, run on its own: a car on another lane is grey and cannot be picked twice
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'landing.js'), 'utf8'),
@@ -88,7 +88,7 @@ test('B1–B3, C1: greyed-out drivers and cars, Draw lanes and Clear all, a dele
   assert(/value="b" disabled>BMW · on lane 2</.test(html), html);
   assert(/value="a" selected>Audi</.test(html), 'the row\'s own choice stays');
   assert(has(L, "if (display || (key === 'driverId' && withTeam) || (key === 'carId' && seats)) return null;"), 'team races and Swap Seats keep their rules, the second screen draws no lists');
-  assert(has(L, "if (b.id === 'drawlanes') {") && has(L, "if (b.id === 'drawundo' && state.homeDraw && state.homeDraw.setupId === setupId) {") && has(L, "if (b.id === 'clearlanes') {"));
+  assert(!has(L, 'drawlanes') && !has(L, 'clearlanes') && !has(L, 'hs-tools'), 'Draw lanes and Clear all are gone again (they broke up the Start a race card)');
   const RC = require('../renderer/racecheck.js');
   const items = RC.build({ hasSetup: true, entries: 2, lanes: 2, missing: ['Its Fuel system was deleted: the race runs without it.'] }).sections.find(x => x.key === 'race').items;
   const warn = items.find(x => x.title === 'About the race setup');

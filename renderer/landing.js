@@ -892,13 +892,6 @@ async function renderHome(opts = {}) {
         : enduSingle
           ? 'Every lane is a team with its starting driver.'
           : 'Choose a human driver and car, or a Virtual Rival and its replay.';
-  // (2.5.2) Draw lanes (a single race: who races on which lane, by lot, with Undo for a while) and Clear all (every lane empty, after a question)
-  const canDraw = !heats && !tokens && !enduSingle && !seats && !solo && rows.filter(r => r.driverId || r.carId).length >= 2,
-    drawn = state.homeDraw && state.homeDraw.setupId === setupId && Date.now() - state.homeDraw.at < 20000 ? state.homeDraw : null,
-    laneTools =
-      display || rot || solo || !track || !lanes
-        ? ''
-        : `<span class="hs-tools">${drawn ? `<span class="hs-drawn" role="status">${esc(drawn.text)} · <button type="button" class="linkbtn" id="drawundo">Undo</button></span>` : ''}${canDraw ? '<button type="button" class="btn" id="drawlanes" title="Who races on which lane, by lot">⚄ Draw lanes</button>' : ''}<button type="button" class="btn" id="clearlanes" title="Take every driver and car off the lanes">Clear all</button></span>`;
   const rowSaid = new Set(Object.values(rowMsgs)),
     otherIssues = issues.filter(x => !rowSaid.has(x) && !(champNow && champNow.bad.includes(x))); // (the list under the rows keeps what is not about one row; the championship band says its own)
   const homeMsg = state.homeMsg && Date.now() - (state.homeMsgAt || 0) < 30000 ? state.homeMsg : ''; // (2.4.0: what the race page says when it sends you here, for half a minute: a race whose data was deleted)
@@ -1094,7 +1087,7 @@ async function renderHome(opts = {}) {
       }
       ${rotHtml}
       ${seats && track && lanes ? laneCarsHtml() : ''}
-      ${track && lanes ? `${heats || tokens || enduSingle || solo || laneTools ? `<div class="hs-sub"><span class="hs-label hs-muted">${solo ? 'Solo' : heats ? (byTeam ? 'Teams' : 'Participants') : 'Lanes'}</span><span class="muted">${esc(laneSub)}</span>${laneTools}</div>` : ''}<div class="hs-lanes" data-cols="${laneCols(rows.length)}" role="group" aria-label="${esc(laneSub)}">${rows.map(rowHtml).join('')}</div>` : ''}
+      ${track && lanes ? `${heats || tokens || enduSingle || solo ? `<div class="hs-sub"><span class="hs-label hs-muted">${solo ? 'Solo' : heats ? (byTeam ? 'Teams' : 'Participants') : 'Lanes'}</span><span class="muted">${esc(laneSub)}</span></div>` : ''}<div class="hs-lanes" data-cols="${laneCols(rows.length)}" role="group" aria-label="${esc(laneSub)}">${rows.map(rowHtml).join('')}</div>` : ''}
       ${heats && track && !rot ? `<button class="btn" id="addrow">${byTeam ? 'Add team' : 'Add participant'}</button>` : ''}
       ${mcHtml}${heatPlanHtml}
       ${tokens ? '<p class="hint2">A Time Token Session starts with every lane switched off. You add paid time to a lane on the race screen, and can change the driver there too. Here you can already put a driver and a car on a lane.</p>' : ''}
@@ -1571,51 +1564,6 @@ async function renderHome(opts = {}) {
     }
     if (b.id === 'addrow') {
       rows.push({ driverId: '', carId: '' });
-      persist();
-    }
-    if (b.id === 'drawlanes') {
-      const prev = rows.map(r => ({ ...r })),
-        rand = state.rand || Math.random;
-      for (let k = rows.length - 1; k > 0; k--) {
-        const j = Math.floor(rand() * (k + 1));
-        [rows[k], rows[j]] = [rows[j], rows[k]];
-      }
-      const who = r => {
-        const d = allDrivers.find(x => x.id === r.driverId);
-        return d ? titleOf('drivers', d) : '';
-      };
-      const text = rows
-        .map((r, k) => (who(r) ? `${who(r)} on ${k + 1}` : ''))
-        .filter(Boolean)
-        .join(', ');
-      state.homeDraw = { setupId, prev, at: Date.now(), text: 'Lanes drawn: ' + (text || 'the lanes are shuffled') };
-      persist();
-      setTimeout(() => {
-        if (state.tab === 'home' && state.homeDraw && Date.now() - state.homeDraw.at >= 20000) renderHome(); // (the note and Undo go)
-      }, 20500);
-    }
-    if (b.id === 'drawundo' && state.homeDraw && state.homeDraw.setupId === setupId) {
-      rows.splice(0, rows.length, ...state.homeDraw.prev);
-      state.homeDraw = null;
-      persist();
-    }
-    if (b.id === 'clearlanes') {
-      if (
-        !(await Dialog.confirm('Take every driver and car off the lanes? The race setup itself stays as it is.', {
-          title: 'Clear all lanes?',
-          ok: 'Clear all',
-          cancel: 'Keep them'
-        }))
-      )
-        return;
-      rows.splice(0, rows.length, ...rows.map(() => ({ driverId: '', carId: '' })));
-      state.homeDraw = null;
-      if (seats) {
-        // (review: Swap Seats: the cars of the lanes come off too)
-        const laneCars = { ...(state.settings.laneCars || {}) };
-        delete laneCars[setupId];
-        state.settings = await api.setSettings({ laneCars });
-      }
       persist();
     }
     if (b.id === 'rotnames' && rot) {

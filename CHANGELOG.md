@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Changed:** Start a race no longer has **Draw lanes** and **Clear all**: the card is as it was before 2.5.2. Drivers and cars already on another lane stay greyed out.
+
 ## 2.5.2 — 2026-11-26
 
 - **Solo:** a new kind of session for driving and testing on your own. One driver and one car, on any lane: Switch lane (the Track Call button, Tab, or the button on the race page) tells Timing which lane the car is on, or it follows the car by itself. Widgets set to the new lane "Followed" show the lane the car is on, with the best lap of that lane. The results show your laps by lane and car.
