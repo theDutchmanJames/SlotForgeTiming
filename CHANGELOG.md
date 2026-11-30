@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.4 — 2026-11-30
 
 - **Results and Records: a page for every driver.** *Full history* (and a top-3 card) now opens a page instead of a window, with tabs:
   - **Overview:** races, wins and podiums with their share, average place, laps and distance, best lap and track records held; the form; highlights (first race, first win, longest winning run, the car with most wins).
