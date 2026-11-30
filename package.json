@@ -62,7 +62,7 @@
     "test:widget-design:electron": "node tools/node-ts.cjs --electron tools/qa/widget-design-electron.cjs",
     "test:paddock": "node tools/node-ts.cjs --test tests/paddock.test.js tests/paddock-audit.test.js tests/paddock-discovery.test.js tests/paddock-catalogue.test.js tests/paddock-performance.test.js tests/paddock-scalable.test.js tests/paddock-historical-review.test.js tests/paddock-historical-approval.test.js tests/paddock-rich-history.test.js tests/paddock-rich-mapper.test.js tests/paddock-rich-delivery.test.js tests/paddock-history.test.js tests/paddock-history-sync.test.js tests/paddock-history-write.test.js tests/paddock-history-endpoints.test.js tests/paddock-result-context.test.js tests/paddock-specs.test.js",
     "sketch": "node tools/pack-sketch.js",
-    "fwtest": "node tools/fwhost/run.js --strict",
+    "fwtest": "node tools/node-ts.cjs tools/fwhost/run.js --strict",
     "start": "node tools/build.cjs && electron app",
     "build": "node tools/build.cjs",
     "typecheck": "node tools/typecheck.cjs",

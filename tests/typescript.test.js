@@ -424,7 +424,7 @@ test('(phase 2, engine batch) the hook also serves fs.promises.readFile (server.
 
 test('(phase 4) each page global still in JavaScript (types/renderer/pending.d.ts) comes from the .js file named beside it, and no converted file is listed', () => {
   const lines = [...read('types/renderer/pending.d.ts').matchAll(/^declare var (\w+): any; \/\/ (renderer\/[\w/.-]+\.js)/gm)];
-  assert.ok(lines.length >= 10);
+  // (the list shrinks as the files convert, and is empty at the end of phase 4)
   assert.equal(lines.length, (read('types/renderer/pending.d.ts').match(/^declare var /gm) || []).length, 'every line names its file');
   for (const [, name, file] of lines) {
     assert.ok(fs.existsSync(path.join(root, file)), file + ' (for ' + name + ') is no longer a .js file: its line in pending.d.ts goes');
