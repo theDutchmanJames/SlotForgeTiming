@@ -694,8 +694,16 @@
       const c = inkCanvas.getContext('2d');
       c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
       const m = c.measureText(v.textContent);
-      if (![m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent].every(Number.isFinite)) return null;
-      return { ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent, fontAscent: m.fontBoundingBoxAscent, fontDescent: m.fontBoundingBoxDescent };
+      if (
+        ![m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent].every(Number.isFinite)
+      )
+        return null;
+      return {
+        ascent: m.actualBoundingBoxAscent,
+        descent: m.actualBoundingBoxDescent,
+        fontAscent: m.fontBoundingBoxAscent,
+        fontDescent: m.fontBoundingBoxDescent
+      };
     } catch {
       return null;
     }
