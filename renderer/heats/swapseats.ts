@@ -2,7 +2,9 @@
 // The race setup says so (heatCars: 'lanes', Race Setup > Heats > The cars); Home asks for the car of every lane (the setting laneCars, by race setup) and no
 // car for the drivers; the race gives the driver of a heat the car of the lane (race.js, seated); every heat result row keeps the lane and its car
 // (engine/heats.js), and the saved race the cars of the lanes (session.laneCars). Pure: no page, no settings store.
-(function (root) {
+// (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
+// championshipui.js are converted: until then these functions take them untyped
+const SwapSeatsLib = (function (root: any) {
   // (audit 2026-11) a heat race of its own kind only: an Endurance Race of heats keeps a hidden 'lanes' left from when it was heats (its effective setup
   // says heats too, with ofType 'endurance'), and teams there bring their own car
   const on = setup => !!setup && setup.sessionType === 'heats' && !setup.ofType && setup.heatCars === 'lanes';
@@ -107,4 +109,6 @@
   const api = { on, laneIds, problems, keep, carTimes, cars, driven, drivenText, carsTable };
   root.SwapSeats = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var SwapSeats: typeof SwapSeatsLib;

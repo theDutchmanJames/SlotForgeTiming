@@ -9,7 +9,9 @@
 // - A race that was driven by teams (an Endurance Race, a heat race for teams) is scored too (1.57.0): the team is the entrant, it gets the points of its place once (in the Teams standings),
 //   and the drivers who drove for it get points in the Drivers standings by the rule teamRace (every driver gets the points of the place, the drivers share them by their laps, or only the team
 //   gets them). The bonuses go to the team and to the driver who earned them (the fastest lap: the driver who set it; the pole: the pole sitter if he drove; the start: every driver who drove).
-(function (root) {
+// (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
+// championshipui.js are converted: until then these functions take them untyped
+const ChampPtsLib = (function (root: any) {
   const C = typeof module !== 'undefined' ? require('./championship.js') : root.Champ;
 
   const round2 = n => Math.round(n * 100) / 100;
@@ -21,7 +23,7 @@
     return v > 0 ? '+' + fmt(v) : v < 0 ? '−' + fmt(-v) : '0';
   };
   // "A", "A and B", "A, B and C", "A, B and 2 more"
-  function joinNames(list, max) {
+  function joinNames(list, max?) {
     const l = list.filter(Boolean),
       m = max || 3;
     if (l.length <= 1) return l.join('');
@@ -30,7 +32,7 @@
   }
 
   // What a race of teams gives (1.57.0), in words, for the panel after a race and for the standings. `noMin`: without the sentence about the minimum share of the laps.
-  function teamRaceText(c, noMin) {
+  function teamRaceText(c, noMin?) {
     const t =
       {
         every:
@@ -81,7 +83,7 @@
   const OUT_TEXT = r => (r.dq ? 'DQ' : r.retired ? 'Out' : r.damageOut ? 'Out (damage)' : r.failureOut ? 'Out (failure)' : '');
 
   // The qualifying session of a round that was driven (the last one, when there are more): the saved session, or null.
-  function qualifyingOf(c, sessions, ri, driven) {
+  function qualifyingOf(c, sessions, ri, driven?) {
     const r = c.rounds[ri];
     if (!r) return null;
     const done = driven || C.driven(c, sessions);
@@ -92,7 +94,7 @@
     return null;
   }
   // the roster entries by driver
-  const rosterOf = c => new Map(c.roster.map((x, i) => [x.driver, { ...x, order: i }]));
+  const rosterOf = c => new Map<any, any>(c.roster.map((x, i) => [x.driver, { ...x, order: i }]));
 
   // The result of one saved race: who gets what.
   // { ok: true, ri, round, share, rows: [entrant], contrib, guests: [names], fastest, pole }
@@ -126,7 +128,7 @@
     const list = c.guestRule ? all.filter(counts) : all; // (a guest who is not counted at all, or who keeps his place and gives the points to nobody)
     const guests = c.guestRule ? all.filter(r => !counts(r)).map(entrantName) : [];
     const fin = list.filter(r => !outOf(r));
-    const placeOf = new Map(fin.map((r, i) => [r, i + 1]));
+    const placeOf = new Map<any, any>(fin.map((r, i) => [r, i + 1]));
     // fastest lap: the best lap of the finishers; the bonus is for him only when he finishes in the first places
     const lapsOf = fin.filter(r => Number(r.best) > 0);
     const fastRow = lapsOf.length ? lapsOf.reduce((a, b) => (Number(b.best) < Number(a.best) ? b : a)) : null;
@@ -177,7 +179,7 @@
         raw,
         pts: guest ? 0 : scale(raw)
       };
-      if (team) row.members = membersOf(r, row);
+      if (team) (row as any).members = membersOf(r, row);
       return row;
     });
     // the drivers of a team that raced as a team: who drove (with a minimum share of the laps of the team, when the championship says so), and what each of them gets
@@ -222,7 +224,7 @@
       });
     }
     // what the Drivers standings get: a driver entrant, and every driver of a team that raced as a team
-    const contrib = new Map();
+    const contrib = new Map<any, any>();
     const give = (id, pts, fast, place) => {
       const k = contrib.get(id) || { pts: 0, fast: false, places: [] };
       k.pts = round2(k.pts + pts);
@@ -272,7 +274,7 @@
 
   // the results the championship has in it: the awarded sessions, one for every session of a round (the latest, when a session was driven more than once and awarded more than once)
   function awardedOf(c, sessions) {
-    const out = new Map();
+    const out = new Map<any, any>();
     (Array.isArray(sessions) ? sessions : []).forEach(s => {
       const t = s && s.champ;
       if (!t || t.id !== c.id || !t.awarded || t.off || !C.find(c, t)) return;
@@ -358,8 +360,8 @@
       // (2.4.0 review: "Best N of total": the N best results of the season count, so the points tally as the season goes and a result is only dropped
       // once a driver has more than N; before, the drops were taken from the rounds raced so far and points vanished mid-season)
       keep = c.drops > 0 ? Math.max(1, cols.length - c.drops) : Infinity;
-    const names = new Map(),
-      tnames = new Map();
+    const names = new Map<any, any>(),
+      tnames = new Map<any, any>();
     roundRes.forEach(rs =>
       rs.forEach(res =>
         res.rows.forEach(x => {
@@ -647,10 +649,10 @@
     const before = standings(c, marked(c, list, s, false), ctx),
       after = standings(c, marked(c, list, s, true), ctx);
     const col = after.cols.findIndex(x => x.ri === at.ri),
-      b = new Map(before.drivers.map(d => [d.id, d])),
-      a = new Map(after.drivers.map(d => [d.id, d]));
-    const tb = new Map((before.teams || []).map(t => [t.id, t])),
-      ta = new Map((after.teams || []).map(t => [t.id, t]));
+      b = new Map<any, any>(before.drivers.map(d => [d.id, d])),
+      a = new Map<any, any>(after.drivers.map(d => [d.id, d]));
+    const tb = new Map<any, any>((before.teams || []).map(t => [t.id, t])),
+      ta = new Map<any, any>((after.teams || []).map(t => [t.id, t]));
     const ofDriver = x => {
       // the figures of a driver (an entrant, or one who drove for a team) in the Drivers standings
       if (x.guest) return { round: 0, roundDropped: false, total: null, change: 0, pos: 0, posBefore: 0 }; // (a guest who keeps his place when the guest rule is off)
@@ -901,4 +903,6 @@
   };
   root.ChampPts = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var ChampPts: typeof ChampPtsLib;

@@ -9,7 +9,9 @@
 // A session that was driven carries a tag (see tagOf) which is saved with it: { id, name, round, roundId, roundName, session, sessionId, kind, share }.
 // 1.56.0: the tag also says whether the points of the session are awarded (awarded: the time) or the session is not counted (off: true); see champpoints.js.
 // Every change gives a new championship and leaves the old one alone.
-(function (root) {
+// (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
+// championshipui.js are converted: until then these functions take them untyped
+const ChampLib = (function (root: any) {
   const LIMITS = {
     name: 60,
     roundName: 40,
@@ -129,7 +131,7 @@
   // a round date in words: "Thu 5 Nov 2026" (o.short: "Thu 5 Nov"); a date that could not be read stays as it was typed
   // (2.4.0 review, speed) the two formatters are made once, not on every date drawn
   const DATE_FMT = {};
-  function dateText(v, o = {}) {
+  function dateText(v, o: any = {}) {
     const d = dateParts(v);
     if (!d) return String(v || '');
     const k = o.short ? 'short' : 'long';
@@ -152,7 +154,7 @@
     sessions: (r && Array.isArray(r.sessions) ? r.sessions : []).slice(0, LIMITS.sessions).map(cleanSession)
   });
   // Any record (from the file, a mistake, an import) made into one that holds together: limits kept, every id there and unique, a driver once in the roster.
-  function clean(rec, keepId) {
+  function clean(rec, keepId?) {
     const r = rec && typeof rec === 'object' ? rec : {},
       seen = new Set(),
       unique = (x, p) => {
@@ -177,7 +179,7 @@
       roster.push({ driver: d, team: id(x.team), from: int(x.from, 1, 1, LIMITS.rounds) });
     });
     const table = (Array.isArray(r.points) ? r.points : DEFAULT_POINTS).slice(0, LIMITS.places).map(v => num(v, 0, 0, LIMITS.points));
-    const out = {
+    const out: Record<string, any> = {
       name: str(r.name, LIMITS.name),
       rounds,
       roster,
@@ -278,7 +280,7 @@
     return filled ? { rec: out, filled } : { error: 'Every round has a date already.' };
   }
   // (2.4.0) the season as a calendar file (iCalendar): a whole-day event for every round with a date, with its track and sessions
-  function calendar(c, ctx = {}) {
+  function calendar(c, ctx: any = {}) {
     const esc = t =>
       String(t || '')
         .replace(/([\\;,])/g, '\\$1')
@@ -742,4 +744,6 @@
   };
   root.Champ = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Champ: typeof ChampLib;

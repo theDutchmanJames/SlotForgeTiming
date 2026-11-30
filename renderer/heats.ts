@@ -1,7 +1,9 @@
 // Heat-based races: the plan (which driver races in which heat and in which lane), as the Home tab shows it before the race, and what it
 // means for the drivers (how many heats each one gets, in which lanes). Pure: no screen in here. The engine (engine.js) builds the groups
 // and runs the heats; this file chooses how, remembers the shuffle (a seed) and works the numbers out for the preview.
-(function (root) {
+// (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
+// championshipui.js are converted: until then these functions take them untyped
+const HeatsLib = (function (root: any) {
   const E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine;
 
   // A shuffle that can be played again: the same seed gives the same plan, so the plan on Home is the plan that is raced.
@@ -16,7 +18,7 @@
   };
   const newSeed = () => Math.floor(Math.random() * 4294967295) + 1;
 
-  const distText = (m, unit, dec) => (typeof module !== 'undefined' ? require('./distance.js') : root.Distance).text(m, unit, dec); // (a distance in words: 100 m; distance.js is loaded after this file in the page, so it is looked up when needed)
+  const distText = (m, unit, dec?) => (typeof module !== 'undefined' ? require('./distance.js') : root.Distance).text(m, unit, dec); // (a distance in words: 100 m; distance.js is loaded after this file in the page, so it is looked up when needed)
   const whole = (v, d, lo, hi) => {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
@@ -580,7 +582,7 @@
   // h: the heat race of the engine (schedule, results, idx, count, total, finalPlan, picks, raceName); people: the participants (driverName);
   // opts: { live: a heat is racing now (otherwise the heat at idx is the next one), labels: the names of the heats of a rotation setup }.
   // state: done | current (racing now) | next (waits for Start) | later
-  function listOf(h, people, opts = {}) {
+  function listOf(h, people, opts: any = {}) {
     const nameOf = p => {
       const x = people && people[p];
       return (x && ((x.asTeam && x.teamName) || x.driverName || x.name)) || '';
@@ -602,7 +604,7 @@
           const k = picks.find(x => x.p === p);
           return { p, lane: k ? k.lane : null, name: nameOf(p) };
         });
-        if (picks.length) drivers.sort((a, b) => (a.lane === null) - (b.lane === null) || a.lane - b.lane);
+        if (picks.length) drivers.sort((a, b) => ((a.lane === null) as any) - ((b.lane === null) as any) || a.lane - b.lane);
       }
       const res = h.results[i] || null,
         rows = res
@@ -657,7 +659,7 @@
       )
     );
   // the figures of one finished heat for a driver: points and/or the heat time (what the result is counted by)
-  function rowFigure(row, o = {}) {
+  function rowFigure(row, o: any = {}) {
     const bits = [];
     if (o.points) bits.push(`${row.points} ${row.points === 1 ? 'point' : 'points'}`);
     if (o.time && row.tm !== undefined && row.tm !== null) bits.push(E.fmtTime(row.tm) + (row.fin === false ? ' (estimated)' : ''));
@@ -761,4 +763,6 @@
   };
   root.Heats = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Heats: typeof HeatsLib;

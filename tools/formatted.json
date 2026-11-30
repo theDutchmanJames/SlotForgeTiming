@@ -94,10 +94,10 @@
     "renderer/canvas.js",
     "renderer/carstats.ts",
     "renderer/cataloguethumbnails.js",
-    "renderer/championship.js",
+    "renderer/championship.ts",
     "renderer/championshipui.js",
     "renderer/championshipwords.js",
-    "renderer/champpoints.js",
+    "renderer/champpoints.ts",
     "renderer/charteditor.js",
     "renderer/chartextras.js",
     "renderer/chartwidgets.js",
@@ -140,7 +140,7 @@
     "renderer/gridslot.js",
     "renderer/hardware.js",
     "renderer/hardwareui.js",
-    "renderer/heats.js",
+    "renderer/heats.ts",
     "renderer/help.js",
     "renderer/helpview.js",
     "renderer/homecards.ts",
@@ -383,6 +383,7 @@
     "types/main/env.d.ts",
     "tools/quiet-strip.cjs",
     "tools/ts-diff.cjs",
-    "tools/node-ts.cjs"
+    "tools/node-ts.cjs",
+    "renderer/heats/swapseats.ts"
   ]
 }
