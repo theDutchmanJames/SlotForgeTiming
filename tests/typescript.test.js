@@ -396,3 +396,28 @@ test('(phase 2) the hook also finds a converted file by its whole path (require(
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('(phase 2, engine batch) the hook also serves fs.promises.readFile (server.js gives phones the page scripts that way) and the Paddock sources', async () => {
+  const dir = path.join(root, '.tmp-test', 'ts-async-' + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(dir, 'page.ts'), 'var pageNumber: number = 7;\n');
+    fs.writeFileSync(
+      path.join(dir, 'use.js'),
+      "require('fs').promises.readFile(__dirname + '/page.js', 'utf8').then(t => console.log(JSON.stringify(t)), e => console.log(e.code));\n"
+    );
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+      cwd: root,
+      encoding: 'utf8'
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim()), 'var pageNumber         = 7;\n');
+    const hook = read('tools/ts-sources.cjs');
+    assert.ok(
+      hook.includes("path.resolve(root, '..', 'Paddock')") && hook.includes('process.env.PADDOCK_SOURCE'),
+      'the Paddock sources some tests load'
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

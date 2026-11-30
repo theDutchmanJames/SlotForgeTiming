@@ -1,6 +1,8 @@
 // Heat-based races: the schedule of the heats, how heats are scored and combined, finals, and the overall result.
 // A heat itself is an ordinary race (createRace in renderer/engine.js); this keeps the event around it.
-(function (root) {
+// (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
+// until then they are untyped (the race object R is any)
+const RaceEngineHeatsLib = (function (root: any) {
   const B = typeof module !== 'undefined' ? require('../bop.js') : root.Bop; // Balance of Power
   const Dm = typeof module !== 'undefined' ? require('../damage.js') : root.Damage; // Damage System
   const Fl = typeof module !== 'undefined' ? require('../failures.js') : root.Failures; // Car Failures
@@ -162,7 +164,8 @@
     const sizes = finalSizes(participants.filter(p => !p.virtualRival).length, lanes, fin.finals),
       names = sizes.length === 2 ? ['B', 'A'] : sizes.length === 1 ? ['A'] : [],
       rnd = cfg.rnd || Math.random;
-    const H = {
+    const H: any = {
+      // (the event of heats: its state and its methods, added below)
       schedule,
       idx: 0,
       results: [],
@@ -431,8 +434,8 @@
       const missing = h => h.tm === null || h.tm === undefined;
       const betterTime = (a, b) =>
         (sc.unfinished === 'estimate'
-          ? missing(a) - missing(b) || (missing(a) ? 0 : a.tm - b.tm)
-          : !a.fin - !b.fin || (a.fin ? a.tm - b.tm : 0)) ||
+          ? (missing(a) as any) - (missing(b) as any) || (missing(a) ? 0 : a.tm - b.tm)
+          : (!a.fin as any) - (!b.fin as any) || (a.fin ? a.tm - b.tm : 0)) ||
         b.laps - a.laps ||
         a.heat - b.heat;
       // 1.65.0, heats limited by a time (lapsFirst): the most laps, or the furthest distance when the cars are compared by distance (every heat holds its metres), then the lowest total time. Without the metres of every heat the laps count.
@@ -617,4 +620,6 @@
   const api = { buildSchedule, scoringOf, finalsOf, finalSizes, createHeatRace };
   root.RaceEngineHeats = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var RaceEngineHeats: typeof RaceEngineHeatsLib;

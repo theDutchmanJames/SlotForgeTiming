@@ -12,8 +12,19 @@ const fs = require('node:fs'),
 const root = path.join(__dirname, '..');
 // (on Windows and macOS a path in other capitals is the same file)
 const fold = p => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
-const ROOT = fold(root + path.sep),
-  OUTSIDE = ['node_modules', 'app', 'dist'].map(d => fold(path.join(root, d) + path.sep));
+// the projects whose sources the tests run on: this one, and Paddock (some tests load its src/, found as they find it: PADDOCK_SOURCE, or beside this
+// project). Paddock becomes TypeScript too: its x.cjs may be x.cts.
+const ROOTS = [
+  root,
+  process.env.PADDOCK_SOURCE,
+  process.env.SLOTFORGE_PADDOCK_SOURCE,
+  path.resolve(root, '..', '..', 'SlotForge Slotcar Database'),
+  path.resolve(root, '..', 'Paddock')
+]
+  .filter(Boolean)
+  .map(r => path.resolve(r));
+const INSIDE = ROOTS.map(r => fold(r + path.sep)),
+  OUTSIDE = ROOTS.flatMap(r => ['node_modules', 'app', 'dist'].map(d => fold(path.join(r, d) + path.sep)));
 const twinOf = file => {
   if (Buffer.isBuffer(file)) file = file.toString();
   if (typeof file !== 'string' && !(file instanceof URL)) return null;
@@ -24,7 +35,7 @@ const twinOf = file => {
     return null;
   }
   const f = fold(abs);
-  if (!f.startsWith(ROOT) || OUTSIDE.some(o => f.startsWith(o))) return null;
+  if (!INSIDE.some(r => f.startsWith(r)) || OUTSIDE.some(o => f.startsWith(o))) return null;
   const m = /\.(c|m)?js$/.exec(abs);
   if (!m) return null;
   const ts = abs.slice(0, -m[0].length) + '.' + (m[1] || '') + 'ts';
@@ -46,6 +57,15 @@ fs.existsSync = function (file) {
 fs.readFileSync = function (file, options) {
   const ts = twinOf(file);
   if (!ts) return realRead(file, options);
+  const text = textOf(ts),
+    enc = typeof options === 'string' ? options : options && options.encoding;
+  return enc ? text : Buffer.from(text, 'utf8');
+};
+// (server.js serves the page's scripts to phones and the second screen with fs.promises.readFile: on the sources, renderer/engine.js is engine.ts)
+const realReadAsync = fs.promises.readFile.bind(fs.promises);
+fs.promises.readFile = async function (file, options) {
+  const ts = twinOf(file);
+  if (!ts) return realReadAsync(file, options);
   const text = textOf(ts),
     enc = typeof options === 'string' ? options : options && options.encoding;
   return enc ? text : Buffer.from(text, 'utf8');

@@ -1,7 +1,9 @@
 // The race rules, kept free of any screen code so they can be tested on their own. This file holds the race itself (createRace);
 // the basics are in renderer/engine/basics.js and heat-based events in renderer/engine/heats.js. RaceEngine offers all of them.
 // Times are in milliseconds; the caller passes the current time `t` into every call.
-(function (root) {
+// (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
+// until then they are untyped (the race object R is any)
+const RaceEngineLib = (function (root: any) {
   const B = typeof module !== 'undefined' ? require('./bop.js') : root.Bop; // Balance of Power: percentages and the way they change the fuel rules of a car
   const W = typeof module !== 'undefined' ? require('./weather.js') : root.Wx; // Weather: the states, the tyres and what wrong tyres cost
   const En = typeof module !== 'undefined' ? require('./endurance.js') : root.Endurance; // Endurance Race: the swaps of drivers
@@ -392,7 +394,8 @@
       ...(FL ? { fail: null, failN: 0, failures: [], failMs: 0, failOut: '', flPlan: null } : {}),
       en: EN && Array.isArray(e.roster) && e.roster.length >= 2 ? En.newCar(EN, e.roster, e.driverId) : null
     });
-    const R = {
+    const R: any = {
+      // (the race: its state and its methods, added below; typed when the files that use it are)
       cfg,
       rulesSnapshot: () => ({ version: 1, config: JSON.parse(JSON.stringify(startingRules)) }),
       fuel: F,
@@ -414,7 +417,7 @@
     R.twTeams = {}; // the sets that are left of a team that shares them (Tyre Wear): { teamId: { H: 2, M: 1, ... } }
     let callId = 0,
       callYellow = false; // (2.4.0: the yellow flag that is out was raised by a call)
-    const log = (type, i, t, data) => {
+    const log = (type, i, t, data?) => {
       const event = {
         type,
         car: i,
@@ -842,7 +845,7 @@
     // (2.4.0, Race Control) more decisions: 'lapplus' / 'lapminus' (a lap given or taken, as the Laps pad does), 'red' (the red flag goes out), 'resume'
     // (nothing else); o.note: what happened, in words (kept with the call and in the log); o.resume: when no other call waits and the yellow came from
     // a call, the yellow goes in again (racing resumes). Without o.resume a decision leaves the flag as it is (the Race Director page, as before).
-    R.resolveCall = (id, how, t, o = {}) => {
+    R.resolveCall = (id, how, t, o: any = {}) => {
       const c = R.calls.find(x => x.id === id && x.open);
       if (!c || !['penalty', 'dismiss', 'resume', 'lapplus', 'lapminus', 'red'].includes(how)) return false;
       if (how === 'penalty' && !R.addPoints(c.car, 1, t)) return false;
@@ -1353,7 +1356,7 @@
     }
     // The tyre check of a crossing that was held back (R.cross with holdDue) is made now: the car did not stop on the sensor (a car that does has its stop judged instead, R.block clears the hold), so it was
     // only passing. It is made as of the crossing, not as of now. force: at the next crossing and at the end of the race, otherwise only when the time to stop has gone by (the pit hold time, and a little more for the sensor to say so).
-    function wxFlush(i, t, force) {
+    function wxFlush(i, t, force?) {
       const c = R.cars[i];
       if (!c || c.wxHold === undefined) return;
       if (!force && (c.blockAt !== null || t - c.wxHold < Math.max(F.pitHold, 500) + 700)) return;
@@ -1442,7 +1445,7 @@
     // ---- Push and Save (1.54.0) ----
     // New-model systems use the App Settings pace calculation over this driver's
     // own clean green laps. The legacy reader stays below for existing saved systems.
-    const psRef = (c, extra) => {
+    const psRef = (c, extra?) => {
       if (PSC && PSC.mode === 'median') {
         const kind = Ps.benchmarkOf(PSC.benchmark),
           laps = c.psPace || [];
@@ -1655,7 +1658,7 @@
       if (!MAND || c.msDone || c.dq || c.retired || !c.laps.length) return;
       c.msDone = true;
       const chk = Tw.mandCheck(MAND, c.twStops || 0, c.msUsed || []);
-      const e = {
+      const e: any = {
         ok: chk.ok,
         stops: c.twStops || 0,
         need: MAND.stops,
@@ -1900,7 +1903,7 @@
         });
     };
     // the swap is made (by: 'sensor' or 'button'); gives the result of Endurance.swap, or null when it can not be made
-    function enSwap(i, t, by, to) {
+    function enSwap(i, t, by, to?) {
       const c = R.cars[i],
         el = enClock(t),
         laps = c.laps.length,
@@ -2392,7 +2395,7 @@
       c.flPlan.shift();
       flStart(c, i, t, nx.k);
     }
-    function flStart(c, i, t, k, by) {
+    function flStart(c, i, t, k, by?) {
       if (!systemOn('damage')) return;
       const f = FL.list[k];
       if (!f) return;
@@ -2846,7 +2849,7 @@
         });
         return d;
       });
-      const snap = {
+      const snap: any = {
         ...(R.resources ? { resources: R.resources } : {}),
         v: 1,
         at: t,
@@ -3176,4 +3179,6 @@
   delete api.num; // (internal)
   root.RaceEngine = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var RaceEngine: typeof RaceEngineLib;

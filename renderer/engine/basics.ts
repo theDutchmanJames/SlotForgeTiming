@@ -1,8 +1,10 @@
 // Race engine basics: time formatting, the fuel, yellow-flag and penalty settings of a race, and which laps count.
 // Plain functions without race state; renderer/engine.js (the race) and renderer/engine/heats.js use them.
-(function (root) {
+// (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
+// until then they are untyped (the race object R is any)
+const RaceEngineBasicsLib = (function (root: any) {
   const MIN_LAP = 800; // crossings closer together than this are treated as double triggers
-  function fmtTime(ms) {
+  function fmtTime(ms: SF.Num): string {
     if (ms === null || ms === undefined || ms === '' || !Number.isFinite(Number(ms))) return '–';
     ms = Number(ms);
     const neg = ms < 0;
@@ -17,10 +19,11 @@
   }
 
   // Fuel and pit settings from a race setup (missing or empty values get their defaults).
-  const num = (v, d) => (v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v)));
+  const num = (v: unknown, d: number): number =>
+    v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
   // rule: the fuel rule chosen in the setup (none = no fuel); track supplies the optional
   // shared Fuel reference lap. Without a rule the old inline setup fields still work.
-  function fuelConfig(setup, rule, track) {
+  function fuelConfig(setup: any, rule?: any, track?: Partial<SF.Track> | null) {
     const pitHold = num(setup.pitHold, 2) * 1000;
     if (rule) {
       // targetLap/maxExtra/maxSaving belonged to Fuel Systems before 1.87. Keep a saved
@@ -227,4 +230,6 @@
   };
   root.RaceEngineBasics = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var RaceEngineBasics: typeof RaceEngineBasicsLib;

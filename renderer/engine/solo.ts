@@ -3,7 +3,9 @@
 // Every lane gets an entry with the same driver and car, so each lane keeps its own laps and best lap; the race follows one lane (the lane the car is on),
 // and widgets marked follow (Layout Editor: lane "Followed") show that lane. A lap never runs across a switch: the first crossing on another lane starts a lap.
 // Pure: no page, no settings store.
-(function (root) {
+// (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
+// until then they are untyped (the race object R is any)
+const SoloLib = (function (root: any) {
   const on = setup => !!setup && (setup.sessionType === 'solo' || setup.solo === true);
   // the setup as the race runs it: a Free practice that knows it is a solo session
   // (audit 2026-11) no race systems: a Solo setup does not ask for them, and a value left from when it was another kind is not used (one physical car on
@@ -93,4 +95,6 @@
   const api = { on, effective, withoutSystems, auto, rows, laneOf, next, layout, table, tableHtml };
   root.Solo = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Solo: typeof SoloLib;

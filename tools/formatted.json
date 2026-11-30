@@ -130,9 +130,9 @@
     "renderer/editordata.js",
     "renderer/endurance.ts",
     "renderer/enduranceui.js",
-    "renderer/engine.js",
-    "renderer/engine/basics.js",
-    "renderer/engine/heats.js",
+    "renderer/engine.ts",
+    "renderer/engine/basics.ts",
+    "renderer/engine/heats.ts",
     "renderer/failures.ts",
     "renderer/formui.js",
     "renderer/frame.js",
@@ -384,6 +384,7 @@
     "tools/quiet-strip.cjs",
     "tools/ts-diff.cjs",
     "tools/node-ts.cjs",
-    "renderer/heats/swapseats.ts"
+    "renderer/heats/swapseats.ts",
+    "renderer/engine/solo.ts"
   ]
 }
