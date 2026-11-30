@@ -1,4 +1,5 @@
 'use strict';
+require('./ts-sources.cjs'); // (the files below that became TypeScript are read as the JavaScript they build to: docs/typescript-plan.md)
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),out=path.resolve(process.argv[2]||path.join(root,'../outputs/timing-legacy-reader'));
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(path.join(out,'projection'),{recursive:true});
