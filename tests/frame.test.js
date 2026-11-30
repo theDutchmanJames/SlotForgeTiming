@@ -71,5 +71,13 @@ ok('css text carries the thickness, and only when it is set', F.css('#336699', {
 ok('how solid a widget is, for the depth: 1 solid, 0 invisible, the layout\'s setting followed, its own setting winning', F.solidity({}) === 1 && F.solidity({ transparency: 40 }) === 0.6 && F.solidity({ transparency: 100 }) === 0 && F.solidity({}, { widgetTransparency: 25 }) === 0.75 && F.solidity({ transparency: 0 }, { widgetTransparency: 25 }) === 1 && F.solidity({ transparency: 10 }, { widgetTransparency: 25 }) === 0.9);
 ok('a layout keeps no border colour or thickness of its own (they belong to each widget)', JSON.stringify(Object.keys(F.pickLayout({ borderWidth: 3, borderColor: '#fff', borderMode: 'custom' }))) === JSON.stringify(['radius', 'widgetTransparency']));
 
+// (2.5.4) a value under a title: its letters go on the middle line of the widget once its size is fitted, never onto the title
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/frame.js'), 'utf8');
+  ok('the fit of plain text and rich text centres the value after its size is fitted', src.includes('if (simple || richText) centreUnderTitle(el, v);'));
+  ok('the letters (not the line) are centred, and only as far as they clear the title', src.includes('const move = Math.max(-clear, Math.min(0, -lift));') && src.includes('m.actualBoundingBoxAscent') && src.includes('scale = own.height / (v.offsetHeight || 1) || 1'));
+  ok('only a value centred from top to bottom moves', src.includes("cs.alignItems !== 'center'"));
+}
+
 if (fails) { console.log('\n' + fails + ' FAILED'); process.exit(1); }
 console.log('ALL FRAME TESTS PASSED');

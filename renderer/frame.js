@@ -650,6 +650,56 @@
       delete value.dataset.underTitle;
     }
   }
+  // (2.5.4) a value under a title sits on the middle line of the widget, not in the middle of the room under the title (it sat lower by half the
+  // title's height): once its size is fitted, the room at the bottom grows to match the title's, as far as the text still clears the title.
+  // A value that needs the room stays where it was. Only a value centred from top to bottom (the standard) moves.
+  function centreUnderTitle(el, v) {
+    if (!v.dataset.underTitle || !root.getComputedStyle || !v.firstChild) return;
+    const cs = root.getComputedStyle(v);
+    if (cs.display === 'flex' ? cs.alignItems !== 'center' : cs.alignContent !== 'center') return;
+    const range = v.ownerDocument.createRange();
+    range.selectNodeContents(v);
+    // measured against the value's own box (it has no border; the widget's border would put the numbers out), in the widget's own pixels when the
+    // editor or the live view is zoomed
+    const box = range.getBoundingClientRect(),
+      own = v.getBoundingClientRect(),
+      scale = own.height / (v.offsetHeight || 1) || 1,
+      top = parseFloat(v.style.top) || 0,
+      bottom = parseFloat(v.style.bottom) || 0;
+    // one line of plain text: the letters themselves (not the line, which has room above and below them) go on the middle line, clear of the title
+    const ink = !v.children.length && range.getClientRects().length === 1 ? inkOf(v, cs) : null;
+    if (ink) {
+      const lineTop = top + (box.top - own.top) / scale,
+        lineH = box.height / scale,
+        baseline = lineTop + (lineH - (ink.fontAscent + ink.fontDescent)) / 2 + ink.fontAscent,
+        inkTop = baseline - ink.ascent,
+        inkBottom = baseline + ink.descent,
+        mid = el.clientHeight / 2,
+        lift = (inkTop + inkBottom) / 2 - mid, // (down is positive: how far the letters sit below the middle line)
+        clear = inkTop - top; // (the room between the title's row and the letters)
+      const move = Math.max(-clear, Math.min(0, -lift));
+      if (move < -0.5) v.style.transform = `translateY(${Math.ceil(move)}px)`; // (rounded towards no move: never onto the title)
+      return;
+    }
+    const h = box.height / scale,
+      room = el.clientHeight - top - h;
+    const want = Math.max(bottom, Math.min(top, room));
+    if (want > bottom + 0.5) v.style.bottom = Math.floor(want) + 'px';
+  }
+  // how far the letters of a value reach above and below their baseline, and the font's own ascent and descent (for where the baseline sits in the line)
+  let inkCanvas = null;
+  function inkOf(v, cs) {
+    try {
+      inkCanvas = inkCanvas || v.ownerDocument.createElement('canvas');
+      const c = inkCanvas.getContext('2d');
+      c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const m = c.measureText(v.textContent);
+      if (![m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent].every(Number.isFinite)) return null;
+      return { ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent, fontAscent: m.fontBoundingBoxAscent, fontDescent: m.fontBoundingBoxDescent };
+    } catch {
+      return null;
+    }
+  }
   const fitCache = new WeakMap();
   let fontEpoch = 0;
   root.document?.fonts?.addEventListener('loadingdone', () => {
@@ -862,6 +912,7 @@
         } else ok = fitText(v, { min, max: initial, shrink: t.mode === 'auto' || t.shrink });
         fitCache.set(v, { key, size: v.style.fontSize, ok });
       }
+      if (simple || richText) centreUnderTitle(el, v);
     } else {
       if (gauge && t.mode === 'auto') {
         const hasPicture = !!v.querySelector('.twbox2,.psbox-gauge');
