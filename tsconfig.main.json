@@ -4,6 +4,7 @@
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "moduleDetection": "legacy",
     "lib": ["ES2023"],
     "types": ["node"]
   },

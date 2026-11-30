@@ -15,7 +15,7 @@ function rendererGlobals() {
   const files = fs
     .readdirSync(R, { recursive: true })
     .map(String)
-    .filter(f => f.endsWith('.js') && !/^(fonts|assets|avatars)[\\/]/.test(f));
+    .filter(f => /\.(js|ts)$/.test(f) && !/\.d\.ts$/.test(f) && !/^(fonts|assets|avatars)[\\/]/.test(f)); // (a file that became TypeScript still declares its names)
   const espree = require('espree'); // (ESLint's own parser)
   const bindings = pattern => {
     // every name a declaration binds, also in destructuring
@@ -27,7 +27,8 @@ function rendererGlobals() {
     return [];
   };
   for (const f of files) {
-    const src = fs.readFileSync(path.join(R, f), 'utf8');
+    let src = fs.readFileSync(path.join(R, f), 'utf8');
+    if (f.endsWith('.ts')) src = require('./tools/quiet-strip.cjs')(src, { mode: 'strip' }); // (the types blanked out: JavaScript to the parser)
     let ast;
     try {
       ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script' });
@@ -97,6 +98,22 @@ module.exports = [
       'renderer/fonts/**',
       'renderer/assets/**'
     ]
+  },
+  {
+    // (docs/typescript-plan.md) a .ts file is linted as the JavaScript it becomes: its types blanked out, so every line and column stays and a message
+    // points at the right place. The block of renderer/**/*.js then applies to it (the code is checked as renderer/speed.ts/speed.js).
+    files: ['**/*.ts', '**/*.cts'],
+    ignores: ['**/*.d.ts', '**/*.d.cts', 'types/**'],
+    processor: {
+      preprocess: (text, filename) => [
+        {
+          text: require('./tools/quiet-strip.cjs')(text, { mode: 'strip' }),
+          filename: path.basename(filename).replace(/\.(c?)ts$/, '.$1js')
+        }
+      ],
+      postprocess: messages => messages.flat(),
+      supportsAutofix: false
+    }
   },
   {
     // the app's pages: classic scripts in the browser, sharing their top-level names; most also export themselves for node tests

@@ -36,7 +36,7 @@ const stripped = new Map();
 const textOf = ts => {
   const st = fs.statSync(ts),
     key = ts + ':' + st.mtimeMs + ':' + st.size;
-  if (!stripped.has(key)) stripped.set(key, Module.stripTypeScriptTypes(realRead(ts, 'utf8'), { mode: 'strip' }));
+  if (!stripped.has(key)) stripped.set(key, require('./quiet-strip.cjs')(realRead(ts, 'utf8'), { mode: 'strip' }));
   return stripped.get(key);
 };
 
@@ -55,11 +55,43 @@ Module._resolveFilename = function (request, parent, ...rest) {
   try {
     return resolve.call(this, request, parent, ...rest);
   } catch (e) {
-    if (e.code !== 'MODULE_NOT_FOUND' || !/^\.\.?[\\/]/.test(request) || !/\.(c|m)?js$/.test(request)) throw e;
+    if (e.code !== 'MODULE_NOT_FOUND' || !/^\.\.?[\\/]/.test(request)) throw e;
     const base = parent && parent.filename ? path.dirname(parent.filename) : process.cwd(),
-      ts = twinOf(path.resolve(base, request));
+      abs = path.resolve(base, request),
+      // ./x.js is x.ts; ./x (no extension, as require('./renderer/carstats') has it) is x.ts when there is no x.js
+      ts = /\.(c|m)?js$/.test(request) ? twinOf(abs) : !path.extname(request) ? twinOf(abs + '.js') : null;
     if (!ts) throw e;
     return ts;
   }
 };
+// In Electron's main process (the QA scripts run the app on its sources, tools/node-ts.cjs --electron): the page loads <script src="speed.js">, which
+// became speed.ts. Every file: request of the default session goes through here; a missing x.js of the project that has an x.ts gets the .ts with its
+// types blanked out, anything else is loaded as Electron would.
+// (Electron's own module is there only once the main script runs: the handler is set up the first time the script requires 'electron', before
+// its own app.whenReady(), so it is in place before a window loads its page)
+if (process.versions.electron && process.type === 'browser') {
+  const load = Module._load;
+  let done = false;
+  Module._load = function (request, ...rest) {
+    const value = load.call(this, request, ...rest);
+    if (!done && request === 'electron' && value && value.app && value.protocol) {
+      done = true;
+      const { app, protocol, net } = value;
+      app.whenReady().then(() =>
+        protocol.handle('file', request => {
+          let file = null;
+          try {
+            file = url.fileURLToPath(request.url.split(/[?#]/)[0]);
+          } catch {
+            file = null;
+          }
+          const ts = file && twinOf(file);
+          if (ts) return new Response(textOf(ts), { headers: { 'content-type': 'text/javascript; charset=utf-8' } });
+          return net.fetch(request, { bypassCustomProtocolHandlers: true });
+        })
+      );
+    }
+    return value;
+  };
+}
 module.exports = { twinOf };

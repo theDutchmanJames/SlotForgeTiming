@@ -159,7 +159,7 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
   fs.mkdirSync(path.join(tmp, 'renderer'), { recursive: true });
   fs.mkdirSync(outside, { recursive: true });
   try {
-    fs.copyFileSync(path.join(root, 'tools', 'build.cjs'), path.join(tmp, 'tools', 'build.cjs'));
+    for (const t of ['build.cjs', 'quiet-strip.cjs']) fs.copyFileSync(path.join(root, 'tools', t), path.join(tmp, 'tools', t));
     fs.writeFileSync(
       path.join(tmp, 'package.json'),
       JSON.stringify({ name: 'x', version: '1.0.0', main: 'main.js', build: { files: [] } })
@@ -306,4 +306,73 @@ test('(phase 1) the car library types sit beside index.cjs (index.d.cts), match 
   const manifest = json('vendor/slotforge-library/MANIFEST.json');
   assert.ok(!manifest.files.some(f => f.path.endsWith('.d.cts')), 'not in the MANIFEST: Paddock adds it when it adopts the file');
   assert.ok(!B.plan().has('vendor/slotforge-library/index.d.cts'), 'types only: not in the app');
+});
+
+// ---- phase 2: the race and results maths become TypeScript ----
+test('(phase 2) a converted file is still found by the main process and the tests: ./x.js, ./x (no extension, as require(./renderer/carstats) has it)', () => {
+  const dir = path.join(root, '.tmp-test', 'ts-ext-' + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(dir, 'carstats.ts'), "'use strict';\nmodule.exports = { n: (x: number): number => x + 1 };\n");
+    fs.writeFileSync(path.join(dir, 'use.js'), "console.log(require('./carstats').n(1), require('./carstats.js').n(2));\n");
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+      cwd: root,
+      encoding: 'utf8'
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '2 3');
+    assert.ok(!/experimental/i.test(r.stderr), 'no warning about the stripper on stderr: ' + r.stderr);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('(phase 2) a converted renderer file: its object has a type for the others (declare var X: typeof XLib), and ESLint still knows its names', () => {
+  const speed = read('renderer/speed.ts');
+  assert.ok(!fs.readdirSync(path.join(root, 'renderer')).includes('speed.js'), 'speed.js became speed.ts');
+  assert.match(speed, /^const SpeedLib = \(function \(root: any\) \{$/m);
+  assert.match(
+    speed,
+    /^ {2}return api;\n\}\)\(typeof window !== 'undefined' \? window : globalThis\);\ndeclare var Speed: typeof SpeedLib;$/m
+  );
+  assert.ok(B.plan().has('renderer/speed.js') && B.plan().get('renderer/speed.js').strip, 'app/ has it as speed.js, its types stripped');
+  assert.ok(
+    read('eslint.config.cjs').includes("require('./tools/quiet-strip.cjs')(src, { mode: 'strip' })"),
+    'the renderer names of a .ts file are collected too'
+  );
+  assert.match(
+    read('types/main/env.d.ts'),
+    /declare var window: undefined;/,
+    'shared renderer files that the main process requires check typeof window'
+  );
+  const scripts = json('package.json').scripts;
+  for (const [k, v] of Object.entries(scripts))
+    if (k.startsWith('test:') && /(^|&& )(electron |node (?!tools\/node-ts\.cjs )(--test |--require |tests\/|tools\/qa\/))/.test(v))
+      assert.fail(k + ' runs without tools/node-ts.cjs (the hook through NODE_OPTIONS, for the processes it starts too): ' + v);
+});
+
+test('(phase 2, review) tools/node-ts.cjs: a process a test starts (plain node, no --require of its own) still finds the converted files', () => {
+  const dir = path.join(root, '.tmp-test', 'node-ts-' + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(dir, 'lib.ts'), 'module.exports = (x: number): number => x * 2;\n');
+    fs.writeFileSync(path.join(dir, 'child.js'), "console.log(require('./lib.js')(21));\n");
+    fs.writeFileSync(
+      path.join(dir, 'parent.js'),
+      "const r = require('child_process').spawnSync(process.execPath, [__dirname + '/child.js'], { encoding: 'utf8' }); process.stdout.write(r.stdout + r.stderr); process.exit(r.status);\n"
+    );
+    const env = { ...process.env };
+    delete env.NODE_OPTIONS; // (as npm runs a script: no hook of its own)
+    const r = spawnSync(process.execPath, [path.join(root, 'tools', 'node-ts.cjs'), path.join(dir, 'parent.js')], {
+      cwd: root,
+      encoding: 'utf8',
+      env
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout.trim(), '42');
+    assert.match(read('tools/ts-sources.cjs'), /protocol\.handle\('file'/, 'in Electron the page gets a converted file too');
+    assert.ok(read('eslint.config.cjs').includes("files: ['**/*.ts', '**/*.cts']"), 'ESLint lints a .ts file as the JavaScript it becomes');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

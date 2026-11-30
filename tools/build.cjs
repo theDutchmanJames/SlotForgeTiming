@@ -6,7 +6,7 @@
 // node tools/build.cjs [--check]   (--check: only say whether app/ is up to date)
 const fs = require('node:fs'),
   path = require('node:path'),
-  { stripTypeScriptTypes } = require('node:module');
+  stripTypeScriptTypes = require('./quiet-strip.cjs'); // (Node's own stripper, without its 'experimental' warning)
 
 const root = path.join(__dirname, '..'),
   out = path.join(root, 'app');

@@ -1,10 +1,11 @@
 // The order of a leaderboard (1.19.0). A board follows the race order (the place in the race) unless it is told to order its rows by a value: the best lap, the laps,
 // the championship points, the penalty or damage points, the fuel left... "Order by" says which value, "Best first" or "Worst first" says which end is on top. Pure: it knows the
 // list of values and how to put rows in order, but not where a value comes from (timing.js gives it, orderValue), so it can be tested without a race.
-(function (root) {
+const BoardOrderLib = (function (root: any) {
   // best: which end of the numbers is the best one ('low' = the smallest, a fast lap; 'high' = the biggest, many laps). text: the values are words (A to Z).
   // top: what stands on top with "Best first" (for the hint in the settings). note: one more sentence for the hint.
-  const KEYS = [
+  type BoardKey = { key: string; label: string; best?: 'low' | 'high'; text?: boolean; top: string; note?: string };
+  const KEYS: BoardKey[] = [
     { key: 'position', label: 'Race position (as the race runs)', top: 'the leader of the race' },
     { key: 'best', label: 'Best lap', best: 'low', top: 'the fastest lap' },
     { key: 'last', label: 'Last lap', best: 'low', top: 'the fastest last lap' },
@@ -42,27 +43,31 @@
     ['worst', 'Worst first']
   ];
 
-  const info = key => KEYS.find(k => k.key === key) || KEYS[0];
+  const info = (key: string): BoardKey => KEYS.find(k => k.key === key) || KEYS[0];
   // the value a setting asks for; anything that is not one of the values (a damaged or imported file) is the race position
-  const keyOf = opt => {
+  const keyOf = (opt: { orderBy?: unknown } | null | undefined): string => {
     const k = opt && opt.orderBy;
     return typeof k === 'string' && KEYS.some(x => x.key === k) ? k : 'position';
   };
-  const dirOf = opt => (opt && opt.orderDir === 'worst' ? 'worst' : 'best');
-  const isOrdered = opt => keyOf(opt) !== 'position';
+  const dirOf = (opt: { orderDir?: unknown } | null | undefined): 'best' | 'worst' => (opt && opt.orderDir === 'worst' ? 'worst' : 'best');
+  const isOrdered = (opt: { orderBy?: unknown } | null | undefined): boolean => keyOf(opt) !== 'position';
   // the words for the settings: what stands on top for the value that is chosen
-  const hintOf = key => {
+  const hintOf = (key: string): string => {
     const k = info(key);
     return k.key === 'position'
       ? 'The rows follow the race: the leader on top.'
       : `Best first puts ${k.top} on top, Worst first turns it round. A car without a value yet (no lap, or the race has no such rule) stays at the bottom, and cars with the same value keep their race order. The Position column then counts the rows of this board (1, 2, 3...) and the first row gets the leader look.${k.note ? ' ' + k.note : ''}`;
   };
 
-  const missing = v => v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v)) || v === '';
+  const missing = (v: unknown): boolean => v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v)) || v === '';
   // list: the standings, [{ pos, car, gap }] in race order. valueOf(x) gives the number (or the text) of a row, or null when there is none.
   // Without an order the list itself comes back (so a board that is not ordered is drawn exactly as before). With one: a new list in that order, every row a copy
   // with pos = its place in this board and byOrder: true, racePos = its place in the race.
-  function order(list, opt, valueOf) {
+  function order<T extends { pos?: unknown }>(
+    list: T[],
+    opt: { orderBy?: unknown; orderDir?: unknown } | null | undefined,
+    valueOf?: (x: T) => unknown
+  ): T[] | (T & { pos: number; racePos: unknown; byOrder: true })[] {
     const key = keyOf(opt);
     if (key === 'position' || !Array.isArray(list)) return list;
     const k = info(key),
@@ -91,4 +96,6 @@
   const api = { KEYS, CHOICES, DIRECTIONS, info, keyOf, dirOf, isOrdered, hintOf, order };
   root.BoardOrder = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var BoardOrder: typeof BoardOrderLib;
