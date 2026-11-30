@@ -4,6 +4,9 @@
 // remain explicit; writes still use the established JSON domain operations.
 // This is not a second database, transaction engine or network patch endpoint.
 class DataRepository {
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare db: any;
+  declare getResourceStore: any;
   constructor(db, { getResourceStore = () => null } = {}) {
     this.db = db;
     this.getResourceStore = getResourceStore;
@@ -52,7 +55,7 @@ class DataRepository {
   }
   // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
   historyKnown(ids) {
-    const held = new Set(this.db.data.sessions.map(s => s.id));
+    const held = new Set<any>(this.db.data.sessions.map(s => s.id));
     return require('./history-read')
       .knownRequest(ids)
       .filter(id => held.has(id));
@@ -180,3 +183,4 @@ class DataRepository {
 }
 
 module.exports = DataRepository;
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

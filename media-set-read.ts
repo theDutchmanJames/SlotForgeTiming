@@ -18,14 +18,16 @@ function summary(entity, row) {
     id: row.id,
     name: row.name,
     voice: row.voice,
-    calls: Object.fromEntries(Object.entries(row.calls || {}).map(([key, value]) => [key, value ? { on: value.on !== false } : null]))
+    calls: Object.fromEntries(
+      Object.entries(row.calls || {}).map(([key, value]: [string, any]) => [key, value ? { on: value.on !== false } : null])
+    )
   };
 }
 function sqliteSummary(store, entity, id) {
   check(entity);
   const C = require('./sqlite-catalogue'),
     read = parts => C.read(store, entity, id, parts);
-  const row = { id, name: read(['name']) };
+  const row: any = { id, name: read(['name']) };
   // Shape includes keys and structure, never media bytes or sentence values.
   const shape = JSON.parse(store.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id).shape);
   const branch = key => shape[1].find(([name]) => name === key)?.[1];
@@ -55,7 +57,7 @@ function sqliteSummary(store, entity, id) {
             return flag?.[0] === 'field' ? [flag[1]] : [];
           })
         : [];
-    const switches = new Map(
+    const switches = new Map<any, any>(
       store
         .statement('SELECT path,json FROM fields WHERE entity=? AND id=? AND path IN (SELECT value FROM json_each(?))')
         .all(entity, id, JSON.stringify(switchPaths))
@@ -69,3 +71,4 @@ function sqliteSummary(store, entity, id) {
   return summary(entity, row);
 }
 module.exports = { check, summary, sqliteSummary };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

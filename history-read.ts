@@ -34,7 +34,7 @@ function summary(s) {
     historySummary: true
   };
 }
-function options(pool, value = {}) {
+function options(pool, value: any = {}) {
   if (!['racing', 'tokens'].includes(pool) || !value || typeof value !== 'object') throw Error('Invalid history query.');
   const result = {};
   for (const section of ['sessions', 'tracks', 'personal']) {
@@ -61,7 +61,7 @@ function page(rows, offset, limit, pool, section, revision) {
   return { items, next: rows.length > offset + limit ? { pool, section, revision, offset: offset + limit } : null };
 }
 function refs(get, laps, sessions = []) {
-  const ids = { tracks: new Set(), slotcars: new Set(), drivers: new Set(), sessions: new Set() };
+  const ids = { tracks: new Set<any>(), slotcars: new Set<any>(), drivers: new Set<any>(), sessions: new Set<any>() };
   for (const l of laps) {
     ids.tracks.add(l.trackId);
     ids.slotcars.add(l.carId);
@@ -102,8 +102,8 @@ function jsonReferences(db, rows) {
   return noMedia(referenceRequest(rows).map(r => jsonGet(db, r.entity, r.id, r.entity === 'tracks' ? TRACK : CAR)));
 }
 function carDetails(car, laps, trackOf, dateOf, wins) {
-  const tracks = new Map(),
-    sessions = new Set(),
+  const tracks = new Map<any, any>(),
+    sessions = new Set<any>(),
     mileage = { laps: 0, distance: null },
     since = { laps: 0, distance: null };
   let last = NaN,
@@ -170,17 +170,17 @@ function jsonGet(db, entity, id, keys) {
   return out;
 }
 function jsonPage(db, pool, value) {
-  const opts = options(pool, value),
+  const opts: any = options(pool, value),
     revision = C.jsonRevision(db),
     token = pool === 'tokens';
-  for (const c of Object.values(opts)) if (c) checkRevision(c.revision, revision);
+  for (const c of Object.values(opts) as any[]) if (c) checkRevision(c.revision, revision);
   // (audit 2026-11) by the date of the race, newest first (an imported old race is not the newest); added later first within the same moment
   const sessions = db.data.sessions
     .filter(s => (s.sessionType === 'tokens') === token)
     .map((s, i) => [summary(s), i, String(s.date || '')])
     .sort((a, b) => (a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : b[1] - a[1]))
     .map(x => x[0]);
-  const maps = { tracks: new Map(), personal: new Map() };
+  const maps = { tracks: new Map<any, any>(), personal: new Map<any, any>() };
   for (const l of db.data.laps) {
     if (!!l.token !== token || !Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
     for (const kind of ['tracks', 'personal']) {
@@ -190,17 +190,17 @@ function jsonPage(db, pool, value) {
       if (!old || Number(l.time) < Number(old.time)) maps[kind].set(key, l);
     }
   }
-  const trackNames = new Map(db.data.tracks.map(t => [t.id, C.key(t.name)]));
+  const trackNames = new Map<any, any>(db.data.tracks.map(t => [t.id, C.key(t.name)]));
   const sort = (a, b) =>
     C.compare(trackNames.get(a.trackId) || C.key('(deleted)'), trackNames.get(b.trackId) || C.key('(deleted)')) ||
     Number(a.time) - Number(b.time);
-  const sections = { sessions: page(sessions, opts.sessions?.offset || 0, 12, pool, 'sessions', revision) };
+  const sections: any = { sessions: page(sessions, opts.sessions?.offset || 0, 12, pool, 'sessions', revision) };
   for (const kind of ['tracks', 'personal'])
     sections[kind] = page([...maps[kind].values()].sort(sort), opts[kind]?.offset || 0, 40, pool, kind, revision);
   const records = [...sections.tracks.items, ...sections.personal.items];
-  return noMedia({ revision, ...sections, refs: refs((...args) => jsonGet(db, ...args), records) });
+  return noMedia({ revision, ...sections, refs: refs((...args) => (jsonGet as any)(db, ...args), records) });
 }
-function detailOptions(value = {}) {
+function detailOptions(value: any = {}) {
   const { offset = 0, revision, exportAll = false, summaryOnly = false } = value;
   if (
     !Number.isSafeInteger(offset) ||
@@ -231,7 +231,7 @@ function jsonSession(db, pool, id, value) {
   if (o.summaryOnly) return { revision, session: summary(found), deliveryStatus: found.paddockDelivery?.status || null };
   const session = sessionValue(found),
     laps = db.data.laps.filter(l => l.sessionId === id && !!l.token === (pool === 'tokens')).sort(lapOrder);
-  const related = refs((...args) => jsonGet(db, ...args), laps, [session]);
+  const related = refs((...args) => (jsonGet as any)(db, ...args), laps, [session]);
   return {
     revision,
     session,
@@ -245,8 +245,8 @@ function jsonSession(db, pool, id, value) {
 function jsonCar(db, id) {
   const car = db.data.slotcars.find(c => c.id === id);
   if (!car) return null;
-  const dates = new Map(db.data.sessions.map(s => [s.id, s.date])),
-    tracks = new Map(db.data.tracks.map(t => [t.id, t]));
+  const dates = new Map<any, any>(db.data.sessions.map(s => [s.id, s.date])),
+    tracks = new Map<any, any>(db.data.tracks.map(t => [t.id, t]));
   const wins = db.data.sessions.filter(s => (s.standings || []).some(r => r.carId === id && Stats.isWinner(s, r))).length;
   return carDetails(
     car,
@@ -276,3 +276,4 @@ module.exports = {
   jsonSession,
   jsonCar
 };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

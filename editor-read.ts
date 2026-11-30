@@ -5,7 +5,7 @@ const C = require('./catalogue-read');
 const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH'], tracks: ['name'], teams: ['name'], imagesets: ['name', 'kind'] };
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
 const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap', 'trackDesign'];
-function read(source, kind, entity, value = {}) {
+function read(source, kind, entity, value: any = {}) {
   if (kind === 'media') {
     require('./media-set-read').check(entity);
     const { cursor = null } = value || {},
@@ -43,7 +43,7 @@ function read(source, kind, entity, value = {}) {
     if (cursor && cursor.revision !== revision) throw C.stale();
     const rows = source.rows(entity, cursor?.ordinal ?? -1, 101),
       items = rows.slice(0, 100).map(({ id }) => {
-        const item = { id };
+        const item: any = { id };
         for (const key of KEYS[entity]) {
           const v = source.field(entity, id, key);
           if (v !== undefined) item[key] = v;
@@ -90,3 +90,4 @@ function jsonSource(db) {
   };
 }
 module.exports = { read, jsonSource };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

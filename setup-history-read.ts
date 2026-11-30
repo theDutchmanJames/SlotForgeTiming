@@ -27,21 +27,21 @@ const sourceIds = new WeakMap();
 function jsonSources(db, revision) {
   let cached = sourceIds.get(db);
   if (!cached || cached.revision !== revision || cached.laps !== db.data.laps) {
-    const ids = new Set();
+    const ids = new Set<any>();
     for (const l of db.data.laps) if (!l.virtualRival && !l.token) ids.add(l.sessionId);
     cached = { revision, laps: db.data.laps, ids };
     sourceIds.set(db, cached);
   }
   return cached.ids;
 }
-function options(kind, entity, value = {}) {
+function options(kind, entity, value: any = {}) {
   if (!KINDS.includes(kind) || entity !== (kind === 'rival-laps' ? 'laps' : 'sessions') || !value || typeof value !== 'object')
     throw Error('Invalid setup history request.');
   const ids = key => {
     const rows = value[key] ?? [];
     if (!Array.isArray(rows) || rows.length > 4096 || rows.some(id => typeof id !== 'string' || !id || id.length > 500))
       throw Error('Invalid setup history selection.');
-    return [...new Set(rows)].sort();
+    return [...new Set<any>(rows)].sort();
   };
   const champIds = ids('champIds'),
     sessionIds = ids('sessionIds'),
@@ -62,7 +62,7 @@ function rivalSession(s) {
     heatResults: (s.heatResults || []).map(h => ({ heat: h.heat, rows: (h.rows || []).map(who) }))
   };
 }
-function result(o, revision, rows, extra = {}) {
+function result(o, revision, rows, extra: any = {}) {
   if (o.cursor && o.cursor.revision !== revision) throw C.stale();
   return {
     items: rows.slice(0, o.limit).map(r => r.value),
@@ -100,7 +100,7 @@ function json(db, kind, entity, value) {
           }
     );
   }
-  const ids = new Set(o.champIds);
+  const ids = new Set<any>(o.champIds);
   for (const s of data.sessions) if (o.sessionIds.includes(s.id) && typeof s.champ?.id === 'string') ids.add(s.champ.id);
   const sources = kind === 'rival-sources' ? jsonSources(db, revision) : null;
   for (let i = after + 1; i < data.sessions.length && rows.length <= o.limit; i++) {
@@ -138,7 +138,7 @@ function sqlite(store, kind, entity, value) {
         : [];
       if (!o.cursor) extra = { session: rivalSession(s), track: S.selected(store, 'tracks', s?.trackId, H.TRACK) || {} };
     } else {
-      const ids = new Set(o.champIds);
+      const ids = new Set<any>(o.champIds);
       for (const id of o.sessionIds) {
         const champ = R.read(store, 'sessions', id, ['champ', 'id']);
         if (typeof champ === 'string') ids.add(champ);
@@ -169,3 +169,4 @@ function sqlite(store, kind, entity, value) {
   });
 }
 module.exports = { KINDS, LAP, RIVAL, options, rivalSession, json, sqlite };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

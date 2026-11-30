@@ -22,12 +22,12 @@ function read(source, value) {
   if (o.revision !== undefined && o.revision !== source.revision()) throw require('./catalogue-read').stale();
   const setup = E.effective(o.setup),
     one = (entity, id) => (typeof id === 'string' && id ? source.get(entity, id) : null),
-    selected = (entity, ids) => [...new Set(ids)].map(id => one(entity, id)).filter(Boolean);
+    selected = (entity, ids) => [...new Set<any>(ids)].map(id => one(entity, id)).filter(Boolean);
   const teams = source.meta('teams'),
-    rosters = new Set(o.rows.flatMap(r => teams.find(t => t.id === r.teamId)?.drivers || [])),
-    drivers = new Set([...rosters, ...o.rows.map(r => r.driverId)]);
+    rosters = new Set<any>(o.rows.flatMap(r => teams.find(t => t.id === r.teamId)?.drivers || [])),
+    drivers = new Set<any>([...rosters, ...o.rows.map(r => r.driverId)]);
   const allDrivers = source.meta('drivers').map(d => (setup.sessionType === 'tokens' || drivers.has(d.id) ? one('drivers', d.id) : d));
-  const collections = {
+  const collections: any = {
     drivers: allDrivers,
     slotcars: selected(
       'slotcars',
@@ -50,7 +50,7 @@ function read(source, value) {
   }))
     collections[entity] = selected(entity, [setup[key]]);
   const display = require('./display-read').read(source, collections.layouts);
-  const teamIds = new Set([...o.rows.map(r => r.teamId), ...display.teamIds]);
+  const teamIds = new Set<any>([...o.rows.map(r => r.teamId), ...display.teamIds]);
   collections.teams = teams.map(t => (teamIds.has(t.id) ? one('teams', t.id) : t));
   for (const entity of ['rowdesigns', 'chartdesigns', 'imagesets']) collections[entity] = display[entity];
   collections.laps = []; // Championship history has its own aggregate reader.
@@ -65,3 +65,4 @@ function jsonSource(db) {
   };
 }
 module.exports = { options, read, jsonSource };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

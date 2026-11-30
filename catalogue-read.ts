@@ -17,7 +17,7 @@ const key = text =>
     return '\u0001' + String(value.length).padStart(8, '0') + value + '\u0002';
   });
 const compare = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
-function options(entity, value = {}) {
+function options(entity, value: any = {}) {
   check(entity);
   const { search = '', limit = 48, cursor = null } = value;
   if (typeof search !== 'string' || search.length > 200 || !Number.isInteger(limit) || limit < 1 || limit > 100)
@@ -107,3 +107,4 @@ function jsonRevision(db) {
   return db.catalogueIdentity + ':' + String(db.catalogueEpoch || 0);
 }
 module.exports = { ENTITIES, check, fold, key, compare, options, stale, label, summary, jsonPage, jsonPicture, jsonRevision };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

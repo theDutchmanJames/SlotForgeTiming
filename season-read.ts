@@ -24,7 +24,7 @@ function read(source, value) {
     own = Season.of(source.championship(o.tag.id), o.tag);
   if (!own) return null;
   const sessions = [...source.sessions(o.tag.id)],
-    tracks = new Map();
+    tracks = new Map<any, any>();
   source.prepare?.(Season.counted(own.c, sessions, own.tag), o.people);
   const track = id => {
     if (!tracks.has(id)) tracks.set(id, source.track(id));
@@ -33,12 +33,12 @@ function read(source, value) {
   return { ...own, sessions, past: Season.pastFrom(own.c, sessions, own.tag, o.people, source.laps, track) };
 }
 function jsonSource(db) {
-  const buckets = new Map();
+  const buckets = new Map<any, any>();
   return {
     prepare(sessions, people) {
-      const ids = new Set(sessions.map(s => s.id)),
-        drivers = new Set(people.filter(p => !p.asTeam && !p.virtualRival).map(p => p.driverId)),
-        teams = new Set(people.filter(p => p.asTeam && !p.virtualRival).map(p => p.teamId));
+      const ids = new Set<any>(sessions.map(s => s.id)),
+        drivers = new Set<any>(people.filter(p => !p.asTeam && !p.virtualRival).map(p => p.driverId)),
+        teams = new Set<any>(people.filter(p => p.asTeam && !p.virtualRival).map(p => p.teamId));
       for (const l of db.data.laps)
         if (l && ids.has(l.sessionId) && (drivers.has(l.driverId) || teams.has(l.teamId))) {
           if (!buckets.has(l.sessionId)) buckets.set(l.sessionId, []);
@@ -60,3 +60,4 @@ function jsonSource(db) {
   };
 }
 module.exports = { options, read, jsonSource };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

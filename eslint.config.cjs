@@ -140,6 +140,8 @@ module.exports = [
     files: [
       '*.js',
       '*.cjs',
+      '*.ts/*.js', // (a main-process .ts file, linted as the JavaScript it becomes: see the .ts block above)
+      '*.cts/*.cjs',
       'tests/**/*.js',
       'tests/**/*.cjs',
       'tools/**/*.js',

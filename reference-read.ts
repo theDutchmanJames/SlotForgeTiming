@@ -5,7 +5,7 @@ const ENTITIES = ['tracks', 'drivers', 'slotcars', 'teams', 'layouts', 'audioset
 function check(entity) {
   if (!ENTITIES.includes(entity)) throw Error('Unsupported reference collection.');
 }
-function options(entity, value = {}) {
+function options(entity, value: any = {}) {
   check(entity);
   const { limit = 200, cursor = null } = value;
   if (
@@ -33,7 +33,7 @@ function project(entity, id, read) {
         : entity === 'imagesets'
           ? ['name', 'kind']
           : schema[entity].fields.filter(f => !['image', 'gallery', 'longtext'].includes(f.type)).map(f => f.key);
-  const result = { id };
+  const result: any = { id };
   for (const key of keys) {
     const value = read([key]);
     if (value !== undefined) Object.defineProperty(result, key, { value, enumerable: true });
@@ -67,7 +67,7 @@ function selection(entity, ids, revision) {
     !Array.isArray(ids) ||
     ids.length > 32 ||
     ids.some(id => typeof id !== 'string' || !id) ||
-    new Set(ids).size !== ids.length ||
+    new Set<any>(ids).size !== ids.length ||
     typeof revision !== 'string'
   )
     throw Error('Invalid reference selection.');
@@ -78,3 +78,4 @@ function jsonDetails(db, entity, ids, revision) {
   return ids.map(id => db.getRecord(entity, id));
 }
 module.exports = { ENTITIES, check, options, project, cursor, selection, jsonPage, jsonDetails };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

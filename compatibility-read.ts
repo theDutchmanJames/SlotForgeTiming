@@ -4,6 +4,8 @@
 const MAX_ROWS = 100000,
   MAX_BYTES = 256 * 1024 * 1024;
 class SqliteCompatibilityReads {
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare client: any;
   constructor(client) {
     this.client = client;
   }
@@ -51,3 +53,4 @@ class SqliteCompatibilityReads {
   }
 }
 module.exports = { SqliteCompatibilityReads, MAX_ROWS, MAX_BYTES };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -43,7 +43,7 @@ function session(row) {
     standings: (Array.isArray(row.standings) ? row.standings : []).map(x => pick(x, STANDING))
   };
 }
-function options(o = {}) {
+function options(o: any = {}) {
   if (
     !o ||
     typeof o !== 'object' ||
@@ -81,19 +81,19 @@ function home(source, value) {
     sessions = [...source.sessions()].map(session),
     now = new Date(o.now),
     last = Home.lastSession(sessions),
-    dates = new Map(sessions.map(s => [s.id, s.date]));
-  const drivers = new Map(
+    dates = new Map<any, any>(sessions.map(s => [s.id, s.date]));
+  const drivers = new Map<any, any>(
       source
         .meta('drivers')
         .filter(x => x.driverType !== 'virtual')
         .map(x => [x.id, x.name || '(unnamed)'])
     ),
-    cars = new Map(
+    cars = new Map<any, any>(
       source
         .meta('slotcars')
         .map(x => [x.id, x.paddock?.name || [x.brand, x.manufacturer, x.model].filter(Boolean).join(' ') || '(unnamed)'])
     ),
-    tracks = new Map(source.meta('tracks').map(x => [x.id, x]));
+    tracks = new Map<any, any>(source.meta('tracks').map(x => [x.id, x]));
   const ctx = {
     sessions,
     trackId: o.trackId,
@@ -109,7 +109,7 @@ function home(source, value) {
     : summarize(source, o, { last, dates, tracks, cars, now });
   const result = { last: Home.lastRace({ ...ctx, laps: lastLap ? [lastLap] : [] }), cards: {} };
   for (const b of o.boards) {
-    let data = {};
+    let data: any = {};
     const c = { ...ctx, count: b.count, scope: b.scope };
     if (b.key === 'record' || b.key === 'bests') data.rec = o.trackId ? Home.recordCard({ ...c, laps: compact }) : null; // (2.4.0: Personal Bests shows the track record too)
     if (b.key === 'recent') data.recent = Home.recent(c);
@@ -153,16 +153,16 @@ function home(source, value) {
   return result;
 }
 function summarize(source, o, { last, dates, tracks, cars, now }) {
-  const needed = new Set(o.boards.map(x => x.key)),
-    rec = new Map(),
-    personal = new Map(),
-    weekly = new Map(),
-    mile = { all: new Map(), year: new Map() },
-    distances = new Map(),
-    trackOrder = new Map();
+  const needed = new Set<any>(o.boards.map(x => x.key)),
+    rec = new Map<any, any>(),
+    personal = new Map<any, any>(),
+    weekly = new Map<any, any>(),
+    mile = { all: new Map<any, any>(), year: new Map<any, any>() },
+    distances = new Map<any, any>(),
+    trackOrder = new Map<any, any>();
   let lastLap = null,
     valid = 0;
-  const laneBest = new Map();
+  const laneBest = new Map<any, any>();
   const week = Home.weekStart(now).getTime(),
     year = Home.yearStart(now).getTime();
   const order = new WeakMap();
@@ -199,7 +199,7 @@ function summarize(source, o, { last, dates, tracks, cars, now }) {
           if (period === 'year' && !(Date.parse(l.date) >= year)) continue;
           let m = mile[period].get(l.carId);
           if (!m) {
-            m = { carId: l.carId, name: cars.get(l.carId), picture: '', laps: 0, dist: new Map() };
+            m = { carId: l.carId, name: cars.get(l.carId), picture: '', laps: 0, dist: new Map<any, any>() };
             mile[period].set(l.carId, m);
           }
           m.laps++;
@@ -207,7 +207,7 @@ function summarize(source, o, { last, dates, tracks, cars, now }) {
         }
     }
   }
-  const compact = [...new Set([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
+  const compact = [...new Set<any>([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
   return { rec, personal, weekly, mile, distances, trackOrder, lastLap, valid, compact, lanes: [...laneBest.values()] };
 }
 function navigation(source, o) {
@@ -229,8 +229,8 @@ function navigation(source, o) {
   return out;
 }
 function records(laps, trackId, token) {
-  const personal = new Map(),
-    pace = new Map();
+  const personal = new Map<any, any>(),
+    pace = new Map<any, any>();
   let track = Infinity,
     driverId = '';
   for (const l of laps) {
@@ -249,7 +249,7 @@ function records(laps, trackId, token) {
 // and the same track, cards, last race, week and year are asked for: 150-250 ms of the main process for a big database, on every visit to Home
 const summaryCache = new WeakMap();
 function jsonSource(db) {
-  const src = { meta: e => db.list(e), sessions: () => db.list('sessions'), laps: () => db.list('laps') };
+  const src: any = { meta: e => db.list(e), sessions: () => db.list('sessions'), laps: () => db.list('laps') };
   src.homeSummary = (o, ctx) => {
     let rev = null;
     try {
@@ -261,7 +261,7 @@ function jsonSource(db) {
     const key = JSON.stringify([
       rev,
       o.trackId,
-      [...new Set(o.boards.map(b => b.key))].sort(),
+      [...new Set<any>(o.boards.map(b => b.key))].sort(),
       ctx.last ? ctx.last.id : '',
       Home.weekStart(ctx.now).getTime(),
       Home.yearStart(ctx.now).getTime()
@@ -274,3 +274,4 @@ function jsonSource(db) {
   return src;
 }
 module.exports = { CARDS, SESSION, session, options, home, navigation, records, jsonSource };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

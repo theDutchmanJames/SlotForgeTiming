@@ -3,7 +3,7 @@ const Compose = require('./renderer/widgetcompose');
 // Follow the same explicit references consumed by Widgets.resolveOpt, Timing
 // and ChartWidgets. Inline pictures/compositions stay in their owning document.
 function read(source, layouts) {
-  const ids = { rowdesigns: new Set(), chartdesigns: new Set(), imagesets: new Set(), teams: new Set() },
+  const ids = { rowdesigns: new Set<any>(), chartdesigns: new Set<any>(), imagesets: new Set<any>(), teams: new Set<any>() },
     rows = [];
   const add = (entity, id) => {
     if (typeof id === 'string' && id) ids[entity].add(id);
@@ -46,6 +46,7 @@ function read(source, layouts) {
 }
 function charts(source, ids) {
   if (!Array.isArray(ids) || ids.length > 4096 || ids.some(id => typeof id !== 'string' || !id)) throw Error('Invalid chart selection.');
-  return [...new Set(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
+  return [...new Set<any>(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
 }
 module.exports = { read, charts };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
