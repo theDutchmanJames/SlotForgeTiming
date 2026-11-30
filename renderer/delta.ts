@@ -1,7 +1,8 @@
 // Delta Timers: a widget that shows a time (as the ordinary widget does) and, beside it (or, since 1.18.0 when you choose so, below it), how far a lane is from something to compare with:
 // a green badge (▼ −0.045) when it is faster, a red one (▲ +0.321) when it is slower. A negative difference is a faster one.
 // This file works the numbers out and makes the markup; it reads the shared race state (see liveshare.js) and draws nothing by itself.
-(function (root) {
+// (TypeScript, phase 2) the engine, the widget options and the measured page are typed when engine.js and timing.js are converted: until then these functions take them untyped
+const DeltaLib = (function (root: any) {
   const E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine;
   const MAX_LANES = 8;
   const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -374,7 +375,7 @@
   }
   // the widget: the ordinary widget's content on the left, the badge on the right (or the content on top and the badge below it)
   // from: whose value the left side shows when it is not the lane's own (a tooltip)
-  const wrap = (baseHtml, res, opt, from) =>
+  const wrap = (baseHtml, res, opt, from?) =>
     `<span class="dlt${layoutOf(opt) === 'column' ? ' dlt-col' : ''}"><span class="dlt-val"${from ? ` title="${esc('Shows ' + from)}"` : ''}>${baseHtml}</span>${badge(res, opt)}</span>`;
   // the palette and the editor: lane 1 is faster, lane 2 slower, and so on
   const SAMPLE_MS = [-45, 321, -12, 87, 0, -230, 1204, -8];
@@ -440,7 +441,7 @@
   // (nothing known about it yet), 'shape' (its text changed shape), 'recheck' (the regular check), 'again' (it did not fit with room to spare the last time); when it was measured, how: 'roomy',
   // 'shrunk' (made smaller, in steps steps), 'tight' (it fitted, without room to spare) or 'unknown' (not on the screen), m: the first measure. A badge that is left alone says how: 'kept' (1.60.7)
   // when it was given the smaller size that was found before.
-  function fitBadge(b, measure, memo, i, note) {
+  function fitBadge(b, measure, memo?, i?, note?) {
     if (!b || !b.style || !b.dataset) return;
     const key = memo ? shapeOf(b) : null,
       was = memo ? memo[i] : null;
@@ -698,4 +699,6 @@
   };
   root.Delta = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Delta: typeof DeltaLib;

@@ -4,7 +4,8 @@
 // Every time is the race clock in milliseconds (the paused time is not in it) and every lap count is the number of laps the car has driven.
 // A stint is the time one driver is at the wheel. "unit" is how the setup counts: in minutes, in laps or (1.35.1) in distance (metres: the laps of a car times the length of its lane; stints, swaps,
 // the shortest and longest stint, the totals of a driver). The functions that look at the stint take the distance the car has driven (m, metres) as their last argument; only a count in distance uses it.
-(function (root) {
+// (TypeScript, phase 2) the race engine, its state and the roster are typed when engine.js and race.js are converted: until then these functions take them untyped
+const EnduranceLib = (function (root: any) {
   const RaceLimit = typeof module !== 'undefined' ? require('./racelimit.js') : root.RaceLimit; // (what limits a race)
   const num = (v, d) => (v === '' || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v)));
   const MODES = ['every', 'moments', 'free'],
@@ -513,4 +514,6 @@
   };
   root.Endurance = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Endurance: typeof EnduranceLib;

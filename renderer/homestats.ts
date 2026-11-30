@@ -2,7 +2,8 @@
 // the status chips of the welcome band and the colour of a lane. Pure: it only works out numbers and text from the saved sessions and laps, so it can be
 // tested without a screen. It counts the same way as Results and Records (database.js): the Racing pool only (a Time Token Session never counts here),
 // and a lap that was taken out of the records (noTrackRecord) is not the record.
-(function (root) {
+// (TypeScript, phase 2) a card's ctx (what Home gives it: the sessions, laps, names, settings) is read by name: typed when landing.js is converted
+const HomeStatsLib = (function (root: any) {
   const S = typeof module !== 'undefined' ? require('./stats.js') : root.Stats;
   const E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine;
 
@@ -22,7 +23,7 @@
 
   // ---- the record to beat ----
   // the fastest lap on a track that counts for the track record (a lap that was removed from the records, an invalid or a too slow lap, does not)
-  function trackRecord(laps, trackId) {
+  function trackRecord(laps: SF.LapFields[] | null | undefined, trackId: string) {
     let best = null;
     if (!trackId) return null;
     for (const l of laps || []) {
@@ -32,7 +33,7 @@
     return best;
   }
   // the quickest personal best on this track among the drivers who are on the grid
-  function bestOnGrid(laps, trackId, driverIds) {
+  function bestOnGrid(laps: SF.LapFields[] | null | undefined, trackId: string, driverIds: string[]) {
     const ids = new Set((driverIds || []).filter(Boolean));
     let best = null;
     if (!trackId || !ids.size) return null;
@@ -84,7 +85,7 @@
     qualifying: 'Last qualifying',
     practice: 'Last free practice'
   };
-  function lastSession(sessions) {
+  function lastSession(sessions: SF.Session[] | null | undefined): SF.Session | null {
     let last = null;
     for (const s of sessions || []) {
       if (!s || s.sessionType === 'tokens') continue;
@@ -93,7 +94,7 @@
     return last;
   }
   // the first three of the standings: a race says how many laps (or points), qualifying and practice say the best lap
-  function podium(session) {
+  function podium(session: SF.Session | null | undefined) {
     const winner = S.WINNER_TYPES.includes(session.sessionType),
       byPts = session.resultBy === 'points';
     const rows = (session.standings || []).filter(
@@ -219,7 +220,7 @@
 
   // ---- the week and the year ----
   // Monday 00:00 of the week of `now` (local time): the week of the fastest laps starts there.
-  function weekStart(now) {
+  function weekStart(now: number | string | Date): Date {
     const d = new Date(now);
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -308,7 +309,7 @@
   // ---- the records of all tracks ----
   // ctx: { laps, sessions, trackName(id), driverName(id), carName(id) } -> [{ trackId, trackName, time, text, driver, car, date }] tracks A to Z; a track without a lap is not in it.
   function allRecords(ctx) {
-    const ids = [...new Set((ctx.laps || []).filter(l => racing(l) && l.trackId).map(l => l.trackId))],
+    const ids: string[] = [...new Set<string>((ctx.laps || []).filter(l => racing(l) && l.trackId).map(l => l.trackId))],
       out = [];
     ids.forEach(id => {
       const rec = trackRecord(ctx.laps, id);
@@ -329,7 +330,7 @@
 
   // ---- personal bests of the drivers on the grid ----
   // The best lap of a driver on a track that counts as a personal best (a lap taken out of the personal bests does not).
-  function personalBest(laps, trackId, driverId) {
+  function personalBest(laps: SF.LapFields[] | null | undefined, trackId: string, driverId: string) {
     let best = null;
     if (!trackId || !driverId) return null;
     for (const l of laps || []) {
@@ -363,7 +364,7 @@
   // ---- the rules of a race setup ----
   // names: { typeLabel, rotation, penalty, damage, fuel, weather, safetyCar, pushSave, tyreWear, tyreWearHere } the words for the session type and for the rule sets the setup points at ('' = it points at none, or at one that is gone)
   // -> [[label, text]]. Only what applies to the kind of session: a free practice has no weather, a Time Token Session no penalties.
-  function rules(setup, names) {
+  function rules(setup: Partial<SF.RaceSetup> | null | undefined, names?: Record<string, any>) {
     if (!setup) return [];
     const t = setup.sessionType,
       n = names || {},
@@ -483,7 +484,7 @@
     return { key: 'tm', text: name + (on ? ' connected' : ' not connected'), state: on ? 'on' : 'warn' };
   }
   function chips(ctx) {
-    const out = [timing(ctx)];
+    const out: { key: string; text: string; state: string; go?: string; title?: string }[] = [timing(ctx)];
     // what would otherwise go wrong without a word: timing hardware that is connected but does not count laps, and finished races that
     // could not reach the shared library (go: where a click on the chip takes you to put it right)
     if (ctx.unused && ctx.unused.length)
@@ -558,7 +559,11 @@
 
   // ---- 2.4.0: the figures of the new Home cards ----
   // races a week: the number of races (the types that have a winner) in each of the last `weeks` weeks, the oldest first; the last one is this week (from Monday)
-  function racesPerWeek(sessions, now, weeks) {
+  function racesPerWeek(
+    sessions: SF.Session[] | null | undefined,
+    now: number | string | Date | null | undefined,
+    weeks: number
+  ): number[] {
     const n = whole(weeks, 1, 52, 12),
       start = weekStart(now || new Date()).getTime(),
       WEEK = 7 * 864e5,
@@ -650,8 +655,8 @@
           if (a === b || place[b] === null) continue;
           met[a][b]++;
           if (!last[a][b]) last[a][b] = s.date || '';
-          const pa = place[a] === 'dq' ? Infinity : place[a],
-            pb = place[b] === 'dq' ? Infinity : place[b];
+          const pa = place[a] === 'dq' ? Infinity : (place[a] as number),
+            pb = place[b] === 'dq' ? Infinity : (place[b] as number);
           if (pa < pb) wins[a][b]++;
           if (pa <= 3) podiums[a][b]++;
           if (open[a][b]) {
@@ -765,4 +770,6 @@
   };
   root.HomeStats = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var HomeStats: typeof HomeStatsLib;

@@ -5,7 +5,8 @@
 // (1.28.0: mileage = [{ name, picture, laps, distance }] for Car Mileage; Notes needs nothing.)
 // (1.34.0: service = [{ carId, name, picture, interval, since, left, over, due }], serviceTotal and serviceSet for Service Due; it needs no races, only cars.)
 // (1.26.0: images = the pictures of the picture sets that the Weather and Tyres Available cards use: { weather, conditions, tyres }, each the images of a set or nothing.)
-(function (root) {
+// (TypeScript, phase 2) d (what Home gives a card) and the board are typed when landing.js is converted: until then the cards take them untyped
+const HomeCardsLib = (function (root: any) {
   const G = typeof module !== 'undefined' ? require('./homegrid.js') : root.HomeGrid;
   const esc = s =>
     String(s === null || s === undefined ? '' : s).replace(
@@ -559,7 +560,7 @@
       };
       const say = a === b ? 'All square' : `${esc(h.names[a > b ? 0 : 1])} leads`;
       // a row of the tape: the value of each, the bar of each as a share of the larger (a time: the faster is the whole bar)
-      const tape = (label, x, y, o = {}) => {
+      const tape = (label, x, y, o: { time?: boolean } = {}) => {
         const nx = Number(x) || 0,
           ny = Number(y) || 0,
           has = o.time ? nx > 0 && ny > 0 : nx + ny > 0,
@@ -792,4 +793,6 @@
   const api = { html, empty, NEEDS_RACES, esc };
   root.HomeCards = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var HomeCards: typeof HomeCardsLib;

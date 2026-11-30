@@ -1,6 +1,7 @@
 // Classification is a view of the physical field. It never changes sensor events,
 // lane indices, race clocks, pit work or the overall finish condition.
-(function (root) {
+// (TypeScript, phase 2) the race engine, the heats and the profiles are typed when engine.js and race.js are converted: until then these functions take them untyped
+const MultiClassLib = (function (root: any) {
   const clone = x => JSON.parse(JSON.stringify(x)),
     text = x =>
       String(x ?? '')
@@ -48,7 +49,7 @@
         : [];
     });
   }
-  function clean(raw = {}) {
+  function clean(raw: any = {}) {
     const seen = new Set();
     return {
       name: text(raw.name) || 'New Multi-Class System',
@@ -93,7 +94,7 @@
           : db.cars?.find(x => x.id === row.carId);
     return source?.raceClass || '';
   }
-  function validate(p, rows, setup = {}) {
+  function validate(p, rows, setup: Partial<SF.RaceSetup> = {}) {
     if (!p) return [];
     const errors = [];
     if (!p.classes.length) errors.push('Choose at least one class in the Multi-Class System.');
@@ -233,7 +234,7 @@
     };
     const display = R.displayStandings?.bind(R) || R.standings.bind(R);
     R.displayStandings = () => {
-      const cls = new Map(R.classStandings().map(x => [x.car, x]));
+      const cls = new Map<any, any>(R.classStandings().map(x => [x.car, x]));
       return display().map(x =>
         cls.has(x.car) ? { ...cls.get(x.car), ...x, classPos: cls.get(x.car).classPos, classGap: cls.get(x.car).classGap } : x
       );
@@ -425,4 +426,6 @@
   };
   root.MultiClass = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var MultiClass: typeof MultiClassLib;
