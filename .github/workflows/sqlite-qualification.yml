@@ -33,32 +33,32 @@ jobs:
           mkdir -p ../outputs/sqlite-conversion
           npm test 2>&1 | tee ../outputs/sqlite-conversion/regressions.log
       - name: Bounded synthetic volume and native backup checks
-        run: node tools/qa/sqlite-volume.cjs
+        run: node tools/node-ts.cjs tools/qa/sqlite-volume.cjs
       - name: Linux desktop dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 libgbm1
       - name: Actual application and ASAR worker (Linux)
         if: runner.os == 'Linux'
         run: |
-          xvfb-run -a node tools/qa/run-activation.cjs
-          xvfb-run -a node tools/qa/run-rollout.cjs
-          xvfb-run -a node tools/qa/run-sqlite-app.cjs
-          xvfb-run -a node tools/qa/sqlite-asar.cjs
-          xvfb-run -a node tools/qa/run-catalogue.cjs
-          xvfb-run -a node tools/qa/run-paddock-specs.cjs
-          xvfb-run -a node tools/qa/run-delivery-integration.cjs
-          xvfb-run -a node tools/qa/run-bulk-storage.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-activation.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-rollout.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-sqlite-app.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/sqlite-asar.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-catalogue.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-paddock-specs.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-delivery-integration.cjs
+          xvfb-run -a node tools/node-ts.cjs tools/qa/run-bulk-storage.cjs
       - name: Actual application and ASAR worker (Windows and macOS)
         if: runner.os != 'Linux'
         run: |
-          node tools/qa/run-activation.cjs
-          node tools/qa/run-rollout.cjs
-          node tools/qa/run-sqlite-app.cjs
-          node tools/qa/sqlite-asar.cjs
-          node tools/qa/run-catalogue.cjs
-          node tools/qa/run-paddock-specs.cjs
-          node tools/qa/run-delivery-integration.cjs
-          node tools/qa/run-bulk-storage.cjs
+          node tools/node-ts.cjs tools/qa/run-activation.cjs
+          node tools/node-ts.cjs tools/qa/run-rollout.cjs
+          node tools/node-ts.cjs tools/qa/run-sqlite-app.cjs
+          node tools/node-ts.cjs tools/qa/sqlite-asar.cjs
+          node tools/node-ts.cjs tools/qa/run-catalogue.cjs
+          node tools/node-ts.cjs tools/qa/run-paddock-specs.cjs
+          node tools/node-ts.cjs tools/qa/run-delivery-integration.cjs
+          node tools/node-ts.cjs tools/qa/run-bulk-storage.cjs
       - name: Collect small evidence files
         if: always()
         run: node tools/ci/sqlite-evidence.cjs

@@ -147,8 +147,8 @@ function handled() {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of src.matchAll(/\b(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)) handle.add(m[1]);
     for (const m of src.matchAll(/\bipcMain\.(?:on|once)\(\s*'([^']+)'/g)) on.add(m[1]);
-    // pluginipc.js and packipc.js name their channels with a prefix: handle('list', ...) is 'plugins:list' / 'packs:list' (an ipcMain.handle)
-    const prefix = { 'pluginipc.js': 'plugins:', 'packipc.js': 'packs:' }[f];
+    // pluginipc and packipc name their channels with a prefix: handle('list', ...) is 'plugins:list' / 'packs:list' (an ipcMain.handle)
+    const prefix = { pluginipc: 'plugins:', packipc: 'packs:' }[f.replace(/\.(c?js|c?ts)$/, '')];
     if (prefix) for (const m of src.matchAll(/(?<![.\w])handle\(\s*'([^']+)'/g)) handle.add(prefix + m[1]);
   }
   return { handle, on };

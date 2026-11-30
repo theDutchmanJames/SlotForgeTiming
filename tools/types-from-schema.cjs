@@ -3,6 +3,7 @@
 // from it. node tools/types-from-schema.cjs writes types/shared/records.d.ts; tests/typescript.test.js checks the file is what this makes.
 // The types say what can be stored: a field may be missing (old data), a number may be the text of one (a form keeps what was typed), and a record may
 // hold more than its fields (statistics, looks): those are `unknown` until a later phase names them.
+require('./ts-sources.cjs'); // (schema.js is schema.ts now: the hook finds it)
 const fs = require('node:fs'),
   path = require('node:path');
 const root = path.join(__dirname, '..'),

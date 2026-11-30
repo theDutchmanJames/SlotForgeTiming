@@ -49,7 +49,7 @@ jobs:
           fs.writeFileSync('.tmp-test/mac-intel.json',JSON.stringify({...build,mac}));
           NODE
       - name: Build Intel DMG and ZIP
-        run: node_modules/.bin/electron-builder --mac --x64 --config .tmp-test/mac-intel.json --publish never
+        run: node tools/build.cjs && node_modules/.bin/electron-builder --mac --x64 --config .tmp-test/mac-intel.json --publish never
       - name: Check architecture and signature
         run: |
           test "$(lipo -archs 'dist/mac/SlotForge Timing.app/Contents/MacOS/SlotForge Timing')" = x86_64
