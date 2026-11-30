@@ -371,6 +371,14 @@
     "tools/build.cjs",
     "tools/typecheck.cjs",
     "tools/ts-sources.cjs",
-    "tests/typescript.test.js"
+    "tests/typescript.test.js",
+    "tools/types-from-schema.cjs",
+    "tools/types-from-preload.cjs",
+    "types/renderer/api.d.ts",
+    "types/renderer/env.d.ts",
+    "types/shared/results.d.ts",
+    "types/check/records.ts",
+    "types/check-main/library.ts",
+    "vendor/slotforge-library/index.d.cts"
   ]
 }

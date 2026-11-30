@@ -207,3 +207,103 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
     fs.rmSync(outside, { recursive: true, force: true });
   }
 });
+
+// ---- phase 1: the shared types ----
+test('(phase 1) the record types are made from schema.js, and are what it makes now (node tools/types-from-schema.cjs after a change of schema.js)', () => {
+  const G = require('../tools/types-from-schema.cjs');
+  assert.equal(read('types/shared/records.d.ts'), G.render(require('../schema.js')), 'types/shared/records.d.ts is out of date');
+  assert.equal(
+    G.typeOf({
+      type: 'select',
+      options: [
+        ['race', 'Race'],
+        ['heats', 'Heats']
+      ]
+    }),
+    '"race" | "heats"'
+  );
+  assert.equal(G.typeOf({ type: 'number' }), 'Num', 'a number may be the text of one');
+  assert.equal(G.typeOf({ type: 'members' }), 'string[]');
+  assert.equal(G.typeOf({ type: 'wxtimeline' }), 'unknown', 'an editor of its own: unknown until a later phase');
+});
+
+test('(phase 1) window.api: made from preload.js and up to date; the typed methods exist; every channel preload.js uses has a handler', () => {
+  const G = require('../tools/types-from-preload.cjs'),
+    src = read('preload.js'),
+    list = G.methods(src);
+  assert.equal(
+    read('types/renderer/api-generated.d.ts'),
+    G.render(list, G.optional()),
+    'types/renderer/api-generated.d.ts is out of date: node tools/types-from-preload.cjs'
+  );
+  assert.ok(list.length > 150);
+  const names = new Set(list.map(m => m.name)),
+    typed = [...read('types/renderer/api.d.ts').matchAll(/^\s+\| '(\w+)'/gm)].map(m => m[1]);
+  assert.ok(
+    typed.length >= 10 && typed.every(n => names.has(n)),
+    'every method api.d.ts types by hand is in preload.js: ' + typed.filter(n => !names.has(n))
+  );
+  assert.deepEqual(
+    list.find(m => m.name === 'update'),
+    {
+      name: 'update',
+      params: [
+        ['entity', false],
+        ['id', false],
+        ['patch', false]
+      ],
+      kind: 'invoke',
+      channel: 'db:update'
+    }
+  );
+  // (review) a method the page checks for, that a phone does not have, is optional: in the generated part and in the part typed by hand alike
+  const optional = G.optional(),
+    web = G.webMethods(),
+    hand = read('types/renderer/api.d.ts');
+  assert.ok(optional.has('getRecord') && optional.has('writeEpoch') && !optional.has('getSettings') && web.has('getSettings'));
+  for (const n of typed)
+    assert.equal(
+      new RegExp('\\n    ' + n + '\\?[<(]').test(hand),
+      optional.has(n),
+      n + (optional.has(n) ? ' must be optional' : ' must not be optional')
+    );
+  // (review) an answer is awaited from invoke (the main process must handle it); send gets none (the main process must listen with on)
+  const used = G.channels(src),
+    { handle, on } = G.handled();
+  assert.ok(
+    used.invoke.size > 150 && used.send.size > 5 && handle.has('plugins:list') && handle.has('packs:list') && handle.has('transfer:deps')
+  );
+  assert.deepEqual(
+    [...used.invoke].filter(c => !handle.has(c)),
+    [],
+    'a channel preload.js invokes that the main process does not handle'
+  );
+  assert.deepEqual(
+    [...used.send].filter(c => !on.has(c)),
+    [],
+    'a channel preload.js sends to that the main process does not listen to'
+  );
+});
+
+test('(phase 1) the car library types sit beside index.cjs (index.d.cts), match what it gives, and stay out of its MANIFEST until Paddock adopts them', () => {
+  const dts = read('vendor/slotforge-library/index.d.cts'),
+    js = read('vendor/slotforge-library/index.cjs');
+  const methods = JSON.parse(/Object\.fromEntries\((\[[^\]]+\])/.exec(js)[1].replace(/'/g, '"'));
+  const all = [...methods, 'thumbnail', 'car', 'bootstrapInfo', 'close'];
+  for (const m of all) assert.match(dts, new RegExp('\n  ' + m + '[:(]'), 'Handle.' + m);
+  // (review) and the other way: nothing in Handle that index.cjs no longer gives (a new library from Paddock is checked by this test)
+  const declared = [.../export interface Handle \{([\s\S]*?)\n\}/.exec(dts)[1].matchAll(/\n  (\w+)[:(]/g)].map(m => m[1]);
+  assert.deepEqual(
+    declared.filter(m => !all.includes(m)),
+    [],
+    'Handle has a method index.cjs does not give'
+  );
+  assert.match(read('tsconfig.types.json'), /"vendor\/slotforge-library\/\*\.d\.cts"/, 'the file itself is checked strictly');
+  assert.match(js, /module\.exports=\{open,version:'1\.0\.0'\};/);
+  assert.match(dts, /export declare function open\(options: OpenOptions\): Promise<Handle>;/);
+  assert.match(dts, /export declare const version: string;/);
+  assert.ok(!/export default|export =/.test(dts), 'named exports, as the CommonJS object has them');
+  const manifest = json('vendor/slotforge-library/MANIFEST.json');
+  assert.ok(!manifest.files.some(f => f.path.endsWith('.d.cts')), 'not in the MANIFEST: Paddock adds it when it adopts the file');
+  assert.ok(!B.plan().has('vendor/slotforge-library/index.d.cts'), 'types only: not in the app');
+});
