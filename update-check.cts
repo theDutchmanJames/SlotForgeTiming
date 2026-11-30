@@ -30,7 +30,7 @@ const MAX_NOTE = 280;
 // The defaults are SlotForge Circuit's; another app passes its own (see the constructor).
 const PREFIX = 'SlotForgeCircuit';
 
-function fault(message, code) {
+function fault(message, code?) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
@@ -153,7 +153,7 @@ function release(json, prefix = PREFIX) {
  * edition: { platform, arch, portable, appImage } (portable: the Windows portable app,
  * appImage: a Linux AppImage; otherwise the installer or the .deb).
  */
-function kindOf(edition = {}) {
+function kindOf(edition: any = {}) {
   const { platform, portable, appImage } = edition;
   if (platform === 'win32') return portable ? 'portable' : 'setup';
   if (platform === 'darwin') return 'mac';
@@ -167,7 +167,7 @@ const KIND_LABEL = {
   appimage: 'Linux · AppImage',
   deb: 'Linux · .deb package',
 };
-function fileFor(latest, edition = {}, prefix = PREFIX) {
+function fileFor(latest, edition: any = {}, prefix = PREFIX) {
   if (!latest) return null;
   const arch = edition.arch || 'x64';
   const kind = kindOf(edition);
@@ -187,6 +187,26 @@ function fileFor(latest, edition = {}, prefix = PREFIX) {
 }
 
 class UpdateCheck {
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare agent: any;
+  declare app: any;
+  declare automatic: any;
+  declare checking: any;
+  declare controller: any;
+  declare current: any;
+  declare download: any;
+  declare downloadController: any;
+  declare downloads: any;
+  declare edition: any;
+  declare fetch: any;
+  declare file: any;
+  declare now: any;
+  declare onChange: any;
+  declare prefix: any;
+  declare repo: any;
+  declare state: any;
+  declare stopped: any;
+  declare unavailable: any;
   /**
    * @param {object} o
    * @param {string} o.profile          Profile folder that holds update-check.json.
@@ -551,3 +571,4 @@ module.exports = {
   fileFor,
   kindOf,
 };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 5)
