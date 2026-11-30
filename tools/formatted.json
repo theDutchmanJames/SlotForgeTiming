@@ -367,6 +367,10 @@
     "tools/settings-index/generate.cjs",
     "transfer.js",
     "voicereport.js",
-    "work-gate.js"
+    "work-gate.js",
+    "tools/build.cjs",
+    "tools/typecheck.cjs",
+    "tools/ts-sources.cjs",
+    "tests/typescript.test.js"
   ]
 }

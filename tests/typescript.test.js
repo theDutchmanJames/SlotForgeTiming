@@ -1,0 +1,201 @@
+'use strict';
+// TypeScript, phase 0 (docs/typescript-plan.md): the projects tsc checks, the build into app/ (types stripped, every line where it was), the installer that
+// packs app/, and the hook that lets the tests run on the sources (a file that became x.ts is still found as x.js).
+const test = require('node:test'),
+  assert = require('node:assert/strict'),
+  fs = require('node:fs'),
+  path = require('node:path'),
+  { spawnSync } = require('node:child_process');
+const root = path.join(__dirname, '..'),
+  read = rel => fs.readFileSync(path.join(root, rel), 'utf8'),
+  json = rel => JSON.parse(read(rel));
+const B = require('../tools/build.cjs');
+
+test('npm run typecheck: the main process, the renderer and the picture worker pass tsc', () => {
+  const r = spawnSync(process.execPath, [path.join(root, 'tools', 'typecheck.cjs')], { cwd: root, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const p of ['tsconfig.main.json', 'tsconfig.renderer.json', 'tsconfig.worker.json'])
+    assert.match(r.stdout, new RegExp('ok   ' + p.replace(/\./g, '\\.')));
+});
+
+test('the projects: erasable TypeScript only, nothing emitted; the renderer is the one global scope of index.html, the worker apart', () => {
+  const base = json('tsconfig.base.json').compilerOptions;
+  assert.equal(base.erasableSyntaxOnly, true, 'only syntax that can be blanked out (no enum, namespace, parameter properties)');
+  assert.equal(base.noEmit, true, 'tsc writes nothing: tools/build.cjs strips the types');
+  assert.equal(json('tsconfig.main.json').compilerOptions.module, 'nodenext', 'the .d.cts files beside the shared car library are found');
+  const ren = json('tsconfig.renderer.json');
+  assert.equal(ren.compilerOptions.moduleDetection, 'legacy', 'a renderer file is a script of the page, not a module');
+  assert.ok(ren.include.includes('renderer/**/*.ts') && ren.exclude.includes('renderer/shared-thumbnail-worker.*'));
+  const scripts = [...read('renderer/index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(
+    scripts.length > 200 && scripts.every(s => !s.startsWith('../') && s !== 'shared-thumbnail-worker.js'),
+    'every script of the page is in the renderer project'
+  );
+  assert.ok(json('tsconfig.worker.json').include.includes('renderer/shared-thumbnail-worker.ts'));
+  assert.ok(
+    !/<script>/.test(read('renderer/index.html')) && !/<script/.test(read('renderer/startup.html')),
+    'no script in the pages themselves'
+  );
+});
+
+test('stripping: the types become spaces, so every line and column stays; TypeScript that cannot be blanked out is an error', () => {
+  const ts =
+    "'use strict';\nfunction lap(ms: number, o?: { x: number }): string {\n  return (ms as number).toFixed(3);\n}\ntype T = { a: 1 };\nconst api = { lap };\nmodule.exports = api;\nexport type Speed = typeof api;\n";
+  const js = B.strip(ts, 'speed.ts');
+  assert.equal(js.length, ts.length);
+  assert.deepEqual(
+    js.split('\n').map(l => l.length),
+    ts.split('\n').map(l => l.length)
+  );
+  assert.match(js, /^function lap\(ms\s+, o\s+\)\s+\{$/m);
+  assert.ok(!/number|string|Speed|type T/.test(js), js);
+  assert.throws(() => B.strip('enum E { A }\n', 'e.ts'), 'an enum is not erasable');
+  assert.equal(B.outName('renderer/race.ts'), 'renderer/race.js');
+  assert.equal(B.outName('update-check.cts'), 'update-check.cjs');
+  assert.ok(B.isTs('main.ts') && !B.isTs('types/main/x.d.ts') && !B.isTs('vendor/slotforge-library/index.d.cts'));
+});
+
+test('the build: app/ holds what the installer packs (package.json build.files), and nothing of the tools, the tests or the notes', () => {
+  const files = B.plan(),
+    names = [...files.keys()];
+  for (const f of [
+    'package.json',
+    'LICENSE',
+    'build/icon.png',
+    'main.js',
+    'preload.js',
+    'update-check.cjs',
+    'renderer/index.html',
+    'renderer/startup.html',
+    'vendor/slotforge-library/index.cjs',
+    'native/parallel/SlotForgeParallel.exe'
+  ])
+    assert.ok(files.has(f), f);
+  if (fs.existsSync(path.join(root, 'node_modules', 'flag-icons')))
+    assert.ok(files.has('node_modules/flag-icons/css/flag-icons.min.css'), 'the flag icons the page links to');
+  assert.ok(
+    !names.some(n => /^(tests|tools|docs|firmware|dist|app)\//.test(n) || n === 'eslint.config.cjs' || n.startsWith('tsconfig')),
+    'no tools, tests or notes'
+  );
+  assert.ok(
+    !names.some(
+      n => n.startsWith('vendor/slotforge-library/merge-contract/') || (n.startsWith('vendor/slotforge-library/') && n.endsWith('.md'))
+    ),
+    'as the installer leaves them out'
+  );
+  assert.ok(!names.some(n => /\.d\.(c|m)?ts$/.test(n)), 'types only: not in the app');
+  // every file pattern of the installer has its files in app/ (electron-builder reads them there: build.directories.app)
+  const pkg = json('package.json');
+  for (const p of pkg.build.files.filter(p => !p.startsWith('!'))) {
+    const hit =
+      p === '*.js'
+        ? names.some(n => !n.includes('/') && n.endsWith('.js'))
+        : p.endsWith('/**')
+          ? names.some(n => n.startsWith(p.slice(0, -2)))
+          : files.has(p);
+    assert.ok(hit, 'app/ has ' + p);
+  }
+  const app = JSON.parse(B.appPackage(read('package.json')));
+  assert.equal(app.main, pkg.main);
+  assert.equal(app.version, pkg.version);
+  assert.deepEqual(app.dependencies, pkg.dependencies);
+  assert.ok(
+    !('build' in app) && !('devDependencies' in app) && !('scripts' in app),
+    'the installer settings stay in the project package.json'
+  );
+});
+
+test('the app runs from app/: npm start builds first, the installers build first (npm run dist, dist:linux, dist:mac), app/ is not in git or lint', () => {
+  const pkg = json('package.json');
+  assert.equal(pkg.build.directories.app, 'app');
+  assert.equal(pkg.scripts.start, 'node tools/build.cjs && electron app');
+  for (const s of ['predist', 'predist:linux', 'predist:mac', 'build']) assert.equal(pkg.scripts[s], 'node tools/build.cjs', s);
+  assert.equal(pkg.scripts.typecheck, 'node tools/typecheck.cjs');
+  assert.match(read('.gitignore'), /^\/app\/$/m);
+  assert.ok(read('eslint.config.cjs').includes("'app/**',"));
+  for (const b of ['build-windows.bat', 'build-linux.sh', 'build-mac.command'])
+    assert.match(read(b), /npm run dist/, b + ' makes the installer through npm run dist');
+});
+
+test('the tests run on the sources: a missing x.js of the project means x.ts, for require() and for reading the file', () => {
+  const dir = path.join(root, '.tmp-test', 'ts-sources-' + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(
+      path.join(dir, 'speed.ts'),
+      "'use strict';\nconst lap = (ms: number): string => (ms / 1000).toFixed(3);\nmodule.exports = { lap };\n"
+    );
+    fs.writeFileSync(
+      path.join(dir, 'use.js'),
+      "'use strict';\nconst s = require('./speed.js');\nconsole.log(s.lap(6574), require('fs').readFileSync(__dirname + '/speed.js', 'utf8').split('\\n')[1], require('fs').existsSync(__dirname + '/speed.js'));\n"
+    );
+    fs.writeFileSync(path.join(dir, 'real.js'), 'module.exports = 1;\n');
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+      cwd: root,
+      encoding: 'utf8'
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '6.574 const lap = (ms        )         => (ms / 1000).toFixed(3); true');
+    const T = require('../tools/ts-sources.cjs');
+    assert.equal(T.twinOf(path.join(dir, 'real.js')), null, 'a file that exists is itself');
+    assert.equal(T.twinOf(path.join(root, 'node_modules', 'x', 'speed.js')), null, 'never in node_modules');
+    assert.ok(
+      require('./source.cjs').has(
+        read('tools/run-tests.cjs'),
+        "`--require \"${path.join(root, 'tools', 'ts-sources.cjs').split(path.sep).join('/')}\"`"
+      ),
+      'every test process loads it, and the processes it starts (NODE_OPTIONS)'
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('(review) the build only ever removes from app/: a link in app/ is removed as a link, never followed; a file renamed in case only is still there', () => {
+  const tmp = path.join(root, '.tmp-test', 'build-' + process.pid),
+    outside = path.join(root, '.tmp-test', 'outside-' + process.pid);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(path.join(tmp, 'tools'), { recursive: true });
+  fs.mkdirSync(path.join(tmp, 'renderer'), { recursive: true });
+  fs.mkdirSync(outside, { recursive: true });
+  try {
+    fs.copyFileSync(path.join(root, 'tools', 'build.cjs'), path.join(tmp, 'tools', 'build.cjs'));
+    fs.writeFileSync(
+      path.join(tmp, 'package.json'),
+      JSON.stringify({ name: 'x', version: '1.0.0', main: 'main.js', build: { files: [] } })
+    );
+    fs.writeFileSync(path.join(tmp, 'main.js'), 'module.exports = 1;\n');
+    fs.writeFileSync(path.join(tmp, 'renderer', 'race.js'), 'var race = 1;\n');
+    fs.writeFileSync(path.join(tmp, 'update-check.cts'), 'const u: number = 1;\nmodule.exports = u;\n');
+    fs.writeFileSync(path.join(outside, 'precious.txt'), 'keep me');
+    const run = () => {
+      const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cjs')], { cwd: tmp, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      return r.stdout;
+    };
+    run();
+    assert.ok(fs.existsSync(path.join(tmp, 'app', 'renderer', 'race.js')));
+    assert.equal(
+      fs.readFileSync(path.join(tmp, 'app', 'update-check.cjs'), 'utf8'),
+      'const u' + ' '.repeat(9) + '= 1;\nmodule.exports = u;\n',
+      'a listed file that became TypeScript is its twin'
+    );
+    assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'app', 'package.json'), 'utf8')).build);
+    fs.symlinkSync(outside, path.join(tmp, 'app', 'link'), 'junction');
+    fs.mkdirSync(path.join(tmp, 'app', 'old', 'deep'), { recursive: true });
+    run();
+    assert.equal(fs.readFileSync(path.join(outside, 'precious.txt'), 'utf8'), 'keep me', 'what the link points to is never touched');
+    assert.ok(!fs.existsSync(path.join(tmp, 'app', 'link')), 'the link itself is gone');
+    assert.ok(!fs.existsSync(path.join(tmp, 'app', 'old')), 'empty folders are gone');
+    fs.renameSync(path.join(tmp, 'renderer', 'race.js'), path.join(tmp, 'renderer', 'Race.js'));
+    run();
+    assert.deepEqual(
+      fs.readdirSync(path.join(tmp, 'app', 'renderer')),
+      ['Race.js'],
+      'renamed in case only: the file is there, with its new name'
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});

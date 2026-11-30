@@ -1,0 +1,11 @@
+{
+  "//": "The main process: the CommonJS files of the project root, with Node 24 (Electron 45); the types of the shared car library will sit beside it as vendor/slotforge-library/*.d.cts (phase 1).",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["*.js", "*.ts", "*.cjs", "*.cts", "integration/**/*.js", "integration/**/*.cjs", "integration/**/*.ts", "integration/**/*.cts", "types/main/**/*.d.ts", "types/shared/**/*.d.ts"]
+}

@@ -88,6 +88,7 @@ module.exports = [
       'vendor/**',
       'node_modules/**',
       'dist/**',
+      'app/**', // (made by npm run build: the same files, types stripped)
       '.tmp-test/**',
       'tests/fixtures/**',
       'tools/fixtures/**',

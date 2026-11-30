@@ -64,7 +64,15 @@ function run([file, mode]) {
   return new Promise(resolve => {
     const started = Date.now(),
       argv = [...(mode === 'node-test' ? ['--test', '--test-reporter=spec'] : []), path.join('tests', file)];
-    const child = spawn(process.execPath, argv, { cwd: root, env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' }, windowsHide: true });
+    // ts-sources: a file that became x.ts is still found as x.js (docs/typescript-plan.md); through NODE_OPTIONS, so the processes a test starts have it too
+    const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${path.join(root, 'tools', 'ts-sources.cjs').split(path.sep).join('/')}"`]
+      .filter(Boolean)
+      .join(' ');
+    const child = spawn(process.execPath, argv, {
+      cwd: root,
+      env: { ...process.env, NODE_OPTIONS, FORCE_COLOR: '0', NO_COLOR: '1' },
+      windowsHide: true
+    });
     let out = '';
     const take = d => {
       out += d;
