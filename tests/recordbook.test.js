@@ -186,3 +186,92 @@ test('the page: the Record Book for Racing Records, a race opened in place, Corr
     )
   );
 });
+
+test("(2.5.4) a driver's page: shares, average place, laps and distance, first win, winning run, and by car, by track and by rival", () => {
+  const ss = [
+    S('p1', '2026-03-01T20:00:00Z', 'race', 't1', [row(1, 'a', 6500, { lane: 0 }), row(2, 'b', 6600, { lane: 1 })]),
+    S('p2', '2026-03-08T20:00:00Z', 'race', 't1', [row(1, 'a', 6450, { lane: 1 }), row(2, 'b', 6550, { lane: 0 })]),
+    S('p3', '2026-03-15T20:00:00Z', 'race', 't2', [row(1, 'b', 7000), row(2, 'a', 7100, { carId: 'cx', lane: 0 }), row(3, 'c', 7200)]),
+    S('p4', '2026-03-22T20:00:00Z', 'practice', 't2', [row(1, 'a', 6900, { carId: 'cx', laps: 30 })]),
+    S('p5', '2026-03-29T20:00:00Z', 'race', 't1', [row(1, 'a', 6480), row(2, 'c', 6700, { dq: true })])
+  ];
+  const records = [
+    { trackId: 't1', driverId: 'a', carId: 'ca', time: 6450 },
+    { trackId: 't2', driverId: 'b', carId: 'cb', time: 6800 }
+  ];
+  const personal = [{ trackId: 't2', driverId: 'a', carId: 'cx', time: 6900, id: 'pb2' }];
+  const p = R.profile(ss, 'a', { records, personal, lenOf: (t, lane) => (t === 't1' ? (lane === null ? 10.5 : 10 + lane) : null) });
+  assert.equal(p.races, 5);
+  assert.equal(p.racing, 4);
+  assert.equal(p.wins, 3);
+  assert.equal(p.winShare, 0.75);
+  assert.equal(p.avgPlace, 1.25);
+  assert.equal(p.laps, 20 * 4 + 30);
+  assert.equal(p.metres, 20 * 10 + 20 * 11 + 20 * 10.5, 'the length of the lane, else of the track; a track without a length is left out');
+  assert.equal(p.first.s.id, 'p1');
+  assert.equal(p.firstWin.s.id, 'p1');
+  assert.equal(p.streak, 2, 'won p1 and p2, second in p3, won p5');
+  assert.deepEqual(p.held.map(l => l.trackId), ['t1']);
+  assert.equal(p.trackCount, 2);
+  assert.deepEqual(p.cars.map(c => [c.carId, c.races, c.wins, c.podiums]), [['ca', 3, 3, 3], ['cx', 2, 0, 1]]);
+  assert.equal(p.mostWins, 3);
+  const ca = p.cars[0];
+  assert.equal(ca.first, '2026-03-01T20:00:00Z');
+  assert.equal(ca.last, '2026-03-29T20:00:00Z');
+  assert.deepEqual(ca.tracks, [{ trackId: 't1', best: 6450, races: 3, record: true }]);
+  const t1 = p.tracks.find(t => t.trackId === 't1'),
+    t2 = p.tracks.find(t => t.trackId === 't2');
+  assert.equal(t1.holds, true);
+  assert.equal(t1.gap, null);
+  assert.equal(t2.best, 6900, 'the personal best of the records counts, not only the races');
+  assert.equal(t2.carId, 'cx');
+  assert.equal(t2.gap, 100);
+  assert.equal(t2.avg, 2);
+  const b = p.rivals.find(r => r.driverId === 'b'),
+    c = p.rivals.find(r => r.driverId === 'c');
+  assert.deepEqual([b.races, b.ahead], [3, 2]);
+  assert.deepEqual([c.races, c.ahead], [1, 1], 'a disqualified rival is left out');
+  const none = R.profile(ss, 'zz');
+  assert.equal(none.races, 0);
+  assert.equal(none.avgPlace, null);
+  assert.equal(none.first, null);
+  assert.deepEqual(none.cars, []);
+});
+
+test("(2.5.4) the driver's page: in place of the window, its tabs, a race opened from it goes back to it, Open in Drivers, car photos", () => {
+  const v = code('renderer/database/recordbookview.js');
+  assert.ok(!v.includes('function rbDriverWindow'), 'the window is gone');
+  assert.ok(has(v, 'function rbDriverPage(box, id, o)'));
+  assert.ok(has(v, "if (o.driver) return openDriver(o.driver);"), 'a personal best taken out reads the book again and opens the page');
+  for (const t of ["['overview', 'Overview', '']", "['cars', 'Cars', p.cars.length]", "['tracks', 'Tracks', p.tracks.length]", "['rivals', 'Head to head', p.rivals.length]", "['races', 'Every race', p.races]"])
+    assert.ok(has(v, t), t);
+  assert.ok(has(v, 'async function rbOpenRace(box, id, back)'));
+  assert.ok(has(v, "(back ? back() : renderRecordBook(box))"), 'Back from a race opened on the page goes to the page');
+  assert.ok(has(v, 'if (!b || !box.contains(b)) return;'), 'the click that drew the page does not also press its buttons');
+  assert.ok(has(v, "state.focusDriver = id;"));
+  assert.ok(has(code('renderer/database/manager.js'), "if (e === 'drivers' && state.focusDriver) {"));
+  assert.ok(has(v, "api.cataloguePicture('slotcars', id, revision)"));
+  assert.ok(v.includes(String.raw`!/^data:image\//i.test(pic)`), 'only a picture in the file itself goes into the page');
+  const css = code('renderer/styles.css');
+  assert.ok(has(css, "html[data-header-brand-ink='dark'] .dv-hero{"), 'the hero is light in a light theme');
+  assert.match(R.driverCsv(R.driver([S('q1', '2026-11-12T19:00:00Z', 'race', 't1', [row(1, 'a', 6100, { lane: 2 })])], 'a'), 'Anna'), /,6\.100,,Car a,3\r\n$/);
+});
+
+test('(2.5.4 review) the lane is saved with a result; a personal best without a race here keeps its track; no gap below the record', () => {
+  assert.ok(has(code('renderer/race.js'), '...(!solo && Number.isInteger(x.car.lane) && x.car.lane >= 0 ? { lane: x.car.lane } : {}),'));
+  assert.ok(has(code('shared-library-results.js'), '...(Number.isInteger(lane) && lane >= 0 ? { lane } : {}),'));
+  const ss = [S('k1', '2026-03-01T20:00:00Z', 'race', 't1', [row(1, 'a', 6500)])];
+  const p = R.profile(ss, 'a', {
+    records: [{ trackId: 't1', driverId: 'b', carId: 'cb', time: 6600 }],
+    personal: [
+      { trackId: 't1', driverId: 'a', carId: 'ca', time: 6500, id: 'x1' },
+      { trackId: 't9', driverId: 'a', carId: 'ca', time: 5000, id: 'x2', readOnly: true }
+    ]
+  });
+  const t1 = p.tracks.find(t => t.trackId === 't1'),
+    t9 = p.tracks.find(t => t.trackId === 't9');
+  assert.equal(t1.gap, null, 'faster than a record it is not (taken out of the records only): no gap of -0.100');
+  assert.equal(t1.holds, false);
+  assert.ok(t9 && t9.races === 0 && t9.best === 5000 && t9.pb.readOnly, 'a personal best from another source still shows its track');
+  assert.ok(has(code('renderer/database/recordbookview.js'), 'const run = ++subRun;'), 'a second driver clicked while one opens wins');
+});

@@ -201,6 +201,148 @@
     };
     return out;
   }
+  // (2.5.4, SlotForgeRestyle.md "Driver Page") everything about a driver for their page: driver() and the share of races won and on the podium, the average
+  // place, the laps and the distance, the first race and first win, the longest winning run, the track records held, and grouped by car, by track and by rival.
+  // o: { records: [lap] (the record lap of every track), personal: [lap] (the personal bests), lenOf(trackId, lane or null) → metres of a lap or null }
+  function profile(sessions, id, o = {}) {
+    const me = driver(sessions, id),
+      place = x => (x.dq ? 0 : Number(x.pos) || 0),
+      racing = me.rows.filter(r => RACING.includes(r.s.sessionType)),
+      placed = racing.filter(r => place(r.x) > 0),
+      old = me.rows.slice().reverse(),
+      oldRacing = racing.slice().reverse(),
+      records = (Array.isArray(o.records) ? o.records : []).filter(l => l && l.trackId),
+      personal = (Array.isArray(o.personal) ? o.personal : []).filter(l => l && l.driverId === id),
+      bestOf = x => (Number(x.best) > 0 ? Number(x.best) : 0);
+    let laps = 0,
+      metres = 0,
+      run = 0,
+      streak = 0;
+    for (const { s, x } of me.rows) {
+      const n = Math.max(0, Math.round(Number(x.laps)) || 0),
+        len = n && typeof o.lenOf === 'function' ? Number(o.lenOf(s.trackId, Number.isInteger(x.lane) ? x.lane : null)) : 0; // (a lane that is not known: lenOf says the track length)
+      laps += n;
+      if (len > 0) metres += n * len;
+    }
+    for (const { x } of oldRacing) streak = Math.max(streak, (run = place(x) === 1 ? run + 1 : 0));
+    const win = oldRacing.find(r => place(r.x) === 1);
+    const recOf = t => records.find(l => l.trackId === t) || null,
+      held = records.filter(l => l.driverId === id);
+    // by car: the races, wins, podiums and laps with it, when it was first and last raced, its best lap on every track (fastest first)
+    const cars = new Map();
+    for (const { s, x } of old) {
+      const k = x.carId || '',
+        c = cars.get(k) || { carId: k, races: 0, wins: 0, podiums: 0, laps: 0, first: s.date || '', last: '', tracks: new Map() };
+      c.races++;
+      if (RACING.includes(s.sessionType) && place(x) === 1) c.wins++;
+      if (RACING.includes(s.sessionType) && place(x) >= 1 && place(x) <= 3) c.podiums++;
+      c.laps += Math.max(0, Math.round(Number(x.laps)) || 0);
+      c.last = s.date || c.last;
+      if (s.trackId) {
+        const t = c.tracks.get(s.trackId) || { trackId: s.trackId, best: 0, races: 0 };
+        t.races++;
+        if (bestOf(x) && (!t.best || bestOf(x) < t.best)) t.best = bestOf(x);
+        c.tracks.set(s.trackId, t);
+      }
+      cars.set(k, c);
+    }
+    const carList = [...cars.values()]
+      .map(c => {
+        const tracks = [...c.tracks.values()].sort((a, b) => b.races - a.races || (a.best || 1e12) - (b.best || 1e12));
+        return {
+          ...c,
+          tracks: tracks.map(t => ({
+            ...t,
+            record: !!(
+              recOf(t.trackId) &&
+              recOf(t.trackId).driverId === id &&
+              recOf(t.trackId).carId === c.carId &&
+              recOf(t.trackId).time === t.best
+            )
+          }))
+        };
+      })
+      .sort((a, b) => b.races - a.races || b.wins - a.wins);
+    const mostWins = Math.max(0, ...carList.filter(c => c.carId).map(c => c.wins));
+    // by track: races, wins, the average place, the personal best (the lap of the records, else the best of the races) and its car, the record and the gap to it
+    const tracks = new Map();
+    for (const { s, x } of me.rows) {
+      if (!s.trackId) continue;
+      const t = tracks.get(s.trackId) || {
+        trackId: s.trackId,
+        name: s.trackName || '',
+        races: 0,
+        wins: 0,
+        sum: 0,
+        placed: 0,
+        best: 0,
+        carId: ''
+      };
+      t.races++;
+      if (RACING.includes(s.sessionType) && place(x) > 0) {
+        t.sum += place(x);
+        t.placed++;
+        if (place(x) === 1) t.wins++;
+      }
+      if (bestOf(x) && (!t.best || bestOf(x) < t.best)) ((t.best = bestOf(x)), (t.carId = x.carId || ''));
+      tracks.set(s.trackId, t);
+    }
+    // a personal best on a track without a race here (recorded by another source, or its race was deleted) still has its track
+    for (const l of personal)
+      if (!tracks.has(l.trackId))
+        tracks.set(l.trackId, { trackId: l.trackId, name: '', races: 0, wins: 0, sum: 0, placed: 0, best: 0, carId: '' });
+    const trackList = [...tracks.values()]
+      .map(t => {
+        const pb = personal.find(l => l.trackId === t.trackId),
+          rec = recOf(t.trackId),
+          best = pb && Number(pb.time) > 0 ? Number(pb.time) : t.best,
+          carId = pb && Number(pb.time) > 0 ? pb.carId || '' : t.carId;
+        return {
+          trackId: t.trackId,
+          name: t.name,
+          races: t.races,
+          wins: t.wins,
+          avg: t.placed ? t.sum / t.placed : null,
+          best,
+          carId,
+          pb: pb || null,
+          record: rec ? Number(rec.time) : 0,
+          holds: !!(rec && rec.driverId === id),
+          gap: rec && best && !(rec.driverId === id) && best > Number(rec.time) ? best - Number(rec.time) : null // (a lap taken out of the records only can be faster)
+        };
+      })
+      .sort((a, b) => b.races - a.races || (a.best || 1e12) - (b.best || 1e12));
+    // the rivals: in the races both drove (not as a team), how often each finished ahead
+    const rivals = new Map();
+    for (const { s, x } of racing) {
+      if (!place(x)) continue;
+      for (const y of s.standings || []) {
+        if (!y || !y.driverId || y.driverId === id || !place(y)) continue;
+        const r = rivals.get(y.driverId) || { driverId: y.driverId, name: y.driverName || '', races: 0, ahead: 0 };
+        r.races++;
+        if (place(x) < place(y)) r.ahead++;
+        rivals.set(y.driverId, r);
+      }
+    }
+    return {
+      ...me,
+      racing: racing.length,
+      winShare: racing.length ? me.wins / racing.length : 0,
+      podiumShare: racing.length ? me.podiums / racing.length : 0,
+      avgPlace: placed.length ? placed.reduce((n, r) => n + place(r.x), 0) / placed.length : null,
+      laps,
+      metres,
+      first: old[0] || null,
+      firstWin: win || null,
+      streak,
+      held,
+      trackCount: records.length,
+      cars: carList,
+      mostWins,
+      tracks: trackList,
+      rivals: [...rivals.values()].sort((a, b) => b.races - a.races || b.ahead - a.ahead)
+    };
+  }
   // the finishing places of the last races as a line (oldest left): { width, height, path, points: [{ x, y, pos }] }
   function formLine(positions, w = 940, h = 120) {
     const list = positions.filter(p => Number.isFinite(p)).reverse(),
@@ -320,7 +462,7 @@
     return [head.join(','), ...lines].join('\r\n') + '\r\n';
   }
   function driverCsv(d, name) {
-    const head = ['Date', 'Session', 'Kind', 'Track', 'Place', 'Laps', 'Best lap', 'Points'];
+    const head = ['Date', 'Session', 'Kind', 'Track', 'Place', 'Laps', 'Best lap', 'Points', 'Car', 'Lane']; // (2.5.4: the car and the lane)
     return (
       [
         head.join(','),
@@ -335,7 +477,9 @@
             x.dq ? 'DQ' : x.pos,
             x.laps ?? '',
             lap(x.best),
-            x.points ?? ''
+            x.points ?? '',
+            x.carName || '',
+            Number.isInteger(x.lane) ? x.lane + 1 : ''
           ]
             .map(cell)
             .join(',')
@@ -360,6 +504,7 @@
     months,
     rowHtml,
     driver,
+    profile,
     formLine,
     canCorrect,
     correct,

@@ -817,4 +817,9 @@ async function mountManagerPage(box, e) {
     state.focusCar = null;
     await viewItem(id);
   } // Home may focus a car beyond the current page.
+  if (e === 'drivers' && state.focusDriver) {
+    const id = state.focusDriver;
+    state.focusDriver = null;
+    await viewItem(id);
+  } // (2.5.4) Open in Drivers on a driver's page of the Record Book
 }

@@ -224,6 +224,9 @@ async function detail(base, client, pool, id, options, revision, read) {
       const a = classification.find(a => a.participantId === p.id && (!a.scope || a.scope === 'overall')),
         d = p.drivers?.[0];
       const clean = laps.filter(l => l.carId === (p.carId || p.id) && !l.invalid && !l.pit && l.time > 0);
+      // (2.5.4) the lane of the car, from 0, when all its laps were on one lane (a driver's page shows it and works out the distance with it)
+      const lanes = new Set(laps.filter(l => l.carId === (p.carId || p.id)).map(l => l.lane)),
+        lane = lanes.size === 1 ? Number([...lanes][0]) - 1 : null;
       session.standings.push({
         carId: p.carId || p.id,
         carName: p.carName || p.displayName || '',
@@ -232,6 +235,7 @@ async function detail(base, client, pool, id, options, revision, read) {
         pos: a?.position ?? null,
         laps: a?.laps ?? null,
         best: clean.length ? clean.reduce((n, l) => Math.min(n, l.time), Infinity) : null,
+        ...(Number.isInteger(lane) && lane >= 0 ? { lane } : {}),
         total: a?.elapsedMs ?? null,
         points: a?.points ?? null,
         dq: a?.status === 'disqualified',

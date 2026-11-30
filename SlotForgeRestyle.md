@@ -47,6 +47,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Fight Night](#fight-night) | Head to head with two drivers: the card split in their lane colours, a helmet each, the score badge, a tale of the tape | Home |
 | [Timing Screen](#timing-screen) | Personal Bests with two drivers: two tall columns in the lane colours (dark, or into white in a light theme), the best lap large, the gap badge | Home |
 | [Photo Finish](#photo-finish) | Race over: a track strip with the finish line, every car where it was when the winner crossed it, the gap in time and metres | Race tab after a race |
+| [Driver Page](#driver-page) | A driver's results and records: a hero in the driver's colour, tabs, the figures, the form, highlights, the cars as cards, tracks, head to head, every race | Database → Results and Records → a driver |
 | [Home Cards](#home-cards) | Every card under Start a race with an idea of its own, and seven new cards | Home |
 | [Pit Wall](#pit-wall) | The main menu as one slim bar: grouped tabs, status lights, Find, ON AIR, and a race strip while a race runs | The top of every page |
 | [Start Lights](#start-lights) | A step-by-step card with a gantry of step lights, lane-coloured name rows, choice tiles and a ticket; connect inside, cars from the library, Commentary, Back to the guide | The setup guide on Home |
@@ -2734,6 +2735,29 @@ html .ro-pfline{position:absolute;top:0;bottom:0;right:84px;width:10px;backgroun
 html .ro-pfcar{position:absolute;top:11px;right:calc(94px + var(--p) * (100% - 140px));width:40px;height:18px;border-radius:5px 11px 11px 5px;background:var(--c)}
 ```
 
+## Driver Page
+
+In **Database → Results and Records** ([Record Book](#record-book)), a driver's page in place of the book (it was a window): *Full history*, a top-3
+card and a rival on the page open it, a **Record book** button goes back. A **hero** 16 px round with the helmet (96 px), a kicker *Driver · results and
+records*, the name in the condensed italic 46 px upper case, and a line *Racing since · last raced · cars · tracks*; the background runs from the
+driver's colour (38 % over #11151b) into the panel dark, with thin diagonal lines; *Open in Drivers* on the right. In a light theme it runs from the
+colour at 24 % into the panel, with dark text. Under it **tabs** (13 px, the chosen one with a 2 px line in the driver's colour): Overview, Cars,
+Tracks, Head to head, Every race, each with its count.
+
+Overview: seven [Record Book](#record-book) tiles with a small line under each (*46 % of races*, *9.6 km*, the track of the best lap); the **form**
+line in the driver's colour next to **Highlights** (first race, first win, longest winning run, track records held, the car with most wins), each
+with a 26 px icon tile in the driver's colour; the **cars** as cards (a 92 × 52 picture: the car's photo, else its Garage drawing on its colour; the
+name in the condensed italic; *raced 14 Mar – 6 Nov*; a 4 px bar for its share of the races; races, wins, podiums and laps; the best lap on every
+track, in gold when it is the track record; *Most wins* in a gold pill when one car has the most); **Tracks** (races, wins, average place, best lap
+and its car, the gap to the record or *record*, *Take out…*) next to **Head to head** (a bar in the driver's colour over red for ahead and behind);
+the last 8 races. Every race lists them all with the car and lane, filtered by car with chips, *Save as CSV…* in its head. Lap times are purple,
+records gold; in a light theme a darker purple (#7c4dff) and gold (#a87500).
+
+```css
+html .dv-hero{background:linear-gradient(100deg,color-mix(in srgb,var(--dc) 38%,#11151b) 0%,#141922 55%,#171b22 100%)}
+html .dv-car .top{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:center;padding:12px}
+```
+
 ## Light themes
 
 The dark **tracks** behind groups and switches (Pit Wall groups and lights, the Gear Selectors of Parc Fermé and the Parallel Port, the phase pills)
@@ -2911,4 +2935,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Timing Screen | New: Personal Bests with two drivers is a timing screen — two columns in the lane colours with the picture, the best lap large, its car and day, the record or the gap to it, and the gap badge; dark in every theme |
 | 2026-11 | Timing Screen | Changed: in a light theme the columns fade from a soft lane colour into white with dark text (it was dark in every theme) |
 | 2026-11 | Photo Finish | New: a Photo finish card on Race over — a track strip with the finish line, each car where it was when the winner crossed it, the gap in time and metres |
+| 2026-11 | Driver Page | New: a driver's results and records as a page (it was a window) — hero, tabs, figures, form, highlights, cars as cards, tracks, head to head, every race by car |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |

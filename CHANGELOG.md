@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Results and Records: a page for every driver.** *Full history* (and a top-3 card) now opens a page instead of a window, with tabs:
+  - **Overview:** races, wins and podiums with their share, average place, laps and distance, best lap and track records held; the form; highlights (first race, first win, longest winning run, the car with most wins).
+  - **Cars:** every car the driver raced, with races, wins, podiums, laps, when it was raced, and the best lap on every track (gold when it is the track record). A car opens it in Slotcars.
+  - **Tracks:** races, wins, average place, the personal best and its car, and the gap to the record; a personal best can be taken out here.
+  - **Head to head:** every rival, and who finished ahead in the races they drove together. A rival opens their page.
+  - **Every race:** with the car and the lane, filtered by car, and saved as CSV (now with the car and the lane). A race opened here goes back to the page.
+  - **Open in Drivers** opens the driver in the Database.
+
 ## 2.5.3 — 2026-11-30
 
 - **Race over: Photo finish.** A track strip with the finish line shows where every car was when the winner crossed it, with the gap in time and in metres (or feet), worked out from the length of its lane and its best lap.

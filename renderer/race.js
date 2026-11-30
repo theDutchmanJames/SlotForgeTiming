@@ -3911,6 +3911,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         ...(x.car.teamId ? { teamId: x.car.teamId, teamName: x.car.teamName } : {}),
         driverName: x.car.driverName,
         carName: x.car.carName,
+        ...(!solo && Number.isInteger(x.car.lane) && x.car.lane >= 0 ? { lane: x.car.lane } : {}), // (2.5.4: the lane, from 0, for a driver's page; Solo changes lanes)
         laps: eng.lapsOf(x.car),
         best: x.car.best,
         total: x.car.total,
