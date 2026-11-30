@@ -121,7 +121,7 @@ function begin(store, destination) {
   copyInto(store, staging);
   return staging;
 }
-function snapshot(store, destination, info = {}, checkpoint = () => {}) {
+function snapshot(store, destination, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
   const staging = begin(store, destination);
   checkpoint('snapshot-written');
   sync(staging);
@@ -129,11 +129,11 @@ function snapshot(store, destination, info = {}, checkpoint = () => {}) {
 }
 // (2.4.0, speed) The same backup, checked in a helper thread: the full check of a 1.1 GB copy takes over two minutes, and the database
 // worker answers Timing meanwhile (it only reads the copy, never the open database). Published only when every check passed, as before.
-async function snapshotAside(store, destination, info = {}) {
+async function snapshotAside(store, destination, info: any = {}) {
   const staging = begin(store, destination);
   sync(staging);
   const { Worker } = require('node:worker_threads');
-  const checked = await new Promise((resolve, reject) => {
+  const checked: any = await new Promise((resolve, reject) => {
     const w = new Worker(path.join(__dirname, 'sqlite-bulk-check.js'), { workerData: { file: staging } });
     w.once('message', m => (m.error ? reject(Object.assign(Error(m.error.message), { code: m.error.code })) : resolve(m)));
     w.once('error', reject);
@@ -141,7 +141,7 @@ async function snapshotAside(store, destination, info = {}) {
   });
   return publish(destination, staging, checked.counts, checked.sha256, info);
 }
-function publish(destination, staging, counts, sha256, info, checkpoint = () => {}) {
+function publish(destination, staging, counts, sha256, info, checkpoint: (...args: any[]) => any = () => {}) {
   const file = path.join(destination, 'snapshot.sqlite');
   fs.renameSync(staging, file);
   checkpoint('before-publish');
@@ -158,7 +158,7 @@ function publish(destination, staging, counts, sha256, info, checkpoint = () => 
   fs.renameSync(path.join(destination, 'manifest.pending'), path.join(destination, 'manifest.json'));
   return { destination, ...manifest };
 }
-function restore(source, destination, checkpoint = () => {}) {
+function restore(source, destination, checkpoint: (...args: any[]) => any = () => {}) {
   const manifest = readJson(path.join(source, 'manifest.json'), 65536),
     file = path.join(source, 'snapshot.sqlite');
   if (
@@ -191,7 +191,7 @@ function restore(source, destination, checkpoint = () => {}) {
 }
 function reader(store) {
   let size = 0;
-  const cache = new Map();
+  const cache = new Map<any, any>();
   const findRecord = (entity, id) => {
     const key = JSON.stringify([entity, id]);
     if (cache.has(key)) return cache.get(key);
@@ -226,7 +226,7 @@ function reader(store) {
     }
   };
 }
-function collect(store, picks, deps = true, info = {}) {
+function collect(store, picks, deps = true, info: any = {}) {
   return store.transaction(() => Transfer.collect(reader(store), picks, deps, info));
 }
 function dependencies(store, picks) {
@@ -264,7 +264,7 @@ function inspect(file) {
   if (!result.ok) throw Error(result.error);
   return { ...result, sha256: hash(JSON.stringify(bundle)) };
 }
-function exportLegacy(store, file, info = {}, checkpoint = () => {}) {
+function exportLegacy(store, file, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
   // Write one record at a time within one snapshot. No database-sized IPC or JSON string.
   if (fs.existsSync(file)) throw Error('Choose a new export filename; existing files are not overwritten.');
   const temp = file + '.' + crypto.randomUUID() + '.pending',
@@ -354,3 +354,4 @@ module.exports = {
   verify,
   digest
 };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

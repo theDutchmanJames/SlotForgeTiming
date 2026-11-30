@@ -15,7 +15,7 @@ function part(s, carId, sessionId) {
   s.statement('DELETE FROM car_stat_parts WHERE carId=? AND sessionId=?').run(carId, sessionId);
   s.statement('DELETE FROM car_stat_refs WHERE carId=? AND sessionId=?').run(carId, sessionId);
   if (!s.statement('SELECT 1 FROM car_stat_laps WHERE carId=? AND sessionId=? LIMIT 1').get(carId, sessionId)) return;
-  const inputs = new Map();
+  const inputs = new Map<any, any>();
   function get(entity, id) {
     if (typeof id !== 'string' || !id) return null;
     const key = JSON.stringify([entity, id]);
@@ -85,8 +85,8 @@ function upgrade(s) {
   });
 }
 function sync(s) {
-  const affected = new Map(),
-    cars = new Set();
+  const affected = new Map<any, any>(),
+    cars = new Set<any>();
   const add = row => {
     if (row) {
       affected.set(JSON.stringify([row.carId, row.sessionId]), row);
@@ -125,3 +125,4 @@ function read(s, id) {
   });
 }
 module.exports = { upgrade, sync, stamp, read };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

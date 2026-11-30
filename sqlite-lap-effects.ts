@@ -32,7 +32,7 @@ function remember(s, id, insert = false) {
   if (!s.changed) return;
   let changes = commands.get(s.changed);
   if (!changes) {
-    changes = new Map();
+    changes = new Map<any, any>();
     commands.set(s.changed, changes);
   }
   if (changes.has(id)) return;
@@ -49,3 +49,4 @@ function changed(s, id, kind) {
   return row.before[kind] !== row.after[kind];
 }
 module.exports = { remember, changed };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

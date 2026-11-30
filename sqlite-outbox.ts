@@ -117,7 +117,7 @@ function payload(s, key, token) {
     throw Error('Delivery attempt expired or was superseded.');
   return JSON.parse(row.payload);
 }
-function snapshot(s, key, options = {}) {
+function snapshot(s, key, options: any = {}) {
   const row = get(s, key);
   return {
     key: row.key,
@@ -292,3 +292,4 @@ module.exports = {
   keyOf,
   commands: { prepareDeliveryUpload, claimDelivery, acknowledgeDelivery, failDelivery, retryDelivery, recordDeliveryCheck }
 };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

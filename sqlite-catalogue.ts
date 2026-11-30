@@ -26,9 +26,9 @@ function read(s, entity, id, parts) {
 }
 // (audit 2026-11, speed) several top-level fields of one record in one query, each as read() gives it (undefined when it is not there)
 function readFields(s, entity, id, keys) {
-  const want = new Set(keys),
-    leaves = new Map(),
-    trees = new Map();
+  const want = new Set<any>(keys),
+    leaves = new Map<any, any>(),
+    trees = new Map<any, any>();
   for (const l of s.statement('SELECT path,json FROM fields WHERE entity=? AND id=?').all(entity, id)) {
     const p = JSON.parse(l.path);
     if (!Array.isArray(p) || !p.length || !want.has(p[0])) continue;
@@ -194,3 +194,4 @@ function picture(s, entity, id, expected) {
   });
 }
 module.exports = { upgrade, sync, page, picture, read, readFields, revision, unchangedSince };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

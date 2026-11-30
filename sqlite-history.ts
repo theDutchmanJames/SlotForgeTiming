@@ -52,7 +52,7 @@ function index(s, entity, id) {
       value.sessionType === 'tokens' ? 1 : 0,
       JSON.stringify(H.summary(value))
     );
-    for (const carId of new Set(
+    for (const carId of new Set<any>(
       (Array.isArray(value.standings) ? value.standings : [])
         .filter(x => x && Stats.isWinner(value, x) && typeof x.carId === 'string')
         .map(x => x.carId)
@@ -128,8 +128,9 @@ function page(s, pool, value) {
     const revision = C.revision(s),
       token = pool === 'tokens' ? 1 : 0;
     // (2.4.0 review) a page cursor is stale only when sessions, laps or tracks (their names order the record lists) changed
-    for (const c of Object.values(opts)) if (c && !C.unchangedSince(s, ['sessions', 'laps', 'tracks'], c.revision)) throw Order.stale();
-    const result = { revision };
+    for (const c of Object.values(opts) as any[])
+      if (c && !C.unchangedSince(s, ['sessions', 'laps', 'tracks'], c.revision)) throw Order.stale();
+    const result: any = { revision };
     for (const section of ['sessions', 'tracks', 'personal']) {
       const offset = opts[section]?.offset || 0,
         limit = section === 'sessions' ? 12 : 40;
@@ -155,7 +156,7 @@ function page(s, pool, value) {
         next: rows.length > limit ? { pool, section, revision, offset: offset + limit } : null
       };
     }
-    result.refs = H.refs((...args) => selected(s, ...args), [...result.tracks.items, ...result.personal.items]);
+    result.refs = H.refs((...args) => (selected as any)(s, ...args), [...result.tracks.items, ...result.personal.items]);
     return H.noMedia(result);
   });
 }
@@ -180,3 +181,4 @@ function car(s, id) {
   return require('./sqlite-car-statistics').read(s, id);
 }
 module.exports = { upgrade, sync, page, session, car, sessionValue, selected, RECORDS };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

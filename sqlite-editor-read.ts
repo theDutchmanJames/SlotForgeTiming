@@ -40,7 +40,7 @@ function read(s, kind, entity, value) {
         revision: () => C.revision(s),
         rows: (e, after, limit) => s.page(e, after, limit),
         exists: (e, id) => !!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
-        field: (...args) => field(s, ...args),
+        field: (...args) => (field as any)(s, ...args),
         count: (e, id, key) =>
           s
             .statement(
@@ -67,3 +67,4 @@ function read(s, kind, entity, value) {
   );
 }
 module.exports = { read };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

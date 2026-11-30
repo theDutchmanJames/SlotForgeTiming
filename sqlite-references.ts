@@ -30,3 +30,4 @@ function project(s, entity, id) {
   });
 }
 module.exports = { page, details, project };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

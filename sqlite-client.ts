@@ -3,11 +3,22 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 // One persistent worker; synchronous SQLite work stays off the main event loop.
 class SqliteClient {
-  constructor({ timeoutMs = 600000, onProgress = () => {} } = {}) {
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare closing: any;
+  declare opened: any;
+  declare failure: any;
+  declare onProgress: any;
+  declare pending: any;
+  declare revivals: any;
+  declare reviving: any;
+  declare sequence: any;
+  declare timeoutMs: any;
+  declare worker: any;
+  constructor({ timeoutMs = 600000, onProgress = () => {} }: any = {}) {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw Error('Invalid worker timeout.');
     this.timeoutMs = timeoutMs;
     this.onProgress = onProgress;
-    this.pending = new Map();
+    this.pending = new Map<any, any>();
     this.sequence = 0;
     this.closing = null;
     this.failure = null;
@@ -149,7 +160,7 @@ class SqliteClient {
   lifecycleDiagnostics() {
     return this.request('lifecycleDiagnostics');
   }
-  bulkCollect(picks, deps = true, info = {}) {
+  bulkCollect(picks, deps = true, info: any = {}) {
     return this.request('bulkCollect', picks, deps, info);
   }
   bulkDependencies(picks) {
@@ -161,13 +172,13 @@ class SqliteClient {
   bulkImport(file, commandId, digest) {
     return this.request('bulkImport', file, commandId, digest);
   }
-  backupSnapshot(destination, info = {}) {
+  backupSnapshot(destination, info: any = {}) {
     return this.request('backupSnapshot', destination, info);
   }
   restoreSnapshot(source, destination) {
     return this.request('restoreSnapshot', source, destination);
   }
-  exportLegacy(file, info = {}) {
+  exportLegacy(file, info: any = {}) {
     return this.request('exportLegacy', file, info);
   }
   restoreLegacy(file, destination) {
@@ -304,3 +315,4 @@ class SqliteClient {
   }
 }
 module.exports = SqliteClient;
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -75,7 +75,7 @@ function setPath(s, table, id, parts, value, remove = false) {
     for (const [path, a] of encoded.assets)
       s.statement('INSERT INTO assets VALUES(?,?,?,?,?,?,?)').run(table, id, path, a.mime, a.bytes, a.digest, a.original);
   }
-  for (const path of new Set([...previous, ...leaves.map(l => l[0])]))
+  for (const path of new Set<any>([...previous, ...leaves.map(l => l[0])]))
     s.statement('INSERT INTO field_versions VALUES(?,?,?,1) ON CONFLICT(entity,id,path) DO UPDATE SET version=version+1').run(
       table,
       id,
@@ -194,7 +194,7 @@ function removeCustomDefinition(s, { entity: table, fieldId, expectedRevision })
   return { revision: s.revision('@meta', 'customFields') };
 }
 function setChampionshipAwards(s, { edits }) {
-  if (!Array.isArray(edits) || !edits.length || edits.length > 10000 || new Set(edits.map(e => e.sessionId)).size !== edits.length)
+  if (!Array.isArray(edits) || !edits.length || edits.length > 10000 || new Set<any>(edits.map(e => e.sessionId)).size !== edits.length)
     throw Error('Invalid championship award batch.');
   for (const edit of edits) {
     s.expect('sessions', edit.sessionId, edit.expectedRevision);
@@ -235,9 +235,9 @@ function removeRecord(s, { entity: table, recordId, expectedRevision }) {
   entity(table, true);
   if (table === 'sessions') return s.deleteSession({ sessionId: recordId, expectedRevision });
   s.expect(table, recordId, expectedRevision);
-  const deps = new Set(Cascades.dependencies(table));
+  const deps = new Set<any>(Cascades.dependencies(table));
   const data = Object.fromEntries(Object.keys(schema).map(k => [k, []])),
-    before = new Map();
+    before = new Map<any, any>();
   // Only dependency tables are read; images/audio remain separate and untouched.
   for (const dep of deps) {
     if (dep === 'laps') continue;
@@ -265,20 +265,20 @@ function removeRecord(s, { entity: table, recordId, expectedRevision }) {
   Cascades.remove(data, table, recordId, predicate => {
     const removed = data.laps.filter(predicate);
     // Preserve original order and each lap's session-date fallback.
-    s.counters(removed, new Map(data.sessions.map(session => [session.id, session.date])), -1);
+    s.counters(removed, new Map<any, any>(data.sessions.map(session => [session.id, session.date])), -1);
     for (const lap of removed) s.erase('laps', lap.id);
     data.laps = data.laps.filter(l => !predicate(l));
   });
   if (table === 'laps') s.erase('laps', recordId);
   for (const [dep, oldRows] of before) {
-    const survivors = new Map(data[dep].map(row => [row.id, row]));
+    const survivors = new Map<any, any>(data[dep].map(row => [row.id, row]));
     for (const old of oldRows) {
       const next = survivors.get(old.id);
       if (!next) {
         s.erase(dep, old.id);
         continue;
       }
-      for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {
+      for (const key of new Set<any>([...Object.keys(old), ...Object.keys(next)])) {
         if (JSON.stringify(old[key]) === JSON.stringify(next[key])) continue;
         setPath(s, dep, old.id, [key], next[key], !Object.hasOwn(next, key));
       }
@@ -298,7 +298,7 @@ function mergeDrivers(s, { fromId, intoId, expectedFromRevision, expectedIntoRev
   s.expect('drivers', fromId, expectedFromRevision);
   s.expect('drivers', intoId, expectedIntoRevision);
   const data = Object.fromEntries(Object.keys(schema).map(k => [k, []])),
-    before = new Map();
+    before = new Map<any, any>();
   for (const dep of Cascades.dependencies('drivers')) {
     if (dep === 'laps') continue;
     data[dep] = s
@@ -326,14 +326,14 @@ function mergeDrivers(s, { fromId, intoId, expectedFromRevision, expectedIntoRev
     });
   });
   for (const [dep, oldRows] of before) {
-    const survivors = new Map(data[dep].map(row => [row.id, row]));
+    const survivors = new Map<any, any>(data[dep].map(row => [row.id, row]));
     for (const old of oldRows) {
       const next = survivors.get(old.id);
       if (!next) {
         s.erase(dep, old.id);
         continue;
       }
-      for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {
+      for (const key of new Set<any>([...Object.keys(old), ...Object.keys(next)])) {
         if (JSON.stringify(old[key]) === JSON.stringify(next[key])) continue;
         setPath(s, dep, old.id, [key], next[key], !Object.hasOwn(next, key));
       }
@@ -357,3 +357,4 @@ const commands = {
   setChampionshipAwards
 };
 module.exports = { commands, setPath, patchRecord, expectMeta };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -27,7 +27,7 @@ const TRIGGERS = {
 const SCHEMA = TABLES + VIEW + Object.values(TRIGGERS).join('\n');
 function ensureInterface(s) {
   s.transaction(() => {
-    const objects = new Map(
+    const objects = new Map<any, any>(
       s
         .statement('SELECT name,type FROM sqlite_master')
         .all()
@@ -97,3 +97,4 @@ function prune(s) {
   s.statement("INSERT INTO info VALUES('changesFloor',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(cutoff));
 }
 module.exports = { upgrade, prune, KEEP_CHANGES };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

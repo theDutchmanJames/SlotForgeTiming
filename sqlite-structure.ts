@@ -54,9 +54,9 @@ function fault(detail) {
   );
 }
 function tables(db, definitions) {
-  for (const [name, columns] of Object.entries(definitions)) {
+  for (const [name, columns] of Object.entries(definitions) as [string, any][]) {
     if (db.prepare('SELECT type FROM sqlite_master WHERE name=?').get(name)?.type !== 'table') throw fault(name);
-    const found = new Set(
+    const found = new Set<any>(
       db
         .prepare('PRAGMA table_info(' + name + ')')
         .all()
@@ -79,3 +79,4 @@ function check(db) {
   return version;
 }
 module.exports = { check, tables, fault, base, working, media, legacyMedia, delivery, finalization };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

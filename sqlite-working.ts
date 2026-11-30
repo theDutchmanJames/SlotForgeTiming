@@ -137,7 +137,7 @@ function canonical(value, depth = 0) {
 }
 
 class WorkingStore extends SqliteStore {
-  constructor(directory, { checkpoint = () => {}, clock = Date.now } = {}) {
+  constructor(directory, { checkpoint = () => {}, clock = Date.now }: any = {}) {
     super(path.join(directory, 'working.sqlite'), { writable: true });
     this.checkpoint = checkpoint;
     this.clock = clock;
@@ -410,7 +410,7 @@ class WorkingStore extends SqliteStore {
         if (old.fingerprint !== fingerprint) throw Error('Command identity was already used with different content.');
         return JSON.parse(old.result);
       }
-      this.changed = new Map();
+      this.changed = new Map<any, any>();
       let result;
       switch (input.type) {
         case 'importSharedPrepared': {
@@ -420,7 +420,7 @@ class WorkingStore extends SqliteStore {
           // (2.4.0 review) the titles of the other local items too, so a clash of names is marked "(imported)" as in JSON storage
           for (const e of T.ORDER) {
             if (!input.items[e]?.length || ['sessions', 'laps', 'slotcars'].includes(e) || !schema[e]?.title) continue;
-            const have = new Set(data[e].map(r => r.id));
+            const have = new Set<any>(data[e].map(r => r.id));
             for (const { id } of this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(e))
               if (!have.has(id)) data[e].push({ id, ...Object.fromEntries(schema[e].title.map(k => [k, this.field(e, id, [k]).value])) });
           }
@@ -535,7 +535,7 @@ class WorkingStore extends SqliteStore {
     return { version: this.fieldVersion(entity, recordId, parts), revision: this.revision(entity, recordId) };
   }
   counters(laps, session, direction) {
-    const cars = new Map();
+    const cars = new Map<any, any>();
     for (const lap of laps) {
       if (!cars.has(lap.carId)) {
         const exists =
@@ -705,8 +705,8 @@ class WorkingStore extends SqliteStore {
     this.expect('sessions', sessionId, expectedRevision);
     if (!Array.isArray(edits) || !edits.length || edits.length > 100000) throw Error('Invalid eligibility edits.');
     const rows = this.lapsFor(sessionId),
-      byId = new Map(rows.map(r => [r.id, r])),
-      seen = new Set();
+      byId = new Map<any, any>(rows.map(r => [r.id, r])),
+      seen = new Set<any>();
     for (const edit of edits) {
       if (
         !object(edit) ||
@@ -762,3 +762,4 @@ class WorkingStore extends SqliteStore {
   }
 }
 module.exports = { WorkingStore, forkCopy };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

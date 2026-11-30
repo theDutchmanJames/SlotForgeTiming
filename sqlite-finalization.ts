@@ -17,7 +17,7 @@ function upgrade(s) {
     // Opening an older working format has no command context yet. Track internal
     // revision updates while reconciling, without manufacturing a user command.
     const changed = s.changed;
-    s.changed = new Map();
+    s.changed = new Map<any, any>();
     try {
       reconcile(s);
     } finally {
@@ -31,7 +31,7 @@ function saved(s, key) {
 function tokenSettings(s, all) {
   if (!all || typeof all !== 'object' || Array.isArray(all)) return all;
   const next = structuredClone(all);
-  for (const [id, run] of Object.entries(next)) {
+  for (const [id, run] of Object.entries(next) as [string, any][]) {
     if (!run?.storageRunId || !Array.isArray(run.data?.closed)) continue;
     run.data.closed = run.data.closed.filter(stint => !saved(s, run.storageRunId + ':' + stint.id));
     if (!run.data.closed.length && Array.isArray(run.data.lanes) && run.data.lanes.every(l => !l?.stint)) delete next[id];
@@ -55,3 +55,4 @@ function reconcile(s) {
   }
 }
 module.exports = { upgrade, saved, tokenSettings, complete };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

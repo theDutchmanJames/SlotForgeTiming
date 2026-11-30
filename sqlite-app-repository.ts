@@ -5,7 +5,7 @@ const Repository = require('./sqlite-repository');
 const json = value => JSON.parse(JSON.stringify(value));
 // Renderer-facing results with the worker's typed mutation/receipt contracts.
 class SqliteAppRepository extends SqliteCompatibilityReads {
-  constructor(client, { resources, afterSession = async () => {} } = {}) {
+  constructor(client, { resources, afterSession = async () => {} }: any = {}) {
     super(client);
     this.commands = new Repository(client);
     this.resources = resources;
@@ -187,3 +187,4 @@ for (const name of [
     return this.client[name](...args);
   };
 module.exports = SqliteAppRepository;
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

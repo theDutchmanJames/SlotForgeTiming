@@ -9,7 +9,7 @@ const TRACK_INPUTS = H.TRACK.filter(k => !['name', 'deslotTime'].includes(k));
 const LAP_SQL =
   "SELECT f.json FROM history_detail_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.sessionId=? AND h.token=? ORDER BY h.heat,h.lap,h.ordinal";
 function ids(laps, saved) {
-  const result = { tracks: new Set(), slotcars: new Set(), drivers: new Set(), sessions: new Set() };
+  const result = { tracks: new Set<any>(), slotcars: new Set<any>(), drivers: new Set<any>(), sessions: new Set<any>() };
   for (const l of laps) {
     result.tracks.add(l.trackId);
     result.slotcars.add(l.carId);
@@ -64,7 +64,7 @@ function rebuildSession(s, id, force = true, preserveRefs = false) {
     for (const [entity, list] of Object.entries(references))
       list.forEach((recordId, ordinal) => insert.run(id, entity, recordId, ordinal, sourceInputs(s, entity, recordId)));
   }
-  const related = refs(s, id),
+  const related: any = refs(s, id),
     figures = Stats.forSession(saved, laps, related.tracks, related.slotcars).map(f =>
       FIGURES.map(k => (Number.isFinite(f[k]) || f[k] === null ? f[k] : String(f[k])))
     );
@@ -113,8 +113,8 @@ function upgrade(s) {
   });
 }
 function sync(s) {
-  const affected = new Set(),
-    lapChanges = new Set();
+  const affected = new Set<any>(),
+    lapChanges = new Set<any>();
   for (const { entity, id } of s.changed.values()) {
     if (entity === 'laps') {
       if (!require('./sqlite-lap-effects').changed(s, id, 'detail')) continue;
@@ -155,7 +155,7 @@ function read(s, id, saved, options) {
   const rows = options.exportAll
     ? s.statement(LAP_SQL).all(id, token)
     : s.statement(LAP_SQL + ' LIMIT 100 OFFSET ?').all(id, token, options.offset);
-  const related = refs(s, id),
+  const related: any = refs(s, id),
     numeric = JSON.parse(summary.figures);
   const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f, i) =>
     Object.assign(
@@ -166,3 +166,4 @@ function read(s, id, saved, options) {
   return { laps: H.noMedia(rows.map(r => JSON.parse(r.json))), total: summary.total, figures, refs: related };
 }
 module.exports = { upgrade, sync, stamp, read };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

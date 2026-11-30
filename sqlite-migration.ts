@@ -59,7 +59,11 @@ function parse(bytes, name) {
   finite(value);
   return value;
 }
-function migrateCopy({ source, destination, keepEmbeddedResume = false }, progress = () => {}, hooks = {}) {
+function migrateCopy(
+  { source, destination, keepEmbeddedResume = false }: any,
+  progress: (...args: any[]) => any = () => {},
+  hooks: any = {}
+) {
   if (typeof source !== 'string' || typeof destination !== 'string' || !source.toLowerCase().endsWith('.json'))
     throw Error('Choose a source JSON copy and a new destination directory.');
   source = path.resolve(source);
@@ -73,7 +77,7 @@ function migrateCopy({ source, destination, keepEmbeddedResume = false }, progre
     const resumePath = path.join(path.dirname(source), 'race-resume.json');
     const settings = read(settingsPath, true),
       resume = read(resumePath, true);
-    const inputs = [
+    const inputs: [string, any][] = [
       ['source.json', main],
       ['source.settings.json', settings],
       ['race-resume.json', resume]
@@ -167,3 +171,4 @@ function openCopy(destination) {
   return new SqliteStore(file);
 }
 module.exports = { migrateCopy, openCopy, MAX_JSON_BYTES };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

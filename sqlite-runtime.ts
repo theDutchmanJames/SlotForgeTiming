@@ -82,3 +82,4 @@ async function open(directory, { profileRoot = directory } = {}) {
   }
 }
 module.exports = { FORMAT, validateProfile, open };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

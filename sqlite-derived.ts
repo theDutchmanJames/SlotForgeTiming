@@ -5,3 +5,4 @@ function tables(s, names) {
   return names.every(name => !!s.statement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
 }
 module.exports = { tables };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

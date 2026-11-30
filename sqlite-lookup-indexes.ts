@@ -14,7 +14,7 @@ const definitions = {
 };
 function ensure(s) {
   s.transaction(() => {
-    const names = new Set(
+    const names = new Set<any>(
       s
         .statement("SELECT name FROM sqlite_master WHERE type='index'")
         .all()
@@ -26,3 +26,4 @@ function ensure(s) {
   });
 }
 module.exports = { ensure, definitions };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

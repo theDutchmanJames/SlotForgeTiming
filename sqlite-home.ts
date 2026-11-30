@@ -116,13 +116,13 @@ function sync(s) {
     if (entity === 'sessions' || (entity === 'laps' && require('./sqlite-lap-effects').changed(s, id, 'home'))) index(s, entity, id);
 }
 function summary(s, o, { last, cars, tracks, now }) {
-  const needed = new Set(o.boards.map(b => b.key)),
-    rec = new Map(),
-    personal = new Map(),
-    weekly = new Map(),
-    mile = { all: new Map(), year: new Map() },
-    distances = new Map(),
-    trackOrder = new Map();
+  const needed = new Set<any>(o.boards.map(b => b.key)),
+    rec = new Map<any, any>(),
+    personal = new Map<any, any>(),
+    weekly = new Map<any, any>(),
+    mile = { all: new Map<any, any>(), year: new Map<any, any>() },
+    distances = new Map<any, any>(),
+    trackOrder = new Map<any, any>();
   let valid = 0,
     lastLap = null;
   const order = new WeakMap();
@@ -152,7 +152,7 @@ function summary(s, o, { last, cars, tracks, now }) {
   }
   if (needed.has('record') || needed.has('bests')) {
     // Only selected grid drivers can appear in either card.
-    for (const id of new Set([...o.driverIds, ...o.grid.map(x => x.driverId)])) {
+    for (const id of new Set<any>([...o.driverIds, ...o.grid.map(x => x.driverId)])) {
       const row = s
         .statement(
           'SELECT id FROM history_laps WHERE token=0 AND personal=1 AND trackId=? AND driverId=? AND time>0 ORDER BY time,ordinal LIMIT 1'
@@ -187,7 +187,7 @@ function summary(s, o, { last, cars, tracks, now }) {
     }
   }
   if (needed.has('glance') || needed.has('mileage')) {
-    const periods = new Set(o.boards.filter(b => b.key === 'mileage').map(b => b.period));
+    const periods = new Set<any>(o.boards.filter(b => b.key === 'mileage').map(b => b.period));
     const add = (rows, period) => {
       for (const r of rows) {
         const len = Stats.lapLength(tracks.get(r.trackId) || {}, { lane: r.lane });
@@ -199,7 +199,7 @@ function summary(s, o, { last, cars, tracks, now }) {
         if (periods.has(period) && r.carId && cars.has(r.carId)) {
           let m = mile[period].get(r.carId);
           if (!m) {
-            m = { carId: r.carId, name: cars.get(r.carId), picture: '', laps: 0, dist: new Map() };
+            m = { carId: r.carId, name: cars.get(r.carId), picture: '', laps: 0, dist: new Map<any, any>() };
             mile[period].set(r.carId, m);
           }
           m.laps += r.laps;
@@ -234,7 +234,8 @@ function summary(s, o, { last, cars, tracks, now }) {
           .statement('SELECT lane,MIN(time) time,COUNT(*) laps FROM home_laps WHERE trackId=? AND lane>=1 GROUP BY lane ORDER BY lane')
           .all(o.trackId)
       : [];
-  const compact = [...new Set([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
+  const compact = [...new Set<any>([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
   return { rec, personal, weekly, mile, distances, trackOrder, lastLap, valid, compact, lanes };
 }
 module.exports = { upgrade, sync, stamp, summary };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

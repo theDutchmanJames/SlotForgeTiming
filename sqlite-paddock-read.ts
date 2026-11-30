@@ -34,7 +34,7 @@ function subtree(s, entity, id, parts) {
   }
   return value;
 }
-function read(s, kind, o = {}) {
+function read(s, kind, o: any = {}) {
   return s.transaction(() => {
     if (kind === 'collectionMigration') {
       const M = require('./paddock-collection-store');
@@ -112,7 +112,7 @@ function read(s, kind, o = {}) {
         .statement(`SELECT id FROM records WHERE ${where.join(' AND ')} ORDER BY id LIMIT 200`)
         .all(...args)
         .map(({ id }) => {
-          const value = {};
+          const value: any = {};
           for (const key of fields) {
             if (key === 'paddock' && !o.details) {
               const databaseId = C.read(s, 'slotcars', id, ['paddock', 'databaseId']);
@@ -198,3 +198,4 @@ function read(s, kind, o = {}) {
   });
 }
 module.exports = { read, subtree };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

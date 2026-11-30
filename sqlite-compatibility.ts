@@ -15,7 +15,7 @@ function identity(value) {
 }
 // (audit 2.2.5) Is a cursor of this collection still good? Only changes to this collection make it stale: a race saves its recovery point every
 // few seconds, and a list that needs more than one page must still be read during a race. The journal says which collections a change touched.
-function page(store, table, options = {}) {
+function page(store, table, options: any = {}) {
   entity(table);
   const { cursor = null, mode = 'full' } = options;
   if (!['full', 'choices', 'cars', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
@@ -101,3 +101,4 @@ function read(store, kind, table, value) {
   throw Error('Unsupported compatibility read.');
 }
 module.exports = { read, page, PAGE_ROWS, PAGE_BYTES, MAX_RECORD_BYTES };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

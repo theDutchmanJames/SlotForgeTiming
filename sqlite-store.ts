@@ -44,11 +44,15 @@ function encode(value, entity = '') {
   return { shape, leaves, assets };
 }
 class SqliteStore {
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare db: any;
+  declare file: any;
+  declare statements: any;
   constructor(file, { create = false, writable = false } = {}) {
     if (create && writable) throw Error('Create a verified copy before forking a writable database.');
     this.file = file;
     this.db = null;
-    this.statements = new Map();
+    this.statements = new Map<any, any>();
     if (create) {
       const fd = fs.openSync(file, 'wx');
       fs.closeSync(fd);
@@ -133,7 +137,7 @@ class SqliteStore {
     const asset = this.statement('INSERT INTO assets VALUES(?,?,?,?,?,?,?)');
     for (const [key, m] of assets) asset.run(entity, id, key, m.mime, m.bytes, m.digest, m.original);
   }
-  import(data, checkpoint = () => {}) {
+  import(data, checkpoint: (...args: any[]) => any = () => {}) {
     if (!object(data)) throw Error('Expected a JSON database object.');
     if (data.version !== undefined && data.version !== 1) throw Error('Unsupported legacy database version.');
     if (
@@ -148,7 +152,7 @@ class SqliteStore {
       if (!object(data.customFields)) throw Error('Invalid custom-field definitions.');
       for (const [entity, definitions] of Object.entries(data.customFields)) {
         if (!Array.isArray(definitions)) throw Error(`Invalid custom-field definitions: ${entity}`);
-        const ids = new Set();
+        const ids = new Set<any>();
         for (const definition of definitions) {
           if (!object(definition) || typeof definition.id !== 'string' || !definition.id || ids.has(definition.id))
             throw Error(`Missing or duplicate custom-field identity: ${entity}`);
@@ -159,7 +163,7 @@ class SqliteStore {
     this.transaction(() => {
       let ordinal = 0,
         count = 0;
-      for (const [key, value] of Object.entries(data)) {
+      for (const [key, value] of Object.entries(data) as [string, any][]) {
         // Internal transfer journals are separate records too: receipt updates
         // must not scan/rewrite the shape or photos of every previous transfer.
         const collection =
@@ -176,7 +180,7 @@ class SqliteStore {
         this.statement('INSERT INTO roots VALUES(?,?,?)').run(key, ordinal++, collection ? 'collection' : 'meta');
         if (!collection) this.putRecord('@meta', key, ordinal, value);
         else {
-          const ids = new Set();
+          const ids = new Set<any>();
           for (const [i, row] of value.entries()) {
             if (!object(row) || typeof row.id !== 'string' || !row.id || ids.has(row.id))
               throw Error(`Missing or duplicate identity in ${key} at row ${i + 1}.`);
@@ -206,12 +210,12 @@ class SqliteStore {
     if (typeof includeMedia !== 'boolean') throw Error('Invalid media selection.');
     const record = this.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!record) return null;
-    const values = new Map(
+    const values = new Map<any, any>(
       this.statement('SELECT path,json FROM fields WHERE entity=? AND id=?')
         .all(entity, id)
         .map(f => [f.path, f.json])
     );
-    const used = new Set();
+    const used = new Set<any>();
     const build = shape => {
       if (shape[0] === 'field') {
         if (!values.has(shape[1]) || used.has(shape[1])) throw Error('Invalid stored field shape.');
@@ -323,3 +327,4 @@ class SqliteStore {
   }
 }
 module.exports = { SqliteStore, FORMAT, APP_ID, hash, object, encode };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

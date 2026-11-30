@@ -49,7 +49,7 @@ function setPaddockConnection(s, { connection, expectedRevision }) {
   if (connection && old && old !== connection.databaseId)
     throw Error('Forget the old Paddock connection before choosing another database.');
   ensure(s);
-  const value = connection && {
+  const value: any = connection && {
     address: address(connection.address),
     databaseId: connection.databaseId,
     name: connection.name,
@@ -103,7 +103,7 @@ function linkPaddockCar(s, { profile, localId, expectedRevision, preservePicture
       .statement("SELECT id,json FROM fields WHERE entity='raceclasses' AND path='[\"name\"]'")
       .all()
       .map(c => ({ id: c.id, name: JSON.parse(c.json) })),
-    known = new Set(classes.map(c => c.id));
+    known = new Set<any>(classes.map(c => c.id));
   const patch = profilePatch(profile, classes);
   if (preservePicture && row) {
     delete patch.picture;
@@ -143,12 +143,12 @@ function applyPaddockCatalogue(s, { databaseId, cache, updates, expectedRevision
     updates.length > 10000
   )
     throw Error('Invalid Paddock catalogue batch.');
-  const ids = new Set();
+  const ids = new Set<any>();
   for (const row of cache.cars) {
     if (!object(row) || typeof row.id !== 'string' || !row.id || ids.has(row.id)) throw Error('Invalid or duplicate catalogue car.');
     ids.add(row.id);
   }
-  if (new Set(updates.map(u => u.recordId)).size !== updates.length) throw Error('Duplicate linked-car update.');
+  if (new Set<any>(updates.map(u => u.recordId)).size !== updates.length) throw Error('Duplicate linked-car update.');
   for (const update of updates) {
     s.expect('slotcars', update.recordId, update.expectedRevision);
     if (s.field('slotcars', update.recordId, ['paddock', 'databaseId']).value !== databaseId)
@@ -177,7 +177,7 @@ function applyPaddockCatalogue(s, { databaseId, cache, updates, expectedRevision
           .statement("SELECT id,json FROM fields WHERE entity='raceclasses' AND path='[\"name\"]'")
           .all()
           .map(c => ({ id: c.id, name: JSON.parse(c.json) })),
-        known = new Set(classes.map(c => c.id));
+        known = new Set<any>(classes.map(c => c.id));
       const patch = profilePatch({ databaseId, car, configuration: { technical: car.technical } }, classes);
       if (row.paddock.configuration) patch.paddock.configuration = row.paddock.configuration;
       else delete patch.paddock.configuration;
@@ -192,7 +192,7 @@ function applyPaddockCatalogue(s, { databaseId, cache, updates, expectedRevision
   return { revision: s.revision('@meta', 'paddock') };
 }
 function cachePaddockConfigurations(s, { updates }) {
-  if (!Array.isArray(updates) || updates.length > 32 || new Set(updates.map(u => u.recordId)).size !== updates.length)
+  if (!Array.isArray(updates) || updates.length > 32 || new Set<any>(updates.map(u => u.recordId)).size !== updates.length)
     throw Error('Invalid capture batch.');
   let databaseId;
   for (const update of updates) {
@@ -256,3 +256,4 @@ module.exports = {
     localLibraryTransfer: (s, input) => require('./paddock-local-transfers').sqlCommand(s, input)
   }
 };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
