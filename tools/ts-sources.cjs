@@ -55,7 +55,8 @@ Module._resolveFilename = function (request, parent, ...rest) {
   try {
     return resolve.call(this, request, parent, ...rest);
   } catch (e) {
-    if (e.code !== 'MODULE_NOT_FOUND' || !/^\.\.?[\\/]/.test(request)) throw e;
+    // (a relative name, or a whole path as some tests give it: require(path.join(root, 'renderer', 'damage.js')))
+    if (e.code !== 'MODULE_NOT_FOUND' || !(/^\.\.?[\\/]/.test(request) || path.isAbsolute(request))) throw e;
     const base = parent && parent.filename ? path.dirname(parent.filename) : process.cwd(),
       abs = path.resolve(base, request),
       // ./x.js is x.ts; ./x (no extension, as require('./renderer/carstats') has it) is x.ts when there is no x.js

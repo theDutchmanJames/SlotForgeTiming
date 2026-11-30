@@ -51,7 +51,8 @@ function diff(a, b) {
   }
   return out;
 }
-const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const git = args =>
+  execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 // (also the files that are not added to git yet)
 const files = [
   ...new Set([
@@ -59,6 +60,13 @@ const files = [
     ...git(['ls-files', '--others', '--exclude-standard', '*.ts', '*.cts']).split('\n')
   ])
 ].filter(f => f && !/\.d\.(c|m)?ts$/.test(f) && !f.startsWith('types/'));
+// (a revision that does not exist is an error, not "nothing to compare")
+try {
+  git(['rev-parse', '--verify', '--quiet', rev + '^{commit}']);
+} catch {
+  console.error('No such revision: ' + rev);
+  process.exit(2);
+}
 let shown = 0,
   changed = 0;
 for (const f of files.sort()) {

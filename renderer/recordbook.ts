@@ -2,10 +2,17 @@
 // the races of the club grouped by month with their winner and podium, filters, a driver's personal bests and form, a driver's race history, a result
 // corrected after it was saved, and the list as a CSV file.
 // Pure: it makes text and numbers only, so it can be tested without a screen. renderer/database/recordbookview.js draws it and wires the buttons.
-(function (root) {
+// (TypeScript, phase 2) the options a caller passes (helmet, trackSvg, now, ...): read by name, typed when the pages that pass them are converted
+type RBOptions = Record<string, any>;
+/** a row of a session's standings, with the session it is in (RecordBook.driver) */
+type RBRow = { s: SF.Session; x: SF.Standing };
+/** a row of the standings while a result is corrected: with its place and index before the correction (not saved) */
+type RBCorrected = SF.Standing & { wasPos?: SF.Num | null; wasIndex?: number };
+const RecordBookLib = (function (root: any) {
   'use strict';
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const lap = ms => {
+  const esc = (v: unknown): string =>
+    String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const lap = (ms: unknown): string => {
     if (!(Number(ms) > 0)) return '';
     const s = Number(ms) / 1000;
     return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
@@ -14,11 +21,11 @@
   // (2.4.0 review, speed) one date formatter per pattern: a new one on every row made long lists slow to draw
   const FMT = {},
     fmt = (k, o) => FMT[k] || (FMT[k] = new Intl.DateTimeFormat('en-GB', o));
-  const day = iso => {
+  const day = (iso: string): string => {
     const t = Date.parse(iso);
     return Number.isFinite(t) ? fmt('day', { day: 'numeric', month: 'short' }).format(t) : '';
   };
-  const daysBetween = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / DAY));
+  const daysBetween = (a: string, b: string): number => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / DAY));
   const RACING = ['race', 'timed', 'endurance', 'heats'];
   const KIND = {
     race: 'Race',
@@ -28,13 +35,15 @@
     qualifying: 'Qualifying',
     endurance: 'Endurance'
   };
-  const sorted = st => (Array.isArray(st) ? st.slice().sort((a, b) => (Number(a.pos) || 99) - (Number(b.pos) || 99)) : []);
-  const inChamp = s => !!(s && s.champ && typeof s.champ === 'object' && s.champ.id && !s.champ.off);
+  const sorted = (st: SF.Standing[] | null | undefined): SF.Standing[] =>
+    Array.isArray(st) ? st.slice().sort((a, b) => (Number(a.pos) || 99) - (Number(b.pos) || 99)) : [];
+  const inChamp = (s: SF.Session | null | undefined): boolean =>
+    !!(s && s.champ && typeof s.champ === 'object' && s.champ.id && !s.champ.off);
 
   // ---- the records ----
   // the history of the record of a track: each time a race saved a lap faster than the record before it, oldest first. A lap that was taken out of the records
   // (faster than the record of now) is left out; the record of now (from the laps) ends the list.
-  function history(sessions, trackId, current) {
+  function history(sessions: SF.Session[] | null | undefined, trackId: string, current: any) {
     const list = (Array.isArray(sessions) ? sessions : [])
       .filter(s => s && s.trackId === trackId && s.sessionType !== 'tokens')
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
@@ -70,14 +79,14 @@
   }
   // (2.5.3) the fastest drivers of a track: their personal bests (one per driver), fastest first; the earlier lap first on a tie. Never a Guest, also not one
   // of another computer of the shared library (its driver is then shared:["source",""])
-  function topBests(personal, trackId, n = 3) {
+  function topBests(personal: SF.LapFields[] | null | undefined, trackId: string, n = 3): SF.LapFields[] {
     return (Array.isArray(personal) ? personal : [])
       .filter(l => l && l.trackId === trackId && l.driverId && !/^shared:\[.*,""\]$/.test(l.driverId) && Number(l.time) > 0)
       .sort((a, b) => Number(a.time) - Number(b.time) || String(a.date || '').localeCompare(String(b.date || '')))
       .slice(0, n);
   }
   // the card of a track record: the track drawn, its name and lanes, the time, the holder with their helmet, set and stood, how often it was beaten
-  function recordCard(r, o = {}) {
+  function recordCard(r: any, o: RBOptions = {}): string {
     const cur = r.history[r.history.length - 1],
       beaten = r.history.length - 1,
       now = o.now || new Date().toISOString(),
@@ -94,7 +103,7 @@
     ['month', 'This month'],
     ['30', 'Last 30 days']
   ];
-  const KINDS = [
+  const KINDS: [string, string, (s: SF.Session) => boolean][] = [
     ['all', 'All', () => true],
     ['race', 'Races', s => ['race', 'timed', 'endurance'].includes(s.sessionType)],
     ['heats', 'Heats', s => s.sessionType === 'heats'],
@@ -102,13 +111,17 @@
     ['qualifying', 'Qualifying', s => s.sessionType === 'qualifying'],
     ['champ', 'Championship', inChamp]
   ];
-  const fold = t =>
+  const fold = (t: unknown): string =>
     String(t ?? '')
       .normalize('NFKD')
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase();
   // the sessions that the filters let through, newest first: f = { q, track, driver, kind, period }
-  function filter(sessions, f = {}, nowIso) {
+  function filter(
+    sessions: SF.Session[],
+    f: { q?: string; track?: string; driver?: string; kind?: string; period?: string } = {},
+    nowIso?: string
+  ): SF.Session[] {
     const now = new Date(nowIso || Date.now()),
       q = fold(f.q).trim();
     const from =
@@ -130,12 +143,12 @@
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
   // the kinds with their counts for the chips (after the other filters)
-  function kinds(sessions) {
+  function kinds(sessions: SF.Session[]): { id: string; label: string; n: number }[] {
     return KINDS.map(([id, label, test]) => ({ id, label, n: sessions.filter(test).length })).filter(k => k.id === 'all' || k.n > 0);
   }
   // [{ key, label, sessions }] by month, newest first
-  function months(sessions) {
-    const out = [];
+  function months(sessions: SF.Session[]): { key: string; label: string; sessions: SF.Session[] }[] {
+    const out: { key: string; label: string; sessions: SF.Session[] }[] = [];
     for (const s of sessions) {
       const t = Date.parse(s.date),
         key = Number.isFinite(t) ? new Date(t).toISOString().slice(0, 7) : 'none';
@@ -153,7 +166,7 @@
     return out;
   }
   // a race as a row: the date, the name with its kind, track and championship round, the winner and the podium (the fastest in practice), the best lap
-  function rowHtml(s, o = {}) {
+  function rowHtml(s: SF.Session, o: RBOptions = {}): string {
     const st = sorted(s.standings),
       win = RACING.includes(s.sessionType),
       first = st[0],
@@ -181,8 +194,8 @@
 
   // ---- a driver ----
   // races, wins, podiums, best lap, last raced, and every race (newest first) with the place, the best lap and the points
-  function driver(sessions, id) {
-    const rows = [];
+  function driver(sessions: SF.Session[] | null | undefined, id: string) {
+    const rows: RBRow[] = [];
     for (const s of Array.isArray(sessions) ? sessions : []) {
       if (!s || s.sessionType === 'tokens') continue;
       const x = (s.standings || []).find(r => r && r.driverId === id);
@@ -204,7 +217,11 @@
   // (2.5.4, SlotForgeRestyle.md "Driver Page") everything about a driver for their page: driver() and the share of races won and on the podium, the average
   // place, the laps and the distance, the first race and first win, the longest winning run, the track records held, and grouped by car, by track and by rival.
   // o: { records: [lap] (the record lap of every track), personal: [lap] (the personal bests), lenOf(trackId, lane or null) → metres of a lap or null }
-  function profile(sessions, id, o = {}) {
+  function profile(
+    sessions: SF.Session[] | null | undefined,
+    id: string,
+    o: { records?: SF.LapFields[]; personal?: SF.LapFields[]; lenOf?: (trackId: string, lane: number | null) => number | null } = {}
+  ) {
     const me = driver(sessions, id),
       place = x => (x.dq ? 0 : Number(x.pos) || 0),
       racing = me.rows.filter(r => RACING.includes(r.s.sessionType)),
@@ -344,7 +361,7 @@
     };
   }
   // the finishing places of the last races as a line (oldest left): { width, height, path, points: [{ x, y, pos }] }
-  function formLine(positions, w = 940, h = 120) {
+  function formLine(positions: number[], w = 940, h = 120) {
     const list = positions.filter(p => Number.isFinite(p)).reverse(),
       max = Math.max(4, ...list);
     const pts = list.map((p, i) => ({
@@ -357,16 +374,16 @@
 
   // ---- correct a saved result ----
   // a race, a timed race or an endurance race can be corrected; heats and races scored by points cannot (their order comes from the heats or the points)
-  const canCorrect = s =>
+  const canCorrect = (s: SF.Session | null | undefined): boolean =>
     !!s && ['race', 'timed', 'endurance'].includes(s.sessionType) && s.resultBy !== 'points' && !s.heatResults && !s.readOnly;
-  const timeOf = x => (typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : Infinity);
+  const timeOf = (x: SF.Standing): number => (typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : Infinity);
   // the standings after the changes: edits = { [index]: { ms, laps, dq } } (time added in ms, laps taken away, out); a new order, the old place kept as wasPos
-  function correct(standings, edits = {}) {
+  function correct(standings: SF.Standing[], edits: Record<number, { ms?: number; laps?: number; dq?: boolean }> = {}): RBCorrected[] {
     const rows = (Array.isArray(standings) ? standings : []).map((x, i) => {
       const e = edits[i] || {},
         ms = Math.round(Number(e.ms) || 0),
         lapsOff = Math.max(0, Math.floor(Number(e.laps) || 0)),
-        y = { ...x };
+        y: RBCorrected = { ...x };
       if (ms) y.adjMs = (x.adjMs || 0) + ms;
       if (lapsOff) {
         y.laps = Math.max(0, (Number(x.laps) || 0) - lapsOff);
@@ -391,7 +408,12 @@
     return order.map(({ x }, n) => ({ ...x, pos: n + 1 }));
   }
   // what is saved: the new standings (without wasPos) and a line for the correction list of the session
-  function correction(s, edits, reason, whenIso) {
+  function correction(
+    s: SF.Session,
+    edits: Record<number, { ms?: number; laps?: number; dq?: boolean }>,
+    reason: string,
+    whenIso?: string
+  ) {
     const next = correct(s.standings, edits);
     const changes = next
       .filter(x => x.pos !== x.wasPos || edits[x.wasIndex])
@@ -409,7 +431,7 @@
       });
     return {
       standings: next.map(x => {
-        const y = { ...x };
+        const y: RBCorrected = { ...x };
         delete y.wasPos;
         delete y.wasIndex;
         return y;
@@ -423,7 +445,7 @@
       }
     };
   }
-  const correctionText = s =>
+  const correctionText = (s: SF.Session): string =>
     (Array.isArray(s && s.correction) ? s.correction : [])
       .map(
         c =>
@@ -432,11 +454,11 @@
       .join(' ');
 
   // ---- the list as a CSV file ----
-  const cell = v => {
+  const cell = (v: unknown): string => {
     const t = String(v ?? '');
     return /[",;\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
-  function csv(sessions) {
+  function csv(sessions: SF.Session[]): string {
     const head = ['Date', 'Session', 'Kind', 'Track', 'Championship round', 'Winner', 'Second', 'Third', 'Best lap', 'Best lap by'];
     const lines = sessions.map(s => {
       const st = sorted(s.standings),
@@ -461,7 +483,7 @@
     });
     return [head.join(','), ...lines].join('\r\n') + '\r\n';
   }
-  function driverCsv(d, name) {
+  function driverCsv(d: { rows: RBRow[] }, name: string): string {
     const head = ['Date', 'Session', 'Kind', 'Track', 'Place', 'Laps', 'Best lap', 'Points', 'Car', 'Lane']; // (2.5.4: the car and the lane)
     return (
       [
@@ -515,4 +537,6 @@
   };
   root.RecordBook = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var RecordBook: typeof RecordBookLib;

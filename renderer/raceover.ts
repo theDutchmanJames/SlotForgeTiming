@@ -3,23 +3,27 @@
 // the same with the title fight of a championship next to it (as big as the race), the break between two heats (the next heat and its line-up,
 // the standings with a column per heat) and Event over (the last heat or final is done). Pure: it works out the figures and builds HTML; race.js
 // gives it what it knows and wires the buttons (data-ro="...").
-(function (root) {
-  const E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine;
-  const RR = typeof module !== 'undefined' ? require('./racereport.js') : root.RaceReport;
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const t = ms => (Number.isFinite(ms) && ms > 0 ? E.fmtTime(ms) : '–');
-  const s3 = ms => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–');
-  const num = v => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : 0);
-  const plural = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+// (TypeScript, phase 2) the options race.js passes (laneColor, photo, tv, event, ...) are read by name: typed when race.js is converted
+type ROOptions = Record<string, any>;
+const RaceOverLib = (function (root: any) {
+  const E: any = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine; // (the race engine: typed when engine.js is converted)
+  const RR: any = typeof module !== 'undefined' ? require('./racereport.js') : root.RaceReport;
+  const esc = (s: unknown): string =>
+    String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const t = (ms: number): string => (Number.isFinite(ms) && ms > 0 ? E.fmtTime(ms) : '–');
+  const s3 = (ms: number): string => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–');
+  const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : 0);
+  const plural = (n: SF.Num, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
   const PALETTE = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
-  const colorOf = (o, lane) =>
+  const colorOf = (o: ROOptions | null | undefined, lane: number | null | undefined): string =>
     Number.isInteger(lane) && lane >= 0 ? (o && o.laneColor ? o.laneColor(lane) : PALETTE[lane % PALETTE.length]) : '';
   // the picture of a lane: the driver's own avatar, else the helmet of the lane (renderer/avatars, lanes 1-8)
-  const pictureOf = (x, lane) => (x && x.avatar) || (Number.isInteger(lane) && lane >= 0 && lane < 8 ? `avatars/Lane${lane + 1}.png` : '');
+  const pictureOf = (x: { avatar?: string } | null | undefined, lane: number | null | undefined): string =>
+    (x && x.avatar) || (Number.isInteger(lane) && lane >= 0 && lane < 8 ? `avatars/Lane${lane + 1}.png` : '');
 
   // ---- the figures (pure, tested) ----
   // rows: the standings of the session, each with lane (0-based or null) and avatar from race.js. recordBefore: the track record before this race (ms).
-  function figures(session, laps, o = {}) {
+  function figures(session: SF.Session, laps: SF.LapFields[] | null | undefined, o: ROOptions = {}) {
     const rows = (session.standings || []).map((x, i, all) => ({
       pos: x.pos,
       name: (x.asTeam && x.teamName) || x.driverName || '',
@@ -82,21 +86,42 @@
   }
 
   // ---- the parts ----
-  const chip = (label, value, tone) => `<span class="ro-chip${tone ? ' ' + tone : ''}"><small>${esc(label)}</small><b>${value}</b></span>`;
+  const chip = (label: string, value: unknown, tone?: string): string =>
+    `<span class="ro-chip${tone ? ' ' + tone : ''}"><small>${esc(label)}</small><b>${value}</b></span>`;
   // the band on top: a chequered strip, the kicker, the headline (the second part grey), what happened, the highlights, the picture with its place, the actions
-  function hero({ kicker, big, more, sub, chips, picture, place, bar, saved }) {
+  function hero({
+    kicker,
+    big,
+    more,
+    sub,
+    chips,
+    picture,
+    place,
+    bar,
+    saved
+  }: {
+    kicker?: string;
+    big?: string;
+    more?: string;
+    sub?: string;
+    chips?: string;
+    picture?: string;
+    place?: unknown;
+    bar?: string;
+    saved?: unknown;
+  }): string {
     return `<div class="ro-hero"><div class="ro-chq" aria-hidden="true"></div><div class="ro-hin"><div class="ro-words"><div class="ro-k">${kicker}</div><h2 class="ro-big">${esc(big)}${more ? ` <em>${esc(more)}</em>` : ''}</h2>${sub ? `<p class="ro-sub">${sub}</p>` : ''}${chips ? `<div class="ro-chips">${chips}</div>` : ''}</div>${
       picture
         ? `<div class="ro-helm" aria-hidden="true">${place ? `<span class="ro-place p${esc(place)}">${esc(place)}</span>` : ''}<img src="${esc(picture)}" alt=""></div>`
         : ''
     }</div><div class="ro-bar" role="group" aria-label="What next">${bar}${saved ? `<span class="ro-saved" role="status">${saved}</span>` : ''}</div></div>`;
   }
-  const btn = (act, label, primary) =>
+  const btn = (act: string, label: string, primary?: boolean): string =>
     `<button type="button" class="btn${primary ? ' primary' : ''}" data-ro="${act}">${esc(label)}</button>`;
-  const card = (title, note, body, cls) =>
+  const card = (title: string, note: string, body: string, cls?: string): string =>
     `<section class="ro-card${cls ? ' ' + cls : ''}"><div class="ro-ch"><h3>${esc(title)}</h3>${note ? `<small>${note}</small>` : ''}</div>${body}</section>`;
   // the classification as a timing tower: the place in gold, silver or bronze, the lane stripe and helmet, laps, time, the gap, the best lap (purple: the fastest of all)
-  function tower(rows, o = {}) {
+  function tower(rows: any[], o: ROOptions = {}): string {
     const fast = o.fastest ? o.fastest.time : null;
     const head = `<div class="ro-row hd" aria-hidden="true"><span>Pos</span><span></span><span></span><span>Driver</span><span class="r">Laps</span><span class="r">Time</span><span class="r">Gap</span><span class="r">Best</span></div>`;
     return `<div class="ro-tower" role="table" aria-label="Classification">${head}${rows
@@ -109,7 +134,7 @@
       .join('')}</div>`;
   }
   // the race story: the place of every driver after every lap, in lane colours, and the moments under it
-  function storyCard(f, o = {}) {
+  function storyCard(f: any, o: ROOptions = {}): string {
     const S = f.story;
     if (!S) return '';
     const W = 520,
@@ -145,7 +170,7 @@
     return card('Race story', 'place on every lap', svg + legend + moments, 'ro-story');
   }
   // the highlights of a race, as chips: the fastest lap (purple), a new track record (gold), lead changes, laps
-  function raceChips(f) {
+  function raceChips(f: any): string {
     return (
       (f.fastest ? chip('Fastest lap', `${esc(s3(f.fastest.time))} · ${esc(f.fastest.name)}`, 'fl') : '') +
       (f.record ? chip('Track record', `${esc(s3(f.record.now))} · ${f.record.before ? 'new' : 'first'}`, 'rec') : '') +
@@ -154,7 +179,7 @@
     );
   }
   // what the winner did, in one line: car, lane, laps and time, the margin
-  function winLine(f) {
+  function winLine(f: any): string {
     const w = f.winner;
     if (!w) return '';
     const second = f.rows[1];
@@ -167,7 +192,7 @@
       .filter(Boolean)
       .join(' · ');
   }
-  const actionsBar = (o, first) =>
+  const actionsBar = (o: ROOptions, first: string): string =>
     first +
     (o.again ? btn('again', o.event ? 'Run the event again' : 'Race again') : '') +
     btn('print', 'Print the race report') +
@@ -176,10 +201,10 @@
 
   // the title fight of a championship after this race, as big as the race: the rounds, the first three, the standings with this race's points
   // view: ChampPts.awardView; o.awarded (the points are in the standings), o.next ({ label, track, date, sessions, lanes }) for the band under it
-  function champCard(view, o = {}) {
+  function champCard(view: any, o: ROOptions = {}): string {
     if (!view || view.state !== 'race' || !view.after) return '';
     const after = view.after.drivers || [],
-      gain = new Map((view.rows || []).filter(x => !x.guest).map(x => [x.driverId, x])),
+      gain = new Map<string, any>((view.rows || []).filter(x => !x.guest).map(x => [x.driverId, x])),
       top = after.length ? after[0].total : 0;
     const cols = view.after.cols || [],
       at = view.round - 1,
@@ -229,7 +254,7 @@
       'ro-title'
     );
   }
-  function nextRound(next, name) {
+  function nextRound(next: any, name: string): string {
     if (!next)
       return `<section class="ro-next done"><div><div class="ro-k">${esc(name)}</div><h3 class="ro-nh">The season is complete</h3><p class="ro-sub">Every round is driven. The final standings are in Database › Results › Championships.</p></div></section>`;
     return `<section class="ro-next"><div><div class="ro-k">Next in ${esc(name)}</div><h3 class="ro-nh">${esc(next.label)}${next.track ? ' · ' + esc(next.track) : ''}</h3><p class="ro-sub">${[next.date, next.lanes ? plural(next.lanes, 'lane', 'lanes') : ''].filter(Boolean).map(esc).join(' · ')}</p>${
@@ -242,14 +267,14 @@
   // (2.5.3, SlotForgeRestyle.md "Photo Finish") where every car was when the winner crossed the line: a track strip with the finish line, each car of the
   // winner's lap at its place, the gap in time and, with the length of its lane, in metres (the gap at the car's own speed on its best lap). A car more
   // than a lap away, a lap or more down, or out of the race is a dimmed line without a car. o.photo: { lens: [metres per lane], unit: 'm' | 'ft' }.
-  function photoFinish(f, o = {}) {
+  function photoFinish(f: any, o: ROOptions = {}): string {
     const p = o.photo,
       rows = f.rows || [],
       w = rows[0];
     if (!p || rows.length < 2 || !w || !Number.isFinite(w.total) || w.out) return '';
     const lens = (Array.isArray(p.lens) ? p.lens : []).map(Number),
       anyLen = lens.find(x => x > 0) || null,
-      lenOf = x => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen);
+      lenOf = (x: any): number | null => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen);
     const ft = p.unit === 'ft',
       dist = m =>
         ft
@@ -293,8 +318,8 @@
       return `<div class="ro-pfr${a.on ? '' : ' down'}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="who"><span class="ro-pos p${esc(x.pos)}">${esc(x.pos)}</span><b>${esc(x.name)}</b>${s}</span><span class="ro-pfl" style="--p:${where.toFixed(3)}">${a.on ? `<i class="ro-pfcar"></i>${x !== w ? '<i class="ro-pfgap"></i>' : ''}` : ''}</span></div>`;
     };
     // the length of a lap in the note: one length, or the shortest and the longest lane when they differ
-    const used = [
-        ...new Set(
+    const used: number[] = [
+        ...new Set<number>(
           rows
             .map(lenOf)
             .filter(x => x > 0)
@@ -323,7 +348,7 @@
 
   // ---- the screens ----
   // Race over (a race, or the event of heats when o.event): o = { session, f (figures), kicker, champ: { view, awarded, next, name }, again, announce, saved, laneColor }
-  function overHtml(o) {
+  function overHtml(o: ROOptions): string {
     const f = o.f,
       w = f.winner,
       ch = o.champ && o.champ.view && o.champ.view.state === 'race' ? o.champ : null;
@@ -371,11 +396,11 @@
     return `<div class="ro-screen">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
   }
   // nothing to show (no driver in the standings): the actions only
-  function emptyHtml(o) {
+  function emptyHtml(o: ROOptions): string {
     return `<div class="ro-screen">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', bar: actionsBar({ ...o, again: o.again }, btn('home', 'Back to Home', true)), saved: o.saved })}</div>`;
   }
   // the heats as a strip: done (with the winner), next, later
-  function heatTrack(list) {
+  function heatTrack(list: any[]): string {
     return `<section class="ro-card ro-heats"><ul class="ro-trk" aria-label="The heats">${list
       .map(
         h =>
@@ -385,7 +410,7 @@
   }
   // the standings of an event of heats: a column per heat (the best score of every heat lit), the final, this heat's points, the total with a bar
   // rows: [{ pos, name, lane, heats: [pts|null per heat], final, add, move, total }]; o.byPoints, o.heatNames, o.showAdd, o.showMove
-  function heatStandings(rows, o = {}) {
+  function heatStandings(rows: any[], o: ROOptions = {}) {
     const names = o.heatNames || [],
       tops = names.map((_, k) => rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && r.heats[k] > m ? r.heats[k] : m), -Infinity)),
       top = rows.reduce((m, r) => (Number.isFinite(r.total) && r.total > m ? r.total : m), 0);
@@ -409,7 +434,7 @@
     return `<table class="ro-st">${head}${body}</table>`;
   }
   // the result of one heat (or a final) as a result board: the winner in a gold lower third, the others with the gap and the points
-  function heatResult(h, o = {}) {
+  function heatResult(h: any, o: ROOptions = {}): string {
     const rows = h.rows || [];
     if (!rows.length) return '';
     const w = rows[0],
@@ -424,8 +449,9 @@
       .join('')}</div>`;
   }
   // (2.4.0, SlotForgeRestyle.md "Finalize Review") what the review changed in a race before it was saved, under its result: ck = { reruns, changes: [{ kind, name, text, from, to }] }
-  const ord = n => (Number.isInteger(n) ? n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : 'DQ');
-  function checkedHtml(ck) {
+  const ord = (n: number | null | undefined): string =>
+    Number.isInteger(n) ? n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : 'DQ';
+  function checkedHtml(ck: any): string {
     const list = (ck && ck.changes) || [];
     if (!list.length && !(ck && ck.reruns)) return '';
     const n = list.length;
@@ -434,7 +460,7 @@
       .join('')}</ul></div>`;
   }
   // the runs of a race that were set aside with Run again (the break before it is run again)
-  function asideHtml(a) {
+  function asideHtml(a: any): string {
     const runs = (a && a.runs) || [];
     return `<div class="ro-aside">${runs
       .map(
@@ -449,7 +475,7 @@
   }
   // the break between two heats: the next heat big with its line-up as lane tiles and Start; the heats; the standings; the heat that was just driven
   // o = { kicker, next: { name, line, drivers: [{ name, car, lane, avatar, total }] }, startable, startNote, track (heat list), standings, last, byPoints, saved }
-  function breakHtml(o) {
+  function breakHtml(o: ROOptions): string {
     const nx = o.next || { name: 'The next heat', drivers: [] };
     const tiles = nx.drivers.length
       ? `<div class="ro-lu" aria-label="The line-up of ${esc(nx.name)}">${nx.drivers
@@ -473,12 +499,12 @@
   }
 
   // (the second screen) the line along the bottom: a small kicker, what comes next in Barlow, and the name of the app on the right
-  function tvFoot(f) {
+  function tvFoot(f: any): string {
     if (!f) return '';
     return `<div class="ro-tvfoot"><span class="k">${esc(f.kicker || '')}</span>${(f.items || []).map(x => `<b class="${esc(x.cls || '')}">${esc(x.text)}</b>`).join('')}${f.note ? `<span class="n">${esc(f.note)}</span>` : ''}<span class="r">SlotForge Timing</span></div>`;
   }
   // the screens for the second screen (the Live Race window): the same, without the buttons, on one 16:9 screen (.ro-tv), the line along the bottom
-  const tvHtml = (kind, o) =>
+  const tvHtml = (kind: string, o: ROOptions): string =>
     `<div class="ro-host ro-tv">${kind === 'break' ? breakHtml({ ...o, tv: true }) : overHtml({ ...o, tv: true })}</div>`;
 
   const api = {
@@ -505,4 +531,6 @@
   };
   root.RaceOver = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var RaceOver: typeof RaceOverLib;

@@ -4,9 +4,28 @@
 //
 // A failure has a name, a damage level it borrows its rules from (pit whenever you can or as fast as you can, a deadline in laps, and what the stop does: repair, retire or disqualify the car),
 // a chance (the chance in percent that a car gets this failure at some point in the race) and its own seconds to stand still on the sensor in the pits. The failure does not add damage points.
-(function (root) {
-  const num = (v, d) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v)));
-  const round2 = x => Math.round(x * 100) / 100;
+// (TypeScript, phase 2) the race engine and its cars are typed when engine.js is converted: until then they are any here
+type FailEngine = any;
+type FailCar = any;
+/** a failure as the engine uses it (cleaned) */
+type FailRule = {
+  name: string;
+  level?: string;
+  /** whether its level was found, and whether it kept the rules it borrowed before (clean) */
+  levelFound?: boolean;
+  rulesKept?: boolean;
+  chance: number;
+  seconds: number;
+  ms?: number;
+  urgent?: boolean;
+  within?: number;
+  action?: string;
+  rules?: unknown;
+};
+const FailuresLib = (function (root: any) {
+  const num = (v: unknown, d: number): number =>
+    v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
+  const round2 = (x: number): number => Math.round(x * 100) / 100;
 
   // what a new Damage System starts with (they borrow the rules of the default levels of damage.js: Light, Heavy and Critical damage)
   const DEFAULT_FAILURES = [
@@ -21,7 +40,7 @@
   // The failures of a Damage System record, as the engine wants them. raw: { on, list: [{ name, level, chance, seconds }], from, to, max }; levels: the cleaned levels of the same system
   // (damage.js clean). Gives null when the failures are switched off or there are none. A failure whose level cannot be found (renamed or removed) keeps the rules it borrowed when the system was last
   // saved (f.rules: { urgent, within, action }), so "Engine Failure, Box to Retire" still retires the car; only a failure that never had a level asks the least: pit whenever you can, no deadline, a repair.
-  function clean(raw, levels) {
+  function clean(raw: any, levels: any[] | null | undefined): { on: true; from: number; to: number; max: number; list: FailRule[] } | null {
     if (!raw || typeof raw !== 'object' || !(raw.on === true || raw.on === 'on')) return null;
     const find = name => {
       const n = String(name || '')
@@ -64,19 +83,25 @@
   }
 
   // the Failure factor of a slot car: 1 = like the others, 2 = twice the chance, 0 = it never has a failure
-  const factorOf = v => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? 1 : Math.max(0, Number(v)));
+  const factorOf = (v: unknown): number =>
+    v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? 1 : Math.max(0, Number(v));
 
   // The failures a car will get in this race, rolled once at the start. cfg: the cleaned failures; o: { laps: the laps the car has to drive (0 = no limit), ms: the time of the race (0 = none) };
   // factor: the Failure factor of the car; rnd: a function that gives a number from 0 up to 1. Every failure is rolled by itself: its chance (times the factor) is the chance that this car gets it.
   // When more come up than the system allows for one car, a random few are kept. The moment is random between `from` and `to` percent of the race: a lap number (a race with laps) or a time in
   // milliseconds (a race with a time). A failure never comes in the first lap or on the last one. Gives [{ k: index in the list, at }] in the order they come.
-  function roll(cfg, o, factor, rnd) {
+  function roll(
+    cfg: { list: FailRule[]; from: number; to: number; max: number } | null | undefined,
+    o: { laps?: unknown; ms?: unknown } | null | undefined,
+    factor: unknown,
+    rnd: () => number
+  ): { k: number; at: number }[] {
     if (!cfg || !Array.isArray(cfg.list) || !cfg.list.length) return [];
     const laps = Math.floor(num(o && o.laps, 0)),
       ms = Math.floor(num(o && o.ms, 0));
     if (laps === 1 || (laps < 1 && ms < 1)) return [];
     const f = factorOf(factor),
-      hits = [];
+      hits: number[] = [];
     cfg.list.forEach((x, k) => {
       const p = Math.min(100, x.chance * f);
       if (p > 0 && rnd() * 100 < p) hits.push(k);
@@ -96,11 +121,11 @@
   }
 
   // ---- words ----
-  const secText = s => `${Math.round(s * 10) / 10} second${Math.round(s * 10) / 10 === 1 ? '' : 's'}`;
-  const lapsWord = n => `${n} lap${n === 1 ? '' : 's'}`;
+  const secText = (s: number): string => `${Math.round(s * 10) / 10} second${Math.round(s * 10) / 10 === 1 ? '' : 's'}`;
+  const lapsWord = (n: number): string => `${n} lap${n === 1 ? '' : 's'}`;
   const ACT = { repair: 'repaired', retire: 'retired', dq: 'disqualified' };
   // "Slow Puncture: pit as fast as you can, within 3 laps; stand still for at least 10 seconds, which repairs the car."
-  function failureText(f) {
+  function failureText(f: FailRule): string {
     if (!f) return '';
     const when = f.urgent ? 'as fast as you can' : 'whenever you can',
       within = f.within > 0 ? `, within ${lapsWord(f.within)}` : '';
@@ -111,9 +136,11 @@
     return `${f.name}: pit ${when}${within}; ${what}.`;
   }
   // one line for the Home tab and the Help: the failures and their chances in short
-  const rulesText = cfg => (cfg && cfg.list.length ? cfg.list.map(f => `${f.name} ${f.chance}%`).join(', ') + '.' : '');
+  const rulesText = (cfg: { list: FailRule[] } | null | undefined): string =>
+    cfg && cfg.list.length ? cfg.list.map(f => `${f.name} ${f.chance}%`).join(', ') + '.' : '';
   // the colour a failure gets on a widget: 'amber' to pit for whenever you can, 'red' as fast as you can (or late), 'out' when it ends the car
-  const toneOf = (f, late) => (!f ? 'ok' : f.action !== 'repair' ? 'out' : late || f.urgent ? 'red' : 'amber');
+  const toneOf = (f: FailRule | null | undefined, late?: boolean): 'ok' | 'out' | 'red' | 'amber' =>
+    !f ? 'ok' : f.action !== 'repair' ? 'out' : late || f.urgent ? 'red' : 'amber';
   // what a failure asks, short, for the Car Failure widget and the texts: "Pit whenever you can", "Pit in 2 laps", "Pit now", "Pit now, 1 lap late"
   const whenText = (f, lapsLeft) =>
     lapsLeft === null || lapsLeft === undefined
@@ -127,18 +154,18 @@
           : `Pit in ${lapsWord(lapsLeft)}`;
 
   // ---- the result: what the failures did to a car in a race, in words ("Slow Puncture (repaired, 10 seconds in the pits), Brakes not working (not repaired), late for the pits once") ----
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-  const clock = ms => {
+  const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+  const clock = (ms: number): string => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
   const OUT = { retire: 'retired', dq: 'disqualified' };
   // car: the car of the engine (failN, failures, fail, failOut); events: the log of the race; i: the number of the car in it. '' for a car that had no failure.
-  function noteOf(car, events, i) {
+  function noteOf(car: FailCar, events: any[] | null | undefined, i: number): string {
     if (!car || !(car.failN > 0 || car.failOut)) return '';
     const mine = type => (events || []).filter(e => e.car === i && e.type === type).length,
-      out = [];
+      out: string[] = [];
     (car.failures || []).forEach(r => {
       const how = r.cleared ? 'cleared by the Race Director' : r.out ? OUT[r.out] || 'out' : 'repaired';
       out.push(`${r.name} (${how}${!r.cleared && r.ms > 0 ? `, ${secText(Math.round(r.ms / 100) / 10)} in the pits` : ''})`);
@@ -151,10 +178,10 @@
     return out.join(', ');
   }
   // How many failures of a car were repaired (a failure that put it out, or that the Race Director cleared, is not a repair)
-  const repairsOf = car => ((car && car.failures) || []).filter(r => !r.out && !r.cleared).length;
+  const repairsOf = (car: FailCar): number => ((car && car.failures) || []).filter(r => !r.out && !r.cleared).length;
   // The failures of a driver in a heat-based race, added up: heats = the rows of the driver in the heats, final = its row in the final (or null), as the heat results give them (failures, failureRepairs, failureMs, failureOut).
   // "3 failures in 2 heats and the final, 2 repaired (25 seconds in the pits), retired by a failure in 1 heat"; '' when the driver had none.
-  function totalNote(heats, final) {
+  function totalNote(heats: any[] | null | undefined, final: any): string {
     const has = r => !!r && (r.failures > 0 || !!r.failureOut),
       fin = has(final) ? final : null,
       mine = (heats || []).filter(has).concat(fin ? [fin] : []);
@@ -183,11 +210,11 @@
   // ---- what the Car Failures panel shows (race screen and Race Director page) ----
   // eng: the engine (the race window's, or the one a viewer follows); lanes: the lane numbers (0...); t: the clock of the screen; phase: the phase of the race screen.
   // Gives { on, info, failures: [{ k, name, chance }] (the ones the Race Director can give), rows: [{ lane, who, chip, kind, note, give, clear }] }; kind is the colour: ok, amber, red, out.
-  function view(eng, lanes, t, phase) {
+  function view(eng: FailEngine, lanes: number[] | null | undefined, t: number, phase: string) {
     const cfg = eng && eng.failures;
     if (!cfg || !cfg.list.length || !eng.failureOf) return { on: false, info: '', failures: [], rows: [] };
     const racing = phase === 'running' || phase === 'paused',
-      rows = [];
+      rows: { lane: number; who: string; chip: string; kind: string; note: string; give: boolean; clear: boolean }[] = [];
     (lanes || []).forEach(l => {
       const i = eng.cars.findIndex(c => c.lane === l);
       if (i < 0) return;
@@ -222,7 +249,7 @@
   }
 
   // the rules a failure borrows from its level, kept with the failure when the system is saved (raw levels of the form, or cleaned ones; null: no such level)
-  function rulesOf(level, levels) {
+  function rulesOf(level: unknown, levels: any[] | null | undefined): { urgent: boolean; within: number; action: string } | null {
     const n = String(level || '')
         .trim()
         .toLowerCase(),
@@ -244,7 +271,7 @@
       : null;
   }
   // the warning of the form for failures whose level no longer exists ('' when every level is found)
-  const lostText = (list, levels) => {
+  const lostText = (list: any[] | null | undefined, levels: any[] | null | undefined): string => {
     const lost = (list || []).filter(f => f && String(f.name || '').trim() && String(f.level || '').trim() && !rulesOf(f.level, levels));
     return lost.length
       ? `No such level for ${lost.map(f => `${String(f.name).trim()} (${String(f.level).trim()})`).join(', ')}: ${lost.length === 1 ? 'it keeps' : 'they keep'} the rules of when the system was last saved, or ask the least (a repair) without them. Choose a level again.`
@@ -271,4 +298,6 @@
   };
   root.Failures = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Failures: typeof FailuresLib;

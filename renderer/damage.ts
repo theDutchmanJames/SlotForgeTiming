@@ -5,9 +5,16 @@
 // A level starts at a number of damage points ("from"). The highest level a car has reached is the one that counts. A level has a time to stand still on the sensor in the pits (a
 // repair, which sets the damage back to 0), says whether the driver should pit whenever he can or as fast as he can, can have a deadline in laps, and says what the stop does:
 // repair the car, retire it (the result stays) or disqualify it.
-(function (root) {
-  const Fl = typeof module !== 'undefined' ? require('./failures.js') : root.Failures; // Car Failures (1.43.0): the random failures of a Damage System (failures.js)
-  const num = (v, d) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v)));
+/// <reference path="./failures.ts" />
+// (TypeScript, phase 2) the race engine and its cars are typed when engine.js is converted: until then they are any here
+type DamageEngine = any;
+type DamageCar = any;
+/** a level of damage, cleaned */
+type DamageLevel = { name: string; from: number; seconds: number; urgent: boolean; within: number; action: string; ms: number };
+const DamageLib = (function (root: any) {
+  const Fl: typeof FailuresLib = typeof module !== 'undefined' ? require('./failures.js') : root.Failures; // Car Failures (1.43.0): the random failures of a Damage System (failures.js)
+  const num = (v: unknown, d: number): number =>
+    v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
   const ACTIONS = ['repair', 'retire', 'dq'];
 
   // what a new Damage System starts with (the examples of the Help: light, medium, heavy and critical damage)
@@ -29,9 +36,9 @@
   });
 
   // The rules of a Damage System record (and of the track: the time over which a lap is a deslot, in seconds, 0 = none). Gives null when there is no record.
-  function clean(s, deslotSeconds) {
+  function clean(s: any, deslotSeconds?: unknown) {
     if (!s || typeof s !== 'object') return null;
-    const seen = new Set();
+    const seen = new Set<number>();
     const levels = (Array.isArray(s.levels) ? s.levels : [])
       .map(
         l =>
@@ -66,7 +73,7 @@
   }
 
   // the index of the level that damage points have reached (-1: not even the first level)
-  function levelAt(cfg, points) {
+  function levelAt(cfg: { levels: DamageLevel[] } | null | undefined, points: number): number {
     let k = -1;
     if (cfg)
       cfg.levels.forEach((l, i) => {
@@ -74,14 +81,15 @@
       });
     return k;
   }
-  const levelOf = (cfg, points) => {
+  const levelOf = (cfg: { levels: DamageLevel[] } | null | undefined, points: number): DamageLevel | null => {
     const k = levelAt(cfg, points);
     return k < 0 ? null : cfg.levels[k];
   };
 
   // the damage points a hit gives to a car: its factor (1 = as the others; a fragile car has more, 0 = a car that takes no damage) makes it more or less; taking points back is never scaled
-  const factorOf = v => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? 1 : Math.max(0, Number(v)));
-  function scale(n, factor) {
+  const factorOf = (v: unknown): number =>
+    v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? 1 : Math.max(0, Number(v));
+  function scale(n: number, factor: unknown): number {
     if (!Number.isFinite(n) || n === 0) return 0;
     if (n < 0) return Math.round(n);
     const f = factorOf(factor);
@@ -90,7 +98,7 @@
 
   // The lap by which a car should be in the pits. `due` is what it was (a lap number or null), `laps` is how many laps the car has driven, level is the level it has now reached.
   // A higher level with a deadline of its own can only make it sooner, never later; a level without a deadline leaves it as it was.
-  function dueLap(due, laps, level) {
+  function dueLap(due: number | null | undefined, laps: number, level: { within?: number } | null | undefined): number | null {
     const own = level && level.within > 0 ? laps + level.within : null;
     if (own === null) return due;
     return due === null || due === undefined ? own : Math.min(due, own);
@@ -98,15 +106,15 @@
 
   // The moment (race clock) a repair is done. The car stands on the sensor from blockAt. With "at the same time" the seconds count from there, with "one after the other" from the moment the other work
   // in the stop (the refuelling, a driver swap) is done, which the engine works out (otherDoneAt).
-  const doneAt = (cfg, level, blockAt, otherDoneAt) =>
+  const doneAt = (cfg: any, level: { ms?: number } | null | undefined, blockAt: number, otherDoneAt?: number | null): number =>
     (cfg && cfg.stop === 'add' ? Math.max(blockAt, otherDoneAt ?? blockAt) : blockAt) + (level ? level.ms : 0);
 
   // ---- words ----
-  const secText = s => `${Math.round(s * 10) / 10} second${Math.round(s * 10) / 10 === 1 ? '' : 's'}`;
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const secText = (s: number): string => `${Math.round(s * 10) / 10} second${Math.round(s * 10) / 10 === 1 ? '' : 's'}`;
+  const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
   const ACT = { repair: 'repaired', retire: 'retired', dq: 'disqualified' };
   // "Light damage (from 3 points): pit whenever you can and stand still for at least 10 seconds."
-  function levelText(l) {
+  function levelText(l: DamageLevel): string {
     if (!l) return '';
     const when = l.urgent ? 'as fast as you can' : 'whenever you can',
       within = l.within > 0 ? `, within ${plural(l.within, 'lap')}` : '';
@@ -117,7 +125,7 @@
     return `${l.name} (from ${plural(l.from, 'point')}): pit ${when}${within}; ${what}.`;
   }
   // one line for the Home tab and the Help: the levels in short
-  function rulesText(cfg) {
+  function rulesText(cfg: any): string {
     if (!cfg || !cfg.levels.length) return cfg ? 'Damage points are counted, but no level repairs or ends anything.' : '';
     return (
       cfg.levels
@@ -129,19 +137,19 @@
     );
   }
   // the colour a level gets on a widget: no damage 'ok', a level to pit for whenever you can 'amber', as fast as you can 'red', the end of the car 'out'
-  function toneOf(level, points) {
+  function toneOf(level: DamageLevel | null | undefined, points: number): string {
     if (!level) return points > 0 ? 'minor' : 'ok';
     if (level.action !== 'repair') return 'out';
     return level.urgent ? 'red' : 'amber';
   }
-  const secClock = ms => {
+  const secClock = (ms: number): string => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
 
   // ---- the result: what the damage did to a car in a race, in words ("9 damage points, 2 repairs (30 seconds in the pits), late for the pits once, retired by damage") ----
-  const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-  function noteOf(car, events, i) {
+  const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+  function noteOf(car: DamageCar, events: any[] | null | undefined, i: number): string {
     if (!car || !(car.dmgTotal > 0 || car.dmgOut)) return '';
     const out = [],
       fixed = (car.repairs || []).filter(r => !r.out),
@@ -159,7 +167,7 @@
   }
   // The damage of a driver in a heat-based race, added up (1.23.0): heats = the rows of the driver in the heats, final = its row in the final (or null), as the heat results give them (damagePoints, repairs, repairMs, damageOut).
   // "9 damage points in 2 heats and the final, 3 repairs (45 seconds in the pits), retired by damage in 1 heat"; '' when the driver had no damage.
-  function totalNote(heats, final) {
+  function totalNote(heats: any[] | null | undefined, final: any): string {
     const has = r => !!r && (r.damagePoints > 0 || !!r.damageOut),
       fin = has(final) ? final : null,
       mine = (heats || []).filter(has).concat(fin ? [fin] : []);
@@ -188,8 +196,8 @@
   // ---- what the damage panel shows (race screen and Race Director page) ----
   // eng: the engine (the race window's, or the one a viewer follows); lanes: the lane numbers (0...); t: the clock of the screen (as performance.now()); phase: the phase of the race screen.
   // Gives { on, info, incidents, rows: [{ lane, who, points, chip, kind, note, give, take }] }; kind is the colour: ok, minor, amber, red, out.
-  const lapsText = n => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'lap' : 'laps'}`;
-  function view(eng, lanes, t, phase) {
+  const lapsText = (n: number): string => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'lap' : 'laps'}`;
+  function view(eng: DamageEngine, lanes: number[] | null | undefined, t: number, phase: string) {
     const cfg = eng && eng.damage;
     if (!cfg) return { on: false, info: '', incidents: [], rows: [] };
     const racing = phase === 'running' || phase === 'paused',
@@ -260,4 +268,6 @@
   };
   root.Damage = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Damage: typeof DamageLib;

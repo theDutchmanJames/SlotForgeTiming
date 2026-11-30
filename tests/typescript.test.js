@@ -376,3 +376,23 @@ test('(phase 2, review) tools/node-ts.cjs: a process a test starts (plain node, 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('(phase 2) the hook also finds a converted file by its whole path (require(path.join(root, ...)), as some tests do), and never a package name', () => {
+  const dir = path.join(root, '.tmp-test', 'ts-abs-' + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(dir, 'lib.ts'), 'module.exports = (x: number): number => x + 1;\n');
+    fs.writeFileSync(
+      path.join(dir, 'use.js'),
+      `console.log(require(${JSON.stringify(path.join(dir, 'lib.js'))})(1)); try { require('fs/nope.js'); } catch (e) { console.log(e.code); }\n`
+    );
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+      cwd: root,
+      encoding: 'utf8'
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(r.stdout.trim().split(/\r?\n/), ['2', 'MODULE_NOT_FOUND']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -6,7 +6,29 @@
 //   hindered by p %: fuel per lap x (1 + p), refuelling speed x (1 - p), tank x (1 - p)
 //   helped by p %:   fuel per lap x (1 - p), refuelling speed x (1 + p), tank x (1 + p)
 // (each of the three can be switched off in the settings; a car never gets more than 90 %).
-(function (root) {
+// (TypeScript, phase 2) the race engine and its cars are typed when engine.js is converted: until then they are any here
+type BopEngine = any;
+type BopCar = any;
+/** the Balance of Power settings, cleaned (the short form the engine has) */
+type BopConfig = {
+  mode: string;
+  who: string;
+  grade: string;
+  percent: number;
+  scale: string;
+  full: number;
+  measure: string;
+  window: number;
+  minLaps: number;
+  apply: number;
+  remove: number;
+  lanes: boolean;
+  use: boolean;
+  rate: boolean;
+  tank: boolean;
+  laneFactors?: number[];
+};
+const BopLib = (function (root: any) {
   const MAXP = 90;
   const MODES = [
     ['manual', 'Manual: the Race Director decides'],
@@ -48,21 +70,22 @@
     tank: false
   };
 
-  const pick = (v, list, d) => (list.some(x => x[0] === v) ? v : d);
-  const num = (v, d, lo, hi) => {
+  const pick = (v: unknown, list: string[][], d: string): string => (list.some(x => x[0] === v) ? (v as string) : d);
+  const num = (v: unknown, d: number, lo: number, hi: number): number => {
     const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v;
     return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
   };
-  const bool = (v, d) => (v === true || v === 'true' || v === 1 ? true : v === false || v === 'false' || v === 0 ? false : d);
-  const blank = v => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  const bool = (v: unknown, d: boolean): boolean =>
+    v === true || v === 'true' || v === 1 ? true : v === false || v === 'false' || v === 0 ? false : d;
+  const blank = (v: unknown): boolean => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 
   // A set of settings in the short form ({ mode, who, ... }, as the engine has them), cleaned: anything wrong becomes the standard, numbers are kept inside their limits.
-  function clean(o) {
+  function clean(o: any): BopConfig {
     o = o || {};
     const apply = num(o.apply, DEFAULTS.apply, 0.01, 600),
       window = Math.round(num(o.window, DEFAULTS.window, 3, 50));
     const remove = blank(o.remove) ? apply / 2 : Math.min(apply, num(o.remove, apply / 2, 0, 600));
-    const c = {
+    const c: BopConfig = {
       mode: pick(o.mode, MODES, DEFAULTS.mode),
       who: pick(o.who, WHO, DEFAULTS.who),
       grade: pick(o.grade, GRADE, DEFAULTS.grade),
@@ -84,7 +107,7 @@
     return c;
   }
   // The settings page's values (the free-form settings of the app, bopMode, bopWho...) with their defaults
-  function settingsOf(s) {
+  function settingsOf(s: Record<string, unknown> | null | undefined): BopConfig {
     s = s || {};
     return clean({
       mode: s.bopMode,
@@ -122,7 +145,7 @@
     tank: 'bopTank'
   };
   const standardSettings = () => {
-    const o = {};
+    const o: Record<string, unknown> = {};
     Object.keys(KEYS).forEach(k => {
       o[KEYS[k]] = DEFAULTS[k];
     });
@@ -130,7 +153,7 @@
   };
 
   // What the engine gets: the settings, with how long every lane is compared with the others when lane lengths are to be corrected for (lengths: metres per lane, lane 1 first)
-  function engineConfig(settings, lengths) {
+  function engineConfig(settings: Record<string, unknown> | null | undefined, lengths: unknown[] | null | undefined) {
     const c = settingsOf(settings),
       L = Array.isArray(lengths) ? lengths.map(Number).filter(x => x > 0 && Number.isFinite(x)) : [];
     if (c.lanes && L.length === (lengths || []).length && L.length > 1) {
@@ -141,7 +164,7 @@
   }
 
   // how much of the fuel rules a car gets: multipliers for the fuel used per lap, the refuelling speed and the size of the tank
-  function factors(pct, cfg) {
+  function factors(pct: number, cfg: any) {
     const n = Number(pct) || 0,
       p = Math.min(MAXP, Math.abs(n)) / 100,
       c = cfg || {};
@@ -158,7 +181,11 @@
 
   // Several things can hinder or help a car at once (Balance of Power, the weather): mix([[percentage, { use, rate, tank }], ...]) adds up the percentages of the sources, lever by lever
   // (a source only counts for the levers that are switched on for it; the total of a lever is kept between -90 and 90), and gives the multipliers like factors().
-  function mix(parts) {
+  function mix(parts: [unknown, { use?: boolean; rate?: boolean; tank?: boolean } | null | undefined][] | null | undefined): {
+    use: number;
+    rate: number;
+    tank: number;
+  } {
     let u = 0,
       r = 0,
       t = 0;
@@ -175,7 +202,7 @@
 
   // The pace of a car: the median or the average of its last laps that count (not too slow, not invalid, not taken out, not a lap with a pit stop), in ms.
   // null while the car has fewer of them than the settings ask for. laneFactor: how long its lane is compared with the others (1 = the same): the pace is divided by it.
-  function paceOf(car, cfg, laneFactor) {
+  function paceOf(car: BopCar, cfg: BopConfig, laneFactor?: number): number | null {
     const laps = (car && car.laps) || [],
       bad = (car && car.bad) || [],
       inv = (car && car.invalid) || [],
@@ -199,7 +226,7 @@
   // Who gets how much. paces: one number per car (ms), null for a car that takes no part (no pace yet, finished, out). wasActive: was BoP on at the last look
   // (it comes on at the "apply" difference and goes off at the lower "remove" difference, so it does not flicker on and off).
   // Gives { active, spread (s), percent (the strength now), pct: one signed percentage per car }.
-  function plan(paces, cfg, wasActive) {
+  function plan(paces: (number | null)[], cfg: BopConfig, wasActive: boolean) {
     const pct = paces.map(() => 0),
       idx = [];
     paces.forEach((p, i) => {
@@ -224,22 +251,22 @@
 
   // ---- words ----
   const MINUS = '−';
-  const signed = pct => {
+  const signed = (pct: number): string => {
     const n = Number(pct) || 0;
     return n === 0 ? '0%' : (n < 0 ? MINUS : '+') + Math.abs(n) + '%';
   }; // −20%, +10%
-  const kindOf = pct => {
+  const kindOf = (pct: number): string => {
     const n = Number(pct) || 0;
     return n < 0 ? 'hindered' : n > 0 ? 'helped' : 'off';
   };
-  const shortText = pct => {
+  const shortText = (pct: number): string => {
     const n = Number(pct) || 0;
     return n === 0 ? 'BoP off' : `BoP ${n < 0 ? '▼' : '▲'} ${signed(n)}`;
   };
 
   // in words, what a percentage does to a car, given which effects are switched on: "uses 20% more fuel per lap, refuels 20% slower and has a 20% smaller tank" (nothing: '')
-  const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
-  function effectText(pct, cfg) {
+  const list = (a: string[]): string => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  function effectText(pct: number, cfg: any): string {
     const n = Number(pct) || 0;
     if (!n) return '';
     const f = factors(n, cfg),
@@ -254,7 +281,7 @@
   // What the controls of the lanes show (race screen and Race Director page), from an engine (or the engine of a viewer) and the phase of the race screen.
   // { on (this race has Balance of Power), mode, info, rows: [{ lane, show, who, now, kind, held, to, hinder, help, off, auto, accept }] }, each button { text, disabled, on }
   const OPEN = ['ready', 'countdown', 'running', 'paused', 'between'];
-  function view(eng, lanes, phase) {
+  function view(eng: BopEngine, lanes: number[] | null | undefined, phase: string) {
     const cfg = eng && eng.bop;
     if (!cfg) return { on: false, mode: '', info: '', rows: [] };
     const open = OPEN.includes(phase) && eng.status !== 'finished',
@@ -296,7 +323,7 @@
 
   // The periods in which a car had BoP, from the race log: events { type: bopon|bopoff|bopchange, car, pct, lap (laps it had finished at that moment) }.
   // Gives [{ pct, from (the first lap it applied to), to (the last lap it applied to, or null while it still applies) }].
-  function periodsOf(events, car) {
+  function periodsOf(events: any[] | null | undefined, car: number) {
     const out = [];
     let cur = null;
     (events || []).forEach(e => {
@@ -323,7 +350,7 @@
         : p.from === 1
           ? 'from the start to lap ' + p.to
           : 'laps ' + p.from + ' to ' + p.to;
-  function noteOf(periods) {
+  function noteOf(periods: any[]): string {
     return (periods || []).map(p => `${kindOf(p.pct)} ${Math.abs(p.pct)}% (${when(p)})`).join(', ');
   }
 
@@ -354,4 +381,6 @@
   };
   root.Bop = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Bop: typeof BopLib;

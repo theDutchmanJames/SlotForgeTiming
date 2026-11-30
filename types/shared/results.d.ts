@@ -74,6 +74,8 @@ declare namespace SF {
   interface Correction {
     date?: string;
     reason?: string;
+    /** what changed for each driver: the place from and to, the time added (ms), the laps taken away (a negative number), out */
+    changes?: { driverId: string; name: string; from?: Num | null; to: number; ms?: number; laps?: number; dq?: true }[];
     [extra: string]: unknown;
   }
 
