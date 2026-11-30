@@ -111,10 +111,10 @@ async function viewReset(paths) {
 function viewFocus(box, cb) {
   if (!cb || !cb.dataset || typeof box.querySelectorAll !== 'function') return;
   const all = box.querySelectorAll('[data-vs]'),
-    hit = Array.from(all || []).find(x => x.dataset && x.dataset.vs === cb.dataset.vs && x.dataset.key === cb.dataset.key);
+    hit = Array.from<any>(all || []).find(x => x.dataset && x.dataset.vs === cb.dataset.vs && x.dataset.key === cb.dataset.key);
   if (hit && typeof hit.focus === 'function') hit.focus();
 }
-const folderWire = (box, after) =>
+const folderWire = (box, after?) =>
   typeof box.querySelectorAll === 'function' &&
   box.querySelectorAll('details.dbfolder').forEach(el => {
     el.ontoggle = () => {

@@ -2,7 +2,7 @@
 // in its livery with its number, a driver's helmet and callsign, a track drawn with its lanes), its figures from the races, the filters and the sorts of the
 // Control Strip, the rows of the list, the empty card, the gearing of a car worked out, and a club list read from a CSV file.
 // Pure: it makes text and numbers only, so it can be tested without a screen. renderer/database/manager.js draws it and wires the buttons.
-(function (root) {
+const GarageLib = (function (root: any) {
   'use strict';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const LANES = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
@@ -66,7 +66,7 @@
     return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" class="gx-tracksvg"><rect x="24" y="18" width="${w - 48}" height="${h - 36}" rx="${(h - 36) / 2}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="${n * gap + 10}"/>${Array.from(
       { length: n },
       (_, k) => {
-        const o = (k - (n - 1) / 2) * gap;
+        const o: any = (k - (n - 1) / 2) * gap;
         return `<rect x="${24 - o}" y="${18 - o}" width="${w - 48 + 2 * o}" height="${h - 36 + 2 * o}" rx="${(h - 36) / 2 + o}" fill="none" stroke="${LANES[k]}" stroke-width="1.8"/>`;
       }
     ).join(
@@ -196,7 +196,7 @@
       n: items.filter(i => test(i, ctx)).length
     }));
     if (e === 'tracks') {
-      const lanes = [...new Set(items.map(i => Math.floor(Number(i.lanes)) || 0).filter(n => n > 0))].sort((a, b) => a - b);
+      const lanes = [...new Set<number>(items.map(i => Math.floor(Number(i.lanes)) || 0).filter(n => n > 0))].sort((a, b) => a - b);
       if (lanes.length > 1)
         for (const n of lanes)
           list.push({
@@ -366,7 +366,7 @@
     return `<span class="gx-icon-big">${ICON.team}</span>`;
   }
   // a card: picture (with badges), the line over the name, the name in Barlow, three figures, extra rows chosen in View settings, the foot
-  function cardHtml(e, i, ctx, o = {}) {
+  function cardHtml(e, i, ctx, o: any = {}) {
     const t = ctx.title(i),
       f = figures(e, i, ctx),
       [l, r] = badges(e, i, ctx),
@@ -380,7 +380,7 @@
     const f = figures(e, {}, { stat: () => ({}), laps: () => 0, dist: () => '', title: () => '' });
     return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map(c => `<span>${esc(c.label)}</span>`).join('')}${f.stats.map(([a]) => `<span>${a}</span>`).join('')}<span></span></div>`;
   }
-  function rowHtml(e, i, ctx, o = {}) {
+  function rowHtml(e, i, ctx, o: any = {}) {
     const t = ctx.title(i),
       f = figures(e, i, ctx),
       [, r] = badges(e, i, ctx),
@@ -411,7 +411,7 @@
       n(count(items.length), items.length === 1 ? 'driver' : 'drivers');
       const raced = items.filter(i => (ctx.stat(i) || {}).races).length;
       if (raced) n(count(raced), 'have raced');
-      const v = items.filter(i => i.driverType === 'virtual').length;
+      const v: any = items.filter(i => i.driverType === 'virtual').length;
       if (v) n(count(v), v === 1 ? 'virtual rival' : 'virtual rivals');
     } else if (e === 'tracks') {
       n(count(items.length), items.length === 1 ? 'track' : 'tracks');
@@ -446,7 +446,7 @@
       'Add a team'
     ]
   };
-  function emptyHtml(e, o = {}) {
+  function emptyHtml(e, o: any = {}) {
     if (o.searching)
       return `<div class="gx-empty small"><div><h3>Nothing found</h3><p>No ${esc(o.plural || 'items')} match “${esc(o.searching)}”.</p><div class="row"><button class="btn" type="button" data-clear-search>Clear the search</button></div></div></div>`;
     if (o.filtered)
@@ -476,7 +476,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
 <button class="btn ghost icon gx-more" type="button" data-gx-page-more aria-haspopup="menu" aria-label="More: extra fields, view settings, refresh" title="More">${ICON.more}</button></div>`;
   }
   // the bar over the list when some are chosen: how many, and what can be done with all of them
-  function bulkHtml(e, n, o = {}) {
+  function bulkHtml(e, n, o: any = {}) {
     if (!n) return '';
     const acts =
       e === 'slotcars'
@@ -502,7 +502,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
   }
   // ---- the gearing of a car, worked out ----
   // pinion and crown teeth (or "12:36" typed as gearing), the rear tyre in mm, the motor's rpm, the scale: the ratio, the distance of one motor turn, the speed in theory
-  function gearing(v = {}, scale = '') {
+  function gearing(v: any = {}, scale = '') {
     let pinion = Number(v.pinion),
       crown = Number(v.gear);
     if (!(pinion > 0 && crown > 0)) {
@@ -608,7 +608,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
     const drivers = [],
       skipped = [];
     for (const r of body) {
-      const v = {};
+      const v: any = {};
       cols.forEach((k, n) => {
         if (k && r[n] !== undefined && v[k] === undefined) v[k] = r[n];
       });
@@ -629,7 +629,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
         continue;
       }
       seen.add(key);
-      const d = { name };
+      const d: any = { name };
       if (v.nickname) d.nickname = String(v.nickname).slice(0, 40);
       const cs = String(v.callsign || '')
         .replace(/[^a-z0-9]/gi, '')
@@ -704,4 +704,6 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
   };
   root.Garage = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var Garage: typeof GarageLib;

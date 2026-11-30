@@ -78,7 +78,7 @@ test('every word of the settings search is still on its page (a renamed setting 
   const read = d =>
     fs
       .readdirSync(d)
-      .filter(n => /\.(js|html)$/.test(n) && n !== 'settingsindex.js')
+      .filter(n => /\.(js|ts|html)$/.test(n) && !n.endsWith('.d.ts') && n !== 'settingsindex.js') // (a screen that became .ts too: TypeScript, phase 4)
       .map(n => fs.readFileSync(path.join(d, n), 'utf8'))
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));

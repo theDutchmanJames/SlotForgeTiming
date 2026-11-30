@@ -68,7 +68,7 @@ const tyreStintsSection = s => {
 
 // The dialog of Export to PDF: what goes in the PDF. Resolves with the options for Report.sessionHtml, or null when it was cancelled.
 // The columns start as the View settings have them; the pages (results table, heats, lap times) start as they were picked the last time.
-function pdfChoice(session, figs) {
+function pdfChoice(session, figs): Promise<any> {
   const cols = Stats.sessionColumns(session, figs),
     screen = ViewSet.keys(Stats.SESSION_COLUMNS, viewSaved(['results', 'sessions']));
   // (2.4.0) a page for every driver, and Colour or Monochrome; every lap time is a choice now (the driver pages have the lap sheet)
@@ -110,7 +110,7 @@ function pdfChoice(session, figs) {
         else picked.delete(d.pdfcol);
       }
     };
-    dlg.onclick = async ev => {
+    dlg.onclick = async (ev: any) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) return;
       if (b.dataset && b.dataset.pdfall !== undefined) {
@@ -118,7 +118,7 @@ function pdfChoice(session, figs) {
         picked.clear();
         if (on) cols.forEach(c => picked.add(c.key));
         if (typeof dlg.querySelectorAll === 'function')
-          Array.from(dlg.querySelectorAll('[data-pdfcol]') || []).forEach(x => {
+          Array.from<any>(dlg.querySelectorAll('[data-pdfcol]') || []).forEach(x => {
             x.checked = on;
           });
         return;
@@ -204,7 +204,7 @@ async function renderHistoryPool(box, pool) {
         nav.setAttribute('aria-label', label + ' pages');
         nav.innerHTML = `<button class="btn" type="button" data-history-prev="${key}"${indices[key] ? '' : ' disabled'}>Previous</button><span role="status">Page ${indices[key] + 1}</span><button class="btn" type="button" data-history-next="${key}"${page[key].next ? '' : ' disabled'}>Next</button>`;
         folder.querySelector('summary').after(nav);
-        nav.onclick = ev => {
+        nav.onclick = (ev: any) => {
           ev.stopPropagation();
           if (rendered !== subRun) return;
           const prev = ev.target.closest('[data-history-prev]'),
@@ -219,7 +219,7 @@ async function renderHistoryPool(box, pool) {
         };
       }
       for (const element of box.querySelectorAll('[data-history-open]'))
-        element.onclick = ev => {
+        element.onclick = (ev: any) => {
           ev.preventDefault();
           ev.stopPropagation();
           if (rendered !== subRun) return;
@@ -238,7 +238,7 @@ async function renderHistoryPool(box, pool) {
           const lh = card.querySelector('.rr-laphead');
           if (lh) lh.after(paging);
           else card.querySelector('.sessbody').prepend(paging); // (2.4.0: right above the lap times they page)
-          paging.onclick = ev => {
+          paging.onclick = (ev: any) => {
             ev.stopPropagation();
             if (rendered !== subRun) return;
             if (ev.target.closest('[data-laps-prev]')) offset = Math.max(0, offset - 100);
@@ -273,7 +273,7 @@ async function renderResultsPool(box, pool, supplied = null) {
   const run = ++subRun;
   const [allSessions, allLaps, drivers, cars, tracks] = supplied
     ? [supplied.sessions, supplied.laps, supplied.refs.drivers, supplied.refs.slotcars, supplied.refs.tracks]
-    : await Promise.all(['sessions', 'laps', 'drivers', 'slotcars', 'tracks'].map(x => api.list(x)));
+    : await Promise.all(['sessions', 'laps', 'drivers', 'slotcars', 'tracks'].map((x: any) => api.list(x)));
   if (run !== subRun) return;
   const sessions = allSessions
     .filter(x => (x.sessionType === 'tokens') === tokenPool)
@@ -347,7 +347,7 @@ async function renderResultsPool(box, pool, supplied = null) {
     return Number(win.best) > 0 ? '<span class="rr-win"><small>Fastest: </small>' + esc(win.driverName) + '</span>' : '';
   };
   // (2.4.0) the head of a saved race in the list: a date tile, the name, and what kind of race on which track
-  const sumHead = (s, extra) => {
+  const sumHead = (s, extra?) => {
     const d = s.date ? new Date(s.date) : null,
       ok = d && Number.isFinite(d.getTime());
     return `<span class="rr-date"${ok ? ` title="${esc(dateText(s.date))}"` : ''}><b>${ok ? d.getDate() : '–'}</b><small>${ok ? esc(rsFmt('mon', { month: 'short' }).format(d)) : ''}</small></span><span class="rr-what"><b>${esc(extra ? extra.name : s.setupName || 'Time token stint')}</b><small>${ok ? esc(rsFmt('when', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(d)) + ' · ' : ''}${esc(extra ? extra.line : [SESSION_LABEL[s.solo ? 'solo' : s.sessionType] || '', s.trackName || ''].filter(Boolean).join(' · '))}</small></span>`;
@@ -659,7 +659,8 @@ async function renderResultsPool(box, pool, supplied = null) {
     }
     // the whole session (with the shared library or a big database it is read in full first) -> { s, mine, pdfTracks, pdfCars } or null (said in msg)
     // (without a page to load from, the answer is there at once: the PDF choices open in the same click)
-    const fullSession = (id, msg) => {
+    const fullSession = (id, msg): any => {
+      // (the answer itself, or a promise of it: see above)
       const s = sessions.find(x => x.id === id);
       if (!supplied) return { s, mine: laps.filter(l => l.sessionId === s.id), pdfTracks: tracks, pdfCars: cars };
       return (async () => {

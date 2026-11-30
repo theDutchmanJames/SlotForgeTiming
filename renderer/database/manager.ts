@@ -4,7 +4,7 @@ const managerLoads = new WeakMap();
 function mountManager(box, e) {
   const prior = managerLoads.get(box);
   if (prior && prior.entity === e && prior.run === subRun) return prior.promise;
-  const entry = { entity: e };
+  const entry: any = { entity: e };
   const job = mountManagerPage(box, e);
   entry.run = subRun;
   entry.promise = job
@@ -215,7 +215,7 @@ async function mountManagerPage(box, e) {
     COPY_SETUP_ENTITIES.has(e)
       ? `<button class="btn" type="button" data-copy="${esc(i.id)}" title="Create an independent copy of ${esc(titleOf(e, i))}">Copy</button>`
       : '';
-  const gridHtml = (items, skip) =>
+  const gridHtml = (items, skip?) =>
     `<div class="cards">${items
       .map(i => {
         // the picture: the item's own, or (race setups) the picture of the track it uses; each with its own framing

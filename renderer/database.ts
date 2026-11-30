@@ -1,4 +1,4 @@
-function openForm(e, item, preset) {
+function openForm(e, item?, preset?) {
   // preset: values a new item starts with (Race Setups: Start from a kind)
   if (e === 'slotcars' && item?.sharedLibrary)
     return PaddockShared.open(libraryEditorApi(), item.id, () =>
@@ -20,7 +20,7 @@ function openForm(e, item, preset) {
     // (2.3.0) the systems the club hid (Race Setup, Choose systems): their choice is left out, unless this setup uses one
     const hide = typeof setupHiddenFields === 'function' ? setupHiddenFields() : [],
       has = k => {
-        const v = (item || preset || {})[k];
+        const v: any = (item || preset || {})[k];
         return v !== undefined && v !== null && v !== '' && v !== 'none';
       };
     for (let i = fields.length - 1; i >= 0; i--)
@@ -85,7 +85,7 @@ function openForm(e, item, preset) {
           ? preset[f.key]
           : f.default;
   const imgs = {},
-    frames = {},
+    frames: any = {},
     mainKey = s.image;
   let pieces = ((item && item.lengthPieces) || (!item && preset && preset.lengthPieces) || []).map(p => ({ count: p.count, mm: p.mm }));
   if (!pieces.length) pieces = [{ count: '', mm: 200 }];
@@ -410,7 +410,7 @@ function openForm(e, item, preset) {
     [
       ['laps', [20, 50, 100, 200]],
       ['duration', [5, 10, 15, 30]]
-    ].forEach(([key, list]) => {
+    ].forEach(([key, list]: [string, number[]]) => {
       const row = dlg.querySelector(`.field[data-key="${key}"]`);
       if (!row || typeof row.appendChild !== 'function' || !row.querySelector || row.querySelector('.rs-quick')) return;
       const q = document.createElement('span');
@@ -509,7 +509,7 @@ function openForm(e, item, preset) {
   // Race Setups (1.69.0): the pills and the sentence "In plain words" at the top of the form follow what is typed (the words are made in setupwords.js)
   const formValues = () => {
     // what the form holds now, by setting
-    const v = {};
+    const v: any = {};
     fields.forEach(f => {
       if (f.custom) return;
       const el = byId('f-' + f.id);
@@ -606,7 +606,7 @@ function openForm(e, item, preset) {
     const box = byId('rssay');
     if (!box) return;
     markPs();
-    const v = formValues();
+    const v: any = formValues();
     if (e === 'racesetups') {
       const form = byId('frm');
       if (form) form.dataset.sessionKind = v.sessionType || 'race';
@@ -808,7 +808,7 @@ function openForm(e, item, preset) {
   refreshShown();
   if (sheet) sheetStart = sheetNow(); // (2.4.0 review)
   // the statistics of a slotcar (1.30.0): what the form says about the service interval, the button that starts the count again, and the mileage
-  let serviceReset = false;
+  let serviceReset: any = false; // (false, or the time of the reset)
   const syncService = () => {
     const el = byId('svc-note');
     if (!el) return;
@@ -1471,15 +1471,15 @@ function openForm(e, item, preset) {
   byId('frm').onsubmit = async ev => {
     ev.preventDefault();
     if (saving || classSaving) return;
-    if (e === 'tyrewearsystems' && Object.values(tt.tyres).some(v => Number(v.high) <= Number(v.low))) {
+    if (e === 'tyrewearsystems' && Object.values<any>(tt.tyres).some(v => Number(v.high) <= Number(v.low))) {
       byId('err').textContent = 'Each temperature working range must end above its starting value.';
       return;
     }
-    if (e === 'tyrewearsystems' && Object.entries(twt).some(([k, v]) => k.startsWith('C_') && !String(v.name || '').trim())) {
+    if (e === 'tyrewearsystems' && Object.entries<any>(twt).some(([k, v]) => k.startsWith('C_') && !String(v.name || '').trim())) {
       byId('err').textContent = 'Give every custom tyre a name before saving.';
       return;
     }
-    const built = {},
+    const built: any = {},
       custom = { ...customStart };
     for (const f of fields) {
       if (f.automatic) {

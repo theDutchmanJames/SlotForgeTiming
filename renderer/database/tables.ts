@@ -104,7 +104,10 @@ const twIconLetter = ty => ((ty.icon || ty.code) === 'INT' ? 'I' : ty.icon || ty
 // Keep unfinished names visible while editing; saving still requires a nonblank name.
 const twDraftTyres = tyres =>
   Object.fromEntries(
-    Object.entries(tyres || {}).map(([k, v]) => [k, k.startsWith('C_') ? { ...v, name: String(v.name || '').trim() || 'Unnamed tyre' } : v])
+    Object.entries<any>(tyres || {}).map(([k, v]) => [
+      k,
+      k.startsWith('C_') ? { ...v, name: String(v.name || '').trim() || 'Unnamed tyre' } : v
+    ])
   );
 const twCustomFields = ty =>
   `<div class="twcustom formgrid"><label class="field">Name<input data-twmeta="${ty.code}" data-twkey="name" value="${esc(ty.name)}" maxlength="60" required></label><label class="field">Icon and colour<select data-twmeta="${ty.code}" data-twkey="icon">${Wx.TYRES.map(t => `<option value="${t.code}"${t.code === ty.icon ? ' selected' : ''}>${esc(t.name)} (${t.code})</option>`).join('')}</select></label><label class="field">Weather category<select data-twmeta="${ty.code}" data-twkey="cls">${[

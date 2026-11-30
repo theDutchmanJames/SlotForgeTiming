@@ -162,7 +162,7 @@ function keptValue(f, el) {
 }
 
 const plainDate = iso => {
-  const d = iso ? new Date(iso) : null;
+  const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
   return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }; // (a day, as in the Last Serviced of a slotcar)
 function cell(f, v) {

@@ -25,7 +25,7 @@ const GarageLooks = {
 };
 // the lane colours as swatches (the field type 'color' of a form, and the livery of a car): a click sets the hidden box, and tells the form it changed
 if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('click', ev => {
+  document.addEventListener('click', (ev: any) => {
     const b = ev.target && ev.target.closest && ev.target.closest('[data-swatch]');
     if (!b) return;
     const box = document.getElementById(b.dataset.for);
@@ -38,7 +38,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  document.addEventListener('input', ev => {
+  document.addEventListener('input', (ev: any) => {
     const own = ev.target && ev.target.matches && ev.target.matches('[data-swatch-own]') ? ev.target : null;
     if (!own) return;
     const box = document.getElementById(own.dataset.for);
@@ -54,7 +54,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 
 // a small window of the app with a title, words, a body and buttons; resolves with the button pressed (its value) or null
-function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, read = () => true }) {
+function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, read = () => true }: any) {
   return new Promise(resolve => {
     const d = document.createElement('dialog');
     d.className = 'appdlg gx-ask';
@@ -67,7 +67,7 @@ function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, r
     };
     d.querySelector('[data-no]').onclick = () => done(null);
     d.querySelector('[data-ok]').onclick = () => {
-      const v = read(d);
+      const v: any = read(d);
       if (v === false || v === undefined) return;
       if (typeof v === 'string' && v.startsWith('!')) {
         d.querySelector('[data-err]').textContent = v.slice(1);
@@ -87,7 +87,7 @@ function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, r
 // ---- cars ----
 // a car of the shared library: its record, revision and service counters (the editor's own reading)
 const libraryRead = id => api.libraryCar(id);
-async function librarySaveOne(id, action, delta = {}) {
+async function librarySaveOne(id, action, delta: any = {}) {
   const loaded = await libraryRead(id),
     { schema, car } = loaded;
   if (!car) throw Error('This car is no longer in the library.');
@@ -129,7 +129,7 @@ async function garageServiced(e, item, direct, note = '') {
 // a race class for many cars at once (or none)
 async function garageSetClass(e, items, direct) {
   const classes = state.refs.raceclasses || [];
-  const v = await garageAsk({
+  const v: any = await garageAsk({
     title: `Race class for ${items.length} ${items.length === 1 ? 'car' : 'cars'}`,
     lead: 'Choose the class these cars race in.',
     body: `<label class="gx-asklab">Race class<select data-class><option value="">No class</option>${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
@@ -159,7 +159,7 @@ const COPY_SKIP = [
   'revision'
 ];
 function carCopy(full) {
-  const out = {};
+  const out: any = {};
   for (const [k, v] of Object.entries(full || {})) if (!COPY_SKIP.includes(k) && v !== undefined && v !== null) out[k] = v;
   if (full && full.custom) out.custom = { ...full.custom };
   return out;
@@ -200,7 +200,7 @@ async function garageMerge(from, all) {
 }
 // read a club list (CSV) and add the drivers that are new
 async function garageImport() {
-  const file = await new Promise(resolve => {
+  const file: any = await new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.csv,.txt,text/csv';
@@ -296,7 +296,7 @@ function garageMenu(button, items, act) {
   layer.className = 'gx-menulayer';
   layer.innerHTML = Garage.menuHtml(items);
   document.body.appendChild(layer);
-  const menu = layer.firstElementChild,
+  const menu: any = layer.firstElementChild,
     r = button.getBoundingClientRect();
   const w = menu.offsetWidth || 220,
     h = menu.offsetHeight || 200;

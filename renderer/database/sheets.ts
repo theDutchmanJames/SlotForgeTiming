@@ -38,7 +38,7 @@ const DbSheet = (() => {
       const len = SP ? SP.laneLength({ ...v, lanes: n }, i) : null;
       const from =
         mod === 'measured' ? (own[i] > 0 ? 'measured' : 'the track length') : mod === 'bends' ? 'worked out' : 'the track length';
-      return { lane: i, len: len > 0 ? len : null, from };
+      return { lane: i, len: len > 0 ? len : null, from } as any; // (diff and bar are added below)
     });
     const top = rows.reduce((m, r) => (r.len > m ? r.len : m), 0),
       low = rows.reduce((m, r) => (r.len > 0 && (m === 0 || r.len < m) ? r.len : m), 0);
@@ -252,7 +252,7 @@ const DbSheet = (() => {
         out.best = t.best;
         out.holder = t.name;
       }
-    } else trackBest.forEach(t => t.who === id && out.records++);
+    } else trackBest.forEach((t: any) => t.who === id && out.records++);
     return out;
   }
   const lapText = ms => {
@@ -261,12 +261,12 @@ const DbSheet = (() => {
     return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
   };
   const since = iso => {
-    const d = new Date(iso);
+    const d: any = new Date(iso); // (isNaN of a Date: its time)
     return iso && !isNaN(d) ? 'since ' + d.toLocaleDateString([], { month: 'short', year: 'numeric' }) : '';
   };
   // the tiles "On the record" (a driver or a team)
   function recordHtml(e, name, r) {
-    const tile = (k, v, note, cls) =>
+    const tile = (k, v, note, cls?) =>
       `<div class="bs-tile"><small>${h(k)}</small><b${cls ? ` class="${cls}"` : ''}>${v}</b><em>${h(note)}</em></div>`;
     if (!r.races) return `<p class="muted ts-norec">${h(name || 'This ' + (e === 'teams' ? 'team' : 'driver'))} has no saved race yet.</p>`;
     return `<div class="ts-tiles">${tile('Races', r.races, since(r.first))}${tile('Wins', r.wins, `${Math.round((100 * r.wins) / r.races)}% of the races`)}${tile('Best lap', lapText(r.best), r.bestTrack, 'ts-purple')}${tile('Laps', r.laps.toLocaleString(), r.records ? plural(r.records, 'track record', 'track records') : 'in the records')}</div>`;
@@ -431,7 +431,7 @@ const DbSheet = (() => {
           setVal(list, joinList(cur));
         });
         parts.push(() => {
-          const ae = document.activeElement,
+          const ae: any = document.activeElement,
             typing = !!ae && slot.contains(ae) && !!ae.dataset && ae.dataset.tsLane !== undefined;
           const v = ctx.values(),
             shown = String((list && list.value) || '')
@@ -469,7 +469,7 @@ const DbSheet = (() => {
         box.className = 'field full ts-secfield';
         nf.after(box);
         box.addEventListener('input', ev => {
-          const t = ev.target;
+          const t: any = ev.target;
           if (!t.dataset || t.dataset.tsSector === undefined) return;
           ev.stopPropagation();
           const cur = sectorNamesOf({ sectorNames: names.value });
@@ -503,7 +503,7 @@ const DbSheet = (() => {
         box.innerHTML = lettersHtml(cs.value) + '<span data-ts-tower></span>';
         cs.after(box);
         box.addEventListener('input', ev => {
-          const t = ev.target;
+          const t: any = ev.target;
           if (!t.dataset || t.dataset.tsCs === undefined) return;
           ev.stopPropagation();
           t.value = t.value
@@ -514,7 +514,7 @@ const DbSheet = (() => {
           setVal(cs, letters.join('').trimEnd().replace(/ /g, ''));
           if (t.value && t.nextElementSibling && t.nextElementSibling.dataset.tsCs !== undefined) t.nextElementSibling.focus();
         });
-        box.addEventListener('keydown', ev => {
+        box.addEventListener('keydown', (ev: any) => {
           const t = ev.target;
           if (ev.key === 'Backspace' && t.dataset && t.dataset.tsCs !== undefined && !t.value && t.previousElementSibling)
             t.previousElementSibling.focus();
@@ -608,7 +608,7 @@ const DbSheet = (() => {
       const del = d.querySelector('[data-del-pick="delete"]'),
         typed = d.querySelector('[data-del-name]');
       if (typed) typed.addEventListener('input', () => (del.disabled = !nameMatches(typed.value, name)));
-      d.addEventListener('click', ev => {
+      d.addEventListener('click', (ev: any) => {
         const b = ev.target.closest && ev.target.closest('[data-del-pick]');
         if (!b || b.disabled) return;
         done(b.dataset.delPick || null);
@@ -649,7 +649,7 @@ const DbSheet = (() => {
           ? `<button type="button" class="btn small" data-ts-boxadd>+</button><button type="button" class="btn small" data-ts-boxdrop${n <= 1 ? ' disabled' : ''}>−</button>`
           : '');
     };
-    box.addEventListener('input', ev => {
+    box.addEventListener('input', (ev: any) => {
       const t = ev.target;
       if (!t.dataset || t.dataset.tsBox === undefined) return;
       ev.stopPropagation();
@@ -658,7 +658,7 @@ const DbSheet = (() => {
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     });
     box.addEventListener('focusout', () => setTimeout(draw, 0));
-    box.addEventListener('click', ev => {
+    box.addEventListener('click', (ev: any) => {
       const b = ev.target.closest && ev.target.closest('[data-ts-boxadd],[data-ts-boxdrop]');
       if (!b) return;
       if (b.dataset.tsBoxadd !== undefined) extra++;

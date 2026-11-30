@@ -13,6 +13,7 @@ const TABS = [
 ]; // 'onair': the tab looks like a Live on Air sign (a red light and red letters, always, it does not follow the race)
 // The line picture to the left of each main tab (icons.js). The Live Race tab has none: it has its own look. The tabs inside a screen have none either.
 const TAB_ICONS = { home: 'home', database: 'database', setup: 'setup', custom: 'custom', settings: 'settings', rules: 'rules' };
+/** @type {any} (TypeScript: the page state; any until app.js becomes .ts, docs/typescript-plan.md phase 4) */
 const state = {
   tab: 'home',
   sub: 'tracks',
