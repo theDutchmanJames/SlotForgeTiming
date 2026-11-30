@@ -275,3 +275,13 @@ test('(2.5.4 review) the lane is saved with a result; a personal best without a 
   assert.ok(t9 && t9.races === 0 && t9.best === 5000 && t9.pb.readOnly, 'a personal best from another source still shows its track');
   assert.ok(has(code('renderer/database/recordbookview.js'), 'const run = ++subRun;'), 'a second driver clicked while one opens wins');
 });
+
+test('(2.5.4) Personal bests has a heading as Track records has: the title, a line beside it, the cards of both on one line', () => {
+  const v = code('renderer/database/recordbookview.js'),
+    css = code('renderer/styles.css');
+  assert.ok(has(v, `<div class="rb-h rb-th"><h3>Personal bests</h3><span>The fastest drivers on \${esc(topTrack.track.name || 'this track')}</span></div>`));
+  assert.ok(has(v, '<div class="rb-top side" style="--n:${shownRecs.length}">${recHead}${topsHead}${asOf}${recsHtml}${topsRow}</div>'), 'side by side: both headings in one row of a grid');
+  assert.ok(!v.includes('rb-tops-h') && !css.includes('.rb-tops-h'), 'the small grey label is gone');
+  assert.ok(has(css, "grid-template-areas:'rh th as' 'rc tc tc'"), 'the headings and Refresh in one row, the cards under them');
+  assert.ok(has(css, "@container (max-width:900px){html .rb-top.side{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'rh as' 'rc rc' 'th th' 'tc tc'}"), 'narrow: Refresh stays at the top');
+});

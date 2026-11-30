@@ -118,7 +118,7 @@ test('Record Book: the three fastest drivers of a track by their personal best, 
   const V = code('renderer/database/recordbookview.js');
   assert(has(V, "const topTrack = (f.track && recs.find(r => r.track.id === f.track)) || shownRecs[0] || null,"), 'the track of the Track filter, else the first record card');
   assert(has(V, "'equals the record'"), 'a lap as fast as the record does not say +0.000');
-  assert(has(V, "topsHtml && shownRecs.length <= 2 ? ' side' : ''"), 'beside one or two record cards, under more (the records keep the whole width)');
+  assert(has(V, "side = tops.length && shownRecs.length <= 2,"), 'beside one or two record cards, under more (the records keep the whole width)');
   assert(has(V, '<button type="button" class="rb-top3" data-rb-driver="${esc(l.driverId)}"'), 'a card opens the driver');
 });
 

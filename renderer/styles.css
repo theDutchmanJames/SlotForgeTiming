@@ -7953,11 +7953,18 @@ html .rc-bar .rc-fix{height:30px;padding:0 14px;white-space:nowrap}
 .rb-asof .btn{min-height:0;padding:4px 11px;font-size:12.5px}
 /* (2.5.3) Record Book: the three fastest drivers of a track by their personal best, next to the track record cards (SlotForgeRestyle.md "Record Book") */
 html .rb-top{display:flex;flex-direction:column;gap:14px}
-html .rb-top.side{flex-direction:row;flex-wrap:wrap;gap:12px;align-items:stretch}
-html .rb-top.side>.rb-recs{flex:1 0 calc(var(--n,1) * 242px - 12px);max-width:calc(var(--n,1) * 330px);min-width:min(230px,100%)}
-html .rb-tops{display:flex;flex-direction:column;gap:8px;min-width:0}
-html .rb-top.side>.rb-tops{flex:3 1 420px}
-html .rb-tops-h{font:700 italic 15px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;color:var(--muted)}
+/* (2.5.4) side by side: a grid, the two headings and when the data was read in one row (as tall as the taller heading), the cards under them; in a
+   narrow book the personal bests go under the records, Refresh stays at the top */
+html .rb-trsec{container-type:inline-size}
+html .rb-top.side{display:grid;grid-template-columns:minmax(min(calc(var(--n,1) * 242px - 12px),100%),calc(var(--n,1) * 330px)) minmax(0,1fr) auto;grid-template-areas:'rh th as' 'rc tc tc';column-gap:12px;row-gap:0}
+html .rb-top.side>.rb-rh{grid-area:rh}
+html .rb-top.side>.rb-th{grid-area:th}
+html .rb-top.side>.rb-asof{grid-area:as;align-self:start;margin:0 0 10px}
+html .rb-top.side>.rb-recs{grid-area:rc}
+html .rb-top.side>.rb-tops-row{grid-area:tc}
+html .rb-top.side>.rb-h,html .rb-tops>.rb-h{justify-content:flex-start}
+@container (max-width:900px){html .rb-top.side{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'rh as' 'rc rc' 'th th' 'tc tc'}html .rb-top.side>.rb-th{margin-top:14px}}
+html .rb-tops{display:flex;flex-direction:column;min-width:0}
 html .rb-tops-row{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 html .rb-top3{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 html .rb-top3:is(:hover,:focus-visible){border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}

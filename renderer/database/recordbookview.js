@@ -205,11 +205,25 @@ async function renderRecordBook(box, o = {}) {
               : '+' + ((l.time - rec.time) / 1000).toFixed(3);
       return `<button type="button" class="rb-top3" data-rb-driver="${esc(l.driverId)}" title="All the races of ${esc(nameOfDriver(l.driverId))}"><span class="hd"><span class="rb-pos p${k + 1}">${k + 1}</span>${helmet(l.driverId)}<b>${esc(nameOfDriver(l.driverId))}</b></span><span class="t">${esc(RecordBook.lap(l.time))}</span><small>${esc([carOf(l.carId), isRec ? 'track record' : gap, RecordBook.day(l.date)].filter(Boolean).join(' · '))}</small></button>`;
     },
-    topsHtml = tops.length
-      ? `<div class="rb-tops" role="group" aria-label="Personal bests on ${esc(topTrack.track.name || 'the track')}"><div class="rb-tops-h">Personal bests · ${esc(topTrack.track.name || 'Track')}</div><div class="rb-tops-row">${tops.map(topHtml).join('')}</div></div>`
-      : '';
+    side = tops.length && shownRecs.length <= 2,
+    // (2.5.4) the heading of each block as Track records has it: the title, a line beside it, and (on the right of the row) when the data was read
+    asOf = `<span class="rb-asof">Data as of ${esc(rbAsOf())}<button type="button" class="btn" data-rb-refresh title="Read the results again now">↻ Refresh</button></span>`,
+    recHead = `<div class="rb-h rb-rh"><h3>Track records</h3><span>The fastest lap ever driven on each track${recs.length > 4 ? ` · <button type="button" class="rb-link" data-rb-allrecs>${f.allRecs ? 'Show 4' : `All ${recs.length} tracks ›`}</button>` : ''}</span>${side ? '' : asOf}</div>`,
+    topsHead = tops.length
+      ? `<div class="rb-h rb-th"><h3>Personal bests</h3><span>The fastest drivers on ${esc(topTrack.track.name || 'this track')}</span></div>`
+      : '',
+    topsRow = tops.length
+      ? `<div class="rb-tops-row" role="group" aria-label="Personal bests on ${esc(topTrack.track.name || 'the track')}">${tops.map(topHtml).join('')}</div>`
+      : '',
+    recsHtml = `<div class="rb-recs">${shownRecs.map(recHtml).join('')}</div>`;
   box.innerHTML = `<div class="rb">
-<section aria-label="Track records"><div class="rb-h"><h3>Track records</h3><span>The fastest lap ever driven on each track${recs.length > 4 ? ` · <button type="button" class="rb-link" data-rb-allrecs>${f.allRecs ? 'Show 4' : `All ${recs.length} tracks ›`}</button>` : ''}</span><span class="rb-asof">Data as of ${esc(rbAsOf())}<button type="button" class="btn" data-rb-refresh title="Read the results again now">↻ Refresh</button></span></div>${recs.length ? `<div class="rb-top${topsHtml && shownRecs.length <= 2 ? ' side' : ''}"><div class="rb-recs" style="--n:${shownRecs.length}">${shownRecs.map(recHtml).join('')}</div>${topsHtml}</div>` : '<p class="muted">No records yet.</p>'}</section>
+<section class="rb-trsec" aria-label="Track records">${
+    !recs.length
+      ? `${recHead}<p class="muted">No records yet.</p>`
+      : side
+        ? `<div class="rb-top side" style="--n:${shownRecs.length}">${recHead}${topsHead}${asOf}${recsHtml}${topsRow}</div>` // (a grid: both headings in one row, so both rows of cards start on one line)
+        : `${recHead}<div class="rb-top">${recsHtml}${tops.length ? `<div class="rb-tops">${topsHead}${topsRow}</div>` : ''}</div>`
+  }</section>
 <div class="rb-strip" role="search"><label class="rb-search">${RB_ICON.search}<span class="hs-vh">Find a race</span><input type="search" data-rb-q value="${esc(f.q)}" placeholder="Race or driver" maxlength="100"></label>
 <label class="rb-sel"><span>Track</span><select data-rb-f="track">${opt('', 'All', f.track)}${tracks.map(t => opt(t.id, t.name || 'Track', f.track)).join('')}</select></label>
 <label class="rb-sel"><span>Driver</span><select data-rb-f="driver">${opt('', 'All', f.driver)}${raced.map(d => opt(d.id, d.name || 'Driver', f.driver)).join('')}</select></label>

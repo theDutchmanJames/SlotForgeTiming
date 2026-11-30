@@ -2936,4 +2936,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Timing Screen | Changed: in a light theme the columns fade from a soft lane colour into white with dark text (it was dark in every theme) |
 | 2026-11 | Photo Finish | New: a Photo finish card on Race over — a track strip with the finish line, each car where it was when the winner crossed it, the gap in time and metres |
 | 2026-11 | Driver Page | New: a driver's results and records as a page (it was a window) — hero, tabs, figures, form, highlights, cars as cards, tracks, head to head, every race by car |
+| 2026-11 | Record Book | Changed: Personal bests has the heading of Track records (22 px condensed italic title, the line beside it); side by side, each block has its own heading of one height, so both rows of cards start on one line |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |

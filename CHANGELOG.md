@@ -9,6 +9,8 @@
   - **Head to head:** every rival, and who finished ahead in the races they drove together. A rival opens their page.
   - **Every race:** with the car and the lane, filtered by car, and saved as CSV (now with the car and the lane). A race opened here goes back to the page.
   - **Open in Drivers** opens the driver in the Database.
+- **Fixed:** the value of a widget with a title sits on the middle line of the widget again (since 2.4.0 it sat lower, in the middle of the room under the title). It never moves onto the title.
+- **Record Book:** Personal bests has a heading like Track records (the title with a line beside it), and its cards start on the same line as the record cards.
 
 ## 2.5.3 — 2026-11-30
 
