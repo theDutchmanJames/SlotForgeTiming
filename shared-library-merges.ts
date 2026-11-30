@@ -44,9 +44,14 @@ function settings(value, { databaseId, recoveryId, sourceId, carId }) {
   return value;
 }
 class MergeView {
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare client: any;
+  declare edges: any;
+  declare generation: any;
+  declare inflight: any;
   constructor(client) {
     this.client = client;
-    this.edges = new Map();
+    this.edges = new Map<any, any>();
     this.generation = null;
     this.inflight = null;
   }
@@ -63,8 +68,8 @@ class MergeView {
       try {
         const before = await c.status();
         if (this.generation && ['databaseId', 'recoveryId', 'revision'].every(k => before[k] === this.generation[k])) return;
-        const edges = new Map(),
-          seen = new Set();
+        const edges = new Map<any, any>(),
+          seen = new Set<any>();
         let cursor, revision;
         do {
           const page = await c.handle.mergeMappings({ limit: 100, ...(cursor ? { cursor } : {}) });
@@ -108,7 +113,7 @@ class MergeView {
       }
   }
   resolve(carId, edges = this.edges) {
-    const seen = new Set();
+    const seen = new Set<any>();
     while (edges.has(carId)) {
       if (seen.has(carId)) throw fault('MERGE_LINEAGE_CONFLICT', 'Cyclic merge mapping.');
       seen.add(carId);
@@ -137,3 +142,4 @@ class MergeView {
   }
 }
 module.exports = { MergeView, settings, validFields, FIELDS };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

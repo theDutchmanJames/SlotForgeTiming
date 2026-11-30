@@ -2,7 +2,7 @@
 // Direct common-engine client. Network credentials, discovery and Review are
 // deliberately outside this boundary; no HTTP fallback is possible here.
 const { randomUUID } = require('node:crypto');
-const rejectCodes = new Set([
+const rejectCodes = new Set<any>([
   'INVALID_OPERATION',
   'INVALID_FIELD',
   'FIELD_TYPE_CONFLICT',
@@ -45,6 +45,23 @@ for (const code of [
 ])
   rejectCodes.add(code);
 class SharedLibraryClient {
+  declare closed: any;
+  declare paused: any;
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare aliases: any;
+  declare bootstrap: any;
+  declare delivery: any;
+  declare deliveryError: any;
+  declare handle: import('./vendor/slotforge-library/index.cjs').Handle; // (the open library: its methods typed by the library's index.d.cts)
+  declare historyTimer: any;
+  declare initial: any;
+  declare installationId: any;
+  declare isRacing: any;
+  declare localMatches: any;
+  declare merges: any;
+  declare reverse: any;
+  declare storage: any;
+  declare tail: any;
   static async open({
     installationId,
     storage,
@@ -90,8 +107,8 @@ class SharedLibraryClient {
     this.handle = handle;
     this.installationId = installationId;
     this.storage = storage;
-    this.aliases = new Map();
-    this.reverse = new Map();
+    this.aliases = new Map<any, any>();
+    this.reverse = new Map<any, any>();
     this.tail = Promise.resolve();
     this.closed = false;
   }
@@ -110,8 +127,8 @@ class SharedLibraryClient {
   async loadAliases({ commit = true } = {}) {
     for (let attempt = 0; attempt < 3; attempt++)
       try {
-        const aliases = new Map(),
-          reverse = new Map();
+        const aliases = new Map<any, any>(),
+          reverse = new Map<any, any>();
         let offset = 0,
           token;
         for (;;) {
@@ -147,10 +164,10 @@ class SharedLibraryClient {
   localId(id) {
     return this.reverse.get(id) || id;
   }
-  async car(id, options) {
+  async car(id, options?) {
     return this.handle.car(this.canonicalId(id), options);
   }
-  async currentCar(id, options) {
+  async currentCar(id, options?) {
     if (!this.merges) return this.car(id, options);
     const binding = await this.merges.binding(id);
     return this.handle.car(binding.carId, options);
@@ -170,11 +187,11 @@ class SharedLibraryClient {
     if (!this.handle.carSchema) throw Error('Update the common engine to supply its car field rules.');
     return this.handle.carSchema();
   }
-  async catalogue(options = {}) {
+  async catalogue(options: any = {}) {
     await this.merges?.refresh();
     return this.handle.catalogue(options);
   }
-  async original(id, options = {}) {
+  async original(id, options: any = {}) {
     return this.handle.extensionRead({
       namespace: 'timing.carExtras',
       sourceId: this.installationId,
@@ -199,7 +216,7 @@ class SharedLibraryClient {
         : null;
     if (binding) fields.find(f => f.key === 'serviceInterval').max = Number.MAX_SAFE_INTEGER;
     const tyre = fields.find(f => f.key === 'tyreCompound'),
-      choices = new Map(tyre.options);
+      choices = new Map<any, any>(tyre.options);
     for (const system of tyreSystems)
       for (const item of require('./renderer/weather')
         .withTyres(system.tyres)
@@ -231,7 +248,7 @@ class SharedLibraryClient {
     const unique = ids.filter(Boolean);
     await this.merges?.refresh();
     const canonical = unique.map(id => (this.merges ? this.merges.resolve(this.canonicalId(id)) : this.canonicalId(id)));
-    if (new Set(canonical).size !== canonical.length) throw Error('A physical car can only be assigned to one entry.');
+    if (new Set<any>(canonical).size !== canonical.length) throw Error('A physical car can only be assigned to one entry.');
     const settings = {};
     if (this.merges)
       for (const id of unique) {
@@ -276,7 +293,7 @@ class SharedLibraryClient {
     const s = await this.status();
     if (options.kind === 'hint')
       return { databaseId: s.databaseId, cursor: s.changeCursor, connected: true, history: { cursor: s.changeCursor }, error: '' };
-    const o = { ...options, protocol: 'shared', recoveryId: s.recoveryId };
+    const o: any = { ...options, protocol: 'shared', recoveryId: s.recoveryId };
     require('./paddock-history-read-v1').route(o); // Reuse the qualified input rules.
     const raw = await this.handle.historyRead({
       ...o,
@@ -301,7 +318,7 @@ class SharedLibraryClient {
   async operations() {
     return (await this.storage.sharedRead({ kind: 'list' })).filter(r => r.transport === 'engine');
   }
-  async originalHistory(options = {}) {
+  async originalHistory(options: any = {}) {
     const before = await this.status(),
       value = await this.handle.originalHistory(options);
     if (value.databaseId !== before.databaseId || value.recoveryId !== before.recoveryId)
@@ -369,7 +386,7 @@ class SharedLibraryClient {
           (input.action === 'create' ? r.request.action === 'create' : r.request.carId === input.carId)
       );
       if (outstanding) throw Error('Resolve the earlier save for this car before changing it again.');
-      const request = {
+      const request: any = {
         version: 1,
         databaseId: s.databaseId,
         recoveryId: s.recoveryId,
@@ -535,3 +552,4 @@ class SharedLibraryClient {
   }
 }
 module.exports = { SharedLibraryClient };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

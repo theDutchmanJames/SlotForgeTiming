@@ -8,6 +8,12 @@ const O = require('./shared-library-original-history');
 const retryAfter = attempts => Math.min(15 * 60000, 60000 * 2 ** Math.min(4, Math.max(0, Number.isSafeInteger(attempts) ? attempts : 0)));
 // Uses the existing JSON/SQLite durable outbox but never the HTTP sender.
 class SharedLibraryDelivery {
+  declare closed: any;
+  // (TypeScript: the fields the methods set, type-only; typed later)
+  declare client: any;
+  declare isRacing: any;
+  declare running: any;
+  declare store: any;
   constructor(client, store, { isRacing = () => false } = {}) {
     this.client = client;
     this.store = store;
@@ -140,3 +146,4 @@ class SharedLibraryDelivery {
 }
 module.exports = SharedLibraryDelivery;
 module.exports.retryAfter = retryAfter;
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

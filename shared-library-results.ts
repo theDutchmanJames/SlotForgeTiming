@@ -26,7 +26,7 @@ async function ownMissing(base, client, localRevision, token, read) {
   const key = JSON.stringify([client.installationId, localRevision, token]);
   if (missingCache.get(base)?.key === key) return missingCache.get(base).ids;
   const ids = (await read(client, { kind: 'sessionIds', sourceId: client.installationId, token })).ids,
-    held = new Set(await base.historyKnown(ids)),
+    held = new Set<any>(await base.historyKnown(ids)),
     missing = ids.filter(id => !held.has(id));
   missingCache.set(base, { key, ids: missing });
   return missing;
@@ -225,7 +225,7 @@ async function detail(base, client, pool, id, options, revision, read) {
         d = p.drivers?.[0];
       const clean = laps.filter(l => l.carId === (p.carId || p.id) && !l.invalid && !l.pit && l.time > 0);
       // (2.5.4) the lane of the car, from 0, when all its laps were on one lane (a driver's page shows it and works out the distance with it)
-      const lanes = new Set(laps.filter(l => l.carId === (p.carId || p.id)).map(l => l.lane)),
+      const lanes = new Set<any>(laps.filter(l => l.carId === (p.carId || p.id)).map(l => l.lane)),
         lane = lanes.size === 1 ? Number([...lanes][0]) - 1 : null;
       session.standings.push({
         carId: p.carId || p.id,
@@ -248,8 +248,8 @@ async function detail(base, client, pool, id, options, revision, read) {
   }
   // Shared-only sessions retain source-scoped track/driver IDs. Never match a
   // different physical car, track or driver merely by its displayed name.
-  const carIds = new Map();
-  for (const cid of new Set([...session.standings.map(x => x.carId), ...laps.map(l => l.carId)].filter(Boolean))) {
+  const carIds = new Map<any, any>();
+  for (const cid of new Set<any>([...session.standings.map(x => x.carId), ...laps.map(l => l.carId)].filter(Boolean))) {
     const origin = await client.handle.origin({ sourceId, entity: 'car', originalId: cid }),
       captured = original?.value.session?.paddockJournal?.captures?.[cid]?.configuration?.carId;
     carIds.set(cid, client.localId(origin?.carId || captured || cid));
@@ -272,7 +272,7 @@ async function detail(base, client, pool, id, options, revision, read) {
   if (own) {
     const related = await base.historyReferences([
       { entity: 'tracks', id: session.trackId || '' },
-      ...[...new Set(laps.map(l => l.carId).filter(Boolean))].map(id => ({ entity: 'slotcars', id }))
+      ...[...new Set<any>(laps.map(l => l.carId).filter(Boolean))].map(id => ({ entity: 'slotcars', id }))
     ]);
     if (related[0]) tracks = [related[0]];
     cars.push(...related.slice(1).filter(Boolean));
@@ -300,7 +300,7 @@ async function currentOriginal(client, sourceId, state, raw) {
   // A peer may correct the accepted result without replacing Timing's native
   // companion. Never let that older companion overwrite the current result.
   const carIds = {};
-  for (const id of new Set((raw.laps || []).map(l => l.carId).filter(Boolean))) {
+  for (const id of new Set<any>((raw.laps || []).map(l => l.carId).filter(Boolean))) {
     const origin = await client.handle.origin({ sourceId, entity: 'car', originalId: id });
     if (origin?.carId) carIds[id] = origin.carId;
   }
@@ -316,3 +316,4 @@ async function currentOriginal(client, sourceId, state, raw) {
   }
 }
 module.exports = { sessions, detail, identity };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

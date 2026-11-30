@@ -57,7 +57,7 @@ function append(s, rows, old, action, reason, current) {
           delete session.paddockDelivery;
           return { session, laps: structuredClone(rows) };
         })();
-  const op = {
+  const op: any = {
     databaseId: c.databaseId,
     recoveryId: c.recoveryId,
     sourceId: c.sourceId,
@@ -69,11 +69,11 @@ function append(s, rows, old, action, reason, current) {
     reason
   };
   if (rawOriginal) {
-    const used = new Set([...rows, ...(s.standings || [])].map(x => x.carId).filter(Boolean));
+    const used = new Set<any>([...rows, ...(s.standings || [])].map(x => x.carId).filter(Boolean));
     op.carIds = [
-      ...new Set(
+      ...new Set<any>(
         [
-          ...Object.entries(s.paddockJournal?.captures || {})
+          ...Object.entries((s.paddockJournal?.captures || {}) as Record<string, any>)
             .filter(([id]) => used.has(id))
             .map(([, x]) => x.configuration?.carId),
           ...Object.entries(s.paddockJournal?.adoptedCarIds || {})
@@ -118,7 +118,7 @@ function preflight(s) {
   )
     fail('Invalid original history save.');
   let previous = null;
-  const seen = new Set();
+  const seen = new Set<any>();
   for (const op of s.guard.operations) {
     if (
       !['create', 'replace', 'withdraw', 'restore'].includes(op.action) ||
@@ -164,3 +164,4 @@ const legacy = (r, p) => ({
   contentHash: hash(p)
 });
 module.exports = { isOriginal, request, payload, append, preflight, receipt, legacy };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

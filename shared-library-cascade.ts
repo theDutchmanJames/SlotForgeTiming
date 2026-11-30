@@ -11,14 +11,14 @@ function matches(s, entity, id) {
 function json(data, entity, id) {
   if (!['tracks', 'drivers'].includes(entity)) throw Error('Unsupported shared cascade.');
   const key = entity === 'tracks' ? 'trackId' : 'driverId',
-    ids = new Set(data.laps.filter(l => l[key] === id).map(l => l.sessionId));
+    ids = new Set<any>(data.laps.filter(l => l[key] === id).map(l => l.sessionId));
   for (const s of data.sessions) if (matches(s, entity, id)) ids.add(s.id);
   return [...ids];
 }
 function sql(s, entity, id) {
   if (!['tracks', 'drivers'].includes(entity) || typeof id !== 'string') throw Error('Unsupported shared cascade.');
   const column = entity === 'tracks' ? 'trackId' : 'driverId',
-    ids = new Set(
+    ids = new Set<any>(
       s
         .statement(`SELECT DISTINCT sessionId FROM lap_index WHERE ${column}=?`)
         .all(id)
@@ -31,3 +31,4 @@ function sql(s, entity, id) {
   return [...ids];
 }
 module.exports = { json, sql };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

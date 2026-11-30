@@ -37,7 +37,7 @@ function decode(revision) {
     throw Error('Invalid shared catalogue revision.');
   return token;
 }
-function projection(car, { localId = car.id, original = {}, classes = [] } = {}) {
+function projection(car, { localId = car.id, original = {}, classes = [] }: any = {}) {
   const f = car.fields,
     cls = classes.find(c => c.name === f.raceClass),
     row = {
@@ -66,7 +66,7 @@ function projection(car, { localId = car.id, original = {}, classes = [] } = {})
   if (Array.isArray(car.photos)) row.extraPictures = car.photos.map(p => p.data);
   return row;
 }
-function wrap(base, client, options = {}) {
+function wrap(base, client, options: any = {}) {
   const Fields = require('./shared-library-fields'),
     classes = () => Fields.classes(base, client);
   const Reads = require('./shared-library-reads');
@@ -80,7 +80,7 @@ function wrap(base, client, options = {}) {
         )
       ).filter(Boolean)
     );
-  const catalogueFlights = new Map();
+  const catalogueFlights = new Map<any, any>();
   let transferCars = null, // { revision, rows }: the cars of the last transfer list, and the library revision they were read at
     transferFlight = null; // (the read under way)
   // what the library says about a car beyond its own fields: its Timing settings (the binding) and its custom fields and service figures.
@@ -93,7 +93,7 @@ function wrap(base, client, options = {}) {
   // that changes makes a new revision, and everything is asked for again. Only the reference lists use it.
   // They are also kept in a small file of the profile (options.cacheFile), with the revision they belong to: when the app starts and the library has
   // not changed since, the list is there at once instead of after a request per car. A file of another revision, or one that cannot be read, is ignored.
-  const partsCache = { key: '', rows: new Map() };
+  const partsCache = { key: '', rows: new Map<any, any>() };
   let saveTimer = null;
   const saveParts = () => {
     if (!options.cacheFile || saveTimer) return;
@@ -118,11 +118,11 @@ function wrap(base, client, options = {}) {
     try {
       const saved = options.cacheFile ? JSON.parse(require('node:fs').readFileSync(options.cacheFile, 'utf8')) : null;
       if (saved && saved.version === 1 && saved.key === key && saved.rows && typeof saved.rows === 'object')
-        return new Map(Object.entries(saved.rows).map(([k, v]) => [k, Promise.resolve(v)]));
+        return new Map<any, any>(Object.entries(saved.rows).map(([k, v]) => [k, Promise.resolve(v)]));
     } catch {
       /* no file, or another one: start empty */
     }
-    return new Map();
+    return new Map<any, any>();
   };
   const cachedParts = (token, car) => {
     const key = JSON.stringify(token);
@@ -143,7 +143,7 @@ function wrap(base, client, options = {}) {
     }
     return partsCache.rows.get(k);
   };
-  const mapped = async (car, original, cl, parts) => {
+  const mapped = async (car, original, cl?, parts?) => {
     const { binding, extra } = parts || (await libraryParts(car));
     const row = projection(car, {
       localId: binding?.localCarId || client.localId(car.id),
@@ -241,7 +241,7 @@ function wrap(base, client, options = {}) {
         }
       };
     },
-    async catalogue(entity, options = {}) {
+    async catalogue(entity, options: any = {}) {
       if (entity !== 'slotcars') return base.catalogue(entity, options);
       const key = JSON.stringify(options);
       if (catalogueFlights.has(key)) return catalogueFlights.get(key);
@@ -253,7 +253,7 @@ function wrap(base, client, options = {}) {
         catalogueFlights.delete(key);
       }
     },
-    async cataloguePage(entity, options = {}) {
+    async cataloguePage(entity, options: any = {}) {
       if (entity !== 'slotcars') return base.catalogue(entity, options);
       const { query, limit, cursor } = C.options(entity, options);
       if (cursor && (cursor.query !== query || !Number.isSafeInteger(cursor.offset) || cursor.offset < 0))
@@ -271,7 +271,9 @@ function wrap(base, client, options = {}) {
         throw e;
       }
       const cl = await classes(),
-        definitions = new Map(page.definitions.map(f => [f.id, f.legacy?.sourceId === client.installationId ? f.legacy.fieldId : f.id]));
+        definitions = new Map<any, any>(
+          page.definitions.map(f => [f.id, f.legacy?.sourceId === client.installationId ? f.legacy.fieldId : f.id])
+        );
       const items = page.cars.map(car => {
         const binding = require('./shared-library-merges').settings(car.binding, {
           databaseId: page.token.id,
@@ -320,7 +322,7 @@ function wrap(base, client, options = {}) {
         throw e;
       }
     },
-    async referencePage(entity, options = {}) {
+    async referencePage(entity, options: any = {}) {
       if (entity !== 'slotcars') return base.referencePage(entity, options);
       const R = require('./reference-read'),
         o = R.options(entity, options),
@@ -373,7 +375,7 @@ function wrap(base, client, options = {}) {
         if (token) await client.catalogue({ limit: 1, token });
         const input = await base.raceInputs({ ...options, rows: options.rows.map(r => ({ ...r, carId: '' })) });
         input.collections.raceclasses = await classes();
-        input.collections.slotcars = await boundedMap([...new Set(options.rows.map(r => r.carId).filter(Boolean))], id =>
+        input.collections.slotcars = await boundedMap([...new Set<any>(options.rows.map(r => r.carId).filter(Boolean))], id =>
           adapter.get('slotcars', id)
         );
         if (input.collections.slotcars.some(c => c.sharedLibrary.archived)) throw Error('An archived car cannot start a new race.');
@@ -510,7 +512,7 @@ function wrap(base, client, options = {}) {
         throw Error('Use the shared car editor for canonical car changes.');
       }
       if (request.operation === 'remove' && ['tracks', 'drivers', 'laps', 'sessions'].includes(request.args?.[0]))
-        return { ok: true, value: await adapter.remove(...request.args) };
+        return { ok: true, value: await (adapter.remove as any)(...request.args) };
       const value = await base.editorSave(request);
       client.scheduleHistory();
       return value;
@@ -523,3 +525,4 @@ function wrap(base, client, options = {}) {
   });
 }
 module.exports = { wrap, projection };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

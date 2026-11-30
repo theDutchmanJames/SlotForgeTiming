@@ -11,7 +11,7 @@ const MOVED = 'LIBRARY_MOVED',
   BUSY = 'LIBRARY_BUSY';
 
 // first: the open engine handle; reopen(): opens the library again; o: { busyWaitMs, busyTries, onMoved(info), wait }
-function relocatable(first, reopen, o = {}) {
+function relocatable(first, reopen, o: any = {}) {
   let current = first,
     reopening = null,
     closed = false;
@@ -103,3 +103,4 @@ function relocatable(first, reopen, o = {}) {
   );
 }
 module.exports = { relocatable, MOVED, BUSY };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

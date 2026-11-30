@@ -35,7 +35,7 @@ async function prepare(client, profile, bundle) {
     return prior;
   }
   if (Buffer.byteLength(JSON.stringify(bundle)) > 48 * 1024 * 1024) throw Error('Use a complete backup for imports larger than 48 MiB.');
-  const data = { customFields: {} };
+  const data: any = { customFields: {} };
   for (const e of T.ORDER) {
     data[e] = [];
     data.customFields[e] = [];
@@ -43,7 +43,7 @@ async function prepare(client, profile, bundle) {
   const counts = T.apply({ data, saveNow() {} }, bundle),
     s = await client.status(),
     id = randomUUID();
-  const j = {
+  const j: any = {
     format: 'slotforge-shared-import',
     version: 1,
     phase: 'prepared',
@@ -106,10 +106,10 @@ async function resume(client, base, profile) {
       ...context,
       operationId: j.operations['sessions:' + row.id],
       ...spec,
-      carIds: [...new Set(laps.map(l => carIds[l.carId]).filter(Boolean))]
+      carIds: [...new Set<any>(laps.map(l => carIds[l.carId]).filter(Boolean))]
     });
   }
-  const known = new Set(j.items.sessions.map(s => s.id)),
+  const known = new Set<any>(j.items.sessions.map(s => s.id)),
     orphans = j.items.laps.filter(l => !known.has(l.sessionId));
   if (orphans.length) {
     if (!j.orphans) throw Error('Retain this older orphan import for reconciliation.');
@@ -121,13 +121,13 @@ async function resume(client, base, profile) {
       bundle: null,
       projectionReason: 'Imported original laps have no surviving session.',
       rawOriginal: { session: null, laps: orphans },
-      carIds: [...new Set(orphans.map(l => carIds[l.carId]).filter(Boolean))]
+      carIds: [...new Set<any>(orphans.map(l => carIds[l.carId]).filter(Boolean))]
     });
   }
   for (const row of j.items.slotcars) {
     const service = await client.handle.serviceRead({ carId: carIds[row.id] });
     if (service.service.revision) continue;
-    const values = {};
+    const values: any = {};
     for (const k of ['lapsDriven', 'lapsSinceService', 'servicesDone']) if (Number.isSafeInteger(row[k]) && row[k] >= 0) values[k] = row[k];
     if (row.serviceDate && Number.isFinite(Date.parse(row.serviceDate))) values.lastServicedAt = new Date(row.serviceDate).toISOString();
     await client.handle.serviceWrite({
@@ -153,7 +153,7 @@ async function resume(client, base, profile) {
 // so a resumed import recognises the rows it already added.
 function applyPrivate(data, items) {
   const next = structuredClone(data.customFields || {}),
-    fieldMap = {},
+    fieldMap: any = {},
     rows = {};
   for (const e of T.ORDER) {
     if (e === 'slotcars') continue;
@@ -169,7 +169,7 @@ function applyPrivate(data, items) {
   }
   for (const e of T.ORDER) {
     if (e === 'slotcars') continue;
-    const mine = new Set((items[e] || []).map(r => r.id)),
+    const mine = new Set<any>((items[e] || []).map(r => r.id)),
       placed = data[e].filter(x => !mine.has(x.id));
     rows[e] = [];
     for (const src of items[e] || []) {
@@ -190,3 +190,4 @@ function applyPrivate(data, items) {
   data.customFields = next;
 }
 module.exports = { read, prepare, resume, applyPrivate };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -1,7 +1,7 @@
 'use strict';
 // Send decoding to a browser Worker; neither the UI thread nor the SQLite worker resizes photos.
 module.exports = function ({ ipcMain, getMain }) {
-  const pending = new Map();
+  const pending = new Map<any, any>();
   let sequence = 0,
     ready = false,
     observed;
@@ -51,3 +51,4 @@ module.exports = function ({ ipcMain, getMain }) {
       win.webContents.send('library:thumbnail-job', { id, source });
     });
 };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

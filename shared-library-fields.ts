@@ -11,7 +11,7 @@ async function definitions(client) {
 }
 async function hydrate(client, car) {
   const [custom, service] = await Promise.all([client.handle.customRead({ carId: car.id }), client.handle.serviceRead({ carId: car.id })]);
-  const ids = new Map(custom.definitions.map(f => [f.id, localField(client, f)]));
+  const ids = new Map<any, any>(custom.definitions.map(f => [f.id, localField(client, f)]));
   return {
     custom: Object.fromEntries(Object.entries(custom.values).map(([k, v]) => [ids.get(k) || k, v])),
     serviceDate: service.service.lastServicedAt || '',
@@ -54,3 +54,4 @@ async function classes(base, client) {
   return rows;
 }
 module.exports = { definitions, hydrate, write, classes };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

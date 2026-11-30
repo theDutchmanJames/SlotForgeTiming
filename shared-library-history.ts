@@ -44,7 +44,7 @@ function append(s, p, old, rawOriginal, current) {
   const expected = old?.baseline?.expected || (base ? R.tuple(base) : null);
   if (old?.status === 'sent') require('./paddock').checkedReceipt(old.receipt, base);
   p.revision = (expected?.revision || 0) + 1;
-  const op = {
+  const op: any = {
     version: 1,
     databaseId: c.databaseId,
     recoveryId: c.recoveryId,
@@ -236,3 +236,4 @@ function dismiss(s) {
   };
 }
 module.exports = { prepare, revise, withdraw, context, generation, HELD, failed, neverShared, reconvert, dismiss };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

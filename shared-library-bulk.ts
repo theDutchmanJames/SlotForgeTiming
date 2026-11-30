@@ -1,10 +1,10 @@
 'use strict';
 const T = require('./transfer');
 function wrap(bulk, records, client, profile) {
-  async function collect(picks, deps = true, info = {}) {
-    const data = { customFields: {} },
+  async function collect(picks, deps = true, info: any = {}) {
+    const data: any = { customFields: {} },
       queue = [],
-      seen = new Set();
+      seen = new Set<any>();
     let bytes = 0;
     for (const e of T.ORDER) {
       data[e] = [];
@@ -51,8 +51,8 @@ function wrap(bulk, records, client, profile) {
         out = {};
       for (const e of T.ORDER) {
         if (e === 'laps' || !all[e]) continue;
-        const own = new Set(picks?.[e] || []),
-          need = new Set((required[e] || []).map(x => x.id));
+        const own = new Set<any>(picks?.[e] || []),
+          need = new Set<any>((required[e] || []).map(x => x.id));
         const rows = all[e].filter(r => !own.has(r.id)).map(r => ({ id: r.id, required: need.has(r.id) }));
         if (rows.length) out[e] = rows;
       }
@@ -70,3 +70,4 @@ function wrap(bulk, records, client, profile) {
   });
 }
 module.exports = { wrap };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
