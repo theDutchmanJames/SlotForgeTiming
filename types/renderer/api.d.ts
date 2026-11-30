@@ -15,9 +15,12 @@ declare namespace SF {
     | 'shareSave'
     | 'writeEpoch'
     | 'getSettings'
-    | 'setSettings';
+    | 'setSettings'
+    | 'paddockLink';
 
   interface Api extends Omit<ApiGenerated, ApiTyped> {
+    /** links a Paddock car to Timing (paddock:link, paddock.ts link): localId, when given, is the Timing car it is linked to */
+    paddockLink(id: string, localId?: string): Promise<any>;
     /** true on a phone or a second screen (renderer/webapi.js): only the live race can be read there */
     web?: boolean;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */

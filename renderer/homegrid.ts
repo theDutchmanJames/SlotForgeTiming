@@ -8,7 +8,7 @@
 // - the grid that is used until one is saved: the Home of before 1.25.0 (Start a race on the left, three cards on the right).
 // 1.26.0: two cards that are for show, set by hand under Customize: Weather (the weather and the conditions of the track) and Tyres Available (tyres of the weather
 // system with a name of your own). Their options have more kinds than the others: a number, a line of text, a picture set, and rows (a tyre is one row of three options).
-(function (root) {
+const HomeGridLib = (function (root: any) {
   const LG = typeof module !== 'undefined' ? require('./livegrid.js') : root.LiveGrid;
 
   const yesNo = (key, label, on) => ({ key, label, type: 'check', default: on });
@@ -32,7 +32,8 @@
     { key: 'live', label: 'Live Race', on: false, to: null }, // (Live Race opens its own window)
     { key: 'help', label: 'Help', on: true, to: { tab: 'settings', settingsSub: 'help' } }
   ];
-  const CARDS = [
+  const CARDS: any[] = [
+    // (each card has its own options: typed later)
     {
       key: 'start',
       label: 'Start a race',
@@ -488,7 +489,7 @@
     const b = g.boards[i],
       card = b && info(cardOf(b));
     if (!card) return g;
-    const keep = {};
+    const keep: any = {};
     Object.keys(patch || {}).forEach(k => {
       if (card.options.some(o => o.key === k)) keep[k] = patch[k];
     });
@@ -541,4 +542,6 @@
   };
   root.HomeGrid = api;
   if (typeof module !== 'undefined') module.exports = api;
+  return api;
 })(typeof window !== 'undefined' ? window : globalThis);
+declare var HomeGrid: typeof HomeGridLib;

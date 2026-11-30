@@ -37,7 +37,7 @@ const homeAvatarCache = new Map(); // (2.4.0: the pictures of drivers in the lan
 
 function homeSoftDraw() {
   // (the moment after a change in such a field)
-  const c = state.homeCustom;
+  const c: any = state.homeCustom;
   if (state.tab === 'home' && !(c && c.typing)) renderHome();
 }
 let homeBackupFailed = false; // (2.3.0: the last automatic backup failed: the chip on Home)
@@ -112,7 +112,7 @@ async function timingReady(lanes) {
 }
 let homeLists = null; // (audit 2026-11: the lists of the last drawing of Home, see renderHome)
 // 2.5.0: opts.into: Home drawn read-only into that element for the audience (the second screen, liveview.js): no controls, no handlers, nothing saved
-async function renderHome(opts = {}) {
+async function renderHome(opts: any = {}) {
   const into = opts.into || null,
     display = !!into;
   const draw = ++homeDraw;
@@ -129,7 +129,7 @@ async function renderHome(opts = {}) {
     'audiosets',
     'imagesets',
     'championships'
-  ];
+  ] satisfies SF.Entity[];
   const readEntities = entities.filter(e => e !== 'sessions' || !api.homeSessions);
   // (2.4.0 review, speed) the other lists are asked for at the same time as the main ones, not one after another
   // (audit 2026-11, speed) a lane edit draws Home again at once: the lists of a moment ago are used again while this window wrote nothing
@@ -144,9 +144,9 @@ async function renderHome(opts = {}) {
       homeLists.key === readEntities.join();
   const extraLists = reuse
     ? Promise.resolve(homeLists.extra.map(l => (Array.isArray(l) ? l.slice() : l)))
-    : Promise.all(['multiclasssystems', 'raceclasses', 'virtualrivalsystems'].map(e => api.list(e)));
+    : Promise.all(['multiclasssystems', 'raceclasses', 'virtualrivalsystems'].map(e => api.list(e as SF.Entity)));
   // (2.5.2) the race systems the setup names, to tell one that was deleted (small lists, read with the others)
-  const SYS_ENTITY = {
+  const SYS_ENTITY: Record<string, SF.Entity> = {
     fuelRules: 'fuelrules',
     penaltySystem: 'penaltysystems',
     damageSystem: 'damagesystems',
@@ -777,7 +777,7 @@ async function renderHome(opts = {}) {
   const champShown = !champs.length ? null : champs.find(x => x.id === saved.champId) || (ch ? ch.c : null);
   const champNow = (() => {
     if (!champShown) return null;
-    const c = champShown,
+    const c: any = champShown,
       p = Champ.progress(c, sessions),
       order = c.rounds.flatMap((r, ri) => r.sessions.map((x, si) => ({ ri, si, r, s: x }))),
       open = x => !x.s.skipped && !p.done.has(Champ.keyOf(x.r.id, x.s.id)),
@@ -1044,7 +1044,7 @@ async function renderHome(opts = {}) {
   const otherCells = grid.boards
     .map(b => `<div class="hm-cell" id="hmc-${esc(HG.cardOf(b))}" data-card="${esc(HG.cardOf(b))}" style="${place(b)}"></div>`)
     .join('');
-  const ae = hc.open && typeof document !== 'undefined' ? document.activeElement : null,
+  const ae: any = hc.open && typeof document !== 'undefined' ? document.activeElement : null,
     keep = homeFieldId(ae) ? { id: ae.id, type: ae.type, start: ae.selectionStart, end: ae.selectionEnd } : null; // (the field of Customize that has the cursor now, and what is selected in it)
   // 2.4.0: the header picture and the welcome band are one title card, as on a race broadcast: the words sit on the picture (hm-hero.has-pic), or on a drawn
   // backdrop when there is no picture. The cards below rise into it when nothing stands between them (styles.css).
@@ -1168,7 +1168,7 @@ async function renderHome(opts = {}) {
   }
   // 1.55.0: a session of the championship is loaded: its race setup is the one on Home, its track is the track of the round, and the race that is started counts for the championship
   const loadSession = (ri, si, again = false) => {
-    const c = champShown,
+    const c: any = champShown,
       r = c && c.rounds[ri],
       s = r && r.sessions[si];
     if (!s) return;
@@ -1204,7 +1204,7 @@ async function renderHome(opts = {}) {
       renderHome();
       return;
     }
-    const c = champShown;
+    const c: any = champShown;
     if (!c) return;
     const result = Champ.skipSession(c, ri, si, { setups, sessions }, skip);
     if (result.error) {
@@ -1236,7 +1236,7 @@ async function renderHome(opts = {}) {
   };
   // (the grid is saved for this computer; Customize stays open. soft: a field was left, so the drawing waits a moment.) The changes are made on the grid as it was saved last, not on the one this drawing started from.
   const cur = () => hc.latest || HG.gridOf(state.settings); // (hc.latest: a grid that is being saved right now)
-  const saveGrid = async (g, soft) => {
+  const saveGrid = async (g, soft?) => {
     hc.latest = g;
     try {
       state.settings = await api.setSettings({ homeGrid: g });
@@ -1253,7 +1253,7 @@ async function renderHome(opts = {}) {
   };
   const hv = display ? {} : view; // (the second screen: no handlers on its page)
   hv.oninput = ev => {
-    const c = state.homeCustom;
+    const c: any = state.homeCustom;
     if (c) c.typing = homeFocusId(ev.target) !== '';
   }; // (typing in such a field: Home is left alone until the field is left)
   let sharedSelecting = false;
@@ -1878,11 +1878,11 @@ async function renderHome(opts = {}) {
   } // (!display: the status chips follow the hardware on the race computer only)
   // ---- the other cards of the grid (1.25.0). The cards that need races come when the laps are in; Rules of this race needs the names of the rule sets of the setup. ----
   const dateText = iso => {
-    const d = iso ? new Date(iso) : null;
+    const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
     return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   };
   const shortDate = iso => {
-    const d = iso ? new Date(iso) : null;
+    const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
     return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
   };
   const dn = id => {
@@ -1890,7 +1890,7 @@ async function renderHome(opts = {}) {
       return d ? titleOf('drivers', d) : '';
     },
     cn = id => {
-      const c = cars.find(x => x.id === id);
+      const c: any = cars.find(x => x.id === id);
       return c ? titleOf('slotcars', c) : '';
     };
   const trackNameOf = id => {
@@ -1904,7 +1904,7 @@ async function renderHome(opts = {}) {
     const now = new Date(),
       last = summary ? summary.last : HomeStats.lastRace({ sessions, laps, driverName: dn }),
       out = new Map();
-    const d = {
+    const d: any = {
       fmtDate: dateText,
       fmtShort: shortDate,
       fmtDist: m => Stats.fmtDist(m, Speed.distUnitOf(state.settings)),
@@ -1976,7 +1976,7 @@ async function renderHome(opts = {}) {
           tracks,
           carName: cn,
           carPicture: id => {
-            const c = cars.find(x => x.id === id);
+            const c: any = cars.find(x => x.id === id);
             return c && typeof c.picture === 'string' ? c.picture : '';
           },
           since: HG.optionOf(b, 'period') === 'year' ? HomeStats.yearStart(now) : null
@@ -2140,7 +2140,7 @@ async function renderHome(opts = {}) {
       homeLaps = null;
       allLaps = [];
     }
-  const lists = {};
+  const lists: any = {};
   if (api.referenceDetails && referenceRevision('imagesets')) {
     const ids = [
       ...new Set(
@@ -2168,15 +2168,23 @@ async function renderHome(opts = {}) {
   }
   if (wants('rules') && setup)
     await Promise.all(
-      ['penaltysystems', 'damagesystems', 'fuelrules', 'weathersystems', 'tyrewearsystems', 'safetycarsystems', 'pushsavesystems'].map(
-        async e => {
-          try {
-            lists[e] = await api.list(e);
-          } catch (x) {
-            lists[e] = [];
-          }
+      (
+        [
+          'penaltysystems',
+          'damagesystems',
+          'fuelrules',
+          'weathersystems',
+          'tyrewearsystems',
+          'safetycarsystems',
+          'pushsavesystems'
+        ] satisfies SF.Entity[]
+      ).map(async e => {
+        try {
+          lists[e] = await api.list(e);
+        } catch (x) {
+          lists[e] = [];
         }
-      )
+      })
     );
   if (wants('champ') && champs.length) {
     const c = champShown || champs[champs.length - 1];

@@ -315,7 +315,21 @@ const HeatsLib = (function (root: any) {
 
   // A key for a plan: the same key means the same plan. A plan that was changed by hand is only kept for the key it was changed under, so it goes away when the
   // number of participants or the lanes change, when the heat settings change, when the plan is shuffled again or when the qualifying that it was seeded by changes.
-  function planKey({ count, lanes, setup, seed, ranks, extra }) {
+  function planKey({
+    count,
+    lanes,
+    setup,
+    seed,
+    ranks,
+    extra
+  }: {
+    count: any;
+    lanes: any;
+    setup: any;
+    seed: any;
+    ranks: any;
+    extra?: any;
+  }) {
     const o = optionsOf(setup);
     return JSON.stringify([count, lanes, o.plan, o.heats, o.each, o.even, o.seeding, seed, ranks || null, ...(extra ? [extra] : [])]); // (extra: what else the plan is made from, such as a rotation setup)
   }

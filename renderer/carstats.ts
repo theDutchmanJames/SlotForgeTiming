@@ -16,6 +16,7 @@ type CarStatsCar =
       serviceInterval?: unknown;
       serviceDate?: string;
       servicesDone?: unknown;
+      picture?: unknown;
     }
   | null
   | undefined;

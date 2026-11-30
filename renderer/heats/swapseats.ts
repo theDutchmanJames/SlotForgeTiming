@@ -10,7 +10,7 @@ const SwapSeatsLib = (function (root: any) {
   const on = setup => !!setup && setup.sessionType === 'heats' && !setup.ofType && setup.heatCars === 'lanes';
 
   // the car of every lane, as saved for a race setup: one id for each lane ('' = none chosen), cleaned of cars that are gone (known: id => whether the car is still there)
-  const laneIds = (list, lanes, known) =>
+  const laneIds = (list, lanes, known?) =>
     Array.from({ length: Math.max(0, Math.floor(Number(lanes)) || 0) }, (_, l) => {
       const id = Array.isArray(list) && typeof list[l] === 'string' ? list[l] : '';
       return id && (!known || known(id)) ? id : '';
