@@ -94,6 +94,9 @@ function walk(dir, rel = '', list = []) {
 }
 
 function build({ check = false, quiet = false } = {}) {
+  // app/ itself must be a folder of its own: a link there would make the folder it points to app/, and the clean-up would remove files from it
+  if (fs.existsSync(out) && fs.lstatSync(out).isSymbolicLink())
+    throw new Error('app/ is a link (or a junction): remove it, then build again');
   const files = plan();
   let written = 0,
     removed = 0;

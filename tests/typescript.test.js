@@ -194,6 +194,14 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
       ['Race.js'],
       'renamed in case only: the file is there, with its new name'
     );
+    // app/ itself a link: refused, and the folder it points to keeps its files
+    fs.rmSync(path.join(tmp, 'app'), { recursive: true, force: true });
+    fs.symlinkSync(outside, path.join(tmp, 'app'), 'junction');
+    const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cjs')], { cwd: tmp, encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /app\/ is a link/);
+    assert.equal(fs.readFileSync(path.join(outside, 'precious.txt'), 'utf8'), 'keep me', 'nothing is removed from where app/ points');
+    fs.unlinkSync(path.join(tmp, 'app'));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
