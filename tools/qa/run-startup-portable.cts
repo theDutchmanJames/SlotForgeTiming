@@ -15,7 +15,7 @@ async function main(){
  }});
  for(const [mode,executable] of [['portable','package/Timing-Startup-QA.exe'],['installed-payload','package/win-unpacked/SlotForge Timing.exe']]){
   const evidence=path.join(out,mode);fs.mkdirSync(evidence,{recursive:true});
-  const runId=randomUUID(),completion=path.join(evidence,'completion.json'),env: any={...process.env,SF_STARTUP_QA_MODE:mode,SF_STARTUP_QA_OUTPUT:evidence,SF_UI_QA_RUN_ID:runId,SF_UI_QA_COMPLETION:completion};
+  const runId=randomUUID(),completion=path.join(evidence,'completion.json'),env: NodeJS.ProcessEnv={...process.env,SF_STARTUP_QA_MODE:mode,SF_STARTUP_QA_OUTPUT:evidence,SF_UI_QA_RUN_ID:runId,SF_UI_QA_COMPLETION:completion};
   delete env.ELECTRON_RUN_AS_NODE;delete env.SF_STARTUP_QA_APP_ROOT;
   const fd=fs.openSync(path.join(evidence,'launcher.log'),'w');let result;
   try{result=cp.spawnSync(path.join(out,executable),[],{env,stdio:['ignore',fd,fd],windowsHide:false,timeout:90000});}finally{fs.closeSync(fd);}

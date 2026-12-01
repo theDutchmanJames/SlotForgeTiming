@@ -2,11 +2,11 @@
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/help-redesign-implementation');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/help-guides-'+process.pid));app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: string)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1280,1050);win.showInactive();await wait(400);
   await run(`window.helpErrors=[];addEventListener('error',e=>helpErrors.push(e.message));addEventListener('unhandledrejection',e=>helpErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};

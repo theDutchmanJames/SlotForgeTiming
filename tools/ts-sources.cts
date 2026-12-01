@@ -12,7 +12,7 @@ const fs = require('node:fs'),
 
 const root = path.join(__dirname, '..');
 // (on Windows and macOS a path in other capitals is the same file)
-const fold = (p: any) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
+const fold = (p: string) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
 // the projects whose sources the tests run on: this one, and Paddock (some tests load its src/, found as they find it: PADDOCK_SOURCE, or beside this
 // project). Paddock becomes TypeScript too: its x.cjs may be x.cts.
 const ROOTS = [
@@ -26,7 +26,7 @@ const ROOTS = [
   .map(r => path.resolve(r));
 const INSIDE = ROOTS.map(r => fold(r + path.sep)),
   OUTSIDE = ROOTS.flatMap(r => ['node_modules', 'app', 'dist'].map(d => fold(path.join(r, d) + path.sep)));
-const twinOf = (file: any) => {
+const twinOf = (file: unknown) => {
   if (Buffer.isBuffer(file)) file = file.toString();
   if (typeof file !== 'string' && !(file instanceof URL)) return null;
   let abs;
@@ -44,19 +44,19 @@ const twinOf = (file: any) => {
 };
 const realExists = fs.existsSync.bind(fs),
   realRead = fs.readFileSync.bind(fs);
-const stripped = new Map();
-const textOf = (ts: any) => {
+const stripped = new Map<string, string>();
+const textOf = (ts: string) => {
   const st = fs.statSync(ts),
     key = ts + ':' + st.mtimeMs + ':' + st.size;
   // (as the JavaScript it was written as: the types taken out, tools/untyped.cts; a test that reads the code's text sees that text)
   if (!stripped.has(key)) stripped.set(key, require('./untyped.cts')(realRead(ts, 'utf8')));
-  return stripped.get(key);
+  return stripped.get(key)!;
 };
 
-fs.existsSync = function (file: any) {
+fs.existsSync = function (file: unknown) {
   return realExists(file) || !!twinOf(file);
 };
-fs.readFileSync = function (file: any, options: any) {
+fs.readFileSync = function (file: unknown, options?: BufferEncoding | { encoding?: BufferEncoding | null; flag?: string } | null) {
   const ts = twinOf(file);
   if (!ts) return realRead(file, options);
   const text = textOf(ts),
@@ -65,7 +65,10 @@ fs.readFileSync = function (file: any, options: any) {
 };
 // (server.js serves the page's scripts to phones and the second screen with fs.promises.readFile: on the sources, renderer/engine.js is engine.ts)
 const realReadAsync = fs.promises.readFile.bind(fs.promises);
-fs.promises.readFile = async function (file: any, options: any) {
+fs.promises.readFile = async function (
+  file: unknown,
+  options?: BufferEncoding | { encoding?: BufferEncoding | null; flag?: string } | null
+) {
   const ts = twinOf(file);
   if (!ts) return realReadAsync(file, options);
   const text = textOf(ts),
@@ -73,12 +76,12 @@ fs.promises.readFile = async function (file: any, options: any) {
   return enc ? text : Buffer.from(text, 'utf8');
 };
 const resolve = Module._resolveFilename;
-Module._resolveFilename = function (request: any, parent: any, ...rest: any[]) {
+Module._resolveFilename = function (request: string, parent: NodeJS.Module | null | undefined, ...rest: unknown[]) {
   try {
     return resolve.call(this, request, parent, ...rest);
-  } catch (e: any) {
+  } catch (e: unknown) {
     // (a relative name, or a whole path as some tests give it: require(path.join(root, 'renderer', 'damage.js')))
-    if (e.code !== 'MODULE_NOT_FOUND' || !(/^\.\.?[\\/]/.test(request) || path.isAbsolute(request))) throw e;
+    if ((e as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND' || !(/^\.\.?[\\/]/.test(request) || path.isAbsolute(request))) throw e;
     const base = parent && parent.filename ? path.dirname(parent.filename) : process.cwd(),
       abs = path.resolve(base, request),
       // ./x.js is x.ts; ./x (no extension, as require('./renderer/carstats') has it) is x.ts when there is no x.js
@@ -92,16 +95,16 @@ Module._resolveFilename = function (request: any, parent: any, ...rest: any[]) {
 // JavaScript it was written as (tools/untyped.cts), anything else is loaded as Electron would.
 // (Electron's own module is there only once the main script runs: the handler is set up the first time the script requires 'electron', before
 // its own app.whenReady(), so it is in place before a window loads its page)
-if (process.versions.electron && (process as any).type === 'browser') {
+if (process.versions.electron && process.type === 'browser') {
   const load = Module._load;
   let done = false;
-  Module._load = function (request: any, ...rest: any[]) {
+  Module._load = function (request: string, ...rest: unknown[]) {
     const value = load.call(this, request, ...rest);
     if (!done && request === 'electron' && value && value.app && value.protocol) {
       done = true;
       const { app, protocol, net } = value;
       app.whenReady().then(() =>
-        protocol.handle('file', (request: any) => {
+        protocol.handle('file', (request: Request) => {
           let file = null;
           try {
             file = url.fileURLToPath(request.url.split(/[?#]/)[0]);

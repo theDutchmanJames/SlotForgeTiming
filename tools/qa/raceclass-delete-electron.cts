@@ -2,12 +2,12 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/widget-engine-review');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/class-delete-electron-'+process.pid));app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let started=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let started=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(started||!win.webContents.getURL().endsWith('index.html'))return;started=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async (name: any)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());
- const until=async (code: any)=>{for(let i=0;i<80;i++){if(await run(code))return;await wait(50);}throw Error('Timeout: '+code);};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: string)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());
+ const until=async (code: string)=>{for(let i=0;i<80;i++){if(await run(code))return;await wait(50);}throw Error('Timeout: '+code);};
  try{
   await wait(350);win.setMinimumSize(0,0);win.setContentSize(1200,900);
   await run(`window.qaErrors=[];window.alert=m=>qaErrors.push(m);window.confirm=m=>{window.qaPrompt=m;return window.qaAccept;};window.qaAccept=false;

@@ -6,12 +6,12 @@ const safe=process.argv.includes('--disable-plugins'),input=path.join(out,'demo.
 const pack={format:P.FORMAT,apiVersion:1,manifest:{id:'example.session-counter',name:'Session Counter',version:'1.0.0',author:'SlotForge test fixture',description:'A harmless background command demonstrating generated settings, local storage and process supervision.',license:'CC0-1.0',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'count',label:'Count one visit'},{id:'fail',label:'Test crash recovery'}],settings:[{id:'greeting',label:'Greeting',type:'text',default:'Welcome to the club'},{id:'step',label:'Count increase',type:'number',min:1,max:10,default:1},{id:'verbose',label:'Write a log entry',type:'boolean',default:true},{id:'mode',label:'Display format',type:'select',default:'Short',choices:['Short','Detailed']}]},entry:'main.cjs',files:{'main.cjs':Buffer.from(`exports.activate=c=>{c.status('Ready to count');c.storage.set('started',true)};exports.commands={count:c=>{const n=(c.storage.get('count')||0)+c.settings.step;c.storage.set('count',n);if(c.settings.verbose)c.log('Count '+n);return c.settings.greeting+': '+n;},fail:()=>{setTimeout(()=>{throw Error('Deliberate QA crash');},30);return 'Crash scheduled';}};`).toString('base64')}};
 fs.writeFileSync(input,JSON.stringify(pack));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[input]});
 if(safe){const s=new Store(path.join(data,'slotforge-timing','plugins'),'1.99.2');s.install(pack);s.enable(pack.manifest.id,true);}
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async (name: any)=>{await wait(80);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
- const click=async (sel: any)=>{await run(`document.querySelector(${JSON.stringify(sel)}).click();`);for(let i=0;i<250;i++){await wait(40);if(await run(`return !document.querySelector('#settingsbox[aria-busy]');`))return;}throw Error('UI action timed out: '+sel);};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: string)=>{await wait(80);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const click=async (sel: string)=>{await run(`document.querySelector(${JSON.stringify(sel)}).click();`);for(let i=0;i<250;i++){await wait(40);if(await run(`return !document.querySelector('#settingsbox[aria-busy]');`))return;}throw Error('UI action timed out: '+sel);};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1280,1000);win.showInactive();await wait(400);
   await run(`window.pluginErrors=[];addEventListener('error',e=>pluginErrors.push(e.message));addEventListener('unhandledrejection',e=>pluginErrors.push(String(e.reason)));window.confirm=()=>true;window.ck=(v,m)=>{if(!v)throw Error(m)};state.tab='settings';state.settingsSub='plugins';await render();`);

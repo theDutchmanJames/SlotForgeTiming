@@ -19,7 +19,7 @@ async function main() {
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
   const fd=fs.openSync(path.join(dir,'launcher.log'),'w');
   const child = spawn(require('electron'), [path.join(__dirname, 'sqlite-copy-electron.cts'), archive, ...(process.platform==='linux'&&process.env.CI?['--no-sandbox']:[])], { env, stdio: ['ignore',fd,fd], windowsHide: true });
-  child.on('error', (error: any) => { console.error(error); process.exitCode = 1; });
-  child.on('close', (code: any) => { fs.closeSync(fd);console.log('ASAR runtime exit: '+code+'; '+dir);process.exitCode = code ?? 1; });
+  child.on('error', (error: unknown) => { console.error(error); process.exitCode = 1; });
+  child.on('close', (code: number | null) => { fs.closeSync(fd);console.log('ASAR runtime exit: '+code+'; '+dir);process.exitCode = code ?? 1; });
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -3,11 +3,11 @@ const out = path.resolve(__dirname, '../../../outputs/code-audit'), data = path.
 fs.mkdirSync(out, { recursive: true }); fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
 const priorPath = path.join(out, 'results-styles-before-cleanup.css');
 const prior = fs.existsSync(priorPath) ? fs.readFileSync(priorPath, 'utf8') : null;
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms)); let done = false;
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); let done = false;
 const timeout = setTimeout(() => app.exit(1), 60000); timeout.unref();
-app.on('browser-window-created', (_: any, win: any) => { win.hide(); win.webContents.on('did-finish-load', async () => {
+app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => { win.hide(); win.webContents.on('did-finish-load', async () => {
   if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;
-  const run = (code: any) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
+  const run = (code: string) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
   try {
     await wait(500); win.setMinimumSize(0, 0); win.showInactive();
     await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));window.check=(v,m)=>{if(!v)throw Error(m)};
@@ -15,7 +15,7 @@ app.on('browser-window-created', (_: any, win: any) => { win.hide(); win.webCont
       window.qaDraw=count=>{const e=RaceEngine.createRace({type:'race',laps:3,endRule:'all',entries:Array.from({length:count},(_,lane)=>({lane,driverName:['James','Bjornie','Maria','Sam','Alex','Lee'][lane],carName:'NSR Mosler MT900R'}))});e.start(0);for(let lane=0;lane<count;lane++){e.cars[lane].started=true;for(let lap=1;lap<=3;lap++)e.cross(lane,lap*(10421+lane*6));}qaHost.innerHTML=ResultsView.html(e,{summary:['total','laps','best','consistency'],comparison:'best'},{phase:'review',title:'Club night · 3 laps',layout:{laneColors:['#2fafd7','#74a64b','#ac8bf2','#e5484d','#e49d4d','#599be6'].map(bg=>({bg}))}});qaHost.scrollTop=0;};
       window.qaMeasure=()=>[...qaHost.querySelectorAll('.results-wall,.results-podium,.results-spotlight,.results-spotlight-head,.results-spotlight-summary,.result-card,.result-cardhead,.result-summary,.result-feature strong,.result-avatar,.result-place')].map(el=>{const c=getComputedStyle(el);return {class:el.className,width:c.width,padding:c.padding,margin:c.margin,grid:c.gridTemplateColumns,font:c.fontSize,color:c.color,bg:c.backgroundImage,radius:c.borderRadius,display:c.display,minHeight:c.minHeight,wrap:c.whiteSpace};});
       window.qaOld=document.createElement('style');document.head.appendChild(qaOld);window.qaLink=[...document.querySelectorAll('link')].find(x=>x.getAttribute('href')==='styles.css');check(qaLink,'Stylesheet link');`);
-    const differences: any[] = [];
+    const differences: {width: number; count: number; before: unknown; after: unknown}[] = [];
     for (const width of [1200, 900, 600, 420]) {
       win.setContentSize(width, 1000);
       for (const count of [2, 4, 6]) {
@@ -26,7 +26,7 @@ app.on('browser-window-created', (_: any, win: any) => { win.hide(); win.webCont
           await run(`qaOld.textContent='';qaLink.disabled=false;`); await wait(50);
           const after = await run('return qaMeasure();');
           if (JSON.stringify(before) !== JSON.stringify(after)) {
-            before.forEach((a: any,i: any) => { if (JSON.stringify(a)!==JSON.stringify(after[i])) differences.push({width,count,before:a,after:after[i]}); });
+            before.forEach((a: unknown,i: number) => { if (JSON.stringify(a)!==JSON.stringify(after[i])) differences.push({width,count,before:a,after:after[i]}); });
           }
         }
         await run(`check(qaHost.scrollWidth<=qaHost.clientWidth+1,'No horizontal overflow at ${width}px');
@@ -49,5 +49,5 @@ app.on('browser-window-created', (_: any, win: any) => { win.hide(); win.webCont
     fs.writeFileSync(path.join(out,'results-followup-light-420.png'),(await win.webContents.capturePage()).toPNG());
     console.log('RESULTS FOLLOW-UP ELECTRON PASSED: 12 layout cases, unchanged podium/card styles, proportional bars, aligned numeric axes, readable tick labels, dark/light');
     clearTimeout(timeout); app.quit();
-  } catch(e: any) { console.error(e.stack||e);fs.writeFileSync(path.join(out,'results-followup-failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1); }
+  } catch(e: unknown) { console.error((e as Error).stack||e);fs.writeFileSync(path.join(out,'results-followup-failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1); }
 }); }); require('../../main');

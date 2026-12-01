@@ -1,9 +1,9 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/database-actions'),data=path.resolve(__dirname,'../../.tmp-test/database-actions-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),60000);
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),60000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  try{
   await wait(300);win.setContentSize(1280,900);await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));`);
   const entities=await run('return [...COPY_SETUP_ENTITIES];');

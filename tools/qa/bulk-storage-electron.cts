@@ -8,14 +8,14 @@ require('./qa-completion.cts').preventRelaunch(app);
 fs.mkdirSync(path.join(profile,'slotforge-timing'));
 const seed=new(require('../../db'))(path.join(profile,'slotforge-timing','slotforge-timing.json'));seed.saveNow();
 const originalMessageBox=dialog.showMessageBox.bind(dialog);
-dialog.showMessageBox=(...args: any[])=>args.at(-1)?.title==='Upgrade database storage'?Promise.resolve({response:2}):originalMessageBox(...args);
+dialog.showMessageBox=(...args: any[])=>args.at(-1)?.title==='Upgrade database storage'?Promise.resolve({response:2}):originalMessageBox(...args); // any: forwarded unchanged
 require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 let saveFile=path.join(profile,'items.json'),openFile=saveFile,done=false;
 dialog.showSaveDialog=async()=>({filePath:saveFile,canceled:false});dialog.showOpenDialog=async()=>({filePaths:[openFile],canceled:false});
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>{console.error('Bulk UI timeout');app.exit(2);},60000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>{console.error('Bulk UI timeout');app.exit(2);},60000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>{console.log('QA '+code.slice(0,150));return win.webContents.executeJavaScript('(async()=>{try{'+code+'}catch(e){throw Error(e.stack||e.message||String(e));}})()');};
+ const run=(code: string)=>{console.log('QA '+code.slice(0,150));return win.webContents.executeJavaScript('(async()=>{try{'+code+'}catch(e){throw Error(e.stack||e.message||String(e));}})()');};
  try{
   await wait(400);win.setContentSize(1280,900);
   assert.equal((await run('return api.storageStatus();')).backend,'json','Bulk JSON harness must not use the SQLite restart path');
@@ -33,7 +33,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   const restored=await run('return api.backupRestore();');await wait(200);assert(reloadRequested);
   const safety=JSON.parse(fs.readFileSync(restored.safety));assert.equal(safety.data.drivers.length,3);assert.equal(safety.data.settings.bulkQa,'newer');
   assert.equal((await run("return api.list('drivers');")).length,2);assert.equal((await run('return api.getSettings();')).bulkQa,'sidecar');
-  await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);reload();});await wait(300);
+  await new Promise<void>(resolve=>{win.webContents.once('did-finish-load',resolve);reload();});await wait(300);
   // A hidden window can lose its compositor surface on reload. Repaint without
   // taking focus before capturing evidence; this is not a new app launch.
   win.showInactive();await wait(200);
@@ -54,4 +54,4 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   fs.writeFileSync(path.join(out,'completion.json'),JSON.stringify({passed:true,runId:process.env.SF_BULK_QA_RUN_ID,profile,backend:'json',checks:['export','import','backup','restore','reload','race recovery','finalization']}));
   console.log('BULK UI PASS: real export/import, backup, sidecar-aware recovery copy, restore and reload; light/dark controls.');app.exit(0);
  }catch(error){console.error(error);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
- });});seed.writesIdle().then(()=>require('../../main')).catch((error: any)=>{console.error(error);app.exit(1);});
+ });});seed.writesIdle().then(()=>require('../../main')).catch((error: unknown)=>{console.error(error);app.exit(1);});

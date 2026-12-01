@@ -93,7 +93,7 @@ app.whenReady().then(async () => {
       assert.equal((await activated.records.get('drivers','d')).name,'Runtime');await activated.records.update('drivers','d',{name:'Activated in ASAR'});
       const intent={id:'packaged-editor-retry',scope:await activated.records.editorScope(),operation:'add',args:['drivers',{name:'Packaged retry'}]};
       const first=await activated.records.editorSave(intent),again=await activated.records.editorSave(intent);
-      assert.equal(first.value.id,again.value.id);assert.equal((await activated.records.list('drivers')).filter((d: any)=>d.name==='Packaged retry').length,1);
+      assert.equal(first.value.id,again.value.id);assert.equal((await activated.records.list('drivers')).filter((d: { name: string })=>d.name==='Packaged retry').length,1);
     }finally{await activated.lifecycle.shutdown();}
     // Verify repair modules and schema preflight from the packaged dependency graph.
     const {WorkingStore}=require(path.join(root,'sqlite-working'));
@@ -102,7 +102,7 @@ app.whenReady().then(async () => {
     repaired=new WorkingStore(path.join(selection.directory,'working'));
     assert.equal(repaired.statement('PRAGMA integrity_check').get().integrity_check,'ok');
     repaired.db.exec('DROP TABLE field_versions');repaired.close();
-    assert.throws(()=>new WorkingStore(path.join(selection.directory,'working')),(e: any)=>e.code==='STORAGE_STRUCTURE_INVALID');
+    assert.throws(()=>new WorkingStore(path.join(selection.directory,'working')),(e: { code?: unknown })=>e.code==='STORAGE_STRUCTURE_INVALID');
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ passed: true, root, versions: process.versions, report }, null, 2));
     console.log('SQLITE ELECTRON COPY, WRITE ADAPTERS AND DELIVERY ACKNOWLEDGEMENTS PASS: ' + root); app.exit(0);
   } catch (error) { console.error(error); await Promise.all([client.cancel(), writer.cancel(), reopened.cancel()]); app.exit(1); }

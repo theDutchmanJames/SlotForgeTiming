@@ -1,15 +1,15 @@
 const {app,dialog,ipcMain}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const base=process.env.SF_ACTIVATION_QA,stage: any=process.env.SF_ACTIVATION_STAGE;
+const base=process.env.SF_ACTIVATION_QA,stage: any=process.env.SF_ACTIVATION_STAGE; // any: an environment value, checked against the stage names below
 if(!base||!['activate','race','finalize','verify','restored','native-restored'].includes(stage))throw Error('Use the isolated activation launcher.');
 app.setPath('appData',path.join(base,'appdata'));app.disableHardwareAcceleration();
 require('./file-diagnostics.cts')(path.join(base,stage+'.log'),()=>app.exit(1));
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(2),60000);
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(2),60000);
 const pass=()=>{clearTimeout(timer);console.log('ACTIVATION '+stage+' PASS');};
 app.relaunch=()=>pass();dialog.showMessageBox=async()=>({response:1});
-const backup=path.join(base,'backup.json'),native=path.join(base,'native.sqlite-backup');dialog.showSaveDialog=async(_win: any,options: any)=>({filePath:options?.title?.includes('native SQLite')?native:backup,canceled:false});dialog.showOpenDialog=async(_win: any,options: any)=>({filePaths:[options?.properties?.includes('openDirectory')?native:backup],canceled:false});
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const backup=path.join(base,'backup.json'),native=path.join(base,'native.sqlite-backup');dialog.showSaveDialog=async(_win: Electron.BaseWindow,options: Electron.SaveDialogOptions)=>({filePath:options?.title?.includes('native SQLite')?native:backup,canceled:false});dialog.showOpenDialog=async(_win: Electron.BaseWindow,options: Electron.OpenDialogOptions)=>({filePaths:[options?.properties?.includes('openDirectory')?native:backup],canceled:false});
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>{console.log('STEP '+code.slice(0,90));return win.webContents.executeJavaScript('(async()=>{'+code+'})()');};
+ const run=(code: string)=>{console.log('STEP '+code.slice(0,90));return win.webContents.executeJavaScript('(async()=>{'+code+'})()');};
  try{
   await wait(350);win.setContentSize(1280,900);await run("window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.confirm=()=>true;");
   if(stage==='activate'){

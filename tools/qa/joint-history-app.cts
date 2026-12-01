@@ -14,23 +14,23 @@ process.env.LOCALAPPDATA=path.join(root,'discovery');
 process.env.SF_UI_QA_LOCAL_LIBRARY='1';
 require('./qa-completion.cts').preventRelaunch(app);
 require('./file-diagnostics.cts')(path.join(root,role+'-diagnostics.log'),()=>app.exit(1));
-dialog.showErrorBox=(title: any,message: any)=>{console.error(title,message);app.exit(1);};
-const timeout=setTimeout(()=>app.exit(2),240000);let win: any,chain=Promise.resolve();
+dialog.showErrorBox=(title: string,message: string)=>{console.error(title,message);app.exit(1);};
+const timeout=setTimeout(()=>app.exit(2),240000);let win: Electron.BrowserWindow | undefined,chain=Promise.resolve();
 process.on('disconnect',()=>app.exit(2));
-process.on('message',(message: any)=>{chain=chain.then(async()=>{
+process.on('message',(message: any)=>{chain=chain.then(async()=>{ // any: untrusted IPC payload
  try{
   let value;
   if(message.action==='quit'){clearTimeout(timeout);app.quit();return;}
   assert(win&&!win.isDestroyed(),'Desktop window is not ready');
-  if(message.action==='eval')value=await win.webContents.executeJavaScript('(async()=>{'+message.code+'})()');
+  if(message.action==='eval')value=await win!.webContents.executeJavaScript('(async()=>{'+message.code+'})()');
   else if(message.action==='screenshot'){
    assert(/^[a-z0-9-]+$/.test(message.name));
-   fs.writeFileSync(path.join(root,role+'-'+message.name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());value=true;
+   fs.writeFileSync(path.join(root,role+'-'+message.name+'.png'),(await win!.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());value=true;
   }else throw Error('Unknown qualification command');
   process.send!({id:message.id,value});
- }catch(error: any){process.send!({id:message.id,error:error.stack||String(error)});}
+ }catch(error: unknown){process.send!({id:message.id,error:(error as Error).stack||String(error)});}
 });});
-app.on('browser-window-created',(_: any,window: any)=>{
+app.on('browser-window-created',(_: Electron.Event,window: Electron.BrowserWindow)=>{
  window.show=()=>{};window.hide();
  window.webContents.on('did-finish-load',async()=>{
   if(!window.webContents.getURL().endsWith('/index.html'))return;
@@ -50,7 +50,7 @@ if(role==='paddock'){
  }
  // Only the approval gate's disposable in-memory copy is enabled here.
  const threads=require('node:worker_threads'),Worker=threads.Worker;
- threads.Worker=class extends Worker{constructor(file: any,options: any){super(['src/domain-worker.cjs','src/domain-worker.cts'].map(n=>path.join(source,n)).includes(path.resolve(String(file)))?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
+ threads.Worker=class extends Worker{constructor(file: string | URL,options?: import('node:worker_threads').WorkerOptions){super(['src/domain-worker.cjs','src/domain-worker.cts'].map(n=>path.join(source,n)).includes(path.resolve(String(file)))?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
  require(path.join(source,'src/main.cjs'));
 }else{
  const actual=path.join(appData,'slotforge-timing');fs.mkdirSync(actual,{recursive:true});

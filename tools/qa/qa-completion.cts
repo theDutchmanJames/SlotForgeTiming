@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');
-function preventRelaunch(app: any){app.relaunch=()=>{throw Error('Unexpected app relaunch in a single-process QA run. Use an explicitly staged restart test.');};}
+function preventRelaunch(app: Electron.App){app.relaunch=()=>{throw Error('Unexpected app relaunch in a single-process QA run. Use an explicitly staged restart test.');};}
 function verify(file: string,runId: string,status: number){
  if(status!==0)throw Error('QA process did not exit successfully.');
  let result;try{result=JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('QA exited without a completed test result.');}

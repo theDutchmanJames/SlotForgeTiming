@@ -12,8 +12,9 @@ const root = path.join(__dirname, '..'),
 // the methods of the api: [{ name, params: [name, optional], kind: 'invoke' | 'send' | 'other', channel }]
 function methods(src: string) {
   const ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script', range: true });
-  let obj: any = null;
+  let obj = null as SF.EspreeRangeNode | null;
   const visit = (n: any) => {
+    // any: a node or any value of one (the walk visits every field), read by name
     if (!n || typeof n !== 'object' || obj) return;
     if (
       n.type === 'CallExpression' &&
@@ -33,7 +34,7 @@ function methods(src: string) {
     const name = p.key.name || p.key.value,
       fn = p.value;
     if (!/Function/.test(fn.type)) throw new Error(`preload.js: api.${name} is not a function`);
-    const params = fn.params.map((q: any, i: number) => {
+    const params = fn.params.map((q: SF.EspreeRangeNode, i: number) => {
       if (q.type === 'Identifier') return [q.name, false];
       if (q.type === 'AssignmentPattern' && q.left.type === 'Identifier') return [q.left.name, true];
       if (q.type === 'RestElement' && q.argument.type === 'Identifier') return ['...' + q.argument.name, false];
@@ -89,6 +90,7 @@ function webMethods() {
     ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }),
     names = new Set();
   const visit = (n: any) => {
+    // any: a node or any value of one (the walk visits every field), read by name
     if (!n || typeof n !== 'object') return;
     if (
       n.type === 'AssignmentExpression' &&
@@ -110,7 +112,7 @@ function optional() {
   return new Set([...guarded()].filter(n => !web.has(n)));
 }
 
-function render(list: any, optional = new Set()) {
+function render(list: ReturnType<typeof methods>, optional = new Set()) {
   const out = [];
   out.push(
     '// Made by tools/types-from-preload.cts from preload.js and the renderer: do not change it by hand (run node tools/types-from-preload.cts after a change).'
@@ -122,7 +124,9 @@ function render(list: any, optional = new Set()) {
   out.push('declare namespace SF {');
   out.push('  interface ApiGenerated {');
   for (const m of list) {
-    const params = m.params.map(([n, opt]: any) => (n.startsWith('...') ? `${n}: any[]` : `${n}${opt ? '?' : ''}: any`)).join(', ');
+    const params = m.params
+      .map(([n, opt]: [string, boolean]) => (n.startsWith('...') ? `${n}: any[]` : `${n}${opt ? '?' : ''}: any`))
+      .join(', ');
     const ret = m.kind === 'invoke' ? 'Promise<any>' : m.kind === 'send' ? 'void' : 'any';
     if (m.channel) out.push(`    /** ${m.kind === 'send' ? 'sends' : 'asks'} '${m.channel}' */`);
     out.push(`    ${m.name}${optional.has(m.name) ? '?' : ''}(${params}): ${ret};`);
@@ -151,7 +155,7 @@ function handled() {
     for (const m of src.matchAll(/\b(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)) handle.add(m[1]);
     for (const m of src.matchAll(/\bipcMain\.(?:on|once)\(\s*'([^']+)'/g)) on.add(m[1]);
     // pluginipc and packipc name their channels with a prefix: handle('list', ...) is 'plugins:list' / 'packs:list' (an ipcMain.handle)
-    const prefix = ({ pluginipc: 'plugins:', packipc: 'packs:' } as any)[f.replace(/\.(c?js|c?ts)$/, '')];
+    const prefix = ({ pluginipc: 'plugins:', packipc: 'packs:' } as Record<string, string>)[f.replace(/\.(c?js|c?ts)$/, '')];
     if (prefix) for (const m of src.matchAll(/(?<![.\w])handle\(\s*'([^']+)'/g)) handle.add(prefix + m[1]);
   }
   return { handle, on };

@@ -2,11 +2,11 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path');
 const out=path.resolve(__dirname,'../../../outputs/code-audit'),data=path.resolve(__dirname,'../../.tmp-test/custom-tyres-'+process.pid);
 fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;
 const timeout=setTimeout(()=>app.exit(1),55000);timeout.unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
  try{
   await wait(500);win.setMinimumSize(0,0);win.setContentSize(1200,950);win.showInactive();
   fs.mkdirSync(out,{recursive:true});

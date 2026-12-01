@@ -1,12 +1,12 @@
 const {app,dialog,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/plugin-rules'),data=path.resolve(__dirname,'../../.tmp-test/plugin-rules-electron-'+process.pid);fs.mkdirSync(out,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const pack=require('../fixtures/rule-plugin.cjs').make(),file=path.join(out,'club-rules.slotforge-plugin');fs.writeFileSync(file,JSON.stringify(pack,null,2));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),150000).unref();
-app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),150000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
- const until=async (code: any)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(70);}throw Error('Timed out: '+code);};
- const shot=async (name: any)=>{await wait(250);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const until=async (code: string)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(70);}throw Error('Timed out: '+code);};
+ const shot=async (name: string)=>{await wait(250);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1440,1000);win.showInactive();await wait(500);
   await run(`window.confirm=()=>true;window.qaAlerts=[];window.alert=s=>qaAlerts.push(s);window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};
@@ -30,8 +30,8 @@ app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finis
   await run('live.actions.stop(true);');await until(`return live.phase==='review';`);await shot('review');
   await until(`return (await api.liveGet()).dyn?.phase==='review';`);
   await run('await api.liveOpen();');await wait(800);
-  const second=BrowserWindow.getAllWindows().find((w: any)=>w!==win&&w.webContents.getURL().endsWith('#live'));assert(second,'Second Electron window opened');
-  const run2=(s: any)=>second.webContents.executeJavaScript('(async()=>{'+s+'})()');
+  const second=BrowserWindow.getAllWindows().find((w: Electron.BrowserWindow)=>w!==win&&w.webContents.getURL().endsWith('#live'));assert(second,'Second Electron window opened');
+  const run2=(s: string)=>second.webContents.executeJavaScript('(async()=>{'+s+'})()');
   await run2(`state.settings.resultsView={summary:['total','best','laps','invalid']};LiveView.go('results');`);await wait(400);
   const totals=await run(`return live.engine().cars.map(c=>RaceEngine.fmtTime(live.engine().timeOf(c)));`);
   assert(await run2(`return ${JSON.stringify(totals)}.every(t=>document.body.textContent.includes(t));`),'Second screen displays effective rule-adjusted totals');

@@ -1,11 +1,11 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/lap-highlights-implementation');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/lap-highlights-'+process.pid));app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const capture=async (name: any)=>{await wait(80);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const capture=async (name: string)=>{await wait(80);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1280,900);win.showInactive();await wait(350);
   await run(`window.lapErrors=[];addEventListener('error',e=>lapErrors.push(e.message));window.ck=(v,m)=>{if(!v)throw Error(m)};

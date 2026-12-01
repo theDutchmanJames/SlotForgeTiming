@@ -3,10 +3,10 @@
 const {app,ipcMain}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/settings-pages'),data=path.resolve(__dirname,'../../.tmp-test/settings-pages-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-let done=false,restores=0,exportCount=0,imports=0;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),90000);
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const mock=(name: any,fn: any)=>{ipcMain.removeHandler(name);ipcMain.handle(name,fn);};
+let done=false,restores=0,exportCount=0,imports=0;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),90000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const mock=(name: string,fn: () => unknown)=>{ipcMain.removeHandler(name);ipcMain.handle(name,fn);};
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1400,1000);
   mock('net:status',()=>({on:true,passwordSet:false,urls:[{url:'http://192.0.2.1:8787/',svg:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>'}]}));
@@ -16,8 +16,8 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   mock('backup:open',()=>({ok:true,file:'Example backup.json',counts:{drivers:1},laps:0}));
   mock('backup:restore',()=>{restores++;return {};});
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));state.tab='settings';state.settingsSub='general';await render();`);
-  const go=async (page: any)=>{await run(`state.settingsSub='${page}';await renderSettings();`);await wait(70);};
-  const rail=async (id: any)=>{await run(`document.querySelector('[data-interface-go="${id}"]').click();`);await wait(40);};
+  const go=async (page: string)=>{await run(`state.settingsSub='${page}';await renderSettings();`);await wait(70);};
+  const rail=async (id: string)=>{await run(`document.querySelector('[data-interface-go="${id}"]').click();`);await wait(40);};
   await rail('names');await run(`document.getElementById('appname').value='Settings test';await document.getElementById('appname').onchange({target:document.getElementById('appname')});`);
   assert.equal(await run(`return (await api.getSettings()).appName;`),'Settings test');
   await go('general');assert(await run(`return document.querySelector('[data-settings-section="names"]').open&&document.querySelector('[aria-current="true"]').dataset.interfaceGo==='names';`),'rail survives redraw');

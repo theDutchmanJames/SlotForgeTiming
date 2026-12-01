@@ -1,11 +1,11 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/fuel-styles');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/fuel-styles-'+process.pid));app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),90000).unref();
-app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),90000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const capture=async (name: any)=>{await wait(120);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const capture=async (name: string)=>{await wait(120);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1280,950);win.showInactive();await wait(400);
   await run(`window.fuelErrors=[];addEventListener('error',e=>fuelErrors.push(e.message));window.ck=(v,m)=>{if(!v)throw Error(m)};
@@ -41,7 +41,7 @@ app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finis
    window.fuelLive=LiveCanvas.fullView(fuelLayout,2);LiveCanvas.paint(fuelLive.nodes,fuelState);`);
   for(const theme of ['dark','light','ocean']){
    await run(`state.settings.theme='${theme}';applyTheme();fuelLive.nodes.resize();LiveCanvas.paint(fuelLive.nodes,fuelState);`);await capture(theme);
-   const result=await run(`return fuelLive.nodes.map(n=>({type:n.w.opt.barStyle,status:n.el.dataset.fitStatus,fits:Frame.textFits(n.val)}));`);assert(result.every((x: any)=>x.status==='fits'&&x.fits),JSON.stringify(result));
+   const result=await run(`return fuelLive.nodes.map(n=>({type:n.w.opt.barStyle,status:n.el.dataset.fitStatus,fits:Frame.textFits(n.val)}));`);assert(result.every((x: {status: string; fits: boolean})=>x.status==='fits'&&x.fits),JSON.stringify(result));
   }
   await run(`state.settings.theme='dark';applyTheme();document.documentElement.style.setProperty('--accent','#ff7800');fuelEngine.cars[0].fuel=100;LiveCanvas.paint(fuelLive.nodes,fuelState);`);await capture('orange-theme-full');
   assert.deepEqual(await run('return fuelErrors;'),[]);

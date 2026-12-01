@@ -3,12 +3,12 @@ const out=path.resolve(__dirname,'../../../outputs/plugin-display'),data=path.re
 const pack=require('../fixtures/display-plugin.cjs').make();
 pack.files[pack.entry]=Buffer.from(Buffer.from(pack.files[pack.entry],'base64').toString().replace('estimate:(c,{settings})=>{','estimate:async(c,{settings})=>{await new Promise(resolve=>setTimeout(resolve,1400));')).toString('base64');
 const file=path.join(out,'race-companion.slotforge-plugin');fs.writeFileSync(file,JSON.stringify(pack,null,2));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),150000).unref();
-app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),150000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
- const until=async (code: any)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(60);}throw Error('Timed out: '+code);};
- const shot=async (name: any)=>{await wait(200);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const until=async (code: string)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(60);}throw Error('Timed out: '+code);};
+ const shot=async (name: string)=>{await wait(200);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1440,1000);win.showInactive();await wait(500);
   await run(`window.confirm=()=>true;window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};window.qaPlugin=await api.pluginsOpen();await api.pluginsInstall();await api.pluginsStart(qaPlugin.manifest.id,qaPlugin.digest,true);await PluginDisplayClient.refresh();
@@ -41,7 +41,7 @@ app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finis
   await run(`const james=await api.add('drivers',{name:'James'}),sam=await api.add('drivers',{name:'Sam'});state.tab='race';state.race={setup:{id:'display-qa',name:'Plugin display race',sessionType:'race',laps:20,firstLap:'count',lightsMin:0,lightsMax:0,layout2:qaSaved.id},track:{id:'qa-track',name:'Plugin Raceway',lanes:2,minLap:0},rows:[{driverId:james.id},{driverId:sam.id}]};await render();live.actions.start();`);await until(`return live.phase==='running';`);
   await assert.rejects(run(`await api.pluginDisplayTool({plugin:'example.race-display',item:'estimate',settings:{}});`),/Finish the race/);
   await until(`const v=await api.liveGet();return Object.values(v.dyn?.pluginViews||{}).some(x=>JSON.stringify(x).includes('Plugin Raceway'));`);
-  await run('await api.liveOpen();');await wait(800);const second=BrowserWindow.getAllWindows().find((w: any)=>w!==win&&w.webContents.getURL().endsWith('#live'));assert(second,'Second Electron window opened');const run2=(s: any)=>second.webContents.executeJavaScript('(async()=>{'+s+'})()');
+  await run('await api.liveOpen();');await wait(800);const second=BrowserWindow.getAllWindows().find((w: Electron.BrowserWindow)=>w!==win&&w.webContents.getURL().endsWith('#live'));assert(second,'Second Electron window opened');const run2=(s: string)=>second.webContents.executeJavaScript('(async()=>{'+s+'})()');
   await run2(`document.querySelector('[data-page="timing"], [data-tile="timing"]')?.click();`);
   // LiveView.go is intentionally public and used by the normal navigation.
   await run2(`LiveView.go('timing');`);await wait(1000);

@@ -5,4 +5,4 @@ env.SF_BULK_QA_RUN_ID=require('node:crypto').randomUUID();
 let result;try{result=spawnSync(require('electron'),[path.join(__dirname,'bulk-storage-electron.cts'),...(process.platform==='linux'&&process.env.CI?['--no-sandbox']:[])],{env,stdio:['ignore',fd,fd],windowsHide:true,timeout:90000});}finally{fs.closeSync(fd);}
 if(result.error)console.error(result.error);
 try{require('./qa-completion.cts').verify(path.join(out,'completion.json'),env.SF_BULK_QA_RUN_ID,result.status);console.log('Bulk integration completed: '+out);}
-catch(error: any){console.error(error.message);process.exitCode=1;}
+catch(error: unknown){console.error((error as Error).message);process.exitCode=1;}

@@ -5,11 +5,11 @@ const out=path.resolve(__dirname,'../../../outputs/sqlite-conversion/catalogue-u
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);app.disableHardwareAcceleration();
 require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
 const image=nativeImage.createFromPath(path.resolve(__dirname,'../../build/icon.png')).resize({width:1024}).toDataURL();
-let done=false;const timer=setTimeout(()=>app.exit(2),90000),wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false;const timer=setTimeout(()=>app.exit(2),90000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
-  const until=async (expression: any)=>{for(let i=0;i<60;i++){if(await run('return '+expression))return;await wait(50);}throw Error('Timed out: '+expression);};
+  const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+  const until=async (expression: string)=>{for(let i=0;i<60;i++){if(await run('return '+expression))return;await wait(50);}throw Error('Timed out: '+expression);};
   try{
     await wait(300);win.setContentSize(1200,800);
     await run(`window.catalogueErrors=[];addEventListener('error',e=>catalogueErrors.push(e.message));addEventListener('unhandledrejection',e=>catalogueErrors.push(String(e.reason)));

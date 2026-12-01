@@ -3,10 +3,10 @@ const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=req
 const out=path.resolve(__dirname,'../../../outputs/subtab-colours-implementation');
 const data=path.resolve(__dirname,'../../.tmp-test/tabstyle-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),90000);
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),90000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1280,900);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));`);
@@ -21,13 +21,13 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
      const tabs=[...document.querySelectorAll('#${bar} .tab,#${bar} .sstab')];
      const colour=s=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const c=canvas.getContext('2d');c.fillStyle=s;c.fillRect(0,0,1,1);return '#'+[...c.getImageData(0,0,1,1).data].slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');};
      return tabs.map(el=>{const c=getComputedStyle(el),bg=colour(c.backgroundColor),ink=colour(c.color);return {id:el.dataset.id,tone:colour(c.getPropertyValue('--tab-tone')),edge:colour(c.borderLeftColor),border:c.borderLeftWidth,contrast:Theme.ratio(ink,bg),selected:el.getAttribute('aria-selected')==='true',shadow:c.boxShadow,system:el.classList.contains('sstab')?colour(c.getPropertyValue('--c')):null};});`);
-    assert(stats.length>0);assert(stats.every((x: any)=>x.border==='3px'&&x.tone===x.edge),theme+'/'+page+' colour edge');
-    assert(stats.every((x: any)=>x.contrast>=4.5),theme+'/'+page+' text contrast');
-    assert(stats.filter((x: any)=>x.selected).every((x: any)=>x.shadow.includes('inset')),theme+'/'+page+' selection underline');
-    assert(stats.filter((x: any)=>x.system).every((x: any)=>x.tone===x.system),theme+' system palette');
-    if(theme==='custom-light'&&page==='setup')assert.equal(stats.find((x: any)=>x.id==='bop').tone,'#5b6470','custom light uses light system palette');
-    if(page==='custom'||page==='settings')assert(new Set(stats.map((x: any)=>x.tone)).size===stats.length,'distinct semantic colours');
-    report.push({theme,page,minContrast:Math.min(...stats.map((x: any)=>x.contrast))});
+    assert(stats.length>0);assert(stats.every((x: { border: string; tone: string; edge: string })=>x.border==='3px'&&x.tone===x.edge),theme+'/'+page+' colour edge');
+    assert(stats.every((x: { contrast: number })=>x.contrast>=4.5),theme+'/'+page+' text contrast');
+    assert(stats.filter((x: { selected: boolean })=>x.selected).every((x: { shadow: string })=>x.shadow.includes('inset')),theme+'/'+page+' selection underline');
+    assert(stats.filter((x: { system: string | null })=>x.system).every((x: { tone: string; system: string | null })=>x.tone===x.system),theme+' system palette');
+    if(theme==='custom-light'&&page==='setup')assert.equal(stats.find((x: { id?: string })=>x.id==='bop').tone,'#5b6470','custom light uses light system palette');
+    if(page==='custom'||page==='settings')assert(new Set(stats.map((x: { tone: string })=>x.tone)).size===stats.length,'distinct semantic colours');
+    report.push({theme,page,minContrast:Math.min(...stats.map((x: { contrast: number })=>x.contrast))});
     fs.writeFileSync(path.join(out,theme+'-'+page+'.png'),(await win.webContents.capturePage()).toPNG());
     if(page==='settings'){
      await run(`document.querySelector('#settingstabs [data-id="theme"]').click();`);await wait(50);

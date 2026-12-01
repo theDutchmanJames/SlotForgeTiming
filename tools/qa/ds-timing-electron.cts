@@ -5,13 +5,13 @@ const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',i
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);
 const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));db.saveNow();fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;engine.open=(options: any)=>open({...options,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
-let done=false;const timer=setTimeout(()=>app.exit(2),100000),wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
-const trace=(s: any)=>fs.appendFileSync(path.join(out,'steps.log'),s+'\n');
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
+const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;engine.open=(options: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>open({...options,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
+let done=false;const timer=setTimeout(()=>app.exit(2),100000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+const trace=(s: string)=>fs.appendFileSync(path.join(out,'steps.log'),s+'\n');
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const until=async (expr: any)=>{for(let n=0;n<200;n++){if(await run('return '+expr))return;await wait(50);}throw Error('Timed out: '+expr);};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const until=async (expr: string)=>{for(let n=0;n<200;n++){if(await run('return '+expr))return;await wait(50);}throw Error('Timed out: '+expr);};
  try{
   await until("typeof state!=='undefined'&&state.schema.slotcars");await wait(400);trace('loaded');
   await run(`window.dsErrors=[];addEventListener('error',e=>dsErrors.push(e.message));addEventListener('unhandledrejection',e=>dsErrors.push(String(e.reason)));state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';state.settings.dsType='ds200';await render();`);
@@ -55,5 +55,5 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.s
   assert.deepEqual(await run('return dsErrors'),[]);trace('PASS');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,models:['ds200','ds300'],checks:['9 themes','600px layout','real renderer serial input','measured duration','duplicate suppression','unpaid token lanes ignored','fresh token stints reset counters','pause without automatic resume','disconnect pauses','no protocol writes','other models capture-only','no renderer errors']},null,2));
   clearTimeout(timer);require('./qa-completion.cts').complete();app.exit(0);
- }catch(e: any){fs.writeFileSync(path.join(out,'failure.txt'),e.stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
+ }catch(e: unknown){fs.writeFileSync(path.join(out,'failure.txt'),(e as Error).stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
 });});require('../../main');

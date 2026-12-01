@@ -11,17 +11,17 @@ db.data.slotcars=Array.from({length:60},(_,n)=>({id:'qa-car-'+n,brand:'SlotForge
 fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
 if(sqlite){const generation=require('node:crypto').randomUUID(),copy=path.join(profile,'sqlite',generation);fs.mkdirSync(path.dirname(copy),{recursive:true});require('../../sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../../sqlite-working').forkCopy(copy,path.join(copy,'working'));fs.writeFileSync(path.join(profile,'storage-backend.json'),JSON.stringify({format:'slotforge-storage-selection',version:1,backend:'sqlite',generation}));}
 const original=fs.readFileSync(db.file),engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;let handle,overviewCalls=0,encodes=0;
-engine.open=async (options: any)=>{
+engine.open=async (options: import('../../vendor/slotforge-library/index.cjs').OpenOptions & { thumbnailEncoder: (source: unknown) => unknown })=>{
  const encode=options.thumbnailEncoder;fs.appendFileSync(path.join(out,'steps.log'),'engine opening\n');
- handle=await open({...options,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile],thumbnailEncoder:async (source: any)=>{encodes++;return encode(source);}});
- fs.appendFileSync(path.join(out,'steps.log'),'engine opened\n');const overview=handle.catalogueOverview;handle.catalogueOverview=async (o: any)=>{overviewCalls++;await new Promise(r=>setTimeout(r,200));return overview(o);};return handle;
+ handle=await open({...options,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile],thumbnailEncoder:async (source: unknown)=>{encodes++;return encode(source);}});
+ fs.appendFileSync(path.join(out,'steps.log'),'engine opened\n');const overview=handle.catalogueOverview;handle.catalogueOverview=async (o: unknown)=>{overviewCalls++;await new Promise(r=>setTimeout(r,200));return overview(o);};return handle;
 };
-const trace=(msg: any)=>fs.appendFileSync(path.join(out,'steps.log'),new Date().toISOString()+' '+msg+'\n');trace('fixture ready');
-let done=false;const timer=setTimeout(async()=>{trace('TIMEOUT');for(const w of require('electron').BrowserWindow.getAllWindows())if(w.webContents.getURL().endsWith('index.html')){fs.writeFileSync(path.join(out,'timeout.png'),(await w.webContents.capturePage()).toPNG());trace(await w.webContents.executeJavaScript('document.body.innerText'));}app.exit(2);},60000),wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('console-message',(event: any)=>{const {level,message}=event;if(level==='error')fs.appendFileSync(path.join(out,'renderer.log'),message+'\n');});win.webContents.on('did-finish-load',async()=>{
+const trace=(msg: string)=>fs.appendFileSync(path.join(out,'steps.log'),new Date().toISOString()+' '+msg+'\n');trace('fixture ready');
+let done=false;const timer=setTimeout(async()=>{trace('TIMEOUT');for(const w of require('electron').BrowserWindow.getAllWindows())if(w.webContents.getURL().endsWith('index.html')){fs.writeFileSync(path.join(out,'timeout.png'),(await w.webContents.capturePage()).toPNG());trace(await w.webContents.executeJavaScript('document.body.innerText'));}app.exit(2);},60000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('console-message',(event)=>{const {level,message}=event;if(level==='error')fs.appendFileSync(path.join(out,'renderer.log'),message+'\n');});win.webContents.on('did-finish-load',async()=>{
  trace('loaded '+win.webContents.getURL());if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const until=async (expr: any)=>{for(let n=0;n<200;n++){if(await run('return '+expr))return;await wait(50);}throw Error('Timed out: '+expr);};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const until=async (expr: string)=>{for(let n=0;n<200;n++){if(await run('return '+expr))return;await wait(50);}throw Error('Timed out: '+expr);};
  try{
   trace('waiting schema');await until("typeof state!=='undefined'&&state.schema.slotcars");await wait(300);
   await run("window.thumbnailErrors=[];addEventListener('error',e=>thumbnailErrors.push(e.message));addEventListener('unhandledrejection',e=>thumbnailErrors.push(String(e.reason)));state.settings.dbView='grid';state.tab='database';state.sub='drivers';await render();");
@@ -43,8 +43,8 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.s
   // Reopen the shared engine without an encoder: a warm thumbnail needs no original decode.
   trace('desktop layouts verified; reopening');const peer=await open({application:'QA reopen',installationId:'qa-reopen',sharedRoot:path.join(isolated,'shared'),legacyProfiles:[]});
   try{const page=await peer.catalogue({limit:1});const data=await peer.thumbnail({carId:page.cars[0].id});assert(data.startsWith('data:image/png;base64,'));assert.equal(nativeImage.createFromDataURL(data).getSize().width,512);}finally{await peer.close();}
-  trace('reopen verified');const before=JSON.parse(original),after=JSON.parse(fs.readFileSync(db.file,'utf8'));const hash=(x: any)=>require('node:crypto').createHash('sha256').update(JSON.stringify(x)).digest('hex');assert.equal(hash(after.slotcars),hash(before.slotcars),'Original car records unchanged');trace('source car records verified');
+  trace('reopen verified');const before=JSON.parse(original),after=JSON.parse(fs.readFileSync(db.file,'utf8'));const hash=(x: unknown)=>require('node:crypto').createHash('sha256').update(JSON.stringify(x)).digest('hex');assert.equal(hash(after.slotcars),hash(before.slotcars),'Original car records unchanged');trace('source car records verified');
   fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,backend:sqlite?'sqlite':'json',loadMs,overviewCalls,encodes,profile:isolated,checks:['rapid repeated clicks','immediate loading feedback','48 cards','stored shared thumbnail','full-resolution details','dark/light/600px','reopen without encoder','unchanged source car records','no renderer errors']},null,2));
   clearTimeout(timer);require('./qa-completion.cts').complete();app.exit(0);
- }catch(e: any){fs.writeFileSync(path.join(out,'failure.txt'),e.stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
+ }catch(e: unknown){fs.writeFileSync(path.join(out,'failure.txt'),(e as Error).stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
 });});require('../../main');

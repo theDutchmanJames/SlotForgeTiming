@@ -37,10 +37,10 @@ let fn = null;
 if (!fn) throw Error('function not found: ' + spec.fn);
 const scope = sm.acquire(fn);
 const stmts = fn.body.body;
-const vars = scope.variables.filter((v: any) => v.name !== 'arguments');
-const inside = (node: any, [a, b]: any) => node.range[0] >= a && node.range[1] <= b;
-const reassigned = (v: any) => v.references.some((r: any) => r.isWrite() && !(r.init && v.defs.some((d: any) => d.name === r.identifier)));
-const kindOf = (v: any) =>
+const vars: SF.ScopeVariable[] = scope.variables.filter((v: SF.ScopeVariable) => v.name !== 'arguments');
+const inside = (node: SF.EspreeRangeNode, [a, b]: [number, number]) => node.range[0] >= a && node.range[1] <= b;
+const reassigned = (v: SF.ScopeVariable) => v.references.some(r => r.isWrite() && !(r.init && v.defs.some(d => d.name === r.identifier)));
+const kindOf = (v: SF.ScopeVariable) =>
   v.defs[0]
     ? v.defs[0].type === 'FunctionName'
       ? 'function'
@@ -49,22 +49,22 @@ const kindOf = (v: any) =>
         : v.defs[0].parent?.kind || v.defs[0].type
     : '?';
 // looks through a statement, not into nested functions; an arrow function is looked into with inArrow (its this/arguments are the outer ones)
-function topLevel(n: any, test: any, inLoop = false, inArrow = false): any {
+function topLevel(n: SF.EspreeLocNode, test: (n: SF.EspreeLocNode, inLoop: boolean, inArrow: boolean) => boolean, inLoop = false, inArrow = false): boolean {
   if (!n || typeof n.type !== 'string') return false;
   if (/Function/.test(n.type) && n.type !== 'ArrowFunctionExpression') return false;
   if (n.type === 'ArrowFunctionExpression') return topLevel(n.body, test, false, true);
   if (test(n, inLoop, inArrow)) return true;
   const loop = inLoop || /Loop|ForStatement|ForIn|ForOf|While|Switch/.test(n.type);
-  return Object.keys(n).some((k): any => {
+  return Object.keys(n).some((k): boolean => {
     const v = n[k];
     return Array.isArray(v)
-      ? v.some((x): any => topLevel(x, test, loop, inArrow))
+      ? v.some((x): boolean => topLevel(x, test, loop, inArrow))
       : v && typeof v === 'object' && v.type
         ? topLevel(v, test, loop, inArrow)
         : false;
   });
 }
-const bad = (n: any, inLoop: any, inArrow: any) =>
+const bad = (n: SF.EspreeLocNode, inLoop: boolean, inArrow: boolean) =>
   (!inArrow &&
     (n.type === 'ReturnStatement' ||
       n.type === 'YieldExpression' ||
@@ -72,36 +72,36 @@ const bad = (n: any, inLoop: any, inArrow: any) =>
   n.type === 'ThisExpression' ||
   n.type === 'MetaProperty' ||
   (n.type === 'Identifier' && n.name === 'arguments');
-const awaits = (n: any) => topLevel(n, (x: any, _l: any, inArrow: any) => !inArrow && (x.type === 'AwaitExpression' || (x.type === 'ForOfStatement' && x.await)));
-function plan([from, to, name]: any) {
-  const part = stmts.filter((s: any) => s.loc.start.line >= from && s.loc.start.line <= to);
+const awaits = (n: SF.EspreeLocNode) => topLevel(n, (x, _l, inArrow) => !inArrow && (x.type === 'AwaitExpression' || (x.type === 'ForOfStatement' && x.await)));
+function plan([from, to, name]: [number, number, string, ...unknown[]]) {
+  const part = stmts.filter((s: SF.EspreeLocNode) => s.loc.start.line >= from && s.loc.start.line <= to);
   if (!part.length) return { name, error: `no statements in ${from}-${to}` };
   const last = part[part.length - 1];
   if (last.loc.end.line > to) return { name, error: `the statement at ${last.loc.start.line} ends at ${last.loc.end.line}` };
-  const range: any = [part[0].range[0], last.range[1]];
-  const why = [];
+  const range: [number, number] = [part[0].range[0], last.range[1]];
+  const why: string[] = [];
   for (const s of part) if (topLevel(s, bad)) why.push(`line ${s.loc.start.line}: return/break/this/arguments at its top level`);
-  const uses = new Set(),
-    gives = new Set();
+  const uses = new Set<string>(),
+    gives = new Set<string>();
   for (const v of vars) {
-    const declaredIn = v.defs.some((d: any) => inside(d.name, range));
-    const refsIn = v.references.filter((r: any) => inside(r.identifier, range)),
-      refsOut = v.references.filter((r: any) => !inside(r.identifier, range));
+    const declaredIn = v.defs.some(d => inside(d.name, range));
+    const refsIn = v.references.filter(r => inside(r.identifier, range)),
+      refsOut = v.references.filter(r => !inside(r.identifier, range));
     if (declaredIn) {
-      if (refsOut.length || (v.defs[0].type === 'FunctionName' && v.references.some((r: any) => !inside(r.identifier, range)))) {
+      if (refsOut.length || (v.defs[0].type === 'FunctionName' && v.references.some(r => !inside(r.identifier, range)))) {
         gives.add(v.name);
-        if (reassigned(v) && v.references.some((r: any) => r.isWrite() && !inside(r.identifier, range)))
+        if (reassigned(v) && v.references.some(r => r.isWrite() && !inside(r.identifier, range)))
           why.push(`${v.name} (declared here) is reassigned outside`);
         if (reassigned(v) && refsOut.length) why.push(`${v.name} (declared here, used outside) is reassigned`);
         // a function declared in the group and used before it: hoisting would be lost
-        if (v.defs[0].type === 'FunctionName' && refsOut.some((r: any) => r.identifier.range[0] < range[0]))
+        if (v.defs[0].type === 'FunctionName' && refsOut.some(r => r.identifier.range[0] < range[0]))
           why.push(`function ${v.name} is used before the group (hoisted)`);
       }
       continue;
     }
     if (!refsIn.length) continue;
     uses.add(v.name);
-    if (refsIn.some((r: any) => r.isWrite())) why.push(`writes ${v.name}`);
+    if (refsIn.some(r => r.isWrite())) why.push(`writes ${v.name}`);
     else if (reassigned(v)) why.push(`${v.name} is reassigned elsewhere`);
     const k = kindOf(v);
     if ((k === 'const' || k === 'let' || k === 'Variable') && v.defs[0].name.range[0] > range[0])
@@ -137,30 +137,30 @@ if (process.argv.includes('--auto')) {
   console.log('movable lines:', total, 'of', fn.loc.end.line - fn.loc.start.line);
   process.exit(0);
 }
-const plans = spec.groups.map((g: any) => ({ ...plan(g), comment: g[3] }));
+const plans: (ReturnType<typeof plan> & { comment: string })[] = spec.groups.map((g: [number, number, string, string]) => ({ ...plan(g), comment: g[3] }));
 if (check) {
   for (const p of plans)
     console.log(
       (p.error ? 'NO  ' : 'ok  ') +
         p.name +
         (p.part
-          ? ` (${p.part[0].loc.start.line}-${p.part[p.part.length - 1].loc.end.line}, ${p.range && p.part[p.part.length - 1].loc.end.line - p.part[0].loc.start.line + 1} lines) uses ${p.uses.length}: ${p.uses.join(',')} gives: ${p.gives.join(',')}`
+          ? ` (${p.part[0].loc.start.line}-${p.part[p.part.length - 1].loc.end.line}, ${p.range && p.part[p.part.length - 1].loc.end.line - p.part[0].loc.start.line + 1} lines) uses ${p.uses!.length}: ${p.uses!.join(',')} gives: ${p.gives!.join(',')}`
           : '') +
         (p.error ? '\n      ' + p.error : '')
     );
   process.exit(0);
 }
-const failed = plans.filter((p: any) => p.error);
-if (failed.length) throw Error(failed.map((p: any) => p.name + ': ' + p.error).join('\n'));
+const failed = plans.filter(p => p.error);
+if (failed.length) throw Error(failed.map(p => p.name + ': ' + p.error).join('\n'));
 // overlapping groups are not allowed
-plans
-  .sort((a: any, b: any) => a.range[0] - b.range[0])
-  .forEach((p: any, i: any, a: any) => {
+(plans as SF.ExtractFnPlan[])
+  .sort((a, b) => a.range[0] - b.range[0])
+  .forEach((p, i, a) => {
     if (i && a[i - 1].range[1] > p.range[0]) throw Error('groups overlap: ' + a[i - 1].name + ' / ' + p.name);
   });
 let out = src,
   defs = '';
-for (const p of [...plans].sort((a, b) => b.range[0] - a.range[0])) {
+for (const p of [...(plans as SF.ExtractFnPlan[])].sort((a, b) => b.range[0] - a.range[0])) {
   // comment lines right above the group go with it
   let begin = p.range[0];
   const lineOf = src.lastIndexOf('\n', begin - 1) + 1;
@@ -191,4 +191,4 @@ else if (host) at = out.lastIndexOf('\n', out.indexOf(src.slice(host.range[0], h
 if (at === undefined || at < 0) throw Error('no place for the new functions');
 out = out.slice(0, at) + (spec.header ? spec.header + '\n' : '') + defs + '\n' + out.slice(at);
 fs.writeFileSync(spec.file, out);
-console.log(plans.length + ' groups moved out of ' + spec.fn + ': ' + plans.map((p: any) => p.name).join(', '));
+console.log(plans.length + ' groups moved out of ' + spec.fn + ': ' + plans.map(p => p.name).join(', '));
