@@ -39,7 +39,7 @@ const titleOf = (entity: any, item: any) =>
 // Native selectors still offer every record. Fetch metadata in bounded pages,
 // restarting the complete read if a concurrent edit invalidates a cursor.
 const REFERENCE_ENTITIES = new Set(['tracks', 'drivers', 'slotcars', 'teams', 'layouts', 'audiosets', 'imagesets']);
-async function readReferenceSet(entity: any) {
+async function readReferenceSet(entity: any): Promise<any> {
   if (!api.referencePage || !REFERENCE_ENTITIES.has(entity)) return { items: await api.list(entity), revision: null };
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -403,7 +403,7 @@ function renderCalculationSettings(box: any) {
 // Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Sketch, DS Electronics (DS-200 / DS-300 timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
 // At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
-async function setTimingHw(id: any) {
+async function setTimingHw(id: any): Promise<any> {
   // saves the choice and lets go of the hardware that was in use; connecting the new one and drawing the page is up to the caller
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {

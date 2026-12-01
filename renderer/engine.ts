@@ -671,7 +671,7 @@ const RaceEngineLib = (function (root: any) {
       c.twTempAt = t;
       c.twTempWear = 1;
     }
-    R.start = (t: any) => {
+    R.start = (t: any): any => {
       if (R.resourceStart && !R.resourceStart()) return false;
       R.status = 'running';
       R.t0 = t;

@@ -182,7 +182,7 @@ test('worker adapters execute saves and authenticated-transport acknowledgements
 
 test('delivery transport respects race holds and rejects a different host before upload',async (t: any)=>{
   const f=fixture(t),client=f.client();await client.openWorking(f.work);await client.command(final());let racing=true,uploads=0;
-  const d=new Delivery(client,{isRacing:()=>racing,call:async (route: any)=>{if(route==='/v1/status')return {id:'other',permissions:{timingResults:true}};uploads++;}});
+  const d=new Delivery(client,{isRacing:()=>racing,call:async (route: any): Promise<any>=>{if(route==='/v1/status')return {id:'other',permissions:{timingResults:true}};uploads++;}});
   assert.equal((await d.flush(profile().databaseId)).deferred,true);racing=false;await assert.rejects(d.flush(profile().databaseId),/identity changed/);assert.equal(uploads,0);
 });
 

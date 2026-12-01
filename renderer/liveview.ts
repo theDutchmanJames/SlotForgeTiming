@@ -221,7 +221,7 @@ const LiveView = (() => {
     if (typeof renderHome !== 'function') return go('tiles');
     // (the settings of the race computer first: the setup, the drivers and cars in the lanes, the cards)
     Promise.resolve(api.getSettings ? api.getSettings() : null)
-      .then(st => {
+      .then((st): any => {
         if (st) state.settings = st;
         if (page === 'home' && body.isConnected) return renderHome({ into: body });
       })

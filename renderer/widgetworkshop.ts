@@ -39,7 +39,7 @@ async function wwRenderList(box: any, list: any) {
       ''
     )}</div></div><div class="wk-grid">${shown.map(card).join('')}<div class="wk-new"><b>New widget</b><span>Start simple (a line of text or a picture), or draw it freely on a canvas.</span><div class="row"><button type="button" class="btn" data-ww-new="simple">Simple</button><button type="button" class="btn" data-ww-new="canvas">Canvas</button></div></div></div></div>`;
   const reload = () => box.isConnected !== false && renderWidgetBuilder(box);
-  box.onclick = async (ev: any) => {
+  box.onclick = async (ev: any): Promise<any> => {
     const b = ev.target.closest('button');
     if (!b) return;
     const q = b.dataset;
@@ -116,7 +116,7 @@ function wwMini(l: any, r: any) {
     .join('')}</div>`;
 }
 // Add to a layout…: choose a layout; the widget is put at its top left (the Layout Editor moves it)
-async function wwAddDialog(r: any, done?: any) {
+async function wwAddDialog(r: any, done?: any): Promise<any> {
   const { layouts } = await wwLists();
   if (!layouts.length) return Dialog.alert('There is no layout yet. Make one in the Layout Editor first.');
   let pick = (layouts.find((l: any) => !(l.widgets || []).some((w: any) => WidgetLinks.isCopy(w, r, wbToWidget))) || layouts[0]).id;

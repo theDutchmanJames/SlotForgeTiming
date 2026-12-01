@@ -90,7 +90,7 @@ const LayoutTry = (() => {
     if (!canvas || typeof previewOf !== 'function') return 0;
     const changed: any[] = [],
       ctx = typeof editorPreviewContext === 'function' ? editorPreviewContext(ed) : null;
-    canvas.querySelectorAll('.lw[data-i]').forEach((el: any) => {
+    canvas.querySelectorAll('.lw[data-i]').forEach((el: any): any => {
       const w = ed.draft.widgets[Number(el.dataset.i)],
         val = el.querySelector(':scope > .lw-val'),
         def = w && Widgets.def(w.type);

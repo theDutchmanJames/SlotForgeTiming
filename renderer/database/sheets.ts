@@ -434,7 +434,7 @@ const DbSheet = (() => {
           cur[Number(t.dataset.tsLane)] = t.value;
           setVal(list, joinList(cur));
         });
-        parts.push(() => {
+        parts.push((): any => {
           const ae: any = document.activeElement,
             typing = !!ae && slot.contains(ae) && !!ae.dataset && ae.dataset.tsLane !== undefined;
           const v = ctx.values(),

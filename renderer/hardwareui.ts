@@ -591,20 +591,20 @@ function renderHardwareSettings(box: any) {
     tmMsg('A race is open: the Trackmate connection, sensors and lanes stay as they are until it is finished or left.');
   }
   $('hw-serial').onclick = () => (tmLocked() ? lockedSay() : find('serial'));
-  $('hw-virtual').onclick = async () => {
+  $('hw-virtual').onclick = async (): Promise<any> => {
     if (tmLocked()) return lockedSay();
     await tmUseVirtual();
     renderHardwareSettings(box);
   };
   $('hw-hid').onclick = () => (tmLocked() ? lockedSay() : find('hid'));
-  $('hw-conn').onclick = async () => {
+  $('hw-conn').onclick = async (): Promise<any> => {
     if (tmLocked() && hw.open) return lockedSay();
     if (hw.open) await tmClose();
     else await tmOpen(hw.kind === 'serial');
     renderHardwareSettings(box);
   };
   $('hw-auto').onchange = (e: any) => save({ tmAuto: e.target.checked });
-  $('hw-lanes').onchange = async (e: any) => {
+  $('hw-lanes').onchange = async (e: any): Promise<any> => {
     if (tmLocked()) return lockedSay();
     await save({ tmLanes: Math.max(1, Math.min(8, Math.round(Number(e.target.value)) || 2)) });
     if (hw.open && hw.kind === 'serial') await tmSetup();

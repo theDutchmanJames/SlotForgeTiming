@@ -124,7 +124,7 @@ class SharedLibraryClient {
       throw fail('DATABASE_MISMATCH', 'The shared library changed. Reopen it deliberately.');
     return s;
   }
-  async loadAliases({ commit = true } = {}) {
+  async loadAliases({ commit = true } = {}): Promise<any> {
     for (let attempt = 0; attempt < 3; attempt++)
       try {
         const aliases = new Map<any, any>(),

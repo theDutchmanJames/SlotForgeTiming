@@ -820,7 +820,7 @@ async function renderResultsSettings(box: any) {
     if (msg) msg.textContent = 'Saved. The next finished race uses this Results Wall.';
     renderResultsSettings(box);
   };
-  box.onclick = (ev: any) => {
+  box.onclick = (ev: any): any => {
     const n = ev.target.closest('[data-rv-count]');
     if (n) {
       rvPreviewCount = Number(n.dataset.rvCount) || 4;

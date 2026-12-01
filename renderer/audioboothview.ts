@@ -55,7 +55,7 @@ function audioNameSet(id: any, patch: any) {
   if (n.say || n.file) d.names[id] = n;
   else delete d.names[id];
 }
-async function audioBoothClick(ev: any) {
+async function audioBoothClick(ev: any): Promise<any> {
   const b = audBooth;
   if (!b) return;
   const t = ev.target.closest('button');
@@ -96,7 +96,7 @@ function audioBoothInput(ev: any) {
     b.mark();
   }
 }
-function audioBoothChange(ev: any) {
+function audioBoothChange(ev: any): any {
   const b = audBooth,
     t = ev.target;
   if (!b) return;
@@ -121,7 +121,7 @@ function audioBoothChange(ev: any) {
   }
 }
 // record a name with the microphone: Record starts it, the same button (Stop) ends it; at most 4 seconds
-async function audioRecordName(id: any, btn: any) {
+async function audioRecordName(id: any, btn: any): Promise<any> {
   if (audRec) {
     const same = audRec.id === id;
     clearTimeout(audRec.timer);

@@ -731,7 +731,7 @@ async function renderTransferSettings(box: any) {
       }
     };
   }
-  box.onchange = (ev: any) => {
+  box.onchange = (ev: any): any => {
     const t = ev.target,
       ds = (t && t.dataset) || {};
     if (ds.dall) {

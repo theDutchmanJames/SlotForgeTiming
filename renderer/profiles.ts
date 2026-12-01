@@ -158,7 +158,7 @@ const ProfilesLib = (function (root: any) {
     box.innerHTML = `<div class="pf"><div class="pf-bar"><button type="button" class="btn primary" data-pf-new>＋ New ${esc(K.one)}</button><span>${esc(explainer)}</span></div>${note ? `<p class="pf-note" role="status">${esc(note)}</p>` : ''}<div class="pf-grid">${card(null, state.settings)}${list
       .map(r => card(r, r))
       .join('')}</div><div class="pf-ed" hidden></div></div>`;
-    box.onclick = async (ev: any) => {
+    box.onclick = async (ev: any): Promise<any> => {
       const b = ev.target.closest && ev.target.closest('button');
       if (!b || !box.contains(b)) return;
       const c = b.closest('[data-pf]'),
@@ -249,7 +249,7 @@ const ProfilesLib = (function (root: any) {
         d.remove();
         resolve(v);
       };
-      const yes = () => {
+      const yes = (): any => {
         const e = nameError(input.value, others);
         if (e) return (err.textContent = e);
         done(input.value.trim());

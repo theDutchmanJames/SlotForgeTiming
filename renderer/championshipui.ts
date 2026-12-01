@@ -1118,7 +1118,7 @@ function champAdjustAsk(c: any, D: any, ctx: any, st: any) {
       round: val('round'),
       date: todayIso
     });
-    const say = () => {
+    const say = (): any => {
       const a = draft(),
         before = drivers.find((x: any) => x.id === a.driver),
         res = Champ.addAdjustment(c, { ...a, reason: a.reason || '-' }),

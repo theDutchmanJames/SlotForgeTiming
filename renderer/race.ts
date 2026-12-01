@@ -3534,7 +3534,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         track: tr ? tr.name : '',
         date: round.date ? Champ.dateText(round.date) : '',
         lanes: tr ? ((tr.lanes as any) || []).length || tr.laneCount || 0 : 0,
-        sessions: later.map((x: any) => (D.setups.find(y => y.id === x.setup) || {}).name || 'Session')
+        sessions: later.map((x: any) => (D.setups.find((y: any) => y.id === x.setup) || {}).name || 'Session')
       };
       next.goLabel = `Go to ${next.short}`;
     }
@@ -4203,7 +4203,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       laps: (live.laps || []).concat(now)
     };
   }
-  async function saveResultsFile() {
+  async function saveResultsFile(): Promise<any> {
     if (!api.rescueResults) return Dialog.alert('This window cannot save files.');
     const d = live.rescue || rescueSoFar();
     let res;
@@ -4520,7 +4520,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
         update();
       }
     },
-    start() {
+    start(): any {
       if (live.restoring) return; // (2.4.0 review: the question about the earlier session is still open)
       if (!timingReady()) return;
       if (!((live.phase === 'ready' || live.phase === 'between') && !live.calling)) return;

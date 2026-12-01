@@ -529,7 +529,7 @@ async function mountManagerPage(box: any, e: any) {
       e === 'racesetups' ? (names.length === 1 ? 'championship' : 'championships') : names.length === 1 ? 'race setup' : 'race setups';
     return `\n\nStill used by ${names.length} ${what}: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}. ${names.length === 1 ? 'It keeps' : 'They keep'} a link to it that no longer works; choose another one there.`;
   };
-  const gxDelete = async (list: any) => {
+  const gxDelete = async (list: any): Promise<any> => {
     // (2.4.0, SlotForgeRestyle.md "Driver Sheet") one driver: what goes, Retire or Merge first, and the name typed for a driver with results
     if (e === 'drivers' && list.length === 1 && typeof DbSheet !== 'undefined' && typeof document !== 'undefined') {
       const it = list[0],
@@ -573,7 +573,7 @@ async function mountManagerPage(box: any, e: any) {
       return full && openForm(e, null, carCopy(full));
     }
     if (act === 'service')
-      return gxTry(async () => {
+      return gxTry(async (): Promise<any> => {
         if (
           !(await Dialog.confirm(`Mark ${titleOf(e, it)} as serviced today? Its laps since the last service start again at 0.`, {
             ok: 'Mark serviced'
@@ -583,7 +583,7 @@ async function mountManagerPage(box: any, e: any) {
         await garageServiced(e, direct ? it : given || (await fullItem(it.id)), direct);
       }, 'mark the car serviced');
     if (act === 'archive')
-      return gxTry(async () => {
+      return gxTry(async (): Promise<any> => {
         const back = !!it.archived;
         if (
           !(await Dialog.confirm(
@@ -629,7 +629,7 @@ async function mountManagerPage(box: any, e: any) {
     if (act === 'service')
       return gxTry(
         () =>
-          done(async () => {
+          done(async (): Promise<any> => {
             if (
               !(await Dialog.confirm(`Mark ${list.length} ${list.length === 1 ? 'car' : 'cars'} as serviced today?`, {
                 ok: 'Mark serviced'
@@ -643,7 +643,7 @@ async function mountManagerPage(box: any, e: any) {
     if (act === 'archive')
       return gxTry(
         () =>
-          done(async () => {
+          done(async (): Promise<any> => {
             if (
               !(await Dialog.confirm(
                 `Archive ${list.length} ${list.length === 1 ? 'car' : 'cars'} in both apps? Their race history stays.`,

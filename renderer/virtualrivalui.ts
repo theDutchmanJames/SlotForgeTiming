@@ -30,7 +30,7 @@ async function renderVirtualRivals(box: any) {
   }
   const V = VirtualRival,
     icon = (n: any) => Icons.svg(n, { size: 18 }),
-    used = (id: any) => drivers.filter(d => d.driverType === 'virtual' && d.virtualRivalSystem === id);
+    used = (id: any) => drivers.filter((d: any) => d.driverType === 'virtual' && d.virtualRivalSystem === id);
   if (!rivalEditor) {
     // (2.4.0) cards, as on the other system pages; the words about it are in the note above (editor.js, SETUP_NOTES)
     box.innerHTML = `<div class="row"><button class="btn primary" data-rival-new>Add virtual rival system</button></div>${
@@ -46,7 +46,7 @@ async function renderVirtualRivals(box: any) {
                   ['Track', p.trackName || ''],
                   ['Replay', V.sequence(p).length + ' laps']
                 ],
-                used: used(p.id).map(d => d.name),
+                used: used(p.id).map((d: any) => d.name),
                 what: 'driver',
                 empty: 'Link it to a virtual driver in Database.',
                 actions: `<button class="btn" data-rival-edit="${esc(p.id)}">Edit</button><button class="btn" data-rival-copy="${esc(p.id)}">Duplicate</button><button class="btn danger" data-rival-delete="${esc(p.id)}">Delete</button>`
@@ -168,7 +168,7 @@ async function renderVirtualRivals(box: any) {
     name: `<input class="rsname" aria-label="System name" data-vr="name" value="${esc(d.name)}" maxlength="160">`,
     sections,
     icon,
-    used: used(ed.id).map(x => x.name),
+    used: used(ed.id).map((x: any) => x.name),
     usedNone: 'No virtual driver uses this system yet',
     navLabel: 'Virtual Rival settings',
     say: '<div class="rssaytext"><span class="rseye">IN PLAIN WORDS</span><p id="vr-plain"></p></div>',
@@ -183,7 +183,9 @@ async function renderVirtualRivals(box: any) {
       opts(
         ids.map(id => [
           id,
-          (s.standings || []).find((x: any) => x.driverId === id)?.driverName || drivers.find(x => x.id === id)?.name || 'Recorded driver'
+          (s.standings || []).find((x: any) => x.driverId === id)?.driverName ||
+            drivers.find((x: any) => x.id === id)?.name ||
+            'Recorded driver'
         ]),
         d.sourceDriverId
       );
@@ -208,7 +210,7 @@ async function renderVirtualRivals(box: any) {
     ed.sourcePending = false;
     ed.heat = q('#vr-heat').value;
     Object.assign(d, V.capture(s, laps, id, ed.heat));
-    if (!d.sourceName) d.sourceName = drivers.find(x => x.id === id)?.name || 'Recorded driver';
+    if (!d.sourceName) d.sourceName = drivers.find((x: any) => x.id === id)?.name || 'Recorded driver';
     const track = tracks.find(t => t.id === d.trackId),
       lap = laps.find(l => l.sessionId === s.id && l.driverId === id && String(l.heat || '') === ed.heat);
     d.laneLength = track ? Number(Speed.laneLength(track, Math.max(0, (lap?.lane || 1) - 1))) || 0 : 0;

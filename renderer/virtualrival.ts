@@ -269,7 +269,7 @@ const VirtualRivalLib = (function (root: any) {
       pause = R.pause,
       stop = R.stop,
       restore = R.restore;
-    R.start = (t: any) => {
+    R.start = (t: any): any => {
       if (start(t) === false) return false;
       R.rivals = specs.map(makeCar);
     };

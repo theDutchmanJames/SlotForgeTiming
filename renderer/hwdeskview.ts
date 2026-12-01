@@ -297,7 +297,7 @@ function renderTimingDesk(box: any) {
   if (state.hwSub === 'ds') return renderDsSettings(body);
   renderHardwareSettings(body);
 }
-async function deskAct(b: any, box: any) {
+async function deskAct(b: any, box: any): Promise<any> {
   if (!b || b.disabled) return;
   const ctx = deskStanding(),
     id = HwDesk.deviceOf(state.hwSub) ? state.hwSub : ctx.chosen,

@@ -33,8 +33,8 @@ function shape(v: any, s: any) {
       if (s.format === 'date-time') check(Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v);
       break;
     case 'integer':
-      check(Number.isSafeInteger(v)); // falls through
     case 'number':
+      if (s.type === 'integer') check(Number.isSafeInteger(v)); // (an integer is a number that is whole: the checks of a number follow; noFallthroughCasesInSwitch)
       check(typeof v === 'number' && Number.isFinite(v) && v >= (s.minimum ?? -Infinity) && v <= (s.maximum ?? Infinity));
       break;
     case 'array':

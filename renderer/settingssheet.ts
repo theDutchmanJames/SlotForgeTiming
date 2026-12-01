@@ -312,7 +312,7 @@ const SettingsSheet = (() => {
         label.replaceWith(head);
         rows.push(head);
       }
-      [...n.children].forEach(c => {
+      [...n.children].forEach((c): any => {
         if (c.matches('.ss-row')) return rows.push(c);
         const rs = rowsOf(c);
         if (rs) rows.push(...rs);
@@ -370,7 +370,7 @@ const SettingsSheet = (() => {
         lead.replaceWith(head);
         rows.push(head);
       }
-      [...n.children].forEach(c => {
+      [...n.children].forEach((c): any => {
         if (c.parentElement !== n) return; // (already taken into a row)
         if (c.matches('.ss-row')) return rows.push(c);
         if (c.matches('label')) {

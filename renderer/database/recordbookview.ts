@@ -284,7 +284,7 @@ async function renderRecordBook(box: any, o: any = {}): Promise<any> {
       }
     }, 300);
   };
-  box.onchange = (ev: any) => {
+  box.onchange = (ev: any): any => {
     const t = ev.target;
     if (t.dataset.rbF !== undefined) {
       (rbView as any)[t.dataset.rbF] = t.value;
