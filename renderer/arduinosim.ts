@@ -3,6 +3,7 @@
 // answers ? and takes P/H/O/W. The keep-alive rule applies: no line from the PC for 3 s in SlotForge mode = safe state, laps buffered, sent on return.
 // Pure apart from asPort(): the page drives it with tick(now) and write(bytes); what the box "sends" comes out of onData(cb).
 const ArduinoSimLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const AB = typeof module !== 'undefined' ? require!('./arduinobox.js') : root.ArduinoBox;
   const DEFAULT_CARS = [
     { lane: 1, lapMs: 5800, noise: 300, coverMs: 45, pitEvery: 11, pitMs: 4000 },
@@ -10,12 +11,12 @@ const ArduinoSimLib = (function (root: any) {
     { lane: 3, lapMs: 5650, noise: 250, coverMs: 42, pitEvery: 14, pitMs: 3800 },
     { lane: 4, lapMs: 6400, noise: 500, coverMs: 55, pitEvery: 8, pitMs: 5000 }
   ];
-  const text = (s: string) => Uint8Array.from(Array.from<any, number>(s, c => c.charCodeAt(0)));
+  const text = (s: string) => Uint8Array.from(Array.from<string, number>(s, c => c.charCodeAt(0)));
 
-  function createSim(o: any = {}) {
+  function createSim(o: { now?: () => number; random?: () => number; cars?: SF.ArduinoSimCarSpec[] } = {}) {
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random;
-    const cars = (o.cars || DEFAULT_CARS).map((c: any) => ({
+    const cars = (o.cars || DEFAULT_CARS).map((c): SF.ArduinoSimCar => ({
       ...c,
       nextCross: null,
       coveredUntil: 0,
@@ -32,6 +33,7 @@ const ArduinoSimLib = (function (root: any) {
       base: 820 + Math.round(rnd() * 100)
     }));
     const S: any = {
+      // any: the virtual box: its methods are added one by one below, and the page drives it by name
       cars,
       pins,
       slotforge: false,
@@ -51,14 +53,14 @@ const ArduinoSimLib = (function (root: any) {
       compatLanes: 8,
       calibUntil: 0
     };
-    const subs = new Set<any>();
+    const subs = new Set<(b: Uint8Array) => void>();
     let lastTick = clock(),
       lastLetters = 0,
       lastReadings = 0,
       lastFromPc = clock(),
       lineBuf = '',
       lineOverflow = false;
-    S.onData = (f: any) => {
+    S.onData = (f: (b: Uint8Array) => void) => {
       subs.add(f);
       return () => subs.delete(f);
     };
@@ -77,13 +79,13 @@ const ArduinoSimLib = (function (root: any) {
     S.start = () => {
       S.running = true;
       const now = clock();
-      cars.forEach((c: any) => {
+      cars.forEach(c => {
         c.nextCross = now + c.lapMs * (0.5 + rnd() * 0.5);
       });
     };
     S.stop = () => {
       S.running = false;
-      cars.forEach((c: any) => {
+      cars.forEach(c => {
         c.nextCross = null;
       });
     };
@@ -94,7 +96,7 @@ const ArduinoSimLib = (function (root: any) {
       if (S.away) {
         S.away = false;
         ev(now, 'S-');
-        S.buffered.forEach((b: any) => ev(now, `B${b.lane} ${Math.round(now) - b.at}`));
+        S.buffered.forEach((b: { lane: number; at: number }) => ev(now, `B${b.lane} ${Math.round(now) - b.at}`));
         S.buffered = [];
       } // (as the firmware since 1.0.5: ms ago)
       const c = line[0],
@@ -169,7 +171,7 @@ const ArduinoSimLib = (function (root: any) {
       }
     };
     S.write = (bytes: Uint8Array) => {
-      Array.from<any>(bytes).forEach(b => {
+      Array.from(bytes).forEach(b => {
         const ch = String.fromCharCode(b);
         if (ch === '\n' || ch === '\r') {
           if (lineBuf && !lineOverflow) handle(lineBuf, clock());
@@ -199,7 +201,7 @@ const ArduinoSimLib = (function (root: any) {
         });
       }
       if (S.running)
-        cars.forEach((c: any) => {
+        cars.forEach(c => {
           if (c.nextCross !== null && now >= c.nextCross) {
             c.laps++;
             c.coveredUntil = now + c.coverMs;
@@ -235,7 +237,7 @@ const ArduinoSimLib = (function (root: any) {
         });
       if (now - lastTick >= 200) tick(now);
       if (now - lastLetters >= 50) {
-        cars.forEach((c: any) => {
+        cars.forEach(c => {
           if (c.coveredUntil && now < c.coveredUntil && !S.away && laneOf(c.lane)) out(String.fromCharCode(64 + c.lane));
         });
         lastLetters = now;
@@ -243,7 +245,7 @@ const ArduinoSimLib = (function (root: any) {
       if (S.readings && S.slotforge && now - lastReadings >= 250) {
         pins.forEach((p, i) => {
           if (p.role === 'L' || p.role === 'P') {
-            const car = cars.find((c: any) =>
+            const car = cars.find(c =>
               p.role === 'L' ? c.lane === p.index && c.coveredUntil && now < c.coveredUntil : c.pitOn && c.lane === p.index
             );
             out(`[Z${i} ${car ? Math.round(p.trig * 0.6) : p.base + Math.round((rnd() - 0.5) * 30)}]`);
@@ -274,17 +276,18 @@ const ArduinoSimLib = (function (root: any) {
       S.mainPower = false; // (like the firmware: it starts with the track power off and every lane powered)
       S.lanePower = Array(8).fill(true);
     }; // (a brown-out: back in Trackmate mode, settings from EEPROM)
-    S.crossNow = (lane: any) => {
-      const c = cars.find((x: any) => x.lane === lane);
+    S.crossNow = (lane: number) => {
+      const c = cars.find(x => x.lane === lane);
       if (c && c.nextCross !== null) c.nextCross = clock();
     };
 
     // ---- as a Web Serial port ----
     S.asPort = (tickMs = 10) => {
-      let ctrl: any = null,
-        timer: any = null,
-        off: any = null;
+      let ctrl: ReadableStreamDefaultController<Uint8Array> | null = null,
+        timer: any = null, // any: an interval's id, or null (clearInterval takes both)
+        off: (() => void) | null = null;
       const port: any = {
+        // any: a stand-in for a Web Serial port (the DOM types have none), its streams set when it opens
         virtual: true,
         getInfo: () => ({ usbVendorId: 0x1a86, usbProductId: 0x7523, virtual: true }),
         async open() {
@@ -293,7 +296,7 @@ const ArduinoSimLib = (function (root: any) {
               ctrl = c;
               off = S.onData((b: Uint8Array) => {
                 try {
-                  ctrl.enqueue(b);
+                  ctrl!.enqueue(b);
                 } catch (x) {
                   /* closed */
                 }

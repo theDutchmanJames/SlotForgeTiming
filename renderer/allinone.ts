@@ -1,13 +1,17 @@
 // Read-only compositions: shared presentation for editor samples and every timing viewer.
 // Values come from Timing's existing fields and the engine's public views; no race rules live here.
 const AllInOneLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
   const Tw = typeof module !== 'undefined' ? require!('./tyrewear.js') : root.TyreWear;
   const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
   const Sw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
   const esc = (v: string | number | null | undefined) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const DEFINITIONS: any[] = [
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  const DEFINITIONS: [string, string, number, number, string[]][] = [
     ['aiolane', 'Lane Card', 340, 175, ['avatar', 'car', 'gap']],
     ['aiotiming', 'Timing Bar', 440, 145, ['last']],
     ['aiodriver', 'Driver Dashboard', 450, 360, ['avatar', 'car', 'fuel', 'tyres', 'pace', 'last']],
@@ -46,6 +50,7 @@ const AllInOneLib = (function (root: any) {
     );
   }
   function clean(opt: any = {}) {
+    // any: a widget's options (SF.WidgetOptions) or nothing, each checked here against its own list
     opt = opt || {};
     const preset = ['compact', 'standard', 'detailed'].includes(opt.preset) ? opt.preset : 'standard',
       d = defaults(preset);
@@ -120,12 +125,12 @@ const AllInOneLib = (function (root: any) {
             }
           ]
         : []),
-      ...d[4].map((key: string) => ({
+      ...d![4].map((key: string) => ({
         key,
-        label: (LABELS as any)[key],
+        label: (LABELS as Record<string, string>)[key],
         type: 'checkbox',
         default: defaults('standard')[key],
-        defaultOf: (raw: any) => (clean(raw) as any)[key]
+        defaultOf: (raw: SF.WidgetOptions) => (clean(raw) as Record<string, unknown>)[key]
       })),
       {
         key: 'sizeNote',
@@ -135,12 +140,13 @@ const AllInOneLib = (function (root: any) {
       }
     ];
   }
-  function applyPreset(opt: any, preset: string) {
+  function applyPreset(opt: SF.WidgetOptions, preset: string) {
     return { ...opt, preset, ...defaults(preset) };
   }
-  const available = (e: SF.Race, k: string, fallback: any) => (e.systemEnabled ? e.systemEnabled(k) : !!fallback);
+  const available = (e: SF.Race, k: string, fallback: unknown) => (e.systemEnabled ? e.systemEnabled(k) : !!fallback);
   const fmt = (n: unknown) => (Number.isFinite(n) ? E.fmtTime(n) : '—');
-  function read(type: string, c: any, S: any, helpers: any) {
+  function read(type: string, c: SF.Car | null | undefined, S: any, helpers: any) {
+    // any: the widgets' drawing state (widgets.ts S: the race and when it is); any: the values the widget worked out already, which the card's values are built on field by field
     const e = S.eng,
       t = e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : S.now;
     const m = {
@@ -222,11 +228,13 @@ const AllInOneLib = (function (root: any) {
   const line = (label: string, value: string | null | undefined, numeric = false) =>
     `<div class="aio-line"><span>${esc(label)}</span><strong${numeric ? ' data-wd-numeric' : ''}>${esc(value ?? '—')}</strong></div>`;
   const meter = (p: any) =>
+    // any: a percentage that may be missing: Number.isFinite checks it before the arithmetic
     Number.isFinite(p)
       ? `<span class="aio-meter" role="meter" aria-label="Remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p)}"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`
       : '';
-  function html(type: string, m: any, raw: any = {}) {
-    const o: any = clean(raw),
+  function html(type: string, m: any, raw: SF.WidgetOptions = {}) {
+    // any: the values of a card (read() or sample()), read field by field for its type
+    const o: ReturnType<typeof clean> & Record<string, unknown> = clean(raw),
       identity = () =>
         `<div class="aio-identity aio-icon-${o.iconLayout}"><span class="aio-position" aria-label="Position">${esc(m.position || '—')}</span>${o.avatar && o.iconLayout !== 'none' ? `<span class="aio-avatar">${m.avatarHtml || esc((m.name || '?')[0])}</span>` : ''}<div class="aio-who"><strong>${esc(m.name)}</strong>${o.car && m.car ? `<span>${esc(m.car)}</span>` : ''}</div></div>`;
     const lap = () =>
@@ -273,7 +281,7 @@ const AllInOneLib = (function (root: any) {
             : `Lane ${m.lane}`;
     return `<div class="aio-box aio-${o.arrangement}" data-aio="${type}"${type === 'aioresults' && m.final && !['Disqualified', 'Retired'].includes(m.status) && m.position >= 1 && m.position <= 3 ? ` data-medal="${['gold', 'silver', 'bronze'][m.position - 1]}"` : ''}><div class="aio-content"><div class="aio-heading"><span>${esc(label)}</span>${type !== 'aiorace' ? `<span>${esc(m.status === 'On track' ? 'Live' : m.status)}</span>` : ''}</div>${body}</div></div>`;
   }
-  function sample(type: string, lane: number, opt: any, avatarHtml = '') {
+  function sample(type: string, lane: number, opt: SF.WidgetOptions, avatarHtml = '') {
     const n = lane % 8;
     return html(
       type,
@@ -318,12 +326,16 @@ const AllInOneLib = (function (root: any) {
   }
   // One shared bounded fitter adjusts typography and spacing together, without
   // transforming or hiding selected fields. Frame reports genuinely undersized cards.
-  const fitCache = new WeakMap();
+  const fitCache = new WeakMap<Element, { key: string; factor: number }>();
   let fontEpoch = 0;
   root.document?.fonts?.addEventListener('loadingdone', () => {
     fontEpoch++;
   });
-  function fit(rootEl: any, w: any = {}, context: any = {}) {
+  function fit(
+    rootEl: HTMLElement | null | undefined,
+    w: Partial<SF.Widget> = {},
+    context: { t?: ReturnType<typeof Frame.typography>; scale?: number; valueMin?: number; supportMin?: number } = {}
+  ) {
     if (!rootEl?.querySelectorAll || !root.Frame) return false;
     const { t = root.Frame.typography(w), scale = 1, valueMin = t.minSize, supportMin = Math.min(11, t.minSize) } = context;
     let ok = true;
@@ -332,8 +344,8 @@ const AllInOneLib = (function (root: any) {
       if (!content) continue;
       const manual = t.mode === 'manual',
         base = manual ? t.valueSize * scale : 36;
-      const apply = (factor: any) => {
-        const set = (name: any, value: any) => el.style.setProperty('--aio-' + name, value + 'px');
+      const apply = (factor: number) => {
+        const set = (name: string, value: number) => el.style.setProperty('--aio-' + name, value + 'px');
         set('primary', Math.max(valueMin, base * factor));
         set('value', Math.max(valueMin, base * 0.72 * factor));
         set('name', Math.max(valueMin, base * 0.72 * factor));
@@ -378,7 +390,7 @@ const AllInOneLib = (function (root: any) {
           apply(cached.factor);
           if (fits()) continue;
         }
-        const result = root.Frame.fitSize(1, manual ? 100 : 300, (p: any) => apply(p / 100), fits);
+        const result = root.Frame.fitSize(1, manual ? 100 : 300, (p: number) => apply(p / 100), fits);
         if (result.fits) fitCache.set(rootEl, { key, factor: result.size / 100 });
         else fitCache.delete(rootEl);
         ok = result.fits && ok;

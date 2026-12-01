@@ -8,6 +8,7 @@
 // A picture is re-saved in the kind it came in: a JPEG stays a JPEG, anything else (PNG, WebP, GIF) becomes a PNG so its transparency is kept
 // (versions before 1.1.0 turned every driver and slotcar picture into a JPEG with a white background).
 const PictureLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const LEVELS = [
     ['original', 'Original (as uploaded)'],
     ['high', 'High (up to 2000 px)'],
@@ -17,15 +18,20 @@ const PictureLib = (function (root: any) {
   const CAPS = { original: 4000, high: 2000 };
   const MAX_KEEP = 12 * 1024 * 1024; // a file bigger than this is always re-saved smaller
   const NOTE = ' How sharp uploaded pictures stay is set in App Settings > General > Pictures.';
-  const levelOf = (v: any) => (LEVELS.some(l => l[0] === v) ? v : DEFAULT_LEVEL);
+  const levelOf = (v: string | undefined) => (LEVELS.some(l => l[0] === v) ? v : DEFAULT_LEVEL);
   // file: { type, size }; dim: { width, height }; max: the size this place was made for (used by "standard")
   // Gives { keep: true } (save the file as it is) or { keep: false, width, height, mime, quality } (draw it at that size and save it again).
-  function plan(file: any, dim: any, level: any, max: any) {
+  function plan(
+    file: { type?: string; size?: number } | null | undefined,
+    dim: { width?: number; height?: number } | null | undefined,
+    level: string | undefined,
+    max: number | undefined
+  ): { keep: true } | { keep: false; width: number; height: number; mime: string; quality: number } {
     const lvl = levelOf(level),
       type = String((file && file.type) || '').toLowerCase();
     const w = Math.max(1, Math.round(Number(dim && dim.width) || 1)),
       h = Math.max(1, Math.round(Number(dim && dim.height) || 1));
-    const cap = lvl === 'standard' ? Math.max(16, Math.round(Number(max) || 512)) : (CAPS as any)[lvl],
+    const cap = lvl === 'standard' ? Math.max(16, Math.round(Number(max) || 512)) : (CAPS as Record<string, number>)[lvl!],
       k = Math.min(1, cap / Math.max(w, h));
     const small = (Number(file && file.size) || 0) <= MAX_KEEP;
     if (lvl !== 'standard' && k === 1 && small) return { keep: true };
@@ -40,11 +46,11 @@ const PictureLib = (function (root: any) {
   }
   // Reads an uploaded file and gives the address (data:...) to keep. file: the chosen File; max: the size the place was made for; level: the quality setting.
   // env is what the page offers, so this can be tried without a page: { url: { create(file), revoke(url) }, newImage(), newCanvas(w, h) (with getContext('2d') and toDataURL(mime, quality)), read(file) -> Promise<string> }
-  function load(file: any, max: any, level: any, env: any) {
+  function load(file: File, max: number | undefined, level: string | undefined, env: SF.PictureEnv) {
     return new Promise<string>((resolve, reject) => {
       const url = env.url.create(file),
         img = env.newImage();
-      img.onload = () => {
+      img.onload = (): Promise<unknown> | void => {
         env.url.revoke(url);
         const p = plan(
           { type: file.type, size: file.size },
@@ -52,9 +58,9 @@ const PictureLib = (function (root: any) {
           level,
           max
         );
-        if (p.keep) return env.read(file).then(resolve, reject);
+        if (p.keep) return env.read(file).then(resolve as (v: unknown) => void, reject);
         const c = env.newCanvas(p.width, p.height),
-          g = c.getContext('2d');
+          g = c.getContext('2d')!;
         if (p.mime === 'image/jpeg') {
           g.fillStyle = '#fff';
           g.fillRect(0, 0, p.width, p.height);

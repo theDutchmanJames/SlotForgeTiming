@@ -1,6 +1,7 @@
 const view = document.getElementById('view');
 const tabsEl = document.getElementById('tabs');
-const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
 
 const TABS = [
   ['home', 'Home'],
@@ -29,6 +30,7 @@ const state: SF.AppState = {
 };
 
 const titleOf = (entity: string, item: any) =>
+  // any: a record of any kind, from every screen (landing.ts passes one it has not checked); a Paddock car's name read unchecked
   (entity === 'slotcars' && (item.sharedLibrary ? item.name : item.paddock?.name)) ||
   state.schema[entity].title
     .map((k: string) => item[k])
@@ -39,8 +41,9 @@ const titleOf = (entity: string, item: any) =>
 // Native selectors still offer every record. Fetch metadata in bounded pages,
 // restarting the complete read if a concurrent edit invalidates a cursor.
 const REFERENCE_ENTITIES = new Set(['tracks', 'drivers', 'slotcars', 'teams', 'layouts', 'audiosets', 'imagesets']);
-async function readReferenceSet(entity: any): Promise<any> {
-  if (!api.referencePage || !REFERENCE_ENTITIES.has(entity)) return { items: await api.list(entity), revision: null };
+async function readReferenceSet(entity: string): Promise<any> {
+  // any: the records as main sends them (a projection per kind), each screen reads its own kind
+  if (!api.referencePage || !REFERENCE_ENTITIES.has(entity)) return { items: await api.list(entity as SF.Entity), revision: null };
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const items = [];
@@ -56,6 +59,7 @@ async function readReferenceSet(entity: any): Promise<any> {
       } while (cursor);
       return { items, revision, ...(scope ? { scope } : {}) };
     } catch (error: any) {
+      // any: a caught error
       if (attempt === 2 || !(error.code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test(error.message))) throw error;
     }
   }
@@ -97,7 +101,7 @@ function applyName() {
 }
 
 // The header picture on the Home tab: its size and position come from banner.js. `automatic` is the style to use when the height is automatic.
-const bannerStyle = (s: any, automatic = '') => {
+const bannerStyle = (s: SF.Settings, automatic = '') => {
   const c = Banner.css(s, automatic);
   return c ? ` style="${c}"` : '';
 };
@@ -105,7 +109,7 @@ const bannerStyle = (s: any, automatic = '') => {
 // The header of the Home tab, or its preview in App Settings (`preview`): the header picture and, beside it, the club logo when that is shown.
 // Without a logo it is just the picture, as it always was. With one, the header is two columns that share one height: the logo is always shown whole,
 // and the picture fills the rest (cropped as needed). With an automatic height the picture's own shape decides the height, from a hidden copy that spans the full width.
-function homeHeaderHtml(s: any, preview = false) {
+function homeHeaderHtml(s: SF.Settings, preview = false) {
   const pic = s.homeHeader,
     logo = Banner.logoOn(s);
   if (!pic && !logo) return '';
@@ -135,7 +139,7 @@ function homeHeaderHtml(s: any, preview = false) {
 // the tab list, and the page with the name of its section as its title. sideGroups puts a small heading before the first section of each group.
 const sideShellHtml = (title: string, tabsId: string, current: string, names: string[][], boxId: string, extra = '') =>
   `<div class="setupshell custshell"><nav class="custrail" aria-label="${esc(title)} sections"><div class="ssrailtitle">${esc(title)}</div>${extra}<div class="sub" id="${tabsId}" role="tablist"></div></nav><div class="custpage"><h2 class="sidetitle">${esc((names.find((t: string[]) => t[0] === current) || names[0] || [0, ''])[1])}</h2><div id="${boxId}"></div></div></div>`;
-function sideGroups(el: any, groups: any) {
+function sideGroups(el: HTMLElement | null, groups: Record<string, string>) {
   if (!el) return;
   el.setAttribute?.('aria-orientation', 'vertical');
   Object.entries(groups).forEach(([id, group]) => {
@@ -144,9 +148,9 @@ function sideGroups(el: any, groups: any) {
   });
 }
 
-function renderTabs(el: any, items: string[][], current: string, onPick: any, icons: any = {}) {
+function renderTabs(el: HTMLElement, items: string[][], current: string, onPick: (id: string) => void, icons: Record<string, string> = {}) {
   el.innerHTML = items
-    .map(([id, label, look]: any) =>
+    .map(([id, label, look]) =>
       look === 'racing'
         ? `<button class="tab racetab" role="tab" aria-selected="${id === current}" data-id="${id}" title="${esc(raceTabTitle())}"><span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
         : look === 'onair'
@@ -158,8 +162,8 @@ function renderTabs(el: any, items: string[][], current: string, onPick: any, ic
               : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
     )
     .join('');
-  el.onclick = (e: any) => {
-    const b = e.target.closest('[data-id]');
+  el.onclick = e => {
+    const b = (e.target as Element).closest('[data-id]');
     if (b) return onPick(b.dataset.id); // (a pick may ask first: the caller can wait for it)
   };
 }
@@ -179,7 +183,7 @@ const RACE_WORDS = {
   finished: 'finished'
 };
 const raceTabTitle = () =>
-  `The race is ${(RACE_WORDS as any)[typeof live !== 'undefined' && live ? live.phase : ''] || 'on'}. Click to go back to it.`;
+  `The race is ${(RACE_WORDS as Record<string, string>)[typeof live !== 'undefined' && live ? live.phase : ''] || 'on'}. Click to go back to it.`;
 // The Live Race tab has two looks (1.10.1): lit (red light) while a race is on, switched off (grey, the light out) when no race is running. It opens the Live Race pages in both cases.
 const tabsNow = () =>
   raceKept()
@@ -209,7 +213,7 @@ function showRace(on: boolean) {
 
 // App Settings: General and Network
 // ---- searching App Settings (2.3.0, settingsindex.js): type a few words, pick a result, and the page opens with that setting in view ----
-async function settingsGo(e: any) {
+async function settingsGo(e: SF.SettingsHit) {
   if (e.ct && typeof connectionsTab !== 'undefined') connectionsTab = e.ct;
   state.settingsSub = settingsRoute(e.s, e.ct);
   if (e.hw) state.hwSub = e.hw;
@@ -227,8 +231,12 @@ async function settingsGo(e: any) {
   if (!hit) return;
   for (let d = hit.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
   const topic = hit.closest('[data-gtopic]'); // (2.4.0: a setting in another topic of General opens that topic first)
-  if (topic && (GENERAL_TOPIC_PAGE as any)[topic.dataset.gtopic] && (GENERAL_TOPIC_PAGE as any)[topic.dataset.gtopic] !== state.settingsSub)
-    return settingsGo({ ...e, s: (GENERAL_TOPIC_PAGE as any)[topic.dataset.gtopic] }); // (2.4.0, Settings Hub: that topic is a page of its own now)
+  if (
+    topic &&
+    (GENERAL_TOPIC_PAGE as Record<string, string>)[topic.dataset.gtopic] &&
+    (GENERAL_TOPIC_PAGE as Record<string, string>)[topic.dataset.gtopic] !== state.settingsSub
+  )
+    return settingsGo({ ...e, s: (GENERAL_TOPIC_PAGE as Record<string, string>)[topic.dataset.gtopic] }); // (2.4.0, Settings Hub: that topic is a page of its own now)
   if (topic && typeof GeneralPage !== 'undefined') GeneralPage.show(topic.dataset.gtopic);
   if (typeof SettingsRail !== 'undefined') SettingsRail.reveal(hit); // (and a section of another page that is not shown)
   const mark = hit.closest('.gs-card,.field,label,summary,.row') || hit;
@@ -243,7 +251,7 @@ function settingsSearchBind() {
   const input = document.getElementById('settings-q'),
     list = document.getElementById('settings-hits');
   if (!input || typeof SettingsIndex === 'undefined') return;
-  let hits: any[] = [],
+  let hits: SF.SettingsHit[] = [],
     at = -1;
   const show = () => {
     hits = SettingsIndex.search(input.value);
@@ -252,7 +260,7 @@ function settingsSearchBind() {
     list.innerHTML = hits.length
       ? hits
           .map(
-            (h: any, i) =>
+            (h, i) =>
               `<li role="option" id="settings-hit-${i}" data-hit="${i}" aria-selected="${i === at}"><b>${esc(h.t)}</b><small>${esc(h.where)}</small></li>`
           )
           .join('')
@@ -260,7 +268,7 @@ function settingsSearchBind() {
     input.setAttribute('aria-expanded', String(!list.hidden));
     input.setAttribute('aria-activedescendant', at >= 0 ? 'settings-hit-' + at : '');
   };
-  const pick = (i: any) => {
+  const pick = (i: number) => {
     const h = hits[i];
     if (!h) return;
     input.value = '';
@@ -268,12 +276,14 @@ function settingsSearchBind() {
     settingsGo(h);
   };
   input.oninput = show;
-  input.onkeydown = (ev: any) => {
+  input.onkeydown = (ev: KeyboardEvent) => {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       if (!hits.length) return;
       ev.preventDefault();
       at = (at + (ev.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length;
-      list.querySelectorAll('[data-hit]').forEach((li: any) => li.setAttribute('aria-selected', String(Number(li.dataset.hit) === at)));
+      list
+        .querySelectorAll('[data-hit]')
+        .forEach((li: HTMLElement) => li.setAttribute('aria-selected', String(Number(li.dataset.hit) === at)));
       input.setAttribute('aria-activedescendant', 'settings-hit-' + at);
     } else if (ev.key === 'Enter') {
       ev.preventDefault();
@@ -283,7 +293,7 @@ function settingsSearchBind() {
       list.hidden = true;
     }
   };
-  list.onmousedown = (ev: any) => {
+  list.onmousedown = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
     const li = ev.target.closest('[data-hit]');
     if (!li) return;
     ev.preventDefault(); // (the field keeps the focus until the page opens)
@@ -328,7 +338,7 @@ const GENERAL_TOPIC_PAGE = {
   storage: 'transfer'
 };
 // an old page (a link, a search word, a Help article) opens the page it is on now: General -> Display and units, Connections -> Share the race or Paddock
-function settingsRoute(sub: string, ct?: any) {
+function settingsRoute(sub: string, ct?: string) {
   if (sub === 'general') return 'display';
   if (sub === 'network' || sub === 'connections')
     return ['paddock', 'dealership', 'library'].includes(ct || (typeof connectionsTab !== 'undefined' ? connectionsTab : ''))
@@ -355,7 +365,7 @@ async function renderSettings() {
     document.getElementById('settingstabs'),
     SETTINGS_TABS.map(([id, label]) => [id, label]),
     state.settingsSub,
-    (id: any) => {
+    (id: string) => {
       state.settingsSub = id;
       renderSettings();
     },
@@ -367,13 +377,13 @@ async function renderSettings() {
   if (state.settingsSub === 'plugins') return PluginsPage.render(document.getElementById('settingsbox'));
   if (state.settingsSub === 'help')
     return Help.render(document.getElementById('settingsbox'), {
-      onNavigate: (destination: any) => {
+      onNavigate: (destination: Partial<SF.AppState>) => {
         Object.assign(state, destination);
         return render();
       },
       // (2.4.0, "Help Desk") the first race ticked from your data; a setting found by the search opens where it is
       progress: typeof HelpDesk !== 'undefined' ? HelpDesk.progress() : null,
-      onSetting: async (e: any) => {
+      onSetting: async (e: SF.SettingsHit) => {
         state.tab = 'settings';
         await render();
         if (typeof settingsGo === 'function') settingsGo(e);
@@ -390,20 +400,20 @@ async function renderSettings() {
   if (state.settingsSub === 'director') return renderPadSettings(document.getElementById('settingsbox'));
   if (state.settingsSub === 'calculations') return renderCalculationSettings(document.getElementById('settingsbox'));
   if (state.settingsSub === 'hardware') return renderHardwareArea(document.getElementById('settingsbox'));
-  return renderGeneralSettings(sbox, (GENERAL_PAGES as any)[state.settingsSub] || GENERAL_PAGES.display);
+  return renderGeneralSettings(sbox, (GENERAL_PAGES as Record<string, string[]>)[state.settingsSub] || GENERAL_PAGES.display);
 }
 
 // App Settings > Calculations: plain-language formula library. The controls are
 // deliberately named calculation methods instead of an arbitrary code editor: a
 // formula must stay safe, repeatable, and understandable in saved race results.
-function renderCalculationSettings(box: any) {
+function renderCalculationSettings(box: HTMLElement) {
   return CalculationPage.render(box);
 }
 
 // Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Sketch, DS Electronics (DS-200 / DS-300 timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
 // At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
-async function setTimingHw(id: string): Promise<any> {
+async function setTimingHw(id: string): Promise<boolean | void> {
   // saves the choice and lets go of the hardware that was in use; connecting the new one and drawing the page is up to the caller
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {
@@ -456,15 +466,16 @@ const timingConnectedNow = () => ({
 function unusedTimingConnected(settings = state.settings) {
   const chosen = Hardware.timingChosen(settings),
     on = timingConnectedNow();
-  return Object.keys(on).filter(id => (on as any)[id] && id !== chosen);
+  return Object.keys(on).filter(id => (on as Record<string, boolean>)[id] && id !== chosen);
 }
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
-const hwPortUse = { trackmate: (p: any) => tmUsePort(p), arduino: (p: any) => abUsePort(p), ds: (p: any) => dscUsePort(p) };
+const hwPortUse = { trackmate: (p: unknown) => tmUsePort(p), arduino: (p: unknown) => abUsePort(p), ds: (p: unknown) => dscUsePort(p) };
 // (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
 // remembered device. { ok, why }
-async function reconnectTiming(id: any) {
+async function reconnectTiming(id: string) {
   if ((id === 'trackmate' && hw.open) || (id === 'arduino' && ab.open)) return { ok: true };
-  if (!(hwPortUse as any)[id]) return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
+  if (!(hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id])
+    return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
   const serial = typeof navigator !== 'undefined' && navigator.serial;
   let ports = [];
   try {
@@ -475,18 +486,19 @@ async function reconnectTiming(id: any) {
   const cur = id === 'trackmate' ? hw.dev : id === 'arduino' ? ab.dev : null;
   try {
     if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : await abOpen())) return { ok: true };
-    const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as any)[id]],
-      port = ports.find((x: any) => {
+    const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
+      port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
         const i = x.getInfo ? x.getInfo() : {};
         return x !== cur && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
       });
-    if (port && (await (hwPortUse as any)[id](port))) return { ok: true };
+    if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
   } catch (x: any) {
-    return { ok: false, why: `${(TIMING_NAMES as any)[id] || id} could not be opened: ${x.message || x}` };
+    // any: a caught error
+    return { ok: false, why: `${(TIMING_NAMES as Record<string, string>)[id] || id} could not be opened: ${x.message || x}` };
   }
   return {
     ok: false,
-    why: `${(TIMING_NAMES as any)[id] || id} was not found. Check that it is plugged in: it connects by itself when it comes back.`
+    why: `${(TIMING_NAMES as Record<string, string>)[id] || id} was not found. Check that it is plugged in: it connects by itself when it comes back.`
   };
 }
 function mountHwDetect() {
@@ -495,15 +507,19 @@ function mountHwDetect() {
   HwDetect.mountHome(document.getElementById('hm-detect'), {
     context: () => {
       const chosen = Hardware.timingChosen(state.settings);
-      return { chosen, chosenOn: !!(timingConnectedNow() as any)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
+      return { chosen, chosenOn: !!(timingConnectedNow() as Record<string, boolean>)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
     },
-    async use(id: any, offer: any, o: any = {}) {
+    async use(id: string, offer: SF.HwOffer, o: { ds?: string } = {}) {
       if (raceKept()) {
         await Dialog.alert('Finish or leave the race before changing its timing hardware.');
         return { ok: true };
       }
-      const patch: any = {
-        [(HwDetect.KEYS as any)[id]]: { vid: offer.info.usbVendorId, pid: offer.info.usbProductId, at: new Date().toISOString() }
+      const patch: Partial<SF.Settings> = {
+        [(HwDetect.KEYS as Record<string, string>)[id]]: {
+          vid: offer.info.usbVendorId,
+          pid: offer.info.usbProductId,
+          at: new Date().toISOString()
+        }
       };
       if (id === 'arduino') patch.abVirtual = false;
       if (id === 'ds') patch.dsType = o.ds === 'ds200' ? 'ds200' : 'ds300'; // (the model, chosen on the card)
@@ -511,20 +527,20 @@ function mountHwDetect() {
         state.settings = await api.setSettings(patch);
         if ((await setTimingHw(id)) === false) return { ok: true };
       } catch (e) {
-        return { ok: false, error: String(e && (e as any).message ? (e as any).message : e).replace(/^.*Error: /, '') };
+        return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
       }
       let ok = false,
         error = '';
       try {
-        ok = await (hwPortUse as any)[id](offer.port);
+        ok = await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](offer.port);
       } catch (e) {
-        error = e && (e as any).message ? (e as any).message : String(e);
+        error = e && (e as Error).message ? (e as Error).message : String(e);
       }
       if (!ok) return { ok: false, error };
       await render();
       return { ok: true };
     },
-    confirmIgnore: (offer: any) =>
+    confirmIgnore: (offer: SF.HwOffer) =>
       Dialog.confirm(
         `Set ${HwDetect.describe(offer.info).name} aside?
 
@@ -535,13 +551,13 @@ Timing will not ask about it again. You can bring it back under App Settings, Ti
           cancel: 'Keep asking'
         }
       ),
-    async ignore(offer: any) {
+    async ignore(offer: SF.HwOffer) {
       state.settings = await api.setSettings({ hwIgnored: [...new Set([...(state.settings.hwIgnored || []), offer.key])] });
     },
-    async unignore(offer: any) {
-      state.settings = await api.setSettings({ hwIgnored: (state.settings.hwIgnored || []).filter((k: any) => k !== offer.key) });
+    async unignore(offer: SF.HwOffer) {
+      state.settings = await api.setSettings({ hwIgnored: (state.settings.hwIgnored || []).filter((k: string) => k !== offer.key) });
     },
-    open(id: any) {
+    open(id: string) {
       state.tab = 'settings';
       state.settingsSub = 'hardware';
       state.hwSub = id;
@@ -556,14 +572,14 @@ Timing will not ask about it again. You can bring it back under App Settings, Ti
   });
 }
 // (2.4.0) when a remembered device was last connected, as "12 Nov" ('' when not known)
-function hwLastUsed(id: any) {
-  const d = (HwDetect.KEYS as any)[id] && state.settings[(HwDetect.KEYS as any)[id]];
-  const t: any = d && d.at ? new Date(d.at) : null;
+function hwLastUsed(id: string) {
+  const d = (HwDetect.KEYS as Record<string, string>)[id] && state.settings[(HwDetect.KEYS as Record<string, string>)[id]];
+  const t: any = d && d.at ? new Date(d.at) : null; // any: a Date, or null; isNaN reads the date as its number
   return t && !isNaN(t) ? t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
 }
 // (2.4.0) a remembered device that connects: the day is noted (once a day at most)
-async function hwNoteUsed(id: any) {
-  const k = (HwDetect.KEYS as any)[id],
+async function hwNoteUsed(id: string) {
+  const k = (HwDetect.KEYS as Record<string, string>)[id],
     d = k && state.settings[k];
   if (!d || typeof d !== 'object') return;
   const today = new Date().toISOString().slice(0, 10);
@@ -578,13 +594,16 @@ function startHwDetect() {
       return {
         settings: state.settings,
         chosen,
-        open: !!(timingConnectedNow() as any)[chosen],
+        open: !!(timingConnectedNow() as Record<string, boolean>)[chosen],
         racing: raceKept(),
         faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen // (audit 2026-11)
       };
     },
-    connect: async (id: any, port: any) => {
-      if ((hwPortUse as any)[id] && (await (hwPortUse as any)[id](port))) {
+    connect: async (id: string, port: unknown) => {
+      if (
+        (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id] &&
+        (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))
+      ) {
         hwNoteUsed(id).catch(() => {});
         if (['home', 'settings'].includes(state.tab) && !state.editing) render();
       }
@@ -596,15 +615,15 @@ function unusedTimingText(settings = state.settings) {
   const ids = unusedTimingConnected(settings);
   if (!ids.length) return '';
   const chosen = Hardware.timingChosen(settings);
-  return `${ids.map(id => (TIMING_NAMES as any)[id]).join(' and ')} ${ids.length > 1 ? 'are' : 'is'} connected but not the timing hardware in use (${(TIMING_NAMES as any)[chosen] || chosen}), so ${ids.length > 1 ? 'their' : 'its'} laps are not counted. Press Connect & use on its card in App Settings, Timing Hardware.`;
+  return `${ids.map(id => (TIMING_NAMES as Record<string, string>)[id]).join(' and ')} ${ids.length > 1 ? 'are' : 'is'} connected but not the timing hardware in use (${(TIMING_NAMES as Record<string, string>)[chosen] || chosen}), so ${ids.length > 1 ? 'their' : 'its'} laps are not counted. Press Connect & use on its card in App Settings, Timing Hardware.`;
 }
-function renderHardwareArea(box: any) {
+function renderHardwareArea(box: HTMLElement) {
   // (2.4.0, SlotForgeRestyle.md "Timing Desk": hwdesk.js and hwdeskview.js) the overview, the interfaces as cards, every interface under one big card
   return renderTimingDesk(box);
 }
 
 // App Settings > Timing Hardware > oXigen Digital: only a place held for it. Nothing connects, nothing is saved and a race does not use it yet; the page is filled in when the support for oXigen Digital comes.
-function renderOxigenSettings(box: any) {
+function renderOxigenSettings(box: HTMLElement) {
   box.innerHTML = `<p class="muted"><strong>Coming.</strong> This page is the place for <strong>oXigen Digital</strong> timing. There is nothing to set up here yet: the app does not connect to anything on this page, and a race does not use it.</p>`;
 }
 
@@ -618,7 +637,7 @@ const applyUiScale = () => {
 const UPDATE_UI = {
   appName: 'Timing',
   keeps: 'your races, drivers and cars stay where they are',
-  say: (message: any, isError: any) => {
+  say: (message: string, isError?: boolean) => {
     const line = document.getElementById('updatesay');
     if (line && line.isConnected) {
       line.textContent = message;
@@ -630,7 +649,7 @@ const UPDATE_UI = {
 async function settingsStorageHtml() {
   const path = await api.dbPath();
   const storage = api.storageStatus ? await api.storageStatus() : { backend: 'json' };
-  const mb = (n: any) => {
+  const mb = (n: number) => {
       if (!Number.isFinite(n)) return 'Unavailable';
       const unit: [number, string] =
         n >= 1073741824 ? [1073741824, 'GiB'] : n >= 1048576 ? [1048576, 'MiB'] : n >= 1024 ? [1024, 'KiB'] : [1, 'bytes'];
@@ -656,6 +675,7 @@ function settingsStorageBind() {
         const result = await api.activateSqlite();
         $('storagemsg').textContent = result.restarting ? 'Restarting to convert a verified copy…' : 'Conversion cancelled.';
       } catch (e: any) {
+        // any: a caught error
         $('storagemsg').textContent = e.message;
       } finally {
         button.disabled = false;
@@ -663,8 +683,8 @@ function settingsStorageBind() {
     };
 }
 // only: the topics of General that this page shows (2.4.0, Settings Hub: Display and units, Home and club, Performance, Updates and help)
-async function renderGeneralSettings(box: any, only?: string[]) {
-  const S: any = state.settings,
+async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
+  const S: SF.Settings = state.settings,
     hh = Banner.height(S),
     pos = Banner.pos(S),
     lpos = Banner.logoPos(S);
@@ -791,8 +811,8 @@ async function renderGeneralSettings(box: any, only?: string[]) {
   if (typeof GeneralPage !== 'undefined') GeneralPage.build(box, only);
   else if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'general');
   folderWire(box);
-  box.onclick = (ev: any) => {
-    const fa = ev.target && ev.target.closest ? ev.target.closest('[data-folderall]') : null;
+  box.onclick = ev => {
+    const fa = ev.target && (ev.target as Element).closest ? (ev.target as Element).closest('[data-folderall]') : null;
     if (fa) {
       folderAll('general', GENERAL_FOLDERS, fa.dataset.folderall === '1');
       renderGeneralSettings(box);
@@ -820,61 +840,63 @@ async function renderGeneralSettings(box: any, only?: string[]) {
         const r = await api.diagnosticsSave();
         $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
       } catch (error: any) {
+        // any: a caught error
         $('diagmsg').textContent = 'Could not save the diagnostics: ' + error.message;
       } finally {
         $('diagsave').disabled = false;
       }
     };
-  $('uiscale').onchange = async (ev: any) => {
+  $('uiscale').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ uiScale: UiScale.levelOf(ev.target.value) });
     applyUiScale();
     renderSettings();
   };
-  $('depthlevel').onchange = async (ev: any) => {
+  $('depthlevel').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ depth: Depth.levelOf(ev.target.value) });
     applyDepth();
     renderSettings();
   };
-  $('speedunit').onchange = async (ev: any) => {
+  $('speedunit').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ speedUnit: Speed.unitOf({ speedUnit: ev.target.value }) });
     renderSettings();
   };
-  $('pdfmode').onchange = async (ev: any) => {
+  $('pdfmode').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pdfMode: ev.target.value === 'mono' ? 'mono' : 'colour' });
     renderSettings();
   };
-  $('distunit').onchange = async (ev: any) => {
+  $('distunit').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ distanceUnit: Speed.distUnitOf({ distanceUnit: ev.target.value }) });
     renderSettings();
   };
-  $('bgsave').onchange = async (ev: any) => {
+  $('bgsave').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     state.settings = await api.setSettings({ backgroundSave: !!ev.target.checked });
   }; // (1.61.2: the core reads it from the settings at once)
-  $('layerswitch').onchange = async (ev: any) => {
+  $('layerswitch').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     state.settings = await api.setSettings({ widgetLayers: !!ev.target.checked });
     applyLayers();
   }; // (the page is not drawn again: the style sheet does the rest)
-  $('perfswitch').onchange = async (ev: any) => {
+  $('perfswitch').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     state.settings = await api.setSettings({ perfLine: !!ev.target.checked });
   }; // (the page is not drawn again: the report goes on)
   if (typeof PerfUI !== 'undefined') PerfUI.panel({ out: $('perfout'), copy: $('perfcopy'), msg: $('perfmsg') });
-  $('picq').onchange = async (ev: any) => {
+  $('picq').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pictureQuality: Picture.levelOf(ev.target.value) });
     renderSettings();
   };
-  $('appname').onchange = async (ev: any) => {
+  $('appname').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     state.settings = await api.setSettings({ appName: ev.target.value.trim() });
     applyName();
   };
-  $('welcome').onchange = async (ev: any) => {
+  $('welcome').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     state.settings = await api.setSettings({ welcome: ev.target.value.trim() });
   };
-  $('hdrfile').onchange = async (ev: any) => {
+  $('hdrfile').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     const f = ev.target.files && ev.target.files[0];
     if (!f) return;
     try {
       state.settings = await api.setSettings({ homeHeader: await resizeImage(f, 1600), homeHeaderPos: { x: 50, y: 50 } });
     } catch (x: any) {
+      // any: a caught error
       Dialog.alert(x.message);
     }
     renderSettings();
@@ -884,13 +906,14 @@ async function renderGeneralSettings(box: any, only?: string[]) {
       state.settings = await api.setSettings({ homeHeader: '' });
       renderSettings();
     };
-  $('logofile').onchange = async (ev: any) => {
+  $('logofile').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
     // shrunk, and transparency is kept
     const f = ev.target.files && ev.target.files[0];
     if (!f) return;
     try {
       state.settings = await api.setSettings({ clubLogo: await resizeImage(f, 600, true), homeLogoPos: { x: 50, y: 50 } });
     } catch (x: any) {
+      // any: a caught error
       Dialog.alert(x.message);
     }
     renderSettings();
@@ -901,7 +924,7 @@ async function renderGeneralSettings(box: any, only?: string[]) {
       renderSettings();
     };
   if (hasLogo)
-    $('logoside').onchange = async (ev: any) => {
+    $('logoside').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
       state.settings = await api.setSettings({ homeLogoSide: ev.target.value });
       renderSettings();
     };
@@ -920,7 +943,7 @@ async function renderGeneralSettings(box: any, only?: string[]) {
     ly = at(logoOn, 'logoy');
   let cur = pos,
     lcur = lpos,
-    grab: any = null,
+    grab: ({ x: number; y: number; from: typeof cur } & ReturnType<typeof sizes>) | null = null,
     movable = false; // the positions being shown; while the picture is dragged: where the pointer and the picture were at the start; whether the picture can be moved at all
   const sizes = () => ({ box: { w: prev.clientWidth, h: prev.clientHeight }, natural: { w: prev.naturalWidth, h: prev.naturalHeight } });
   const draft = () => ({
@@ -998,13 +1021,13 @@ async function renderGeneralSettings(box: any, only?: string[]) {
       show();
       savePos();
     };
-    prev.onpointerdown = (ev: any) => {
+    prev.onpointerdown = (ev: PointerEvent) => {
       if (ev.button || !movable) return;
       grab = { x: ev.clientX, y: ev.clientY, from: cur, ...sizes() };
       prev.setPointerCapture(ev.pointerId);
       prev.classList.add('dragging');
     };
-    prev.onpointermove = (ev: any) => {
+    prev.onpointermove = (ev: PointerEvent) => {
       if (grab) {
         cur = Banner.drag(grab.box, grab.natural, grab.from, ev.clientX - grab.x, ev.clientY - grab.y);
         show();
@@ -1045,7 +1068,7 @@ async function renderGeneralSettings(box: any, only?: string[]) {
 }
 
 let connectionsTab = 'race';
-async function renderConnectionsSettings(box: any) {
+async function renderConnectionsSettings(box: HTMLElement) {
   // Preserve the stored network route and its existing race-sharing settings.
   if (box.nodeType !== 1) return renderNetworkSettings(box);
   box.innerHTML = '<div class="sub connections-tabs" role="tablist" aria-label="Connections"></div><div data-connections-body></div>';
@@ -1059,7 +1082,7 @@ async function renderConnectionsSettings(box: any) {
       ['paddock', 'Paddock']
     ],
     connectionsTab,
-    (id: any) => {
+    (id: string) => {
       connectionsTab = id;
       renderConnectionsSettings(box);
     }
@@ -1070,11 +1093,12 @@ async function renderConnectionsSettings(box: any) {
 
 // (audit 2.2.5, #14) The race results the shared library could not take: a result refused after a restore of the library (it holds another version
 // of the race), changes from before a restore that are held, or another error. Retry offers the ones that can be sent again.
-async function renderSharedLibraryResults(box: any, note = '') {
+async function renderSharedLibraryResults(box: HTMLElement, note = '') {
   let view;
   try {
     view = await api.libraryResults!();
   } catch (error: any) {
+    // any: a caught error
     box.innerHTML = `<p class="err">Could not read the shared race results: ${esc(error.message)}</p>`;
     return;
   }
@@ -1082,7 +1106,7 @@ async function renderSharedLibraryResults(box: any, note = '') {
   if (typeof homeLibraryWaiting !== 'undefined') homeLibraryWaiting = view.results.length; // (2.4.0: the light in the main menu follows right away, after a Retry or a Remove)
   const rows = view.results
     .map(
-      (r: any) =>
+      (r: { name: string; status: string; error?: string; removable?: boolean; sessionId: string }) =>
         `<div class="paddock-delivery" data-library-result><b>${esc(r.name)}</b><span>${r.status === 'attention' ? 'Needs attention' : 'Waiting to send again'}</span>${r.error ? `<p>${esc(r.error)}</p>` : ''}${r.removable && api.libraryResultsRemove ? `<button type="button" class="btn small" data-library-remove="${esc(r.sessionId)}" title="The race stays in Timing; only its copy for the shared library is dropped">Remove from this list</button>` : ''}</div>`
     )
     .join('');
@@ -1108,11 +1132,12 @@ async function renderSharedLibraryResults(box: any, note = '') {
           ? conv + still + 'Results are sent after the race.'
           : conv + still + `Sent ${r?.sent || 0} of ${r?.offered || 0} result${r?.offered === 1 ? '' : 's'} offered again.`;
     } catch (error: any) {
+      // any: a caught error
       msg = 'Retry failed: ' + error.message;
     }
     await renderSharedLibraryResults(box, msg);
   };
-  box.querySelectorAll('[data-library-remove]').forEach((x: any) => {
+  box.querySelectorAll('[data-library-remove]').forEach((x: HTMLButtonElement) => {
     x.onclick = async () => {
       if (
         !(await Dialog.confirm(
@@ -1127,6 +1152,7 @@ async function renderSharedLibraryResults(box: any, note = '') {
         await api.libraryResultsRemove!(x.dataset.libraryRemove);
         msg = 'Removed from the list. The race stays in Timing.';
       } catch (error: any) {
+        // any: a caught error
         msg = 'Could not remove it: ' + error.message;
       }
       await renderSharedLibraryResults(box, msg);
@@ -1146,7 +1172,7 @@ function netAccessBody() {
     <p class="muted net-warn">The connection is not encrypted (http), as with most club timing programs: use it on your own club or home wifi, not on a public network. Anyone on the same wifi can watch the race, and could see the password while it is typed; pairing by QR code keeps the password off the phone.</p>`;
 }
 // part: 'sharing' (Share the race: sharing and the devices), 'phones' (only the bindings of Phones and tablets, drawn by the Race Director page), or all
-async function renderNetworkSettings(box: any, part = 'all') {
+async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, part = 'all') {
   if (part === 'phones') return bindNetAccess(async () => {});
   box.innerHTML = `<section data-settings-group="sharing"><h3>Share the race</h3><p class="muted">Let tablets and phones on your wifi follow the race in a browser: race timing, leaderboard, driver stats and the other Live Race pages. They can only watch. The Race Director page on a phone needs a password: ${part === 'sharing' ? 'set it under Race Director › Phones and tablets.' : 'see below.'}</p>
     <div class="field"><label class="inline"><input id="net-on" type="checkbox" ${state.settings.netOn ? 'checked' : ''}> Share on my network</label></div>
@@ -1156,8 +1182,8 @@ async function renderNetworkSettings(box: any, part = 'all') {
   if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'network');
   if (box.addEventListener && !box._goBound) {
     box._goBound = true;
-    box.addEventListener('click', (ev: any) => {
-      const g = ev.target.closest && ev.target.closest('[data-settings-go]');
+    box.addEventListener('click', (ev: MouseEvent) => {
+      const g = (ev.target as Element).closest && (ev.target as Element).closest('[data-settings-go]');
       if (!g) return;
       state.settingsSub = g.dataset.settingsGo;
       renderSettings();
@@ -1176,12 +1202,12 @@ async function renderNetworkSettings(box: any, part = 'all') {
       : !st.on
         ? ''
         : `<p>Open one of these addresses on the other device, or scan its QR code:</p>
-      <div class="netlist">${st.urls.length ? st.urls.map((u: any, i: number) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url)}</code><button class="btn" data-qrpdf="${i}">Save QR code as PDF</button></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
+      <div class="netlist">${st.urls.length ? st.urls.map((u: { svg: string; url: string }, i: number) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url)}</code><button class="btn" data-qrpdf="${i}">Save QR code as PDF</button></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
       ${st.passwordSet ? '' : '<p class="muted">No password is set, so the Race Director page is closed to other devices.</p>'}
       <p id="net-msg" class="muted" role="status"></p>
       <p class="muted">The first time, Windows may ask whether the app can use the network: allow it on private networks.</p>`;
   };
-  document.getElementById('net-info').onclick = async (ev: any) => {
+  document.getElementById('net-info').onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
     // print-ready QR code
     const b = ev.target.closest('[data-qrpdf]');
     if (!b) return;
@@ -1198,16 +1224,18 @@ async function renderNetworkSettings(box: any, part = 'all') {
       );
       msg.textContent = res && res.saved ? 'Saved: ' + res.path : 'Not saved.';
     } catch (x: any) {
+      // any: a caught error
       msg.textContent = 'Could not make the PDF: ' + x.message;
     }
   };
-  const setNet = async (patch: any) => {
+  const setNet = async (patch: Partial<SF.Settings>) => {
     state.settings = await api.setSettings(patch);
     await netInfo();
   };
   bindNetAccess(netInfo);
-  document.getElementById('net-on').onchange = (ev: any) => setNet({ netOn: ev.target.checked });
+  document.getElementById('net-on').onchange = (ev: SF.EventAt<HTMLInputElement>) => setNet({ netOn: ev.target.checked });
   document.getElementById('net-port').onchange = (ev: any) => {
+    // any: the input of the port, whose value is set to a number below (the DOM makes it text)
     const n = Math.round(Number(ev.target.value));
     setNet({ netPort: n >= 1 && n <= 65535 ? n : 8787 });
     if (!(n >= 1 && n <= 65535)) ev.target.value = 8787;
@@ -1215,14 +1243,14 @@ async function renderNetworkSettings(box: any, part = 'all') {
   netInfo();
 }
 // the password and pairing a phone (Phones and tablets on the Race Director page; Director access on the old Connections page)
-function bindNetAccess(after?: any) {
+function bindNetAccess(after?: () => Promise<unknown>) {
   if (!document.getElementById('net-pairbtn')) return;
-  const setNet = async (patch: any) => {
+  const setNet = async (patch: Partial<SF.Settings>) => {
     state.settings = await api.setSettings(patch);
     if (after) await after();
   };
   // (2.3.0) pairing by QR code: one code for every address of this computer, once, for 10 minutes
-  let pairTimer: any = null;
+  let pairTimer: any = null; // any: an interval's id, or null (clearInterval takes both)
   document.getElementById('net-pairbtn').onclick = async () => {
     const el = document.getElementById('net-pair');
     clearInterval(pairTimer);
@@ -1233,7 +1261,7 @@ function bindNetAccess(after?: any) {
         return;
       }
       el.innerHTML = `<div class="card net-paircard"><strong>Scan this with the phone's camera</strong><p class="muted">It opens the Race Director, logged in. One phone, once; it stays logged in for 12 hours. <span id="net-pairleft"></span></p>
-        <div class="netlist">${p.urls.length ? p.urls.map((u: any) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url.replace(/#pair=.*/, ''))}</code></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
+        <div class="netlist">${p.urls.length ? p.urls.map((u: { svg: string; url: string }) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url.replace(/#pair=.*/, ''))}</code></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
         <div class="row"><button type="button" class="btn" id="net-pairdone">Done</button><button type="button" class="btn" id="net-pairnew">Another phone</button></div></div>`;
       const left = () => {
         const n = Math.round((Date.parse(p.expiresAt) - Date.now()) / 1000),
@@ -1252,10 +1280,11 @@ function bindNetAccess(after?: any) {
       };
       document.getElementById('net-pairnew').onclick = () => document.getElementById('net-pairbtn').click();
     } catch (e: any) {
+      // any: a caught error
       el.innerHTML = `<p class="error" role="alert">Could not make a QR code: ${esc(e.message)}</p>`;
     }
   };
-  document.getElementById('net-pass').onchange = (ev: any) => setNet({ netPassword: ev.target.value });
+  document.getElementById('net-pass').onchange = (ev: SF.EventAt<HTMLInputElement>) => setNet({ netPassword: ev.target.value });
 }
 
 // Racing Rules: one text for the whole app (a club's code of conduct, for example) with a little formatting, saved as you type.
@@ -1290,8 +1319,8 @@ async function renderRules() {
   const box = document.getElementById('rules'),
     msg = document.getElementById('rulesmsg'),
     bar = document.getElementById('rte-bar');
-  let timer: any = null,
-    range: any = null;
+  let timer: any = null, // any: a timer's id, or null (clearTimeout takes both)
+    range: Range | null = null;
   const save = async () => {
     clearTimeout(timer);
     timer = null;
@@ -1330,7 +1359,7 @@ async function renderRules() {
   const exec = (cmd: string, val?: string) => {
     restore();
     try {
-      document.execCommand('styleWithCSS', false, false as any); // (the old API takes false here, the types say a string)
+      document.execCommand('styleWithCSS', false, false as any); // any: the old API takes false here, the types say a string
     } catch {
       /* not supported */
     }
@@ -1345,16 +1374,16 @@ async function renderRules() {
     if (timer) save();
   }; // leaving the box (or the tab) saves straight away
   box.oninput = changed;
-  box.onpaste = (ev: any) => {
+  box.onpaste = (ev: ClipboardEvent) => {
     ev.preventDefault();
     const t = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || '';
     document.execCommand('insertText', false, t);
   }; // pasted text arrives without foreign formatting
-  bar.onmousedown = (ev: any) => {
-    if (ev.target.closest && ev.target.closest('button')) ev.preventDefault();
+  bar.onmousedown = (ev: MouseEvent) => {
+    if ((ev.target as Element).closest && (ev.target as Element).closest('button')) ev.preventDefault();
   }; // pressing a button keeps the selection
-  bar.onclick = (ev: any) => {
-    const b = ev.target.closest && ev.target.closest('[data-cmd]');
+  bar.onclick = (ev: MouseEvent) => {
+    const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-cmd]');
     if (!b) return;
     if (b.dataset.cmd === 'heading') {
       restore();
@@ -1367,14 +1396,14 @@ async function renderRules() {
     }
     exec(b.dataset.cmd);
   };
-  document.getElementById('rte-size').onchange = (ev: any) => {
+  document.getElementById('rte-size').onchange = (ev: SF.EventAt<HTMLSelectElement>) => {
     if (ev.target.value) exec('fontSize', ev.target.value);
     ev.target.value = '';
   };
-  document.getElementById('rte-color').onchange = (ev: any) => exec('foreColor', ev.target.value);
+  document.getElementById('rte-color').onchange = (ev: SF.EventAt<HTMLInputElement>) => exec('foreColor', ev.target.value);
   // (2.4.0) a highlight behind the text, and the style of a paragraph (normal text, heading, subheading, quote)
-  document.getElementById('rte-mark').onchange = (ev: any) => exec('hiliteColor', ev.target.value);
-  document.getElementById('rte-block').onchange = (ev: any) => {
+  document.getElementById('rte-mark').onchange = (ev: SF.EventAt<HTMLInputElement>) => exec('hiliteColor', ev.target.value);
+  document.getElementById('rte-block').onchange = (ev: SF.EventAt<HTMLSelectElement>) => {
     if (ev.target.value) exec('formatBlock', ev.target.value);
     ev.target.value = '';
   };
@@ -1393,6 +1422,7 @@ async function renderRules() {
       );
       msg.textContent = res.saved ? 'Saved to ' + res.path : 'Export cancelled.';
     } catch (x: any) {
+      // any: a caught error
       msg.textContent = 'Could not make the PDF: ' + x.message;
     }
   };
@@ -1458,13 +1488,14 @@ async function render() {
 // A screen that cannot be drawn must never leave a dead page behind (the old page with its buttons switched off, as happened when a race could not be opened):
 // it says what went wrong and offers the way back to Home.
 function screenFailed(e: any) {
+  // any: a caught error, or whatever a screen threw
   console.error(e);
   if (state.tab === 'race') state.race = null; // (the race that could not be opened is not kept)
   showRace(false); // (this page is shown in the place of the other screens)
   view.onchange = null;
   view.innerHTML = `<section class="card" id="screenerror" role="alert"><h3>This screen could not be opened</h3><p>${esc(e && e.message ? e.message : e)}</p>
     <p class="muted">Nothing was lost: what was saved is still in the database. Go back to Home to carry on.</p><div class="row"><button class="btn primary" id="errhome">Back to Home</button></div></section>`;
-  view.onclick = (ev: any) => {
+  view.onclick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
     const b = ev.target && ev.target.closest ? ev.target.closest('#errhome') : null;
     if (b) {
       state.tab = 'home';
@@ -1481,7 +1512,7 @@ function bootFailed(e?: Error) {
     view.onchange = null;
     view.innerHTML = `<section class="card" id="bootfailed" role="alert"><h3>This window could not be opened</h3><p>${esc(e && e.message ? e.message : e)}</p>
       <p class="muted">Nothing was lost: what was saved is still in the database.</p><div class="row"><button class="btn primary" id="bootagain">Try again</button></div></section>`;
-    view.onclick = (ev: any) => {
+    view.onclick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('#bootagain') : null;
       if (b) location.reload();
     };

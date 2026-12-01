@@ -7,11 +7,12 @@
 // (1.26.0: images = the pictures of the picture sets that the Weather and Tyres Available cards use: { weather, conditions, tyres }, each the images of a set or nothing.)
 // (TypeScript, phase 2) d (what Home gives a card) and the board are typed when landing.js is converted: until then the cards take them untyped
 const HomeCardsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const G = typeof module !== 'undefined' ? require!('./homegrid.js') : root.HomeGrid;
-  const esc = (s: string | number) =>
+  const esc = (s: unknown) =>
     String(s === null || s === undefined ? '' : s).replace(
       /[&<>"']/g,
-      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
   // The pictures of the weather widgets (weatherwidgets.js) are used for the weather and the tyres: the drawn ones, or those of a picture set. Looked up when a card is made,
   // so a page that never shows these cards does not need that file.
@@ -35,7 +36,7 @@ const HomeCardsLib = (function (root: any) {
   const empty = () =>
     `<section class="card hm-empty"><h3>Your racing shows up here</h3><p class="muted">After the first race that is saved, this place shows the record to beat on your track, the podium of the last race and your totals.</p></section>`;
 
-  const record = (d: any) => {
+  const record = (d: SF.HomeCardData) => {
     const rec = d.rec;
     if (!rec) return card('hm-rec', 'Record to beat', '', '<p class="muted">This race setup has no track yet.</p>');
     return `<section class="card hm-rec"><h3>Record to beat<span class="hm-tag">${esc(d.trackName)}</span></h3>${
@@ -47,7 +48,7 @@ const HomeCardsLib = (function (root: any) {
   // ---- 2.4.0: every card has an idea of its own (a result board, an odometer, a race log, a timing tower, a wall of tracks, a hall of fame, a race brief, a launch pad,
   // the sky, sidewalls, a race control board, odometers per car, a pit wall), and seven new cards. Drivers on the grid carry the colour of their lane (d.laneOf). ----
   const colorOf = (c: string) => (SAFE.test(String(c || '').trim()) ? String(c).trim() : '');
-  const laneStyle = (d: any, driverId?: string) => {
+  const laneStyle = (d: SF.HomeCardData, driverId?: string) => {
     const l = d.laneOf && driverId && d.laneOf[driverId];
     const c = l && colorOf(l.color);
     return c ? ` style="--c:${esc(c)}"` : '';
@@ -70,10 +71,10 @@ const HomeCardsLib = (function (root: any) {
     team: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M21 20a5 5 0 0 0-4-5"/>',
     dot: '<circle cx="12" cy="12" r="4"/>'
   };
-  const icon = (n: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${(ICON as any)[n] || ICON.dot}</svg>`;
+  const icon = (n: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${(ICON as Record<string, string>)[n] || ICON.dot}</svg>`;
 
   // Last race: a result board. The winner as a lower third, the others with what they drove, the fastest lap as a purple pill.
-  const last = (d: any) => {
+  const last = (d: SF.HomeCardData) => {
     const l = d.last;
     if (!l) return card('hm-last', 'Last race', '', '<p class="muted">No race has been saved yet.</p>');
     const [w, ...rest] = l.podium;
@@ -82,7 +83,7 @@ const HomeCardsLib = (function (root: any) {
       : `<div class="hm-resw p${w.pos}"><span class="hm-respos">${w.pos}</span><span class="hm-resname"><strong>${esc(w.name)}</strong>${w.car ? `<small>${esc(w.car)}</small>` : ''}</span><span class="hm-resv">${esc(w.detail)}</span></div>` +
         rest
           .map(
-            (p: any) =>
+            p =>
               `<div class="hm-resr p${p.pos}"><span class="hm-respos">${p.pos}</span><span class="hm-resname"><strong>${esc(p.name)}</strong>${p.car ? `<small>${esc(p.car)}</small>` : ''}</span><span class="hm-resv">${esc(p.detail)}</span></div>`
           )
           .join('');
@@ -104,7 +105,7 @@ const HomeCardsLib = (function (root: any) {
           .join('')}</span>`
       : `<b class="hm-odobig">${esc(Number(n).toLocaleString('en-US'))}</b>`;
   };
-  const glance = (d: any) => {
+  const glance = (d: SF.HomeCardData) => {
     const g = d.glance,
       weeks = Array.isArray(d.glanceWeeks) ? d.glanceWeeks : [],
       max = Math.max(1, ...weeks);
@@ -120,18 +121,18 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Recent races: a race log. A timeline with a stop for every race in the colour of its kind, the result under the name.
-  const recent = (d: any) =>
+  const recent = (d: SF.HomeCardData) =>
     card(
       'hm-recent',
       'Recent races',
       d.recent.length ? 'last ' + d.recent.length : '',
       d.recent.length
-        ? `<ul class="hm-list hm-log">${d.recent.map((r: any) => `<li class="k-${esc(r.type || 'race')}"><button type="button" class="hm-row" data-session="${esc(r.id)}" title="Open the results of this race"><span class="n">${esc(r.name)}${r.kind && r.kind !== r.name ? `<em>${esc(r.kind)}</em>` : ''}</span><span class="d">${esc(d.fmtShort(r.date))}</span><span class="r">${esc(r.result)}</span></button></li>`).join('')}</ul>`
+        ? `<ul class="hm-list hm-log">${d.recent.map(r => `<li class="k-${esc(r.type || 'race')}"><button type="button" class="hm-row" data-session="${esc(r.id)}" title="Open the results of this race"><span class="n">${esc(r.name)}${r.kind && r.kind !== r.name ? `<em>${esc(r.kind)}</em>` : ''}</span><span class="d">${esc(d.fmtShort(r.date))}</span><span class="r">${esc(r.result)}</span></button></li>`).join('')}</ul>`
         : '<p class="muted">No race has been saved yet.</p>'
     );
 
   // Fastest laps this week: a timing tower. Position, the colour of the driver's lane (when he is on the grid), the time and the gap; the fastest in purple.
-  const fastest = (d: any) => {
+  const fastest = (d: SF.HomeCardData) => {
     const f = d.fastest,
       all = d.fastestScope === 'all',
       rows = f.tracks;
@@ -139,10 +140,10 @@ const HomeCardsLib = (function (root: any) {
       ? `<p class="muted">${all ? 'No lap has been driven this week yet.' : `No lap has been driven on ${esc(d.trackName || 'this track')} this week yet.`}</p>`
       : rows
           .map(
-            (t: any) =>
+            t =>
               `${all ? `<h4 class="hm-h4">${esc(t.trackName)}</h4>` : ''}<ol class="hm-rank hm-tower">${t.rows
                 .map(
-                  (r: any, i: number) =>
+                  (r, i: number) =>
                     `<li${laneStyle(d, r.driverId)}><span class="n">${i + 1}</span><i class="hm-stripe" aria-hidden="true"></i><span class="w">${esc(r.driver)}</span><strong${i ? '' : ' class="pb"'}>${esc(r.text)}</strong><span class="g">${i && Number.isFinite(r.time) && Number.isFinite(t.rows[0].time) ? '+' + secs(r.time - t.rows[0].time) : ''}</span></li>`
                 )
                 .join('')}</ol>`
@@ -152,7 +153,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Records on all tracks: a wall of tiles, the track of the race setup with a red edge.
-  const records = (d: any) =>
+  const records = (d: SF.HomeCardData) =>
     card(
       'hm-records',
       'Records on all tracks',
@@ -160,7 +161,7 @@ const HomeCardsLib = (function (root: any) {
       d.records.length
         ? `<div class="hm-wall">${d.records
             .map(
-              (r: any) =>
+              r =>
                 `<div class="hm-recrow2${(d.trackId && r.trackId ? r.trackId === d.trackId : r.trackName === d.trackName && d.trackName) ? ' here' : ''}"><span class="who"><strong>${esc(r.trackName)}</strong><b class="hm-time sm">${esc(r.text)}</b><small>${esc([r.driver, r.car].filter(Boolean).join(' · '))}</small><small class="dt">${esc(d.fmtDate(r.date))}</small></span></div>`
             )
             .join('')}</div>`
@@ -168,7 +169,7 @@ const HomeCardsLib = (function (root: any) {
     );
 
   // Top drivers: a hall of fame. The leader as a gold banner with the number of wins, the others as bars.
-  const top = (d: any) => {
+  const top = (d: SF.HomeCardData) => {
     const year = d.topPeriod !== 'all',
       list = d.top,
       max = list.length ? list[0].count : 1;
@@ -187,7 +188,7 @@ const HomeCardsLib = (function (root: any) {
       `<div class="hm-fame"><span class="hm-rec-avatar" aria-hidden="true">${esc(initials(first.name))}</span><strong>${esc(first.name)}</strong><span class="hm-famen"><b>${first.count}</b><small>${first.count === 1 ? 'win' : 'wins'}</small></span></div>` +
         rest
           .map(
-            (w: any, i: number) =>
+            (w, i: number) =>
               `<div class="hm-bar"><span class="p">${i + 2}</span><span class="w">${esc(w.name)}</span><span class="b"><i style="width:${Math.max(4, Math.round((w.count / max) * 100))}%"></i></span><b>${w.count}</b></div>`
           )
           .join('')
@@ -196,16 +197,16 @@ const HomeCardsLib = (function (root: any) {
 
   // (2.5.3, SlotForgeRestyle.md "Timing Screen") two drivers on the grid: two tall columns in their lane colours, each with the picture, the name, the lane, the
   // best lap large with its car and day, and the track record or the gap to it; the gap between the two in a badge between the columns
-  const bestsTwo = (d: any) => {
-    const ok = (b: any) => b.time !== null && Number.isFinite(b.time) && b.time > 0,
+  const bestsTwo = (d: SF.HomeCardData) => {
+    const ok = (b: SF.HomeCardBest) => b.time !== null && Number.isFinite(b.time) && b.time > 0,
       [x, y] = d.bests,
       rec = d.rec && d.rec.record,
-      fast = ok(x) && ok(y) ? Math.min(x.time, y.time) : null;
-    const colour = (b: any) => {
+      fast = ok(x) && ok(y) ? Math.min(x.time!, y.time!) : null;
+    const colour = (b: SF.HomeCardBest) => {
       const c = String(b.color || '').trim();
       return SAFE.test(c) ? c : '#98a0ab';
     };
-    const col = (b: any, i: number) => {
+    const col = (b: SF.HomeCardBest, i: number) => {
       const l = d.laneOf && d.laneOf[b.driverId],
         pic = d.avatarOf ? d.avatarOf(b.driverId) : '',
         isRec = ok(b) && rec && Number(b.time) === Number(rec.time) && (!rec.driverId || rec.driverId === b.driverId), // (the holder only: not a lap taken out of the records, nor a tie of someone else's record)
@@ -215,24 +216,24 @@ const HomeCardsLib = (function (root: any) {
           : isRec
             ? '<span class="hm-tsc rec">track record</span>'
             : rec && Number(rec.time) > 0
-              ? `<span class="hm-tsc">+${((b.time - rec.time) / 1000).toFixed(3)} to the record</span>`
+              ? `<span class="hm-tsc">+${((b.time! - rec.time) / 1000).toFixed(3)} to the record</span>`
               : '';
       return `<div class="hm-tsx s${i}">${pic ? `<span class="hm-fnh" data-avatar-driver="${esc(b.driverId)}"><img src="${esc(pic)}" alt=""></span>` : `<span class="hm-fnh none">${esc(initials(b.name))}</span>`}<strong>${esc(b.name)}</strong>${l ? `<small class="ln">Lane ${esc(l.lane)}</small>` : ''}<b class="t${ok(b) && b.time === fast ? ' fast' : ''}${ok(b) ? '' : ' none'}">${esc(ok(b) ? b.text : '–')}</b>${ok(b) && (b.car || day) ? `<small class="cd">${b.car ? `<span>${esc(b.car)}</span>` : ''}${day ? `<span>set ${esc(day)}</span>` : ''}</small>` : ''}${chip}</div>`;
     };
     const gap =
       fast !== null && x.time !== y.time
-        ? `<div class="hm-tsg"><b>+${((Math.max(x.time, y.time) - fast) / 1000).toFixed(3)}</b><small>gap</small></div>`
+        ? `<div class="hm-tsg"><b>+${((Math.max(x.time!, y.time!) - fast) / 1000).toFixed(3)}</b><small>gap</small></div>`
         : fast !== null
           ? '<div class="hm-tsg"><b>0.000</b><small>dead heat</small></div>'
           : '';
     return `<section class="card hm-bests hm-ts" style="--a:${esc(colour(x))};--b:${esc(colour(y))}"><h3>Personal Bests for Drivers on the Grid${tag(d.trackName)}</h3><div class="hm-tsv">${col(x, 0)}${col(y, 1)}${gap}</div></section>`;
   };
-  const bests = (d: any) =>
+  const bests = (d: SF.HomeCardData) =>
     d.hasTrack &&
     d.bests &&
     d.bests.length === 2 &&
-    d.bests.every((b: any) => d.laneOf && d.laneOf[b.driverId]) &&
-    d.laneOf[d.bests[0].driverId].lane !== d.laneOf[d.bests[1].driverId].lane // (two drivers on two lanes: not two members of one team)
+    d.bests.every(b => d.laneOf && d.laneOf[b.driverId]) &&
+    d.laneOf![d.bests[0].driverId].lane !== d.laneOf![d.bests[1].driverId].lane // (two drivers on two lanes: not two members of one team)
       ? bestsTwo(d)
       : card(
           'hm-bests',
@@ -244,10 +245,10 @@ const HomeCardsLib = (function (root: any) {
               ? '<p class="muted">Choose the drivers for the lanes to see their personal bests here.</p>'
               : (() => {
                   // (2.4.0) a timing tower: the drivers in order of pace (a driver with no lap yet last), the fastest of the grid in purple, the others with their gap
-                  const ok = (b: any) => b.time !== null && Number.isFinite(b.time) && b.time > 0,
+                  const ok = (b: SF.HomeCardBest) => b.time !== null && Number.isFinite(b.time) && b.time > 0,
                     order = d.bests
-                      .map((b: any, i: number) => ({ b, i }))
-                      .sort((x: any, y: any) => (ok(x.b) ? (ok(y.b) ? x.b.time - y.b.time : -1) : ok(y.b) ? 1 : x.i - y.i)),
+                      .map((b, i: number) => ({ b, i }))
+                      .sort((x, y) => (ok(x.b) ? (ok(y.b) ? x.b.time! - y.b.time! : -1) : ok(y.b) ? 1 : x.i - y.i)),
                     best = order.length && ok(order[0].b) ? order[0].b.time : null,
                     rec = d.rec && d.rec.record;
                   let pos = 0;
@@ -256,7 +257,7 @@ const HomeCardsLib = (function (root: any) {
                       ? `<div class="hm-pbrec"><i aria-hidden="true"></i>Track record <b>${esc(rec.text)}</b>${rec.driver ? ' · ' + esc(rec.driver) : ''}</div>`
                       : '') +
                     `<div class="hm-pblist">${order
-                      .map(({ b }: any) => {
+                      .map(({ b }) => {
                         const has = ok(b) && best !== null,
                           c = SAFE.test(String(b.color).trim()) ? '--c:' + esc(String(b.color).trim()) : '';
                         if (has) pos++;
@@ -264,7 +265,7 @@ const HomeCardsLib = (function (root: any) {
                           ? '<span class="hm-pbchip none">no lap</span>'
                           : b.time === best
                             ? '<span class="hm-pbchip best">fastest</span>'
-                            : `<span class="hm-pbchip down">+${((b.time - best) / 1000).toFixed(3)}</span>`;
+                            : `<span class="hm-pbchip down">+${((b.time! - best) / 1000).toFixed(3)}</span>`;
                         return `<div class="hm-kv"><span class="hm-pbpos">${has ? pos : '–'}</span><span class="who"><i class="hm-dot" style="${c}"></i>${esc(b.name)}</span><strong${b.time === null ? ' class="muted"' : ''}>${esc(b.text)}</strong>${chip}</div>`;
                       })
                       .join('')}</div>`
@@ -286,7 +287,7 @@ const HomeCardsLib = (function (root: any) {
     'Safety car': ['sc', '#ff7a3d'],
     'Push and save': ['ps', '#a3e635']
   };
-  const rules = (d: any) =>
+  const rules = (d: SF.HomeCardData) =>
     card(
       'hm-rules',
       'Rules of this race',
@@ -294,8 +295,11 @@ const HomeCardsLib = (function (root: any) {
       !d.hasSetup
         ? '<p class="muted">Create a race setup in the Race Setup tab to see its rules here.</p>'
         : `<div class="hm-brief">${d.rules
-            .map(([k, v]: any) => {
-              const [ic, c] = (BRIEF as any)[k] || [/heat/i.test(k) ? 'heats' : /team|driver/i.test(k) ? 'team' : 'dot', '#98a0ab'];
+            .map(([k, v]) => {
+              const [ic, c] = (BRIEF as Record<string, string[]>)[k] || [
+                /heat/i.test(k) ? 'heats' : /team|driver/i.test(k) ? 'team' : 'dot',
+                '#98a0ab'
+              ];
               return `<div class="hm-kv hm-bi${v === 'Off' ? ' off' : ''}" style="--c:${c}"><span class="hm-bic">${icon(ic)}</span><span class="muted">${esc(k)}</span><strong>${esc(v)}</strong></div>`;
             })
             .join('')}</div>`
@@ -315,20 +319,20 @@ const HomeCardsLib = (function (root: any) {
     live: 'time',
     help: 'dot'
   };
-  const shortcuts = (_d: any, board: any) => {
+  const shortcuts = (_d: SF.HomeCardData, board: unknown) => {
     const list = G.shortcutsOf(board);
     return card(
       'hm-shortcuts',
       'Shortcuts',
       '',
       list.length
-        ? `<div class="hm-go2">${list.map((s: any, i: number) => `<button type="button" class="btn${i ? '' : ' main'}" data-go="${esc(s.key)}">${icon((GO_ICON as any)[s.key] || 'dot')}<span>${esc(s.label)}</span></button>`).join('')}</div>`
+        ? `<div class="hm-go2">${list.map((s: { key: string; label: string }, i: number) => `<button type="button" class="btn${i ? '' : ' main'}" data-go="${esc(s.key)}">${icon((GO_ICON as Record<string, string>)[s.key] || 'dot')}<span>${esc(s.label)}</span></button>`).join('')}</div>`
         : '<p class="muted">No shortcut is switched on. Open Customize and tick the pages you want here.</p>'
     );
   };
 
   // 1.26.0 Weather (2.4.0: the sky itself): the card takes the colour of the weather, the air temperature big, the conditions as tiles. Nothing is read from a race.
-  const weather = (d: any, board: any) => {
+  const weather = (d: SF.HomeCardData, board: unknown) => {
     const W = wxw(),
       X = wx(),
       o = (k: string) => G.optionOf(board, k),
@@ -353,7 +357,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // 1.26.0 Tyres Available (2.4.0: sidewalls): every tyre on a dark ring, its name, and the sets as small blocks (a number past eight sets)
-  const tyres = (d: any, board: any) => {
+  const tyres = (d: SF.HomeCardData, board: unknown) => {
     const W = wxw(),
       list = G.tyresOf(board),
       count = G.optionOf(board, 'showCount'),
@@ -367,13 +371,13 @@ const HomeCardsLib = (function (root: any) {
       'Tyres Available',
       '',
       list.length
-        ? `<ul class="hm-tyres hm-ty-${esc(G.optionOf(board, 'layout'))}">${list.map((t: any) => `<li><span class="hm-wall2">${W.icon('tyre', t.code, img.tyres, 0, false)}</span><span class="n">${esc(t.name)}</span>${count ? pips(t.count) : ''}</li>`).join('')}</ul>`
+        ? `<ul class="hm-tyres hm-ty-${esc(G.optionOf(board, 'layout'))}">${list.map((t: { code: string; name: string; count: number }) => `<li><span class="hm-wall2">${W.icon('tyre', t.code, img.tyres, 0, false)}</span><span class="n">${esc(t.name)}</span>${count ? pips(t.count) : ''}</li>`).join('')}</ul>`
         : '<p class="muted">No tyre is ticked. Open Customize and tick the tyres you want here.</p>'
     );
   };
 
   // 1.28.0 Notes (2.4.0: a race control board): more than one line becomes numbered points; one line stays as it was typed
-  const notes = (_d: any, board: any) => {
+  const notes = (_d: SF.HomeCardData, board: unknown) => {
     const o = (k: string) => G.optionOf(board, k),
       text = o('text'),
       title = o('showTitle') ? o('title') || 'Notes' : '';
@@ -391,17 +395,17 @@ const HomeCardsLib = (function (root: any) {
 
   // 1.28.0 Car Mileage: the slotcars with the most laps (d.mileage, the cars that are shown), the laps and the distance, a bar and the picture of the car, as the settings of the card say
   const PIC = /^data:image\//i; // (only a picture that is in the file itself goes into the page)
-  const mileage = (d: any, board: any) => {
+  const mileage = (d: SF.HomeCardData, board: unknown) => {
     const o = (k: string) => G.optionOf(board, k),
       show = o('show'),
       list = d.mileage || [],
       year = o('period') === 'year',
       byDist = show === 'distance';
-    const val = (r: any) => (byDist ? r.distance || 0 : r.laps),
+    const val = (r: NonNullable<SF.HomeCardData['mileage']>[number]) => (byDist ? r.distance || 0 : r.laps),
       max = Math.max(1, ...list.map(val)),
-      pics = o('pics') && list.some((r: any) => PIC.test(String(r.picture || '')));
+      pics = o('pics') && list.some(r => PIC.test(String(r.picture || '')));
     const rows = list
-      .map((r: any) => {
+      .map(r => {
         const laps = `${r.laps.toLocaleString('en-US')} ${r.laps === 1 ? 'lap' : 'laps'}`,
           dist = r.distance === null || r.distance === undefined ? null : d.fmtDist(r.distance);
         const v =
@@ -425,13 +429,13 @@ const HomeCardsLib = (function (root: any) {
   // d.serviceTotal = how many cars there are before the list was cut, d.serviceSet = how many cars have a service interval). With a bar or a picture a car is a row like Car Mileage has;
   // with neither it is one line with a dot. A click on a car opens its card (data-car).
   // (2.4.0) the gauge of a car on the pit wall: the laps since the service against the interval; red past it
-  const gauge = (r: any, cls: string) => {
+  const gauge = (r: NonNullable<SF.HomeCardData['service']>[number], cls: string) => {
     const p = Math.max(0.02, Math.min(1, r.since / Math.max(1, r.interval))),
       pct = Math.round((r.since / Math.max(1, r.interval)) * 100);
     return `<svg class="hm-svg ${cls}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(163.4 * p).toFixed(1)} 163.4" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle">${pct}%</text></svg>`;
   };
   const lapsText = (n: number) => `${Number(n).toLocaleString('en-US')} ${Number(n) === 1 ? 'lap' : 'laps'}`;
-  const service = (d: any, board: any) => {
+  const service = (d: SF.HomeCardData, board: unknown) => {
     const o = (k: string) => G.optionOf(board, k),
       list = d.service || [],
       total = Math.max(list.length, Number(d.serviceTotal) || 0),
@@ -449,11 +453,12 @@ const HomeCardsLib = (function (root: any) {
       );
     }
     const rich = o('bars') || o('pics'),
-      pics = o('pics') && list.some((r: any) => PIC.test(String(r.picture || '')));
-    const status = (r: any) => (r.due ? 'Service due' : `${lapsText(r.left)} to go`);
-    const short = (r: any) => (r.due ? (r.over > 0 ? `${lapsText(r.over)} over` : 'due now') : `${lapsText(r.left)} to go`);
+      pics = o('pics') && list.some(r => PIC.test(String(r.picture || '')));
+    const status = (r: NonNullable<SF.HomeCardData['service']>[number]) => (r.due ? 'Service due' : `${lapsText(r.left)} to go`);
+    const short = (r: NonNullable<SF.HomeCardData['service']>[number]) =>
+      r.due ? (r.over > 0 ? `${lapsText(r.over)} over` : 'due now') : `${lapsText(r.left)} to go`;
     const rows = list
-      .map((r: any) => {
+      .map(r => {
         const cls = r.due ? 'due' : 'soon',
           go = `type="button" data-car="${esc(r.carId)}" title="Open the card of this car"`;
         if (!rich)
@@ -471,11 +476,11 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // ---- 2.4.0: the new cards ----
-  const laneHue = (d: any, i: number) => colorOf(typeof d.laneColor === 'function' ? d.laneColor(i) : '') || '#98a0ab';
-  const laneChip = (d: any, i: number) => `<span class="hm-lane" style="--c:${esc(laneHue(d, i))}">${i + 1}</span>`;
+  const laneHue = (d: SF.HomeCardData, i: number) => colorOf(typeof d.laneColor === 'function' ? d.laneColor(i) : '') || '#98a0ab';
+  const laneChip = (d: SF.HomeCardData, i: number) => `<span class="hm-lane" style="--c:${esc(laneHue(d, i))}">${i + 1}</span>`;
 
   // Lane balance: the best lap of every lane as a bar in its colour (the fastest the longest: a bar loses its length with every per cent it is slower)
-  const lanes = (d: any) => {
+  const lanes = (d: SF.HomeCardData) => {
     const list = d.lanes || [];
     if (!d.hasTrack) return card('hm-lanes', 'Lane balance', '', '<p class="muted">This race setup has no track yet.</p>');
     if (!list.length)
@@ -485,37 +490,37 @@ const HomeCardsLib = (function (root: any) {
         d.trackName,
         `<p class="muted">No lap has been driven on ${esc(d.trackName || 'this track')} yet.</p>`
       );
-    const best = Math.min(...list.map((r: any) => r.time)),
-      worst = Math.max(...list.map((r: any) => r.time)),
-      fast = list.find((r: any) => r.time === best);
+    const best = Math.min(...list.map(r => r.time)),
+      worst = Math.max(...list.map(r => r.time)),
+      fast = list.find(r => r.time === best);
     const rows = list
-      .map((r: any) => {
+      .map(r => {
         const w = Math.max(10, Math.round(100 - ((r.time - best) / best) * 100 * 4));
         return `<div class="hm-lbrow">${laneChip(d, r.lane - 1)}<span class="hm-lbbar"><i style="--c:${esc(laneHue(d, r.lane - 1))};width:${w}%"></i></span><strong${r.time === best ? ' class="pb"' : ''}>${esc(r.text)}</strong></div>`;
       })
       .join('');
-    const laps = list.reduce((a: number, r: any) => a + r.laps, 0);
+    const laps = list.reduce((a: number, r) => a + r.laps, 0);
     return card(
       'hm-lanes',
       'Lane balance',
       `${list.length} ${list.length === 1 ? 'lane' : 'lanes'} · ${d.trackName}`,
-      `<div class="hm-lb${list.length > 4 ? ' tight' : ''}">${rows}</div><p class="hm-lbsum"><span>Fastest lane <b>${fast.lane}</b></span><span>Spread <b>${secs(worst - best)} s</b></span><span>Laps <b>${esc(laps.toLocaleString('en-US'))}</b></span></p>`
+      `<div class="hm-lb${list.length > 4 ? ' tight' : ''}">${rows}</div><p class="hm-lbsum"><span>Fastest lane <b>${fast!.lane}</b></span><span>Spread <b>${secs(worst - best)} s</b></span><span>Laps <b>${esc(laps.toLocaleString('en-US'))}</b></span></p>`
     );
   };
 
   // Grid form: the drivers in the lanes, the places of their last races as squares in podium colours; a few drivers: the last ten and a line about their form
-  const placeSq = (p: any) => `<i class="${p === 'dq' ? 'dq' : p <= 3 ? 'p' + p : ''}">${p === 'dq' ? 'DQ' : p}</i>`;
-  const formLine = (f: any) => {
+  const placeSq = (p: any) => `<i class="${p === 'dq' ? 'dq' : p <= 3 ? 'p' + p : ''}">${p === 'dq' ? 'DQ' : p}</i>`; // any: a place: a number, or 'dq' (compared with 3 when it is a number)
+  const formLine = (f: NonNullable<SF.HomeCardData['form']>[number]) => {
     const p = f.places.filter((x: string | number) => x !== 'dq');
     if (!f.races) return 'No race yet';
     const w4 = f.places.slice(0, 4).filter((x: string | number) => x === 1).length;
     if (w4 >= 2) return `Won ${w4} of the last ${Math.min(4, f.places.length)}`;
-    if (p.length >= 3 && p.slice(0, 5).every((x: any) => x <= 3)) return `On the podium in each of the last ${Math.min(5, p.length)}`;
+    if (p.length >= 3 && p.slice(0, 5).every((x: any) => x <= 3)) return `On the podium in each of the last ${Math.min(5, p.length)}`; // any: a place, a number here ('dq' is filtered out above, which the type does not follow)
     if (f.places[0] === 1) return 'Won the last race';
     return `${f.races} ${f.races === 1 ? 'race' : 'races'} · ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}`;
   };
-  const form = (d: any) => {
-    const list = (d.form || []).filter((f: any) => f.name);
+  const form = (d: SF.HomeCardData) => {
+    const list = (d.form || []).filter(f => f.name);
     if (!list.length)
       return card('hm-form', 'Grid form', '', '<p class="muted">Choose the drivers for the lanes to see their form here.</p>');
     const big = list.length <= 4;
@@ -524,7 +529,7 @@ const HomeCardsLib = (function (root: any) {
       'Grid form',
       big ? 'last 10 races' : 'last 5 races',
       `<div class="hm-gf${big ? ' big' : ' tight'}">${list
-        .map((f: any) => {
+        .map(f => {
           const lane = d.laneOf && d.laneOf[f.driverId];
           return `<div class="hm-gfrow">${lane ? laneChip(d, lane.lane - 1) : '<span class="hm-lane"></span>'}<span class="nm"><strong>${esc(f.name)}</strong>${big ? `<small>${esc(formLine(f))}</small>` : ''}</span><span class="fm">${(big ? f.places : f.places.slice(0, 5)).map(placeSq).join('') || '<small class="muted">no race yet</small>'}</span></div>`;
         })
@@ -533,8 +538,8 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Head to head: two drivers in the lanes face off; more drivers make a table of who finished ahead of whom
-  const h2h = (d: any) => {
-    const h = d.h2h,
+  const h2h = (d: SF.HomeCardData) => {
+    const h = d.h2h!,
       k = h ? h.ids.length : 0;
     if (k < 2) return card('hm-h2h', 'Head to head', '', '<p class="muted">Put two or more drivers in the lanes to compare them here.</p>');
     const col = (i: number) => {
@@ -604,7 +609,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Championship: the top of the standings with the gap, the rounds as a strip, and the next round
-  const champ = (d: any, board: any) => {
+  const champ = (d: SF.HomeCardData, board: unknown) => {
     const x = d.champ;
     if (!x || !x.c)
       return card('hm-champ', 'Championship', '', '<p class="muted">No championship yet. Make one in Race Setup › Championships.</p>');
@@ -612,14 +617,14 @@ const HomeCardsLib = (function (root: any) {
       rows = ((x.st && x.st.drivers) || []).slice(0, n),
       lead = rows.length ? Number(rows[0].total) || 0 : 0,
       rounds = (x.p && x.p.rounds) || [],
-      done = rounds.filter((r: any) => r.state === 'done').length;
+      done = rounds.filter(r => r.state === 'done').length;
     const strip = rounds.length
-      ? `<p class="hm-chhead"><span>${done} of ${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}</span><span class="hm-chstrip">${rounds.map((r: any) => `<i class="${esc(r.state)}"></i>`).join('')}</span></p>`
+      ? `<p class="hm-chhead"><span>${done} of ${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}</span><span class="hm-chstrip">${rounds.map(r => `<i class="${esc(r.state)}"></i>`).join('')}</span></p>`
       : '';
     const table = rows.length
       ? rows
           .map(
-            (r: any, i: number) =>
+            (r, i: number) =>
               `<div class="hm-chrow"${laneStyle(d, r.id)}><span class="p">${esc(r.pos || i + 1)}</span><i class="hm-stripe" aria-hidden="true"></i><strong>${esc(r.name)}</strong><b>${esc(r.total)}</b><span class="g">${i ? '−' + esc(lead - (Number(r.total) || 0)) : ''}</span></div>`
           )
           .join('')
@@ -633,19 +638,19 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Heat standings: the overall standings of the last heat-based race
-  const heats = (d: any, board: any) => {
+  const heats = (d: SF.HomeCardData, board: unknown) => {
     const h = d.heats;
     if (!h || !h.rows.length) return card('hm-heats', 'Heat standings', '', '<p class="muted">No heat-based race has been saved yet.</p>');
     const n = Math.max(1, Number(G.optionOf(board, 'count')) || 8),
       rows = h.rows.slice(0, n),
-      best = Math.min(...rows.map((r: any) => r.best || Infinity));
+      best = Math.min(...rows.map(r => r.best || Infinity));
     return card(
       'hm-heats',
       'Heat standings',
       [h.setupName, d.fmtShort(h.date)].filter(Boolean).join(' · '),
       `<div class="hm-hs">${rows
         .map(
-          (r: any) =>
+          r =>
             `<div class="hm-hsrow${r.dq ? ' dq' : ''}${r.pos && r.pos <= 3 && !r.dq ? ' p' + r.pos : ''}"${laneStyle(d, r.driverId)}><span class="p">${r.dq ? 'DQ' : esc(r.pos || '–')}</span><i class="hm-stripe" aria-hidden="true"></i><span class="nm"><strong>${esc(r.name)}</strong>${r.car ? `<small>${esc(r.car)}</small>` : ''}</span><b>${h.byPoints && r.points !== null ? esc(r.points) + '<small> pts</small>' : esc(r.laps) + '<small> laps</small>'}</b><span class="t${r.best === best ? ' pb' : ''}">${esc(r.bestText)}</span></div>`
         )
         .join('')}</div>${h.trackName ? foot(esc(h.trackName)) : ''}`
@@ -653,7 +658,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Countdown: the days, hours and minutes to an event you type; at zero it says so for twelve hours
-  const countdown = (d: any, board: any) => {
+  const countdown = (d: SF.HomeCardData, board: unknown) => {
     const o = (k: string) => G.optionOf(board, k),
       when = String(o('when') || ''),
       m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(when),
@@ -693,18 +698,18 @@ const HomeCardsLib = (function (root: any) {
   // Milestones: the next round numbers of the drivers and cars on the grid, the nearest first; gold when it is the next race
   const MS_WORD = { races: ['race', 'races'], wins: ['win', 'wins'], laps: ['lap', 'laps'] };
   const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-  const milestones = (d: any, board: any) => {
+  const milestones = (d: SF.HomeCardData, board: unknown) => {
     const n = Math.max(1, Number(G.optionOf(board, 'count')) || 3),
       list = (d.milestones || []).slice(0, n);
     if (!list.length)
       return card('hm-ms', 'Milestones', '', '<p class="muted">Put drivers and cars in the lanes to see their next milestones here.</p>');
-    const ring = (m: any) => {
+    const ring = (m: NonNullable<SF.HomeCardData['milestones']>[number]) => {
       const p = Math.max(0.04, Math.min(1, m.now / m.at)),
         c = m.tonight ? '#f5c211' : m.kind === 'laps' ? '#3ecf8e' : m.kind === 'wins' ? '#a46bff' : '#3b82f6';
       return `<svg class="hm-msr" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(100.5 * p).toFixed(1)} 100.5" transform="rotate(-90 20 20)"/></svg>`;
     };
-    const words = (m: any) => {
-      const [one, many] = (MS_WORD as any)[m.kind] || ['', ''];
+    const words = (m: NonNullable<SF.HomeCardData['milestones']>[number]) => {
+      const [one, many] = (MS_WORD as Record<string, string[]>)[m.kind] || ['', ''];
       const n2 = Number(m.at).toLocaleString('en-US');
       if (m.tonight && m.kind === 'races')
         return [`${m.name}: ${ordinal(m.at)} race next`, `The next race ${m.name} drives is the ${ordinal(m.at)}`];
@@ -715,7 +720,7 @@ const HomeCardsLib = (function (root: any) {
       'Milestones',
       'coming up',
       list
-        .map((m: any) => {
+        .map(m => {
           const [b, s] = words(m);
           return `<div class="hm-msrow${m.tonight ? ' hit' : ''}">${ring(m)}<span><strong>${esc(b)}</strong><small>${esc(s)}</small></span></div>`;
         })
@@ -724,7 +729,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // The card for a key, from the figures d (and the board, for the options of the card). Start a race is not made here.
-  function html(key: string, d: any, board: any) {
+  function html(key: string, d: SF.HomeCardData, board: unknown) {
     switch (key) {
       case 'record':
         return record(d);

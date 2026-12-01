@@ -1,6 +1,7 @@
 // Colour themes: the list of themes, and the colours of the "Custom" theme that a person picks themselves.
 // The colours of the ready-made themes are written down once, in styles.css. Pure functions, so they can be tested without a screen.
 const ThemeLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const THEMES = [
     ['dark', 'Dark'],
     ['light', 'Light'],
@@ -31,9 +32,9 @@ const ThemeLib = (function (root: any) {
     return '#' + (h.length === 3 ? [...h].map(c => c + c).join('') : h);
   };
   // the six colours of the Custom theme from the settings; a missing or unreadable one is the Dark colour
-  const customOf = (s: any) => {
+  const customOf = (s: SF.Settings | null | undefined) => {
     const c = (s && s.customColors) || {};
-    return Object.fromEntries(COLORS.map(([k]) => [k, hex6(c[k]) || (DEFAULT as any)[k]]));
+    return Object.fromEntries(COLORS.map(([k]) => [k, hex6(c[k]) || (DEFAULT as Record<string, string>)[k]]));
   };
 
   const light = (h: string) => {
@@ -57,7 +58,7 @@ const ThemeLib = (function (root: any) {
   const onAccent = (accent: string) => (ratio(accent, '#ffffff') >= 3.7 ? '#ffffff' : '#000000');
 
   // warnings for a colour set that would be hard to read
-  function problems(c: any) {
+  function problems(c: Record<string, string>) {
     const out = [];
     if (Math.min(ratio(c.ink, c.bg), ratio(c.ink, c.panel)) < 3)
       out.push('Text is very close to the colour of the Background or the Panels, so it is hard to read.');

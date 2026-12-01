@@ -1,18 +1,23 @@
 // Track Builder adapter. Imported geometry is always regenerated from bounded templates.
 (function (root: any) {
+  // any: Node's globalThis or the page's, which the module hangs its global on
   'use strict';
   const I = typeof module !== 'undefined' ? require!('./trackbuilder/integration.js') : root.SlotForgeIntegration;
   const MAX_BYTES = 5 * 1024 * 1024;
   const esc = (v: string | null | undefined) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   // The shared exporter also reports receiver-development advice. This runtime
   // already supports those contracts; only show actionable import guidance.
   function importIssues(doc: any) {
+    // any: imported file (a SlotForge Circuit document)
     return (doc?.compatibility?.issues || []).filter(
-      (w: any) => !['freeform-runtime', 'routed-runtime', 'elevation-order-unavailable'].includes(w.code)
+      (w: { code: string }) => !['freeform-runtime', 'routed-runtime', 'elevation-order-unavailable'].includes(w.code)
     );
   }
-  function normalize(raw: any, withGeometry = false) {
+  function normalize(raw: unknown, withGeometry = false) {
     const json = typeof raw === 'string' ? raw : JSON.stringify(raw);
     if (typeof json !== 'string' || new TextEncoder().encode(json).length > MAX_BYTES)
       throw Error('Choose a SlotForge Circuit JSON file no larger than 5 MiB.');
@@ -48,11 +53,12 @@
       }
     return changed ? I.prepare(doc, undefined, withGeometry) : doc;
   }
-  function configure(document: any, laneRoutes: any, confirmed = false) {
+  function configure(document: unknown, laneRoutes: string[], confirmed = false) {
     return configured(normalize(document), laneRoutes, confirmed);
   }
-  function configured(doc: any, laneRoutes: string[], confirmed: boolean) {
-    const ids = new Set(doc.track.lanes.map((l: any) => l.id));
+  function configured(doc: any, laneRoutes: string[], confirmed: boolean): SF.TrackDesignSaved {
+    // any: imported file (a SlotForge Circuit document)
+    const ids = new Set(doc.track.lanes.map((l: { id: string }) => l.id));
     if (!Array.isArray(laneRoutes) || laneRoutes.length > 8 || laneRoutes.some(id => typeof id !== 'string' || (id && !ids.has(id))))
       throw Error('Choose a valid design route for each lane.');
     if (new Set(laneRoutes.filter(Boolean)).size !== laneRoutes.filter(Boolean).length)
@@ -74,7 +80,8 @@
     };
   }
   function restoreMapping(doc: any, previous: any, count: number) {
-    const ids = doc.track.lanes.map((l: any) => l.id),
+    // any: imported file (a SlotForge Circuit document); any: a saved design (SF.TrackDesignSaved) or nothing, which `known` checks (the type does not follow it)
+    const ids = doc.track.lanes.map((l: { id: string }) => l.id),
       known = previous?.document?.design?.id === doc.design.id && Array.isArray(previous.laneRoutes);
     const n = Math.min(8, Math.max(1, Math.floor(Number(count) || 1)));
     const laneRoutes = Array.from({ length: n }, (_, i) =>
@@ -91,23 +98,29 @@
     );
     return { laneRoutes, confirmed };
   }
-  function validateSaved(raw: any, withGeometry = false) {
+  function validateSaved(raw: SF.TrackDesignSaved | null | undefined, withGeometry = false) {
     if (raw == null) return null;
     if (raw.version !== 1) throw Error('Unsupported saved track design version.');
     const doc = normalize(raw.document, withGeometry);
     const confirmed = !!raw.confirmedMappingRevision && raw.confirmedMappingRevision === doc.timing.routeMappingRevision;
     return configured(doc, raw.laneRoutes || [], confirmed);
   }
-  function patch(existing: any, saved: any, options: any = {}) {
+  function patch(
+    existing: SF.Track | null | undefined,
+    saved: SF.TrackDesignSaved,
+    options: { name?: boolean; lanes?: boolean; lengths?: boolean; picture?: boolean; png?: string } = {}
+  ) {
     const design = validateSaved(saved),
       doc = design!.document,
-      out: any = { trackDesign: design };
+      out: Partial<SF.Track> = { trackDesign: design };
     if (!existing || options.name) out.name = doc.title;
     if (!existing || options.lanes) out.lanes = design!.laneRoutes.length || doc.track.laneCount || doc.track.slotCountsInDrawing[0] || 1;
     const n = Number(out.lanes ?? existing?.lanes);
     if (n !== design!.laneRoutes.length) throw Error('The lane mapping must match the Track Database lane count.');
     if (options.lengths) {
-      const lengths = design!.laneRoutes.map(id => doc.track.lanes.find((l: any) => l.id === id)?.lengthMm / 1000);
+      const lengths = design!.laneRoutes.map(
+        id => doc.track.lanes.find((l: { id: string; lengthMm: number }) => l.id === id)?.lengthMm / 1000
+      );
       if (lengths.length !== n || lengths.some(v => !Number.isFinite(v) || v <= 0))
         throw Error('Nominal lengths need a closed route mapped to every timing lane.');
       out.laneModifier = 'measured';
@@ -121,8 +134,9 @@
     }
     return out;
   }
-  const cache = new WeakMap();
+  const cache = new WeakMap<object, SF.TrackRuntime | { error: string }>();
   function routeBounds(routes: any) {
+    // any: imported file (the routes of the prepared geometry)
     let x = Infinity,
       y = Infinity,
       right = -Infinity,
@@ -150,7 +164,7 @@
       }
     return [x, y, Math.max(1, right - x), Math.max(1, bottom - y)];
   }
-  function runtime(saved: any, laneCount?: number) {
+  function runtime(saved: SF.TrackDesignSaved | null | undefined, laneCount?: number) {
     if (!saved || typeof saved !== 'object') return null;
     let value = cache.get(saved);
     if (value === undefined) {
@@ -160,7 +174,8 @@
           routes = doc.preparedGeometry.routes;
         if (!c!.confirmedMappingRevision) throw Error('Confirm lane mapping and timing line in Database → Tracks → Track design.');
         const plans = routes.map((r: any) => {
-          const offset = doc.timing.startFinishOffsets.find((o: any) => o.routeId === r.id)?.offsetMm;
+          // any: imported file (a route of the prepared geometry)
+          const offset = doc.timing.startFinishOffsets.find((o: { routeId: string; offsetMm: number }) => o.routeId === r.id)?.offsetMm;
           if (!Number.isFinite(offset)) throw Error('Timing line unavailable.');
           const speed = I.travelPlan(r, doc.profile, offset, doc.timing.direction),
             count = Math.min(4096, Math.max(128, Math.ceil(r.lengthMm / 10))),
@@ -176,29 +191,31 @@
           return { route: r, offset, times, step, total: times[count], path };
         });
         value = {
-          config: c,
+          config: c!,
           doc,
           plans,
-          laneBounds: routeBounds(routes.filter((r: any) => c!.laneRoutes.includes(r.id))),
+          laneBounds: routeBounds(routes.filter((r: { id: string }) => c!.laneRoutes.includes(r.id))),
           picture: I.picture(doc, { maxDimension: 1600 })
         };
       } catch (e: any) {
+        // any: a caught error
         value = { error: e.message };
       }
       cache.set(saved, value);
     }
-    if (!value.error && value.config.laneRoutes.length !== Number(laneCount))
+    if (!value.error && (value as SF.TrackRuntime).config.laneRoutes.length !== Number(laneCount))
       return { error: 'Track lane count changed. Confirm the lane mapping in Database → Tracks.' };
     return value;
   }
   function lapDuration(rt: any, lane: number) {
+    // any: a track runtime (SF.TrackRuntime) or { error }, told apart by rt.error (an error text could be empty, so a type cannot narrow on it)
     if (!rt || rt.error) return null;
-    const seconds = rt.plans.find((p: any) => p.route.id === rt.config.laneRoutes[lane])?.total;
+    const seconds = rt.plans.find((p: SF.TrackRoutePlan) => p.route.id === rt.config.laneRoutes[lane])?.total;
     return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
   }
-  function pose(rt: any, lane: number, fraction: number) {
+  function pose(rt: SF.TrackRuntime, lane: number, fraction: number) {
     const id = rt.config.laneRoutes[lane],
-      p = rt.plans.find((p: any) => p.route.id === id);
+      p = rt.plans.find(p => p.route.id === id);
     if (!p) return null;
     const target = Math.min(1, Math.max(0, fraction)) * p.total,
       a = p.times;
@@ -213,31 +230,31 @@
     const q = I.atTravel(p.route, distance, p.offset, rt.doc.timing.direction);
     return { ...q, angle: q.heading };
   }
-  function fit(rt: any, w: number, h: number, coloured = false) {
+  function fit(rt: SF.TrackRuntime, w: number, h: number, coloured = false) {
     // Only artwork needs table/scenery bounds. Invisible scenery must not shrink
     // the coloured lanes. Keep space for the fixed-pixel car bodies at the edges.
     const b = coloured
         ? rt.laneBounds
         : rt.picture.svg
-            .match(/viewBox="([^"]+)"/)[1]
+            .match(/viewBox="([^"]+)"/)![1]
             .split(' ')
             .map(Number),
       margin = coloured ? 40 : 24,
       scale = Math.min((w - margin) / b[2], (h - margin) / b[3]);
     return { x: (w - b[2] * scale) / 2 - b[0] * scale, y: (h - b[3] * scale) / 2 - b[1] * scale, scale };
   }
-  function point(rt: any, lane: number, p: number, w: number, h: number, coloured = false) {
+  function point(rt: SF.TrackRuntime, lane: number, p: number, w: number, h: number, coloured = false) {
     const q = pose(rt, lane, p);
     if (!q) return null;
     const f = fit(rt, w, h, coloured);
     return { ...q, x: f.x + q.x * f.scale, y: f.y + q.y * f.scale };
   }
-  function drawing(rt: any, w: number, h: number, lanes: any) {
+  function drawing(rt: SF.TrackRuntime, w: number, h: number, lanes: { lane: number; color: string }[] | null | undefined) {
     const f = fit(rt, w, h, !!lanes),
       body = lanes
         ? lanes
-            .map((s: any) => {
-              const p = rt.plans.find((p: any) => p.route.id === rt.config.laneRoutes[s.lane]);
+            .map(s => {
+              const p = rt.plans.find(p => p.route.id === rt.config.laneRoutes[s.lane]);
               return p
                 ? `<path data-track-lane="${s.lane}" d="${p.path}" fill="none" stroke="${esc(s.color)}" stroke-opacity=".65" stroke-width="2" vector-effect="non-scaling-stroke"/>`
                 : '';
@@ -245,7 +262,7 @@
             .join('')
         : rt.picture.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
     const lines = rt.plans
-      .map((p: any) => {
+      .map(p => {
         const q = I.atTravel(p.route, 0, p.offset, rt.doc.timing.direction);
         return `<g transform="translate(${q.x} ${q.y}) rotate(${q.heading})"><path d="M0 -18V18" stroke="#fff" stroke-width="6"/><path d="M0 -18V18" stroke="#15191d" stroke-width="6" stroke-dasharray="6 6"/></g>`;
       })
@@ -253,8 +270,9 @@
     return `<g transform="translate(${f.x} ${f.y}) scale(${f.scale})">${body}${lines}</g>`;
   }
   async function thumbnail(document: any) {
+    // any: imported file (a SlotForge Circuit document)
     const doc = structuredClone(document);
-    const load = (src: any) =>
+    const load = (src: string) =>
       new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);

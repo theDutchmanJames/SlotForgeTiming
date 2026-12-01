@@ -12,6 +12,7 @@
 // (TypeScript, phase 2) the heats, the race engine, the championship records and the options of the callers are typed when engine.js, race.js and
 // championshipui.js are converted: until then these functions take them untyped
 const ChampPtsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const C = typeof module !== 'undefined' ? require!('./championship.js') : root.Champ;
 
   const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -23,7 +24,7 @@ const ChampPtsLib = (function (root: any) {
     return v > 0 ? '+' + fmt(v) : v < 0 ? '−' + fmt(-v) : '0';
   };
   // "A", "A and B", "A, B and C", "A, B and 2 more"
-  function joinNames(list: any, max?: number) {
+  function joinNames(list: string[], max?: number) {
     const l = list.filter(Boolean),
       m = max || 3;
     if (l.length <= 1) return l.join('');
@@ -32,7 +33,7 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // What a race of teams gives (1.57.0), in words, for the panel after a race and for the standings. `noMin`: without the sentence about the minimum share of the laps.
-  function teamRaceText(c: any, noMin?: boolean) {
+  function teamRaceText(c: SF.ChampRules, noMin?: boolean) {
     const t =
       (
         {
@@ -41,7 +42,7 @@ const ChampPtsLib = (function (root: any) {
           split:
             'A race of teams gives the team the points of its place (in the Teams standings, once); the drivers who drove for it share these points by their laps (in the Drivers standings).',
           team: 'A race of teams gives the points of its place to the team (in the Teams standings). The drivers get no points from it.'
-        } as any
+        } as Record<string, string>
       )[c.teamRace] || '';
     return (
       t +
@@ -68,27 +69,33 @@ const ChampPtsLib = (function (root: any) {
     }
   }
 
-  const outOf = (r: any) => !!(r.dq || r.retired || r.damageOut || r.failureOut);
+  const outOf = (r: SF.ChampResultRow) => !!(r.dq || r.retired || r.damageOut || r.failureOut);
   // the rows of a session that are drivers, in the order of the result
-  const driverRows = (s: any) =>
+  const driverRows = (s: SF.ChampSession | null) =>
     (s && Array.isArray(s.standings) ? s.standings : [])
-      .filter((r: any) => r && r.driverId && !r.asTeam)
+      .filter((r: SF.ChampResultRow) => r && r.driverId && !r.asTeam)
       .slice()
-      .sort((a: any, b: any) => (Number(a.pos) || 0) - (Number(b.pos) || 0));
+      .sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0));
   // 1.57.0: every row of a session that can score (a driver, or a team that raced as a team), in the order of the result
-  const entrantsOf = (s: any) =>
+  const entrantsOf = (s: SF.ChampSession) =>
     (s && Array.isArray(s.standings) ? s.standings : [])
-      .filter((r: any) => r && (r.asTeam || r.driverId))
+      .filter((r: SF.ChampResultRow) => r && (r.asTeam || r.driverId))
       .slice()
-      .sort((a: any, b: any) => (Number(a.pos) || 0) - (Number(b.pos) || 0));
-  const entrantName = (r: any) => (r.asTeam ? r.teamName || r.driverName || '' : r.driverName || '');
-  const OUT_TEXT = (r: any) => (r.dq ? 'DQ' : r.retired ? 'Out' : r.damageOut ? 'Out (damage)' : r.failureOut ? 'Out (failure)' : '');
+      .sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0));
+  const entrantName = (r: SF.ChampResultRow) => (r.asTeam ? r.teamName || r.driverName || '' : r.driverName || '');
+  const OUT_TEXT = (r: SF.ChampResultRow) =>
+    r.dq ? 'DQ' : r.retired ? 'Out' : r.damageOut ? 'Out (damage)' : r.failureOut ? 'Out (failure)' : '';
 
   // The qualifying session of a round that was driven (the last one, when there are more): the saved session, or null.
-  function qualifyingOf(c: any, sessions: any, ri: number, driven?: Map<unknown, unknown>) {
+  function qualifyingOf(
+    c: SF.ChampRules,
+    sessions: SF.ChampSession[],
+    ri: number,
+    driven?: Map<string, SF.ChampSession>
+  ): SF.ChampSession | null {
     const r = c.rounds[ri];
     if (!r) return null;
-    const done = driven || C.driven(c, sessions);
+    const done: Map<string, SF.ChampSession> = driven || C.driven(c, sessions);
     for (let k = r.sessions.length - 1; k >= 0; k--) {
       const d = done.get(C.keyOf(r.id, r.sessions[k].id));
       if (d && d.champ && d.champ.kind === 'qualifying') return d;
@@ -96,7 +103,8 @@ const ChampPtsLib = (function (root: any) {
     return null;
   }
   // the roster entries by driver
-  const rosterOf = (c: any) => new Map<any, any>(c.roster.map((x: any, i: number) => [x.driver, { ...x, order: i }]));
+  const rosterOf = (c: SF.ChampRules) =>
+    new Map<string | undefined, SF.ChampRosterEntry & { order: number }>(c.roster.map((x, i: number) => [x.driver, { ...x, order: i }]));
 
   // The result of one saved race: who gets what.
   // { ok: true, ri, round, share, rows: [entrant], contrib, guests: [names], fastest, pole }
@@ -105,51 +113,49 @@ const ChampPtsLib = (function (root: any) {
   // contrib: Map(driverId -> { pts, fast, places }) = what the Drivers standings get from this race (a driver can be in more than one row: the heats of a race of teams)
   // or { ok: false, reason: 'notfound' | 'practice' | 'qualifying' | 'noshare' | 'none' }.
   // `qual` is the saved qualifying session of the round, or null.
-  function sessionResult(c: any, s: any, qual: any) {
+  function sessionResult(c: SF.ChampRules, s: SF.ChampSession, qual: SF.ChampSession | null): SF.ChampRaceResult | SF.ChampNoResult {
     if (s?.multiclass?.pointsMode === 'class' && !s.classScope) return { ok: false, reason: 'noshare' };
     if (s?.classScope) {
       if (s.multiclass?.pointsMode === 'overall') return { ok: false, reason: 'noshare' };
-      const t = s.multiclass?.classes?.find((x: any) => x.id === s.classScope)?.points;
+      const t = s.multiclass?.classes?.find(x => x.id === s.classScope)?.points;
       if (t?.length) c = { ...c, pointsMode: 'table', points: t };
     }
     const tag = s && s.champ,
-      at = C.find(c, tag);
+      at: { ri: number; si: number } | null = C.find(c, tag);
     if (!at) return { ok: false, reason: 'notfound' };
-    if (tag.kind !== 'race') return { ok: false, reason: tag.kind === 'practice' || tag.kind === 'qualifying' ? tag.kind : 'none' };
+    if (tag!.kind !== 'race') return { ok: false, reason: tag!.kind === 'practice' || tag!.kind === 'qualifying' ? tag!.kind : 'none' };
     const share = c.rounds[at.ri].sessions[at.si].share; // (the share that the championship says now, so that a correction to the championship counts for races that were driven)
     if (!share) return { ok: false, reason: 'noshare' };
     const all = entrantsOf(s),
       round = at.ri + 1,
       by = rosterOf(c);
-    const teamsIn = new Set(c.roster.filter((x: any) => x.team && x.from <= round).map((x: any) => x.team)); // (the teams of the championship in this round)
-    const driverCounts = (id: string) => {
+    const teamsIn = new Set(c.roster.filter(x => x.team && x.from <= round).map(x => x.team)); // (the teams of the championship in this round)
+    const driverCounts = (id: string | undefined) => {
       const x = by.get(id);
       return !!x && x.from <= round;
     };
-    const counts = (r: any) => (r.asTeam ? !!r.teamId && teamsIn.has(r.teamId) : driverCounts(r.driverId));
+    const counts = (r: SF.ChampResultRow) => (r.asTeam ? !!r.teamId && teamsIn.has(r.teamId) : driverCounts(r.driverId));
     const list = c.guestRule ? all.filter(counts) : all; // (a guest who is not counted at all, or who keeps his place and gives the points to nobody)
-    const guests = c.guestRule ? all.filter((r: any) => !counts(r)).map(entrantName) : [];
-    const fin = list.filter((r: any) => !outOf(r));
-    const placeOf = new Map<any, any>(fin.map((r: any, i: number) => [r, i + 1]));
+    const guests = c.guestRule ? all.filter(r => !counts(r)).map(entrantName) : [];
+    const fin = list.filter(r => !outOf(r));
+    const placeOf = new Map<SF.ChampResultRow, number>(fin.map((r, i: number) => [r, i + 1]));
     // fastest lap: the best lap of the finishers; the bonus is for him only when he finishes in the first places
-    const lapsOf = fin.filter((r: any) => Number(r.best) > 0);
-    const fastRow = lapsOf.length ? lapsOf.reduce((a: any, b: any) => (Number(b.best) < Number(a.best) ? b : a)) : null;
-    const fastGets = !!(fastRow && c.bonusFast > 0 && counts(fastRow) && placeOf.get(fastRow) <= c.bonusFastTop);
+    const lapsOf = fin.filter(r => Number(r.best) > 0);
+    const fastRow = lapsOf.length ? lapsOf.reduce((a, b) => (Number(b.best) < Number(a.best) ? b : a)) : null;
+    const fastGets = !!(fastRow && c.bonusFast > 0 && counts(fastRow) && placeOf.get(fastRow)! <= c.bonusFastTop);
     // pole: the fastest of the qualifying session (of the roster, when guests are not counted); he has to start the race (for a team: the team of the pole sitter has to start it)
-    const qrows = driverRows(qual).filter((r: any) => Number(r.best) > 0),
-      qpool = c.guestRule ? qrows.filter((r: any) => driverCounts(r.driverId)) : qrows,
+    const qrows = driverRows(qual).filter(r => Number(r.best) > 0),
+      qpool = c.guestRule ? qrows.filter(r => driverCounts(r.driverId)) : qrows,
       poleQ = qpool[0] || null;
-    const poleTeam = poleQ ? (by.get(poleQ.driverId) || {}).team || poleQ.teamId || '' : '';
-    const poleRow = poleQ
-      ? list.find((r: any) => (r.asTeam ? !!poleTeam && r.teamId === poleTeam : r.driverId === poleQ.driverId)) || null
-      : null;
+    const poleTeam = poleQ ? (by.get(poleQ.driverId) || ({} as Partial<SF.ChampRosterEntry>)).team || poleQ.teamId || '' : '';
+    const poleRow = poleQ ? list.find(r => (r.asTeam ? !!poleTeam && r.teamId === poleTeam : r.driverId === poleQ.driverId)) || null : null;
     const poleGets = !!(poleRow && c.bonusPole > 0 && counts(poleRow) && !poleRow.dq);
     const scale = (raw: number) => scaled(raw, share, c.sprintRound);
-    const rows = list.map((r: any, i: number) => {
+    const rows = list.map((r, i: number) => {
       const team = !!r.asTeam,
         guest = !counts(r),
         out = outOf(r),
-        place = out ? 0 : placeOf.get(r);
+        place = out ? 0 : placeOf.get(r)!;
       let base = 0,
         fastest = 0,
         pole = 0,
@@ -158,13 +164,13 @@ const ChampPtsLib = (function (root: any) {
         if (!out)
           base =
             (c.pointsMode === 'beaten' ? list.length - 1 - i : place <= c.points.length ? c.points[place - 1] : c.pointsRest) +
-            (Number.isFinite(r.pluginPoints) ? r.pluginPoints : 0);
+            (Number.isFinite(r.pluginPoints) ? r.pluginPoints! : 0);
         if (fastGets && r === fastRow) fastest = c.bonusFast;
         if (poleGets && r === poleRow) pole = c.bonusPole;
         if (!r.dq) start = c.bonusStart;
       }
       const raw = round2(base + fastest + pole + start);
-      const row = {
+      const row: SF.ChampEntrant = {
         ...(r.pluginPoints !== undefined ? { pluginPoints: guest || out ? 0 : r.pluginPoints } : {}),
         kind: team ? 'team' : 'driver',
         driverId: team ? '' : r.driverId,
@@ -183,19 +189,19 @@ const ChampPtsLib = (function (root: any) {
         raw,
         pts: guest ? 0 : scale(raw)
       };
-      if (team) (row as any).members = membersOf(r, row);
+      if (team) row.members = membersOf(r, row);
       return row;
     });
     // the drivers of a team that raced as a team: who drove (with a minimum share of the laps of the team, when the championship says so), and what each of them gets
-    function membersOf(r: any, row: any) {
+    function membersOf(r: SF.ChampResultRow, row: SF.ChampEntrant) {
       const ds = (Array.isArray(r.drivers) ? r.drivers : []).filter(
-        (d: any) => d && d.driverId && ((Number(d.laps) || 0) > 0 || (Number(d.ms) || 0) > 0)
+        d => d && d.driverId && ((Number(d.laps) || 0) > 0 || (Number(d.ms) || 0) > 0)
       );
-      const total = ds.reduce((a: number, d: any) => a + (Number(d.laps) || 0), 0),
+      const total = ds.reduce((a: number, d) => a + (Number(d.laps) || 0), 0),
         min = c.teamMin || 0;
-      const eligible = ds.filter((d: any) => !min || (Number(d.laps) || 0) * 100 >= min * total); // (a team with no lap at all: nobody is short, everyone who drove counts)
-      const eligLaps = eligible.reduce((a: number, d: any) => a + (Number(d.laps) || 0), 0);
-      return ds.map((d: any) => {
+      const eligible = ds.filter(d => !min || (Number(d.laps) || 0) * 100 >= min * total); // (a team with no lap at all: nobody is short, everyone who drove counts)
+      const eligLaps = eligible.reduce((a: number, d) => a + (Number(d.laps) || 0), 0);
+      return ds.map((d): SF.ChampMember => {
         const laps = Number(d.laps) || 0,
           ok = eligible.includes(d),
           guest = !driverCounts(d.driverId) || row.guest,
@@ -228,25 +234,25 @@ const ChampPtsLib = (function (root: any) {
       });
     }
     // what the Drivers standings get: a driver entrant, and every driver of a team that raced as a team
-    const contrib = new Map<any, any>();
-    const give = (id: string, pts: number, fast: boolean, place: number) => {
+    const contrib = new Map<string | undefined, SF.ChampContrib>();
+    const give = (id: string | undefined, pts: number, fast: boolean, place: number) => {
       const k = contrib.get(id) || { pts: 0, fast: false, places: [] };
       k.pts = round2(k.pts + pts);
       if (fast) k.fast = true;
       if (place > 0) k.places.push(place);
       contrib.set(id, k);
     };
-    rows.forEach((x: any) => {
+    rows.forEach(x => {
       if (x.guest) return;
       if (x.kind === 'driver') give(x.driverId, x.pts, x.fastest > 0, x.place);
       else if (c.teamRace !== 'team')
-        x.members.forEach((m: any) => {
+        x.members!.forEach(m => {
           if (!m.guest && !m.short) give(m.driverId, m.pts, m.fastest > 0, x.place);
         });
     });
     const fname =
       fastRow && fastRow.asTeam
-        ? ((fastRow.drivers || []).find((d: any) => d && d.driverId === fastRow.bestBy) || {}).driverName || ''
+        ? ((fastRow.drivers || []).find(d => d && d.driverId === fastRow.bestBy) || ({} as { driverName?: string })).driverName || ''
         : '';
     return {
       ok: true,
@@ -279,8 +285,8 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // the results the championship has in it: the awarded sessions, one for every session of a round (the latest, when a session was driven more than once and awarded more than once)
-  function awardedOf(c: any, sessions: any) {
-    const out = new Map<any, any>();
+  function awardedOf(c: SF.ChampRules, sessions: SF.ChampSession[]) {
+    const out = new Map<string, SF.ChampSession>();
     (Array.isArray(sessions) ? sessions : []).forEach(s => {
       const t = s && s.champ;
       if (!t || t.id !== c.id || !t.awarded || t.off || !C.find(c, t)) return;
@@ -292,20 +298,20 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // the dropped results: in a list of cells in the order of the rounds, the worst ones (the earlier round first when they are equal) are marked, leaving `keep` results
-  function drop(cells: any, keep: number) {
-    const sc = cells.filter((x: any) => x.state === 'score'),
+  function drop(cells: SF.ChampCell[], keep: number) {
+    const sc = cells.filter(x => x.state === 'score'),
       n = sc.length - keep;
     if (n <= 0) return;
-    sc.map((x: any, i: number) => ({ x, i }))
-      .sort((a: any, b: any) => a.x.pts - b.x.pts || a.i - b.i)
+    sc.map((x, i: number) => ({ x, i }))
+      .sort((a, b) => a.x.pts - b.x.pts || a.i - b.i)
       .slice(0, n)
-      .forEach((e: any) => {
+      .forEach(e => {
         e.x.dropped = true;
       });
   }
-  const sumOf = (cells: any) => round2(cells.reduce((a: number, x: any) => a + (x.state === 'score' && !x.dropped ? x.pts : 0), 0));
+  const sumOf = (cells: SF.ChampCell[]) => round2(cells.reduce((a: number, x) => a + (x.state === 'score' && !x.dropped ? x.pts : 0), 0));
   // more is better, the first place counts most: [wins, seconds, thirds, ...]
-  const vecCmp = (a: any, b: any) => {
+  const vecCmp = (a: number[], b: number[]) => {
     const n = Math.max(a.length, b.length);
     for (let i = 0; i < n; i++) {
       const d = (b[i] || 0) - (a[i] || 0);
@@ -313,105 +319,104 @@ const ChampPtsLib = (function (root: any) {
     }
     return 0;
   };
-  const raceSessions = (c: any, ri: number, setups: SF.RaceSetup[]) =>
-    c.rounds[ri].sessions.filter(
-      (s: any) => s.share > 0 && (!setups || C.kindOf(setups.find((x: SF.RaceSetup) => x.id === s.setup)) === 'race')
-    );
+  const raceSessions = (c: SF.ChampRules, ri: number, setups: SF.RaceSetup[]) =>
+    c.rounds[ri].sessions.filter(s => s.share > 0 && (!setups || C.kindOf(setups.find((x: SF.RaceSetup) => x.id === s.setup)) === 'race'));
 
   // The standings of a championship, from its saved sessions. ctx (all optional): drivers, teams (the lists from the database, for the names), setups (to know which rounds have a race).
   // { cols: [{ ri, label, decided }], drivers: [row], teams: [row] | null, board: [round], decided, last, dropNote, results }
   // a driver row: { id, name, team, teamName, from, pos, cells: [{ state: 'open' | 'na' | 'score', pts, dropped, fast }], total, behind, wins, places, qplaces }
-  function standings(c: any, sessions: any, ctx: any): any {
+  function standings(c: any, sessions: SF.ChampSession[], ctx?: SF.ChampContext): any; // any: championshipui.ts passes a championship it has not checked; any: it reads the standings unchecked
+  function standings(c: SF.ChampRules, sessions: SF.ChampSession[], ctx?: SF.ChampContext): SF.ChampStandings {
     ctx = ctx || {};
     if (ctx.classId) {
       const M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
-      const scoped = (sessions || []).map((s: any) => M.scopedSession(s, ctx.classId));
-      const result: any = standings(c, scoped, { ...ctx, classId: '' });
+      const scoped = (sessions || []).map(s => M.scopedSession(s, ctx.classId));
+      const result: SF.ChampStandings = standings(c, scoped, { ...ctx, classId: '' });
       const ids = new Set(
           scoped
-            .flatMap((s: any) => s.standings || [])
-            .flatMap((r: any) => [r.driverId, ...(r.drivers || r.stints || []).map((x: any) => x.driverId)])
+            .flatMap((s: SF.ChampSession) => s.standings || [])
+            .flatMap((r: SF.ChampResultRow) => [r.driverId, ...(r.drivers || r.stints || []).map((x: { driverId?: string }) => x.driverId)])
         ),
         teams = new Set(
           scoped
-            .flatMap((s: any) => s.standings || [])
-            .map((r: any) => r.teamId)
+            .flatMap((s: SF.ChampSession) => s.standings || [])
+            .map((r: SF.ChampResultRow) => r.teamId)
             .filter(Boolean)
         );
-      result.drivers = result.drivers.filter((r: any) => ids.has(r.id)).map((r: any, i: number) => ({ ...r, pos: i + 1 }));
+      result.drivers = result.drivers.filter(r => ids.has(r.id)).map((r, i: number) => ({ ...r, pos: i + 1 }));
       if (result.teams)
         result.teams = result.teams
-          .filter((r: any) => teams.has(r.id) || result.drivers.some((d: any) => d.team === r.id))
-          .map((r: any, i: number) => ({ ...r, pos: i + 1 }));
+          .filter(r => teams.has(r.id) || result.drivers.some(d => d.team === r.id))
+          .map((r, i: number) => ({ ...r, pos: i + 1 }));
       return result;
     }
     const list = Array.isArray(sessions) ? sessions : [],
       aw = awardedOf(c, list),
       by = rosterOf(c);
-    const roundRes = c.rounds.map(() => []),
+    const roundRes = c.rounds.map((): SF.ChampRaceResult[] => []),
       done = C.driven(c, list),
-      quals = c.rounds.map((_: any, ri: number) => qualifyingOf(c, list, ri, done));
-    c.rounds.forEach((r: any, ri: number) => {
+      quals = c.rounds.map((_, ri: number) => qualifyingOf(c, list, ri, done));
+    c.rounds.forEach((r, ri: number) => {
       const qual = quals[ri];
-      r.sessions.forEach((ses: any) => {
+      r.sessions.forEach(ses => {
         const s = aw.get(C.keyOf(r.id, ses.id));
         if (!s) return;
         const res = sessionResult(c, s, qual);
         if (res.ok) roundRes[ri].push(res);
       });
     });
-    const cols: any[] = [];
-    c.rounds.forEach((r: any, ri: number) => {
+    const cols: SF.ChampCol[] = [];
+    c.rounds.forEach((r, ri: number) => {
       const decided = roundRes[ri].length > 0;
-      if (decided || (ctx.setups ? raceSessions(c, ri, ctx.setups).length > 0 : r.sessions.some((s: any) => s.share > 0)))
+      if (decided || (ctx.setups ? raceSessions(c, ri, ctx.setups).length > 0 : r.sessions.some(s => s.share > 0)))
         cols.push({ ri, label: 'R' + (ri + 1), name: C.roundLabel(c, ri), decided });
     });
     const decidedN = cols.filter(x => x.decided).length,
       // (2.4.0 review: "Best N of total": the N best results of the season count, so the points tally as the season goes and a result is only dropped
       // once a driver has more than N; before, the drops were taken from the rounds raced so far and points vanished mid-season)
       keep = c.drops > 0 ? Math.max(1, cols.length - c.drops) : Infinity;
-    const names = new Map<any, any>(),
-      tnames = new Map<any, any>();
-    roundRes.forEach((rs: any) =>
-      rs.forEach((res: any) =>
-        res.rows.forEach((x: any) => {
+    const names = new Map<string | undefined, string>(),
+      tnames = new Map<string | undefined, string>();
+    roundRes.forEach(rs =>
+      rs.forEach(res =>
+        res.rows.forEach(x => {
           if (x.kind === 'team') {
             if (x.name && x.teamId) tnames.set(x.teamId, x.name);
-            (x.members || []).forEach((m: any) => {
+            (x.members || []).forEach(m => {
               if (m.name) names.set(m.driverId, m.name);
             });
           } else if (x.name) names.set(x.driverId, x.name);
         })
       )
     );
-    const nameOf = (id: string) => {
-      const d = (ctx.drivers || []).find((x: any) => x.id === id);
+    const nameOf = (id: string | undefined) => {
+      const d = (ctx.drivers || []).find(x => x.id === id);
       return (d && d.name) || names.get(id) || '(removed driver)';
     };
-    const teamName = (id: string) => {
-      const t = (ctx.teams || []).find((x: any) => x.id === id);
+    const teamName = (id: string | undefined) => {
+      const t = (ctx.teams || []).find(x => x.id === id);
       return (t && t.name) || tnames.get(id) || '(removed team)';
     };
     // the places in qualifying of a round (the same list as for the pole: the roster, or everybody when guests keep their place)
-    const qplaceOf = (ri: number, id: string) => {
+    const qplaceOf = (ri: number, id: string | undefined) => {
       const q = quals[ri];
       if (!q) return 0;
-      const rows = driverRows(q).filter((r: any) => Number(r.best) > 0),
+      const rows = driverRows(q).filter(r => Number(r.best) > 0),
         pool = c.guestRule
-          ? rows.filter((r: any) => {
+          ? rows.filter(r => {
               const x = by.get(r.driverId);
               return !!x && x.from <= ri + 1;
             })
           : rows;
-      return pool.findIndex((r: any) => r.driverId === id) + 1;
+      return pool.findIndex(r => r.driverId === id) + 1;
     };
-    const drivers = c.roster.map((x: any, order: number) => {
-      const cells = cols.map(col => {
+    const drivers = c.roster.map((x, order: number): SF.ChampDriverRow => {
+      const cells = cols.map((col): SF.ChampCell => {
         if (!col.decided) return { state: 'open' };
         if (x.from > col.ri + 1) return { state: 'na' };
         let pts = 0,
           fast = false;
-        roundRes[col.ri].forEach((res: any) => {
+        roundRes[col.ri].forEach(res => {
           const k = res.contrib.get(x.driver);
           if (k) {
             pts += k.pts;
@@ -420,10 +425,10 @@ const ChampPtsLib = (function (root: any) {
         });
         return { state: 'score', pts: round2(pts), fast };
       });
-      const places: any[] = [],
-        qplaces: any[] = [];
-      roundRes.forEach((rs: any) =>
-        rs.forEach((res: any) => {
+      const places: number[] = [],
+        qplaces: number[] = [];
+      roundRes.forEach(rs =>
+        rs.forEach(res => {
           const k = res.contrib.get(x.driver);
           if (k)
             k.places.forEach((p: number) => {
@@ -452,20 +457,20 @@ const ChampPtsLib = (function (root: any) {
       };
     });
     // (2.4.0, SlotForgeRestyle.md "Season Calendar") the adjustments: points given or taken by hand, with the reason; they count in the total (never dropped)
-    const adjustments = (Array.isArray(c.adjustments) ? c.adjustments : []).map((a: any) => ({
+    const adjustments = (Array.isArray(c.adjustments) ? c.adjustments : []).map(a => ({
       ...a,
       name: nameOf(a.driver),
-      roundLabel: a.round ? (ri => (ri >= 0 ? C.roundLabel(c, ri) : ''))(c.rounds.findIndex((r: any) => r.id === a.round)) : ''
+      roundLabel: a.round ? (ri => (ri >= 0 ? C.roundLabel(c, ri) : ''))(c.rounds.findIndex(r => r.id === a.round)) : ''
     }));
-    drivers.forEach((d: any) => {
-      const mine = adjustments.filter((a: any) => a.driver === d.id);
-      d.adj = round2(mine.reduce((n: number, a: any) => n + a.points, 0));
-      d.adjWhy = mine.map((a: any) => `${signed(a.points)}: ${a.reason}`).join('; ');
-      d.raced = d.cells.some((x: any) => x.state === 'score' && x.pts > 0) || d.places.length > 0;
+    drivers.forEach(d => {
+      const mine = adjustments.filter(a => a.driver === d.id);
+      d.adj = round2(mine.reduce((n: number, a) => n + a.points, 0));
+      d.adjWhy = mine.map(a => `${signed(a.points)}: ${a.reason}`).join('; ');
+      d.raced = d.cells.some(x => x.state === 'score' && x.pts > 0) || d.places.length > 0;
       if (d.adj) d.total = round2(d.total + d.adj);
     });
-    const cellPts = (row: any, i: number) => (row.cells[i] && row.cells[i].state === 'score' ? row.cells[i].pts : 0);
-    function tie(a: any, b: any) {
+    const cellPts = (row: SF.ChampDriverRow, i: number) => (row.cells[i] && row.cells[i].state === 'score' ? row.cells[i].pts : 0);
+    function tie(a: SF.ChampDriverRow, b: SF.ChampDriverRow) {
       if (c.tie === 'last') {
         for (let i = cols.length - 1; i >= 0; i--) {
           if (!cols[i].decided) continue;
@@ -479,70 +484,70 @@ const ChampPtsLib = (function (root: any) {
       }
       return vecCmp(a.places, b.places) || vecCmp(a.qplaces, b.qplaces);
     }
-    drivers.sort((a: any, b: any) => b.total - a.total || tie(a, b) || a.order - b.order);
-    drivers.forEach((d: any, i: number) => {
+    drivers.sort((a, b) => b.total - a.total || tie(a, b) || a.order - b.order);
+    drivers.forEach((d, i: number) => {
       d.pos = i + 1;
       d.behind = i ? round2(d.total - drivers[0].total) : 0;
     });
 
     // the teams: in a race of drivers the best N drivers of a team (or all of them) count; a team that raced as a team gets the points of its place, once; the dropped results are the team's own
-    let teams: any = null;
+    let teams: SF.ChampTeamRow[] | null = null;
     if (c.teamMode !== 'none') {
-      const ids: any[] = [];
-      c.roster.forEach((x: any) => {
+      const ids: string[] = [];
+      c.roster.forEach(x => {
         if (x.team && !ids.includes(x.team)) ids.push(x.team);
       });
-      teams = ids.map((id, order) => {
-        const members = c.roster.filter((x: any) => x.team === id);
-        const cells = cols.map(col => {
+      teams = ids.map((id, order): SF.ChampTeamRow => {
+        const members = c.roster.filter(x => x.team === id);
+        const cells = cols.map((col): SF.ChampCell => {
           if (!col.decided) return { state: 'open' };
-          if (!members.some((m: any) => m.from <= col.ri + 1)) return { state: 'na' };
+          if (!members.some(m => m.from <= col.ri + 1)) return { state: 'na' };
           let pts = 0;
-          roundRes[col.ri].forEach((res: any) => {
+          roundRes[col.ri].forEach(res => {
             const mine = res.rows
-              .filter((x: any) => x.kind === 'driver' && !x.guest && (by.get(x.driverId) || {}).team === id)
-              .map((x: any) => x.pts)
+              .filter(x => x.kind === 'driver' && !x.guest && (by.get(x.driverId) || ({} as Partial<SF.ChampRosterEntry>)).team === id)
+              .map(x => x.pts)
               .sort((a: number, b: number) => b - a);
             (c.teamMode === 'all' ? mine : mine.slice(0, c.teamBest)).forEach((v: number) => {
               pts += v;
             });
-            res.rows.forEach((x: any) => {
+            res.rows.forEach(x => {
               if (x.kind === 'team' && !x.guest && x.teamId === id) pts += x.pts;
             });
           });
           return { state: 'score', pts: round2(pts) };
         });
         drop(cells, keep);
-        const places: any[] = []; // (the places of the drivers of the team in races of drivers, and the places of the team in races of teams: nobody is counted twice)
-        roundRes.forEach((rs: any) =>
-          rs.forEach((res: any) =>
-            res.rows.forEach((x: any) => {
+        const places: number[] = []; // (the places of the drivers of the team in races of drivers, and the places of the team in races of teams: nobody is counted twice)
+        roundRes.forEach(rs =>
+          rs.forEach(res =>
+            res.rows.forEach(x => {
               if (x.guest || !(x.place > 0)) return;
-              if (x.kind === 'team' ? x.teamId === id : (by.get(x.driverId) || {}).team === id)
+              if (x.kind === 'team' ? x.teamId === id : (by.get(x.driverId) || ({} as Partial<SF.ChampRosterEntry>)).team === id)
                 places[x.place - 1] = (places[x.place - 1] || 0) + 1;
             })
           )
         );
-        return { id, name: teamName(id), drivers: members.map((m: any) => nameOf(m.driver)), cells, total: sumOf(cells), places, order };
+        return { id, name: teamName(id), drivers: members.map(m => nameOf(m.driver)), cells, total: sumOf(cells), places, order };
       });
-      teams.sort((a: any, b: any) => b.total - a.total || vecCmp(a.places, b.places) || a.order - b.order);
-      teams.forEach((t: any, i: number) => {
+      teams.sort((a, b) => b.total - a.total || vecCmp(a.places, b.places) || a.order - b.order);
+      teams.forEach((t, i: number) => {
         t.pos = i + 1;
-        t.behind = i ? round2(t.total - teams[0].total) : 0;
+        t.behind = i ? round2(t.total - teams![0].total) : 0;
       });
     }
 
     // the rounds: the winner of the main race of every round (the race that counts most, the later one when they are equal)
     let last = 0;
-    const board = c.rounds.map((r: any, ri: number) => {
+    const board = c.rounds.map((r, ri: number): SF.ChampBoardRound => {
       const rs = roundRes[ri],
         decided = rs.length > 0;
       if (decided) last = ri + 1;
-      let main: any = null;
-      rs.forEach((res: any) => {
+      let main = null as SF.ChampRaceResult | null;
+      rs.forEach(res => {
         if (!main || res.share >= main.share) main = res;
       });
-      const win = main && main.rows.find((x: any) => x.place === 1 && !x.guest);
+      const win = main && main.rows.find(x => x.place === 1 && !x.guest);
       return {
         ri,
         label: C.roundLabel(c, ri),
@@ -555,10 +560,7 @@ const ChampPtsLib = (function (root: any) {
       };
     });
     const total = cols.length;
-    const teamRaces = roundRes.reduce(
-      (a: number, rs: any) => a + rs.filter((res: any) => res.rows.some((x: any) => x.kind === 'team')).length,
-      0
-    ); // (the awarded races that were driven by teams)
+    const teamRaces = roundRes.reduce((a: number, rs) => a + rs.filter(res => res.rows.some(x => x.kind === 'team')).length, 0); // (the awarded races that were driven by teams)
     return {
       cols,
       drivers,
@@ -576,45 +578,47 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // "Maria leads by 5", "Maria and Dutch are level"; nothing before a race is awarded
-  function leadText(st: any) {
+  function leadText(st: SF.ChampStandings) {
     const d = st && st.drivers;
     if (!d || !d.length || !st.decided) return '';
     if (d.length === 1) return `${d[0].name} leads`;
-    const level = d.filter((x: any) => x.total === d[0].total);
-    if (level.length > 1) return `${joinNames(level.map((x: any) => x.name))} are level`;
+    const level = d.filter(x => x.total === d[0].total);
+    if (level.length > 1) return `${joinNames(level.map(x => x.name))} are level`;
     return `${d[0].name} leads by ${fmt(d[0].total - d[1].total)}`;
   }
   // The most a driver can still score in the rounds that are left (every race of them: the best place and all the bonuses).
-  function reachOf(c: any, st: any, setups: SF.RaceSetup[]) {
+  function reachOf(c: SF.ChampRules, st: SF.ChampStandings, setups: SF.RaceSetup[]) {
     const maxPlace = c.pointsMode === 'beaten' ? Math.max(0, c.roster.length - 1) : Math.max(c.pointsRest, ...c.points);
     const raw = maxPlace + c.bonusFast + c.bonusPole + c.bonusStart;
     let left = 0,
       reach = 0;
-    st.cols.forEach((col: any) => {
+    st.cols.forEach(col => {
       if (col.decided) return;
       left++;
-      reach += raceSessions(c, col.ri, setups).reduce((a: number, s: any) => a + scaled(raw, s.share, c.sprintRound), 0);
+      reach += raceSessions(c, col.ri, setups).reduce((a: number, s) => a + scaled(raw, s.share, c.sprintRound), 0);
     });
     return { left, reach: round2(reach) };
   }
   // The note under the standings: who can still pass the leader, or that nobody can.
-  function remainingNote(c: any, st: any, setups: SF.RaceSetup[]) {
+  function remainingNote(c: any, st: SF.ChampStandings, setups: SF.RaceSetup[]): string; // any: championshipui.ts passes a championship it has not checked
+  function remainingNote(c: SF.ChampRules, st: SF.ChampStandings, setups: SF.RaceSetup[]) {
     const d = st && st.drivers;
     if (!d || !d.length || !st.decided) return '';
     const { left, reach } = reachOf(c, st, setups);
     if (!left) return `${d[0].name} is the champion.`;
     if (d.length === 1) return '';
-    const others = d.slice(1).filter((x: any) => d[0].total - x.total <= reach);
+    const others = d.slice(1).filter(x => d[0].total - x.total <= reach);
     if (!others.length) return `${d[0].name} can no longer be caught.`;
-    return `${left === 1 ? 'One round is left' : left + ' rounds are left'}: ${left === 1 ? 'it gives' : 'they give'} up to ${fmt(reach)} points a driver, so ${joinNames(others.map((x: any) => x.name))} can still pass ${d[0].name}.`;
+    return `${left === 1 ? 'One round is left' : left + ' rounds are left'}: ${left === 1 ? 'it gives' : 'they give'} up to ${fmt(reach)} points a driver, so ${joinNames(others.map(x => x.name))} can still pass ${d[0].name}.`;
   }
 
   // the sessions with one session marked as awarded or not; a session of the same round and session that is awarded is replaced when the new one is awarded
-  function marked(_c: any, sessions: any, s: any, on: boolean) {
+  function marked(_c: SF.ChampRules, sessions: SF.ChampSession[], s: SF.ChampSession, on: boolean) {
     const t = s.champ,
-      same = (x: any) => x.champ && x.champ.id === t.id && x.champ.roundId === t.roundId && x.champ.sessionId === t.sessionId;
-    const flag = (x: any, v: boolean) => {
-      const g = { ...x.champ };
+      same = (x: SF.ChampSession) =>
+        x.champ && x.champ.id === t!.id && x.champ.roundId === t!.roundId && x.champ.sessionId === t!.sessionId;
+    const flag = (x: SF.ChampSession, v: boolean): SF.ChampSession => {
+      const g = { ...x.champ } as SF.ChampTag;
       delete g.off;
       if (v) g.awarded = g.awarded || 'now';
       else delete g.awarded;
@@ -622,7 +626,7 @@ const ChampPtsLib = (function (root: any) {
     };
     return (Array.isArray(sessions) ? sessions : [])
       .filter(x => x.id !== s.id)
-      .map(x => (on && same(x) && x.champ.awarded ? flag(x, false) : x))
+      .map(x => (on && same(x) && x.champ!.awarded ? flag(x, false) : x))
       .concat([flag(s, on)]);
   }
 
@@ -630,15 +634,15 @@ const ChampPtsLib = (function (root: any) {
   // For a race: { rows, guests, fastest, pole, awarded, share, lead, after (the standings after), notes }, every row with the points of this race, the round and the total now.
   // A row is a driver or (1.57.0) a team that raced as a team: the team has the drivers who drove for it in `members`, each with his own points, round, total and place in the Drivers standings;
   // the figures of the team itself (round, total, place) are those of the Teams standings.
-  function awardView(c: any, s: any, sessions: any, ctx: any) {
+  function awardView(c: SF.ChampRules, s: SF.ChampSession, sessions: SF.ChampSession[], ctx?: SF.ChampContext) {
     ctx = ctx || {};
     if (ctx.classId) {
       const M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
-      const scoped = (sessions || []).map((x: any) => M.scopedSession(x, ctx.classId));
+      const scoped = (sessions || []).map(x => M.scopedSession(x, ctx.classId));
       return awardView(c, M.scopedSession(s, ctx.classId), scoped, { ...ctx, classId: '' });
     }
     const tag = s && s.champ,
-      at = C.find(c, tag),
+      at: { ri: number; si: number } | null = C.find(c, tag),
       head = { name: c.name, round: at ? at.ri + 1 : (tag && tag.round) || 0, roundLabel: at ? C.roundLabel(c, at.ri) : '' };
     if (!tag || !at) return { state: 'notfound', ...head };
     if (tag.off) return { state: 'off', ...head };
@@ -659,14 +663,14 @@ const ChampPtsLib = (function (root: any) {
     const list = Array.isArray(sessions) ? sessions : [],
       res = sessionResult(c, s, qualifyingOf(c, list, at.ri));
     if (!res.ok) return { state: 'notfound', ...head };
-    const before = standings(c, marked(c, list, s, false), ctx),
-      after = standings(c, marked(c, list, s, true), ctx);
-    const col = after.cols.findIndex((x: any) => x.ri === at.ri),
-      b = new Map<any, any>(before.drivers.map((d: any) => [d.id, d])),
-      a = new Map<any, any>(after.drivers.map((d: any) => [d.id, d]));
-    const tb = new Map<any, any>((before.teams || []).map((t: any) => [t.id, t])),
-      ta = new Map<any, any>((after.teams || []).map((t: any) => [t.id, t]));
-    const ofDriver = (x: any) => {
+    const before: SF.ChampStandings = standings(c, marked(c, list, s, false), ctx),
+      after: SF.ChampStandings = standings(c, marked(c, list, s, true), ctx);
+    const col = after.cols.findIndex(x => x.ri === at.ri),
+      b = new Map<string | undefined, SF.ChampDriverRow>(before.drivers.map(d => [d.id, d])),
+      a = new Map<string | undefined, SF.ChampDriverRow>(after.drivers.map(d => [d.id, d]));
+    const tb = new Map<string | undefined, SF.ChampTeamRow>((before.teams || []).map(t => [t.id, t])),
+      ta = new Map<string | undefined, SF.ChampTeamRow>((after.teams || []).map(t => [t.id, t]));
+    const ofDriver = (x: SF.ChampEntrant | SF.ChampMember) => {
       // the figures of a driver (an entrant, or one who drove for a team) in the Drivers standings
       if (x.guest) return { round: 0, roundDropped: false, total: null, change: 0, pos: 0, posBefore: 0 }; // (a guest who keeps his place when the guest rule is off)
       const now = a.get(x.driverId),
@@ -682,7 +686,7 @@ const ChampPtsLib = (function (root: any) {
         posBefore: was ? was.pos : 0
       };
     };
-    const ofTeam = (x: any) => {
+    const ofTeam = (x: SF.ChampEntrant) => {
       // the figures of a team in the Teams standings (nothing when the championship has no team standings)
       const now = ta.get(x.teamId),
         was = tb.get(x.teamId),
@@ -698,16 +702,16 @@ const ChampPtsLib = (function (root: any) {
         posBefore: was ? was.pos : 0
       };
     };
-    const rows = res.rows.map((x: any) => {
-      if (x.kind === 'team') return { ...x, ...ofTeam(x), members: x.members.map((m: any) => ({ ...m, ...ofDriver(m) })) };
+    const rows = res.rows.map(x => {
+      if (x.kind === 'team') return { ...x, ...ofTeam(x), members: x.members!.map(m => ({ ...m, ...ofDriver(m) })) };
       return { ...x, ...ofDriver(x) };
     });
     const notes = [];
-    const tracked: any[] = [];
-    rows.forEach((x: any) => {
+    const tracked: { name: string; round: number; change: number; total: number | null }[] = [];
+    rows.forEach(x => {
       if (!x.guest && x.total !== null) tracked.push(x);
-      (x.members || []).forEach((m: any) => {
-        if (!m.guest && !m.noPoints && !m.short && m.total !== null) tracked.push(m);
+      (x.members || []).forEach((m: SF.ChampMember & Partial<SF.ChampFigures>) => {
+        if (!m.guest && !m.noPoints && !m.short && m.total !== null) tracked.push(m as SF.ChampMember & SF.ChampFigures);
       });
     });
     const differ = tracked.filter(x => x.change !== x.round);
@@ -718,33 +722,29 @@ const ChampPtsLib = (function (root: any) {
           6
         )}.`
       );
-    const gnames = c.guestRule ? res.guests : res.rows.filter((x: any) => x.guest).map((x: any) => x.name);
+    const gnames = c.guestRule ? res.guests : res.rows.filter(x => x.guest).map(x => x.name);
     if (gnames.length)
       notes.push(
         `${joinNames(gnames)} ${gnames.length === 1 ? 'is a guest' : 'are guests'}: no points${c.guestRule ? ', and the drivers behind move up' : ''}.`
       );
-    const teamRows = rows.filter((x: any) => x.kind === 'team');
+    const teamRows = rows.filter(x => x.kind === 'team');
     if (teamRows.length) {
       notes.push(teamRaceText(c, true));
       if (c.teamMode === 'none')
         notes.push(
           'This championship has no team standings (Race Setup > Championships, Points), so only the drivers get points from this race.'
         );
-      const guestDrivers = teamRows.flatMap((x: any) => (x.guest ? [] : x.members.filter((m: any) => m.guest).map((m: any) => m.name)));
+      const guestDrivers = teamRows.flatMap(x => (x.guest ? [] : x.members!.filter(m => m.guest).map(m => m.name)));
       if (guestDrivers.length)
         notes.push(
           `${joinNames(guestDrivers)} ${guestDrivers.length === 1 ? 'is a guest' : 'are guests'} and drove for a team: the team gets its points, he gets none.`
         );
-      const shorts = teamRows.flatMap((x: any) =>
-        x.guest ? [] : x.members.filter((m: any) => m.short && !m.guest).map((m: any) => m.name)
-      );
+      const shorts = teamRows.flatMap(x => (x.guest ? [] : x.members!.filter(m => m.short && !m.guest).map(m => m.name)));
       if (shorts.length) notes.push(`${joinNames(shorts)} drove less than ${c.teamMin}% of the laps of the team and get no points.`);
     }
     const teams =
       after.teams && col >= 0
-        ? after.teams
-            .map((t: any) => ({ name: t.name, pts: t.cells[col].state === 'score' ? t.cells[col].pts : 0 }))
-            .sort((x: any, y: any) => y.pts - x.pts)
+        ? after.teams.map(t => ({ name: t.name, pts: t.cells[col].state === 'score' ? t.cells[col].pts : 0 })).sort((x, y) => y.pts - x.pts)
         : null;
     return {
       state: 'race',
@@ -768,21 +768,21 @@ const ChampPtsLib = (function (root: any) {
   // The changes to the saved sessions that an action makes: [{ id, champ }], each the whole new tag of a session (a session is written with api.update('sessions', id, { champ })).
   // 'award' marks the session as awarded (and takes the mark off a session of the same round and session that was awarded before: it is replaced), 'undo' takes the mark off,
   // 'off' takes the session out of the championship ("do not count this race"), 'on' brings it back (not awarded).
-  function awardPatches(sessions: any, s: any, mode: string, now: string) {
+  function awardPatches(sessions: SF.ChampSession[], s: SF.ChampSession, mode: string, now: string) {
     const t = s && s.champ;
     if (!t) return [];
-    const strip = (g: any, ...keys: any[]) => {
+    const strip = (g: SF.ChampTag, ...keys: string[]) => {
       const o = { ...g };
       keys.forEach(k => delete o[k]);
       return o;
     };
-    const same = (x: any) =>
+    const same = (x: SF.ChampSession) =>
       x && x.id !== s.id && x.champ && x.champ.id === t.id && x.champ.roundId === t.roundId && x.champ.sessionId === t.sessionId;
     if (mode === 'award')
       return [
         ...(Array.isArray(sessions) ? sessions : [])
-          .filter(x => same(x) && x.champ.awarded)
-          .map(x => ({ id: x.id, champ: strip(x.champ, 'awarded') })),
+          .filter(x => same(x) && x.champ!.awarded)
+          .map(x => ({ id: x.id, champ: strip(x.champ!, 'awarded') })),
         { id: s.id, champ: { ...strip(t, 'off'), awarded: now } }
       ];
     if (mode === 'undo') return [{ id: s.id, champ: strip(t, 'awarded') }];
@@ -791,37 +791,38 @@ const ChampPtsLib = (function (root: any) {
     return [];
   }
   // the races that were driven for the championship and are not awarded (they are not in the standings yet): the latest of every session of a round
-  function pendingOf(c: any, sessions: any) {
-    return [...C.driven(c, sessions).values()].filter(s => {
-      const t = s.champ,
-        at = C.find(c, t);
+  function pendingOf(c: any, sessions: SF.ChampSession[]): SF.ChampSession[]; // any: championshipui.ts passes a championship it has not checked
+  function pendingOf(c: SF.ChampRules, sessions: SF.ChampSession[]) {
+    return [...C.driven(c, sessions).values()].filter((s: SF.ChampSession) => {
+      const t = s.champ!,
+        at: { ri: number; si: number } | null = C.find(c, t);
       return t.kind === 'race' && !t.awarded && at && c.rounds[at.ri].sessions[at.si].share > 0;
     });
   }
 
   // The standings as a table, for the screen and for the PDF: which = 'drivers' | 'teams' | 'rounds'.
   // { title, note, columns: [{ label, r }], rows: [{ lead, cells: [{ t, b, cls }] }], legend: [{ cls, text }] }; cls: 'dr' (a dropped result), 'fl' (a fastest lap bonus is in it), 'mu' (nothing to show)
-  function tableOf(c: any, st: any, which: string) {
+  function tableOf(c: any, st: SF.ChampStandings, which: string): SF.ChampTable; // any: championshipui.ts passes a championship it has not checked
+  function tableOf(c: SF.ChampRules, st: SF.ChampStandings, which: string): SF.ChampTable {
     const after = st.decided ? `after round ${st.last} of ${st.total}` : 'no race is awarded yet';
-    const cellOf = (x: any) =>
+    const cellOf = (x: SF.ChampCell) =>
       x.state === 'open'
         ? { t: '\u2013', cls: 'mu' }
         : x.state === 'na'
           ? { t: 'n/a', cls: 'mu' }
           : { t: fmt(x.pts), cls: x.dropped ? 'dr' : x.fast ? 'fl' : '' };
-    const roundCols = st.cols.map((x: any) => ({ label: x.label, r: true, title: x.name }));
-    const behind = (r: any, i: number) => (i ? signed(r.behind) : '\u2013');
+    const roundCols = st.cols.map(x => ({ label: x.label, r: true, title: x.name }));
+    const behind = (r: SF.ChampDriverRow | SF.ChampTeamRow, i: number) => (i ? signed(r.behind!) : '\u2013');
     const legend = [],
       note = st.teamRaces ? (st.dropNote ? st.dropNote + '. ' : '') + teamRaceText(c) : st.dropNote; // (a championship with a race of teams says what such a race gave)
-    const anyDrop = [...st.drivers, ...(st.teams || [])].some(r => r.cells.some((x: any) => x.dropped)),
-      anyFast = c.bonusFast > 0 && st.drivers.some((r: any) => r.cells.some((x: any) => x.fast));
+    const anyDrop = [...st.drivers, ...(st.teams || [])].some(r => r.cells.some(x => x.dropped)),
+      anyFast = c.bonusFast > 0 && st.drivers.some(r => r.cells.some(x => x.fast));
     if (anyDrop) legend.push({ cls: 'dr', text: 'a dropped result' });
     if (anyFast) legend.push({ cls: 'fl', text: 'includes the fastest lap bonus' });
-    if (st.cols.some((x: any) => !x.decided)) legend.push({ cls: 'mu', text: '\u2013 the round has not been driven' });
-    if (st.drivers.some((r: any) => r.cells.some((x: any) => x.state === 'na')))
-      legend.push({ cls: 'mu', text: 'n/a the driver joins later' });
+    if (st.cols.some(x => !x.decided)) legend.push({ cls: 'mu', text: '\u2013 the round has not been driven' });
+    if (st.drivers.some(r => r.cells.some(x => x.state === 'na'))) legend.push({ cls: 'mu', text: 'n/a the driver joins later' });
     if (which === 'teams') {
-      const rows = (st.teams || []).map((t: any, i: number) => ({
+      const rows = (st.teams || []).map((t, i: number) => ({
         lead: i === 0 && st.decided > 0,
         cells: [
           { t: String(t.pos) },
@@ -852,7 +853,7 @@ const ChampPtsLib = (function (root: any) {
         title: 'Rounds',
         note: 'Winner of each race',
         columns: [{ label: 'Round' }, { label: 'Winner' }, { label: 'Date' }],
-        rows: st.board.map((b: any) => ({
+        rows: st.board.map(b => ({
           lead: false,
           cells: [
             { t: b.label },
@@ -863,9 +864,9 @@ const ChampPtsLib = (function (root: any) {
         legend: []
       };
     }
-    const anyAdj = st.drivers.some((d: any) => d.adj);
+    const anyAdj = st.drivers.some(d => d.adj);
     if (anyAdj) legend.push({ cls: 'adj', text: 'Adj. points given or taken by hand (see the adjustments)' });
-    const rows = st.drivers.map((d: any, i: number) => ({
+    const rows = st.drivers.map((d, i: number) => ({
       lead: i === 0 && st.decided > 0,
       raced: d.raced !== false || !!d.adj,
       cells: [
@@ -894,7 +895,7 @@ const ChampPtsLib = (function (root: any) {
       ],
       rows,
       legend,
-      adjustments: (st.adjustments || []).map((a: any) => ({
+      adjustments: (st.adjustments || []).map(a => ({
         name: a.name,
         points: signed(a.points),
         reason: a.reason,

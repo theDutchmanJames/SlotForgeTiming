@@ -1,8 +1,10 @@
 // Resource accounting is independent of timing hardware, points and result approval.
 const ResourcesLib = (function (root: any) {
-  const clone = (x: any) => JSON.parse(JSON.stringify(x));
-  const count = (x: any) => Math.max(0, Math.min(100000, Math.floor(Number(x) || 0)));
+  // any: Node's globalThis or the page's, which the module hangs its global on
+  const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+  const count = (x: unknown) => Math.max(0, Math.min(100000, Math.floor(Number(x) || 0)));
   function clean(x: any = {}) {
+    // any: a Resource System as saved, or as its form holds it: every field is checked here
     const tyres = Object.fromEntries(['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].map(k => [k, 0]));
     for (const [k, v] of Object.entries(x.tyres || { H: 3, M: 3, S: 3, INT: 2, W: 2 }))
       if (/^[A-Za-z0-9_-]{1,60}$/.test(k)) tyres[k] = count(v);
@@ -20,14 +22,18 @@ const ResourcesLib = (function (root: any) {
       components: count(x.components ?? 2)
     };
   }
-  function prepare(profile: any, context: any, ledger: any = {}) {
+  function prepare(
+    profile: SF.ResourceSystem,
+    context: { runId?: string; champId?: string; eventName?: string; champName?: string },
+    ledger: { accounts?: Record<string, SF.ResourceAccount> } = {}
+  ) {
     if (!profile?.id) throw Error('Choose an existing Resource System.');
     const p = { ...clean(profile), id: profile.id };
     if (p.scope === 'championship' && !context.champId)
       throw Error('This Resource System requires a championship session loaded from Home.');
     if (!context.runId) throw Error('A resource event needs a stable ID.');
     const accounts = Object.fromEntries(
-      Object.entries<any>(ledger.accounts || {}).filter(
+      Object.entries<SF.ResourceAccount>(ledger.accounts || {}).filter(
         ([, a]) => p.scope === 'championship' && a.profileId === p.id && a.scope === 'championship' && a.scopeId === context.champId
       )
     );
@@ -44,8 +50,9 @@ const ResourcesLib = (function (root: any) {
       revision: 0
     };
   }
-  const owner = (p: any, c: any) => String(c[p.owner === 'car' ? 'carId' : p.owner === 'team' ? 'teamId' : 'driverId'] || '');
-  function validate(p: any, entries: any) {
+  const owner = (p: SF.ResourceSettings, c: SF.RaceEntry) =>
+    String(c[p.owner === 'car' ? 'carId' : p.owner === 'team' ? 'teamId' : 'driverId'] || '');
+  function validate(p: SF.ResourceSettings | null | undefined, entries: SF.Car[]) {
     if (!p) return [];
     return entries
       .filter((c: SF.Car) => !owner(p, c))
@@ -54,22 +61,23 @@ const ResourcesLib = (function (root: any) {
           `${c.teamName || c.driverName || 'Entry'} needs a ${p.owner === 'car' ? 'slotcar' : p.owner} for its resource allocation.`
       );
   }
-  const prefix = (s: any, heat: number) =>
+  const prefix = (s: SF.ResourceState, heat: number) =>
     JSON.stringify([
       s.profile.id,
       s.profile.scope,
       s.profile.scope === 'championship' ? s.champId : s.runId,
       s.profile.scope === 'race' ? String(heat) : ''
     ]);
-  const key = (s: any, c: any, heat: number) => prefix(s, heat) + '/' + JSON.stringify([s.profile.owner, owner(s.profile, c)]);
-  function limits(p: any) {
-    const r: any = {};
+  const key = (s: SF.ResourceState, c: SF.RaceEntry, heat: number) =>
+    prefix(s, heat) + '/' + JSON.stringify([s.profile.owner, owner(s.profile, c)]);
+  function limits(p: SF.ResourceSettings) {
+    const r: Record<string, number> = {};
     if (p.tyresOn) for (const [code, n] of Object.entries(p.tyres)) r['tyre:' + code] = n;
     if (p.repairsOn) r.repair = p.repairs;
     if (p.componentsOn) r.component = p.components;
     return r;
   }
-  function account(s: any, c: any, heat: number) {
+  function account(s: SF.ResourceState, c: SF.RaceEntry, heat: number) {
     const id = owner(s.profile, c);
     if (!id) throw Error('Missing resource owner.');
     const k = key(s, c, heat);
@@ -92,14 +100,14 @@ const ResourcesLib = (function (root: any) {
       };
     return s.accounts[k];
   }
-  function available(s: any, c: any, heat: number, kind: string) {
+  function available(s: SF.ResourceState, c: SF.RaceEntry, heat: number, kind: string) {
     if (!owner(s.profile, c)) return 0;
     const a = account(s, c, heat);
     return count(a.balance[kind]);
   }
-  function spend(s: any, c: any, heat: number, cost: any, reason: string, at = 0) {
+  function spend(s: SF.ResourceState, c: SF.RaceEntry, heat: number, cost: Record<string, number>, reason: string, at = 0) {
     const a = account(s, c, heat),
-      items = Object.entries<any>(cost).filter(([, n]) => n > 0);
+      items = Object.entries(cost).filter(([, n]) => n > 0);
     if (items.some(([k, n]) => !Number.isInteger(n) || available(s, c, heat, k) < n)) return false;
     if (!items.length) return true;
     for (const [k, n] of items) a.balance[k] -= n;
@@ -114,7 +122,7 @@ const ResourcesLib = (function (root: any) {
     s.revision++;
     return true;
   }
-  function adjust(s: any, c: SF.Car, heat: number, kind: string, n: number, reason: string | null | undefined, at = 0) {
+  function adjust(s: SF.ResourceState, c: SF.Car, heat: number, kind: string, n: number, reason: string | null | undefined, at = 0) {
     if (!Number.isInteger(n) || !n || Math.abs(n) > 100000 || !String(reason || '').trim()) return false;
     if (!(kind in limits(s.profile))) return false;
     const a = account(s, c, heat);
@@ -131,9 +139,9 @@ const ResourcesLib = (function (root: any) {
     s.revision++;
     return true;
   }
-  function attach(R: SF.Race, cfg: any) {
+  function attach(R: SF.Race, cfg: { resources?: SF.ResourceState; resourceHeat?: number }) {
     if (!cfg.resources) return;
-    const s = (R.resources = cfg.resources),
+    const s: SF.ResourceState = (R.resources = cfg.resources),
       heat = cfg.resourceHeat ?? 0,
       p = s.profile;
     R.resourceHeat = heat;
@@ -143,8 +151,8 @@ const ResourcesLib = (function (root: any) {
       return !!c && !!owner(p, c) && adjust(s, c, heat, k, n, reason, t);
     };
     // A correction edits the recorded fit; a real pit change spends the current driver's stock.
-    R.resourceCorrectTyre = (c: any, was: string, to: string, t: number) => {
-      const a = s.accounts[c.resourceTyreAccount];
+    R.resourceCorrectTyre = (c: SF.Car, was: string, to: string, t: number) => {
+      const a = s.accounts[c.resourceTyreAccount!];
       if (!a) {
         R.resourceError = 'The fitted set has no recorded supplying account. Make a normal tyre change instead.';
         return false;
@@ -187,7 +195,7 @@ const ResourcesLib = (function (root: any) {
           const data = {
             job,
             owner: account(s, c, heat).name,
-            missing: Object.keys(cost).filter(k => available(s, c, heat, k) < (cost as any)[k])
+            missing: Object.keys(cost).filter(k => available(s, c, heat, k) < (cost as Record<string, number>)[k])
           };
           R.logEvent('resourceblocked', R.cars.indexOf(c), t, data);
         }
