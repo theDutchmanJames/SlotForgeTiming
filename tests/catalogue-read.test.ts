@@ -101,7 +101,7 @@ test('lazy pictures stay globally bounded across page changes and discard stale 
 test('QA diagnostics tolerate closed console pipes and retain unexpected failures in a file',t=>{
   const {spawnSync}=require('node:child_process'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-qa-log-')),log=path.join(dir,'diagnostics.log');
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
-  const script=`let fatal=0;require(${JSON.stringify(path.resolve(__dirname,'../tools/qa/file-diagnostics.cjs'))})(${JSON.stringify(log)},()=>fatal++);
+  const script=`let fatal=0;require(${JSON.stringify(path.resolve(__dirname,'../tools/qa/file-diagnostics.cts'))})(${JSON.stringify(log)},()=>fatal++);
     process.stdout.emit('error',Object.assign(Error('closed output'),{code:'EPIPE'}));process.stderr.emit('error',Object.assign(Error('closed error pipe'),{code:'EPIPE'}));
     console.error('Recorded diagnostic');if(fatal)process.exit(2);process.stderr.emit('error',Object.assign(Error('other error'),{code:'EIO'}));if(fatal!==1)process.exit(3);`;
   const child=spawnSync(process.execPath,['-e',script],{encoding:'utf8'});assert.equal(child.status,0,child.stderr);

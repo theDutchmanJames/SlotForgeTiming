@@ -36,7 +36,7 @@ for(const backend of ['json','sqlite']){
  });
  test(backend+': joint fixture late delivery retains frozen identity, pending inclusion and one accepted result',async t=>{
   const f=await fixture(t,backend),{client,worker,db}=f,repo=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),outbox=worker||new(require('../json-delivery-store'))(db);
-  const pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cjs').evidence(),captured=await client.prepare(['old-car']);t.after(()=>pump.close());
+  const pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),captured=await client.prepare(['old-car']);t.after(()=>pump.close());
   e.session.paddockJournal.captures={'old-car':captured.captures['old-car']};e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
   e.session.paddockJournal.heats.forEach(h=>h.entries.forEach(x=>x.carId='old-car'));e.session.standings.forEach(x=>x.carId='old-car');e.laps.forEach(x=>x.carId='old-car');
   const sid=await repo.saveSession(e.session,e.laps),pending=(await outbox.outbox(captured.sharedLibrary.databaseId,{status:'pending'}))[0],snap=await outbox.deliverySnapshot(pending.key,{engineOriginals:true}),originalOperations=structuredClone(snap.guard.operations),ids=await merged(f);

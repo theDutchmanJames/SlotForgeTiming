@@ -14,8 +14,8 @@ macOS packaging converts icon.png for the application and disk image.
 The PNG is also included in the packaged application and assigned to the main
 and Live Race windows, so source builds use the same design.
 
-When changing the design, edit icon.svg and run: npx electron tools/build-icon.cjs
+When changing the design, edit icon.svg and run: npx electron tools/build-icon.cts
 It writes icon.png and icon.ico with transparent corners. Copy icon.png to
 renderer/assets/brand/timing-icon.png (the logo inside the app) and run
-npx electron tools/build-startup-splash.cjs for the installer's startup picture.
+npx electron tools/build-startup-splash.cts for the installer's startup picture.
 Inspect the small sizes before committing.

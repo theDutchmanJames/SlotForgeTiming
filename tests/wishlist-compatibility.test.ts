@@ -63,7 +63,7 @@ for(const backend of ['json','sqlite']){
  });
  test(backend+': wishlist result rejection retains exact evidence until deliberate retry',async t=>{
   const {client,base,records,db,worker,store}=await fixture(t,backend),outbox=worker||new(require('../json-delivery-store'))(db),pump=new(require('../shared-library-delivery'))(client,outbox);
-  t.after(()=>pump.close());const e=require('../tools/qa/rich-mapper-fixtures.cjs').evidence(),capture=await client.prepare(['original']);
+  t.after(()=>pump.close());const e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),capture=await client.prepare(['original']);
   e.session.paddockJournal.captures.local=capture.captures.original;e.session.paddockJournal.sharedLibrary=capture.sharedLibrary;
   const id=await records.saveSession(e.session,e.laps),row=(await outbox.outbox(capture.sharedLibrary.databaseId,{status:'pending'}))[0],before=await outbox.deliverySnapshot(row.key,{engineOriginals:true});
   const carId=client.canonicalId('original');store.transact(db=>{db.cars.find(car=>car.id===carId).collectionStatus='wishlist';});

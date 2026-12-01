@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
-const {names,digest,assetName,validate}=require('../tools/ci/desktop-artifacts.cjs');
-const publish=require('../tools/ci/publish-desktop.cjs'),version=require('../package.json').version;
+const {names,digest,assetName,validate}=require('../tools/ci/desktop-artifacts.cts');
+const publish=require('../tools/ci/publish-desktop.cts'),version=require('../package.json').version;
 // Source ZIP users have no .git directory (and may not have Git installed).
 // The publisher test supplies a fake checkout and API, including its commit ID.
 const commit='a'.repeat(40);

@@ -4,7 +4,7 @@ const M=require('../paddock-rich-mapper'),Records=require('../paddockrecords'),E
 const Engine=require('../renderer/engine'),Journal=require('../renderer/paddockrace');
 const fixture=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-history/create.json')));
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
-const {evidence,heatEvidence,cases}=require('../tools/qa/rich-mapper-fixtures.cjs');
+const {evidence,heatEvidence,cases}=require('../tools/qa/rich-mapper-fixtures.cts');
 const map=e=>M.measured(e.session,e.laps,'paddock-demo');
 test('actual engine journal maps independently eligible records without mutating saved evidence',()=>{
  const e=evidence(),before=structuredClone(e);e.laps[0].noTrackRecord=true;e.laps[1].noPersonalBest=true;const frozen=structuredClone(e),b=map(e).bundle;
@@ -55,7 +55,7 @@ test('real engine heat scoring produces compatible saved shapes',()=>{
  assert.equal(b.context.classification[0].points,10);assert.equal(b.context.classification[1].scope,'heat');assert.deepEqual(b.context.classification[0].countedHeatIds,[b.race.heats[0].id]);
 });
 test('handoff fixtures are generated from saved Timing evidence, not hand-written output bundles',()=>{
- for(const f of require('../tools/qa/rich-mapper-fixtures.cjs').generated())assert.deepEqual(JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-mapper',f.name+'.json'))),f);
+ for(const f of require('../tools/qa/rich-mapper-fixtures.cts').generated())assert.deepEqual(JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-mapper',f.name+'.json'))),f);
 });
 test('review rejects overlapping empty stints, contradictory eligibility and duplicate classification',()=>{
  const e=evidence();e.laps.forEach(l=>l.heat=1);const h=e.session.paddockJournal.heats[0],duplicate=structuredClone(h);duplicate.id='2';duplicate.entries[0].laps=[];e.session.paddockJournal.heats.push(duplicate);assert.throws(()=>map(e),/stint/);

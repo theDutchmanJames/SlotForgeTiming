@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),Module=require('node:module'),{randomUUID}=require('node:crypto');
 const Records=require('../paddockrecords'),R=require('../paddock-rich-delivery'),H=require('../paddock-history-write'),{hash,checkedReceipt}=require('../paddock');
-const {evidence}=require('../tools/qa/rich-mapper-fixtures.cjs');
+const {evidence}=require('../tools/qa/rich-mapper-fixtures.cts');
 const gatePath=require.resolve('../paddock-rich-gate'),sourceGate=require(gatePath);
 function compiledGate(enabled){
  const m=new Module(gatePath,module);m.filename=gatePath;m.paths=module.paths;

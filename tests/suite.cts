@@ -1,6 +1,6 @@
 'use strict';
 // Every test file of `npm test`, and how it runs: 'plain' = node <file> (the file asserts and prints its own result),
-// 'node-test' = node --test <file> (node:test). tools/run-tests.cjs runs them; a new test file is added here.
+// 'node-test' = node --test <file> (node:test). tools/run-tests.cts runs them; a new test file is added here.
 module.exports = [
   ['dealership-cleanup.test.js', 'node-test'],
   ['paddock-collection.test.js', 'node-test'],

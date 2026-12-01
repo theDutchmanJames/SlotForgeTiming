@@ -1,4 +1,4 @@
-// Made by tools/types-from-schema.cjs from schema.js: do not change it by hand (run node tools/types-from-schema.cjs after a change of schema.js).
+// Made by tools/types-from-schema.cts from schema.js: do not change it by hand (run node tools/types-from-schema.cts after a change of schema.js).
 // The records of the database, as they are stored (docs/typescript-plan.md, phase 1). Global types: SF.Slotcar, SF.Driver, ...
 declare namespace SF {
   /** a number, or the text of one as a form kept it; empty when it is not set */

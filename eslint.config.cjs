@@ -28,7 +28,7 @@ function rendererGlobals() {
   };
   for (const f of files) {
     let src = fs.readFileSync(path.join(R, f), 'utf8');
-    if (f.endsWith('.ts')) src = require('./tools/quiet-strip.cjs')(src, { mode: 'strip' }); // (the types blanked out: JavaScript to the parser)
+    if (f.endsWith('.ts')) src = require('./tools/quiet-strip.cts')(src, { mode: 'strip' }); // (the types blanked out: JavaScript to the parser)
     let ast;
     try {
       ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script' });
@@ -107,7 +107,7 @@ module.exports = [
     processor: {
       preprocess: (text, filename) => [
         {
-          text: require('./tools/quiet-strip.cjs')(text, { mode: 'strip' }),
+          text: require('./tools/quiet-strip.cts')(text, { mode: 'strip' }),
           filename: path.basename(filename).replace(/\.(c?)ts$/, '.$1js')
         }
       ],

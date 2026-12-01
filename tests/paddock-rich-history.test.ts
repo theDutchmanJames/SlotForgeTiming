@@ -38,7 +38,7 @@ const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||(
 test('representative scoring fixtures are reproducible, preserve captured evidence, and respect host release gates',{skip:!hasHost},t=>{
  const {Store}=require(path.join(source,'src/store.cjs')),remote=require(path.join(source,'src/rich-history.cjs')),shared=require(path.join(source,'src/shared-history.cjs')),reader=require(path.join(source,'src/shared-history-read.cjs'));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-scoring-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- for(const fixture of require('../tools/qa/rich-scoring-fixtures.cjs').cases()){
+ for(const fixture of require('../tools/qa/rich-scoring-fixtures.cts').cases()){
   assert.deepEqual(read('scoring-'+fixture.name),fixture);const file=path.join(root,fixture.name+'.sqlite');new Store(file,{deferred:true}).replace(require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures().store.snapshot());const store=new Store(file,{deferred:true});
   const op=structuredClone(fixture.operation);op.recoveryId=shared.status(store).recoveryId;remote.validateBundle(op.bundle);const accepted=remote.receiveQualified(store,op);
   const h=reader.read(store,'http://localhost/v1/shared-history/sessions/'+op.sourceId+'/'+op.sessionId);const n=R.validate(h,options(h),h.databaseId);assert.deepEqual(n.body.context,op.bundle.context);

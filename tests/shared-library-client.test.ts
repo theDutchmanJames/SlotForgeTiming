@@ -19,7 +19,7 @@ async function fixture(t,backend,seed: any=()=>{}){
 for(const backend of ['json','sqlite']){
  test(backend+': shared-only measured sessions respect peer corrections rather than stale native companions',async t=>{
   const {client,peer,db,worker}=await fixture(t,backend),base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
-  const raw=require('../tools/qa/rich-mapper-fixtures.cjs').evidence(),capture=await client.prepare(['old-car']),status=await peer.status();raw.session.paddockJournal.captures.local=capture.captures['old-car'];
+  const raw=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),capture=await client.prepare(['old-car']),status=await peer.status();raw.session.paddockJournal.captures.local=capture.captures['old-car'];
   const bundle=require('../paddock-rich-mapper').measured(raw.session,raw.laps,status.databaseId).bundle;
   await peer.adoptSession({databaseId:status.databaseId,recoveryId:status.recoveryId,operationId:'foreign-native',sourceId:'other-timing',originalId:raw.session.id,sessionId:raw.session.id,rawOriginal:raw,bundle});
   const id='shared:'+JSON.stringify(['other-timing',raw.session.id]);let page=await records.historyPage('racing');assert.equal(page.sessions.items[0].id,id);
@@ -118,7 +118,7 @@ for(const backend of ['json','sqlite']){
   assert.equal((await records.transferChoices('slotcars'))[0].model,'Edited elsewhere');assert.equal(overviews,2);
  });
  test(backend+': normal statistics use canonical history once and current car exports use peer edits',async t=>{
-  const {client,peer,db,worker}=await fixture(t,backend),base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client),outbox=worker||new(require('../json-delivery-store'))(db),pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cjs').evidence(),captured=await client.prepare(['old-car']);
+  const {client,peer,db,worker}=await fixture(t,backend),base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client),outbox=worker||new(require('../json-delivery-store'))(db),pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),captured=await client.prepare(['old-car']);
   e.session.paddockJournal.captures.local=captured.captures['old-car'];e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;await records.saveSession(e.session,e.laps);await pump.flush();
   assert.equal((await records.transferChoices('slotcars')).length,1);assert.equal((await records.get('slotcars','old-car')).custom.keep,'42');assert((await records.customFields('slotcars')).some(f=>f.id==='keep'));const stats=await records.carStatistics('old-car');assert.equal(stats.sessions,1);assert.equal(stats.mileage.laps,2);
   const home=await records.homeStatistics({trackId:'',grid:[],driverIds:[],now:new Date().toISOString(),boards:[{key:'glance',count:5,scope:'all',period:'all'}]});assert.equal(home.cards.glance.glance.laps,2);
@@ -177,7 +177,7 @@ for(const backend of ['json','sqlite']){
  });
  test(backend+': finalization, uncertain acknowledgement, correction and withdrawal use the shared engine only',async t=>{
   const {client,peer,db,worker}=await fixture(t,backend),repo=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),outbox=worker||new(require('../json-delivery-store'))(db);
-  const pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cjs').evidence();
+  const pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cts').evidence();
   const captured=await client.prepare(['old-car']);e.session.paddockJournal.captures.local=captured.captures['old-car'];e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
   // Timing retains its original car ID while the captured profile uses the canonical ID.
   e.session.paddockJournal.captures['old-car']=e.session.paddockJournal.captures.local;delete e.session.paddockJournal.captures.local;

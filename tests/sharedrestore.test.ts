@@ -23,7 +23,7 @@ const restoreLibrary=async({client,db,worker,options},backend,backupFirst?)=>{
  await B.create({client,destination:directory,backend,privateBackup});await backupFirst?.();await Restore.prepare({client,profile,directory,backend,privateBackup});await Restore.run(client,profile);
  await client.close();const reopened=await SharedLibraryClient.open(options);await Restore.complete(reopened,profile);return reopened;
 };
-const measured=captured=>{const e=require('../tools/qa/rich-mapper-fixtures.cjs').evidence();e.session.paddockJournal.captures={'old-car':captured.captures['old-car']};e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
+const measured=captured=>{const e=require('../tools/qa/rich-mapper-fixtures.cts').evidence();e.session.paddockJournal.captures={'old-car':captured.captures['old-car']};e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
  e.session.paddockJournal.heats.forEach(h=>h.entries.forEach(x=>x.carId='old-car'));e.session.standings.forEach(x=>x.carId='old-car');e.laps.forEach(x=>x.carId='old-car');return e;};
 const saveRace=async(repo,captured,type)=>{if(type==='tokens')return repo.saveSession(race(captured,'tokens'),laps());const e=measured(captured);return repo.saveSession(e.session,e.laps);};
 const race=(captured,type='race')=>({setupName:type==='tokens'?'Token stint':'Club race',sessionType:type,...(type==='tokens'?{token:{bought:30000}}:{}),paddockJournal:captured,standings:[{carId:'old-car',laps:2}]});

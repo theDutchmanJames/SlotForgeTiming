@@ -1,4 +1,4 @@
-// Made by tools/types-from-preload.cjs from preload.js and the renderer: do not change it by hand (run node tools/types-from-preload.cjs after a change).
+// Made by tools/types-from-preload.cts from preload.js and the renderer: do not change it by hand (run node tools/types-from-preload.cts after a change).
 // Every method of window.api, typed loosely (any) until it is typed by hand in api.d.ts (docs/typescript-plan.md, phase 1). A method the page
 // checks for before it calls it is optional (?): a phone or a second screen has a smaller api (renderer/webapi.js).
 declare namespace SF {

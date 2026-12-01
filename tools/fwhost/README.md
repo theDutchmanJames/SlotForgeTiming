@@ -1,8 +1,8 @@
 # fwhost: run the box firmware on a desktop
 
-`npm run fwtest` (`node tools/node-ts.cjs tools/fwhost/run.js --strict`) compiles `firmware/SlotForgeBox/SlotForgeBox.ino` (unmodified) with g++ against a stand-in for the Arduino, plays cars over the sensors, and reads what the box sends with the app's own parser (`renderer/arduinobox.js`). About 3 seconds. Run it after every change in the firmware. `--strict` also fails on the "known" lines.
+`npm run fwtest` (`node tools/node-ts.cts tools/fwhost/run.ts --strict`) compiles `firmware/SlotForgeBox/SlotForgeBox.ino` (unmodified) with g++ against a stand-in for the Arduino, plays cars over the sensors, and reads what the box sends with the app's own parser (`renderer/arduinobox.js`). About 3 seconds. Run it after every change in the firmware. `--strict` also fails on the "known" lines.
 
-Needs: node and a desktop `g++`. Without g++ it prints `SKIPPED` and exits 0. Run it through `tools/node-ts.cjs` (as `npm run fwtest` does): some of the app's renderer files it loads are TypeScript now (docs/typescript-plan.md), and that hook finds `x.ts` for `x.js`.
+Needs: node and a desktop `g++`. Without g++ it prints `SKIPPED` and exits 0. Run it through `tools/node-ts.cts` (as `npm run fwtest` does): some of the app's renderer files it loads are TypeScript now (docs/typescript-plan.md), and that hook finds `x.ts` for `x.js`.
 
 ## Where it expects things (relative to this folder)
 
@@ -26,8 +26,8 @@ The AVR compiler and its integer sizes (an `int` is 32 bit here, 16 on the board
 ## Files
 
 - `host.cpp`: the Arduino stand-in and the script reader. The script language is explained at the top.
-- `drive.js`: builds scripts (`Scen`: `pass`, `adc`, `rx`, `btn`, ...), compiles (`build`), runs (`runBox`) and sends the output through the app's link (`throughLink`).
-- `run.js`: the checks.
+- `drive.ts`: builds scripts (`Scen`: `pass`, `adc`, `rx`, `btn`, ...), compiles (`build`), runs (`runBox`) and sends the output through the app's link (`throughLink`).
+- `run.ts`: the checks.
 - `shim/`: `Arduino.h`, `EEPROM.h`, `Adafruit_NeoPixel.h`, `avr/wdt.h`.
 
 ## What the checks do

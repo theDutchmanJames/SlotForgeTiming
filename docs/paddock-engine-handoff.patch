@@ -1,0 +1,985 @@
+diff --git a/vendor/slotforge-library/engine/src/car-merge-intake.cjs b/vendor/slotforge-library/engine/src/car-merge-intake.cjs
+index 6b9e309..f03a30f 100644
+--- a/vendor/slotforge-library/engine/src/car-merge-intake.cjs
++++ b/vendor/slotforge-library/engine/src/car-merge-intake.cjs
+@@ -69,7 +69,8 @@ function prepare(store, prepared) {
+     for (const extra of extras) {
+       const keys = r.db
+         .prepare(
+-          `SELECT o.key FROM records o JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=? JOIN record_fields i ON i.record=o.key AND i.path='["originalId"]' AND i.json=? WHERE o.bucket='["libraryOrigins"]'`
++          // (Timing 2.4.0, speed) through the field index, in the order the bucket index gave (identity, then row): every origin was read
++          `SELECT o.key FROM record_fields i CROSS JOIN records o ON o.key=i.record JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=?1 WHERE i.path='["originalId"]' AND i.json=?2 AND length(i.json)<=512 AND o.bucket='["libraryOrigins"]' ORDER BY o.identity,o.rowid`
+         )
+         .all(JSON.stringify(extra.sourceId), JSON.stringify(extra.originalId));
+       for (const k of keys) {
+diff --git a/vendor/slotforge-library/engine/src/car-merge-query.cjs b/vendor/slotforge-library/engine/src/car-merge-query.cjs
+index 4e610da..93f823a 100644
+--- a/vendor/slotforge-library/engine/src/car-merge-query.cjs
++++ b/vendor/slotforge-library/engine/src/car-merge-query.cjs
+@@ -199,7 +199,8 @@ function contributions(store, input) {
+     } else {
+       const keys = r.db
+         .prepare(
+-          `SELECT o.key FROM records o JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=? JOIN record_fields n ON n.record=o.key AND n.path='["sessionId"]' AND n.json=? WHERE o.bucket='["libraryOrigins"]'`
++          // (Timing 2.4.0, speed) through the field index, in the order the bucket index gave (identity, then row): every origin was read
++          `SELECT o.key FROM record_fields n CROSS JOIN records o ON o.key=n.record JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=?1 WHERE n.path='["sessionId"]' AND n.json=?2 AND length(n.json)<=512 AND o.bucket='["libraryOrigins"]' ORDER BY o.identity,o.rowid`
+         )
+         .all(JSON.stringify(input.sourceId), JSON.stringify(input.sessionId));
+       const originals = keys
+diff --git a/vendor/slotforge-library/engine/src/car-merge-settings-store.cjs b/vendor/slotforge-library/engine/src/car-merge-settings-store.cjs
+index 773c604..29b52b1 100644
+--- a/vendor/slotforge-library/engine/src/car-merge-settings-store.cjs
++++ b/vendor/slotforge-library/engine/src/car-merge-settings-store.cjs
+@@ -25,7 +25,10 @@ function load(r, input) {
+   } else {
+     const keys = r.db
+       .prepare(
+-        `SELECT o.key FROM records o JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=? JOIN record_fields c ON c.record=o.key AND c.path='["carId"]' AND c.json=? WHERE o.bucket='["libraryOrigins"]'`
++        // (Timing 2.4.0, speed) the car's few origins through the field index, in the order the bucket index gave them (identity, then
++        // row): going through every origin of the library took 60 ms a car with 2,500 races, 3 s for a page of the car list
++        `SELECT o.key FROM record_fields c CROSS JOIN records o ON o.key=c.record JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=?1
++ WHERE c.path='["carId"]' AND c.json=?2 AND length(c.json)<=512 AND o.bucket='["libraryOrigins"]' ORDER BY o.identity,o.rowid`
+       )
+       .all(JSON.stringify(input.sourceId), JSON.stringify(input.carId));
+     const origins = keys.map(k => r.record(k.key)).filter(o => o.entity === 'car');
+diff --git a/vendor/slotforge-library/engine/src/history-view.cjs b/vendor/slotforge-library/engine/src/history-view.cjs
+index c52cb76..6814f7b 100644
+--- a/vendor/slotforge-library/engine/src/history-view.cjs
++++ b/vendor/slotforge-library/engine/src/history-view.cjs
+@@ -151,7 +151,7 @@ function read(store, input) {
+         const row = r.db
+           .prepare(
+             `SELECT json_extract(json,'$.receivedAt') receivedAt,json_array_length(json,'$.history') corrections,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,
+-    (SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'),'name',json_extract(p.value,'$.displayName'),'drivers',json_extract(p.value,'$.drivers'),'configurationKind',json_extract(p.value,'$.configuration.kind'),'configurationRevision',json_extract(p.value,'$.configuration.revision'),'capturedAt',json_extract(p.value,'$.configuration.capturedAt'),'lanes',(SELECT json_group_array(lane) FROM (SELECT json_extract(st.value,'$.lane') lane FROM json_each(p.value,'$.stints') st UNION SELECT json_extract(l.json,'$.lane') lane FROM query_laps l WHERE l.key=query_sessions.key AND l.participant=json_extract(p.value,'$.id')) WHERE lane IS NOT NULL ORDER BY lane))) FROM json_each(query_sessions.json,'$.payload.participants') p WHERE ${owner('query_sessions')}=?) participants FROM query_sessions WHERE source=? AND session=?`
++    (SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'),'name',json_extract(p.value,'$.displayName'),'drivers',json_extract(p.value,'$.drivers'),'configurationKind',json_extract(p.value,'$.configuration.kind'),'configurationRevision',json_extract(p.value,'$.configuration.revision'),'capturedAt',json_extract(p.value,'$.configuration.capturedAt'),'lanes',json((SELECT json_group_array(lane) FROM (SELECT json_extract(st.value,'$.lane') lane FROM json_each(p.value,'$.stints') st UNION SELECT json_extract(l.json,'$.lane') lane FROM query_laps l WHERE l.key=query_sessions.key AND l.participant=json_extract(p.value,'$.id')) WHERE lane IS NOT NULL ORDER BY lane)))) FROM json_each(query_sessions.json,'$.payload.participants') p WHERE ${owner('query_sessions')}=?) participants FROM query_sessions WHERE source=? AND session=?`
+           )
+           .get(input.carId, e.sourceId, e.sessionId);
+         return { ...e, ...row, participants: JSON.parse(row.participants) };
+diff --git a/vendor/slotforge-library/engine/src/portable-backup.cjs b/vendor/slotforge-library/engine/src/portable-backup.cjs
+index a142a4b..df5a31a 100644
+--- a/vendor/slotforge-library/engine/src/portable-backup.cjs
++++ b/vendor/slotforge-library/engine/src/portable-backup.cjs
+@@ -260,24 +260,25 @@ function exportBackup(source, destination, options = {}) {
+     check(Buffer.byteLength(manifest) <= MAX_RECORD, 'Backup manifest exceeds 32 MiB.');
+     const keys = keysOf(manifest),
+       assets = new Set(),
+-      put = db.prepare('INSERT INTO records VALUES(?,?,?)');
++      put = db.prepare('INSERT INTO records VALUES(?,?,?)'),
++      // (Timing 2.4.0, speed) prepared once, not for every record: 27 s for the records of a large history
++      undoOf = db.prepare('SELECT json FROM original.undo_records WHERE key=?'),
++      rowOf = db.prepare('SELECT json FROM original.records WHERE key=?'),
++      fieldsOf = db.prepare('SELECT path,json FROM original.record_fields WHERE record=?');
+     let done = 0;
+     for (const key of keys) {
+       guard(options);
+-      const undo = options.previous ? db.prepare('SELECT json FROM original.undo_records WHERE key=?').get(key) : null;
++      const undo = options.previous ? undoOf.get(key) : null;
+       let json;
+       if (undo) {
+         check(undo.json !== null, 'Previous revision has a missing record.');
+         json = undo.json;
+       } else {
+-        const row = db.prepare('SELECT json FROM original.records WHERE key=?').get(key);
++        const row = rowOf.get(key);
+         check(row, 'Backup has a missing record.');
+         json = F.merge(
+           row.json,
+-          db
+-            .prepare('SELECT path,json FROM original.record_fields WHERE record=?')
+-            .all(key)
+-            .map(f => [f.path, f.json])
++          fieldsOf.all(key).map(f => [f.path, f.json])
+         );
+       }
+       const e = envelope(json);
+@@ -418,7 +419,8 @@ function stageBackup(source, destination, options = {}) {
+     guard(options);
+     // Validation includes domain references, stock invariants, received result
+     // signatures and the existing collection cap, with original bodies lazy.
+-    let info = { databaseId: meta.identity[0], revision: meta.identity[1] };
++    let info = { databaseId: meta.identity[0], revision: meta.identity[1] },
++      kept = null;
+     if (options.validate !== false) {
+       options.progress?.({ phase: 'Validating collection', done: 0, total: 1 });
+       const store = new (require('./store.cjs').Store)(destination);
+@@ -428,9 +430,14 @@ function stageBackup(source, destination, options = {}) {
+       );
+       check(store.expectedIdentity === JSON.stringify(meta.identity), 'Backup identity mismatch.');
+       info = { ...info, name: store.data.settings.name, cars: store.data.cars.length };
++      if (options.keepData) kept = store.data;
+     }
+     guard(options);
+-    return { path: destination, sourceDigest: meta.digest, ...info };
++    const staged = { path: destination, sourceDigest: meta.digest, ...info };
++    // (Timing 2.4.0, speed) the validated collection for a caller that uses it next (not part of the result): opening it again took over
++    // a minute with a large history
++    if (kept) Object.defineProperty(staged, 'data', { value: kept, enumerable: false });
++    return staged;
+   } catch (e) {
+     db?.close();
+     for (const file of [destination, destination + '-journal']) if (fs.existsSync(file)) fs.unlinkSync(file);
+diff --git a/vendor/slotforge-library/engine/src/query-index.cjs b/vendor/slotforge-library/engine/src/query-index.cjs
+index 549a6ad..1ba622d 100644
+--- a/vendor/slotforge-library/engine/src/query-index.cjs
++++ b/vendor/slotforge-library/engine/src/query-index.cjs
+@@ -86,7 +86,9 @@ function structure(db) {
+       has('trigger', ['query_totals_insert', 'query_totals_update', 'query_totals_delete']),
+     performance:
+       has('table', ['query_performance', 'query_performance_dirty']) &&
+-      has('trigger', ['query_performance_insert', 'query_performance_update', 'query_performance_delete'])
++      has('trigger', ['query_performance_insert', 'query_performance_update', 'query_performance_delete']),
++    // (Timing 2.4.0, speed) the values of each lap, see query-lap-values.cjs
++    laps: has('table', ['query_lap_values']) && has('trigger', require('./query-lap-values.cjs').TRIGGERS)
+   };
+ }
+ function objectsReady(db) {
+@@ -103,7 +105,7 @@ function ensure(db) {
+     current = db.prepare("SELECT value FROM state WHERE key='query_index_identity'").get()?.value === identity(db);
+   const ready = structure(db);
+   if (current && ready.records) {
+-    if (version === '8' && ready.totals && ready.performance) {
++    if (version === '8' && ready.totals && ready.performance && ready.laps) {
+       require('./query-indexes.cjs').ensure(db);
+       return;
+     }
+@@ -114,6 +116,7 @@ function ensure(db) {
+       // the affected family, but preserve the independent healthy family.
+       if (version === '6' || !ready.totals) require('./query-totals.cjs').rebuild(db);
+       if (version !== '8' || !ready.performance) require('./query-performance.cjs').rebuild(db);
++      if (!ready.laps) require('./query-lap-values.cjs').rebuild(db);
+       require('./query-indexes.cjs').ensure(db);
+       if (version !== '8') db.prepare("UPDATE state SET value='8' WHERE key='query_index_version'").run();
+       return;
+@@ -121,6 +124,7 @@ function ensure(db) {
+   }
+   require('./query-timing.cjs').schema(db);
+   require('./query-performance.cjs').schema(db);
++  require('./query-lap-values.cjs').schema(db);
+   db.exec(
+     'DELETE FROM query_laps; DELETE FROM query_car_results; DELETE FROM query_sessions; DELETE FROM query_performance;'
+   );
+diff --git a/vendor/slotforge-library/engine/src/query-lap-values.cjs b/vendor/slotforge-library/engine/src/query-lap-values.cjs
+new file mode 100644
+index 0000000..812b0a6
+--- /dev/null
++++ b/vendor/slotforge-library/engine/src/query-lap-values.cjs
+@@ -0,0 +1,43 @@
++'use strict';
++// (Timing 2.4.0, speed) The values of each indexed lap, read out of its stored text once, when the lap is saved, instead of again for every
++// statistics request: Home took 28 s over 260,000 laps reading about a dozen values out of every lap. Rebuildable from query_laps and kept
++// in step with it by SQLite triggers, in the same transaction, including foreign-key cascades and writes by an older engine that does not
++// know this table. Never an authority: the values are exactly what json_extract returns from query_laps.json.
++const values = {
++  lap_id: '$.id',
++  origin_lap_id: '$.originLapId',
++  number: '$.number',
++  duration: '$.durationMs',
++  ended_at: '$.endedAtMs',
++  valid: '$.valid',
++  pit: '$.pit',
++  counts_distance: '$.countsForDistance',
++  distance: '$.distanceM',
++  record_eligible: '$.recordEligible',
++  personal_eligible: '$.personalRecordEligible',
++  track_eligible: '$.trackRecordEligible',
++  lane: '$.lane',
++  driver_id: '$.driverId',
++  stint_id: '$.stintId'
++};
++const columns = Object.keys(values);
++const TRIGGERS = ['query_lap_values_insert', 'query_lap_values_update', 'query_lap_values_delete'];
++const extracted = row => columns.map(c => `json_extract(${row}.json,'${values[c]}')`).join(',');
++const insert = row =>
++  `INSERT INTO query_lap_values(key,participant,position,${columns.join(',')}) VALUES(${row}.key,${row}.participant,${row}.position,${extracted(row)});`;
++const remove = row =>
++  `DELETE FROM query_lap_values WHERE key=${row}.key AND participant=${row}.participant AND position=${row}.position;`;
++function schema(db) {
++  db.exec(`${TRIGGERS.map(t => `DROP TRIGGER IF EXISTS ${t};`).join(' ')} DROP TABLE IF EXISTS query_lap_values;
++ CREATE TABLE query_lap_values(key TEXT NOT NULL,participant TEXT NOT NULL,position INTEGER NOT NULL,${columns.map(c => c + ' ANY').join(',')},PRIMARY KEY(key,participant,position)) STRICT,WITHOUT ROWID;
++ CREATE TRIGGER query_lap_values_insert AFTER INSERT ON query_laps BEGIN ${insert('NEW')} END;
++ CREATE TRIGGER query_lap_values_update AFTER UPDATE ON query_laps BEGIN ${remove('OLD')} ${insert('NEW')} END;
++ CREATE TRIGGER query_lap_values_delete AFTER DELETE ON query_laps BEGIN ${remove('OLD')} END;`);
++}
++function rebuild(db) {
++  schema(db);
++  db.exec(
++    `INSERT INTO query_lap_values(key,participant,position,${columns.join(',')}) SELECT key,participant,position,${extracted('query_laps')} FROM query_laps ORDER BY key,participant,position`
++  );
++}
++module.exports = { schema, rebuild, columns, values, TRIGGERS };
+diff --git a/vendor/slotforge-library/engine/src/query-timing.cjs b/vendor/slotforge-library/engine/src/query-timing.cjs
+index 38ac4b6..565a091 100644
+--- a/vendor/slotforge-library/engine/src/query-timing.cjs
++++ b/vendor/slotforge-library/engine/src/query-timing.cjs
+@@ -82,7 +82,7 @@ function receipt(reader, source, id) {
+  'summaries',json_extract(json,'$._query.summaries'),
+  'payload',json_object('source',json_object('id',source),'sessionId',session,
+  'revision',json_extract(json,'$.payload.revision'),'state',json_extract(json,'$.payload.state'),
+- 'participants',(SELECT json_group_array(json_object('carId',json_extract(p.value,'$.carId'))) FROM json_each(query_sessions.json,'$.payload.participants') p))) json
++ 'participants',json((SELECT json_group_array(json_object('carId',json_extract(p.value,'$.carId'))) FROM json_each(query_sessions.json,'$.payload.participants') p)))) json
+  FROM query_sessions WHERE source=? AND session=?`
+     )
+     .get(source, id);
+diff --git a/vendor/slotforge-library/engine/src/scalable-api.cjs b/vendor/slotforge-library/engine/src/scalable-api.cjs
+index 8c310c9..1506223 100644
+--- a/vendor/slotforge-library/engine/src/scalable-api.cjs
++++ b/vendor/slotforge-library/engine/src/scalable-api.cjs
+@@ -123,7 +123,7 @@ function readSession(r, source, id, lapsOnly) {
+   // Lap pages do not reconstruct every driver's configuration/stint metadata.
+   const projection = lapsOnly
+     ? `json_object('contentHash',json_extract(json,'$.contentHash'),'receivedAt',json_extract(json,'$.receivedAt'),'warnings',json_extract(json,'$.warnings'),
+- 'payload',json_object('state',json_extract(json,'$.payload.state'),'participants',(SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'))) FROM json_each(query_sessions.json,'$.payload.participants') p)))`
++ 'payload',json_object('state',json_extract(json,'$.payload.state'),'participants',json((SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'))) FROM json_each(query_sessions.json,'$.payload.participants') p))))`
+     : `json_remove(json,'$._query.runs')`;
+   const row = r.db
+     .prepare(
+diff --git a/vendor/slotforge-library/engine/src/shared-history-read.cjs b/vendor/slotforge-library/engine/src/shared-history-read.cjs
+index d454b7b..56238e3 100644
+--- a/vendor/slotforge-library/engine/src/shared-history-read.cjs
++++ b/vendor/slotforge-library/engine/src/shared-history-read.cjs
+@@ -189,7 +189,7 @@ function session(r, url, match) {
+   const [, sourceId, sessionId, participantId] = match,
+     p = params(url, participantId ? ['offset', 'token'] : []);
+   const projection = participantId
+-    ? `json_object('format',json_extract(json,'$.format'),'contentHash',json_extract(json,'$.contentHash'),'payload',json_object('source',json_object('id',source),'sessionId',session,'state',json_extract(json,'$.payload.state'),'participants',(SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'))) FROM json_each(query_sessions.json,'$.payload.participants') p)))`
++    ? `json_object('format',json_extract(json,'$.format'),'contentHash',json_extract(json,'$.contentHash'),'payload',json_object('source',json_object('id',source),'sessionId',session,'state',json_extract(json,'$.payload.state'),'participants',json((SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'))) FROM json_each(query_sessions.json,'$.payload.participants') p))))`
+     : "json_remove(json,'$._query','$.history')";
+   const row = r.db
+     .prepare('SELECT key,' + projection + ' json FROM query_sessions WHERE source=? AND session=?')
+diff --git a/vendor/slotforge-library/engine/src/shared-library-bootstrap.cjs b/vendor/slotforge-library/engine/src/shared-library-bootstrap.cjs
+index 24ab052..34482d4 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-bootstrap.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-bootstrap.cjs
+@@ -22,6 +22,28 @@ function discover(options) {
+   if (options.sharedRoot && !options.appData) return [];
+   return R.discover({ appData: options.appData || appData() });
+ }
++// Whether a kept view still describes the library on disk: the same identity, revision and change epoch, and no write half done.
++function keptCurrent(file, store) {
++  const token = store.deferredState?.token;
++  if (!token || store.pendingWrite) return false;
++  try {
++    const db = new (require('node:sqlite').DatabaseSync)(file, { readOnly: true, timeout: 5000 });
++    try {
++      const state = Object.fromEntries(
++        db
++          .prepare("SELECT key,value FROM state WHERE key IN ('identity','change_epoch')")
++          .all()
++          .map(r => [r.key, r.value])
++      );
++      const [id, revision] = JSON.parse(state.identity);
++      return token.id === id && token.revision === revision && token.epoch === state.change_epoch;
++    } finally {
++      db.close();
++    }
++  } catch {
++    return false;
++  }
++}
+ function paddockPath(options) {
+   if (options.legacyPaddockPath) return options.legacyPaddockPath;
+   if (options.sharedRoot && !options.appData) return null;
+@@ -32,7 +54,7 @@ function paddockPath(options) {
+   }
+   return null;
+ }
+-async function adopt(file, root, options) {
++async function adopt(file, root, options, progress = () => {}) {
+   require('./shared-library-key.cjs').ensure(file);
+   const descriptors = discover(options),
+     result = [];
+@@ -51,7 +73,13 @@ async function adopt(file, root, options) {
+     try {
+       const sourceId = reader.sourceId || 'legacy-' + descriptor.originKey,
+         client = { application: 'SlotForge Timing', installationId: sourceId };
+-      const store = () => new (require('./store.cjs').Store)(file, { deferred: true }),
++      // (Timing 2.4.0, speed) The view of the library is kept from one save to the next while the library on disk is still exactly what
++      // it describes (as the worker does between requests); building it again for every car and race took about a third of the first start.
++      let kept = null;
++      const store = () => {
++        if (kept && keptCurrent(file, kept)) return kept;
++        return (kept = new (require('./store.cjs').Store)(file, { deferred: true }));
++      },
+         status = await E.call(store(), client, 'status'),
+         identity = { databaseId: status.databaseId, recoveryId: status.recoveryId };
+       const recovery = path.join(root, 'recovery'),
+@@ -124,6 +152,22 @@ async function adopt(file, root, options) {
+             }
+           });
+       }
++      // (Timing 2.4.0) how far the copy is, for the opening screen: a large history takes minutes
++      let counted = {};
++      try {
++        counted = reader.counts();
++      } catch {
++        /* Without totals the opening screen counts up only. */
++      }
++      const carTotal = counted.slotcars ?? null,
++        sessionTotal = counted.sessions ?? null;
++      const tell = (phase, done, of) => {
++        try {
++          progress({ phase, done, total: of });
++        } catch {
++          /* Showing progress never changes the adoption. */
++        }
++      };
+       for (let after = -1; ; ) {
+         const page = reader.page('slotcars', { after, limit: 25 });
+         for (const row of page.rows) {
+@@ -148,6 +192,7 @@ async function adopt(file, root, options) {
+             )
+           });
+           cars++;
++          if (cars % 10 === 0) tell('cars', cars, carTotal);
+         }
+         if (page.next === null) break;
+         after = page.next;
+@@ -181,10 +226,12 @@ async function adopt(file, root, options) {
+           });
+           if (saved.projectionStatus === 'raw-only') originalOnly++;
+           sessions++;
++          if (sessions % 5 === 0 || sessions === 1) tell('sessions', sessions, sessionTotal);
+         }
+         if (page.next === null) break;
+         after = page.next;
+       }
++      tell('laps', 0, null);
+       // Retain orphaned laps too. Do not fabricate a measured session around them.
+       const orphaned = [];
+       for (let after = -1; ; ) {
+@@ -208,7 +255,9 @@ async function adopt(file, root, options) {
+         });
+         originalOnly++;
+       }
++      let serviced = 0;
+       for (const item of serviceCars) {
++        if (serviced++ % 10 === 0) tell('service', serviced - 1, serviceCars.length);
+         const car = await E.call(store(), client, 'serviceRead', { carId: item.carId });
+         if (car.service.revision) continue;
+         const raw = item.raw,
+diff --git a/vendor/slotforge-library/engine/src/shared-library-lap-counts.cjs b/vendor/slotforge-library/engine/src/shared-library-lap-counts.cjs
+index 46d2a81..b3c9ee4 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-lap-counts.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-lap-counts.cjs
+@@ -43,7 +43,8 @@ function originals(r, carId, from, options = {}) {
+   };
+   const rows = r.db
+     .prepare(
+-      `SELECT r.key FROM records r JOIN record_fields p ON p.record=r.key AND p.path='["projectionStatus"]' JOIN record_fields c ON c.record=r.key AND c.path='["carIds"]' WHERE r.bucket='["libraryOrigins"]' AND p.json='"raw-only"' AND EXISTS(SELECT 1 FROM json_each(c.json) WHERE value IN (SELECT value FROM json_each(?)))`
++      // (Timing 2.4.0, speed) from the few "raw-only" origins through record_fields_lookup, not through every origin of the library (19 ms a car)
++      `SELECT r.key FROM record_fields p CROSS JOIN records r ON r.key=p.record JOIN record_fields c ON c.record=r.key AND c.path='["carIds"]' WHERE p.path='["projectionStatus"]' AND p.json='"raw-only"' AND length(p.json)<=512 AND r.bucket='["libraryOrigins"]' AND EXISTS(SELECT 1 FROM json_each(c.json) WHERE value IN (SELECT value FROM json_each(?)))`
+     )
+     .iterate(JSON.stringify(originalIds));
+   for (const row of rows) {
+diff --git a/vendor/slotforge-library/engine/src/shared-library-originals.cjs b/vendor/slotforge-library/engine/src/shared-library-originals.cjs
+index fdf3a72..e23168e 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-originals.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-originals.cjs
+@@ -6,7 +6,8 @@ const Q = require('./sqlite-query.cjs'),
+ const fail = (code, message) => {
+   throw Object.assign(Error(message), { code });
+ };
+-const WHERE = `FROM records r JOIN record_fields p ON p.record=r.key AND p.path='["projectionStatus"]' JOIN record_fields c ON c.record=r.key AND c.path='["carIds"]' WHERE r.bucket='["libraryOrigins"]' AND p.json='"raw-only"' AND ${require('./car-merge-query.cjs').rawMember()}`;
++// (Timing 2.4.0, speed) from the few "raw-only" origins through record_fields_lookup, not through every origin of the library
++const WHERE = `FROM record_fields p CROSS JOIN records r ON r.key=p.record JOIN record_fields c ON c.record=r.key AND c.path='["carIds"]' WHERE p.path='["projectionStatus"]' AND p.json='"raw-only"' AND length(p.json)<=512 AND r.bucket='["libraryOrigins"]' AND ${require('./car-merge-query.cjs').rawMember()}`;
+ function count(r, carId) {
+   return r.db.prepare('SELECT count(*) n ' + WHERE).get(carId).n;
+ }
+diff --git a/vendor/slotforge-library/engine/src/shared-library-raw-history.cjs b/vendor/slotforge-library/engine/src/shared-library-raw-history.cjs
+index 2f3f9a1..986979d 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-raw-history.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-raw-history.cjs
+@@ -74,7 +74,8 @@ function prepare(store, input) {
+       );
+     const occupied = r.db
+       .prepare(
+-        `SELECT r.key FROM records r JOIN record_fields s ON s.record=r.key AND s.path='["sourceId"]' JOIN record_fields n ON n.record=r.key AND n.path='["sessionId"]' WHERE r.bucket='["libraryOrigins"]' AND s.json=? AND n.json=? LIMIT 1`
++        // (Timing 2.4.0, speed) through the field index, in the order the bucket index gave (identity, then row): every origin was read
++        `SELECT r.key FROM record_fields n CROSS JOIN records r ON r.key=n.record JOIN record_fields s ON s.record=r.key AND s.path='["sourceId"]' WHERE r.bucket='["libraryOrigins"]' AND s.json=?1 AND n.path='["sessionId"]' AND n.json=?2 AND length(n.json)<=512 ORDER BY r.identity,r.rowid LIMIT 1`
+       )
+       .get(JSON.stringify(input.sourceId), JSON.stringify(input.sessionId));
+     if (occupied && occupied.key !== JSON.stringify(['libraryOrigins', 'id:' + prior.origin]))
+@@ -207,7 +208,8 @@ function read(store, input) {
+         (input.carId !== undefined && !validId(input.carId))
+       )
+         fail('INVALID_QUERY', 'Invalid original history filters.');
+-      let from = `FROM records r JOIN record_fields p ON p.record=r.key AND p.path='["projectionStatus"]' WHERE r.bucket='["libraryOrigins"]' AND p.json='"raw-only"'`,
++      // (Timing 2.4.0, speed) from the few "raw-only" origins through record_fields_lookup
++      let from = `FROM record_fields p CROSS JOIN records r ON r.key=p.record WHERE p.path='["projectionStatus"]' AND p.json='"raw-only"' AND length(p.json)<=512 AND r.bucket='["libraryOrigins"]'`,
+         args = [];
+       if (input.sourceId) {
+         from += ` AND EXISTS(SELECT 1 FROM record_fields s WHERE s.record=r.key AND s.path='["sourceId"]' AND s.json=?)`;
+diff --git a/vendor/slotforge-library/engine/src/shared-library-restore.cjs b/vendor/slotforge-library/engine/src/shared-library-restore.cjs
+index e609464..79e1a5e 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-restore.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-restore.cjs
+@@ -87,9 +87,11 @@ async function restore(file, options, input) {
+   let ticket,
+     committed = false;
+   try {
+-    const staged = B.stageBackup(input.source, stage);
+-    require('./shared-library-key.cjs').ensure(stage);
+-    const validated = new Store(stage).data;
++    const staged = B.stageBackup(input.source, stage, { keepData: true });
++    // (Timing 2.4.0, speed) the collection staging validated, unless the capture key was written into it since: opening the staged
++    // library a second time took over a minute with a large history
++    const keyed = require('./shared-library-key.cjs').ensure(stage);
++    const validated = keyed === false && staged.data ? staged.data : new Store(stage).data;
+     check(state(store), input);
+     const result = await L.withReplacement(options.sharedRoot, file, input.databaseId, async active => {
+       ticket = active;
+diff --git a/vendor/slotforge-library/engine/src/shared-library-timing-read.cjs b/vendor/slotforge-library/engine/src/shared-library-timing-read.cjs
+index 956a2d9..954573c 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-timing-read.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-timing-read.cjs
+@@ -6,38 +6,109 @@ const fail = message => {
+   throw Object.assign(Error(message), { code: 'INVALID_QUERY' });
+ };
+ const owner = require('./car-merge-query.cjs').owner;
+-function base(includeUnselected = false) {
++function physical(includeUnselected = false, restricted = false, narrow = '') {
+   // Inclusion controls attribution to the main car, not the historical race.
+   // Global Timing records retain all evidence under its original
+   // identity. A car-filtered query and service counters use selected history.
+-  const car = includeUnselected ? `json_extract(p.value,'$.carId')` : owner();
+-  return `WITH physical AS (
+- SELECT s.key sessionKey,s.source sourceId,s.session sessionId,s.json sessionJson,p.value participant,
++  // (Timing 2.4.0, speed) The values of a race are read from its stored text once per race (sess), and those of a car in it once per car
++  // (physical), not again for every lap: Home over 260,000 laps took 84 s. The same rows and values as before.
++  const ownerOf = includeUnselected ? `json_extract(p.value,'$.carId')` : owner('s', 'p');
++  return `WITH sess AS MATERIALIZED (
++ SELECT s.key,s.source,s.session,s.json,
+  coalesce(json_extract(s.json,'$.format')='history-v1',0) rich,
+  json_extract(s.json,'$.bundle.provenance.kind')='historical' historical,
+  json_extract(s.json,'$.payload.name') sessionName,json_extract(s.json,'$.payload.type') sessionType,
+  json_extract(s.json,'$.payload.startedAt') startedAt,json_extract(s.json,'$.bundle.context.savedAt') savedAt,
+- coalesce(json_extract(s.json,'$.payload.startedAt'),json_extract(s.json,'$.bundle.context.savedAt')) effectiveDate,
+- CASE WHEN json_extract(s.json,'$.payload.startedAt') IS NOT NULL THEN 'started' WHEN json_extract(s.json,'$.bundle.context.savedAt') IS NOT NULL THEN 'saved' ELSE 'unknown' END dateBasis,
+- json_extract(s.json,'$.payload.track.id') trackId,json_extract(s.json,'$.payload.track.name') trackName,
+- ${car} carId,json_extract(p.value,'$.id') participantId,
+- coalesce((SELECT json_extract(f.json,'$') FROM record_fields f WHERE f.record=json_array('cars','id:'||${car}) AND f.path='["name"]'),json_extract(p.value,'$.displayName')) carName
+- FROM query_sessions s JOIN json_each(s.json,'$.payload.participants') p
+- WHERE json_extract(s.json,'$.payload.state')='active' AND coalesce(json_extract(s.json,'$._query.requiresCorrection'),0)=0
+- AND json_extract(p.value,'$.kind')='physical' AND ${car} IS NOT NULL
+-), samples AS (
+- SELECT p.*,json_extract(l.json,'$.id') lapId,json_extract(l.json,'$.originLapId') originLapId,json_extract(l.json,'$.number') lapNumber,
+- json_extract(l.json,'$.durationMs') durationMs,json_extract(l.json,'$.endedAtMs') endedAtMs,
+- json_extract(l.json,'$.valid') valid,json_extract(l.json,'$.pit') pit,
+- json_extract(l.json,'$.countsForDistance') countsDistance,json_extract(l.json,'$.distanceM') distanceM,
+- CASE WHEN rich THEN json_extract(l.json,'$.personalRecordEligible') ELSE json_extract(l.json,'$.recordEligible') END personalEligible,
+- CASE WHEN rich THEN json_extract(l.json,'$.trackRecordEligible') ELSE json_extract(l.json,'$.recordEligible') END trackEligible,
+- CASE WHEN rich THEN json_extract(l.json,'$.lane') ELSE json_extract(st.value,'$.lane') END lane,
+- CASE WHEN rich THEN json_extract(l.json,'$.driverId') ELSE json_extract(st.value,'$.driverId') END driverId
+- FROM physical p JOIN query_laps l ON l.key=p.sessionKey AND l.participant=p.participantId
+- LEFT JOIN json_each(p.participant,'$.stints') st ON NOT p.rich AND json_extract(st.value,'$.id')=json_extract(l.json,'$.stintId')
++ json_extract(s.json,'$.payload.track.id') trackId,json_extract(s.json,'$.payload.track.name') trackName
++ FROM query_sessions s
++ WHERE json_extract(s.json,'$.payload.state')='active' AND coalesce(json_extract(s.json,'$._query.requiresCorrection'),0)=0${
++   restricted ? ' AND s.key IN (SELECT key FROM query_car_results WHERE car_id IN (SELECT value FROM json_each(?)))' : ''
++ }${narrow}
++), owned AS MATERIALIZED (
++ SELECT s.key,s.source,s.session,s.rich,s.historical,s.sessionName,s.sessionType,s.startedAt,s.savedAt,s.trackId,s.trackName,
++ p.value participant,p.key participantIndex,${ownerOf} carId FROM sess s JOIN json_each(s.json,'$.payload.participants') p
++ WHERE json_extract(p.value,'$.kind')='physical'
++), physical AS MATERIALIZED (
++ SELECT o.key sessionKey,o.source sourceId,o.session sessionId,o.participant,o.participantIndex,o.rich,o.historical,o.sessionName,o.sessionType,
++ o.startedAt,o.savedAt,coalesce(o.startedAt,o.savedAt) effectiveDate,
++ CASE WHEN o.startedAt IS NOT NULL THEN 'started' WHEN o.savedAt IS NOT NULL THEN 'saved' ELSE 'unknown' END dateBasis,
++ o.trackId,o.trackName,o.carId,json_extract(o.participant,'$.id') participantId,
++ coalesce((SELECT json_extract(f.json,'$') FROM record_fields f WHERE f.record=json_array('cars','id:'||o.carId) AND f.path='["name"]'),json_extract(o.participant,'$.displayName')) carName
++ FROM owned o WHERE o.carId IS NOT NULL
++)`;
++}
++// (Timing 2.4.0, speed) The values of a lap come from query_lap_values, read out of its stored text when it was saved, and the stints of a
++// car in a race are read once (stints), not again for every lap.
++const lapColumns = (x = '') => `${x}v.lap_id lapId,${x}v.origin_lap_id originLapId,${x}v.number lapNumber,${x}v.duration durationMs,
++ ${x}v.ended_at endedAtMs,${x}v.valid valid,${x}v.pit pit,${x}v.counts_distance countsDistance,${x}v.distance distanceM,
++ CASE WHEN rich THEN ${x}v.personal_eligible ELSE ${x}v.record_eligible END personalEligible,
++ CASE WHEN rich THEN ${x}v.track_eligible ELSE ${x}v.record_eligible END trackEligible,
++ CASE WHEN rich THEN ${x}v.lane ELSE ${x}st.lane END lane,
++ CASE WHEN rich THEN ${x}v.driver_id ELSE ${x}st.driverId END driverId`;
++const laps = (from, id) => `stints AS MATERIALIZED (
++ SELECT ${id} pid,json_extract(st.value,'$.id') id,json_extract(st.value,'$.lane') lane,json_extract(st.value,'$.driverId') driverId
++ FROM ${from} p JOIN json_each(p.participant,'$.stints') st WHERE NOT p.rich
+ )`;
++const JOIN_LAPS = id => `JOIN query_lap_values v ON v.key=p.sessionKey AND v.participant=p.participantId
++ LEFT JOIN stints st ON NOT p.rich AND st.pid=${id} AND st.id=v.stint_id`;
++function base(includeUnselected = false) {
++  return (
++    physical(includeUnselected) +
++    ', ' +
++    laps('physical', 'json_array(p.sessionKey,p.participantIndex)') +
++    `, samples AS (SELECT p.*,${lapColumns()} FROM physical p ${JOIN_LAPS('json_array(p.sessionKey,p.participantIndex)')})`
++  );
+ }
++// (Timing 2.4.0, speed) One statistics request (Home asks six questions) builds its cars in races and their laps once, into temporary
++// tables of its own read-only connection, which go away with it: each question built them again (about 1 s each over 260,000 laps). A car's
++// statistics look only at the races one of its own cars took part in (the rule serviceCount uses).
++// The small values come first in a row: reading one after the car's stored text walks through all of that text. The race's stored text is
++// not copied for every car in it (60 MB a request): the two questions that read it look it up.
++const SMALL = `sessionKey,sourceId,sessionId,participantIndex,rich,historical,sessionName,sessionType,startedAt,savedAt,effectiveDate,dateBasis,
++ trackId,trackName,carId,participantId,carName`;
++function prepare(r, input) {
++  const own = input.carId && r.merges?.originalIds ? r.merges.originalIds(input.carId) : [];
++  r.db.exec('DROP TABLE IF EXISTS temp.timing_physical; DROP TABLE IF EXISTS temp.timing_laps;');
++  // (Timing 2.4.0, speed) A request about one source, track or period only builds the races it can match; the request's own filter still
++  // decides (filtered), on the same values: Home asks about the track and each driver of the grid, which built the whole library each time.
++  let narrow = '';
++  const args = own.length ? [JSON.stringify(own)] : [];
++  if (input.sourceId !== undefined) (narrow += ' AND s.source=?'), args.push(input.sourceId);
++  if (input.trackId !== undefined) (narrow += " AND json_extract(s.json,'$.payload.track.id')=?"), args.push(input.trackId);
++  const dated = "julianday(coalesce(json_extract(s.json,'$.payload.startedAt'),json_extract(s.json,'$.bundle.context.savedAt')))";
++  if (input.from !== undefined) (narrow += ` AND ${dated}>=julianday(?)`), args.push(input.from);
++  if (input.to !== undefined) (narrow += ` AND ${dated}<julianday(?)`), args.push(input.to);
++  r.db
++    .prepare(
++      'CREATE TEMP TABLE timing_physical AS ' +
++        physical(!input.carId, own.length > 0, narrow) +
++        ' SELECT ' +
++        SMALL +
++        ',participant FROM physical'
++    )
++    .run(...args);
++  // (records ask one question: their laps are joined as they are read, not copied first, see DIRECT)
++  if (input.kind === 'records') return;
++  // The unary + keeps each value exactly as stored: a column of a table made this way would otherwise turn text such as "12" into a number.
++  r.db.exec(
++    'CREATE TEMP TABLE timing_laps AS WITH ' +
++      laps('temp.timing_physical', 'p.rowid') +
++      ' SELECT p.rowid pid,' +
++      lapColumns('+') +
++      ' FROM temp.timing_physical p ' +
++      JOIN_LAPS('p.rowid')
++  );
++}
++// (Timing 2.4.0, speed) A lap of a records question is known by its car in the race (pid) and its place in the race (lpos).
++const DIRECT = `WITH physical AS (SELECT * FROM temp.timing_physical), ${laps('temp.timing_physical', 'p.rowid')},
++ samples AS (SELECT p.*,${lapColumns()},p.rowid pid,v.position lpos FROM temp.timing_physical p ${JOIN_LAPS('p.rowid')})`;
++const PREPARED = `WITH physical AS (SELECT * FROM temp.timing_physical),
++ samples AS (SELECT p.*,l.lapId,l.originLapId,l.lapNumber,l.durationMs,l.endedAtMs,l.valid,l.pit,l.countsDistance,l.distanceM,
++ l.personalEligible,l.trackEligible,l.lane,l.driverId,l.pid,l.rowid lid FROM temp.timing_laps l JOIN temp.timing_physical p ON p.rowid=l.pid)`;
++
++// (Timing 2.4.0, speed, serviceCount) A car's laps can only be in races one of its own cars (itself or a car merged into it) took part in,
++// and every race lists its cars in query_car_results. Counting the laps of one car went through every race and lap of the library: 15 s a
++// car with 2,500 races, so a first start spent hours on 800 cars, and the car list did it for every car it showed.
+ const BASE = base();
+ const VALID = 'durationMs IS NOT NULL AND valid=1 AND pit=0';
+ const SUMMARY = `count(*) recordedLaps,count(DISTINCT sessionKey) acceptedSessions,
+@@ -50,10 +121,16 @@ const SUMMARY = `count(*) recordedLaps,count(DISTINCT sessionKey) acceptedSessio
+  coalesce(sum(${VALID} AND personalEligible=1),0) personalRecordLaps,coalesce(sum(${VALID} AND trackEligible=1),0) trackRecordLaps,
+  coalesce(sum(CASE WHEN countsDistance=1 THEN coalesce(distanceM,0) ELSE 0 END),0) distanceM,
+  coalesce(sum(countsDistance=1),0) distanceLaps,coalesce(sum(countsDistance=1 AND distanceM IS NULL),0) unknownDistanceLaps,max(effectiveDate) lastDrivenAt,CASE WHEN max(effectiveDate) IS NULL THEN 'unknown' WHEN max(effectiveDate)=max(startedAt) THEN 'started' ELSE 'saved' END lastDrivenDateBasis`;
+-const RECORD = `sourceId,sessionId,sessionName,startedAt,savedAt,effectiveDate,dateBasis,trackId,trackName,carId,carName,participantId,lapId,originLapId,lapNumber,lane,driverId,durationMs,endedAtMs,
+- (SELECT json_extract(d.value,'$.name') FROM json_each(participant,'$.drivers') d WHERE json_extract(d.value,'$.id')=driverId LIMIT 1) driverName`;
++// (Timing 2.4.0, speed) A record is ranked on the values its order needs, and its other values and the car's stored text (participant) are
++// read once it has won: sorting every lap with them took 45 s.
++const NARROW = `sourceId,sessionId,sessionName,startedAt,savedAt,effectiveDate,dateBasis,trackId,trackName,carId,carName,participantId,lapId,originLapId,lapNumber,lane,driverId,durationMs,endedAtMs`;
++const RECORD = `${NARROW},
++ (SELECT json_extract(d.value,'$.name') FROM temp.timing_physical x JOIN json_each(x.participant,'$.drivers') d WHERE x.rowid=pid AND json_extract(d.value,'$.id')=driverId LIMIT 1) driverName`;
+ function query(input) {
+-  if (!input || !['home', 'records', 'carStatistics', 'classes', 'resultSessions', 'sessionState'].includes(input.kind))
++  if (
++    !input ||
++    !['home', 'records', 'carStatistics', 'classes', 'resultSessions', 'sessionState', 'sessionIds'].includes(input.kind)
++  )
+     fail('Choose a Timing projection.');
+   const allowed = [
+     'kind',
+@@ -71,7 +148,9 @@ function query(input) {
+     'scope',
+     'weekStart',
+     'sort',
+-    'grouping'
++    'grouping',
++    'excludeSourceId',
++    'keepSessionIds'
+   ];
+   if (Object.keys(input).some(k => !allowed.includes(k))) fail('Unknown Timing projection option.');
+   if (input.kind === 'classes' && Object.keys(input).some(k => !['kind', 'offset', 'limit', 'token'].includes(k)))
+@@ -120,9 +199,31 @@ function query(input) {
+     fail('Unknown record grouping.');
+   if (input.sessionId !== undefined && input.kind !== 'sessionState')
+     fail('Session identity is only supported by sessionState.');
+-  if (['resultSessions', 'sessionState'].includes(input.kind)) {
+-    if (Object.keys(input).some(k => !['kind', 'sourceId', 'sessionId', 'offset', 'limit', 'token'].includes(k)))
++  if (['resultSessions', 'sessionState', 'sessionIds'].includes(input.kind)) {
++    if (
++      Object.keys(input).some(
++        k =>
++          !['kind', 'sourceId', 'sessionId', 'offset', 'limit', 'token']
++            .concat(input.kind === 'resultSessions' ? ['excludeSourceId', 'keepSessionIds'] : [])
++            .includes(k)
++      )
++    )
+       fail('Invalid session projection option.');
++    // (Timing 2.4.0, speed) Timing lists its own races itself and the library's other races beside them: the races of one source can be left
++    // out (excludeSourceId), except the ones it names (keepSessionIds, those Timing does not hold). Skipping them one by one walked the
++    // whole library for every page: 167 s with 2,500 races.
++    if (input.excludeSourceId !== undefined && (typeof input.excludeSourceId !== 'string' || !/^[\w-]{1,100}$/.test(input.excludeSourceId)))
++      fail('Invalid excludeSourceId');
++    if (
++      input.keepSessionIds !== undefined &&
++      (input.excludeSourceId === undefined ||
++        !Array.isArray(input.keepSessionIds) ||
++        input.keepSessionIds.length > 100000 ||
++        input.keepSessionIds.some(x => typeof x !== 'string' || !x || x.length > 200))
++    )
++      fail('Invalid keepSessionIds');
++    if (input.kind === 'sessionIds' && (!input.sourceId || input.offset !== undefined || input.limit !== undefined))
++      fail('Choose the source whose session identities to list.');
+     if (
+       input.kind === 'sessionState' &&
+       (!input.sourceId || typeof input.sessionId !== 'string' || !input.sessionId || input.sessionId.length > 200)
+@@ -133,7 +234,7 @@ function query(input) {
+   }
+   return {
+     sql:
+-      base(!input.carId) +
++      (input.kind === 'records' ? DIRECT : PREPARED) +
+       ', filtered AS (SELECT * FROM samples WHERE ' +
+       (terms.length ? terms.join(' AND ') : '1') +
+       ')',
+@@ -142,15 +243,19 @@ function query(input) {
+     limit
+   };
+ }
++// (Timing 2.4.0, speed) The finishers in first place of each race, read from its stored text once per race, not once for every car in it.
++const FIRSTS = from => `firsts AS MATERIALIZED (
++ SELECT s.sessionKey,a.value award,json_extract(a.value,'$.participantId') participantId FROM (SELECT DISTINCT sessionKey,rich,sessionType FROM ${from}) s
++ JOIN query_sessions j ON j.key=s.sessionKey JOIN json_each(j.json,CASE WHEN s.rich THEN '$.bundle.context.classification' ELSE '$.payload.standings' END) a
++ WHERE s.sessionType NOT IN ('practice','qualifying') AND json_extract(a.value,'$.position')=1 AND json_extract(a.value,'$.status')='finished')`;
+ function summary(r, q, where = '1', args = []) {
+   const row = r.db.prepare(q.sql + ` SELECT ${SUMMARY} FROM filtered WHERE ${where}`).get(...q.args, ...args);
+   // Count classifications separately from laps; an award never adds distance.
+   const wins = r.db
+     .prepare(
+       q.sql +
+-        `, participants AS (SELECT DISTINCT sessionKey,participantId,sessionJson,rich,sessionType FROM filtered WHERE ${where}), awards AS (
+- SELECT p.sessionKey,p.participantId,a.value award,p.rich FROM participants p JOIN json_each(p.sessionJson,CASE WHEN p.rich THEN '$.bundle.context.classification' ELSE '$.payload.standings' END) a
+- WHERE p.sessionType NOT IN ('practice','qualifying') AND json_extract(a.value,'$.participantId')=p.participantId AND json_extract(a.value,'$.position')=1 AND json_extract(a.value,'$.status')='finished')
++        `, participants AS (SELECT DISTINCT p.sessionKey,p.participantId,p.rich,p.sessionType FROM (SELECT DISTINCT pid FROM filtered WHERE ${where}) k JOIN temp.timing_physical p ON p.rowid=k.pid), ${FIRSTS('participants')}, awards AS (
++ SELECT p.sessionKey,p.participantId,f.award,p.rich FROM participants p JOIN firsts f ON f.sessionKey=p.sessionKey AND f.participantId=p.participantId)
+  SELECT count(DISTINCT CASE WHEN NOT rich OR json_extract(award,'$.scope')='overall' THEN sessionKey END) overallWins,
+  count(DISTINCT CASE WHEN rich AND json_extract(award,'$.scope')='class' THEN json_array(sessionKey,json_extract(award,'$.classId')) END) classWins FROM awards`
+     )
+@@ -163,16 +268,19 @@ function summary(r, q, where = '1', args = []) {
+     manualIncluded: false
+   };
+ }
++// (Timing 2.4.0, speed) The rows are found once, then counted and paged: finding them twice took 1.5 s each for the records.
+ function page(r, q, sql, args = []) {
+-  const total = r.db.prepare(q.sql + ` SELECT count(*) n FROM (${sql})`).get(...q.args, ...args).n,
+-    rows = r.db.prepare(q.sql + sql + ' LIMIT ? OFFSET ?').all(...q.args, ...args, q.limit, q.offset);
++  r.db.exec('DROP TABLE IF EXISTS temp.timing_page');
++  r.db.prepare('CREATE TEMP TABLE timing_page AS ' + q.sql + sql).run(...q.args, ...args);
++  const total = r.db.prepare('SELECT count(*) n FROM temp.timing_page').get().n,
++    rows = r.db.prepare('SELECT * FROM temp.timing_page ORDER BY rowid LIMIT ? OFFSET ?').all(q.limit, q.offset);
+   return { rows, total, offset: q.offset, nextOffset: q.offset + rows.length < total ? q.offset + rows.length : null };
+ }
+ function read(store, input) {
+   const q = query(input);
+   return Q.read(store, input.token, r => {
+     const identity = { version: 1, databaseId: r.id, recoveryId: r.epoch, token: r.token };
+-    if (['resultSessions', 'sessionState'].includes(input.kind)) {
++    if (['resultSessions', 'sessionState', 'sessionIds'].includes(input.kind)) {
+       // Timing's Results restoration relies on these small metadata reads. Keep
+       // session/evidence identities independent of merge contribution selections.
+       const field = name =>
+@@ -193,8 +301,20 @@ function read(store, input) {
+               .prepare('SELECT * FROM (' + sql + ') WHERE sourceId=? AND sessionId=?')
+               .get(input.sourceId, input.sessionId) || null
+         };
+-      const where = "state='active'" + (input.sourceId ? ' AND sourceId=?' : ''),
+-        args = input.sourceId ? [input.sourceId] : [];
++      if (input.kind === 'sessionIds')
++        return {
++          ...identity,
++          ids: r.db
++            .prepare("SELECT sessionId FROM (" + sql + ") WHERE state='active' AND sourceId=? ORDER BY sessionId")
++            .all(input.sourceId)
++            .map(x => x.sessionId)
++        };
++      let where = "state='active'" + (input.sourceId ? ' AND sourceId=?' : '');
++      const args = input.sourceId ? [input.sourceId] : [];
++      if (input.excludeSourceId !== undefined) {
++        where += ' AND (sourceId IS NOT ? OR sessionId IN (SELECT value FROM json_each(?)))';
++        args.push(input.excludeSourceId, JSON.stringify(input.keepSessionIds || []));
++      }
+       const rows = r.db
+         .prepare(
+           'SELECT * FROM (' +
+@@ -220,6 +340,7 @@ function read(store, input) {
+         nextOffset: q.offset + rows.length < total ? q.offset + rows.length : null
+       };
+     }
++    prepare(r, input);
+     if (input.kind === 'records') {
+       const scope = input.scope || 'track',
+         groups =
+@@ -230,7 +351,18 @@ function read(store, input) {
+             : scope === 'personal'
+               ? 'sourceId,trackId,carId,driverId,lane'
+               : 'sourceId,trackId,lane';
+-      const sql = `SELECT ${RECORD} FROM (SELECT *,row_number() OVER(PARTITION BY ${groups} ORDER BY durationMs,coalesce(effectiveDate,'9999'),coalesce(endedAtMs,1e20),sessionId,participantId,lapId) winner FROM filtered WHERE ${VALID} AND ${scope}Eligible=1 AND trackId IS NOT NULL) WHERE winner=1 ORDER BY ${input.sort === 'time' ? 'durationMs,' : ''}trackName,sourceId,trackId,lane,carId,driverId`;
++      // (Timing 2.4.0, speed) the best time of each group first, then the order among the laps with that time only
++      const counted = `${VALID} AND ${scope}Eligible=1 AND trackId IS NOT NULL`,
++        countedTied = `f.durationMs IS NOT NULL AND f.valid=1 AND f.pit=0 AND f.${scope}Eligible=1 AND f.trackId IS NOT NULL`,
++        same = groups
++          .split(',')
++          .map(g => `f.${g} IS m.${g}`)
++          .join(' AND ');
++      const sql = `, best AS MATERIALIZED (SELECT ${groups},min(durationMs) time FROM filtered WHERE ${counted} GROUP BY ${groups}),
++ tied AS (SELECT f.* FROM filtered f CROSS JOIN best m ON ${same} AND f.durationMs=m.time WHERE ${countedTied})
++ SELECT ${RECORD} FROM (SELECT p.*,${lapColumns()},p.rowid pid FROM (SELECT pid wpid,lpos wpos FROM (SELECT pid,lpos,row_number() OVER(PARTITION BY ${groups} ORDER BY durationMs,coalesce(effectiveDate,'9999'),coalesce(endedAtMs,1e20),sessionId,participantId,lapId) winner FROM tied) WHERE winner=1) w
++ JOIN temp.timing_physical p ON p.rowid=w.wpid JOIN query_lap_values v ON v.key=p.sessionKey AND v.participant=p.participantId AND v.position=w.wpos
++ LEFT JOIN stints st ON NOT p.rich AND st.pid=p.rowid AND st.id=v.stint_id) ORDER BY ${input.sort === 'time' ? 'durationMs,' : ''}trackName,sourceId,trackId,lane,carId,driverId`;
+       return { ...identity, scope, ...page(r, q, sql) };
+     }
+     if (input.kind === 'carStatistics')
+@@ -260,15 +392,15 @@ function read(store, input) {
+     const recentSessions = r.db
+       .prepare(
+         q.sql +
+-          ' SELECT sourceId,sessionId,max(sessionName) name,max(startedAt) startedAt,max(savedAt) savedAt,max(effectiveDate) effectiveDate,max(dateBasis) dateBasis,max(trackId) trackId,max(trackName) trackName,count(*) recordedLaps FROM filtered GROUP BY sourceId,sessionId ORDER BY effectiveDate DESC,sourceId,sessionId LIMIT 20'
++          // (Timing 2.4.0, speed) the laps are counted per car in a race first, then per race
++          ' SELECT p.sourceId,p.sessionId,max(p.sessionName) name,max(p.startedAt) startedAt,max(p.savedAt) savedAt,max(p.effectiveDate) effectiveDate,max(p.dateBasis) dateBasis,max(p.trackId) trackId,max(p.trackName) trackName,sum(k.n) recordedLaps FROM (SELECT pid,count(*) n FROM filtered GROUP BY pid) k JOIN temp.timing_physical p ON p.rowid=k.pid GROUP BY p.sourceId,p.sessionId ORDER BY effectiveDate DESC,p.sourceId,p.sessionId LIMIT 20'
+       )
+       .all(...q.args);
+     const topWinners = r.db
+       .prepare(
+         q.sql +
+-          `, entries AS (SELECT DISTINCT sessionKey,sourceId,sessionId,effectiveDate,sessionJson,sessionType,participant,participantId,rich FROM filtered), winners AS (
+- SELECT e.* FROM entries e JOIN json_each(e.sessionJson,CASE WHEN rich THEN '$.bundle.context.classification' ELSE '$.payload.standings' END) a
+- WHERE sessionType NOT IN ('practice','qualifying') AND json_extract(a.value,'$.participantId')=participantId AND json_extract(a.value,'$.position')=1 AND json_extract(a.value,'$.status')='finished' AND (NOT rich OR json_extract(a.value,'$.scope')='overall')),
++          `, entries AS (SELECT DISTINCT p.sessionKey,p.sourceId,p.sessionId,p.effectiveDate,p.sessionType,p.participant,p.participantId,p.rich FROM (SELECT DISTINCT pid FROM filtered) k JOIN temp.timing_physical p ON p.rowid=k.pid), ${FIRSTS('entries')}, winners AS (
++ SELECT e.* FROM entries e JOIN firsts f ON f.sessionKey=e.sessionKey AND f.participantId=e.participantId WHERE NOT e.rich OR json_extract(f.award,'$.scope')='overall'),
+  recipients AS (SELECT w.sourceId,w.sessionKey,w.effectiveDate,json_extract(d.value,'$.id') driverId,json_extract(d.value,'$.name') driverName FROM winners w JOIN json_each(w.participant,'$.drivers') d)
+  SELECT sourceId,driverId,max(driverName) driverName,count(DISTINCT sessionKey) wins,max(effectiveDate) lastWinAt FROM recipients${input.driverId ? ' WHERE driverId=?' : ''} GROUP BY sourceId,driverId ORDER BY wins DESC,lastWinAt DESC,sourceId,driverId LIMIT 20`
+       )
+@@ -291,16 +423,32 @@ function read(store, input) {
+     };
+   }).value;
+ }
++// The same laps as "SELECT count(*) FROM samples WHERE carId=?", read without the columns a count does not need: those read a dozen values
++// out of the stored text of the race for every car in it (about 100 ms a car with a large history).
++const SERVICE_COUNT = from => `WITH ss AS MATERIALIZED (
++ SELECT key,source,session,json,coalesce(json_extract(json,'$.format')='history-v1',0) rich FROM query_sessions
++ WHERE key IN (SELECT key FROM query_car_results WHERE car_id IN (SELECT value FROM json_each(?)))
++ AND json_extract(json,'$.payload.state')='active' AND coalesce(json_extract(json,'$._query.requiresCorrection'),0)=0${
++   from ? " AND (json_extract(json,'$.payload.startedAt') IS NULL OR julianday(json_extract(json,'$.payload.startedAt'))>=julianday(?))" : ''
++ }
++), pp AS MATERIALIZED (
++ SELECT s.key,s.rich,p.value pv,json_extract(p.value,'$.id') pid FROM ss s JOIN json_each(s.json,'$.payload.participants') p
++ WHERE json_extract(p.value,'$.kind')='physical' AND ${owner()}=?
++)
++SELECT count(*) n FROM pp JOIN query_lap_values v ON v.key=pp.key AND v.participant=pp.pid
++ LEFT JOIN json_each(pp.pv,'$.stints') st ON NOT pp.rich AND json_extract(st.value,'$.id')=v.stint_id`;
+ function serviceCount(r, carId, from = null) {
+-  return (
+-    r.db
+-      .prepare(
+-        BASE +
+-          ' SELECT count(*) n FROM samples WHERE carId=?' +
+-          (from ? ' AND (startedAt IS NULL OR julianday(startedAt)>=julianday(?))' : '')
+-      )
+-      .get(...(from ? [carId, from] : [carId])).n + require('./shared-library-lap-counts.cjs').originals(r, carId, from)
+-  );
++  const own = r.merges?.originalIds ? r.merges.originalIds(carId) : [];
++  const indexed = own.length
++    ? r.db.prepare(SERVICE_COUNT(!!from)).get(JSON.stringify(own), ...(from ? [from] : []), carId).n
++    : r.db
++        .prepare(
++          BASE +
++            ' SELECT count(*) n FROM samples WHERE carId=?' +
++            (from ? ' AND (startedAt IS NULL OR julianday(startedAt)>=julianday(?))' : '')
++        )
++        .get(...(from ? [carId, from] : [carId])).n;
++  return indexed + require('./shared-library-lap-counts.cjs').originals(r, carId, from);
+ }
+ // Paddock lap reminders: laps per reminder in one pass over the lap index.
+ // wanted: [{key,carId,from}]. Only sessions with a known date count (a start time, or when
+diff --git a/vendor/slotforge-library/engine/src/shared-library-worker.cjs b/vendor/slotforge-library/engine/src/shared-library-worker.cjs
+index 805ac48..45152e8 100644
+--- a/vendor/slotforge-library/engine/src/shared-library-worker.cjs
++++ b/vendor/slotforge-library/engine/src/shared-library-worker.cjs
+@@ -66,7 +66,9 @@ parentPort.on('message', message => {
+                 locations.assertCurrent(location.root, location.file, location.databaseId);
+                 return fn();
+               });
+-            const adoption = await within(() => bootstrap.adopt(location.file, location.root, workerData)),
++            const adoption = await within(() =>
++                bootstrap.adopt(location.file, location.root, workerData, progress => parentPort.postMessage({ progress }))
++              ),
+               nativeHistoryRepair = await within(() =>
+                 require('./shared-library-native-history.cjs').repair(location.file, location.root)
+               );
+diff --git a/vendor/slotforge-library/engine/src/storage-resources.cjs b/vendor/slotforge-library/engine/src/storage-resources.cjs
+index be2fcea..80ed2a5 100644
+--- a/vendor/slotforge-library/engine/src/storage-resources.cjs
++++ b/vendor/slotforge-library/engine/src/storage-resources.cjs
+@@ -1,7 +1,10 @@
+ 'use strict';
+ const fs = require('node:fs'),
+   path = require('node:path');
+-const METADATA_LIMIT = 200 * 1024 * 1024,
++// (Timing 2.4.0) 1 GiB, was 200 MiB: the race history copied from Timing is metadata, about 500 bytes a lap, so 200 MiB was reached
++// near 400,000 laps (a club with a few years of racing). The collection is read lazily, record by record, and backups go record by
++// record too, so nothing here holds the whole collection as one string (Electron's limit for one string is 512 MiB).
++const METADATA_LIMIT = 1024 * 1024 * 1024,
+   RESERVE = 16 * 1024 * 1024;
+ function freeBytes(folder) {
+   const s = fs.statfsSync(folder);
+@@ -74,7 +77,7 @@ function checkCollectionSize(size) {
+   if (!Number.isSafeInteger(size) || size < 0 || size > METADATA_LIMIT)
+     throw Object.assign(
+       Error(
+-        'Database metadata exceeds the 200 MiB working limit. Photos and documents are stored separately and do not count toward this limit.'
++        'Database metadata exceeds the 1 GiB working limit. Photos and documents are stored separately and do not count toward this limit.'
+       ),
+       { code: 'COLLECTION_LIMIT' }
+     );
+diff --git a/vendor/slotforge-library/engine/src/timing-legacy/index.cjs b/vendor/slotforge-library/engine/src/timing-legacy/index.cjs
+index fa664a3..737b126 100644
+--- a/vendor/slotforge-library/engine/src/timing-legacy/index.cjs
++++ b/vendor/slotforge-library/engine/src/timing-legacy/index.cjs
+@@ -167,6 +167,14 @@ function open({ profile, sourceId } = {}) {
+     db?.close();
+     throw e;
+   }
++  // (Timing 2.4.0, speed) the queries of get() and page() are prepared once: the first start reads every lap, and preparing them again for
++  // every lap was a large part of it.
++  const prepared = new Map(),
++    q = sql => {
++      let st = prepared.get(sql);
++      if (!st) prepared.set(sql, (st = db.prepare(sql)));
++      return st;
++    };
+   function get(entity, id, { media = true } = {}) {
+     assertOpen();
+     if (!entities.has(entity) && entity !== '@meta') fail('Unsupported legacy entity.');
+@@ -174,11 +182,10 @@ function open({ profile, sourceId } = {}) {
+       const row = entity === '@meta' ? data[id] : indexes.get(entity).get(id);
+       return row === undefined ? null : structuredClone(row);
+     }
+-    const record = db.prepare('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
++    const record = q('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
+     if (!record) return null;
+     const fields = new Map(
+-        db
+-          .prepare('SELECT path,json FROM fields WHERE entity=? AND id=?')
++        q('SELECT path,json FROM fields WHERE entity=? AND id=?')
+           .all(entity, id)
+           .map(f => [f.path, f.json])
+       ),
+@@ -196,8 +203,7 @@ function open({ profile, sourceId } = {}) {
+     let value = build(JSON.parse(record.shape));
+     if (used.size !== fields.size) fail('Unexpected legacy fields.');
+     if (media)
+-      for (const a of db
+-        .prepare('SELECT path,mime,bytes,digest,original FROM assets WHERE entity=? AND id=?')
++      for (const a of q('SELECT path,mime,bytes,digest,original FROM assets WHERE entity=? AND id=?')
+         .iterate(entity, id)) {
+         if (digest(a.bytes) !== a.digest) fail('Legacy media checksum mismatch.');
+         const uri = a.original ?? `data:${a.mime};base64,${Buffer.from(a.bytes).toString('base64')}`,
+@@ -240,13 +246,11 @@ function open({ profile, sourceId } = {}) {
+     if (db)
+       refs =
+         sessionId !== undefined
+-          ? db
+-              .prepare(
+-                "SELECT r.id,r.ordinal FROM lap_index l JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?"
++          ? q(
++                "SELECT r.id,r.ordinal FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?"
+               )
+               .all(sessionId, after, limit + 1)
+-          : db
+-              .prepare('SELECT id,ordinal FROM records WHERE entity=? AND ordinal>? ORDER BY ordinal LIMIT ?')
++          : q('SELECT id,ordinal FROM records WHERE entity=? AND ordinal>? ORDER BY ordinal LIMIT ?')
+               .all(entity, after, limit + 1);
+     else {
+       refs = [];
+diff --git a/vendor/slotforge-library/engine/src/timing-schema.cjs b/vendor/slotforge-library/engine/src/timing-schema.cjs
+index 158595a..dda815a 100644
+--- a/vendor/slotforge-library/engine/src/timing-schema.cjs
++++ b/vendor/slotforge-library/engine/src/timing-schema.cjs
+@@ -358,20 +358,25 @@ schema.$defs.telemetryChanges = object({
+   changeToken: hash,
+   changed: { type: 'boolean' }
+ });
+-function validate(value, definition = schema, path = '$') {
++// (Timing 2.4.0, speed) Trying the shapes of anyOf throws a cheap marker, not an Error: an Error records a stack trace, and the first start
++// tried several shapes for every field of every lap (17 s for 150 races). Patterns are compiled once. What is valid has not changed.
++const MISMATCH = { mismatch: true },
++  patterns = new Map();
++function validate(value, definition = schema, path = '$', quiet = false) {
+   const fail = message => {
++    if (quiet) throw MISMATCH;
+     const e = Error((path + ': ' + message).slice(0, 1800));
+     e.apiCode = 'INVALID_PAYLOAD';
+     e.httpStatus = 400;
+     throw e;
+   };
+-  if (definition.$ref) return validate(value, schema.$defs[definition.$ref.split('/').pop()], path);
++  if (definition.$ref) return validate(value, schema.$defs[definition.$ref.split('/').pop()], path, quiet);
+   if (definition.anyOf) {
+     for (const option of definition.anyOf)
+       try {
+-        validate(value, option, path);
++        validate(value, option, path, true);
+         return;
+-      } catch {}
++      } catch {} // (as before: anything that goes wrong in an option means the option does not match)
+     return fail('does not match a supported shape');
+   }
+   if ('const' in definition && value !== definition.const) fail('unexpected constant');
+@@ -391,13 +396,13 @@ function validate(value, definition = schema, path = '$') {
+     for (const k of definition.required || []) if (!Object.hasOwn(value, k)) fail('missing ' + k);
+     for (const k of Object.keys(value)) {
+       if (!Object.hasOwn(definition.properties, k)) fail('unknown field ' + k);
+-      validate(value[k], definition.properties[k], path + '.' + k);
++      validate(value[k], definition.properties[k], quiet ? path : path + '.' + k, quiet);
+     }
+   }
+   if (t === 'array') {
+     if (value.length > (definition.maxItems ?? Infinity) || value.length < (definition.minItems ?? 0))
+       fail('invalid item count');
+-    value.forEach((v, i) => validate(v, definition.items, path + '[' + i + ']'));
++    value.forEach((v, i) => validate(v, definition.items, quiet ? path : path + '[' + i + ']', quiet));
+   }
+   if (t === 'string') {
+     // UTF-16 length bounds Unicode code-point length. Most strings (especially
+@@ -414,7 +419,11 @@ function validate(value, definition = schema, path = '$') {
+       }
+     }
+     if (length < min) fail('invalid text length');
+-    if (definition.pattern && !new RegExp(definition.pattern).test(value)) fail('invalid text format');
++    if (definition.pattern) {
++      let pattern = patterns.get(definition.pattern);
++      if (!pattern) patterns.set(definition.pattern, (pattern = new RegExp(definition.pattern)));
++      if (!pattern.test(value)) fail('invalid text format');
++    }
+     if (
+       definition.format === 'date-time' &&
+       (!Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value)
+diff --git a/vendor/slotforge-library/index.cjs b/vendor/slotforge-library/index.cjs
+index 6bcd203..c8b15da 100644
+--- a/vendor/slotforge-library/index.cjs
++++ b/vendor/slotforge-library/index.cjs
+@@ -3,7 +3,7 @@ const path=require('node:path'),fs=require('node:fs'),{Worker}=require('node:wor
+ const engine=fs.existsSync(path.join(__dirname,'engine','src'))?path.join(__dirname,'engine','src'):path.resolve(__dirname,'../../src');
+ async function open(options){
+  if(!options||typeof options.application!=='string'||!/^[\w-]{1,100}$/.test(options.installationId||''))throw Error('Shared library needs an application and persistent installation ID.');
+- const {thumbnailEncoder,...workerOptions}=options;
++ const {thumbnailEncoder,onProgress,...workerOptions}=options; // (Timing 2.4.0) onProgress: how far the first-start copy is
+  const worker=new Worker(path.join(engine,'shared-library-worker.cjs'),{workerData:workerOptions}),pending=new Map();let serial=0,closed=false,closing=null;
+  const waiting=[];let active=0,thumbnails;
+  const pump=()=>{while(active<8&&waiting.length&&!closed){const item=waiting.shift(),id=++serial;active++;pending.set(id,item);try{worker.postMessage({id,method:item.method,input:item.input});}catch(e){pending.delete(id);active--;item.reject(e);}}};
+@@ -13,7 +13,7 @@ async function open(options){
+   // Preserve postMessage's call-time snapshot even while admission is queued.
+   waiting.push({method,input:structuredClone(input),resolve,reject});pump();
+  });
+- worker.on('message',m=>{const p=pending.get(m.id);if(!p)return;pending.delete(m.id);active--;pump();if(m.error)p.reject(Object.assign(Error(m.error.message),m.error));else p.resolve(m.value);});
++ worker.on('message',m=>{if(m&&m.progress&&m.id===undefined){try{onProgress?.(m.progress)}catch{}return;}const p=pending.get(m.id);if(!p)return;pending.delete(m.id);active--;pump();if(m.error)p.reject(Object.assign(Error(m.error.message),m.error));else p.resolve(m.value);});
+  const fail=e=>{for(const p of pending.values())p.reject(e);pending.clear();for(const p of waiting.splice(0))p.reject(e);active=0;closed=true;thumbnails?.close().catch(()=>{});};worker.on('error',fail);worker.on('exit',code=>fail(Object.assign(Error('Library worker stopped; retained write identities can be retried.'),{code:'WRITE_UNCERTAIN',exitCode:code})));
+  thumbnails=require('./thumbnail-client.cjs')(invoke,thumbnailEncoder);
+  const handle=Object.fromEntries(['catalogueOverview','status','backup','restore','carSchema','carIdentity','mergeMappings','mergeContributions','timingSettings','timingSettingsWrite','catalogue','carWrite','customSchema','customRead','customDefinitionWrite','serviceRead','serviceWrite','historyWrite','historyRead','timingRead','originalHistory','originalHistoryWrite','changes','receipt','adoptCar','adoptSession','adoptionStatus','origin','extensionRead','extensionWrite','profile'].map(name=>[name,input=>invoke(name,input)]));

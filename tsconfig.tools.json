@@ -1,5 +1,5 @@
 {
-  "//": "The tests and tools (phase 5 of docs/typescript-plan.md): CommonJS files Node runs as they are (it strips the types itself), each a module of its own. A test that loads the app's files gets them through tools/ts-sources.cjs; what it requires is typed any.",
+  "//": "The tests and tools (phase 5 of docs/typescript-plan.md): CommonJS files Node runs as they are (it strips the types itself), each a module of its own. A test that loads the app's files gets them through tools/ts-sources.cts; what it requires is typed any.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",

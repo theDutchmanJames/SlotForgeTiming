@@ -9,10 +9,10 @@ const test = require('node:test'),
 const root = path.join(__dirname, '..'),
   read = rel => fs.readFileSync(path.join(root, rel), 'utf8'),
   json = rel => JSON.parse(read(rel));
-const B = require('../tools/build.cjs');
+const B = require('../tools/build.cts');
 
 test('npm run typecheck: the main process, the renderer and the picture worker pass tsc', () => {
-  const r = spawnSync(process.execPath, [path.join(root, 'tools', 'typecheck.cjs')], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(root, 'tools', 'typecheck.cts')], { cwd: root, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   for (const p of ['tsconfig.main.json', 'tsconfig.renderer.json', 'tsconfig.worker.json'])
     assert.match(r.stdout, new RegExp('ok   ' + p.replace(/\./g, '\\.')));
@@ -21,7 +21,7 @@ test('npm run typecheck: the main process, the renderer and the picture worker p
 test('the projects: erasable TypeScript only, nothing emitted; the renderer is the one global scope of index.html, the worker apart', () => {
   const base = json('tsconfig.base.json').compilerOptions;
   assert.equal(base.erasableSyntaxOnly, true, 'only syntax that can be blanked out (no enum, namespace, parameter properties)');
-  assert.equal(base.noEmit, true, 'tsc writes nothing: tools/build.cjs strips the types');
+  assert.equal(base.noEmit, true, 'tsc writes nothing: tools/build.cts strips the types');
   assert.equal(json('tsconfig.main.json').compilerOptions.module, 'nodenext', 'the .d.cts files beside the shared car library are found');
   const ren = json('tsconfig.renderer.json');
   assert.equal(ren.compilerOptions.moduleDetection, 'legacy', 'a renderer file is a script of the page, not a module');
@@ -108,9 +108,9 @@ test('the build: app/ holds what the installer packs (package.json build.files),
 test('the app runs from app/: npm start builds first, the installers build first (npm run dist, dist:linux, dist:mac), app/ is not in git or lint', () => {
   const pkg = json('package.json');
   assert.equal(pkg.build.directories.app, 'app');
-  assert.equal(pkg.scripts.start, 'node tools/build.cjs && electron app');
-  for (const s of ['predist', 'predist:linux', 'predist:mac', 'build']) assert.equal(pkg.scripts[s], 'node tools/build.cjs', s);
-  assert.equal(pkg.scripts.typecheck, 'node tools/typecheck.cjs');
+  assert.equal(pkg.scripts.start, 'node tools/build.cts && electron app');
+  for (const s of ['predist', 'predist:linux', 'predist:mac', 'build']) assert.equal(pkg.scripts[s], 'node tools/build.cts', s);
+  assert.equal(pkg.scripts.typecheck, 'node tools/typecheck.cts');
   assert.match(read('.gitignore'), /^\/app\/$/m);
   assert.ok(read('eslint.config.cjs').includes("'app/**',"));
   for (const b of ['build-windows.bat', 'build-linux.sh', 'build-mac.command'])
@@ -130,19 +130,19 @@ test('the tests run on the sources: a missing x.js of the project means x.ts, fo
       "'use strict';\nconst s = require('./speed.js');\nconsole.log(s.lap(6574), require('fs').readFileSync(__dirname + '/speed.js', 'utf8').split('\\n')[1], require('fs').existsSync(__dirname + '/speed.js'));\n"
     );
     fs.writeFileSync(path.join(dir, 'real.js'), 'module.exports = 1;\n');
-    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cts'), path.join(dir, 'use.js')], {
       cwd: root,
       encoding: 'utf8'
     });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout.trim(), '6.574 const lap = (ms        )         => (ms / 1000).toFixed(3); true');
-    const T = require('../tools/ts-sources.cjs');
+    const T = require('../tools/ts-sources.cts');
     assert.equal(T.twinOf(path.join(dir, 'real.js')), null, 'a file that exists is itself');
     assert.equal(T.twinOf(path.join(root, 'node_modules', 'x', 'speed.js')), null, 'never in node_modules');
     assert.ok(
       require('./source.cjs').has(
-        read('tools/run-tests.cjs'),
-        "`--require \"${path.join(root, 'tools', 'ts-sources.cjs').split(path.sep).join('/')}\"`"
+        read('tools/run-tests.cts'),
+        "`--require \"${path.join(root, 'tools', 'ts-sources.cts').split(path.sep).join('/')}\"`"
       ),
       'every test process loads it, and the processes it starts (NODE_OPTIONS)'
     );
@@ -159,7 +159,7 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
   fs.mkdirSync(path.join(tmp, 'renderer'), { recursive: true });
   fs.mkdirSync(outside, { recursive: true });
   try {
-    for (const t of ['build.cjs', 'quiet-strip.cjs']) fs.copyFileSync(path.join(root, 'tools', t), path.join(tmp, 'tools', t));
+    for (const t of ['build.cts', 'quiet-strip.cts']) fs.copyFileSync(path.join(root, 'tools', t), path.join(tmp, 'tools', t));
     fs.writeFileSync(
       path.join(tmp, 'package.json'),
       JSON.stringify({ name: 'x', version: '1.0.0', main: 'main.js', build: { files: [] } })
@@ -169,7 +169,7 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
     fs.writeFileSync(path.join(tmp, 'update-check.cts'), 'const u: number = 1;\nmodule.exports = u;\n');
     fs.writeFileSync(path.join(outside, 'precious.txt'), 'keep me');
     const run = () => {
-      const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cjs')], { cwd: tmp, encoding: 'utf8' });
+      const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cts')], { cwd: tmp, encoding: 'utf8' });
       assert.equal(r.status, 0, r.stdout + r.stderr);
       return r.stdout;
     };
@@ -197,7 +197,7 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
     // app/ itself a link: refused, and the folder it points to keeps its files
     fs.rmSync(path.join(tmp, 'app'), { recursive: true, force: true });
     fs.symlinkSync(outside, path.join(tmp, 'app'), 'junction');
-    const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cjs')], { cwd: tmp, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(tmp, 'tools', 'build.cts')], { cwd: tmp, encoding: 'utf8' });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /app\/ is a link/);
     assert.equal(fs.readFileSync(path.join(outside, 'precious.txt'), 'utf8'), 'keep me', 'nothing is removed from where app/ points');
@@ -209,8 +209,8 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
 });
 
 // ---- phase 1: the shared types ----
-test('(phase 1) the record types are made from schema.js, and are what it makes now (node tools/types-from-schema.cjs after a change of schema.js)', () => {
-  const G = require('../tools/types-from-schema.cjs');
+test('(phase 1) the record types are made from schema.js, and are what it makes now (node tools/types-from-schema.cts after a change of schema.js)', () => {
+  const G = require('../tools/types-from-schema.cts');
   assert.equal(read('types/shared/records.d.ts'), G.render(require('../schema.js')), 'types/shared/records.d.ts is out of date');
   assert.equal(
     G.typeOf({
@@ -228,13 +228,13 @@ test('(phase 1) the record types are made from schema.js, and are what it makes 
 });
 
 test('(phase 1) window.api: made from preload.js and up to date; the typed methods exist; every channel preload.js uses has a handler', () => {
-  const G = require('../tools/types-from-preload.cjs'),
+  const G = require('../tools/types-from-preload.cts'),
     src = read('preload.js'),
     list = G.methods(src);
   assert.equal(
     read('types/renderer/api-generated.d.ts'),
     G.render(list, G.optional()),
-    'types/renderer/api-generated.d.ts is out of date: node tools/types-from-preload.cjs'
+    'types/renderer/api-generated.d.ts is out of date: node tools/types-from-preload.cts'
   );
   assert.ok(list.length > 150);
   const names = new Set(list.map(m => m.name)),
@@ -315,7 +315,7 @@ test('(phase 2) a converted file is still found by the main process and the test
   try {
     fs.writeFileSync(path.join(dir, 'carstats.ts'), "'use strict';\nmodule.exports = { n: (x: number): number => x + 1 };\n");
     fs.writeFileSync(path.join(dir, 'use.js'), "console.log(require('./carstats').n(1), require('./carstats.js').n(2));\n");
-    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cts'), path.join(dir, 'use.js')], {
       cwd: root,
       encoding: 'utf8'
     });
@@ -337,7 +337,7 @@ test('(phase 2) a converted renderer file: its object has a type for the others 
   );
   assert.ok(B.plan().has('renderer/speed.js') && B.plan().get('renderer/speed.js').strip, 'app/ has it as speed.js, its types stripped');
   assert.ok(
-    read('eslint.config.cjs').includes("require('./tools/quiet-strip.cjs')(src, { mode: 'strip' })"),
+    read('eslint.config.cjs').includes("require('./tools/quiet-strip.cts')(src, { mode: 'strip' })"),
     'the renderer names of a .ts file are collected too'
   );
   assert.match(
@@ -348,10 +348,10 @@ test('(phase 2) a converted renderer file: its object has a type for the others 
   const scripts = json('package.json').scripts;
   for (const [k, v] of Object.entries<any>(scripts))
     if (k.startsWith('test:') && /(^|&& )(electron |node (?!tools\/node-ts\.cjs )(--test |--require |tests\/|tools\/qa\/))/.test(v))
-      assert.fail(k + ' runs without tools/node-ts.cjs (the hook through NODE_OPTIONS, for the processes it starts too): ' + v);
+      assert.fail(k + ' runs without tools/node-ts.cts (the hook through NODE_OPTIONS, for the processes it starts too): ' + v);
 });
 
-test('(phase 2, review) tools/node-ts.cjs: a process a test starts (plain node, no --require of its own) still finds the converted files', () => {
+test('(phase 2, review) tools/node-ts.cts: a process a test starts (plain node, no --require of its own) still finds the converted files', () => {
   const dir = path.join(root, '.tmp-test', 'node-ts-' + process.pid);
   fs.mkdirSync(dir, { recursive: true });
   try {
@@ -363,14 +363,14 @@ test('(phase 2, review) tools/node-ts.cjs: a process a test starts (plain node, 
     );
     const env = { ...process.env };
     delete env.NODE_OPTIONS; // (as npm runs a script: no hook of its own)
-    const r = spawnSync(process.execPath, [path.join(root, 'tools', 'node-ts.cjs'), path.join(dir, 'parent.js')], {
+    const r = spawnSync(process.execPath, [path.join(root, 'tools', 'node-ts.cts'), path.join(dir, 'parent.js')], {
       cwd: root,
       encoding: 'utf8',
       env
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.equal(r.stdout.trim(), '42');
-    assert.match(read('tools/ts-sources.cjs'), /protocol\.handle\('file'/, 'in Electron the page gets a converted file too');
+    assert.match(read('tools/ts-sources.cts'), /protocol\.handle\('file'/, 'in Electron the page gets a converted file too');
     assert.ok(read('eslint.config.cjs').includes("files: ['**/*.ts', '**/*.cts']"), 'ESLint lints a .ts file as the JavaScript it becomes');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -386,7 +386,7 @@ test('(phase 2) the hook also finds a converted file by its whole path (require(
       path.join(dir, 'use.js'),
       `console.log(require(${JSON.stringify(path.join(dir, 'lib.js'))})(1)); try { require('fs/nope.js'); } catch (e) { console.log(e.code); }\n`
     );
-    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cts'), path.join(dir, 'use.js')], {
       cwd: root,
       encoding: 'utf8'
     });
@@ -406,13 +406,13 @@ test('(phase 2, engine batch) the hook also serves fs.promises.readFile (server.
       path.join(dir, 'use.js'),
       "require('fs').promises.readFile(__dirname + '/page.js', 'utf8').then(t => console.log(JSON.stringify(t)), e => console.log(e.code));\n"
     );
-    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cjs'), path.join(dir, 'use.js')], {
+    const r = spawnSync(process.execPath, ['--require', path.join(root, 'tools', 'ts-sources.cts'), path.join(dir, 'use.js')], {
       cwd: root,
       encoding: 'utf8'
     });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout.trim()), 'var pageNumber         = 7;\n');
-    const hook = read('tools/ts-sources.cjs');
+    const hook = read('tools/ts-sources.cts');
     assert.ok(
       hook.includes("path.resolve(root, '..', 'Paddock')") && hook.includes('process.env.PADDOCK_SOURCE'),
       'the Paddock sources some tests load'

@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {isolateBootstrap,strictVerification}=require('../tools/qa/installed-history-adapter.cjs');
+const {isolateBootstrap,strictVerification}=require('../tools/qa/installed-history-adapter.cts');
 test('packaged QA protections apply once to original and already-protected bootstrap',()=>{
  const old='app.disableHardwareAcceleration();\nmainWindow=win;win.setSize(1280,1000);';
  const fixed=isolateBootstrap(old);assert.equal(isolateBootstrap(fixed),fixed);
