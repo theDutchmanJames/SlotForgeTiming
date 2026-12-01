@@ -8,9 +8,47 @@ const L = require('../renderer/widgetlinks.js');
 const W = require('../renderer/widgets.js');
 const { code, has } = require('./source.cjs');
 
+/** A saved widget of the Widget Workshop (a customwidgets record), the parts toWidget reads. */
+interface WsTestSavedWidget {
+  id?: string;
+  name?: string;
+  type: string;
+  text?: string;
+  image?: string;
+  fit?: string;
+  rules?: unknown[];
+  w?: number;
+  h?: number;
+  textSize?: number;
+  valueBold?: boolean;
+  valueItalic?: boolean;
+  composition?: unknown;
+}
+/** A widget of a layout as toWidget makes it from a saved one (and a copy of it in a layout, with its place and link). */
+interface WsTestLayoutWidget {
+  id: string;
+  type: string;
+  lane: number | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  opt: Record<string, unknown>;
+  textSize?: number;
+  valueBold?: boolean;
+  valueItalic?: boolean;
+  title?: string;
+  src?: string;
+}
+/** A block of a widget's composition, the parts the test reads. */
+interface WsTestBlock {
+  kind: string;
+  text?: string;
+  size?: number;
+}
 // as wbToWidget in widgetbuilder.js: a saved widget -> a widget for a layout
-const toWidget = (r: any, lane: number) => {
-  const g: any = { id: 'n', type: r.type, lane, x: 0, y: 0, w: 300, h: 60, opt: {} };
+const toWidget = (r: WsTestSavedWidget, lane: number) => {
+  const g: WsTestLayoutWidget = { id: 'n', type: r.type, lane, x: 0, y: 0, w: 300, h: 60, opt: {} };
   g.opt = /^image/.test(r.type) ? { image: r.image || '', fit: r.fit || 'contain', rules: r.rules || [] } : { text: r.text };
   g.w = Number(r.w) || g.w;
   g.h = Number(r.h) || g.h;
@@ -65,7 +103,7 @@ test('Add to a layout: at the top left, linked, a per-driver widget on the next 
   let ws = L.addTo([], lap, toWidget, { perLane: true, lanes: 8, width: 1000, height: 562 });
   ws = L.addTo(ws, lap, toWidget, { perLane: true, lanes: 8, width: 1000, height: 562 });
   assert.deepEqual(
-    ws.map((w: any) => [w.x, w.y, w.lane, w.src]),
+    ws.map((w: WsTestLayoutWidget) => [w.x, w.y, w.lane, w.src]),
     [
       [20, 20, 0, 'cw1'],
       [20, 20, 1, 'cw1']
@@ -80,7 +118,7 @@ test('Simple and Canvas: a text widget becomes one text block and back; more tha
   const c = L.toCanvas(lap);
   assert.equal(c.composition.root.kind, 'free');
   assert.deepEqual(
-    c.composition.root.children.map((k: any) => [k.kind, k.text, k.size]),
+    c.composition.root.children.map((k: WsTestBlock) => [k.kind, k.text, k.size]),
     [['text', 'LAP {laps}', 30]]
   );
   const s = L.toSimple(c);

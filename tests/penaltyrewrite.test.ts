@@ -2,7 +2,7 @@ const { createRace, penaltyConfig } = require('../renderer/engine.js');
 const Words = require('../renderer/systemwords.js');
 let fails = 0;
 const ok = (name: string, yes: boolean) => { console.log((yes ? 'ok   ' : 'FAIL ') + name); if (!yes) fails++; };
-const race = (penalty: any) => createRace({ type: 'race', laps: 20, minLap: 800, penalty, entries: [{ lane: 0, driverId: 'a', driverName: 'Alex' }] });
+const race = (penalty: unknown) => createRace({ type: 'race', laps: 20, minLap: 800, penalty, entries: [{ lane: 0, driverId: 'a', driverName: 'Alex' }] });
 
 const system = {
   name: 'Escalating', ruleMode: 'custom', dqOn: 'on', dqPoints: 9, dqUnserved: 'on',
@@ -16,7 +16,7 @@ ok('crossing a pit threshold queues exactly that mandatory stop', r.cars[0].pend
 r.addPoints(0, 2, 2200);
 ok('a higher threshold replaces time/laps and the earlier unserved pit tier', r.penMs(r.cars[0]) === 12000 && r.lapsOf(r.cars[0]) === 0 && r.cars[0].pending.length === 1 && r.cars[0].pending[0].seconds === 15);
 r.assign(0, 0, 2300); r.assign(0, 1, 2400); r.assign(0, 2, 2500);
-ok('named penalties add points and can apply immediate time, scoring laps and pit work', r.cars[0].points === 6 && r.cars[0].extraMs === 2000 && r.cars[0].specialLaps === 1 && r.cars[0].pending.some((p: any) => p.name === 'Stop and hold' && p.seconds === 10));
+ok('named penalties add points and can apply immediate time, scoring laps and pit work', r.cars[0].points === 6 && r.cars[0].extraMs === 2000 && r.cars[0].specialLaps === 1 && r.cars[0].pending.some((p: SF.PendingPenalty) => p.name === 'Stop and hold' && p.seconds === 10));
 r.addPoints(0, 3, 2600);
 ok('the configurable point limit still disqualifies', r.cars[0].dq === true);
 
@@ -25,7 +25,7 @@ r = race(legacy); r.start(0); r.addPoints(0, 2, 1000); r.assign(0, 0, 1100);
 ok('an earlier saved special penalty still spends its points and queues its original pit rule', r.cars[0].points === 0 && r.cars[0].pending.length === 1 && r.cars[0].pending[0].kind === 'drivethrough');
 
 const words = Words.describe('penaltysystems', system);
-ok('plain words explain the cumulative ladder, named penalties and stop disqualification', words.say.map((x: any) => x.t || '').join('').includes('highest point level') && words.pills.length >= 2);
+ok('plain words explain the cumulative ladder, named penalties and stop disqualification', words.say.map((x: { t?: string }) => x.t || '').join('').includes('highest point level') && words.pills.length >= 2);
 
 // Replacement applies only to the automatic tier, not another named penalty.
 const tiers = penaltyConfig({ ruleMode:'custom', rules:[{from:1,pit:8},{from:3,pit:15}],types:[{name:'Penalty points · 1 points',points:0,effect:'pit',amount:10}] });

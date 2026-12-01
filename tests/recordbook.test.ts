@@ -6,7 +6,21 @@ const test = require('node:test'),
 const R = require('../renderer/recordbook.js');
 const { code, has } = require('./source.cjs');
 
-const S = (id: string, date: string, type: string, trackId: string, rows: any, o: any = {}) => ({
+/** A time in the history of a track record (RecordBook.history). */
+interface RecBookTestRecordTime { time: number; name: string }
+/** A kind of session and how many there are (RecordBook.kinds). */
+interface RecBookTestKind { id: string; n: number }
+/** The sessions of one month (RecordBook.months). */
+interface RecBookTestMonth { label: string; sessions: SF.Session[] }
+/** A track record a driver holds (RecordBook.profile held). */
+interface RecBookTestHeld { trackId: string }
+/** A car a driver raced, with the counts (RecordBook.profile cars). */
+interface RecBookTestCar { carId: string; races: number; wins: number; podiums: number }
+/** A track a driver raced on (RecordBook.profile tracks). */
+interface RecBookTestTrack { trackId: string }
+/** A driver a driver raced against (RecordBook.profile rivals). */
+interface RecBookTestRival { driverId: string }
+const S = (id: string, date: string, type: string, trackId: string, rows: SF.Standing[], o: Record<string, unknown> = {}) => ({
   id,
   date,
   sessionType: type,
@@ -16,10 +30,10 @@ const S = (id: string, date: string, type: string, trackId: string, rows: any, o
   standings: rows,
   ...o
 });
-const row = (pos: number, driverId: string, best: number, o: any = {}) => ({
+const row = (pos: number, driverId: string, best: number, o: Partial<SF.Standing> = {}) => ({
   pos,
   driverId,
-  driverName: ({ a: 'Anna', b: 'Bjorn', c: 'Chris' } as any)[driverId],
+  driverName: ({ a: 'Anna', b: 'Bjorn', c: 'Chris' } as Record<string, string>)[driverId],
   carId: 'c' + driverId,
   carName: 'Car ' + driverId,
   laps: 20,
@@ -40,7 +54,7 @@ const sessions = [
 test('the history of a track record: each time it was beaten, a lap taken out of the records left out, the record of now at the end', () => {
   const h = R.history(sessions, 't1', { time: 5050, driverId: 'b', driverName: 'Bjorn', date: '2026-11-10T19:00:00Z', sessionId: 's3' });
   assert.deepEqual(
-    h.map((x: any) => [x.time, x.name]),
+    h.map((x: RecBookTestRecordTime) => [x.time, x.name]),
     [
       [5200, 'Anna'],
       [5100, 'Bjorn'],
@@ -63,33 +77,33 @@ test('the history of a track record: each time it was beaten, a lap taken out of
 test('the filters: track, driver, kind, period and search; the kinds with counts; the months; a row', () => {
   const now = '2026-11-20T12:00:00Z';
   assert.deepEqual(
-    R.filter(sessions, {}, now).map((s: any) => s.id),
+    R.filter(sessions, {}, now).map((s: SF.Session) => s.id),
     ['s4', 's3', 's2', 's1'],
     'newest first, no token stints'
   );
   assert.deepEqual(
-    R.filter(sessions, { track: 't1', driver: 'c' }, now).map((s: any) => s.id),
+    R.filter(sessions, { track: 't1', driver: 'c' }, now).map((s: SF.Session) => s.id),
     ['s3']
   );
   assert.deepEqual(
-    R.filter(sessions, { kind: 'champ' }, now).map((s: any) => s.id),
+    R.filter(sessions, { kind: 'champ' }, now).map((s: SF.Session) => s.id),
     ['s3']
   );
   assert.deepEqual(
-    R.filter(sessions, { period: 'month' }, now).map((s: any) => s.id),
+    R.filter(sessions, { period: 'month' }, now).map((s: SF.Session) => s.id),
     ['s4', 's3']
   );
   assert.deepEqual(
-    R.filter(sessions, { q: 'chris' }, now).map((s: any) => s.id),
+    R.filter(sessions, { q: 'chris' }, now).map((s: SF.Session) => s.id),
     ['s4', 's3'],
     'a driver name finds their races'
   );
   assert.deepEqual(
-    R.kinds(R.filter(sessions, {}, now)).map((k: any) => k.id + ':' + k.n),
+    R.kinds(R.filter(sessions, {}, now)).map((k: RecBookTestKind) => k.id + ':' + k.n),
     ['all:4', 'race:2', 'heats:1', 'practice:1', 'champ:1']
   );
   assert.deepEqual(
-    R.months(R.filter(sessions, {}, now)).map((g: any) => g.label + ':' + g.sessions.length),
+    R.months(R.filter(sessions, {}, now)).map((g: RecBookTestMonth) => g.label + ':' + g.sessions.length),
     ['November 2026:2', 'October 2026:1', 'September 2026:1']
   );
   const r = R.rowHtml(sessions[2], { champName: () => 'Winter Cup' });
@@ -120,24 +134,24 @@ test('correct a saved result: time added, laps taken, a car out; the new order; 
   assert.equal(R.canCorrect({ ...s, resultBy: 'points' }), false);
   const time = R.correct(s.standings, { 0: { ms: 1500 } });
   assert.deepEqual(
-    time.map((x: any) => [x.driverId, x.pos, x.wasPos]),
+    time.map((x: SF.Standing) => [x.driverId, x.pos, x.wasPos]),
     [
       ['a', 1, 2],
       ['b', 2, 1],
       ['c', 3, 3]
     ]
   );
-  assert.equal(time.find((x: any) => x.driverId === 'b').adjMs, 1500);
+  assert.equal(time.find((x: SF.Standing) => x.driverId === 'b').adjMs, 1500);
   const laps = R.correct(s.standings, { 0: { laps: 2 } });
   assert.deepEqual([laps[2].driverId, laps[2].laps, laps[2].adjLaps], ['b', 18, -2]);
   const out = R.correct(s.standings, { 1: { dq: true } });
   assert.deepEqual(
-    out.map((x: any) => x.driverId + (x.dq ? ' out' : '')),
+    out.map((x: SF.Standing) => x.driverId + (x.dq ? ' out' : '')),
     ['b', 'c', 'a out']
   );
   const c = R.correction(s, { 0: { ms: 1500 } }, 'Jump start', '2026-11-20T10:00:00Z');
   assert.deepEqual(
-    c.standings.map((x: any) => [x.driverId, x.pos, 'wasPos' in x]),
+    c.standings.map((x: SF.Standing) => [x.driverId, x.pos, 'wasPos' in x]),
     [
       ['a', 1, false],
       ['b', 2, false],
@@ -211,24 +225,24 @@ test("(2.5.4) a driver's page: shares, average place, laps and distance, first w
   assert.equal(p.first.s.id, 'p1');
   assert.equal(p.firstWin.s.id, 'p1');
   assert.equal(p.streak, 2, 'won p1 and p2, second in p3, won p5');
-  assert.deepEqual(p.held.map((l: any) => l.trackId), ['t1']);
+  assert.deepEqual(p.held.map((l: RecBookTestHeld) => l.trackId), ['t1']);
   assert.equal(p.trackCount, 2);
-  assert.deepEqual(p.cars.map((c: any) => [c.carId, c.races, c.wins, c.podiums]), [['ca', 3, 3, 3], ['cx', 2, 0, 1]]);
+  assert.deepEqual(p.cars.map((c: RecBookTestCar) => [c.carId, c.races, c.wins, c.podiums]), [['ca', 3, 3, 3], ['cx', 2, 0, 1]]);
   assert.equal(p.mostWins, 3);
   const ca = p.cars[0];
   assert.equal(ca.first, '2026-03-01T20:00:00Z');
   assert.equal(ca.last, '2026-03-29T20:00:00Z');
   assert.deepEqual(ca.tracks, [{ trackId: 't1', best: 6450, races: 3, record: true }]);
-  const t1 = p.tracks.find((t: any) => t.trackId === 't1'),
-    t2 = p.tracks.find((t: any) => t.trackId === 't2');
+  const t1 = p.tracks.find((t: RecBookTestTrack) => t.trackId === 't1'),
+    t2 = p.tracks.find((t: RecBookTestTrack) => t.trackId === 't2');
   assert.equal(t1.holds, true);
   assert.equal(t1.gap, null);
   assert.equal(t2.best, 6900, 'the personal best of the records counts, not only the races');
   assert.equal(t2.carId, 'cx');
   assert.equal(t2.gap, 100);
   assert.equal(t2.avg, 2);
-  const b = p.rivals.find((r: any) => r.driverId === 'b'),
-    c = p.rivals.find((r: any) => r.driverId === 'c');
+  const b = p.rivals.find((r: RecBookTestRival) => r.driverId === 'b'),
+    c = p.rivals.find((r: RecBookTestRival) => r.driverId === 'c');
   assert.deepEqual([b.races, b.ahead], [3, 2]);
   assert.deepEqual([c.races, c.ahead], [1, 1], 'a disqualified rival is left out');
   const none = R.profile(ss, 'zz');
@@ -268,8 +282,8 @@ test('(2.5.4 review) the lane is saved with a result; a personal best without a 
       { trackId: 't9', driverId: 'a', carId: 'ca', time: 5000, id: 'x2', readOnly: true }
     ]
   });
-  const t1 = p.tracks.find((t: any) => t.trackId === 't1'),
-    t9 = p.tracks.find((t: any) => t.trackId === 't9');
+  const t1 = p.tracks.find((t: RecBookTestTrack) => t.trackId === 't1'),
+    t9 = p.tracks.find((t: RecBookTestTrack) => t.trackId === 't9');
   assert.equal(t1.gap, null, 'faster than a record it is not (taken out of the records only): no gap of -0.100');
   assert.equal(t1.holds, false);
   assert.ok(t9 && t9.races === 0 && t9.best === 5000 && t9.pb.readOnly, 'a personal best from another source still shows its track');

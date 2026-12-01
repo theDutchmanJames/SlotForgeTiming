@@ -50,8 +50,8 @@ test('A3: Undo DNF in the review classifies the car by its laps again, and can b
   r.cross(0, 14000);
   r.cross(0, 18000);
   assert.equal(r.status, 'finished');
-  assert.equal(r.standings().find((x: any) => x.car.lane === 1).pos, 2, 'the DNF car is behind');
-  const changes: any[] = [];
+  assert.equal(r.standings().find((x: { car: { lane: number } }) => x.car.lane === 1).pos, 2, 'the DNF car is behind');
+  const changes: unknown[] = [];
   Review.record(r, { op: 'undnf', car: 1 }, changes);
   assert.equal(r.cars[1].retired, false);
   assert.equal(r.cars[1].retiredBy, '');
@@ -81,7 +81,7 @@ test('B1, C1: greyed-out drivers and cars, a deleted layout or system in the rac
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'landing.js'), 'utf8'),
     start = src.indexOf('const optionsOf = '),
     end = src.indexOf('\n\n', start);
-  const ctx: any = { esc: (x: string) => String(x), titleOf: (_e: string, i: any) => i.name };
+  const ctx: any = { esc: (x: string) => String(x), titleOf: (_e: string, i: { name: string }) => i.name }; // any: sandbox value (the script puts optionsOf on it as o)
   vm.createContext(ctx);
   vm.runInContext(src.slice(start, end) + ';this.o=optionsOf;', ctx);
   const html = ctx.o('slotcars', [{ id: 'a', name: 'Audi' }, { id: 'b', name: 'BMW' }], 'a', '(choose)', new Map([['b', 'on lane 2']]));
@@ -90,8 +90,8 @@ test('B1, C1: greyed-out drivers and cars, a deleted layout or system in the rac
   assert(has(L, "if (display || (key === 'driverId' && withTeam) || (key === 'carId' && seats)) return null;"), 'team races and Swap Seats keep their rules, the second screen draws no lists');
   assert(!has(L, 'drawlanes') && !has(L, 'clearlanes') && !has(L, 'hs-tools'), 'Draw lanes and Clear all are gone again (they broke up the Start a race card)');
   const RC = require('../renderer/racecheck.js');
-  const items = RC.build({ hasSetup: true, entries: 2, lanes: 2, missing: ['Its Fuel system was deleted: the race runs without it.'] }).sections.find((x: any) => x.key === 'race').items;
-  const warn = items.find((x: any) => x.title === 'About the race setup');
+  const items = RC.build({ hasSetup: true, entries: 2, lanes: 2, missing: ['Its Fuel system was deleted: the race runs without it.'] }).sections.find((x: { key: string }) => x.key === 'race').items;
+  const warn = items.find((x: { title: string }) => x.title === 'About the race setup');
   assert(warn && warn.level === 'warn' && /Fuel system was deleted/.test(warn.sub));
   assert(has(L, "missing.push('Its layout has no Followed widgets"), 'C1');
 });
@@ -112,8 +112,8 @@ test('Record Book: the three fastest drivers of a track by their personal best, 
   const RB = require('../renderer/recordbook.js');
   const l = (id: string, t: string, d: string, ms: number, date: string) => ({ id, trackId: t, driverId: d, time: ms, date });
   const pb = [l('a', 't1', 'd1', 6700, '2026-11-01'), l('b', 't1', 'd2', 6574, '2026-11-07'), l('c', 't2', 'd3', 3900, ''), l('d', 't1', 'd3', 6700, '2026-10-01'), l('e', 't1', 'd4', 6900, ''), l('f', 't1', '', 6000, ''), l('g', 't1', 'shared:["pc2",""]', 6100, '')];
-  assert.deepEqual(RB.topBests(pb, 't1').map((x: any) => x.id), ['b', 'd', 'a'], 'fastest first, the earlier lap first on a tie, only three, never a Guest (also not one of another computer)');
-  assert.deepEqual(RB.topBests(pb, 't2').map((x: any) => x.id), ['c'], 'a track with one driver shows one');
+  assert.deepEqual(RB.topBests(pb, 't1').map((x: { id: string }) => x.id), ['b', 'd', 'a'], 'fastest first, the earlier lap first on a tie, only three, never a Guest (also not one of another computer)');
+  assert.deepEqual(RB.topBests(pb, 't2').map((x: { id: string }) => x.id), ['c'], 'a track with one driver shows one');
   assert.deepEqual(RB.topBests(null, 't1'), []);
   const V = code('renderer/database/recordbookview.js');
   assert(has(V, "const topTrack = (f.track && recs.find(r => r.track.id === f.track)) || shownRecs[0] || null,"), 'the track of the Track filter, else the first record card');
@@ -134,7 +134,7 @@ test('Home: Start a race sits halfway over the cover photo (its rule no longer w
 
 test('Head to head counts the podiums of each in the races together, and the run of races in a row one finished ahead, the latest first', () => {
   const H = require('../renderer/homestats.js');
-  const race = (date: string, order: ((string | number)[])[]) => ({ sessionType: 'race', date, standings: order.map(([id, pos]: any) => ({ driverId: id, pos, best: 6600 + pos })) });
+  const race = (date: string, order: [string, number][]) => ({ sessionType: 'race', date, standings: order.map(([id, pos]) => ({ driverId: id, pos, best: 6600 + pos })) });
   const r = H.headToHead({ sessions: [race('2026-11-07', [['a', 1], ['b', 2]]), race('2026-10-30', [['c', 1], ['a', 2], ['x', 3], ['b', 4]]), race('2026-10-20', [['b', 1], ['a', 2]]), race('2026-10-10', [['a', 1], ['b', 2]])], driverIds: ['a', 'b'], driverName: (x: string) => x });
   assert.deepEqual(r.wins, [[0, 3], [1, 0]]);
   assert.deepEqual(r.podiums, [[0, 4], [3, 0]], 'a 4th place is no podium');
@@ -144,7 +144,7 @@ test('Head to head counts the podiums of each in the races together, and the run
 test('Personal bests on the grid give the car and the day of the lap, also from the shared library', () => {
   const H = require('../renderer/homestats.js');
   const laps = [{ sessionType: 'race', trackId: 't', driverId: 'a', carId: 'c1', time: 6600, date: '2026-11-01' }, { trackId: 't', driverId: 'a', carId: 'c2', time: 6574, date: '2026-11-07' }];
-  const g = H.gridBests({ laps, trackId: 't', grid: [{ driverId: 'a', color: '#f00' }], driverName: () => 'A', carName: (id: string) => ({ c2: 'Audi' } as any)[id] });
+  const g = H.gridBests({ laps, trackId: 't', grid: [{ driverId: 'a', color: '#f00' }], driverName: () => 'A', carName: (id: string) => ({ c2: 'Audi' } as Record<string, string>)[id] });
   assert.equal(g[0].time, 6574);
   assert.equal(g[0].car, 'Audi');
   assert.equal(g[0].date, '2026-11-07');
@@ -161,7 +161,7 @@ test('Timing Screen in a light theme: the columns fade into white, with dark tex
 
 test('Race over: the Photo finish shows where every car was when the winner crossed the line, in time and in metres', () => {
   const RO = require('../renderer/raceover.js');
-  const row = (pos: number, name: string, lane: number, laps: number, total: number | null, best: number, more: any = {}) => ({ pos, name, lane, laps, total, best, gap: '', out: '', ...more });
+  const row = (pos: number, name: string, lane: number, laps: number, total: number | null, best: number, more: { gap?: string; out?: string; raw?: number } = {}) => ({ pos, name, lane, laps, total, best, gap: '', out: '', ...more });
   const f = { rows: [row(1, 'Sven', 0, 6, 6206, 987), row(2, 'Bjorn <b>', 1, 6, 6591, 1026), row(3, 'Kim', 2, 6, 7232, 1115), row(4, 'Joanne', 3, 6, 9659, 1491), row(5, 'Lee', 0, 5, 9000, 1500, { gap: '+1 lap' }), row(6, 'Max', 1, 3, null, 1200, { out: 'Retired' })] };
   const h = RO.photoFinish(f, { photo: { lens: [12, 12, 12, 12], unit: 'm' } });
   assert(h.includes('where every car was when Sven crossed the line · 12.0 m lap'));

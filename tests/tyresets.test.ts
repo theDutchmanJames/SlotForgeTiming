@@ -1,24 +1,26 @@
 // 1.41.0: Tyre Wear release 2 in the race engine: the sets of tyres (per car, or shared by the team), the tyre that the Race Director queues for the next stop, the rain's tyres that come before a queued tyre,
 // what happens when a set is gone, the correction of the Race Director, and the snapshot. And the rules on their own (pickFit, cleanSets).
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js');
+/** How a test race is set up (race() below): the number of cars, their tyres, a team id per car, the weather and the kind of session. */
+interface TyreSetsTestOptions { cars?: number; tyres?: string[]; team?: string[]; weather?: Record<string, number>; type?: string; ctx?: unknown }
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
+const fuel = (x: Record<string, unknown> = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const pen = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
-const entries = (n: number, tyres = ['S', 'M', 'H', 'W'], team = null) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i], ...(team ? { teamId: team[i], teamName: 'Team ' + team[i] } : {}) }));
+const entries = (n: number, tyres = ['S', 'M', 'H', 'W'], team: string[] | null = null) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i], ...(team ? { teamId: team[i], teamName: 'Team ' + team[i] } : {}) }));
 // rec: the record of the Tyre Wear System; o: { cars, tyres, team (a team id per car), weather, type }
-const race = (rec: any, o: any = {}) => {
+const race = (rec: unknown, o: TyreSetsTestOptions = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.tyres, o.team), fuel: fuel(), penalty: pen,
     tyrewear: T.clean(rec, o.ctx), weather: o.weather ? W.clean(o.weather, 1) : undefined });
   r.start(0); return r;
 };
-const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
+const evs = (r: SF.Race, ...types: string[]) => r.events.filter((e: SF.RaceEvent) => types.includes(e.type));
 // one stop with no time for the tyres (changeSeconds 0): the car stops on the sensor at tb, the stop starts after the hold, the car leaves 3 s later
 const stop = (r: SF.Race, i: number, tb: number) => { r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); };
 const NOTIME = { changeSeconds: 0 };
-const SETS = (n: any, mode = 'car') => ({ setsMode: mode, sets: { H: 2, M: 2, S: 2, SS: 1, INT: 2, W: 2, ...n } });
+const SETS = (n: Record<string, number>, mode = 'car') => ({ setsMode: mode, sets: { H: 2, M: 2, S: 2, SS: 1, INT: 2, W: 2, ...n } });
 const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
 
 // ---- the rules on their own ----
@@ -52,7 +54,7 @@ const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
   ok('a stop takes one set of the same tyre out of the box (Soft 1 -> 0) and puts new tyres on', (() => { r.cross(0, 10000); stop(r, 0, 20000); return r.cars[0].twSets.S === 0 && r.cars[0].twLife === 100 && r.cars[0].tyre === 'S' && r.cars[0].twStops === 1; })());
   ok('the box of the other car is not touched', r.cars[1].twSets.M === 1 && r.cars[1].twSets.S === 2);
   stop(r, 0, 40000); const e = evs(r, 'tyrefresh');
-  ok('the next stop: no Soft set left, so the car gets the first dry tyre that is left (Hard) and the log says what was asked', r.cars[0].tyre === 'H' && r.cars[0].tyreOwn === 'H' && r.cars[0].twSets.H === 1 && e[e.length - 1].tyre === 'H' && e[e.length - 1].asked === 'S' && evs(r, 'tyres').pop().tyre === 'H');
+  ok('the next stop: no Soft set left, so the car gets the first dry tyre that is left (Hard) and the log says what was asked', r.cars[0].tyre === 'H' && r.cars[0].tyreOwn === 'H' && r.cars[0].twSets.H === 1 && e[e.length - 1].tyre === 'H' && e[e.length - 1].asked === 'S' && evs(r, 'tyres').pop()!.tyre === 'H');
   ok('...and the stop after: Hard has one more', (stop(r, 0, 60000), r.cars[0].tyre === 'H' && r.cars[0].twSets.H === 0));
   ok('...then the Medium (the tyre that is left first in the order), then the Soft', (stop(r, 0, 80000), r.cars[0].tyre === 'M' && r.cars[0].twSets.M === 1) );
   const a = race({ ...NOTIME, ...SETS({ H: 0, M: 0, S: 1, SS: 0, US: 0, HS: 0, SH: 0, INT: 0, W: 0 }) });
@@ -72,11 +74,11 @@ const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
   ok('...the same again is no change', r.twQueue(0, 'SS', 6000) === false && evs(r, 'tyrequeue').length === 1);
   r.cross(0, 10000); stop(r, 0, 20000);
   ok('at the stop the queued tyre goes on: the set comes out of the box (Supersoft 1 -> 0), it is the tyre the car races on now, and the queue is empty', r.cars[0].tyre === 'SS' && r.cars[0].tyreOwn === 'SS' && r.cars[0].twSets.SS === 0 && r.cars[0].twNext === '' && r.cars[0].twLife === 100);
-  ok('...the log has the new tyres', evs(r, 'tyres').pop().tyre === 'SS' && evs(r, 'tyres').pop().was === 'S');
+  ok('...the log has the new tyres', evs(r, 'tyres').pop()!.tyre === 'SS' && evs(r, 'tyres').pop()!.was === 'S');
   ok('a tyre with no set left can not be queued (Supersoft: 0 now)', r.twQueue(0, 'SS', 30000) === false && r.cars[0].twNext === '');
   ok('...a tyre with no set left in the system can not be queued either, when it is not the tyre the car is on (Hard: 0 sets)', (() => { const q = race({ ...NOTIME, ...SETS({ H: 0 }) }); return q.twQueue(0, 'H', 1000) === false && !q.cars[0].twNext && !evs(q, 'tyrequeue').length && q.twQueue(0, 'M', 2000) === true; })());
   ok('queueing the tyre the car is on changes nothing when nothing is queued', r.cars[0].tyreOwn === 'SS' && r.twQueue(0, 'SS', 31000) === false && r.cars[0].twNext === '' && evs(r, 'tyrequeue').length === 1);
-  ok('...and it clears what was queued (it is the same as "Same")', r.twQueue(0, 'H', 31500) && r.cars[0].twNext === 'H' && r.twQueue(0, 'SS', 32000) && r.cars[0].twNext === '' && evs(r, 'tyrequeue').pop().tyre === '' && evs(r, 'tyrequeue').pop().was === 'H');
+  ok('...and it clears what was queued (it is the same as "Same")', r.twQueue(0, 'H', 31500) && r.cars[0].twNext === 'H' && r.twQueue(0, 'SS', 32000) && r.cars[0].twNext === '' && evs(r, 'tyrequeue').pop()!.tyre === '' && evs(r, 'tyrequeue').pop()!.was === 'H');
   ok('...clearing is always allowed, even when the tyre it is on has no set left; another tyre can be queued instead', r.twQueue(0, 'M', 33000) && r.cars[0].twNext === 'M' && r.twQueue(0, '', 33500) && r.cars[0].twNext === '');
   ok('a code that is no tyre is refused, a car that is not there too', r.twQueue(0, 'X', 1) === false && r.twQueue(9, 'H', 1) === false);
   ok('a queued tyre that has no set left by the time of the stop (the box was used up in between): the car gets another one', (() => { const q = race({ ...NOTIME, ...SETS({ H: 1 }) }); q.twQueue(0, 'H', 1); q.cars[0].twSets.H = 0; stop(q, 0, 20000); return q.cars[0].tyre === 'S' && evs(q, 'tyrefresh')[0].asked === 'H'; })());
@@ -106,7 +108,7 @@ const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
   stop(r, 0, 20000);
   ok('a stop of one car takes the set from the team: the other car\'s stop has none left', r.twTeams.a.S === 0 && r.twTeams.b.S === 2);
   stop(r, 1, 30000);
-  ok('...so the second car gets the tyre that is left (Hard)', r.cars[1].tyre === 'H' && evs(r, 'tyrefresh').pop().asked === 'S' && r.twTeams.a.H === 1);
+  ok('...so the second car gets the tyre that is left (Hard)', r.cars[1].tyre === 'H' && evs(r, 'tyrefresh').pop()!.asked === 'S' && r.twTeams.a.H === 1);
   ok('...and the car of the other team is not touched', r.twTeams.b.S === 2 && r.twTeams.b.H === 2);
   ok('the queue of a car can not use a set that the team-mate used', r.twQueue(0, 'S', 31000) === false);
   const w = race({ ...NOTIME, ...SETS({}, 'team') }, { cars: 2, tyres: ['S', 'M'] });

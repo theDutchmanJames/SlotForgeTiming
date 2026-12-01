@@ -1,11 +1,18 @@
 const assert=require('node:assert/strict'),{TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),P=require('../pluginpackage');
 const {make}=require('../tools/fixtures/timing-plugin.cjs');
 const pack=P.validate(make(),'1.99.2'),d=pack.manifest.timing,c=C.config({id:d?'example.simulated-timing':'',outputsOn:true});
+/** A call the stand-in runtime got for the plugin's hardware (runtime.hardware): the operation and its payload. */
+interface PtTestHardwareCall {
+  op: string;
+  p: any; // any: wire data (each operation sends its own payload; the test reads the outputs one)
+}
+/** What the timing host emitted (its emit option), the parts the test reads. */
+interface PtTestEvent { type: string; at?: number }
 function fixture(){
  let now=10000,selected=true,racing=false,ack=true;
- const calls: any[]=[],events: any[]=[],record={current:{manifest:pack.manifest,digest:'abc',settings:{}}};
- const runtime={store:{state:{plugins:[record]}},state:()=>({state:'running'}),hardwarePulse(){},hardware:async(_id: string,op: string,p: any)=>{calls.push({op,p});if(op==='clock')return {now:now-1000};if(op==='connect'||op==='arm')return {at:now-1000,inputs:C.channels(d).map((x: any)=>({...x,on:false}))};return {ack};}};
- const h=new TimingHost(runtime,{clock:()=>now,emit:(e: any)=>events.push(e),selected:()=>selected,isRacing:()=>racing});
+ const calls: PtTestHardwareCall[]=[],events: PtTestEvent[]=[],record={current:{manifest:pack.manifest,digest:'abc',settings:{}}};
+ const runtime={store:{state:{plugins:[record]}},state:()=>({state:'running'}),hardwarePulse(){},hardware:async(_id: string,op: string,p: PtTestHardwareCall['p'])=>{calls.push({op,p});if(op==='clock')return {now:now-1000};if(op==='connect'||op==='arm')return {at:now-1000,inputs:C.channels(d).map((x: { kind: string; channel: number })=>({...x,on:false}))};return {ack};}};
+ const h=new TimingHost(runtime,{clock:()=>now,emit:(e: PtTestEvent)=>events.push(e),selected:()=>selected,isRacing:()=>racing});
  return {h,runtime,events,calls,record,advance:(n: number)=>now+=n,selected:(v: boolean)=>selected=v,racing:(v: boolean)=>racing=v,ack:(v: boolean)=>ack=v,input:(extra={})=>h.receive(c.id,{type:'timing-input',connection:h.connection,generation:h.generation,sequence:h.sequence+1,kind:'lap',channel:0,on:true,at:now-1000,...extra})};
 }
 (async()=>{
@@ -15,7 +22,7 @@ function fixture(){
  let f=fixture(),h=f.h;
  try{
   f.selected(false);await assert.rejects(()=>h.connect(c),/Choose Plugin/);f.selected(true);await h.connect(c);assert(h.connected);assert.equal(h.offset,1000);assert(f.calls.some(x=>x.op==='outputs'&&Object.values(x.p.values).every(v=>!v)));
-  const first=h.generation;f.advance(10);f.input();assert.equal(f.events.at(-1).at,10010);assert.equal(f.events.at(-1).type,'sample');f.input({sequence:1});assert.equal(h.rejected,1);
+  const first=h.generation;f.advance(10);f.input();assert.equal(f.events.at(-1)!.at,10010);assert.equal(f.events.at(-1)!.type,'sample');f.input({sequence:1});assert.equal(h.rejected,1);
   const {lease}=await h.race(true,2);assert.notEqual(h.generation,first);f.input({generation:first});assert.equal(h.rejected,2);
   await assert.rejects(()=>h.outputs({master:true},'wrong'),/ownership/);await assert.rejects(()=>h.outputs({unknown:true},lease),/Invalid/);await h.outputs({master:true,relay1:true,relay2:false},lease);assert.equal(h.values.master,true);
   await assert.rejects(()=>h.race(true,2),/Another race/);await h.race(false,2,'wrong');assert(h.reservation);

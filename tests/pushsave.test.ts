@@ -5,7 +5,17 @@ const E = require('../renderer/engine.js'), Ps = require('../renderer/pushsave.j
 const Database = require('../db.js'), Tr = require('../transfer.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+/** What PushSave.lapEffect() says of a lap: what it does to the tyres and the fuel, and its kind. */
+interface PsTestLapEffect { tyres: number; fuel: number; kind: string }
+/** A field of a form in schema.js, with the parts these checks read. */
+interface PsTestSchemaField { key: string; type?: string; group?: string; hint?: string; min?: number; max?: number; default?: unknown; showIf?: Record<string, unknown[]>[] }
+/** A group of a form in schema.js. */
+interface PsTestSchemaGroup { id: string; title: string; note?: string }
+/** What race() is told besides the record: the cars, the laps, the record lap of every driver, the fuel rules (false: none), no Tyre Wear (false), and more of the race config. */
+interface PsTestRaceOptions { laps?: number; cars?: number; rec?: number[]; fuel?: Record<string, unknown> | false; tyres?: false; cfg?: Record<string, unknown> }
+/** A race engine as lit() reads it: the litres in the tank of a car at a moment. */
+interface PsTestFuelOf { fuelOf(i: number, t: number): number }
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -58,7 +68,7 @@ ok('the pace of a lap is how many percent it is slower than the reference lap: 0
     && Ps.kind(Ps.clean({ normal: 1 }), 0.4) === 'push' && Ps.kind(Ps.clean({ normal: 1 }), 0.5) === 'normal' && Ps.kind(Ps.clean({ normal: 1 }), 1.5) === 'normal' && Ps.kind(Ps.clean({ normal: 1 }), 1.6) === 'save' && Ps.kind(c, null) === 'normal' && Ps.kind(null, 5) === 'normal'); }
 
 // what a lap does
-{ const c = Ps.clean({}), lap = (o = {}) => Ps.lapEffect(c, { lapMs: 10040, ref: 10000, lapNo: 5, ...o }), usual = (e: any) => e.tyres === 1 && e.fuel === 1 && e.kind === 'normal';
+{ const c = Ps.clean({}), lap = (o = {}) => Ps.lapEffect(c, { lapMs: 10040, ref: 10000, lapNo: 5, ...o }), usual = (e: PsTestLapEffect) => e.tyres === 1 && e.fuel === 1 && e.kind === 'normal';
   const e = lap();
   ok('a lap that counts: the pace, the kind and the numbers of the wear', e.why === '' && e.p === 0.4 && e.kind === 'push' && r2(e.tyres) === 1.35 && r2(e.fuel) === 1.22);
   ok('no system, a lap with a stop, the first lap after a pause, no reference lap yet and a lap before the effect starts all wear as usual (and say why)',
@@ -78,34 +88,34 @@ ok('why a lap wears as usual, and where the reference lap comes from', Ps.whyTex
   && Ps.sourceText('record') === 'record' && Ps.sourceText('race') === 'this race' && Ps.sourceText('') === '');
 
 // ---- the record (the form) and the field of the race setup ----
-{ const sys = S.pushsavesystems, f = (k: string) => sys.fields.find((x: any) => x.key === k), setup = (k: string) => S.racesetups.fields.find((x: any) => x.key === k), g = sys.groups.map((x: any) => x.id);
-  const shown = (fld: any, rec: any) => !fld.showIf || fld.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
+{ const sys = S.pushsavesystems, f = (k: string) => sys.fields.find((x: PsTestSchemaField) => x.key === k), setup = (k: string) => S.racesetups.fields.find((x: PsTestSchemaField) => x.key === k), g = sys.groups.map((x: PsTestSchemaGroup) => x.id);
+  const shown = (fld: PsTestSchemaField, rec: Record<string, unknown>) => !fld.showIf || fld.showIf.some(c => Object.entries<unknown[]>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
   ok('the push and save systems are a table of the database, with a name and cards that show the two paces', sys && sys.label === 'Push and save system' && sys.plural === 'Push and save systems' && same(sys.title, ['name']) && same(sys.list, ['name', 'pushAt', 'saveAt']) && same(sys.card, ['pushAt', 'saveAt']) && sys.extra === false && sys.linked === false);
-  ok('...the form has four folders: Basics, Pace, Wear and Which laps count', same(g, ['basics', 'pace', 'wear', 'laps']) && sys.groups.every((x: any) => x.title && x.note));
+  ok('...the form has four folders: Basics, Pace, Wear and Which laps count', same(g, ['basics', 'pace', 'wear', 'laps']) && sys.groups.every((x: PsTestSchemaGroup) => x.title && x.note));
   ok('...the ready-made systems are buttons in the Basics folder (a field that is not kept), the paces are in Pace and the four wear numbers in Wear, with the standard numbers as starting values',
     f('presets').group === 'basics' && f('presets').type === 'pspresets' && f('normal').group === 'pace' && f('normal').default === 3 && f('saveAt').group === 'pace' && f('saveAt').default === 8 && ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].every(k => f(k).group === 'wear' && f(k).type === 'number' && f(k).default === Ps.DEFAULTS[k])
     && f('from').group === 'laps' && f('from').default === 3 && f('slow').group === 'laps' && f('slow').default === 150 && f('yellowSave').group === 'laps' && f('yellowSave').default === 'on');
   ok('...the limits of the form are those of the rules (so the form never keeps a number the rules would change)', f('normal').min === 0 && f('normal').max === 50 && f('saveAt').min === 0.1 && f('saveAt').max === 100 && f('tyreExtra').max === 500 && f('tyreSave').max === 90 && f('fuelExtra').max === 500 && f('fuelSave').max === 90 && f('from').min === 1 && f('from').max === 100 && f('slow').min === 101 && f('slow').max === 1000);
   ok('...the extra and saving numbers are shown all the time (1.76.0: as in the design, a switch that is off does not hide its numbers; the words say that they are not used)', ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].every(k => shown(f(k), {}) && shown(f(k), { tyres: 'on', fuel: 'on' }) && shown(f(k), { tyres: 'off', fuel: 'off' })));
   ok('...the hints say what the paces mean, that the tyres need a Tyre wear system, and that fuel variation belongs here', /best lap/.test(f('normal').hint) && /full Save/.test(f('saveAt').hint) && /Tyre wear system/.test(f('tyreExtra').hint) && /Fuel System/.test(f('fuelExtra').hint));
-  ok('every setting of the form is one of the rules that clean() reads (no setting without a rule)', same(sys.fields.filter((x: any) => x.type !== 'pstimeline').map((x: any) => x.key), ['name', 'presets', 'tyres', 'fuel', 'mode', 'previewTrack', 'pushAt', 'saveAt', 'normal', 'tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave', 'from', 'slow', 'yellowSave']) && sys.fields.filter((x: any) => x.type === 'pstimeline').length === 1 && f('paceLine').group === 'pace');
+  ok('every setting of the form is one of the rules that clean() reads (no setting without a rule)', same(sys.fields.filter((x: PsTestSchemaField) => x.type !== 'pstimeline').map((x: PsTestSchemaField) => x.key), ['name', 'presets', 'tyres', 'fuel', 'mode', 'previewTrack', 'pushAt', 'saveAt', 'normal', 'tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave', 'from', 'slow', 'yellowSave']) && sys.fields.filter((x: PsTestSchemaField) => x.type === 'pstimeline').length === 1 && f('paceLine').group === 'pace');
   ok('a race setup has a Push and save system field in the rules, a choice of the systems, "No push and save" to begin with, for the sessions that race', setup('pushSave') && setup('pushSave').group === 'rules' && setup('pushSave').type === 'ref' && setup('pushSave').ref === 'pushsavesystems' && setup('pushSave').blank === 'No push and save'
     && same(setup('pushSave').showIf, setup('safetyCar').showIf));
-  ok('the setup links Push & Save to the selected benchmark and places Balance of Power last', S.racesetups.fields.findIndex((x: any) => x.key === 'pushSave') < S.racesetups.fields.findIndex((x: any) => x.key === 'bop') && /selected benchmark/.test(setup('pushSave').hint) && /Race Setup > Push and Save Systems/.test(setup('pushSave').hint));
-  ok('...and the Fuel System pace-reference hint says that Push & Save uses it', /Push & Save/.test(S.fuelrules.fields.find((x: any) => x.key === 'paceSource').hint)); }
+  ok('the setup links Push & Save to the selected benchmark and places Balance of Power last', S.racesetups.fields.findIndex((x: PsTestSchemaField) => x.key === 'pushSave') < S.racesetups.fields.findIndex((x: PsTestSchemaField) => x.key === 'bop') && /selected benchmark/.test(setup('pushSave').hint) && /Race Setup > Push and Save Systems/.test(setup('pushSave').hint));
+  ok('...and the Fuel System pace-reference hint says that Push & Save uses it', /Push & Save/.test(S.fuelrules.fields.find((x: PsTestSchemaField) => x.key === 'paceSource').hint)); }
 
 // ---- the race engine ----
-const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
+const fuel = (x: Record<string, unknown> = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const entries = (n: number, rec?: number[]) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: 'S', ...(rec && rec[i] ? { psRec: rec[i] } : {}) }));
 // rec: the record of the Push and Save System (null: none); o: { cars, laps, rec: [the record lap (ms) of every driver], fuel (false: none), tyres (false: no Tyre Wear), cfg }
-const race = (rec: any, o: any = {}) => {
+const race = (rec: Partial<SF.PushSaveSystem> | null, o: PsTestRaceOptions = {}) => {
   const r = E.createRace({ type: 'race', laps: o.laps || 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.rec), fuel: o.fuel === false ? undefined : fuel(o.fuel), tyrewear: o.tyres === false ? undefined : T.clean({}),
     pushsave: rec === null ? undefined : Ps.clean(rec), ...(o.cfg || {}) });
   r.start(0); r.cars.forEach((c: SF.Car) => { c.started = true; }); return r;
 };
 const clocks = new WeakMap(), clock = (r: SF.Race) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
 const lapsOf = (r: SF.Race, i: number, times: number[]) => { const go = clock(r); times.forEach((ms: number) => go(i, ms)); };
-const lit = (r: any, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
+const lit = (r: PsTestFuelOf, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
 const life = (r: SF.Race, i: number) => r.cars[i].twLife;
 const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the standard system)
 
@@ -121,7 +131,7 @@ const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the 
   ok('a race with a system keeps its cleaned settings, and a driver with a record has that as his reference lap', same(r.pushSave, Ps.clean({ fuel: 'off' })) && r.psRef(r.cars[0]).ms === 10000 && r.psRef(r.cars[0]).src === 'record' && r.psRef(r.cars[1]).ms === 10000);
   const d = [USUAL, USUAL, USUAL * 1.4, USUAL * 1.4, USUAL * 1];
   ok('the first two laps wear as usual, the laps at the reference lap (flat out) 40% more, and a lap at normal pace the usual wear: life = 100 - the sum', near(life(r, 0), 100 - d.reduce((a, b) => a + b, 0)) && r.cars[0].ps.length === 5);
-  ok('...every lap keeps what its pace did: kind, percentage and the two numbers (tyres, fuel), or why it wore as usual', same(r.cars[0].ps.map((x: any) => x.w), ['early', 'early', '', '', '']) && same(r.cars[0].ps.map((x: any) => x.k), ['normal', 'normal', 'push', 'push', 'normal']) && r.cars[0].ps[2].p === 0 && r.cars[0].ps[4].p === 3 && r.cars[0].ps[2].t === 1.4 && r.cars[0].ps[4].t === 1
+  ok('...every lap keeps what its pace did: kind, percentage and the two numbers (tyres, fuel), or why it wore as usual', same(r.cars[0].ps.map((x: SF.PushSaveLap) => x.w), ['early', 'early', '', '', '']) && same(r.cars[0].ps.map((x: SF.PushSaveLap) => x.k), ['normal', 'normal', 'push', 'push', 'normal']) && r.cars[0].ps[2].p === 0 && r.cars[0].ps[4].p === 3 && r.cars[0].ps[2].t === 1.4 && r.cars[0].ps[4].t === 1
     && r.cars[0].ps[2].f === 1 && r.cars[0].psNow === r.cars[0].ps[4]);
   const f = race({ fuel: 'off' }, { rec: [10000, 10000], tyres: false }); lapsOf(f, 0, [10000, 10000, 10000, 10000, 10300]);
   ok('...the fuel is not touched when the system does not change it (the switch is off): the litres of the fuel system (without tyre wear: new tyres help a car through its fuel)', lit(f, 0) === 100 - 5 * 2);
@@ -208,9 +218,9 @@ const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the 
   const snap = r.snapshot(60000), q = race({}, { rec: [10000, 10000] }); const ok2 = q.restore(snap);
   ok('an interrupted race comes back with the pace of every lap (and the reference lap of the entry), and the wear it had', ok2 && same(q.cars[0].ps, r.cars[0].ps) && q.cars[0].psNow.k === 'push' && near(life(q, 0), life(r, 0)) && q.psRef(q.cars[0]).ms === 10000);
   ok('...the entry holds the record of the driver (it is not in the snapshot), the pace of the laps is', snap.cars[0].psRec === undefined && Array.isArray(snap.cars[0].ps) && snap.cars[0].ps.length === 5);
-  const before = r.cars[0].ps.map((x: any) => x.k).join(); r.removeLap(0, 3, true);
-  ok('a lap taken out of the race (recalculated) takes its pace with it: the list stays as long as the laps, and the other laps keep theirs', r.cars[0].laps.length === 4 && r.cars[0].ps.length === 4 && r.cars[0].ps.map((x: any) => x.k).join() === before.split(',').filter((_: string, i: number) => i !== 3).join() && r.cars[0].ps[3].p === 0.4);
-  const wire = (m: any) => JSON.parse(JSON.stringify(m)), base = { personal: new Map(), track: Infinity, trackName: '' };
+  const before = r.cars[0].ps.map((x: SF.PushSaveLap) => x.k).join(); r.removeLap(0, 3, true);
+  ok('a lap taken out of the race (recalculated) takes its pace with it: the list stays as long as the laps, and the other laps keep theirs', r.cars[0].laps.length === 4 && r.cars[0].ps.length === 4 && r.cars[0].ps.map((x: SF.PushSaveLap) => x.k).join() === before.split(',').filter((_: string, i: number) => i !== 3).join() && r.cars[0].ps[3].p === 0.4);
+  const wire = (m: unknown) => JSON.parse(JSON.stringify(m)), base = { personal: new Map(), track: Infinity, trackName: '' };
   const cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
   const V = LS.viewer(); V.feedStatic(wire(LS.packStatic({ raceId: 'x', eng: r, base }))); const fed = V.feedDynamic(wire(LS.packDynamic(cx(70000))), 70000), w = V.engine();
   ok('a viewer (a phone, the Race Director page) builds an engine that has the same Push and Save System, the reference laps, the pace of every lap and the same numbers', fed === true && same(w.pushSave, r.pushSave) && same(w.cars[0].ps, r.cars[0].ps) && w.psRef(w.cars[0]).ms === 10000 && same({ ...w.psInfo(w.cars[0]), tyreLaps: 0, fuelLaps: 0 }, { ...r.psInfo(r.cars[0]), tyreLaps: 0, fuelLaps: 0 }) && near(w.psInfo(w.cars[0]).tyreLaps, r.psInfo(r.cars[0]).tyreLaps, 0.01) && near(w.psInfo(w.cars[0]).fuelLaps, r.psInfo(r.cars[0]).fuelLaps, 0.01) && w.cars[1].ps.length === 0); }
@@ -225,13 +235,13 @@ const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the 
   const sys = w.add('pushsavesystems', { name: 'Strong', normal: 3, tyreExtra: 80 }), setup = w.add('racesetups', { name: 'Club race', pushSave: sys.id, weather: 'w1' }), other = w.add('racesetups', { name: 'Plain' });
   ok('push and save systems can be added', w.list('pushsavesystems').length === 1 && w.list('pushsavesystems')[0].tyreExtra === 80);
   w.remove('pushsavesystems', sys.id);
-  ok('deleting a push and save system clears it from the setups (and leaves the other settings and setups alone)', w.list('pushsavesystems').length === 0 && w.list('racesetups').find((r: any) => r.id === setup.id).pushSave === '' && w.list('racesetups').find((r: any) => r.id === setup.id).weather === 'w1' && w.list('racesetups').find((r: any) => r.id === other.id).pushSave === undefined); }
+  ok('deleting a push and save system clears it from the setups (and leaves the other settings and setups alone)', w.list('pushsavesystems').length === 0 && w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).pushSave === '' && w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === 'w1' && w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).pushSave === undefined); }
 { const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'));
   const x = tmp(), sy = x.add('pushsavesystems', { name: 'Strong', tyreExtra: 80, saveAt: 10 }), st = x.add('racesetups', { name: 'Club race', pushSave: sy.id });
   const out = Tr.collect(x.data, { racesetups: [st.id] }, true), dp = Tr.dependencies(x.data, { racesetups: [st.id] });
   ok('a race setup brings its push and save system when it is exported, and the dependencies list it', (out.items.pushsavesystems || []).length === 1 && out.items.pushsavesystems[0].name === 'Strong' && dp.pushsavesystems && dp.pushsavesystems.length === 1 && dp.pushsavesystems[0].required === false);
   const y = tmp(); y.add('pushsavesystems', { name: 'Strong' }); Tr.apply(y, JSON.parse(JSON.stringify(out)));
-  const imp = y.data.pushsavesystems.find((q: any) => q.name === 'Strong (imported)'), ns = y.data.racesetups[0];
+  const imp = y.data.pushsavesystems.find((q: SF.PushSaveSystem) => q.name === 'Strong (imported)'), ns = y.data.racesetups[0];
   ok('...an import keeps the link (to the imported copy, with a new id), the numbers, and marks the clash of names', y.data.pushsavesystems.length === 2 && imp && imp.tyreExtra === 80 && imp.saveAt === 10 && ns.pushSave === imp.id && imp.id !== sy.id);
   ok('...a push and save system can also be exported on its own', (Tr.collect(x.data, { pushsavesystems: [sy.id] }, false).items.pushsavesystems || []).length === 1); }
 { const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8'), sc2 = html.indexOf('src="safetycar.js"'), ps = html.indexOf('src="pushsave.js"'), eng = html.indexOf('src="engine.js"');

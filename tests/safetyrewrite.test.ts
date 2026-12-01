@@ -3,18 +3,24 @@
 const assert = require('assert');
 const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../schema.js'), W = require('../renderer/systemwords.js');
 
+/** The plain words of a system (systemwords describe), the part the test reads. */
+interface SrTestWords { say: { t: string }[] }
+/** A group of fields of a kind of record in schema.js. */
+interface SrTestGroup { id: string; title: string }
+/** The Service Stop rule a test race gets (the pitControl of createRace). */
+interface SrTestPitControl { mode: string; seconds: number; waitReturn?: boolean }
 let fails = 0;
-const ok = (name: string, fn: any) => {
+const ok = (name: string, fn: () => void) => {
   try { fn(); console.log('ok   ' + name); }
-  catch (err: any) { fails++; console.log('FAIL ' + name + '\n' + err.message); }
+  catch (err: unknown) { fails++; console.log('FAIL ' + name + '\n' + (err as Error).message); }
 };
-const words = (d: any) => d.say.map((x: any) => x.t).join('');
+const words = (d: SrTestWords) => d.say.map(x => x.t).join('');
 const rec = { name: 'Club Safety Car', safetyTrack: 'club', targetOn: 'on', target: 15, pointsOn: 'on', points: 2, pitOn: 'on', pitPercent: 50,
   rndOn: 'on', rndMode: 'exact', rndMin: 1, rndFrom: 0, rndTo: 0, rndLen: 20, rndPitExit: 'on', rndNote: 'Pit lane closed — wait for green' };
 
 ok('the redesigned form has the reference Track, global-rule toggles and Random Flag conditions', () => {
-  const f = (k: string) => S.safetycarsystems.fields.find((x: any) => x.key === k);
-  assert.equal(S.safetycarsystems.groups.find((x: any) => x.id === 'random').title, 'Random Flags');
+  const f = (k: string) => S.safetycarsystems.fields.find((x: SF.SchemaFieldDef) => x.key === k);
+  assert.equal(S.safetycarsystems.groups.find((x: SrTestGroup) => x.id === 'random').title, 'Random Flags');
   assert.equal(f('safetyTrack').ref, 'tracks');
   assert.deepEqual(f('targetOn').options.map((x: string[]) => x[0]), ['off', 'on']);
   assert.deepEqual(f('pointsOn').options.map((x: string[]) => x[0]), ['off', 'on']);
@@ -39,7 +45,7 @@ ok('plain words make the Track reference, yellow Track Call scope and Random Fla
   assert.ok(W.rail('safetycarsystems', rec, { track: { id: 'club', name: 'Club Circuit' } }).flags.row.includes('hold at pit exit'));
 });
 
-const race = (pitControl: any) => {
+const race = (pitControl: SrTestPitControl | null) => {
   const r = E.createRace({ type: 'timed', duration: 1, entries: [{ lane: 0, driverName: 'Alex' }], safetycar: Sc.clean(rec), ...(pitControl ? { pitControl } : {}) });
   r.start(0); return r;
 };

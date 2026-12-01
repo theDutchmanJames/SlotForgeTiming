@@ -1,16 +1,22 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const V=require('../renderer/virtualrival'),E=require('../renderer/engine'),Live=require('../renderer/liveshare'),Tw=require('../renderer/tyrewear'),Wx=require('../renderer/weather'),Dm=require('../renderer/damage'),Sc=require('../renderer/safetycar'),Ps=require('../renderer/pushsave');
-global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as any).Icons=require('../renderer/icons');(global as any).Avatars=require('../renderer/avatars');
+/** A lap of the replay of a recording (VirtualRival.sequence). */
+interface VRTestSeqLap { time: number }
+/** A row of the classification that includes the virtual rivals (engine.ts displayStandings). */
+interface VRTestDisplayRow extends SF.RaceStanding { physicalPos: number }
+/** What the announcer says (its observe, catalogue.resultCalls): the call, the words it fills in and the facts behind them. */
+interface VRTestCall { call: string; vars: Record<string, unknown>; facts: Record<string, unknown> }
+global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as Record<string, unknown>).Icons=require('../renderer/icons');(global as Record<string, unknown>).Avatars=require('../renderer/avatars');
 const Results=require('../renderer/resultsview'),Timing=require('../renderer/timing'),Rows=require('../renderer/rows'),Widgets=require('../renderer/widgets'),Transfer=require('../transfer'),Database=require('../db');
-let checks=0;function test(name: string,fn: any){fn();checks++;console.log('ok '+name);}
-const profile=(extra?: any)=>V.clean({name:'Replay',trackId:'track',trackName:'Club',laneLength:20,recording:[{time:8000,lap:1},{time:9000,lap:2},{time:18000,lap:3,pit:true},{time:2000,lap:4,invalid:true}],end:'repeat',...extra});
-const entry=(p?: any)=>({driverId:'virtual',driverName:'Rival',profile:p||profile()});
-const cfg=(extra?: any)=>({type:'race',laps:20,endRule:'all',entries:[{lane:0,driverId:'human',driverName:'Human',carId:'car'}],virtualRivals:[entry()],...extra});
-const mk=(extra?: any)=>{const r=E.createRace(cfg(extra));r.start(100);return r;};
+let checks=0;function test(name: string,fn: () => void){fn();checks++;console.log('ok '+name);}
+const profile=(extra?: Record<string, unknown>)=>V.clean({name:'Replay',trackId:'track',trackName:'Club',laneLength:20,recording:[{time:8000,lap:1},{time:9000,lap:2},{time:18000,lap:3,pit:true},{time:2000,lap:4,invalid:true}],end:'repeat',...extra});
+const entry=(p?: unknown)=>({driverId:'virtual',driverName:'Rival',profile:p||profile()});
+const cfg=(extra?: Record<string, unknown>)=>({type:'race',laps:20,endRule:'all',entries:[{lane:0,driverId:'human',driverName:'Human',carId:'car'}],virtualRivals:[entry()],...extra});
+const mk=(extra?: Record<string, unknown>)=>{const r=E.createRace(cfg(extra));r.start(100);return r;};
 const context=(eng: SF.Race,t: number)=>({eng,now:t,phase:eng.status,track:{id:'track',length:20},setup:{sessionType:'race',laps:20},layout:{laneColors:[]},base:{personal:new Map(),track:Infinity,trackName:''},flash:new Map(),bestBy:new Map(),bestAll:Infinity,bestAllName:'',raceId:'r'});
 test('source copy excludes invalid/red/slow laps, preserves pit provenance and heat boundaries',()=>{
  const laps=[{sessionId:'s',driverId:'d',heat:1,lapNumber:1,time:8000},{sessionId:'s',driverId:'d',heat:1,lapNumber:2,time:19000,pit:true},{sessionId:'s',driverId:'d',heat:1,lapNumber:3,time:1000,redFlag:true},{sessionId:'s',driverId:'d',heat:2,lapNumber:1,time:7000}];
- const p=V.capture({id:'s',trackId:'track',standings:[{driverId:'d',driverName:'Driver'}]},laps,'d',1);assert.equal(p.recording.length,3);assert.equal(V.clean(p).sourceHeat,'1');assert.deepEqual(V.sequence(p).map((l: any)=>l.time),[8000]);assert.deepEqual(V.sequence({...p,includePits:true}).map((l: any)=>l.time),[8000,19000]);laps[0].time=1;assert.equal(p.recording[0].time,8000);
+ const p=V.capture({id:'s',trackId:'track',standings:[{driverId:'d',driverName:'Driver'}]},laps,'d',1);assert.equal(p.recording.length,3);assert.equal(V.clean(p).sourceHeat,'1');assert.deepEqual(V.sequence(p).map((l: VRTestSeqLap)=>l.time),[8000]);assert.deepEqual(V.sequence({...p,includePits:true}).map((l: VRTestSeqLap)=>l.time),[8000,19000]);laps[0].time=1;assert.equal(p.recording[0].time,8000);
 });
 test('links require a virtual driver, a system and the same track; copied source is independent',()=>{
  const drivers=[{id:'v',name:'V',driverType:'virtual',virtualRivalSystem:'p'}],profiles=[{id:'p',...profile()}];assert.equal(V.entries(['v'],drivers,profiles,'track').entries.length,1);assert(V.entries(['v'],drivers,profiles,'other').errors.length);assert(V.entries(['v'],drivers,[],'track').errors.length);assert(V.entries(['v'],[{...drivers[0],driverType:'human'}],profiles,'track').errors.length);assert(V.issues(profile({from:9,to:2})).length);assert(Math.abs(V.sequence(profile({speed:110}))[0].time-8000/1.1)<1e-8);
@@ -59,14 +65,14 @@ test('leaderboards, reusable row widgets and results render rivals without hardw
 test('database, export/import and deletion retain profile copies and links without virtual mileage',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sft-rival-')),db=new Database(path.join(dir,'db.json'));const t=db.add('tracks',{name:'Club',lanes:1}),p=db.add('virtualrivalsystems',profile({trackId:t.id})),d=db.add('drivers',{name:'Virtual',driverType:'virtual',virtualRivalSystem:p.id});
  const bundle=Transfer.collect(db.data,{drivers:[d.id]},true);assert(JSON.stringify(bundle).includes('virtualrivalsystems'));
- const copy=new Database(path.join(dir,'copy.json'));Transfer.apply(copy,bundle);const imported=copy.list('drivers')[0];assert(copy.list('virtualrivalsystems').some((x: any)=>x.id===imported.virtualRivalSystem));assert(copy.list('tracks').some((x: any)=>x.id===copy.list('virtualrivalsystems')[0].trackId));
- const r=mk();r.tick(17100);const id=db.saveSession({trackId:t.id,standings:[],virtualRivals:V.summary(r)},[]);assert.equal(db.list('laps').length,0);assert.equal(db.list('sessions').find((x: any)=>x.id===id).virtualRivals[0].lapTimes.length,2);assert(V.historyHtml(db.list('sessions')[0]).includes('Virtual'));
+ const copy=new Database(path.join(dir,'copy.json'));Transfer.apply(copy,bundle);const imported=copy.list('drivers')[0];assert(copy.list('virtualrivalsystems').some((x: SF.VirtualRivalSystem)=>x.id===imported.virtualRivalSystem));assert(copy.list('tracks').some((x: SF.Track)=>x.id===copy.list('virtualrivalsystems')[0].trackId));
+ const r=mk();r.tick(17100);const id=db.saveSession({trackId:t.id,standings:[],virtualRivals:V.summary(r)},[]);assert.equal(db.list('laps').length,0);assert.equal(db.list('sessions').find((x: SF.Session)=>x.id===id).virtualRivals[0].lapTimes.length,2);assert(V.historyHtml(db.list('sessions')[0]).includes('Virtual'));
  const rival={...V.summary(r)[0],driverId:d.id};const sessionId=db.saveSession({trackId:t.id,standings:[],virtualRivals:[rival],rivalClassification:[{driverId:d.id,pos:1,virtualRival:true}]},[]);
- const history=Transfer.collect(db.data,{sessions:[sessionId]},true),target=new Database(path.join(dir,'history.json'));Transfer.apply(target,history);const restored=target.list('sessions')[0];assert(target.list('drivers').some((x: any)=>x.id===restored.virtualRivals[0].driverId));assert.equal(V.savedStandings(restored)[0].driverId,restored.virtualRivals[0].driverId);
+ const history=Transfer.collect(db.data,{sessions:[sessionId]},true),target=new Database(path.join(dir,'history.json'));Transfer.apply(target,history);const restored=target.list('sessions')[0];assert(target.list('drivers').some((x: SF.Driver)=>x.id===restored.virtualRivals[0].driverId));assert.equal(V.savedStandings(restored)[0].driverId,restored.virtualRivals[0].driverId);
 });
 test('physical penalties and review corrections survive display classification',()=>{
  const r=mk({entries:[{lane:0,driverId:'a'},{lane:1,driverId:'b'}]});r.cross(0,9100);r.cross(1,10100);r.adjust(1,{ms:3000});
- assert.deepEqual(r.displayStandings().filter((x: any)=>!x.car.virtualRival).map((x: any)=>x.gap),r.standings().map((x: any)=>x.gap));
+ assert.deepEqual(r.displayStandings().filter((x: VRTestDisplayRow)=>!x.car.virtualRival).map((x: VRTestDisplayRow)=>x.gap),r.standings().map((x: SF.RaceStanding)=>x.gap));
  const competing=mk({virtualRivals:[entry(profile({mode:'competitor'}))]});competing.cross(0,9100);competing.adjust(0,{ms:3000});assert.equal(competing.displayStandings()[1].gap,'+4.000');
 });
 test('distance rounding and equal-lap distance races use the configured finish rule',()=>{
@@ -76,12 +82,12 @@ test('distance rounding and equal-lap distance races use the configured finish r
 });
 test('saved classification, report and final announcement agree without changing physical points',()=>{
  const r=mk({virtualRivals:[entry(profile({mode:'competitor'}))]});r.cross(0,10100);r.stop(10100);
- const physical=r.standings().map((x: any)=>({pos:x.pos,driverId:x.car.driverId,driverName:x.car.driverName,laps:1,total:10000,best:10000}));
- const session={sessionType:'race',setupName:'Replay race',standings:physical,virtualRivals:V.summary(r),rivalClassification:r.displayStandings().map((x: any)=>({driverId:x.car.driverId,pos:x.pos,physicalPos:x.physicalPos,virtualRival:!!x.car.virtualRival}))};
+ const physical=r.standings().map((x: SF.RaceStanding)=>({pos:x.pos,driverId:x.car.driverId,driverName:x.car.driverName,laps:1,total:10000,best:10000}));
+ const session={sessionType:'race',setupName:'Replay race',standings:physical,virtualRivals:V.summary(r),rivalClassification:r.displayStandings().map((x: VRTestDisplayRow)=>({driverId:x.car.driverId,pos:x.pos,physicalPos:x.physicalPos,virtualRival:!!x.car.virtualRival}))};
  assert.equal(V.savedStandings(session)[0].driverId,'virtual');assert.equal(session.standings[0].pos,1);assert.equal(V.savedStandings(session)[1].pos,2);
  assert(V.historyHtml(session).includes('Human'));assert(require('../renderer/report').sessionHtml({session,laps:[],tracks:[],cars:[]}).includes('Race classification including virtual rivals'));
- (global as any).Announcer=require('../renderer/announcer');assert.equal((global as any).Announcer.catalogue.resultCalls(session).find((x: any)=>x.call==='finalwinner').facts.driverId,'virtual');
- const a=(global as any).Announcer.create({calls:{winner:{on:true}}});const calls=a.observe(r,{phase:'review',now:10100});assert.equal(calls.find((x: any)=>x.call==='winner').vars.name,r.rivals[0].driverName);
+ (global as Record<string, unknown>).Announcer=require('../renderer/announcer');assert.equal((global as any).Announcer.catalogue.resultCalls(session).find((x: VRTestCall)=>x.call==='finalwinner').facts.driverId,'virtual'); // any: a page global the tools project does not declare (its calls are read deep)
+ const a=(global as any).Announcer.create({calls:{winner:{on:true}}});const calls=a.observe(r,{phase:'review',now:10100});assert.equal(calls.find((x: VRTestCall)=>x.call==='winner').vars.name,r.rivals[0].driverName); // any: a page global the tools project does not declare (its calls are read deep)
 });
 test('each heat starts a fresh replay and manual record changes never mutate copied source',()=>{
  const p=profile(),a=mk({virtualRivals:[entry(p)]});a.tick(25100);p.recording[0].time=1;

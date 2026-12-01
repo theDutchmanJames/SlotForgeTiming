@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const W=require('../renderer/widgets'),T=require('../renderer/timing'),E=require('../renderer/engine'),Share=require('../renderer/liveshare');
-let groups=0;const test=(name: string,fn: any)=>{fn();groups++;console.log('ok '+name);};
+let groups=0;const test=(name: string,fn: () => void)=>{fn();groups++;console.log('ok '+name);};
 const draw=(level: number,opt={})=>W.fuelHtml(level,100,{mode:'both',...opt});
 test('saved fuel widgets retain Original; unknown styles fall back safely',()=>{
  assert.equal(draw(72),draw(72,{barStyle:'original'}));assert.equal(draw(72),draw(72,{barStyle:'unknown'}));

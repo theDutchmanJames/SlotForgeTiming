@@ -10,6 +10,37 @@ const fs = require('node:fs'),
 const P = require('../renderer/pitlane.js');
 const { PaddockKeep, reconnect } = require('../paddock-keep.js');
 const { code, has } = require('./source.cjs');
+/** A row of the results list (P.resultRows): the session, its state and its label. */
+interface PitTestResultRow {
+  id: string;
+  kind: string;
+  label: string;
+}
+/** A Fix it button of the headline (P.summary fix). */
+interface PitTestFix {
+  act: string;
+}
+/** A pill of the headline (P.summary pills). */
+interface PitTestPill {
+  text: string;
+}
+/** A step of the connection check (P.connectSteps). */
+interface PitTestStep {
+  state: string;
+  text: string;
+}
+/** A Dealership found on the network (P.hosts). */
+interface PitTestHost {
+  address: string;
+}
+/** How the stand-in Paddock of fakePaddock() behaves: the saved address, the one that answers, its password, and whether it is connected and alive. */
+interface PitTestFakeOptions {
+  saved: string;
+  live: string;
+  password: string;
+  connected?: boolean;
+  alive?: boolean;
+}
 
 const D = '6583e8e1-d09e-459b-a2b3-6a321f4397b0';
 const sent = (id: string, transport = 'engine', at = '2026-11-18T20:54:50.441Z') => ({
@@ -63,7 +94,7 @@ test('the results: newest first, one row per race, the state that needs you most
     { dealershipOn: false }
   );
   assert.deepEqual(
-    rows.map((r: any) => [r.id, r.kind, r.label]),
+    rows.map((r: PitTestResultRow) => [r.id, r.kind, r.label]),
     [
       ['s3', 'att', 'NEEDS A LOOK'],
       ['s2', 'wait', 'WAITING'],
@@ -96,11 +127,11 @@ test('the headline and Fix it: what is wrong, and the steps that put it right in
   assert.equal(S.headline, '2 results need you');
   assert.match(S.line, /^One race cannot be shared until you look at it, one is waiting to be sent, the Dealership CLUB-PC is offline\./);
   assert.deepEqual(
-    S.fix.map((f: any) => f.act),
+    S.fix.map((f: PitTestFix) => f.act),
     ['reconnect', 'send', 'open']
   );
   assert.deepEqual(
-    S.pills.map((p: any) => p.text),
+    S.pills.map((p: PitTestPill) => p.text),
     ['THIS COMPUTER · ON', 'DEALERSHIP · OFFLINE']
   );
   assert.equal(S.cards.dealer.state, 'OFFLINE · CLUB-PC 192.168.1.20');
@@ -125,12 +156,12 @@ test('the headline and Fix it: what is wrong, and the steps that put it right in
 });
 
 test('the connection check, step by step', () => {
-  const st = (e: string) => P.connectSteps({ name: 'CLUB-PC', error: e }).map((s: any) => s.state);
+  const st = (e: string) => P.connectSteps({ name: 'CLUB-PC', error: e }).map((s: PitTestStep) => s.state);
   assert.deepEqual(st('connect ECONNREFUSED'), ['bad', 'todo', 'todo']);
   assert.deepEqual(st('UNAUTHENTICATED'), ['ok', 'bad', 'todo']);
   assert.deepEqual(st('This is a different Paddock database.'), ['ok', 'ok', 'bad']);
   assert.deepEqual(
-    P.connectSteps({ name: 'CLUB-PC', ok: true }).map((s: any) => s.text),
+    P.connectSteps({ name: 'CLUB-PC', ok: true }).map((s: PitTestStep) => s.text),
     ['Found CLUB-PC on the network', 'Password accepted', 'It is the same Paddock database']
   );
   assert.equal(P.connectSteps({ busy: true })[0].state, 'busy');
@@ -144,7 +175,7 @@ test('the Dealerships found: one card per Paddock, on its home-network address',
     { id: 'other', name: 'GARAGE', address: 'http://10.0.0.4:50410' }
   ]);
   assert.deepEqual(
-    H.map((h: any) => h.address),
+    H.map((h: PitTestHost) => h.address),
     ['http://192.168.1.13:51234', 'http://10.0.0.4:50410']
   );
 });
@@ -173,12 +204,12 @@ test('the password remembered on this computer: kept encrypted, for its own Padd
 });
 
 // a stand-in Paddock: connect works on one address with one password
-function fakePaddock(o: any) {
+function fakePaddock(o: PitTestFakeOptions) {
   const p = {
     connection: { address: o.saved, databaseId: D, name: 'CLUB-PC' },
     connected: !!o.connected,
     code: o.connected ? 'pw12' : '',
-    calls: [] as any[],
+    calls: [] as string[],
     async status() {
       return { connection: this.connection, connected: this.connected, hasCode: !!this.code };
     },
@@ -186,7 +217,7 @@ function fakePaddock(o: any) {
       this.connected = o.alive !== false;
       return this.connected;
     },
-    async connect({ address, code }: any) {
+    async connect({ address, code }: { address: string; code: string }) {
       this.calls.push(address);
       if (address !== o.live) throw Object.assign(Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
       if (code !== o.password) throw Object.assign(Error('Wrong Dealership password.'), { code: 'UNAUTHENTICATED' });

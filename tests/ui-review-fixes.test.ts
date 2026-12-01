@@ -4,7 +4,9 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const R = path.join(__dirname, '..'), read = (f: string) => fs.readFileSync(path.join(R, f), 'utf8');
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-let groups = 0; const group = (_name: string, fn: any) => { fn(); groups++; };
+/** The close handler that closeGuard (main.js) puts on the window. */
+type UiTestCloseHandler = (event: { preventDefault(): void }) => void;
+let groups = 0; const group = (_name: string, fn: () => unknown) => { fn(); groups++; };
 
 group('Race Results: Average lap leaves pit laps out, as Help and Statistics.figures say', () => {
   const Results = require('../renderer/resultsview.js');
@@ -48,7 +50,7 @@ group('PDF export window: no JavaScript, guarded, may load only its own file', (
   const src = main.slice(main.indexOf('const pdfFiles'), main.indexOf('// Before the main window closes'));
   const { pdfFiles, pdfRequest } = new Function('path', 'require', src + ';return {pdfFiles,pdfRequest};')(path, require);
   const tmp = path.join(require('node:os').tmpdir(), 'slotforge-timing-1.html'); pdfFiles.add(path.resolve(tmp).toLowerCase());
-  const allowed = (url: any) => { let c; pdfRequest({ url }, (r: any) => { c = r.cancel; }); return !c; };
+  const allowed = (url: string) => { let c; pdfRequest({ url }, (r: { cancel: boolean }) => { c = r.cancel; }); return !c; };
   assert.ok(allowed(require('node:url').pathToFileURL(tmp).href), 'its own file loads');
   assert.ok(allowed('data:image/png;base64,AAAA'), 'inline data loads');
   assert.ok(!allowed(require('node:url').pathToFileURL(path.join(R, 'main.js')).href), 'another file does not');
@@ -72,18 +74,18 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
 (async () => {
   // the main-process guard with stand-ins: clean quits at once, dirty asks, Cancel keeps the app, a page that does not answer lets it quit after 2 s, a quit on its way is not asked about
   const main = read('main.js'), src = main.slice(main.indexOf('let unsavedSeq'), main.indexOf('async function createWindow'));
-  const make = ({ answer, response = 0, quitWaiting = false }: any) => {
-    const ipc = new Map(), log = { quits: 0, dialogs: 0 }, handlers: any = {};
-    const ipcMain = { on: (c: any, f: any) => ipc.set(c, f), removeListener: (c: any) => ipc.delete(c) };
-    const wc = { isCrashed: () => false, isLoading: () => false, send: (_c: any, token: any) => { if (answer) setTimeout(() => ipc.get('app:unsaved-reply')?.({ sender: wc }, token, answer), 5); } };
-    const win = { isDestroyed: () => false, webContents: wc, on: (n: any, f: any) => { handlers[n] = f; } };
+  const make = ({ answer, response = 0, quitWaiting = false }: { answer: string[] | null; response?: number; quitWaiting?: boolean }) => {
+    const ipc = new Map(), log = { quits: 0, dialogs: 0 }, handlers: Record<string, UiTestCloseHandler> = {};
+    const ipcMain = { on: (c: string, f: unknown) => ipc.set(c, f), removeListener: (c: string) => ipc.delete(c) };
+    const wc = { isCrashed: () => false, isLoading: () => false, send: (_c: string, token: unknown) => { if (answer) setTimeout(() => ipc.get('app:unsaved-reply')?.({ sender: wc }, token, answer), 5); } };
+    const win = { isDestroyed: () => false, webContents: wc, on: (n: string, f: UiTestCloseHandler) => { handlers[n] = f; } };
     const dialog = { showMessageBox: async () => { log.dialogs++; return { response }; } };
     const app = { quit: () => { log.quits++; } };
     const { closeGuard } = new Function('ipcMain', 'dialog', 'app', 'shutdown', 'quitWaiting', 'startupClosing', src + ';return {closeGuard};')(ipcMain, dialog, app, { ready: false }, quitWaiting, false);
     closeGuard(win); let prevented = false; handlers.close({ preventDefault: () => { prevented = true; } });
     return { log, prevented };
   };
-  const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   let t = make({ answer: [] }); await wait(30); assert.ok(t.prevented && t.log.quits === 1 && t.log.dialogs === 0, 'nothing unsaved: quits without asking');
   t = make({ answer: ['Layout editor'], response: 0 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 1, 'unsaved + Quit without saving: quits');
   t = make({ answer: ['Layout editor'], response: 1 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 0, 'unsaved + Cancel: stays open');
