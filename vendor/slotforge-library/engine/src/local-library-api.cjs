@@ -16,35 +16,35 @@ const capability = {
   cancellation: true,
   sharedCars: require('./shared-car-library.cjs').capability
 };
-const digest = v => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const id = v => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
-const object = v => v && typeof v === 'object' && !Array.isArray(v);
-const check = (ok, message) => {
+const digest = (v     ) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
+const id = (v     ) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
+const object = (v     ) => v && typeof v === 'object' && !Array.isArray(v);
+const check = (ok     , message     ) => {
   if (!ok) throw fault('INVALID_IMPORT', message);
 };
-function identity(sourceId, transferId) {
+function identity(sourceId     , transferId     ) {
   check(
     id(sourceId) && id(transferId),
     'Source and transfer IDs must use 1–100 letters, numbers, underscores or hyphens.'
   );
   return 'local-' + digest([sourceId, transferId]);
 }
-function find(store, packageId) {
+function find(store     , packageId     ) {
   return store.deferredState
-    ? store.deferredState.read(r => require('./query-local-library.cjs').find(r, packageId))
-    : store.data.submissions.find(s => s.package.packageId === packageId);
+    ? store.deferredState.read((r     ) => require('./query-local-library.cjs').find(r, packageId))
+    : store.data.submissions.find((s     ) => s.package.packageId === packageId);
 }
-function origin(store, sourceId, timingCarId) {
+function origin(store     , sourceId     , timingCarId     ) {
   return store.deferredState
-    ? store.deferredState.read(r => require('./query-local-library.cjs').origin(r, sourceId, timingCarId))
+    ? store.deferredState.read((r     ) => require('./query-local-library.cjs').origin(r, sourceId, timingCarId))
     : model.origin(store.data, sourceId, timingCarId);
 }
-function car(store, id) {
+function car(store     , id     ) {
   return store.deferredState
-    ? store.deferredState.read(r => r.one('cars', id))
-    : store.data.cars.find(c => c.id === id);
+    ? store.deferredState.read((r     ) => r.one('cars', id))
+    : store.data.cars.find((c     ) => c.id === id);
 }
-function receipt(store, sub) {
+function receipt(store     , sub     ) {
   return {
     version: 1,
     databaseId: store.data.id,
@@ -53,11 +53,11 @@ function receipt(store, sub) {
     transferId: sub.localTransfer?.transferId,
     hash: sub.localTransfer?.hash,
     status: sub.status,
-    cars: sub.package.cars.map((c, index) => {
+    cars: sub.package.cars.map((c     , index     ) => {
       const outcome = sub.outcomes[c.id],
         car = store.deferredState
-          ? store.deferredState.read(r => r.one('cars', c.id))
-          : store.data.cars.find(v => v.id === c.id);
+          ? store.deferredState.read((r     ) => r.one('cars', c.id))
+          : store.data.cars.find((v     ) => v.id === c.id);
       const item = sub.localTransfer?.items[index];
       return {
         index,
@@ -81,12 +81,12 @@ function receipt(store, sub) {
     })
   };
 }
-function lookup(store, sourceId, transferId) {
+function lookup(store     , sourceId     , transferId     ) {
   const sub = find(store, identity(sourceId, transferId));
   if (!sub) throw fault('IMPORT_NOT_FOUND', 'This transfer has not been received.', 404);
   return receipt(store, sub);
 }
-function receive(store, input) {
+function receive(store     , input     ) {
   check(
     object(input) &&
       Object.keys(input).every(k =>
@@ -161,7 +161,7 @@ function receive(store, input) {
   const rows = input.export.items.slotcars,
     targets = input.targets === undefined ? [] : input.targets;
   check(Array.isArray(targets) && targets.length <= rows.length, 'Invalid target links.');
-  const links = new Map();
+  const links = new Map          ();
   for (const target of targets) {
     check(
       object(target) &&
@@ -173,7 +173,7 @@ function receive(store, input) {
       'Invalid target link.'
     );
     check(
-      rows.some(c => c.id === target.timingCarId) && !links.has(target.timingCarId),
+      rows.some((c     ) => c.id === target.timingCarId) && !links.has(target.timingCarId),
       'Target links must refer to distinct incoming cars.'
     );
     links.set(target.timingCarId, target);
@@ -185,7 +185,7 @@ function receive(store, input) {
       throw fault('IMPORT_CONFLICT', 'This transfer ID was used for different data. Keep retries unchanged.', 409);
     return { ...receipt(store, existing), duplicate: true };
   }
-  const items = rows.map(row => ({
+  const items = rows.map((row     ) => ({
     itemId: 'item-' + digest(row.id),
     timingCarId: row.id,
     paddockCarId: links.get(row.id)?.paddockCarId || 'local-timing-' + digest([input.sourceId, row.id]),
@@ -216,7 +216,7 @@ function receive(store, input) {
     packageId,
     source: 'local-' + digest(input.sourceId),
     sender: 'SlotForge Timing · local library',
-    cars: converted.cars.map((c, i) =>
+    cars: converted.cars.map((c     , i     ) =>
       items[i].action === 'link'
         ? { id: items[i].paddockCarId, name: car(store, items[i].paddockCarId).name }
         : {
@@ -236,14 +236,14 @@ function receive(store, input) {
   );
   return { ...receipt(store, find(store, packageId)), duplicate: false };
 }
-function parse(bytes) {
+function parse(bytes     ) {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw fault('INVALID_JSON', 'Send valid UTF-8 JSON.');
   }
 }
-async function handle(network, req, res, url, code, send) {
+async function handle(network     , req     , res     , url     , code     , send     ) {
   const store = network.store,
     expected = req.headers['x-slotforge-database'];
   const guard = () => {
@@ -324,12 +324,12 @@ async function handle(network, req, res, url, code, send) {
     }
   return send(200, value);
 }
-function originReceipt(store, sourceId, timingCarId) {
+function originReceipt(store     , sourceId     , timingCarId     ) {
   const found = origin(store, sourceId, timingCarId);
   if (!found) throw fault('ORIGIN_NOT_FOUND', 'No pending or accepted transfer exists for this Timing car.', 404);
   return receipt(store, found.sub);
 }
-function cancel(store, sourceId, transferId, input) {
+function cancel(store     , sourceId     , transferId     , input     ) {
   check(
     object(input) &&
       input.version === 1 &&
@@ -337,18 +337,20 @@ function cancel(store, sourceId, transferId, input) {
       Array.isArray(input.itemIds) &&
       input.itemIds.length >= 1 &&
       input.itemIds.length <= 25 &&
-      new Set(input.itemIds).size === input.itemIds.length,
+      new Set     (input.itemIds).size === input.itemIds.length,
     'Supply 1–25 distinct item IDs to cancel.'
   );
   const sub = find(store, identity(sourceId, transferId));
   if (!sub?.localTransfer) throw fault('IMPORT_NOT_FOUND', 'This transfer has not been received.', 404);
-  const ids = input.itemIds.map(id => {
-    const item = sub.localTransfer.items.find(i => i.itemId === id);
+  const ids = input.itemIds.map((id     ) => {
+    const item = sub.localTransfer.items.find((i     ) => i.itemId === id);
     check(item, 'Unknown transfer item.');
     return item.paddockCarId;
   });
-  if (ids.some(id => !sub.outcomes[id]))
+  if (ids.some((id     ) => !sub.outcomes[id]))
     store.mutate('submission.cancelLocal', { id: sub.id, carIds: ids }, { snapshot: false });
   return receipt(store, find(store, sub.package.packageId));
 }
-module.exports = { cancel, originReceipt, capability, identity, receive, lookup, parse, handle, MAX };
+const api = { cancel, originReceipt, capability, identity, receive, lookup, parse, handle, MAX };
+module.exports = api;
+                                            

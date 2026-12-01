@@ -1,6 +1,6 @@
-// The types of the shared car library's entry (index.cjs), as SlotForge Timing uses it (docs/typescript-plan.md, phase 1). Written in Timing; Paddock
-// adopts and owns this file later (it then comes back in a library version with this file in MANIFEST.json). Until then it is not in the MANIFEST, and
-// index.cjs is unchanged. A method's input and answer stay `any` until the library's CONTRACT.md is typed.
+// The types of the shared car library's entry (index.cjs), as SlotForge Timing uses it. Written in Timing (its docs/typescript-plan.md, phase 1); owned by
+// Paddock since library 1.1.0, which ships it beside index.cjs and lists it in MANIFEST.json. The source index.cts is checked against it
+// (types/contract-checks.ts). A method's input and answer stay `any` until the library's CONTRACT.md is typed: they are the library's untrusted wire data.
 
 /** what open() needs: who opens the library, and where things are (everything but the two functions goes to the library's worker, so it must be plain data) */
 export interface OpenOptions {

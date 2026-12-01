@@ -1,13 +1,16 @@
 'use strict';
 // Pause LAN admission without stopping the independent local HTTP service or
 // cancelling accepted writes. Track handlers, not long-lived response streams.
+                                                                 
 class HostIntake {
+                          
+                                       
   constructor() {
     this.paused = false;
     this.tasks = new Set();
   }
-  wrap(handler) {
-    return (req, res) => {
+  wrap(handler                                                        ) {
+    return (req     , res     ) => {
       if (this.paused) {
         res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '2', 'Connection': 'close' });
         res.end(
@@ -35,8 +38,10 @@ class HostIntake {
       return task;
     };
   }
-  async idle() {
+  async idle()                {
     while (this.tasks.size) await Promise.allSettled([...this.tasks]);
   }
 }
-module.exports = { HostIntake };
+const api = { HostIntake };
+module.exports = api;
+                                       

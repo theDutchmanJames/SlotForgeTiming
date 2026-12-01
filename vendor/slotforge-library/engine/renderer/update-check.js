@@ -1,6 +1,6 @@
 'use strict';
 // "A new version is available": a quiet notice in the top bar, plus Settings → Database → Updates.
-let updateState = null;
+let updateState      = null;
 let updateLoading = false;
 let updateReloadQueued = false;
 
@@ -58,7 +58,7 @@ function updateNoticeHtml() {
   );
 }
 
-function updateWhen(ms) {
+function updateWhen(ms     ) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
@@ -95,7 +95,7 @@ function renderUpdateSettings() {
   return panel('Updates', body);
 }
 
-async function updateAction(action) {
+async function updateAction(action     ) {
   if (!action.startsWith('update-')) return false;
   if (action === 'update-open') {
     await api('updateCheck', 'open');

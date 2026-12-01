@@ -1,11 +1,12 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort } = require('node:worker_threads'),
   fs = require('node:fs'),
   crypto = require('node:crypto');
-const cache = new Map();
+const cache = new Map          ();
 let size = 0;
 const LIMIT = 32 * 1024 * 1024;
-parentPort.on('message', job => {
+parentPort.on('message', (job     ) => {
   try {
     const { hash, staged } = job.packed,
       key = job.file + '|' + hash;
@@ -34,6 +35,6 @@ parentPort.on('message', job => {
     }
     parentPort.postMessage({ id: job.id, value });
   } catch (error) {
-    parentPort.postMessage({ id: job.id, error: error.message });
+    parentPort.postMessage({ id: job.id, error: (error       ).message });
   }
 });

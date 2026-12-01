@@ -5,16 +5,16 @@ let viewOffset = 0,
   viewSequence = 0,
   viewPendingKey = '',
   viewFilterKey = '',
-  viewTimer = null,
+  viewTimer      = null,
   reviewHistory = false,
   closedJobs = false;
-const detailOffsets = { reminders: 0, partHistory: 0 };
+const detailOffsets                      = { reminders: 0, partHistory: 0 };
 function desiredView() {
   if (db) {
     libraryContext();
     showroomContext();
   }
-  const request = {
+  const request                      = {
     page,
     collectionStatus: page === 'Cars' ? carListStatus() : undefined,
     historyView: page === 'Cars' && section === 'Performance' && !!window.slotforge.historyView,
@@ -72,11 +72,11 @@ function desiredView() {
       types: buildSlotInfo()?.types || [],
       all: buildAll,
       query: buildSearch,
-      partIds: buildState.parts.map(p => p.partId),
-      assemblyIds: buildState.assemblies.map(a => a.id)
+      partIds: buildState.parts.map((p     ) => p.partId),
+      assemblyIds: buildState.assemblies.map((a     ) => a.id)
     };
   }
-  const filter = { ...request, partId: null };
+  const filter                      = { ...request, partId: null };
   if (filter.showroom)
     filter.showroom = {
       query: showroom.query,
@@ -99,11 +99,11 @@ async function readScreen() {
   try {
     return await api('read', { queryView: db?._view?.editor ? db._view.request : desiredView() });
   } catch (e) {
-    if (e.code !== 'CAR_NOT_FOUND') throw e;
+    if ((e       ).code !== 'CAR_NOT_FOUND') throw e;
     return api('read', { queryView: { page: 'Overview' } });
   }
 }
-function viewKey(value) {
+function viewKey(value     ) {
   return JSON.stringify(value);
 }
 function queryGate() {
@@ -114,7 +114,7 @@ function queryGate() {
   if (viewPendingKey !== key) void loadView(request);
   return true;
 }
-async function loadView(request = desiredView(), token) {
+async function loadView(request = desiredView(), token      ) {
   if ($('#dialog').open) return;
   const serial = ++viewSequence,
     key = viewKey(request),
@@ -155,8 +155,8 @@ async function loadView(request = desiredView(), token) {
         'guide-search',
         'catalogue-manager-search',
         'shopping-finder-query'
-      ].includes(active?.id)
-        ? { id: active.id, start: active.selectionStart, end: active.selectionEnd }
+      ].includes(active?.id          )
+        ? { id: active .id, start: active .selectionStart, end: active .selectionEnd }
         : null,
       scroll = window.scrollY;
     render();
@@ -175,20 +175,20 @@ async function loadView(request = desiredView(), token) {
     window.scrollTo(0, scroll);
   } catch (e) {
     if (serial === viewSequence) {
-      if (e.code === 'QUERY_CHANGED') {
+      if ((e       ).code === 'QUERY_CHANGED') {
         viewOffset = 0;
         detailOffsets.reminders = 0;
         detailOffsets.partHistory = 0;
         toast('The collection changed. Showing the first page.');
         return loadView();
       }
-      if (e.code === 'CAR_NOT_FOUND') {
+      if ((e       ).code === 'CAR_NOT_FOUND') {
         carId = null;
         viewOffset = 0;
-        toast(e.message, true);
+        toast((e       ).message, true);
         return loadView();
       }
-      toast(e.message, true);
+      toast((e       ).message, true);
     }
   } finally {
     if (serial === viewSequence) {
@@ -201,11 +201,11 @@ function scheduleView() {
   clearTimeout(viewTimer);
   viewTimer = setTimeout(() => loadView(), 120);
 }
-function viewPager(info) {
+function viewPager(info     ) {
   if (!info || info.total <= info.limit) return '';
-  return `<div class="actions mt query-pagination"><button class="btn" data-action="query-prev" data-id="${info.pager || ''}" ${info.offset ? '' : 'disabled'}>Previous</button><span>${info.offset + 1}–${Math.min(info.total, info.offset + info.limit)} of ${info.total}</span><button class="btn" data-action="query-next" data-id="${info.pager || ''}" ${info.nextOffset === null ? 'disabled' : ''}>Next</button></div>`;
+  return `<div class="actions mt query-pagination">${pagerBtn('prev', 'Previous page', 'query-prev', info.pager || '', !info.offset)}<span>${info.offset + 1}–${Math.min(info.total, info.offset + info.limit)} of ${info.total}</span>${pagerBtn('next', 'Next page', 'query-next', info.pager || '', info.nextOffset === null)}</div>`;
 }
-async function queryAction(action, id) {
+async function queryAction(action     , id     ) {
   if (action.startsWith('original-history-')) return false;
   // These buttons already have the identifier/current row they need. The
   // revision-checked save returns a fresh screen; no editor context is required.
@@ -247,7 +247,7 @@ async function queryAction(action, id) {
     }
     return true;
   }
-  const browsing = new Set([
+  const browsing = new Set     ([
     'palette-open',
     'update-open',
     'update-skip',
@@ -309,6 +309,10 @@ async function queryAction(action, id) {
     'catalogue-manager-select-page',
     'catalogue-manager-clear',
     'library-tab',
+    'custom-library',
+    'per-row',
+    'custom-up',
+    'custom-down',
     'nav',
     'parts-tab',
     'stock-scope',
@@ -379,7 +383,7 @@ async function queryAction(action, id) {
         origin = dataPath,
         databaseId = db.id,
         serial = viewSequence;
-      const request = {
+      const request                      = {
         ...desired,
         editor: {
           action,
@@ -387,7 +391,7 @@ async function queryAction(action, id) {
           selected: [...selected],
           matchIds:
             action === 'catalogue-product'
-              ? (catalogueReview?.preview.rows[Number(id)]?.matches || []).map(m => m.id)
+              ? (catalogueReview?.preview.rows[Number(id)]?.matches || []).map((m     ) => m.id)
               : []
         }
       };
@@ -407,7 +411,7 @@ async function queryAction(action, id) {
   return false;
 }
 
-document.getElementById('dialog').addEventListener('close', () => {
+document.getElementById('dialog') .addEventListener('close', () => {
   setTimeout(() => {
     if (!$('#dialog').open) {
       paceState = null;

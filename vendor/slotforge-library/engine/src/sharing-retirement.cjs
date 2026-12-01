@@ -4,11 +4,18 @@ const path = require('node:path'),
   crypto = require('node:crypto');
 const M = require('./club-model.cjs'),
   recovery = require('./submission-recovery.cjs');
-const check = (ok, message) => {
+const check = (ok     , message     ) => {
   if (!ok) throw Error(message);
 };
 class SharingRetirement {
-  constructor(network, club, folder) {
+                       
+                    
+                    
+                    
+                     
+                      
+                         
+  constructor(network     , club     , folder     ) {
     this.network = network;
     this.club = club;
     this.file = path.join(folder, 'sharing-migration.json');
@@ -32,10 +39,10 @@ class SharingRetirement {
         'The saved migration guidance could not be read. Existing connections remain available. Keep sharing-migration.json for recovery before starting another migration.';
     }
   }
-  assertIdle(token) {
+  assertIdle(token      ) {
     check(!this.busy || token === this.token, 'Sharing migration is in progress. Wait for it to finish.');
   }
-  save(record) {
+  save(record     ) {
     M.write(this.file, record);
     this.record = record;
   }
@@ -52,7 +59,7 @@ class SharingRetirement {
       error: r.error || ''
     };
   }
-  async host(p) {
+  async host(p     ) {
     this.assertIdle();
     check(!this.loadError, this.loadError);
     check(p?.confirmed === true, 'Confirm full Dealership access before migrating.');
@@ -103,7 +110,7 @@ class SharingRetirement {
       n.notify();
     }
   }
-  async browser(p) {
+  async browser(p     ) {
     this.assertIdle();
     const n = this.network,
       remote = n.remote;
@@ -120,7 +127,7 @@ class SharingRetirement {
       n.notify();
     }
   }
-  acknowledge(p) {
+  acknowledge(p     ) {
     this.assertIdle();
     const s = this.status();
     check(
@@ -143,4 +150,6 @@ class SharingRetirement {
     return this.network.status();
   }
 }
-module.exports = { SharingRetirement };
+const api = { SharingRetirement };
+module.exports = api;
+                                              

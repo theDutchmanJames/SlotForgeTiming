@@ -3,24 +3,24 @@ const { isDeepStrictEqual } = require('node:util');
 const taxonomy = require('../renderer/catalogue.js');
 const research = require('./catalogue-research.cjs');
 const pricing = require('./catalogue-pricing.cjs');
-const check = (ok, message) => {
+const check = (ok     , message     ) => {
   if (!ok) throw Error(message);
 };
-const object = v => v && typeof v === 'object' && !Array.isArray(v);
-const normal = v =>
+const object = (v     ) => v && typeof v === 'object' && !Array.isArray(v);
+const normal = (v     ) =>
   String(v || '')
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
-const tokenise = v => [
-  ...new Set(
+const tokenise = (v     ) => [
+  ...new Set     (
     normal(v)
       .split(/[^\p{L}\p{N}]+/u)
       .filter(w => w.length >= 3)
   )
 ];
-const keyOf = (...values) => JSON.stringify(values);
+const keyOf = (...values       ) => JSON.stringify(values);
 const fields = [
   'kind',
   'name',
@@ -174,9 +174,9 @@ function classificationGuide() {
     ]
   };
 }
-function kit(groupId, selectedCurrency) {
+function kit(groupId     , selectedCurrency     ) {
   if (selectedCurrency !== undefined) pricing.currency(selectedCurrency);
-  const result = {
+  const result                      = {
     format: 'slotforge-catalogue',
     version: 1,
     instructions,
@@ -186,7 +186,7 @@ function kit(groupId, selectedCurrency) {
       supplies: taxonomy.supplies,
       classificationOptions: Object.entries({ part: taxonomy.parts, supply: taxonomy.supplies }).flatMap(
         ([kind, categories]) =>
-          Object.entries(categories).flatMap(([category, types]) =>
+          (Object.entries(categories)                     ).flatMap(([category, types]) =>
             types.map(partType => ({ kind, category, partType }))
           )
       ),
@@ -234,7 +234,7 @@ function kit(groupId, selectedCurrency) {
     products: []
   };
   if (groupId !== undefined) {
-    const group = research.groups().find(g => g.id === groupId);
+    const group = research.groups().find((g     ) => g.id === groupId);
     check(group, 'Unknown catalogue research group.');
     result.reference.scope = group;
     result.instructions +=
@@ -246,11 +246,11 @@ function kit(groupId, selectedCurrency) {
     result.reference.parts = group.kind === 'part' ? { [group.category]: group.partTypes } : {};
     result.reference.supplies = group.kind === 'supply' ? { [group.category]: group.partTypes } : {};
     result.reference.classificationOptions = result.reference.classificationOptions.filter(
-      o => o.kind === group.kind && o.category === group.category && group.partTypes.includes(o.partType)
+      (o     ) => o.kind === group.kind && o.category === group.category && group.partTypes.includes(o.partType)
     );
-    const allowed = o =>
+    const allowed = (o     ) =>
       result.reference.classificationOptions.some(
-        a => a.kind === o.kind && a.category === o.category && a.partType === o.partType
+        (a     ) => a.kind === o.kind && a.category === o.category && a.partType === o.partType
       );
     result.examples = result.examples.filter(allowed);
     result.reference.classificationGuide.examples = result.reference.classificationGuide.examples.filter(allowed);
@@ -280,12 +280,12 @@ function kit(groupId, selectedCurrency) {
   }
   return result;
 }
-function row(input, index) {
+function row(input     , index     ) {
   const errors = [],
-    warnings = [],
-    p = {};
+    warnings        = [],
+    p                      = {};
   if (!object(input)) return { index, product: null, errors: ['Product must be an object.'], warnings };
-  const string = (key, max = 200) => {
+  const string = (key     , max = 200) => {
     const v = input[key] ?? '';
     if (typeof v !== 'string' || v.length > max) {
       errors.push(key + ' must be text of at most ' + max + ' characters.');
@@ -300,7 +300,7 @@ function row(input, index) {
     ['sourceUrl', 2048],
     ['checkedDate', 10],
     ['reviewNotes', 4000]
-  ])
+  ]                      )
     p[k] = string(k, max);
   if (!['part', 'supply'].includes(p.kind)) errors.push('Choose Part or Workshop supply.');
   if (!p.name) errors.push('Product name is required.');
@@ -362,9 +362,9 @@ function row(input, index) {
       errors.push(key + ' is not a catalogue field. Remove it; ownership is managed in Stock.');
   const extra = Object.keys(input).filter(k => !fields.includes(k));
   if (extra.length) warnings.push('Unsupported fields are ignored: ' + extra.slice(0, 10).join(', '));
-  return { index, product: p, errors: [...new Set(errors)], warnings };
+  return { index, product: p, errors: [...new Set     (errors)], warnings };
 }
-function parse(input) {
+function parse(input     ) {
   check(
     object(input) && input.format === 'slotforge-catalogue' && input.version === 1,
     'Choose a SlotForge catalogue JSON file (version 1).'
@@ -378,7 +378,7 @@ function parse(input) {
     'Catalogue file exceeds 16 MB. Split it into smaller catalogues.'
   );
   const rows = input.products.map(row),
-    keys = new Map();
+    keys = new Map          ();
   for (const r of rows) {
     const p = r.product;
     if (!p || !p.manufacturer || !p.name) continue;
@@ -400,13 +400,13 @@ function parse(input) {
         );
   return rows;
 }
-function records(db) {
+function records(db     ) {
   return [
-    ...db.parts.map(value => ({ kind: 'part', value })),
-    ...db.supplies.map(value => ({ kind: 'supply', value }))
+    ...db.parts.map((value     ) => ({ kind: 'part', value })),
+    ...db.supplies.map((value     ) => ({ kind: 'supply', value }))
   ];
 }
-function identity(record) {
+function identity(record     ) {
   const p = record.value.catalogue?.product;
   return {
     maker: normal(p ? p.manufacturer : record.value.maker),
@@ -414,13 +414,13 @@ function identity(record) {
     name: p ? p.name : record.value.name
   };
 }
-function preview(db, input, options = {}) {
+function preview(db     , input     , options                      = {}) {
   const rows = parse(input),
     stock = options.records || records(db),
-    exact = new Map(),
-    names = new Map(),
-    words = new Map();
-  const add = (map, key, value) => {
+    exact = new Map          (),
+    names = new Map          (),
+    words = new Map          ();
+  const add = (map     , key     , value     ) => {
     const list = map.get(key) || [];
     list.push(value);
     map.set(key, list);
@@ -439,7 +439,7 @@ function preview(db, input, options = {}) {
       sameName = names.get(keyOf(p.kind, normal(p.manufacturer), normal(p.name))) || [];
     const candidates = p.reference
       ? exact.get(keyOf(p.kind, normal(p.manufacturer), normal(p.reference))) || []
-      : sameName.filter(c => c.value.catalogue && !identity(c).reference);
+      : sameName.filter((c     ) => c.value.catalogue && !identity(c).reference);
     if (candidates.length) {
       r.status =
         candidates.length === 1
@@ -454,7 +454,7 @@ function preview(db, input, options = {}) {
       r.matches = candidates;
     } else {
       const tokens = tokenise(p.name),
-        pool = new Set(sameName.slice(0, 300));
+        pool = new Set     (sameName.slice(0, 300));
       for (const word of tokens)
         for (const c of words.get(keyOf(p.kind, word)) || []) {
           const maker = identity(c).maker;
@@ -476,7 +476,7 @@ function preview(db, input, options = {}) {
         .map(x => x.c);
       r.status = r.matches.length ? 'possible' : 'new';
     }
-    r.matches = r.matches.map(({ kind, value }) => ({
+    r.matches = r.matches.map(({ kind, value }     ) => ({
       id: value.id,
       kind,
       name: value.name,
@@ -489,15 +489,15 @@ function preview(db, input, options = {}) {
   }
   return { revision: db.revision, rows };
 }
-function selected(db, p, prepared = null) {
+function selected(db     , p     , prepared      = null) {
   check(p.revision === db.revision, 'The database changed. Refresh the catalogue review before importing.');
   const model = prepared || preview(db, p.input);
   check(
     Array.isArray(p.selections) && p.selections.length > 0 && p.selections.length <= 5000,
     'Select at least one valid product.'
   );
-  const seen = new Set(),
-    targets = new Set(),
+  const seen = new Set     (),
+    targets = new Set     (),
     chosen = [];
   for (const pick of p.selections) {
     check(
@@ -509,7 +509,7 @@ function selected(db, p, prepared = null) {
     check(r && !r.errors.length, 'A selected product has errors. Correct it or leave it unselected.');
     if (pick.targetId) {
       check(
-        r.matches.some(m => m.id === pick.targetId),
+        r.matches.some((m     ) => m.id === pick.targetId),
         'Choose a suggested existing record for this product.'
       );
       check(!targets.has(pick.targetId), 'Two products cannot update the same stock record in one import.');
@@ -529,11 +529,11 @@ function selected(db, p, prepared = null) {
     updated: chosen.filter(c => c.targetId).length
   };
 }
-function spec(p, name) {
-  const s = p.specifications.find(s => normal(s.name) === name);
+function spec(p     , name     ) {
+  const s = p.specifications.find((s     ) => normal(s.name) === name);
   return s ? [s.value, s.unit].filter(Boolean).join(' ').slice(0, 2000) : '';
 }
-function apply(db, p, prepared = null) {
+function apply(db     , p     , prepared      = null) {
   check(p.confirmed === true, 'Confirm the reviewed catalogue import.');
   const review = selected(db, p, prepared),
     stamp = new Date().toISOString();
@@ -541,7 +541,7 @@ function apply(db, p, prepared = null) {
     const product = choice.product,
       meta = { product: structuredClone(product), importedAt: stamp };
     if (choice.targetId) {
-      const item = (product.kind === 'part' ? db.parts : db.supplies).find(v => v.id === choice.targetId);
+      const item = (product.kind === 'part' ? db.parts : db.supplies).find((v     ) => v.id === choice.targetId);
       item.catalogue = meta;
       item.updated = stamp;
       continue;
@@ -584,16 +584,18 @@ function apply(db, p, prepared = null) {
   }
   return { created: review.created, updated: review.updated };
 }
-function validateStored(db) {
+function validateStored(db     ) {
   for (const { kind, value } of records(db)) {
     if (value.catalogue === undefined) continue;
     const c = value.catalogue;
     check(object(c) && typeof c.importedAt === 'string' && c.importedAt.length <= 100, 'Invalid catalogue metadata.');
     const r = row(c.product, 0);
     check(
-      !r.errors.length && r.product.kind === kind && isDeepStrictEqual(r.product, c.product),
+      !r.errors.length && r.product .kind === kind && isDeepStrictEqual(r.product, c.product),
       'Invalid stored catalogue product.'
     );
   }
 }
-module.exports = { kit, instructions, parse, preview, selected, apply, validateStored, validateProduct: row };
+const api = { kit, instructions, parse, preview, selected, apply, validateStored, validateProduct: row };
+module.exports = api;
+                                            

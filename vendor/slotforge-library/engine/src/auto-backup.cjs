@@ -35,13 +35,13 @@ const RETRY_AFTER = HOUR;
 const IDLE_MS = 2 * 60 * 1000;
 const FOLDER_TIMEOUT_MS = 15 * 1000;
 const GIB = 1024 * 1024 * 1024;
-const TEMP = /^\.slotforge-backup-[0-9a-f-]{36}\.tmp$/;
+const TEMP = /^\.slotforge-backup-[0-9a-f-]{36}\.tmp(-journal)?$/;
 
-function fault(message, code) {
+function fault(message        , code         ) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
-function clean(value, fallback) {
+function clean(value     , fallback     ) {
   const text = String(value || '')
     .replace(/[^a-z0-9]/gi, '')
     .slice(0, 8)
@@ -49,8 +49,8 @@ function clean(value, fallback) {
   return text || fallback;
 }
 
-function stamp(date) {
-  const two = n => String(n).padStart(2, '0');
+function stamp(date     ) {
+  const two = (n     ) => String(n).padStart(2, '0');
   return (
     `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}-` +
     `${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}`
@@ -58,22 +58,22 @@ function stamp(date) {
 }
 
 /** SlotForge-Paddock-auto-<collection>-<computer>-<local date and time>.sfpbackup */
-function fileName(databaseId, installation, date) {
+function fileName(databaseId     , installation     , date     ) {
   return `SlotForge-Paddock-auto-${clean(databaseId, 'collection')}-${clean(installation, 'computer')}-${stamp(date)}.sfpbackup`;
 }
 
-function pattern(databaseId, installation) {
+function pattern(databaseId     , installation     ) {
   return new RegExp(
     `^SlotForge-Paddock-auto-${clean(databaseId, 'collection')}-${clean(installation, 'computer')}-\\d{4}-\\d{2}-\\d{2}-\\d{6}\\.sfpbackup$`
   );
 }
 
 /** Free space Paddock leaves on the drive after an automatic backup: 5% of the drive, at least 1 GiB, at most 20 GiB. */
-function reserve(totalBytes) {
+function reserve(totalBytes     ) {
   return Math.min(20 * GIB, Math.max(GIB, Math.round(totalBytes * 0.05)));
 }
 
-function cleanSettings(input = {}, current = DEFAULTS) {
+function cleanSettings(input                      = {}, current = DEFAULTS) {
   const next = { ...current };
   if (input.enabled !== undefined) {
     if (typeof input.enabled !== 'boolean') throw fault('Choose whether automatic backups are on.');
@@ -100,8 +100,8 @@ function cleanSettings(input = {}, current = DEFAULTS) {
 }
 
 /** Runs a file-system check, giving up after a while (a network drive may hang for a minute). */
-function limited(promise, folder, ms) {
-  let timer;
+function limited(promise     , folder     , ms     ) {
+  let timer     ;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(
       () =>
@@ -118,6 +118,24 @@ function limited(promise, folder, ms) {
 }
 
 class AutoBackup {
+                    
+                             
+                        
+                    
+                    
+                       
+                              
+                        
+                   
+                             
+                    
+                       
+                      
+                     
+                         
+                       
+                     
+                     
   /**
    * @param {object} o
    * @param {string} o.profile        Profile folder that holds auto-backup.json.
@@ -132,7 +150,7 @@ class AutoBackup {
    * @param {(folder: string) => Promise<{free: number, total: number}>} [o.disk]
    * @param {number} [o.folderTimeout]
    */
-  constructor(o) {
+  constructor(o     ) {
     this.file = path.join(o.profile, FILE);
     this.defaultFolder = path.resolve(o.defaultFolder);
     this.getStore = o.getStore;
@@ -145,7 +163,7 @@ class AutoBackup {
     this.folderTimeout = o.folderTimeout || FOLDER_TIMEOUT_MS;
     this.disk =
       o.disk ||
-      (async folder => {
+      (async (folder     ) => {
         const s = await fsp.statfs(folder);
         return { free: s.bavail * s.bsize, total: s.blocks * s.bsize };
       });
@@ -171,7 +189,7 @@ class AutoBackup {
     } catch {
       settings = DEFAULTS;
     }
-    const record = value => (value && typeof value === 'object' && Number.isFinite(value.at) ? value : null);
+    const record = (value     ) => (value && typeof value === 'object' && Number.isFinite(value.at) ? value : null);
     return {
       settings,
       installation:
@@ -203,10 +221,10 @@ class AutoBackup {
     const now = this.now();
     const store = this.getStore();
     // A date in the future means the clock was wrong when it was saved; don't wait for it.
-    const believable = at => Number.isFinite(at) && at <= now + DAY;
+    const believable = (at     ) => Number.isFinite(at) && at <= now + DAY;
     const sameCollection =
       lastSuccess && store && lastSuccess.databaseId === store.data.id && believable(lastSuccess.at);
-    let due = sameCollection ? lastSuccess.at + INTERVALS[settings.every] : 0;
+    let due = sameCollection ? lastSuccess.at + (INTERVALS       )[settings.every] : 0;
     // After a failure, wait a little before trying again instead of retrying every minute.
     if (
       lastError &&
@@ -241,7 +259,7 @@ class AutoBackup {
     };
   }
 
-  async save(input) {
+  async save(input     ) {
     const settings = cleanSettings(input, this.state.settings);
     if (settings.folder && input.folder !== undefined) await this.checkFolder(settings.folder, { create: false });
     this.state = { ...this.state, settings };
@@ -252,13 +270,13 @@ class AutoBackup {
     return this.status();
   }
 
-  async checkFolder(folder, { create }) {
+  async checkFolder(folder     , { create }     ) {
     const check = async () => {
       if (create) {
         try {
           await fsp.mkdir(folder, { recursive: true });
         } catch (e) {
-          throw fault(`Paddock cannot create the backup folder ${folder}: ${e.message}`, 'FOLDER_READONLY');
+          throw fault(`Paddock cannot create the backup folder ${folder}: ${(e       ).message}`, 'FOLDER_READONLY');
         }
       }
       let stat;
@@ -290,7 +308,7 @@ class AutoBackup {
   }
 
   /** Runs a backup now. Manual runs ignore the schedule but share every safety check. */
-  run({ manual }) {
+  run({ manual }     ) {
     if (this.running) {
       // "Back up now" while an automatic run is already being stopped: start a fresh one after it.
       if (manual && this.cancelled) return this.running.catch(() => {}).then(() => this.run({ manual: true }));
@@ -311,7 +329,7 @@ class AutoBackup {
     return this.running;
   }
 
-  async backup(manual) {
+  async backup(manual     ) {
     const store = this.getStore();
     const startedAt = this.now();
     this.state.lastAttempt = startedAt;
@@ -324,7 +342,7 @@ class AutoBackup {
       const folder = this.folder();
       await this.checkFolder(folder, { create: folder === this.defaultFolder });
       await this.sweep(folder);
-      const size = this.protectedFiles().reduce((sum, file) => {
+      const size = this.protectedFiles().reduce((sum     , file     ) => {
         try {
           return sum + fs.statSync(file).size;
         } catch {
@@ -364,13 +382,13 @@ class AutoBackup {
       this.persist();
       return { file: destination, size: bytes, removed };
     } catch (e) {
-      const cancelled = e.code === 'CANCELLED';
+      const cancelled = (e       ).code === 'CANCELLED';
       this.state.lastError = {
         at: startedAt,
-        message: cancelled ? 'The last automatic backup was interrupted. It will run again later.' : e.message,
-        code: e.code || null,
+        message: cancelled ? 'The last automatic backup was interrupted. It will run again later.' : (e       ).message,
+        code: (e       ).code || null,
         // A replaced collection is backed up straight away rather than after the retry delay.
-        retry: e.code !== 'COLLECTION_CHANGED'
+        retry: (e       ).code !== 'COLLECTION_CHANGED'
       };
       try {
         this.persist();
@@ -382,7 +400,7 @@ class AutoBackup {
   }
 
   /** Removes temporary files left in the folder by a backup that was cut off (crash, power cut). */
-  async sweep(folder) {
+  async sweep(folder     ) {
     if (this.swept.has(folder) || this.jobs.active) return;
     this.swept.add(folder);
     try {
@@ -406,9 +424,9 @@ class AutoBackup {
    * Keeps the newest `keep` automatic backups this computer made of this collection. Only
    * files dated before the new backup are removed; other files are never touched.
    */
-  async rotate(folder, databaseId, keepName) {
+  async rotate(folder     , databaseId     , keepName     ) {
     const match = pattern(databaseId, this.state.installation);
-    const names = (await fsp.readdir(folder)).filter(name => match.test(name)).sort();
+    const names = (await fsp.readdir(folder)).filter((name     ) => match.test(name)).sort();
     let surplus = names.length - this.state.settings.keep;
     const removed = [];
     for (const name of names) {
@@ -451,4 +469,6 @@ class AutoBackup {
   }
 }
 
-module.exports = { AutoBackup, fileName, pattern, reserve, cleanSettings, INTERVALS, DEFAULTS, IDLE_MS, RETRY_AFTER };
+const api = { AutoBackup, fileName, pattern, reserve, cleanSettings, INTERVALS, DEFAULTS, IDLE_MS, RETRY_AFTER };
+module.exports = api;
+                                       

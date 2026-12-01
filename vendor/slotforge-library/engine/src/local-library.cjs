@@ -18,6 +18,27 @@ function directory({ platform = process.platform, env = process.env, home = requ
     : path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'slotforge', 'local-libraries', 'v1');
 }
 class LocalLibrary {
+                        
+                        
+                                 
+                     
+                      
+                        
+                         
+                            
+                       
+                          
+                     
+                      
+                     
+                    
+                       
+                        
+                          
+                        
+                        
+                           
+                           
   constructor({
     store,
     folder,
@@ -27,7 +48,7 @@ class LocalLibrary {
     unavailableReason = () => 'The local library is temporarily unavailable.',
     onStatus = () => {},
     onChange = () => {}
-  }) {
+  }     ) {
     this.launcher = launcher
       ? new (require('./local-library-launcher.cjs').Launcher)({ folder, profile, command: launcher })
       : null;
@@ -216,13 +237,13 @@ class LocalLibrary {
         }
       });
     } catch (error) {
-      this.error = 'Local connection unavailable: ' + error.message;
+      this.error = 'Local connection unavailable: ' + (error       ).message;
       await this.network.stop();
       this.remove();
     }
     return this.status();
   }
-  async setEnabled(enabled) {
+  async setEnabled(enabled     ) {
     if (typeof enabled !== 'boolean') throw Error('Choose whether local access is enabled.');
     if (this.terminating) throw Error('Paddock is closing.');
     if (this.changing) throw Error('Wait for the local connection to finish changing.');
@@ -285,4 +306,6 @@ class LocalLibrary {
     this.network.close();
   }
 }
-module.exports = { LocalLibrary, directory };
+const api = { LocalLibrary, directory };
+module.exports = api;
+                                         

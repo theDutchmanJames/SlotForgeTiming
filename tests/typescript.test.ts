@@ -286,7 +286,7 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
   );
 });
 
-test('(phase 1) the car library types sit beside index.cjs (index.d.cts), match what it gives, and stay out of its MANIFEST until Paddock adopts them', () => {
+test('(phase 1, 7) the car library types sit beside index.cjs (index.d.cts, thumbnail-client.d.cts), match what it gives, and are in its MANIFEST: Paddock ships them since 1.1.0', () => {
   const dts = read('vendor/slotforge-library/index.d.cts'),
     js = read('vendor/slotforge-library/index.cjs');
   const methods = JSON.parse(/Object\.fromEntries\((\[[^\]]+\])/.exec(js)![1].replace(/'/g, '"'));
@@ -300,13 +300,31 @@ test('(phase 1) the car library types sit beside index.cjs (index.d.cts), match 
     'Handle has a method index.cjs does not give'
   );
   assert.match(read('tsconfig.types.json'), /"vendor\/slotforge-library\/\*\.d\.cts"/, 'the file itself is checked strictly');
-  assert.match(js, /module\.exports=\{open,version:'1\.0\.0'\};/);
+  // (1.1.0 is built from Paddock's TypeScript with the types blanked, lines kept: `module .exports`)
+  assert.match(js, /const api=\{open,version:'1\.1\.0'\};\s*module\s*\.exports=api;/);
   assert.match(dts, /export declare function open\(options: OpenOptions\): Promise<Handle>;/);
   assert.match(dts, /export declare const version: string;/);
   assert.ok(!/export default|export =/.test(dts), 'named exports, as the CommonJS object has them');
+  assert.match(
+    read('vendor/slotforge-library/thumbnail-client.d.cts'),
+    /\nexport = thumbnailClient;/,
+    'thumbnail-client.cjs is module.exports = one function'
+  );
+  // both type files are Paddock's now: in the MANIFEST with the hash of what is vendored (tools/vendor-shared-library.cts checks it)
   const manifest = json('vendor/slotforge-library/MANIFEST.json');
-  assert.ok(!manifest.files.some((f: any) => f.path.endsWith('.d.cts')), 'not in the MANIFEST: Paddock adds it when it adopts the file');
-  assert.ok(!B.plan().has('vendor/slotforge-library/index.d.cts'), 'types only: not in the app');
+  for (const f of ['index.d.cts', 'thumbnail-client.d.cts']) {
+    const entry = manifest.files.find((x: { path: string }) => x.path === f);
+    assert.ok(entry, f + ' is in the MANIFEST');
+    assert.equal(
+      entry.sha256,
+      require('node:crypto')
+        .createHash('sha256')
+        .update(fs.readFileSync(path.join(root, 'vendor/slotforge-library', f)))
+        .digest('hex'),
+      f + ' as shipped'
+    );
+    assert.ok(!B.plan().has('vendor/slotforge-library/' + f), 'types only: not in the app');
+  }
 });
 
 // ---- phase 2: the race and results maths become TypeScript ----

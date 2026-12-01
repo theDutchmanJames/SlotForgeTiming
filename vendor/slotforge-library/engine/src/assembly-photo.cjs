@@ -2,8 +2,8 @@
 const lazy = require('./lazy-assets.cjs'),
   sqlite = require('./sqlite-storage.cjs');
 const limits = require('./catalogue-pictures-contract.cjs').limits;
-const fault = (code, message) => Object.assign(Error(message), { code });
-function admission(picture) {
+const fault = (code     , message     ) => Object.assign(Error(message), { code });
+function admission(picture     ) {
   if (
     typeof picture !== 'string' ||
     !picture ||
@@ -60,19 +60,19 @@ function admission(picture) {
   }
   return { width, height, mime: picture.slice(5, picture.indexOf(';')) };
 }
-function record(store, id) {
+function record(store     , id     ) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id))
     throw fault('ASSEMBLY_NOT_FOUND', 'Assembly not found.');
   const a = store.deferredState
-    ? store.deferredState.read(r => r.record(JSON.stringify(['assemblies', 'id:' + id]), { assetHandle: true }))
-    : store.data.assemblies.find(a => a.id === id);
+    ? store.deferredState.read((r     ) => r.record(JSON.stringify(['assemblies', 'id:' + id]), { assetHandle: true }))
+    : store.data.assemblies.find((a     ) => a.id === id);
   if (!a) throw fault('ASSEMBLY_NOT_FOUND', 'Assembly not found.');
   return a;
 }
-function hash(a) {
+function hash(a     ) {
   return lazy.property(a, 'picture')?.meta.hash || (a.picture ? lazy.digest(a.picture) : null);
 }
-function plan(store, id) {
+function plan(store     , id     ) {
   const a = record(store, id),
     state =
       store.file && store.expectedIdentity
@@ -92,13 +92,13 @@ function plan(store, id) {
     recoveryId: state?.replica?.epoch || state?.epoch || 'memory',
     revision: store.data.revision,
     pictureHash: hash(a),
-    pictureVersion: Math.max(...Object.values(state?.versions || { picture: 0 })),
+    pictureVersion: Math.max(...(Object.values(state?.versions || { picture: 0 })            )),
     fieldFloor: state?.floor || 0
   };
   lazy.copyProperty(result, 'picture', a);
   return result;
 }
-function updated(store, p) {
+function updated(store     , p     ) {
   if (!p || Object.keys(p).some(k => !['id', 'expected', 'picture', 'replaceExisting', 'removeConfirmed'].includes(k)))
     throw fault('INVALID_PHOTO_EDIT', 'Invalid photograph-only edit.');
   const current = plan(store, p.id),
@@ -128,7 +128,7 @@ function updated(store, p) {
   }
   return { before: a, after: { ...a, picture: p.picture, updated: new Date().toISOString() } };
 }
-function prepare(store, p) {
+function prepare(store     , p     ) {
   const { before: a, after: b } = updated(store, p);
   if (a === b) return { noop: true, result: a.id };
   const before = {
@@ -141,4 +141,6 @@ function prepare(store, p) {
     after = { ...before, revision: before.revision + 1, assemblies: [b] };
   return require('./scoped-write.cjs').prepare(store, before, after, a.id);
 }
-module.exports = { admission, record, hash, plan, updated, prepare };
+const api = { admission, record, hash, plan, updated, prepare };
+module.exports = api;
+                                          

@@ -5,26 +5,32 @@
 const path = require('node:path'),
   { Worker } = require('node:worker_threads');
 class CollectionOpener {
+                         
+                            
+                    
   constructor({
     timeoutMs = 600000,
-    createWorker = file => new Worker(path.join(__dirname, 'collection-open-worker.cjs'), { workerData: { file } })
+    createWorker = (file     ) =>
+      new Worker(require('./worker-file.cjs').workerFile(__dirname, 'collection-open-worker.cjs'), {
+        workerData: { file }
+      })
   } = {}) {
     this.timeoutMs = timeoutMs;
     this.createWorker = createWorker;
-    this.jobs = new Map();
+    this.jobs = new Map          ();
   }
-  prepare(file) {
+  prepare(file     ) {
     file = path.resolve(file);
     if (this.jobs.has(file)) return this.jobs.get(file);
-    const job = new Promise((resolve, reject) => {
-      let worker, timer, result, error;
+    const job = new Promise     ((resolve, reject) => {
+      let worker, timer, result     , error     ;
       try {
         worker = this.createWorker(file);
       } catch (e) {
         reject(e);
         return;
       }
-      const stop = e => {
+      const stop = (e     ) => {
         error = e;
         void worker.terminate().catch(() => {});
       };
@@ -32,14 +38,14 @@ class CollectionOpener {
         () => stop(Error('Preparing this collection took too long. Reopen Paddock to retry.')),
         this.timeoutMs
       );
-      worker.on('message', message => {
+      worker.on('message', (message     ) => {
         if (message.error) error = Object.assign(Error(message.error), { code: message.code });
         else result = message.value;
       });
-      worker.on('error', e => {
+      worker.on('error', (e     ) => {
         error = e;
       });
-      worker.on('exit', code => {
+      worker.on('exit', (code     ) => {
         clearTimeout(timer);
         if (error || code !== 0 || !result)
           reject(error || Error('Collection preparation stopped before completion. Reopen Paddock to retry.'));
@@ -57,9 +63,11 @@ class CollectionOpener {
   }
 }
 const opener = new CollectionOpener();
-module.exports = {
+const api = {
   CollectionOpener,
-  prepare: file => opener.prepare(file),
+  prepare: (file     ) => opener.prepare(file),
   pending: () => opener.pending,
   whenIdle: () => opener.whenIdle()
 };
+module.exports = api;
+                                           

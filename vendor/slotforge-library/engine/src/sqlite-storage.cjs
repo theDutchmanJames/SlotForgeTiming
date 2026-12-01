@@ -12,11 +12,11 @@ const FORMAT = 3,
   APPLICATION_ID = 0x53465044;
 const FIELD_SCHEMA =
   'CREATE TABLE record_fields (record TEXT NOT NULL REFERENCES records(key) ON DELETE CASCADE, path TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(record,path)) STRICT; CREATE INDEX record_fields_lookup ON record_fields(path,json) WHERE length(json)<=512; CREATE TABLE field_versions (record TEXT NOT NULL, path TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(record,path)) STRICT; CREATE TABLE change_log (sequence INTEGER PRIMARY KEY AUTOINCREMENT, epoch TEXT NOT NULL, from_identity TEXT, to_identity TEXT NOT NULL, json TEXT NOT NULL, bytes INTEGER NOT NULL) STRICT; CREATE TABLE change_assets (sequence INTEGER NOT NULL REFERENCES change_log(sequence) ON DELETE CASCADE, hash TEXT NOT NULL REFERENCES assets(hash), PRIMARY KEY(sequence,hash)) STRICT;';
-const own = (object, key, value) =>
+const own = (object     , key     , value     ) =>
   Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true });
-const sqlitePath = file => file && (/\.json$/i.test(file) ? file.replace(/\.json$/i, '.sqlite') : file);
-const legacyPath = file => (/\.sqlite$/i.test(file) ? file.replace(/\.sqlite$/i, '.json') : null);
-function open(file, existingOnly = false) {
+const sqlitePath = (file     ) => file && (/\.json$/i.test(file) ? file.replace(/\.json$/i, '.sqlite') : file);
+const legacyPath = (file     ) => (/\.sqlite$/i.test(file) ? file.replace(/\.sqlite$/i, '.json') : null);
+function open(file     , existingOnly = false) {
   // Opening a collection must not create/initialise one. Retain read-write
   // access so SQLite can recover a hot rollback journal left by a power loss.
   if (existingOnly && !fs.statSync(file).isFile()) throw Error('Choose a Paddock SQLite database file.');
@@ -56,17 +56,38 @@ function open(file, existingOnly = false) {
 }
 // A typed tree descriptor preserves object property order exactly (replication
 // digests depend on it), including future fields not known to this storage layer.
-function pack(data, cache = new StringCache(), prune = true, baseline = null, reused = null) {
-  const used = new Set();
-  const records = [],
-    assets = new Map(),
-    externalAssets = new Map();
-  function record(value, parts, asset = null) {
+/** A collection prepared for writing: its records and photos, plus options the save adds. */
+                  
+                   
+                 
+                             
+                                     
+                   
+                                                                           
+                    
+                     
+                                          
+                         
+                                                  
+                       
+                                                
+                          
+                                                  
+                          
+                                        
+                                                              
+ 
+function pack(data     , cache = new StringCache(), prune = true, baseline      = null, reused      = null)         {
+  const used = new Set     ();
+  const records        = [],
+    assets = new Map          (),
+    externalAssets = new Map          ();
+  function record(value     , parts     , asset      = null) {
     const key = JSON.stringify(parts);
     used.add(key);
     if (baseline?.has(key) && baseline.get(key) === (asset || value)) return { record: key };
-    const refs = [];
-    function visit(v, p = []) {
+    const refs        = [];
+    function visit(v     , p        = [])      {
       // Documents and photos are immutable base64 strings. Preserve their exact
       // bytes rather than decoding/re-encoding imported noncanonical data URIs.
       if (
@@ -83,7 +104,7 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
         refs.push({ path: p, hash });
         return null;
       }
-      function member(k) {
+      function member(k     )      {
         const a = require('./lazy-assets.cjs').property(v, k);
         if (a) {
           refs.push({ path: [...p, Array.isArray(v) ? Number(k) : k], hash: a.meta.hash });
@@ -92,8 +113,8 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
         }
         return visit(v[k], [...p, Array.isArray(v) ? Number(k) : k]);
       }
-      if (Array.isArray(v)) return Array.from({ length: v.length }, (_, i) => member(i));
-      if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).map(k => [k, member(k)]));
+      if (Array.isArray(v)) return Array.from({ length: v.length }, (_, i)      => member(i));
+      if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).map((k)      => [k, member(k)]));
       return v;
     }
     if (asset) {
@@ -106,11 +127,11 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
       bucket: JSON.stringify(parts.slice(0, -1)),
       identity: String(parts.at(-1)),
       json,
-      refs: [...new Set(refs.map(r => r.hash))]
+      refs: [...new Set     (refs.map(r => r.hash))]
     });
     return { record: key };
   }
-  function tree(v, p, asset = null) {
+  function tree(v     , p     , asset      = null)      {
     const saved = reused?.get(JSON.stringify(p));
     if (saved) return saved;
     if (asset) return record(null, p, asset);
@@ -124,7 +145,7 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
             ? 'session:' + JSON.stringify([x.payload.source.id, x.payload.sessionId])
             : 'index:' + i;
       });
-      if (new Set(ids).size !== ids.length) throw Error('Duplicate SQLite record identity.');
+      if (new Set     (ids).size !== ids.length) throw Error('Duplicate SQLite record identity.');
       return {
         array: Array.from({ length: v.length }, (_, i) => {
           const a = lazy.property(v, i);
@@ -138,7 +159,7 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
       (p.length === 0 || (['timing', 'planning', 'club'].includes(p[0]) && p.length === 1))
     )
       return {
-        object: Object.keys(v).map(k => {
+        object: Object.keys(v).map((k)      => {
           const a = lazy.property(v, k);
           return [k, tree(a ? null : v[k], [...p, k], a)];
         })
@@ -157,9 +178,9 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
     ...(baseline ? { partial: true, removed: [...baseline.keys()].filter(key => !used.has(key)) } : {})
   };
 }
-function recordValues(before) {
-  const baseline = new Map();
-  function tree(v, p) {
+function recordValues(before     ) {
+  const baseline = new Map          ();
+  function tree(v     , p     ) {
     if (Array.isArray(v)) {
       for (let i = 0; i < v.length; i++) {
         const a = lazy.property(v, i),
@@ -191,14 +212,14 @@ function recordValues(before) {
   tree(before, []);
   return baseline;
 }
-function packChanges(before, after, cache, manifest = null) {
+function packChanges(before     , after     , cache     , manifest      = null)         {
   if (!manifest) return pack(after, cache, false, recordValues(before));
   // The committed descriptor already names every unchanged record. Reuse whole
   // unchanged lists instead of rebuilding their keys on each small mutation.
-  const baseline = new Map(),
-    reused = new Map();
-  const member = (object, key) => lazy.property(object, key) || object?.[key];
-  function compare(a, b, node, p) {
+  const baseline = new Map          (),
+    reused = new Map          ();
+  const member = (object     , key     ) => lazy.property(object, key) || object?.[key];
+  function compare(a     , b     , node     , p     ) {
     if (a === b) {
       reused.set(JSON.stringify(p), node);
       return;
@@ -220,13 +241,13 @@ function packChanges(before, after, cache, manifest = null) {
   compare(before, after, JSON.parse(manifest), []);
   return pack(after, cache, false, baseline, reused);
 }
-function envelopes(file, keys) {
+function envelopes(file     , keys     ) {
   const db = open(file, true);
   try {
     db.exec('BEGIN');
     const get = db.prepare('SELECT json FROM records WHERE key=?');
-    return new Map(
-      keys.map(key => {
+    return new Map          (
+      keys.map((key     ) => {
         const row = get.get(key);
         return [key, row ? recordEnvelope(db, key, row.json) : undefined];
       })
@@ -235,11 +256,11 @@ function envelopes(file, keys) {
     db.close();
   }
 }
-function availableAssetMetadata(file, hashes) {
+function availableAssetMetadata(file     , hashes     ) {
   const db = open(file, true);
   try {
     const get = db.prepare('SELECT meta FROM assets WHERE hash=?');
-    return hashes.flatMap(hash => {
+    return hashes.flatMap((hash     ) => {
       const row = get.get(hash);
       return row ? [JSON.parse(row.meta)] : [];
     });
@@ -247,34 +268,41 @@ function availableAssetMetadata(file, hashes) {
     db.close();
   }
 }
-function state(db, key) {
+function state(db     , key     ) {
   return db.prepare('SELECT value FROM state WHERE key=?').get(key)?.value ?? null;
 }
-function recordEnvelope(db, key, json) {
+// One prepared statement per connection: building a sync snapshot read it once per record.
+const fieldStatements = new WeakMap          ();
+function fieldsOf(db     ) {
+  let statement = fieldStatements.get(db);
+  if (!statement)
+    fieldStatements.set(db, (statement = db.prepare('SELECT path,json FROM record_fields WHERE record=?')));
+  return statement;
+}
+function recordEnvelope(db     , key     , json     ) {
   const entry = JSON.parse(json);
   return Object.hasOwn(entry, 'shape')
     ? fieldRecords.merge(
         json,
-        db
-          .prepare('SELECT path,json FROM record_fields WHERE record=?')
+        fieldsOf(db)
           .all(key)
-          .map(r => [r.path, r.json])
+          .map((r     ) => [r.path, r.json])
       )
     : json;
 }
-function unpack(db, previous = false, lazyFile = null, baseline = null) {
+function unpack(db     , previous = false, lazyFile      = null, baseline      = null) {
   const current = state(db, 'manifest');
   if (!current) throw Error('SQLite contains no committed collection. Keep the file and restore a verified backup.');
   const manifest = previous ? state(db, 'previous_manifest') : current;
   if (!manifest) return null;
   if (db.prepare('PRAGMA foreign_key_check').get()) throw Error('SQLite attachment reference integrity check failed.');
-  const links = new Map();
+  const links = new Map          ();
   for (const row of db.prepare('SELECT record,hash FROM asset_refs').iterate()) {
-    if (!links.has(row.record)) links.set(row.record, new Set());
+    if (!links.has(row.record)) links.set(row.record, new Set     ());
     links.get(row.record).add(row.hash);
   }
   let metadataSize = 0;
-  const rows = new Map(),
+  const rows = new Map          (),
     fields = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='record_fields'").get()
       ? db.prepare('SELECT path,json FROM record_fields WHERE record=?')
       : null;
@@ -283,11 +311,11 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
   for (const row of db.prepare('SELECT key,json FROM records ORDER BY key').iterate()) {
     const entry = fieldRecords.decode(
       row.json,
-      (fields?.all(row.key) || []).map(r => [r.path, r.json])
+      (fields?.all(row.key) || []).map((r     ) => [r.path, r.json])
     );
     if (!entry || !Array.isArray(entry.refs) || !Object.hasOwn(entry, 'value')) throw Error('Invalid SQLite record.');
-    const expected = new Set(entry.refs.map(r => r.hash)),
-      actual = links.get(row.key) || new Set();
+    const expected = new Set     (entry.refs.map((r     ) => r.hash)),
+      actual = links.get(row.key) || new Set     ();
     if (expected.size !== actual.size || [...expected].some(hash => !actual.has(hash)))
       throw Error('SQLite attachment reference integrity check failed.');
     metadataSize += require('./json-encoding.cjs').metadataByteLength(entry.value) + entry.refs.length * 252;
@@ -296,8 +324,8 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
   }
   if (baseline) {
     baseline.manifest = manifest;
-    baseline.references = new Map(
-      [...rows].filter(([, e]) => e.refs.length).map(([key, e]) => [key, [...new Set(e.refs.map(r => r.hash))]])
+    baseline.references = new Map          (
+      [...rows].filter(([, e]) => e.refs.length).map(([key, e]) => [key, [...new Set     (e.refs.map((r     ) => r.hash))]])
     );
   }
   if (previous)
@@ -305,14 +333,14 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
       if (row.json === null) rows.delete(row.key);
       else rows.set(row.key, JSON.parse(row.json));
     }
-  const media = new Map(),
-    used = new Set(),
+  const media = new Map          (),
+    used = new Set     (),
     getAsset = db.prepare(
       lazyFile
         ? 'SELECT meta,meta_digest,length(value) size FROM assets WHERE hash=?'
         : 'SELECT value FROM assets WHERE hash=?'
     );
-  function readRecord(key) {
+  function readRecord(key     ) {
     if (!rows.has(key)) throw Error('SQLite collection has a missing record.');
     if (used.has(key)) throw Error('SQLite collection has a duplicate record reference.');
     used.add(key);
@@ -349,11 +377,11 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
     }
     return entry.value;
   }
-  function visit(node) {
+  function visit(node     ) {
     if (Object.hasOwn(node, 'record')) return readRecord(node.record);
     if (node.array || node.object) {
       const target = node.array ? [] : {};
-      for (const [key, n] of node.array ? node.array.map((n, i) => [i, n]) : node.object) {
+      for (const [key, n] of node.array ? node.array.map((n     , i     ) => [i, n]) : node.object) {
         const value = visit(n);
         if (lazy.isAsset(value)) lazy.attach(target, key, value);
         else own(target, key, value);
@@ -366,13 +394,13 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
   if (used.size !== rows.size) throw Error('SQLite collection has unreferenced records.');
   return data;
 }
-function write(file, packed, expected) {
+function write(file     , packed     , expected     ) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = open(file);
   try {
     db.exec('BEGIN IMMEDIATE');
     const releaseMergePermit = require('./car-merge-fence.cjs').begin(db, {
-      install: packed.records.some(r => r.bucket === '["mergeMappings"]')
+      install: packed.records.some((r     ) => r.bucket === '["mergeMappings"]')
     });
     require('./storage-structure.cjs').initializeReceipts(db);
     require('./storage-resources.cjs').prepareWrite(file, db, packed);
@@ -392,13 +420,13 @@ function write(file, packed, expected) {
         ? require('./sqlite-sizes.cjs').tracker(db, expected, previous, packed.manifest)
         : null;
     const getRecord = db.prepare('SELECT * FROM records WHERE key=?'),
-      old = new Map(
+      old = new Map          (
         (packed.partial
-          ? [...new Set([...packed.records.map(r => r.key), ...(packed.removed || [])])]
+          ? [...new Set     ([...packed.records.map((r     ) => r.key), ...(packed.removed || [])])]
               .map(key => getRecord.get(key))
               .filter(Boolean)
           : db.prepare('SELECT * FROM records').all()
-        ).map(r => [r.key, r])
+        ).map((r     ) => [r.key, r])
       );
     const putState = db.prepare(
       'INSERT INTO state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value'
@@ -428,8 +456,8 @@ function write(file, packed, expected) {
       recordWrites = 0,
       fieldWrites = 0;
     const changes = [],
-      changeAssets = new Set();
-    const addAsset = (hash, value) => {
+      changeAssets = new Set     ();
+    const addAsset = (hash     , value     ) => {
       const lazy = require('./lazy-assets.cjs'),
         meta = lazy.metadata(value);
       if (meta.hash !== hash) throw Error('SQLite attachment hash does not match its content.');
@@ -442,8 +470,19 @@ function write(file, packed, expected) {
     // the deduplicated fast path and do not rewrite unchanged originals.
     for (const [hash, value] of packed.assets)
       if (packed.refreshAssets || !assetExists.get(hash)) addAsset(hash, value);
-    for (const [hash, source] of packed.externalAssets || [])
-      if (packed.refreshAssets || !assetExists.get(hash)) addAsset(hash, readAsset(source, hash));
+    // Photos kept in another file (a Dealership staging copy, for instance) are read through one connection per
+    // file for the whole save; opening and checking a connection per photo made a first copy take tens of seconds.
+    const sources = new Map          ();
+    try {
+      for (const [hash, source] of packed.externalAssets || [])
+        if (packed.refreshAssets || !assetExists.get(hash)) {
+          let from = sources.get(source);
+          if (!from) sources.set(source, (from = assetConnection(source, false)));
+          addAsset(hash, assetValue(from, hash));
+        }
+    } finally {
+      for (const from of sources.values()) from.close();
+    }
     const putUndo = db.prepare('INSERT INTO undo_records(key,bucket,identity,json) VALUES(?,?,?,?)');
     const keepUndoAssets = db.prepare('INSERT OR IGNORE INTO undo_assets SELECT hash FROM asset_refs WHERE record=?');
     const deleteRefs = db.prepare('DELETE FROM asset_refs WHERE record=?'),
@@ -461,7 +500,7 @@ function write(file, packed, expected) {
       old.delete(row.key);
       if (before && JSON.parse(before.json).digest === fieldRecords.hash(row.json)) continue;
       const split = fieldRecords.split(row.json),
-        fields = new Map(getFields.all(row.key).map(r => [r.path, r.json])),
+        fields = new Map          (getFields.all(row.key).map((r     ) => [r.path, r.json])),
         changedFields = [];
       const beforeJson = before ? recordEnvelope(db, before.key, before.json) : null;
       if (mergeGuard && beforeJson)
@@ -500,11 +539,11 @@ function write(file, packed, expected) {
       for (const field of changedFields) stamp.run(row.key, field.path, to[1]);
       // Extracted values are null in field rows. Their content lives in refs;
       // replacing an asset must still advance the corresponding field version.
-      const oldRefs = new Map(
-          (before ? JSON.parse(before.json).refs : []).map(ref => [JSON.stringify(ref.path), ref.hash])
+      const oldRefs = new Map          (
+          (before ? JSON.parse(before.json).refs : []).map((ref     ) => [JSON.stringify(ref.path), ref.hash])
         ),
-        newRefs = new Map(JSON.parse(split.header).refs.map(ref => [JSON.stringify(ref.path), ref.hash]));
-      for (const key of new Set([...oldRefs.keys(), ...newRefs.keys()]))
+        newRefs = new Map          (JSON.parse(split.header).refs.map((ref     ) => [JSON.stringify(ref.path), ref.hash]));
+      for (const key of new Set     ([...oldRefs.keys(), ...newRefs.keys()]))
         if (oldRefs.get(key) !== newRefs.get(key)) stamp.run(row.key, key, to[1]);
       for (const hash of row.refs) {
         putRef.run(row.key, hash);
@@ -582,7 +621,7 @@ function write(file, packed, expected) {
       'DELETE FROM assets WHERE hash NOT IN (SELECT hash FROM asset_refs) AND hash NOT IN (SELECT hash FROM undo_assets) AND hash NOT IN (SELECT hash FROM change_assets) AND hash NOT IN (SELECT hash FROM live_assets)'
     );
     const metadata = db.prepare('SELECT meta FROM assets WHERE hash=?'),
-      assetMetadata = [...new Set(packed.records.flatMap(r => r.refs))].map(hash =>
+      assetMetadata = [...new Set     (packed.records.flatMap((r     ) => r.refs))].map(hash =>
         JSON.parse(metadata.get(hash).meta)
       );
     require('./sqlite-sizes.cjs').save(db, packed.identity, packed.manifest, sizes);
@@ -602,7 +641,7 @@ function write(file, packed, expected) {
     db.close();
   }
 }
-function read(file, previous = false, lazy = false, baseline = null) {
+function read(file     , previous = false, lazy = false, baseline      = null) {
   const db = open(file, true);
   try {
     db.exec('BEGIN');
@@ -621,24 +660,28 @@ function read(file, previous = false, lazy = false, baseline = null) {
     db.close();
   }
 }
-function readAsset(file, hash) {
+function assetValue(db     , hash     ) {
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw Error('Invalid attachment identity.');
+  const row = db.prepare('SELECT value FROM assets WHERE hash=?').get(hash);
+  if (!row) throw Error('This attachment is no longer available. Reopen its collection.');
+  const bytes = Buffer.from(row.value);
+  if (crypto.createHash('sha256').update(bytes).digest('hex') !== hash)
+    throw Error('SQLite attachment integrity check failed.');
+  return bytes.toString('utf8');
+}
+function readAsset(file     , hash     ) {
   if (!/^[a-f0-9]{64}$/.test(hash)) throw Error('Invalid attachment identity.');
   const db = open(file, true);
   try {
-    const row = db.prepare('SELECT value FROM assets WHERE hash=?').get(hash);
-    if (!row) throw Error('This attachment is no longer available. Reopen its collection.');
-    const bytes = Buffer.from(row.value);
-    if (crypto.createHash('sha256').update(bytes).digest('hex') !== hash)
-      throw Error('SQLite attachment integrity check failed.');
-    return bytes.toString('utf8');
+    return assetValue(db, hash);
   } finally {
     db.close();
   }
 }
-function writeAsync(file, packed, expected) {
+function writeAsync(file     , packed     , expected     ) {
   return require('./sqlite-writer.cjs').write(file, packed, expected);
 }
-function upgrade(file, expected) {
+function upgrade(file     , expected     ) {
   const db = open(file, true);
   let backup;
   try {
@@ -680,7 +723,7 @@ function upgrade(file, expected) {
       !db
         .prepare('PRAGMA table_info(assets)')
         .all()
-        .some(c => c.name === 'meta')
+        .some((c     ) => c.name === 'meta')
     )
       db.exec('ALTER TABLE assets ADD COLUMN meta TEXT; ALTER TABLE assets ADD COLUMN meta_digest TEXT;');
     const putMeta = db.prepare('UPDATE assets SET meta=?,meta_digest=? WHERE hash=?'),
@@ -710,7 +753,7 @@ function upgrade(file, expected) {
     db.close();
   }
 }
-function changesSince(file, { epoch, after = 0, limit = 64, maxBytes = 4 * 1024 * 1024 } = {}) {
+function changesSince(file     , { epoch, after = 0, limit = 64, maxBytes = 4 * 1024 * 1024 }                      = {}) {
   if (
     !Number.isSafeInteger(after) ||
     after < 0 ||
@@ -754,7 +797,7 @@ function changesSince(file, { epoch, after = 0, limit = 64, maxBytes = 4 * 1024 
   }
 }
 // Targeted version reads never hydrate photographs or unrelated records.
-function fieldState(file, expected, record, paths = [], options = {}) {
+function fieldState(file     , expected     , record     , paths        = [], options                      = {}) {
   const db = open(file, true);
   try {
     db.exec('BEGIN');
@@ -774,7 +817,7 @@ function fieldState(file, expected, record, paths = [], options = {}) {
     db.close();
   }
 }
-function syncState(file) {
+function syncState(file     ) {
   const db = open(file, true);
   try {
     return {
@@ -787,11 +830,11 @@ function syncState(file) {
     db.close();
   }
 }
-function assetMetadata(file, hashes) {
+function assetMetadata(file     , hashes     ) {
   const db = open(file, true);
   try {
     const query = db.prepare('SELECT meta FROM assets WHERE hash=?');
-    return hashes.map(hash => {
+    return hashes.map((hash     ) => {
       const row = query.get(hash);
       if (!row) throw Error('Attachment unavailable.');
       return JSON.parse(row.meta);
@@ -800,9 +843,31 @@ function assetMetadata(file, hashes) {
     db.close();
   }
 }
-function assetChunk(file, hash, offset = 0) {
+// Sending or receiving a collection copy reads or writes hundreds of photos, one 1 MB piece per request.
+// The full structure check of open() cost more than the copy itself; these two calls only touch the
+// content-addressed assets table (every photo's hash is verified on arrival), so they use a plain
+// connection with the same safety settings.
+function assetConnection(file     , readOnly     ) {
+  if (!fs.statSync(file).isFile()) throw Error('Choose a Paddock SQLite database file.');
+  const db = new DatabaseSync(file, { timeout: 5000, readOnly });
+  try {
+    db.exec(
+      'PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000;' +
+        (readOnly ? '' : ' PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;')
+    );
+    const { application_id: application } = db.prepare('PRAGMA application_id').get(),
+      { user_version: version } = db.prepare('PRAGMA user_version').get();
+    if (application !== APPLICATION_ID || ![1, 2, FORMAT].includes(version))
+      throw Error('Unsupported Paddock SQLite storage version. Use a newer Paddock.');
+    return db;
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}
+function assetChunk(file     , hash     , offset = 0) {
   if (!/^[a-f0-9]{64}$/.test(hash) || !Number.isSafeInteger(offset) || offset < 0) throw Error('Invalid asset cursor.');
-  const db = open(file, true);
+  const db = assetConnection(file, true);
   try {
     const r = db
       .prepare('SELECT length(value) size,substr(value,?,1048576) bytes,meta FROM assets WHERE hash=?')
@@ -813,8 +878,8 @@ function assetChunk(file, hash, offset = 0) {
     db.close();
   }
 }
-function stageAsset(file, hash, value) {
-  const db = open(file, true);
+function stageAsset(file     , hash     , value     ) {
+  const db = assetConnection(file, false);
   try {
     const meta = require('./lazy-assets.cjs').metadata(value);
     if (meta.hash !== hash) throw Error('Attachment verification failed.');
@@ -840,7 +905,7 @@ function stageAsset(file, hash, value) {
   }
 }
 // Lightweight connection-status hint, never a substitute for opening/validating a Store.
-function collectionHint(file) {
+function collectionHint(file     ) {
   const db = open(file, true);
   try {
     db.exec('BEGIN');
@@ -852,7 +917,7 @@ function collectionHint(file) {
     db.close();
   }
 }
-function protectedFiles(file) {
+function protectedFiles(file     ) {
   if (!file) return [];
   const legacy = legacyPath(file),
     folder = require('node:path').dirname(file),
@@ -860,8 +925,8 @@ function protectedFiles(file) {
     recovery = fs.existsSync(folder)
       ? fs
           .readdirSync(folder)
-          .filter(name => name.startsWith(prefix) && name.endsWith('.backup'))
-          .map(name => require('node:path').join(folder, name))
+          .filter((name     ) => name.startsWith(prefix) && name.endsWith('.backup'))
+          .map((name     ) => require('node:path').join(folder, name))
       : [];
   return [
     file,
@@ -873,14 +938,14 @@ function protectedFiles(file) {
     ...recovery
   ].filter(Boolean);
 }
-function sharedSnapshot(store, file, limit) {
+function sharedSnapshot(store     , file     , limit     ) {
   const db = open(store.file, true),
     hash = crypto.createHash('sha256'),
-    hashes = new Set();
-  let fd,
+    hashes = new Set     ();
+  let fd     ,
     size = 0,
     complete = false;
-  const write = text => {
+  const write = (text     ) => {
     const bytes = Buffer.from(text);
     size += bytes.length;
     if (size > limit) throw Error('Snapshot metadata exceeds the transfer limit.');
@@ -922,7 +987,7 @@ function sharedSnapshot(store, file, limit) {
     }
   }
 }
-function recoverForRead(file) {
+function recoverForRead(file     ) {
   const db = open(file, true);
   try {
     db.prepare('SELECT count(*) FROM sqlite_master').get();
@@ -930,7 +995,7 @@ function recoverForRead(file) {
     db.close();
   }
 }
-module.exports = {
+const api = {
   recoverForRead,
   sharedSnapshot,
   recordValues,
@@ -955,3 +1020,6 @@ module.exports = {
   changesSince,
   fieldState
 };
+module.exports = api;
+                                          
+                       

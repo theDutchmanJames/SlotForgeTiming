@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 // Private export workflow. No collection writes, network access or photo bodies.
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -6,20 +7,20 @@ const fs = require('node:fs'),
   { DatabaseSync } = require('node:sqlite');
 const C = require('./catalogue-pictures-contract.cjs'),
   { Reader } = require('./sqlite-query.cjs');
-const fault = (code, message) => Object.assign(Error(message), { code });
-const normal = value =>
+const fault = (code     , message     ) => Object.assign(Error(message), { code });
+const normal = (value     ) =>
   String(value || '')
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
-const field = name =>
+const field = (name     ) =>
   `COALESCE((SELECT json_extract(f.json,'$') FROM record_fields f WHERE f.record=r.key AND f.path='${JSON.stringify([name])}'),'')`;
 const projection = `SELECT r.key,substr(r.identity,4) id,CASE r.bucket WHEN '["parts"]' THEN 'part' ELSE 'supply' END kind,
  ${field('name')} name,${field('maker')} manufacturer,${field('reference')} reference,${field('category')} category,${field('partType')} partType,
  (EXISTS(SELECT 1 FROM json_each(r.json,'$.refs') a WHERE json_extract(a.value,'$.path')='["picture"]') OR length(${field('picture')})>0) hasPicture
  FROM records r WHERE r.bucket IN ('["parts"]','["supplies"]')`;
-function withReader(store, fn) {
+function withReader(store     , fn     ) {
   const r = new Reader(store.file);
   try {
     r.db.function('sf_picture_normal', { deterministic: true }, normal);
@@ -29,11 +30,11 @@ function withReader(store, fn) {
     r.close();
   }
 }
-function identity(actual, expected) {
+function identity(actual     , expected     ) {
   if (!expected || actual.databaseId !== expected.databaseId || actual.recoveryId !== expected.recoveryId)
     throw fault('COLLECTION_CHANGED', 'The collection was replaced or changed. Open Illustrated Catalogue again.');
 }
-function filters(f = {}) {
+function filters(f                      = {}) {
   for (const key of ['manufacturer', 'category', 'query'])
     if (f[key] !== undefined && (typeof f[key] !== 'string' || f[key].length > 500))
       throw fault('INVALID_QUERY', 'Invalid picture-request filter.');
@@ -63,30 +64,52 @@ function filters(f = {}) {
   }
   return { sql: `WITH products AS (${projection}) SELECT * FROM products WHERE ${where.join(' AND ')}`, args };
 }
-function browse(store, p = {}) {
-  return withReader(store, (r, active) => {
+function browse(store     , p                      = {}) {
+  return withReader(store, (r     , active     ) => {
     if (p.expected) identity(active, p.expected);
     const offset = p.offset || 0;
     if (!Number.isSafeInteger(offset) || offset < 0) throw fault('INVALID_QUERY', 'Invalid page.');
-    const f = filters(p.filters),
-      total = r.db.prepare(`SELECT count(*) n FROM (${f.sql})`).get(...f.args).n;
-    const rows = r.db
-      .prepare(f.sql + ' ORDER BY sf_picture_normal(name),kind,id LIMIT 40 OFFSET ?')
-      .all(...f.args, offset)
-      .map(({ key, ...row }) => row);
-    const manufacturers = r.db
-      .prepare(
-        `SELECT min(manufacturer) name FROM (${projection}) WHERE sf_picture_normal(manufacturer)<>'' GROUP BY sf_picture_normal(manufacturer) ORDER BY sf_picture_normal(manufacturer)`
-      )
-      .all()
-      .map(x => x.name);
-    const categories = r.db
-      .prepare(
-        `SELECT DISTINCT category FROM (${projection}) WHERE sf_picture_normal(manufacturer)=? ORDER BY category`
-      )
-      .all(normal(p.filters?.manufacturer))
-      .map(x => x.category)
-      .filter(Boolean);
+    filters(p.filters); // validates the filters exactly as before
+    // One scan of the products; the page, totals, manufacturer list and categories are worked out from it
+    // (this used to be five scans of every part and supply).
+    const f = p.filters || {},
+      binary = (a     , b     ) => (a < b ? -1 : a > b ? 1 : 0),
+      everything = r.db
+        .prepare(projection)
+        .all()
+        .map(({ key, ...row }     ) => ({ ...row, maker: normal(row.manufacturer) })),
+      all = everything.filter((x     ) => x.maker !== ''),
+      maker = f.manufacturer ? normal(f.manufacturer) : null,
+      query = f.query ? normal(f.query) : '',
+      matching = all
+        .filter(
+          (x     ) =>
+            (maker === null || x.maker === maker) &&
+            (!f.kind || x.kind === f.kind) &&
+            (!f.category || x.category === f.category) &&
+            (f.missing === false || !x.hasPicture) &&
+            (!query || normal(x.name + ' ' + x.reference + ' ' + x.partType).includes(query))
+        )
+        .map((x     ) => ({ ...x, order: normal(x.name) }))
+        .sort((a     , b     ) => binary(a.order, b.order) || binary(a.kind, b.kind) || binary(a.id, b.id)),
+      total = matching.length,
+      rows = matching.slice(offset, offset + 40).map(({ maker, order, ...row }     ) => row);
+    // Per manufacturer: the name (as stored, smallest spelling first), how many products and how many have a picture.
+    const groups = new Map          ();
+    for (const x of all) {
+      const g = groups.get(x.maker) || { key: x.maker, name: x.manufacturer, total: 0, pictured: 0 };
+      if (binary(x.manufacturer, g.name) < 0) g.name = x.manufacturer;
+      g.total++;
+      g.pictured += x.hasPicture ? 1 : 0;
+      groups.set(x.maker, g);
+    }
+    const ordered = [...groups.values()].sort((a, b) => binary(a.key, b.key)),
+      manufacturers = ordered.map(g => g.name),
+      makerStats = ordered.map(g => ({ name: g.name, total: g.total, pictured: g.pictured })),
+      chosen = normal(p.filters?.manufacturer),
+      categories = [...new Set     (everything.filter((x     ) => x.maker === chosen).map((x     ) => x.category))]
+        .filter(Boolean)
+        .sort(binary);
     return {
       ...active,
       rows,
@@ -94,23 +117,24 @@ function browse(store, p = {}) {
       offset,
       next: offset + rows.length < total ? offset + rows.length : null,
       manufacturers,
+      makerStats,
       categories
     };
   });
 }
-function select(store, p) {
-  return withReader(store, (r, active) => {
+function select(store     , p     ) {
+  return withReader(store, (r     , active     ) => {
     identity(active, p.expected);
     if (!p.filters?.manufacturer) throw fault('MANUFACTURER_REQUIRED', 'Choose one manufacturer.');
     const f = filters(p.filters),
       rows = r.db.prepare(f.sql + ' ORDER BY kind,id LIMIT 10001').all(...f.args);
     if (rows.length > 10000)
       throw fault('TOO_MANY_ITEMS', 'Select at most 10,000 entries per export. Narrow the filters.');
-    return rows.map(x => ({ kind: x.kind, id: x.id }));
+    return rows.map((x     ) => ({ kind: x.kind, id: x.id }));
   });
 }
-function prepare(store, p) {
-  return withReader(store, (r, active) => {
+function prepare(store     , p     ) {
+  return withReader(store, (r     , active     ) => {
     identity(active, p.expected);
     if (active.revision !== p.expected.revision)
       throw fault(
@@ -119,7 +143,7 @@ function prepare(store, p) {
       );
     if (!Array.isArray(p.selected) || !p.selected.length || p.selected.length > 10000 || !normal(p.manufacturer))
       throw fault('INVALID_SELECTION', 'Choose a manufacturer and 1–10,000 entries.');
-    const seen = new Set(),
+    const seen = new Set     (),
       rows = [];
     for (const target of p.selected) {
       if (
@@ -200,15 +224,15 @@ function prepare(store, p) {
     return journals;
   });
 }
-function inspect(store, p) {
-  return withReader(store, (r, active) => {
+function inspect(store     , p     ) {
+  return withReader(store, (r     , active     ) => {
     C.validateJournal(p.journal);
     identity(active, p.journal.request);
     const floor = Number(r.db.prepare("SELECT value FROM state WHERE key='field_floor'").get()?.value || 0),
       version = r.db.prepare('SELECT path,revision FROM field_versions WHERE record=?');
     return {
       active,
-      rows: p.journal.targets.map(t => {
+      rows: p.journal.targets.map((t     ) => {
         const key = JSON.stringify([t.kind === 'part' ? 'parts' : 'supplies', 'id:' + t.recordId]),
           record = r.record(key, { assetHandle: true });
         if (!record) return { itemId: t.itemId, current: null };
@@ -225,10 +249,10 @@ function inspect(store, p) {
           ...version
             .all(key)
             .filter(
-              v =>
+              (v     ) =>
                 v.path === '*' || JSON.parse(v.path)[0] === 'picture' || JSON.parse(v.path)[0] === 'pictureProvenance'
             )
-            .map(v => v.revision)
+            .map((v     ) => v.revision)
         );
         return {
           itemId: t.itemId,
@@ -246,8 +270,8 @@ function inspect(store, p) {
     };
   });
 }
-function previewSource(store, p) {
-  return withReader(store, (r, active) => {
+function previewSource(store     , p     ) {
+  return withReader(store, (r     , active     ) => {
     identity(active, p.expected);
     if (!['part', 'supply'].includes(p.kind) || typeof p.recordId !== 'string') throw Error('Invalid photo target.');
     const record = r.record(JSON.stringify([p.kind === 'part' ? 'parts' : 'supplies', 'id:' + p.recordId]), {
@@ -267,15 +291,15 @@ function previewSource(store, p) {
 }
 // A shared file identifies products, never destination record IDs. Read only
 // metadata for matching; originals remain lazy until the existing preview path.
-function matchPictures(store, p) {
-  return withReader(store, (r, active) => {
+function matchPictures(store     , p     ) {
+  return withReader(store, (r     , active     ) => {
     identity(active, p.expected);
     const source = C.parse(Buffer.from(JSON.stringify(p.response)));
-    const key = row => JSON.stringify([row.kind, normal(row.manufacturer), normal(row.reference)]),
-      counts = new Map(),
-      matches = new Map();
+    const key = (row     ) => JSON.stringify([row.kind, normal(row.manufacturer), normal(row.reference)]),
+      counts = new Map          (),
+      matches = new Map          ();
     for (const row of source.items) counts.set(key(row), (counts.get(key(row)) || 0) + 1);
-    const refs = [...new Set(source.items.map(row => normal(row.reference)).filter(Boolean))];
+    const refs = [...new Set     (source.items.map((row     ) => normal(row.reference)).filter(Boolean))];
     if (refs.length) {
       const rows = r.db
         .prepare(
@@ -297,7 +321,7 @@ function matchPictures(store, p) {
         manufacturer: source.manufacturer,
         createdAt: source.createdAt,
         instructions: C.instructions,
-        items: []
+        items: []         
       },
       targets = [],
       notices = [];
@@ -345,11 +369,12 @@ function matchPictures(store, p) {
   });
 }
 class Journal {
-  constructor(profile) {
+                    
+  constructor(profile     ) {
     fs.mkdirSync(profile, { recursive: true });
     this.file = path.join(profile, 'catalogue-picture-requests.sqlite');
   }
-  use(fn) {
+  use(fn     ) {
     const db = new DatabaseSync(this.file, { timeout: 5000 });
     try {
       const version = db.prepare('PRAGMA user_version').get().user_version;
@@ -369,20 +394,20 @@ class Journal {
       db.close();
     }
   }
-  save(journals) {
+  save(journals     ) {
     for (const j of journals) C.validateJournal(j);
-    return this.use(db => {
+    return this.use((db     ) => {
       db.exec('BEGIN IMMEDIATE');
       try {
         const usage = db
             .prepare('SELECT count(*) n,COALESCE(sum(length(CAST(descriptor AS BLOB))),0) bytes FROM requests')
             .get(),
-          texts = journals.map(j => JSON.stringify(j));
+          texts = journals.map((j     ) => JSON.stringify(j));
         if (
           usage.n + journals.length > C.limits.activeRequests ||
           usage.bytes +
             db.prepare('SELECT COALESCE(sum(length(CAST(data AS BLOB))),0) n FROM picture_jobs').get().n +
-            texts.reduce((n, t) => n + Buffer.byteLength(t), 0) >
+            texts.reduce((n     , t     ) => n + Buffer.byteLength(t), 0) >
             C.limits.journalBytes
         )
           throw fault(
@@ -390,7 +415,7 @@ class Journal {
             'Picture requests are full. Discard requests you no longer need before exporting more.'
           );
         const add = db.prepare("INSERT INTO requests VALUES(?,?,?,?,'awaiting-response',?)");
-        journals.forEach((j, i) =>
+        journals.forEach((j     , i     ) =>
           add.run(j.request.requestId, j.request.databaseId, j.request.recoveryId, j.request.createdAt, texts[i])
         );
         db.exec('COMMIT');
@@ -400,8 +425,8 @@ class Journal {
       }
     });
   }
-  list(databaseId) {
-    return this.use(db =>
+  list(databaseId     ) {
+    return this.use((db     ) =>
       db
         .prepare(
           "SELECT id,database_id databaseId,recovery_id recoveryId,created,state,json_extract(descriptor,'$.request.manufacturer') manufacturer,json_array_length(descriptor,'$.request.items') count FROM requests WHERE (? IS NULL OR database_id=?) ORDER BY created DESC,id"
@@ -409,8 +434,8 @@ class Journal {
         .all(databaseId ?? null, databaseId ?? null)
     );
   }
-  get(id, active) {
-    return this.use(db => {
+  get(id     , active     ) {
+    return this.use((db     ) => {
       const row = db.prepare('SELECT * FROM requests WHERE id=?').get(id);
       if (!row) throw fault('REQUEST_NOT_FOUND', 'Saved picture request not found.');
       const j = C.validateJournal(JSON.parse(row.descriptor));
@@ -418,8 +443,8 @@ class Journal {
       return j;
     });
   }
-  discard(id, databaseId) {
-    return this.use(db => {
+  discard(id     , databaseId     ) {
+    return this.use((db     ) => {
       const result = db
         .prepare("DELETE FROM requests WHERE id=? AND database_id=? AND state='awaiting-response'")
         .run(id, databaseId);
@@ -427,7 +452,7 @@ class Journal {
     });
   }
 }
-function exportBundle(folder, journals, protectedFiles = []) {
+function exportBundle(folder     , journals     , protectedFiles        = []) {
   // Each export gets a new directory; no existing files can be overwritten.
   const destination = path.join(folder, 'SlotForge-picture-requests-' + randomUUID());
   try {
@@ -452,7 +477,7 @@ function exportBundle(folder, journals, protectedFiles = []) {
     return {
       path: destination,
       files: journals.length,
-      items: journals.reduce((n, j) => n + j.request.items.length, 0)
+      items: journals.reduce((n     , j     ) => n + j.request.items.length, 0)
     };
   } catch (e) {
     throw fault(
@@ -463,16 +488,16 @@ function exportBundle(folder, journals, protectedFiles = []) {
 }
 // Catalogue queries/export preparation run outside Electron's main event loop.
 let running = 0;
-function run(file, method, p, { signal } = {}) {
+function run(file     , method     , p     , { signal }                      = {}) {
   if (!['browse', 'select', 'prepare', 'inspect', 'previewSource', 'matchPictures'].includes(method))
     return Promise.reject(fault('INVALID_QUERY', 'Unknown picture query.'));
   if (running >= 2) return Promise.reject(fault('REQUEST_BUSY', 'A picture request is already being prepared.'));
   running++;
-  return new Promise((resolve, reject) => {
-    let worker,
-      timer,
+  return new Promise     ((resolve, reject) => {
+    let worker     ,
+      timer     ,
       done = false;
-    const finish = (error, value) => {
+    const finish = (error     , value      ) => {
       if (done) return;
       done = true;
       running--;
@@ -495,10 +520,10 @@ function run(file, method, p, { signal } = {}) {
         () => finish(fault('QUERY_TIMEOUT', 'Picture preparation timed out. Narrow the selection and try again.')),
         60000
       );
-      worker.once('message', message =>
+      worker.once('message', (message     ) =>
         finish(message.error ? fault(message.code || 'QUERY_FAILED', message.error) : null, message.value)
       );
-      worker.once('error', error => finish(error));
+      worker.once('error', (error     ) => finish(error));
       worker.once('exit', () => {
         if (!done) finish(fault('QUERY_FAILED', 'Picture preparation stopped. Try again.'));
       });
@@ -507,7 +532,7 @@ function run(file, method, p, { signal } = {}) {
     }
   });
 }
-module.exports = {
+const api = {
   browse,
   select,
   prepare,
@@ -521,6 +546,8 @@ module.exports = {
   identity,
   run
 };
+module.exports = api;
+                                                     
 const { isMainThread, workerData, parentPort } = require('node:worker_threads');
 if (!isMainThread && workerData?.cataloguePictures === true) {
   try {
@@ -528,6 +555,6 @@ if (!isMainThread && workerData?.cataloguePictures === true) {
       throw Error('Invalid picture query.');
     parentPort.postMessage({ value: module.exports[workerData.method]({ file: workerData.file }, workerData.p) });
   } catch (error) {
-    parentPort.postMessage({ error: error.message, code: error.code });
+    parentPort.postMessage({ error: (error       ).message, code: (error       ).code });
   }
 }

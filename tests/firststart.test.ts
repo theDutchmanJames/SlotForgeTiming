@@ -78,7 +78,8 @@ test('the first-start copy keeps its view of the library between saves, and says
   const B = code(V + 'engine/src/shared-library-bootstrap.cjs');
   assert.ok(has(B, 'if (kept && keptCurrent(file, kept)) return kept;'));
   assert.ok(has(B, "if (sessions % 5 === 0 || sessions === 1) tell('sessions', sessions, sessionTotal);"));
-  assert.ok(has(code(V + 'engine/src/shared-library-worker.cjs'), 'progress => parentPort.postMessage({ progress })'));
+  // (library 1.1.0 is built from Paddock's TypeScript: `(progress: any) =>` keeps its parentheses once the type is blanked)
+  assert.ok(has(code(V + 'engine/src/shared-library-worker.cjs'), '(progress) => parentPort.postMessage({ progress })'));
   const I = code(V + 'index.cjs');
   assert.ok(has(I, 'const {thumbnailEncoder,onProgress,...workerOptions}=options;'), 'the function is not sent to the worker');
   assert.ok(has(I, 'if(m&&m.progress&&m.id===undefined){try{onProgress?.(m.progress)}catch{}return;}'));

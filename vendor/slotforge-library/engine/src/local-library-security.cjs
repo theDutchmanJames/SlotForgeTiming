@@ -2,7 +2,7 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   { execFile } = require('node:child_process');
-async function secureDirectory(folder) {
+async function secureDirectory(folder        )                {
   if (!path.isAbsolute(folder)) throw Error('Local discovery needs an absolute user directory.');
   for (let ancestor = folder; ; ancestor = path.dirname(ancestor)) {
     if (fs.existsSync(ancestor) && fs.lstatSync(ancestor).isSymbolicLink())
@@ -13,7 +13,7 @@ async function secureDirectory(folder) {
   const stat = fs.lstatSync(folder);
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw Error('Local discovery needs a real private directory.');
   if (process.platform !== 'win32') {
-    if (stat.uid !== process.getuid()) throw Error('The local discovery directory belongs to another user.');
+    if (stat.uid !== process.getuid ()) throw Error('The local discovery directory belongs to another user.');
     fs.chmodSync(folder, 0o700);
     return;
   }
@@ -35,7 +35,7 @@ $actual=[IO.Directory]::GetAccessControl($directory)
 if (!$actual.AreAccessRulesProtected -or $actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value) { throw 'Discovery permissions were not applied' }
 foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) { if ($r.IdentityReference.Value -ne $sid.Value) { throw 'Discovery directory permits another user' } }
 `;
-  await new Promise((resolve, reject) =>
+  await new Promise      ((resolve, reject) =>
     execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
@@ -45,7 +45,7 @@ foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityId
         maxBuffer: 16384,
         env: { ...process.env, SLOTFORGE_LOCAL_DIRECTORY: folder }
       },
-      (error, _stdout, stderr) =>
+      (error     , _stdout     , stderr     ) =>
         error
           ? reject(
               Object.assign(Error('Could not secure local discovery for this Windows account.'), {
@@ -56,4 +56,6 @@ foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityId
     )
   );
 }
-module.exports = { secureDirectory };
+const api = { secureDirectory };
+module.exports = api;
+                                              

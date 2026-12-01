@@ -2,16 +2,16 @@
 // Runtime intake schema. Review storage is separate from accepted race history.
 const { schema: timing } = require('./timing-schema.cjs');
 const clone = structuredClone,
-  ref = name => ({ $ref: '#/$defs/' + name });
+  ref = (name     ) => ({ $ref: '#/$defs/' + name });
 const text = (maxLength = 2000) => ({ type: 'string', maxLength }),
   id = { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-zA-Z0-9_-]+$' },
   hash = { type: 'string', pattern: '^[a-f0-9]{64}$' },
   bool = { type: 'boolean' };
 const integer = (maximum = Number.MAX_SAFE_INTEGER, minimum = 0) => ({ type: 'integer', minimum, maximum }),
   num = (minimum = 0, maximum = 1e15) => ({ type: 'number', minimum, maximum });
-const nullable = s => ({ anyOf: [s, { type: 'null' }] }),
-  array = (items, maxItems = 1000) => ({ type: 'array', items, maxItems }),
-  object = properties => ({
+const nullable = (s     ) => ({ anyOf: [s, { type: 'null' }] }),
+  array = (items     , maxItems = 1000) => ({ type: 'array', items, maxItems }),
+  object = (properties     ) => ({
     type: 'object',
     properties,
     required: Object.keys(properties),
@@ -181,21 +181,23 @@ defs.importReceipt = object({
   )
 });
 
-const expand = s =>
+const expand = (s     )      =>
   s && typeof s === 'object'
     ? s.$ref
       ? expand(defs[s.$ref.split('/').pop()])
       : Array.isArray(s)
         ? s.map(expand)
-        : Object.fromEntries(Object.entries(s).map(([k, v]) => [k, expand(v)]))
+        : Object.fromEntries(Object.entries(s).map(([k, v])      => [k, expand(v)]))
     : s;
 const request = expand(defs.importRequest),
   receipt = expand(defs.importReceipt);
 const cancel = object({ ...base, operationId: id, itemIds: { ...array(id, 25), minItems: 1 } });
-module.exports = {
+const api = {
   request,
   receipt,
   cancel,
   historyBundle: expand(defs.bundle.anyOf[1]),
   validate: require('./timing-schema.cjs').validate
 };
+module.exports = api;
+                                                

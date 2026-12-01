@@ -2,7 +2,7 @@
 // File format v2 carries membership. Keep the existing reviewed-package storage
 // format readable by qualified Timing engines; membership is review provenance,
 // never a selectable field or a request to purchase an existing car.
-function wishlistIds(sub) {
+function wishlistIds(sub     ) {
   const value = sub.wishlistImport;
   if (value === undefined) return [];
   const fail = () => {
@@ -18,33 +18,33 @@ function wishlistIds(sub) {
     new Set(value.carIds).size !== value.carIds.length
   )
     fail();
-  for (const id of value.carIds) if (typeof id !== 'string' || !sub.package.cars.some(c => c.id === id)) fail();
+  for (const id of value.carIds) if (typeof id !== 'string' || !sub.package.cars.some((c     ) => c.id === id)) fail();
   return value.carIds;
 }
-function status(sub, id) {
+function status(sub     , id     ) {
   return wishlistIds(sub).includes(id) ? 'wishlist' : 'collection';
 }
-function write(db, ids, options = {}) {
+function write(db     , ids          , options                                         = {}) {
   const { makePackage } = require('./store.cjs');
   const pack = makePackage(db, ids, {
     photos: options.photos === true,
     setups: options.setups === true,
     allowWishlist: true
   });
-  const wishes = new Set(db.cars.filter(c => c.collectionStatus === 'wishlist').map(c => c.id));
+  const wishes = new Set(db.cars.filter((c     ) => c.collectionStatus === 'wishlist').map((c     ) => c.id));
   if (!ids.some(id => wishes.has(id))) return pack;
   return {
     ...pack,
     version: 2,
-    cars: pack.cars.map(c => ({ ...c, collectionStatus: wishes.has(c.id) ? 'wishlist' : 'collection' }))
+    cars: pack.cars.map((c     ) => ({ ...c, collectionStatus: wishes.has(c.id) ? 'wishlist' : 'collection' }))
   };
 }
-function read(input) {
+function read(input     ) {
   const { validatePackage } = require('./store.cjs');
   if (input?.format !== 'slotforge-car-package' || input.version !== 2) return { package: validatePackage(input) };
   if (!Array.isArray(input.cars) || !input.cars.length || input.cars.length > 1000) throw Error('Invalid car count.');
-  const carIds = [];
-  const cars = input.cars.map(c => {
+  const carIds        = [];
+  const cars = input.cars.map((c     ) => {
     if (!c || !['collection', 'wishlist'].includes(c.collectionStatus))
       throw Error('Each car in this file must belong to My Cars or Wishlist.');
     if (c.collectionStatus === 'wishlist') carIds.push(c.id);
@@ -58,4 +58,6 @@ function read(input) {
   wishlistIds(result);
   return result;
 }
-module.exports = { read, write, wishlistIds, status };
+const api = { read, write, wishlistIds, status };
+module.exports = api;
+                                    

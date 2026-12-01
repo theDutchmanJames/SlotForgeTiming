@@ -10,16 +10,16 @@ const limits = Object.freeze({
   products: 5000,
   productBytes: 16 * 1024 * 1024
 });
-const normal = v =>
+const normal = (v     ) =>
   String(v || '')
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
-const check = (ok, message) => {
+const check = (ok     , message     ) => {
   if (!ok) throw Error(message);
 };
-function combine(files) {
+function combine(files     ) {
   check(
     Array.isArray(files) && files.length > 0 && files.length <= limits.files,
     'Choose between 1 and 64 catalogue files.'
@@ -28,7 +28,7 @@ function combine(files) {
     sources = [],
     conflicts = [],
     coverage = [],
-    identities = new Map();
+    identities = new Map          ();
   let count = 0,
     bytes = 0,
     collapsed = 0;
@@ -65,7 +65,11 @@ function combine(files) {
         const index = products.length;
         products.push(raw);
         sources.push([source]);
-        group = { index, variants: [{ product: raw, sources: [source] }], hashes: new Map(hash ? [[hash, 0]] : []) };
+        group = {
+          index,
+          variants: [{ product: raw, sources: [source] }],
+          hashes: new Map          (hash ? [[hash, 0]] : [])
+        };
         if (key) identities.set(key, group);
         continue;
       }
@@ -89,12 +93,12 @@ function combine(files) {
     sources,
     conflicts,
     coverage,
-    files: files.map(f => f.name),
+    files: files.map((f     ) => f.name),
     originalRows: count,
     collapsed
   };
 }
-async function readFiles(paths) {
+async function readFiles(paths     ) {
   check(
     Array.isArray(paths) && paths.length > 0 && paths.length <= limits.files,
     'Choose between 1 and 64 catalogue files.'
@@ -130,11 +134,13 @@ async function readFiles(paths) {
         )
       });
     } catch (e) {
-      throw Error(name + ': ' + e.message);
+      throw Error(name + ': ' + (e       ).message);
     } finally {
       await handle?.close();
     }
   }
   return files;
 }
-module.exports = { limits, combine, readFiles };
+const api = { limits, combine, readFiles };
+module.exports = api;
+                                           

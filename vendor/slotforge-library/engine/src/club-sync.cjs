@@ -9,10 +9,10 @@ const S = require('./sqlite-storage.cjs'),
 const KEY = JSON.stringify(['timing', 'key']),
   CHUNK = 1024 * 1024,
   MAX = 220 * 1024 * 1024;
-const check = (v, m) => {
+const check = (v     , m     ) => {
   if (!v) throw Error(m);
 };
-function removeStage(folder, target) {
+function removeStage(folder     , target     ) {
   const root = path.resolve(folder),
     resolved = path.resolve(target);
   check(
@@ -21,12 +21,18 @@ function removeStage(folder, target) {
   );
   fs.rmSync(resolved, { recursive: true, force: true });
 }
-function cleanup(folder) {
+// Photo staging folders in use by this run. Paddock runs once per profile, so any other staging folder
+// belongs to a copy that was cut off (computer switched off, app closed mid-transfer). It can hold every
+// photo of the collection, so it is removed at once instead of after a day.
+const activeStages = new Set     ();
+function cleanup(folder     ) {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
     if (!/^sync-(snapshot-[a-f0-9-]{36}|stage-[a-zA-Z0-9]+)$/.test(entry.name)) continue;
     const file = path.join(folder, entry.name);
     try {
-      if (Date.now() - fs.statSync(file).mtimeMs < 86400000) continue;
+      const stage = entry.isDirectory() && entry.name.startsWith('sync-stage-');
+      if (stage && activeStages.has(path.resolve(file))) continue;
+      if (!stage && Date.now() - fs.statSync(file).mtimeMs < 86400000) continue;
       if (entry.isDirectory()) removeStage(folder, file);
       else fs.rmSync(file, { force: true });
     } catch {
@@ -35,18 +41,18 @@ function cleanup(folder) {
   }
 }
 
-function cursor(store) {
+function cursor(store     ) {
   const s = S.syncState(store.file);
   return { epoch: s.epoch, after: s.after, revision: s.identity[1] };
 }
-function project(entry) {
-  return { ...entry, changes: entry.changes.filter(c => c.key !== KEY) };
+function project(entry     ) {
+  return { ...entry, changes: entry.changes.filter((c     ) => c.key !== KEY) };
 }
-function changes(store, epoch, after) {
+function changes(store     , epoch     , after     ) {
   const r = S.changesSince(store.file, { epoch, after, limit: 32, maxBytes: 2 * CHUNK });
   return { version: 2, ...r, entries: r.entries?.map(project) };
 }
-function safePath(root, parts) {
+function safePath(root     , parts     ) {
   let node = root;
   for (const p of parts) {
     check(
@@ -60,7 +66,7 @@ function safePath(root, parts) {
   }
   return node;
 }
-function patch(manifest, ops) {
+function patch(manifest     , ops     ) {
   let root = manifest;
   for (const op of ops) {
     check(Array.isArray(op.path), 'Invalid manifest patch.');
@@ -89,8 +95,8 @@ function patch(manifest, ops) {
   }
   return root;
 }
-function decode(manifest, rows, assets, unchanged = null) {
-  function record(key) {
+function decode(manifest     , rows     , assets     , unchanged      = null) {
+  function record(key     ) {
     if (!rows.has(key) && unchanged?.has(key)) return unchanged.get(key);
     check(rows.has(key), 'Missing replicated record.');
     const e = JSON.parse(rows.get(key));
@@ -107,11 +113,11 @@ function decode(manifest, rows, assets, unchanged = null) {
     }
     return e.value;
   }
-  function tree(t) {
+  function tree(t     ) {
     if (t.record) return t.record === KEY ? null : record(t.record);
     if (t.array || t.object) {
       const target = t.array ? [] : {};
-      for (const [key, n] of t.array ? t.array.map((n, i) => [i, n]) : t.object) {
+      for (const [key, n] of t.array ? t.array.map((n     , i     ) => [i, n]) : t.object) {
         const value = tree(n);
         if (lazy.isAsset(value)) lazy.attach(target, key, value);
         else Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
@@ -126,7 +132,7 @@ function decode(manifest, rows, assets, unchanged = null) {
   db.timing.key = null;
   return db;
 }
-async function fetchAssets(club, hashes, assets, route, stage) {
+async function fetchAssets(club     , hashes     , assets     , route     , stage     ) {
   for (const hash of hashes) {
     if (assets.has(hash)) continue;
     let offset = 0,
@@ -155,17 +161,19 @@ async function fetchAssets(club, hashes, assets, route, stage) {
     assets.set(hash, lazy.asset(stage.file, meta));
   }
 }
-function hashes(rows) {
-  return new Set([...rows.values()].flatMap(json => JSON.parse(json).refs.map(r => r.hash)));
+function hashes(rows     ) {
+  return new Set     ([...rows.values()].flatMap(json => JSON.parse(json).refs.map((r     ) => r.hash)));
 }
-async function staging(club, fn) {
+async function staging(club     , fn     ) {
   const { Store } = require('./store.cjs'),
-    dir = fs.mkdtempSync(path.join(club.folder, 'sync-stage-')),
-    stage = new Store(path.join(dir, 'assets.sqlite'));
-  stage.persist(stage.data);
+    dir = fs.mkdtempSync(path.join(club.folder, 'sync-stage-'));
+  activeStages.add(path.resolve(dir));
   try {
+    const stage = new Store(path.join(dir, 'assets.sqlite'));
+    stage.persist(stage.data);
     return await fn(stage);
   } finally {
+    activeStages.delete(path.resolve(dir));
     try {
       removeStage(club.folder, dir);
     } catch {
@@ -173,7 +181,7 @@ async function staging(club, fn) {
     }
   }
 }
-async function apply(club, batch, generation) {
+async function apply(club     , batch     , generation     ) {
   const state = S.syncState(club.cache.file).replica;
   check(batch.version === 2 && state && batch.epoch === state.epoch, 'Replication epoch changed.');
   if (batch.snapshotRequired) return false;
@@ -185,10 +193,10 @@ async function apply(club, batch, generation) {
   check(batch.entries.length > 0, 'Empty advancing change batch.');
   let current = { ...state },
     manifest = JSON.parse(state.manifest);
-  const keys = [...new Set(batch.entries.flatMap(e => e.changes.map(c => c.key)))],
+  const keys = [...new Set     (batch.entries.flatMap((e     ) => e.changes.map((c     ) => c.key)))],
     rows = S.envelopes(club.cache.file, keys),
     unchanged = S.recordValues(club.cache.data),
-    assets = new Map();
+    assets = new Map          ();
   for (const [key, value] of rows) if (value === undefined) rows.delete(key);
   for (const e of batch.entries) {
     check(
@@ -211,7 +219,7 @@ async function apply(club, batch, generation) {
         unchanged.delete(c.key);
       } else {
         const split = old ? F.split(old) : { fields: [] },
-          values = new Map(split.fields);
+          values = new Map          (split.fields);
         for (const f of c.fields) {
           if (f.remove) values.delete(f.path);
           else values.set(f.path, f.json);
@@ -225,12 +233,12 @@ async function apply(club, batch, generation) {
   if (current.after === state.after) return true;
   for (const meta of S.availableAssetMetadata(club.cache.file, [...hashes(rows)]))
     assets.set(meta.hash, lazy.asset(club.cache.file, meta));
-  return staging(club, async stage => {
+  return staging(club, async (stage     ) => {
     await fetchAssets(
       club,
       hashes(rows),
       assets,
-      (hash, offset) => '/v1/club/sync/asset?hash=' + hash + '&offset=' + offset,
+      (hash     , offset     ) => '/v1/club/sync/asset?hash=' + hash + '&offset=' + offset,
       stage
     );
     check(generation === club.generation && !club.closed, 'Connection changed during synchronization.');
@@ -240,7 +248,7 @@ async function apply(club, batch, generation) {
       check(generation === club.generation && !club.closed, 'Connection changed during synchronization.');
       const live = S.syncState(club.cache.file).replica;
       if (!live || live.epoch !== state.epoch || live.after !== state.after || live.manifest !== state.manifest) {
-        const e = Error('The saved copy advanced during this transfer. Reconnecting from its committed cursor.');
+        const e      = Error('The saved copy advanced during this transfer. Reconnecting from its committed cursor.');
         e.retryable = true;
         throw e;
       }
@@ -249,9 +257,11 @@ async function apply(club, batch, generation) {
   });
 }
 class Snapshots {
-  constructor(club) {
+                    
+                        
+  constructor(club     ) {
     this.club = club;
-    this.sessions = new Map();
+    this.sessions = new Map          ();
     if (fs.existsSync(club.folder)) cleanup(club.folder);
   }
   prune() {
@@ -259,24 +269,40 @@ class Snapshots {
   }
   create() {
     this.prune();
+    // A member that was switched off or lost its connection mid-copy leaves its transfer open for two
+    // minutes, and two such leftovers blocked every new join. A live transfer asks for pieces many times a
+    // second and needs nothing more once it has them, so one that has been quiet for 15 seconds gives way.
+    if (this.sessions.size >= 2) {
+      const quiet = [...this.sessions]
+        .filter(([, s]) => Date.now() - s.used > 15000)
+        .sort((a, b) => a[1].used - b[1].used);
+      if (quiet.length) this.release(quiet[0][0]);
+    }
     check(this.sessions.size < 2, 'Two snapshot transfers are already in progress. Retry shortly.');
     const store = this.club.main,
       id = crypto.randomUUID(),
       file = path.join(this.club.folder, 'sync-snapshot-' + id),
       written = S.sharedSnapshot(store, file, MAX);
-    const s = { file, ...written, expires: Date.now() + 120000, pins: store.data };
+    const s                      = {
+      file,
+      ...written,
+      expires: Date.now() + 120000,
+      used: Date.now(),
+      pins: store.data
+    };
     this.sessions.set(id, s);
     return { version: 2, id, size: s.size, digest: s.digest, cursor: s.cursor, chunkSize: CHUNK };
   }
 
-  get(id) {
+  get(id     ) {
     this.prune();
     const s = this.sessions.get(id);
     check(s, 'Snapshot transfer expired. Restart the transfer.');
     s.expires = Date.now() + 120000;
+    s.used = Date.now();
     return s;
   }
-  chunk(id, offset) {
+  chunk(id     , offset     ) {
     const s = this.get(id);
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < s.size, 'Invalid snapshot offset.');
     const fd = fs.openSync(s.file, 'r');
@@ -288,7 +314,7 @@ class Snapshots {
       fs.closeSync(fd);
     }
   }
-  release(id) {
+  release(id     ) {
     const s = this.sessions.get(id);
     if (s) {
       this.sessions.delete(id);
@@ -303,9 +329,9 @@ class Snapshots {
     for (const id of this.sessions.keys()) this.release(id);
   }
 }
-async function snapshot(club, connection, expected) {
+async function snapshot(club     , connection     , expected     ) {
   const generation = club.generation;
-  const request = route => club.request(route, undefined, connection),
+  const request = (route     ) => club.request(route, undefined, connection),
     head = await request('/v1/club/sync/snapshot');
   check(head.version === 2 && head.size > 0 && head.size <= MAX && head.chunkSize === CHUNK, 'Invalid snapshot offer.');
   try {
@@ -332,23 +358,23 @@ async function snapshot(club, connection, expected) {
     }
     const bytes = Buffer.concat(chunks);
     check(F.hash(bytes) === head.digest, 'Snapshot checksum mismatch.');
-    const payload = JSON.parse(bytes),
-      rows = new Map(payload.rows),
-      assets = new Map(
+    const payload = JSON.parse(bytes       ),
+      rows = new Map          (payload.rows),
+      assets = new Map          (
         club.cache.expectedIdentity
-          ? S.availableAssetMetadata(club.cache.file, [...hashes(rows)]).map(meta => [
+          ? S.availableAssetMetadata(club.cache.file, [...hashes(rows)]).map((meta     ) => [
               meta.hash,
               lazy.asset(club.cache.file, meta)
             ])
           : []
       );
-    return await staging(club, async stage => {
+    return await staging(club, async (stage     ) => {
       const adapter = { request };
       await fetchAssets(
         adapter,
         hashes(rows),
         assets,
-        (hash, offset) => '/v1/club/sync/asset?id=' + head.id + '&hash=' + hash + '&offset=' + offset,
+        (hash     , offset     ) => '/v1/club/sync/asset?id=' + head.id + '&hash=' + hash + '&offset=' + offset,
         stage
       );
       const data = club.verify(
@@ -371,4 +397,6 @@ async function snapshot(club, connection, expected) {
     await request('/v1/club/sync/release?id=' + head.id).catch(() => {});
   }
 }
-module.exports = { cursor, changes, apply, Snapshots, snapshot, decode, patch };
+const api = { cursor, changes, apply, Snapshots, snapshot, decode, patch };
+module.exports = api;
+                                     

@@ -1,9 +1,10 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 // Domain validation, derived statistics and SQLite commits all run off the UI
 // thread. The caller owns the collection write lock until publication.
 const { parentPort } = require('node:worker_threads');
 const { Store } = require('./store.cjs');
-function describe(store) {
+function describe(store     ) {
   const state = require('./deferred-store.cjs').open(store.file);
   if (!state) throw Error('The committed database needs reopening.');
   return {
@@ -14,8 +15,8 @@ function describe(store) {
     photoPreviewWrites: store.photoPreviewWrites
   };
 }
-parentPort.on('message', job => {
-  let task,
+parentPort.on('message', (job     ) => {
+  let task     ,
     completed = false;
   try {
     task = require('./domain-transfer.cjs').unpack(job.packed);
@@ -51,7 +52,7 @@ parentPort.on('message', job => {
         store.data.club?.replica
       )
         throw Error('The collection changed. Reopen Turn off Dealership Mode.');
-      store.scopedTransact('@club', db => {
+      store.scopedTransact('@club', (db     ) => {
         db.club = null;
       });
       result = { disabled: true };
@@ -115,7 +116,7 @@ parentPort.on('message', job => {
       }
       result = require('./timing-integration.cjs').receive(store, payload);
     } else if (task.kind === 'timing-receipt') {
-      result = store.deferredState.read(r => require('./query-timing.cjs').receipt(r, task.sourceId, task.sessionId));
+      result = store.deferredState.read((r     ) => require('./query-timing.cjs').receipt(r, task.sourceId, task.sessionId));
     } else if (task.kind === 'receipt') result = require('./command-receipts.cjs').lookupFile(store.file, task.command);
     else if (task.kind === 'portal-read') result = require('./portal-store.cjs').read(store, task.input, task.expected);
     else if (task.kind === 'portal-photos')
@@ -144,14 +145,14 @@ parentPort.on('message', job => {
         'car-merge'
       ].includes(task?.kind)
     )
-      e.code = 'WRITE_UNCERTAIN';
+      (e       ).code = 'WRITE_UNCERTAIN';
     parentPort.postMessage({
       id: job.id,
-      error: e.message,
-      code: e.code,
-      apiCode: e.apiCode,
-      httpStatus: e.httpStatus,
-      details: e.details
+      error: (e       ).message,
+      code: (e       ).code,
+      apiCode: (e       ).apiCode,
+      httpStatus: (e       ).httpStatus,
+      details: (e       ).details
     });
   }
 });

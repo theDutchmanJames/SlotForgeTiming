@@ -1,15 +1,15 @@
 'use strict';
 const Q = require('./sqlite-query.cjs'),
   T = require('./timing-integration.cjs');
-function startedAt(raw) {
+function startedAt(raw     ) {
   const date = raw?.session?.startedAt ?? raw?.session?.date,
     ms = typeof date === 'number' ? date : typeof date === 'string' ? Date.parse(date) : NaN;
   return Number.isFinite(ms) && Math.abs(ms) <= 8640000000000000 ? new Date(ms).toISOString() : null;
 }
-function rawMeta(store, sourceId, raw, carIds) {
-  return Q.read(store, null, r => {
+function rawMeta(store     , sourceId     , raw     , carIds     ) {
+  return Q.read(store, null, (r     ) => {
     const allowed = new Set(carIds),
-      counts = Object.fromEntries(carIds.map(id => [id, 0])),
+      counts = Object.fromEntries(carIds.map((id     ) => [id, 0])),
       links = new Map();
     for (const lap of raw?.laps || []) {
       if (lap.virtual || lap.virtualRival || typeof lap.carId !== 'string') continue;
@@ -27,11 +27,11 @@ function rawMeta(store, sourceId, raw, carIds) {
   }).value;
 }
 // options.dated: skip sessions without a known date (Paddock lap reminders).
-function originals(r, carId, from, options = {}) {
+function originals(r     , carId        , from        , options                      = {}) {
   let total = 0;
   const originalIds = r.merges.originalIds(carId);
   if (!originalIds.length) return 0;
-  const included = (o, id) => {
+  const included = (o     , id     ) => {
     const v = r.merges.contribution(
       o.sourceId,
       o.sessionId,
@@ -65,7 +65,7 @@ function originals(r, carId, from, options = {}) {
     const date = o.startedAt || startedAt(raw);
     if (from && date && date < from) continue;
     if (options.dated && !date) continue;
-    const links = new Map(originalIds.map(id => [id, id]));
+    const links = new Map(originalIds.map((id     ) => [id, id]));
     for (const lap of raw.laps || []) {
       if (lap.virtual || lap.virtualRival || typeof lap.carId !== 'string') continue;
       if (!links.has(lap.carId)) {
@@ -79,4 +79,6 @@ function originals(r, carId, from, options = {}) {
   }
   return total;
 }
-module.exports = { rawMeta, originals, startedAt };
+const api = { rawMeta, originals, startedAt };
+module.exports = api;
+                                                   
