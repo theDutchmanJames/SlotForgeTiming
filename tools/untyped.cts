@@ -92,7 +92,12 @@ module.exports = function untyped(ts: string): string {
         out.splice(
           0,
           out.length,
-          whole.slice(0, parenAt) + breaks(whole.slice(parenAt + 1, litStart)) + trimmed.slice(litStart) + breaks(gap)
+          // (and the line breaks after the literal: a type over several lines, `as Record<⏎ string,⏎ string⏎>`, left its own there)
+          whole.slice(0, parenAt) +
+            breaks(whole.slice(parenAt + 1, litStart)) +
+            trimmed.slice(litStart) +
+            breaks(whole.slice(trimmed.length)) +
+            breaks(gap)
         );
         i = j + gap.length + 1;
         continue;
