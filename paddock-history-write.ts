@@ -2,12 +2,13 @@
 const { randomUUID } = require('node:crypto');
 const ROOT = '/v1/shared-history',
   id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
-  digest = (v: any) => require('./paddock').hash(v);
+  digest = (v: unknown) => require('./paddock').hash(v);
 const fault = (message: string, code = 'RECEIPT_MISMATCH') => Object.assign(Error(message), { code });
 const R = require('./paddock-rich-delivery');
-const tuple = (p: any) => (R.isRich(p) ? R.tuple(p) : { revision: p.revision, contentHash: digest(p), state: p.state });
-const same = (a: any, b: any) => digest(a) === digest(b);
+const tuple = (p: any) => (R.isRich(p) ? R.tuple(p) : { revision: p.revision, contentHash: digest(p), state: p.state }); // any: wire data (a delivery's payload, read by name)
+const same = (a: unknown, b: unknown) => digest(a) === digest(b);
 function validTuple(t: any) {
+  // any: wire data, checked field by field below
   return (
     t &&
     Number.isSafeInteger(t.revision) &&
@@ -17,6 +18,7 @@ function validTuple(t: any) {
   );
 }
 function capability(c: any) {
+  // any: wire data, checked field by field below
   return (
     c?.version === 1 &&
     c.features?.guardedWrites === true &&
@@ -29,6 +31,7 @@ function capability(c: any) {
   );
 }
 function context(v: any, db: string) {
+  // any: wire data, checked field by field below
   if (v?.version !== 1 || v.databaseId !== db || !id(v.recoveryId) || !capability(v.capability))
     throw fault('Invalid guarded-history capability or database identity.');
   return {
@@ -44,6 +47,7 @@ function context(v: any, db: string) {
 // Unacknowledged predecessors travel with the draft, so an offline edit cannot
 // discard an operation that may already have committed on the host.
 function attach(db: any, d: any, old: any) {
+  // any: db.ts's data or a backend's stand-in (untyped there); any: a stored delivery, changed here; any: the stored delivery before it, read by name
   const c = db.paddock?.connection,
     previous = old?.guard?.operations || [],
     last = previous.at(-1);
@@ -79,6 +83,7 @@ function attach(db: any, d: any, old: any) {
     if (old?.status === 'sent') require('./paddock').checkedReceipt(old.receipt, base);
     if (p.revision !== (expected?.revision || 0) + 1) throw Error('The pending revision needs comparison with accepted history.');
     const operation: any = {
+      // any: a history operation, completed below (its withdrawal reason or its bundle)
       version: 1,
       databaseId: p.databaseId,
       recoveryId: ctx.recoveryId,
@@ -98,15 +103,16 @@ function attach(db: any, d: any, old: any) {
     if (operations.length > 16 || Buffer.byteLength(JSON.stringify(operations)) > 48 * 1024 * 1024)
       throw Error('Too many unconfirmed corrections. Recover earlier deliveries before submitting further changes.');
     d.guard = { version: 1, operations, ...(old?.status !== 'sent' && old?.guard?.uploads ? { uploads: old.guard.uploads } : {}) };
-  } catch (e: any) {
+  } catch (e: unknown) {
     d.guard = old?.guard || { version: 1, operations: [] };
-    d.guardBlocked = e.message;
+    d.guardBlocked = (e as Error).message;
     d.status = 'attention';
-    d.error = e.message;
+    d.error = (e as Error).message;
     if (old) d.previousPayload = old.payload || old.previousPayload || null;
   }
 }
-function payload(op: any, source: any, format?: string) {
+function payload(op: any, source: unknown, format?: string) {
+  // any: a saved history operation (wire data, its identity checked by send)
   if (op.bundle?.format === 'history-v1' || format === 'history-v1') return R.fromOperation(op);
   return op.action === 'withdraw'
     ? {
@@ -120,7 +126,8 @@ function payload(op: any, source: any, format?: string) {
       }
     : op.bundle?.payload;
 }
-function receipt(r: any, op: any, p: any) {
+function receipt(r: any, op: Record<string, unknown>, p: unknown) {
+  // any: wire data, checked field by field below
   if (
     !r ||
     r.version !== 1 ||
@@ -136,9 +143,10 @@ function receipt(r: any, op: any, p: any) {
     throw fault('Guarded receipt does not match the immutable saved operation. The local result was retained.');
   return r;
 }
-const lookup = (op: any) =>
+const lookup = (op: { editor: { installationId: string }; operationId: string; recoveryId: string }) =>
   ROOT + '/operations/' + op.editor.installationId + '/' + op.operationId + '?recoveryId=' + encodeURIComponent(op.recoveryId);
 const legacy = (r: any, p: any) => ({
+  // any: wire data (a checked receipt); any: wire data (a delivery's payload, read by name)
   ok: true,
   databaseId: p.databaseId,
   sourceId: p.source.id,
@@ -146,11 +154,16 @@ const legacy = (r: any, p: any) => ({
   ...r.accepted,
   receivedAt: r.committedAt
 });
-const notice = (r: any) =>
+const notice = (r: { accepted: unknown; current: unknown }) =>
   same(r.accepted, r.current)
     ? ''
     : 'Paddock now has a different accepted revision (or this result was removed). This receipt confirms the original operation only. Compare Race history before making another correction.';
-async function send(call: any, snapshot: any, stopped: any, transport: any = {}) {
+async function send(
+  call: (path: string, body?: unknown) => Promise<any>, // any: wire data (Paddock's reply, checked by receipt)
+  snapshot: any, // any: a delivery as the outbox gives it (sqlite-outbox.ts snapshot), read by name
+  stopped: () => boolean,
+  transport: { capability?: unknown; prepare?: unknown } = {}
+) {
   if (snapshot.guardBlocked) throw fault(snapshot.guardBlocked, 'HISTORY_REVIEW_REQUIRED');
   const operations = snapshot.guard?.operations;
   if (!operations?.length) throw fault('Missing saved history operation.', 'HISTORY_REVIEW_REQUIRED');
@@ -178,8 +191,8 @@ async function send(call: any, snapshot: any, stopped: any, transport: any = {})
     let r;
     try {
       r = await call(lookup(op));
-    } catch (e: any) {
-      if (e.code !== 'OPERATION_NOT_FOUND') throw e;
+    } catch (e: unknown) {
+      if ((e as { code?: string }).code !== 'OPERATION_NOT_FOUND') throw e;
     }
     if (!r) {
       if (stopped()) throw fault('History delivery paused.', 'DELIVERY_PAUSED');
@@ -201,8 +214,8 @@ async function send(call: any, snapshot: any, stopped: any, transport: any = {})
         await call('/v1/timing/sessions/' + snapshot.payload.source.id + '/' + snapshot.payload.sessionId),
         snapshot.payload
       );
-    } catch (e: any) {
-      checkError = 'Operation accepted; latest result warnings could not be checked: ' + String(e.message).slice(0, 1000);
+    } catch (e: unknown) {
+      checkError = 'Operation accepted; latest result warnings could not be checked: ' + String((e as Error).message).slice(0, 1000);
     }
   return { receipt: result, guardReceipt: accepted, checkError };
 }

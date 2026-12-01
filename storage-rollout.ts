@@ -37,12 +37,13 @@ function due(profile: string, now: number) {
       p.version === 1 &&
       (p.choice === 'keep' || (p.choice === 'later' && Number.isFinite(p.nextPromptAt) && p.nextPromptAt > now))
     );
-  } catch (e: any) {
-    if (e.code === 'ENOENT' || e instanceof SyntaxError) return true;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT' || e instanceof SyntaxError) return true;
     throw e;
   }
 }
 async function startup(profile: string, { ask, now = Date.now(), checkpoint }: any = {}) {
+  // any: the startup options (main.ts gives ask, which a due prompt calls without a check)
   fs.mkdirSync(profile, { recursive: true });
   // Pending work always resumes, including an interrupted first installation.
   if (fs.existsSync(path.join(profile, 'storage-backend.json')) || fs.existsSync(path.join(profile, 'sqlite-activation-request.json')))

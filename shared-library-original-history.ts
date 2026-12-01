@@ -3,15 +3,16 @@
 // separate from measured history: no record eligibility or mileage is inferred.
 const hash = require('./paddock-value-hash'),
   { randomUUID } = require('node:crypto');
-const isOriginal = (p: any) => p?.format === 'original-history-v1';
-const fail = (message: any) => {
+const isOriginal = (p: { format?: unknown } | null | undefined) => p?.format === 'original-history-v1';
+const fail = (message: string) => {
   throw Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
 };
-function request(op: any, rawOriginal: any) {
+function request(op: object & { requestHash?: unknown; contentHash?: unknown }, rawOriginal: unknown) {
   const { requestHash, contentHash, ...input } = op;
   return { ...input, ...(rawOriginal ? { rawOriginal } : {}) };
 }
 function payload(op: any) {
+  // any: wire data (a saved original history operation, read by name)
   return {
     format: 'original-history-v1',
     databaseId: op.databaseId,
@@ -23,7 +24,14 @@ function payload(op: any) {
     contentHash: op.contentHash
   };
 }
-function append(s: any, rows: any, old: any, action: string, reason: string, current: any) {
+function append(
+  s: any, // any: a session as stored (its Paddock journal and delivery are not in SF.Session)
+  rows: SF.Lap[],
+  old: any, // any: the stored delivery before it, read by name
+  action: string,
+  reason: string,
+  current: any // any: shared-library-history.ts context's result (its module.exports is not typed)
+) {
   const c = current || require('./shared-library-history').context(s),
     prior =
       old?.payload ||
@@ -58,6 +66,7 @@ function append(s: any, rows: any, old: any, action: string, reason: string, cur
           return { session, laps: structuredClone(rows) };
         })();
   const op: any = {
+    // any: an original history operation, completed below (its cars and hashes)
     databaseId: c.databaseId,
     recoveryId: c.recoveryId,
     sourceId: c.sourceId,
@@ -69,11 +78,11 @@ function append(s: any, rows: any, old: any, action: string, reason: string, cur
     reason
   };
   if (rawOriginal) {
-    const used = new Set<any>([...rows, ...(s.standings || [])].map(x => x.carId).filter(Boolean));
+    const used = new Set<string | undefined>([...rows, ...(s.standings || [])].map(x => x.carId).filter(Boolean));
     op.carIds = [
-      ...new Set<any>(
+      ...new Set<unknown>(
         [
-          ...Object.entries((s.paddockJournal?.captures || {}) as Record<string, any>)
+          ...Object.entries((s.paddockJournal?.captures || {}) as Record<string, any>) // any: the cars captured from Paddock, as stored (read with checks)
             .filter(([id]) => used.has(id))
             .map(([, x]) => x.configuration?.carId),
           ...Object.entries(s.paddockJournal?.adoptedCarIds || {})
@@ -107,6 +116,7 @@ function append(s: any, rows: any, old: any, action: string, reason: string, cur
   return result;
 }
 function preflight(s: any) {
+  // any: a stored delivery, checked field by field below
   if (
     s.transport !== 'engine' ||
     !isOriginal(s.payload) ||
@@ -118,7 +128,7 @@ function preflight(s: any) {
   )
     fail('Invalid original history save.');
   let previous = null;
-  const seen = new Set<any>();
+  const seen = new Set<unknown>();
   for (const op of s.guard.operations) {
     if (
       !['create', 'replace', 'withdraw', 'restore'].includes(op.action) ||
@@ -141,7 +151,8 @@ function preflight(s: any) {
   if (hash(payload(previous)) !== hash(s.payload) || Buffer.byteLength(JSON.stringify(s.engineOriginals)) > 200 * 1024 * 1024)
     fail('Original history snapshot changed or is too large.');
 }
-function receipt(r: any, op: any, p = payload(op)) {
+function receipt(r: any, op: Record<string, unknown>, p = payload(op)) {
+  // any: wire data, checked field by field below
   if (
     !r ||
     r.status !== 'committed' ||
@@ -154,7 +165,8 @@ function receipt(r: any, op: any, p = payload(op)) {
     throw Object.assign(Error('The original history receipt does not match the retained evidence.'), { code: 'RECEIPT_MISMATCH' });
   return r;
 }
-const legacy = (_r: any, p: any) => ({
+const legacy = (_r: unknown, p: any) => ({
+  // any: wire data (a delivery's payload, read by name)
   ok: true,
   databaseId: p.databaseId,
   sourceId: p.source.id,

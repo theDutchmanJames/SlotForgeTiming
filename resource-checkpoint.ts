@@ -1,11 +1,12 @@
 'use strict';
 // Shared pure ledger transition; persistence and serialization belong to each backend.
 const { isDeepStrictEqual } = require('node:util');
-const own = (map: any, key: string) => (Object.hasOwn(map, key) ? map[key] : undefined);
-const put = (map: any, key: string, value: any) =>
+const own = (map: any, key: string) => (Object.hasOwn(map, key) ? map[key] : undefined); // any: a map of the resource ledger or of a race snapshot (parsed JSON), read by a computed key
+const put = (map: object, key: string, value: unknown) =>
   Object.defineProperty(map, key, { value, enumerable: true, configurable: true, writable: true });
-const record = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const record = (value: unknown) => value !== null && typeof value === 'object' && !Array.isArray(value);
 function applyCheckpoint(ledger: any, snap: any) {
+  // any: the stored resource ledger, checked below; any: a race snapshot (untrusted command), checked below
   // The acknowledged state must not remain aliased to a caller's mutable race snapshot.
   snap = JSON.parse(JSON.stringify(snap));
   if (!record(ledger) || ledger.v !== 1 || !record(ledger.accounts) || !record(ledger.runs) || !Array.isArray(ledger.history))
@@ -33,6 +34,7 @@ function applyCheckpoint(ledger: any, snap: any) {
     throw Error('Previously recorded resource spending cannot be changed.');
   // Initial allocations are durable even when nothing has been spent yet.
   for (const [key, src] of Object.entries<any>(state.accounts || {})) {
+    // any: the race snapshot's accounts, checked here
     if (src.profileId !== state.profile.id || src.key !== key) throw Error('Invalid resource account.');
     if (!own(next.accounts, key)) put(next.accounts, key, { ...JSON.parse(JSON.stringify(src)), balance: { ...src.initial } });
   }
@@ -46,6 +48,7 @@ function applyCheckpoint(ledger: any, snap: any) {
       put(next.accounts, e.account, a);
     }
     for (const [k, n] of Object.entries<any>(e.delta)) {
+      // any: a spending of the race snapshot, checked here
       if (!Number.isInteger(n) || Math.abs(n) > 100000 || (a.balance[k] || 0) + n < 0)
         throw Error('Resource balance conflict. Reload the saved race before continuing.');
       a.balance[k] = (a.balance[k] || 0) + n;
@@ -54,8 +57,9 @@ function applyCheckpoint(ledger: any, snap: any) {
   }
   // A checkpoint may be saved again without new spending. The engine balance must still agree.
   for (const [key, b] of Object.entries<any>(state.accounts)) {
+    // any: the race snapshot's accounts, checked here
     const a = next.accounts[key];
-    for (const k of new Set<any>([...Object.keys(a.balance), ...Object.keys(b.balance)]))
+    for (const k of new Set<string>([...Object.keys(a.balance), ...Object.keys(b.balance)]))
       if (a.balance[k] !== b.balance[k]) throw Error('Resource balances do not match the ledger.');
   }
   put(next.runs, state.runId, { count: state.events.length, closed: false });

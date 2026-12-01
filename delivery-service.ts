@@ -4,14 +4,27 @@ const { checkedReceipt } = require('./paddock');
 // Transport is supplied by the authenticated Paddock client. No sockets or timing
 // work run in storage. JSON production and isolated SQLite workers use this pump.
 class DeliveryService {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare busy: any;
-  declare call: any;
-  declare client: any;
-  declare historyCapability: any;
-  declare isRacing: any;
-  declare isStopped: any;
-  constructor(client: any, { call, historyCapability = () => null, isRacing = () => false, isStopped = () => false }: any) {
+  // (TypeScript: the fields the methods set, type-only)
+  declare busy: boolean;
+  declare call: (path: string, body?: unknown) => Promise<any>; // any: wire data (Paddock's reply, checked by the readers)
+  declare client: any; // any: the delivery store (the SQLite worker's client, or json-delivery-store.ts; their module.exports are not typed)
+  declare historyCapability: () => unknown;
+  declare isRacing: () => boolean;
+  declare isStopped: () => boolean;
+  constructor(
+    client: any, // any: the delivery store (the SQLite worker's client, or json-delivery-store.ts; their module.exports are not typed)
+    {
+      call,
+      historyCapability = () => null,
+      isRacing = () => false,
+      isStopped = () => false
+    }: {
+      call: (path: string, body?: unknown) => Promise<any>; // any: wire data (Paddock's reply, checked by the readers)
+      historyCapability?: () => unknown;
+      isRacing?: () => boolean;
+      isStopped?: () => boolean;
+    }
+  ) {
     this.client = client;
     this.call = call;
     this.historyCapability = historyCapability;
@@ -63,9 +76,9 @@ class DeliveryService {
         ...(failure
           ? {
               error:
-                (failure as any).code === 'SESSION_NOT_FOUND'
+                (failure as { code?: string }).code === 'SESSION_NOT_FOUND'
                   ? 'Paddock no longer has a receipt for this result. Verify the original database before resending.'
-                  : String((failure as any).message).slice(0, 2000)
+                  : String((failure as Error).message).slice(0, 2000)
             }
           : { receipt })
       });
@@ -95,8 +108,8 @@ class DeliveryService {
           ) {
             try {
               await this.client.command({ id: randomUUID(), type: 'retryDelivery', deliveryKey: row.key, expectedHash: row.payloadHash });
-            } catch (error: any) {
-              if (error.code !== 'DELIVERY_NOT_READY') throw error;
+            } catch (error: unknown) {
+              if ((error as { code?: string }).code !== 'DELIVERY_NOT_READY') throw error;
             }
           }
         }
@@ -128,8 +141,8 @@ class DeliveryService {
           let attempt;
           try {
             attempt = await this.client.command({ id: randomUUID(), type: 'claimDelivery', deliveryKey: row.key, databaseId });
-          } catch (error: any) {
-            if (error.code === 'DELIVERY_NOT_READY') continue;
+          } catch (error: unknown) {
+            if ((error as { code?: string }).code === 'DELIVERY_NOT_READY') continue;
             throw error;
           }
           try {
@@ -169,15 +182,15 @@ class DeliveryService {
               ...(guarded ? { guardReceipt: guarded.guardReceipt, checkError: guarded.checkError } : {})
             });
             if (result.applied) sent++;
-          } catch (error: any) {
+          } catch (error: unknown) {
             await this.client.command({
               id: randomUUID(),
               type: 'failDelivery',
               deliveryKey: row.key,
               attemptToken: attempt.attemptToken,
-              code: String(error.code || '').slice(0, 100),
-              message: String(error.message).slice(0, 2000),
-              retryAfterMs: Math.max(0, Math.min(86400000, error.retryAfterMs || 60000))
+              code: String((error as { code?: string }).code || '').slice(0, 100),
+              message: String((error as Error).message).slice(0, 2000),
+              retryAfterMs: Math.max(0, Math.min(86400000, (error as { retryAfterMs?: number }).retryAfterMs || 60000))
             });
             throw error;
           }

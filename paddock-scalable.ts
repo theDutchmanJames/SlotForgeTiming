@@ -11,6 +11,7 @@ function check(ok: boolean) {
   if (!ok) throw Error('Invalid Paddock scalable response; the previous catalogue was kept.');
 }
 function media(value: any, carId: string) {
+  // any: wire data, checked field by field below
   if (value === null) return null;
   check(
     value &&
@@ -25,6 +26,7 @@ function media(value: any, carId: string) {
   return { hash: value.hash, mime: value.mime, size: value.size, encoding: value.encoding, url: value.url };
 }
 function car(c: any) {
+  // any: wire data, checked field by field below
   check(c && id(c.id) && Number.isSafeInteger(c.revision) && c.revision >= 0 && typeof c.archived === 'boolean');
   check(
     ['name', 'maker', 'marque', 'model', 'scale', 'raceClass', 'availability'].every(k => typeof c[k] === 'string' && c[k].length <= 10000)
@@ -37,27 +39,29 @@ function car(c: any) {
   };
 }
 class Scalable {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare bytes: any;
-  declare call: any;
-  declare databaseId: any;
-  declare pending: any;
-  declare photos: any;
-  constructor(call: any, databaseId: string) {
+  // (TypeScript: the fields the methods set, type-only)
+  declare bytes: number;
+  declare call: (route: string) => Promise<any>; // any: wire data (Paddock's reply, checked by each reader)
+  declare databaseId: string;
+  declare pending: Map<string, Promise<string>>;
+  declare photos: Map<any, any>; // any: a photo's hash (the oldest is read back from keys(), which TypeScript sees as maybe done); any: its data URI, read by that key
+  constructor(call: (route: string, body: unknown, limit: number) => Promise<any>, databaseId: string) {
+    // any: wire data (Paddock's reply, checked by each reader)
     this.call = (route: string) => call(route, undefined, MAX);
     this.databaseId = databaseId;
-    this.photos = new Map<any, any>();
+    this.photos = new Map<any, any>(); // any: a photo's hash (the oldest is read back from keys(), which TypeScript sees as maybe done); any: its data URI, read by that key
     this.bytes = 0;
-    this.pending = new Map<any, any>();
+    this.pending = new Map<string, Promise<string>>();
   }
   base(v: any) {
+    // any: wire data, checked here and by the caller
     if (v?.databaseId !== this.databaseId) throw Object.assign(Error('Paddock database identity changed.'), { code: 'DATABASE_MISMATCH' });
     check(v && v.version === 1);
     return v;
   }
-  async listing(attempt = 0): Promise<any> {
+  async listing(attempt = 0): Promise<{ cars: ReturnType<typeof car>[]; cursor: string }> {
     const cars = [],
-      seen = new Set<any>();
+      seen = new Set<string>();
     let offset = 0,
       snapshot,
       applied,
@@ -90,15 +94,15 @@ class Scalable {
         check(v.cars.length > 0 && v.nextOffset === offset + v.cars.length);
         offset = v.nextOffset;
       }
-    } catch (e: any) {
-      if (e.code === 'SNAPSHOT_CHANGED' && attempt === 0) return this.listing(1);
+    } catch (e: unknown) {
+      if ((e as { code?: string }).code === 'SNAPSHOT_CHANGED' && attempt === 0) return this.listing(1);
       throw e;
     }
     throw Error('Paddock catalogue exceeds the supported page count.');
   }
   async changes(applied: string) {
     check(cursor(applied));
-    const entries = new Map<any, any>();
+    const entries = new Map<string, string>();
     let next = applied;
     for (let n = 0; n < 16; n++) {
       const v = this.base(await this.call(ROOT + '/changes?kind=cars&cursor=' + encodeURIComponent(next)));
@@ -144,7 +148,7 @@ class Scalable {
     car({ ...p.car, revision: p.configuration.carRevision, media: ref });
     return { ...p, media: ref };
   }
-  cached(ref: any) {
+  cached(ref: SF.PaddockMediaRef | null | undefined) {
     if (!ref) return '';
     const p = this.photos.get(ref.hash);
     if (!p) return '';
@@ -152,7 +156,7 @@ class Scalable {
     this.photos.set(ref.hash, p);
     return p;
   }
-  async picture(ref: any) {
+  async picture(ref: SF.PaddockMediaRef | null | undefined) {
     if (!ref) return '';
     const cached = this.cached(ref);
     if (cached) return cached;
@@ -166,7 +170,7 @@ class Scalable {
       this.pending.delete(key);
     }
   }
-  async download(ref: any) {
+  async download(ref: SF.PaddockMediaRef) {
     const chunks = [];
     let offset = 0;
     while (offset < ref.size) {

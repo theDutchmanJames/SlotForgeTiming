@@ -1,14 +1,14 @@
 'use strict';
 // Track the entire accepted operation, including awaits before it reaches storage.
 class WorkGate {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare closing: any;
-  declare jobs: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare closing: boolean;
+  declare jobs: Set<Promise<unknown>>;
   constructor() {
     this.closing = false;
-    this.jobs = new Set<any>();
+    this.jobs = new Set<Promise<unknown>>();
   }
-  run(fn: any) {
+  run<T>(fn: () => T | PromiseLike<T>) {
     if (this.closing)
       return Promise.reject(Object.assign(Error('Timing is closing. Reopen it before trying again.'), { code: 'APP_CLOSING' }));
     const job = Promise.resolve().then(fn);
@@ -29,13 +29,13 @@ class WorkGate {
 // A failed drain stays closed to new work, but may be retried. Never force a
 // process exit on a timer while an accepted operation is still running.
 class Shutdown {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare drain: any;
-  declare gate: any;
-  declare job: any;
-  declare quiesce: any;
-  declare ready: any;
-  constructor({ gate, quiesce, drain }: any) {
+  // (TypeScript: the fields the methods set, type-only)
+  declare drain: () => unknown;
+  declare gate: WorkGate;
+  declare job: Promise<void> | null;
+  declare quiesce: () => unknown;
+  declare ready: boolean;
+  constructor({ gate, quiesce, drain }: { gate: WorkGate; quiesce: () => unknown; drain: () => unknown }) {
     Object.assign(this, { gate, quiesce, drain });
     this.ready = false;
     this.job = null;

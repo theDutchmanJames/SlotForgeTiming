@@ -18,6 +18,7 @@ const key = (text: string) =>
   });
 const compare = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 function options(entity: string, value: any = {}) {
+  // any: untrusted IPC payload, checked field by field below
   check(entity);
   const { search = '', limit = 48, cursor = null } = value;
   if (typeof search !== 'string' || search.length > 200 || !Number.isInteger(limit) || limit < 1 || limit > 100)
@@ -39,52 +40,59 @@ function options(entity: string, value: any = {}) {
 function stale() {
   return Object.assign(Error('The catalogue changed. Refresh the list before continuing.'), { code: 'CATALOGUE_CHANGED' });
 }
-function label(entity: string, read: any) {
+function label(entity: string, read: (parts: string[]) => unknown) {
   return schema[entity].title
     .map((k: string) => String(read([k]) ?? ''))
     .filter(Boolean)
     .join(' ')
     .trim();
 }
-function summary(entity: string, id: string, read: any, custom = []) {
-  const row = { id, custom: {} };
+function summary(entity: string, id: string, read: (parts: string[]) => unknown, custom: { id: string }[] = []) {
+  const row: { id: string; custom: object; [field: string]: unknown } = { id, custom: {} };
   for (const f of schema[entity].fields) {
     if (['image', 'gallery'].includes(f.type)) continue;
     const v = read([f.key]);
-    if (v !== undefined) (row as any)[f.key] = f.type === 'longtext' ? String(v).slice(0, 60) : v;
+    if (v !== undefined) row[f.key] = f.type === 'longtext' ? String(v).slice(0, 60) : v;
   }
   for (const f of custom) {
-    const v = read(['custom', (f as any).id]);
-    if (v !== undefined) Object.defineProperty(row.custom, (f as any).id, { value: v, enumerable: true });
+    const v = read(['custom', f.id]);
+    if (v !== undefined) Object.defineProperty(row.custom, f.id, { value: v, enumerable: true });
   }
   // Frames are tiny; geometry, galleries, photo data and Paddock captures are excluded.
   const frame = read([schema[entity].image + 'Frame']);
-  if (frame !== undefined) (row as any)[schema[entity].image + 'Frame'] = frame;
+  if (frame !== undefined) row[schema[entity].image + 'Frame'] = frame;
   return structuredClone(row);
 }
 function jsonRead(row: any, parts: string[]) {
+  // any: a row of any kind, walked by a path (dynamic key)
   let value = row;
   for (const part of parts) value = value?.[part];
   return value;
 }
-function jsonPage(db: any, entity: string, value: any) {
+function jsonPage(db: any, entity: string, value: unknown) {
+  // any: db.ts's Database (its module.exports is not typed)
   const o = options(entity, value),
     revision = jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw stale();
   const rows = db
     .list(entity)
-    .filter((r: any) => entity !== 'slotcars' || !r.paddock)
-    .map((r: any) => ({ row: r, label: label(entity, (p: string[]) => jsonRead(r, p)) }));
+    .filter((r: SF.RecordBase) => entity !== 'slotcars' || !r.paddock)
+    .map((r: SF.RecordBase) => ({ row: r, label: label(entity, (p: string[]) => jsonRead(r, p)) }));
   const selected = rows
-    .filter((r: any) => fold(r.label).includes(o.query))
-    .map((r: any) => ({ ...r, key: key(r.label) }))
-    .sort((a: any, b: any) => compare(a.key, b.key) || compare(a.row.id, b.row.id));
+    .filter((r: { label: string }) => fold(r.label).includes(o.query))
+    .map((r: { row: SF.RecordBase; label: string }) => ({ ...r, key: key(r.label) }))
+    .sort(
+      (a: { row: SF.RecordBase; key: string }, b: { row: SF.RecordBase; key: string }) =>
+        compare(a.key, b.key) || compare(a.row.id, b.row.id)
+    );
   const remaining = selected.filter(
-    (r: any) => !o.cursor || compare(r.key, o.cursor.key) > 0 || (r.key === o.cursor.key && compare(r.row.id, o.cursor.id) > 0)
+    (r: { row: SF.RecordBase; key: string }) =>
+      !o.cursor || compare(r.key, o.cursor.key) > 0 || (r.key === o.cursor.key && compare(r.row.id, o.cursor.id) > 0)
   );
   const page = remaining.slice(0, o.limit),
     custom = db.listCustomFields(entity);
   const items = page.map((r: any) => ({
+    // any: a catalogue row, read by its kind's picture fields (dynamic key)
     record: summary(entity, r.row.id, (p: string[]) => jsonRead(r.row, p), custom),
     hasPicture: !!r.row[schema[entity].image],
     galleryCount: Array.isArray(r.row[schema[entity].gallery]) ? r.row[schema[entity].gallery].length : 0
@@ -97,12 +105,14 @@ function jsonPage(db: any, entity: string, value: any) {
   };
 }
 function jsonPicture(db: any, entity: string, id: string, revision: string) {
+  // any: db.ts's Database (its module.exports is not typed)
   check(entity);
   if (jsonRevision(db) !== revision) throw stale();
-  const row = db.list(entity).find((r: any) => r.id === id);
+  const row = db.list(entity).find((r: { id: string }) => r.id === id);
   return row?.[schema[entity].image] || null;
 }
 function jsonRevision(db: any) {
+  // any: db.ts's Database (its module.exports is not typed)
   db.catalogueIdentity ||= randomUUID();
   return db.catalogueIdentity + ':' + String(db.catalogueEpoch || 0);
 }

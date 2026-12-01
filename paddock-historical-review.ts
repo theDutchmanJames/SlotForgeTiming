@@ -1,6 +1,6 @@
 'use strict';
 const S = require('./paddock-historical-store');
-const blocked = new Set<any>([
+const blocked = new Set<string>([
   'RECOVERY_CHANGED',
   'DATABASE_MISMATCH',
   'OPERATION_CONFLICT',
@@ -13,9 +13,10 @@ const blocked = new Set<any>([
   'CHUNK_CONFLICT',
   'HASH_MISMATCH'
 ]);
-const stopped = (p: any) => p.stopped || p.quiescing || p.isRacing?.();
+const stopped = (p: { stopped?: boolean; quiescing?: boolean; isRacing?: () => boolean }) => p.stopped || p.quiescing || p.isRacing?.();
 const methods = {
   historicalReview(this: any, o: any = {}) {
+    // any: the Paddock client (paddock.ts; its module.exports is not typed); any: untrusted IPC payload (checked by the historical store)
     if (o.action === 'list') return this.storage.historicalRead({ kind: 'list' });
     return this.exclusive(async () => {
       if (stopped(this)) throw Error('Finish the race before submitting or changing historical evidence.');
@@ -42,6 +43,7 @@ const methods = {
     });
   },
   async sendHistoricalReview(this: any, id: string) {
+    // any: the Paddock client (paddock.ts; its module.exports is not typed)
     const row = await this.storage.historicalRead({ kind: 'get', id });
     if (!row) throw Error('Historical submission not found.');
     if (row.state === 'blocked' || row.state === 'complete') return S.summary(row);
@@ -57,8 +59,8 @@ const methods = {
       let r;
       try {
         r = await this.call(route + '?recoveryId=' + encodeURIComponent(q.recoveryId), undefined, 131072);
-      } catch (e: any) {
-        if (e.code !== 'OPERATION_NOT_FOUND') throw e;
+      } catch (e: unknown) {
+        if ((e as { code?: string }).code !== 'OPERATION_NOT_FOUND') throw e;
       }
       if (!r) {
         if (row.receipt)
@@ -95,26 +97,28 @@ const methods = {
             )
               throw Object.assign(Error('Invalid upload cancellation receipt.'), { code: 'RECEIPT_MISMATCH' });
             return await this.storage.historicalChange({ action: 'transportCancelled', id });
-          } catch (e: any) {
-            if (!['UPLOAD_COMMITTED', 'UPLOAD_NOT_FOUND', 'UPLOAD_EXPIRED', 'UPLOAD_CANCELLED'].includes(e.code)) throw e;
+          } catch (e: unknown) {
+            if (!['UPLOAD_COMMITTED', 'UPLOAD_NOT_FOUND', 'UPLOAD_EXPIRED', 'UPLOAD_CANCELLED'].includes((e as { code: string }).code))
+              throw e;
             // Resolve a lost commit before treating cancelled/expired staging as local-only.
             try {
               r = await this.call(route + '?recoveryId=' + encodeURIComponent(q.recoveryId), undefined, 131072);
-            } catch (lookup: any) {
-              if (lookup.code !== 'OPERATION_NOT_FOUND' || e.code === 'UPLOAD_COMMITTED') throw lookup;
+            } catch (lookup: unknown) {
+              if ((lookup as { code?: string }).code !== 'OPERATION_NOT_FOUND' || (e as { code?: string }).code === 'UPLOAD_COMMITTED')
+                throw lookup;
               return await this.storage.historicalChange({ action: 'transportCancelled', id });
             }
           }
         }
         if (!r) {
-          const call = (path: string, body: any, limit: any, recovery: any, method?: string) =>
+          const call = (path: string, body: unknown, limit: number | undefined, recovery: unknown, method?: string) =>
             this.call(path, body, limit || 131072, recovery, method);
           r =
             U.supported(this.historyCapability, 'import') && Buffer.byteLength(JSON.stringify(frozen.request)) > U.CHUNK
               ? await U.send(
                   call,
                   frozen.request,
-                  (_operationId: string, replaceUploadId: any) =>
+                  (_operationId: string, replaceUploadId: unknown) =>
                     this.storage.historicalChange({ action: 'upload', id, ...(replaceUploadId ? { replaceUploadId } : {}) }),
                   () => stopped(this),
                   this.historyCapability,
@@ -124,7 +128,7 @@ const methods = {
         }
       }
       await this.storage.historicalRead({ kind: 'verifyReceipt', id, receipt: r });
-      if (row.cancelRequested && r.items.some((i: any) => i.status === 'pending') && !stopped(this)) {
+      if (row.cancelRequested && r.items.some((i: { status?: string }) => i.status === 'pending') && !stopped(this)) {
         // Keep newly observed approval/rejection decisions even if cancellation loses its reply.
         await this.storage.historicalChange({ action: 'result', id, receipt: r });
         const cancel = {
@@ -132,28 +136,32 @@ const methods = {
           databaseId: q.databaseId,
           recoveryId: q.recoveryId,
           operationId: q.operationId,
-          itemIds: r.items.filter((i: any) => i.status === 'pending').map((i: any) => i.itemId)
+          itemIds: r.items.filter((i: { status?: string }) => i.status === 'pending').map((i: { itemId?: unknown }) => i.itemId)
         };
         r = await this.call(route + '/cancel', cancel, 131072);
         await this.storage.historicalRead({ kind: 'verifyReceipt', id, receipt: r });
       }
       return await this.storage.historicalChange({ action: 'result', id, receipt: r });
-    } catch (e: any) {
+    } catch (e: unknown) {
       return this.storage.historicalChange({
         action: 'result',
         id,
-        error: e.message,
-        code: e.code || 'NETWORK_ERROR',
-        blocked: blocked.has(e.code)
+        error: (e as Error).message,
+        code: (e as { code?: string }).code || 'NETWORK_ERROR',
+        blocked: blocked.has((e as { code: string }).code)
       });
     }
   },
   async syncHistoricalReviews(this: any) {
+    // any: the Paddock client (paddock.ts; its module.exports is not typed)
     const c = (await this.connection()).connection;
     if (stopped(this) || c?.mode !== 'local' || c.automatic === false) return;
     const row = (await this.storage.historicalRead({ kind: 'list' }))
-      .filter((r: any) => ['queued', 'pending'].includes(r.state) && r.databaseId === c.databaseId && r.nextAttempt <= Date.now())
-      .sort((a: any, b: any) => a.nextAttempt - b.nextAttempt)[0];
+      .filter(
+        (r: { state: string; databaseId: string; nextAttempt: number }) =>
+          ['queued', 'pending'].includes(r.state) && r.databaseId === c.databaseId && r.nextAttempt <= Date.now()
+      )
+      .sort((a: { nextAttempt: number }, b: { nextAttempt: number }) => a.nextAttempt - b.nextAttempt)[0];
     if (row) await this.sendHistoricalReview(row.id);
   }
 };

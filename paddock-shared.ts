@@ -2,7 +2,7 @@
 const { randomUUID } = require('node:crypto');
 const BASE = '/v1/local-library',
   validId = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
-const rejected = new Set<any>([
+const rejected = new Set<string>([
   'CAR_WISHLIST',
   'INVALID_OPERATION',
   'INVALID_FIELD',
@@ -19,6 +19,7 @@ const rejected = new Set<any>([
   'PAYLOAD_TOO_LARGE'
 ]);
 function projection(v: any) {
+  // any: wire data, checked field by field below
   if (
     !v ||
     !validId(v.id) ||
@@ -30,13 +31,14 @@ function projection(v: any) {
     Array.isArray(v.fields) ||
     typeof v.fields.name !== 'string' ||
     v.fields.name.length > 200 ||
-    (v.truncated !== undefined && (!Array.isArray(v.truncated) || v.truncated.some((k: any) => typeof k !== 'string'))) ||
+    (v.truncated !== undefined && (!Array.isArray(v.truncated) || v.truncated.some((k: unknown) => typeof k !== 'string'))) ||
     (v.unparsed !== undefined && (!v.unparsed || typeof v.unparsed !== 'object' || Array.isArray(v.unparsed)))
   )
     throw Object.assign(Error('Invalid shared car projection.'), { code: 'RECEIPT_MISMATCH' });
   return v;
 }
-function receipt(r: any, request: any) {
+function receipt(r: any, request: Record<string, unknown>) {
+  // any: wire data, checked field by field below
   if (
     !r ||
     r.version !== 1 ||
@@ -100,6 +102,7 @@ module.exports = {
     return this.storage.sharedRead({ kind: 'list' });
   },
   sharedSave(input: any) {
+    // any: untrusted IPC payload, checked below
     return this.exclusive(async () => {
       if (this.isRacing?.()) throw Error('Finish the race before editing cars.');
       const schema = await this.sharedContext();
@@ -108,6 +111,7 @@ module.exports = {
       if (!['create', 'patch', 'archive', 'restore'].includes(input.action)) throw Error('Invalid car action.');
       const outstanding = (await this.sharedOperations()).find(
         (x: any) =>
+          // any: a saved car operation (paddock-shared-store.ts summary; its module.exports is not typed)
           x.request.databaseId === schema.databaseId &&
           (x.state === 'pending' ||
             (x.state === 'blocked' && ['RECOVERY_CHANGED', 'RECEIPT_MISMATCH', 'OPERATION_CONFLICT'].includes(x.code))) &&
@@ -116,7 +120,7 @@ module.exports = {
       if (outstanding)
         throw Error('An earlier save for this car still needs attention. Open Save history to recover it before making another change.');
       const source = await this.storage.localRead({ kind: 'source' });
-      const request = {
+      const request: { operationId: string; [field: string]: unknown } = {
         version: 1,
         databaseId: schema.databaseId,
         recoveryId: schema.recoveryId,
@@ -124,7 +128,7 @@ module.exports = {
         operationId: randomUUID(),
         action: input.action
       };
-      for (const k of ['carId', 'expectedRevision', 'set', 'clear']) if (Object.hasOwn(input, k)) (request as any)[k] = input[k];
+      for (const k of ['carId', 'expectedRevision', 'set', 'clear']) if (Object.hasOwn(input, k)) request[k] = input[k];
       if (Buffer.byteLength(JSON.stringify(request)) > 131072) throw Error('Car changes exceed the 128 KiB limit.');
       await this.storage.sharedChange({ action: 'create', request });
       return this.sendSharedOperation(request.operationId);
@@ -144,20 +148,22 @@ module.exports = {
     try {
       try {
         result = await this.call(BASE + '/car-operations/' + r.sourceId + '/' + r.operationId, undefined, 262144, r.recoveryId);
-      } catch (e: any) {
-        if (e.code !== 'OPERATION_NOT_FOUND') throw e;
+      } catch (e: unknown) {
+        if ((e as { code?: string }).code !== 'OPERATION_NOT_FOUND') throw e;
         attemptedPost = true;
         result = await this.call(BASE + '/car-operations', r, 262144);
       }
       receipt(result, r);
-    } catch (e: any) {
+    } catch (e: unknown) {
       return this.storage.sharedChange({
         action: 'result',
         operationId: id,
-        blocked: (attemptedPost && rejected.has(e.code)) || ['RECOVERY_CHANGED', 'RECEIPT_MISMATCH', 'OPERATION_CONFLICT'].includes(e.code),
-        code: e.code || 'NETWORK_ERROR',
-        error: e.message,
-        ...(e.details ? { details: e.details } : {})
+        blocked:
+          (attemptedPost && rejected.has((e as { code: string }).code)) ||
+          ['RECOVERY_CHANGED', 'RECEIPT_MISMATCH', 'OPERATION_CONFLICT'].includes((e as { code: string }).code),
+        code: (e as { code?: string }).code || 'NETWORK_ERROR',
+        error: (e as Error).message,
+        ...((e as { details?: unknown }).details ? { details: (e as { details?: unknown }).details } : {})
       });
     }
     // Persist the acknowledgement before any cache refresh; cache errors cannot resend a commit.
@@ -176,7 +182,10 @@ module.exports = {
     const c = (await this.connection()).connection;
     if (c?.mode !== 'local' || c.automatic === false) return;
     for (const row of (await this.sharedOperations())
-      .filter((x: any) => x.transport !== 'engine' && x.state === 'pending' && x.request.databaseId === c.databaseId)
+      .filter(
+        (x: { transport?: string; state: string; request: { databaseId?: unknown } }) =>
+          x.transport !== 'engine' && x.state === 'pending' && x.request.databaseId === c.databaseId
+      )
       .slice(0, 10)) {
       if (this.isRacing?.() || this.stopped || this.quiescing) break;
       const next = await this.sendSharedOperation(row.id);

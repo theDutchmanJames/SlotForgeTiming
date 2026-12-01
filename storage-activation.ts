@@ -13,12 +13,12 @@ function read(file: string) {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid storage metadata.');
     return value;
-  } catch (e: any) {
-    if (e.code === 'ENOENT') return null;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw Error('Storage selection cannot be read. Keep the profile intact and recover from its verified backup.');
   }
 }
-function publish(file: string, value: any) {
+function publish(file: string, value: unknown) {
   const temp = file + '.' + crypto.randomUUID() + '.pending',
     fd = fs.openSync(temp, 'wx');
   try {
@@ -67,6 +67,7 @@ function request(profile: string) {
   return value;
 }
 function validateRequest(v: any) {
+  // any: a stored activation request (parsed JSON), checked field by field here
   if (v.format !== REQUEST || v.version !== 1 || !uuid(v.id)) throw Error('Invalid SQLite activation request. No database was selected.');
 }
 function requestNew(profile: string) {
@@ -174,7 +175,7 @@ function cancel(profile: string) {
   if (!canCancel(profile)) throw Error('No safely cancellable storage request.');
   fs.unlinkSync(requestFile(profile));
 }
-async function startup(profile: string, { checkpoint = () => {} }: any = {}) {
+async function startup(profile: string, { checkpoint = () => {} }: { checkpoint?: (stage: string) => void } = {}) {
   const active = selected(profile),
     pending = read(requestFile(profile));
   const restoring = pending && ['restore', 'restore-native'].includes(pending.kind);
@@ -241,12 +242,12 @@ async function startup(profile: string, { checkpoint = () => {} }: any = {}) {
         ['source.settings.json', 'slotforge-timing.settings.json'],
         ['race-resume.json', 'race-resume.json']
       ]) {
-        const expected = sources.find((s: any) => s.name === name)?.sha256 || null;
+        const expected = sources.find((s: { name?: string; sha256?: string }) => s.name === name)?.sha256 || null;
         let actual = null;
         try {
           actual = await digest(path.join(root, file));
-        } catch (e: any) {
-          if (e.code !== 'ENOENT') throw e;
+        } catch (e: unknown) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
         }
         if (actual !== expected) throw Error('Legacy files changed before activation. Nothing was selected; retry with the app closed.');
       }

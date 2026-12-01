@@ -8,19 +8,21 @@ const TRACK = H.TRACK.filter((k: string) => !['name', 'scale'].includes(k));
 const LAP_SQL =
   "SELECT f.json,h.ordinal FROM car_stat_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.carId=? AND h.sessionId=? ORDER BY h.ordinal";
 function source(s: any, entity: string, id: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const keys = entity === 'tracks' ? TRACK : entity === 'slotcars' ? ['serviceDate'] : ['date'];
   return require('./sqlite-history').selected(s, entity, id, keys);
 }
 function part(s: any, carId: string, sessionId: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   s.statement('DELETE FROM car_stat_parts WHERE carId=? AND sessionId=?').run(carId, sessionId);
   s.statement('DELETE FROM car_stat_refs WHERE carId=? AND sessionId=?').run(carId, sessionId);
   if (!s.statement('SELECT 1 FROM car_stat_laps WHERE carId=? AND sessionId=? LIMIT 1').get(carId, sessionId)) return;
-  const inputs = new Map<any, any>();
+  const inputs = new Map<string, { entity: string; id: string; value: any }>(); // any: a record's fields as selected (sqlite-history.ts selected; its module.exports is not typed)
   function get(entity: string, id?: unknown) {
     if (typeof id !== 'string' || !id) return null;
     const key = JSON.stringify([entity, id]);
     if (!inputs.has(key)) inputs.set(key, { entity, id, value: source(s, entity, id) });
-    return inputs.get(key).value;
+    return inputs.get(key)!.value;
   }
   const car = { ...get('slotcars', carId), id: carId };
   function* entries() {
@@ -37,6 +39,7 @@ function part(s: any, carId: string, sessionId: string) {
     s.statement('INSERT INTO car_stat_refs VALUES(?,?,?,?,?)').run(carId, sessionId, entity, id, JSON.stringify(input));
 }
 function total(s: any, id: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const rows = s.statement('SELECT summary FROM car_stat_parts WHERE carId=? ORDER BY sessionId').iterate(id);
   function* values() {
     for (const row of rows) yield S.decode(row.summary);
@@ -47,11 +50,13 @@ function total(s: any, id: string) {
     s.statement('DELETE FROM car_stat_totals WHERE carId=?').run(id);
 }
 function stamp(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   s.statement("INSERT INTO info VALUES('carStatisticsSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
 function upgrade(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   s.transaction(() => {
     const sequence = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
     if (
@@ -85,9 +90,10 @@ function upgrade(s: any) {
   });
 }
 function sync(s: any) {
-  const affected = new Map<any, any>(),
-    cars = new Set<any>();
-  const add = (row: any) => {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+  const affected = new Map<string, { carId: string; sessionId: string }>(),
+    cars = new Set<string>();
+  const add = (row: { carId: string; sessionId: string } | undefined) => {
     if (row) {
       affected.set(JSON.stringify([row.carId, row.sessionId]), row);
       cars.add(row.carId);
@@ -112,6 +118,7 @@ function sync(s: any) {
   for (const id of cars) total(s, id);
 }
 function read(s: any, id: unknown) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   return s.transaction(() => {
     if (typeof id !== 'string') return null;
     if (!s.statement("SELECT 1 FROM records WHERE entity='slotcars' AND id=?").get(id)) return null;

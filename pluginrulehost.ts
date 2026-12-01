@@ -1,16 +1,18 @@
 const P = require('./pluginpackage'),
   Rules = require('./renderer/ruleplugin');
 class RuleHost {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare runtime: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare runtime: any; // any: pluginruntime.ts's runtime (its module.exports is not typed)
   constructor(runtime: any) {
+    // any: pluginruntime.ts's runtime (its module.exports is not typed)
     this.runtime = runtime;
   }
   catalog() {
     return this.runtime
       .list()
-      .plugins.filter((p: any) => p.manifest.rules)
+      .plugins.filter((p: { manifest: SF.PluginStoredManifest }) => p.manifest.rules)
       .map((p: any) => ({
+        // any: a plugin as the runtime lists it (pluginruntime.ts list), its manifest's rules read by name
         id: p.manifest.id,
         label: p.manifest.rules.label,
         description: p.manifest.rules.description,
@@ -18,7 +20,7 @@ class RuleHost {
         version: p.manifest.version
       }));
   }
-  async prepare(id: unknown, saved: any) {
+  async prepare(id: unknown, saved: unknown) {
     P.ok(typeof id === 'string' && P.id(id), 'Choose a valid rule plugin.');
     const r = this.runtime.store.get(id),
       current = r.current;

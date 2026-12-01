@@ -1,39 +1,39 @@
 const crypto = require('node:crypto'),
   { performance } = require('node:perf_hooks');
 const C = require('./renderer/timingplugin');
-const ok = (v: any, m: string) => {
+const ok = (v: unknown, m: string) => {
     if (!v) throw Error(m);
   },
-  clone = (v: any) => JSON.parse(JSON.stringify(v));
+  clone = (v: unknown) => JSON.parse(JSON.stringify(v));
 class TimingHost {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare accepting: any;
-  declare clock: any;
-  declare config: any;
-  declare connected: any;
-  declare connection: any;
-  declare descriptor: any;
-  declare emit: any;
-  declare error: any;
-  declare generation: any;
-  declare identity: any;
-  declare isRacing: any;
-  declare lastAlive: any;
-  declare lastAt: any;
-  declare offset: any;
-  declare pending: any;
-  declare queued: any;
-  declare rejected: any;
-  declare reservation: any;
-  declare runtime: any;
-  declare selected: any;
-  declare sequence: any;
-  declare tail: any;
-  declare uncertainty: any;
-  declare values: any;
-  declare watch: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare accepting: boolean;
+  declare clock: () => number;
+  declare config: any; // any: renderer/timingplugin.ts validateConfig's result (its module.exports is not typed)
+  declare connected: boolean;
+  declare connection: string | null;
+  declare descriptor: any; // any: renderer/timingplugin.ts descriptor's result (its module.exports is not typed)
+  declare emit: (message: object) => void;
+  declare error: string;
+  declare generation: string | null;
+  declare identity: any; // any: null until connect; read without a check where connected or a reservation says it is set
+  declare isRacing: () => boolean;
+  declare lastAlive: number;
+  declare lastAt: number;
+  declare offset: any; // any: a number, added to a timestamp not checked yet (convertTime checks the sum)
+  declare pending: any[]; // any: wire data (the plugin's sensor messages, checked by receive)
+  declare queued: number;
+  declare rejected: number;
+  declare reservation: { lease: string; lanes: number; identity: { id: string; digest: string; settings: unknown } } | null;
+  declare runtime: any; // any: pluginruntime.ts's runtime (its module.exports is not typed)
+  declare selected: () => boolean;
+  declare sequence: number;
+  declare tail: Promise<unknown>;
+  declare uncertainty: any; // any: null until the clock is synchronized, then compared as a number
+  declare values: Record<string, boolean>;
+  declare watch: ReturnType<typeof setInterval>;
   constructor(
-    runtime: any,
+    runtime: any, // any: pluginruntime.ts's runtime (its module.exports is not typed)
     { emit = () => {}, selected = () => false, isRacing = () => false, clock = () => performance.timeOrigin + performance.now() } = {}
   ) {
     Object.assign(this, { runtime, emit, selected, isRacing, clock });
@@ -65,8 +65,9 @@ class TimingHost {
   }
   entries() {
     return this.runtime.store.state.plugins
-      .filter((r: any) => r.current.manifest.timing)
+      .filter((r: any) => r.current.manifest.timing) // any: pluginstore.ts's record of a plugin (its module.exports is not typed)
       .map((r: any) => ({
+        // any: pluginstore.ts's record of a plugin (its module.exports is not typed)
         id: r.current.manifest.id,
         name: r.current.manifest.name,
         version: r.current.manifest.version,
@@ -96,20 +97,20 @@ class TimingHost {
   notify() {
     this.emit(this.state());
   }
-  enqueue(fn: any) {
+  enqueue<T>(fn: () => T | PromiseLike<T>) {
     if (this.queued >= 16) return Promise.reject(Error('Timing operation queue is full.'));
     this.queued++;
     const result = this.tail.then(fn, fn);
     this.tail = result.catch(() => {}).finally(() => this.queued--);
     return result;
   }
-  async rpc(operation: string, payload: any = {}) {
+  async rpc(operation: string, payload: object = {}) {
     ok(this.identity, 'Choose a timing plugin.');
     return this.runtime.hardware(this.identity.id, operation, { connection: this.connection, generation: this.generation, ...payload });
   }
   canRecover(id: string) {
     const r = this.reservation,
-      e = this.entries().find((e: any) => e.id === id);
+      e = this.entries().find((e: { id: string }) => e.id === id);
     return !!(
       r &&
       r.identity.id === id &&
@@ -123,18 +124,20 @@ class TimingHost {
     return this.identity?.id === id && (this.connected || !!this.connection || !!this.reservation);
   }
   validate(raw: any) {
-    const e = this.entries().find((e: any) => e.id === raw?.id);
+    // any: untrusted IPC payload (checked by renderer/timingplugin.ts validateConfig)
+    const e = this.entries().find((e: { id: string }) => e.id === raw?.id);
     ok(e, 'Install a plugin with a timing contribution first.');
     return C.validateConfig(raw, e.timing);
   }
   snapshot(result: any) {
+    // any: wire data (the plugin's reply, checked below)
     ok(Array.isArray(result?.inputs) && Number.isFinite(result.at), 'Timing driver must return a sensor snapshot.');
     const wanted = C.channels(this.descriptor),
-      keys = new Set<any>();
+      keys = new Set<unknown>();
     for (const e of result.inputs) {
       ok(
         e &&
-          wanted.some((x: any) => x.kind === e.kind && x.channel === e.channel) &&
+          wanted.some((x: { kind: unknown; channel: unknown }) => x.kind === e.kind && x.channel === e.channel) &&
           typeof e.on === 'boolean' &&
           !keys.has(C.channelKey(e.kind, e.channel)),
         'Invalid sensor snapshot.'
@@ -168,12 +171,12 @@ class TimingHost {
     );
     return Math.min(now, converted);
   }
-  connect(raw: any) {
+  connect(raw: unknown) {
     return this.enqueue(async () => {
       ok(this.selected(), 'Choose Plugin interface as the timing hardware first.');
       ok(!this.connected && !this.connection, 'Disconnect the current plugin interface first.');
       const c = this.validate(raw),
-        entry = this.entries().find((e: any) => e.id === c.id);
+        entry = this.entries().find((e: { id: string }) => e.id === c.id);
       const identity = {
         id: entry.id,
         name: entry.name,
@@ -214,8 +217,8 @@ class TimingHost {
         await this.writeOff();
         this.snapshot(result);
         return this.state();
-      } catch (e: any) {
-        this.fail(e.message);
+      } catch (e: unknown) {
+        this.fail((e as Error).message);
         throw e;
       }
     });
@@ -238,8 +241,8 @@ class TimingHost {
     if (id && this.runtime.state(id).state === 'running')
       try {
         await this.runtime.hardware(id, 'disconnect', {});
-      } catch (e: any) {
-        this.error = 'Disconnect failed: ' + e.message;
+      } catch (e: unknown) {
+        this.error = 'Disconnect failed: ' + (e as Error).message;
         this.notify();
       }
   }
@@ -267,6 +270,7 @@ class TimingHost {
     this.enqueue(() => this.closeIO()).catch(() => {});
   }
   receive(id: string, e: any) {
+    // any: wire data (a sensor message of the plugin, checked below)
     if (id !== this.identity?.id || !this.connection || e.connection !== this.connection || e.generation !== this.generation) {
       this.rejected++;
       return;
@@ -280,7 +284,7 @@ class TimingHost {
       e.sequence < 1 ||
       !Number.isFinite(e.at) ||
       typeof e.on !== 'boolean' ||
-      !C.channels(this.descriptor).some((x: any) => x.kind === e.kind && x.channel === e.channel)
+      !C.channels(this.descriptor).some((x: { kind: unknown; channel: unknown }) => x.kind === e.kind && x.channel === e.channel)
     ) {
       this.fail('Invalid timing sensor message.');
       return;
@@ -297,7 +301,8 @@ class TimingHost {
     try {
       ok(e.sequence === this.sequence + 1, 'Timing sensor sequence gap. Reconnect before continuing the race.');
       ok(
-        C.channels(this.descriptor).some((x: any) => x.kind === e.kind && x.channel === e.channel) && typeof e.on === 'boolean',
+        C.channels(this.descriptor).some((x: { kind: unknown; channel: unknown }) => x.kind === e.kind && x.channel === e.channel) &&
+          typeof e.on === 'boolean',
         'Invalid timing sensor message.'
       );
       const at = this.convertTime(e.at);
@@ -313,8 +318,8 @@ class TimingHost {
         on: e.on,
         at
       });
-    } catch (x: any) {
-      this.fail(x.message);
+    } catch (x: unknown) {
+      this.fail((x as Error).message);
     }
   }
   alive() {
@@ -338,8 +343,8 @@ class TimingHost {
             this.sequence = 0;
             this.generation = crypto.randomUUID();
             this.snapshot(await this.rpc('arm', { active: false, lanes: 0 }));
-          } catch (e: any) {
-            this.fail(e.message);
+          } catch (e: unknown) {
+            this.fail((e as Error).message);
           }
         this.notify();
         return this.state();
@@ -358,14 +363,15 @@ class TimingHost {
         this.reservation = next;
         this.snapshot(await this.rpc('arm', { active: true, lanes }));
         return { lease: next.lease };
-      } catch (e: any) {
+      } catch (e: unknown) {
         this.reservation = old;
-        this.fail(e.message);
+        this.fail((e as Error).message);
         throw e;
       }
     });
   }
   outputs(wants: any, lease: string) {
+    // any: untrusted IPC payload, checked below
     return this.enqueue(async () => {
       ok(
         this.connected && this.reservation && lease === this.reservation.lease && this.selected(),
@@ -375,7 +381,7 @@ class TimingHost {
         wants &&
           typeof wants === 'object' &&
           !Array.isArray(wants) &&
-          Object.entries<any>(wants).every(([k, v]) => C.roles.includes(k) && typeof v === 'boolean'),
+          Object.entries<unknown>(wants).every(([k, v]) => C.roles.includes(k) && typeof v === 'boolean'),
         'Invalid race outputs.'
       );
       const values = Object.fromEntries(this.descriptor.outputs.map((k: string) => [k, this.config.outputsOn && wants[k] === true]));
@@ -384,19 +390,22 @@ class TimingHost {
         ok(r?.ack === true, 'Outputs were not acknowledged.');
         this.values = values;
         return { ack: true, values };
-      } catch (e: any) {
-        this.fail(e.message);
+      } catch (e: unknown) {
+        this.fail((e as Error).message);
         throw e;
       }
     });
   }
   simulate(event: any) {
+    // any: untrusted IPC payload, checked below
     return this.enqueue(async () => {
       ok(this.connected && this.descriptor.simulation, 'Simulation controls require a connected simulated interface.');
       ok(
         event &&
           (['disconnect'].includes(event.kind) ||
-            (C.channels(this.descriptor).some((x: any) => x.kind === event.kind && x.channel === event.channel) &&
+            (C.channels(this.descriptor).some(
+              (x: { kind: unknown; channel: unknown }) => x.kind === event.kind && x.channel === event.channel
+            ) &&
               typeof event.on === 'boolean')),
         'Invalid simulated input.'
       );

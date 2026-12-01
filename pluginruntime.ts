@@ -4,32 +4,32 @@ const P = require('./pluginpackage'),
   { noLinks } = require('./pluginstore');
 // Supervision is fault recovery, not an OS security boundary for trusted code.
 class Runtime {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare canStart: any;
-  declare closing: any;
-  declare commandMs: any;
-  declare counter: any;
-  declare disabled: any;
-  declare error: any;
-  declare heartbeatMs: any;
-  declare history: any;
-  declare launch: any;
-  declare marker: any;
-  declare recovery: any;
-  declare shutdownPromise: any;
-  declare startMs: any;
-  declare stopMs: any;
-  declare store: any;
-  declare timing: any;
-  declare workers: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare canStart: () => boolean;
+  declare closing: boolean;
+  declare commandMs: number;
+  declare counter: number;
+  declare disabled: boolean;
+  declare error: string;
+  declare heartbeatMs: number;
+  declare history: Map<string, { state: string; message: string; logs: string[]; commandPending: boolean }>;
+  declare launch: (init: unknown) => any; // any: the plugin's process (Electron's UtilityProcess, or a test's stand-in with the same events)
+  declare marker: string;
+  declare recovery: boolean;
+  declare shutdownPromise: Promise<void> | undefined;
+  declare startMs: number;
+  declare stopMs: number;
+  declare store: any; // any: pluginstore.ts's Store (its module.exports is not typed)
+  declare timing: any; // any: plugintiming.ts's TimingHost, set by it (its module.exports is not typed)
+  declare workers: Map<string, any>; // any: a worker record (SF.PluginWorker), read before the checks that it is there
   constructor(
-    store: any,
-    launch: any,
+    store: any, // any: pluginstore.ts's Store (its module.exports is not typed)
+    launch: (init: unknown) => any, // any: the plugin's process (Electron's UtilityProcess, or a test's stand-in with the same events)
     { disabled = false, canStart = () => true, startMs = 10000, heartbeatMs = 4000, commandMs = 5000, stopMs = 1000 } = {}
   ) {
     Object.assign(this, { store, launch, disabled, canStart, startMs, heartbeatMs, commandMs, stopMs });
-    this.workers = new Map<any, any>();
-    this.history = new Map<any, any>();
+    this.workers = new Map<string, any>(); // any: a worker record (SF.PluginWorker), read before the checks that it is there
+    this.history = new Map<string, { state: string; message: string; logs: string[]; commandPending: boolean }>();
     this.closing = false;
     this.counter = 0;
     this.marker = path.join(store.root, 'session-active.json');
@@ -40,8 +40,8 @@ class Runtime {
         noLinks(this.marker);
         this.recovery = fs.existsSync(this.marker);
         fs.writeFileSync(this.marker, JSON.stringify({ started: new Date().toISOString() }));
-      } catch (e: any) {
-        this.error = 'Plugin recovery marker unavailable: ' + e.message;
+      } catch (e: unknown) {
+        this.error = 'Plugin recovery marker unavailable: ' + (e as Error).message;
       }
   }
   async boot() {
@@ -66,7 +66,7 @@ class Runtime {
       error: this.error,
       safeMode: this.disabled,
       recovery: this.recovery,
-      plugins: this.store.state.plugins.map((r: any) => ({
+      plugins: this.store.state.plugins.map((r: SF.PluginStoreRecord) => ({
         ...P.clone(r.current),
         previousVersion: r.previous?.manifest.version || '',
         enabled: r.enabled,
@@ -74,7 +74,7 @@ class Runtime {
       }))
     };
   }
-  log(w: any, text: string) {
+  log(w: SF.PluginWorker, text: string) {
     w.logs.push(String(text).slice(0, 2000));
     if (w.logs.length > 40) w.logs.shift();
   }
@@ -100,6 +100,7 @@ class Runtime {
       throw e;
     }
     const w: any = {
+      // any: a worker record (SF.PluginWorker), completed field by field below
       child,
       phase: 'starting',
       message: 'Starting…',
@@ -116,11 +117,11 @@ class Runtime {
       w.readyResolve = resolve;
       w.readyReject = reject;
     });
-    const send = (msg: any) => {
+    const send = (msg: unknown) => {
       try {
         child.postMessage(msg);
-      } catch (e: any) {
-        this.fault(id, w, e.message);
+      } catch (e: unknown) {
+        this.fault(id, w, (e as Error).message);
       }
     };
     w.send = send;
@@ -173,6 +174,7 @@ class Runtime {
         if (budget(data.length)) this.log(w, data.toString());
       });
     child.on('message', (m: any) => {
+      // any: wire data (a message of the plugin, checked below)
       if (this.workers.get(id) !== w || !budget(0) || !m || typeof m !== 'object') return;
       if (m.type === 'timing-input' || m.type === 'timing-lost') {
         this.timing?.receive(id, m);
@@ -233,22 +235,22 @@ class Runtime {
     );
     return ready;
   }
-  persistOff(id: string, w: any) {
+  persistOff(id: string, w: SF.PluginWorker) {
     try {
       this.store.enable(id, false);
-    } catch (e: any) {
-      w.message += ' Could not save disabled state: ' + e.message;
+    } catch (e: unknown) {
+      w.message += ' Could not save disabled state: ' + (e as Error).message;
       this.error = w.message;
     }
   }
-  kill(w: any) {
+  kill(w: SF.PluginWorker) {
     try {
       w.child.kill();
-    } catch (e: any) {
-      this.log(w, 'Could not terminate plugin: ' + e.message);
+    } catch (e: unknown) {
+      this.log(w, 'Could not terminate plugin: ' + (e as Error).message);
     }
   }
-  fault(id: string, w: any, message: string) {
+  fault(id: string, w: SF.PluginWorker, message: string) {
     if (w.stopping || this.workers.get(id) !== w) return;
     w.phase = 'failed';
     w.message = message;
@@ -269,9 +271,9 @@ class Runtime {
     if (disable)
       try {
         this.store.enable(id, false);
-      } catch (e: any) {
+      } catch (e: unknown) {
         saveError = e;
-        this.error = 'Could not save disabled plugin state: ' + e.message;
+        this.error = 'Could not save disabled plugin state: ' + (e as Error).message;
       }
     const w = this.workers.get(id);
     if (!w) {
@@ -304,7 +306,7 @@ class Runtime {
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the plugin first.');
     P.ok(!w.pending, 'A plugin command is already running.');
     P.ok(
-      this.store.get(id).current.manifest.commands.some((c: any) => c.id === command),
+      this.store.get(id).current.manifest.commands.some((c: { id: string }) => c.id === command),
       'Unknown plugin command.'
     );
     return new Promise((resolve, reject) => {
@@ -313,7 +315,7 @@ class Runtime {
       w.send({ type: 'command', command, request });
     });
   }
-  hardware(id: string, operation: string, payload: any = {}, timeout = 5000) {
+  hardware(id: string, operation: string, payload: unknown = {}, timeout = 5000) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the timing plugin first.');
     P.ok(!w.pending, 'A plugin operation is already running.');
@@ -349,14 +351,14 @@ class Runtime {
       w.send({ type: 'rule-prepare', request });
     });
   }
-  clearDisplay(w: any, message: string) {
+  clearDisplay(w: SF.PluginWorker, message: string) {
     if (w.displayPending) {
       clearTimeout(w.displayPending.timer);
       w.displayPending.reject(Error(message));
       w.displayPending = null;
     }
   }
-  display(id: string, payload: any) {
+  display(id: string, payload: unknown) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Plugin is not running. Start it in App Settings → Plugins.');
     P.ok(!w.displayPending, 'Plugin display is still busy.');
@@ -379,9 +381,9 @@ class Runtime {
     let saveError;
     try {
       this.store.disableAll();
-    } catch (e: any) {
+    } catch (e: unknown) {
       saveError = e;
-      this.error = 'Could not save disabled plugin states: ' + e.message;
+      this.error = 'Could not save disabled plugin states: ' + (e as Error).message;
     }
     await Promise.all([...this.workers.keys()].map(id => this.stop(id, { disable: false })));
     if (saveError) throw saveError;

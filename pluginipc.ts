@@ -14,14 +14,27 @@ function register({
   appVersion,
   root,
   launch,
-  getSettings = (): any => ({}),
+  getSettings = (): SF.Settings => ({}),
   onTiming = () => {}
-}: any) {
+}: {
+  ipcMain: import('electron').IpcMain;
+  dialog: any; // any: Electron's dialog (showOpenDialog is given a window that may be null, which its typings do not allow)
+  BrowserWindow: typeof import('electron').BrowserWindow;
+  app: import('electron').App;
+  utilityProcess: typeof import('electron').utilityProcess;
+  getMain: () => import('electron').BrowserWindow | null | undefined;
+  isRacing: () => boolean;
+  appVersion: string;
+  root: string;
+  launch?: (init: { dataDir: string; manifest: SF.PluginStoredManifest }) => unknown;
+  getSettings?: () => SF.Settings;
+  onTiming?: (event: object) => void;
+}) {
   const store = new Store(root, appVersion);
   const runtime = new Runtime(
     store,
     launch ||
-      ((init: any) =>
+      ((init: { dataDir: string; manifest: SF.PluginStoredManifest }) =>
         utilityProcess.fork(path.join(__dirname, 'pluginworker.js'), [], {
           cwd: init.dataDir,
           stdio: 'pipe',
@@ -37,14 +50,15 @@ function register({
   const display = new (require('./plugindisplayhost').DisplayHost)(runtime);
   runtime.displays = display;
   const rules = new (require('./pluginrulehost').RuleHost)(runtime);
-  let pending: any = null,
+  let pending: any = null, // any: pluginpackage.ts validate's result (its module.exports is not typed)
     busy = false;
   const idle = () => {
     if (isRacing() || timing.reservation) throw Error('Finish the race and finalise its results before changing or running plugins.');
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
-  const handle = (name: string, fn: any, mutation = false) =>
-    ipcMain.handle('plugins:' + name, async (e: any, ...args: any[]) => {
+  const handle = (name: string, fn: (e: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown, mutation = false) =>
+    // any: untrusted IPC payload (each handler checks its own)
+    ipcMain.handle('plugins:' + name, async (e: import('electron').IpcMainInvokeEvent, ...args: unknown[]) => {
       const win = getMain();
       if (!win || win.isDestroyed() || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame)
         throw Error('Manage plugins in the main app window.');
@@ -62,12 +76,12 @@ function register({
   handle('list', () => ({ ...runtime.list(), raceLocked: isRacing() || !!timing.reservation, appVersion }));
   handle('displayCatalog', () => display.catalog());
   handle('ruleCatalog', () => rules.catalog());
-  handle('rulePrepare', (_e: any, id: any, saved: any) => rules.prepare(id, saved), true);
-  handle('displayRender', (_e: any, snapshot: any, requests: any) => display.render(snapshot, requests));
-  handle('displayTool', (_e: any, request: any) => display.tool(request), true);
+  handle('rulePrepare', (_e: unknown, id: unknown, saved: unknown) => rules.prepare(id, saved), true);
+  handle('displayRender', (_e: unknown, snapshot: unknown, requests: unknown) => display.render(snapshot, requests));
+  handle('displayTool', (_e: unknown, request: unknown) => display.tool(request), true);
   handle(
     'open',
-    async (e: any) => {
+    async (e: import('electron').IpcMainInvokeEvent) => {
       pending = null;
       const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
         properties: ['openFile'],
@@ -79,7 +93,8 @@ function register({
       P.ok(fs.statSync(file).size <= P.MAX_BYTES, 'Plugin exceeds 32 MB.');
       const candidate = P.validate(JSON.parse(fs.readFileSync(file, 'utf8')), appVersion),
         previousVersion =
-          store.state.plugins.find((r: any) => r.current.manifest.id === candidate.manifest.id)?.current.manifest.version || '';
+          store.state.plugins.find((r: SF.PluginStoreRecord) => r.current.manifest.id === candidate.manifest.id)?.current.manifest
+            .version || '';
       P.ok(!previousVersion || P.compare(candidate.manifest.version, previousVersion) > 0, 'Choose a newer version, or use Roll back.');
       pending = candidate;
       return { ...P.summary(pending), previousVersion };
@@ -95,7 +110,7 @@ function register({
       P.ok(pending, 'Choose and review a plugin first.');
       const reviewed = pending,
         id = reviewed.manifest.id;
-      if (store.state.plugins.some((r: any) => r.current.manifest.id === id)) await runtime.stop(id);
+      if (store.state.plugins.some((r: SF.PluginStoreRecord) => r.current.manifest.id === id)) await runtime.stop(id);
       idle();
       const result = store.install(reviewed);
       pending = null;
@@ -105,17 +120,17 @@ function register({
   );
   handle(
     'start',
-    async (_e: any, id: string, digest: string, trust: boolean) => {
+    async (_e: unknown, id: string, digest: string, trust: boolean) => {
       P.ok(trust === true, 'Confirm that you trust this plugin to run with your operating-system access.');
       P.ok(store.get(id).current.digest === digest, 'Plugin changed. Review it again.');
       return runtime.start(id);
     },
     true
   );
-  handle('stop', (_e: any, id: any) => runtime.stop(id), true);
+  handle('stop', (_e: unknown, id: unknown) => runtime.stop(id), true);
   handle(
     'settings',
-    (_e: any, id: any, values: any) => {
+    (_e: unknown, id: unknown, values: unknown) => {
       P.ok(!runtime.workers.has(id), 'Stop the plugin before changing its settings.');
       store.saveSettings(id, values);
     },
@@ -123,7 +138,7 @@ function register({
   );
   handle(
     'command',
-    (_e: any, id: any, command: any) => {
+    (_e: unknown, id: unknown, command: unknown) => {
       P.ok(!timing.uses(id), 'Disconnect the timing interface before running general plugin commands.');
       return runtime.command(id, command);
     },
@@ -131,7 +146,7 @@ function register({
   );
   handle(
     'rollback',
-    async (_e: any, id: any) => {
+    async (_e: unknown, id: unknown) => {
       await runtime.stop(id);
       idle();
       store.rollback(id);
@@ -140,7 +155,7 @@ function register({
   );
   handle(
     'remove',
-    async (_e: any, id: string, deleteData: unknown) => {
+    async (_e: unknown, id: string, deleteData: unknown) => {
       P.ok(typeof deleteData === 'boolean', 'Choose whether to remove saved plugin data.');
       await runtime.stop(id);
       idle();
@@ -158,7 +173,7 @@ function register({
     true
   );
   handle('timingList', () => ({ ...timing.state(), entries: timing.entries(), saved: getSettings().pluginTiming || null }));
-  handle('timingConnect', (_e: any, value: any) => {
+  handle('timingConnect', (_e: unknown, value: unknown) => {
     P.ok(
       JSON.stringify(timing.validate(value)) === JSON.stringify(timing.validate(getSettings().pluginTiming)),
       'Save the lane configuration before connecting.'
@@ -167,13 +182,13 @@ function register({
   });
   handle('timingClose', () => timing.disconnect());
   handle('timingAlive', () => timing.alive());
-  handle('timingRace', (_e: any, on: any, lanes: any, lease: any) => timing.race(on, lanes, lease));
-  handle('timingOutputs', (_e: any, value: any, lease: any) => timing.outputs(value, lease));
-  handle('timingSimulate', (_e: any, value: any) => timing.simulate(value));
+  handle('timingRace', (_e: unknown, on: unknown, lanes: unknown, lease: unknown) => timing.race(on, lanes, lease));
+  handle('timingOutputs', (_e: unknown, value: unknown, lease: unknown) => timing.outputs(value, lease));
+  handle('timingSimulate', (_e: unknown, value: unknown) => timing.simulate(value));
   // Timing drivers use the controller above; they cannot call arbitrary app IPC.
 
-  runtime.boot().catch((e: any) => {
-    runtime.error = 'Plugin startup failed: ' + e.message;
+  runtime.boot().catch((e: unknown) => {
+    runtime.error = 'Plugin startup failed: ' + (e as Error).message;
   });
   return runtime;
 }

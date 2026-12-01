@@ -96,6 +96,7 @@ function verify(file: string) {
 // VACUUM INTO (still used when the log cannot be emptied) rebuilt every index: 54 s, while Timing could not read or save anything.
 // A database with much free space (more than a tenth of its pages) is still copied with VACUUM INTO, so a backup stays compact.
 function copyInto(store: any, staging: string) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   const free = store.statement('PRAGMA freelist_count').get().freelist_count,
     pages = store.statement('PRAGMA page_count').get().page_count;
   const done = free * 10 <= pages ? store.statement('PRAGMA wal_checkpoint(TRUNCATE)').get() : null;
@@ -110,6 +111,7 @@ function copyInto(store: any, staging: string) {
   } else store.db.prepare('VACUUM INTO ?').run(staging); // Includes committed WAL contents, not just the main file.
 }
 function begin(store: any, destination: string) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   // Exclusive directory: errors or worker cancellation leave an unpublished staging copy.
   require('./storage-space').check(
     destination,
@@ -121,7 +123,8 @@ function begin(store: any, destination: string) {
   copyInto(store, staging);
   return staging;
 }
-function snapshot(store: any, destination: string, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
+function snapshot(store: any, destination: string, info: SF.TransferInfo = {}, checkpoint: (stage: string) => void = () => {}) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   const staging = begin(store, destination);
   checkpoint('snapshot-written');
   sync(staging);
@@ -129,25 +132,27 @@ function snapshot(store: any, destination: string, info: any = {}, checkpoint: (
 }
 // (2.4.0, speed) The same backup, checked in a helper thread: the full check of a 1.1 GB copy takes over two minutes, and the database
 // worker answers Timing meanwhile (it only reads the copy, never the open database). Published only when every check passed, as before.
-async function snapshotAside(store: any, destination: any, info: any = {}) {
+async function snapshotAside(store: any, destination: string, info: SF.TransferInfo = {}) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   const staging = begin(store, destination);
   sync(staging);
   const { Worker } = require('node:worker_threads');
   const checked: any = await new Promise((resolve, reject) => {
+    // any: wire data (the check thread's reply)
     const w = new Worker(path.join(__dirname, 'sqlite-bulk-check.js'), { workerData: { file: staging } });
-    w.once('message', (m: any) => (m.error ? reject(Object.assign(Error(m.error.message), { code: m.error.code })) : resolve(m)));
+    w.once('message', (m: any) => (m.error ? reject(Object.assign(Error(m.error.message), { code: m.error.code })) : resolve(m))); // any: wire data (the check thread's reply)
     w.once('error', reject);
-    w.once('exit', (code: any) => code && reject(Error('The backup check stopped unexpectedly.')));
+    w.once('exit', (code: number) => code && reject(Error('The backup check stopped unexpectedly.')));
   });
   return publish(destination, staging, checked.counts, checked.sha256, info);
 }
 function publish(
   destination: string,
   staging: string,
-  counts: any,
+  counts: { records: number; assets: number },
   sha256: string,
-  info: any,
-  checkpoint: (...args: any[]) => any = () => {}
+  info: SF.TransferInfo,
+  checkpoint: (stage: string) => void = () => {}
 ) {
   const file = path.join(destination, 'snapshot.sqlite');
   fs.renameSync(staging, file);
@@ -165,7 +170,7 @@ function publish(
   fs.renameSync(path.join(destination, 'manifest.pending'), path.join(destination, 'manifest.json'));
   return { destination, ...manifest };
 }
-function restore(source: string, destination: string, checkpoint: (...args: any[]) => any = () => {}) {
+function restore(source: string, destination: string, checkpoint: (stage: string) => void = () => {}) {
   const manifest = readJson(path.join(source, 'manifest.json'), 65536),
     file = path.join(source, 'snapshot.sqlite');
   if (
@@ -197,8 +202,9 @@ function restore(source: string, destination: string, checkpoint: (...args: any[
   return { destination, ...counts };
 }
 function reader(store: any) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   let size = 0;
-  const cache = new Map<any, any>();
+  const cache = new Map<string, unknown>();
   const findRecord = (entity: string, id: string) => {
     const key = JSON.stringify([entity, id]);
     if (cache.has(key)) return cache.get(key);
@@ -233,35 +239,40 @@ function reader(store: any) {
     }
   };
 }
-function collect(store: any, picks: any, deps = true, info: any = {}) {
+function collect(store: any, picks: unknown, deps = true, info: SF.TransferInfo = {}) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   return store.transaction(() => Transfer.collect(reader(store), picks, deps, info));
 }
-function dependencies(store: any, picks: any) {
+function dependencies(store: any, picks: unknown) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   return store.transaction(() => Transfer.dependencies(reader(store), picks));
 }
 function importItems(store: any, { bundle }: any) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed); any: untrusted command (its bundle checked by transfer.ts apply)
   // Reuse remapping/legacy upgrades; only existing titles and field definitions are needed.
-  const data = {
+  const data: Record<string, any> = {
+    // any: rows of any kind by kind, the custom fields and savedKey (a stand-in for db.ts's data, for transfer.ts apply)
     customFields: store.get('@meta', 'customFields', true)?.value || {},
-    savedKey: (k: any) => !!require('./sqlite-finalization').saved(store, k) // (2.5.2: a rescued race that was saved here after all)
+    savedKey: (k: string) => !!require('./sqlite-finalization').saved(store, k) // (2.5.2: a rescued race that was saved here after all)
   };
   for (const entity of Transfer.ORDER) {
-    (data as any)[entity] = [];
+    data[entity] = [];
     data.customFields[entity] ||= [];
     if (bundle.items?.[entity]?.length && !['sessions', 'laps'].includes(entity))
       for (const row of store.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').iterate(entity))
-        (data as any)[entity].push(
+        data[entity].push(
           Object.fromEntries((schema[entity].title || []).map((key: string) => [key, store.field(entity, row.id, [key]).value]))
         );
   }
-  const lengths = Object.fromEntries(Transfer.ORDER.map((e: string) => [e, (data as any)[e].length]));
+  const lengths = Object.fromEntries(Transfer.ORDER.map((e: string) => [e, data[e].length]));
   const counts = Transfer.apply({ data, saveNow() {} }, bundle);
-  for (const entity of Transfer.ORDER) for (const row of (data as any)[entity].slice(lengths[entity])) store.insert(entity, row);
+  for (const entity of Transfer.ORDER) for (const row of data[entity].slice(lengths[entity])) store.insert(entity, row);
   if (Object.keys(bundle.customFields || {}).length) store.replace('@meta', 'customFields', data.customFields);
   store.checkpoint('import-written');
   return counts;
 }
-function importFile(store: any, file: any, commandId: any, expectedHash: any) {
+function importFile(store: any, file: string, commandId: unknown, expectedHash: unknown) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   const bundle = readJson(file, MAX_TRANSFER),
     actual = hash(JSON.stringify(bundle));
   if (actual !== expectedHash) throw Error('Import file changed since review. Review it again.');
@@ -273,7 +284,8 @@ function inspect(file: string) {
   if (!result.ok) throw Error(result.error);
   return { ...result, sha256: hash(JSON.stringify(bundle)) };
 }
-function exportLegacy(store: any, file: string, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
+function exportLegacy(store: any, file: string, info: SF.TransferInfo = {}, checkpoint: (stage: string) => void = () => {}) {
+  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
   // Write one record at a time within one snapshot. No database-sized IPC or JSON string.
   if (fs.existsSync(file)) throw Error('Choose a new export filename; existing files are not overwritten.');
   const temp = file + '.' + crypto.randomUUID() + '.pending',

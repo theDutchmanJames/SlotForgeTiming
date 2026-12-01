@@ -48,7 +48,7 @@ async function open(directory: string, { profileRoot = directory } = {}) {
     const file = path.join(directory, 'working', 'working.sqlite');
     const bulk = new (require('./bulk-storage').SqliteBulkStorage)(client);
     const importItems = bulk.importItems.bind(bulk);
-    bulk.importItems = (bundle: any, options = { commandId: randomUUID() }) => importItems(bundle, options);
+    bulk.importItems = (bundle: unknown, options = { commandId: randomUUID() }) => importItems(bundle, options);
     const profile = fs.realpathSync(profileRoot);
     bulk.assertExportTarget = (target: string) => {
       const absolute = path.resolve(target);
@@ -61,7 +61,7 @@ async function open(directory: string, { profileRoot = directory } = {}) {
         throw Error('Export outside the application profile to protect its database and recovery files.');
     };
     // Preserve the existing JSON backup dialog contract; native backups remain available to the worker tools.
-    bulk.backup = async (target: string, info: any) => {
+    bulk.backup = async (target: string, info: unknown) => {
       bulk.assertExportTarget(target);
       await lifecycle.idle();
       return client.exportLegacy(target, info);
