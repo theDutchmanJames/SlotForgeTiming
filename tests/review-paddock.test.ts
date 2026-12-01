@@ -11,13 +11,13 @@ const { code, has } = require('./source.cjs');
 test('F1: a refused service save does not lock the car for later saves', async () => {
   const S = require('../paddock-shared-store'),
     rows = new Map(),
-    a = { get: (id: string) => rows.get(id), put: (r: any) => rows.set(r.id, structuredClone(r)), policy() {} },
+    a = { get: (id: string) => rows.get(id), put: (r: { id: string }) => rows.set(r.id, structuredClone(r)), policy() {} },
     storage = {
-      sharedRead: async (o: any) => (o.kind === 'get' ? structuredClone(rows.get(o.id) || null) : [...rows.values()].map(S.summary)),
-      sharedChange: async (i: any) => S.change(a, i)
+      sharedRead: async (o: { kind: string; id?: string }) => (o.kind === 'get' ? structuredClone(rows.get(o.id) || null) : [...rows.values()].map(S.summary)),
+      sharedChange: async (i: unknown) => S.change(a, i)
     };
   const { SharedLibraryClient } = require('../shared-library-client');
-  const handle: any = {
+  const handle: Record<string, () => Promise<unknown>> = {
     status: async () => ({ databaseId: 'db', recoveryId: 'rc' }),
     receipt: async () => {
       throw Object.assign(Error('not found'), { code: 'OPERATION_NOT_FOUND' });
@@ -72,14 +72,14 @@ test('F3: a value hashes the same before and after it is saved as JSON; plain JS
   assert.equal(P(v), P(saved));
   // plain JSON data: the canonical text (and so every stored hash) is unchanged
   const plain = { z: [1, null, 'a'], a: { y: true, b: 0.5 } },
-    old = (x: any): any =>
+    old = (x: unknown): string =>
       Array.isArray(x)
         ? '[' + x.map(old).join(',') + ']'
         : x && typeof x === 'object'
           ? '{' +
             Object.keys(x)
               .sort()
-              .map((k): any => JSON.stringify(k) + ':' + old(x[k]))
+              .map((k): string => JSON.stringify(k) + ':' + old((x as Record<string, unknown>)[k]))
               .join(',') +
             '}'
           : JSON.stringify(x);
@@ -90,7 +90,7 @@ test('F3: a value hashes the same before and after it is saved as JSON; plain JS
 
 test('F4: after a move the new handle is opened first (waiting while busy), then the old one is closed', async () => {
   const { relocatable } = require('../shared-library-relocation');
-  const order: any[] = [];
+  const order: string[] = [];
   const old = {
       status: async () => {
         throw Object.assign(Error('moved'), { code: 'LIBRARY_MOVED' });
@@ -111,7 +111,7 @@ test('F4: after a move the new handle is opened first (waiting while busy), then
   assert.equal(await h.status(), 'ok');
   assert.deepEqual(order, ['open new', 'close old']);
   // an open that fails keeps the old handle open and usable for the next try
-  const order2: any[] = [];
+  const order2: string[] = [];
   let fail = true;
   const old2 = {
       status: async () => {
@@ -151,8 +151,8 @@ test('F7: racing a car while its transfer is reviewed is no conflict; an edit of
     linked: () => null,
     get: (id: string) => rows.get(id) || null,
     list: () => [...rows.values()].map(x => x.summary),
-    put: (id: string, x: any) => rows.set(id, { id, ...x }),
-    part: (id: string, key: string, x: any) => (rows.get(id)[key] = x),
+    put: (id: string, x: Record<string, unknown>) => rows.set(id, { id, ...x }),
+    part: (id: string, key: string, x: unknown) => (rows.get(id)[key] = x),
     link: () => (linked = true)
   };
   const approve = (id: string) => {

@@ -12,7 +12,7 @@ test('the setting: heats only, the cars stay on their lane', () => {
   assert.equal(SS.on({ sessionType: 'heats', heatCars: 'driver' }), false);
   assert.equal(SS.on({ sessionType: 'heats' }), false, 'a heat race of before brings its own cars');
   assert.equal(SS.on({ sessionType: 'race', heatCars: 'lanes' }), false);
-  const f = require('../schema.js').racesetups.fields.find((x: any) => x.key === 'heatCars');
+  const f = require('../schema.js').racesetups.fields.find((x: { key: string }) => x.key === 'heatCars');
   assert.equal(f.default, 'driver');
   assert.deepEqual(
     f.options.map((o: string[]) => o[1]),
@@ -49,13 +49,13 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
     { carId: 'c1', carName: 'NSR Mosler' },
     { carId: 'c2', carName: 'Slot.it Audi R8' }
   ];
-  const seat = (e: any) => ({ ...e, ...laneCars[e.lane], seat: true }); // (as race.js seated does)
-  const fake = (entries: any, best: number[]) => ({
+  const seat = (e: SF.RaceEntry) => ({ ...e, ...laneCars[e.lane], seat: true }); // (as race.js seated does)
+  const fake = (entries: SF.RaceEntry[], best: number[]) => ({
     standings: () =>
-      entries.map((e: any, i: number) => ({ pos: i + 1, car: { ...seat(e), laps: [1, 1, 1].slice(i), total: 9000, best: best[i], spentPen: 9000 } }))
+      entries.map((e, i: number) => ({ pos: i + 1, car: { ...seat(e), laps: [1, 1, 1].slice(i), total: 9000, best: best[i], spentPen: 9000 } }))
   });
   assert.deepEqual(
-    H.entries().map((e: any) => seat(e).carName),
+    H.entries().map((e: SF.RaceEntry) => seat(e).carName),
     ['NSR Mosler', 'Slot.it Audi R8']
   );
   H.record(fake(H.entries(), [5912, 6010]));
@@ -64,13 +64,13 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
   assert.deepEqual([row.lane, row.carId, row.carName, row.driverName], [0, 'c1', 'NSR Mosler', 'James']);
   // a heat race of before has no lane car: its rows stay as they were
   const old = E.createHeatRace({ participants: people, schedule: sched, resultBy: 'laps', points: [], lanes: 2, finals: 'none' });
-  old.record({ standings: () => old.entries().map((e: any, i: number) => ({ pos: i + 1, car: { ...e, laps: [1], total: 1, best: 1 } })) });
+  old.record({ standings: () => old.entries().map((e: SF.RaceEntry, i: number) => ({ pos: i + 1, car: { ...e, laps: [1], total: 1, best: 1 } })) });
   assert.equal('carName' in old.results[0].rows[0], false);
 
   const session = { laneCars: SS.keep(laneCars), heatResults: H.results };
   assert.deepEqual(session.laneCars[1], { lane: 1, carId: 'c2', carName: 'Slot.it Audi R8' });
   assert.deepEqual(
-    SS.cars(session).map((c: any) => [c.carName, c.laps, c.best, c.by, c.drivers]),
+    SS.cars(session).map((c: { carName: string; laps: number; best: number; by: string; drivers: number }) => [c.carName, c.laps, c.best, c.by, c.drivers]),
     [
       ['NSR Mosler', 6, 5874, 'James', 2],
       ['Slot.it Audi R8', 4, 6010, 'James', 2]

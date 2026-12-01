@@ -70,7 +70,7 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   let hf = sessionHtml({ session: fin('places'), laps: fl });
   ok('finals: a Final column ("Final A: 1st", "Final B: 2nd") and a line that says how they counted', hf.includes('<th>Final</th>') && hf.includes('<td>Final A: 1st</td>') && hf.includes('<td>Final B: 2nd</td>') && hf.includes('The finals decide the final places.'));
   ok('...the heats and finals are named in the summary and for the laps', hf.includes('<h2>Heats and finals</h2>') && hf.includes('<b>Heat 1</b>') && hf.includes('<b>Final B</b>') && hf.includes('<b>Final A</b>') && hf.includes('<h2>Final A</h2>') && hf.includes('<h2>Final B</h2>') && hf.includes('<h2>Heat 1</h2>') && !hf.includes('<h2>Heat 3</h2>'));
-  ok('...the laps of the final are in a group of their own, with the right lap times', lapGroups(fin('places'), fl).map((g: any) => g.heat + (g.final || '')).join() === '1,2B,3A');
+  ok('...the laps of the final are in a group of their own, with the right lap times', lapGroups(fin('places'), fl).map((g: { heat: number; final?: string }) => g.heat + (g.final || '')).join() === '1,2B,3A');
   hf = sessionHtml({ session: fin('added'), laps: fl });
   ok('...with the final added, the Result column shows the sum, and the line says so', hf.includes('<td>18 + 10 final = 28</td>') && hf.includes('What a driver scores in a final is added to the heat result.'));
   const nofin = sessionHtml({ session: hs, laps: hl });
@@ -87,7 +87,7 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   ok('a disqualified driver is marked', hp.includes('(disqualified)') && !hp.includes('out of fuel'));
 }
 {
-  const lp: any = [lap('d1', 'c1', 1, 3000), { ...lap('d1', 'c1', 2, 5000), invalid: true }, lap('d1', 'c1', 3, 5800)];
+  const lp: (ReturnType<typeof lap> & { invalid?: boolean })[] = [lap('d1', 'c1', 1, 3000), { ...lap('d1', 'c1', 2, 5000), invalid: true }, lap('d1', 'c1', 3, 5800)];
   lp[0].invalid = true;
   const hi = sessionHtml({ session, laps: lp });
   ok('invalid laps are struck through and never marked as the best lap', hi.includes('<s title="invalid lap">3.000</s>') && hi.includes('<b>5.800</b>'));
@@ -138,8 +138,8 @@ ok('heats counted the standard way (a result of before): no Result column, no li
 // ---- 1.0.0: more figures in the results, and the choice of what goes in the PDF ----
 { const tracks = [{ id: 't1', length: 10, lanes: 2, laneModifier: 'none', scale: '1:32' }];
   const s2 = { ...session, trackId: 't1', standings: [{ ...st[0], pits: 1, pitTime: 4000, penaltyPoints: 2 }, st[1]] };
-  const l2: any[] = laps.map(l => ({ ...l, trackId: 't1', lane: 1 })); l2[2] = { ...l2[2], pit: true }; // (the third lap of Alex, 5.800, is the one with the pit stop)
-  const th = (h: any) => (h.match(/<table[^>]*>.*?<\/tr>/s) || [''])[0].match(/<th>(.*?)<\/th>/g).map((x: any) => x.replace(/<\/?th>/g, ''));
+  const l2: (ReturnType<typeof lap> & { trackId: string; lane: number; pit?: boolean })[] = laps.map(l => ({ ...l, trackId: 't1', lane: 1 })); l2[2] = { ...l2[2], pit: true }; // (the third lap of Alex, 5.800, is the one with the pit stop)
+  const th = (h: string) => (h.match(/<table[^>]*>.*?<\/tr>/s) || [''])[0].match(/<th>(.*?)<\/th>/g)!.map(x => x.replace(/<\/?th>/g, ''));
   let h2 = sessionHtml({ session: s2, laps: l2, tracks, cars: [] });
   ok('the table has the figures that are on until turned off: average lap, consistency, average speed, pit stops, pit time, penalty points', th(h2).join() === 'Pos,Driver,Car,Laps,Best lap,Total time,Average lap,Consistency,Average speed,Pit stops,Pit time,Penalty points');
   ok('...with the numbers (the pit lap is left out of the average: 5.200 and 5.000 make 5.100; 20 m in 10.2 s is 7.1 km/h)', h2.includes('<td>5.100</td>') && h2.includes('7.1 km/h') && h2.includes('<td>4.000</td>') && h2.includes('<td>2</td>'));

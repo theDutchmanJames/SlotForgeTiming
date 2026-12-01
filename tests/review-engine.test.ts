@@ -17,7 +17,7 @@ test('a correction keeps a retired car behind every car still running, whatever 
     { pos: 3, driverName: 'Ret', laps: 28, total: 250000, retired: true }
   ];
   assert.deepEqual(
-    RB.correct(st, { 1: { ms: 1000 } }).map((x: any) => x.driverName),
+    RB.correct(st, { 1: { ms: 1000 } }).map((x: { driverName: string }) => x.driverName),
     ['Fin', 'Fin2', 'Ret']
   );
 });
