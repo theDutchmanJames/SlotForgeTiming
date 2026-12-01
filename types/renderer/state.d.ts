@@ -11,9 +11,10 @@ declare namespace SF {
     settingsSub: string;
     hwSub: string;
     resultsSub?: string;
-    schema: Record<string, any>; // untyped: schema.ts's field lists as main sends them (typed with the records, phase 8)
+    schema: Record<string, any>; // any: untrusted IPC payload (schema.ts's kinds as api.schema() sends them; the Database screens read their many optional parts by name)
     settings: Settings;
-    custom: Record<string, any>; // untyped: the Customization screens' working state (typed with those screens, phase 8)
+    /** the user's own fields, per kind of record (database.ts, database/manager.ts: api.customFields) */
+    custom: Record<string, DbCustomField[]>;
     /** the records the screens choose from, per kind, as loaded (app.ts readReferenceSet). For the catalogue kinds (tracks, drivers, slotcars,
      * teams, layouts, audiosets, imagesets) a record is a projection: the fields a choice needs (reference-read.ts project), not the whole record */
     refs: { [E in Entity]?: Records[E][] } & { [kind: string]: RecordBase[] };
@@ -39,13 +40,24 @@ declare namespace SF {
     /** the open groups of the side panel */
     sideOpen?: Set<string>;
     articleOpened?: boolean;
-    locked?: any; // untyped: typed with its screen (phase 8)
+    /** the Help drawer is over a form (helpdesk.ts): it does not leave the page */
+    locked?: boolean;
     homeCustom?: { open: boolean; sel: number; latest?: unknown; timer?: ReturnType<typeof setTimeout>; typing?: boolean };
     palOpen?: Set<string>;
-    raceCheckInput?: Record<string, any>; // untyped: typed with its screen (phase 8)
-    raceCheckChips?: any; // untyped: typed with its screen (phase 8)
+    /** Home's last look at the next race (landing.ts), for the status lights (mainbar.ts) */
+    raceCheckInput?: RaceCheckInput;
+    /** what the status lights' chips are worked out from, as Home saw it (landing.ts) */
+    raceCheckChips?: HomeChipsContext;
     champHomeWhich?: string;
-    [field: string]: any; // untyped: a screen's own state, kept under its own name (each is typed with its screen, phase 8)
+    /** the race rule plugins the Race Setup offers (database/manager.ts: api.pluginRuleCatalog) */
+    rulePlugins?: DbRulePlugin[];
+    /** the pill that brings you back to the setup guide (setupwizard.ts) */
+    guideBack?: { step: number; title: string } | null;
+    /** (automated tests only) the chance the race draws its lots with, and the speed its clock runs at */
+    rand?: () => number;
+    speed?: number;
+    /** a screen's own bits, kept under its own name: read with a check */
+    [field: string]: unknown;
   }
 
   /** a layout or row design open in the editor (editor.ts open) */
@@ -61,9 +73,12 @@ declare namespace SF {
     sel: Widget[];
     snap: boolean;
     dirty: boolean;
-    dupStep: any; // untyped: typed with its screen (phase 8)
-    lastDup: any; // untyped: typed with its screen (phase 8)
-    history?: any; // untyped: typed with its screen (phase 8)
+    /** the step a duplicate is put at (widgets.ts stepFrom; null: the standard one) */
+    dupStep: { x: number; y: number } | null;
+    /** the last duplicate made: where its originals were and the copies (editor.ts) */
+    lastDup: { srcBox: LayoutRect; copies: Widget[] } | null;
+    /** the undo steps (undo.ts create) */
+    history?: UndoHistory;
     /** the records the editor offers (loaded when it opens: projections, as in refs) */
     chartDesigns?: ChartDesign[];
     rowDesigns?: RowDesign[];
@@ -73,7 +88,24 @@ declare namespace SF {
     cars?: Slotcar[];
     previewTracks?: Track[];
     previewTrackId?: string;
-    [field: string]: any; // untyped: the editor's other working state (typed with the editor, phase 8)
+    /** the race classes and the user's own widgets (Widget Builder records: their kind is in type) the palette offers (editordata.ts) */
+    classDefs?: RaceClass[];
+    customWidgets?: (CustomWidget & { type: string })[];
+    /** the Undo and Redo buttons made to match the steps (set when the editor is drawn: renderEditor) */
+    syncUndo?: () => void;
+    /** ends a drag that is going on (editor.ts: set while a widget is moved) */
+    cancelGesture?: (() => void) | null;
+    /** the lines a moved widget snaps to (widgets.ts snapLines) */
+    snapLines?: { v: number[]; h: number[] } | null;
+    /** the background picture's element and the settings it was made with (kept so a big picture is not rebuilt on every move) */
+    bgKey?: unknown[] | null;
+    bgNode?: HTMLElement | null;
+    /** counts the paints, so an older paint that finishes late is dropped */
+    paintVersion?: number;
+    /** the property box's pop-up is open */
+    pbOpen?: boolean;
+    /** the editor's other working state, read with a check */
+    [field: string]: unknown;
   }
 
   /** the race the race page runs (landing.ts: state.race) */
@@ -83,18 +115,37 @@ declare namespace SF {
     track: Track;
     /** who drives in each lane */
     rows: RaceEntry[];
-    multiclass?: any; // untyped: the Multi-Class setup of the race (typed with the systems, phase 8)
-    resources?: any; // untyped: the Resources of the race (typed with the systems, phase 8)
-    virtualRivals?: any[]; // untyped: Virtual Rivals entries (typed with the systems, phase 8)
-    laneCars?: any; // untyped: the cars per lane of a shared-seat race (typed with the race page, phase 8)
+    /** the Multi-Class profile the race runs with (null: none) */
+    multiclass?: MultiClassProfile | null;
+    /** the Resources of the race (race.ts prepares them when it starts; null: none) */
+    resources?: ResourceState | null;
+    /** the Virtual Rivals on the grid (virtualrival.ts gridEntries) */
+    virtualRivals?: VirtualRivalEntry[];
+    /** the car of each lane of a shared-seat race (swapseats.ts laneIds; "" for none) */
+    laneCars?: string[];
     soloLane?: number;
     byTeam?: boolean;
     schedule?: HeatPlace[][];
-    labels?: any; // untyped: the heats' labels (typed with the heats, phase 8)
-    champ?: any; // untyped: the championship round the race belongs to (typed with the championships, phase 8)
-    resume?: any; // untyped: a saved race being resumed (race.ts's save; typed with the race page, phase 8)
+    /** a label per heat (the class it is for: landing.ts; "" for none) */
+    labels?: string[];
+    /** the championship round the race belongs to */
+    champ?: ChampTag;
+    resume?: any; // any: parsed JSON (a race saved against a crash, read back from its file: race.ts resumeRace reads it part by part)
     carRevision?: string | null;
     catalogueRevision?: string | null;
-    [field: string]: any; // untyped: the rest of a race being set up (typed with the race page, phase 8)
+    /** the rest of a race being set up, read with a check */
+    [field: string]: unknown;
+  }
+
+  // The settings whose shape is made of the page's own types (types/shared/settings.d.ts lists the rest; the main process never reads these)
+  interface Settings {
+    /** the Driver stats grid as Customize saved it (drivergrid.ts; null: back to the default) */
+    driverGrid?: DriverGridDef | null;
+    /** per race setup: which driver drives in which lane (landing.ts, setupwizard.ts) */
+    assignments?: Record<string, HomeLaneRow[]>;
+    /** the DS interface's serial settings (dsui.ts; read through hardware.ts serialConfig) */
+    dsSerial?: SerialConfig;
+    /** the Garage: the looks of each car, by its id (database/garageactions.ts) */
+    garage?: { cars?: Record<string, CarLookRecord> };
   }
 }

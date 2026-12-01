@@ -6,9 +6,9 @@
 // repair, which sets the damage back to 0), says whether the driver should pit whenever he can or as fast as he can, can have a deadline in laps, and says what the stop does:
 // repair the car, retire it (the result stays) or disqualify it.
 /// <reference path="./failures.ts" />
-// (TypeScript, phase 2) the race engine and its cars are typed when engine.js is converted: until then they are any here
-type DamageEngine = any;
-type DamageCar = any;
+// the race engine (engine.ts createRace) and a car of it, as the damage reads them
+type DamageEngine = SF.Race;
+type DamageCar = SF.Car;
 /** a level of damage, cleaned */
 type DamageLevel = { name: string; from: number; seconds: number; urgent: boolean; within: number; action: string; ms: number };
 const DamageLib = (function (root: any) {

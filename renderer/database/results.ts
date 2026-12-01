@@ -74,7 +74,14 @@ function pdfChoice(session: SF.Session, figs: Parameters<typeof Stats.sessionCol
   const cols = Stats.sessionColumns(session, figs),
     screen = ViewSet.keys(Stats.SESSION_COLUMNS, viewSaved(['results', 'sessions']));
   // (2.4.0) a page for every driver, and Colour or Monochrome; every lap time is a choice now (the driver pages have the lap sheet)
-  const pages = { results: true, heats: true, tyres: true, laps: false, drivers: true, ...(state.settings.pdfPages || {}) };
+  const pages: Record<string, boolean> = {
+    results: true,
+    heats: true,
+    tyres: true,
+    laps: false,
+    drivers: true,
+    ...(state.settings.pdfPages || {})
+  };
   let mode = state.settings.pdfMode === 'mono' ? 'mono' : 'colour';
   const picked = new Set(cols.filter(c => screen.includes(c.key)).map(c => c.key));
   const items = [

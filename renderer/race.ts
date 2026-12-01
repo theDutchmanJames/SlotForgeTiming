@@ -793,7 +793,11 @@ async function renderRace() {
     tokenSession,
     weatherSystems
   }); // (a race that is carried on after an interruption has the weather it had)
-  const carRows = laneCars ? r.rows.concat(r.laneCars.filter(Boolean).map((carId: string) => ({ driverId: '', carId }))) : r.rows; // (the rows with a car: in Swap Seats the lanes have the cars)
+  const carRows = laneCars
+    ? (r.rows as Pick<SF.RaceEntry, 'driverId' | 'carId'>[]).concat(
+        r.laneCars!.filter(Boolean).map((carId: string) => ({ driverId: '', carId }))
+      )
+    : r.rows; // (the rows with a car: in Swap Seats the lanes have the cars; !: laneCars is made only when it is an array)
   const seated = (list: SF.RaceEntry[]) =>
     laneCars ? list.map((e: SF.RaceEntry) => ({ ...e, ...(laneCars[e.lane] || {}), seat: true })) : list; // (Swap Seats: the driver of a heat gets the car of the lane)
   // wxLast: the seed of the race that was made last (kept in the snapshot of an interrupted race); wxForce: the seed of the race that was interrupted, so the weather goes on as it was planned (1.24.0)
@@ -1015,7 +1019,7 @@ async function renderRace() {
       else {
         const [champs, sessions, tracks] = await Promise.all(['championships', 'sessions', 'tracks'].map(e => api.list(e as SF.Entity))),
           own = Season.of(
-            champs.find((x: SF.RecordBase) => x.id === r.champ.id),
+            champs.find((x: SF.RecordBase) => x.id === r.champ!.id), // (!: checked above, and the race never clears it)
             r.champ
           );
         if (own) season = { ...own, sessions, past: Season.past(own.c, sessions, allLaps, own.tag, people, tracks) };

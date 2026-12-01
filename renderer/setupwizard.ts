@@ -114,7 +114,7 @@ const SetupWizardLib = (function (root: any) {
   }
   const keep = (p: object, more: object = {}) => save({ setupGuide: { ...p, ...more, v: VERSION } });
   let showHwCards = false; // (2.4.0) the hardware step: all interfaces as cards, or the big card of the chosen one
-  async function finish(how: string) {
+  async function finish(how: 'done' | 'skipped') {
     stopSensors();
     await save({ setupGuide: how });
   }
@@ -555,7 +555,7 @@ const SetupWizardLib = (function (root: any) {
         render();
       };
     }
-    el.innerHTML = `<b>Setup guide</b><span>step ${S.guideBack.step} · ${esc(S.guideBack.title)}</span><button type="button" class="btn primary sm" data-wzback>← Back to the guide</button>`;
+    el.innerHTML = `<b>Setup guide</b><span>step ${S.guideBack!.step} · ${esc(S.guideBack!.title)}</span><button type="button" class="btn primary sm" data-wzback>← Back to the guide</button>`; // (!: show checked it)
   }
   const guide = {
     STEPS,
