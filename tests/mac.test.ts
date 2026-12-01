@@ -3,19 +3,24 @@
 // that needs the internet and a Mac. On Windows only the files are checked (there is no bash to run the script).
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+/** A target of the Mac build in package.json (build.mac.target: a name, or a name with its architectures). */
+interface MacBuildTarget {
+  target: string;
+  arch?: string[];
+}
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 
 // ---- the files ----
-const mac = (pkg.build || {}).mac || {}, targets = (mac.target || []).map((t: any) => (typeof t === 'string' ? { target: t } : t));
+const mac = (pkg.build || {}).mac || {}, targets = (mac.target || []).map((t: string | MacBuildTarget) => (typeof t === 'string' ? { target: t } : t));
 ok('npm run dist:mac builds for the Mac, and npm run dist and dist:linux still build for Windows and Linux', pkg.scripts['dist:mac'] === 'electron-builder --mac' && pkg.scripts.dist === 'electron-builder --win' && pkg.scripts['dist:linux'] === 'electron-builder --linux');
-ok('the Mac build makes a .dmg and a .zip, one app for Apple Silicon and Intel, named SlotForgeTiming-<version>-mac-<arch> (the names the update check looks for)-<arch> (the names the update check looks for)', ['dmg', 'zip'].every(k => targets.some((t: any) => t.target === k && (t.arch || []).length === 1 && t.arch[0] === 'universal')) && mac.artifactName === 'SlotForgeTiming-${version}-mac-${arch}.${ext}');
+ok('the Mac build makes a .dmg and a .zip, one app for Apple Silicon and Intel, named SlotForgeTiming-<version>-mac-<arch> (the names the update check looks for)-<arch> (the names the update check looks for)', ['dmg', 'zip'].every(k => targets.some((t: MacBuildTarget) => t.target === k && (t.arch || []).length === 1 && t.arch![0] === 'universal')) && mac.artifactName === 'SlotForgeTiming-${version}-mac-${arch}.${ext}');
 ok('the Mac build has an app category and uses the shared application icon', mac.category === 'public.app-category.utilities' && mac.icon === 'build/icon.png');
 ok('the icon is a square picture of at least 512 pixels (a Mac app icon needs that)', (() => { const b = fs.readFileSync(path.join(root, 'build', 'icon.png')); return b.readUInt32BE(16) >= 512 && b.readUInt32BE(16) === b.readUInt32BE(20); })());
 ok('1.21.0: ...and it is 1024 x 1024 pixels with a see-through background (colour type 6, 8 bits), so the Mac icon is sharp on a Retina screen', (() => { const b = fs.readFileSync(path.join(root, 'build', 'icon.png')); return b.readUInt32BE(16) === 1024 && b.readUInt32BE(20) === 1024 && b[24] === 8 && b[25] === 6; })());
 ok('the 1024px Mac icon has an editable vector master with a rounded tile, no embedded bitmap, and documented export sizes', (() => { const svg = fs.readFileSync(path.join(root, 'build', 'icon.svg'), 'utf8'), txt = fs.readFileSync(path.join(root, 'build', 'README.txt'), 'utf8'); return /<svg[^>]*viewBox="0 0 256 256"/.test(svg) && /<rect[^>]*rx="55"/.test(svg) && !/<image|base64|data:image/.test(svg) && svg.length < 150000 && /icon\.svg/.test(txt) && /1024 x 1024/.test(txt); })());
 ok('the Mac build uses the same list of files as the Windows build (the one test/package.test.js checks)', Array.isArray(pkg.build.files) && !mac.files);
 ok('the description names the Mac', /macOS/.test(pkg.description || ''));
-ok('npm test runs this test', /tools\/run-tests\.c[jt]s/.test(pkg.scripts.test) && require('./suite.cjs').some(([f]: any) => f === 'mac.test.js'));
+ok('npm test runs this test', /tools\/run-tests\.c[jt]s/.test(pkg.scripts.test) && require('./suite.cjs').some(([f]: string[]) => f === 'mac.test.js'));
 const file = path.join(root, 'build-mac.command'), sh = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 ok('build-mac.command exists, starts with a bash line, has Unix line endings and runs the same steps as build-linux.sh', sh.startsWith('#!/usr/bin/env bash\n') && !/\r/.test(sh) && /npm install --save-dev electron electron-builder/.test(sh) && /npm install flag-icons/.test(sh) && /\bnpm test\b/.test(sh) && /npm run dist:mac/.test(sh));
 ok('build-mac.command can be run (it has the execute permission), and it ends in .command so a double-click in Finder opens it in Terminal', process.platform === 'win32' || (fs.statSync(file).mode & 0o100) !== 0);
@@ -37,10 +42,10 @@ else {
   ok('--help explains the options', help.status === 0 && /--install/.test(help.stdout) && /--no-install/.test(help.stdout) && /--uninstall/.test(help.stdout) && /--no-pause/.test(help.stdout) && /--quick/.test(help.stdout) && /\.dmg/.test(help.stdout) && /Applications/.test(help.stdout));
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mac-'));
-  const w = (p: any, text: any, mode?: any) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (mode) fs.chmodSync(p, mode); return p; };
+  const w = (p: string, text: string, mode?: number) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (mode) fs.chmodSync(p, mode); return p; };
   const APP = 'SlotForge Timing.app';
   // a project folder with the script, a version and an icon; stand-ins for npm and for the Mac tools, which write down what they were asked
-  const mk = (name: any) => {
+  const mk = (name: string) => {
     const dir = path.join(tmp, name), proj = path.join(dir, 'project'), bin = path.join(dir, 'bin'), home = path.join(dir, 'home'), apps = path.join(dir, 'Applications');
     w(path.join(proj, 'build-mac.command'), sh, 0o755); w(path.join(proj, 'package.json'), '{"name":"x","version":"9.9.9"}'); w(path.join(proj, 'build', 'icon.png'), 'PNG');
     fs.mkdirSync(home, { recursive: true }); fs.mkdirSync(apps, { recursive: true });
@@ -63,15 +68,15 @@ exit 0
     w(path.join(bin, 'xattr'), `#!/bin/sh\necho "xattr $*" >> "${dir}/tools.log"\nexit 0\n`, 0o755);
     w(path.join(bin, 'codesign'), `#!/bin/sh\necho "codesign $*" >> "${dir}/tools.log"\ncase "$1" in --verify) [ -n "$FAKE_SIGNED" ] && exit 0; exit 1 ;; esac\nexit 0\n`, 0o755);
     w(path.join(bin, 'open'), `#!/bin/sh\necho "open $*" >> "${dir}/tools.log"\nexit 0\n`, 0o755);
-    const lines = (f: any) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8').trim().split('\n') : []);
+    const lines = (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8').trim().split('\n') : []);
     return { dir, proj, bin, home, apps, log: () => lines('npm.log'), tools: () => lines('tools.log') };
   };
-  const run = (t: any, args: any, extra: any = {}, script = 'build-mac.command') => {
+  const run = (t: ReturnType<typeof mk>, args: string[], extra: Record<string, string> = {}, script = 'build-mac.command') => {
     const env = { PATH: `${t.bin}:${process.env.PATH}`, HOME: t.home, SLOTFORGE_ALLOW_ROOT: '1', SLOTFORGE_APPS: t.apps, LANG: 'C', ...extra };
     return cp.spawnSync('bash', [path.join(t.proj, script), '--no-pause', ...args], { cwd: t.proj, env, encoding: 'utf8', input: '' });
   };
-  const read = (p: any) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
-  const inApps = (t: any) => path.join(t.apps, APP), inHome = (t: any) => path.join(t.home, 'Applications', APP), exe = (d: any) => path.join(d, 'Contents', 'MacOS', 'SlotForge Timing');
+  const read = (p: string) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+  const inApps = (t: ReturnType<typeof mk>) => path.join(t.apps, APP), inHome = (t: ReturnType<typeof mk>) => path.join(t.home, 'Applications', APP), exe = (d: string) => path.join(d, 'Contents', 'MacOS', 'SlotForge Timing');
 
   { // the whole run, installing
     const t = mk('full'), r = run(t, ['--install']), dest = inApps(t);
@@ -92,8 +97,8 @@ exit 0
     ok('uninstalling when nothing is installed is fine, and says so', u3.status === 0 && /nothing to remove/.test(u3.stdout));
   }
   { // the quick build: no check of the app, and no download of what is already here
-    const blocks = (t: any, which?: any) => (which || ['electron', 'electron-builder', 'flag-icons']).forEach((b: any) => w(path.join(t.proj, 'node_modules', b, 'package.json'), '{}'));
-    const BLOCKS = ['install --save-dev electron electron-builder', 'install flag-icons'], dmg = (t: any) => path.join(t.proj, 'dist', 'SlotForgeTiming-9.9.9-mac.dmg');
+    const blocks = (t: ReturnType<typeof mk>, which?: string[]) => (which || ['electron', 'electron-builder', 'flag-icons']).forEach((b: string) => w(path.join(t.proj, 'node_modules', b, 'package.json'), '{}'));
+    const BLOCKS = ['install --save-dev electron electron-builder', 'install flag-icons'], dmg = (t: ReturnType<typeof mk>) => path.join(t.proj, 'dist', 'SlotForgeTiming-9.9.9-mac.dmg');
     const t = mk('quick1'), r = run(t, ['--quick', '--no-install']);
     ok('--quick on a first build (nothing downloaded yet) gets the building blocks once, but never runs the check', r.status === 0 && JSON.stringify(t.log()) === JSON.stringify([...BLOCKS, 'run dist:mac']) && /not all here yet/.test(r.stdout) && /the check is skipped/.test(r.stdout) && fs.existsSync(dmg(t)));
     const t2 = mk('quick2'); blocks(t2); const r2 = run(t2, ['--quick', '--no-install']);
@@ -117,7 +122,7 @@ exit 0
   }
   { // a signature that is already good is left alone (a paid certificate would be thrown away by signing again)
     const t = mk('signed'), r = run(t, ['--install'], { FAKE_SIGNED: '1' });
-    ok('an app that is signed already is not signed again', r.status === 0 && fs.existsSync(exe(inApps(t))) && t.tools().some((x: any) => x.startsWith('codesign --verify')) && !t.tools().some((x: any) => x.includes('--force')));
+    ok('an app that is signed already is not signed again', r.status === 0 && fs.existsSync(exe(inApps(t))) && t.tools().some((x: string) => x.startsWith('codesign --verify')) && !t.tools().some((x: string) => x.includes('--force')));
   }
   { // the folder
     const t = mk('home'), r = run(t, ['--install'], { SLOTFORGE_APPS: path.join(t.dir, 'no-such-folder') });
@@ -155,7 +160,7 @@ exit 0
   }
   { // --no-install, and asking
     const t = mk('noinstall'), r = run(t, ['--no-install']);
-    ok('--no-install only makes the files', r.status === 0 && fs.existsSync(path.join(t.proj, 'dist', 'SlotForgeTiming-9.9.9-mac.dmg')) && !fs.existsSync(inApps(t)) && /--install/.test(r.stdout) && !t.tools().some((x: any) => x.startsWith('ditto')));
+    ok('--no-install only makes the files', r.status === 0 && fs.existsSync(path.join(t.proj, 'dist', 'SlotForgeTiming-9.9.9-mac.dmg')) && !fs.existsSync(inApps(t)) && /--install/.test(r.stdout) && !t.tools().some((x: string) => x.startsWith('ditto')));
     const t2 = mk('noask'), r2 = run(t2, []);
     ok('without a choice and without a terminal to ask on, nothing is installed', r2.status === 0 && !fs.existsSync(inApps(t2)) && /Not installed/.test(r2.stdout));
   }

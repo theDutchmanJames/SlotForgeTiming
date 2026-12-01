@@ -1,9 +1,16 @@
 const B = require('../renderer/arduinobox.js'), Sim = require('../renderer/arduinosim.js');
+/** A car the virtual box drives (createSim's cars in renderer/arduinosim.ts). */
+interface ArduinoSimTestCar { lane: number; lapMs: number; noise: number; coverMs: number; pitEvery: number; pitMs: number }
+/** An event of the ArduinoBox link (renderer/arduinobox.ts emits it as a record), as this test collects it. */
+interface ArduinoSimTestEvent {
+  type: string;
+  [field: string]: any; // any: a field of the event named by `type` (a hit's at and buffered, a trap's ms, a pit's in): the link emits Record<string, unknown>
+}
 let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
-function rig(cars?: any) {
+function rig(cars?: ArduinoSimTestCar[]) {
   let pc = 50000; const now = () => pc, rnd = (() => { let s = 11; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
-  const sim = Sim.createSim({ now, cars, random: rnd }), link = B.createLink({ now }), out: any[] = [];
-  sim.onData((b: Uint8Array) => link.feed(b)); link.on((e: any) => out.push(e)); link.setConnected(true); link.setSender((b: Uint8Array) => sim.write(b));
+  const sim = Sim.createSim({ now, cars, random: rnd }), link = B.createLink({ now }), out: ArduinoSimTestEvent[] = [];
+  sim.onData((b: Uint8Array) => link.feed(b)); link.on((e: ArduinoSimTestEvent) => out.push(e)); link.setConnected(true); link.setSender((b: Uint8Array) => sim.write(b));
   const step = (ms: number, keep = true) => { for (let i = 0; i < ms; i += 10) { pc += 10; if (keep && pc % 1000 === 0) sim.write(B.C.keepalive()); sim.tick(); } };
   return { sim, link, out, step, now };
 }
@@ -65,9 +72,9 @@ function rig(cars?: any) {
 }
 { // asPort(): streams, as the page uses it
   (async () => {
-    const sim = Sim.createSim({ cars: [{ lane: 1, lapMs: 800, noise: 0, coverMs: 40, pitEvery: 0, pitMs: 0 }] }), port = sim.asPort(5), L = B.createLink(), out: any[] = [];
-    L.on((e: any) => out.push(e)); L.setConnected(true);
-    await port.open(); const w = port.writable.getWriter(), reader = port.readable.getReader(); L.setSender((b: any) => w.write(b));
+    const sim = Sim.createSim({ cars: [{ lane: 1, lapMs: 800, noise: 0, coverMs: 40, pitEvery: 0, pitMs: 0 }] }), port = sim.asPort(5), L = B.createLink(), out: ArduinoSimTestEvent[] = [];
+    L.on((e: ArduinoSimTestEvent) => out.push(e)); L.setConnected(true);
+    await port.open(); const w = port.writable.getWriter(), reader = port.readable.getReader(); L.setSender((b: Uint8Array) => w.write(b));
     await w.write(B.C.version());
     const t = Date.now(); while (Date.now() - t < 5000) { const { value } = await reader.read(); if (value) L.feed(value); if (out.some(e => e.type === 'hit') && out.some(e => e.type === 'trap')) break; }
     reader.releaseLock(); w.releaseLock(); await port.close();

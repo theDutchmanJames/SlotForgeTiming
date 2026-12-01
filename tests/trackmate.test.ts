@@ -1,11 +1,15 @@
 const TM = require('../renderer/trackmate.js');
 let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
-const bytes = (s: string) => Array.from<any, any>(s, (c: string) => c.charCodeAt(0));
+/** An event of the Trackmate link (TM.createLink in renderer/trackmate.js): a hit, a call, a block or a free, with its lane and the time of the box. */
+interface TrackmateLinkEvent { type: string; lane: number; at: number }
+/** A field of a kind of record in schema.js, the parts this test reads. */
+interface TrackmateSchemaField { key: string; group?: string; label: string }
+const bytes = (s: string) => Array.from<string, number>(s, (c: string) => c.charCodeAt(0));
 // a fake PC clock that follows the device clock with a little delay (jitter)
 function rig(jitter: number) {
-  let pc = 1000, h = 0, arrival = 1000; const out: any[] = [];
+  let pc = 1000, h = 0, arrival = 1000; const out: TrackmateLinkEvent[] = [];
   const link = TM.createLink({ now: () => arrival });
-  link.on((e: any) => out.push(e));
+  link.on((e: TrackmateLinkEvent) => out.push(e));
   const tick = (ms: number) => { h += ms; pc = 1000 + h; arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); link.feed(bytes(String(ms) + '\n\r')); };
   const letter = (c: string) => { arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); return link.feed(bytes(c)); };
   return { link, out, tick, letter, H: () => h, pc: () => pc };
@@ -31,7 +35,7 @@ function rig(jitter: number) {
   const hits = r.out.filter(e => e.type === 'hit'); ok('with USB delay of up to 15 ms the lap time is within 15 ms', hits.length === 2 && Math.abs((hits[1].at - hits[0].at) - (b - a)) <= 15);
 }
 { // the stream can arrive in any pieces, and the status is reported
-  const r = rig(0), st: any[] = []; r.link.onStatus((on: boolean) => st.push(on));
+  const r = rig(0), st: boolean[] = []; r.link.onStatus((on: boolean) => st.push(on));
   r.link.setConnected(true); r.link.setConnected(true); r.link.setConnected(false);
   ok('status changes are reported once each', st.join() === 'true,false');
   r.link.feed(bytes('1')); r.link.feed(bytes('50\n')); r.link.feed(bytes('\rA')); ok('pieces are put together', r.out.length === 1 && r.out[0].type === 'hit');
@@ -46,19 +50,19 @@ function rig(jitter: number) {
 }
 // the check lights beside the sensors
 {
-  const on = (lit: any, now: number, hold?: number) => TM.ledsOn(lit, now, hold).map(Number).join('');
+  const on = (lit: unknown, now: number, hold?: number) => TM.ledsOn(lit, now, hold).map(Number).join('');
   ok('check lights: nothing has sent yet, all eight are off', on([], 5000) === '00000000' && on(undefined, 5000) === '00000000' && on(Array(8).fill(null), 5000) === '00000000');
   ok('a light is on from the moment its sensor sends, for the hold time (a second)', on([5000], 5000) === '10000000' && on([5000], 5999) === '10000000' && on([5000], 6000) === '00000000');
   ok('each of the eight sensors has its own light', [0, 1, 2, 3, 4, 5, 6, 7].every(i => { const lit = []; lit[i] = 100; const r = TM.ledsOn(lit, 150); return r.length === 8 && r.every((v: boolean, k: number) => v === (k === i)); }));
   ok('several lights at once, each with its own time', on([1000, 1500, null, 1900, null, null, null, 1200], 2000) === '01010001');
   ok('another hold time can be given', on([1000], 1400, 500) === '10000000' && on([1000], 1600, 500) === '00000000');
   ok('a time in the future, rubbish or nothing keeps a light off', on([6000, 'x', NaN, {}, true, -1], 5000) === '00000000');
-  ok('the lights follow the letters A to H of the real parser', (() => { const lit: any[] = []; const p = require('../renderer/hardware.js').trackmateParser(); p.feed(Uint8Array.from([66, 72, 87, 49])).forEach((m: any) => { if (m.type === 'lane') lit[m.lane - 1] = 100; }); return on(lit, 200) === '01000001'; })());
+  ok('the lights follow the letters A to H of the real parser', (() => { const lit: number[] = []; const p = require('../renderer/hardware.js').trackmateParser(); p.feed(Uint8Array.from([66, 72, 87, 49])).forEach((m: { type: string; lane: number }) => { if (m.type === 'lane') lit[m.lane - 1] = 100; }); return on(lit, 200) === '01000001'; })());
 }
 
 // 1.51.1: a car that stands on a sensor is a car in the pits: 'block' when the letters have kept coming for the hold time, 'free' when they stop
-{ const stand = (r: any, cycles: number) => { r.tick(157); r.letter('A'); for (let i = 0; i < cycles; i++) { r.tick(200); r.tick(56); r.letter('A'); } };
-  const kinds = (r: any) => r.out.map((e: any) => e.type + ':' + e.lane).join(' ');
+{ const stand = (r: ReturnType<typeof rig>, cycles: number) => { r.tick(157); r.letter('A'); for (let i = 0; i < cycles; i++) { r.tick(200); r.tick(56); r.letter('A'); } };
+  const kinds = (r: ReturnType<typeof rig>) => r.out.map(e => e.type + ':' + e.lane).join(' ');
   const r = rig(0); for (let i = 0; i < 5; i++) r.tick(200);
   r.tick(157); r.letter('A'); const hitAt = r.out[0].at; let last = r.pc();
   for (let i = 0; i < 7; i++) { r.tick(200); r.tick(56); r.letter('A'); last = r.pc(); }
@@ -89,8 +93,8 @@ function rig(jitter: number) {
 { // the two real logs (docs/trackmate-logs): a normal crossing first, then a hand held on a sensor
   const fs = require('fs'), path = require('path');
   const replay = (name: string, hold?: number | null) => {
-    let arrival = 0, lastT = null; const link = TM.createLink({ now: () => arrival }), out: any[] = [];
-    if (hold !== undefined) link.setHold(hold); link.on((e: any) => out.push(e));
+    let arrival = 0, lastT = null; const link = TM.createLink({ now: () => arrival }), out: TrackmateLinkEvent[] = [];
+    if (hold !== undefined) link.setHold(hold); link.on((e: TrackmateLinkEvent) => out.push(e));
     // the monitor leaves out the steady 200 ms ticks: they are put back where the log has a gap (one for every 200 ms of silence)
     for (const l of fs.readFileSync(path.join(__dirname, '..', 'docs', 'trackmate-logs', name), 'utf8').split(/\r?\n/)) {
       const m = /^\s*([\d.]+)\s+<-\s+(\d+) B\s+(.*)$/.exec(l); if (!m) continue;
@@ -101,10 +105,10 @@ function rig(jitter: number) {
     return out;
   };
   const bytes0 = (ms: number) => Array.from(String(ms) + '\n\r', c => c.charCodeAt(0));
-  const shape = (out: any) => out.filter((e: any) => e.type !== 'call').map((e: any) => e.type + ':' + e.lane).join(' ');
+  const shape = (out: TrackmateLinkEvent[]) => out.filter(e => e.type !== 'call').map(e => e.type + ':' + e.lane).join(' ');
   const lin = replay('trackmate-log-linux.txt'), win = replay('trackmate-log-windows.txt');
   ok('1.51.1: Linux log: two normal crossings, then lane 1 held for about 6 seconds: one stop, and the car leaves; lane 2 held and the log ends while it stands', shape(lin) === 'hit:0 hit:1 hit:0 block:0 free:0 hit:1 block:1');
-  { const b = lin.find(e => e.type === 'block' && e.lane === 0), f = lin.find(e => e.type === 'free' && e.lane === 0), h = lin.filter(e => e.type === 'hit' && e.lane === 0)[1];
+  { const b = lin.find(e => e.type === 'block' && e.lane === 0)!, f = lin.find(e => e.type === 'free' && e.lane === 0)!, h = lin.filter(e => e.type === 'hit' && e.lane === 0)[1];
     ok('...the stop starts at the crossing (the time of the lap) and ends when the letters stop: 5.9 seconds on the clock of the box (the letters of the log run from 788.3 to 794.1)', b.at === h.at && f.at - b.at > 5700 && f.at - b.at < 6100); }
   ok('...the two normal crossings at the start are no stop (and the three presses of the Trackcall button before them are calls, nothing else)', lin.filter(e => e.type === 'call').length === 3 && lin.filter(e => e.type !== 'call').slice(0, 2).every(e => e.type === 'hit'));
   ok('1.51.1: Windows log: the crossings by hand (taps of one to three letters) are no stop; lane 1 held for 4.4 seconds is one, and it ends; lane 2 held for 2.05 seconds on the clock of the box is one, and the log ends while it stands', shape(win) === 'hit:0 hit:1 hit:0 hit:1 hit:0 hit:1 hit:0 hit:1 hit:0 hit:0 block:0 free:0 hit:1 block:1');
@@ -122,6 +126,6 @@ function rig(jitter: number) {
   ok('...the other hardware does not change: the keys, the Pit button and the Arduino Sketch cross and block as before (no held, no crossed)', /constblockCar=i=>\{if\(live\.phase==='running'\)\{[^}]*eng\.block\(i,now\(\)\);/.test(flatRace)); }
 
 { const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'hardwareui.js'), 'utf8'), sch = require('../schema.js');
-  ok('the Trackmate page points to the real Pits and service sensor confirmation control and explains both behaviours (2.4.0: the pit sensor moved from Race Settings to Pits and service)', page.includes('Sensor must be blocked for this long to start a pit stop') && page.includes('Race Setup &gt; Pits and service') && page.includes('With Service Stop off') && sch.racesetups.fields.some((f: any) => f.key === 'pitHold' && f.group === 'service' && f.label.startsWith('Sensor must be blocked for this long')) && sch.racesetups.groups.some((g: any) => g.id === 'service' && g.title === 'Pits and service')); }
+  ok('the Trackmate page points to the real Pits and service sensor confirmation control and explains both behaviours (2.4.0: the pit sensor moved from Race Settings to Pits and service)', page.includes('Sensor must be blocked for this long to start a pit stop') && page.includes('Race Setup &gt; Pits and service') && page.includes('With Service Stop off') && sch.racesetups.fields.some((f: TrackmateSchemaField) => f.key === 'pitHold' && f.group === 'service' && f.label.startsWith('Sensor must be blocked for this long')) && sch.racesetups.groups.some((g: { id: string; title: string }) => g.id === 'service' && g.title === 'Pits and service')); }
 
 console.log(fails ? fails + ' FAILED' : 'trackmate: all PASSED'); process.exit(fails ? 1 : 0);

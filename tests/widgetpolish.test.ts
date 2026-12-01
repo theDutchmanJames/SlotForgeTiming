@@ -2,15 +2,26 @@ const assert = require('assert/strict');
 const E = require('../renderer/engine');
 const T = require('../renderer/timing');
 const W = require('../renderer/widgets');
+/** The timing state raceState() builds for T.content and the gap helpers (a race of two cars, one lap each; renderer/timing.js). */
+interface WidgetPolishState {
+  eng: SF.Race;
+  setup: { sessionType: string; laps?: number; duration?: number };
+  now: number;
+  phase: string;
+  standings: () => SF.RaceStanding[];
+  rowOf: (c: SF.Car) => SF.RaceStanding | undefined;
+  carByLane: (lane: number) => SF.Car;
+  flashOf: () => null;
+}
 
 let groups = 0;
-const test = (name: string, fn: any) => { fn(); groups++; console.log('ok  ' + name); };
+const test = (name: string, fn: () => void) => { fn(); groups++; console.log('ok  ' + name); };
 
-function raceState(): any {
+function raceState(): WidgetPolishState {
   const eng = E.createRace({ type: 'race', laps: 20, minLap: 100, entries: [{ lane: 0, driverName: 'Alex' }, { lane: 1, driverName: 'Sam' }] });
   eng.start(0); eng.cross(0, 5000); eng.cross(1, 6000);
   const standings = () => eng.standings();
-  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: (c: SF.Car) => standings().find((r: any) => r.car === c), carByLane: (lane: number) => eng.cars[lane], flashOf: () => null };
+  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: (c: SF.Car) => standings().find((r: SF.RaceStanding) => r.car === c), carByLane: (lane: number) => eng.cars[lane], flashOf: () => null };
 }
 
 test('Gap to Leader keeps the familiar time gap by default', () => {

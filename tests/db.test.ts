@@ -5,7 +5,7 @@ const fs = require('fs'),
 const Database = require('../db.js');
 const { flat, has } = require('./source.cjs');
 let fails = 0;
-const ok: (...args: any[]) => any = (name, cond) => {
+const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) => {
   console.log((cond ? 'ok   ' : 'FAIL ') + name);
   if (!cond) fails++;
 };
@@ -93,11 +93,11 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-unr-')),
     f = path.join(dir, 'db.json');
   fs.mkdirSync(f); // (reading it fails with EISDIR, as a locked or unreadable file fails with EBUSY or EACCES)
-  let err: any = null;
+  let err: Error | null = null;
   try {
     new Database(f);
   } catch (x) {
-    err = x;
+    err = x as Error;
   }
   ok(
     'a database file that cannot be read stops the start instead of beginning with an empty one',
@@ -109,11 +109,11 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   fs.copyFileSync = () => {
     throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
   };
-  let err2: any = null;
+  let err2: Error | null = null;
   try {
     new Database(f2);
   } catch (x) {
-    err2 = x;
+    err2 = x as Error;
   } finally {
     fs.copyFileSync = realCopy;
   }
@@ -132,11 +132,11 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   d.saveSync = () => {
     throw new Error('disk full');
   }; // (1.61.2: the one place that writes in the program's own time)
-  let err: any = null;
+  let err: Error | null = null;
   try {
     d.saveSession({ date: '2026-10-18', standings: [] }, [lap, { ...lap, lapNo: 2 }]);
   } catch (x) {
-    err = x;
+    err = x as Error;
   }
   d.saveSync = real;
   ok(
@@ -196,19 +196,19 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'the group of a field can be changed, and the field comes back from the list that way',
     moved.group === 'pictures' &&
-      d.listCustomFields('slotcars').find((x: any) => x.id === plain.id).group === 'pictures' &&
-      d.listCustomFields('slotcars').find((x: any) => x.id === plain.id).label === 'Owner'
+      d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === plain.id).group === 'pictures' &&
+      d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === plain.id).label === 'Owner'
   );
   d.setCustomFieldGroup('slotcars', plain.id, '');
-  ok('...back to More with an empty group', d.listCustomFields('slotcars').find((x: any) => x.id === plain.id).group === '');
+  ok('...back to More with an empty group', d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === plain.id).group === '');
   d.setCustomFieldGroup('slotcars', tech.id, 'zzz');
-  ok('...a group that is not known is More again', d.listCustomFields('slotcars').find((x: any) => x.id === tech.id).group === '');
+  ok('...a group that is not known is More again', d.listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === tech.id).group === '');
   const snap = JSON.stringify(d.listCustomFields('slotcars'));
   let err = '';
   try {
     d.setCustomFieldGroup('slotcars', 'nope', 'basics');
-  } catch (x: any) {
-    err = x.message;
+  } catch (x: unknown) {
+    err = (x as Error).message;
   }
   ok(
     'an unknown field cannot be moved, and nothing else changes',
@@ -217,14 +217,14 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   let err2 = '';
   try {
     d.setCustomFieldGroup('nothing', tech.id, 'basics');
-  } catch (x: any) {
-    err2 = x.message;
+  } catch (x: unknown) {
+    err2 = (x as Error).message;
   }
   ok('an unknown kind of item is refused', /Unknown item type/.test(err2));
   d.setCustomFieldGroup('slotcars', tech.id, 'pictures');
   ok(
     'a group that was changed is saved in the file by itself',
-    new Database(f).listCustomFields('slotcars').find((x: any) => x.id === tech.id).group === 'pictures'
+    new Database(f).listCustomFields('slotcars').find((x: SF.DbCustomField) => x.id === tech.id).group === 'pictures'
   );
   d.addCustomField('drivers', { label: 'Second', type: 'text', group: 'avatar' });
   const again = new Database(f);
@@ -232,7 +232,7 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
     'a new field is saved in the file with its group',
     again
       .listCustomFields('drivers')
-      .map((x: any) => x.group)
+      .map((x: SF.DbCustomField) => x.group)
       .join() === 'personal,avatar'
   );
   const old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-old-')), 'db.json');
@@ -257,8 +257,8 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'deleting a weather system clears it from the setups (and leaves the others alone)',
     w.list('weathersystems').length === 0 &&
-      w.list('racesetups').find((r: any) => r.id === setup.id).weather === '' &&
-      w.list('racesetups').find((r: any) => r.id === other.id).weather === undefined
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === '' &&
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).weather === undefined
   );
 }
 {
@@ -275,9 +275,9 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'deleting a tyre wear system clears it from the setups (and leaves the other settings and setups alone)',
     w.list('tyrewearsystems').length === 0 &&
-      w.list('racesetups').find((r: any) => r.id === setup.id).tyreWear === '' &&
-      w.list('racesetups').find((r: any) => r.id === setup.id).weather === 'w1' &&
-      w.list('racesetups').find((r: any) => r.id === other.id).tyreWear === undefined
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).tyreWear === '' &&
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === 'w1' &&
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).tyreWear === undefined
   );
 }
 {
@@ -296,8 +296,8 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'deleting a damage system clears it from the setups (and leaves the others alone)',
     w.list('damagesystems').length === 0 &&
-      w.list('racesetups').find((r: any) => r.id === setup.id).damageSystem === '' &&
-      w.list('racesetups').find((r: any) => r.id === other.id).damageSystem === undefined
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).damageSystem === '' &&
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).damageSystem === undefined
   );
 }
 {
@@ -318,8 +318,8 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'deleting a rotation setup clears it from the race setups that use it (and leaves the others alone)',
     w.list('rotationsetups').length === 0 &&
-      w.list('racesetups').find((r: any) => r.id === setup.id).rotation === '' &&
-      w.list('racesetups').find((r: any) => r.id === other.id).rotation === 'x'
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).rotation === '' &&
+      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).rotation === 'x'
   );
 }
 // 1.30.0: the statistics of a slotcar: Laps Driven and Laps Since Last Interval are counted when a session is saved, and follow when laps are removed
@@ -336,12 +336,12 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
     })
   );
   let w = new Database(f);
-  const car = (id: string) => w.list('slotcars').find((c: any) => c.id === id);
+  const car = (id: string) => w.list('slotcars').find((c: SF.Slotcar) => c.id === id);
   ok(
     'a car from before 1.30.0 has had no service yet: the laps since the last one are all of its laps (and a car with a count keeps it)',
     car('old').lapsSinceService === 40 && car('new0').lapsSinceService === 0 && car('kept').lapsSinceService === 7
   );
-  ok('...it is saved in the file by itself', new Database(f).list('slotcars').find((c: any) => c.id === 'old').lapsSinceService === 40);
+  ok('...it is saved in the file by itself', new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'old').lapsSinceService === 40);
   const lap = (carId: string, date?: string) => ({ carId, time: 5, date });
   w.saveSession({ date: '2026-02-01T10:00:00.000Z' }, [
     lap('old', '2026-02-01T10:00:00.000Z'),
@@ -378,30 +378,30 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   w.saveSession({ date: '2026-03-05T10:00:00.000Z' }, [lap('old', undefined)]);
   ok('...and one from after it does', car('old').lapsDriven === 47 && car('old').lapsSinceService === 4);
   // removing laps: the counts follow, but a lap from before the service was never in the laps since
-  const dateOfSession = new Map(w.data.sessions.map((s: any) => [s.id, s.date])),
-    when = (l: any) => l.date || dateOfSession.get(l.sessionId);
+  const dateOfSession = new Map<string | undefined, string>(w.data.sessions.map((s: SF.Session) => [s.id, s.date])),
+    when = (l: SF.Lap) => l.date || dateOfSession.get(l.sessionId)!;
   ok(
     'the laps are in the file (three from before the service, one of them without a date of its own, and four after it)',
-    w.data.laps.filter((l: any) => l.carId === 'old' && when(l) < '2026-03-01').length === 3 &&
-      w.data.laps.filter((l: any) => l.carId === 'old' && when(l) > '2026-03-01').length === 4
+    w.data.laps.filter((l: SF.Lap) => l.carId === 'old' && when(l) < '2026-03-01').length === 3 &&
+      w.data.laps.filter((l: SF.Lap) => l.carId === 'old' && when(l) > '2026-03-01').length === 4
   );
-  w.removeLapsWhere((l: any) => l.carId === 'old' && when(l) < '2026-03-01');
+  w.removeLapsWhere((l: SF.Lap) => l.carId === 'old' && when(l) < '2026-03-01');
   ok(
     'removing laps from before the service lowers Laps Driven, not the laps since the last service (a lap without a date has the date of its session)',
     car('old').lapsDriven === 44 && car('old').lapsSinceService === 4
   );
-  w.removeLapsWhere((l: any) => l.carId === 'old' && l.date === '2026-03-02T10:00:00.000Z');
+  w.removeLapsWhere((l: SF.Lap) => l.carId === 'old' && l.date === '2026-03-02T10:00:00.000Z');
   ok('removing laps from after it lowers both', car('old').lapsDriven === 41 && car('old').lapsSinceService === 1);
-  w.removeLapsWhere((l: any) => l.carId === 'old');
+  w.removeLapsWhere((l: SF.Lap) => l.carId === 'old');
   ok(
     '...to the 40 laps it had driven before they were counted, and the laps since the last service back to 0',
     car('old').lapsDriven === 40 && car('old').lapsSinceService === 0
   );
   w.update('slotcars', 'old', { lapsDriven: 0 });
   w.data.laps.push({ id: 'x1', carId: 'old', time: 5, date: '2026-05-01T00:00:00Z' });
-  w.removeLapsWhere((l: any) => l.id === 'x1');
+  w.removeLapsWhere((l: SF.Lap) => l.id === 'x1');
   ok('...and neither goes below 0', car('old').lapsDriven === 0 && car('old').lapsSinceService === 0);
-  w.removeLapsWhere((l: any) => l.carId === 'new0');
+  w.removeLapsWhere((l: SF.Lap) => l.carId === 'new0');
   ok('a car that was never serviced loses laps from both counts', car('new0').lapsDriven === 0 && car('new0').lapsSinceService === 0);
   const bare = w.add('slotcars', { brand: 'Bare', lapsDriven: 10 }); // (a car that was added without the count, for example from an older backup)
   w.saveSession({ date: '2026-04-01T10:00:00.000Z' }, [lap(bare.id, '2026-04-01T10:00:00.000Z')]);
@@ -419,7 +419,7 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'the service interval is kept by the database like any other setting',
     (w.update('slotcars', 'kept', { serviceInterval: 300 }),
-    new Database(f).list('slotcars').find((c: any) => c.id === 'kept').serviceInterval === 300) && car('kept').lapsSinceService === 8
+    new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'kept').serviceInterval === 300) && car('kept').lapsSinceService === 8
   );
   w.removeSession(w.data.sessions[w.data.sessions.length - 1].id);
   ok('removing a session takes its laps out of the counts', car('kept').lapsSinceService === 7 && car('kept').lapsDriven === 40);
@@ -427,7 +427,7 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   w.update('slotcars', 'kept', { lapsDriven: 5000 });
   ok(
     '1.51.0: a number typed in Laps Driven is kept in the file, and the laps since the last service stay as they were',
-    new Database(f).list('slotcars').find((c: any) => c.id === 'kept').lapsDriven === 5000 && car('kept').lapsSinceService === 7
+    new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'kept').lapsDriven === 5000 && car('kept').lapsSinceService === 7
   );
   w.saveSession({ date: '2026-05-01T10:00:00.000Z' }, [lap('kept', '2026-05-01T10:00:00.000Z'), lap('kept', '2026-05-01T10:00:00.000Z')]);
   ok(
@@ -441,7 +441,7 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   );
 }
 // 1.61.0: the settings are kept in a file of their own ('name.settings.json' next to 'name.json') and written in the background
-const tmpDb = (name = 'db.json', text?: any) => {
+const tmpDb = (name = 'db.json', text?: unknown) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-set-')),
     f = path.join(dir, name);
   if (text !== undefined) fs.writeFileSync(f, typeof text === 'string' ? text : JSON.stringify(text));
@@ -481,8 +481,8 @@ const read = (f: string) => fs.readFileSync(f, 'utf8'),
   const t = tmpDb('db.json', { settings: { theme: 'light' } });
   new Database(t.f);
   const realOpen = fs.openSync,
-    opened: any[] = [];
-  fs.openSync = function (p: string, fl: string, ...r: any[]) {
+    opened: [string, string][] = [];
+  fs.openSync = function (p: string, fl: string, ...r: unknown[]) {
     opened.push([String(p), fl]);
     return realOpen.call(this, p, fl, ...r);
   };
@@ -540,11 +540,11 @@ const read = (f: string) => fs.readFileSync(f, 'utf8'),
   );
   const t3 = tmpDb('db.json', { settings: { theme: 'light' } });
   fs.mkdirSync(t3.sf);
-  let err: any = null;
+  let err: Error | null = null;
   try {
     new Database(t3.f);
   } catch (x) {
-    err = x;
+    err = x as Error;
   }
   ok(
     '...a settings file that is there but cannot be read stops the start (nothing is changed)',
@@ -556,11 +556,11 @@ const read = (f: string) => fs.readFileSync(f, 'utf8'),
   fs.copyFileSync = () => {
     throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
   };
-  let err2: any = null;
+  let err2: Error | null = null;
   try {
     new Database(t4.f);
   } catch (x) {
-    err2 = x;
+    err2 = x as Error;
   } finally {
     fs.copyFileSync = realCopy;
   }
@@ -578,11 +578,11 @@ const read = (f: string) => fs.readFileSync(f, 'utf8'),
   let whole = 0;
   JSON.stringify = function (v, ...r) {
     if (v === d.data) whole++;
-    return (realStringify as any).call(this, v, ...r);
+    return (realStringify as any).call(this, v, ...r); // any: forwarded unchanged (JSON.stringify is overloaded)
   };
   const realOpen = fs.openSync,
-    opened: any[] = [];
-  fs.openSync = function (p: string, ...r: any[]) {
+    opened: string[] = [];
+  fs.openSync = function (p: string, ...r: unknown[]) {
     opened.push(String(p));
     return realOpen.call(this, p, ...r);
   };
@@ -615,7 +615,7 @@ const asyncTests = async () => {
     let whole = 0;
     JSON.stringify = function (v, ...r) {
       if (v === d.data) whole++;
-      return (realStringify as any).call(this, v, ...r);
+      return (realStringify as any).call(this, v, ...r); // any: forwarded unchanged (JSON.stringify is overloaded)
     };
     let p;
     try {
@@ -644,7 +644,7 @@ const asyncTests = async () => {
     // several changes at once: written one at a time, the newest text wins, everybody is answered
     const t = tmpDb('db.json', {}),
       d = new Database(t.f),
-      order: any[] = [];
+      order: number[] = [];
     const ps = [1, 2, 3, 4, 5].map(i => d.setSettingsAsync({ n: i, ['k' + i]: i }).then(() => order.push(i)));
     await Promise.all(ps);
     ok(
@@ -744,11 +744,11 @@ const asyncTests = async () => {
     d2.saveSync = () => {
       throw new Error('disk full');
     };
-    let e: any = null;
+    let e: Error | null = null;
     try {
       d2.replaceAll({ settings: { rules: 'x' } });
     } catch (x) {
-      e = x;
+      e = x as Error;
     }
     d2.saveSync = realSave;
     ok(
@@ -823,7 +823,7 @@ const asyncTests = async () => {
     {
       const realOpen = fs.openSync;
       let opens = 0;
-      fs.openSync = function (...r: any[]) {
+      fs.openSync = function (...r: unknown[]) {
         opens++;
         return realOpen.apply(this, r);
       };
@@ -851,7 +851,7 @@ const asyncTests = async () => {
         w.stats.lastMs === 2 && w.stats.maxMs === 300
       );
     }
-    let idle: any = false;
+    let idle = false as boolean;
     const c = w.write('five');
     w.whenIdle().then(() => {
       idle = true;
@@ -907,7 +907,7 @@ const asyncTests = async () => {
       st.tables[0].name === 'drivers' &&
         st.tables[0].bytes > 1500000 &&
         st.tables.length <= 5 &&
-        st.tables.every((x: any, i: number, a: any) => i === 0 || a[i - 1].bytes >= x.bytes) &&
+        st.tables.every((x: SF.DbTableSizes['list'][number], i: number, a: SF.DbTableSizes['list']) => i === 0 || a[i - 1].bytes >= x.bytes) &&
         st.total >= st.tables[0].bytes
     );
     d.add('drivers', { name: 'More', picture: 'data:image/png;base64,' + 'B'.repeat(900000) });
@@ -939,11 +939,11 @@ const asyncTests = async () => {
     fs.renameSync = () => {
       throw new Error('locked');
     };
-    let e: any = null;
+    let e: Error | null = null;
     try {
       d.save();
     } catch (x) {
-      e = x;
+      e = x as Error;
     } finally {
       fs.renameSync = realRename;
     }
@@ -981,9 +981,9 @@ const asyncTests = async () => {
     // 1.61.1: a full save tells how long it took (the Performance report makes a note of the slow ones)
     const t = tmpDb('db.json', {}),
       d = new Database(t.f),
-      got: any[] = [];
+      got: SF.DbSaveReport[] = [];
     ok('1.61.1: no one is told about a save unless the program asks (the hook is empty)', d.onSave === null);
-    d.onSave = (info: any) => got.push(info);
+    d.onSave = (info: SF.DbSaveReport) => got.push(info);
     const row = d.add('drivers', { name: 'A' });
     d.update('drivers', row.id, { name: 'B' });
     ok(
@@ -1013,11 +1013,11 @@ const asyncTests = async () => {
     fs.renameSync = () => {
       throw new Error('locked');
     };
-    let e: any = null;
+    let e: Error | null = null;
     try {
       d.save();
     } catch (x) {
-      e = x;
+      e = x as Error;
     } finally {
       fs.renameSync = realRename;
     }
@@ -1025,15 +1025,15 @@ const asyncTests = async () => {
     d.onSave = () => {
       throw new Error('the note failed');
     };
-    let e2: any = null;
+    let e2: Error | null = null;
     try {
       d.add('drivers', { name: 'C' });
     } catch (x) {
-      e2 = x;
+      e2 = x as Error;
     }
     ok(
       '...a hook that fails never stops a save: the file has the new driver and no error is raised',
-      e2 === null && readJ(t.f).drivers.some((x: any) => x.name === 'C')
+      e2 === null && readJ(t.f).drivers.some((x: SF.Driver) => x.name === 'C')
     );
     const t2 = tmpDb('db.json', {});
     let told = 0;
@@ -1065,7 +1065,7 @@ const asyncTests = async () => {
       setInterval: () => ({ unref() {} }),
       clearInterval: () => {}
     });
-    d2.onSave = (i: any) => createWatcher({ mark: K.mark, sizeOf: Database.approxSize }).saved(i);
+    d2.onSave = (i: SF.DbSaveReport) => createWatcher({ mark: K.mark, sizeOf: Database.approxSize }).saved(i);
     const h = process.hrtime.bigint,
       sq = [0n, 183000000n, 349000000n, 0n, 1000000n, 2000000n];
     let q = 0;
@@ -1104,7 +1104,7 @@ const asyncTests = async () => {
   }
   // ===== 1.61.2: the whole database is written in the background, and only the items that changed are made into text again =====
   const BIG = 'data:image/png;base64,' + 'A'.repeat(1200000),
-    JS = (d: any) => JSON.stringify(d.data, null, 2);
+    JS = (d: { data: unknown }) => JSON.stringify(d.data, null, 2);
   const odd = 'Zoë "quoted" \\ back\nline\ttab   \u0007 😀 \ud800 lone';
   const fixture = () => ({
     version: 1,
@@ -1134,7 +1134,7 @@ const asyncTests = async () => {
     })),
     sessions: [{ id: 'old', date: '2026-01-01', standings: [] }]
   });
-  const chunksText = (d: any) => d.fileChunks().chunks.join('');
+  const chunksText = (d: { fileChunks(): { chunks: string[] } }) => d.fileChunks().chunks.join('');
   // 1. the pieces put together are exactly JSON.stringify(data, null, 2): odd values, empty things, a picture of 1.2 million characters, thousands of small items
   {
     const t = tmpDb('db.json', fixture()),
@@ -1211,7 +1211,7 @@ const asyncTests = async () => {
   const scenario = async (mode: string) => {
     const t = tmpDb('db.json', fixture()),
       d = new Database(t.f),
-      bad: any[] = [],
+      bad: string[] = [],
       bg = mode === 'bg';
     d.bg = bg;
     const check = async (label: string) => {
@@ -1288,7 +1288,7 @@ const asyncTests = async () => {
     const row = d.add('drivers', { name: 'Quick' });
     ok(
       '1.61.2: in the background the change is in memory at once and the file still has the old state until the write is done',
-      d.list('drivers').some((x: any) => x.id === row.id) && read(t.f) === before && d.writesPending() === true
+      d.list('drivers').some((x: SF.Driver) => x.id === row.id) && read(t.f) === before && d.writesPending() === true
     );
     await d.saved();
     ok('...saved() is kept when the file has it', read(t.f) === JS(d) && read(t.f).includes('"Quick"') && d.writesPending() === false);
@@ -1327,7 +1327,7 @@ const asyncTests = async () => {
     );
     const realRename = fs.promises.rename;
     let renameCalls = 0;
-    fs.promises.rename = async (...a: any[]) => {
+    fs.promises.rename = async (...a: unknown[]) => {
       renameCalls++;
       if (renameCalls === 1) throw Object.assign(new Error('locked'), { code: 'EPERM' });
       return realRename.apply(fs.promises, a);
@@ -1388,7 +1388,7 @@ const asyncTests = async () => {
   {
     const realRename = fs.promises.rename;
     let renames = 0;
-    fs.promises.rename = async (...a: any[]) => {
+    fs.promises.rename = async (...a: unknown[]) => {
       renames++;
       await new Promise(r => setTimeout(r, 150));
       return realRename.apply(fs.promises, a);
@@ -1437,7 +1437,7 @@ const asyncTests = async () => {
     d.bg = true;
     const good = d.file;
     d.file = path.join(t.dir, 'nodir', 'db.json');
-    const msgs: any[] = [];
+    const msgs: string[] = [];
     const logged = console.error;
     console.error = (...a) => msgs.push(a.join(' '));
     let err = null;
@@ -1452,7 +1452,7 @@ const asyncTests = async () => {
       '1.61.2: a background write that fails: saved() is broken with the reason, the failed count goes up, the change stays in memory and nothing is left running',
       !!err &&
         d.stats.failed === 1 &&
-        d.list('drivers').some((x: any) => x.name === 'Not written') &&
+        d.list('drivers').some((x: SF.Driver) => x.name === 'Not written') &&
         d.writesPending() === false &&
         msgs.some(m => m.includes('[database]'))
     );
@@ -1489,8 +1489,8 @@ const asyncTests = async () => {
     ok(
       '1.61.2: saveSessionAsync answers the id when the file has the race',
       typeof id === 'string' &&
-        d.list('sessions').some((s: any) => s.id === id) &&
-        JSON.parse(read(t.f)).sessions.some((s: any) => s.id === id) &&
+        d.list('sessions').some((s: SF.Session) => s.id === id) &&
+        JSON.parse(read(t.f)).sessions.some((s: SF.Session) => s.id === id) &&
         car.lapsDriven === 2 &&
         d.undo.size === 0
     );
@@ -1528,13 +1528,13 @@ const asyncTests = async () => {
     const id2 = await ds.saveSessionAsync({ date: '2026-10-23', standings: [] }, [{ carId: 'c2', driverId: 'd1', lapNo: 1, time: 1 }]);
     ok(
       '...with the background off it is the same call (written before it answers)',
-      JSON.parse(read(s2.f)).sessions.some((s: any) => s.id === id2) && ds.undo.size === 0
+      JSON.parse(read(s2.f)).sessions.some((s: SF.Session) => s.id === id2) && ds.undo.size === 0
     );
   }
   // 8. the slices of a big text never cut a character that is made of two (an emoji) in half, and the file is right when an emoji sits at the cut
   {
     const sl = Database.slicesOf,
-      join = (a: any) => [...a].join('');
+      join = (a: Iterable<string>) => [...a].join('');
     ok(
       '1.61.2: slices put together give the text back',
       join(sl('abcdefghij', 3)) === 'abcdefghij' &&
@@ -1585,8 +1585,8 @@ const asyncTests = async () => {
   {
     const t = tmpDb('db.json', fixture()),
       d = new Database(t.f),
-      seen: any[] = [];
-    d.onSave = (i: any) => seen.push(i);
+      seen: SF.DbSaveReport[] = [];
+    d.onSave = (i: SF.DbSaveReport) => seen.push(i);
     d.add('drivers', { name: 'Own' });
     d.bg = true;
     d.add('drivers', { name: 'Back' });
@@ -1645,14 +1645,14 @@ const asyncTests = async () => {
       realWriteSync = fs.writeSync,
       realOpen = fs.promises.open;
     let failAt = 0;
-    const sy: any = { opens: [], closes: 0, fsyncs: 0, calls: 0 },
+    const sy: { opens: string[]; closes: number; fsyncs: number; calls: number } = { opens: [], closes: 0, fsyncs: 0, calls: 0 },
       realOpenSync = fs.openSync,
       realCloseSync = fs.closeSync,
       realFsyncSync = fs.fsyncSync;
     let failSyncAt = 0;
-    fs.openSync = (p: string, ...r: any[]) => {
+    fs.openSync = (p: string, ...r: unknown[]) => {
       sy.opens.push(String(p));
-      return (realOpenSync as any).call(fs, p, ...r);
+      return realOpenSync.call(fs, p, ...r);
     };
     fs.closeSync = (fd: number) => {
       sy.closes++;
@@ -1662,13 +1662,13 @@ const asyncTests = async () => {
       sy.fsyncs++;
       return realFsyncSync.call(fs, fd);
     };
-    fs.writeSync = (fd: number, str: unknown, ...r: any[]) => {
+    fs.writeSync = (fd: number, str: unknown, ...r: unknown[]) => {
       sy.calls++;
       if (failSyncAt && sy.calls >= failSyncAt) throw new Error('disk says no (own time)');
       if (typeof str === 'string') seen.sync = Math.max(seen.sync, str.length);
       return realWriteSync.call(fs, fd, str, ...r);
     };
-    fs.promises.open = async (...a: any[]) => {
+    fs.promises.open = async (...a: unknown[]) => {
       const fh = await realOpen.apply(fs.promises, a);
       seen.opens++;
       const w = fh.writeFile.bind(fh),
@@ -1712,11 +1712,11 @@ const asyncTests = async () => {
         o2 = sy.opens.length,
         c2 = sy.closes;
       failSyncAt = sy.calls + 2;
-      let e3: any = null;
+      let e3: Error | null = null;
       try {
         du.add('drivers', { name: "fails in the program's own time" });
       } catch (x) {
-        e3 = x;
+        e3 = x as Error;
       }
       failSyncAt = 0;
       ok(
@@ -1745,11 +1745,11 @@ const asyncTests = async () => {
         c0 = seen.closes;
       failAt = seen.calls + 3;
       du.add('drivers', { name: 'c' });
-      let err: any = null;
+      let err: Error | null = null;
       try {
         await du.saved();
       } catch (x) {
-        err = x;
+        err = x as Error;
       }
       ok(
         '...a write that fails halfway: the error reaches the caller, the file is closed, the half written file is removed and the real file is untouched',
@@ -1758,7 +1758,7 @@ const asyncTests = async () => {
           seen.opens - o0 === 1 &&
           seen.closes - c0 === 1 &&
           !fs.existsSync(u.f + '.bg.tmp') &&
-          JSON.parse(read(u.f)).drivers.every((x: any) => x.name !== 'c')
+          JSON.parse(read(u.f)).drivers.every((x: SF.Driver) => x.name !== 'c')
       );
       failAt = 0;
       fs.promises.open = async () => {
@@ -1857,7 +1857,7 @@ const asyncTests = async () => {
     const t = tmpDb('db.json', fixture()),
       d = new Database(t.f);
     d.update('slotcars', 'c2', { lapsDriven: 7 });
-    d.removeLapsWhere((l: any) => l.id === 'l0');
+    d.removeLapsWhere((l: SF.Lap) => l.id === 'l0');
     d.commit();
     ok(
       '1.61.2: removeLapsWhere says by itself that the cars changed (the file has the new counter although nothing else was touched)',

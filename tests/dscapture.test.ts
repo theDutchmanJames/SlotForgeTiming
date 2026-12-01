@@ -2,9 +2,9 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const H=require('../renderer/hardware');
 const ui=fs.readFileSync(require('node:path').join(__dirname, '../renderer/dsui.js'),'utf8');
 function harness(){
-  const timers: any[]=[],ctx=vm.createContext({Hardware:H,DsTiming:require('../renderer/dstiming'),performance:{now:()=>1250},document:{getElementById:()=>null},setTimeout:(fn: any)=>{timers.push(fn);return timers.length;},state:{settings:{dsType:'ds300'}}});
+  const timers: (() => void)[]=[],ctx=vm.createContext({Hardware:H,DsTiming:require('../renderer/dstiming'),performance:{now:()=>1250},document:{getElementById:()=>null},setTimeout:(fn: () => void)=>{timers.push(fn);return timers.length;},state:{settings:{dsType:'ds300'}}});
   vm.runInContext(ui,ctx);
-  return {ctx,timers,run:(s: string)=>vm.runInContext(s,ctx)};
+  return {ctx,timers,run:<T = unknown>(s: string): T=>vm.runInContext(s,ctx)};
 }
 test('reference speeds preserve existing defaults and distinguish 56000 from 57600',()=>{
   assert.equal(H.serialConfig().baud,9600);
@@ -15,7 +15,7 @@ test('reference speeds preserve existing defaults and distinguish 56000 from 576
   assert.equal(H.dsGuidance('ds300').baud,56000);
   for(const id of ['ds0045','ds200b','ds300rc','unknown'])assert.equal(H.dsGuidance(id).baud,null);
   assert.equal(H.dsTypeName('ds0045'),'DS-0045');
-  assert(H.TIMING.some(([id]: any)=>id==='ds'),'DS-200 / DS-300 timing can be selected');
+  assert(H.TIMING.some(([id]: string[])=>id==='ds'),'DS-200 / DS-300 timing can be selected');
 });
 test('offline check accepts binary payloads and legacy captures without treating notes as bytes',()=>{
   const bytes=Array.from({length:256},(_,i)=>i),rows=[];
@@ -78,7 +78,7 @@ test('late control-line samples cannot contaminate a later connection',async()=>
   assert.equal(run('dsc.lines.length'),0);
 });
 test('disconnect cancels the reader once, releases it before closing, and retains received bytes',async()=>{
-  const {run,ctx}=harness();let finish: any;const events: any[]=[];let first=true;
+  const {run,ctx}=harness();let finish: (v: unknown) => void;const events: string[]=[];let first=true;
   ctx.port={open:async()=>{},setSignals:async()=>{},getSignals:async()=>({}),close:async()=>events.push('close'),readable:{getReader:()=>({read:async()=>first?(first=false,{value:Uint8Array.from([0,255,13])}):new Promise(r=>finish=r),cancel:async()=>{events.push('cancel');finish({done:true});},releaseLock:()=>events.push('release')})}};
   run('dsc.dev=port');await run('dscOpen()');await new Promise(setImmediate);
   const closing=run('dscClose()');await run('dscClose()');await closing;

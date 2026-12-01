@@ -1,12 +1,16 @@
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),os=require('os');
 const Res=require('../renderer/resources'),E=require('../renderer/engine'),T=require('../renderer/tyrewear'),W=require('../renderer/weather'),D=require('../renderer/damage'),Store=require('../resource-store'),Database=require('../db');
-let passed=0;const test=async(name: string,fn: any)=>{await fn();passed++;console.log('ok '+name);};
+/** A Resources event of the race that names what a blocked job is missing (engine.ts logs it as resourceblocked). */
+interface ResourcesBlockedEvent extends SF.RaceEvent { missing?: string[] }
+/** A call the announcer gives back from observe() (renderer/announcer.ts): its id and the values of its words. */
+interface ResourcesAnnouncement { call: string; vars: Record<string, string> }
+let passed=0;const test=async(name: string,fn: () => unknown)=>{await fn();passed++;console.log('ok '+name);};
 const entry=(i=0)=>({lane:i,driverId:'d'+i,driverName:'Driver '+i,carId:'c'+i,carName:'Car '+i,teamId:'team',teamName:'Club team',tyre:'M'});
 const profile=(x={})=>({id:'allocation',...Res.clean({owner:'car',tyres:{M:3,H:2,W:2,INT:2},...x})});
-const state: any=(p=profile(),runId='run',ledger: any)=>Res.prepare(p,{runId,champId:'champ'},ledger);
+const state=(p=profile(),runId='run',ledger?: unknown)=>Res.prepare(p,{runId,champId:'champ'},ledger);
 const race=(s=state(),over={})=>E.createRace({type:'race',laps:100,entries:[entry()],fuel:{on:true,tank:100,perLap:1,rate:20,pitHold:1000},tyrewear:T.clean({changeSeconds:2,paceWear:'off',setsMode:'car',sets:{M:99}}),resources:s,resourceHeat:0,...over});
 const pit=(r: SF.Race,t=10000)=>{r.block(0,t);r.tick(t+2500);};
-const snap=(s: any,r: SF.Race)=>({v:1,race:{resources:structuredClone(s)},eng:r?r.snapshot(12000):{v:1},phase:'paused'});
+const snap=(s: unknown,r: SF.Race)=>({v:1,race:{resources:structuredClone(s)},eng:r?r.snapshot(12000):{v:1},phase:'paused'});
 (async()=>{
 await test('tyre views use the resource allowance and ownership, including persisted initial stock',()=>{
  const r=race(state(profile({owner:'team',tyres:{M:5}})),{entries:[entry(),entry(1)]});r.start(0);
@@ -36,7 +40,7 @@ await test('championship scope requires a loaded championship',()=>assert.throws
 await test('the production start waits for storage and respects cancellation or a hardware fault during that wait',async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../renderer/race.js'),'utf8'),from=source.indexOf('  const goRunning = async'),to=source.indexOf('  const startTimers',from),vm=require('vm');assert(from>=0&&to>from);
  for(const interrupt of [false,true]){
-  let release;const gate=new Promise(r=>release=r),calls: any[]=[],context={live:{alive:true,phase:'countdown',runId:1},resourceState:{},eng:{resourceStart:()=>true,start:()=>calls.push('start')},checkpoint:()=>gate,now:()=>100,power:(on: boolean)=>calls.push('power:'+on),update:()=>{},startTimers:()=>{},startSim:()=>{}};
+  let release;const gate=new Promise(r=>release=r),calls: string[]=[],context={live:{alive:true,phase:'countdown',runId:1},resourceState:{},eng:{resourceStart:()=>true,start:()=>calls.push('start')},checkpoint:()=>gate,now:()=>100,power:(on: boolean)=>calls.push('power:'+on),update:()=>{},startTimers:()=>{},startSim:()=>{}};
   const start=vm.runInNewContext(source.slice(from,to)+'\ngoRunning;',context),pending=start();assert.equal(calls.length,0);
   if(interrupt){context.live.runId++;context.live.phase='ready';}
   release!(true);await pending;assert.deepEqual(calls,interrupt?[]:['start','power:true']);
@@ -45,15 +49,15 @@ await test('the production start waits for storage and respects cancellation or 
 await test('two blocked jobs warn once each, without an event flood on every tick',()=>{
  const A=require('../renderer/announcer'),r=race(state(profile({tyresOn:false,repairsOn:true,repairs:0,componentsOn:true,components:0})),{tyrewear:null,damage:D.clean({levels:[{name:'Dent',from:1,seconds:2,action:'repair'}],failuresOn:'on',failures:[{name:'Motor',chance:0,seconds:2}],failMax:0})});
  r.start(0);const observer=A.create({calls:{resourceblocked:{on:true}}});observer.observe(r,{phase:'running',now:0});r.addDamage(0,1,1000);r.giveFailure(0,0,2000);pit(r);for(let t=13000;t<20000;t+=100)r.tick(t);
- const events=r.events.filter((e: any)=>e.type==='resourceblocked');assert.equal(events.length,2);assert.deepEqual(events[1].missing,['repair','component']);
- const calls=observer.observe(r,{phase:'running',now:20000}).filter((e: any)=>e.call==='resourceblocked');assert.equal(calls.length,2);assert.equal(calls[1].vars.resource,'repair credits and replacement components');assert.equal(observer.observe(r,{phase:'running',now:20100}).filter((e: any)=>e.call==='resourceblocked').length,0);
+ const events=r.events.filter((e: ResourcesBlockedEvent)=>e.type==='resourceblocked');assert.equal(events.length,2);assert.deepEqual(events[1].missing,['repair','component']);
+ const calls=observer.observe(r,{phase:'running',now:20000}).filter((e: ResourcesAnnouncement)=>e.call==='resourceblocked');assert.equal(calls.length,2);assert.equal(calls[1].vars.resource,'repair credits and replacement components');assert.equal(observer.observe(r,{phase:'running',now:20100}).filter((e: ResourcesAnnouncement)=>e.call==='resourceblocked').length,0);
 });
 await test('durable ledger is idempotent, atomic with recovery, and survives database reload',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sft-resources-')),file=path.join(dir,'db.json'),db=new Database(file);db.bg=true;
  const p=db.add('resourcesystems',profile({scope:'championship'}));await db.saved();const store=new Store(db),s=await store.begin(p.id,{runId:'a',champId:'c'}),r=race(s);r.start(0);pit(r);await store.save(snap(s,r));await store.save(snap(s,r));
- let l=await store.read();assert.equal(l.history.length,2);assert.equal(Object.values<any>(l.accounts)[0].balance['tyre:M'],1);assert.equal(l.checkpoint.race.resources.events.length,2);
+ let l=await store.read();assert.equal(l.history.length,2);assert.equal(Object.values<{ balance: Record<string, number> }>(l.accounts)[0].balance['tyre:M'],1);assert.equal(l.checkpoint.race.resources.events.length,2);
  const disk=JSON.parse(fs.readFileSync(file));assert.equal(disk.resourceLedger.history.length,2);assert.equal(disk.resourceLedger.checkpoint.race.resources.events.length,2);
- const ids=await Promise.all([store.saveSession({resourceRunId:s.runId,standings:[]},[]),store.saveSession({resourceRunId:s.runId,standings:[]},[])]);assert.equal(ids[0],ids[1]);assert.equal(db.list('sessions').filter((x: any)=>x.resourceRunId===s.runId).length,1);
+ const ids=await Promise.all([store.saveSession({resourceRunId:s.runId,standings:[]},[]),store.saveSession({resourceRunId:s.runId,standings:[]},[])]);assert.equal(ids[0],ids[1]);assert.equal(db.list('sessions').filter((x: SF.Session)=>x.resourceRunId===s.runId).length,1);
  db.removeSession(ids[0]);await db.saved();assert.equal((await store.read()).history.length,2,'deleting results does not refund consumed resources');
  await assert.rejects(store.begin(p.id,{runId:'b',champId:'c'}),/unfinished/);
  const commit=db.commit.bind(db);r.resourceAdjust(0,'tyre:M',1,'Extra set',14000);db.commit=()=>Promise.reject(Error('Disk full'));

@@ -17,7 +17,7 @@ ok('...and the path text holds only drawing commands and numbers', ids.every(id 
 ok('every circle lies inside the 24 by 24 drawing', ids.every(id => [...I.PATHS[id].matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/g)].every(([, x, y, r]) => +x - +r >= 0 && +x + +r <= 24 && +y - +r >= 0 && +y + +r <= 24)));
 
 // the picture itself: the same frame for all of them
-const frame = (id: string, o?: any) => I.svg(id, o).replace(I.PATHS[id], '…');
+const frame = (id: string, o?: { size?: number; cls?: string }) => I.svg(id, o).replace(I.PATHS[id], '…');
 ok('the frame of a picture: 24 by 24, a thin round line in the colour of the text around it, no fill, hidden from screen readers', frame('home') === '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">…</svg>');
 ok('the Live Race tile picture is exactly what the tile had before: 40 pixels, class lv-ico, line 1.6', frame('timing', { size: 40, cls: 'lv-ico' }) === '<svg class="lv-ico" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">…</svg>');
 ok('size and line thickness can be chosen (the size in whole pixels)', /width="18" height="18"/.test(I.svg('gear' in I.PATHS ? 'gear' : 'settings', { size: 18 })) && /width="20" height="20"/.test(I.svg('home', { size: 19.6 })) && /stroke-width="2"/.test(I.svg('home', { stroke: 2 })));

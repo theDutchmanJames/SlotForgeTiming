@@ -12,13 +12,21 @@ const AB = require('../auto-backup.js'),
   Transfer = require('../transfer.js'),
   DB = require('../db.js');
 const { code, has } = require('./source.cjs');
+/** A record of a backup file set against mine (matches() in transfer.ts): the fields this test reads. */
+interface BackupVaultTestMatch {
+  e: string;
+  id: string;
+  title: string;
+  match: { title: string } | null;
+  how: string;
+}
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-vault-'));
 
 test('backups by hand and for safety: their own names, listed with the automatic ones, never removed by the app', async () => {
   const dir = tmp(),
     out = path.join(dir, 'out');
   let t = Date.parse('2026-11-10T19:00:00Z');
-  const made: any[] = [];
+  const made: string[][] = [];
   const ab = AB.createAutoBackup({
     settings: () => ({ autoBackup: { keep: 1, folder: out } }),
     defaultFolder: path.join(dir, 'unused'),
@@ -26,7 +34,7 @@ test('backups by hand and for safety: their own names, listed with the automatic
     busy: () => 'an import or restore is running',
     now: () => t,
     make: async (target: string) => fs.writeFileSync(target, '{}'),
-    afterMake: async (target: string, o: any) => made.push([path.basename(target).split('-')[2], o.kind, o.note])
+    afterMake: async (target: string, o: { kind: string; note: string; reason: string }) => made.push([path.basename(target).split('-')[2], o.kind, o.note])
   });
   assert.deepEqual(await ab.run('scheduled'), { skipped: 'an import or restore is running' }, 'an automatic backup waits for an import');
   const r = await ab.run('by hand', { kind: 'hand', note: 'Before club night' });
@@ -38,7 +46,7 @@ test('backups by hand and for safety: their own names, listed with the automatic
     ['safety', 'safety', 'Before a restore']
   ]);
   assert.deepEqual(
-    AB.list(out).map((b: any) => b.kind),
+    AB.list(out).map((b: { kind: string }) => b.kind),
     ['safety', 'hand'],
     'newest first'
   );
@@ -63,7 +71,7 @@ test('the index: what a backup held, its note, a backup saved elsewhere, the sam
   IX.record(ix, path.join(dir, 'gone.json'), { kind: 'hand', outside: true });
   const list = IX.entries(IX.tidy(ix), AB.list(folder));
   assert.deepEqual(
-    list.map((x: any) => [x.kind, x.note, x.counts && x.counts.sessions]),
+    list.map((x: SF.BackupIndexItem) => [x.kind, x.note, x.counts && x.counts.sessions]),
     [
       ['hand', 'Before club night', null],
       ['auto', '', 418]
@@ -97,7 +105,7 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
     racesetups: mine.list('racesetups')
   });
   assert.deepEqual(
-    list.map((m: any) => [m.e, m.title, m.match ? m.match.title : null, m.how]),
+    list.map((m: BackupVaultTestMatch) => [m.e, m.title, m.match ? m.match.title : null, m.how]),
     [
       ['tracks', 'Club Oval', 'Club Oval', 'id'],
       ['drivers', 'Mila X.', null, ''],
@@ -114,7 +122,7 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
   );
   assert.equal(p.skipped, 2);
   assert.deepEqual(
-    p.replace.map((r: any) => [r.e, r.id, r.row.name, r.row.surface]),
+    p.replace.map((r: { e: string; id: string; row: { name: string; surface: string } }) => [r.e, r.id, r.row.name, r.row.surface]),
     [['tracks', track.id, 'Club Oval', '']],
     'what the file does not have is emptied in mine'
   );
@@ -126,16 +134,16 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
   assert.equal(mine.list('racesetups')[0].id, p.bundle.keep.racesetups.r1, 'the id chosen beforehand');
   assert.equal(mine.list('tracks')[0].surface, '');
   // all skipped: nothing to add
-  const none = Transfer.plan(bundle, list, Object.fromEntries(list.map((m: any) => [m.e + ':' + m.id, 'skip'])));
+  const none = Transfer.plan(bundle, list, Object.fromEntries(list.map((m: BackupVaultTestMatch) => [m.e + ':' + m.id, 'skip'])));
   assert.equal(
-    Object.values<any>(none.bundle.items).every(l => !l.length),
+    Object.values<unknown[]>(none.bundle.items).every(l => !l.length),
     true
   );
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('the page: how safe the backups are, what a restore loses, the file name', () => {
-  (global as any).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+  (global as typeof globalThis & { esc: (s: string | null | undefined) => string }).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
   const T = require('../renderer/transferui.js');
   const now = Date.parse('2026-11-20T21:30:00');
   const list = [{ date: new Date(2026, 10, 20, 21, 4).toISOString() }];

@@ -238,14 +238,14 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
     'types/renderer/api-generated.d.ts is out of date: node tools/types-from-preload.cts'
   );
   assert.ok(list.length > 150);
-  const names = new Set(list.map((m: any) => m.name)),
+  const names = new Set(list.map((m: { name: string }) => m.name)),
     typed = [...read('types/renderer/api.d.ts').matchAll(/^\s+\| '(\w+)'/gm)].map(m => m[1]);
   assert.ok(
     typed.length >= 10 && typed.every(n => names.has(n)),
     'every method api.d.ts types by hand is in preload.js: ' + typed.filter(n => !names.has(n))
   );
   assert.deepEqual(
-    list.find((m: any) => m.name === 'update'),
+    list.find((m: { name: string }) => m.name === 'update'),
     {
       name: 'update',
       params: [
@@ -365,7 +365,7 @@ test('(phase 2) a converted renderer file: its object has a type for the others 
     'shared renderer files that the main process requires check typeof window'
   );
   const scripts = json('package.json').scripts;
-  for (const [k, v] of Object.entries<any>(scripts))
+  for (const [k, v] of Object.entries<string>(scripts))
     if (k.startsWith('test:') && /(^|&& )(electron |node (?!tools\/node-ts\.cjs )(--test |--require |tests\/|tools\/qa\/))/.test(v))
       assert.fail(k + ' runs without tools/node-ts.cts (the hook through NODE_OPTIONS, for the processes it starts too): ' + v);
 });

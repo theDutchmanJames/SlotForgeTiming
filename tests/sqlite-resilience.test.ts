@@ -15,7 +15,7 @@ for(const kind of ['result','settings','record'])test('real SQLITE_FULL rolls ba
  const cmd=kind==='result'?{id:'write',type:'finalizeSession',session:{saveKey:'run',notes:big,standings:[]},laps:[{carId:'c',time:5000,valid:true}]}:kind==='settings'?{id:'write',type:'setSettings',expectedRevision:s.revision('@meta','settings'),patch:{note:big}}:{id:'write',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:s.revision('drivers','d'),patch:{name:'Changed',notes:big}};
  const counts=()=>s.statement('SELECT count(*) n FROM records').get().n,original=counts(),revision=s.revision('drivers','d');
  s.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');const pages=s.statement('PRAGMA page_count').get().page_count;s.db.exec('PRAGMA max_page_count='+pages);
- assert.throws(()=>s.command(cmd),(e: any)=>{assert.equal(e.errcode&255,13);return true;});
+ assert.throws(()=>s.command(cmd),(e: Error & { errcode: number })=>{assert.equal(e.errcode&255,13);return true;});
  assert.equal(counts(),original);assert.equal(s.receipt('write'),null);assert.equal(s.revision('drivers','d'),revision);assert.equal(s.get('@meta','raceResume').value.race.storageRunId,'run');assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);
  assert.equal(s.statement('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(s.statement('PRAGMA foreign_key_check').all(),[]);
  s.db.exec('PRAGMA max_page_count=2147483646');const saved=s.command(cmd);assert.deepEqual(s.command(cmd),saved);
@@ -29,7 +29,7 @@ for(const operation of ['writeFileSync','fsyncSync','renameSync'])test('ENOSPC d
 });
 test('disk-full migration never publishes a copy or changes the source',(t: import('node:test').TestContext)=>{
  const {dir,source}=fixture(t),destination=path.join(dir,'failed-copy');const original=fs.writeFileSync;
- const mock=t.mock.method(fs,'writeFileSync',(...args: any[])=>{if(typeof args[0]==='number')throw full();return original(...args);});
+ const mock=t.mock.method(fs,'writeFileSync',(...args: unknown[])=>{if(typeof args[0]==='number')throw full();return original(...args);});
  assert.throws(()=>migrateCopy({source,destination}),{code:'ENOSPC'});mock.mock.restore();assert(!fs.existsSync(path.join(destination,'manifest.json')));
  migrateCopy({source,destination:path.join(dir,'retry-copy')});
 });
@@ -55,8 +55,8 @@ test('Unicode and spaced paths survive production activation, backup, and reopen
 test('legacy limits reject impossible V8 strings before reading or copying input',(t: import('node:test').TestContext)=>{
  const {dir,source}=fixture(t),Migration=require('../sqlite-migration');
  assert(Migration.MAX_JSON_BYTES<=require('node:buffer').constants.MAX_STRING_LENGTH);assert.equal(Bulk.MAX_LEGACY,Migration.MAX_JSON_BYTES);
- const stat=fs.statSync;const mock=t.mock.method(fs,'statSync',(file: string,...args: any[])=>file===source?{isFile:()=>true,size:Migration.MAX_JSON_BYTES+1}:stat(file,...args));
- const read=fs.readFileSync;let readSource=false;const reader=t.mock.method(fs,'readFileSync',(file: any,...args: any[])=>{if(file===source)readSource=true;return read(file,...args);});
+ const stat=fs.statSync;const mock=t.mock.method(fs,'statSync',(file: string,...args: unknown[])=>file===source?{isFile:()=>true,size:Migration.MAX_JSON_BYTES+1}:stat(file,...args));
+ const read=fs.readFileSync;let readSource=false;const reader=t.mock.method(fs,'readFileSync',(file: unknown,...args: unknown[])=>{if(file===source)readSource=true;return read(file,...args);});
  assert.throws(()=>Migration.migrateCopy({source,destination:path.join(dir,'too-large')}),/runtime legacy size limit/);reader.mock.restore();mock.mock.restore();assert.equal(readSource,false);
 });
 
@@ -64,7 +64,7 @@ test('SQLITE_FULL after domain writes rolls back recovery reconciliation and cou
  const {s}=fixture(t);s.command({id:'recovery',type:'setRaceResume',expectedRevision:0,snapshot:{v:1,race:{storageRunId:'full-late'},eng:{v:1}}});
  const cmd={id:'late',type:'finalizeSession',session:{saveKey:'full-late',standings:[]},laps:[{carId:'c',time:5000,valid:true}]};
  s.checkpoint=(phase: string)=>{if(phase==='domain-written'){const pages=s.statement('PRAGMA page_count').get().page_count;s.db.exec('PRAGMA max_page_count='+pages);s.db.exec('CREATE TABLE pressure(b BLOB);INSERT INTO pressure VALUES(zeroblob(2097152))');}};
- assert.throws(()=>s.command(cmd),(e: any)=>(e.errcode&255)===13);s.checkpoint=()=>{};s.db.exec('PRAGMA max_page_count=2147483646');
+ assert.throws(()=>s.command(cmd),(e: Error & { errcode: number })=>(e.errcode&255)===13);s.checkpoint=()=>{};s.db.exec('PRAGMA max_page_count=2147483646');
  assert.equal(s.receipt('late'),null);assert.equal(s.get('@meta','raceResume').value.race.storageRunId,'full-late');assert.equal(s.statement('SELECT count(*) n FROM session_finalizations').get().n,0);assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);
  const id=s.command(cmd).sessionId;assert.equal(s.command(cmd).sessionId,id);assert.equal(s.field('slotcars','c',['lapsDriven']).value,1);
 });
