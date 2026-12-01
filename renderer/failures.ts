@@ -4,9 +4,9 @@
 //
 // A failure has a name, a damage level it borrows its rules from (pit whenever you can or as fast as you can, a deadline in laps, and what the stop does: repair, retire or disqualify the car),
 // a chance (the chance in percent that a car gets this failure at some point in the race) and its own seconds to stand still on the sensor in the pits. The failure does not add damage points.
-// (TypeScript, phase 2) the race engine and its cars are typed when engine.js is converted: until then they are any here
-type FailEngine = any;
-type FailCar = any;
+// the race engine (engine.ts createRace) and a car of it, as the failures read them
+type FailEngine = SF.Race;
+type FailCar = SF.Car;
 /** a failure as the engine uses it (cleaned) */
 type FailRule = {
   name: string;
@@ -166,7 +166,7 @@ const FailuresLib = (function (root: any) {
   const OUT = { retire: 'retired', dq: 'disqualified' };
   // car: the car of the engine (failN, failures, fail, failOut); events: the log of the race; i: the number of the car in it. '' for a car that had no failure.
   function noteOf(car: FailCar, events: SF.RaceEvent[] | null | undefined, i: number): string {
-    if (!car || !(car.failN > 0 || car.failOut)) return '';
+    if (!car || !((car.failN as number) > 0 || car.failOut)) return ''; // (as: a car without failures has no failN, and undefined > 0 is false)
     const mine = (type: string) => (events || []).filter(e => e.car === i && e.type === type).length,
       out: string[] = [];
     (car.failures || []).forEach((r: { cleared?: boolean; out?: string; name: string; ms: number }) => {
@@ -243,7 +243,7 @@ const FailuresLib = (function (root: any) {
         lane: l,
         who: c.teamName ? `${c.teamName} · ${c.driverName}` : c.driverName || '',
         chip,
-        kind: f.out ? 'out' : f.active ? (f.lapsLeft !== null && f.lapsLeft < 0 ? 'red' : f.tone) : 'ok',
+        kind: f.out ? 'out' : f.active ? (f.lapsLeft !== null && (f.lapsLeft as number) < 0 ? 'red' : f.tone) : 'ok', // (as: no deadline leaves it undefined, and undefined < 0 is false)
         note,
         give: racing && can.give,
         clear: racing && can.clear

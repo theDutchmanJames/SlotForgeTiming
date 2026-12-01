@@ -122,7 +122,9 @@ function render(list: ReturnType<typeof methods>, optional = new Set()) {
   );
   out.push('// checks for before it calls it is optional (?): a phone or a second screen has a smaller api (renderer/webapi.js).');
   out.push('declare namespace SF {');
-  out.push('  interface ApiGenerated {');
+  out.push(
+    "  interface ApiGenerated { // any: untrusted IPC payload (a method not typed by hand yet in api.d.ts: what it sends goes to main as it is, and its answer is main's)"
+  );
   for (const m of list) {
     const params = m.params
       .map(([n, opt]: [string, boolean]) => (n.startsWith('...') ? `${n}: any[]` : `${n}${opt ? '?' : ''}: any`))

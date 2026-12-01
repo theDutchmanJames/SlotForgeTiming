@@ -350,7 +350,7 @@ declare namespace SF {
    * take a car's index (i) and a time (t, ms on the race's clock: performance.now() in the app). A member of a system is there only when the
    * race uses that system. */
   interface Race {
-    cfg: Record<string, any>; // untyped: the race config, built from a race setup in race.ts; every system reads its own part (typed with the systems, phase 8)
+    cfg: Record<string, any>; // any: dynamic key (the race config race.ts builds from a race setup; createRace and each system read their own parts by name, some 230 reads)
     type: string;
     status: 'ready' | 'running' | 'paused' | 'finished';
     t0: number;
@@ -397,14 +397,16 @@ declare namespace SF {
     pushSave: PushSaveSettings | null;
     /** (null: the race has none, or the Race Director switched it off) */
     safetyCar: SafetyCarSettings | null;
-    randomFlags: any; // untyped: Random Flags (typed with the systems, phase 8)
+    /** the Random Flags settings of the Safety Car (null: this race has none) */
+    randomFlags: any; // any: its type is SafetyCarSettings['rnd'] | null, but tests/randomflagsscreen.test.ts reads it without a check (that file is typed by the tests' set)
     /** (null: the race has none) */
     endurance: EnduranceSettings | null;
     /** (missing: the race has none) */
     pitControl?: PitControlSettings | null;
     /** (null: the race has none) */
     distance: DistanceSettings | null;
-    compare: any; // untyped: comparing by distance (typed with the systems, phase 8)
+    /** a timed race whose cars are compared by the distance they drove (distance.ts compare; null: by laps) */
+    compare: { by: string; lanes: { length: number }[] } | null;
     resources?: { profile: ResourceSettings; [field: string]: unknown };
     /** the laps of a car that count */
     goodLaps(c: Car): number[];

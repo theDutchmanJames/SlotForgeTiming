@@ -471,7 +471,7 @@ declare namespace SF {
     words?: boolean;
     /** a timing plugin's view (plugin widgets) */
     pluginView?: string;
-    [key: string]: any; // untyped: an option read by its spec's key (its type is the spec's), a plugin's own plugin_<name>, and what some kinds keep (a text, a chart design, a composition)
+    [key: string]: any; // any: dynamic key (an option read by its spec's key, typed by the spec; a plugin's own plugin_<name>; what some kinds keep: a text, a chart design, a composition)
   }
   /** the look of a widget's box as it is stored (frame.ts cleanAppearance keeps only the keys that are set; Frame.appearance fills in the rest) */
   interface WidgetAppearance {

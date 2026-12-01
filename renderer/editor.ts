@@ -277,7 +277,7 @@ const SETUP_FIELD = {
 const SETUP_BASIC = ['fuel', 'penalties', 'damage', 'rotation', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
   const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
-  return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden.filter((id: string) => all.includes(id)) : [];
+  return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
 };
 // the race setup fields of the hidden systems (the form leaves them out unless the setup uses one)
 const setupHiddenFields = (settings = typeof state !== 'undefined' ? state.settings : {}) =>
@@ -1970,7 +1970,8 @@ function edDrawing({
     // the background picture is kept as one element (a big picture is not rebuilt on every move of a widget)
     if (!row && Backdrop.has(d)) {
       const key = [d.bgImage, d.bgFit, d.bgBlur, d.bgBrightness, d.bgSaturation];
-      if (!ed.bgKey || key.some((v, i) => v !== ed.bgKey[i])) {
+      // (!: bgKey is checked at the start of the condition)
+      if (!ed.bgKey || key.some((v, i) => v !== ed.bgKey![i])) {
         ed.bgNode?.remove();
         ed.bgKey = key;
         ed.bgNode = Backdrop.node(d);
@@ -2438,10 +2439,10 @@ function edCanvasSize({
       step();
       redraw();
     };
-  $('e-undo').onclick = () => window.editorUndo();
-  $('e-redo').onclick = () => window.editorRedo();
-  ed.syncUndo();
-  $('e-save').onclick = () => window.editorSave();
+  $('e-undo').onclick = () => window.editorUndo!(); // (!: edAddAndSave set the editor's window functions before this, and the two lines below)
+  $('e-redo').onclick = () => window.editorRedo!();
+  ed.syncUndo!(); // (!: renderEditor set it before it called this)
+  $('e-save').onclick = () => window.editorSave!();
   pbWatch(view, () => ed.dirty || !hist.isClean());
   const pbPop = $('e-pagesettings');
   if (pbPop) pbPop.ontoggle = () => (ed.pbOpen = pbPop.open);
@@ -2507,9 +2508,9 @@ function edPalette({
     );
   document.querySelector('.ed-pal').onclick = (e: SF.DomEventOn) => {
     const b = e.target.closest('[data-add]');
-    if (b) window.editorAdd(b.dataset.add, b.dataset.preset);
+    if (b) window.editorAdd!(b.dataset.add, b.dataset.preset); // (!: set by edAddAndSave, which runs first)
     const c = e.target.closest('[data-addcw]');
-    if (c) window.editorAddCustom(c.dataset.addcw);
+    if (c) window.editorAddCustom!(c.dataset.addcw);
   };
 
   // guidelines: evenly spaced lines to snap to, shown only here in the editor; the button again turns them off
@@ -2986,8 +2987,8 @@ function edCanvasPointer({
         drawGeometry(group);
         drawRows();
       }
-      // moving the copies you just made sets the step for the next duplicate
-      if (moved && ed.lastDup && group.length === ed.lastDup.copies.length && group.every(g => ed.lastDup.copies.includes(g)))
+      // moving the copies you just made sets the step for the next duplicate (!: lastDup is checked at the start of the condition)
+      if (moved && ed.lastDup && group.length === ed.lastDup.copies.length && group.every(g => ed.lastDup!.copies.includes(g)))
         ed.dupStep = Widgets.stepFrom(ed.lastDup.srcBox, group);
       hist.release();
       if (draw) drawSide();
@@ -3538,8 +3539,9 @@ function edKeys({ d, ed, redraw, removeSel }: Pick<SF.LayoutEditorParts, 'd' | '
       key = String(e.key).toLowerCase();
     if (mod && (key === 'z' || key === 'y') && !typingIn(e.target as Element | null) && dlg.open !== true) {
       e.preventDefault();
-      if (key === 'y' || e.shiftKey) window.editorRedo();
-      else window.editorUndo();
+      // (!: edAddAndSave set the editor's window functions before this)
+      if (key === 'y' || e.shiftKey) window.editorRedo!();
+      else window.editorUndo!();
       return;
     }
     if (e.target && (e.target as Element).matches && (e.target as Element).matches('input,select,textarea')) return;
