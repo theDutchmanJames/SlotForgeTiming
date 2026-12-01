@@ -99,6 +99,13 @@ test('explicit browse safely falls back when scalable support disappears and rem
  r.call=async (route: string)=>{if(route==='/v1/status'){const s: {capabilities: Record<string, unknown>}=await call(route);delete s.capabilities.scalable;s.capabilities.wishlist=1;return s;}if(route==='/v1/collection')return {id:r.p.databaseId,revision:1,cars:[],nextOffset:null};return call(route);};
  assert.deepEqual(await client.browse(),[]);assert.equal(client.scalable,null);assert.equal((await client.connection()).connection.wishlistFiltering,1);assert.equal((await client.storage.cache()).wishlistFiltering,1);
 });
+test('a refresh keeps the scalable library it started with when another request finds it gone meanwhile',async (t: import('node:test').TestContext)=>{
+ const {client,r}=await setup(t,'json');await client.catalogue(true,false);const status=await r.call('/v1/status'),cache=client.storage.cache.bind(client.storage);
+ // (a picture request reconnects meanwhile, to a Paddock that no longer offers the scalable catalogue)
+ client.storage.cache=async()=>{const old=structuredClone(status);delete old.capabilities.scalable;client.negotiate(old);return cache();};
+ await client.browseScalable(status);assert.equal(client.scalable,null);
+});
+
 test('database mismatch and malformed pages keep the last complete cache',async (t: import('node:test').TestContext)=>{
  const {client,r}=await setup(t,'json');await client.catalogue(true,false);const before=await client.storage.cache(),call=r.call;r.call=async (route: string)=>route.includes('/changes')?{version:1,databaseId:'other'}:call(route);const view=await client.catalogue(true,false);assert.match(view.error,/identity changed/);assert.equal(client.code,'');assert.deepEqual(await client.storage.cache(),before);
  const api=new Scalable(async()=>({version:1,databaseId:r.p.databaseId,snapshot:'x',cursor:'x',cars:[car({...r.p.car,revision:1,media:null})],nextOffset:100}),r.p.databaseId);await assert.rejects(api.listing(),/Invalid/);

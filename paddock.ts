@@ -881,10 +881,12 @@ class Paddock {
   async browseScalable(
     status: any // any: wire data (Paddock's status reply)
   ) {
+    // (taken before the awaits below: the callers check it first, and another request can clear it meanwhile; a host that no
+    // longer offers it answers its reads with an error the callers fall back on)
+    const api = this.scalable!;
     const connection = await this.connection(),
       databaseId = connection.connection.databaseId,
-      cache = await this.storage.cache(),
-      api = this.scalable!; // (the callers check it first; were it cleared during the awaits above, the reads below would throw)
+      cache = await this.storage.cache();
     if (status.id !== databaseId || !Number.isSafeInteger(status.revision) || status.revision < 0)
       throw Error('Invalid Paddock database status.');
     const linked = await this.storage.cars({ databaseId }),
