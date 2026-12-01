@@ -8,6 +8,10 @@ const test = require('node:test'),
 const SO = require('../renderer/settingsoverview.js');
 const SI = require('../renderer/settingsindex.js');
 const { code, has, flat } = require('./source.cjs');
+/** An entry the settings search found (SI.search): the entry with where it is, in words. */
+interface SettingsHubTestFound extends SF.SettingsIndexEntry {
+  where: string;
+}
 
 test('the Overview: every page with how it stands, and the band on top', () => {
   const t = SO.tiles(
@@ -92,11 +96,11 @@ test('what moved: Database storage, the Race Director password, Paddock and Cont
 });
 
 test('the settings search, Find and Help know the new places', () => {
-  assert.equal(SI.ENTRIES.filter((e: any) => e.s === 'general' || e.s === 'network').length, 0);
+  assert.equal(SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => e.s === 'general' || e.s === 'network').length, 0);
   assert.equal(SI.search('password race director')[0].where, 'Race Director');
-  assert(SI.search('database storage').some((e: any) => e.where === 'Backups and storage'));
-  assert(SI.search('club logo').some((e: any) => e.where === 'Home and club'));
-  assert(SI.search('paddock').some((e: any) => e.k === 'page' && e.s === 'paddock'));
+  assert(SI.search('database storage').some((e: SettingsHubTestFound) => e.where === 'Backups and storage'));
+  assert(SI.search('club logo').some((e: SettingsHubTestFound) => e.where === 'Home and club'));
+  assert(SI.search('paddock').some((e: SettingsHubTestFound) => e.k === 'page' && e.s === 'paddock'));
   const help = code('renderer/help.js');
   ['App Settings → Connections', 'App Settings, General', 'App Settings → General', 'App Settings → Import and Export'].forEach(t =>
     assert(!help.includes(t), t)

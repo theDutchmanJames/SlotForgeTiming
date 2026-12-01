@@ -1,5 +1,17 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const P=require('../contentpacks'),D=require('../db'),W=require('../renderer/widgets'),Theme=require('../renderer/theme');
+/** A widget of a layout in a content pack (P.create), as the invalid-pack cases change it. */
+interface PackTestWidget { type: string; opt: Record<string, unknown> }
+/** A layout in a content pack (P.create), as the invalid-pack cases change it. */
+interface PackTestLayout { name: string; bgColor?: string; script?: string; image?: string; custom?: unknown; widgets: PackTestWidget[] }
+/** The parts of a content pack (P.create) that the invalid-pack cases change. */
+interface PackTestDraft {
+  apiVersion: number;
+  main?: string;
+  manifest: { id: string; version: string; minAppVersion: string; maxAppVersion?: string };
+  items: { layouts: PackTestLayout[]; chartdesigns?: unknown[]; sessions?: unknown[]; fuelrules?: unknown[] };
+  themes: { colors: Record<string, string> }[];
+}
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'sf-packs-')),db=new D(path.join(tmp,'db.json'));
 const manifest={id:'club.test',name:'Club collection',author:'Club',license:'CC0-1.0',description:'A content-only collection',version:'1.0.0',minAppVersion:'1.99.2'};
 const theme={id:'club',name:'Club theme',colors:Theme.DEFAULT};
@@ -21,11 +33,11 @@ const update=structuredClone(pack);update.manifest.version='1.1.0';update.manife
 store.rollback('club.test');assert.equal(store.list().packs[0].manifest.version,'1.0.0');
 const reopened=new P.Store(store.file,'1.99.2');assert.equal(reopened.error,'');assert.equal(reopened.list().packs.length,1);reopened.disableAll();assert.equal(reopened.list().packs[0].enabled,false);reopened.remove('club.test');assert.equal(reopened.list().packs.length,0);assert.equal(JSON.stringify(db.data),existing);
 assert(fs.existsSync(store.file+'.bak'));
-const invalid=(change: any)=>{const x=structuredClone(pack);change(x);assert.throws(()=>P.validate(x,'1.99.2'));};
-invalid((p: any)=>p.apiVersion=2);invalid((p: any)=>p.manifest.minAppVersion='2.0.0');invalid((p: any)=>p.manifest.maxAppVersion='1.99.1');invalid((p: any)=>p.manifest.id='../../escape');invalid((p: any)=>p.manifest.version='1.0');invalid((p: any)=>p.main='evil.js');invalid((p: any)=>p.items.sessions=[]);
-invalid((p: any)=>p.items.layouts[0].name='<img src=x onerror=alert(1)>');invalid((p: any)=>p.items.layouts[0].bgColor='url(https://example.com)');invalid((p: any)=>p.items.layouts[0].script='run()');invalid((p: any)=>p.items.layouts[0].image='file:///secret.png');invalid((p: any)=>p.items.layouts[0].image='data:image/svg+xml;base64,PHN2Zz4=');invalid((p: any)=>p.items.layouts[0].image='data:image/png;base64,PHN2Zz4=');
-invalid((p: any)=>p.items.layouts[0].widgets[0].type='external-code');invalid((p: any)=>p.items.layouts.push(p.items.layouts[0]));invalid((p: any)=>delete p.items.chartdesigns);invalid((p: any)=>p.themes[0].colors.bg='red;display:none');invalid((p: any)=>p.items.layouts[0].custom={private:1});
-const proto=JSON.parse(JSON.stringify(pack).replace('"ratioW":16','"__proto__":{"polluted":true},"ratioW":16'));assert.throws(()=>P.validate(proto),/unsupported property/);assert.equal(({} as any).polluted,undefined);
+const invalid=(change: (p: PackTestDraft)=>unknown)=>{const x=structuredClone(pack);change(x);assert.throws(()=>P.validate(x,'1.99.2'));};
+invalid((p)=>p.apiVersion=2);invalid((p)=>p.manifest.minAppVersion='2.0.0');invalid((p)=>p.manifest.maxAppVersion='1.99.1');invalid((p)=>p.manifest.id='../../escape');invalid((p)=>p.manifest.version='1.0');invalid((p)=>p.main='evil.js');invalid((p)=>p.items.sessions=[]);
+invalid((p)=>p.items.layouts[0].name='<img src=x onerror=alert(1)>');invalid((p)=>p.items.layouts[0].bgColor='url(https://example.com)');invalid((p)=>p.items.layouts[0].script='run()');invalid((p)=>p.items.layouts[0].image='file:///secret.png');invalid((p)=>p.items.layouts[0].image='data:image/svg+xml;base64,PHN2Zz4=');invalid((p)=>p.items.layouts[0].image='data:image/png;base64,PHN2Zz4=');
+invalid((p)=>p.items.layouts[0].widgets[0].type='external-code');invalid((p)=>p.items.layouts.push(p.items.layouts[0]));invalid((p)=>delete p.items.chartdesigns);invalid((p)=>p.themes[0].colors.bg='red;display:none');invalid((p)=>p.items.layouts[0].custom={private:1});
+const proto=JSON.parse(JSON.stringify(pack).replace('"ratioW":16','"__proto__":{"polluted":true},"ratioW":16'));assert.throws(()=>P.validate(proto),/unsupported property/);assert.equal(({} as { polluted?: unknown }).polluted,undefined);
 const future=new P.Store(path.join(tmp,'future.json'),'1.99.1');assert.throws(()=>future.install(pack),/Update SlotForge/);
 // Disk failures never leave a half-installed in-memory catalogue.
 const atomic=D.writeAtomic;D.writeAtomic=()=>{throw Error('disk full');};const before=JSON.stringify(store.state);assert.throws(()=>store.install({...pack,manifest:{...manifest,version:'1.2.0'}}),/disk full/);assert.equal(JSON.stringify(store.state),before);D.writeAtomic=atomic;
@@ -39,8 +51,8 @@ for(const entity of P.ENTITIES.filter((e: string)=>require('../schema')[e].field
  const preset=presetDb.add(entity,{name:'Shared '+entity});
  assert.equal(P.create(presetDb.data,{[entity]:[preset.id]},manifest,[],'1.99.2').items[entity].length,1);
 }
-invalid((p: any)=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
-invalid((p: any)=>p.items.fuelrules=[{id:'fuel',name:'Personal track',paceTrack:'some-track'}]);
+invalid((p)=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
+invalid((p)=>p.items.fuelrules=[{id:'fuel',name:'Personal track',paceTrack:'some-track'}]);
 const backup=P.Store;const recovery=new backup(path.join(tmp,'recover.json'),'1.99.2');recovery.install(pack);recovery.enable('club.test',false);
 fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some((n: string)=>n.startsWith('recover.json.before-recovery-')));
 console.log('CONTENT PACKS PASSED: dependencies, editable copies, styles, versioning, rollback, removal, media/code rejection, compatibility, atomic failures and corruption isolation.');

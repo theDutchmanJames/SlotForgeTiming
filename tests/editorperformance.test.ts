@@ -1,7 +1,9 @@
 const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');
 const E=require('../renderer/editorcanvas');
-const frames=new Map();let id=0;const request=(f: any)=>{frames.set(++id,f);return id;},cancel=(i: number)=>frames.delete(i),tick=()=>{const batch=[...frames.values()];frames.clear();batch.forEach(f=>f());};
-const calls: any[]=[],q=E.latest((v: string | number)=>calls.push(v),request,cancel);
+/** An event the font loader dispatches (the CustomEvent of the sandbox below), the part the test reads. */
+interface EdPerfEvent { type: string; detail: { elements: unknown[] } }
+const frames=new Map();let id=0;const request=(f: () => void)=>{frames.set(++id,f);return id;},cancel=(i: number)=>frames.delete(i),tick=()=>{const batch=[...frames.values()];frames.clear();batch.forEach(f=>f());};
+const calls: (string | number)[]=[],q=E.latest((v: string | number)=>calls.push(v),request,cancel);
 for(let i=0;i<100;i++)q.push(i);
 assert.equal(frames.size,1);tick();assert.deepEqual(calls,[99]);
 q.push('last movement');q.flush();assert.deepEqual(calls,[99,'last movement']);assert.equal(frames.size,0);tick();assert.equal(calls.length,2);
@@ -14,10 +16,10 @@ assert.notEqual(E.signature(w),E.signature({...w,opt:{look:'text'}}));
 // A cold font fans out to many widgets but publishes one notification. Warm
 // fonts, detached widgets and superseded font choices must not refit the page.
 (async()=>{
- let resolveFont,loads=0;const pending=new Promise(r=>resolveFont=r),events: any[]=[];
- const context: any={Map,Set,WeakMap,Promise,console,requestAnimationFrame:request,cancelAnimationFrame:cancel,
+ let resolveFont,loads=0;const pending=new Promise(r=>resolveFont=r),events: EdPerfEvent[]=[];
+ const context: any={Map,Set,WeakMap,Promise,console,requestAnimationFrame:request,cancelAnimationFrame:cancel, // any: sandbox value (widgetfonts.js puts WidgetFonts on it)
   document:{fonts:{load(){loads++;return pending;},ready:Promise.resolve()},querySelectorAll:()=>[]},
-  CustomEvent:class { declare detail: any; declare type: any;constructor(type: string,options: any){this.type=type;this.detail=options?.detail;}},dispatchEvent:(e: Event)=>events.push(e)};
+  CustomEvent:class { declare detail: unknown; declare type: string;constructor(type: string,options: { detail?: unknown } | undefined){this.type=type;this.detail=options?.detail;}},dispatchEvent:(e: EdPerfEvent)=>events.push(e)};
  context.window=context;vm.createContext(context);vm.runInContext(fs.readFileSync('renderer/widgetfonts.js','utf8'),context);
  const F=context.WidgetFonts,mk=()=>({isConnected:true,style:{setProperty(){},removeProperty(){}},toggleAttribute(){}});
  const nodes=Array.from({length:64},mk),widget={fonts:{value:'inter'}};let refits=0;

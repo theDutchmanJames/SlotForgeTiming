@@ -31,7 +31,7 @@ test('Full Save savings multiply the temperature penalty once and still save tyr
 });
 test('schema no longer offers a second pace control',()=>{
  const schema=require('../schema');const s=schema.tyrewearsystems||schema.entities?.tyrewearsystems;
- assert(s);assert(!s.fields.some((f: any)=>['paceWear','paceStrength'].includes(f.key)));assert(!s.groups.some((g: any)=>g.id==='pace'));
+ assert(s);assert(!s.fields.some((f: SF.SchemaFieldDef)=>['paceWear','paceStrength'].includes(f.key)));assert(!s.groups.some((g: { id: string })=>g.id==='pace'));
 });
 test('new starting-rule metadata cannot claim an obsolete contributor preference',()=>{
  const settings={tyreResponse:{combine:'tyres',custom:true,strength:3}};

@@ -1,6 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
 const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
+/** A page of references (referencePage of the repository and the working store): the records and the cursor of the next page. */
+interface RefTestPage { items: SF.RecordBase[]; next: unknown }
 const R=require('../reference-read'),media='data:image/png;base64,'+Buffer.alloc(32768,7).toString('base64');
 function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-references-')),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=Array.from({length:425},(_,i)=>({id:'d'+i,name:'Driver '+i,driverType:i===0?'virtual':'human',virtualRivalSystem:'rival',raceClass:'gt3',avatar:media,custom:{club:'private'},unknown:'keep'}));
@@ -14,9 +16,9 @@ function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(pa
 test('reference pages preserve all choices and relevant metadata with JSON/SQLite parity and no embedded media',(t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t);
  for(const entity of R.ENTITIES){const a=repo.referencePage(entity),b=store.referencePage(entity);assert.deepEqual(a.items,b.items);assert.ok(!JSON.stringify(b).includes('base64'));assert.ok(!JSON.stringify(b).includes('configuration'));
-  const ids=db.data[entity].slice(0,3).map((r: any)=>r.id);assert.deepEqual(repo.referenceDetails(entity,ids,a.revision),db.data[entity].slice(0,3));assert.deepEqual(store.referenceDetails(entity,ids,b.revision),db.data[entity].slice(0,3));
+  const ids=db.data[entity].slice(0,3).map((r: SF.RecordBase)=>r.id);assert.deepEqual(repo.referenceDetails(entity,ids,a.revision),db.data[entity].slice(0,3));assert.deepEqual(store.referenceDetails(entity,ids,b.revision),db.data[entity].slice(0,3));
  }
- for(const reader of [repo,store]){const ids=[];let cursor=null;do{const p: any=reader.referencePage('drivers',{cursor,limit:173});ids.push(...p.items.map((x: any)=>x.id));cursor=p.next;}while(cursor);assert.deepEqual(ids,db.data.drivers.map((x: any)=>x.id));}
+ for(const reader of [repo,store]){const ids=[];let cursor=null;do{const p: RefTestPage=reader.referencePage('drivers',{cursor,limit:173});ids.push(...p.items.map(x=>x.id));cursor=p.next;}while(cursor);assert.deepEqual(ids,db.data.drivers.map((x: SF.Driver)=>x.id));}
  const refs=repo.referencePage('drivers');assert.ok(Buffer.byteLength(JSON.stringify(refs))<Buffer.byteLength(JSON.stringify(db.data.drivers))/100);
  assert.equal(store.referencePage('slotcars').items[0].paddock.archived,true);assert.deepEqual(store.referencePage('tracks').items[0].laneLengths,[20,21]);assert.equal(store.referencePage('drivers').items[0].virtualRivalSystem,'rival');
 });
@@ -38,9 +40,9 @@ test('SQLite reference queries read only projected leaves and never get full rec
 test('worker preserves selected artwork and reference metadata',async (t: import('node:test').TestContext)=>{
  const {work}=fixture(t),client=new Client();try{await client.openWorking(work);const p=await client.referencePage('tracks');assert.equal(p.items[0].trackDesign,undefined);const [t]=await client.referenceDetails('tracks',['t'],p.revision);assert.equal(t.trackDesign.artwork,media);assert.equal(t.trackDesign.tuning.speed,1);}finally{await client.close();}
 });
-function helpers(api: any){const source=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8'),context=vm.createContext({api});vm.runInContext(source.slice(source.search(/const REFERENCE_ENTITIES\s*=/),source.search(/const DEFAULT_NAME\s*=/)),context);return context;}
+function helpers(api: unknown){const source=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8'),context=vm.createContext({api});vm.runInContext(source.slice(source.search(/const REFERENCE_ENTITIES\s*=/),source.search(/const DEFAULT_NAME\s*=/)),context);return context;}
 test('renderer loads every page and retries stale reads without duplicating records',async()=>{
- let calls=0;const c=helpers({referencePage:async(_e: string,{cursor}: any)=>{calls++;if(calls===2)throw Error('The catalogue changed. Refresh the list before continuing.');return cursor?{items:[{id:'2'}],revision:'new',next:null}:{items:[{id:'1'}],revision:'new',next:{ordinal:0}};}});
+ let calls=0;const c=helpers({referencePage:async(_e: string,{cursor}: { cursor?: unknown })=>{calls++;if(calls===2)throw Error('The catalogue changed. Refresh the list before continuing.');return cursor?{items:[{id:'2'}],revision:'new',next:null}:{items:[{id:'1'}],revision:'new',next:{ordinal:0}};}});
  assert.equal(JSON.stringify(await vm.runInContext("readReferenceSet('drivers')",c)),JSON.stringify({items:[{id:'1'},{id:'2'}],revision:'new'}));assert.equal(calls,4);
 });
 test('reference groups cannot silently combine database revisions and retries are bounded',async()=>{

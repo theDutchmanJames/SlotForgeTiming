@@ -5,26 +5,49 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 let fails = 0;
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const Rot = require('../renderer/rotation.js');
+/** A stand-in element of the editor (el below): its data, its place in the tree, the classes it was given and the pointer it holds. */
+interface DragTestEl {
+  dataset: Record<string, string>;
+  parent: DragTestEl | null;
+  id: string;
+  classes: Set<string>;
+  textContent: string;
+  captured: unknown;
+  classList: { add: (c: string) => unknown; remove: (c: string) => unknown };
+  setPointerCapture: (x: unknown) => void;
+  releasePointerCapture: (x: unknown) => void;
+  closest: (sel: string) => DragTestEl | null;
+}
+/** The ghost that follows the pointer during a drag (the stand-in document's createElement). */
+interface DragTestGhost { className: string; textContent: string; style: { props: Record<string, string>; setProperty(k: string, v: string): void; left?: string; top?: string }; removed: boolean; remove(): void }
+/** A heat of a rotation (rotation.js clean). */
+interface DragTestHeat { label: string; locked: boolean; places: { p: number; lane: number }[] }
+/** A rotation in its proper form, as far as these tests read it (rotation.js clean). */
+interface DragTestRec { heats: DragTestHeat[] }
+/** One end of a drop as RotDrag hands it to the page: a participant, a place, a heat or the row of participants. */
+interface DragTestSpot { kind: string; p?: number; heat?: number; lane?: number }
+/** What a stand-in pointer event changes from the default one (ev below). */
+interface DragTestPointer { target?: DragTestEl; pointerId?: number; button?: number }
 
 // ---- a stand-in page ----
-const timers: any[] = [], later: any[] = [], ghosts: any[] = [], keyFns = new Set<any>(), scrolls: any[] = [];
-const document = { createElement: () => { const g = { className: '', textContent: '', style: { props: {}, setProperty(k: string, v: string) { (this.props as any)[k] = v; } }, removed: false, remove() { this.removed = true; } }; ghosts.push(g); return g; },
-  addEventListener: (t: string, f: any) => { if (t === 'keydown') keyFns.add(f); }, removeEventListener: (t: string, f: any) => { if (t === 'keydown') keyFns.delete(f); }, elementFromPoint: () => null };
+const timers: ((() => void) | null)[] = [], later: (() => void)[] = [], ghosts: DragTestGhost[] = [], keyFns = new Set<(e: { key: string }) => void>(), scrolls: number[] = [];
+const document = { createElement: () => { const g = { className: '', textContent: '', style: { props: {}, setProperty(k: string, v: string) { (this.props as Record<string, string>)[k] = v; } }, removed: false, remove() { this.removed = true; } }; ghosts.push(g); return g; },
+  addEventListener: (t: string, f: (e: { key: string }) => void) => { if (t === 'keydown') keyFns.add(f); }, removeEventListener: (t: string, f: (e: { key: string }) => void) => { if (t === 'keydown') keyFns.delete(f); }, elementFromPoint: () => null };
 const win = { innerHeight: 800, scrollBy: (_x: number, y: number) => scrolls.push(y) };
 const ctx = vm.createContext({ Rot, document, window: win, console, Math, Number, String, Object, Array, Set,
-  setInterval: (f: any) => { timers.push(f); return timers.length; }, clearInterval: (id: number) => { timers[id - 1] = null; }, setTimeout: (f: any) => { later.push(f); return later.length; } });
+  setInterval: (f: () => void) => { timers.push(f); return timers.length; }, clearInterval: (id: number) => { timers[id - 1] = null; }, setTimeout: (f: () => void) => { later.push(f); return later.length; } });
 const RotDrag = vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/rotationdrag.js'), 'utf8') + '\n;RotDrag', ctx);
-const flush = () => { while (later.length) later.shift()(); };
+const flush = () => { while (later.length) later.shift()!(); };
 const tick = () => timers.forEach(f => f && f());
 
 // an element: dataset, a place in the tree (parent), the classes it was given; closest() finds the first that has what the selector asks for
-const el = (ds: any = {}, parent: any = null, id: string = '') => { const e = { dataset: ds, parent, id, classes: new Set(), textContent: ds.text || '', captured: null,
-  classList: { add: (c: any) => e.classes.add(c), remove: (c: any) => e.classes.delete(c) }, setPointerCapture: (x: any) => { e.captured = x; }, releasePointerCapture: (x: any) => { if (e.captured === x) e.captured = null; },
-  closest: (sel: string) => { for (let n: any = e; n; n = n.parent) if (sel.split(',').some((p: string) => { p = p.trim(); return p.startsWith('#') ? n.id === p.slice(1) : p.startsWith('[data-') ? n.dataset[p.slice(6, -1)] !== undefined : false; })) return n; return null; } }; return e; };
+const el = (ds: Record<string, string> = {}, parent: DragTestEl | null = null, id: string = '') => { const e: DragTestEl = { dataset: ds, parent, id, classes: new Set(), textContent: ds.text || '', captured: null,
+  classList: { add: (c: string) => e.classes.add(c), remove: (c: string) => e.classes.delete(c) }, setPointerCapture: (x: unknown) => { e.captured = x; }, releasePointerCapture: (x: unknown) => { if (e.captured === x) e.captured = null; },
+  closest: (sel: string) => { for (let n: DragTestEl | null = e; n; n = n.parent) if (sel.split(',').some((p: string) => { p = p.trim(); return p.startsWith('#') ? n.id === p.slice(1) : p.startsWith('[data-') ? n.dataset[p.slice(6, -1)] !== undefined : false; })) return n; return null; } }; return e; };
 const rec = () => Rot.clean({ name: 'T', participants: 6, lanes: 3, heats: [
   { label: 'A', places: [0, 1, 2].map((p, lane) => ({ p, lane })) }, { label: 'B', locked: false, places: [3, 4].map((p, lane) => ({ p, lane })) }, { label: 'C', places: [5, 0].map((p, lane) => ({ p, lane })) }] });
-const grid = (r: any) => r.heats.map((h: any) => h.places.slice().sort((a: any, b: any) => a.lane - b.lane).map((e: any) => e.p + '@' + e.lane).join(' '));
-const err = (r: any) => (r && r.error) || '';
+const grid = (r: DragTestRec) => r.heats.map(h => h.places.slice().sort((a, b) => a.lane - b.lane).map(e => e.p + '@' + e.lane).join(' '));
+const err = (r: { error?: string } | null) => (r && r.error) || '';
 
 // ---- what a drop does ----
 { const d = rec();
@@ -38,7 +61,7 @@ const err = (r: any) => (r && r.error) || '';
   say('...a swap that would put somebody in a heat twice is refused in words', err(RotDrag.plan(d, { kind: 'cell', heat: 0, lane: 0 }, { kind: 'cell', heat: 2, lane: 0 })) === 'That would put a participant in the same heat twice.');
   say('a place back onto the participants: the place is emptied', grid(RotDrag.plan(d, { kind: 'cell', heat: 0, lane: 1 }, { kind: 'tray' }).rec)[0] === '0@0 2@2');
   say('...an empty place onto the participants: nothing to do', RotDrag.plan(d, { kind: 'cell', heat: 1, lane: 2 }, { kind: 'tray' }) === null);
-  say('a heat onto another heat: it moves there', RotDrag.plan(d, { kind: 'heat', heat: 0 }, { kind: 'heat', heat: 2 }).rec.heats.map((h: any) => h.label).join('') === 'BCA' && RotDrag.plan(d, { kind: 'heat', heat: 2 }, { kind: 'heat', heat: 0 }).rec.heats.map((h: any) => h.label).join('') === 'CAB');
+  say('a heat onto another heat: it moves there', RotDrag.plan(d, { kind: 'heat', heat: 0 }, { kind: 'heat', heat: 2 }).rec.heats.map((h: DragTestHeat) => h.label).join('') === 'BCA' && RotDrag.plan(d, { kind: 'heat', heat: 2 }, { kind: 'heat', heat: 0 }).rec.heats.map((h: DragTestHeat) => h.label).join('') === 'CAB');
   say('...onto itself: nothing changes', RotDrag.plan(d, { kind: 'heat', heat: 1 }, { kind: 'heat', heat: 1 }) === null);
   say('what makes no sense does nothing: a participant onto the participants or a heat, a heat onto a place, nothing, or onto nothing', [[{ kind: 'chip', p: 1 }, { kind: 'tray' }], [{ kind: 'chip', p: 1 }, { kind: 'heat', heat: 0 }], [{ kind: 'heat', heat: 0 }, { kind: 'cell', heat: 1, lane: 0 }], [{ kind: 'heat', heat: 0 }, { kind: 'tray' }], [null, { kind: 'tray' }], [{ kind: 'chip', p: 1 }, null]].every(([a, b]) => RotDrag.plan(d, a, b) === null));
   const lk = rec(); lk.heats[1].locked = true;
@@ -47,15 +70,15 @@ const err = (r: any) => (r && r.error) || '';
   say('plan never changes the rotation it is given', JSON.stringify(d) === JSON.stringify(rec())); }
 
 // ---- what can be picked up, and what a drop can land on ----
-{ const chip: any = el({ pp: '4', short: 'P5', color: '#a46bff' }), cellFull = el({ cell: '1:2', p: '3', short: 'P4', color: '#f2b705' }), cellEmpty = el({ cell: '0:1' }), cellLocked = el({ cell: '2:0', p: '5', lk: '1' });
+{ const chip = el({ pp: '4', short: 'P5', color: '#a46bff' }), cellFull = el({ cell: '1:2', p: '3', short: 'P4', color: '#f2b705' }), cellEmpty = el({ cell: '0:1' }), cellLocked = el({ cell: '2:0', p: '5', lk: '1' });
   const grip = el({ hh: '2' }), gripLocked = el({ hh: '1', lk: '1' }), inner = el({}, chip), other = el({ gm: '0:1' });
-  const s = (x: any) => RotDrag.sourceOf(x);
+  const s = (x: unknown) => RotDrag.sourceOf(x);
   say('a participant can be picked up (also by what is inside it), with its number, its text and its colour', s(chip).from.kind === 'chip' && s(chip).from.p === 4 && s(chip).text === 'P5' && s(chip).color === '#a46bff' && s(inner).el === chip);
   say('a place with a participant can be picked up: the heat and the lane, the participant', s(cellFull).from.kind === 'cell' && s(cellFull).from.heat === 1 && s(cellFull).from.lane === 2 && s(cellFull).p === 3 && s(cellFull).text === 'P4');
   say('an empty place, a place of a locked heat, the chip of a group and nothing cannot be picked up', s(cellEmpty) === null && s(cellLocked) === null && s(other) === null && s(null) === null && s({}) === null);
   say('a heat can be picked up by its grip, unless it is locked', s(grip).from.kind === 'heat' && s(grip).from.heat === 2 && s(grip).text === 'Heat 3' && s(gripLocked) === null);
-  const row: any = el({ hrow: '1' }), rowCell = el({ cell: '1:0' }, row), pool = el({}, null, 'ro-pool'), poolChip = el({ pp: '1' }, pool), stray = el({});
-  const t = (from: any, x: any) => RotDrag.targetOf(from, x);
+  const row = el({ hrow: '1' }), rowCell = el({ cell: '1:0' }, row), pool = el({}, null, 'ro-pool'), poolChip = el({ pp: '1' }, pool), stray = el({});
+  const t = (from: unknown, x: unknown) => RotDrag.targetOf(from, x);
   say('a participant can land on a place (not on the participants, not on a row)', t({ kind: 'chip', p: 1 }, rowCell).to.heat === 1 && t({ kind: 'chip', p: 1 }, rowCell).to.lane === 0 && t({ kind: 'chip', p: 1 }, poolChip) === null && t({ kind: 'chip', p: 1 }, row) === null);
   say('a place can land on a place, or on the row of participants', t({ kind: 'cell', heat: 0, lane: 0 }, rowCell).el === rowCell && t({ kind: 'cell', heat: 0, lane: 0 }, poolChip).to.kind === 'tray' && t({ kind: 'cell', heat: 0, lane: 0 }, pool).el === pool);
   say('a heat can land on a row (also on a place inside it), and nowhere else', t({ kind: 'heat', heat: 0 }, row).to.heat === 1 && t({ kind: 'heat', heat: 0 }, rowCell).to.heat === 1 && t({ kind: 'heat', heat: 0 }, pool) === null);
@@ -64,14 +87,14 @@ const err = (r: any) => (r && r.error) || '';
 // ---- the pointer ----
 { const d = rec();
   const cA = el({ cell: '0:0', p: '0', short: 'P1', color: '#4c9aff' }), cB = el({ cell: '1:1', p: '4', short: 'P5', color: '#a46bff' }), cC = el({ cell: '2:1', p: '0', short: 'P1', color: '#4c9aff' }), cE = el({ cell: '1:2' }), cL = el({ cell: '0:2', p: '2' });
-  const pool: any = el({}, null, 'ro-pool'), chip0 = el({ pp: '0', short: 'P1', color: '#4c9aff' }, pool), chip5 = el({ pp: '5', short: 'P6', color: '#ff6fb5' }, pool);
+  const pool = el({}, null, 'ro-pool'), chip0 = el({ pp: '0', short: 'P1', color: '#4c9aff' }, pool), chip5 = el({ pp: '5', short: 'P6', color: '#ff6fb5' }, pool);
   const table = el({}); table.classes = new Set();
-  const rows: any = [0, 1, 2].map(i => el({ hrow: String(i) })), grips = [0, 1, 2].map(i => el({ hh: String(i) }, rows[i]));
-  const box: any = { querySelector: (sel: string) => (sel === '.rogrid' ? table : null), querySelectorAll: (sel: string) => (sel === '[data-cell]' ? [cA, cB, cC, cE, cL] : []), appended: [], appendChild(g: any) { this.appended.push(g); } };
-  let under: any = null; const drops: any[] = [], ends: any[] = [], found = [];
-  const drag = RotDrag.attach(box, { d: () => d, find: (x: number, y: number) => { found.push([x, y]); return under; }, drop: (from: any, to: any) => { drops.push([from, to]); const r = RotDrag.plan(d, from, to); return !!r && !r.error; }, end: (changed: boolean) => ends.push(changed) });
-  const ev = (x: number, y: number, over: any = {}) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, target: null, ...over });
-  const down = (target: any, x = 100, y = 100, over: any = {}) => box.onpointerdown(ev(x, y, { target, ...over })), move = (x: number, y: number, over: any = {}) => box.onpointermove(ev(x, y, over)), up = (x: number, y: number, over: any = {}) => box.onpointerup(ev(x, y, over));
+  const rows = [0, 1, 2].map(i => el({ hrow: String(i) })), grips = [0, 1, 2].map(i => el({ hh: String(i) }, rows[i]));
+  const box: any = { querySelector: (sel: string) => (sel === '.rogrid' ? table : null), querySelectorAll: (sel: string) => (sel === '[data-cell]' ? [cA, cB, cC, cE, cL] : []), appended: [], appendChild(g: DragTestGhost) { this.appended.push(g); } }; // any: test fake (RotDrag.attach gives it its pointer handlers)
+  let under: DragTestEl | null = null; const drops: [DragTestSpot, DragTestSpot][] = [], ends: boolean[] = [], found = [];
+  const drag = RotDrag.attach(box, { d: () => d, find: (x: number, y: number) => { found.push([x, y]); return under; }, drop: (from: DragTestSpot, to: DragTestSpot) => { drops.push([from, to]); const r = RotDrag.plan(d, from, to); return !!r && !r.error; }, end: (changed: boolean) => ends.push(changed) });
+  const ev = (x: number, y: number, over: DragTestPointer = {}) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, target: null, ...over });
+  const down = (target: DragTestEl, x = 100, y = 100, over: DragTestPointer = {}) => box.onpointerdown(ev(x, y, { target, ...over })), move = (x: number, y: number, over: DragTestPointer = {}) => box.onpointermove(ev(x, y, over)), up = (x: number, y: number, over: DragTestPointer = {}) => box.onpointerup(ev(x, y, over));
   const reset = () => { drops.length = 0; ends.length = 0; ghosts.length = 0; box.appended.length = 0; scrolls.length = 0; flush(); };
 
   // a click: the pointer hardly moves

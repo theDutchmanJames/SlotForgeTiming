@@ -1,7 +1,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const DS=require('../renderer/dstiming'),P=require('../renderer/dsprotocol');
 const {createRace,fuelConfig}=require('../renderer/engine');
-function packet({lane=1,n=1,ticks=50000,marker=false,model='ds300',control}: any={}) {
+/** What a test DS packet is made of (packet() below builds the bytes of one). */
+interface DsTestPacket { lane?: number; n?: number; ticks?: number; marker?: boolean; model?: string; control?: number }
+/** A row of the class standings of a race (engine classStandings), the parts the test reads. */
+interface DsTestClassRow { classPos: number; classPoints: number; car: { best: number | null } }
+/** A row of the overall standings of a heat race (engine createHeatRace overall), the part the test reads. */
+interface DsTestOverallRow { scorePoints: number }
+function packet({lane=1,n=1,ticks=50000,marker=false,model='ds300',control}: DsTestPacket={}) {
   const b=Buffer.alloc(21);b[0]=224;b[1]=n%256;b[2]=21;b[20]=235;
   b[7]=control===undefined?27:0;b[8]=control||0;b[10]=model==='ds200'?lane:128>>(lane-1);
   const bcd=(n: number)=>(Math.floor(n/10)<<4)|(n%10);
@@ -12,9 +18,9 @@ function packet({lane=1,n=1,ticks=50000,marker=false,model='ds300',control}: any
 }
 function harness(config={},model='ds300'){
   let at=0,r=createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}],...config});
-  const link=DS.createLink({now:()=>at}),faults: any[]=[];link.setConnected(true,model);
-  const binding=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: number,t: number,_held: boolean,o: any)=>r.cross(i,t,o),onFault:(message: string)=>{faults.push(message);r.setFlag('red',at);}});
-  return {get r(){return r;},link,binding,faults,sendRaw(t: number,bytes: Buffer){at=t;link.feed(bytes);},send(t: number,o: any){at=t;link.feed(packet({...o,model}));},start(t=0){at=t;r.start(t);binding.sync();},pause(t: number){at=t;r.pause(t);binding.sync();},resume(t: number){at=t;r.resume(t);binding.sync();},replace(){r=createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});binding.sync();}};
+  const link=DS.createLink({now:()=>at}),faults: string[]=[];link.setConnected(true,model);
+  const binding=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: number,t: number,_held: boolean,o: unknown)=>r.cross(i,t,o),onFault:(message: string)=>{faults.push(message);r.setFlag('red',at);}});
+  return {get r(){return r;},link,binding,faults,sendRaw(t: number,bytes: Buffer){at=t;link.feed(bytes);},send(t: number,o: DsTestPacket){at=t;link.feed(packet({...o,model}));},start(t=0){at=t;r.start(t);binding.sync();},pause(t: number){at=t;r.pause(t);binding.sync();},resume(t: number){at=t;r.resume(t);binding.sync();},replace(){r=createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});binding.sync();}};
 }
 for(const model of ['ds200','ds300'])test(model+' preserves device precision and uses normal fuel/lap/finish processing',()=>{
  const h=harness({laps:2,fuel:fuelConfig({tank:100,perLap:10})},model);h.start();
@@ -100,7 +106,7 @@ test('a partial serial packet is finished across a pause, and cannot straddle a 
  }
 });
 test('one failed status observer cannot prevent remaining observers or disconnect cleanup',()=>{
- const errors: any[]=[],link=DS.createLink({onError:(e: Error)=>errors.push(e.message)}),changes: any[]=[];
+ const errors: string[]=[],link=DS.createLink({onError:(e: Error)=>errors.push(e.message)}),changes: boolean[]=[];
  link.onStatus(()=>{throw Error('display failed');});link.onStatus((on: boolean)=>changes.push(on));
  assert.doesNotThrow(()=>link.setConnected(true,'ds200'));assert.doesNotThrow(()=>link.setConnected(false));
  assert.deepEqual(changes,[true,false]);assert.deepEqual(errors,['display failed','display failed']);
@@ -114,7 +120,7 @@ test('a packet split across a pause and a resume is finished, so its lap counts 
  h.send(11100,{n:3});assert.equal(h.r.status,'running','no crossing is missing, so no review');assert.equal(h.r.cars[0].laps.length,2);
 });
 test('a failed crossing callback pauses the race and reports the error',()=>{
- let phase='running';const errors: any[]=[],faults=[],link=DS.createLink({onError:(e: Error)=>errors.push(e.message)});
+ let phase='running';const errors: string[]=[],faults=[],link=DS.createLink({onError:(e: Error)=>errors.push(e.message)});
  link.setConnected(true,'ds300');const r=createRace({entries:[{lane:0}]});r.start(0);
  const b=DS.bind({link,engine:()=>r,phase:()=>phase,lanes:1,crossCar(){throw Error('failed processing');},onFault:(m: string)=>{faults.push(m);phase='paused';}});
  link.feed(packet({marker:true}));assert.equal(phase,'paused');assert.equal(faults.length,1);assert.deepEqual(errors,['failed processing']);b.off();
@@ -168,7 +174,7 @@ test('a fresh Time Token stint does not inherit the previous stint counter',()=>
 });
 test('unpaid Time Token lanes cannot raise packet faults and can start cleanly when paid',()=>{
  let allowed=false,at=0;const faults=[],link=DS.createLink({now:()=>at}),r=createRace({type:'practice',entries:[{lane:0}]});link.setConnected(true,'ds300');r.start(0);
- const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:1,laneAllowed:()=>allowed,crossCar:(i: number,t: number,_held: boolean,o: any)=>r.cross(i,t,o),onFault:(m: any)=>faults.push(m)});
+ const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:1,laneAllowed:()=>allowed,crossCar:(i: number,t: number,_held: boolean,o: unknown)=>r.cross(i,t,o),onFault:(m: string)=>faults.push(m)});
  link.feed(packet({n:1}));link.feed(packet({n:1,ticks:60000}));assert.equal(faults.length,0);assert.equal(r.cars[0].laps.length,0);
  allowed=true;at=100;link.feed(packet({n:40,marker:true}));at=5100;link.feed(packet({n:41}));assert.deepEqual(r.cars[0].laps,[5000]);b.off();
 });
@@ -184,9 +190,9 @@ test('DS laps feed class and heat scoring without changing measured times',()=>{
  const M=require('../renderer/multiclass'),multiclass=M.clean({classes:[{id:'gt',name:'GT3'},{id:'proto',name:'Prototype'}]});
  const entries=[{lane:0,participant:0,driverId:'a',raceClass:'gt'},{lane:1,participant:1,driverId:'b',raceClass:'proto'}];
  const h=harness({laps:1,entries,multiclass,classPoints:[10,8]});h.start();h.send(100,{marker:true});h.send(100,{lane:2,marker:true});h.send(5100,{n:2});h.send(6100,{lane:2,n:2,ticks:60000});
- assert.deepEqual(h.r.classStandings().map((x: any)=>[x.classPos,x.classPoints,x.car.best]),[[1,10,5000],[1,10,6000]]);
+ assert.deepEqual(h.r.classStandings().map((x: DsTestClassRow)=>[x.classPos,x.classPoints,x.car.best]),[[1,10,5000],[1,10,6000]]);
  const heat=E.createHeatRace({participants:entries,schedule:[entries.map((e,p)=>({p,lane:e.lane}))],lanes:2,resultBy:'points',points:[10,8],multiclass});heat.record(h.r);
- assert.deepEqual(heat.overall().map((x: any)=>x.scorePoints),[10,8]);
+ assert.deepEqual(heat.overall().map((x: DsTestOverallRow)=>x.scorePoints),[10,8]);
 });
 test('DS laps continue after an endurance driver swap and frozen plugin rules use measured time',()=>{
  const En=require('../renderer/endurance'),Rules=require('../renderer/ruleplugin');

@@ -4,15 +4,17 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
 const Help = require(path.join(root, 'renderer/help.js'));
+/** A folder of the Help (Help.folders). */
+interface HelpCurTestFolder { id: string; title: string; note: string; body: string }
 const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const source = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
-const folders = Help.folders(), folder = (id: string) => folders.find((x: any) => x.id === id);
+const folders = Help.folders(), folder = (id: string) => folders.find((x: HelpCurTestFolder) => x.id === id);
 const words = (id: string) => plain(folder(id).body);
 
 assert.equal(Help.SECTIONS.length, 4, 'Help keeps its four top-level sections');
-assert.equal(new Set(folders.map((x: any) => x.id)).size, folders.length, 'every Help folder has a unique id');
-assert(folders.every((x: any) => x.title.length > 3 && x.note.length > 5 && /<li>/.test(x.body)), 'every folder has a useful title, note and task-focused content');
-assert(folders.every((x: any) => plain(x.body).length < 1400), 'every Help folder stays under the at-a-glance wording cap');
+assert.equal(new Set(folders.map((x: HelpCurTestFolder) => x.id)).size, folders.length, 'every Help folder has a unique id');
+assert(folders.every((x: HelpCurTestFolder) => x.title.length > 3 && x.note.length > 5 && /<li>/.test(x.body)), 'every folder has a useful title, note and task-focused content');
+assert(folders.every((x: HelpCurTestFolder) => plain(x.body).length < 1400), 'every Help folder stays under the at-a-glance wording cap');
 
 assert(words('results').includes('red flag') && words('results').includes('Track Record'), 'records explain invalid and red-flag laps');
 assert(words('charteditor').includes('Charts → Race Chart') && words('charteditor').includes('Layout Editor') && words('charteditor').includes('Delta Trend'), 'Chart Editor explains the separate editor and widget workflow');
@@ -30,12 +32,12 @@ assert(words('pushsave').includes('Full push') && words('pushsave').includes('Fu
 assert(words('custom').includes('Victory Spotlight') && words('custom').includes('Championship points'), 'Customization explains Race Results configuration');
 assert(words('parallel').includes('InpOut driver') && words('parallel').includes('polling gaps'), 'Parallel Port Help retains its installation and diagnostics caveats');
 
-const all = plain(Help.WELCOME+folders.map((f: any)=>f.body).join(''));
+const all = plain(Help.WELCOME+folders.map((f: HelpCurTestFolder)=>f.body).join(''));
 for (const tab of ['Calculations', 'Race Results', 'Parallel Port', 'Timing Hardware', 'Layout Editor']) assert(all.includes(tab), `Help names ${tab}`);
 for (const [name, file] of [['Calculations', 'renderer/app.js'], ['Race Results', 'renderer/editor.js'], ['Parallel Port', 'renderer/parallelpage.js']]) assert(source(file).includes(name), `${name} Help points to a current application screen`);
 
 const html = Help.html();
 assert(html.includes('data-system="fuel"') && html.includes('data-system="weather"') && html.includes('data-system="tyrewear"'), 'race-system Help folders retain their colour identity');
-assert(folders.every((f: any)=>html.includes('data-help-topic="'+f.id+'"')), 'every existing topic is reachable in the navigation');
+assert(folders.every((f: HelpCurTestFolder)=>html.includes('data-help-topic="'+f.id+'"')), 'every existing topic is reachable in the navigation');
 assert(html.includes('data-help-search') && html.includes('Your first race'), 'Help opens its searchable first-race guide');
 console.log('Current Help: passed.');

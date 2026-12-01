@@ -40,7 +40,9 @@ ok('...they deny new windows and navigation to any other page than the one they 
 { // the guard itself, with a stand-in window: the same page (another #view) passes, any other page is stopped; Windows paths with a lower-case drive or % pass as Electron wrote them
   const src = main.slice(main.indexOf('function guardWindow'), main.indexOf('async function createWindow'));
   const guard = new Function('path', src + '; return guardWindow;')(path);
-  const check = (loaded: string, to: string) => { let h = null, stopped = false; guard({ webContents: { setWindowOpenHandler: () => {}, on: (_n: string, f: any) => { h = f; }, getURL: () => loaded } }); h!({ preventDefault: () => { stopped = true; } }, to); return !stopped; };
+  /** The will-navigate listener that guardWindow (main.js) puts on the window. */
+  type SecTestNavigate = (event: { preventDefault(): void }, url: string) => void;
+  const check = (loaded: string, to: string) => { let h: SecTestNavigate | null = null, stopped = false; guard({ webContents: { setWindowOpenHandler: () => {}, on: (_n: string, f: SecTestNavigate) => { h = f; }, getURL: () => loaded } }); h!({ preventDefault: () => { stopped = true; } }, to); return !stopped; };
   const home = 'file:///c:/Program%20Files/Slot%Forge/resources/app.asar/renderer/index.html';
   ok('the window guard lets the page go to another part of itself', check(home, home + '#live') && check(home + '#live', home) && check(home + '?qa=1', home + '#x'));
   ok('...and stops any other page, file or web address', !check(home, 'file:///c:/Users/me/Downloads/evil.html') && !check(home, 'https://example.com/') && !check(home, home.replace('index.html', 'startup.html')));
@@ -48,13 +50,13 @@ ok('...they deny new windows and navigation to any other page than the one they 
 
 // ---- the browser on another device: after the live stream reconnects it fetches the whole state again ----
 {
-  const vm = require('vm'), fetched: any[] = [], statics: any[] = [];
-  let es = null;
-  class FakeES { declare l: any; declare url: any; constructor(u: string) { this.url = u; this.l = {}; es = this; } addEventListener(n: string, f: any) { (this.l[n] = this.l[n] || []).push(f); } fire(n: string, e: any) { (this.l[n] || []).forEach((f: any) => f(e || {})); } }
-  const ctx: any = { window: {}, location: { hash: '#live' }, EventSource: FakeES, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, localStorage: { getItem: () => null, setItem() {} },
+  const vm = require('vm'), fetched: string[] = [], statics: { raceId: string }[] = [];
+  let es: FakeES | null = null;
+  class FakeES { declare l: Record<string, ((e: object) => void)[]>; declare url: string; constructor(u: string) { this.url = u; this.l = {}; es = this; } addEventListener(n: string, f: (e: object) => void) { (this.l[n] = this.l[n] || []).push(f); } fire(n: string, e?: object) { (this.l[n] || []).forEach(f => f(e || {})); } }
+  const ctx: any = { window: {}, location: { hash: '#live' }, EventSource: FakeES, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, localStorage: { getItem: () => null, setItem() {} }, // any: sandbox value (webapi.js puts window.api into it)
     fetch: async (u: string) => { fetched.push(u); return { ok: true, json: async () => ({ stat: { raceId: 'r', v: fetched.length } }) }; }, Promise, JSON, setTimeout };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(R, 'renderer/webapi.js'), 'utf8'), ctx);
-  ctx.window.api.onLiveStatic((s: any) => statics.push(s));
+  ctx.window.api.onLiveStatic((s: { raceId: string }) => statics.push(s));
   es!.fire('open');
   ok('the first connection of the live stream fetches nothing extra', fetched.length === 0);
   es!.fire('open');
@@ -69,11 +71,11 @@ ok("a driver's date of birth is left out of the list other devices read", JSON.s
 ok('...other lists are unchanged', JSON.stringify(publicList('tracks', [{ id: 't', dateOfBirth: 'x' }])) === '[{"id":"t","dateOfBirth":"x"}]' && publicList('drivers', null) === null);
 
 const srv = createServer({ maxLagMs: 300, root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({}), list: (_e: string) => [{ id: 'd1', name: 'Ann', dateOfBirth: '2001-02-03' }], customFields: () => [], getLive: () => ({}), command: () => true });
-const raw = (port: number, text: string) => new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: any[] = []; s.on('data', (d: Buffer) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
+const raw = (port: number, text: string) => new Promise<string>(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: Buffer[] = []; s.on('data', (d: Buffer) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 (async () => {
   const port = await srv.listen(0, '127.0.0.1');
-  let r: any = await raw(port, 'GET /api/list/drivers HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n');
+  let r: string = await raw(port, 'GET /api/list/drivers HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n');
   ok('the drivers list is served to a local address, without the date of birth', r.startsWith('HTTP/1.1 200') && r.includes('"Ann"') && !r.includes('2001-02-03'));
   r = await raw(port, 'GET /api/list/drivers HTTP/1.1\r\nHost: evil.example.com\r\nConnection: close\r\n\r\n');
   ok('...and refused when the browser came through a public name', r.startsWith('HTTP/1.1 421') && !r.includes('"Ann"'));
@@ -101,7 +103,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   ok('...also after a picture snapshot larger than the backlog limit', srv.clientCount() === 1 && got > 64 * 1024 * 1024);
   reader.destroy(); await wait(50);
   // more browsers than the limit: the newest is refused, nobody already following is pushed off
-  const many = [], closed = new Set(), heads: any[] = []; for (let i = 0; i < 65; i++) { const s = net.connect(port, '127.0.0.1', () => s.write('GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')); s.on('error', () => {}); s.on('data', (d: Buffer) => { heads[i] = heads[i] || d.toString(); }); s.on('close', () => closed.add(i)); many.push(s); await wait(8); }
+  const many = [], closed = new Set(), heads: string[] = []; for (let i = 0; i < 65; i++) { const s = net.connect(port, '127.0.0.1', () => s.write('GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')); s.on('error', () => {}); s.on('data', (d: Buffer) => { heads[i] = heads[i] || d.toString(); }); s.on('close', () => closed.add(i)); many.push(s); await wait(8); }
   await wait(200);
   ok('at most 64 browsers follow at once; the newest is refused and the oldest stays', srv.clientCount() === 64 && !closed.has(0) && heads[0].startsWith('HTTP/1.1 200') && heads[64].startsWith('HTTP/1.1 503'));
   many.forEach(s => s.destroy()); await wait(50);
