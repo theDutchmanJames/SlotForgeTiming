@@ -3,6 +3,7 @@
 // (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
 // until then they are untyped (the race object R is any)
 const RaceEngineBasicsLib = (function (root: any) {
+  // any: the page's global object (window), given RaceEngineBasics below
   const MIN_LAP = 800; // crossings closer together than this are treated as double triggers
   function fmtTime(ms: SF.Num): string {
     if (ms === null || ms === undefined || ms === '' || !Number.isFinite(Number(ms))) return '–';
@@ -24,6 +25,7 @@ const RaceEngineBasicsLib = (function (root: any) {
   // rule: the fuel rule chosen in the setup (none = no fuel); track supplies the optional
   // shared Fuel reference lap. Without a rule the old inline setup fields still work.
   function fuelConfig(setup: any, rule?: any, track?: Partial<SF.Track> | null) {
+    // any: a race setup as saved; any: its fuel rule as saved (both read by name, defaults for what is missing)
     const pitHold = num(setup.pitHold, 2) * 1000;
     if (rule) {
       // targetLap/maxExtra/maxSaving belonged to Fuel Systems before 1.87. Keep a saved
@@ -71,7 +73,7 @@ const RaceEngineBasicsLib = (function (root: any) {
   }
   // The yellow flag target lap time of a race setup: retained as a pure legacy
   // reader for old backups; Race Settings no longer supplies it to a new race.
-  function yellowConfig(setup: any) {
+  function yellowConfig(setup: { yellowTarget?: unknown; yellowPoints?: unknown } | null | undefined) {
     const s = setup || {},
       target = Math.round(num(s.yellowTarget, 0) * 1000);
     return { target, points: target > 0 ? Math.floor(num(s.yellowPoints, 1)) : 0 };
@@ -87,6 +89,7 @@ const RaceEngineBasicsLib = (function (root: any) {
   // ---- penalties ----
   // system: a penalty system record (or nothing). Points turn into time by "every X points add Y seconds" or by a steps table.
   function penaltyConfig(system: any) {
+    // any: a penalty system as saved (read by name, defaults for what is missing)
     const s = system || {},
       n = (v: string | number | null | undefined, d: number) =>
         v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Number(v);
@@ -94,8 +97,8 @@ const RaceEngineBasicsLib = (function (root: any) {
       return { on: false, mode: 'every', every: 5, seconds: 5, steps: [], rules: null, dq: 0, dqUnserved: false, types: [], fuelPoints: 0 };
     // special penalties (Drivethrough, Stop-and-Go...): what they cost in points, how long to stand still, what leaving early and never serving add
     const types = (Array.isArray(s.types) ? s.types : [])
-      .filter((t: any) => t && String(t.name || '').trim())
-      .map((t: any) => {
+      .filter((t: SF.PenaltyTypeSaved) => t && String(t.name || '').trim())
+      .map((t: SF.PenaltyTypeSaved) => {
         // A saved pre-1.88 named penalty spent points and could add points for leaving early.
         // Keep that behaviour intact; new named penalties give points and/or an immediate effect.
         if (t.effect === undefined)
@@ -112,7 +115,7 @@ const RaceEngineBasicsLib = (function (root: any) {
           name: String(t.name).trim(),
           legacy: false,
           points: Math.max(0, Math.round(n(t.points, 0))),
-          effect: ['time', 'laps', 'pit'].includes(t.effect) ? t.effect : 'none',
+          effect: ['time', 'laps', 'pit'].includes(t.effect as string) ? t.effect : 'none',
           amount: Math.max(0, n(t.amount, 0))
         };
       });
@@ -123,13 +126,13 @@ const RaceEngineBasicsLib = (function (root: any) {
       .sort((a, b) => a[0] - b[0]);
     const rules = Array.isArray(s.rules)
       ? s.rules
-          .map((r: any) => ({
+          .map((r: { from?: number; time?: number; laps?: number; pit?: number }) => ({
             from: Math.max(1, Math.round(n(r.from, 1))),
             time: Math.max(0, n(r.time, 0)),
             laps: Math.max(0, Math.round(n(r.laps, 0))),
             pit: Math.max(0, n(r.pit, 0))
           }))
-          .sort((a: any, b: any) => a.from - b.from)
+          .sort((a: { from: number }, b: { from: number }) => a.from - b.from)
       : null;
     return {
       on: true,
@@ -147,20 +150,20 @@ const RaceEngineBasicsLib = (function (root: any) {
   }
   // New ladders use the highest reached row as the total consequence. This is deliberately
   // separate from the legacy time rule above, so existing saved championships do not change.
-  const penaltyEffects = (P: any, points: number) => {
+  const penaltyEffects = (P: SF.PenaltySettings | null | undefined, points: number) => {
     const out = { time: 0, laps: 0, pit: 0, from: 0 };
     if (!P || !P.on || !Array.isArray(P.rules)) return out;
-    P.rules.forEach((r: any) => {
+    P.rules.forEach(r => {
       if (points >= r.from) Object.assign(out, { time: r.time, laps: r.laps, pit: r.pit, from: r.from });
     });
     return out;
   };
-  const penaltyMs = (P: any, points: number) => {
+  const penaltyMs = (P: SF.PenaltySettings | null | undefined, points: number) => {
     if (!P || !P.on || points <= 0) return 0;
     if (Array.isArray(P.rules)) return penaltyEffects(P, points).time * 1000;
     if (P.mode === 'steps') {
       let s = 0;
-      P.steps.forEach(([p, sec]: any) => {
+      P.steps.forEach(([p, sec]) => {
         if (points >= p) s = sec;
       });
       return s * 1000;
@@ -204,7 +207,7 @@ const RaceEngineBasicsLib = (function (root: any) {
         ].join(':')
       )
       .join('|');
-  const memoStep = (a: any, c: SF.Car, m: number) => {
+  const memoStep = (a: { laps: number[]; dist: number; dn: number; n: number } | null | undefined, c: SF.Car, m: number) => {
     const p = a || { laps: [], dist: 0, dn: 0, n: 0 };
     return {
       laps: p.laps.concat(averageLaps(c).map((t: number) => Math.round(t * 1000) / 1000)),

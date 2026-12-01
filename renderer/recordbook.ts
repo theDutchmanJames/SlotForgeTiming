@@ -9,9 +9,13 @@ type RBRow = { s: SF.Session; x: SF.Standing };
 /** a row of the standings while a result is corrected: with its place and index before the correction (not saved) */
 type RBCorrected = SF.Standing & { wasPos?: SF.Num | null; wasIndex?: number };
 const RecordBookLib = (function (root: any) {
+  // any: the page's global object (window), given RecordBook below
   'use strict';
   const esc = (v: unknown): string =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const lap = (ms: unknown): string => {
     if (!(Number(ms) > 0)) return '';
     const s = Number(ms) / 1000;
@@ -19,8 +23,8 @@ const RecordBookLib = (function (root: any) {
   };
   const DAY = 864e5;
   // (2.4.0 review, speed) one date formatter per pattern: a new one on every row made long lists slow to draw
-  const FMT = {},
-    fmt = (k: string, o: any) => (FMT as any)[k] || ((FMT as any)[k] = new Intl.DateTimeFormat('en-GB', o));
+  const FMT: Record<string, Intl.DateTimeFormat> = {},
+    fmt = (k: string, o: Intl.DateTimeFormatOptions) => FMT[k] || (FMT[k] = new Intl.DateTimeFormat('en-GB', o));
   const day = (iso: string): string => {
     const t = Date.parse(iso);
     return Number.isFinite(t) ? fmt('day', { day: 'numeric', month: 'short' }).format(t) : '';
@@ -43,7 +47,7 @@ const RecordBookLib = (function (root: any) {
   // ---- the records ----
   // the history of the record of a track: each time a race saved a lap faster than the record before it, oldest first. A lap that was taken out of the records
   // (faster than the record of now) is left out; the record of now (from the laps) ends the list.
-  function history(sessions: SF.Session[] | null | undefined, trackId: string, current: any) {
+  function history(sessions: SF.Session[] | null | undefined, trackId: string, current: SF.RecordBookCurrent) {
     const list = (Array.isArray(sessions) ? sessions : [])
       .filter(s => s && s.trackId === trackId && s.sessionType !== 'tokens')
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
@@ -86,7 +90,7 @@ const RecordBookLib = (function (root: any) {
       .slice(0, n);
   }
   // the card of a track record: the track drawn, its name and lanes, the time, the holder with their helmet, set and stood, how often it was beaten
-  function recordCard(r: any, o: RBOptions = {}): string {
+  function recordCard(r: { history: ReturnType<typeof history>; track: SF.Track; races: number }, o: RBOptions = {}): string {
     const cur = r.history[r.history.length - 1],
       beaten = r.history.length - 1,
       now = o.now || new Date().toISOString(),
@@ -105,7 +109,7 @@ const RecordBookLib = (function (root: any) {
   ];
   const KINDS: [string, string, (s: SF.Session) => boolean][] = [
     ['all', 'All', () => true],
-    ['race', 'Races', (s: any) => ['race', 'timed', 'endurance'].includes(s.sessionType)],
+    ['race', 'Races', s => ['race', 'timed', 'endurance'].includes(s.sessionType as string)],
     ['heats', 'Heats', s => s.sessionType === 'heats'],
     ['practice', 'Practice', s => s.sessionType === 'practice'],
     ['qualifying', 'Qualifying', s => s.sessionType === 'qualifying'],
@@ -137,7 +141,7 @@ const RecordBookLib = (function (root: any) {
       .filter(s => s && s.sessionType !== 'tokens')
       .filter(s => !f.track || s.trackId === f.track)
       .filter(s => !f.driver || (s.standings || []).some((x: SF.Standing) => x && x.driverId === f.driver))
-      .filter((s: any) => (Date.parse(s.date) || 0) >= from)
+      .filter(s => (Date.parse(s.date as string) || 0) >= from)
       .filter(kind)
       .filter(
         s => !q || fold([s.setupName, s.trackName, ...(s.standings || []).map((x: SF.Standing) => x && x.driverName)].join(' ')).includes(q)
@@ -152,7 +156,7 @@ const RecordBookLib = (function (root: any) {
   function months(sessions: SF.Session[]): { key: string; label: string; sessions: SF.Session[] }[] {
     const out: { key: string; label: string; sessions: SF.Session[] }[] = [];
     for (const s of sessions) {
-      const t = Date.parse((s as any).date),
+      const t = Date.parse(s.date as string),
         key = Number.isFinite(t) ? new Date(t).toISOString().slice(0, 7) : 'none';
       let g = out[out.length - 1];
       if (!g || g.key !== key) {
@@ -170,10 +174,10 @@ const RecordBookLib = (function (root: any) {
   // a race as a row: the date, the name with its kind, track and championship round, the winner and the podium (the fastest in practice), the best lap
   function rowHtml(s: SF.Session, o: RBOptions = {}): string {
     const st = sorted(s.standings),
-      win = RACING.includes((s as any).sessionType),
+      win = RACING.includes(s.sessionType as string),
       first = st[0],
       fast = st.reduce((m: SF.Standing | null, x) => (Number(x.best) > 0 && (!m || Number(x.best) < Number(m.best)) ? x : m), null),
-      t = Date.parse((s as any).date),
+      t = Date.parse(s.date as string),
       d = Number.isFinite(t) ? new Date(t) : null;
     const who = !first
       ? '<small>No results</small>'
@@ -191,7 +195,7 @@ const RecordBookLib = (function (root: any) {
     const round = inChamp(s)
       ? `<span class="rb-tag ch">${esc(o.champName ? o.champName(s.champ) : 'Championship')}${s.champ!.round ? ' · R' + esc(s.champ!.round) : ''}</span>`
       : '';
-    return `<button type="button" class="rb-row" data-open-race="${esc(s.id)}"><span class="rb-date"><b>${d ? d.getDate() : '–'}</b><small>${d ? esc(fmt('mon', { month: 'short' }).format(d)) : ''}</small></span><span class="rb-what"><b>${esc(s.setupName || 'Race')}</b><small><span class="rb-tag">${esc((KIND as any)[(s as any).sessionType] || s.sessionType || 'Session')}</span>${esc(s.trackName || '')}${round}${s.correction && s.correction.length ? '<span class="rb-tag adj">Corrected</span>' : ''}</small></span><span class="rb-pod">${who}</span><span class="rb-best">${fast ? esc(lap(fast.best)) : '—'}<small>best lap</small></span><span class="rb-chev" aria-hidden="true">›</span></button>`;
+    return `<button type="button" class="rb-row" data-open-race="${esc(s.id)}"><span class="rb-date"><b>${d ? d.getDate() : '–'}</b><small>${d ? esc(fmt('mon', { month: 'short' }).format(d)) : ''}</small></span><span class="rb-what"><b>${esc(s.setupName || 'Race')}</b><small><span class="rb-tag">${esc((KIND as Record<string, string>)[s.sessionType as string] || s.sessionType || 'Session')}</span>${esc(s.trackName || '')}${round}${s.correction && s.correction.length ? '<span class="rb-tag adj">Corrected</span>' : ''}</small></span><span class="rb-pod">${who}</span><span class="rb-best">${fast ? esc(lap(fast.best)) : '—'}<small>best lap</small></span><span class="rb-chev" aria-hidden="true">›</span></button>`;
   }
 
   // ---- a driver ----
@@ -204,7 +208,7 @@ const RecordBookLib = (function (root: any) {
       if (x) rows.push({ s, x });
     }
     rows.sort((a, b) => String(b.s.date || '').localeCompare(String(a.s.date || '')));
-    const racing = rows.filter((r: any) => RACING.includes(r.s.sessionType));
+    const racing = rows.filter(r => RACING.includes(r.s.sessionType as string));
     const out = {
       races: rows.length,
       wins: racing.filter(r => Number(r.x.pos) === 1 && !r.x.dq).length,
@@ -225,21 +229,21 @@ const RecordBookLib = (function (root: any) {
     o: { records?: SF.LapFields[]; personal?: SF.LapFields[]; lenOf?: (trackId: string, lane: number | null) => number | null } = {}
   ) {
     const me = driver(sessions, id),
-      place = (x: any) => (x.dq ? 0 : Number(x.pos) || 0),
-      racing = me.rows.filter((r: any) => RACING.includes(r.s.sessionType)),
+      place = (x: SF.Standing) => (x.dq ? 0 : Number(x.pos) || 0),
+      racing = me.rows.filter(r => RACING.includes(r.s.sessionType as string)),
       placed = racing.filter(r => place(r.x) > 0),
       old = me.rows.slice().reverse(),
       oldRacing = racing.slice().reverse(),
       records = (Array.isArray(o.records) ? o.records : []).filter(l => l && l.trackId),
       personal = (Array.isArray(o.personal) ? o.personal : []).filter(l => l && l.driverId === id),
-      bestOf = (x: any) => (Number(x.best) > 0 ? Number(x.best) : 0);
+      bestOf = (x: SF.Standing) => (Number(x.best) > 0 ? Number(x.best) : 0);
     let laps = 0,
       metres = 0,
       run = 0,
       streak = 0;
     for (const { s, x } of me.rows) {
       const n = Math.max(0, Math.round(Number(x.laps)) || 0),
-        len = n && typeof o.lenOf === 'function' ? Number(o.lenOf((s as any).trackId, Number.isInteger(x.lane) ? x.lane! : null)) : 0; // (a lane that is not known: lenOf says the track length)
+        len = n && typeof o.lenOf === 'function' ? Number(o.lenOf(s.trackId as string, Number.isInteger(x.lane) ? x.lane! : null)) : 0; // (a lane that is not known: lenOf says the track length)
       laps += n;
       if (len > 0) metres += n * len;
     }
@@ -253,8 +257,8 @@ const RecordBookLib = (function (root: any) {
       const k = x.carId || '',
         c = cars.get(k) || { carId: k, races: 0, wins: 0, podiums: 0, laps: 0, first: s.date || '', last: '', tracks: new Map() };
       c.races++;
-      if (RACING.includes((s as any).sessionType) && place(x) === 1) c.wins++;
-      if (RACING.includes((s as any).sessionType) && place(x) >= 1 && place(x) <= 3) c.podiums++;
+      if (RACING.includes(s.sessionType as string) && place(x) === 1) c.wins++;
+      if (RACING.includes(s.sessionType as string) && place(x) >= 1 && place(x) <= 3) c.podiums++;
       c.laps += Math.max(0, Math.round(Number(x.laps)) || 0);
       c.last = s.date || c.last;
       if (s.trackId) {
@@ -298,7 +302,7 @@ const RecordBookLib = (function (root: any) {
         carId: ''
       };
       t.races++;
-      if (RACING.includes((s as any).sessionType) && place(x) > 0) {
+      if (RACING.includes(s.sessionType as string) && place(x) > 0) {
         t.sum += place(x);
         t.placed++;
         if (place(x) === 1) t.wins++;
@@ -377,7 +381,7 @@ const RecordBookLib = (function (root: any) {
   // ---- correct a saved result ----
   // a race, a timed race or an endurance race can be corrected; heats and races scored by points cannot (their order comes from the heats or the points)
   const canCorrect = (s: SF.Session | null | undefined): boolean =>
-    !!s && ['race', 'timed', 'endurance'].includes((s as any).sessionType) && s.resultBy !== 'points' && !s.heatResults && !s.readOnly;
+    !!s && ['race', 'timed', 'endurance'].includes(s.sessionType as string) && s.resultBy !== 'points' && !s.heatResults && !s.readOnly;
   const timeOf = (x: SF.Standing): number => (typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : Infinity);
   // the standings after the changes: edits = { [index]: { ms, laps, dq } } (time added in ms, laps taken away, out); a new order, the old place kept as wasPos
   function correct(standings: SF.Standing[], edits: Record<number, { ms?: number; laps?: number; dq?: boolean }> = {}): RBCorrected[] {
@@ -397,7 +401,7 @@ const RecordBookLib = (function (root: any) {
       y.wasIndex = i;
       return y;
     });
-    const out = (x: any) => !!x.dq;
+    const out = (x: RBCorrected) => !!x.dq;
     const order = rows
       .map((x, i) => ({ x, i }))
       .sort((a, b) => {
@@ -416,11 +420,11 @@ const RecordBookLib = (function (root: any) {
     reason: string,
     whenIso?: string
   ) {
-    const next = correct((s as any).standings, edits);
+    const next = correct(s.standings as SF.Standing[], edits);
     const changes = next
-      .filter((x: any) => x.pos !== x.wasPos || edits[x.wasIndex])
-      .map((x: any) => {
-        const e = edits[x.wasIndex] || {};
+      .filter(x => x.pos !== x.wasPos || edits[x.wasIndex!])
+      .map(x => {
+        const e = edits[x.wasIndex!] || {};
         return {
           driverId: x.driverId || '',
           name: x.driverName || x.teamName || '',
@@ -450,8 +454,8 @@ const RecordBookLib = (function (root: any) {
   const correctionText = (s: SF.Session): string =>
     (Array.isArray(s && s.correction) ? s.correction : [])!
       .map(
-        (c: any) =>
-          `Corrected on ${day(c.date)}${c.reason ? ': ' + c.reason : ''}${(c.changes || []).length ? ' (' + c.changes!.map((x: any) => `${x.name} ${x.from} → ${x.to}`).join(', ') + ')' : ''}.`
+        c =>
+          `Corrected on ${day(c.date!)}${c.reason ? ': ' + c.reason : ''}${(c.changes || []).length ? ' (' + c.changes!.map(x => `${x.name} ${x.from} → ${x.to}`).join(', ') + ')' : ''}.`
       )
       .join(' ');
 
@@ -465,13 +469,13 @@ const RecordBookLib = (function (root: any) {
     const lines = sessions.map(s => {
       const st = sorted(s.standings),
         fast = st.reduce((m: SF.Standing | null, x) => (Number(x.best) > 0 && (!m || Number(x.best) < Number(m.best)) ? x : m), null),
-        win = RACING.includes((s as any).sessionType);
+        win = RACING.includes(s.sessionType as string);
       return [
         String(s.date || '')
           .slice(0, 16)
           .replace('T', ' '),
         s.setupName || '',
-        (KIND as any)[(s as any).sessionType] || s.sessionType || '',
+        (KIND as Record<string, string>)[s.sessionType as string] || s.sessionType || '',
         s.trackName || '',
         inChamp(s) && s.champ!.round ? s.champ!.round : '',
         win && st[0] ? st[0].driverName || st[0].teamName || '' : '',
@@ -496,7 +500,7 @@ const RecordBookLib = (function (root: any) {
               .slice(0, 16)
               .replace('T', ' '),
             s.setupName || '',
-            (KIND as any)[(s as any).sessionType] || '',
+            (KIND as Record<string, string>)[s.sessionType as string] || '',
             s.trackName || '',
             x.dq ? 'DQ' : x.pos,
             x.laps ?? '',

@@ -1,11 +1,18 @@
 // Help navigation and learning examples. The source articles stay in help.js.
 const HelpViewLib = (function (root: any) {
-  const esc = (s: any) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  // any: the page's global object (window), given HelpView below
+  const esc = (s: unknown) =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const plain = (s: string) =>
     String(s)
       .replace(/<[^>]*>/g, ' ')
-      .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, x) => (({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }) as any)[x])
+      .replace(
+        /&(amp|lt|gt|quot|#39|nbsp);/g,
+        (_, x) => (({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }) as Record<string, string>)[x]
+      )
       .replace(/\s+/g, ' ')
       .trim();
   const normal = (s: string) =>
@@ -16,7 +23,7 @@ const HelpViewLib = (function (root: any) {
       .replace(/pit\s*stops?/g, 'pitstop')
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
-  const GROUPS = [
+  const GROUPS: [string, string, string[]][] = [
     [
       'events',
       'Race setups & events',
@@ -172,10 +179,13 @@ const HelpViewLib = (function (root: any) {
   const routeOfKey = (key: string) => {
     const [tab, sub] = key.split('/');
     if (!sub) return { tab };
-    return { tab, [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as any)[tab]]: sub };
+    return {
+      tab,
+      [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as Record<string, string>)[tab]]: sub
+    };
   };
   // a page as a key: "setup/fuel", "database/drivers", "rules"
-  const pageKey = (st: any) =>
+  const pageKey = (st: SF.HelpPageState | null | undefined) =>
     !st || !st.tab
       ? ''
       : (
@@ -184,10 +194,10 @@ const HelpViewLib = (function (root: any) {
             setup: 'setup/' + st.setupSub,
             custom: 'custom/' + st.customSub,
             settings: 'settings/' + st.settingsSub
-          } as any
+          } as Record<string, string>
         )[st.tab] || st.tab;
   const PAGE_HELP = Object.fromEntries(PAGE_LIST.map(([k, id]) => [k, id]));
-  const topicOfPage = (st: any) => PAGE_HELP[pageKey(st)] || '';
+  const topicOfPage = (st: SF.HelpPageState | null | undefined) => PAGE_HELP[pageKey(st)] || '';
   // Only these known destinations can navigate out of Help; articles never supply commands.
   const ROUTES = {
     pluginrules: { tab: 'setup', setupSub: 'setups' },
@@ -198,10 +208,10 @@ const HelpViewLib = (function (root: any) {
     'step-setups': { tab: 'setup', setupSub: 'setups' },
     'step-race': { tab: 'home' }
   };
-  const ROUTE_LABEL: any = {};
+  const ROUTE_LABEL: Record<string, string> = {};
   PAGE_LIST.forEach(([k, id, label]) => {
     if (ROUTE_LABEL[id]) return;
-    if (!(ROUTES as any)[id]) (ROUTES as any)[id] = routeOfKey(k);
+    if (!(ROUTES as Record<string, Record<string, string>>)[id]) (ROUTES as Record<string, Record<string, string>>)[id] = routeOfKey(k);
     ROUTE_LABEL[id] = label;
   });
   ROUTE_LABEL.pluginrules = 'Open Race Setups';
@@ -232,33 +242,31 @@ const HelpViewLib = (function (root: any) {
     hardware: ['parallel', 'arduino'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
-  function fuelExample(tank: string | number, burn: number, rate: number) {
+  function fuelExample(tank: string | number, burn: string | number, rate: string | number) {
     const v = [tank, burn, rate].map(x => (typeof x === 'string' && x.trim() === '' ? NaN : Number(x)));
     if (v.some(x => !Number.isFinite(x) || x <= 0) || v[0] > 10000 || v[1] > 1000 || v[2] > 1000) return null;
     return { laps: v[0] / v[1], seconds: v[0] / v[2] };
   }
-  function create(source: any) {
-    const topics = source.folders(),
-      byId = new Map<any, any>(topics.map((t: any) => [t.id, t]));
+  function create(source: SF.HelpSource) {
+    const topics = source.folders() as SF.HelpTopic[],
+      byId = new Map<string, SF.HelpTopic>(topics.map((t): [string, SF.HelpTopic] => [t.id, t]));
     const assigned = new Set(GROUPS.flatMap(g => g[2]));
     const groups = GROUPS.map(([id, title, ids]) => ({
       id,
       title,
-      ids: (id === 'widgets' ? topics.filter((t: any) => !assigned.has(t.id)).map((t: any) => t.id) : ids).filter((id: string) =>
-        byId.has(id)
-      )
+      ids: (id === 'widgets' ? topics.filter(t => !assigned.has(t.id)).map(t => t.id) : ids).filter((id: string) => byId.has(id))
     }));
     // (2.4.0) in each group the article of a page comes first, the articles that go deeper after it
     const lead = new Set(PAGE_LIST.map(x => x[1]));
     groups.forEach(g => (g.ids = [...g.ids.filter((id: string) => lead.has(id)), ...g.ids.filter((id: string) => !lead.has(id))]));
     const groupOf = (id: string) => groups.find(g => g.ids.includes(id));
-    const index = topics.map((t: any) => ({
+    const index = topics.map(t => ({
       ...t,
       text: plain(t.body),
       titleKey: normal(t.title),
       key: normal(t.title + ' ' + t.note + ' ' + t.body + (t.id.startsWith('laphighlight') ? ' flash glow' : ''))
     }));
-    const state: any = {
+    const state: SF.HelpState = {
       topic: 'help-home', // (2.4.0: the Help home; 'start-guide' is the first-race guide in full)
       drawer: false,
       page: '', // (the article of the page the drawer was opened on)
@@ -275,12 +283,12 @@ const HelpViewLib = (function (root: any) {
         terms = q.split(' ').filter(Boolean);
       if (!terms.length) return [];
       return index
-        .filter((t: any) => terms.every(w => t.key.includes(w)))
-        .map((t: any) => ({
+        .filter(t => terms.every(w => t.key.includes(w)))
+        .map(t => ({
           ...t,
           score: t.titleKey === q ? 3 : t.titleKey.includes(q) ? 2 : terms.some(w => t.titleKey.includes(w)) ? 1 : 0
         }))
-        .sort((a: any, b: any) => b.score - a.score || a.title.localeCompare(b.title));
+        .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
     }
     const tone = (id: string) => source.tones?.[id] || '';
     const attr = (id: string) => (tone(id) ? ` data-system="${tone(id)}"` : '');
@@ -298,10 +306,10 @@ const HelpViewLib = (function (root: any) {
     const links = (ids: string[]) =>
       ids
         .filter((id: string) => byId.has(id))
-        .map((id: string) => `<button class="btn" type="button" data-help-topic="${id}">${esc(byId.get(id).title)} →</button>`)
+        .map((id: string) => `<button class="btn" type="button" data-help-topic="${id}">${esc(byId.get(id)!.title)} →</button>`)
         .join('');
     function rail() {
-      return `<button type="button" class="help-topic help-start" data-help-topic="help-home"${state.topic === 'help-home' && !state.query ? ' aria-current="page"' : ''}>Help home</button><button type="button" class="help-topic help-start" data-help-topic="start-guide"${state.topic === 'start-guide' && !state.query ? ' aria-current="page"' : ''}>Start here · Your first race</button><button class="btn help-browse" type="button" data-help-browse aria-expanded="${state.mobile}" aria-controls="help-groups">Browse help topics ▾</button><div id="help-groups" class="help-groups${state.mobile ? ' expanded' : ''}">${groups.map(g => `<details data-help-group="${g.id}"${state.opened.has(g.id) ? ' open' : ''}><summary>${esc(g.title)}<span class="help-count">${g.ids.length}</span></summary>${g.ids.map((id: string) => `<button type="button" class="help-topic" data-help-topic="${id}"${attr(id)}${state.topic === id && !state.query ? ' aria-current="page"' : ''}>${esc(byId.get(id).title)}</button>`).join('')}</details>`).join('')}</div><p class="help-offline">Available offline<br>${topics.length} topics · All themes</p>`;
+      return `<button type="button" class="help-topic help-start" data-help-topic="help-home"${state.topic === 'help-home' && !state.query ? ' aria-current="page"' : ''}>Help home</button><button type="button" class="help-topic help-start" data-help-topic="start-guide"${state.topic === 'start-guide' && !state.query ? ' aria-current="page"' : ''}>Start here · Your first race</button><button class="btn help-browse" type="button" data-help-browse aria-expanded="${state.mobile}" aria-controls="help-groups">Browse help topics ▾</button><div id="help-groups" class="help-groups${state.mobile ? ' expanded' : ''}">${groups.map(g => `<details data-help-group="${g.id}"${state.opened.has(g.id) ? ' open' : ''}><summary>${esc(g.title)}<span class="help-count">${g.ids.length}</span></summary>${g.ids.map((id: string) => `<button type="button" class="help-topic" data-help-topic="${id}"${attr(id)}${state.topic === id && !state.query ? ' aria-current="page"' : ''}>${esc(byId.get(id)!.title)}</button>`).join('')}</details>`).join('')}</div><p class="help-offline">Available offline<br>${topics.length} topics · All themes</p>`;
     }
     // (2.4.0) over a form (state.locked) the drawer does not leave the page: no page buttons
     const route = (id: string, label: string) =>
@@ -312,16 +320,16 @@ const HelpViewLib = (function (root: any) {
         const hits = search(q);
         const sets = source.settings ? source.settings(q).slice(0, 4) : [];
         state.settings = sets;
-        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map((t: any) => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “fuel”, “sensor” or “layout”.</p>'}${
+        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map(t => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “fuel”, “sensor” or “layout”.</p>'}${
           sets.length
-            ? `<h4>Settings</h4><div class="help-sets">${sets.map((e: any, i: number) => `<button type="button" class="help-hit help-set" data-help-setting="${i}"><strong>${marked(e.t, q)}</strong><small>${esc(e.where || 'App Settings')}</small><span class="help-go">Go to setting →</span></button>`).join('')}</div>`
+            ? `<h4>Settings</h4><div class="help-sets">${sets.map((e: SF.SettingsHit, i: number) => `<button type="button" class="help-hit help-set" data-help-setting="${i}"><strong>${marked(e.t, q)}</strong><small>${esc(e.where || 'App Settings')}</small><span class="help-go">Go to setting →</span></button>`).join('')}</div>`
             : ''
         }`;
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
         return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
-      const t: any = byId.get(state.topic),
+      const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);
       let content = `<div class="help-plain"><b>In plain words</b><p>${esc(t.note)}.</p></div><div class="help-article-body">${t.body}</div>`;
@@ -349,16 +357,21 @@ const HelpViewLib = (function (root: any) {
             ''
           )}</div></div><h4>Where to change it</h4><p><b>Layout Editor → Widget appearance → Race states &amp; Lap Highlights</b> sets the layout defaults. Select a widget and open the same folder to override them.</p><div class="help-actions">${route('layouts', 'Open Layouts')}</div>${more(t, 'Colours, duration and per-widget settings')}`;
       // (2.4.0) every article of a page opens it (not in the drawer opened on that page: you are there)
-      if ((ROUTES as any)[id] && ROUTE_LABEL[id] && !content.includes(`data-help-route="${id}"`) && !(state.drawer && state.page === id))
+      if (
+        (ROUTES as Record<string, Record<string, string>>)[id] &&
+        ROUTE_LABEL[id] &&
+        !content.includes(`data-help-route="${id}"`) &&
+        !(state.drawer && state.page === id)
+      )
         content += `<div class="help-actions">${route(id, ROUTE_LABEL[id])}</div>`;
       const at = g!.ids.indexOf(id),
         prev = g!.ids[at - 1],
         next = g!.ids[at + 1];
       const step = (x: string | undefined, dir: string) =>
         x
-          ? `<button type="button" class="help-step ${dir}" data-help-topic="${x}"><small>${dir === 'prev' ? '← Before' : 'Next →'}</small>${esc(byId.get(x).title)}</button>`
+          ? `<button type="button" class="help-step ${dir}" data-help-topic="${x}"><small>${dir === 'prev' ? '← Before' : 'Next →'}</small>${esc(byId.get(x)!.title)}</button>`
           : '<span></span>';
-      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(id === 'fuel' ? 'Fuel Systems' : t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as any)[id] || g!.ids.filter((x: string) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
+      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(id === 'fuel' ? 'Fuel Systems' : t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as Record<string, string[]>)[id] || g!.ids.filter((x: string) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
     }
     // (2.4.0, SlotForgeRestyle.md "Help Desk") the Help home: your first race (ticked from your data), what you read lately, a tile per group
     function homeHtml() {
@@ -411,7 +424,7 @@ const HelpViewLib = (function (root: any) {
         .map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)))
         .join('');
     }
-    function more(t: any, title: string) {
+    function more(t: SF.HelpTopic, title: string) {
       return `<details class="help-more" data-help-more="${t.id}"${state.articleOpened.has(t.id) ? ' open' : ''}><summary>${title}</summary><div class="help-article-body">${t.body}</div></details>`;
     }
     function snippet(text: string, q: string) {
@@ -432,26 +445,26 @@ const HelpViewLib = (function (root: any) {
         return `<section class="help-hub help-drawer-in" aria-label="Help"><header class="help-dhead"><label class="help-search help-dsearch"><span class="help-k">Search Help</span><input type="search" data-help-search maxlength="200" placeholder="Search Help" value="${esc(state.query)}" aria-controls="help-reader"></label><button type="button" class="btn ghost sm" data-help-close aria-label="Close Help">Esc</button></header><div id="help-reader" class="help-reader">${reader()}</div><footer class="help-dfoot"><span><kbd>F1</kbd> help for this page</span>${state.locked ? '' : '<button type="button" class="btn sm" data-help-full>Open in Help ↗</button>'}</footer></section>`;
       return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first lap to your own race experience.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “pit stop”, “tyres” or “flash”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
     }
-    function render(box: any, options: any = {}) {
+    function render(box: HTMLElement, options: SF.HelpRenderOptions = {}) {
       box.innerHTML = html();
       const watch = () => {
-        box.querySelectorAll?.('[data-help-group]').forEach((el: any) => {
+        box.querySelectorAll?.('[data-help-group]').forEach((el: HTMLDetailsElement) => {
           el.ontoggle = () => {
             if (el.isConnected === false) return;
             if (el.open) {
               state.opened.clear();
-              state.opened.add(el.dataset.helpGroup);
-              box.querySelectorAll('[data-help-group]').forEach((other: any) => {
+              state.opened.add(el.dataset.helpGroup!);
+              box.querySelectorAll('[data-help-group]').forEach((other: HTMLDetailsElement) => {
                 if (other !== el) other.open = false;
               });
-            } else state.opened.delete(el.dataset.helpGroup);
+            } else state.opened.delete(el.dataset.helpGroup!);
           };
         });
-        box.querySelectorAll?.('[data-help-more]').forEach((el: any) => {
+        box.querySelectorAll?.('[data-help-more]').forEach((el: HTMLDetailsElement) => {
           el.ontoggle = () => {
             if (el.isConnected === false) return;
-            if (el.open) state.articleOpened.add(el.dataset.helpMore);
-            else state.articleOpened.delete(el.dataset.helpMore);
+            if (el.open) state.articleOpened.add(el.dataset.helpMore!);
+            else state.articleOpened.delete(el.dataset.helpMore!);
           };
         });
       };
@@ -467,8 +480,8 @@ const HelpViewLib = (function (root: any) {
           r.scrollIntoView?.({ block: 'nearest' });
         }
       };
-      box.onclick = (e: any) => {
-        const b = e.target?.closest?.('button');
+      box.onclick = (e: MouseEvent) => {
+        const b = (e.target as HTMLElement)?.closest?.('button');
         if (!b) return;
         if (b.dataset.helpTopic && select(b.dataset.helpTopic)) {
           const input = box.querySelector?.('[data-help-search]');
@@ -484,9 +497,9 @@ const HelpViewLib = (function (root: any) {
         if (b.hasAttribute?.('data-help-full') && options.onFull) return options.onFull(state.topic);
         if (b.dataset.helpSetting !== undefined && options.onSetting && state.settings[Number(b.dataset.helpSetting)])
           return options.onSetting(state.settings[Number(b.dataset.helpSetting)]);
-        if (b.dataset.helpRoute && (ROUTES as any)[b.dataset.helpRoute] && options.onNavigate)
+        if (b.dataset.helpRoute && (ROUTES as Record<string, Record<string, string>>)[b.dataset.helpRoute] && options.onNavigate)
           Promise.resolve()
-            .then(() => options.onNavigate({ ...(ROUTES as any)[b.dataset.helpRoute] }))
+            .then(() => options.onNavigate!({ ...(ROUTES as Record<string, Record<string, string>>)[b.dataset.helpRoute] }))
             .catch(() => {
               if (box.isConnected) {
                 const r = box.querySelector('#help-reader');
@@ -499,22 +512,22 @@ const HelpViewLib = (function (root: any) {
           L?.pulse(demo, { appearance: { lapDuration: 700 } }, {}, b.dataset.helpFlash === 'lap' ? '' : b.dataset.helpFlash);
         }
       };
-      box.oninput = (e: any) => {
-        if (e.target?.hasAttribute?.('data-help-search')) {
-          state.query = e.target.value.slice(0, 200);
+      box.oninput = (e: Event) => {
+        if ((e.target as HTMLInputElement)?.hasAttribute?.('data-help-search')) {
+          state.query = (e.target as HTMLInputElement).value.slice(0, 200);
           repaint();
         }
-        const key = e.target?.dataset?.helpFuel;
-        if (['tank', 'burn', 'rate'].includes(key)) {
-          state.fuel[key] = e.target.value;
+        const key = (e.target as HTMLInputElement)?.dataset?.helpFuel;
+        if (['tank', 'burn', 'rate'].includes(key!)) {
+          state.fuel[key!] = (e.target as HTMLInputElement).value;
           const result = box.querySelector('.help-fuel-result');
           if (result) result.innerHTML = fuelResult();
         }
       };
-      box.onkeydown = (e: any) => {
-        if (e.key === 'Escape' && e.target?.hasAttribute?.('data-help-search')) {
+      box.onkeydown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && (e.target as HTMLInputElement)?.hasAttribute?.('data-help-search')) {
           state.query = '';
-          e.target.value = '';
+          (e.target as HTMLInputElement).value = '';
           repaint();
         }
       };

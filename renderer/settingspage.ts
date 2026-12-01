@@ -102,15 +102,15 @@ const AppSettingsPage = (() => {
       ]
     }
   };
-  const icon = (name: any) => Icons.svg(Icons.has(name) ? name : 'settings', { size: 18 });
-  function enhance(box: any, key: any) {
+  const icon = (name: string) => Icons.svg(Icons.has(name) ? name : 'settings', { size: 18 });
+  function enhance(box: HTMLElement | null, key: string) {
     // Older headless screen tests use plain objects; only real DOM is decorated.
-    if (!box || box.nodeType !== 1 || !(pages as any)[key]) return;
-    const config = (pages as any)[key],
+    if (!box || box.nodeType !== 1 || !(pages as Record<string, SF.SettingsPageConfig>)[key]) return;
+    const config = (pages as Record<string, SF.SettingsPageConfig>)[key],
       first = config.first || config.sections[0][0];
     if (!views.has(key)) views.set(key, { active: first, open: {} });
     const v = views.get(key),
-      nodes: any[] = [];
+      nodes: SF.SettingsPageNode[] = [];
     for (const [id, title, note, ico] of config.sections) {
       const source = box.querySelector(`:scope > [data-folder="${key}:${id}"],:scope > [data-settings-group="${id}"]`);
       if (!source) continue;
@@ -178,7 +178,7 @@ const AppSettingsPage = (() => {
       description: esc(config.description),
       sections: nodes.map(n => ({ ...n, body: '', open: n.section.open }))
     });
-    const root: any = shell.firstElementChild;
+    const root = shell.firstElementChild as HTMLElement;
     root.classList.add('settings-page');
     root.dataset.settingsPage = key;
     const main = root.querySelector('.tm-main');
@@ -186,7 +186,7 @@ const AppSettingsPage = (() => {
     nodes.forEach(n => root.querySelector(`[data-interface-section="${n.id}"]`).replaceWith(n.section));
     box.replaceChildren(root);
     const buttons = [...root.querySelectorAll('[data-interface-go]')];
-    const highlight = (id: any) => {
+    const highlight = (id: string) => {
       v.active = id;
       buttons.forEach(b => {
         const on = b.dataset.interfaceGo === id;
@@ -195,7 +195,7 @@ const AppSettingsPage = (() => {
         else b.removeAttribute('aria-current');
       });
     };
-    const remember = (n: any) => {
+    const remember = (n: SF.SettingsPageNode) => {
       v.open[n.id] = n.section.open;
       // Keep legacy folder tools and preview/performance toggle handlers working.
       if (n.section.dataset.folder) {
@@ -218,7 +218,7 @@ const AppSettingsPage = (() => {
     buttons.forEach(
       b =>
         (b.onclick = () => {
-          const n = nodes.find(n => n.id === b.dataset.interfaceGo);
+          const n = nodes.find(n => n.id === b.dataset.interfaceGo)!;
           n.section.open = true;
           remember(n);
           highlight(n.id);
@@ -229,8 +229,8 @@ const AppSettingsPage = (() => {
     // Existing bulk-folder handlers redraw the page, so record intent beforehand.
     root.addEventListener(
       'click',
-      (e: any) => {
-        const b = e.target.closest('[data-folderall]');
+      (e: MouseEvent) => {
+        const b = (e.target as HTMLElement).closest('[data-folderall]');
         if (!b) return;
         const open = b.dataset.folderall === '1';
         nodes.forEach(n => {

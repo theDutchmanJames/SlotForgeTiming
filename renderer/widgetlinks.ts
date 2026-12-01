@@ -3,38 +3,37 @@
 // Also: a simple text widget turned into canvas blocks (and back), and the rules of a simple picture with more than one condition.
 // Pure: it works on plain objects, so it can be tested without a screen. widgetbuilder.js and widgetstudio.js use it.
 const WidgetLinksLib = (function (root: any) {
+  // any: the page's global object (window), given WidgetLinks below
   'use strict';
-  const clone = (v: any) => JSON.parse(JSON.stringify(v ?? null));
-  const same = (a: any, b: any) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v ?? null));
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   // what a copy in a layout takes from the saved widget (its place, size, lane and look in the layout stay)
-  function contentOf(r: any, toWidget: any) {
+  function contentOf(r: SF.SavedWidget, toWidget: SF.SavedWidgetToWidget) {
     const w = toWidget(r, 0);
     return { type: w.type, opt: clone(w.opt), textSize: w.textSize, valueBold: w.valueBold, valueItalic: w.valueItalic, title: w.title };
   }
   // is this widget of a layout a copy of the saved widget r? Linked by src, or (a copy from before 2.4.0) the same kind with the same content
-  function isCopy(w: any, r: any, toWidget: any) {
+  function isCopy(w: SF.Widget | null | undefined, r: SF.SavedWidget | null | undefined, toWidget: SF.SavedWidgetToWidget) {
     if (!w || !r) return false;
     if (w.src) return w.src === r.id;
     const c = contentOf(r, toWidget);
     return w.type === c.type && same(w.opt, c.opt) && (w.title || '') === (c.title || '');
   }
   // where a saved widget is used: [{ id, name, kind ('layouts' | 'rowdesigns'), count }]
-  function usage(r: any, lists: any, toWidget: any) {
-    const out = [];
+  function usage(r: SF.SavedWidget, lists: Record<string, unknown> | null | undefined, toWidget: SF.SavedWidgetToWidget) {
+    const out: SF.WidgetLinkUse[] = [];
     for (const [kind, list] of Object.entries(lists || {}))
       for (const l of Array.isArray(list) ? list : []) {
-        const n = (Array.isArray(l.widgets) ? l.widgets : []).filter((w: any) => isCopy(w, r, toWidget)).length;
+        const n = (Array.isArray(l.widgets) ? l.widgets : []).filter((w: SF.Widget) => isCopy(w, r, toWidget)).length;
         if (n) out.push({ id: l.id, name: l.name || (kind === 'rowdesigns' ? 'Leaderboard row' : 'Layout'), kind, count: n });
       }
     return out;
   }
-  const usedText = (u: any) =>
-    !u.length
-      ? 'Not in a layout yet'
-      : `Used in ${u.length} ${u.length === 1 ? 'layout' : 'layouts'} · ${u.map((x: any) => x.name).join(', ')}`;
+  const usedText = (u: SF.WidgetLinkUse[]) =>
+    !u.length ? 'Not in a layout yet' : `Used in ${u.length} ${u.length === 1 ? 'layout' : 'layouts'} · ${u.map(x => x.name).join(', ')}`;
   // the widgets of a layout with its copies of r brought up to date (place, size, lane and look stay) and linked; { widgets, changed }
   // before: the widget as it was saved until now (an unlinked copy is found by that content)
-  function updateCopies(widgets: any, r: any, toWidget: any, before: any) {
+  function updateCopies(widgets: unknown, r: SF.SavedWidget, toWidget: SF.SavedWidgetToWidget, before: SF.SavedWidget | null | undefined) {
     const c = contentOf(r, toWidget),
       oldTitle = before ? contentOf(before, toWidget).title || '' : null;
     let changed = 0;
@@ -56,7 +55,12 @@ const WidgetLinksLib = (function (root: any) {
     return { widgets: next, changed };
   }
   // the widget r added to a layout: at the top left (the Layout Editor moves it), lane 1 for a per-driver widget (the next free lane when it is there already)
-  function addTo(widgets: any, r: any, toWidget: any, o: any = {}) {
+  function addTo(
+    widgets: unknown,
+    r: SF.SavedWidget,
+    toWidget: SF.SavedWidgetToWidget,
+    o: { perLane?: boolean; lanes?: any; width?: number; height?: number } = {} // any: a lane count (widgetworkshop.ts gives Widgets.LANES, the lane colours)
+  ) {
     const list = Array.isArray(widgets) ? widgets : [],
       mine = list.filter(w => isCopy(w, r, toWidget)),
       per = !!o.perLane,
@@ -74,7 +78,7 @@ const WidgetLinksLib = (function (root: any) {
 
   // ---- Simple and Canvas: one widget, two ways to make it ----
   // a simple text widget as canvas blocks: one text block that fills the canvas, with the same words and size
-  function toCanvas(r: any) {
+  function toCanvas(r: SF.SavedWidget | null | undefined) {
     if (!r || r.composition) return r;
     if (r.type === 'imagelane' || r.type === 'imagerace') {
       if ((r.rules || []).length) return null; // (a picture with rules has no canvas equal)
@@ -101,10 +105,13 @@ const WidgetLinksLib = (function (root: any) {
       ])
     };
   }
-  const simpleRest = (r: any) => ({ name: r.name, type: r.type, w: r.w, h: r.h });
-  const frame = (children: any) => ({ version: 1, root: { id: 'canvas', kind: 'free', frame: { x: 0, y: 0, w: 100, h: 100 }, children } });
+  const simpleRest = (r: SF.SavedWidget) => ({ name: r.name, type: r.type, w: r.w, h: r.h });
+  const frame = (children: object[]) => ({
+    version: 1,
+    root: { id: 'canvas', kind: 'free', frame: { x: 0, y: 0, w: 100, h: 100 }, children }
+  });
   // a canvas that is one text block (without rules) is a simple text widget again; anything more stays canvas (null)
-  function toSimple(r: any) {
+  function toSimple(r: SF.SavedWidget | null | undefined) {
     if (!r || !r.composition) return r;
     const kids = (r.composition.root && r.composition.root.children) || [];
     if (kids.length !== 1 || kids[0].kind !== 'text' || (kids[0].rules || []).length) return null;
@@ -121,7 +128,7 @@ const WidgetLinksLib = (function (root: any) {
   }
 
   // ---- the rules of a simple picture: the first condition, and more that must all hold ("and") ----
-  const conditionsOf = (rule: any) =>
+  const conditionsOf = (rule: SF.WidgetImageRule) =>
     [{ var: rule.var, op: rule.op || '=', value: rule.value }, ...(Array.isArray(rule.and) ? rule.and : [])].filter(c => c && c.var);
 
   const api = { contentOf, isCopy, usage, usedText, updateCopies, addTo, toCanvas, toSimple, conditionsOf };

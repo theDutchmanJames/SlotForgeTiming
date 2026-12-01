@@ -1,7 +1,9 @@
-(function (root: any, factory: any) {
+(function (root: any, factory: (core: unknown) => unknown) {
+  // any: the page's global object, given SlotForgeIntegration
   if (typeof module === 'object' && module.exports) module.exports = factory(require!('./core.js'));
   else root.SlotForgeIntegration = factory(root.Forge);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (F: any) {
+  // any: the Track Builder's core (core.ts), not typed for this file
   'use strict';
   const VERSION = '0.3.16',
     CONTRACT = '1.0.0-draft.2',
@@ -14,15 +16,15 @@
     ELEVATION_CONTRACT = '1.0.0-draft.9',
     SHAPES_CONTRACT = '1.0.0-draft.10';
   const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  function canonical(v: any): any {
+  function canonical(v: unknown): string {
     if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
     if (v && typeof v === 'object')
       return (
         '{' +
         Object.keys(v)
-          .filter(k => v[k] !== undefined)
+          .filter(k => (v as Record<string, unknown>)[k] !== undefined)
           .sort()
-          .map((k): any => JSON.stringify(k) + ':' + canonical(v[k]))
+          .map((k): string => JSON.stringify(k) + ':' + canonical((v as Record<string, unknown>)[k]))
           .join(',') +
         '}'
       );
@@ -30,7 +32,7 @@
   }
   // Synchronous SHA-256 keeps offline browser autosave and Node exports identical.
   function hash(text: string) {
-    const primes: any[] = [];
+    const primes: number[] = [];
     for (let n = 2; primes.length < 64; n++) if (!primes.some(p => p * p <= n && n % p === 0)) primes.push(n);
     const h = primes.slice(0, 8).map(p => ((Math.sqrt(p) % 1) * 2 ** 32) | 0),
       k = primes.map(p => ((Math.cbrt(p) % 1) * 2 ** 32) | 0),
@@ -72,6 +74,7 @@
     return { designId: F.uid(), direction: 1, startFinish: null, routeLabels: {}, routeMappingRevision: null, requiresLaneRemap: false };
   }
   function validateEnvelope(raw: any) {
+    // any: imported file, checked below
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Choose a SlotForge v1 layout JSON object.');
     if (Object.hasOwn(raw, 'units') && raw.units !== 'mm')
       throw Error('Unsupported layout units. Only "mm" is supported; no unit conversion is performed.');
@@ -122,8 +125,9 @@
         throw Error('Invalid integration metadata: ' + key + ' must be a non-empty string of at most 200 characters.');
   }
   function readState(raw: any) {
+    // any: imported file, checked below
     validateEnvelope(raw);
-    const state: any = newState();
+    const state: SF.TrackTimingState = newState();
     if (raw.design !== undefined) {
       if (!raw.design || typeof raw.design.id !== 'string' || !/^[-\w]{1,100}$/.test(raw.design.id)) throw Error('Invalid design ID.');
       state.designId = raw.design.id;
@@ -149,7 +153,7 @@
         throw Error('Invalid lane labels.');
       for (const [id, label] of Object.entries(t.routeLabels)) {
         if (!/^route-[a-f0-9]{64}$/.test(id) || typeof label !== 'string' || label.length > 100) throw Error('Invalid lane label.');
-        (state.routeLabels as any)[id] = label;
+        state.routeLabels[id] = label;
       }
     }
     if (t.routeMappingRevision != null) {
@@ -160,43 +164,43 @@
     state.requiresLaneRemap = !!t.requiresLaneRemap;
     return state;
   }
-  function network(pieces: any, defs: any) {
+  function network(pieces: SF.TrackPiece[], defs: Record<string, SF.TrackPieceDef>): SF.TrackNetwork {
     const net = F.routes(
       [...pieces].sort((a, b) => compare(a.id, b.id)),
       defs
     );
     for (const r of net.routes) {
-      const d = defs[pieces.find((p: any) => p.id === r.sections[0].pieceId).definitionId];
+      const d = defs[pieces.find((p: SF.TrackPiece) => p.id === r.sections[0].pieceId)!.definitionId];
       r.id =
         'route-' +
         hash(
           canonical(
             d.parameters.type === 'freeform'
-              ? ['freeform', d.parameters.freeform.id, d.parameters.freeform.laneIds[r.sections[0].laneIndex]]
-              : r.sections.map((s: any) => [s.pieceId, s.laneIndex, s.reverse])
+              ? ['freeform', d.parameters.freeform!.id, d.parameters.freeform!.laneIds[r.sections[0].laneIndex]]
+              : r.sections.map((s: SF.TrackRouteSection) => [s.pieceId, s.laneIndex, s.reverse])
           )
         );
     }
-    const routeIds = net.routes.map((r: any) => r.id);
-    if (pieces.some((p: any) => defs[p.definitionId].parameters.type === 'freeform')) routeIds.sort();
+    const routeIds = net.routes.map((r: SF.TrackRoute) => r.id);
+    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform')) routeIds.sort();
     net.mappingRevision = net.closed ? hash(canonical(routeIds)) : null;
     return net;
   }
-  function reconcile(state: any, net: any) {
+  function reconcile(state: SF.TrackTimingState, net: SF.TrackNetwork) {
     const next = structuredClone(state);
     if (net.mappingRevision) {
       if (next.routeMappingRevision && next.routeMappingRevision !== net.mappingRevision) next.requiresLaneRemap = true;
       next.routeMappingRevision = net.mappingRevision;
       next.routeLabels = Object.fromEntries(
-        net.routes.filter((r: any) => Object.hasOwn(next.routeLabels, r.id)).map((r: any) => [r.id, next.routeLabels[r.id]])
+        net.routes.filter(r => Object.hasOwn(next.routeLabels, r.id)).map(r => [r.id, next.routeLabels[r.id]])
       );
     }
     return next;
   }
-  function offsets(net: any, startFinish: any) {
+  function offsets(net: SF.TrackNetwork, startFinish: SF.TrackTimingState['startFinish'] | undefined) {
     if (!net.closed || !startFinish) return [];
-    return net.routes.flatMap((r: any) => {
-      const s = r.sections.find((s: any) => s.pieceId === startFinish.pieceId);
+    return net.routes.flatMap(r => {
+      const s = r.sections.find(s => s.pieceId === startFinish.pieceId);
       return s
         ? [
             {
@@ -215,16 +219,18 @@
         : [];
     });
   }
-  function atTravel(route: any, distance: number, offset = 0, direction = 1) {
+  function atTravel(route: unknown, distance: number, offset = 0, direction = 1) {
     const q = F.at(route, offset + direction * distance);
     return { ...q, heading: q.heading + (direction === -1 ? 180 : 0), curvature: q.curvature * direction };
   }
-  function travelPlan(route: any, profile: any, offset = 0, direction = 1) {
+  function travelPlan(route: any, profile: unknown, offset = 0, direction = 1) {
+    // any: a route of the prepared geometry (imported file): its segments are turned round by kind
     // Reversing a speed lookup would reverse braking too. Plan on travel geometry.
     const sections = [],
       segments = [];
     let total = 0;
-    const order = direction === 1 ? route.sections.map((_s: any, i: number) => i) : route.sections.map((_s: any, i: number) => i).reverse();
+    const order =
+      direction === 1 ? route.sections.map((_s: unknown, i: number) => i) : route.sections.map((_s: unknown, i: number) => i).reverse();
     for (const i of order) {
       const s = route.sections[i],
         old = route.segments[i],
@@ -255,10 +261,15 @@
     const speed = F.speedPlan({ ...route, sections, segments }, profile);
     return (d: number) => speed(d + direction * offset);
   }
-  function compatibility(pieces: any, defs: any, net: any, startFinish: any) {
-    const issues: any[] = [],
+  function compatibility(
+    pieces: SF.TrackPiece[],
+    defs: Record<string, SF.TrackPieceDef>,
+    net: SF.TrackNetwork,
+    startFinish: SF.TrackTimingState['startFinish'] | undefined
+  ) {
+    const issues: { code: string; severity: string; message: string }[] = [],
       roads = pieces.filter(
-        (p: any) => defs[p.definitionId].geometry.connectors.length || defs[p.definitionId].parameters.type === 'freeform'
+        (p: SF.TrackPiece) => defs[p.definitionId].geometry.connectors.length || defs[p.definitionId].parameters.type === 'freeform'
       ),
       con = F.connections(roads, defs),
       visited = new Set();
@@ -283,37 +294,37 @@
     if (components > 1) add('disconnected-circuits', 'error', 'This integration supports one connected circuit only.');
     if (con.ambiguous.size) add('ambiguous-connections', 'error', 'More than one road matches a connector.');
     if (roads.length && !net.closed && !con.open.length && components === 1 && !con.ambiguous.size)
-      add('unsupported-route-geometry', 'error', net.reason);
-    if (pieces.some((p: any) => defs[p.definitionId].parameters.type === 'reference'))
+      add('unsupported-route-geometry', 'error', net.reason!);
+    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'reference'))
       add(
         'reference-artwork',
         'warning',
         'Reference pictures have approximate display sizes and no slot routes. They count in inventory, but not slot lengths or slot-circuit closure. Optional planning magnets only align estimated surfaces.'
       );
-    if (pieces.some((p: any) => defs[p.definitionId].parameters.type === 'freeform'))
+    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform'))
       add(
         'freeform-runtime',
         'warning',
         'FreeForm uses draft.8. Timing needs the FreeForm-aware runtime; open or invalid drafts do not supply racing routes.'
       );
     if (
-      pieces.some((p: any) => defs[p.definitionId].parameters.routed) &&
-      !pieces.some((p: any) => defs[p.definitionId].parameters.type === 'freeform')
+      pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed) &&
+      !pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform')
     )
       add(
         'routed-runtime',
         'warning',
-        pieces.some((p: any) => defs[p.definitionId].parameters.squeeze?.version === 2)
+        pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.squeeze?.version === 2)
           ? 'Smooth apex squeezes use integration contract 1.0.0-draft.7. Timing needs the apex-aware runtime to preserve the gradual spacing profile.'
-          : pieces.some((p: any) => defs[p.definitionId].parameters.squeeze)
+          : pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.squeeze)
             ? 'Squeezed lanes use integration contract 1.0.0-draft.6. Timing needs the squeeze-aware shared runtime; slot spacing varies along the section.'
-            : pieces.some((p: any) => defs[p.definitionId].parameters.routed?.constructionMode === 'table')
+            : pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed?.constructionMode === 'table')
               ? 'Tabletop routing uses integration contract 1.0.0-draft.5. Timing needs the tabletop-aware runtime; wood clearances apply to the table boundary.'
-              : pieces.some((p: any) => defs[p.definitionId].parameters.type === 'routed-spline')
+              : pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'routed-spline')
                 ? 'Flowing curves use integration contract 1.0.0-draft.4. Timing needs the flowing-curve runtime; normal offsets use adaptive sampled geometry.'
                 : 'Routed layouts use integration contract 1.0.0-draft.3. Timing needs the routed-aware shared runtime; lengths follow user-entered geometry.'
       );
-    if (pieces.some((p: any) => defs[p.definitionId].parameters.laneChange))
+    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.laneChange))
       add(
         'lane-changing-branches',
         'warning',
@@ -327,17 +338,17 @@
       );
       for (const issue of F.Elevation.checks(pieces, defs, F)) add(issue.code, 'warning', issue.message);
     } else add('elevation-order-unavailable', 'warning', 'This is a flat drawing. Elevation, bridges and crossing order are not modelled.');
-    if (!roads.some((p: any) => p.id === startFinish?.pieceId) || offsets(net, startFinish).length !== net.routes.length)
+    if (!roads.some((p: SF.TrackPiece) => p.id === startFinish?.pieceId) || offsets(net, startFinish).length !== net.routes.length)
       add('start-finish-unset', 'warning', 'Set or confirm a timing line before Live Tracker playback in Timing.');
     return {
       liveTracker: net.closed ? 'through-routes' : 'unavailable',
       components,
-      openEnds: pieces.some((p: any) => defs[p.definitionId].parameters.type === 'freeform') ? net.openEnds : con.open.length,
+      openEnds: pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform') ? net.openEnds : con.open.length,
       ambiguousEnds: con.ambiguous.size,
       issues
     };
   }
-  function definition(d: any) {
+  function definition(d: SF.TrackPieceDef) {
     return {
       id: d.id,
       name: d.name,
@@ -351,7 +362,8 @@
       ...(d.referenceImage ? { referenceImage: d.referenceImage } : {})
     };
   }
-  function prepare(raw: any, state: any, withGeometry = true) {
+  function prepare(raw: any, state: SF.TrackTimingState | null | undefined, withGeometry = true) {
+    // any: imported file (a SlotForge layout, checked by readState and core.ts validateLayout)
     const incoming = readState(raw),
       clean = F.validateLayout(raw),
       pieces = clean.pieces,
@@ -373,18 +385,18 @@
       version: 1,
       title: clean.title,
       pieces,
-      definitions: Object.values<any>(defs)
+      definitions: Object.values<SF.TrackPieceDef>(defs)
         .sort((a, b) => compare(a.id, b.id))
         .map(definition),
       profile: clean.profile,
       units: 'mm',
-      precision: pieces.some((p: any) => ['routed-spline', 'freeform'].includes(defs[p.definitionId].parameters.type))
+      precision: pieces.some((p: SF.TrackPiece) => ['routed-spline', 'freeform'].includes(defs[p.definitionId].parameters.type))
         ? 'User-entered geometry; flowing normal offsets use adaptive samples (0.025 mm target); not verified construction measurements.'
         : 'Nominal or user-entered dimensions; not verified mould measurements.',
       timing
     };
     // Array order controls surface paint order, so it participates in the design revision.
-    const tabletop = pieces.some((p: any) => defs[p.definitionId].parameters.routed?.constructionMode === 'table'),
+    const tabletop = pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed?.constructionMode === 'table'),
       guide = clean.workspace?.spaceGuide,
       physicalTable =
         guide?.kind === 'table'
@@ -392,6 +404,7 @@
           : null;
     const revision = hash(canonical({ designId: s.designId, ...model, ...(tabletop ? { table: physicalTable } : {}) }));
     const result: any = {
+      // any: the prepared document, given its geometry below when it is asked for
       ...model,
       ...(clean.workspace ? { workspace: clean.workspace } : {}),
       design: { id: s.designId, revision },
@@ -399,13 +412,11 @@
       integration: {
         target: 'SlotForge Timing',
         contractVersion:
-          clean.workspace?.spaceGuide?.shape || model.definitions.some(d => d.parameters.freeform?.nodes.some((n: any) => n.squeeze))
+          clean.workspace?.spaceGuide?.shape || model.definitions.some(d => d.parameters.freeform?.nodes.some(n => n.squeeze))
             ? SHAPES_CONTRACT
-            : pieces.some((p: any) => p.elevation !== undefined) ||
+            : pieces.some((p: SF.TrackPiece) => p.elevation !== undefined) ||
                 model.definitions.some(
-                  d =>
-                    d.parameters.freeform?.elevation !== undefined ||
-                    d.parameters.freeform?.nodes.some((n: any) => n.heightMm !== undefined)
+                  d => d.parameters.freeform?.elevation !== undefined || d.parameters.freeform?.nodes.some(n => n.heightMm !== undefined)
                 )
               ? ELEVATION_CONTRACT
               : model.definitions.some(d => d.parameters.type === 'freeform')
@@ -430,41 +441,43 @@
       track: {
         laneCount: net.closed ? net.routes.length : null,
         slotCountsInDrawing: [
-          ...new Set<number>(pieces.map((p: any) => defs[p.definitionId].geometry.lanePaths.length).filter(Boolean))
+          ...new Set<number>(pieces.map((p: SF.TrackPiece) => defs[p.definitionId].geometry.lanePaths.length).filter(Boolean))
         ].sort((a, b) => a - b),
         validClosedRouteCount: net.routes.length,
-        lanes: net.routes.map((r: any, i: number) => ({ id: r.id, label: s.routeLabels[r.id] || 'Lane ' + (i + 1), lengthMm: r.lengthMm }))
+        lanes: net.routes.map((r, i: number) => ({ id: r.id, label: s.routeLabels[r.id] || 'Lane ' + (i + 1), lengthMm: r.lengthMm }))
       }
     };
     if (withGeometry)
       result.preparedGeometry = {
         closed: net.closed,
         boundsMm: F.bounds(pieces, defs),
-        surfaces: pieces.map((p: any) => ({
+        surfaces: pieces.map((p: SF.TrackPiece) => ({
           pieceId: p.id,
           outline: defs[p.definitionId].geometry.outlineSvgPath,
           transform: { x: p.x, y: p.y, angleDeg: p.angle, reflectY: p.flip },
           kind: defs[p.definitionId].parameters.type
         })),
-        routes: net.routes.map((r: any) => ({ id: r.id, lengthMm: r.lengthMm, segments: r.segments, sections: r.sections })),
+        routes: net.routes.map(r => ({ id: r.id, lengthMm: r.lengthMm, segments: r.segments, sections: r.sections })),
         alternateRoutes: F.alternateRoutes(pieces, defs)
       };
     return result;
   }
   function importLayout(raw: any) {
+    // any: imported file (a SlotForge layout, checked by readState and core.ts validateLayout)
     const state = readState(raw),
       clean = F.validateLayout(raw);
     return { ...clean, state: reconcile(state, network(clean.pieces, clean.definitions)) };
   }
   function picture(raw: any, { borders = true, maxDimension = 1600, padding = 24 } = {}) {
+    // any: imported file (as above)
     validateEnvelope(raw);
     const clean = F.validateLayout(raw),
       defs = clean.definitions,
-      pieces = clean.pieces.filter((p: any) => borders || !defs[p.definitionId].parameters.type.endsWith('border'));
+      pieces = clean.pieces.filter((p: SF.TrackPiece) => borders || !defs[p.definitionId].parameters.type.endsWith('border'));
     if (!pieces.length) throw Error('Add pieces before exporting a track picture.');
     const limit = Math.floor(Math.max(64, Math.min(2048, Number.isFinite(maxDimension) ? maxDimension : 1600))),
       pad = Math.max(4, Math.min(64, (limit - 1) / 2, Number.isFinite(padding) ? padding : 24)),
-      table = pieces.some((p: any) => defs[p.definitionId].parameters.routed) ? clean.workspace?.spaceGuide : null,
+      table = pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed) ? clean.workspace?.spaceGuide : null,
       b = F.Routed.tableBounds(F.bounds(pieces, defs), table),
       scale = (limit - 2 * pad) / Math.max(b[2], b[3], 1),
       width = Math.min(limit, Math.max(1, Math.ceil(b[2] * scale + 2 * pad))),

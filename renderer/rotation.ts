@@ -6,6 +6,7 @@
 //     heats: [{ label, locked, places: [{ p, lane }] }] }       (p and lane are counted from 0)
 // Every change gives { rec } (a new rotation; the old one is not touched) or { error } (a sentence for the person).
 const RotLib = (function (root: any) {
+  // any: the page's global object (window), given Rot below
   const Heats = typeof module !== 'undefined' ? require!('./heats.js') : root.Heats;
 
   const LIMITS = { minP: 2, maxP: 64, maxLanes: 8, maxHeats: 200, maxGroups: 20, name: 40, label: 30, person: 30, note: 200 };
@@ -13,8 +14,8 @@ const RotLib = (function (root: any) {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
   };
-  const clone = (x: any) => JSON.parse(JSON.stringify(x));
-  const shuffled = (list: any, rnd: any) => {
+  const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+  const shuffled = <T>(list: T[], rnd: () => number) => {
     const x = [...list];
     for (let i = x.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
@@ -25,7 +26,8 @@ const RotLib = (function (root: any) {
 
   // A rotation in its proper form: numbers kept inside their limits, places that do not exist thrown away, a participant and a lane used once per heat.
   // edit: the rotation is being edited, so a text keeps the spaces typed so far and may be empty.
-  function clean(src: any, edit?: any) {
+  function clean(src: any, edit?: boolean): SF.RotationRec {
+    // any: a rotation as saved or imported, checked field by field below
     const s = src && typeof src === 'object' ? src : {};
     const t = (v: string | undefined, max: number, d: string) => {
       const x = String(v === undefined || v === null ? '' : v);
@@ -33,9 +35,10 @@ const RotLib = (function (root: any) {
     };
     const n = int(s.participants, 8, LIMITS.minP, LIMITS.maxP),
       lanes = int(s.lanes, 4, 1, LIMITS.maxLanes);
-    const validP = (p: any) => Number.isInteger(p) && p >= 0 && p < n;
+    const validP = (p: number) => Number.isInteger(p) && p >= 0 && p < n;
     const names = Array.from({ length: n }, (_, i) => t(Array.isArray(s.names) ? s.names[i] : '', LIMITS.person, ''));
     const heats = (Array.isArray(s.heats) ? s.heats : []).slice(0, LIMITS.maxHeats).map((h: any) => {
+      // any: a heat as saved, checked below
       const seenP = new Set(),
         seenL = new Set(),
         places = [];
@@ -50,6 +53,7 @@ const RotLib = (function (root: any) {
       return { label: t(h && h.label, LIMITS.label, ''), locked: !!h && h.locked === true, places };
     });
     const groups = (Array.isArray(s.groups) ? s.groups : []).slice(0, LIMITS.maxGroups).map((g: any, i: number) => {
+      // any: a group as saved, checked below
       const seen = new Set(),
         members = [];
       for (const p of g && Array.isArray(g.members) ? g.members : [])
@@ -71,14 +75,14 @@ const RotLib = (function (root: any) {
       ...(typeof s.trackId === 'string' && s.trackId ? { trackId: s.trackId.slice(0, 80) } : {}) // (2.4.0: the track its lanes come from)
     };
   }
-  const done = (r: any) => ({ rec: clean(r, true) });
+  const done = (r: SF.RotationRec) => ({ rec: clean(r, true) });
 
   // The text for a participant: the name when it has one, otherwise "Participant 3" (short: "P3").
   // (1.8.0: the participants of a rotation are drivers, or teams: the numbers are the same, only the words change)
-  const isTeams = (rec: any) => !!rec && rec.participantsAre === 'teams';
-  const own = (rec: any, p: number) => String((rec.names && rec.names[p]) || '').trim();
-  const nameOf = (rec: any, p: number) => own(rec, p) || (isTeams(rec) ? 'Team ' : 'Participant ') + (p + 1);
-  const shortOf = (rec: any, p: number) => own(rec, p) || (isTeams(rec) ? 'T' : 'P') + (p + 1);
+  const isTeams = (rec: SF.RotationRec) => !!rec && rec.participantsAre === 'teams';
+  const own = (rec: SF.RotationRec, p: number) => String((rec.names && rec.names[p]) || '').trim();
+  const nameOf = (rec: SF.RotationRec, p: number) => own(rec, p) || (isTeams(rec) ? 'Team ' : 'Participant ') + (p + 1);
+  const shortOf = (rec: SF.RotationRec, p: number) => own(rec, p) || (isTeams(rec) ? 'T' : 'P') + (p + 1);
 
   // ---- making one ----
   // A new rotation: everybody races once, in heats that are as even as can be (9 participants on 4 lanes: 3 heats of 3).
@@ -98,7 +102,7 @@ const RotLib = (function (root: any) {
   }
   // Start from one of the plans the race setup can make (shuffled, the same number of heats for everyone, round robin, lane rotation). Replaces all heats (also locked ones).
   // opts: { plan, heats, each, even }
-  function generate(rec: any, opts: any, seed?: number) {
+  function generate(rec: SF.RotationRec, opts: { plan?: string; heats?: number; each?: number; even?: boolean } | null, seed?: number) {
     const o = opts || {},
       plan = Heats.PLANS.includes(o.plan) ? o.plan : 'manual';
     const sched = Heats.plan({
@@ -119,15 +123,15 @@ const RotLib = (function (root: any) {
     });
   }
   // The number of participants or lanes changes: places that no longer exist go. dropped: how many places went (the screen asks first when it is more than none).
-  function resize(rec: any, participants: number, lanes: number) {
+  function resize(rec: SF.RotationRec, participants: number, lanes: number) {
     const next = clean({ ...rec, participants, lanes }, true),
-      count = (r: any) => r.heats.reduce((t: number, h: any) => t + h.places.length, 0);
+      count = (r: SF.RotationRec) => r.heats.reduce((t: number, h: SF.RotationHeat) => t + h.places.length, 0);
     return { rec: next, dropped: count(rec) - count(next) };
   }
 
   // One more participant (1.45.0), or several: they get the next numbers, are in no heat yet and have no name. The numbers of the others stay as they are.
-  const word = (rec: any) => (isTeams(rec) ? 'teams' : 'participants');
-  function addParticipants(rec: any, count?: string | number) {
+  const word = (rec: SF.RotationRec) => (isTeams(rec) ? 'teams' : 'participants');
+  function addParticipants(rec: SF.RotationRec, count?: string | number) {
     const k = count === undefined ? 1 : Math.floor(Number(count));
     if (!(k >= 1)) return { error: 'Add at least one.' };
     if (rec.participants + k > LIMITS.maxP) return { error: `A rotation holds at most ${LIMITS.maxP} ${word(rec)}.` };
@@ -135,73 +139,75 @@ const RotLib = (function (root: any) {
   }
   // Takes participant p out (1.45.0): p goes out of every heat (a locked heat too: p no longer exists), out of the groups, and the name goes. The participants after p move up
   // one number, with their places, names and groups. dropped: in how many heats p was (the screen asks first when it is more than none).
-  function removeParticipant(rec: any, p: any) {
+  function removeParticipant(rec: SF.RotationRec, p: number) {
     if (!(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     if (rec.participants <= LIMITS.minP) return { error: `A rotation needs at least ${LIMITS.minP} ${word(rec)}.` };
-    const up = (q: any) => (q > p ? q - 1 : q),
+    const up = (q: number) => (q > p ? q - 1 : q),
       next = clone(rec);
     let dropped = 0;
     next.participants = rec.participants - 1;
     next.names = (rec.names || []).filter((_: string, i: number) => i !== p);
-    next.heats = rec.heats.map((h: any) => ({
+    next.heats = rec.heats.map(h => ({
       ...h,
       places: h.places
-        .filter((e: SF.HeatPlace) => {
+        .filter((e: SF.RotationPlace) => {
           if (e.p === p) {
             dropped++;
             return false;
           }
           return true;
         })
-        .map((e: SF.HeatPlace) => ({ p: up(e.p), lane: e.lane }))
+        .map((e: SF.RotationPlace) => ({ p: up(e.p), lane: e.lane }))
     }));
-    next.groups = rec.groups.map((g: any) => ({ ...g, members: g.members.filter((m: number) => m !== p).map(up) }));
+    next.groups = rec.groups.map(g => ({ ...g, members: g.members.filter((m: number) => m !== p).map(up) }));
     return { rec: clean(next, true), dropped };
   }
 
   // ---- changing places ----
-  const heatAt = (rec: any, i: any) => (Number.isInteger(i) && i >= 0 && i < rec.heats.length ? rec.heats[i] : null);
-  const laneOk = (rec: any, l: number) => Number.isInteger(l) && l >= 0 && l < rec.lanes;
-  const locked = (i: any) => ({ error: `Heat ${i + 1} is locked. Unlock it first to change it.` });
+  const heatAt = (rec: SF.RotationRec, i: number) => (Number.isInteger(i) && i >= 0 && i < rec.heats.length ? rec.heats[i] : null);
+  const laneOk = (rec: SF.RotationRec, l: number) => Number.isInteger(l) && l >= 0 && l < rec.lanes;
+  const locked = (i: number) => ({ error: `Heat ${i + 1} is locked. Unlock it first to change it.` });
 
   // Puts participant p in a place (and takes p out of any other lane of that heat). p = null empties the place.
-  function place(rec: any, heat: any, lane: any, p: any) {
+  function place(rec: any, heat: number, lane: number, p: number | null) {
+    // any: the rotation being edited (rotationdrag.ts gives it as SF.RotDragRotation, which names only its heats)
     const h = heatAt(rec, heat);
     if (!h || !laneOk(rec, lane)) return { error: 'That place is not in the rotation.' };
     if (h.locked) return locked(heat);
     if (p !== null && !(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec),
       x = next.heats[heat];
-    x.places = x.places.filter((e: SF.HeatPlace) => e.lane !== lane && e.p !== p);
+    x.places = x.places.filter((e: SF.RotationPlace) => e.lane !== lane && e.p !== p);
     if (p !== null) x.places.push({ p, lane });
     return done(next);
   }
   // Two places swap (a and b are { heat, lane }); a place can be empty, then the participant of the other place moves there.
-  function swap(rec: any, a: any, b: any) {
+  function swap(rec: any, a: SF.RotationSpot, b: SF.RotationSpot) {
+    // any: the rotation being edited (as place above)
     const ha = a && heatAt(rec, a.heat),
       hb = b && heatAt(rec, b.heat);
     if (!ha || !hb || !laneOk(rec, a.lane) || !laneOk(rec, b.lane)) return { error: 'That place is not in the rotation.' };
     if (a.heat === b.heat && a.lane === b.lane) return { error: 'Those are the same place.' };
     if (ha.locked) return locked(a.heat);
     if (hb.locked) return locked(b.heat);
-    const at = (h: any, l: number) => h.places.find((e: SF.HeatPlace) => e.lane === l) || null,
+    const at = (h: SF.RotationHeat, l: number) => h.places.find((e: SF.RotationPlace) => e.lane === l) || null,
       ea = at(ha, a.lane),
       eb = at(hb, b.lane);
     if (!ea && !eb) return { error: 'Both places are empty.' };
     const next = clone(rec),
       xa = next.heats[a.heat],
       xb = next.heats[b.heat];
-    xa.places = xa.places.filter((e: SF.HeatPlace) => e.lane !== a.lane);
-    xb.places = xb.places.filter((e: SF.HeatPlace) => e.lane !== b.lane);
+    xa.places = xa.places.filter((e: SF.RotationPlace) => e.lane !== a.lane);
+    xb.places = xb.places.filter((e: SF.RotationPlace) => e.lane !== b.lane);
     if (ea) xb.places.push({ p: ea.p, lane: b.lane });
     if (eb) xa.places.push({ p: eb.p, lane: a.lane });
     for (const x of new Set([xa, xb]))
-      if (new Set(x.places.map((e: SF.HeatPlace) => e.p)).size !== x.places.length)
+      if (new Set(x.places.map((e: SF.RotationPlace) => e.p)).size !== x.places.length)
         return { error: 'That would put a participant in the same heat twice.' };
     return done(next);
   }
   // A whole group in one heat: the members take lane 1, 2, 3... in the order of their numbers, and the other places of the heat are emptied.
-  function assignGroup(rec: any, heat: number, group: number) {
+  function assignGroup(rec: SF.RotationRec, heat: number, group: number) {
     const h = heatAt(rec, heat),
       g = rec.groups[group];
     if (!h) return { error: 'That heat is not in the rotation.' };
@@ -218,53 +224,53 @@ const RotLib = (function (root: any) {
   }
 
   // ---- changing heats ----
-  const mapHeats = (rec: any, f: any) => {
+  const mapHeats = (rec: SF.RotationRec, f: (hs: SF.RotationHeat[]) => SF.RotationHeat[]) => {
     const next = clone(rec);
     next.heats = f(next.heats);
     return done(next);
   };
-  function addHeat(rec: any) {
+  function addHeat(rec: SF.RotationRec) {
     if (rec.heats.length >= LIMITS.maxHeats) return { error: `A rotation holds at most ${LIMITS.maxHeats} heats.` };
-    return mapHeats(rec, (hs: any) => [...hs, { label: '', locked: false, places: [] }]);
+    return mapHeats(rec, hs => [...hs, { label: '', locked: false, places: [] }]);
   }
   // A new heat for the participants who race no heat (1.14.0): the first ones that fit in the lanes, in the order of their numbers, in lane 1, 2, 3...
-  function addHeatFor(rec: any, ps: any) {
+  function addHeatFor(rec: SF.RotationRec, ps: unknown) {
     if (rec.heats.length >= LIMITS.maxHeats) return { error: `A rotation holds at most ${LIMITS.maxHeats} heats.` };
     const who = [...new Set((Array.isArray(ps) ? ps : []).filter(p => Number.isInteger(p) && p >= 0 && p < rec.participants))]
       .sort((a, b) => a - b)
       .slice(0, rec.lanes);
     if (!who.length) return { error: 'There is nobody to put in a heat.' };
-    return mapHeats(rec, (hs: any) => [...hs, { label: '', locked: false, places: who.map((p, k) => ({ p, lane: k })) }]);
+    return mapHeats(rec, hs => [...hs, { label: '', locked: false, places: who.map((p, k) => ({ p, lane: k })) }]);
   }
-  function removeHeat(rec: any, i: number) {
+  function removeHeat(rec: SF.RotationRec, i: number) {
     const h = heatAt(rec, i);
     if (!h) return { error: 'That heat is not in the rotation.' };
     if (h.locked) return locked(i);
-    return mapHeats(rec, (hs: any) => hs.filter((_: any, n: number) => n !== i));
+    return mapHeats(rec, hs => hs.filter((_, n: number) => n !== i));
   }
   // A copy of a heat straight after it (not locked).
-  function duplicateHeat(rec: any, i: number) {
+  function duplicateHeat(rec: SF.RotationRec, i: number) {
     const h = heatAt(rec, i);
     if (!h) return { error: 'That heat is not in the rotation.' };
     if (rec.heats.length >= LIMITS.maxHeats) return { error: `A rotation holds at most ${LIMITS.maxHeats} heats.` };
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       const copy = clone(hs[i]);
       copy.locked = false;
       hs.splice(i + 1, 0, copy);
       return hs;
     });
   }
-  function clearHeat(rec: any, i: number) {
+  function clearHeat(rec: SF.RotationRec, i: number) {
     const h = heatAt(rec, i);
     if (!h) return { error: 'That heat is not in the rotation.' };
     if (h.locked) return locked(i);
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       hs[i].places = [];
       return hs;
     });
   }
   // A heat moves one place up (dir -1) or down (dir 1). A locked heat stays where it is, and a heat does not move past a locked heat.
-  function moveHeat(rec: any, i: number, dir: number) {
+  function moveHeat(rec: SF.RotationRec, i: number, dir: number) {
     const h = heatAt(rec, i),
       j = i + (dir < 0 ? -1 : 1),
       o = heatAt(rec, j);
@@ -272,60 +278,61 @@ const RotLib = (function (root: any) {
     if (!o) return { error: dir < 0 ? 'This is the first heat.' : 'This is the last heat.' };
     if (h.locked) return locked(i);
     if (o.locked) return locked(j);
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       [hs[i], hs[j]] = [hs[j], hs[i]];
       return hs;
     });
   }
   // A heat is dragged to another position (1.16.0): the same as moving it up or down one step at a time, so it does not move past a locked heat either.
-  function moveHeatTo(rec: any, from: any, to: any) {
+  function moveHeatTo(rec: any, from: number, to: number) {
+    // any: the rotation being edited (as place above)
     const h = heatAt(rec, from),
       o = heatAt(rec, to);
     if (!h || !o) return { error: 'That heat is not in the rotation.' };
     if (from === to) return { error: 'That heat is there already.' };
     if (h.locked) return locked(from);
     for (let k = Math.min(from, to); k <= Math.max(from, to); k++) if (k !== from && rec.heats[k].locked) return locked(k);
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       const [x] = hs.splice(from, 1);
       hs.splice(to, 0, x);
       return hs;
     });
   }
-  function setLabel(rec: any, i: number, label: string | null) {
+  function setLabel(rec: SF.RotationRec, i: number, label: string | null) {
     if (!heatAt(rec, i)) return { error: 'That heat is not in the rotation.' };
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       hs[i].label = String(label === undefined || label === null ? '' : label);
       return hs;
     });
   }
-  function setLocked(rec: any, i: number, on: string | boolean) {
+  function setLocked(rec: SF.RotationRec, i: number, on: string | boolean) {
     if (!heatAt(rec, i)) return { error: 'That heat is not in the rotation.' };
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       hs[i].locked = !!on;
       return hs;
     });
   }
   // The heats that are not locked take the free positions in another order; locked heats stay where they are.
-  const reorder = (rec: any, f: any) =>
-    mapHeats(rec, (hs: any) => {
-      const free = hs.map((h: any, i: number) => (h.locked ? -1 : i)).filter((i: number) => i >= 0),
+  const reorder = (rec: SF.RotationRec, f: (list: SF.RotationHeat[]) => SF.RotationHeat[]) =>
+    mapHeats(rec, hs => {
+      const free = hs.map((h, i: number) => (h.locked ? -1 : i)).filter((i: number) => i >= 0),
         order = f(free.map((i: number) => hs[i]));
       free.forEach((i: number, n: number) => {
         hs[i] = order[n];
       });
       return hs;
     });
-  const shuffleOrder = (rec: any, seed?: number) => reorder(rec, (list: any) => shuffled(list, Heats.makeRng(seed || Heats.newSeed())));
-  const reverseOrder = (rec: any) => reorder(rec, (list: any) => list.slice().reverse());
+  const shuffleOrder = (rec: SF.RotationRec, seed?: number) => reorder(rec, list => shuffled(list, Heats.makeRng(seed || Heats.newSeed())));
+  const reverseOrder = (rec: SF.RotationRec) => reorder(rec, list => list.slice().reverse());
   // Inside every heat that is not locked, the participants stand in other lanes (of the lanes that heat uses).
-  function shuffleLanes(rec: any, seed?: number) {
+  function shuffleLanes(rec: SF.RotationRec, seed?: number) {
     const rnd = Heats.makeRng(seed || Heats.newSeed());
-    return mapHeats(rec, (hs: any) => {
-      hs.forEach((h: any) => {
+    return mapHeats(rec, hs => {
+      hs.forEach(h => {
         if (h.locked || h.places.length < 2) return;
-        const lanes = h.places.map((e: SF.HeatPlace) => e.lane),
+        const lanes = h.places.map((e: SF.RotationPlace) => e.lane),
           mix = shuffled(
-            h.places.map((e: SF.HeatPlace) => e.p),
+            h.places.map((e: SF.RotationPlace) => e.p),
             rnd
           );
         h.places = lanes.map((l: number, n: number) => ({ p: mix[n], lane: l }));
@@ -334,14 +341,14 @@ const RotLib = (function (root: any) {
     });
   }
   // The lanes of the heats that are not locked are given out again, so that every participant drives in every lane about equally often (who races in which heat stays as it is).
-  function evenLanes(rec: any, seed?: number) {
-    const idx = rec.heats.map((h: any, i: number) => (h.locked || !h.places.length ? -1 : i)).filter((i: number) => i >= 0);
+  function evenLanes(rec: SF.RotationRec, seed?: number) {
+    const idx = rec.heats.map((h, i: number) => (h.locked || !h.places.length ? -1 : i)).filter((i: number) => i >= 0);
     if (!idx.length) return { error: 'There are no heats to change.' };
-    const groups = idx.map((i: number) => rec.heats[i].places.map((e: SF.HeatPlace) => e.p)),
+    const groups = idx.map((i: number) => rec.heats[i].places.map((e: SF.RotationPlace) => e.p)),
       out = Heats.assignLanes(groups, rec.lanes, Heats.makeRng(seed || Heats.newSeed()));
-    return mapHeats(rec, (hs: any) => {
+    return mapHeats(rec, hs => {
       idx.forEach((i: number, n: number) => {
-        hs[i].places = out[n].map((e: SF.HeatPlace) => ({ p: e.p, lane: e.lane }));
+        hs[i].places = out[n].map((e: SF.RotationPlace) => ({ p: e.p, lane: e.lane }));
       });
       return hs;
     });
@@ -349,39 +356,39 @@ const RotLib = (function (root: any) {
 
   // ---- names and groups ----
   // The participants are drivers (chosen on Home) or teams (a team and a car are chosen on Home; the drivers of the team take turns in the heats).
-  function setParticipantsAre(rec: any, kind: string) {
+  function setParticipantsAre(rec: SF.RotationRec, kind: string) {
     if (kind !== 'drivers' && kind !== 'teams') return { error: 'The participants are drivers or teams.' };
     const next = clone(rec);
     if (kind === 'teams') next.participantsAre = 'teams';
     else delete next.participantsAre;
     return done(next);
   }
-  function setName(rec: any, p: number, name?: string | null) {
+  function setName(rec: SF.RotationRec, p: number, name?: string | null) {
     if (!(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec);
     next.names[p] = String(name === undefined || name === null ? '' : name);
     return done(next);
   }
-  function addGroup(rec: any) {
+  function addGroup(rec: SF.RotationRec) {
     if (rec.groups.length >= LIMITS.maxGroups) return { error: `A rotation holds at most ${LIMITS.maxGroups} groups.` };
     const next = clone(rec);
     next.groups.push({ name: 'Group ' + (rec.groups.length + 1), members: [] });
     return done(next);
   }
-  function removeGroup(rec: any, i: number) {
+  function removeGroup(rec: SF.RotationRec, i: number) {
     if (!rec.groups[i]) return { error: 'That group does not exist.' };
     const next = clone(rec);
     next.groups.splice(i, 1);
     return done(next);
   }
-  function renameGroup(rec: any, i: number, name?: string | null) {
+  function renameGroup(rec: SF.RotationRec, i: number, name?: string | null) {
     if (!rec.groups[i]) return { error: 'That group does not exist.' };
     const next = clone(rec);
     next.groups[i].name = String(name === undefined || name === null ? '' : name);
     return done(next);
   }
   // A participant is in the group or not (a participant can be in several groups).
-  function toggleMember(rec: any, i: number, p: number) {
+  function toggleMember(rec: SF.RotationRec, i: number, p: number) {
     if (!rec.groups[i]) return { error: 'That group does not exist.' };
     if (!(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec),
@@ -395,16 +402,16 @@ const RotLib = (function (root: any) {
   // ---- using one ----
   // The heats as the race needs them. absent: participants who are not here today (their places stay empty and the participants after them move up in number);
   // a heat with nobody left is left out. Gives { schedule: [[{ p, lane }]], keep: the participants who are here (old numbers, in order), labels, heatNos: the heat number in the rotation }.
-  function scheduleFor(rec: any, absent: any) {
+  function scheduleFor(rec: SF.RotationRec, absent: number[] | null | undefined) {
     const gone = new Set((absent || []).filter(Number.isInteger)),
       keep = [];
     for (let p = 0; p < rec.participants; p++) if (!gone.has(p)) keep.push(p);
     const at = new Map(keep.map((p, i) => [p, i])),
-      schedule: any[] = [],
-      labels: any[] = [],
-      heatNos: any[] = [];
-    rec.heats.forEach((h: any, i: number) => {
-      const places = h.places.filter((e: any) => at.has(e.p)).map((e: any) => ({ p: at.get(e.p), lane: e.lane }));
+      schedule: SF.HeatPlace[][] = [],
+      labels: string[] = [],
+      heatNos: number[] = [];
+    rec.heats.forEach((h, i: number) => {
+      const places = h.places.filter(e => at.has(e.p)).map(e => ({ p: at.get(e.p), lane: e.lane }));
       if (places.length) {
         schedule.push(places);
         labels.push(h.label || '');
@@ -413,49 +420,50 @@ const RotLib = (function (root: any) {
     });
     return { schedule, keep, labels, heatNos };
   }
-  const lanesUsed = (rec: any) => rec.heats.reduce((m: any, h: any) => h.places.reduce((n: any, e: any) => Math.max(n, e.lane + 1), m), 0);
+  const lanesUsed = (rec: SF.RotationRec) =>
+    rec.heats.reduce((m: number, h: SF.RotationHeat) => h.places.reduce((n: number, e: SF.RotationPlace) => Math.max(n, e.lane + 1), m), 0);
   // A key for the plan: the same key means the same heats (the Home tab keeps the changes you made by hand only for the same key).
-  const signature = (rec: any, absent: any) =>
+  const signature = (rec: SF.RotationRec, absent: number[] | null | undefined) =>
     JSON.stringify([
       rec.participants,
       rec.lanes,
-      rec.heats.map((h: any) => h.places.map((e: SF.HeatPlace) => e.p + ':' + e.lane).join(',')),
+      rec.heats.map(h => h.places.map((e: SF.RotationPlace) => e.p + ':' + e.lane).join(',')),
       (absent || []).slice().sort((a: number, b: number) => a - b)
     ]);
 
   // What stops this rotation from being raced here? rows: the number of participants on Home; trackLanes: the lanes of the track; here: how many are here today.
-  function problems(rec: any, { rows, trackLanes, here }: any) {
+  function problems(rec: SF.RotationRec, { rows, trackLanes, here }: { rows: number; trackLanes: number; here?: number }) {
     const out = [];
     if (rows !== rec.participants) out.push(`The rotation "${rec.name}" has ${rec.participants} participants and you have ${rows}.`);
     const used = lanesUsed(rec);
     if (trackLanes && used > trackLanes) {
-      const hs = rec.heats.map((h: any, i: any) => (h.places.some((e: any) => e.lane >= trackLanes) ? i + 1 : 0)).filter(Boolean);
+      const hs = rec.heats.map((h, i) => (h.places.some(e => e.lane >= trackLanes) ? i + 1 : 0)).filter(Boolean);
       out.push(
         `The rotation uses lane ${used}, and this track has ${trackLanes} lanes (heat ${hs.slice(0, 5).join(', ')}${hs.length > 5 ? ' and more' : ''}).`
       );
     }
-    if (!rec.heats.some((h: any) => h.places.length)) out.push(`The rotation "${rec.name}" has no heats with participants.`);
+    if (!rec.heats.some(h => h.places.length)) out.push(`The rotation "${rec.name}" has no heats with participants.`);
     else if (here !== undefined && here < 2) out.push('At least two participants must be here.');
     return out;
   }
 
   // Participants whose name is the name of one driver: the driver ids per participant ('' when there is no match), and what was left over.
   // keysOf(driver): the texts that may match (the name as shown, the plain name).
-  function matchDrivers(rec: any, drivers: any, keysOf: any) {
+  function matchDrivers<D extends { id: string }>(rec: SF.RotationRec, drivers: D[], keysOf: (d: D) => (string | undefined)[]) {
     const norm = (x?: string) =>
         String(x || '')
           .trim()
           .toLowerCase(),
       picks = [],
-      missing: any[] = [],
-      ambiguous: any[] = [];
+      missing: string[] = [],
+      ambiguous: string[] = [];
     for (let p = 0; p < rec.participants; p++) {
       const nm = norm(rec.names[p]);
       if (!nm) {
         picks.push('');
         continue;
       }
-      const hit = drivers.filter((d: any) => keysOf(d).some((k?: string) => norm(k) === nm));
+      const hit = drivers.filter(d => keysOf(d).some((k?: string) => norm(k) === nm));
       if (hit.length === 1) picks.push(hit[0].id);
       else {
         picks.push('');
@@ -475,11 +483,11 @@ const RotLib = (function (root: any) {
   const list = (items: number[] | string[], max = 8) =>
     items.length <= max ? items.join(', ') : items.slice(0, max).join(', ') + ` and ${items.length - max} more`;
   // Remarks for the editor: [{ level: 'warn' | 'info', kind (what it is about: none, empty, idle, lone, dup, range, equal, small, lanes, meet: 1.77.0, so the rail can tell which section it belongs to), text, fix? }]
-  function check(rec: any) {
+  function check(rec: SF.RotationRec) {
     const out = [],
-      sched = rec.heats.filter((h: any) => h.places.length).map((h: any) => h.places);
+      sched = rec.heats.filter(h => h.places.length).map(h => h.places);
     if (!rec.heats.length) return [{ level: 'warn', kind: 'none', text: 'There are no heats yet. Add a heat, or start from a plan.' }];
-    const empty = rec.heats.map((h: any, i: number) => (h.places.length ? 0 : i + 1)).filter(Boolean);
+    const empty = rec.heats.map((h, i: number) => (h.places.length ? 0 : i + 1)).filter(Boolean);
     if (empty.length)
       out.push({
         level: 'warn',
@@ -488,8 +496,8 @@ const RotLib = (function (root: any) {
       });
     if (!sched.length) return out;
     const st = Heats.stats(sched, rec.participants, rec.lanes),
-      idle = st.per.map((x: any, p: number) => (x.heats ? '' : shortOf(rec, p))).filter(Boolean);
-    const idleP = st.per.map((x: any, p: number) => (x.heats ? -1 : p)).filter((p: number) => p >= 0); // (their numbers: the editor offers a heat for them)
+      idle = st.per.map((x: { heats: number }, p: number) => (x.heats ? '' : shortOf(rec, p))).filter(Boolean);
+    const idleP = st.per.map((x: { heats: number }, p: number) => (x.heats ? -1 : p)).filter((p: number) => p >= 0); // (their numbers: the editor offers a heat for them)
     if (idle.length)
       out.push({
         level: 'warn',
@@ -497,7 +505,7 @@ const RotLib = (function (root: any) {
         text: `${idle.length === 1 ? 'This participant races' : 'These participants race'} no heat: ${list(idle)}.`,
         fix: { kind: 'idle', ps: idleP }
       });
-    const lone = rec.heats.map((h: any, i: number) => (h.places.length === 1 ? i + 1 : 0)).filter(Boolean);
+    const lone = rec.heats.map((h, i: number) => (h.places.length === 1 ? i + 1 : 0)).filter(Boolean);
     if (lone.length)
       out.push({
         level: 'warn',
@@ -517,7 +525,7 @@ const RotLib = (function (root: any) {
         kind: 'dup',
         text: `${dup.length === 1 ? 'The name' : 'The names'} ${list(dup.map(x => `"${x}"`))} ${dup.length === 1 ? 'is' : 'are'} used twice.`
       });
-    const raced = st.per.filter((x: any) => x.heats > 0);
+    const raced = st.per.filter((x: { heats: number }) => x.heats > 0);
     if (raced.length && st.minHeats !== st.maxHeats && !idle.length)
       out.push({
         level: 'info',
@@ -526,7 +534,7 @@ const RotLib = (function (root: any) {
       });
     else if (raced.length && st.equal)
       out.push({ level: 'info', kind: 'equal', text: `Every participant races ${st.maxHeats === 1 ? '1 heat' : st.maxHeats + ' heats'}.` });
-    const small = rec.heats.map((h: any, i: number) => (h.places.length > 1 && h.places.length < rec.lanes ? i + 1 : 0)).filter(Boolean);
+    const small = rec.heats.map((h, i: number) => (h.places.length > 1 && h.places.length < rec.lanes ? i + 1 : 0)).filter(Boolean);
     if (small.length)
       out.push({
         level: 'info',
@@ -547,8 +555,8 @@ const RotLib = (function (root: any) {
     return out;
   }
   // The numbers per participant for the editor: how many heats each races and in which lanes.
-  function perParticipant(rec: any) {
-    const sched = rec.heats.filter((h: any) => h.places.length).map((h: any) => h.places);
+  function perParticipant(rec: SF.RotationRec) {
+    const sched = rec.heats.filter(h => h.places.length).map(h => h.places);
     return sched.length
       ? Heats.stats(sched, rec.participants, rec.lanes).per
       : Array.from({ length: rec.participants }, () => ({ heats: 0, lanes: Array(rec.lanes).fill(0), meets: 0 }));
@@ -556,11 +564,11 @@ const RotLib = (function (root: any) {
   // (2.4.0) lane fairness: who races a lane more often than the others, and who never races a lane they could have.
   // A participant is uneven when the lanes differ by more than one heat, or when they race at least as many heats as there are lanes and miss a lane.
   // -> { uneven: [{ p, over: [lanes], none: [lanes] }], text }
-  function fairness(rec: any) {
+  function fairness(rec: SF.RotationRec) {
     const per = perParticipant(rec),
       L = rec.lanes;
-    const uneven: any[] = [];
-    per.forEach((x: any, p: number) => {
+    const uneven: { p: number; over: number[]; none: number[] }[] = [];
+    per.forEach((x: { heats: number; lanes: number[] }, p: number) => {
       if (!x.heats) return;
       const max = Math.max(...x.lanes),
         min = Math.min(...x.lanes),
@@ -605,8 +613,8 @@ const RotLib = (function (root: any) {
       round = Math.floor(n / PALETTE.length) % 3;
     return round === 0 ? base : round === 1 ? mixHex(base, 255, 0.4) : mixHex(base, 0, 0.35);
   }
-  const describe = (rec: any) =>
-    `${rec.participants} ${isTeams(rec) ? (rec.participants === 1 ? 'team' : 'teams') : 'participants'}, ${rec.lanes} ${rec.lanes === 1 ? 'lane' : 'lanes'}, ${rec.heats.filter((h: any) => h.places.length).length} heats`;
+  const describe = (rec: SF.RotationRec) =>
+    `${rec.participants} ${isTeams(rec) ? (rec.participants === 1 ? 'team' : 'teams') : 'participants'}, ${rec.lanes} ${rec.lanes === 1 ? 'lane' : 'lanes'}, ${rec.heats.filter(h => h.places.length).length} heats`;
 
   const api = {
     LIMITS,

@@ -1,20 +1,26 @@
 // The Commentary Booth of the audio set editor (2.4.0, SlotForgeRestyle.md "Commentary Booth"): what its buttons do. The speaker it plays on, a sentence to
 // hear, the presets as cards, how every driver's name is said (written as it sounds, recorded, or a sound file), and a sample race. The editor's draft, undo
 // and save stay in audioedit.js; the words and markup are made by audiobooth.js. Uses the page's globals (Sound, Announcer, audioView, audDrivers, esc).
-let audBooth: any = null; // { box, d, mark, step, redraw }: the editor that is drawn now
-let audSample: any = null; // the sample race that plays: { stop() }
-let audRec: any = null; // the name that is being recorded: { id, recorder, stream, timer }
-function audioBoothWire(box: any, d: any, mark: any, step: any, redraw: any) {
+let audBooth: SF.AudioBoothEditor | null = null; // { box, d, mark, step, redraw }: the editor that is drawn now
+let audSample: { stop(): void } | null = null; // the sample race that plays: { stop() }
+let audRec: { id: string; recorder: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> | 0 } | null = null; // the name that is being recorded: { id, recorder, stream, timer }
+function audioBoothWire(
+  box: HTMLElement & { __abWired?: boolean },
+  d: SF.AudioSetData,
+  mark: () => void,
+  step: () => void,
+  redraw: () => void
+) {
   audBooth = { box, d, mark, step, redraw };
   audioBoothSpeakers(box, d);
   if (box.__abWired) return;
   box.__abWired = true;
-  box.addEventListener('click', (ev: any) => audioBoothClick(ev));
-  box.addEventListener('input', (ev: any) => audioBoothInput(ev));
-  box.addEventListener('change', (ev: any) => audioBoothChange(ev));
+  box.addEventListener('click', (ev: Event) => audioBoothClick(ev));
+  box.addEventListener('input', (ev: Event) => audioBoothInput(ev));
+  box.addEventListener('change', (ev: Event) => audioBoothChange(ev));
 }
 // the speakers of this computer (their names are shown once the app may use a microphone or has played sound; else "Speaker 1, 2…")
-async function audioBoothSpeakers(box: any, d: any) {
+async function audioBoothSpeakers(box: HTMLElement, d: SF.AudioSetData) {
   const sel = box.querySelector('[data-ab-sink]');
   if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
   try {
@@ -37,13 +43,14 @@ async function audioBoothSpeakers(box: any, d: any) {
   }
 }
 // say one sentence with the set's voice (and its names)
-function audioBoothSay(d: any, text: any) {
+function audioBoothSay(d: any, text: string) {
+  // any: the set's draft, said with a call made here whose line has no file (SF.AudioLine asks for one)
   Sound.stop();
   Sound.say({ ...d, calls: { prerace: { on: true, lines: [{ text, mode: 'text' }] } } }, 'prerace', {});
 }
-const audioDriverOf = (id: any) => (typeof audDrivers !== 'undefined' ? audDrivers : []).find(x => x.id === id) || { id, name: '' };
-function audioNameSet(id: any, patch: any) {
-  const b = audBooth,
+const audioDriverOf = (id: string) => (typeof audDrivers !== 'undefined' ? audDrivers : []).find(x => x.id === id) || { id, name: '' };
+function audioNameSet(id: string, patch: SF.AudioName) {
+  const b = audBooth!,
     d = b.d;
   d.names = d.names || {};
   const n = { ...(d.names[id] || {}), name: audioDriverOf(id).name || '', ...patch };
@@ -55,10 +62,11 @@ function audioNameSet(id: any, patch: any) {
   if (n.say || n.file) d.names[id] = n;
   else delete d.names[id];
 }
-async function audioBoothClick(ev: any): Promise<any> {
+async function audioBoothClick(ev: Event): Promise<any> {
+  // any: what the pressed button gives back (nothing reads it)
   const b = audBooth;
   if (!b) return;
-  const t = ev.target.closest('button');
+  const t = (ev.target as HTMLElement).closest('button');
   if (!t) return;
   const q = t.dataset,
     d = b.d;
@@ -86,9 +94,9 @@ async function audioBoothClick(ev: any): Promise<any> {
   }
   if (q.nameRecord) return audioRecordName(q.nameRecord, t);
 }
-function audioBoothInput(ev: any) {
+function audioBoothInput(ev: Event) {
   const b = audBooth,
-    t = ev.target;
+    t = ev.target as HTMLInputElement;
   if (!b) return;
   if (t.id === 'au-try') audioView.tryText = t.value;
   if (t.dataset && t.dataset.nameSay) {
@@ -96,9 +104,10 @@ function audioBoothInput(ev: any) {
     b.mark();
   }
 }
-function audioBoothChange(ev: any): any {
+function audioBoothChange(ev: Event): any {
+  // any: Dialog.alert's answer for a file that is too big, else nothing (nobody reads it)
   const b = audBooth,
-    t = ev.target;
+    t = ev.target as HTMLInputElement;
   if (!b) return;
   if (t.dataset && t.dataset.abSink !== undefined) {
     b.d.sink = t.value;
@@ -121,7 +130,8 @@ function audioBoothChange(ev: any): any {
   }
 }
 // record a name with the microphone: Record starts it, the same button (Stop) ends it; at most 4 seconds
-async function audioRecordName(id: any, btn: any): Promise<any> {
+async function audioRecordName(id: string, btn: HTMLElement): Promise<any> {
+  // any: Dialog.alert's answer when it cannot record, else nothing
   if (audRec) {
     const same = audRec.id === id;
     clearTimeout(audRec.timer);
@@ -134,10 +144,10 @@ async function audioRecordName(id: any, btn: any): Promise<any> {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (e) {
-    return Dialog.alert('The microphone could not be used: ' + (e && (e as any).message ? (e as any).message : e));
+    return Dialog.alert('The microphone could not be used: ' + (e && (e as Error).message ? (e as Error).message : e));
   }
   const recorder = new MediaRecorder(stream),
-    parts: any[] = [],
+    parts: Blob[] = [],
     booth = audBooth; // (2.4.0 review) the editor the name is recorded for: another set opened meanwhile does not get it
   audRec = { id, recorder, stream, timer: 0 };
   btn.textContent = '■ Stop';
@@ -147,15 +157,15 @@ async function audioRecordName(id: any, btn: any): Promise<any> {
     stream.getTracks().forEach(tr => tr.stop());
     audRec = null;
     const blob = new Blob(parts, { type: recorder.mimeType || 'audio/webm' });
-    const same = () => audBooth === booth && typeof audEd !== 'undefined' && audEd && audEd.draft === booth.d;
+    const same = () => audBooth === booth && typeof audEd !== 'undefined' && audEd && audEd.draft === booth!.d;
     if (!same()) return;
-    if (!blob.size) return audioSelect(audBooth.box, audBooth.d);
+    if (!blob.size) return audioSelect(audBooth!.box, audBooth!.d);
     const rd = new FileReader();
     rd.onload = () => {
       if (!same()) return;
       audioNameSet(id, { file: String(rd.result), fileName: 'Recorded name' });
-      audBooth.step();
-      audioSelect(audBooth.box, audBooth.d);
+      audBooth!.step();
+      audioSelect(audBooth!.box, audBooth!.d);
     };
     rd.readAsDataURL(blob);
   };
@@ -163,13 +173,13 @@ async function audioRecordName(id: any, btn: any): Promise<any> {
   audRec.timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), 4000);
 }
 // the sample race: the set from the start to the winner, one call after the other, with what was said
-function audioSampleRace(box: any, d: any) {
+function audioSampleRace(box: HTMLElement, d: SF.AudioSetData) {
   if (audSample) audSample.stop();
   const el = box.querySelector('[data-ab-samplebox]');
   if (!el) return;
   const drivers = (typeof audDrivers !== 'undefined' ? audDrivers : []).filter(x => x.driverType !== 'virtual').slice(0, 4),
     steps = AudioBooth.sampleRace(drivers, { names: d.names || {} }),
-    said = {};
+    said: Record<string, unknown> = {};
   let i = 0,
     stopped = false,
     timer = 0;
@@ -191,29 +201,29 @@ function audioSampleRace(box: any, d: any) {
       audSample = null;
       return draw();
     }
-    const s: any = steps[i];
-    const owner: any =
+    const s = steps[i];
+    const owner =
       steps
         .slice(0, i + 1)
         .reverse()
         .find(x => x.title) || s; // (the countdown is one row: Start lights)
-    (said as any)[owner.id] = 'now';
-    const what: any = Sound.say(d, s.id, s.vars, Math.random, () => {
+    said[owner.id] = 'now';
+    const what = Sound.say(d, s.id, s.vars, Math.random, () => {
       if (stopped) return;
-      (said as any)[owner.id] = true;
+      said[owner.id] = true;
       i++;
       draw();
       timer = setTimeout(next, s.id.startsWith('countdown') ? 250 : 700);
     });
     if (!what) {
       if (owner === s) owner.off = true;
-      (said as any)[owner.id] = owner.off ? '' : (said as any)[owner.id];
+      said[owner.id] = owner.off ? '' : said[owner.id];
       i++;
       draw();
       timer = setTimeout(next, 150);
       return;
     }
-    if (owner === s) s.text = AudioBooth.plainText(what.text || (what.file ? 'a sound file' : ''), d.names);
+    if (owner === s) s.text = AudioBooth.plainText(what.text || ((what as SF.SoundWhat).file ? 'a sound file' : ''), d.names);
     else owner.text = (owner.text ? owner.text + ' · ' : '') + AudioBooth.plainText(what.text || '', d.names);
     draw();
   };
@@ -232,10 +242,10 @@ function audioSampleRace(box: any, d: any) {
   next();
 }
 // keep the place when the editor is drawn again: where it was scrolled to, and the field that had the cursor
-function audioKeepPlace(draw: any) {
+function audioKeepPlace(draw: () => void) {
   const sc = document.getElementById('view') || document.scrollingElement,
     top = sc ? sc.scrollTop : 0,
-    a: any = document.activeElement,
+    a = document.activeElement as HTMLInputElement | null,
     key = a && (a.id || (a.dataset && (a.dataset.text || a.dataset.nameSay))),
     at = a && typeof a.selectionStart === 'number' ? a.selectionStart : null;
   draw();

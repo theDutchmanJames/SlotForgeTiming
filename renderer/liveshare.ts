@@ -90,7 +90,7 @@ const LiveShare = (() => {
 
   // ctx: { eng, track, now, phase, calling (the pre-race call is being said), lights, setup, heat, flash: Map(car -> {at,time,kind}), layout, bestAll, bestAllName, bestBy: Map, base: {personal: Map, track, trackName}, tokens (the snapshot of the token clocks, or nothing) }
   // builds the object the widgets are drawn from (the same for the race window and for a viewer)
-  function makeShared(ctx: any) {
+  function makeShared(ctx: SF.LiveShareContext) {
     const { eng, layout, base } = ctx;
     const st = eng.displayStandings ? eng.displayStandings() : eng.standings(),
       tk = ctx.tokens ? Tk.view(ctx.tokens) : null;
@@ -120,8 +120,8 @@ const LiveShare = (() => {
       lights: ctx.lights,
       setup: ctx.setup,
       heat: ctx.heat,
-      carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || (eng.rivals || []).find((c: any) => c.lane === l) || null,
-      rowOf: (c: any) => st.find((x: any) => x.car === c),
+      carByLane: (l: number) => eng.cars.find(c => c.lane === l) || (eng.rivals || []).find(c => c.lane === l) || null,
+      rowOf: (c: SF.Car) => st.find(x => x.car === c),
       flashOf: (c: SF.Car) => ctx.flash.get(c),
       standings: () => st,
       tokens: tk,
@@ -136,14 +136,15 @@ const LiveShare = (() => {
         const t = Math.min(base.track, ctx.bestAll);
         return Number.isFinite(t) ? { time: t, name: ctx.bestAll < base.track ? ctx.bestAllName : base.trackName } : null;
       },
-      personalBest: (id: string) => Math.min(base.personal.get(id) ?? Infinity, ctx.bestBy.get(id) ?? Infinity)
+      personalBest: (id: string) => Math.min(base.personal!.get(id) ?? Infinity, ctx.bestBy.get(id) ?? Infinity)
     };
   }
 
   // What goes to another window travels through Electron's structured clone, which refuses a function ("An object could not be cloned"): the engine's settings hold one (the random generator for a random next driver), and it stays here.
-  const sendable = (cfg: any) => Object.fromEntries(Object.entries(cfg || {}).filter(([, v]) => typeof v !== 'function'));
+  const sendable = (cfg: Record<string, unknown> | undefined) =>
+    Object.fromEntries(Object.entries(cfg || {}).filter(([, v]) => typeof v !== 'function'));
   // sent once per engine (a new heat has new cars): c = { raceId, title, eng, setup, layout, track, lanes, base }
-  function packStatic(c: any) {
+  function packStatic(c: SF.LiveStaticInput) {
     return {
       raceId: c.raceId,
       title: c.title,
@@ -170,19 +171,21 @@ const LiveShare = (() => {
   // The one exception: when cutting a number short would change what a screen shows of it (it lies right on the edge between two thousandths of a second),
   // it is sent as it is, so that every screen shows exactly what the race window shows.
   const shown = (ms: number) => Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3); // the digits of a time on a screen (the same as RaceEngine.fmtTime)
-  const cap = (v: any) => {
+  const cap = (v: unknown) => {
     if (typeof v !== 'number' || !Number.isFinite(v)) return v;
     const r = Math.round(v * 1000) / 1000;
     return r === v || shown(r) === shown(v) ? r : v;
   };
   // Threshold rules use raw numbers, not rounded display strings. Preserve
   // precision for these layouts while retaining compact legacy snapshots.
-  const wireNumber = (c: any) => (c.layout?.widgets?.some((w: SF.Widget) => w.designRules?.length) ? (v: any) => v : cap);
+  const wireNumber = (c: { layout?: SF.WidgetLayout | null }) =>
+    c.layout?.widgets?.some((w: SF.Widget) => w.designRules?.length) ? (v: unknown) => v : cap;
   // everything of the dynamic data that is not a list that grows: c = { raceId, eng, phase, calling, lights, heat, flash, bestAll, bestAllName, bestBy, now }
-  function core(c: any) {
+  function core(c: SF.LiveDynamicInput) {
     const e = c.eng,
       number = wireNumber(c),
       d: any = {
+        // any: the message being built, filled by key below (it goes out as wire data)
         raceId: c.raceId,
         notice: String(c.notice || '').slice(0, 400),
         ...(Array.isArray(c.acks) && c.acks.length ? { acks: c.acks.slice(-12) } : {}), // (2.5.2: the answers to the phones' commands, [id, ok, why])
@@ -201,10 +204,12 @@ const LiveShare = (() => {
         follow: Number.isInteger(c.follow) ? c.follow : null, // (2.5.2 Solo: the lane the car is on; widgets marked Followed show it)
         review: c.review || null, // (2.4.0: the review of a race: its heat and the changes made in it, for the Race Director page)
         tokens: c.tokens ? { ...c.tokens, ends: c.tokens.ends.map(number) } : null,
-        flash: [...c.flash].map(([car, f]) => [e.cars.indexOf(car), number(f.at), number(f.time), f.kind, f.index]).filter(x => x[0] >= 0)
+        flash: [...c.flash]
+          .map(([car, f]) => [e.cars.indexOf(car), number(f.at), number(f.time), f.kind, f.index])
+          .filter(x => (x[0] as number) >= 0)
       };
     ENG.forEach(k => {
-      d[k] = number(e[k]);
+      d[k] = number((e as unknown as Record<string, unknown>)[k]);
     });
     if (e.resources) d.resources = { accounts: number(e.resources.accounts), revision: e.resources.revision };
     d.pitExitHeld = e.pitExitHeld ? e.pitExitHeld() : false;
@@ -243,12 +248,12 @@ const LiveShare = (() => {
     'failMs',
     'failOut'
   ]; // (Car Failures, 1.43.0: the failure a car has now, how many it had, which were cleared)
-  const carCore = (car: any, eng: any, number = cap) => {
-    const o: any = {};
+  const carCore = (car: SF.Car, eng: SF.RaceScreenEngine | null | undefined, number: (v: unknown) => unknown = cap) => {
+    const o: Record<string, unknown> = {};
     if (eng?.cfg?.rulePlugin) o.pluginTimeMs = number(eng.pluginTimeOf(car));
     if (eng?.pushSave?.mode === 'median') o.paceReference = eng.psRef(car);
     CAR.forEach(k => {
-      if (!GROWING.includes(k)) o[k] = number(car[k]);
+      if (!GROWING.includes(k)) o[k] = number((car as unknown as Record<string, unknown>)[k]);
     });
     [
       'pitHold',
@@ -262,21 +267,21 @@ const LiveShare = (() => {
       'started',
       'fuelSamples'
     ].forEach(k => {
-      if (k in car) o[k] = number(car[k]);
+      if (k in car) o[k] = number((car as unknown as Record<string, unknown>)[k]);
     });
     if (car.en)
       SWAP_KEYS.forEach(k => {
-        o[k] = number(car[k]);
+        o[k] = number((car as unknown as Record<string, unknown>)[k]);
       });
-    if (car.dmgTotal > 0 || car.dmgOut || car.failN > 0 || car.failOut)
+    if (car.dmgTotal > 0 || car.dmgOut || (car.failN as number) > 0 || car.failOut)
       DMG_KEYS.forEach(k => {
-        o[k] = number(car[k]);
+        o[k] = number((car as unknown as Record<string, unknown>)[k]);
       });
     return o;
   };
 
   // the whole state in one go (what a window that opens late is given; also what the tests compare with)
-  function packDynamic(c: any) {
+  function packDynamic(c: SF.LiveDynamicInput) {
     const e = c.eng,
       d = core(c),
       number = wireNumber(c);
@@ -288,15 +293,15 @@ const LiveShare = (() => {
   // The sending side of the dynamic data, one per race window. pack(c, now) gives the next message, or null when nothing changed and no message is due.
   // A list is sent as { from, tail }: "keep the first `from` entries you have and put these after them". A lap that is removed from the middle of the list
   // simply gives a smaller `from`, so nothing needs to be told separately. After reset() (or for a new race) the first message holds everything (from: 0).
-  function sender(opts: any = {}) {
+  function sender(opts: { heartbeat?: number } = {}) {
     const heartbeat = opts.heartbeat === undefined ? 1000 : opts.heartbeat;
     const evText = new WeakMap();
     let seq = 0,
-      afterKey: any = null,
-      last: any = null,
-      lastKey: any = null,
+      afterKey: string | null = null,
+      last: SF.LiveSentLists | null = null,
+      lastKey: string | null = null,
       lastAt = -Infinity;
-    const prefix = (prev: any, cur: any) => {
+    const prefix = (prev: readonly unknown[], cur: readonly unknown[]) => {
       const n = Math.min(prev.length, cur.length);
       let p = 0;
       while (p < n && prev[p] === cur[p]) p++;
@@ -309,19 +314,19 @@ const LiveShare = (() => {
         lastKey = null;
         afterKey = null;
       },
-      pack(c: any, nowMs?: number | null) {
+      pack(c: SF.LiveDynamicInput, nowMs?: number | null) {
         const e = c.eng,
-          t = nowMs === undefined ? c.now : nowMs;
+          t = (nowMs === undefined ? c.now : nowMs) as number;
         if (last && (last.raceId !== c.raceId || last.cars.length !== e.cars.length)) last = null;
         const first = !last,
-          base = last || { raceId: c.raceId, events: [], cars: e.cars.map(() => ({ laps: [], bad: [] })) };
+          base: SF.LiveSentLists = last || { raceId: c.raceId, events: [], cars: e.cars.map(() => ({ laps: [], bad: [] })) };
         const number = wireNumber(c),
           d = core(c),
           cars = e.cars.map((car: SF.Car) => carCore(car, e, number)),
           { sentNow, ...rest } = d;
         const key = JSON.stringify([rest, cars]);
         let changed = first || key !== lastKey;
-        const part = (prev: any, cur: any, map: any) => {
+        const part = <T>(prev: readonly unknown[], cur: T[], map: (v: T) => unknown) => {
           const from = prefix(prev, cur),
             raw = cur.slice(from);
           if (raw.length || from < prev.length) changed = true;
@@ -344,9 +349,9 @@ const LiveShare = (() => {
         if (evStr.length > evFrom || evFrom < base.events.length) changed = true;
         if (!changed && t - lastAt < heartbeat) return null;
         // this message goes out: what the other side now has is what the lists hold now
-        base.cars.forEach((b: any, i: number) => {
+        base.cars.forEach((b, i: number) => {
           ['laps', 'bad'].forEach(k => {
-            const x = lapParts[i][k];
+            const x = lapParts[i][k as 'laps' | 'bad'];
             b[k].length = x.from;
             x.raw.forEach((v: number | boolean) => b[k].push(v));
           });
@@ -360,7 +365,7 @@ const LiveShare = (() => {
         if (d.after && d.after.key && !first && d.after.key === afterKey) d.after = { key: d.after.key, keep: true };
         else afterKey = d.after ? d.after.key || null : null;
         d.events = { from: evFrom, tail: (e.events || []).slice(evFrom) };
-        d.cars = cars.map((o: any, i: number) => ({
+        d.cars = cars.map((o, i: number) => ({
           ...o,
           laps: { from: lapParts[i].laps.from, tail: lapParts[i].laps.tail },
           bad: { from: lapParts[i].bad.from, tail: lapParts[i].bad.tail }
@@ -374,11 +379,13 @@ const LiveShare = (() => {
   // ok is false when the message does not fit (one was missed, or this is the first and it is not a whole state): ask for the whole state again.
   // A message without numbers and with whole lists (an older sender, or a state fetched from the app) is always accepted.
   function applyDynamic(state: any, d: any) {
+    // any: the state built so far from wire data; any: wire data
     if (!d || typeof d !== 'object' || !Array.isArray(d.cars)) return { ok: false, state };
     const mine = !!state && state.raceId === d.raceId && Number.isFinite(state.seq);
     if (mine && Number.isFinite(d.seq) && d.seq <= state.seq) return { ok: true, state, stale: true };
     const base = mine && Number.isFinite(d.seq) && d.seq === state.seq + 1 && state.cars.length === d.cars.length ? state : null; // lists that start after the first entry only fit on the state they were made for
-    const join = (prev: any, x: any) => {
+    const join = (prev: unknown[] | null | undefined, x: any) => {
+      // any: wire data, a whole list or { from, tail }
       if (Array.isArray(x)) return x;
       if (!x || !Array.isArray(x.tail) || !Number.isInteger(x.from)) return null;
       if (x.from === 0) return x.tail;
@@ -407,29 +414,30 @@ const LiveShare = (() => {
 
   // A viewer keeps one of these per window. feed() takes what arrives, shared(now) gives the object to draw from.
   function viewer() {
-    let stat: any = null,
-      dyn: any = null,
-      eng: any = null,
+    let stat: any = null, // any: the static part, wire data
+      dyn: any = null, // any: the dynamic part, wire data
+      eng: any = null, // any: the engine rebuilt from the static part, its fields set by key from the wire data
       offset = 0,
-      personal: any = null,
+      personal: Map<string, number> | null = null,
       need = false,
-      frozen: any = null;
+      frozen: number | null = null;
     const v = {
       hasRace: () => !!(stat && dyn && stat.raceId === dyn.raceId),
       stat: () => stat,
       dyn: () => dyn,
       feedStatic(s: any) {
+        // any: wire data
         stat = s;
         dyn = null;
         need = false;
-        eng = RaceEngine.createRace({ ...s.cfg, entries: s.cfg.entries.map((e: any) => ({ ...e })) });
+        eng = RaceEngine.createRace({ ...s.cfg, entries: s.cfg.entries.map((e: object) => ({ ...e })) });
         personal = new Map(s.base.personal);
         // Send the authoritative result, not an ever-growing duplicate lap history.
         // These overrides only affect the read-only viewer's presentation helpers.
         const reference = eng.psRef,
           info = eng.psInfo;
         eng.psRef = (car: SF.Car) => car?.paceReference || reference(car);
-        eng.psInfo = (car: any) => {
+        eng.psInfo = (car: SF.Car) => {
           const value = info(car),
             ref = car?.paceReference;
           return value && ref ? { ...value, ref: ref.ms, src: ref.src } : value;
@@ -437,6 +445,7 @@ const LiveShare = (() => {
       },
       // true when there is something new to draw. When a message did not fit (one was missed), needsSync() says: fetch the whole state and feed that.
       feedDynamic(d: any, localNow: number) {
+        // any: wire data
         if (!stat || d.raceId !== stat.raceId) {
           dyn = null;
           need = true;
@@ -459,7 +468,7 @@ const LiveShare = (() => {
         eng.events = dyn.events || [];
         eng.calls = dyn.calls || [];
         eng.sharedPitExitHeld = !!dyn.pitExitHeld;
-        dyn.cars.forEach((c: any, i: number) => Object.assign(eng.cars[i], c));
+        dyn.cars.forEach((c: object, i: number) => Object.assign(eng.cars[i], c));
         if (eng.syncRivals) eng.syncRivals(eng.elapsed(dyn.sentNow), false);
         return true;
       },
@@ -467,14 +476,14 @@ const LiveShare = (() => {
       // the race window's idea of "now", given our clock (2.5.2: held at a moment while the data is old, so a clock does not run on without the race)
       clock: (localNow: number) => (frozen !== null && localNow > frozen ? frozen : localNow) - offset,
       freeze: (at: unknown) => {
-        frozen = Number.isFinite(at) ? at : null;
+        frozen = Number.isFinite(at) ? (at as number) : null;
       },
       engine: () => eng,
       shared(localNow: number) {
         const d = dyn,
           t = v.clock(localNow),
           flash = new Map();
-        d.flash.forEach(([i, at, time, kind, index]: any) => {
+        d.flash.forEach(([i, at, time, kind, index]: [number, number, number, string, number]) => {
           if (eng.cars[i]) flash.set(eng.cars[i], { at, time, kind, index });
         });
         return makeShared({
@@ -512,11 +521,11 @@ const LiveShare = (() => {
     return v;
   }
   // the teams that a Team Name or Team Picture widget of the given layouts shows (a team chosen in the widget): a screen far away needs their names and pictures, and only those
-  const teamsUsed = (teams: any, ...docs: any[]) => {
+  const teamsUsed = (teams: SF.Team[] | null | undefined, ...docs: unknown[]) => {
     const text = JSON.stringify(docs);
     return (teams || [])
-      .filter((t: any) => t && t.id && text.includes(t.id))
-      .map((t: any) => ({ id: t.id, name: t.name || '', picture: t.picture || '' }));
+      .filter(t => t && t.id && text.includes(t.id))
+      .map(t => ({ id: t.id, name: t.name || '', picture: t.picture || '' }));
   };
   return { teamsUsed, makeShared, packStatic, packDynamic, sender, applyDynamic, cap, shown, viewer };
 })();

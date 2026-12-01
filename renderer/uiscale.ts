@@ -2,6 +2,7 @@
 // The race screens are fitted to the window anyway, so the widgets of a layout keep their size on the screen (their size is set in the Layout Editor).
 // Pure: it only says which sizes there are and turns a saved value into a zoom factor.
 const UiScaleLib = (function (root: any) {
+  // any: the page's global object (window), given UiScale below
   const LEVELS = [
     [100, '100% (standard)'],
     [110, '110%'],
@@ -12,7 +13,7 @@ const UiScaleLib = (function (root: any) {
   ];
   const DEFAULT = 100;
   // the percent of a saved value: one of the sizes above, anything else is the standard
-  const levelOf = (v: any) => {
+  const levelOf = (v: unknown) => {
     const n = Number(v);
     return LEVELS.some(l => l[0] === n) ? n : DEFAULT;
   };

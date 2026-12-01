@@ -3,6 +3,7 @@
 // (TypeScript, phase 2: SpeedLib is the same object as window.Speed, so the other files know its type: declare var Speed below)
 type SpeedTrack = Partial<SF.Track> | null | undefined;
 const SpeedLib = (function (root: any) {
+  // any: the page's global object (window), given Speed below
   const KMH_TO_MPH = 0.621371;
   // pieces: [{ count, mm }] -> total length in metres (pieces without a count or length are ignored)
   function lengthFromPieces(pieces: { count?: SF.Num; mm?: SF.Num }[] | null | undefined): number {
@@ -86,13 +87,13 @@ const SpeedLib = (function (root: any) {
   // short-lived "track shape" of version 0.60.0 keeps what that said (a figure-eight has equal lanes).
   const MODIFIERS = ['none', 'bends', 'measured'];
   function modifier(track: SpeedTrack): 'none' | 'bends' | 'measured' {
-    if (track && MODIFIERS.includes((track as any).laneModifier)) return track.laneModifier!;
+    if (track && MODIFIERS.includes(track.laneModifier as string)) return track.laneModifier!;
     return track && track.trackShape === 'figure8' ? 'none' : 'bends';
   }
   // How many full turns the track makes (left bends minus right bends): a loop makes 1, a figure-eight 0 (its left and right bends cancel out). It is the
   // whole number that was entered, from 0; without a usable number it is 1.
   function turns(track: SpeedTrack): number {
-    if (!track || (!MODIFIERS.includes((track as any).laneModifier) && track.trackShape !== 'other')) return 1; // an old track: a loop
+    if (!track || (!MODIFIERS.includes(track.laneModifier as string) && track.trackShape !== 'other')) return 1; // an old track: a loop
     const n = Math.round(Number(track.netTurns));
     return track.netTurns !== '' && track.netTurns !== null && track.netTurns !== undefined && Number.isFinite(n) && n >= 0 ? n : 1;
   }

@@ -1,13 +1,14 @@
 (() => {
   // Geometry authoring utilities, not an application/editor.
   // Coordinates are mm; +x right, +y down. Curves turn clockwise for positive angles.
-  const n = (v: any) => Number(v.toFixed(6));
-  const pt = (r: any, t: any) => [n(r * Math.sin(t)), n(-r * Math.cos(t))];
-  const attrs = (s: any) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
-  function positive(v: any, name: any) {
+  const n = (v: number) => Number(v.toFixed(6));
+  const pt = (r: number, t: number) => [n(r * Math.sin(t)), n(-r * Math.cos(t))];
+  const attrs = (s: unknown) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+  function positive(v: number, name: string) {
     if (!Number.isFinite(v) || v <= 0) throw Error(`${name} must be a positive finite number`);
   }
   function resolve(input: any) {
+    // any: imported file (a piece definition the user typed or loaded), checked by validate
     const p = structuredClone(input);
     if (p.type === 'reference') return p;
     if (typeof p.type !== 'string') throw Error('A dimension template type is required');
@@ -26,6 +27,7 @@
     return p;
   }
   function validate(p: any) {
+    // any: a piece definition (imported file), checked here
     if (p.type === 'reference') {
       positive(p.widthMm, 'widthMm');
       positive(p.lengthMm, 'lengthMm');
@@ -64,6 +66,7 @@
     return p;
   }
   function switchingPaths(p: any) {
+    // any: a piece definition, checked by validate
     if (!p.laneChange) return [];
     const pairs =
       p.laneChange === 'both'
@@ -86,8 +89,17 @@
         to = [x1, y1];
       // Adaptive Simpson integration of the cubic derivative gives the route
       // length without substituting the straight-line distance between slots.
-      const speed = (t: any) => Math.hypot(3 * (1 - t) ** 2 * (mid - x0) + 3 * t * t * (x1 - mid), 6 * (1 - t) * t * (y1 - y0));
-      const integrate = (a: any, b: any, fa: any, fm: any, fb: any, whole: any, epsilon: any, depth: any): any => {
+      const speed = (t: number) => Math.hypot(3 * (1 - t) ** 2 * (mid - x0) + 3 * t * t * (x1 - mid), 6 * (1 - t) * t * (y1 - y0));
+      const integrate = (
+        a: number,
+        b: number,
+        fa: number,
+        fm: number,
+        fb: number,
+        whole: number,
+        epsilon: number,
+        depth: number
+      ): number => {
         const m = (a + b) / 2,
           l = speed((a + m) / 2),
           r = speed((m + b) / 2),
@@ -121,6 +133,7 @@
     });
   }
   function derive(input: any) {
+    // any: imported file (a piece definition), checked by validate
     const p = validate(resolve(input));
     if (p.type === 'reference')
       return {
@@ -135,13 +148,13 @@
     let outline,
       paths = [],
       bounds,
-      connectors: any[] = [];
+      connectors: SF.PieceConnector[] = [];
     const w = p.widthMm;
     if (!isCurve) {
       outline = `M 0 0 H ${p.lengthMm} V ${w} H 0 Z`;
       bounds = [0, 0, p.lengthMm, w];
       if (!isBorder) {
-        paths = p.laneOffsetsMm.map((y: any, i: any) => ({
+        paths = p.laneOffsetsMm.map((y: number, i: number) => ({
           id: `lane-${i + 1}`,
           start: [0, y],
           end: [p.lengthMm, y],
@@ -166,7 +179,7 @@
       const ys = [-ro, -r, oy, iy];
       bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
       if (!isBorder) {
-        paths = p.laneOffsetsMm.map((y: any, i: any) => {
+        paths = p.laneOffsetsMm.map((y: number, i: number) => {
           const lr = r + y;
           return {
             id: `lane-${i + 1}`,
@@ -183,7 +196,7 @@
         ];
       }
     }
-    for (const c of connectors) c.lanes = paths.map((l: any) => ({ pathId: l.id, position: c.id === 'a' ? l.start : l.end }));
+    for (const c of connectors) c.lanes = paths.map((l: SF.PieceLanePath) => ({ pathId: l.id, position: c.id === 'a' ? l.start : l.end }));
     return {
       outlineSvgPath: outline,
       boundsMm: bounds,
@@ -195,10 +208,11 @@
   }
   const defs =
     '<defs><pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#242425"/><circle cx="1" cy="2" r=".5" fill="#363638"/><circle cx="5" cy="6" r=".45" fill="#171719"/></pattern></defs>';
-  const path = (d: any, fill = 'none', stroke = 'none', width = 1, extra = '') =>
+  const path = (d: string, fill = 'none', stroke = 'none', width = 1, extra = '') =>
     `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
-  const rail = (d: any) => path(d, 'none', '#858b90', 10) + path(d, 'none', '#d9dbdc', 7) + path(d, 'none', '#0b0c0e', 2.8);
+  const rail = (d: string) => path(d, 'none', '#858b90', 10) + path(d, 'none', '#d9dbdc', 7) + path(d, 'none', '#0b0c0e', 2.8);
   function render(input: any) {
+    // any: imported file (a piece definition), checked by validate
     const p = resolve(input),
       g = derive(p),
       border = p.type.endsWith('border');
@@ -236,7 +250,7 @@
     for (const route of g.alternateLanePaths || []) body += rail(route.switchSvgPath);
     return { ...g, body };
   }
-  function svg(body: any, bounds: any, title: any, description = '') {
+  function svg(body: string, bounds: number[], title: unknown, description = '') {
     const [x, y, w, h] = bounds;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x - 6} ${y - 6} ${w + 12} ${h + 12}" role="img"><title>${attrs(title)}</title><desc>${attrs(description)}</desc>${defs}${body}</svg>`;
   }
