@@ -1,4 +1,4 @@
-// Checks the SlotForge box firmware by RUNNING it: node tools/fwhost/run.js [--strict]
+// Checks the SlotForge box firmware by RUNNING it: npm run fwtest (node tools/node-ts.cjs tools/fwhost/run.js [--strict]: the app files it loads are TypeScript)
 // The sketch is compiled with g++ against a desktop stand-in for the Arduino (shim/, host.cpp: a simulated clock, a scripted ADC, the AVR's 64-byte serial buffer at 9600 baud,
 // the two button interrupts, EEPROM), cars are played over the sensors, and what the box sends is read by the app's own parser (renderer/arduinobox.js).
 // It checks the logic and the timing of the firmware. It does NOT replace compiling in the Arduino IDE or a test on a board (electrical behaviour, the AVR compiler, ADC crosstalk).

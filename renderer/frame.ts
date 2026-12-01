@@ -69,7 +69,7 @@ const FrameLib = (function (root: any) {
         : fade(m === 'shade' ? shadeOf(bg, shade(w)) : m === 'custom' ? colorOf(w) : safe(classic) || 'var(--line)', t);
     return { background: fade(bg, t), borderColor: line, backgroundClip: 'padding-box', borderWidth: bw };
   };
-  const css = (bgColor, w, classic, layout, U) => {
+  const css = (bgColor, w, classic, layout, U?) => {
     const s = style(bgColor, w, classic, layout, U);
     return `background:${s.background}${s.borderColor ? `;border-color:${s.borderColor};background-clip:${s.backgroundClip}` : ''}${s.borderWidth ? `;border-width:${s.borderWidth}` : ''}`;
   };
@@ -260,7 +260,7 @@ const FrameLib = (function (root: any) {
       ? { gradientOpacity: { subtle: 20, medium: 36, strong: 52 }[a.strength] }
       : {};
   }
-  function laneColour(w, l) {
+  function laneColour(w, l?) {
     return Number.isInteger(w?.lane) && w.lane >= 0 && w.lane < 8 ? hex(l?.laneColors?.[w.lane]?.bg) || PALETTE[w.lane] : '';
   }
   function baseColour(w, l) {

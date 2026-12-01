@@ -1988,7 +1988,7 @@ const WidgetsLib = (function (root: any) {
     return def(w.type)?.layout || 'text';
   }
 
-  const newWidget = (type, lane, x, y) => {
+  const newWidget = (type, lane?, x?, y?): any => {
     const d = def(type);
     return {
       id: uid(),

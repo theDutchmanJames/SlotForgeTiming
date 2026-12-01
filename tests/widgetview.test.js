@@ -49,7 +49,7 @@ const ctx=vm.createContext({console:{error(){}},performance:{now:()=>now},
  Timing:{beginFrame:s=>s,content:w=>{calls++;if(formatError&&w.id===1)throw Error('formatter');return {html:text,color:colour};}},
  WidgetView:{kind:()=> 'text',mount:(_,w,l)=>{let html='',writes=0;const val={style:{},get innerHTML(){return html;},set innerHTML(s){html=s;writes++;},get writes(){return writes;}};return {w,el:el(),val,layout:l,base:{},last:null};},fit:n=>{fits++;if(fitError&&n.w.id===1)throw Error('fit');}}
 });
-vm.runInContext(fs.readFileSync(require.resolve('../renderer/canvas'),'utf8'),ctx);const L=vm.runInContext('LiveCanvas',ctx);
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../renderer/canvas.js'),'utf8'),ctx);const L=vm.runInContext('LiveCanvas',ctx);
 const host={style:{},appendChild(){}},layout={ratioW:2,ratioH:1,widgets:[{id:1,type:'bestlap'},{id:2,type:'bestlap'}]};
 let nodes=L.build(host,layout,2);fitError=true;L.paint(nodes,{});
 assert.equal(nodes[0].last,null,'failed fit does not advance cache');assert.equal(nodes[1].last[0],text,'other widgets continue');assert(nodes[0].error);

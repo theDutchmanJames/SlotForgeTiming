@@ -29,7 +29,7 @@ const SensorTestLib = (function (root: any) {
   // the lane to drive now (in order), or -1
   const expected = T => (T.order ? T.hits.findIndex(h => !h) : -1);
   // one crossing; measuredMs: the lap time the hardware measured itself (DS). Returns the lane, or -1 for a sensor of a lane this race does not have.
-  function hit(T, lane, at, measuredMs, sensor) {
+  function hit(T, lane, at, measuredMs, sensor?) {
     if (!Number.isInteger(lane) || lane < 0 || lane >= T.lanes) {
       T.stray++;
       if (Number.isInteger(lane) && lane >= 0 && !T.strayLanes.includes(lane)) T.strayLanes.push(lane);

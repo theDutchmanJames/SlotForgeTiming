@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const H=require('../renderer/hardware');
-const ui=fs.readFileSync(require.resolve('../renderer/dsui'),'utf8');
+const ui=fs.readFileSync(require('node:path').join(__dirname, '../renderer/dsui.js'),'utf8');
 function harness(){
   const timers=[],ctx=vm.createContext({Hardware:H,DsTiming:require('../renderer/dstiming'),performance:{now:()=>1250},document:{getElementById:()=>null},setTimeout:fn=>{timers.push(fn);return timers.length;},state:{settings:{dsType:'ds300'}}});
   vm.runInContext(ui,ctx);

@@ -3,7 +3,7 @@ const B=require('../renderer/arduinobox'),C=require('../renderer/widgetcompose')
 async function main(){
   const writes=[],timers=[];
   const ctx=vm.createContext({ArduinoBox:B,document:{getElementById:()=>null},performance:{now:()=>0},Hardware:{line:()=>''},setTimeout:fn=>timers.push(fn),clearTimeout(){},setInterval(){},clearInterval(){}});
-  vm.runInContext(fs.readFileSync(require.resolve('../renderer/arduinoui'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../renderer/arduinoui.js'),'utf8'),ctx);
   vm.runInContext('let kept=false;let live=null;const raceKept=()=>kept;ab.open=true;',ctx);
   ctx.writer={write:async bytes=>writes.push(Buffer.from(bytes).toString())};
   vm.runInContext('ab.writer=writer',ctx);
@@ -26,7 +26,7 @@ async function main(){
   vm.runInContext('kept=true;abCancelTests();kept=false',ctx);
   timers.shift()();await test;
   assert.equal(writes.length,2,'test cannot resume after a race opened and closed');
-  const ui=fs.readFileSync(require.resolve('../renderer/arduinoui'),'utf8');
+  const ui=fs.readFileSync(require('node:path').join(__dirname, '../renderer/arduinoui.js'),'utf8');
   assert(ui.includes('live?.actions?.hardwareStop?.()'),'emergency off never toggles the red flag');
   assert(require('./source.cjs').has(require('./source.cjs').code('renderer/race.js'),"if(typeof abCancelTests==='function')abCancelTests();"));
   for(const scope of ['textlane','textrace']){

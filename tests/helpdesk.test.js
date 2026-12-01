@@ -23,10 +23,16 @@ test('every page has an article that is there, and the article opens its page', 
   const app = code('renderer/app.js'),
     editor = code('renderer/editor.js'),
     basics = code('renderer/database/basics.js');
+  // (a type on the list, blanked to spaces in a TypeScript file, may stand between its name and the =: const SETUP_GROUPS       = [)
+  const at = (src, name) => {
+    const m = new RegExp(name.replace(/[[\]]/g, '\\$&').replace(/\s*=\s*/, '\\s*=\\s*')).exec(src);
+    assert.ok(m, name + ' is in the source');
+    return m.index;
+  };
   const subs = (src, name) =>
     [
       ...src
-        .slice(src.indexOf(name))
+        .slice(at(src, name))
         .split('];')[0]
         .matchAll(/\[\s*'(\w+)',\s*'/g)
     ].map(m => m[1]);

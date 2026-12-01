@@ -16,7 +16,7 @@ const tree = src =>
   JSON.parse(
     JSON.stringify(espree.parse(src, OPTS), (k, v) => (k === 'start' || k === 'end' || k === 'range' || k === 'loc' ? undefined : v))
   );
-// the phase 2 wrapper taken out: const XLib = (function (root) { ... return api; })(...); declare var X (stripped already) -> (function ...)(...);
+// the phase 2 wrapper taken out: const XLib = (function (root) { ... return api; })(...) (or return api_; any plain name); declare var X (stripped already) -> (function ...)(...);
 function unwrap(ast) {
   ast.body = ast.body.map(n => {
     const d = n.type === 'VariableDeclaration' && n.declarations.length === 1 ? n.declarations[0] : null;
@@ -24,7 +24,7 @@ function unwrap(ast) {
     const fn = d.init.callee,
       body = fn && fn.body && fn.body.body,
       last = body && body[body.length - 1];
-    if (!last || last.type !== 'ReturnStatement' || !last.argument || last.argument.name !== 'api') return n;
+    if (!last || last.type !== 'ReturnStatement' || !last.argument || last.argument.type !== 'Identifier') return n; // (return api; or another name: a name has no side effects)
     body.pop();
     return { type: 'ExpressionStatement', expression: d.init };
   });

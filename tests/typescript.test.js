@@ -422,16 +422,20 @@ test('(phase 2, engine batch) the hook also serves fs.promises.readFile (server.
   }
 });
 
-test('(phase 4) each page global still in JavaScript (types/renderer/pending.d.ts) comes from the .js file named beside it, and no converted file is listed', () => {
-  const lines = [...read('types/renderer/pending.d.ts').matchAll(/^declare var (\w+): any; \/\/ (renderer\/[\w/.-]+\.js)/gm)];
-  // (the list shrinks as the files convert, and is empty at the end of phase 4)
+test('(phase 4) each page global the types cannot follow yet (types/renderer/pending.d.ts) comes from the file named beside it, and is not typed there as well', () => {
+  const lines = [...read('types/renderer/pending.d.ts').matchAll(/^declare var (\w+): any; \/\/ (renderer\/[\w/.-]+\.(?:js|ts))/gm)];
+  // (the list shrinks as the files are typed)
   assert.equal(lines.length, (read('types/renderer/pending.d.ts').match(/^declare var /gm) || []).length, 'every line names its file');
   for (const [, name, file] of lines) {
-    assert.ok(fs.existsSync(path.join(root, file)), file + ' (for ' + name + ') is no longer a .js file: its line in pending.d.ts goes');
+    assert.ok(fs.existsSync(path.join(root, file)), file + ' (for ' + name + ') is gone: its line in pending.d.ts goes');
     assert.match(
       read(file),
       new RegExp('(\\b(root|window|globalThis)\\.' + name + ' = |^const ' + name + '\\b)', 'm'),
       file + ' no longer gives ' + name
+    );
+    assert.ok(
+      !read(file).includes('declare var ' + name + ': typeof'),
+      file + ' types ' + name + ' itself now: its line in pending.d.ts goes'
     );
   }
 });

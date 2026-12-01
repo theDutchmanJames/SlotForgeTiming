@@ -98,7 +98,7 @@ const RotLib = (function (root: any) {
   }
   // Start from one of the plans the race setup can make (shuffled, the same number of heats for everyone, round robin, lane rotation). Replaces all heats (also locked ones).
   // opts: { plan, heats, each, even }
-  function generate(rec, opts, seed) {
+  function generate(rec, opts, seed?) {
     const o = opts || {},
       plan = Heats.PLANS.includes(o.plan) ? o.plan : 'manual';
     const sched = Heats.plan({
@@ -308,10 +308,10 @@ const RotLib = (function (root: any) {
       });
       return hs;
     });
-  const shuffleOrder = (rec, seed) => reorder(rec, list => shuffled(list, Heats.makeRng(seed || Heats.newSeed())));
+  const shuffleOrder = (rec, seed?) => reorder(rec, list => shuffled(list, Heats.makeRng(seed || Heats.newSeed())));
   const reverseOrder = rec => reorder(rec, list => list.slice().reverse());
   // Inside every heat that is not locked, the participants stand in other lanes (of the lanes that heat uses).
-  function shuffleLanes(rec, seed) {
+  function shuffleLanes(rec, seed?) {
     const rnd = Heats.makeRng(seed || Heats.newSeed());
     return mapHeats(rec, hs => {
       hs.forEach(h => {
@@ -327,7 +327,7 @@ const RotLib = (function (root: any) {
     });
   }
   // The lanes of the heats that are not locked are given out again, so that every participant drives in every lane about equally often (who races in which heat stays as it is).
-  function evenLanes(rec, seed) {
+  function evenLanes(rec, seed?) {
     const idx = rec.heats.map((h, i) => (h.locked || !h.places.length ? -1 : i)).filter(i => i >= 0);
     if (!idx.length) return { error: 'There are no heats to change.' };
     const groups = idx.map(i => rec.heats[i].places.map(e => e.p)),

@@ -11,3 +11,18 @@ interface Document {
 interface Element {
   closest(selectors: string): any;
 }
+// What the page hangs on window by name: the editor's buttons (editor.ts) and two modules that set their global as window.X
+interface Window {
+  editorAdd?: any;
+  editorAddCustom?: any;
+  editorSave?: any;
+  editorUndo?: any;
+  editorRedo?: any;
+  Geometry?: any;
+  PluginDisplayClient?: any;
+}
+// Web Serial and WebHID: Chromium has them, the DOM types do not yet
+interface Navigator {
+  serial?: any;
+  hid?: any;
+}

@@ -5,7 +5,7 @@ const HardwareLib = (function (root: any) {
   const ascii = bytes => Array.from<any, string>(bytes, b => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
   const hex4 = n => (n === undefined || n === null ? '----' : Number(n).toString(16).padStart(4, '0').toUpperCase());
   // one line of the log: seconds since the connection, direction, byte count, hex and text
-  const line = (ms, dir, bytes, note) =>
+  const line = (ms, dir, bytes, note?) =>
     `${(ms / 1000).toFixed(3).padStart(9)}  ${dir}  ${String(bytes.length).padStart(3)} B  ${hex(bytes)}${note ? '  ' + note : ''}  |${ascii(bytes)}|`;
   // "A5 0d 10" or "a50d10" or "0xA5, 0x0D" -> bytes; null when it is not hex
   function parseHex(text) {
@@ -171,7 +171,7 @@ const HardwareLib = (function (root: any) {
     return { bytes, chunks, sessions, omitted };
   }
   // The serial settings of a connection. Anything that is not one of the usual choices becomes 9600 baud, 8 data bits, no parity, 1 stop bit, and DTR and RTS are on unless switched off.
-  const serialConfig = o => {
+  const serialConfig: (o?: any) => any = o => {
     o = o || {};
     const pick = (v, list, d) => (list.includes(v) ? v : d);
     return {

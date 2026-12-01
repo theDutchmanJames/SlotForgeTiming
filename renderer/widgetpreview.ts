@@ -219,7 +219,7 @@ const WidgetPreviewLib = (function (root: any) {
         }
       : S;
   }
-  function content(w, options) {
+  function content(w, options?) {
     if (!TYPES.has(w.type)) return null;
     return dep('timing', 'Timing').content({ ...w, lane: w.lane ?? 0 }, state(w, options));
   }

@@ -29,7 +29,7 @@ const RailFormLib = (function (root: any) {
   // (1.76.0: a part without a title has no heading, and cols: 3 puts three settings on a row)
   const sub = (id, title, note, fields, cols) =>
     `<section class="rssub" data-fg="${esc(id)}">${title ? `<h4 class="rssubt">${esc(title)}</h4>` : ''}${note ? `<p class="muted hint rssubn">${esc(note)}</p>` : ''}<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div></section>`;
-  const grid = (fields, cols) => `<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div>`; // (cols: 3 puts three settings on a row, the weather system does that for its three switches, 1.74.0)
+  const grid = (fields, cols?) => `<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div>`; // (cols: 3 puts three settings on a row, the weather system does that for its three switches, 1.74.0)
   // a row of the rail
   const item = (sec, o) =>
     `<button type="button" class="rsri" id="rs-rail-${esc(sec.id)}" data-rail="${esc(sec.id)}"><span class="rsic">${ico(o, sec.icon)}</span>` +

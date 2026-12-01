@@ -507,7 +507,7 @@ const DeltaLib = (function (root: any) {
     }
   };
   // every badge in root (a value box, a canvas, a leaderboard)
-  function fit(root, measure) {
+  function fit(root, measure?) {
     if (!root || !root.querySelectorAll) return;
     root._dfit = null; // (measured now: what was kept about an earlier fit may be out of date, the widget or the window changed size)
     Array.from(root.querySelectorAll('.dlt-badge')).forEach(b => fitBadge(b, measure));

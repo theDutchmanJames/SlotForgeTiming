@@ -16,13 +16,39 @@ declare namespace SF {
     | 'writeEpoch'
     | 'getSettings'
     | 'setSettings'
-    | 'paddockLink';
+    | 'paddockLink'
+    | 'liveCommand'
+    | 'liveFullscreen'
+    | 'paddockKeep'
+    | 'libraryRestore'
+    | 'editorRead';
 
   interface Api extends Omit<ApiGenerated, ApiTyped> {
     /** links a Paddock car to Timing (paddock:link, paddock.ts link): localId, when given, is the Timing car it is linked to */
     paddockLink(id: string, localId?: string): Promise<any>;
+    /** a command for the live race: the computer sends it and gets no answer; a phone's api (renderer/webapi.js) resolves true, or false when it was not sent */
+    liveCommand(c: any): any;
+    /** full screen for the live race: on true or false, or without it the other way round (live:fullscreen in main.ts); resolves to whether it is full screen */
+    liveFullscreen(on?: boolean): Promise<any>;
+    /** the Paddock keep-alive: 'forget' or 'reconnect', or without an action only the state (paddock:keep in main.ts) */
+    paddockKeep?(action?: string): Promise<any>;
+    /** restores the car library from a backup: the backup's id, or without it a folder the user picks (library:restore in main.ts) */
+    libraryRestore(backupId?: string): Promise<any>;
+    /** a page of a list for an editor ('track', 'sample', ...); value is what that kind needs, if anything (db:editor-read) */
+    editorRead?(kind: string, entity: string, value?: any): Promise<any>;
     /** true on a phone or a second screen (renderer/webapi.js): only the live race can be read there */
     web?: boolean;
+    // (a phone or a second screen only, renderer/webapi.js: check api.web first)
+    ownSettings?(): any;
+    liveLink?(): any;
+    liveReconnect?(): any;
+    onLiveLink?(f: (link: any) => void): any;
+    directorInfo?(): Promise<any>;
+    directorAuthed?(): boolean;
+    startPage?(): string;
+    pairing?(): any;
+    pairError?(): string;
+    directorLogin?(password: string): Promise<any>;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */
     list<E extends Entity>(entity: E): Promise<Records[E][]>;
     /** one record, or null when there is none with that id (a phone has no getRecord: check for it) */

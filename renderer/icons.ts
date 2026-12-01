@@ -104,7 +104,7 @@ const IconsLib = (function (root: any) {
   };
   const has = id => Object.prototype.hasOwnProperty.call(PATHS, id);
   // o.size: width and height in pixels; o.cls: the class of the picture; o.stroke: the thickness of the line (in the 24 x 24 drawing)
-  const svg = (id, o) => {
+  const svg = (id, o?) => {
     if (!has(id)) return '';
     const size = Math.round(Number(o && o.size)) || 24,
       stroke = Number(o && o.stroke) || 1.6,

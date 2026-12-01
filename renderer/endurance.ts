@@ -298,7 +298,7 @@ const EnduranceLib = (function (root: any) {
   }
 
   // The stints so far, the one that goes on included (it has no end yet): [{ d, ms0, l0, m0, ms1, l1, m1, ms, laps, m, by, now }] (m: the metres driven in the stint; 0 when the race has no lane lengths)
-  function stints(st, el, laps, m) {
+  function stints(st, el, laps, m?) {
     return st.stints.map((s, n) => {
       const last = n === st.stints.length - 1 && isOpen(s),
         ms1 = last ? el : s.ms1,

@@ -80,9 +80,12 @@ function guarded() {
   set.delete('web');
   return set;
 }
-// the methods the phone's api has (renderer/webapi.js: window.api = { ... })
+// the methods the phone's api has (renderer/webapi.ts, TypeScript since phase 4: window.api = { ... }), read as the JavaScript it becomes
 function webMethods() {
-  const src = fs.readFileSync(path.join(root, 'renderer', 'webapi.js'), 'utf8'),
+  const ts = path.join(root, 'renderer', 'webapi.ts'),
+    src = fs.existsSync(ts)
+      ? require('./quiet-strip.cjs')(fs.readFileSync(ts, 'utf8'), { mode: 'strip' })
+      : fs.readFileSync(path.join(root, 'renderer', 'webapi.js'), 'utf8'),
     ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }),
     names = new Set();
   const visit = n => {

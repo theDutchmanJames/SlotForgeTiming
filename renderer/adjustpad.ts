@@ -211,7 +211,7 @@ const AdjustPadLib = (function (root: any) {
 
   // A click on a button of a pad: { group, amount } with the sign in the amount (a minus is a negative number), or null when there is nothing to do
   // (the field for another amount is empty, zero, negative or text). scope: where to look for that field (default: the pad of the button).
-  function read(btn, scope) {
+  function read(btn, scope?) {
     if (!btn || !btn.dataset || !btn.dataset.padDo) return null;
     const g = byId(btn.dataset.padDo);
     if (!g) return null;

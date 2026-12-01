@@ -277,7 +277,7 @@ const HeatsLib = (function (root: any) {
 
   // The schedule of a setup for this many participants and lanes: one array per heat, each with { p: participant number, lane } entries.
   // ranks[p]: how well participant p did in the latest qualifying (0 is best, null or missing when unknown); it is used when the setup asks for seeding.
-  function plan({ count, lanes, setup, seed, ranks }) {
+  function plan({ count, lanes, setup, seed, ranks }: any) {
     count = whole(count, 0, 0, 1000);
     lanes = whole(lanes, 1, 1, 64);
     if (!count) return [];

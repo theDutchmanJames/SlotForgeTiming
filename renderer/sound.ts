@@ -604,7 +604,7 @@ const SoundLib = (function (root: any) {
     S.cool = new Map();
   };
   // say a call now (or as soon as the earlier ones are done); returns what was played, or null. after: called once when it has been said (or could not be played)
-  function say(set, callId, vars, rnd, after, facts) {
+  function say(set, callId, vars, rnd?, after?, facts?) {
     try {
       ambientFor(set, callId, vars, facts, rnd);
     } catch (e) {
