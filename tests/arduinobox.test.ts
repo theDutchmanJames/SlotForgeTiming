@@ -1,25 +1,25 @@
 const B = require('../renderer/arduinobox.js');
 let fails = 0; const ok: (...args: any[]) => any = (n, c) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
-const bytes = s => Array.from<any, any>(s, (c: any) => c.charCodeAt(0));
+const bytes = (s: any) => Array.from<any, any>(s, (c: any) => c.charCodeAt(0));
 // a rig: a link on a fake PC clock; tick(ms) is a box tick, letter(c) a letter, ext(text) a bracketed event
-function rig(jitter?) {
-  let pc = 1000, h = 0, arrival = 1000; const out = [], link = B.createLink({ now: () => arrival }); link.on(e => out.push(e));
-  const tick = ms => { h += ms; pc = 1000 + h; arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); link.feed(bytes(String(ms) + '\n\r')); };
-  const letter = c => { arrival = pc; return link.feed(bytes(c)); }, ext = t => { arrival = pc; return link.feed(bytes('[' + t + ']')); };
+function rig(jitter?: any) {
+  let pc = 1000, h = 0, arrival = 1000; const out: any[] = [], link = B.createLink({ now: () => arrival }); link.on((e: any) => out.push(e));
+  const tick = (ms: any) => { h += ms; pc = 1000 + h; arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); link.feed(bytes(String(ms) + '\n\r')); };
+  const letter = (c: any) => { arrival = pc; return link.feed(bytes(c)); }, ext = (t: any) => { arrival = pc; return link.feed(bytes('[' + t + ']')); };
   return { link, out, tick, letter, ext, H: () => h };
 }
 { // the parser
   const p = B.parser(), m = p.feed(bytes('157\n\rA[P2+]200\n\rW[T1 48]AA[V 1.0.0 nano 8]'));
-  ok('ticks, letters, W and bracketed events come out whole', m.map(x => x.type).join() === 'tick,lane,ext,tick,call,ext,lane,lane,ext');
+  ok('ticks, letters, W and bracketed events come out whole', m.map((x: any) => x.type).join() === 'tick,lane,ext,tick,call,ext,lane,lane,ext');
   ok('a bracketed event keeps its text and raw bytes', m[2].text === 'P2+' && String.fromCharCode(...m[2].raw) === '[P2+]');
   const q = B.parser(), parts = q.feed(bytes('20')).concat(q.feed(bytes('0\n')), q.feed(bytes('\r[T3 1')), q.feed(bytes('23]B')));
-  ok('pieces across feeds are put together (a tick and an event split anywhere)', parts.map(x => x.type).join() === 'tick,ext,lane' && parts[0].ms === 200 && parts[1].text === 'T3 123');
+  ok('pieces across feeds are put together (a tick and an event split anywhere)', parts.map((x: any) => x.type).join() === 'tick,ext,lane' && parts[0].ms === 200 && parts[1].text === 'T3 123');
   ok('digits inside brackets do not disturb the ticks', (() => { const r = B.parser(); const o = r.feed(bytes('[Z0 512]200\n\r')); return o[1].type === 'tick' && o[1].ms === 200; })());
   ok('parseExt reads tag, number, sign and arguments', JSON.stringify(B.parseExt('P2+')) === '{"tag":"P","n":2,"sign":"+","args":[]}' && B.parseExt('T1 48').args[0] === '48' && B.parseExt('V 1.0.0 nano 8').n === null && B.parseExt('S-').sign === '-');
   ok('describeExt is readable', /pit sensor 2 covered/.test(B.describeExt('P2+')) && /lane 1 covered for 48 ms/.test(B.describeExt('T1 48')) && /SAFE STATE/.test(B.describeExt('S+')));
 }
 { // commands
-  const s = b => String.fromCharCode(...b);
+  const s = (b: any) => String.fromCharCode(...b);
   ok('commands are lines', s(B.C.version()) === 'V\n' && s(B.C.keepalive()) === '!\n' && s(B.C.lights('G')) === 'LG\n' && s(B.C.beep(9)) === 'B3\n' && s(B.C.mainPower(true)) === 'M1\n');
   ok('lane commands are 1-based on the wire', s(B.C.lanePower(0, false)) === 'Q10\n' && s(B.C.lanePixel(2, '#ff8800')) === 'N3 ff8800\n');
   ok('pin role: L1 / P2 / K / N with the kind', s(B.C.pinRole(0, 'L', 1, 0)) === 'P0 L1 0\n' && s(B.C.pinRole(4, 'P', 2, 1)) === 'P4 P2 1\n' && s(B.C.pinRole(7, 'K', 0, 0)) === 'P7 K 0\n' && s(B.C.pinRole(5, 'N', 0, 0)) === 'P5 N 0\n');
@@ -54,10 +54,10 @@ function rig(jitter?) {
   const r = rig(0); r.link.setMap([3, 2, 1, 0, 4, 5, 6, 7]); r.tick(200); r.letter('A');
   ok('with a map, letter A counts for lane 4', r.out[0].type === 'hit' && r.out[0].lane === 3);
   r.ext('K1'); ok('and the call button of letter 1 too', r.out[r.out.length - 1].lane === 3);
-  const sent = []; r.link.setSender(b => sent.push(String.fromCharCode(...b)));
+  const sent: any[] = []; r.link.setSender((b: any) => sent.push(String.fromCharCode(...b)));
   r.link.send(B.C.keepalive()); ok('nothing is sent while not connected', sent.length === 0);
   r.link.setConnected(true); r.link.send(B.C.keepalive()); ok('send() goes through the installed sender when connected', sent.join() === '!\n');
-  const st = []; r.link.onStatus(on => st.push(on)); r.link.setConnected(false); r.link.setConnected(false);
+  const st: any[] = []; r.link.onStatus((on: any) => st.push(on)); r.link.setConnected(false); r.link.setConnected(false);
   ok('disconnecting resets and reports once', st.join() === 'false' && !r.link.slotforge && r.link.version === null);
 }
 { // USB jitter does not reach the lap times
@@ -66,8 +66,8 @@ function rig(jitter?) {
   const hits = r.out.filter(e => e.type === 'hit'); ok('with up to 15 ms of USB delay the lap time is within 15 ms', hits.length === 2 && Math.abs((hits[1].at - hits[0].at) - (b - a)) <= 15);
 }
 { // buffered laps: 1.0.5 sends "ms ago" (right on a board whose clock did not start at the connection); a 1.0.4 box still sends the absolute box time, and the link knows from the version
-  const feed = (ver, bValue) => { let pc = 10000; const L = B.createLink({ now: () => pc }); const hits = []; L.on(e => { if (e.type === 'hit') hits.push(e); }); L.setConnected(true);
-    const say = (t, text) => { pc = t; L.feed(Array.from<any, any>(text, (ch: any) => ch.charCodeAt(0))); };
+  const feed = (ver: any, bValue: any) => { let pc = 10000; const L = B.createLink({ now: () => pc }); const hits: any[] = []; L.on((e: any) => { if (e.type === 'hit') hits.push(e); }); L.setConnected(true);
+    const say = (t: any, text: any) => { pc = t; L.feed(Array.from<any, any>(text, (ch: any) => ch.charCodeAt(0))); };
     say(10000, `[V ${ver} nano 8]`); say(10200, '200\n\r'); say(10400, '200\n\r'); say(10600, '200\n\r'); say(10800, `200\n\r[S-]200\n\r[B1 ${bValue}]`); return hits[0]; };
   const h5 = feed('1.0.5', 300); ok('1.0.5: [B1 300] after ticks adding up to 1000 ms is a lap 300 ms before that tick (box ms 700)', h5 && h5.buffered && Math.abs(h5.at - (10800 - 300)) <= 2, h5 && h5.at);
   const h4 = feed('1.0.4', 700); ok('1.0.4: [B1 700] is the absolute box time 700 (the same lap), as before', h4 && h4.buffered && Math.abs(h4.at - (10800 - 300)) <= 2, h4 && h4.at);

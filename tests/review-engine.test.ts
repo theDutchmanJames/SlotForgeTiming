@@ -8,7 +8,7 @@ const E = require('../renderer/engine.js');
 const RB = require('../renderer/recordbook.js');
 const Dm = require('../renderer/damage.js');
 const Sc = require('../renderer/safetycar.js');
-const ent = n => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
+const ent = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
 
 test('a correction keeps a retired car behind every car still running, whatever its laps', () => {
   const st = [
@@ -17,7 +17,7 @@ test('a correction keeps a retired car behind every car still running, whatever 
     { pos: 3, driverName: 'Ret', laps: 28, total: 250000, retired: true }
   ];
   assert.deepEqual(
-    RB.correct(st, { 1: { ms: 1000 } }).map(x => x.driverName),
+    RB.correct(st, { 1: { ms: 1000 } }).map((x: any) => x.driverName),
     ['Fin', 'Fin2', 'Ret']
   );
 });

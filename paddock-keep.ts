@@ -12,7 +12,7 @@ class PaddockKeep {
   declare crypt: any;
   declare file: any;
   // file: where it is kept; crypt: { available(), encrypt(text) -> Buffer, decrypt(Buffer) -> text }
-  constructor(file, crypt) {
+  constructor(file: any, crypt: any) {
     this.file = file;
     this.crypt = crypt;
   }
@@ -32,7 +32,7 @@ class PaddockKeep {
     }
   }
   // the remembered password of this Paddock database ('' when there is none)
-  code(databaseId) {
+  code(databaseId: any) {
     const v = this.read();
     if (!v || (databaseId && v.databaseId !== databaseId) || !this.available()) return '';
     try {
@@ -41,11 +41,11 @@ class PaddockKeep {
       return '';
     }
   }
-  has(databaseId) {
+  has(databaseId: any) {
     const v = this.read();
     return !!v && (!databaseId || v.databaseId === databaseId);
   }
-  remember(connection, code) {
+  remember(connection: any, code: any) {
     if (!connection?.databaseId || !code || !this.available()) return false;
     const secret = Buffer.from(this.crypt.encrypt(String(code))).toString('base64');
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
@@ -65,7 +65,7 @@ class PaddockKeep {
 }
 
 // one try to connect again with the remembered password: { tried, ok, how ('saved' | 'found'), reason }
-async function reconnect(paddock, keep, discover) {
+async function reconnect(paddock: any, keep: any, discover: any) {
   const s = await paddock.status();
   const c = s.connection;
   if (!c || c.mode === 'local') return { tried: false, reason: 'no-dealership' };
@@ -76,7 +76,7 @@ async function reconnect(paddock, keep, discover) {
   if (paddock.busy || paddock.isRacing?.()) return { tried: false, reason: 'busy' };
   const code = keep.code(c.databaseId);
   if (!code) return { tried: false, reason: 'no-password' };
-  const wrong = e => e && (e.code === 'UNAUTHENTICATED' || /password|unauthori[sz]ed/i.test(e.message || ''));
+  const wrong = (e: any) => e && (e.code === 'UNAUTHENTICATED' || /password|unauthori[sz]ed/i.test(e.message || ''));
   try {
     await paddock.connect({ address: c.address, code });
     return { tried: true, ok: true, how: 'saved' };
@@ -93,9 +93,11 @@ async function reconnect(paddock, keep, discover) {
     return { tried: true, ok: false, reason: 'not-found' };
   }
   // (Paddock answers on every network adapter: the address on the home network first, virtual adapters and this computer last)
-  const score = a =>
+  const score = (a: any) =>
     /\/\/192\.168\./.test(a) ? 0 : /\/\/10\./.test(a) ? 1 : /\/\/172\./.test(a) ? 2 : /\/\/(127\.|localhost)/.test(a) ? 4 : 3;
-  const host = found.filter(h => h.id === c.databaseId && h.address !== c.address).sort((a, b) => score(a.address) - score(b.address))[0];
+  const host = found
+    .filter((h: any) => h.id === c.databaseId && h.address !== c.address)
+    .sort((a: any, b: any) => score(a.address) - score(b.address))[0];
   if (!host) return { tried: true, ok: false, reason: 'not-found' };
   try {
     await paddock.connect({ address: host.address, code });

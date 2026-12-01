@@ -1,11 +1,11 @@
 // Home / landing page: pick a race setup, assign drivers and cars to its lanes, start the race.
 // taken (2.5.2): id -> where it is used already ("on lane 2"): shown grey, and it cannot be picked a second time
-const optionsOf = (entity, list, chosen, blank = '(choose)', taken = null) =>
+const optionsOf = (entity: any, list: any, chosen: any, blank = '(choose)', taken = null) =>
   `<option value="">${esc(blank)}</option>` +
   list
-    .filter(i => entity !== 'slotcars' || !i.paddock?.archived || i.id === chosen)
-    .map(i => {
-      const used = taken && i.id !== chosen ? taken.get(i.id) : '';
+    .filter((i: any) => entity !== 'slotcars' || !i.paddock?.archived || i.id === chosen)
+    .map((i: any) => {
+      const used = taken && i.id !== chosen ? (taken as any).get(i.id) : '';
       return `<option value="${esc(i.id)}"${i.id === chosen ? ' selected' : ''}${(entity === 'slotcars' && i.paddock?.archived) || used ? ' disabled' : ''}>${esc(titleOf(entity, i))}${entity === 'slotcars' && i.paddock && !i._sameComputerLibrary ? (i.paddock.archived ? ' · unavailable' : ' · Paddock') : ''}${used ? ' · ' + esc(used) : ''}</option>`;
     })
     .join('');
@@ -13,24 +13,24 @@ const optionsOf = (entity, list, chosen, blank = '(choose)', taken = null) =>
 // Current adapters return card statistics without sending lap history to Home.
 // homeLaps remains the compatibility cache for older adapters/tests without that API.
 // homeRun prevents late statistics or pictures from painting over a newer draw.
-let homeLaps = null,
+let homeLaps: any = null,
   homeRun = 0,
-  homeOffTm = null,
-  homeOffAb = null,
-  homeOffPp = null,
-  homeOffPt = null,
-  homeOffDs = null,
+  homeOffTm: any = null,
+  homeOffAb: any = null,
+  homeOffPp: any = null,
+  homeOffPt: any = null,
+  homeOffDs: any = null,
   homeDraw = 0; // (homeDraw numbers the drawings of Home: the one that is slow does not paint over another tab, or over a newer Home)
 // 1.26.0: a line of text or a number in Customize is saved when you leave the field. Home is drawn again a moment later (HOME_SOFT_MS), so that a click or a Tab that comes next
 // is not lost to a page that changes under it, and the control that has the cursor then keeps it. While you are typing in a field (an input without its change yet) nothing is drawn.
 let HOME_SOFT_MS = 400;
-const homeFocusId = t =>
+const homeFocusId = (t: any) =>
   t && t.dataset && t.dataset.hopt && (t.type === 'text' || t.type === 'number' || t.type === 'textarea') ? t.id : ''; // (such a field of Customize: its id, else '')
-const homeFieldId = t => (t && typeof t.id === 'string' && t.id.startsWith('hg-') ? t.id : ''); // (any control of the settings in Customize: the one that keeps the cursor when Home is drawn again)
+const homeFieldId = (t: any) => (t && typeof t.id === 'string' && t.id.startsWith('hg-') ? t.id : ''); // (any control of the settings in Customize: the one that keeps the cursor when Home is drawn again)
 // 2.4.0: how many lane cards stand side by side on Home: up to 3 lanes in one row, 4 and more in two rows (2×2, 3×2, 4×2), never more than 4 in a row.
 // (A narrow Start a race card drops to 2 and then 1 column in styles.css.)
 // (2.4.0) the most lanes on a row: up to 4 lanes all on one row, 5 or 6 in rows of 3, 7 or 8 in rows of 4 (less when the card is narrow: styles.css, Grid Slot)
-const laneCols = n => (n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4);
+const laneCols = (n: any) => (n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4);
 
 let homeChampAuto = '';
 const homeAvatarCache = new Map(); // (2.4.0: the pictures of drivers in the lanes, by driver id: '' while it is read or when the driver has none) // (2.4.0: the session of a championship that Home loaded by itself last)
@@ -47,7 +47,7 @@ function resetHome() {
 }
 
 // Starting a race while the timing hardware that was chosen is not connected: the person is told and asked (OK: start anyway with the keys or simulated cars, Cancel: go and connect it). true = go on.
-async function timingReady(lanes) {
+async function timingReady(lanes: any) {
   const hw = Hardware.timingChosen(state.settings);
   // A connected interface that is not the one in use counts nothing: say so before the race, not after it
   const unused = typeof unusedTimingText === 'function' ? unusedTimingText(state.settings) : '';
@@ -110,7 +110,7 @@ async function timingReady(lanes) {
     { title: 'Timing hardware not connected', ok: 'Start anyway', cancel: 'Do not start' }
   );
 }
-let homeLists = null; // (audit 2026-11: the lists of the last drawing of Home, see renderHome)
+let homeLists: any = null; // (audit 2026-11: the lists of the last drawing of Home, see renderHome)
 // 2.5.0: opts.into: Home drawn read-only into that element for the audience (the second screen, liveview.js): no controls, no handlers, nothing saved
 async function renderHome(opts: any = {}) {
   const into = opts.into || null,
@@ -143,7 +143,7 @@ async function renderHome(opts: any = {}) {
       Date.now() - homeLists.at < 3000 &&
       homeLists.key === readEntities.join();
   const extraLists = reuse
-    ? Promise.resolve(homeLists.extra.map(l => (Array.isArray(l) ? l.slice() : l)))
+    ? Promise.resolve(homeLists.extra.map((l: any) => (Array.isArray(l) ? l.slice() : l)))
     : Promise.all(['multiclasssystems', 'raceclasses', 'virtualrivalsystems'].map(e => api.list(e as SF.Entity)));
   // (2.5.2) the race systems the setup names, to tell one that was deleted (small lists, read with the others)
   const SYS_ENTITY: Record<string, SF.Entity> = {
@@ -173,31 +173,31 @@ async function renderHome(opts: any = {}) {
     api.getResume && !(typeof raceActive === 'function' && raceActive()) ? api.getResume().catch(() => null) : Promise.resolve(null);
   extraLists.catch(() => {});
   const referenceGroups = reuse
-    ? homeLists.groups.map(g => ({ ...g, items: Array.isArray(g.items) ? g.items.slice() : g.items }))
+    ? homeLists.groups.map((g: any) => ({ ...g, items: Array.isArray(g.items) ? g.items.slice() : g.items }))
     : typeof readReferenceGroups === 'function'
       ? await readReferenceGroups(readEntities)
       : await Promise.all(readEntities.map(async e => ({ items: await api.list(e), revision: null })));
-  if (!reuse && !display && epoch !== null && api.writeEpoch() === epoch)
+  if (!reuse && !display && epoch !== null && api.writeEpoch!() === epoch)
     Promise.all([extraLists, sysRead])
       .then(([extra, sys]) => {
-        if (api.writeEpoch() === epoch)
+        if (api.writeEpoch!() === epoch)
           homeLists = {
             sys,
             epoch,
             at: Date.now(),
             key: readEntities.join(),
-            groups: referenceGroups.map(g => ({ ...g, items: Array.isArray(g.items) ? g.items.slice() : g.items })),
-            extra: extra.map(l => (Array.isArray(l) ? l.slice() : l))
+            groups: referenceGroups.map((g: any) => ({ ...g, items: Array.isArray(g.items) ? g.items.slice() : g.items })),
+            extra: extra.map((l: any) => (Array.isArray(l) ? l.slice() : l))
           };
       })
       .catch(() => {});
   if (api.homeSessions) referenceGroups.splice(entities.indexOf('sessions'), 0, { items: [], revision: null });
   const [allDrivers, cars, tracks, setups, sessions, rotations, teams, layouts, audiosets, imagesets, champRaw] = referenceGroups.map(
-    g => g.items
+    (g: any) => g.items
   );
-  const referenceRevision = entity => referenceGroups[entities.indexOf(entity)]?.revision;
-  const drivers = allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired); // (2.4.0: a retired driver keeps their results but is not offered for a race)
-  const isRival = row => VirtualRival.isDriver(row, allDrivers);
+  const referenceRevision = (entity: any) => referenceGroups[entities.indexOf(entity)]?.revision;
+  const drivers = allDrivers.filter((d: any) => d.driverType !== 'virtual' && !d.retired); // (2.4.0: a retired driver keeps their results but is not offered for a race)
+  const isRival = (row: any) => VirtualRival.isDriver(row, allDrivers);
   const [multiProfiles, classDefs, rivalProfiles] = await extraLists;
   const sysLists = await sysRead.catch(() => ({}));
   sysLists.multiClass = multiProfiles;
@@ -208,7 +208,8 @@ async function renderHome(opts: any = {}) {
       if (shared && shared.connection?.mode === 'local') {
         for (const c of cars) if (c.paddock?.databaseId === shared.connection.databaseId) c._sameComputerLibrary = true;
         for (const c of shared.cars) {
-          if (c.archived || cars.some(x => x.paddock?.databaseId === shared.connection.databaseId && x.paddock.carId === c.id)) continue;
+          if (c.archived || cars.some((x: any) => x.paddock?.databaseId === shared.connection.databaseId && x.paddock.carId === c.id))
+            continue;
           if (!shared.connected) continue;
           cars.push({
             id: 'shared:' + c.id,
@@ -218,7 +219,7 @@ async function renderHome(opts: any = {}) {
             _sameComputerLibrary: true,
             raceClass:
               classDefs.find(
-                x =>
+                (x: any) =>
                   String(x.name || '')
                     .trim()
                     .toLocaleLowerCase() === (c.raceClass || '').trim().toLocaleLowerCase()
@@ -246,28 +247,28 @@ async function renderHome(opts: any = {}) {
     SetupWizard.shouldShow(saved, { setups: setups.length }) &&
     !(typeof raceActive === 'function' && raceActive())
   )
-    return SetupWizard.render(view, { tracks, drivers, cars: cars.filter(c => !c._sharedCar) });
-  const setupId = setups.some(x => x.id === saved.lastSetupId) ? saved.lastSetupId : setups[0]?.id || '';
-  const rawSetup = setups.find(x => x.id === setupId);
+    return SetupWizard.render(view, { tracks, drivers, cars: cars.filter((c: any) => !c._sharedCar) });
+  const setupId = setups.some((x: any) => x.id === saved.lastSetupId) ? saved.lastSetupId : setups[0]?.id || '';
+  const rawSetup = setups.find((x: any) => x.id === setupId);
   const setup = Endurance.effective(rawSetup); // (1.9.0: an Endurance Race is a race, a timed race or heats, with the rules of the swaps in setup.endurance)
   const ch = Champ.active(saved.champTag, champs, setups, tracks, setupId); // 1.55.0: a session of a championship that was loaded with its card: the race counts for it. It is the track of the round, else that of the race setup
-  const track = setup && tracks.find(t => t.id === (ch && ch.track ? ch.track : setup.track));
+  const track = setup && tracks.find((t: any) => t.id === (ch && ch.track ? ch.track : setup.track));
   if (api.homeSessions) sessions.push(...(await api.homeSessions({ trackId: track?.id || '', champId: ch?.c?.id || saved.champId || '' })));
   if (draw !== homeDraw || state.tab !== 'home') return;
-  const layout = (setup && (layouts || []).find(x => x.id === setup.layout)) || null,
-    laneHue = i => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
+  const layout = (setup && (layouts || []).find((x: any) => x.id === setup.layout)) || null,
+    laneHue = (i: any) => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
   const heats = setup?.sessionType === 'heats',
     tokens = setup?.sessionType === 'tokens';
   const endu = !!(setup && setup.endurance),
     enduSingle = endu && !heats; // (an Endurance Race in one go: every lane is a team, with the driver who starts) // (a Time Token Session: the driver and car of a lane are optional, a lane without a driver is a Guest)
   const lanes = Math.max(0, Math.floor(Number(track?.lanes)) || 0);
-  const known = (list, id) => (list.some(x => x.id === id) ? id : '');
+  const known = (list: any, id: any) => (list.some((x: any) => x.id === id) ? id : '');
 
   // saved assignments for this setup, cleaned of anything that has since been deleted
-  let rows = ((saved.assignments || {})[setupId] || []).map(r => ({
+  let rows = ((saved.assignments || {})[setupId] || []).map((r: any) => ({
     raceClass: known(classDefs, r.raceClass),
     driverId: known(
-      allDrivers.filter(d => !d.retired),
+      allDrivers.filter((d: any) => !d.retired),
       r.driverId
     ), // (2.4.0 review: a driver who was retired since is taken off the lane)
     carId: VirtualRival.isDriver(r, allDrivers) ? '' : known(cars, r.carId),
@@ -276,7 +277,7 @@ async function renderHome(opts: any = {}) {
     ...(r.absent === true ? { absent: true } : {})
   }));
   // a rotation setup (1.6.0) says how many participants there are: the rows follow it (rows that are too many stay, so that you choose which one goes)
-  const rotRec = heats && setup.rotation ? rotations.find(x => x.id === setup.rotation) : null,
+  const rotRec = heats && setup.rotation ? rotations.find((x: any) => x.id === setup.rotation) : null,
     rot = rotRec ? Rot.clean(rotRec) : null;
   // 1.8.0: the participants of a heat race can be teams (a team and a car; the drivers of the team take turns in the heats). The rotation says so, or the race setup when there is no rotation.
   const byTeam = heats && (rot ? Rot.isTeams(rot) : setup.participants === 'teams');
@@ -286,15 +287,18 @@ async function renderHome(opts: any = {}) {
   // 2.5.2 Solo: one driver and one car, on any lane; the lane it starts on is kept by race setup (the setting soloLane)
   const solo = typeof Solo !== 'undefined' && Solo.on(setup),
     soloStart = solo ? Solo.laneOf((saved.soloLane || {})[setupId], lanes) : 0;
-  const laneCarIds = seats ? SwapSeats.laneIds((saved.laneCars || {})[setupId], lanes, id => cars.some(c => c.id === id)) : [];
+  const laneCarIds = seats
+    ? SwapSeats.laneIds((saved.laneCars || {})[setupId], lanes, (id: any) => cars.some((c: any) => c.id === id))
+    : [];
   const allowRival = !tokens && !withTeam && !endu && !seats && !solo;
-  const laneDrivers = allowRival ? allDrivers.filter(d => !d.retired) : drivers; // (2.4.0 review: the virtual rivals, but no retired driver)
+  const laneDrivers = allowRival ? allDrivers.filter((d: any) => !d.retired) : drivers; // (2.4.0 review: the virtual rivals, but no retired driver)
   if (!withTeam)
-    rows.forEach(r => {
+    rows.forEach((r: any) => {
       delete r.teamId;
     }); // (1.10.1: a session without teams has no Team choice on Home, so a team that was chosen for it earlier is not used)
-  const teamOf = id => teams.find(t => t.id === id) || null,
-    membersOf = t => (t && Array.isArray(t.drivers) ? t.drivers : []).map(id => drivers.find(d => d.id === id)).filter(Boolean);
+  const teamOf = (id: any) => teams.find((t: any) => t.id === id) || null,
+    membersOf = (t: any) =>
+      (t && Array.isArray(t.drivers) ? t.drivers : []).map((id: any) => drivers.find((d: any) => d.id === id)).filter(Boolean);
   const wanted = rot ? rot.participants : heats ? Math.max(rows.length, 2) : solo ? 1 : lanes;
   while (rows.length < wanted) rows.push({ driverId: '', carId: '' });
   rows = rows.slice(0, heats ? rows.length : solo ? 1 : lanes);
@@ -304,36 +308,36 @@ async function renderHome(opts: any = {}) {
   if (setup && track && (setup.sessionType === 'race' || setup.sessionType === 'timed')) {
     const q = sessions
       .filter(
-        x =>
+        (x: any) =>
           x.sessionType === 'qualifying' &&
           x.trackId === track.id &&
           (!ch || (x.champ && x.champ.id === ch.c.id && x.champ.roundId === ch.tag.roundId && !x.champ.off))
       )
-      .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+      .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0];
     const w = q && q.standings && q.standings[0];
     const cleared = (saved.qualCleared || {})[track.id] === (q && q.id); // the Race Director cleared this one; a newer qualifying brings the winner back
-    if (w && !cleared && drivers.some(d => d.id === w.driverId)) qual = { id: q.id, driverId: w.driverId, name: w.driverName };
+    if (w && !cleared && drivers.some((d: any) => d.id === w.driverId)) qual = { id: q.id, driverId: w.driverId, name: w.driverName };
   }
-  const winRow = qual ? rows.findIndex(r => r.driverId === qual.driverId) : -1;
+  const winRow = qual ? rows.findIndex((r: any) => r.driverId === qual.driverId) : -1;
 
   // a rotation: who is not here today, and what stops it from being raced here (the number of participants, the lanes of the track)
-  const absent = rot ? rows.map((r, i) => (r.absent ? i : -1)).filter(i => i >= 0) : [],
-    here = rot ? rows.filter(r => !r.absent) : rows;
+  const absent = rot ? rows.map((r: any, i: any) => (r.absent ? i : -1)).filter((i: any) => i >= 0) : [],
+    here = rot ? rows.filter((r: any) => !r.absent) : rows;
   const rotProblems = rot ? Rot.problems(rot, { rows: rows.length, trackLanes: lanes, here: here.length }) : [];
 
   const mc =
     !tokens && !solo && setup?.multiClass // (follow-up audit: Solo races no system, a multi-class value left on its setup included)
       ? MultiClass.freeze(
-          multiProfiles.find(p => p.id === setup.multiClass),
+          multiProfiles.find((p: any) => p.id === setup.multiClass),
           classDefs
         )
       : null;
-  const mcRows = rows.map(r => ({ ...r, raceClass: MultiClass.resolve(r, mc, { cars, drivers, teams }) }));
+  const mcRows = rows.map((r: any) => ({ ...r, raceClass: MultiClass.resolve(r, mc, { cars, drivers, teams }) }));
   const mcErrors =
     !tokens && !solo && setup?.multiClass && !mc
       ? ['The selected Multi-Class System is missing. Choose another in Race Setup.']
       : MultiClass.validate(mc, [], setup);
-  const mcRowErrors = rows.map((r, i) =>
+  const mcRowErrors = rows.map((r: any, i: any) =>
     !mc || r.absent || isRival(r)
       ? ''
       : ([...MultiClass.entryIssues(mc, [r], { cars, drivers, teams }), ...MultiClass.validate(mc, [mcRows[i]])][0] || '').replace(
@@ -349,12 +353,12 @@ async function renderHome(opts: any = {}) {
       }</details>`
     : '';
   // (2.4.0) the class of an entry is chosen here, for this race (kept with the setup's entry list); the system or the database gives the default
-  const classChoice = (r, i) => {
+  const classChoice = (r: any, i: any) => {
     if (!mc || r.absent) return '';
     const now = mcRows[i].raceClass,
       dflt = MultiClass.resolve({ ...r, raceClass: '' }, mc, { cars, drivers, teams }),
-      car = cars.find(c => c.id === r.carId),
-      cls = mc.classes.find(c => c.id === now);
+      car = cars.find((c: any) => c.id === r.carId),
+      cls = mc.classes.find((c: any) => c.id === now);
     const check = !now
       ? '<small class="hs-classnote bad">Choose a class</small>'
       : mcRowErrors[i]
@@ -366,7 +370,7 @@ async function renderHome(opts: any = {}) {
             : '';
     return `<span class="hs-class" role="group" aria-label="Race class for entry ${i + 1}">${mc.classes
       .map(
-        c =>
+        (c: any) =>
           `<button type="button" class="hs-cpick${c.id === now ? ' on' : ''}" style="--mc:${esc(/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#63b9db')}" data-mc-pick="${i}" data-val="${esc(c.id)}" aria-pressed="${c.id === now}">${esc(c.name)}</button>`
       )
       .join('')}${check}</span>`;
@@ -374,23 +378,23 @@ async function renderHome(opts: any = {}) {
   // (2.4.0) how many entries race in each class
   const classCounts = mc
     ? mc.classes
-        .map(c => [c, mcRows.filter(x => !x.absent && x.driverId && x.raceClass === c.id).length])
-        .filter(([, n]) => n)
+        .map((c: any) => [c, mcRows.filter((x: any) => !x.absent && x.driverId && x.raceClass === c.id).length])
+        .filter(([, n]: any) => n)
         .map(
-          ([c, n]) =>
+          ([c, n]: any) =>
             `<span class="hs-chip hs-classchip" style="--mc:${esc(/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#63b9db')}">${esc(c.name)} · ${n}</span>`
         )
         .join('')
     : '';
 
   const rivalSelection = allowRival ? VirtualRival.gridEntries(rows, allDrivers, rivalProfiles, track?.id) : { entries: [], errors: [] };
-  const rivalFor = r => rivalSelection.entries.find(e => e.driverId === r.driverId);
-  const rivalSelect = (r, i) => {
-    const driver = allDrivers.find(d => d.id === r.driverId),
-      linked = rivalProfiles.find(p => p.id === driver?.virtualRivalSystem);
+  const rivalFor = (r: any) => rivalSelection.entries.find(e => e.driverId === r.driverId);
+  const rivalSelect = (r: any, i: any) => {
+    const driver = allDrivers.find((d: any) => d.id === r.driverId),
+      linked = rivalProfiles.find((p: any) => p.id === driver?.virtualRivalSystem);
     return sel2(
       'racesetups',
-      `<select data-k="rivalProfileId" aria-label="Rival Setup for row ${i + 1}"${away(r) ? ' disabled' : ''}><option value="">${linked ? 'Driver default · ' + esc(linked.name) : 'Choose a Rival Setup'}</option>${rivalProfiles.map(p => `<option value="${esc(p.id)}"${r.rivalProfileId === p.id ? ' selected' : ''}>${esc(p.name)}${p.trackId !== track?.id ? ' · different track' : ''}</option>`).join('')}</select>`
+      `<select data-k="rivalProfileId" aria-label="Rival Setup for row ${i + 1}"${away(r) ? ' disabled' : ''}><option value="">${linked ? 'Driver default · ' + esc(linked.name) : 'Choose a Rival Setup'}</option>${rivalProfiles.map((p: any) => `<option value="${esc(p.id)}"${r.rivalProfileId === p.id ? ' selected' : ''}>${esc(p.name)}${p.trackId !== track?.id ? ' · different track' : ''}</option>`).join('')}</select>`
     );
   };
   // what is still missing before the race can start
@@ -399,16 +403,16 @@ async function renderHome(opts: any = {}) {
     rowMsgs = {}; // (1.58.0: what a row still needs is said in that row; it is in the list of issues too, so that Start stays off, but the list under the rows does not say it again)
   issues.push(...mcErrors);
   // (2.4.0) what a virtual rival still needs is said in its own lane; the rest (too many, twice) in the list
-  const rivalRowErr = rows.map(r =>
+  const rivalRowErr = rows.map((r: any) =>
     allowRival && isRival(r) && !r.absent
       ? VirtualRival.entries([{ driverId: r.driverId, profileId: r.rivalProfileId || '' }], allDrivers, rivalProfiles, track?.id)
           .errors[0] || ''
       : ''
   );
   issues.push(...rivalSelection.errors.filter(e => !rivalRowErr.includes(e))); // (the lane says the rest, below)
-  const rowMsg = (i, t) => {
+  const rowMsg = (i: any, t: any) => {
     issues.push(t);
-    rowMsgs[i] = t;
+    (rowMsgs as any)[i] = t;
   };
   if (setup) {
     if (!track) issues.push('This race setup has no track. Choose one in Race Setup.');
@@ -420,10 +424,10 @@ async function renderHome(opts: any = {}) {
     if (distProblem) issues.push(distProblem); // (1.35.0: a race by distance needs the length of the lanes)
     const swapProblem = Distance.swapProblem(setup, track, lanes);
     if (swapProblem && !/no length/.test(distProblem)) issues.push(swapProblem); // (1.35.1: so do driver swaps counted in distance)
-    const label = i => (heats ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
+    const label = (i: any) => (heats ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
     rotProblems.forEach(t => issues.push(t));
     if (byTeam)
-      rows.forEach((r, i) => {
+      rows.forEach((r: any, i: any) => {
         if (rot && r.absent) return;
         if (!r.teamId || (!seats && !r.carId)) rowMsg(i, label(i) + (seats ? ' needs a team.' : ' needs a team and a car.'));
         else if (!membersOf(teamOf(r.teamId)).length)
@@ -434,17 +438,17 @@ async function renderHome(opts: any = {}) {
           );
       });
     else if (enduSingle) {
-      rows.forEach((r, i) => {
+      rows.forEach((r: any, i: any) => {
         if (!r.teamId || !r.carId) rowMsg(i, label(i) + ' needs a team and a car.');
         else if (membersOf(teamOf(r.teamId)).length < 2)
           issues.push(
             `The team ${titleOf('teams', teamOf(r.teamId))} has ${membersOf(teamOf(r.teamId)).length ? 'one driver only' : 'no drivers'}: an Endurance Race needs a team of two drivers or more. Add drivers in Database > Teams.`
           );
       });
-      const st = rows.map(r => r.driverId).filter(Boolean);
+      const st = rows.map((r: any) => r.driverId).filter(Boolean);
       if (st.length !== new Set(st).size) issues.push('A driver starts for two teams. Choose another starting driver.');
     } else if (!tokens)
-      rows.forEach((r, i) => {
+      rows.forEach((r: any, i: any) => {
         if (rot && r.absent) return;
         if (isRival(r)) {
           if (!rivalFor(r))
@@ -454,14 +458,14 @@ async function renderHome(opts: any = {}) {
             ); // (2.4.0: why, in its lane)
         } else if (!r.driverId || (!seats && !r.carId)) rowMsg(i, label(i) + (seats ? ' needs a driver.' : ' needs a driver and a car.'));
       });
-    mcRowErrors.forEach((message, i) => {
-      if (message && !rowMsgs[i]) rowMsg(i, message);
+    mcRowErrors.forEach((message: any, i: any) => {
+      if (message && !(rowMsgs as any)[i]) rowMsg(i, message);
     });
     if (!allowRival && rows.some(isRival))
       issues.push('Virtual drivers are available in individual races, not team or Time Token sessions.');
-    if (allowRival && !here.some(r => r.driverId && !isRival(r))) issues.push('Choose at least one human driver.');
-    const dup = key => {
-      const ids = here.map(r => r[key]).filter(Boolean);
+    if (allowRival && !here.some((r: any) => r.driverId && !isRival(r))) issues.push('Choose at least one human driver.');
+    const dup = (key: any) => {
+      const ids = here.map((r: any) => r[key]).filter(Boolean);
       return ids.length !== new Set(ids).size;
     };
     if (withTeam) {
@@ -472,7 +476,11 @@ async function renderHome(opts: any = {}) {
     if (seats) {
       if (setup.multiClass) issues.push('Swap Seats does not go with a Multi-Class System. Turn one of the two off in Race Setup.');
     }
-    if ((seats ? laneCarIds.map(carId => ({ carId })) : rows).some(r => !isRival(r) && cars.find(c => c.id === r.carId)?.paddock?.archived))
+    if (
+      (seats ? laneCarIds.map(carId => ({ carId })) : rows).some(
+        (r: any) => !isRival(r) && cars.find((c: any) => c.id === r.carId)?.paddock?.archived
+      )
+    )
       issues.push('A selected Paddock car is no longer available. Choose another car.');
   }
 
@@ -482,7 +490,7 @@ async function renderHome(opts: any = {}) {
     // a rotation: the heats are the ones you drew; the participants who are not here are left out
     const sf = Rot.scheduleFor(rot, absent),
       count = sf.keep.length,
-      total = rot.heats.filter(h => h.places.length).length;
+      total = rot.heats.filter((h: any) => h.places.length).length;
     const key = Heats.planKey({ count, lanes, setup, seed: 0, ranks: null, extra: Rot.signature(rot, absent) }),
       edit = (saved.heatEdits || {})[setupId];
     const edited = !!(edit && edit.key === key && Heats.fits(edit.schedule, count, lanes)); // a plan you changed by hand is kept as long as the rotation and who is here stay the same
@@ -500,7 +508,7 @@ async function renderHome(opts: any = {}) {
       );
     if (edited) notes.push('You changed this plan by hand. "Reset my changes" brings back the rotation.');
     const names = sf.keep.map(p => {
-      const d = byTeam ? teamOf(rows[p].teamId) : drivers.find(x => x.id === rows[p].driverId);
+      const d = byTeam ? teamOf(rows[p].teamId) : drivers.find((x: any) => x.id === rows[p].driverId);
       return d ? titleOf(byTeam ? 'teams' : 'drivers', d) : Rot.nameOf(rot, p);
     });
     heatPlan = {
@@ -534,26 +542,26 @@ async function renderHome(opts: any = {}) {
     if (ho.seeding !== 'random' && (ho.plan === 'manual' || ho.plan === 'perdriver') && !byTeam) {
       const q = sessions
         .filter(
-          x =>
+          (x: any) =>
             x.sessionType === 'qualifying' &&
             x.trackId === track.id &&
             (!ch || (x.champ && x.champ.id === ch.c.id && x.champ.roundId === ch.tag.roundId && !x.champ.off)) &&
             x.standings &&
             x.standings.length
         )
-        .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0];
       if (!q) notes.push('There is no qualifying on this track yet, so the drivers are shuffled.');
       else {
-        ranks = rows.map(r => {
-          const i = r.driverId ? q.standings.findIndex(x => x.driverId === r.driverId) : -1;
+        ranks = rows.map((r: any) => {
+          const i = r.driverId ? q.standings.findIndex((x: any) => x.driverId === r.driverId) : -1;
           return i < 0 ? null : i;
         });
-        if (ranks.every(x => x === null)) {
+        if (ranks.every((x: any) => x === null)) {
           ranks = null;
           notes.push('None of these drivers took part in the latest qualifying, so they are shuffled.');
         } else
           notes.push(
-            `Seeded by the latest qualifying on this track${q.date ? ' (' + (Number.isFinite(Date.parse(q.date)) ? (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date(q.date)) : String(q.date).slice(0, 10)) + ')' : ''}${ranks.some(x => x === null) ? '; drivers who did not take part are placed last' : ''}.`
+            `Seeded by the latest qualifying on this track${q.date ? ' (' + (Number.isFinite(Date.parse(q.date)) ? (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date(q.date)) : String(q.date).slice(0, 10)) + ')' : ''}${ranks.some((x: any) => x === null) ? '; drivers who did not take part are placed last' : ''}.`
           );
       }
     }
@@ -562,8 +570,8 @@ async function renderHome(opts: any = {}) {
     const edited = !!(edit && edit.key === key && Heats.fits(edit.schedule, rows.length, lanes)); // a plan you changed by hand is kept as long as nothing it was made from changes
     const schedule = edited ? edit.schedule : Heats.plan({ count: rows.length, lanes, setup, seed, ranks });
     if (edited) notes.push('You changed this plan by hand. "Reset my changes" brings back the plan that was made.');
-    const names = rows.map((r, i) => {
-      const d = byTeam ? teamOf(r.teamId) : allDrivers.find(x => x.id === r.driverId);
+    const names = rows.map((r: any, i: any) => {
+      const d = byTeam ? teamOf(r.teamId) : allDrivers.find((x: any) => x.id === r.driverId);
       return d ? titleOf(byTeam ? 'teams' : 'drivers', d) : (byTeam ? 'Team ' : 'Participant ') + (i + 1);
     });
     heatPlan = { seed, key, edited, schedule, names, notes, count: rows.length, stats: Heats.stats(schedule, rows.length, lanes) };
@@ -571,34 +579,34 @@ async function renderHome(opts: any = {}) {
   if (heatPlan && rows.some(isRival)) {
     if (mc?.heats === 'separate') issues.push('Virtual drivers require mixed-class heats.');
     const active = rot ? here : rows;
-    if (heatPlan.schedule.some(h => !h.some(e => active[e.p] && !isRival(active[e.p]))))
+    if (heatPlan.schedule.some((h: any) => !h.some((e: any) => active[e.p] && !isRival(active[e.p]))))
       issues.push('Every heat needs at least one human driver. Adjust the heat plan.');
   }
   if (heatPlan && mc?.heats === 'separate') {
-    heatPlan.schedule = MultiClass.splitSchedule(heatPlan.schedule, rot ? mcRows.filter(r => !r.absent) : mcRows, mc);
+    heatPlan.schedule = MultiClass.splitSchedule(heatPlan.schedule, rot ? mcRows.filter((r: any) => !r.absent) : mcRows, mc);
     heatPlan.labels = heatPlan.schedule.map(
-      h => mc.classes.find(c => c.id === (rot ? mcRows.filter(r => !r.absent) : mcRows)[h[0].p]?.raceClass)?.name || ''
+      (h: any) => mc.classes.find((c: any) => c.id === (rot ? mcRows.filter((r: any) => !r.absent) : mcRows)[h[0].p]?.raceClass)?.name || ''
     );
     heatPlan.stats = Heats.stats(heatPlan.schedule, heatPlan.count, lanes);
     heatPlan.notes.push('Class heats are separated while retaining every planned lane assignment.');
   }
   // (audit 2026-11) Swap Seats: a car on every lane the heat plan uses (checked here, now the plan is known)
-  if (seats) issues.push(...SwapSeats.problems(laneCarIds, heatPlan ? new Set(heatPlan.schedule.flat().map(e => e.lane)) : null));
+  if (seats) issues.push(...SwapSeats.problems(laneCarIds, heatPlan ? new Set(heatPlan.schedule.flat().map((e: any) => e.lane)) : null));
   const heatPlanHtml = !heatPlan
     ? ''
     : (() => {
         const st = heatPlan.stats,
-          nm = i => esc(heatPlan.names[i]),
+          nm = (i: any) => esc(heatPlan.names[i]),
           sel = state.heatSel && state.heatSel.setupId === setupId ? state.heatSel : null; // (the place that is clicked first, when you are swapping two places)
         return `<div class="heatplan"><h4>Heat plan</h4>
       ${[...Heats.summary({ stats: st, setup, names: heatPlan.names, custom: heatPlan.rotation, unit: Speed.distUnitOf(state.settings) }), ...heatPlan.notes].map(t => `<p class="hint2${/do not race the same|not shared evenly/.test(t) ? ' hpwarn' : ''}">${esc(t)}</p>`).join('')}
       <div class="wrap"><table class="fields heatplan-table"><thead><tr><th>Heat</th>${Array.from({ length: lanes }, (_, l) => `<th>Lane ${l + 1}</th>`).join('')}</tr></thead><tbody>${heatPlan.schedule
         .map(
-          (h, i) =>
+          (h: any, i: any) =>
             `<tr><td>${i + 1}${heatPlan.labels && heatPlan.labels[i] ? ` <span class="muted">${esc(heatPlan.labels[i])}</span>` : ''}</td>${Array.from(
               { length: lanes },
               (_, l) => {
-                const e = h.find(x => x.lane === l),
+                const e = h.find((x: any) => x.lane === l),
                   on = !!(sel && sel.heat === i && sel.lane === l);
                 return `<td><button type="button" class="hpcell${on ? ' sel' : ''}" data-hp="${i}:${l}" aria-pressed="${on}" title="Click this place, then another one, to swap the two">${e ? nm(e.p) : '<span class="muted">–</span>'}</button></td>`;
               }
@@ -614,7 +622,10 @@ async function renderHome(opts: any = {}) {
       })();
 
   const typeLabel = rawSetup
-    ? (state.schema.racesetups.fields.find(f => f.key === 'sessionType').options.find(o => o[0] === rawSetup.sessionType) || [, ''])[1]
+    ? (state.schema.racesetups.fields.find((f: any) => f.key === 'sessionType').options.find((o: any) => o[0] === rawSetup.sessionType) || [
+        ,
+        ''
+      ])[1]
     : '';
   // 1.58.0: the facts of the race setup as little pills under its name: the kind, how long (laps or minutes, where that is one number), the track and the number of lanes
   const lenText = !setup
@@ -632,16 +643,16 @@ async function renderHome(opts: any = {}) {
     lanes ? `<span class="hs-chip">${lanes} lane${lanes === 1 ? '' : 's'}</span>` : '',
     classCounts
   ].join('');
-  const away = r => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
+  const away = (r: any) => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
   // a row: the team (only in a session with teams: the team is the participant, or the team of an Endurance Race), the driver (the drivers of the team when there is one) and the car
   // 1.55.0: a session of a championship lists the drivers of its roster first (those who have joined by this round); anybody else drives as a guest
-  const driverOpts = (list, chosen, blank = '(choose)', taken = null) => {
+  const driverOpts = (list: any, chosen: any, blank = '(choose)', taken = null) => {
     // (2.4.0) a Rival Setup without a virtual driver yet can be chosen right here: the driver is made when it is picked
     const rivalAdd =
       allowRival && blank === '(choose)' && rivalProfiles.length
         ? `<optgroup label="Add a virtual rival">${rivalProfiles
-            .filter(p => !allDrivers.some(d => d.driverType === 'virtual' && d.virtualRivalSystem === p.id))
-            .map(p => `<option value="rival:${esc(p.id)}">${esc(p.name || 'Rival Setup')} · Virtual rival</option>`)
+            .filter((p: any) => !allDrivers.some((d: any) => d.driverType === 'virtual' && d.virtualRivalSystem === p.id))
+            .map((p: any) => `<option value="rival:${esc(p.id)}">${esc(p.name || 'Rival Setup')} · Virtual rival</option>`)
             .join('')}<option value="rival:new">From a race… (Race Setup › Virtual Rivals)</option></optgroup>`
         : '';
     if (!ch)
@@ -649,14 +660,14 @@ async function renderHome(opts: any = {}) {
         `<option value="">${esc(blank)}</option>` +
         list
           .map(
-            d =>
+            (d: any) =>
               `<option value="${esc(d.id)}"${d.id === chosen ? ' selected' : ''}${usedOf(taken, d, chosen) ? ' disabled' : ''}>${esc(titleOf('drivers', d))}${d.driverType === 'virtual' ? ' · Virtual' : ''}${usedOf(taken, d, chosen) ? ' · ' + esc(usedOf(taken, d, chosen)) : ''}</option>`
           )
           .join('') +
         rivalAdd
       );
     const rf = Champ.rosterFirst(list, ch.c, ch.ri + 1),
-      opt = d =>
+      opt = (d: any) =>
         `<option value="${esc(d.id)}"${d.id === chosen ? ' selected' : ''}${usedOf(taken, d, chosen) ? ' disabled' : ''}>${esc(titleOf('drivers', d))}${d.driverType === 'virtual' ? ' · Virtual' : ''}${usedOf(taken, d, chosen) ? ' · ' + esc(usedOf(taken, d, chosen)) : ''}</option>`;
     return (
       `<option value="">${esc(blank)}</option>` +
@@ -669,36 +680,36 @@ async function renderHome(opts: any = {}) {
     );
   };
   // (2.5.2) what the other rows use already: a driver or a car on two lanes is never right (a team race and Swap Seats have their own rules)
-  const usedOf = (taken, d, chosen) => (taken && d.id !== chosen ? taken.get(d.id) || '' : '');
-  const takenBy = (key, i) => {
+  const usedOf = (taken: any, d: any, chosen: any) => (taken && d.id !== chosen ? taken.get(d.id) || '' : '');
+  const takenBy: any = (key: any, i: any) => {
     if (display || (key === 'driverId' && withTeam) || (key === 'carId' && seats)) return null;
     const m = new Map();
-    rows.forEach((x, k) => {
+    rows.forEach((x: any, k: any) => {
       if (k !== i && !x.absent && x[key] && !m.has(x[key]))
         m.set(x[key], heats ? `${byTeam ? 'team' : 'participant'} ${k + 1}` : `on lane ${k + 1}`);
     });
     return m;
   };
-  const teamSelect = (r, i) =>
+  const teamSelect = (r: any, i: any) =>
     `<select data-k="teamId" aria-label="Team for ${byTeam ? 'participant' : 'row'} ${i + 1}"${away(r) ? ' disabled' : ''}>${optionsOf('teams', teams, r.teamId, '(choose a team)')}</select>`;
-  const driverList = r => {
+  const driverList = (r: any) => {
     // the drivers a row can have: the members of its team, and the driver it has now (a stand-in who is not in the team stays visible)
     const t = r.teamId ? teamOf(r.teamId) : null;
     if (!t) return laneDrivers;
     const m = membersOf(t),
-      cur = drivers.find(d => d.id === r.driverId);
+      cur = drivers.find((d: any) => d.id === r.driverId);
     return cur && !m.includes(cur) ? [...m, cur] : m;
   };
   // 1.58.0: a row is a dark inset row in the colour of its lane: the number in a circle, the choices with a little picture in front, and a tick when the row is filled in. What it still needs is said inside the row.
-  const sel2 = (ico, html) =>
+  const sel2 = (ico: any, html: any) =>
     `<div class="hs-sel${ico ? '' : ' hs-noico'}">${ico ? `<span class="hs-sico" aria-hidden="true">${Icons.svg(ico, { size: ico === 'car' ? 22 : 17 })}</span>` : ''}${html}<span class="hs-chev" aria-hidden="true">${Icons.svg('chevron', { size: 16, stroke: 2 })}</span></div>`;
-  const onLane = c => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
+  const onLane = (c: any) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
   // Swap Seats: how many heats a participant races, and how many of the lane cars that makes (the plan on Home; a rotation counts the participants who are here)
-  const seatNote = i => {
+  const seatNote = (i: any) => {
     if (!seats || !heatPlan || rot) return '';
-    const mine = heatPlan.schedule.flat().filter(e => e.p === i);
+    const mine = heatPlan.schedule.flat().filter((e: any) => e.p === i);
     if (!mine.length) return '';
-    const k = new Set(mine.map(e => e.lane)).size;
+    const k = new Set(mine.map((e: any) => e.lane)).size;
     return `<span class="muted hs-seat">${mine.length} ${mine.length === 1 ? 'heat' : 'heats'} · ${k === lanes ? `all ${lanes} cars` : `${k} of ${lanes} cars`}</span>`;
   };
   // Swap Seats: the car of every lane, above the participants
@@ -709,7 +720,7 @@ async function renderHome(opts: any = {}) {
           `<div class="lane${id ? '' : ' need'}" data-lanecar-row="${l}" style="--c:${esc(laneHue(l))}"><strong class="hs-num" style="--on:${onLane(laneHue(l))}" title="Lane ${l + 1}"><span class="hs-vh">Lane ${l + 1}</span><span aria-hidden="true">${l + 1}</span></strong><div class="hs-fields">${sel2('car', `<select data-lanecar="${l}" aria-label="Car for lane ${l + 1}"${raceOn ? ' disabled' : ''}>${optionsOf('slotcars', cars, id, '(choose a car)')}</select>`)}<small class="muted hs-seat">Lane car</small></div><span class="hs-tick ${id ? 'ok' : 'warn'}" role="img" aria-label="${id ? 'Ready' : 'No car yet'}">${Icons.svg(id ? 'check' : 'alert', { size: 13, stroke: 2.6 })}</span></div>`
       )
       .join('')}</div>`;
-  const rowHtml = (r, i) => {
+  const rowHtml = (r: any, i: any) => {
     const gone = away(r),
       ready = rowOk.has(i) ? rowOk.get(i) : true, // (an away row is in no lamp, and has no message: it is never marked)
       who = solo
@@ -722,14 +733,14 @@ async function renderHome(opts: any = {}) {
       isRival(r)
         ? `<span class="muted">Virtual Rival · ${rivalFor(r) ? esc(rivalFor(r).profile.name) + (mc ? ' · comparison only' : '') : 'choose a saved replay'}</span>`
         : '',
-      rowMsgs[i] ? `<span class="hs-why">${esc(rowMsgs[i])}</span>` : '',
+      (rowMsgs as any)[i] ? `<span class="hs-why">${esc((rowMsgs as any)[i])}</span>` : '',
       withTeam && r.teamId
         ? `<span class="muted teamline">${
             membersOf(teamOf(r.teamId)).length
               ? 'Drivers: ' +
                 esc(
                   membersOf(teamOf(r.teamId))
-                    .map(d => titleOf('drivers', d))
+                    .map((d: any) => titleOf('drivers', d))
                     .join(', ')
                 )
               : 'This team has no drivers yet.'
@@ -779,11 +790,11 @@ async function renderHome(opts: any = {}) {
     if (!champShown) return null;
     const c: any = champShown,
       p = Champ.progress(c, sessions),
-      order = c.rounds.flatMap((r, ri) => r.sessions.map((x, si) => ({ ri, si, r, s: x }))),
-      open = x => !x.s.skipped && !p.done.has(Champ.keyOf(x.r.id, x.s.id)),
-      next = p.next ? order.find(x => x.ri === p.next.round && x.si === p.next.session) : null,
+      order = c.rounds.flatMap((r: any, ri: any) => r.sessions.map((x: any, si: any) => ({ ri, si, r, s: x }))),
+      open = (x: any) => !x.s.skipped && !p.done.has(Champ.keyOf(x.r.id, x.s.id)),
+      next = p.next ? order.find((x: any) => x.ri === p.next!.round && x.si === p.next!.session) : null,
       again = !!(ch && ch.c.id === c.id && saved.champTag && saved.champTag.again), // (a session that was picked by hand, to drive it again)
-      now = ch && ch.c.id === c.id ? order.find(x => x.ri === ch.ri && x.si === ch.si) || next : next,
+      now = ch && ch.c.id === c.id ? order.find((x: any) => x.ri === ch.ri && x.si === ch.si) || next : next,
       after = now ? (again && next && next !== now ? next : order.slice(order.indexOf(now) + 1).find(open) || null) : null,
       bad = next ? Champ.sessionProblems(c, next.ri, next.si, { setups, tracks }) : [],
       lastSkipped = [...order]
@@ -808,10 +819,10 @@ async function renderHome(opts: any = {}) {
     !(ch && ch.c.id === champNow.c.id && (ch.ri === champNow.next.ri && ch.si === champNow.next.si ? true : champNow.again))
       ? champNow.next
       : null;
-  const sessionText = x => {
-    const setup = x && setups.find(q => q.id === x.s.setup),
+  const sessionText = (x: any) => {
+    const setup = x && setups.find((q: any) => q.id === x.s.setup),
       kind = Champ.kindOf(setup),
-      trackName = x ? (tracks.find(t => t.id === Champ.trackFor(x.r, setup, tracks)) || {}).name || '' : '';
+      trackName = x ? (tracks.find((t: any) => t.id === Champ.trackFor(x.r, setup, tracks)) || {}).name || '' : '';
     return {
       what: `${Champ.roundLabel(champShown, x.ri)} · ${kind ? Champ.KIND_LABEL[kind] : 'Session'}${kind === 'race' && x.s.share != null && x.s.share !== 100 ? (x.s.share ? ` at ${x.s.share}%` : ' (no points)') : ''}`,
       more: [setup ? setup.name || '(unnamed)' : x.s.setup ? '(deleted race setup)' : '(no race setup)', trackName]
@@ -825,23 +836,23 @@ async function renderHome(opts: any = {}) {
     : (() => {
         const { c, p, now, after, next, again, bad, lastSkipped } = champNow;
         const stand = ChampPts.standings(c, sessions, {
-            drivers: drivers.map(x => ({ id: x.id, name: titleOf('drivers', x) })),
-            teams: teams.map(x => ({ id: x.id, name: titleOf('teams', x) })),
+            drivers: drivers.map((x: any) => ({ id: x.id, name: titleOf('drivers', x) })),
+            teams: teams.map((x: any) => ({ id: x.id, name: titleOf('teams', x) })),
             setups
           }),
           lead = ChampPts.leadText(stand);
-        const line = (cls, tag, x, extra = '') => {
+        const line = (cls: any, tag: any, x: any, extra = '') => {
           const t = sessionText(x);
           return `<div class="hs-cline ${cls}"><span class="hs-ctag">${tag}</span><b>${esc(t.what)}</b><span class="muted">${esc(t.more)}</span>${extra}</div>`;
         };
         const empty = !c.rounds.length || !p.total;
         const nowKind = now ? sessionText(now).kind : '';
         const picks = c.rounds
-          .map((q, i) =>
+          .map((q: any, i: any) =>
             q.sessions.length
               ? `<optgroup label="${esc(Champ.roundLabel(c, i))}">${q.sessions
-                  .map((x, k) => {
-                    const st = setups.find(y => y.id === x.setup),
+                  .map((x: any, k: any) => {
+                    const st = setups.find((y: any) => y.id === x.setup),
                       kind = Champ.kindOf(st);
                     return `<option value="${i}:${k}">${p.done.has(Champ.keyOf(q.id, x.id)) ? '✓ ' : x.skipped ? 'Skipped · ' : ''}${esc(kind ? Champ.KIND_LABEL[kind] : '?')}: ${esc(st ? st.name || '(unnamed)' : '(no race setup)')}</option>`;
                   })
@@ -871,18 +882,23 @@ async function renderHome(opts: any = {}) {
       ${bad.length ? `<ul class="issues">${bad.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${state.champMsg ? `<p class="hint2 hpwarn" role="alert">${esc(state.champMsg)}</p>` : ''}</section>`;
       })();
   // 1.17.0: the welcome band (date, track and status chips), the start card with its coloured lanes and start lights, and the cards on the right
-  const audio = setup && (audiosets || []).find(x => x.id === setup.audioSet),
+  const audio = setup && (audiosets || []).find((x: any) => x.id === setup.audioSet),
     audioName = audio ? audio.name || '(unnamed)' : '';
   // the timing hardware chip: the hardware that was chosen (App Settings, Timing Hardware), one at a time, and whether it is connected
   const abLink = typeof ArduinoBox !== 'undefined' && ArduinoBox.link ? ArduinoBox.link : null;
   const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   const lt = HomeStats.lights(
       rows,
-      { byTeam, enduSingle, tokens, ready: r => (rowMsgs[rows.indexOf(r)] ? false : isRival(r) ? allowRival && !!rivalFor(r) : null) },
+      {
+        byTeam,
+        enduSingle,
+        tokens,
+        ready: (r: any) => ((rowMsgs as any)[rows.indexOf(r)] ? false : isRival(r) ? allowRival && !!rivalFor(r) : null)
+      },
       heats ? (byTeam ? 'team' : 'participant') : 'lane',
       issues.length > 0
     ),
-    shown = rows.map((r, i) => ({ r, i })).filter(x => !x.r.absent);
+    shown = rows.map((r: any, i: any) => ({ r, i })).filter((x: any) => !x.r.absent);
   const laneSub = solo
     ? 'One driver and one car. Switch lane whenever you like.'
     : tokens
@@ -895,7 +911,7 @@ async function renderHome(opts: any = {}) {
   const rowSaid = new Set(Object.values(rowMsgs)),
     otherIssues = issues.filter(x => !rowSaid.has(x) && !(champNow && champNow.bad.includes(x))); // (the list under the rows keeps what is not about one row; the championship band says its own)
   const homeMsg = state.homeMsg && Date.now() - (state.homeMsgAt || 0) < 30000 ? state.homeMsg : ''; // (2.4.0: what the race page says when it sends you here, for half a minute: a race whose data was deleted)
-  const rowOk = new Map(shown.map((x, k) => [x.i, lt.ok[k]])),
+  const rowOk = new Map(shown.map((x: any, k: any) => [x.i, lt.ok[k]])),
     allReady = !issues.length; // (1.58.0: a tick for every row, and one pill that says whether the race can start: nothing is wrong, and then every row is filled in, because what a row lacks is one of the issues)
   // (2.4.0, SlotForgeRestyle.md "Status Lights") what Home sees of the next race goes to the lights of the main menu (racecheck.js): their drop-down
   // is the check before the start, on every page; the pill by Start race opens it
@@ -911,13 +927,13 @@ async function renderHome(opts: any = {}) {
       ['resourceSystem', 'Resources'],
       ['multiClass', 'Multi-Class']
     ];
-    const filled = rows.filter(r => !r.absent && (r.driverId || r.teamId) && (r.carId || byTeam || tokens || seats));
+    const filled = rows.filter((r: any) => !r.absent && (r.driverId || r.teamId) && (r.carId || byTeam || tokens || seats));
     // (2.5.2) what the race setup names but is gone: the race runs without it (or with the default layout), so it is said, not blocking
     const missing = [];
     if (setup && setup.layout && !layout) missing.push('Its race screen layout was deleted: the default layout is used.');
-    if (setup && setup.audioSet && !(audiosets || []).some(x => x.id === setup.audioSet))
+    if (setup && setup.audioSet && !(audiosets || []).some((x: any) => x.id === setup.audioSet))
       missing.push('Its audio set was deleted: nothing is announced.');
-    if (solo && layout && !(layout.widgets || []).some(w => w && w.follow))
+    if (solo && layout && !(layout.widgets || []).some((w: any) => w && w.follow))
       missing.push(
         'Its layout has no Followed widgets, so the race screen does not follow the lane the car is on. Mark them Followed in the Layout Editor.'
       ); // (2.5.2)
@@ -944,8 +960,8 @@ async function renderHome(opts: any = {}) {
       layoutName: setup ? (layout ? layout.name || 'A layout' : 'Default layout') : '',
       audioName: setup ? audioName : '',
       names: filled
-        .map(r => {
-          const d = byTeam ? teamOf(r.teamId) : allDrivers.find(x => x.id === r.driverId);
+        .map((r: any) => {
+          const d = byTeam ? teamOf(r.teamId) : allDrivers.find((x: any) => x.id === r.driverId);
           return d ? titleOf(byTeam ? 'teams' : 'drivers', d) : '';
         })
         .filter(Boolean)
@@ -957,18 +973,18 @@ async function renderHome(opts: any = {}) {
   }
   const lightsHtml =
     setup && track && lanes && rows.length
-      ? `<button type="button" class="hs-status ${allReady ? 'ok' : 'warn'}" data-open-status title="The check before the start: what is ready, what to know, what to fix"><div class="hm-lights" aria-hidden="true">${shown.map((x, k) => `<i${lt.ok[k] ? ' class="on"' : ''} style="--c:${esc(laneHue(x.i))}"></i>`).join('')}</div><span class="hm-ready">${esc(lt.text)}</span><span class="hs-check">Check ▾</span></button>`
+      ? `<button type="button" class="hs-status ${allReady ? 'ok' : 'warn'}" data-open-status title="The check before the start: what is ready, what to know, what to fix"><div class="hm-lights" aria-hidden="true">${shown.map((x: any, k: any) => `<i${lt.ok[k] ? ' class="on"' : ''} style="--c:${esc(laneHue(x.i))}"></i>`).join('')}</div><span class="hm-ready">${esc(lt.text)}</span><span class="hs-check">Check ▾</span></button>`
       : '';
   // 1.25.0: Customize, set up like the Leaderboard grid: the little squares (up to 6 columns by 4 rows), a card for every cell, and the settings of the card that is picked
   const HG = HomeGrid,
-    place = b => `grid-column:${b.c} / span ${b.w};grid-row:${b.r} / span ${b.h}`;
+    place = (b: any) => `grid-column:${b.c} / span ${b.w};grid-row:${b.r} / span ${b.h}`;
   const customHtml = () => {
     if (!hc.open) return '';
     const g = grid,
       sel = hc.sel,
       b = g.boards[sel],
-      same = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-    const choice = (cur, i) =>
+      same = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
+    const choice = (cur: any, i: any) =>
       `<option value=""${cur ? '' : ' selected'}>(empty)</option>${HG.available(g, i)
         .map(c => `<option value="${esc(c.key)}"${c.key === cur ? ' selected' : ''}>${esc(c.label)}</option>`)
         .join('')}`;
@@ -978,7 +994,7 @@ async function renderHome(opts: any = {}) {
       return `<button type="button" class="lv-gp${c <= g.cols && r <= g.rows ? ' on' : ''}" data-hgrid="${c},${r}" aria-label="${same(c, 'column', 'columns')} by ${same(r, 'row', 'rows')}" aria-pressed="${c === g.cols && r === g.rows}"></button>`;
     }).join('');
     const map = HG.cells(g)
-      .map(x =>
+      .map((x: any) =>
         x.board
           ? `<div class="lv-gcell${x.index === sel ? ' sel' : ''}" style="${place(x.board)}"><select aria-label="Card in ${HG.where(x.board)}" data-hcell="${x.index}">${choice(HG.cardOf(x.board), x.index)}</select><button type="button" class="btn" data-hsel="${x.index}" aria-pressed="${x.index === sel}">Card ${x.index + 1} settings</button></div>`
           : `<div class="lv-gcell empty" style="grid-column:${x.c};grid-row:${x.r}"><select aria-label="Card in column ${x.c}, row ${x.r}" data-hadd="${x.c},${x.r}">${choice('', -1)}</select></div>`
@@ -988,11 +1004,11 @@ async function renderHome(opts: any = {}) {
     if (b) {
       const ms = HG.maxSpan(g, b),
         cd = HG.info(HG.cardOf(b));
-      const span = (key, n, max, label) =>
+      const span = (key: any, n: any, max: any, label: any) =>
         `<div class="field"><label for="hg-${key}">${label}</label><select id="hg-${key}" data-hspan="${key}">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${n === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>`;
       // one option of the card: a tick, a choice, a number, a line of text or a picture set. The options of a row (a tyre: tick, name, how many) sit on one line (1.26.0).
-      const attrs = o => `id="hg-${esc(o.key)}" data-hopt="${esc(o.key)}"`;
-      const input = (o, v) =>
+      const attrs = (o: any) => `id="hg-${esc(o.key)}" data-hopt="${esc(o.key)}"`;
+      const input = (o: any, v: any) =>
         o.type === 'check'
           ? `<input id="hg-${esc(o.key)}" type="checkbox" data-hopt="${esc(o.key)}" ${v ? 'checked' : ''}>`
           : o.type === 'number'
@@ -1006,27 +1022,27 @@ async function renderHome(opts: any = {}) {
                       .filter(r => r.kind === o.kind)
                       .map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name || '(unnamed)')}</option>`)
                       .join('')}</select>`
-                  : `<select ${attrs(o)}>${o.choices.map(([k, t]) => `<option value="${esc(k)}"${v === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-      const opt = o => {
+                  : `<select ${attrs(o)}>${o.choices.map(([k, t]: any) => `<option value="${esc(k)}"${v === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+      const opt = (o: any) => {
         const v = HG.optionOf(b, o.key);
         return o.type === 'check'
           ? `<div class="field"><label class="inline">${input(o, v)} ${esc(o.label)}</label></div>`
           : `<div class="field${o.type === 'longtext' ? ' hm-wide' : ''}"><label for="hg-${esc(o.key)}">${esc(o.label)}</label>${input(o, v)}</div>`;
       };
-      const inRow = o => {
+      const inRow = (o: any) => {
         const v = HG.optionOf(b, o.key);
         return o.type === 'check'
           ? `<label class="inline hm-ocheck">${input(o, v)} ${esc(o.label)}</label>`
           : `${input(o, v)}${o.suffix ? `<span class="muted">${esc(o.suffix)}</span>` : ''}`;
       };
       const optsHtml = cd.options.reduce(
-        (out, o, k, all) =>
+        (out: any, o: any, k: any, all: any) =>
           o.row
             ? k > 0 && all[k - 1].row === o.row
               ? out
               : out +
                 `<div class="hm-orow">${all
-                  .filter(x => x.row === o.row)
+                  .filter((x: any) => x.row === o.row)
                   .map(inRow)
                   .join('')}</div>`
             : out + opt(o),
@@ -1042,7 +1058,7 @@ async function renderHome(opts: any = {}) {
   // 2.4.0: Start a race is a bar across the whole page under the title card and not in the grid (homegrid.js): the grid holds the cards under it, each in
   // the cell Customize gave it.
   const otherCells = grid.boards
-    .map(b => `<div class="hm-cell" id="hmc-${esc(HG.cardOf(b))}" data-card="${esc(HG.cardOf(b))}" style="${place(b)}"></div>`)
+    .map((b: any) => `<div class="hm-cell" id="hmc-${esc(HG.cardOf(b))}" data-card="${esc(HG.cardOf(b))}" style="${place(b)}"></div>`)
     .join('');
   const ae: any = hc.open && typeof document !== 'undefined' ? document.activeElement : null,
     keep = homeFieldId(ae) ? { id: ae.id, type: ae.type, start: ae.selectionStart, end: ae.selectionEnd } : null; // (the field of Customize that has the cursor now, and what is selected in it)
@@ -1055,7 +1071,7 @@ async function renderHome(opts: any = {}) {
   // (2.5.0) the second screen: the line-up waits for the start; the race computer's own buttons are not drawn
   const waitHtml = display
     ? (() => {
-        const n = rows.filter(r => !r.absent && (r.driverId || r.teamId)).length,
+        const n = rows.filter((r: any) => !r.absent && (r.driverId || r.teamId)).length,
           who = byTeam ? ['team', 'teams'] : ['driver', 'drivers'];
         return `<div class="hm-wait" role="status"><b><i aria-hidden="true"></i>Starting soon</b><small>${n} ${n === 1 ? who[0] : who[1]} on the grid</small></div>`;
       })()
@@ -1073,7 +1089,7 @@ async function renderHome(opts: any = {}) {
       ? `
       <div class="hs-head"><span class="hs-tile" aria-hidden="true">${Icons.svg('racesetups', { size: 24 })}</span>
         <div class="hs-ht"><label class="hs-label" for="setup">${display ? 'Next race' : 'Start a race'}</label>
-          <div class="hs-title"><select id="setup" aria-label="Race setup or championship"><optgroup label="Race setups">${setups.map(s => `<option value="${esc(s.id)}"${!champShown && s.id === setupId ? ' selected' : ''}>${esc(s.name || '(unnamed)')}</option>`).join('')}</optgroup>${champs.length ? `<optgroup label="Championships">${champs.map(c => `<option value="champ:${esc(c.id)}"${champShown && c.id === champShown.id ? ' selected' : ''}>${esc(c.name || '(unnamed championship)')}</option>`).join('')}</optgroup>` : ''}</select><span class="hs-chev" aria-hidden="true">${Icons.svg('chevron', { size: 16, stroke: 2 })}</span></div>
+          <div class="hs-title"><select id="setup" aria-label="Race setup or championship"><optgroup label="Race setups">${setups.map((s: any) => `<option value="${esc(s.id)}"${!champShown && s.id === setupId ? ' selected' : ''}>${esc(s.name || '(unnamed)')}</option>`).join('')}</optgroup>${champs.length ? `<optgroup label="Championships">${champs.map(c => `<option value="champ:${esc(c.id)}"${champShown && c.id === champShown.id ? ' selected' : ''}>${esc(c.name || '(unnamed championship)')}</option>`).join('')}</optgroup>` : ''}</select><span class="hs-chev" aria-hidden="true">${Icons.svg('chevron', { size: 16, stroke: 2 })}</span></div>
           <div class="hs-chips">${chipsHtml}</div></div></div>
       ${champHtml}
       ${
@@ -1105,7 +1121,7 @@ async function renderHome(opts: any = {}) {
       const id = el.dataset.avatarDriver;
       if (homeAvatarCache.has(id)) return;
       homeAvatarCache.set(id, '');
-      Promise.resolve(api.getRecord('drivers', id))
+      Promise.resolve(api.getRecord!('drivers', id))
         .then(d => {
           const pic = d && typeof d.avatar === 'string' ? d.avatar : ''; // (the same picture the race screen shows)
           homeAvatarCache.set(id, pic);
@@ -1125,7 +1141,7 @@ async function renderHome(opts: any = {}) {
     // (2.4.0) the pill by Start race opens the drop-down of the status lights: the check before the start
     const pill = document.querySelector('[data-open-status]');
     if (pill)
-      pill.onclick = ev => {
+      pill.onclick = (ev: any) => {
         ev.stopPropagation();
         if (typeof MainBar !== 'undefined' && MainBar.openStatus) MainBar.openStatus();
       };
@@ -1146,7 +1162,7 @@ async function renderHome(opts: any = {}) {
   if (api.libraryResults && api.libraryStatus && !display)
     api
       .libraryStatus()
-      .then(st => (st && st.available ? api.libraryResults() : null))
+      .then(st => (st && st.available ? api.libraryResults!() : null))
       .then(r => {
         const n = r && Array.isArray(r.results) ? r.results.length : 0;
         if (n !== homeLibraryWaiting && draw === homeDraw) {
@@ -1167,7 +1183,7 @@ async function renderHome(opts: any = {}) {
     }
   }
   // 1.55.0: a session of the championship is loaded: its race setup is the one on Home, its track is the track of the round, and the race that is started counts for the championship
-  const loadSession = (ri, si, again = false) => {
+  const loadSession = (ri: any, si: any, again = false) => {
     const c: any = champShown,
       r = c && c.rounds[ri],
       s = r && r.sessions[si];
@@ -1192,13 +1208,13 @@ async function renderHome(opts: any = {}) {
   };
   // (the next session of the championship that is picked, loaded by itself: once for each session, so a session that cannot be loaded is not asked for again and again)
   if (champAuto && !display) {
-    const key = champNow.c.id + ':' + champAuto.ri + ':' + champAuto.si;
+    const key = champNow!.c.id + ':' + champAuto.ri + ':' + champAuto.si;
     if (homeChampAuto !== key) {
       homeChampAuto = key;
       loadSession(champAuto.ri, champAuto.si);
     }
   }
-  const changeSessionSkip = async (ri, si, skip) => {
+  const changeSessionSkip = async (ri: any, si: any, skip: any) => {
     if (typeof raceActive === 'function' && raceActive()) {
       state.champMsg = 'Finish or discard the active session before changing the championship order.';
       renderHome();
@@ -1221,11 +1237,11 @@ async function renderHome(opts: any = {}) {
       const canLoad = at && !Champ.sessionProblems(result.rec, at.round, at.session, { setups, tracks }).length;
       state.settings = await api.setSettings({
         champId: c.id,
-        champTag: canLoad ? { champId: c.id, roundId: r.id, sessionId: next.id, setupId: next.setup } : null,
-        ...(canLoad ? { lastSetupId: next.setup } : {})
+        champTag: canLoad ? { champId: c.id, roundId: r!.id, sessionId: next!.id, setupId: next!.setup } : null,
+        ...(canLoad ? { lastSetupId: next!.setup } : {})
       });
       state.champMsg = skip ? 'Session skipped. No result or points were created.' : 'Skip undone.';
-    } catch (e) {
+    } catch (e: any) {
       state.champMsg = 'Could not save the skip: ' + e.message;
     }
     renderHome();
@@ -1236,7 +1252,7 @@ async function renderHome(opts: any = {}) {
   };
   // (the grid is saved for this computer; Customize stays open. soft: a field was left, so the drawing waits a moment.) The changes are made on the grid as it was saved last, not on the one this drawing started from.
   const cur = () => hc.latest || HG.gridOf(state.settings); // (hc.latest: a grid that is being saved right now)
-  const saveGrid = async (g, soft?) => {
+  const saveGrid = async (g: any, soft?: any) => {
     hc.latest = g;
     try {
       state.settings = await api.setSettings({ homeGrid: g });
@@ -1252,12 +1268,12 @@ async function renderHome(opts: any = {}) {
     hc.timer = setTimeout(homeSoftDraw, HOME_SOFT_MS);
   };
   const hv = display ? {} : view; // (the second screen: no handlers on its page)
-  hv.oninput = ev => {
+  hv.oninput = (ev: any) => {
     const c: any = state.homeCustom;
     if (c) c.typing = homeFocusId(ev.target) !== '';
   }; // (typing in such a field: Home is left alone until the field is left)
   let sharedSelecting = false;
-  hv.onchange = async ev => {
+  hv.onchange = async (ev: any) => {
     if (sharedSelecting) return;
     if (ev.target.dataset?.mcEntry !== undefined) {
       rows[Number(ev.target.dataset.mcEntry)].raceClass = ev.target.value;
@@ -1273,9 +1289,9 @@ async function renderHome(opts: any = {}) {
         state.setupSub = 'virtualrivals';
         return render();
       }
-      const prof = rivalProfiles.find(p => p.id === pid);
+      const prof = rivalProfiles.find((p: any) => p.id === pid);
       if (!prof || !Number.isInteger(i) || !rows[i]) return renderHome();
-      let d = allDrivers.find(x => x.driverType === 'virtual' && x.virtualRivalSystem === pid);
+      let d = allDrivers.find((x: any) => x.driverType === 'virtual' && x.virtualRivalSystem === pid);
       if (!d) d = await api.add('drivers', { name: prof.name || 'Virtual Rival', driverType: 'virtual', virtualRivalSystem: pid });
       rows[i].driverId = d.id;
       rows[i].rivalProfileId = pid;
@@ -1294,7 +1310,7 @@ async function renderHome(opts: any = {}) {
       const g2 = HG.add(cur(), c, r, t.value);
       hc.sel = Math.max(
         0,
-        g2.boards.findIndex(x => x.c === c && x.r === r)
+        g2.boards.findIndex((x: any) => x.c === c && x.r === r)
       );
       saveGrid(g2);
       return;
@@ -1360,7 +1376,7 @@ async function renderHome(opts: any = {}) {
       if (v.startsWith('shared:')) {
         try {
           v = (await api.paddockLink(v.slice(7))).id;
-        } catch (error) {
+        } catch (error: any) {
           Dialog.alert(error.message);
           ev.target.value = laneCarIds[l] || '';
           return;
@@ -1388,11 +1404,11 @@ async function renderHome(opts: any = {}) {
         try {
           const car = await api.paddockLink(v.slice(7));
           if (state.tab !== 'home' || draw !== homeDraw) return;
-          if (!MultiClass.carsFor(r, mc, { cars: [car], drivers, teams }).some(c => c.id === car.id))
+          if (!MultiClass.carsFor(r, mc, { cars: [car], drivers, teams }).some((c: any) => c.id === car.id))
             throw Error('This car no longer matches the driver’s race class.');
           rows[i].carId = car.id;
           await persist();
-        } catch (error) {
+        } catch (error: any) {
           Dialog.alert(error.message);
           ev.target.value = r.carId || '';
         } finally {
@@ -1407,7 +1423,7 @@ async function renderHome(opts: any = {}) {
         else {
           r.teamId = v;
           if (enduSingle) {
-            if (!membersOf(teamOf(v)).some(d => d.id === r.driverId)) r.driverId = '';
+            if (!membersOf(teamOf(v)).some((d: any) => d.id === r.driverId)) r.driverId = '';
           } // (the starting driver is chosen, or left to the rule)
         }
       } else {
@@ -1418,11 +1434,12 @@ async function renderHome(opts: any = {}) {
           if (wasRival || isRival(r)) r.carId = ''; // (2.4.0: the class chosen for the lane stays, also for a rival)
         }
       }
-      if (mc?.assignment === 'roster' && !MultiClass.carsFor(r, mc, { cars, drivers, teams }).some(c => c.id === r.carId)) r.carId = '';
+      if (mc?.assignment === 'roster' && !MultiClass.carsFor(r, mc, { cars, drivers, teams }).some((c: any) => c.id === r.carId))
+        r.carId = '';
       persist();
     }
   };
-  hv.onclick = async ev => {
+  hv.onclick = async (ev: any) => {
     if (sharedSelecting) return;
     const b = ev.target.closest('button');
     if (!b) return;
@@ -1431,18 +1448,18 @@ async function renderHome(opts: any = {}) {
       const r = rows[Number(b.dataset.mcPick)];
       if (!r) return;
       r.raceClass = b.dataset.val;
-      if (mc?.assignment === 'roster' && r.carId && !MultiClass.carsFor(r, mc, { cars, drivers, teams }).some(c => c.id === r.carId))
+      if (mc?.assignment === 'roster' && r.carId && !MultiClass.carsFor(r, mc, { cars, drivers, teams }).some((c: any) => c.id === r.carId))
         r.carId = '';
       return persist();
     }
     // (2.4.0) the classes of this race become the defaults of the Multi-Class System
     if (b.dataset && b.dataset.mcCopy !== undefined && mc) {
-      const sys = multiProfiles.find(p => p.id === setup.multiClass);
+      const sys = multiProfiles.find((p: any) => p.id === setup.multiClass);
       if (!sys) return;
-      const keep = (sys.driverClasses || []).filter(a => !rows.some(r => r.driverId === a.driverId && !isRival(r)));
+      const keep = (sys.driverClasses || []).filter((a: any) => !rows.some((r: any) => r.driverId === a.driverId && !isRival(r)));
       const add = mcRows
-        .filter(r => r.driverId && !r.absent && !isRival(r) && r.raceClass)
-        .map(r => ({ driverId: r.driverId, classId: r.raceClass }));
+        .filter((r: any) => r.driverId && !r.absent && !isRival(r) && r.raceClass)
+        .map((r: any) => ({ driverId: r.driverId, classId: r.raceClass }));
       await api.update('multiclasssystems', sys.id, { driverClasses: [...keep, ...add] });
       await Dialog.alert(`${add.length} ${add.length === 1 ? 'driver is' : 'drivers are'} saved as defaults in ${sys.name}.`);
       return renderHome();
@@ -1451,9 +1468,9 @@ async function renderHome(opts: any = {}) {
       const i = Number(b.dataset.paddockPick);
       return PaddockBrowser.pick(
         api,
-        async car => {
+        async (car: any) => {
           if (state.tab !== 'home' || draw !== homeDraw) throw Error('Race setup changed. Reopen the car selector.');
-          if (!MultiClass.carsFor(rows[i], mc, { cars: [car], drivers, teams }).some(c => c.id === car.id))
+          if (!MultiClass.carsFor(rows[i], mc, { cars: [car], drivers, teams }).some((c: any) => c.id === car.id))
             throw Error('This car does not match the driver’s assigned race class. Choose a matching car.');
           rows[i].carId = car.id;
           await persist();
@@ -1461,12 +1478,12 @@ async function renderHome(opts: any = {}) {
         mc?.assignment === 'roster'
           ? {
               guidance: 'Only cars matching this driver’s assigned race class are shown.',
-              accept: (car, source) => {
+              accept: (car: any, source: any) => {
                 const raceClass =
                   source === 'local'
                     ? car.raceClass
                     : classDefs.find(
-                        c =>
+                        (c: any) =>
                           String(c.name || '')
                             .trim()
                             .toLocaleLowerCase() ===
@@ -1571,9 +1588,9 @@ async function renderHome(opts: any = {}) {
       const what = byTeam ? 'team' : 'driver',
         key = byTeam ? 'teamId' : 'driverId';
       const m = byTeam
-          ? Rot.matchDrivers(rot, teams, t => [titleOf('teams', t), t.name])
-          : Rot.matchDrivers(rot, drivers, d => [titleOf('drivers', d), d.name]),
-        taken = new Set(rows.map(r => r[key]).filter(Boolean));
+          ? Rot.matchDrivers(rot, teams, (t: any) => [titleOf('teams', t), t.name])
+          : Rot.matchDrivers(rot, drivers, (d: any) => [titleOf('drivers', d), d.name]),
+        taken = new Set(rows.map((r: any) => r[key]).filter(Boolean));
       let n = 0;
       m.picks.forEach((id, i) => {
         if (id && rows[i] && !rows[i][key] && !taken.has(id)) {
@@ -1592,7 +1609,7 @@ async function renderHome(opts: any = {}) {
     if (b.id === 'heatsheet' && heatPlan) {
       // the heat list as a PDF (a sheet with the driver of every lane and a place for the winner)
       const msg = document.getElementById('heatsheetmsg'),
-        say = t => {
+        say = (t: any) => {
           if (msg) msg.textContent = t;
         };
       say('Making the PDF...');
@@ -1714,7 +1731,7 @@ async function renderHome(opts: any = {}) {
         }))
       )
         return;
-      Promise.resolve(api.clearResume()).then(() => renderHome());
+      Promise.resolve(api.clearResume!()).then(() => renderHome());
       return;
     }
     if (b.id === 'guideagain') {
@@ -1727,7 +1744,7 @@ async function renderHome(opts: any = {}) {
       await SensorTest.openDialog({
         lanes,
         hw: id,
-        name: TIMING_NAMES[id] || id,
+        name: (TIMING_NAMES as any)[id] || id,
         settings: state.settings,
         color: typeof laneHue === 'function' ? laneHue : undefined
       });
@@ -1745,17 +1762,17 @@ async function renderHome(opts: any = {}) {
       let go = rot ? here : rows;
       if (enduSingle) {
         // the driver who starts for every team: the one that was chosen, else the next of the team who is not starting for another team (or one picked by lot)
-        const taken = new Set(rows.map(r => r.driverId).filter(Boolean)),
+        const taken = new Set(rows.map((r: any) => r.driverId).filter(Boolean)),
           rnd = state.rand || Math.random;
-        go = rows.map(r => {
+        go = rows.map((r: any) => {
           if (r.driverId) return r;
-          const free = membersOf(teamOf(r.teamId)).filter(d => !taken.has(d.id)),
+          const free = membersOf(teamOf(r.teamId)).filter((d: any) => !taken.has(d.id)),
             d = free.length ? (setup.endurance.next === 'random' ? free[Math.floor(rnd() * free.length)] : free[0]) : null;
           if (d) taken.add(d.id);
           return { ...r, driverId: d ? d.id : '' };
         });
       }
-      const launch = fullTrack => {
+      const launch = (fullTrack: any) => {
         if (draw !== homeDraw || state.tab !== 'home' || (typeof raceActive === 'function' && raceActive())) return;
         state.race = {
           carRevision: referenceRevision('slotcars'),
@@ -1763,7 +1780,7 @@ async function renderHome(opts: any = {}) {
           multiclass: mc,
           setup: rawSetup,
           track: fullTrack,
-          rows: (solo ? Solo.rows(go[0], lanes) : go).map(row => ({
+          rows: (solo ? Solo.rows(go[0], lanes) : go).map((row: any) => ({
             ...row,
             ...(seats ? { carId: '' } : {}),
             raceClass: MultiClass.resolve(row, mc, { cars, drivers, teams })
@@ -1799,7 +1816,7 @@ async function renderHome(opts: any = {}) {
   };
 
   // ---- the status chips stay true: the Trackmate can be plugged in while Home is open ----
-  const setChips = more => {
+  const setChips = (more: any) => {
     // (2.4.0: the strip of chips is in the drop-down of the status lights now; a network that could not start is said there)
     if (more && 'netError' in more) state.raceCheckChips = { ...(state.raceCheckChips || {}), netError: more.netError };
     if (typeof MainBar !== 'undefined' && MainBar.lights) MainBar.lights();
@@ -1877,37 +1894,37 @@ async function renderHome(opts: any = {}) {
     }
   } // (!display: the status chips follow the hardware on the race computer only)
   // ---- the other cards of the grid (1.25.0). The cards that need races come when the laps are in; Rules of this race needs the names of the rule sets of the setup. ----
-  const dateText = iso => {
+  const dateText = (iso: any) => {
     const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
     return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   };
-  const shortDate = iso => {
+  const shortDate = (iso: any) => {
     const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
     return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
   };
-  const dn = id => {
-      const d = drivers.find(x => x.id === id);
+  const dn = (id: any) => {
+      const d = drivers.find((x: any) => x.id === id);
       return d ? titleOf('drivers', d) : '';
     },
-    cn = id => {
-      const c: any = cars.find(x => x.id === id);
+    cn = (id: any) => {
+      const c: any = cars.find((x: any) => x.id === id);
       return c ? titleOf('slotcars', c) : '';
     };
-  const trackNameOf = id => {
-    const t = tracks.find(x => x.id === id);
+  const trackNameOf = (id: any) => {
+    const t = tracks.find((x: any) => x.id === id);
     return t ? t.name || '(unnamed)' : '';
   };
-  const others = grid.boards.filter(b => HG.cardOf(b) !== 'start'),
-    wants = key => others.some(b => HG.cardOf(b) === key);
-  const pictureCards = [];
-  const cardsHtml = (laps, lists, summary) => {
+  const others = grid.boards.filter((b: any) => HG.cardOf(b) !== 'start'),
+    wants = (key: any) => others.some((b: any) => HG.cardOf(b) === key);
+  const pictureCards: any[] = [];
+  const cardsHtml = (laps: any, lists: any, summary: any) => {
     const now = new Date(),
       last = summary ? summary.last : HomeStats.lastRace({ sessions, laps, driverName: dn }),
       out = new Map();
     const d: any = {
       fmtDate: dateText,
       fmtShort: shortDate,
-      fmtDist: m => Stats.fmtDist(m, Speed.distUnitOf(state.settings)),
+      fmtDist: (m: any) => Stats.fmtDist(m, Speed.distUnitOf(state.settings)),
       trackName: track ? track.name || '' : '',
       trackId: track ? track.id : '',
       hasTrack: !!track,
@@ -1915,17 +1932,17 @@ async function renderHome(opts: any = {}) {
       setupName: setup ? setup.name || '' : '',
       last
     };
-    const setImages = (kind, id) => {
+    const setImages = (kind: any, id: any) => {
       const r = id ? imageSets.find(x => x.id === id && x.kind === kind) : null;
       return r && r.images && typeof r.images === 'object' ? r.images : null;
     }; // (the pictures of a picture set; none when it was deleted)
-    const nameIn = (list, id) => {
-      const x = id && (list || []).find(r => r.id === id);
+    const nameIn = (list: any, id: any) => {
+      const x = id && (list || []).find((r: any) => r.id === id);
       return x ? x.name || '(unnamed)' : '';
     };
-    others.forEach(b => {
+    others.forEach((b: any) => {
       const key = HG.cardOf(b),
-        n = o => Number(HG.optionOf(b, o));
+        n = (o: any) => Number(HG.optionOf(b, o));
       if (HomeCards.NEEDS_RACES.includes(key) && !last) {
         out.set(key, '');
         return;
@@ -1937,7 +1954,7 @@ async function renderHome(opts: any = {}) {
               laps,
               sessions,
               trackId: track.id,
-              driverIds: byTeam ? [] : rows.filter(r => !r.absent).map(r => r.driverId),
+              driverIds: byTeam ? [] : rows.filter((r: any) => !r.absent).map((r: any) => r.driverId),
               driverName: dn,
               carName: cn
             })
@@ -1975,8 +1992,8 @@ async function renderHome(opts: any = {}) {
           laps,
           tracks,
           carName: cn,
-          carPicture: id => {
-            const c: any = cars.find(x => x.id === id);
+          carPicture: (id: any) => {
+            const c: any = cars.find((x: any) => x.id === id);
             return c && typeof c.picture === 'string' ? c.picture : '';
           },
           since: HG.optionOf(b, 'period') === 'year' ? HomeStats.yearStart(now) : null
@@ -1986,17 +2003,17 @@ async function renderHome(opts: any = {}) {
         const due = CarStats.dueList({
           cars,
           name: c => titleOf('slotcars', c),
-          picture: c => (typeof c.picture === 'string' ? c.picture : ''),
+          picture: c => (typeof c!.picture === 'string' ? c!.picture : ''),
           soon: HG.optionOf(b, 'show') === 'due' ? 0 : n('within')
         });
         d.service = due.slice(0, n('count'));
         d.serviceTotal = due.length;
-        d.serviceSet = cars.filter(c => CarStats.intervalOf(c) > 0).length;
+        d.serviceSet = cars.filter((c: any) => CarStats.intervalOf(c) > 0).length;
       } else if (key === 'bests') {
-        const grid2 = [];
-        rows.forEach((r, i) => {
+        const grid2: any[] = [];
+        rows.forEach((r: any, i: any) => {
           if (r.absent) return;
-          (byTeam ? membersOf(teamOf(r.teamId)).map(m => m.id) : [r.driverId]).forEach(id =>
+          (byTeam ? membersOf(teamOf(r.teamId)).map((m: any) => m.id) : [r.driverId]).forEach((id: any) =>
             grid2.push({ driverId: id, color: laneHue(i) })
           );
         });
@@ -2007,7 +2024,7 @@ async function renderHome(opts: any = {}) {
             laps,
             sessions,
             trackId: track.id,
-            driverIds: byTeam ? [] : rows.filter(r => !r.absent).map(r => r.driverId),
+            driverIds: byTeam ? [] : rows.filter((r: any) => !r.absent).map((r: any) => r.driverId),
             driverName: dn,
             carName: cn
           });
@@ -2024,15 +2041,15 @@ async function renderHome(opts: any = {}) {
           pushSave: nameIn(lists.pushsavesystems, setup && setup.pushSave),
           tyreWear: nameIn(lists.tyrewearsystems, setup && setup.tyreWear),
           tyreWearHere:
-            ((lists.tyrewearsystems || []).find(x => setup && x.id === setup.tyreWear) || {})[setup && setup.sessionType] === 'on'
+            ((lists.tyrewearsystems || []).find((x: any) => setup && x.id === setup.tyreWear) || {})[setup && setup.sessionType] === 'on'
         });
       }
       // (2.4.0) the new cards: worked out here when there is no summary of the main process
       const gridIds = byTeam
         ? []
         : rows
-            .filter(r => !r.absent)
-            .map(r => r.driverId)
+            .filter((r: any) => !r.absent)
+            .map((r: any) => r.driverId)
             .filter(Boolean);
       if (!summary || !Object.hasOwn(summary.cards, key)) {
         if (key === 'glance') d.glanceWeeks = HomeStats.racesPerWeek(sessions, now, 12);
@@ -2047,8 +2064,8 @@ async function renderHome(opts: any = {}) {
         const carIds = [
           ...new Set(
             rows
-              .filter(r => !r.absent)
-              .map(r => r.carId)
+              .filter((r: any) => !r.absent)
+              .map((r: any) => r.carId)
               .filter(Boolean)
           )
         ];
@@ -2056,7 +2073,7 @@ async function renderHome(opts: any = {}) {
           sessions: [],
           driverIds: [],
           cars: carIds
-            .map(id => cars.find(c => c.id === id))
+            .map(id => cars.find((c: any) => c.id === id))
             .filter(Boolean)
             .map(c => ({ id: c.id, name: titleOf('slotcars', c), laps: CarStats.lapsDriven(c) }))
         });
@@ -2065,11 +2082,11 @@ async function renderHome(opts: any = {}) {
       if (key === 'champ') d.champ = lists.champ || null;
       // the lanes of the grid: the colour of every driver, in lane order (the cards of the grid draw them)
       d.laneOf = {};
-      rows.forEach((r, i) => {
+      rows.forEach((r: any, i: any) => {
         if (!r.absent && r.driverId && !(r.driverId in d.laneOf)) d.laneOf[r.driverId] = { lane: i + 1, color: laneHue(i) };
       });
-      d.laneColor = i => laneHue(i);
-      d.avatarOf = id =>
+      d.laneColor = (i: any) => laneHue(i);
+      d.avatarOf = (id: any) =>
         homeAvatarCache.get(id) || (d.laneOf[id] && typeof Avatars !== 'undefined' ? Avatars.forLane(null, d.laneOf[id].lane - 1) : ''); // (2.5.3: the picture of a driver, as in the lanes: their own, else the helmet of their lane)
       d.now = now;
       if (referenceRevision('slotcars') && ['mileage', 'service'].includes(key) && HG.optionOf(b, 'pics'))
@@ -2077,30 +2094,30 @@ async function renderHome(opts: any = {}) {
       out.set(key, HomeCards.html(key, d, b));
     });
     if (!last) {
-      const first = others.find(b => HomeCards.NEEDS_RACES.includes(HG.cardOf(b)));
+      const first = others.find((b: any) => HomeCards.NEEDS_RACES.includes(HG.cardOf(b)));
       if (first) out.set(HG.cardOf(first), HomeCards.empty());
     } // (the first of them says what will show up)
     return out;
   };
   let allLaps = [],
     summary = null;
-  if (api.homeStatistics && !others.some(b => HomeCards.NEEDS_RACES.includes(HG.cardOf(b)))) summary = { last: null, cards: {} };
+  if (api.homeStatistics && !others.some((b: any) => HomeCards.NEEDS_RACES.includes(HG.cardOf(b)))) summary = { last: null, cards: {} };
   else if (api.homeStatistics) {
-    const grid2 = [];
-    rows.forEach((r, i) => {
+    const grid2: any[] = [];
+    rows.forEach((r: any, i: any) => {
       if (!r.absent)
-        (byTeam ? membersOf(teamOf(r.teamId)).map(m => m.id) : [r.driverId]).forEach(id =>
+        (byTeam ? membersOf(teamOf(r.teamId)).map((m: any) => m.id) : [r.driverId]).forEach((id: any) =>
           grid2.push({ driverId: id || '', color: laneHue(i) })
         );
     });
     try {
       summary = await api.homeStatistics({
         trackId: track?.id || '',
-        driverIds: byTeam ? [] : rows.filter(r => !r.absent).map(r => r.driverId || ''),
+        driverIds: byTeam ? [] : rows.filter((r: any) => !r.absent).map((r: any) => r.driverId || ''),
         grid: grid2,
         now: new Date().toISOString(),
         boards: others
-          .filter(b =>
+          .filter((b: any) =>
             [
               'record',
               'glance',
@@ -2117,7 +2134,7 @@ async function renderHome(opts: any = {}) {
               'heats'
             ].includes(HG.cardOf(b))
           )
-          .map(b => ({
+          .map((b: any) => ({
             key: HG.cardOf(b),
             count: Math.min(20, Math.max(1, Number(HG.optionOf(b, 'count')) || 5)),
             period: HG.optionOf(b, 'period') === 'year' ? 'year' : 'all',
@@ -2145,14 +2162,14 @@ async function renderHome(opts: any = {}) {
     const ids = [
       ...new Set(
         others
-          .flatMap(b =>
+          .flatMap((b: any) =>
             HG.cardOf(b) === 'weather'
               ? [HG.optionOf(b, 'weatherSet'), HG.optionOf(b, 'condSet')]
               : HG.cardOf(b) === 'tyres'
                 ? [HG.optionOf(b, 'tyreSet')]
                 : []
           )
-          .filter(id => imageSets.some(s => s.id === id))
+          .filter((id: any) => imageSets.some(s => s.id === id))
       )
     ];
     if (ids.length)
@@ -2200,15 +2217,15 @@ async function renderHome(opts: any = {}) {
         c,
         p: Champ.progress(c, cs),
         st: ChampPts.standings(c, cs, {
-          drivers: drivers.map(x => ({ id: x.id, name: titleOf('drivers', x) })),
-          teams: teams.map(x => ({ id: x.id, name: titleOf('teams', x) })),
+          drivers: drivers.map((x: any) => ({ id: x.id, name: titleOf('drivers', x) })),
+          teams: teams.map((x: any) => ({ id: x.id, name: titleOf('teams', x) })),
           setups
         }),
         next: (() => {
           const p = Champ.progress(c, cs);
           if (!p.next) return null;
           const r = c.rounds[p.next.round];
-          const tr = r && tracks.find(t => t.id === r.track);
+          const tr = r && tracks.find((t: any) => t.id === r.track);
           return {
             label: Champ.roundLabel(c, p.next.round),
             track: tr ? tr.name || '' : '',
@@ -2226,7 +2243,7 @@ async function renderHome(opts: any = {}) {
     if (el) el.innerHTML = html;
   });
   if (pictureCards.length && api.cataloguePicture) {
-    const ids = [...new Set(pictureCards.flatMap(c => (c.data[c.key] || []).map(r => r.carId)))],
+    const ids = [...new Set(pictureCards.flatMap(c => (c.data[c.key] || []).map((r: any) => r.carId)))],
       pictures = new Map();
     let next = 0;
     const current = () => run === homeRun && draw === homeDraw && state.tab === 'home';
@@ -2235,7 +2252,7 @@ async function renderHome(opts: any = {}) {
         while (current() && next < ids.length) {
           const id = ids[next++];
           try {
-            pictures.set(id, await api.cataloguePicture('slotcars', id, referenceRevision('slotcars')));
+            pictures.set(id, await api.cataloguePicture!('slotcars', id, referenceRevision('slotcars')));
           } catch {
             /* A missing/stale optional picture must not block Home. */
           }

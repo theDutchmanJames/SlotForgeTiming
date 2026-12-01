@@ -48,21 +48,21 @@ const CarStatsLib = (function (root: any) {
     !st.interval
       ? 'No service interval is set.'
       : st.due
-        ? `Service due: ${plural(st.since, 'lap', 'laps')} since the last service, the interval is ${plural(st.interval, 'lap', 'laps')}${st.left < 0 ? ` (${plural(-st.left, 'lap', 'laps')} over)` : ''}.`
-        : `${plural(st.left, 'lap', 'laps')} to go until the next service (the interval is ${plural(st.interval, 'lap', 'laps')}).`;
+        ? `Service due: ${plural(st.since, 'lap', 'laps')} since the last service, the interval is ${plural(st.interval, 'lap', 'laps')}${st.left! < 0 ? ` (${plural(-st.left!, 'lap', 'laps')} over)` : ''}.`
+        : `${plural((st as any).left, 'lap', 'laps')} to go until the next service (the interval is ${plural(st.interval, 'lap', 'laps')}).`;
   // Does a lap count for the laps since the last service? A lap of a session that was saved after the car was serviced does (a car that was never serviced counts every lap).
   // A lap without a date counts too: it is not known to be older.
   const afterService = (car: CarStatsCar, lap: Partial<SF.LapFields> | null | undefined, fallbackDate?: string): boolean => {
-    const at = Date.parse(car && car.serviceDate);
+    const at = Date.parse((car && car.serviceDate)!);
     if (!Number.isFinite(at)) return true;
-    return !(Date.parse((lap && lap.date) || fallbackDate) <= at);
+    return !(Date.parse(((lap && lap.date) || fallbackDate)!) <= at);
   };
   const libs = () =>
-    typeof module !== 'undefined' ? { S: require('./stats.js'), H: require('./homestats.js') } : { S: root.Stats, H: root.HomeStats };
+    typeof module !== 'undefined' ? { S: require!('./stats.js'), H: require!('./homestats.js') } : { S: root.Stats, H: root.HomeStats };
   // how many times the car was serviced: the count that is kept (Services Done), and for a car that was serviced before the count existed, the one service its date tells of
   const servicesOf = (car: CarStatsCar): number => {
     const n = whole(car && car.servicesDone);
-    return n !== null ? Math.max(0, n) : Number.isFinite(Date.parse(car && car.serviceDate)) ? 1 : 0;
+    return n !== null ? Math.max(0, n) : Number.isFinite(Date.parse((car && car.serviceDate)!)) ? 1 : 0;
   };
   // { laps, distance (metres, or null when no track of a lap has a length) } of a list of laps of one car (the laps that count, as the Car Mileage card of Home does)
   const mileageOf = (list: SF.LapFields[], tracks: SF.Track[] | null | undefined): { laps: number; distance: number | null } => {
@@ -70,7 +70,7 @@ const CarStatsLib = (function (root: any) {
     return m.length ? { laps: m[0].laps, distance: m[0].distance } : { laps: 0, distance: 0 };
   };
   const mileage = (laps: SF.LapFields[] | null | undefined, tracks: SF.Track[] | null | undefined, carId?: string) =>
-    mileageOf(carId ? (laps || []).filter(l => l && l.carId === carId) : [], tracks);
+    mileageOf(carId ? (laps || []).filter((l: any) => l && l.carId === carId) : [], tracks);
   // Everything the Statistics folder works out from the database for one car (1.33.0). laps, sessions and tracks are the lists of the database.
   // A Time Token Session is a pool of its own (laps with a token flag; its session is no race, so it has no winner) and never counts, as on the Home cards.
   // -> { mileage: { laps, distance }, mileageSince (the same since the last service; all of it for a car that was never serviced), lastDriven (an ISO date, or ''), sessions, wins, deslots,
@@ -85,10 +85,10 @@ const CarStatsLib = (function (root: any) {
     const { S } = libs(),
       id = car && car.id,
       sess = new Map<string, Partial<SF.Session>>((sessions || []).filter(Boolean).map(x => [x.id, x]));
-    const mine = id ? (laps || []).filter(l => l && l.carId === id && !l.token) : [],
+    const mine = id ? (laps || []).filter((l: any) => l && l.carId === id && !l.token) : [],
       trackOf = (tid: string): Partial<SF.Track> => (tracks || []).find(t => t.id === tid) || {};
-    const dateOf = (l: SF.LapFields): string => l.date || (sess.get(l.sessionId) || {}).date;
-    const after = mine.filter(l => afterService(car, l, (sess.get(l.sessionId) || ({} as Partial<SF.Session>)).date));
+    const dateOf = (l: SF.LapFields): string => (l as any).date || (sess.get((l as any).sessionId) || {}).date;
+    const after = mine.filter(l => afterService(car, l, (sess.get((l as any).sessionId) || ({} as Partial<SF.Session>)).date));
     let last = NaN;
     mine.forEach(l => {
       const t = Date.parse(dateOf(l));
@@ -98,8 +98,8 @@ const CarStatsLib = (function (root: any) {
       valid = timed.filter(l => !(l.invalid || l.tooSlow || l.late) && !l.pit);
     const byTrack = new Map<string, SF.LapFields[]>();
     valid.forEach(l => {
-      if (!byTrack.has(l.trackId)) byTrack.set(l.trackId, []);
-      byTrack.get(l.trackId).push(l);
+      if (!byTrack.has((l as any).trackId)) byTrack.set((l as any).trackId, []);
+      byTrack.get((l as any).trackId)!.push(l);
     });
     const rows = [...byTrack]
       .map(([trackId, list]) => ({
@@ -118,7 +118,7 @@ const CarStatsLib = (function (root: any) {
       sessions: new Set(mine.map(l => l.sessionId).filter(Boolean)).size,
       wins: id ? (sessions || []).filter(x => x && (x.standings || []).some(r => r && r.carId === id && S.isWinner(x, r))).length : 0,
       deslots: timed.filter(l => {
-        const d = Number(trackOf(l.trackId).deslotTime);
+        const d = Number(trackOf((l as any).trackId).deslotTime);
         return !l.pit && d > 0 && Number(l.time) > d * 1000;
       }).length,
       fastest: fast ? { time: fast.best, trackId: fast.trackId, trackName: fast.name } : null,
@@ -136,17 +136,17 @@ const CarStatsLib = (function (root: any) {
       | undefined
   ) {
     const soon = Math.max(0, Number(ctx && ctx.soon) || 0),
-      out = [];
+      out: any[] = [];
     ((ctx && ctx.cars) || []).forEach(car => {
       if (!car) return;
       const st = status(car),
-        name = (ctx.name && ctx.name(car)) || '';
+        name = (ctx!.name && ctx!.name(car)) || '';
       if (!st.interval || !name) return;
-      if (!st.due && !(st.left <= (st.interval * soon) / 100)) return;
+      if (!st.due && !(st.left! <= (st.interval * soon) / 100)) return;
       out.push({
         carId: car.id,
         name,
-        picture: (ctx.picture && ctx.picture(car)) || '',
+        picture: (ctx!.picture && ctx!.picture(car)) || '',
         interval: st.interval,
         since: st.since,
         left: st.left,

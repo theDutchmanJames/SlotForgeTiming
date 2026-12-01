@@ -9,9 +9,9 @@ const RotDrag = (() => {
   const THRESHOLD = 6; // pixels: a smaller move is a click
   // from: { kind: 'chip', p } | { kind: 'cell', heat, lane } | { kind: 'heat', heat }; to: { kind: 'cell', heat, lane } | { kind: 'tray' } | { kind: 'heat', heat } | null
   // gives { rec } or { error } (what the buttons give), or null when the drop changes nothing
-  function plan(d, from, to) {
+  function plan(d: any, from: any, to: any) {
     if (!from || !to) return null;
-    const at = (heat, lane) => (d.heats[heat] ? d.heats[heat].places.find(e => e.lane === lane) || null : null);
+    const at = (heat: any, lane: any) => (d.heats[heat] ? d.heats[heat].places.find((e: any) => e.lane === lane) || null : null);
     if (from.kind === 'chip' && to.kind === 'cell') {
       const here = at(to.heat, to.lane);
       if (here && here.p === from.p) return null;
@@ -27,7 +27,7 @@ const RotDrag = (() => {
   }
 
   // what is picked up by a pointer that goes down on el (the clicked element): null when it cannot be dragged
-  function sourceOf(el) {
+  function sourceOf(el: any) {
     const b = el && el.closest ? el.closest('[data-pp],[data-cell],[data-hh]') : null;
     if (!b) return null;
     const ds = b.dataset || {};
@@ -46,7 +46,7 @@ const RotDrag = (() => {
     return null;
   }
   // what is under the pointer, for this kind of drag: { to, el } or null
-  function targetOf(from, t) {
+  function targetOf(from: any, t: any) {
     if (!t || !t.closest) return null;
     if (from.kind === 'heat') {
       const r = t.closest('[data-hrow]');
@@ -69,26 +69,27 @@ const RotDrag = (() => {
   // o: { d (the rotation being edited, or a function that gives it), find(x, y) (the element at a point; default: document.elementFromPoint),
   //      drop(from, to) (the page does the drop: it applies plan(); true when something changed), end(changed) (a drag is over: the page draws what it has to) }
   // gives { suppressed() (true just after a drag, so the click that follows is not taken for a click), cancel() }
-  function attach(box, o) {
+  function attach(box: any, o: any) {
     const find =
-      o.find || ((x, y) => (typeof document !== 'undefined' && document.elementFromPoint ? document.elementFromPoint(x, y) : null));
+      o.find ||
+      ((x: any, y: any) => (typeof document !== 'undefined' && document.elementFromPoint ? document.elementFromPoint(x, y) : null));
     const getD = () => (typeof o.d === 'function' ? o.d() : o.d);
-    let st = null,
+    let st: any = null,
       quiet = false,
-      timer = null,
-      keyOff = null;
-    const cls = (el, name, on) => {
+      timer: any = null,
+      keyOff: any = null;
+    const cls = (el: any, name: any, on: any) => {
       if (el && el.classList) el.classList[on ? 'add' : 'remove'](name);
     };
     // the places of the participant that is dragged are marked (and the others dimmed), as when a participant is picked
-    const mark = (p, on) => {
+    const mark = (p: any, on: any) => {
       if (p === null || p === undefined || !box.querySelectorAll) return;
       cls(box.querySelector ? box.querySelector('.rogrid') : null, 'hl', on);
-      box.querySelectorAll('[data-cell]').forEach(c => {
+      box.querySelectorAll('[data-cell]').forEach((c: any) => {
         if (c.dataset && c.dataset.p === String(p)) cls(c, 'mine', on);
       });
     };
-    const light = (target, ok) => {
+    const light = (target: any, ok: any) => {
       // the place under the pointer: lit, or lit as "not possible"
       if (st.over && st.over.el !== (target && target.el)) {
         cls(st.over.el, 'dropok', false);
@@ -165,7 +166,7 @@ const RotDrag = (() => {
       }, 40);
       if (typeof document !== 'undefined' && document.addEventListener) {
         // Esc lets go of what is dragged: nothing changes
-        const f = e => {
+        const f = (e: any) => {
           if (e && e.key === 'Escape' && st && !st.dead) {
             clean();
             st.dead = true;
@@ -176,7 +177,7 @@ const RotDrag = (() => {
         keyOff = () => document.removeEventListener('keydown', f);
       }
     };
-    box.onpointerdown = ev => {
+    box.onpointerdown = (ev: any) => {
       if (st || (ev.button !== undefined && ev.button !== 0)) return;
       const s = sourceOf(ev.target);
       if (!s) return;
@@ -201,7 +202,7 @@ const RotDrag = (() => {
         /* (a pointer that is gone: nothing to hold) */
       }
     };
-    box.onpointermove = ev => {
+    box.onpointermove = (ev: any) => {
       if (!st || st.dead || ev.pointerId !== st.id) return;
       st.x = ev.clientX;
       st.y = ev.clientY;
@@ -211,7 +212,7 @@ const RotDrag = (() => {
       }
       look();
     };
-    const finish = (ev, drop) => {
+    const finish = (ev: any, drop: any) => {
       if (!st || ev.pointerId !== st.id) return;
       const was = st.on,
         dead = !!st.dead,
@@ -227,8 +228,8 @@ const RotDrag = (() => {
       const done = !!(target && o.drop && o.drop(from, target.to));
       if (o.end) o.end(done);
     };
-    box.onpointerup = ev => finish(ev, true);
-    box.onpointercancel = ev => finish(ev, false);
+    box.onpointerup = (ev: any) => finish(ev, true);
+    box.onpointercancel = (ev: any) => finish(ev, false);
     // (2.4.0 review) the editor drawn again (Ctrl+Z during a drag) attaches again: the drag of the drawing before lets go, so its scroll timer and Esc key go
     if (box._rotDrag && box._rotDrag.cancel) box._rotDrag.cancel();
     const handle = {

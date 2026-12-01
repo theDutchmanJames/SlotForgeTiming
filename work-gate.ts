@@ -8,7 +8,7 @@ class WorkGate {
     this.closing = false;
     this.jobs = new Set<any>();
   }
-  run(fn) {
+  run(fn: any) {
     if (this.closing)
       return Promise.reject(Object.assign(Error('Timing is closing. Reopen it before trying again.'), { code: 'APP_CLOSING' }));
     const job = Promise.resolve().then(fn);
@@ -35,7 +35,7 @@ class Shutdown {
   declare job: any;
   declare quiesce: any;
   declare ready: any;
-  constructor({ gate, quiesce, drain }) {
+  constructor({ gate, quiesce, drain }: any) {
     Object.assign(this, { gate, quiesce, drain });
     this.ready = false;
     this.job = null;

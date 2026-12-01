@@ -4,22 +4,22 @@ const D = require('./dashboard-read'),
   C = require('./sqlite-catalogue'),
   R = require('./sqlite-references'),
   H = require('./history-read');
-function source(s) {
+function source(s: any) {
   return {
     revision: () => C.revision(s),
-    homeSummary: (o, context) => require('./sqlite-home').summary(s, o, context),
-    meta(entity) {
+    homeSummary: (o: any, context: any) => require('./sqlite-home').summary(s, o, context),
+    meta(entity: any) {
       return s
         .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
         .all(entity)
-        .map(r => R.project(s, entity, r.id));
+        .map((r: any) => R.project(s, entity, r.id));
     },
-    get: (entity, id) => s.get(entity, id, true)?.value ?? null,
+    get: (entity: any, id: any) => s.get(entity, id, true)?.value ?? null,
     *sessions() {
       for (const { id } of s.statement('SELECT id FROM history_sessions ORDER BY ordinal').iterate())
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)
     },
-    *navigationSessions(o) {
+    *navigationSessions(o: any) {
       for (const { id } of s
         .statement(
           "SELECT id FROM history_sessions WHERE (json_extract(summary,'$.sessionType')='qualifying' AND json_extract(summary,'$.trackId')=?) OR (?<>'' AND json_extract(summary,'$.champ.id')=?) ORDER BY ordinal"
@@ -27,11 +27,11 @@ function source(s) {
         .iterate(o.trackId, o.champId, o.champId))
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)
     },
-    navigationSession: id => {
+    navigationSession: (id: any) => {
       const row = s.get('sessions', id, false)?.value;
       return row ? H.sessionValue(row) : null;
     },
-    *laps(trackId) {
+    *laps(trackId: any) {
       const rows =
         trackId === undefined
           ? s
@@ -48,23 +48,23 @@ function source(s) {
     }
   };
 }
-const home = (s, o) => s.transaction(() => D.home(source(s), o));
-const navigation = (s, o) => s.transaction(() => D.navigation(source(s), o));
-const race = (s, o) => s.transaction(() => Race.read(source(s), o));
-const charts = (s, ids) => s.transaction(() => require('./display-read').charts(source(s), ids));
-const season = (s, o) =>
+const home = (s: any, o: any) => s.transaction(() => D.home(source(s), o));
+const navigation = (s: any, o: any) => s.transaction(() => D.navigation(source(s), o));
+const race = (s: any, o: any) => s.transaction(() => Race.read(source(s), o));
+const charts = (s: any, ids: any) => s.transaction(() => require('./display-read').charts(source(s), ids));
+const season = (s: any, o: any) =>
   s.transaction(() => {
     const H = require('./sqlite-history');
     return require('./season-read').read(
       {
-        championship: id => s.get('championships', id, false)?.value,
-        *sessions(id) {
+        championship: (id: any) => s.get('championships', id, false)?.value,
+        *sessions(id: any) {
           for (const row of s
             .statement("SELECT id FROM history_sessions WHERE json_extract(summary,'$.champ.id')=? ORDER BY ordinal")
             .iterate(id))
             yield H.sessionValue(s, row.id);
         },
-        *laps(id, p) {
+        *laps(id: any, p: any) {
           for (const row of s
             .statement(
               "SELECT f.json FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]' WHERE l.sessionId=? AND (?=1 OR l.driverId=?) ORDER BY r.ordinal"
@@ -74,7 +74,7 @@ const season = (s, o) =>
             if (p.asTeam ? lap.teamId === p.teamId : lap.driverId === p.driverId) yield lap;
           }
         },
-        track: id => H.selected(s, 'tracks', id, require('./history-read').TRACK)
+        track: (id: any) => H.selected(s, 'tracks', id, require('./history-read').TRACK)
       },
       o
     );

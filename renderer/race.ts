@@ -1,7 +1,7 @@
 // The live timing page: your layout filled with the running race, plus saving every lap.
 // Keys: Space starts / pauses / resumes, Y yellow flag, R red flag, 1-6 cross the line on that lane.
 let raceDraw = 0;
-let live = null; // { phase, timers, sim, key, laps, stopping, flash, lights, nodes, ... }
+let live: any = null; // { phase, timers, sim, key, laps, stopping, flash, lights, nodes, ... }
 const raceActive = () => !!live && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.phase);
 
 // The race screen has its own place on the page (#racehost), so a race can keep running while another tab is shown (app.js: showRace, raceKept).
@@ -28,9 +28,9 @@ function raceEntrants({
   tokenSession,
   weatherSystems,
   bopSource // (2.4.0: the Balance of Power profile of the setup, else the club default)
-}) {
+}: any) {
   // what the race knows of a car: its name, picture, tyre and how fragile it is (a car of a driver, or the car of a lane in Swap Seats)
-  const carBits = id => {
+  const carBits = (id: any) => {
     const x: any = { carId: id };
     return {
       carId: x.carId || '',
@@ -50,11 +50,11 @@ function raceEntrants({
         : {}) // (a tired old car has more failures, see failures.js)
     };
   };
-  const people = r.rows.map(x0 => {
+  const people = r.rows.map((x0: any) => {
     const x: any = byTeam ? { ...x0, driverId: '' } : x0,
       d = find(allDrivers, x.driverId) || {},
       tm = find(teams, x.teamId);
-    const mates = (Array.isArray(tm && tm.drivers) ? tm.drivers : []).filter(id => find(drivers, id)),
+    const mates = (Array.isArray(tm && tm.drivers) ? tm.drivers : []).filter((id: any) => find(drivers, id)),
       asRace = enduOn && !!tm && mates.length >= 2; // (a team of two drivers or more swaps)
     return {
       ...(isRival(x) ? { virtualRival: true } : {}),
@@ -70,7 +70,7 @@ function raceEntrants({
       ...(byTeam || asRace ? { asTeam: true, teamDrivers: mates } : {}),
       ...(asRace
         ? {
-            roster: mates.map(id => {
+            roster: mates.map((id: any) => {
               const m = find(drivers, id);
               return {
                 id,
@@ -158,7 +158,7 @@ function raceLetGoAndBase() {
   return { base };
 }
 // the live state of the race screen, and the Time Token session
-function raceLiveState({ base, lanes, r, tokenSession, tokenSource }) {
+function raceLiveState({ base, lanes, r, tokenSession, tokenSource }: any) {
   if (typeof abCancelTests === 'function') abCancelTests();
   live = {
     rvChanges: [], // (2.4.0, SlotForgeRestyle.md "Finalize Review") the changes made in the review of the race (or heat) that is reviewed now
@@ -208,13 +208,13 @@ function raceLiveState({ base, lanes, r, tokenSession, tokenSource }) {
   return { tokenSet, tokens };
 }
 // the rows saved for the database: laps, stints, drivers
-function raceSavedRows({ drivers, enduCfg, nameOf, r }) {
+function raceSavedRows({ drivers, enduCfg, nameOf, r }: any) {
   // the lap rows saved for the database: laps removed in the review are left out, invalid and too slow laps are kept but never count for records
-  const lapRows = (c, date, extra) =>
+  const lapRows = (c: any, date: any, extra: any) =>
     c.laps
-      .map((time, n) => ({ time, n }))
-      .filter(x => !c.removed.includes(x.n))
-      .map(x => ({
+      .map((time: any, n: any) => ({ time, n }))
+      .filter((x: any) => !c.removed.includes(x.n))
+      .map((x: any) => ({
         driverId: c.en ? Endurance.driverAtLap(c.en, x.n) : c.driverId,
         carId: c.carId,
         ...(c.teamId ? { teamId: c.teamId } : {}),
@@ -235,11 +235,11 @@ function raceSavedRows({ drivers, enduCfg, nameOf, r }) {
 
   // Endurance Race: who drove what. The stints of a car, as they are saved: [{ driverId, driverName, laps, ms, from, to, by }] (from and to: the race clock in ms), and the drivers with their laps and time.
   const enDist = !!(enduCfg && enduCfg.unit === 'distance');
-  const stintsOf = c =>
+  const stintsOf = (c: any) =>
     c.en
-      ? Endurance.stints(c.en, 0, c.laps.length).map(s => ({
+      ? Endurance.stints(c.en, 0, c.laps.length).map((s: any) => ({
           driverId: s.d,
-          driverName: nameOf('drivers', drivers, s.d) || (c.roster || []).map(m => (m.id === s.d ? m.name : '')).join(''),
+          driverName: nameOf('drivers', drivers, s.d) || (c.roster || []).map((m: any) => (m.id === s.d ? m.name : '')).join(''),
           laps: s.laps,
           ms: s.ms,
           from: s.ms0,
@@ -248,11 +248,11 @@ function raceSavedRows({ drivers, enduCfg, nameOf, r }) {
           ...(enDist ? { meters: Math.round(s.m * 100) / 100 } : {})
         }))
       : []; // (meters: swaps counted in distance say how far the driver drove in the stint)
-  const driversOf = (c, mine) => {
+  const driversOf = (c: any, mine: any) => {
     // (the laps counted from the lap rows, so a lap that was taken out is not in them)
-    const out = [];
-    stintsOf(c).forEach(s => {
-      let d = out.find(x => x.driverId === s.driverId);
+    const out: any[] = [];
+    stintsOf(c).forEach((s: any) => {
+      let d = out.find((x: any) => x.driverId === s.driverId);
       if (!d) {
         d = { driverId: s.driverId, driverName: s.driverName, laps: 0, ms: 0, ...(enDist ? { meters: 0 } : {}) };
         out.push(d);
@@ -261,21 +261,21 @@ function raceSavedRows({ drivers, enduCfg, nameOf, r }) {
       if (enDist) d.meters = Math.round((d.meters + s.meters) * 100) / 100;
     });
     out.forEach(d => {
-      d.laps = mine.filter(l => l.driverId === d.driverId).length;
+      d.laps = mine.filter((l: any) => l.driverId === d.driverId).length;
     });
     return out;
   };
   // 1.57.0: the driver of a team who set the best lap of the team (for the fastest lap bonus of a championship, which goes to the team and to him)
-  const bestByOf = (laps, best) => {
+  const bestByOf = (laps: any, best: any) => {
     if (!(Number(best) > 0)) return '';
-    const ok = laps.filter(l => l.driverId && !l.invalid),
-      hit = ok.find(l => l.time === best) || ok.reduce((a, l) => (!a || l.time < a.time ? l : a), null);
+    const ok = laps.filter((l: any) => l.driverId && !l.invalid),
+      hit = ok.find((l: any) => l.time === best) || ok.reduce((a: any, l: any) => (!a || l.time < a.time ? l : a), null);
     return hit ? hit.driverId : '';
   };
   return { bestByOf, driversOf, enDist, lapRows, stintsOf };
 }
 // the actions for the tests, the timing hardware in use, the track power and Track Call
-function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, reviewCommand, setup, timingFault, tokens, ui }) {
+function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, reviewCommand, setup, timingFault, tokens, ui }: any) {
   live.annBase = annBase; // (for the automated tests)
   live.actions = actions;
   actions.finalize = () => (tokens ? finalizeTokens() : finalize());
@@ -385,7 +385,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
     };
   }
   // the track power (the Trackmate relay): only when it is connected
-  const power = on => {
+  const power = (on: any) => {
     if (hwUse === 'trackmate' && Trackmate.link.connected && typeof tmPower === 'function')
       Promise.resolve(tmPower(on)).then(ok => {
         // (audit 2026-11) a power command the Trackmate did not take is said on the race page, not only on the hardware page
@@ -399,7 +399,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
   // Race Settings keeps the Track Call action and flag power separately. Older
   // imports can still carry the combined Trackmate value, so translate it here
   // as well as during database upgrade.
-  const trackCallSettings = s => {
+  const trackCallSettings = (s: any) => {
     if (s.trackCallAction !== undefined)
       return {
         action: s.trackCallAction || 'yellowred',
@@ -428,19 +428,19 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
 // (2.4.0 review) a dialog of the app is open (or has the key): the race keys wait
 const dialogOpen: (ev?: any) => any = ev => {
   if (typeof HTMLDialogElement !== 'function') return false; // (no real page: no dialog)
-  const isDlg = el => el instanceof HTMLDialogElement;
+  const isDlg = (el: any) => el instanceof HTMLDialogElement;
   return !!(
     (ev && ev.target && ev.target.closest && isDlg(ev.target.closest('dialog'))) ||
     (typeof document !== 'undefined' && document.querySelector && isDlg(document.querySelector('dialog[open]')))
   );
 };
 // the buttons and the keys of the race screen
-function raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, update, undoHandLap }) {
-  ui('stopbtn').onclick = ev => {
+function raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, update, undoHandLap }: any) {
+  ui('stopbtn').onclick = (ev: any) => {
     if (ev && ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur();
     actions.stop();
   };
-  ui('sim').onchange = ev => {
+  ui('sim').onchange = (ev: any) => {
     if (ev.target && ev.target.blur) ev.target.blur();
   };
   ui('back').onclick = () => {
@@ -449,7 +449,7 @@ function raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, 
       render();
     }
   };
-  live.key = ev => {
+  live.key = (ev: any) => {
     if (state.tab !== 'race') return; // (the race goes on while another tab is shown, but the keys are for that tab then: Space and the letters would be typed into its fields)
     if (ev.target && ev.target.matches && ev.target.matches('input,select,textarea')) return;
     if (dialogOpen(ev)) return; // (2.4.0 review: the keys of an open dialog are its own: Space presses its button, it does not pause the race)
@@ -498,7 +498,7 @@ function raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, 
       live.fsView.close();
       return;
     }
-    let was = null;
+    let was: any = null;
     const mine = live;
     live.fsView = LiveCanvas.fullView(live.soloLayout ? live.soloLayout() : layout, lanes, {
       onClose: () => {
@@ -511,29 +511,29 @@ function raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, 
       Promise.resolve(api.windowFullscreen(true))
         .then(r => {
           was = r && typeof r.was === 'boolean' ? r.was : false;
-          if (!live.fsView) api.windowFullscreen(was);
+          if (!live.fsView) api.windowFullscreen!(was);
         })
         .catch(() => {
           was = false;
         });
     update();
   };
-  live.fsKey = ev => {
+  live.fsKey = (ev: any) => {
     if (state.tab !== 'race') return;
     if (ev.target && ev.target.matches && ev.target.matches('input,select,textarea')) return;
     if (dialogOpen(ev)) return; // (2.4.0 review)
     if (String(ev.key).toLowerCase() === 'f' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) toggleFull();
   };
   document.addEventListener('keydown', live.fsKey);
-  ui('fsbtn').onclick = ev => {
+  ui('fsbtn').onclick = (ev: any) => {
     if (ev && ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur();
     toggleFull();
   };
 }
 // showing the race screen again, and leaving it
-function raceShowAndLeave({ syncPerfLine, update }) {
+function raceShowAndLeave({ syncPerfLine, update }: any) {
   live.shown = () => {
-    live.nodes.forEach(n => {
+    live.nodes.forEach((n: any) => {
       n.last = null;
     });
     syncPerfLine();
@@ -614,13 +614,15 @@ async function renderRace() {
       inputs = await api.raceInputs({
         setup: r.setup,
         rows:
-          SwapSeats.on(r.setup) && Array.isArray(r.laneCars) ? r.rows.concat(r.laneCars.filter(Boolean).map(carId => ({ carId }))) : r.rows, // (Swap Seats: the cars of the lanes are read too)
+          SwapSeats.on(r.setup) && Array.isArray(r.laneCars)
+            ? r.rows.concat(r.laneCars.filter(Boolean).map((carId: any) => ({ carId })))
+            : r.rows, // (Swap Seats: the cars of the lanes are read too)
         trackId: r.track.id,
         championship: !!r.champ,
         revision: r.catalogueRevision,
         carRevision: r.carRevision
       });
-  } catch (error) {
+  } catch (error: any) {
     if (current()) {
       await Dialog.alert('Could not prepare the race: ' + error.message + ' Reopen Home and try again.');
       state.race = null;
@@ -660,8 +662,8 @@ async function renderRace() {
     teams,
     damageSystems
   ] = inputs ? entities.map(e => inputs.collections[e]) : await Promise.all(entities.map(e => api.list(e as SF.Entity)));
-  const drivers = allDrivers.filter(d => d.driverType !== 'virtual');
-  const optional = async e => {
+  const drivers = allDrivers.filter((d: any) => d.driverType !== 'virtual');
+  const optional = async (e: any) => {
     if (inputs) return inputs.collections[e];
     try {
       return (await api.list(e)) || [];
@@ -673,7 +675,7 @@ async function renderRace() {
     ['tyrewearsystems', 'safetycarsystems', 'pushsavesystems', 'bopsystems', 'tokensystems'].map(optional)
   ); // (2.4.0: the Balance of Power and Time Token profiles)
   if (!current()) return;
-  const find = (list, id) => list.find(x => x.id === id);
+  const find = (list: any, id: any) => list.find((x: any) => x.id === id);
   const timingPlugin =
     r.resume?.race?.timingPlugin ||
     (r.setup?.sessionType === 'tokens' ? state.settings.tokenSessions?.[r.setup.id]?.timingPlugin : null) ||
@@ -689,7 +691,7 @@ async function renderRace() {
     (tokenSession ? state.settings.tokenSessions?.[setup.id]?.storageRunId : null) ||
     globalThis.crypto?.randomUUID?.() ||
     'race-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-  let rulePlan = null;
+  let rulePlan: any = null;
   const savedRule = r.resume?.race?.rulePlugin || r.resume?.eng?.rulesSnapshot?.config?.rulePlugin || r.rulePlan;
   if (setup.rulePlugin || savedRule) {
     try {
@@ -698,7 +700,7 @@ async function renderRace() {
       if (!api.pluginRulePrepare) throw Error('The plugin rule API is unavailable.');
       rulePlan = await api.pluginRulePrepare(savedRule?.id || setup.rulePlugin, savedRule || null);
       r.rulePlan = rulePlan;
-    } catch (x) {
+    } catch (x: any) {
       await Dialog.alert('Cannot prepare plugin race rules: ' + x.message);
       state.race = null;
       state.tab = 'home';
@@ -706,11 +708,11 @@ async function renderRace() {
     }
   }
   if (!current()) return;
-  const nameOf = (entity, list, id) => {
+  const nameOf = (entity: any, list: any, id: any) => {
     const it = find(list, id);
     return it ? titleOf(entity, it) : '';
   };
-  const personOf = driverId => {
+  const personOf = (driverId: any) => {
     const d = find(drivers, driverId);
     return {
       driverId: d ? d.id : '',
@@ -728,13 +730,15 @@ async function renderRace() {
   const rivalEntries = tokenSession
     ? []
     : r.resume?.race?.virtualRivals || r.virtualRivals || r.resume?.eng?.rulesSnapshot?.config?.virtualRivals || [];
-  const virtualIds = new Set(rivalEntries.filter(e => e.grid).map(e => e.driverId));
-  const isRival = row => virtualIds.has(row.driverId) || VirtualRival.isDriver(row, allDrivers);
+  const virtualIds = new Set(rivalEntries.filter((e: any) => e.grid).map((e: any) => e.driverId));
+  const isRival = (row: any) => virtualIds.has(row.driverId) || VirtualRival.isDriver(row, allDrivers);
   const virtualRows = r.rows.filter(isRival);
   if (virtualRows.length) {
     const invalid = virtualRows.some(
-      row =>
-        !rivalEntries.some(e => e.grid && e.driverId === row.driverId && e.profile && !VirtualRival.issues(e.profile, r.track.id).length)
+      (row: any) =>
+        !rivalEntries.some(
+          (e: any) => e.grid && e.driverId === row.driverId && e.profile && !VirtualRival.issues(e.profile, r.track.id).length
+        )
     );
     if (tokenSession || byTeam || enduOn || invalid || r.rows.every(isRival)) {
       await Dialog.alert(
@@ -765,8 +769,8 @@ async function renderRace() {
     tokenSession,
     weatherSystems
   }); // (a race that is carried on after an interruption has the weather it had)
-  const carRows = laneCars ? r.rows.concat(r.laneCars.filter(Boolean).map(carId => ({ driverId: '', carId }))) : r.rows; // (the rows with a car: in Swap Seats the lanes have the cars)
-  const seated = list => (laneCars ? list.map(e => ({ ...e, ...(laneCars[e.lane] || {}), seat: true })) : list); // (Swap Seats: the driver of a heat gets the car of the lane)
+  const carRows = laneCars ? r.rows.concat(r.laneCars.filter(Boolean).map((carId: any) => ({ driverId: '', carId }))) : r.rows; // (the rows with a car: in Swap Seats the lanes have the cars)
+  const seated = (list: any) => (laneCars ? list.map((e: any) => ({ ...e, ...(laneCars[e.lane] || {}), seat: true })) : list); // (Swap Seats: the driver of a heat gets the car of the lane)
   // wxLast: the seed of the race that was made last (kept in the snapshot of an interrupted race); wxForce: the seed of the race that was interrupted, so the weather goes on as it was planned (1.24.0)
   let wxLast = 0,
     wxForce =
@@ -797,13 +801,13 @@ async function renderRace() {
     !r.resume &&
     !paddockJournal &&
     api.paddockPrepare &&
-    cars.some(c => (c.sharedLibrary || (!tokenSession && c.paddock)) && carRows.some(x => x.carId === c.id))
+    cars.some((c: any) => (c.sharedLibrary || (!tokenSession && c.paddock)) && carRows.some((x: any) => x.carId === c.id))
   ) {
     try {
-      paddockJournal = await api.paddockPrepare([...new Set(carRows.filter(x => !isRival(x)).map(x => x.carId))]); // (Solo: the same car on every lane, once)
+      paddockJournal = await api.paddockPrepare([...new Set(carRows.filter((x: any) => !isRival(x)).map((x: any) => x.carId))]); // (Solo: the same car on every lane, once)
       if (paddockJournal.timingSettings)
         for (const [id, binding] of Object.entries<any>(paddockJournal.timingSettings)) {
-          const car = cars.find(c => c.id === id),
+          const car = cars.find((c: any) => c.id === id),
             loaded: any = car?.sharedLibrary?.settingsBinding;
           if (
             !loaded ||
@@ -816,12 +820,12 @@ async function renderRace() {
       if (r.multiclass?.assignment === 'roster') {
         const issues = MultiClass.entryIssues(
           r.multiclass,
-          r.rows.filter(x => !isRival(x)),
+          r.rows.filter((x: any) => !isRival(x)),
           { cars, drivers, teams }
         );
         if (issues.length) throw Error(issues.join(' '));
       }
-    } catch (e) {
+    } catch (e: any) {
       await Dialog.alert('Cannot prepare Paddock cars: ' + e.message);
       state.race = null;
       state.tab = 'home';
@@ -860,9 +864,9 @@ async function renderRace() {
   if (psCfg && inputs) for (const [id, time] of inputs.records.pace) psRecs.set(id, time / speed);
   if (psCfg && !inputs)
     allLaps
-      .filter(l => l.trackId === r.track.id && !l.token && !l.noPersonalBest && l.driverId && l.time > 0)
-      .forEach(l => psRecs.set(l.driverId, Math.min(psRecs.get(l.driverId) ?? Infinity, l.time / speed)));
-  const psEntries = entries => (psCfg ? entries.map(e => ({ ...e, psRec: psRecs.get(e.driverId) || 0 })) : entries);
+      .filter((l: any) => l.trackId === r.track.id && !l.token && !l.noPersonalBest && l.driverId && l.time > 0)
+      .forEach((l: any) => psRecs.set(l.driverId, Math.min(psRecs.get(l.driverId) ?? Infinity, l.time / speed)));
+  const psEntries = (entries: any) => (psCfg ? entries.map((e: any) => ({ ...e, psRec: psRecs.get(e.driverId) || 0 })) : entries);
   const enduCfg =
     setup.endurance && setup.endurance.unit === 'distance'
       ? { ...setup.endurance, disp: Speed.distUnitOf(state.settings) }
@@ -877,7 +881,7 @@ async function renderRace() {
         champName: r.champ?.name || ''
       });
       r.resources = resourceState;
-    } catch (x) {
+    } catch (x: any) {
       await Dialog.alert('Cannot prepare resources: ' + x.message);
       state.race = null;
       state.tab = 'home';
@@ -889,13 +893,13 @@ async function renderRace() {
     const errors = [
       ...MultiClass.validate(
         mc,
-        r.rows.filter(row => !isRival(row)),
+        r.rows.filter((row: any) => !isRival(row)),
         setup
       ),
       ...(!r.resume
         ? MultiClass.entryIssues(
             mc,
-            r.rows.filter(row => !isRival(row)),
+            r.rows.filter((row: any) => !isRival(row)),
             { cars, drivers, teams }
           )
         : [])
@@ -907,9 +911,9 @@ async function renderRace() {
       return render();
     }
   }
-  const mkRaw = entries =>
+  const mkRaw = (entries: any) =>
     RaceEngine.createRace({
-      ...(paddockJournal ? { paddockClock: t => paddockEpoch + t } : {}),
+      ...(paddockJournal ? { paddockClock: (t: any) => paddockEpoch + t } : {}),
       ...(rulePlan ? { rulePlugin: rulePlan } : {}),
       calculations: calculationRules,
       resources: resourceState,
@@ -945,14 +949,14 @@ async function renderRace() {
       rnd: state.rand || Math.random,
       entries: psEntries(entries)
     });
-  const mk = entries =>
+  const mk = (entries: any) =>
     paddockJournal && !tokenSession
       ? PaddockRace.attach(
           mkRaw(entries),
           paddockJournal,
           String((heat?.idx || 0) + 1),
           () => paddockEpoch + performance.now(),
-          t => paddockEpoch + t
+          (t: any) => paddockEpoch + t
         )
       : mkRaw(entries);
   const pointList = String(setup.points || '')
@@ -968,7 +972,7 @@ async function renderRace() {
       if (api.raceSeason)
         season = await api.raceSeason({
           tag: r.champ,
-          people: people.map(p => ({
+          people: people.map((p: any) => ({
             driverId: p.driverId || '',
             teamId: p.teamId || '',
             asTeam: !!p.asTeam,
@@ -978,12 +982,12 @@ async function renderRace() {
       else {
         const [champs, sessions, tracks] = await Promise.all(['championships', 'sessions', 'tracks'].map(e => api.list(e as SF.Entity))),
           own = Season.of(
-            champs.find(x => x.id === r.champ.id),
+            champs.find((x: any) => x.id === r.champ.id),
             r.champ
           );
         if (own) season = { ...own, sessions, past: Season.past(own.c, sessions, allLaps, own.tag, people, tracks) };
       }
-    } catch (error) {
+    } catch (error: any) {
       if (current()) {
         await Dialog.alert('Could not load championship standings: ' + error.message + ' Reopen Home and try again.');
         state.race = null;
@@ -995,13 +999,13 @@ async function renderRace() {
   }
 
   if (!current()) return;
-  let heat = null,
-    eng;
+  let heat: any = null,
+    eng: any;
   // Teams as participants (1.8.0): the driver of a team in a heat comes from the roster of the team (Heats.driversForHeat). The drivers who have driven are remembered per participant.
   const teamHist = people.map(() => []),
     teamChosen = {};
   let teamNote = '';
-  const setDriver = (p, id) => {
+  const setDriver = (p: any, id: any) => {
     const d = find(drivers, id) || {};
     Object.assign(people[p], {
       driverId: d.id || '',
@@ -1018,15 +1022,15 @@ async function renderRace() {
       const f = heat.finalNow();
       return f ? f.drivers : [];
     }
-    return (heat.schedule[heat.idx] || []).map(e => e.p);
+    return (heat.schedule[heat.idx] || []).map((e: any) => e.p);
   };
   const assignDrivers = () => {
     teamNote = '';
     if (!byTeam || !heat.hasNext()) return;
     const ps = nextParticipants(),
       rosters = {};
-    ps.forEach(p => {
-      rosters[p] = people[p].teamDrivers;
+    ps.forEach((p: any) => {
+      (rosters as any)[p] = people[p].teamDrivers;
     });
     const res = Heats.driversForHeat({
       rosters,
@@ -1036,8 +1040,8 @@ async function renderRace() {
       chosen: teamChosen,
       rnd: state.rand || Math.random
     });
-    ps.forEach(p => setDriver(p, res.picks[p]));
-    const nm = list => Heats.andList(list.map(p => people[p].teamName || 'Team ' + (p + 1)));
+    ps.forEach((p: any) => setDriver(p, (res.picks as any)[p]));
+    const nm = (list: any) => Heats.andList(list.map((p: any) => people[p].teamName || 'Team ' + (p + 1)));
     teamNote = [
       res.empty.length ? `${nm(res.empty)} ${res.empty.length === 1 ? 'has' : 'have'} no drivers.` : '',
       res.clash.length
@@ -1051,7 +1055,7 @@ async function renderRace() {
     const schedule = Heats.fits(r.schedule, people.length, lanes)
       ? r.schedule
       : Heats.plan({ count: people.length, lanes, setup, seed: Heats.newSeed() }); // (the plan from the Home tab, when there is one that fits)
-    if (virtualRows.length && schedule.some(h => !h.some(e => !people[e.p]?.virtualRival))) {
+    if (virtualRows.length && schedule.some((h: any) => !h.some((e: any) => !people[e.p]?.virtualRival))) {
       await Dialog.alert('Each heat needs at least one human driver. Adjust the heat plan on Home.');
       state.race = null;
       state.tab = 'home';
@@ -1071,7 +1075,7 @@ async function renderRace() {
     eng = mk(seated(heat.entries()));
   } else if (tokenSession)
     eng = mk(
-      Array.from({ length: lanes }, (_, i) => ({
+      Array.from({ length: lanes }, (_, i: any) => ({
         lane: i,
         ...(people[i] || {
           driverId: '',
@@ -1087,7 +1091,7 @@ async function renderRace() {
         })
       }))
     ); // every lane of the track can be sold, with or without a driver
-  else eng = mk(people.map((p, i) => ({ lane: i, ...(season ? { participant: i } : {}), ...p }))); // (a race of a championship: the car knows who it is, as in a heat race, for a leaderboard that counts over the rounds)
+  else eng = mk(people.map((p: any, i: any) => ({ lane: i, ...(season ? { participant: i } : {}), ...p }))); // (a race of a championship: the car knows who it is, as in a heat race, for a leaderboard that counts over the rounds)
 
   const { base } = raceLetGoAndBase();
   // laps removed from the records (but kept in their session) do not count here
@@ -1098,8 +1102,8 @@ async function renderRace() {
       base.track < Infinity ? nameOf('drivers', drivers, inputs.records.driverId) || (inputs.records.driverId ? '(deleted)' : 'Guest') : '';
   } else
     allLaps
-      .filter(l => l.trackId === r.track.id && !!l.token === tokenSession)
-      .forEach(l => {
+      .filter((l: any) => l.trackId === r.track.id && !!l.token === tokenSession)
+      .forEach((l: any) => {
         // (Racing Records and Token Records are separate pools)
         if (!l.noTrackRecord && l.time < base.track) {
           base.trackName = nameOf('drivers', drivers, l.driverId) || (l.driverId ? '(deleted)' : 'Guest');
@@ -1115,7 +1119,7 @@ async function renderRace() {
     tokenSource: (setup.tokenSystem && find(tokenProfiles || [], setup.tokenSystem)) || null
   }); // (for the automated tests, and the lane controls)
   if (tokens)
-    eng.cars.forEach(c =>
+    eng.cars.forEach((c: any) =>
       tokens.assign(c.lane, {
         driverId: c.driverId || '',
         driverName: c.driverName || 'Guest',
@@ -1162,8 +1166,9 @@ async function renderRace() {
   const host = raceHost();
   const rcOn = !tokenSession && typeof RaceControl !== 'undefined'; // (2.4.0: Race Control; a Time Token Session keeps its tool bar)
   const cardsOn = !tokenSession && typeof LaneCards !== 'undefined' && LaneCards.on(state.settings); // (1.72.0: the Race Director as a card for each lane; App Settings > Race Director brings the folders back)
-  const folderHtml = (id, title, note, tone, inner) => DirFolder.html(id, title, note, tone, inner, { id: 'fd-' + id }); // (1.15.0: the folders of the Race Director page, with the same colours and order)
-  host.innerHTML = `<section id="finishreview" class="race-finish" hidden><div id="review" class="rv"></div></section><section id="raceover" class="ro-host" aria-label="The race is over" hidden></section><section id="racebreak" class="ro-host" aria-label="The break between two heats" hidden></section><div id="raceactive"${rcOn ? ' class="rc-on"' : ''}>${rcOn ? '<div id="rcbar" class="rc-bar" role="region" aria-label="Race control"></div>' : ''}<button type="button" class="btn ro-back" id="robackbreak" hidden>Back to the break</button><p id="hwunused" class="hw-unused-race" role="alert" hidden></p><p class="muted rt-title"><strong>${esc(setup.name)}</strong> · ${esc(SESSION_LABEL[setup.solo ? 'solo' : setup.ofType || setup.sessionType])} on ${esc(r.track.name)} · ${esc(limitFull)}${r.champ ? ` · <span class="chtag" id="chtag" title="This race is saved as part of the championship">${esc(Champ.tagText(r.champ))}</span>` : ''}</p>${solo ? '<div class="solo-bar" id="solobar" role="group" aria-label="Solo"></div>' : ''}
+  const folderHtml = (id: any, title: any, note: any, tone: any, inner: any) =>
+    DirFolder.html(id, title, note, tone, inner, { id: 'fd-' + id }); // (1.15.0: the folders of the Race Director page, with the same colours and order)
+  host.innerHTML = `<section id="finishreview" class="race-finish" hidden><div id="review" class="rv"></div></section><section id="raceover" class="ro-host" aria-label="The race is over" hidden></section><section id="racebreak" class="ro-host" aria-label="The break between two heats" hidden></section><div id="raceactive"${rcOn ? ' class="rc-on"' : ''}>${rcOn ? '<div id="rcbar" class="rc-bar" role="region" aria-label="Race control"></div>' : ''}<button type="button" class="btn ro-back" id="robackbreak" hidden>Back to the break</button><p id="hwunused" class="hw-unused-race" role="alert" hidden></p><p class="muted rt-title"><strong>${esc(setup.name)}</strong> · ${esc((SESSION_LABEL as any)[setup.solo ? 'solo' : setup.ofType || setup.sessionType])} on ${esc(r.track.name)} · ${esc(limitFull)}${r.champ ? ` · <span class="chtag" id="chtag" title="This race is saved as part of the championship">${esc(Champ.tagText(r.champ))}</span>` : ''}</p>${solo ? '<div class="solo-bar" id="solobar" role="group" aria-label="Solo"></div>' : ''}
     ${rulePlan ? `<p class="muted" id="race-rule-summary">Plugin rules: <strong>${esc(rulePlan.name)}</strong> · v${esc(rulePlan.version)} · frozen for this race. Raw lap timing is unchanged.</p>` : ''}
     ${rcOn ? '<div class="rc-row" id="rcrow"><section class="rc-order" aria-label="The order of the race"><div class="rc-oh"><b>Order</b><small id="rcorderline"></small></div><div id="rctower"></div></section><section class="rc-mon" id="rcmon" aria-label="The race screen"><div class="rc-mh" id="rcmonhead"></div><div class="rc-mb">' : ''}<div class="rt-stage"><div class="canvas live" id="canvas"></div></div>${rcOn ? '</div></section></div>' : ''}
     <div class="bar rt-tools"><label><input type="checkbox" id="sim"> Simulated cars</label><span id="tmstatus" class="muted" role="status"></span>
@@ -1174,7 +1179,7 @@ async function renderRace() {
     <div id="teampick" class="card" hidden></div>
     ${heats ? '<section id="heatnext" class="hn" aria-label="The heat that is next" hidden></section>' : ''}
     <div class="rt-folders">
-      ${!tokenSession && typeof RaceSystems !== 'undefined' && Object.values<any>(eng.systemsOf()).some(x => x.available) ? folderHtml('systems', 'Racing systems', 'On / Off for this race', 'plain', '<div id="systempanel"></div>') : ''}
+      ${!tokenSession && typeof RaceSystems !== 'undefined' && Object.values<any>(eng.systemsOf()).some((x: any) => x.available) ? folderHtml('systems', 'Racing systems', 'On / Off for this race', 'plain', '<div id="systempanel"></div>') : ''}
       ${resourceState ? folderHtml('resources', 'Resources', 'Supplies, balances and director adjustments', 'teal', '<div id="resource-live"></div>') : ''}
       ${tokenSession ? folderHtml('tokens', 'Time tokens', 'Add time to a lane to switch it on', 'teal', '<div id="tokenpanel" class="tkpanel"></div>') : ''}
       ${folderHtml('track', 'Track actions', 'Lap, pit and call buttons for each lane', 'green', '<p class="trk-hint muted" id="trkhint" role="status" hidden></p><div id="trackgrid" class="trk-grid"></div>')}
@@ -1219,7 +1224,7 @@ async function renderRace() {
     host.prepend(banner);
   }
 
-  const ui = id => {
+  const ui = (id: any) => {
     // (the race screen has a place of its own: its ids can not be mixed up with those of the screen that is shown)
     const el = typeof HTMLElement !== 'undefined' && host instanceof HTMLElement ? host.querySelector(`[id="${id}"]`) : null;
     return el || document.getElementById(id);
@@ -1236,32 +1241,32 @@ async function renderRace() {
   const buildCanvas = () => {
     const lay = live.soloLayout ? live.soloLayout() : layout;
     live.nodes = LiveCanvas.build(ui('canvas'), rcOn ? Widgets.withoutControls(lay, lanes).layout : lay, lanes, {
-      onButton: type => actions[type](),
+      onButton: (type: any) => (actions as any)[type](),
       imageSets
     });
   };
   buildCanvas(); // (2.4.0: with Race Control the bar has the controls: the race screen leaves its own out, as the second screen does)
   // the Solo bar on the race page: the lane the car is on, and Switch lane (the Track Call button and Tab do the same)
-  let soloMsgT = null;
+  let soloMsgT: any = null;
   const drawSoloBar: (said?: any) => any = said => {
     const el = ui('solobar');
     if (!el) return;
-    const c = eng.cars.find(x => x.lane === live.soloLane) || eng.cars[0] || {};
+    const c = eng.cars.find((x: any) => x.lane === live.soloLane) || eng.cars[0] || {};
     el.style.setProperty('--c', HomeStats.laneColor(layout, live.soloLane));
     el.innerHTML = `<span class="solo-lane"><i>${live.soloLane + 1}</i>On lane ${live.soloLane + 1}</span><span class="muted">${esc(c.driverName || '')}${c.carName ? ' · ' + esc(c.carName) : ''}</span>${lanes > 1 ? '<button type="button" class="btn" id="soloswitch">Switch lane <kbd>Tab</kbd></button>' : ''}<span class="solo-msg" role="status">${said ? esc(said) : ''}</span>`;
     if (ui('soloswitch'))
-      ui('soloswitch').onclick = ev => {
+      ui('soloswitch').onclick = (ev: any) => {
         if (ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur();
         live.soloSwitch();
       };
     clearTimeout(soloMsgT);
     if (said) soloMsgT = setTimeout(() => drawSoloBar(), 3000);
   };
-  function soloSet(lane) {
+  function soloSet(lane: any) {
     if (!solo || lane === live.soloLane) return;
     live.soloLane = lane;
     // (audit 2026-11) only a layout with Followed widgets is built again
-    if ((layout.widgets || []).some(w => w && w.follow)) {
+    if ((layout.widgets || []).some((w: any) => w && w.follow)) {
       buildCanvas();
       if (live.fsView && live.fsView.relayout) live.fsView.relayout(live.soloLayout());
     }
@@ -1286,14 +1291,16 @@ async function renderRace() {
   const LAP_TITLE = 'A car crosses the line on this lane: counts a lap by hand, as if the sensor had seen the car';
   // Why the Lap, Pit and Call buttons are dimmed (1.16.1): they only work while the race is running (Call also while it is paused)
   const trackHint = () =>
-    ({
-      ready: 'The Lap, Pit and Call buttons work while the race is running. Press Start (or Space) first.',
-      countdown: 'The race is starting. The buttons work when the lights go out.',
-      paused: 'The race is paused. Lap and Pit work again when you resume (Space); Call works now.',
-      between: 'Between two heats. The buttons work when the next heat starts.',
-      review: 'The race is over, so the buttons are off.'
-    })[live.phase] || '';
-  const mkEl = (tag, cls, text?) => {
+    (
+      ({
+        ready: 'The Lap, Pit and Call buttons work while the race is running. Press Start (or Space) first.',
+        countdown: 'The race is starting. The buttons work when the lights go out.',
+        paused: 'The race is paused. Lap and Pit work again when you resume (Space); Call works now.',
+        between: 'Between two heats. The buttons work when the next heat starts.',
+        review: 'The race is over, so the buttons are off.'
+      }) as any
+    )[live.phase] || '';
+  const mkEl = (tag: any, cls: any, text?: any) => {
     const el = document.createElement(tag);
     el.className = cls;
     if (text !== undefined) el.textContent = text;
@@ -1355,12 +1362,12 @@ async function renderRace() {
       menu.hidden = true;
       more.setAttribute('aria-expanded', 'false');
     };
-    more.onclick = ev => {
+    more.onclick = (ev: any) => {
       ev.stopPropagation();
       const open = menu.hidden;
       document.querySelectorAll('.trk-menu').forEach(m => (m.hidden = true));
       if (!open) return closeMenu();
-      const c = eng.cars.find(x => x.lane === l);
+      const c = eng.cars.find((x: any) => x.lane === l);
       retireItem.querySelector('small').textContent = c
         ? `Out of the race with its ${eng.lapsOf(c)} lap${eng.lapsOf(c) === 1 ? '' : 's'}`
         : '';
@@ -1373,7 +1380,7 @@ async function renderRace() {
       closeMenu();
       actions.retire(l);
     };
-    menu.onkeydown = ev => {
+    menu.onkeydown = (ev: any) => {
       if (ev.key === 'Escape') {
         closeMenu();
         more.focus();
@@ -1388,7 +1395,7 @@ async function renderRace() {
   // championship points of the heats finished so far: { on, list: points per position, done: [[driverId, points]] }
   const champOf = () =>
     heats && setup.resultBy === 'points' && mc?.pointsMode !== 'class'
-      ? { on: true, list: pointList, done: heat.overall().map(o => [o.asTeam ? o.teamId : o.driverId, o.points]) }
+      ? { on: true, list: pointList, done: heat.overall().map((o: any) => [o.asTeam ? o.teamId : o.driverId, o.points]) }
       : { on: false, list: [], done: [] };
   const shared = () =>
     LiveShare.makeShared({
@@ -1396,7 +1403,7 @@ async function renderRace() {
       rowDesigns,
       chartDesigns,
       imageSets,
-      teams: teams.map(t => ({ id: t.id, name: t.name || '', picture: t.picture || '' })),
+      teams: teams.map((t: any) => ({ id: t.id, name: t.name || '', picture: t.picture || '' })),
       clubLogo: state.settings.clubLogo,
       distUnit: dUnit,
       champ: champOf(),
@@ -1422,13 +1429,13 @@ async function renderRace() {
     });
   live.pluginDisplayState = shared;
   // ---- share the race with the second-screen window (and later other devices) ----
-  const shareTitle = `${setup.name} · ${SESSION_LABEL[setup.solo ? 'solo' : setup.ofType || setup.sessionType]} on ${r.track.name} · ${limit}`;
+  const shareTitle = `${setup.name} · ${(SESSION_LABEL as any)[setup.solo ? 'solo' : setup.ofType || setup.sessionType]} on ${r.track.name} · ${limit}`;
   const tokenUi = () =>
     tokenSession
       ? {
           increments: tokenSet.increments.slice(),
           decrements: tokenSet.decrements.slice(),
-          drivers: drivers.map(d => ({ id: d.id, name: titleOf('drivers', d) }))
+          drivers: drivers.map((d: any) => ({ id: d.id, name: titleOf('drivers', d) }))
         }
       : null; // what the Tokens page on other screens needs: the time buttons and the drivers to choose from
   const shareStatic: (sameHeat?: any) => any = sameHeat => {
@@ -1503,7 +1510,7 @@ async function renderRace() {
     }
     if (
       typeof PluginDisplayClient !== 'undefined' &&
-      (find(layouts, setup.layout2) || layout)?.widgets?.some(w => PluginDisplay.TYPES.has(w.type))
+      (find(layouts, setup.layout2) || layout)?.widgets?.some((w: any) => PluginDisplay.TYPES.has(w.type))
     )
       PluginDisplayClient.demandLayout(find(layouts, setup.layout2) || layout, shared());
     const msg = live.sender.pack(
@@ -1539,7 +1546,7 @@ async function renderRace() {
   // what the announcer measures a lap against: the records of the database and the laps of the heats that are already driven in this event (the next heat has a new announcer)
   const annBase = () => {
     const personal = new Map(base.personal);
-    live.priorBy.forEach((t, id) => {
+    live.priorBy.forEach((t: any, id: any) => {
       if (id && t < (personal.get(id) ?? Infinity)) personal.set(id, t);
     });
     return { personal, track: Math.min(base.track, live.priorAll), trackName: base.trackName };
@@ -1553,7 +1560,7 @@ async function renderRace() {
         sessionType: setup.ofType || setup.sessionType,
         round: r.champ?.round || '',
         ambient: Announcer.AMBIENT.filter(
-          a => audioSet?.calls?.[a.id]?.on !== false && audioSet?.calls?.[a.id]?.lines?.some(l => l.file)
+          a => audioSet?.calls?.[a.id]?.on !== false && audioSet?.calls?.[a.id]?.lines?.some((l: any) => l.file)
         ).flatMap(a => a.on),
         driverBy: audioSet && audioSet.driverBy,
         distances: audioSet ? Sound.distances(audioSet.distances) : [],
@@ -1571,12 +1578,12 @@ async function renderRace() {
   // the race that is racing, or the next one while the race waits between two races. final: 'A' or 'B' when that race is a final (and also after the last final, when it is over);
   // total: the number of races with the finals; picking: the lanes of the final are not all chosen; breakLeft: the seconds of the break that are left
   const finalAt = () => {
-    const i = Math.min(heat.idx, heat.total - 1);
+    const i: any = Math.min(heat.idx, heat.total - 1);
     return i >= heat.count ? heat.raceName(i).slice(6) : '';
   };
   // the heat list for the other screens, made again only when a heat is finished or the lanes of a final change
   const heatListLite = () => {
-    const k = heat.results.length + ':' + heat.idx + ':' + Object.values<any>(heat.picks).reduce((n, x) => n + x.length, 0);
+    const k = heat.results.length + ':' + heat.idx + ':' + Object.values<any>(heat.picks).reduce((n, x: any) => n + x.length, 0);
     if (live.hlKey !== k) {
       live.hlKey = k;
       live.hlLite = Heats.listLite(Heats.listOf(heat, people, { labels: r.labels }));
@@ -1597,16 +1604,16 @@ async function renderRace() {
   // and the order everybody stands in, with the race that is racing now counted as if it ended now (order): only made again when a lap, a finish or a correction changes it.
   const overallBits = () => {
     if (!heats && !season) return null; // (a race that is not a heat race, and not a race of a championship, has nothing to count over)
-    const k = (heats ? heat.results.length : 0) + ':' + people.map(p => p.driverId).join();
+    const k = (heats ? heat.results.length : 0) + ':' + people.map((p: any) => p.driverId).join();
     if (live.obKey !== k) {
       live.obKey = k;
       const raced = new Set();
-      if (heats) heat.results.forEach(hr => hr.rows.forEach(x => raced.add(x.participant)));
+      if (heats) heat.results.forEach((hr: any) => hr.rows.forEach((x: any) => raced.add(x.participant)));
       const rows = heats && heat.results.length ? heat.overall() : [],
-        r3 = v => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
+        r3 = (v: any) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
       live.ob = {
         past: season ? season.past : null,
-        roster: people.map(p => ({
+        roster: people.map((p: any) => ({
           raceClass: p.raceClass || '',
           driverId: p.driverId,
           carId: p.carId,
@@ -1622,8 +1629,8 @@ async function renderRace() {
           ...(p.asTeam ? { asTeam: true } : {})
         })),
         prior: rows
-          .filter(o => raced.has(o.participant))
-          .map(o => {
+          .filter((o: any) => raced.has(o.participant))
+          .map((o: any) => {
             const m = live.memoBy.get(o.participant);
             return {
               p: o.participant,
@@ -1638,7 +1645,7 @@ async function renderRace() {
     return live.ob;
   };
   // the metres a car drove in the heat that is over: its laps (as they count, with the adjustments) times the length of its lane, as the Distance widget counts them; not a number when the length is not known
-  const metresOf = c => {
+  const metresOf = (c: any) => {
     const len = laneLens[c.lane | 0] || 0;
     return len > 0 ? eng.lapsOf(c) * len : NaN;
   };
@@ -1649,7 +1656,7 @@ async function renderRace() {
     if (live.orKey !== key) {
       live.orKey = key;
       const rows = heat.overall(racing ? heat.preview(eng) : null);
-      live.or = { order: rows.map(o => [o.participant, Number.isFinite(o.score) ? o.score : null]), by: heat.kind(rows) };
+      live.or = { order: rows.map((o: any) => [o.participant, Number.isFinite(o.score) ? o.score : null]), by: heat.kind(rows) };
     }
     return live.or;
   };
@@ -1659,8 +1666,8 @@ async function renderRace() {
     const racing = ['running', 'paused', 'review'].includes(live.phase),
       date = '';
     if (heats) {
-      if (!heat.results.length && !(racing && eng.cars.some(c => c.laps.length))) return null;
-      return heat.overall(racing ? heat.preview(eng) : null).map(o => ({
+      if (!heat.results.length && !(racing && eng.cars.some((c: any) => c.laps.length))) return null;
+      return heat.overall(racing ? heat.preview(eng) : null).map((o: any) => ({
         ...(rulePlan ? { pluginPoints: o.pluginPoints || 0 } : {}),
         raceClass: o.raceClass,
         pos: o.pos,
@@ -1675,8 +1682,8 @@ async function renderRace() {
             : {})
       })); // (a team that races as a team is the row of the team: the places of the championship do not need the drivers who drove for it)
     }
-    if (!eng.cars.some(c => c.laps.length)) return null;
-    return eng.standings().map(x => ({
+    if (!eng.cars.some((c: any) => c.laps.length)) return null;
+    return eng.standings().map((x: any) => ({
       ...(rulePlan ? { pluginPoints: eng.pluginPointsOf(x.car, x.pos) } : {}),
       raceClass: x.car.raceClass,
       pos: x.pos,
@@ -1714,13 +1721,13 @@ async function renderRace() {
       const current = champRows(),
         cls = mc
           ? heats
-            ? heat.classOverall(racing ? heat.preview(eng) : null).map(x => ({
-                ...current?.find(r => (r.asTeam ? r.teamId : r.driverId) === (x.asTeam ? x.teamId : x.driverId)),
+            ? heat.classOverall(racing ? heat.preview(eng) : null).map((x: any) => ({
+                ...current?.find((r: any) => (r.asTeam ? r.teamId : r.driverId) === (x.asTeam ? x.teamId : x.driverId)),
                 raceClass: x.raceClass,
                 classPos: x.classPos
               }))
-            : eng.classStandings().map(x => ({
-                ...current?.find(r => (r.asTeam ? r.teamId : r.driverId) === (x.car.asTeam ? x.car.teamId : x.car.driverId)),
+            : eng.classStandings().map((x: any) => ({
+                ...current?.find((r: any) => (r.asTeam ? r.teamId : r.driverId) === (x.car.asTeam ? x.car.teamId : x.car.driverId)),
                 raceClass: x.raceClass,
                 classPos: x.classPos
               }))
@@ -1730,14 +1737,14 @@ async function renderRace() {
         ovBy: 'points'
       };
       if (mc)
-        live.sn.classRows = mc.classes.flatMap(k => {
+        live.sn.classRows = mc.classes.flatMap((k: any) => {
           const sc = Season.now(season.c, season.sessions, season.tag, people, current, {
             multiclass: mc,
             classStandings: cls,
             classId: k.id
           });
           return sc.order
-            .filter(([i]) => people[i].raceClass === k.id)
+            .filter(([i]: any) => people[i].raceClass === k.id)
             .map(([i, points], rank) => ({
               participant: i,
               raceClass: k.id,
@@ -1745,7 +1752,8 @@ async function renderRace() {
               classColor: k.color,
               classPos: rank + 1,
               classPoints: mc.pointsMode === 'overall' ? null : points,
-              classGap: rank === 0 ? { kind: 'leader', value: 0 } : { kind: 'points', value: Math.max(0, (sc.order[0]?.[1] || 0) - points) }
+              classGap:
+                rank === 0 ? { kind: 'leader', value: 0 } : { kind: 'points', value: Math.max(0, (sc.order[0]?.[1] || 0) - points!) }
             }));
         });
     }
@@ -1757,20 +1765,22 @@ async function renderRace() {
           ...(live.classResultRows ? { resultRows: live.classResultRows } : {}),
           ...(mc
             ? {
-                classRows: heat.classOverall(['running', 'paused', 'review'].includes(live.phase) ? heat.preview(eng) : null).map(x => ({
-                  participant: x.participant,
-                  raceClass: x.raceClass,
-                  className: x.className,
-                  classColor: x.classColor,
-                  classPos: x.classPos,
-                  classPoints: mc.pointsMode === 'overall' ? null : x.classPoints,
-                  classBest: x.classBest,
-                  classGap: x.classGap,
-                  classIcon: x.classIcon,
-                  laps: x.laps,
-                  driverName: x.driverName,
-                  teamName: x.teamName
-                }))
+                classRows: heat
+                  .classOverall(['running', 'paused', 'review'].includes(live.phase) ? heat.preview(eng) : null)
+                  .map((x: any) => ({
+                    participant: x.participant,
+                    raceClass: x.raceClass,
+                    className: x.className,
+                    classColor: x.classColor,
+                    classPos: x.classPos,
+                    classPoints: mc.pointsMode === 'overall' ? null : x.classPoints,
+                    classBest: x.classBest,
+                    classGap: x.classGap,
+                    classIcon: x.classIcon,
+                    laps: x.laps,
+                    driverName: x.driverName,
+                    teamName: x.teamName
+                  }))
               }
             : {}),
           idx: heat.idx,
@@ -1792,13 +1802,13 @@ async function renderRace() {
     heats && heat.hasNext()
       ? heat
           .entries()
-          .map(e => ({
+          .map((e: any) => ({
             lane: heat.isFinal() && !heat.picksDone() ? -1 : e.lane,
             name: e.asTeam && e.teamName ? `${e.teamName}${e.driverName ? ' with ' + e.driverName : ''}` : e.driverName || '',
             nickname: e.nickname || '',
             callsign: e.callsign || ''
           }))
-          .sort((a, b) => a.lane - b.lane)
+          .sort((a: any, b: any) => a.lane - b.lane)
       : [];
   const audioHardware = () => {
     const id = Hardware.timingChosen(state.settings),
@@ -1823,13 +1833,15 @@ async function renderRace() {
     return link
       ? {
           id,
-          name: {
-            ds: 'DS Electronics',
-            plugin: 'Plugin interface',
-            parallel: 'Parallel Port',
-            arduino: 'SlotForge hardware',
-            trackmate: 'Trackmate'
-          }[id],
+          name: (
+            {
+              ds: 'DS Electronics',
+              plugin: 'Plugin interface',
+              parallel: 'Parallel Port',
+              arduino: 'SlotForge hardware',
+              trackmate: 'Trackmate'
+            } as any
+          )[id],
           connected: !!link.connected
         }
       : null;
@@ -1849,9 +1861,9 @@ async function renderRace() {
             typeof Trackmate !== 'undefined' && Trackmate.link && Hardware.timingChosen(state.settings) === 'trackmate'
               ? !!Trackmate.link.connected
               : undefined /* (only when the Trackmate is the timing hardware: the box has no such call) */,
-          idle: c => !!tokens && ['idle', 'out'].includes(tokens.stateOf(c.lane, raceT()))
+          idle: (c: any) => !!tokens && ['idle', 'out'].includes(tokens.stateOf(c.lane, raceT()))
         })
-        .forEach(e => Sound.say(audioSet, e.call, e.vars, undefined, undefined, e.facts));
+        .forEach((e: any) => Sound.say(audioSet, e.call, e.vars, undefined, undefined, e.facts));
     } catch (x) {
       /* a sound problem never stops the race */
     }
@@ -1866,11 +1878,11 @@ async function renderRace() {
     ),
     record: Number.isFinite(annBase().track) ? Announcer.speakTime(annBase().track, audioSet?.spokenDecimals) : ''
   });
-  live.audioSummary = index => {
+  live.audioSummary = (index: any) => {
     if (!audioSet) return;
     live.ann
       .request(eng, { phase: live.phase, now: now() }, index)
-      .forEach(e =>
+      .forEach((e: any) =>
         Sound.say(
           { ...audioSet, calls: { ...audioSet.calls, [e.call]: { ...audioSet.calls[e.call], on: true } } },
           e.call,
@@ -1897,10 +1909,10 @@ async function renderRace() {
     const T = raceT(),
       V = tokens.view(),
       on = live.phase === 'running' || live.phase === 'paused',
-      said = [];
-    const nameOf = (c, by) =>
+      said: any[] = [];
+    const nameOf = (c: any, by: any) =>
       by === 'nickname' ? c.nickname || c.driverName : by === 'callsign' ? c.callsign || c.driverName : c.driverName;
-    eng.cars.forEach(c => {
+    eng.cars.forEach((c: any) => {
       const st = tokens.stateOf(c.lane, T),
         was = tkSeen.get(c.lane),
         end = V.endOf(c.lane),
@@ -1935,7 +1947,7 @@ async function renderRace() {
       // a lane the operator cleared (stints that ended in another way are not "freed")
       if (tkClosed.has(r.id)) return;
       tkClosed.add(r.id);
-      const c = eng.cars.find(x => x.lane === r.lane);
+      const c = eng.cars.find((x: any) => x.lane === r.lane);
       if (!tkFirst && audioSet && on && r.closedBy === 'cleared')
         said.push([
           'tokenfree',
@@ -1977,9 +1989,9 @@ async function renderRace() {
       return;
     }
     const R = Review.ui,
-      countSig = eng.cars.map(c => c.laps.length).join(','),
+      countSig = eng.cars.map((c: any) => c.laps.length).join(','),
       restSig = JSON.stringify([
-        eng.cars.map(c => [c.best, c.invalid, c.removed, c.dq, c.done, c.driverName]),
+        eng.cars.map((c: any) => [c.best, c.invalid, c.removed, c.dq, c.done, c.driverName]),
         tokens ? tokens.snapshot().lates : 0,
         [...R.open],
         R.del,
@@ -2014,8 +2026,8 @@ async function renderRace() {
     Review.render(
       box,
       tv
-        ? Review.lapsHtml(eng, { late: (i, n) => tv.lateAt(eng.cars[i].lane, n) })
-        : Review.lapDeskHtml(eng, { color: l => HomeStats.laneColor(layout, l) })
+        ? Review.lapsHtml(eng, { late: (i: any, n: any) => tv.lateAt(eng.cars[i].lane, n) })
+        : Review.lapDeskHtml(eng, { color: (l: any) => HomeStats.laneColor(layout, l) })
     );
   };
   // after a correction: the best laps that are shown (the highlights, the record lap) are worked out again from the laps that still count
@@ -2023,22 +2035,22 @@ async function renderRace() {
     const by = new Map(live.priorBy);
     let all = live.priorAll,
       who = live.priorAllName;
-    const put = (d, t, name) => {
+    const put = (d: any, t: any, name: any) => {
       if (d && t < (by.get(d) ?? Infinity)) by.set(d, t);
       if (t < all) {
         all = t;
         who = name;
       }
     };
-    eng.cars.forEach(c =>
-      c.laps.forEach((t, n) => {
+    eng.cars.forEach((c: any) =>
+      c.laps.forEach((t: any, n: any) => {
         if (!c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n))
           put(c.en ? Endurance.driverAtLap(c.en, n) : c.driverId, t, c.driverName);
       })
     ); // (an Endurance Race: the driver who drove that lap)
     if (tokens)
-      tokens.closedList().forEach(x =>
-        x.laps.forEach(l => {
+      tokens.closedList().forEach((x: any) =>
+        x.laps.forEach((l: any) => {
           if (!l.late && !l.bad && !l.invalid && !l.removed) put(x.who.driverId || '', l.t, x.who.driverName || 'Guest');
         })
       );
@@ -2048,7 +2060,7 @@ async function renderRace() {
   };
   // A correction of a lap during the race: mark it invalid (or valid again) or take it out. Only these two; the rest is for the review after the race.
   // A lap that is driven after the paid time is up stays invalid; a car that has finished only takes a lap out of the records.
-  const lapFix = c => {
+  const lapFix = (c: any) => {
     if (!c || !['invalid', 'removelap', 'restorelap'].includes(c.op) || !Number.isInteger(c.car) || !Number.isInteger(c.lap)) return false;
     if (c.op === 'restorelap' && tokens) return false; // (2.4.0: back in the records, from the lap explorer; a Time Token Session keeps its own lap list)
     const car = eng.cars[c.car];
@@ -2141,7 +2153,7 @@ async function renderRace() {
       LiveCanvas.paint(live.fsView.nodes, S);
       ph('full screen widgets');
     }
-    live.pitBtns.forEach(x => {
+    live.pitBtns.forEach((x: any) => {
       const found = S.carByLane(x.lane),
         c = found?.virtualRival ? null : found,
         blocked = !!c && c.blockAt !== null;
@@ -2167,13 +2179,13 @@ async function renderRace() {
       if (!live.tkBusy) {
         const h = tokens
           ? Review.stintsHtml(
-              tokens.closedList().filter(x => x.laps.length),
+              tokens.closedList().filter((x: any) => x.laps.length),
               { failed: live.tkFailed }
             )
           : Review.finishHtml(eng, {
               champ: champOf(),
               settings: state.settings,
-              color: l => HomeStats.laneColor(layout, l),
+              color: (l: any) => HomeStats.laneColor(layout, l),
               heat: rvHeat(),
               changes: live.rvChanges
             }) +
@@ -2197,7 +2209,7 @@ async function renderRace() {
     drawFinalPick();
     drawTeamPick();
     ph('lap review');
-    live.lapBtns.forEach(x => {
+    live.lapBtns.forEach((x: any) => {
       const found = S.carByLane(x.lane),
         c = found?.virtualRival ? null : found;
       x.b.disabled = !(live.phase === 'running' && c && !c.done);
@@ -2217,15 +2229,15 @@ async function renderRace() {
         ui('trkhint').hidden = !h;
       }
     } // (why the buttons are dimmed: they only work while the race runs)
-    live.callBtns.forEach(x => {
+    live.callBtns.forEach((x: any) => {
       const found = S.carByLane(x.lane),
         c = found?.virtualRival ? null : found,
-        calling = !!c && eng.calls.some(k => k.open && eng.cars[k.car] && eng.cars[k.car].lane === x.lane);
+        calling = !!c && eng.calls.some((k: any) => k.open && eng.cars[k.car] && eng.cars[k.car].lane === x.lane);
       x.b.disabled = !(['running', 'paused'].includes(live.phase) && c && !c.done);
       x.b.hidden = !c;
       x.b.setAttribute('data-active', String(calling));
     }); // (a lane with a call that waits for the Race Director stays lit)
-    live.trkCards.forEach(x => {
+    live.trkCards.forEach((x: any) => {
       const found = S.carByLane(x.lane),
         c = found?.virtualRival ? null : found,
         name = c ? c.driverName || '' : '';
@@ -2338,8 +2350,8 @@ async function renderRace() {
     });
   // the calls that wait for the Race Director. The strip is only rebuilt when the calls change, so a button never changes under a finger.
   const drawCalls = () => {
-    const open = eng.calls.filter(c => c.open),
-      key = open.map(c => `${c.id}:${c.car}${eng.cars[c.car].dq ? 'd' : ''}`).join(); // (a new heat starts counting again, so the car is part of the key too)
+    const open = eng.calls.filter((c: any) => c.open),
+      key = open.map((c: any) => `${c.id}:${c.car}${eng.cars[c.car].dq ? 'd' : ''}`).join(); // (a new heat starts counting again, so the car is part of the key too)
     if (key === live.callsKey) return;
     live.callsKey = key;
     ui('calls').hidden = !open.length;
@@ -2347,7 +2359,7 @@ async function renderRace() {
       // (2.4.0, Race Control) a call as a decision: the lane in its colour, who called and when, and what the Race Director can do
       ui('calls').classList.add('rc-calls');
       ui('calls').innerHTML = RaceControl.callsHtml(
-        open.map(c => {
+        open.map((c: any) => {
           const car = eng.cars[c.car];
           return {
             id: c.id,
@@ -2366,14 +2378,14 @@ async function renderRace() {
     ui('calls').innerHTML = open.length
       ? '<strong>Calls</strong> ' +
         open
-          .map(c => {
+          .map((c: any) => {
             const car = eng.cars[c.car];
             return `<span class="callitem">⚠ Lane ${car.lane + 1} · ${esc(car.driverName)} called <button class="btn" data-call="dismiss" data-id="${c.id}">Dismiss</button>${penCfg.on && !car.dq ? ` <button class="btn danger" data-call="penalty" data-id="${c.id}">Penalty point</button>` : ''}</span>`;
           })
           .join('')
       : '';
   };
-  ui('calls').onclick = ev => {
+  ui('calls').onclick = (ev: any) => {
     const b = ev.target.closest && ev.target.closest('[data-call]');
     if (!b) return;
     // (2.4.0) from Race Control: what happened, in words, goes with the decision, and racing resumes when it was the last call
@@ -2386,7 +2398,9 @@ async function renderRace() {
     ui('overall').innerHTML = heat
       .overall()
       .map(
-        o => `<tr><td>${o.pos}</td><td>${esc(o.asTeam ? o.teamName : o.driverName)}</td><td class="num">${o.heats}</td><td class="num">${o.laps}</td>
+        (
+          o: any
+        ) => `<tr><td>${o.pos}</td><td>${esc(o.asTeam ? o.teamName : o.driverName)}</td><td class="num">${o.heats}</td><td class="num">${o.laps}</td>
       <td class="num">${setup.resultBy === 'points' ? o.points : ''}</td>${scoreCol ? `<td class="num">${esc(Heats.scoreText(o, heat.scoring, { finalMode: fmode.finalMode, byPoints: byPts, unit: dUnit }))}</td>` : ''}${finalsOn ? `<td>${esc(Heats.finalCell(o))}</td>` : ''}<td class="num">${RaceEngine.fmtTime(o.best)}</td></tr>`
       )
       .join('');
@@ -2395,7 +2409,7 @@ async function renderRace() {
   // the heat list: every heat with its drivers by lane, how it went and what it gave. The heat that is racing (or is next) is marked. Only drawn again when something in it changed.
   const heatListOf = () =>
     Heats.listOf(heat, people, { live: ['countdown', 'running', 'paused', 'review'].includes(live.phase), labels: r.labels }).map(
-      (x, k) => {
+      (x: any, k) => {
         const ck = (heat.results[k] || {}).checked;
         return {
           ...x,
@@ -2410,13 +2424,13 @@ async function renderRace() {
     drawHeatNext();
     const list = heatListOf(),
       sig = JSON.stringify(
-        list.map(x => [
+        list.map((x: any) => [
           x.state,
           x.reruns,
           x.again,
           x.changes,
-          x.drivers.map(d => [d.p, d.lane]),
-          x.rows.map(y => [y.participant, y.pos, y.points, y.tm, y.fin, y.laps])
+          x.drivers.map((d: any) => [d.p, d.lane]),
+          x.rows.map((y: any) => [y.participant, y.pos, y.points, y.tm, y.fin, y.laps])
         ])
       );
     if (sig === live.heatListSig) return;
@@ -2425,45 +2439,45 @@ async function renderRace() {
       tmOn = !!heat.scoring.byTime;
     ui('heatlist').innerHTML =
       `<table class="fields hl"><thead><tr><th>Heat</th><th>Drivers by lane</th><th>Winner</th><th>${byPts ? 'Points' : tmOn ? 'Times' : 'Laps'}</th>${byPts || tmOn ? '<th>Laps</th>' : ''}</tr></thead><tbody>${list
-        .map(x => {
+        .map((x: any) => {
           const lanes =
             x.drivers
               .map(
-                d =>
+                (d: any) =>
                   `<span class="hl-lane"${Number.isInteger(d.lane) ? ` style="--c:${esc(HomeStats.laneColor(layout, d.lane))}"` : ''}>${Number.isInteger(d.lane) ? 'Lane ' + (d.lane + 1) + ': ' : ''}${esc(d.name)}</span>`
               )
               .join('') || '<span class="muted">decided after the heats</span>';
           const res = x.rows
             .map(
-              y =>
+              (y: any) =>
                 `${esc(y.pos)}. ${esc(y.name)} ${esc(byPts ? y.points || 0 : tmOn ? Heats.rowFigure(y, { time: true }) || y.laps + ' laps' : y.laps + (y.laps === 1 ? ' lap' : ' laps'))}`
             )
             .join(' · ');
-          return `<tr class="hl-${x.state}"${x.state === 'current' || x.state === 'next' ? ' aria-current="step"' : ''}><td>${esc(x.name)}${x.label ? ` <span class="muted">${esc(x.label)}</span>` : ''}${x.again ? ' <span class="hl-tag hl-again">Run again</span>' : STATE[x.state] ? ` <span class="hl-tag">${STATE[x.state]}</span>` : ''}${x.state === 'done' && x.reruns ? ` <span class="hl-tag hl-again">${x.reruns === 1 ? 'Run twice' : 'Run ' + (x.reruns + 1) + ' times'}</span>` : ''}</td><td>${lanes}</td><td>${x.winner ? esc(x.winner.name) : ''}</td><td>${res}</td>${byPts || tmOn ? `<td>${x.rows.map(y => esc(y.laps)).join(' · ')}</td>` : ''}</tr>`;
+          return `<tr class="hl-${x.state}"${x.state === 'current' || x.state === 'next' ? ' aria-current="step"' : ''}><td>${esc(x.name)}${x.label ? ` <span class="muted">${esc(x.label)}</span>` : ''}${x.again ? ' <span class="hl-tag hl-again">Run again</span>' : (STATE as any)[x.state] ? ` <span class="hl-tag">${(STATE as any)[x.state]}</span>` : ''}${x.state === 'done' && x.reruns ? ` <span class="hl-tag hl-again">${x.reruns === 1 ? 'Run twice' : 'Run ' + (x.reruns + 1) + ' times'}</span>` : ''}</td><td>${lanes}</td><td>${x.winner ? esc(x.winner.name) : ''}</td><td>${res}</td>${byPts || tmOn ? `<td>${x.rows.map((y: any) => esc(y.laps)).join(' · ')}</td>` : ''}</tr>`;
         })
         .join('')}</tbody></table>`;
   };
   // (2.4.0, SlotForgeRestyle.md "Heat Board") the heat that is next, on top while the race waits for it: its name, its drivers by lane, and Start
   // Swap Seats (2.5.0): the car of the lane stays, the driver changes: the car, who gets in, and who drove it in the heat before
-  const seatOf = d => {
-    const car = Number.isInteger(d.lane) && laneCars[d.lane] ? laneCars[d.lane].carName : '',
-      last = heat.results.length ? heat.results[heat.results.length - 1].rows.find(y => y.lane === d.lane) : null;
+  const seatOf = (d: any) => {
+    const car = Number.isInteger(d.lane) && laneCars![d.lane] ? laneCars![d.lane].carName : '',
+      last = heat.results.length ? heat.results[heat.results.length - 1].rows.find((y: any) => y.lane === d.lane) : null;
     return { car, was: last && last.driverName && last.driverName !== d.name ? last.driverName : '' };
   };
-  const seatText = d => {
+  const seatText = (d: any) => {
     const { car, was } = seatOf(d);
     return `<span class="hn-seat"><small>${esc(car || 'Lane car')}</small><b>${esc(d.name)}</b>${was ? `<small class="hn-was">after ${esc(was)}</small>` : ''}</span>`;
   };
   const drawHeatNext = () => {
     const box = ui('heatnext');
     if (!heats || !box) return;
-    const nx = ['ready', 'between'].includes(live.phase) ? heatListOf().find(x => x.state === 'next') : null,
+    const nx = ['ready', 'between'].includes(live.phase) ? heatListOf().find((x: any) => x.state === 'next') : null,
       key = nx
         ? JSON.stringify([
             live.phase,
             nx.name,
             nx.again,
-            nx.drivers.map(d => [d.p, d.lane, d.name]),
+            nx.drivers.map((d: any) => [d.p, d.lane, d.name]),
             live.phase === 'between' && !heat.picksDone()
           ])
         : '';
@@ -2474,25 +2488,25 @@ async function renderRace() {
       box.innerHTML = '';
       return;
     }
-    const done = heatListOf().filter(x => x.state === 'done').length,
+    const done = heatListOf().filter((x: any) => x.state === 'done').length,
       total = heatListOf().length;
     box.innerHTML = `<div class="hn-head"><span class="hn-k">${live.phase === 'ready' ? 'First up' : 'Next up'}${nx.again ? ' · run again' : ''} · ${done} of ${total} done</span><b>${esc(nx.name)}${nx.label ? ` <small>${esc(nx.label)}</small>` : ''}</b></div><div class="hn-lanes">${
       nx.drivers
         .map(
-          d =>
+          (d: any) =>
             `<span class="hn-lane${laneCars ? ' seat' : ''}"${Number.isInteger(d.lane) ? ` style="--c:${esc(HomeStats.laneColor(layout, d.lane))}"` : ''}><i>${Number.isInteger(d.lane) ? d.lane + 1 : '–'}</i>${laneCars ? seatText(d) : esc(d.name)}</span>`
         )
         .join('') || '<span class="muted">The lanes are chosen below.</span>'
     }</div><div class="hn-go">${live.phase === 'between' && !heat.picksDone() ? '<span class="muted">Choose the lanes of the final first.</span>' : `<button type="button" class="btn primary" data-hn="start">Start ${esc(nx.name.replace(/^Heat/, 'heat').replace(/^Final/, 'final'))}</button><span class="muted"><kbd>Space</kbd> starts it too</span>`}</div>`;
   };
   if (heats && ui('heatnext'))
-    ui('heatnext').onclick = ev => {
+    ui('heatnext').onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('[data-hn="start"]');
       if (b && (live.phase === 'ready' || live.phase === 'between')) actions.start();
     };
   if (heats && ui('heatprint'))
     ui('heatprint').onclick = () => {
-      const say = t => {
+      const say = (t: any) => {
           ui('heatprintmsg').textContent = t;
         },
         byTm = !!heat.scoring.byTime;
@@ -2512,13 +2526,13 @@ async function renderRace() {
         )
         .then(
           res => say(res.saved ? 'Saved to ' + res.path : 'Export cancelled.'),
-          x => say('Could not make the PDF: ' + x.message)
+          (x: any) => say('Could not make the PDF: ' + x.message)
         );
     };
 
   // ---- crossings, simulated cars ----
   // held: the crossing of a Trackmate sensor, which is also where a car stops for the pits: the tyres that are due are judged when it is known whether the car stays (engine.js, wxFlush)
-  const crossCar = (i, at?, held?, measurement?) => {
+  const crossCar = (i: any, at?: any, held?: any, measurement?: any) => {
     if (live.phase !== 'running') return;
     if (solo && live.soloLast !== i) {
       // (2.5.2 Solo) the car is on another lane now: its first crossing there only starts a lap, so a lap never runs across a switch
@@ -2550,7 +2564,7 @@ async function renderRace() {
     else update();
   };
   // a car stops over the sensor (crossing counts as a lap), and later drives off
-  const blockCar = i => {
+  const blockCar = (i: any) => {
     if (live.phase === 'running') {
       const car = eng.cars[i],
         before = car?.laps.length;
@@ -2560,22 +2574,22 @@ async function renderRace() {
       else update();
     }
   };
-  const unblockCar = (i, at?) => {
+  const unblockCar = (i: any, at?: any) => {
     eng.unblock(i, at !== undefined ? Math.min(at, now()) : now());
     update();
   }; // (at: when a sensor says the car has gone, which is a little earlier than now)
   // a Trackmate sensor has been covered for the pit hold time: the car stands in the pits. Its crossing was counted when it arrived (at); only the stop starts, counted from then.
-  const holdCar = (i, at) => {
+  const holdCar = (i: any, at: any) => {
     if (live.phase === 'running') {
       eng.block(i, Math.min(at, now()), true);
       if (eng.status === 'finished') engineFinished();
       else update();
     }
   };
-  const togglePit = lane => {
+  const togglePit = (lane: any) => {
     if (tokens) return;
     /* (a token session has no pit: a crossing that way would count for the engine, not for the stint) */ const i = eng.cars.findIndex(
-      c => c.lane === lane
+      (c: any) => c.lane === lane
     );
     if (i < 0) return;
     if (eng.cars[i].pitHold) {
@@ -2586,8 +2600,8 @@ async function renderRace() {
     if (eng.cars[i].blockAt !== null) unblockCar(i);
     else blockCar(i);
   };
-  const crossLane = lane => {
-    const i = eng.cars.findIndex(c => c.lane === lane);
+  const crossLane = (lane: any) => {
+    const i = eng.cars.findIndex((c: any) => c.lane === lane);
     if (i < 0) return;
     const c0 = eng.cars[i],
       before = c0.laps.length,
@@ -2597,7 +2611,7 @@ async function renderRace() {
     // (2.5.2) a lap counted by hand (the Lap button or its key) can be taken back with Ctrl + Shift + the lane's number, while it is the car's latest lap
     if (c0.laps.length > before) (live.handLast = live.handLast || {})[lane] = { car: c0, n: c0.laps.length - 1, marks };
   };
-  const undoHandLap = lane => {
+  const undoHandLap = (lane: any) => {
     if (!['running', 'paused'].includes(live.phase)) return;
     const h = (live.handLast || {})[lane],
       i = h ? eng.cars.indexOf(h.car) : -1,
@@ -2621,7 +2635,7 @@ async function renderRace() {
     checkpoint(true);
     update();
   };
-  const simulate = i => {
+  const simulate = (i: any) => {
     const pace = (4200 + Math.random() * 1800) / speed;
     // how long a simulated car stays in the pit: until the tank is full (the hold time is real time; the rest follows the test speed)
     const stayOf = () => {
@@ -2660,7 +2674,7 @@ async function renderRace() {
     else next();
   };
   const startSim = () => {
-    if (ui('sim').checked) eng.cars.forEach((_, i) => simulate(i));
+    if (ui('sim').checked) eng.cars.forEach((_: any, i: any) => simulate(i));
   };
   // keep the page's phase in step with the engine after a pause, resume or red flag
   const syncPhase = () => {
@@ -2675,12 +2689,14 @@ async function renderRace() {
   };
 
   // pit stops and penalty points of a car, saved with the standings (a heat race adds up what every heat brought)
-  const pitFigures = c => ({ pits: c.pits.length, pitTime: c.pits.reduce((a, p) => a + p.duration, 0) });
-  const hasPits = c => fuelCfg.on || c.pits.length > 0;
+  const pitFigures = (c: any) => ({ pits: c.pits.length, pitTime: c.pits.reduce((a: any, p: any) => a + p.duration, 0) });
+  const hasPits = (c: any) => fuelCfg.on || c.pits.length > 0;
   // A compact audit trail goes with the saved result only if somebody changed a system while this race was live.
   // The engine's full event log still powers live screens and resume; results need just these deliberate controls.
   const systemChanges = () =>
-    (eng.events || []).filter(e => e.type === 'systemtoggle').map(e => ({ system: e.system, enabled: !!e.enabled, at: e.at }));
+    (eng.events || [])
+      .filter((e: any) => e.type === 'systemtoggle')
+      .map((e: any) => ({ system: e.system, enabled: !!e.enabled, at: e.at }));
   const { bestByOf, driversOf, enDist, lapRows, stintsOf } = raceSavedRows({ drivers, enduCfg, nameOf, r });
 
   // (2.4.0) the race that is reviewed, for the review: its name, which one of how many, what comes after it, how many races are saved, how often it was run before
@@ -2712,7 +2728,7 @@ async function renderRace() {
     update();
     if (state.autoFinalize) finalize(); // only the automated tests skip the review
   }
-  const reviewCommand = c => {
+  const reviewCommand = (c: any) => {
     if (!c || typeof c !== 'object') return;
     if (live.phase === 'running' || live.phase === 'paused') {
       lapFix(c);
@@ -2731,7 +2747,7 @@ async function renderRace() {
   };
   // The break between two races: a countdown (when the race setup has a break), and then either the lights start by themselves or the race waits for Start.
   // Space (Start) at any moment ends the break and starts the next race; Stop ends the race. Before a final the race also waits until the drivers have chosen their lanes.
-  const lc = n => n.replace(/^Heat/, 'heat').replace(/^Final/, 'final'); // "Heat 2" -> "heat 2", "Final A" -> "final A" (inside a sentence)
+  const lc = (n: any) => n.replace(/^Heat/, 'heat').replace(/^Final/, 'final'); // "Heat 2" -> "heat 2", "Final A" -> "final A" (inside a sentence)
   const picking = () => live.phase === 'between' && !heat.picksDone();
   const betweenMsg = () => {
     if (live.rerunAt === heat.idx) {
@@ -2800,7 +2816,7 @@ async function renderRace() {
     if (live.phase === 'between') ui('msg').textContent = betweenMsg();
     update();
   };
-  const pickAction = (what, lane) => {
+  const pickAction = (what: any, lane: any) => {
     if (!heats || live.phase !== 'between' || !heat.isFinal()) return false;
     if (what === 'lane') {
       const res = heat.pick(lane);
@@ -2832,19 +2848,19 @@ async function renderRace() {
     box.hidden = false;
     if (key === live.fpKey) return; // (only when something changed: a button never changes under a finger)
     live.fpKey = key;
-    const who = p => esc(people[p].driverName),
+    const who = (p: any) => esc(people[p].driverName),
       done = f.next === null;
     const grid = [...Array(lanes).keys()].map(l => {
-      const x: any = f.picks.find(k => k.lane === l);
+      const x: any = f.picks.find((k: any) => k.lane === l);
       return { l, x };
     });
     box.innerHTML = `<strong>Final ${f.name}: choose the lanes</strong>
-      <p class="hint2">The best-placed driver of the heat result chooses first. The drivers of this final, best first: ${f.drivers.map((p, i) => `${i + 1}. ${who(p)}`).join(' · ')}.</p>
+      <p class="hint2">The best-placed driver of the heat result chooses first. The drivers of this final, best first: ${f.drivers.map((p: any, i: any) => `${i + 1}. ${who(p)}`).join(' · ')}.</p>
       ${done ? '<p><strong>All lanes are chosen.</strong> Press Space (or Start) for the final, or change the choices.</p>' : `<p><strong>${who(f.next)}</strong> chooses a lane:</p>`}
-      <p class="fp-lanes">${grid.map(({ l, x }) => (x ? `<button class="btn fp-lane" style="--c:${esc(HomeStats.laneColor(layout, l))}" disabled data-fp="taken">Lane ${l + 1}: ${who(x.p)}</button>` : `<button class="btn fp-lane" style="--c:${esc(HomeStats.laneColor(layout, l))}" data-fp="lane" data-lane="${l}"${done ? ' disabled' : ''}>Lane ${l + 1}</button>`)).join(' ')}</p>
+      <p class="fp-lanes">${grid.map(({ l, x }: any) => (x ? `<button class="btn fp-lane" style="--c:${esc(HomeStats.laneColor(layout, l))}" disabled data-fp="taken">Lane ${l + 1}: ${who(x.p)}</button>` : `<button class="btn fp-lane" style="--c:${esc(HomeStats.laneColor(layout, l))}" data-fp="lane" data-lane="${l}"${done ? ' disabled' : ''}>Lane ${l + 1}</button>`)).join(' ')}</p>
       <p><button class="btn" data-fp="random"${done ? ' disabled' : ''}>Pick the rest at random</button> <button class="btn" data-fp="clear"${f.picks.length ? '' : ' disabled'}>Clear choices</button></p>`;
   };
-  ui('finalpick').onclick = ev => {
+  ui('finalpick').onclick = (ev: any) => {
     const b = ev.target.closest && ev.target.closest('[data-fp]');
     if (b && !b.disabled) pickAction(b.dataset.fp, b.dataset.lane);
   };
@@ -2860,16 +2876,16 @@ async function renderRace() {
       box.hidden = true;
       return;
     }
-    const key = JSON.stringify([heat.idx, ps.map(p => people[p].driverId), teamNote, setup.teamDriver]);
+    const key = JSON.stringify([heat.idx, ps.map((p: any) => people[p].driverId), teamNote, setup.teamDriver]);
     box.hidden = false;
     if (key === live.tpKey) return; // (only when something changed: a choice never changes under a finger)
     live.tpKey = key;
     const entries = heat.entries(),
-      laneOf = p => {
-        const e = entries.find(x => x.participant === p);
+      laneOf = (p: any) => {
+        const e = entries.find((x: any) => x.participant === p);
         return e && !heat.isFinal() ? 'Lane ' + (e.lane + 1) + ' · ' : '';
       };
-    const taken = (id, p) => ps.some(q => q !== p && people[q].driverId === id);
+    const taken = (id: any, p: any) => ps.some((q: any) => q !== p && people[q].driverId === id);
     box.innerHTML = `<strong>${esc(heat.raceName(heat.idx))}: who drives?</strong>
       ${teamNote ? `<p class="hint2 hpwarn" role="alert">${esc(teamNote)}</p>` : ''}
       ${
@@ -2877,11 +2893,11 @@ async function renderRace() {
           ? `<p class="hint2">Choose the driver of every team. The one whose turn it is, is suggested. A driver who is in two teams can drive for one of them in a heat.</p>` +
             ps
               .map(
-                p =>
+                (p: any) =>
                   `<p><label>${esc(laneOf(p))}${esc(people[p].teamName || 'Team')} <select data-tp="${p}" aria-label="Driver for ${esc(people[p].teamName || 'team ' + (p + 1))}">${people[
                     p
                   ].teamDrivers
-                    .map(id => {
+                    .map((id: any) => {
                       const d = find(drivers, id);
                       return `<option value="${esc(id)}"${id === people[p].driverId ? ' selected' : ''}${taken(id, p) ? ' disabled' : ''}>${esc(d ? titleOf('drivers', d) : '?')}${taken(id, p) ? ' (drives for another team)' : ''}</option>`;
                     })
@@ -2891,12 +2907,12 @@ async function renderRace() {
           : ''
       }`;
   };
-  ui('teampick').onchange = ev => {
+  ui('teampick').onchange = (ev: any) => {
     const t = ev.target;
     if (!t || !t.dataset || t.dataset.tp === undefined || !byTeam || !['between', 'ready'].includes(live.phase)) return;
     const p = Number(t.dataset.tp);
     if (!people[p] || !(people[p].teamDrivers || []).includes(t.value)) return;
-    teamChosen[p] = t.value;
+    (teamChosen as any)[p] = t.value;
     assignDrivers();
     regrid();
   }; // (only a driver of the team can be chosen)
@@ -2917,16 +2933,16 @@ async function renderRace() {
         date = new Date().toISOString(),
         fin = heat.isFinal() ? heat.raceName(heat.idx).slice(6) : '';
       if (eng.rivals?.length) (live.rivalHeats || (live.rivalHeats = [])).push({ heat: heat.idx + 1, rivals: VirtualRival.summary(eng) });
-      live.roBefore = heat.results.length ? new Map(heat.overall().map(o => [o.participant, o.pos])) : null; // (the places before this heat: the arrows of the break)
+      live.roBefore = heat.results.length ? new Map(heat.overall().map((o: any) => [o.participant, o.pos])) : null; // (the places before this heat: the arrows of the break)
       const res = heat.record(eng);
       const reruns = (live.reruns[raceNo - 1] || []).length;
       if (live.rvChanges.length || reruns) res.checked = { ...(reruns ? { reruns } : {}), changes: Review.keepChanges(live.rvChanges) }; // (2.4.0: what the review changed, and how often it was run again)
       live.rvChanges = [];
       live.rerunAt = -1;
       try {
-        (res.rows || []).forEach(row => {
+        (res.rows || []).forEach((row: any) => {
           if (Number.isFinite(row.points)) {
-            const c = eng.cars.find(c => c.participant === row.participant);
+            const c = eng.cars.find((c: any) => c.participant === row.participant);
             if (c)
               Sound.say(audioSet, 'heatpoints', {
                 ...audioCommon(),
@@ -2943,11 +2959,11 @@ async function renderRace() {
       res.rulesSnapshot = eng.rulesSnapshot();
       const changes = systemChanges();
       if (changes.length) res.systemChanges = changes;
-      eng.cars.forEach(c => {
+      eng.cars.forEach((c: any) => {
         // what a leaderboard that counts over all heats remembers of this heat: the lap times that count (the average and the median are made of them) and the metres
         live.memoBy.set(c.participant, RaceEngine.memoStep(live.memoBy.get(c.participant), c, metresOf(c)));
       });
-      eng.cars.forEach(c => {
+      eng.cars.forEach((c: any) => {
         const a = live.extraBy.get(c.participant) || { pits: 0, pitTime: 0, has: false, pen: 0 },
           p = pitFigures(c);
         live.extraBy.set(c.participant, {
@@ -2957,7 +2973,7 @@ async function renderRace() {
           pen: a.pen + (c.points || 0)
         });
       });
-      eng.cars.forEach((c, k) => {
+      eng.cars.forEach((c: any, k: any) => {
         // the tyre stints of this heat (every heat starts on fresh tyres): added to what the car has from the heats before
         const t = eng.twStintsOf ? eng.twStintsOf(k) : null;
         if (!t) return;
@@ -2973,35 +2989,37 @@ async function renderRace() {
         };
         live.tyreBy.set(c.participant, {
           ...a,
-          stints: [...a.stints, ...t.stints.map(q => ({ ...q, heat: raceNo, ...(fin ? { final: fin } : {}) }))],
+          stints: [...a.stints, ...t.stints.map((q: any) => ({ ...q, heat: raceNo, ...(fin ? { final: fin } : {}) }))],
           stops: a.stops + t.stops,
           ms: a.ms + t.ms,
           worn: a.worn + t.worn,
           last: t.last
         });
       });
-      eng.paddockReview?.((c, n) => (c.en ? Endurance.driverAtLap(c.en, n) : c.driverId));
-      eng.cars.forEach(c => live.laps.push(...lapRows(c, date, { heat: raceNo, ...(fin ? { final: fin } : {}) })));
-      eng.cars.forEach(c => {
+      eng.paddockReview?.((c: any, n: any) => (c.en ? Endurance.driverAtLap(c.en, n) : c.driverId));
+      eng.cars.forEach((c: any) => live.laps.push(...lapRows(c, date, { heat: raceNo, ...(fin ? { final: fin } : {}) })));
+      eng.cars.forEach((c: any) => {
         if (c.en)
           live.stintBy.set(c.participant, [
             ...(live.stintBy.get(c.participant) || []),
-            ...stintsOf(c).map(q => ({ ...q, heat: raceNo, ...(fin ? { final: fin } : {}) }))
+            ...stintsOf(c).map((q: any) => ({ ...q, heat: raceNo, ...(fin ? { final: fin } : {}) }))
           ]);
       }); // (the stints of every heat, for the result)
       live.priorBy = new Map(live.bestBy);
       live.priorAll = live.bestAll;
       live.priorAllName = live.bestAllName; // (the next race starts from what this one has set)
-      res.rows.forEach(x => {
+      res.rows.forEach((x: any) => {
         // the name of a row: the driver; of a team that races as a team: "Team (driver)", and who drove
         const pp = people[x.participant],
-          car = eng.cars.find(c => c.participant === x.participant),
+          car = eng.cars.find((c: any) => c.participant === x.participant),
           sts = car && car.en ? stintsOf(car) : null; // (an Endurance Race: the drivers swapped, so more than one drove)
         if (pp.asTeam) {
-          const drove = sts ? sts.map(q => q.driverId).filter((id, i, a) => id && a.indexOf(id) === i) : [pp.driverId],
+          const drove = sts
+              ? sts.map((q: any) => q.driverId).filter((id: any, i: any, a: any) => id && a.indexOf(id) === i)
+              : [pp.driverId],
             names = sts
               ? drove
-                  .map(id => nameOf('drivers', drivers, id))
+                  .map((id: any) => nameOf('drivers', drivers, id))
                   .filter(Boolean)
                   .join(', ')
               : pp.driverName;
@@ -3010,7 +3028,7 @@ async function renderRace() {
           x.by = names;
           x.driverId = sts ? '' : pp.driverId;
           x.teamId = pp.teamId || '';
-          if (sts) x.stints = sts.map(q => ({ driverId: q.driverId, driverName: q.driverName, laps: q.laps, ms: q.ms }));
+          if (sts) x.stints = sts.map((q: any) => ({ driverId: q.driverId, driverName: q.driverName, laps: q.laps, ms: q.ms }));
         } else {
           x.driverName = pp.driverName;
           if (pp.teamId) {
@@ -3020,7 +3038,7 @@ async function renderRace() {
         }
       });
       Object.keys(teamChosen).forEach(k => {
-        delete teamChosen[k];
+        delete (teamChosen as any)[k];
       }); // (what was chosen was for that heat)
       drawOverall();
       if (heat.hasNext() && !live.stopping) {
@@ -3050,14 +3068,14 @@ async function renderRace() {
     const k = heat.idx,
       st = eng.standings(),
       lead = st[0],
-      gapOf = x => {
+      gapOf = (x: any) => {
         const behind = eng.lapsOf(lead.car) - eng.lapsOf(x.car);
         return behind > 0
           ? `+${behind} ${behind === 1 ? 'lap' : 'laps'}`
           : '+' + RaceEngine.fmtTime(Math.max(0, eng.timeOf(x.car) - eng.timeOf(lead.car))) + ' s';
       };
     const result = lead
-      ? [`${lead.car.driverName} won`, ...st.slice(1, 3).map(x => `${x.car.driverName} ${x.car.dq ? 'DQ' : gapOf(x)}`)].join(' · ')
+      ? [`${lead.car.driverName} won`, ...st.slice(1, 3).map((x: any) => `${x.car.driverName} ${x.car.dq ? 'DQ' : gapOf(x)}`)].join(' · ')
       : 'no laps';
     (live.reruns[k] || (live.reruns[k] = [])).push({ at: new Date().toISOString(), result, changes: live.rvChanges.length });
     live.rvChanges = [];
@@ -3121,7 +3139,7 @@ async function renderRace() {
     if (ui('calls') && ui('rcrow')) ui('rcrow').before(ui('calls')); // (a call that waits comes first, right under the bar)
     live.rc = { parts: {}, size: RaceControl.sizeOf(state.settings.raceMonitor) };
     rcMonitor();
-    bar.onclick = ev => {
+    bar.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('[data-rc]');
       if (!b || b.disabled) return;
       const act = b.dataset.rc;
@@ -3130,12 +3148,12 @@ async function renderRace() {
       if (act === 'stop') return actions.stop();
       if (act === 'reconnect') return reconnectNow();
       if (act === 'recovery') return recoveryInfo();
-      if (['start', 'pause', 'yellow', 'red'].includes(act)) return actions[act]();
+      if (['start', 'pause', 'yellow', 'red'].includes(act)) return (actions as any)[act]();
     };
     // (a click in the Tools menu closes it again; Escape too)
     const det = bar.querySelector('[data-rc-tools]');
     if (det)
-      det.addEventListener('click', ev => {
+      det.addEventListener('click', (ev: any) => {
         if (ev.target.closest && ev.target.closest('.rc-menu button')) det.open = false;
       });
     rcDraw();
@@ -3147,7 +3165,7 @@ async function renderRace() {
     mon.dataset.size = live.rc.size;
     ui('rcrow').dataset.size = live.rc.size;
     ui('rcmonhead').innerHTML = RaceControl.monitorHead(live.rc.size, layout.name || '');
-    ui('rcmonhead').onclick = async ev => {
+    ui('rcmonhead').onclick = async (ev: any) => {
       const s = ev.target.closest && ev.target.closest('[data-rc-size]'),
         f = ev.target.closest && ev.target.closest('[data-rc="fullscreen"]');
       if (f) return ui('fsbtn').click();
@@ -3161,7 +3179,7 @@ async function renderRace() {
       }
     };
   }
-  const rcClock = ms => {
+  const rcClock = (ms: any) => {
     const s = Math.max(0, Math.floor((Number(ms) || 0) / 100)) / 10,
       m = Math.floor(s / 60),
       x = (s % 60).toFixed(1).padStart(4, '0');
@@ -3203,7 +3221,7 @@ async function renderRace() {
     try {
       r = await reconnectTiming(id);
     } catch (x) {
-      r = { ok: false, why: String((x && x.message) || x) };
+      r = { ok: false, why: String((x && (x as any).message) || x) };
     }
     live.reconnecting = false;
     const name = id === 'trackmate' ? 'The Trackmate' : 'The Arduino box';
@@ -3232,7 +3250,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     const bar = ui('rcbar');
     if (!bar || !live.rc) return;
     // (at most about seven times a second, unless the phase, the flag or the calls change: the clock does not need more, the race needs the time)
-    const quick = `${live.phase}|${eng.flag}|${!!live.restarting}|${eng.calls.filter(c => c.open).length}`,
+    const quick = `${live.phase}|${eng.flag}|${!!live.restarting}|${eng.calls.filter((c: any) => c.open).length}`,
       wall = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (quick === live.rc.quick && wall - (live.rc.at || 0) < 140) return;
     live.rc.quick = quick;
@@ -3243,7 +3261,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       limitLaps = Number(eng.lapLimit) > 0 ? Number(eng.lapLimit) : 0,
       ledLaps = lead ? eng.lapsOf(lead) : 0,
       second = st[1] && st[1].car;
-    const gapOf = (a, b) => {
+    const gapOf = (a: any, b: any) => {
       const la = eng.lapsOf(a),
         lb = eng.lapsOf(b);
       if (!la && !lb) return ''; // (nobody has a lap yet: no gap)
@@ -3257,8 +3275,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         ? `${limitLaps ? `Lap ${Math.min(ledLaps + 1, limitLaps)} of ${limitLaps}` : `Lap ${ledLaps + 1}`} · ${lead.driverName} leads${second && gapOf(lead, second) ? ' by ' + gapOf(lead, second).replace(/^\+/, '') : ''}`
         : '';
     const calls = eng.calls
-      .filter(c => c.open)
-      .map(c => ({ lane: eng.cars[c.car].lane, name: eng.cars[c.car].driverName, at: rcClock(eng.elapsed(c.t)).replace(/\.\d$/, '') }));
+      .filter((c: any) => c.open)
+      .map((c: any) => ({
+        lane: eng.cars[c.car].lane,
+        name: eng.cars[c.car].driverName,
+        at: rcClock(eng.elapsed(c.t)).replace(/\.\d$/, '')
+      }));
     const S = RaceControl.stateOf({
       phase: live.phase,
       flag: eng.flag,
@@ -3277,23 +3299,23 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       fix: fixPill(),
       cp: cpPill()
     });
-    bar.style.setProperty('--rc', RaceControl.COLOR[S.key] || RaceControl.COLOR.done);
+    bar.style.setProperty('--rc', (RaceControl.COLOR as any)[S.key] || RaceControl.COLOR.done);
     bar.dataset.state = S.key;
     ['state', 'clock', 'ctl', 'pills'].forEach(k => {
-      if (live.rc.parts[k] === P[k]) return;
-      live.rc.parts[k] = P[k];
+      if (live.rc.parts[k] === (P as any)[k]) return;
+      live.rc.parts[k] = (P as any)[k];
       const el = bar.querySelector(`[data-rc-part="${k}"]`);
-      if (el) el.innerHTML = P[k];
+      if (el) el.innerHTML = (P as any)[k];
     });
     // the order of the race (only drawn again when the places, laps or times change)
     const tw = ui('rctower');
     if (tw) {
-      const fastest = st.reduce((m, x) => (Number(x.car.best) > 0 && x.car.best < m ? x.car.best : m), Infinity);
-      const rows = st.map(x => {
+      const fastest = st.reduce((m: any, x: any) => (Number(x.car.best) > 0 && x.car.best < m ? x.car.best : m), Infinity);
+      const rows = st.map((x: any) => {
         const c = x.car,
           i = eng.cars.indexOf(c),
           chips = [];
-        if (eng.calls.some(k => k.open && k.car === i)) chips.push({ text: 'Call', kind: 'call' });
+        if (eng.calls.some((k: any) => k.open && k.car === i)) chips.push({ text: 'Call', kind: 'call' });
         if (c.pit) chips.push({ text: 'Pit', kind: 'pit' });
         if (c.dq) chips.push({ text: 'DQ', kind: 'dq' });
         else if (c.retired) chips.push({ text: c.retiredBy === 'director' ? 'DNF' : 'Out', kind: 'out' });
@@ -3323,12 +3345,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
 
   // ---- (2.4.0, SlotForgeRestyle.md "Chequered Flag") the screens after a race (raceover.js): Race over, the title fight of a championship, the break
   // between two heats, Event over. The race page (raceactive) is hidden while one is shown; "Show the race screen" brings it back during a break.
-  const roColor = i => (typeof HomeStats !== 'undefined' ? HomeStats.laneColor(layout, i) : '');
-  const roSay = text => {
+  const roColor = (i: any) => (typeof HomeStats !== 'undefined' ? HomeStats.laneColor(layout, i) : '');
+  const roSay = (text: any) => {
     const s = ui('raceover') && ui('raceover').querySelector('.ro-saved');
     if (s) s.textContent = text;
   };
-  function roShow(which) {
+  function roShow(which: any) {
     live.roShown = which || '';
     if (which !== 'break') roPark(); // (2.4.0 review: the lane picks of a final and who drives go back to the race page, where they can be seen)
     if (ui('raceover')) ui('raceover').hidden = which !== 'over';
@@ -3346,21 +3368,21 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     });
   };
   // the rows of the standings of the heats: a column per heat, the final, this heat's points, the move since the heat before
-  function roHeatRows(list) {
-    const heatsOnly = list.filter(x => !x.final),
+  function roHeatRows(list: any) {
+    const heatsOnly = list.filter((x: any) => !x.final),
       lastDone = [...list].reverse().find(x => x.state === 'done');
-    return heat.overall().map(o => {
+    return heat.overall().map((o: any) => {
       const p = o.participant,
-        seen = [...list].reverse().find(h => h.state === 'done' && h.rows.some(y => y.participant === p)),
-        laneRow = seen ? seen.rows.find(y => y.participant === p) : null,
-        mine = lastDone ? lastDone.rows.find(y => y.participant === p) : null,
+        seen = [...list].reverse().find(h => h.state === 'done' && h.rows.some((y: any) => y.participant === p)),
+        laneRow = seen ? seen.rows.find((y: any) => y.participant === p) : null,
+        mine = lastDone ? lastDone.rows.find((y: any) => y.participant === p) : null,
         was = live.roBefore && live.roBefore.get(p);
       return {
         pos: o.pos,
         name: o.asTeam ? o.teamName : o.driverName,
         lane: laneRow && Number.isInteger(laneRow.lane) ? laneRow.lane : null,
-        heats: heatsOnly.map(h => {
-          const r = h.rows.find(y => y.participant === p);
+        heats: heatsOnly.map((h: any) => {
+          const r = h.rows.find((y: any) => y.participant === p);
           return r ? (byPts ? r.points : r.laps) : null;
         }),
         final: finalsOn ? Heats.finalCell(o) : '',
@@ -3372,12 +3394,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
   }
   // a heat (or final) that is done, as the result board wants it
   // (2.4.0) the changes the review made to a race that is saved, for the card of that race on the break and Race Over screens
-  const roChecked = k => {
+  const roChecked = (k: any) => {
     const ck = (heat.results[k] || {}).checked;
     return ck && ((ck.changes || []).length || ck.reruns) ? ck : null;
   };
-  function roHeatOf(h) {
-    const rows = h.rows.map((y, i, all) => ({
+  function roHeatOf(h: any) {
+    const rows = h.rows.map((y: any, i: any, all: any) => ({
       pos: y.pos,
       name: y.name,
       car: (people[y.participant] || {}).carName || '',
@@ -3387,8 +3409,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       points: y.points,
       gap: RaceReport.gapText({}, all, i)
     }));
-    let fastest = null;
-    h.rows.forEach(y => {
+    let fastest: any = null;
+    h.rows.forEach((y: any) => {
       if (Number(y.best) > 0 && (!fastest || y.best < fastest.time)) fastest = { time: y.best, name: y.name };
     });
     const won = h.winner ? h.winner.name + ' won' : '';
@@ -3402,7 +3424,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     };
   }
   // the break between two heats (drawn again when the next heat, its lanes or the picks of a final change)
-  function roBreak(force?) {
+  function roBreak(force?: any) {
     if (!heats || !ui('racebreak')) return;
     const list = heatListOf(),
       nx = list.find(x => x.state === 'next'),
@@ -3411,20 +3433,20 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         heat.picksDone(),
         live.rerunAt,
         (live.reruns[heat.idx] || []).length,
-        nx ? nx.drivers.map(d => [d.p, d.lane]) : 0
+        nx ? nx.drivers.map((d: any) => [d.p, d.lane]) : 0
       ]);
     if (!force && key === live.roBreakKey) return;
     live.roBreakKey = key;
     const done = list.filter(x => x.state === 'done'),
       last = done[done.length - 1],
-      totals = new Map(heat.overall().map(o => [o.participant, byPts ? o.points : o.laps]));
+      totals = new Map(heat.overall().map((o: any) => [o.participant, byPts ? o.points : o.laps]));
     roPark();
     const bo: any = {
       kicker: `Break · ${done.length} of ${list.length} done · ${setup.name} · ${r.track.name}`,
       next: nx && {
         name: nx.name,
         line: `${limit}${nx.final ? ' · decides the places' : ''}`,
-        drivers: nx.drivers.map(d => ({
+        drivers: nx.drivers.map((d: any) => ({
           name: d.name,
           car: laneCars ? seatOf(d).car : (people[d.p] || {}).carName || '', // (Swap Seats: the car of the lane)
           avatar: (people[d.p] || {}).avatar || '',
@@ -3461,7 +3483,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       bo.saved = `<span class="ro-againtxt">↻ ${esc(nx.name)} runs again · nothing of it saved yet</span>`;
       bo.aside = {
         name: nx.name,
-        runs: runs.map(x => ({ result: x.result, at: x.at, changes: x.changes }))
+        runs: runs.map((x: any) => ({ result: x.result, at: x.at, changes: x.changes }))
       };
       if (!last) bo.standingsNote = 'no race saved yet';
     }
@@ -3484,16 +3506,16 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (picksBox) ['finalpick', 'teampick'].forEach(id => ui(id) && picksBox.appendChild(ui(id)));
   }
   // the championship after this race: the points awarded at once (Finalize is the final check), the standings before and after, the next round
-  async function roChamp(id, award) {
+  async function roChamp(id: any, award: any) {
     let D = await champData({ sessionIds: [id] });
-    let s = D.sessions.find(x => x.id === id),
+    let s = D.sessions.find((x: any) => x.id === id),
       c = s && s.champ && D.champs.find(x => x.id === s.champ.id);
     if (!c) return null;
     if (award && !s.champ.awarded && !s.champ.off) {
       for (const p of ChampPts.awardPatches(D.sessions, s, 'award', new Date().toISOString()))
         await api.update('sessions', p.id, { champ: p.champ });
       D = await champData({ sessionIds: [id] });
-      s = D.sessions.find(x => x.id === id);
+      s = D.sessions.find((x: any) => x.id === id);
       c = D.champs.find(x => x.id === s.champ.id);
     }
     const classes = s.multiclass?.pointsMode === 'class' ? s.multiclass.classes || [] : [];
@@ -3501,18 +3523,18 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     const prog = Champ.progress(c, D.sessions),
       at = prog.next,
       round = at && c.rounds[at.round];
-    let next = null;
+    let next: any = null;
     if (round) {
       const tracks = await api.list('tracks').catch(() => []),
         tr = (tracks || []).find(x => x.id === round.track);
-      const later = round.sessions.slice(at.session).filter(x => !x.skipped);
+      const later = round.sessions.slice(at.session).filter((x: any) => !x.skipped);
       next = {
         label: Champ.roundLabel(c, at.round),
         short: at.round + 1 === view.round ? 'the next session' : 'round ' + (at.round + 1),
         track: tr ? tr.name : '',
         date: round.date ? Champ.dateText(round.date) : '',
-        lanes: tr ? (tr.lanes || []).length || tr.laneCount || 0 : 0,
-        sessions: later.map(x => (D.setups.find(y => y.id === x.setup) || {}).name || 'Session')
+        lanes: tr ? ((tr.lanes as any) || []).length || tr.laneCount || 0 : 0,
+        sessions: later.map((x: any) => (D.setups.find(y => y.id === x.setup) || {}).name || 'Session')
       };
       next.goLabel = `Go to ${next.short}`;
     }
@@ -3620,26 +3642,26 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     );
   }
   // (2.4.0) "· Result checked · 2 changes · 1 race run again" after Saved, when the review changed something
-  function roCheckedLine(session) {
-    const all = heats ? (session.heatResults || []).map(h => h.checked).filter(Boolean) : session.checked ? [session.checked] : [],
-      n = all.reduce((a, x) => a + (x.changes || []).length, 0),
-      again = all.filter(x => x.reruns).length;
+  function roCheckedLine(session: any) {
+    const all = heats ? (session.heatResults || []).map((h: any) => h.checked).filter(Boolean) : session.checked ? [session.checked] : [],
+      n = all.reduce((a: any, x: any) => a + (x.changes || []).length, 0),
+      again = all.filter((x: any) => x.reruns).length;
     if (!n && !again) return '';
     return ` <i class="ro-checkedtxt">· Result checked${n ? ` · ${n} ${n === 1 ? 'change' : 'changes'}` : ''}${again ? ` · ${again} ${again === 1 ? 'race' : 'races'} run again` : ''}</i>`;
   }
   // what the second screen shows after a race (or in a break): sent with the live messages, until the next heat starts
-  function roTv(kind, html) {
+  function roTv(kind: any, html: any) {
     live.afterTv = { kind, key: kind + ':' + (live.afterTvN = (live.afterTvN || 0) + 1), html };
     live.lastShare = -1e9;
     share();
   }
-  async function roStart(session, savedId, laps) {
+  async function roStart(session: any, savedId: any, laps: any) {
     const s = { ...session, id: savedId };
     // the lane and the picture of every row: a race knows the car of each driver; an event of heats, the lane of the last heat
-    s.standings = (session.standings || []).map(x => {
+    s.standings = (session.standings || []).map((x: any) => {
       const car = !heats
-          ? (solo && eng.cars.find(c => c.driverId === x.driverId && eng.lapsOf(c) === x.laps && c.best === x.best)) || // (audit 2026-11, Solo: every lane has the same driver and car)
-            eng.cars.find(c => c.driverId === x.driverId && c.carId === x.carId)
+          ? (solo && eng.cars.find((c: any) => c.driverId === x.driverId && eng.lapsOf(c) === x.laps && c.best === x.best)) || // (audit 2026-11, Solo: every lane has the same driver and car)
+            eng.cars.find((c: any) => c.driverId === x.driverId && c.carId === x.carId)
           : null,
         p = heats ? people[x.participant] : car;
       return { ...x, lane: car ? car.lane : null, avatar: (p && p.avatar) || '' };
@@ -3647,8 +3669,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (heats) {
       const list = heatListOf(),
         lastLane = new Map();
-      list.forEach(h => h.rows.forEach(y => Number.isInteger(y.lane) && lastLane.set(y.participant, y.lane)));
-      s.standings.forEach(x => (x.lane = lastLane.has(x.participant) ? lastLane.get(x.participant) : null));
+      list.forEach(h => h.rows.forEach((y: any) => Number.isInteger(y.lane) && lastLane.set(y.participant, y.lane)));
+      s.standings.forEach((x: any) => (x.lane = lastLane.has(x.participant) ? lastLane.get(x.participant) : null));
     }
     live.ro = {
       session: s,
@@ -3661,7 +3683,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (r.champ && typeof champData === 'function') {
       try {
         live.ro.champ = await roChamp(savedId, true);
-      } catch (x) {
+      } catch (x: any) {
         live.ro.champ = null;
         roSay('The championship points could not be awarded: ' + x.message + '. Award them in Database › Results.');
         return;
@@ -3690,7 +3712,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         Report.fileName(s)
       );
       roSay(res.saved ? 'Saved to ' + res.path : 'Export cancelled.');
-    } catch (x) {
+    } catch (x: any) {
       roSay('Could not make the PDF: ' + x.message);
     }
   }
@@ -3699,14 +3721,14 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     state.tab = 'home';
     render();
   };
-  async function roAct(act) {
+  async function roAct(act: any) {
     const o = live.ro;
     if (act === 'home') return roHome();
     if (act === 'again') {
       // the same setup, drivers and cars: they are still chosen on Home, so Home starts it as Start race does (with its checks)
       roHome();
       // (Home draws itself again while it loads: Start is pressed once the same button has been there, enabled, for a moment; at most 8 seconds)
-      let seen = null,
+      let seen: any = null,
         tries = 0;
       const tick = () => {
         if (state.tab !== 'home' || ++tries > 32) return;
@@ -3746,12 +3768,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         return;
       try {
         const D = await champData({ sessionIds: [o.champ.id] }),
-          s = D.sessions.find(x => x.id === o.champ.id);
-        const mode = { 'champ-undo': 'undo', 'champ-off': 'off', 'champ-award': 'award' }[act];
+          s = D.sessions.find((x: any) => x.id === o.champ.id);
+        const mode = ({ 'champ-undo': 'undo', 'champ-off': 'off', 'champ-award': 'award' } as any)[act];
         for (const p of ChampPts.awardPatches(D.sessions, s, mode, new Date().toISOString()))
           await api.update('sessions', p.id, { champ: p.champ });
         o.champ = await roChamp(o.champ.id, false);
-      } catch (x) {
+      } catch (x: any) {
         roSay('Could not save: ' + x.message);
         return;
       }
@@ -3760,7 +3782,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
   }
   ['raceover', 'racebreak'].forEach(id => {
     if (ui(id))
-      ui(id).onclick = ev => {
+      ui(id).onclick = (ev: any) => {
         const b = ev.target.closest && ev.target.closest('[data-ro]');
         if (b) roAct(b.dataset.ro);
       };
@@ -3788,11 +3810,11 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     let standings,
       laps = live.laps;
     if (heats) {
-      const teamStanding = o => {
+      const teamStanding = (o: any) => {
         // a team that raced as a team: the team is the row, with the drivers who drove for it
-        const mine = laps.filter(l => l.teamId === o.teamId),
-          ids = [];
-        mine.forEach(l => {
+        const mine = laps.filter((l: any) => l.teamId === o.teamId),
+          ids: any[] = [];
+        mine.forEach((l: any) => {
           if (l.driverId && !ids.includes(l.driverId)) ids.push(l.driverId);
         });
         const sts = live.stintBy.get(o.participant) || []; // (an Endurance Race: how long every driver was at the wheel, and the stints)
@@ -3806,19 +3828,23 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           drivers: ids.map(id => ({
             driverId: id,
             driverName: nameOf('drivers', drivers, id),
-            laps: mine.filter(l => l.driverId === id).length,
+            laps: mine.filter((l: any) => l.driverId === id).length,
             ...(sts.length
               ? {
-                  ms: sts.filter(q => q.driverId === id).reduce((n, q) => n + q.ms, 0),
+                  ms: sts.filter((q: any) => q.driverId === id).reduce((n: any, q: any) => n + q.ms, 0),
                   ...(enDist
-                    ? { meters: Math.round(sts.filter(q => q.driverId === id).reduce((n, q) => n + (q.meters || 0), 0) * 100) / 100 }
+                    ? {
+                        meters:
+                          Math.round(sts.filter((q: any) => q.driverId === id).reduce((n: any, q: any) => n + (q.meters || 0), 0) * 100) /
+                          100
+                      }
                     : {})
                 }
               : {})
           })),
           ...(sts.length
             ? {
-                stints: sts.map(q => ({
+                stints: sts.map((q: any) => ({
                   driverId: q.driverId,
                   driverName: q.driverName,
                   laps: q.laps,
@@ -3831,7 +3857,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
             : {})
         };
       };
-      standings = heat.overall().map(o => ({
+      standings = heat.overall().map((o: any) => ({
         ...(rulePlan ? { pluginPoints: o.pluginPoints || 0 } : {}),
         participant: o.participant,
         pos: o.pos,
@@ -3880,7 +3906,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           : {})
       }));
     } else {
-      const teamRow = c => {
+      const teamRow = (c: any) => {
         // an Endurance Race: the team is the row, with the drivers who drove for it (their laps and time at the wheel) and the stints
         const mine = lapRows(c, date, {});
         return {
@@ -3889,7 +3915,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           driverName: c.teamName || '',
           bestBy: bestByOf(mine, c.best),
           drivers: driversOf(c, mine),
-          stints: stintsOf(c).map(q => ({
+          stints: stintsOf(c).map((q: any) => ({
             driverId: q.driverId,
             driverName: q.driverName,
             laps: q.laps,
@@ -3901,7 +3927,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           }))
         };
       };
-      standings = eng.standings().map(x => ({
+      standings = eng.standings().map((x: any) => ({
         ...(rulePlan
           ? { pluginPoints: eng.pluginPointsOf(x.car, x.pos), pluginTimeMs: eng.pluginTimeOf(x.car), pluginLaps: x.car.pluginLaps || [] }
           : {}),
@@ -3928,7 +3954,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           ? {
               damageNote: eng.damageNoteOf(eng.cars.indexOf(x.car)),
               damagePoints: x.car.dmgTotal,
-              repairs: x.car.repairs.filter(q => !q.out).length,
+              repairs: x.car.repairs.filter((q: any) => !q.out).length,
               repairMs: x.car.repairMs,
               ...(x.car.dmgOut ? { damageOut: x.car.dmgOut } : {})
             }
@@ -3952,12 +3978,14 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         ...(eng.twStintsOf && eng.twStintsOf(eng.cars.indexOf(x.car)) ? { tyres: eng.twStintsOf(eng.cars.indexOf(x.car)) } : {}),
         ...(x.car.en ? { ...teamRow(x.car), ...(x.car.swapLost ? { swapLost: x.car.swapLost } : {}), swaps: x.car.en.swaps } : {})
       }));
-      eng.paddockReview?.((c, n) => (c.en ? Endurance.driverAtLap(c.en, n) : c.driverId));
+      eng.paddockReview?.((c: any, n: any) => (c.en ? Endurance.driverAtLap(c.en, n) : c.driverId));
       laps = [];
-      eng.cars.forEach(c => laps.push(...lapRows(c, date, {})));
+      eng.cars.forEach((c: any) => laps.push(...lapRows(c, date, {})));
     }
     if (!laps.length) {
-      const replayLaps = heats ? (live.rivalHeats || []).some(h => h.rivals.some(x => x.laps > 0)) : eng.rivals?.some(c => c.laps.length);
+      const replayLaps = heats
+        ? (live.rivalHeats || []).some((h: any) => h.rivals.some((x: any) => x.laps > 0))
+        : eng.rivals?.some((c: any) => c.laps.length);
       if (!replayLaps) {
         if (!(await clearCheckpoint())) return;
         ui('msg').textContent = 'No laps were recorded, so nothing was saved.';
@@ -3993,12 +4021,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       session.multiclass = mc;
       const ranked = heats ? heat.overall() : eng.standings(),
         classRows = heats ? heat.classOverall() : eng.classStandings();
-      session.standings.forEach((row, i) => {
+      session.standings.forEach((row: any, i: any) => {
         row.raceClass = (heats ? people[ranked[i]?.participant] : ranked[i]?.car)?.raceClass || '';
       });
       session.classStandings = classRows
-        .map(x => {
-          const i = heats ? ranked.findIndex(r => r.participant === x.participant) : ranked.findIndex(r => r.car === x.car),
+        .map((x: any) => {
+          const i = heats ? ranked.findIndex((r: any) => r.participant === x.participant) : ranked.findIndex((r: any) => r.car === x.car),
             base = session.standings[i];
           return base
             ? {
@@ -4017,8 +4045,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       const totals = heats
         ? laneCars
           ? SwapSeats.carTimes(heat.results) // (Swap Seats: the time of every lane car, over all its drivers)
-          : new Map(heat.spentBy().map(x => [people[x[0]]?.carId, x[1]]))
-        : new Map(eng.cars.map(c => [c.carId, eng.spentOf(c, eng.endAt, true)]));
+          : new Map(heat.spentBy().map((x: any) => [people[x[0]]?.carId, x[1]]))
+        : new Map(eng.cars.map((c: any) => [c.carId, eng.spentOf(c, eng.endAt, true)]));
       paddockJournal.classifiedTimes = Object.fromEntries(totals);
     }
     if (timingPlugin) session.timingPlugin = timingPlugin;
@@ -4026,7 +4054,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       session.rulesSnapshot = eng.rulesSnapshot();
       if (eng.rivals?.length) {
         session.virtualRivals = VirtualRival.summary(eng);
-        session.rivalClassification = eng.displayStandings().map(x => ({
+        session.rivalClassification = eng.displayStandings().map((x: any) => ({
           driverId: x.car.driverId,
           pos: x.pos,
           physicalPos: x.physicalPos,
@@ -4038,12 +4066,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (heats) {
       session.resultBy = heat.scoring.byTime ? 'time' : mc?.pointsMode === 'class' && setup.resultBy === 'points' ? 'laps' : setup.resultBy;
       if (mc) session.classResultBy = heat.scoring.byTime ? 'time' : setup.resultBy;
-      const wn = heat.results.map(h => h.weatherNote || ''),
-        wxAll = wn.length > 0 && wn[0] !== '' && wn.every(n => n === wn[0]); // the weather of the heats: said once when it was the same in every heat, otherwise with every heat
+      const wn = heat.results.map((h: any) => h.weatherNote || ''),
+        wxAll = wn.length > 0 && wn[0] !== '' && wn.every((n: any) => n === wn[0]); // the weather of the heats: said once when it was the same in every heat, otherwise with every heat
       if (wxAll) session.weatherNote = wn[0];
       if (rivalEntries.length) session.virtualRivals = live.rivalHeats || [];
       if (laneCars) session.laneCars = SwapSeats.keep(laneCars); // (Swap Seats: the car of every lane)
-      session.heatResults = heat.results.map(h => ({
+      session.heatResults = heat.results.map((h: any) => ({
         heat: h.heat,
         ...(h.rulesSnapshot ? { rulesSnapshot: h.rulesSnapshot } : {}),
         ...(h.final ? { final: h.final } : {}),
@@ -4064,7 +4092,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         // (2.5.2 Solo) a lane the car never drove on has no row
         session.solo = true;
         session.soloTable = Solo.table(eng.cars); // (by lane and car, for the results)
-        session.standings = session.standings.filter(x => Number(x.laps) > 0);
+        session.standings = session.standings.filter((x: any) => Number(x.laps) > 0);
       }
       const savedId = await api.saveSession(session, laps);
       live.saving = false;
@@ -4094,7 +4122,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       } // (the next race is a normal race until a session is loaded again)
       // (2.4.0) Race over: the result as a broadcast graphic, the championship with the points of this race awarded (Undo is there)
       if (typeof RaceOver !== 'undefined') roStart(session, savedId, laps).catch(() => roShow(''));
-    } catch (x) {
+    } catch (x: any) {
       live.cpOff = false;
       live.saving = false;
       live.rescue = { session, laps }; // (2.5.2: what Save results to a file writes)
@@ -4118,10 +4146,10 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     // they go with the laps of the heats already recorded, and the standings are the overall result so far
     const date = new Date().toISOString(),
       racing = ['countdown', 'running', 'paused', 'review'].includes(live.phase) && eng.status !== 'ready',
-      now = [];
+      now: any[] = [];
     if (racing) {
       const extra = heats ? { heat: heat.idx + 1 } : {};
-      eng.cars.filter(c => !c.virtualRival).forEach(c => now.push(...lapRows(c, date, extra)));
+      eng.cars.filter((c: any) => !c.virtualRival).forEach((c: any) => now.push(...lapRows(c, date, extra)));
     }
     if (heats && heat.results.length) {
       const ov = heat.overall();
@@ -4134,7 +4162,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           date,
           endedBy: 'rescued',
           note: `Saved to a file during the event, when it could not be saved for recovery: the overall result after ${heat.results.length} heat${heat.results.length === 1 ? '' : 's'}, not checked${racing ? ', and the laps of the heat that was racing' : ''}.`,
-          standings: ov.map((o, i) => ({
+          standings: ov.map((o: any, i: any) => ({
             pos: o.pos || i + 1,
             driverId: o.driverId || '',
             driverName: o.driverName || o.teamName || '',
@@ -4147,7 +4175,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         laps: (live.laps || []).concat(now)
       };
     }
-    const rows = eng.standings().map(x => ({
+    const rows = eng.standings().map((x: any) => ({
       pos: x.pos,
       driverId: x.car.driverId || '',
       driverName: x.car.driverName || '',
@@ -4181,7 +4209,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     let res;
     try {
       res = await api.rescueResults(d.session, d.laps, d.session.setupName);
-    } catch (x) {
+    } catch (x: any) {
       res = { saved: false, error: x.message || String(x) };
     }
     if (res && res.saved)
@@ -4196,9 +4224,9 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
 
   // ---- the controls (widgets and keys do the same things) ----
   // five lights, one per second; when all are on, a random wait (set in the race setup), then go() is called (lights out)
-  function runLights(go) {
+  function runLights(go: any) {
     const id = (live.runId = (live.runId || 0) + 1); // pressing red again during a restart cancels this run
-    const num = (v, d) => (v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v)));
+    const num = (v: any, d: any) => (v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v)));
     const lo = num(setup.lightsMin, 1),
       hi = num(setup.lightsMax, 5),
       a = Math.min(lo, hi),
@@ -4227,7 +4255,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
   // The pre-race call: said first when Start is pressed. The start lights wait until it has been said, then a short pause (set in the audio set), then go() (the lights).
   // With no audio set, or the call turned off or empty, there is nothing to wait for and go() runs at once. If the sound never says it has finished, the start goes on after a minute.
   const MAX_CALL = 60000;
-  function preRace(go) {
+  function preRace(go: any) {
     const L = live,
       token = (L.callRun = (L.callRun || 0) + 1);
     let went = false;
@@ -4356,9 +4384,9 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     return true;
   }
   // The Race Director also wants a new dry tyre on the Slotcar itself (1.31.0): the Database keeps it, and so do the participants of this race (the heats that are still to come start from them)
-  const saveTyreChoice = async (carId, code) => {
+  const saveTyreChoice = async (carId: any, code: any) => {
     if (!carId || !code) return;
-    people.forEach(p => {
+    people.forEach((p: any) => {
       if (p.carId === carId) p.tyre = code;
     });
     (laneCars || []).forEach(c => {
@@ -4431,18 +4459,18 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       : 'Paused. DS Electronics cannot switch off the track: crossings while Timing is paused are not counted.' +
           (n ? ` Not counted so far: ${n} (${per}).` : '');
   };
-  function dsHeld(lane) {
+  function dsHeld(lane: any) {
     (live.dsHeld || (live.dsHeld = {}))[lane] = (live.dsHeld[lane] || 0) + 1;
     if (!live.dsNoticeText) ui('msg').textContent = (live.dsFaultText ? live.dsFaultText + ' ' : '') + dsPausedText();
     update();
   }
-  function dsIgnored(lane) {
+  function dsIgnored(lane: any) {
     (live.dsIgnored || (live.dsIgnored = {}))[lane] = (live.dsIgnored[lane] || 0) + 1;
     if (!live.dsNoticeText) ui('msg').textContent = (live.dsFaultText ? live.dsFaultText + ' ' : '') + dsPausedText();
     update();
   }
   // A pause, end or abort from the box while Timing is already paused changes nothing, but it is written in the race log and shown (once per message)
-  function dsNotice(message) {
+  function dsNotice(message: any) {
     if (live.dsNoticeText === message) return;
     live.dsNoticeText = message;
     try {
@@ -4453,7 +4481,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     ui('msg').textContent = 'DS Electronics (while paused): ' + message;
     update();
   }
-  function timingFault(name, message) {
+  function timingFault(name: any, message: any) {
     live.hardwareRecoverPower = true;
     live.callRun = -1;
     live.calling = false;
@@ -4480,13 +4508,13 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     hardwareStop() {
       timingFault('Arduino', 'Track power switched off in App Settings. Restart manually.');
     },
-    system(key, enabled) {
+    system(key: any, enabled: any) {
       if (!tokens && eng.setSystem(key, enabled, now())) {
         update();
       }
     },
-    pitRelease(lane, early) {
-      const i = eng.cars.findIndex(c => c.lane === lane);
+    pitRelease(lane: any, early: any) {
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && live.phase === 'running') {
         eng.pitRelease(i, now(), early === true);
         update();
@@ -4544,7 +4572,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       } // (the reason for the pause is over: an old message would make the race look paused)
       else if (!resuming && live.phase === 'paused' && live.ds) ui('msg').textContent = dsPausedText();
     },
-    async stop(force?, how?) {
+    async stop(force?: any, how?: any) {
       // force: the Race Director page has already asked. how (2.5.2): 'heat' ends only the heat that is racing, 'event' the whole event
       // (heat races with heats still to come; a phone of before 2.5.2 sends none: the event, as it was)
       if (cancelStart()) return;
@@ -4599,13 +4627,13 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       engineFinished();
     },
     // (2.5.2) Retire car: the Race Director takes the car on this lane out of the race (DNF); force: a phone has asked already
-    async retire(lane, force?) {
+    async retire(lane: any, force?: any) {
       if (!['running', 'paused'].includes(live.phase) || tokens || eng.type !== 'race' || solo) return;
-      let i = eng.cars.findIndex(c => c.lane === lane);
+      let i = eng.cars.findIndex((c: any) => c.lane === lane);
       const c = eng.cars[i];
       if (!c || c.done || c.dq || c.virtualRival) return;
       const asked = live.raceId, // (follow-up audit: the race this question is about; a phone may start the next heat meanwhile)
-        last = !eng.cars.some(x => x !== c && !x.done && !x.dq && !x.virtualRival);
+        last = !eng.cars.some((x: any) => x !== c && !x.done && !x.dq && !x.virtualRival);
       if (
         force !== true &&
         !(await Dialog.confirm(
@@ -4617,40 +4645,40 @@ Undo puts it back while the race runs.`,
       )
         return;
       if (live.raceId !== asked && !(live.heatIds || []).includes(asked)) return; // (another heat now)
-      i = eng.cars.findIndex(x => x.lane === lane); // (the race went on while the question was open)
+      i = eng.cars.findIndex((x: any) => x.lane === lane); // (the race went on while the question was open)
       if (i < 0 || !['running', 'paused'].includes(live.phase) || !eng.retire(i, now())) return;
       checkpoint(true);
       if (eng.status === 'finished') engineFinished();
       else update();
     },
-    unretire(lane) {
+    unretire(lane: any) {
       if (!['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i < 0 || !eng.unretire(i, now())) return;
       checkpoint(true);
       update();
     },
-    penalty(lane, n = 1) {
+    penalty(lane: any, n = 1) {
       // penalty points for the car on this lane (a negative number takes points back)
       if (!['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i < 0 || !eng.addPoints(i, n, now())) return;
       if (eng.status === 'finished') engineFinished();
       else update();
     },
-    assign(lane, typeIndex) {
+    assign(lane: any, typeIndex: any) {
       // a special penalty (Drivethrough, Stop-and-Go...) for the car on this lane
       if (!['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.assign(i, typeIndex, now())) update();
     },
-    call(lane) {
+    call(lane: any) {
       // a call from a lane (its Call button, Ctrl + number or a hardware button): the yellow flag goes up and the Race Director decides
       if (!['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.call(i, now())) update();
     },
-    callResolve(id, how, o?) {
+    callResolve(id: any, how: any, o?: any) {
       // the Race Director's decision on a call: 'penalty' (one point) or 'dismiss'; with Race Control (2.4.0) also a lap given or taken, the red flag,
       // resume, with a note and racing resumed after the last call (o: { note, resume })
       if (!['running', 'paused'].includes(live.phase) || !eng.resolveCall(id, how, now(), o || {})) return;
@@ -4658,14 +4686,14 @@ Undo puts it back while the race runs.`,
       if (eng.status === 'finished') engineFinished();
       else update();
     },
-    bop(lane, how) {
+    bop(lane: any, how: any) {
       // Balance of Power for the car on this lane (the buttons of the panel, or the Race Director page): hinder, help, off, auto or accept
       if (!eng.bop || !['hinder', 'help', 'off', 'auto', 'accept'].includes(how) || live.phase === 'finished' || live.phase === 'review')
         return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.bopPress(i, how, now())) update();
     },
-    weather(state) {
+    weather(state: any) {
       // the Race Director sets the weather (the buttons of the panel, or the Race Director page); only when the weather system leaves it to him
       if (
         !eng.weather ||
@@ -4676,49 +4704,49 @@ Undo puts it back while the race runs.`,
         return;
       if (eng.wxSet(state, now(), 'director')) update();
     },
-    tyre(lane, code, save) {
+    tyre(lane: any, code: any, save: any) {
       // the Race Director gives the car on this lane another tyre (the Tyre Change folder, or the Race Director page), in every race and until it is over; save: also on the Slotcar in the Database
       if (!['ready', 'countdown', 'running', 'paused', 'between'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.setTyre(i, code, now())) {
         if (save === true) saveTyreChoice(eng.cars[i].carId, eng.cars[i].tyreOwn);
         update();
       }
     },
-    tyreNext(lane, code) {
+    tyreNext(lane: any, code: any) {
       // the Race Director queues a tyre for the next pit stop of the car on this lane ('' = the same tyre); Tyre Wear only
       if (!eng.tyrewear || !['ready', 'countdown', 'running', 'paused', 'between'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.twQueue(i, code, now())) update();
     },
-    swap(lane, to) {
+    swap(lane: any, to: any) {
       // Endurance Race: the team on this lane has swapped drivers (the Swap done button, or the Race Director page); to: the driver who steps in (only when the setup lets the Race Director choose)
       if (!eng.endurance || !['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.swap(i, now(), typeof to === 'string' && to ? to : undefined)) update();
     },
-    damage(lane, n) {
+    damage(lane: any, n: any) {
       // the Race Director gives the car on this lane damage points (an incident of the Damage System, or +1), or takes them back (a negative number)
       if (!eng.damage || !['running', 'paused'].includes(live.phase) || !Number.isInteger(n) || n === 0) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.addDamage(i, n, now(), 'director')) update();
     },
-    failure(lane, k) {
+    failure(lane: any, k: any) {
       // the Race Director gives the car on this lane a failure (k: its number in the list of the Damage System, or -1 for one at random)
       if (!eng.failures || !['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.giveFailure(i, Number.isInteger(k) ? k : -1, now())) update();
     },
-    failureClear(lane) {
+    failureClear(lane: any) {
       // ... or clears the failure the car has (a car that a failure put out is back in the race)
       if (!eng.failures || !['running', 'paused'].includes(live.phase)) return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.clearFailure(i, now())) update();
     },
-    pad(group, lane, amount) {
+    pad(group: any, lane: any, amount: any) {
       // the adjust pads of the Race Director page (1.12.0): add (a positive amount) or take off (a negative one) penalty points, seconds of race time, laps or championship points for the car on this lane, during the race
       if (tokens || !['running', 'paused'].includes(live.phase) || !Number.isFinite(amount) || !amount) return false;
-      const i = eng.cars.findIndex(c => c.lane === lane),
+      const i = eng.cars.findIndex((c: any) => c.lane === lane),
         car = eng.cars[i];
       if (!car) return false;
       if (group === 'points') {
@@ -4741,10 +4769,10 @@ Undo puts it back while the race runs.`,
       else update();
       return true;
     },
-    swapNext(lane, id) {
+    swapNext(lane: any, id: any) {
       // Endurance Race: the Race Director chooses who steps in next
       if (!eng.endurance || live.phase === 'finished' || live.phase === 'review') return;
-      const i = eng.cars.findIndex(c => c.lane === lane);
+      const i = eng.cars.findIndex((c: any) => c.lane === lane);
       if (i >= 0 && eng.swapNext(i, id)) update();
     },
     yellow() {
@@ -4848,16 +4876,16 @@ Undo puts it back while the race runs.`,
   live.offTm =
     hwUse !== 'trackmate'
       ? null
-      : Trackmate.link.on(e => {
+      : Trackmate.link.on((e: any) => {
           if (e.type === 'hit') {
             const lane = Trackmate.laneMap(state.settings.tmLaneMap)[e.lane];
-            const i = eng.cars.findIndex(c => c.lane === lane);
+            const i = eng.cars.findIndex((c: any) => c.lane === lane);
             if (i >= 0) crossCar(i, e.at, true);
           } // the sensor's lane can be changed in Timing hardware
           else if (e.type === 'block' || e.type === 'free') {
             // a car that stands on the sensor is in the pits (a token session has no pit)
             const lane = Trackmate.laneMap(state.settings.tmLaneMap)[e.lane],
-              i = eng.cars.findIndex(c => c.lane === lane);
+              i = eng.cars.findIndex((c: any) => c.lane === lane);
             if (i >= 0 && !tokens) {
               if (e.type === 'block') holdCar(i, e.at);
               else unblockCar(i, e.at);
@@ -4875,9 +4903,9 @@ Undo puts it back while the race runs.`,
       engine: () => eng,
       phase: () => live.phase,
       lanes,
-      laneAllowed: lane => !tokens || tokens.stateOf(lane, eng.elapsed(now())) !== 'idle',
+      laneAllowed: (lane: any) => !tokens || tokens.stateOf(lane, eng.elapsed(now())) !== 'idle',
       crossCar,
-      onFault: message => {
+      onFault: (message: any) => {
         live.dsFaultText = 'DS Electronics: ' + message;
         timingFault('DS Electronics', message);
       },
@@ -4900,11 +4928,11 @@ Undo puts it back while the race runs.`,
       lights: () => live.lights,
       flag: () => eng.flag,
       setup: { ...setup, boxBeeps: setup.boxBeeps !== 'no', boxLaneLights: setup.boxLaneLights === 'yes' }, // (the race setup form has Yes/No choices, no tick boxes: the box wants true/false)
-      onJump: (lane, at) => {
+      onJump: (lane: any, at: any) => {
         /* a crossing during the countdown: the jump-start handling is not built yet */
       },
-      onTrap: (lane, ms) => {
-        const i = eng.cars.findIndex(c => c.lane === lane);
+      onTrap: (lane: any, ms: any) => {
+        const i = eng.cars.findIndex((c: any) => c.lane === lane);
         if (i >= 0) eng.cars[i].trapMs = ms;
       },
       // (audit 2026-11) the box started again during the race (a power dip): the track was dead for a few seconds. A yellow flag and a word, so the Race
@@ -4927,7 +4955,7 @@ Undo puts it back while the race runs.`,
     if (ArduinoBox.link.connected) bindBox();
     else if (ArduinoBox.link.onStatus) {
       const raceNow = live.raceRef;
-      live.boxWait = ArduinoBox.link.onStatus(on => {
+      live.boxWait = ArduinoBox.link.onStatus((on: any) => {
         if (!on || live.box || !live.alive || live.raceRef !== raceNow) return;
         if (live.boxWait) live.boxWait();
         live.boxWait = null;
@@ -4948,7 +4976,7 @@ Undo puts it back while the race runs.`,
       holdCar,
       unblockCar,
       trackcall,
-      blockCar: (i, at) => {
+      blockCar: (i: any, at: any) => {
         if (live.phase === 'running') {
           eng.block(i, Math.min(at, now()), true);
           if (eng.status === 'finished') engineFinished();
@@ -4959,14 +4987,14 @@ Undo puts it back while the race runs.`,
       lights: () => live.lights,
       flag: () => eng.flag,
       enabled: () => Hardware.timingChosen(state.settings) === 'parallel',
-      laneAllowed: lane => !tokens || !['idle', 'out'].includes(tokens.stateOf(lane, raceT())),
+      laneAllowed: (lane: any) => !tokens || !['idle', 'out'].includes(tokens.stateOf(lane, raceT())),
       powerAllowed: () => !live.hardwareRecoverPower,
       resetInputsOnRun: true,
-      acquire: previousLease => api.parallelRace(true, lanes, previousLease),
-      release: lease => api.parallelRace(false, lanes, lease),
-      outputs: (value, lease) => api.parallelOutputs(value, lease),
+      acquire: (previousLease: any) => api.parallelRace(true, lanes, previousLease),
+      release: (lease: any) => api.parallelRace(false, lanes, lease),
+      outputs: (value: any, lease: any) => api.parallelOutputs(value, lease),
       onDisconnected: () => timingFault('Parallel Port', 'Disconnected. Reconnect, then restart manually.'),
-      onError: x => timingFault('Parallel Port', x.message)
+      onError: (x: any) => timingFault('Parallel Port', x.message)
     });
   }
   if (hwUse === 'plugin' && typeof pt !== 'undefined' && api.pluginTimingRace) {
@@ -4982,7 +5010,7 @@ Undo puts it back while the race runs.`,
       holdCar,
       unblockCar,
       trackcall,
-      blockCar: (i, at) => {
+      blockCar: (i: any, at: any) => {
         if (live.phase === 'running') {
           eng.block(i, Math.min(at, now()), true);
           if (eng.status === 'finished') engineFinished();
@@ -4993,24 +5021,24 @@ Undo puts it back while the race runs.`,
       lights: () => live.lights,
       flag: () => eng.flag,
       enabled: () => Hardware.timingChosen(state.settings) === 'plugin',
-      laneAllowed: lane =>
-        !eng.cars.find(c => c.lane === lane)?.virtualRival && (!tokens || !['idle', 'out'].includes(tokens.stateOf(lane, raceT()))),
+      laneAllowed: (lane: any) =>
+        !eng.cars.find((c: any) => c.lane === lane)?.virtualRival && (!tokens || !['idle', 'out'].includes(tokens.stateOf(lane, raceT()))),
       powerAllowed: () => !live.hardwareRecoverPower,
       resetInputsOnRun: true,
-      acquire: previousLease => {
+      acquire: (previousLease: any) => {
         if (timingPlugin && JSON.stringify(timingPlugin) !== JSON.stringify(TimingPlugin.provenance(pt.identity)))
           return Promise.reject(Error('Reconnect the timing plugin version and settings saved with this race.'));
         return api.pluginTimingRace(true, lanes, previousLease);
       },
-      release: lease => api.pluginTimingRace(false, lanes, lease),
-      outputs: (value, lease) => api.pluginTimingOutputs(value, lease),
+      release: (lease: any) => api.pluginTimingRace(false, lanes, lease),
+      outputs: (value: any, lease: any) => api.pluginTimingOutputs(value, lease),
       onDisconnected: () => timingFault('Plugin interface', 'Disconnected. Reconnect, then restart manually.'),
-      onError: x => timingFault('Plugin interface', x.message)
+      onError: (x: any) => timingFault('Plugin interface', x.message)
     });
   }
   Review.bind(ui('review'), reviewCommand, () => update());
   Review.bind(ui('lapreview'), reviewCommand, () => update());
-  ui('lapsbtn').onclick = ev => {
+  ui('lapsbtn').onclick = (ev: any) => {
     if (ev && ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur();
     live.lapsOpen = !live.lapsOpen;
     ui('lapsbtn').setAttribute('aria-expanded', String(live.lapsOpen));
@@ -5026,13 +5054,13 @@ Undo puts it back while the race runs.`,
       }
     }); // the app lost track of the messages: send everything again
   if (api.onCommand)
-    live.offCmd = api.onCommand(cmd => {
+    live.offCmd = api.onCommand((cmd: any) => {
       if (!live || live.actions !== actions || !cmd) return;
       // (2.5.2) the phone that sent it is answered with the next live message: done, or why nothing was done
-      const answer = (ok, why = '') => {
+      const answer = (ok: any, why = '') => {
         if (typeof cmd.cid !== 'string' || !cmd.cid) return;
         live.acks = [...(live.acks || []).slice(-11), [cmd.cid, ok, why]];
-        const done = (live.cidsDone || []).find(x => x[0] === cmd.cid);
+        const done = (live.cidsDone || []).find((x: any) => x[0] === cmd.cid);
         if (done) [done[1], done[2]] = [ok, why];
         live.lastShare = 0;
         // (follow-up audit) the answer goes out now, also when the race is not running and no message would come by itself
@@ -5044,7 +5072,7 @@ Undo puts it back while the race runs.`,
       // (follow-up audit) a command that came twice (the phone sent it again after a slow answer) is done once: the same answer again
       if (typeof cmd.cid === 'string' && cmd.cid) {
         live.cidsDone = live.cidsDone || [];
-        const seen = live.cidsDone.find(x => x[0] === cmd.cid);
+        const seen = live.cidsDone.find((x: any) => x[0] === cmd.cid);
         if (seen) return answer(seen[1], seen[2]);
         live.cidsDone = [...live.cidsDone.slice(-49), [cmd.cid, true, '']];
       }
@@ -5104,7 +5132,7 @@ Undo puts it back while the race runs.`,
       else if (cmd.type === 'pad') actions.pad(cmd.group, Number(cmd.lane), Number(cmd.amount));
       else if (cmd.type === 'review' && cmd.op !== 'discard')
         reviewCommand(cmd); // (2.4.0: deleting the race is done on this computer)
-      else if (tokens && TOKEN_CMD[cmd.type]) TOKEN_CMD[cmd.type](cmd);
+      else if (tokens && (TOKEN_CMD as any)[cmd.type]) (TOKEN_CMD as any)[cmd.type](cmd);
     });
   live.engine = () => eng; // for automated tests
   raceButtonsAndKeys({ actions, crossLane, lanes, layout, togglePit, ui, update, undoHandLap });
@@ -5116,7 +5144,7 @@ Undo puts it back while the race runs.`,
     if (live !== chartOwner || !chartOwner.alive || request !== chartReload) return;
     chartDesigns.splice(0, chartDesigns.length, ...fresh);
     shareStatic(true);
-    live.nodes.forEach(n => {
+    live.nodes.forEach((n: any) => {
       n.last = null;
     });
     update();
@@ -5125,7 +5153,7 @@ Undo puts it back while the race runs.`,
 
   // ---- Time Token Session: the lane controls, saving every stint, keeping the session across a restart ----
   const raceT = () => eng.elapsed(now()); // the race clock: the token clocks run on it, so a pause stops them
-  const carIndex = lane => eng.cars.findIndex(c => c.lane === lane);
+  const carIndex = (lane: any) => eng.cars.findIndex((c: any) => c.lane === lane);
   const STINT_END = {
     expired: 'The time ran out',
     cleared: 'The lane was switched off',
@@ -5141,17 +5169,17 @@ Undo puts it back while the race runs.`,
     live.tkChain = live.tkChain.then(async () => {
       const where = home || r.track;
       await persistTokens(true);
-      const list = tokens.takeClosed(),
+      const list = tokens!.takeClosed(),
         failed = [];
       for (const st of list) {
         if (!st.laps.length) continue;
         const date = st.startAt || new Date().toISOString(),
-          counted = st.laps.filter(l => !l.late),
+          counted = st.laps.filter((l: any) => !l.late),
           who = st.who;
         const rows = st.laps
-          .map((l, n) => ({ l, n }))
-          .filter(x => !x.l.removed)
-          .map(({ l, n }) => ({
+          .map((l: any, n: any) => ({ l, n }))
+          .filter((x: any) => !x.l.removed)
+          .map(({ l, n }: any) => ({
             driverId: who.driverId || '',
             carId: who.carId || '',
             trackId: where.id,
@@ -5175,7 +5203,7 @@ Undo puts it back while the race runs.`,
           trackId: where.id,
           trackName: where.name,
           date,
-          endedBy: STINT_END[st.closedBy] || '',
+          endedBy: (STINT_END as any)[st.closedBy] || '',
           ...(timingPlugin ? { timingPlugin } : {}),
           rulesSnapshot: eng.rulesSnapshot(),
           token: { stint: st.id, lane: st.lane + 1, bought: st.bought, carried: st.carried, left: st.left },
@@ -5189,7 +5217,7 @@ Undo puts it back while the race runs.`,
               laps: counted.length,
               lateLaps: st.laps.length - counted.length,
               best: st.best,
-              total: counted.reduce((a, l) => a + l.t, 0),
+              total: counted.reduce((a: any, l: any) => a + l.t, 0),
               lane: st.lane + 1,
               bought: st.bought
             }
@@ -5203,14 +5231,14 @@ Undo puts it back while the race runs.`,
         }
       }
       if (failed.length) {
-        tokens.putBack(failed);
+        tokens!.putBack(failed);
         ui('msg').textContent = `Could not save ${failed.length} ${failed.length === 1 ? 'stint' : 'stints'}; it will be tried again.`;
       }
     });
     return live.tkChain;
   };
   // the session is kept in the settings at every change of the time (and every few seconds for laps and the running clocks), so a crash or a restart loses nothing
-  const persistTokens = force => {
+  const persistTokens = (force: any) => {
     if (!tokens || !api.setSettings) return;
     const t = now(),
       since = t - (live.tkAt || -1e9);
@@ -5227,7 +5255,7 @@ Undo puts it back while the race runs.`,
     live.tkAt = t;
     const all = { ...(state.settings.tokenSessions || {}) };
     const T = raceT(),
-      nothing = !tokens.hasPending() && eng.cars.every(c => tokens.stateOf(c.lane, T) === 'idle'); // (no lane has time or laps: there is nothing to carry on with)
+      nothing = !tokens.hasPending() && eng.cars.every((c: any) => tokens.stateOf(c.lane, T) === 'idle'); // (no lane has time or laps: there is nothing to carry on with)
     if ((live.phase === 'finished' || nothing) && !tokens.hasPending()) delete all[setup.id];
     else
       all[setup.id] = {
@@ -5247,14 +5275,14 @@ Undo puts it back while the race runs.`,
       .catch(() => {})
       .then(() => api.setSettings({ tokenSessions: all }))
       .then(
-        st => {
+        (st: any) => {
           if (st && seq === live.tkSeq) state.settings = { ...st, tokenSessions: state.settings.tokenSessions || st.tokenSessions };
           if (live.tkFailed) {
             live.tkFailed = false;
             if (ui('msg') && /Token clocks could not be saved/.test(ui('msg').textContent)) ui('msg').textContent = '';
           }
         },
-        e => {
+        (e: any) => {
           live.tkFailed = true;
           if (ui('msg'))
             ui('msg').textContent =
@@ -5273,31 +5301,31 @@ Undo puts it back while the race runs.`,
   const tkOpen = () => ['ready', 'running', 'paused', 'between'].includes(live.phase);
   // what the lane controls do (the Live Race page will send the same commands)
   // the Tokens page of the Live Race pages sends these. The numbers are checked again here (they also come from a window that no server has looked at).
-  const laneNo = v => (Number.isInteger(v) && v >= 0 && v < 16 ? v : -1);
+  const laneNo = (v: any) => (Number.isInteger(v) && v >= 0 && v < 16 ? v : -1);
   const TOKEN_CMD = {
-    addtime: c => {
+    addtime: (c: any) => {
       const m = c.minutes;
       if (laneNo(c.lane) >= 0 && typeof m === 'number' && Number.isFinite(m) && m > 0 && m <= 1440) tokenOps.add(c.lane, m);
     },
-    reducetime: c => {
+    reducetime: (c: any) => {
       const m = c.minutes;
       if (laneNo(c.lane) >= 0 && typeof m === 'number' && Number.isFinite(m) && m > 0 && m <= 1440) tokenOps.reduce(c.lane, m);
     },
-    undotime: c => {
+    undotime: (c: any) => {
       if (laneNo(c.lane) >= 0) tokenOps.undo(c.lane);
     },
-    endtime: c => {
+    endtime: (c: any) => {
       if (laneNo(c.lane) >= 0) tokenOps.end(c.lane);
     },
-    cleartime: c => {
+    cleartime: (c: any) => {
       if (laneNo(c.lane) >= 0) tokenOps.clear(c.lane);
     },
-    setdriver: c => {
+    setdriver: (c: any) => {
       if (laneNo(c.lane) >= 0 && typeof c.driverId === 'string') tokenOps.who(c.lane, c.driverId);
     }
   };
   const tokenOps = {
-    add(lane, minutes) {
+    add(lane: any, minutes: any) {
       const i = carIndex(lane);
       if (!tokens || !tkOpen() || i < 0 || !(minutes > 0)) return false;
       const res = tokens.add(lane, minutes * 60000, raceT(), new Date().toISOString());
@@ -5309,23 +5337,23 @@ Undo puts it back while the race runs.`,
       afterTokenChange();
       return true;
     },
-    reduce(lane, minutes) {
+    reduce(lane: any, minutes: any) {
       // take time off a lane that is on (never more than what is left: then the time is up at once)
       if (!tokens || !tkOpen() || carIndex(lane) < 0 || !(minutes > 0) || !tokens.reduce(lane, minutes * 60000, raceT()).ok) return false;
       afterTokenChange();
       return true;
     },
-    undo(lane) {
+    undo(lane: any) {
       if (!tokens || !tkOpen() || !tokens.undo(lane, raceT())) return false;
       afterTokenChange();
       return true;
     },
-    end(lane) {
+    end(lane: any) {
       if (!tokens || !tkOpen() || !tokens.endNow(lane, raceT())) return false;
       afterTokenChange();
       return true;
     },
-    clear(lane) {
+    clear(lane: any) {
       const i = carIndex(lane);
       if (!tokens || !tkOpen() || i < 0 || !tokens.clear(lane, raceT())) return false;
       eng.restartCar(i, now());
@@ -5333,7 +5361,7 @@ Undo puts it back while the race runs.`,
       afterTokenChange();
       return true;
     },
-    who(lane, driverId) {
+    who(lane: any, driverId: any) {
       // another driver on this lane (or a Guest): the time that is left goes with the lane
       const i = carIndex(lane);
       if (!tokens || !tkOpen() || i < 0 || (driverId && !find(drivers, driverId))) return false; // (a driver that is not in the database is not made a Guest by mistake)
@@ -5359,9 +5387,9 @@ Undo puts it back while the race runs.`,
   live.tokenOps = tokenOps;
   // The session ends: every open stint is finished and the Race Director checks them before anything is saved (a session without a single lap has nothing to check).
   function finishTokens() {
-    tokens.closeAll(raceT());
-    if (!tokens.closedList().some(x => x.laps.length)) {
-      tokens.discardClosed();
+    tokens!.closeAll(raceT());
+    if (!tokens!.closedList().some((x: any) => x.laps.length)) {
+      tokens!.discardClosed();
       return endTokens('The session ended. No laps were driven, so nothing was saved.');
     }
     live.phase = 'review';
@@ -5371,16 +5399,16 @@ Undo puts it back while the race runs.`,
     update();
     if (state.autoFinalize) finalizeTokens(); // only the automated tests skip the review
   }
-  const tokenReview = c => {
+  const tokenReview = (c: any) => {
     // a correction of a lap of a stint that waits to be saved
     const n = c.lap,
       id = c.sid;
     if (!Number.isInteger(id) || !Number.isInteger(n) || live.tkBusy) return;
     const ok =
       c.op === 'tkinvalid'
-        ? tokens.fixClosed(id, n, { invalid: !!c.on })
+        ? tokens!.fixClosed(id, n, { invalid: !!c.on })
         : c.op === 'tkremove'
-          ? tokens.fixClosed(id, n, { remove: c.recalc ? 'stint' : 'records' })
+          ? tokens!.fixClosed(id, n, { remove: c.recalc ? 'stint' : 'records' })
           : false;
     if (ok) {
       recomputeBests();
@@ -5395,12 +5423,12 @@ Undo puts it back while the race runs.`,
     ui('msg').textContent = 'Saving…';
     try {
       await saveStints();
-    } catch (x) {
+    } catch (x: any) {
       ui('msg').textContent = 'Could not save recovery data: ' + x.message;
     } finally {
       live.tkBusy = false;
     }
-    if (tokens.hasPending()) {
+    if (tokens!.hasPending()) {
       live.tkFailed = 'Some stints could not be saved. Press Finalize to try again.';
       ui('msg').textContent = 'Some results could not be saved. Press Finalize to try again.';
       persistTokens(true);
@@ -5416,11 +5444,11 @@ Undo puts it back while the race runs.`,
   function discardTokens() {
     // "Delete all data": nothing of the session is saved
     if (live.phase !== 'review' || live.tkBusy) return;
-    tokens.discardClosed();
+    tokens!.discardClosed();
     live.tkTotal = 0;
     endTokens('The session was deleted. Nothing was saved.');
   }
-  function endTokens(msg) {
+  function endTokens(msg: any) {
     endCall(); // (2.4.0 review)
     live.phase = 'finished';
     clearInterval(live.timers);
@@ -5433,14 +5461,14 @@ Undo puts it back while the race runs.`,
   if (tokens) {
     live.tkPanel = TokenPanel.build(ui('tokenpanel'), {
       tokens,
-      lanes: eng.cars.map(c => c.lane).sort((a, b) => a - b),
-      drivers: drivers.map(d => ({ id: d.id, name: titleOf('drivers', d) })),
+      lanes: eng.cars.map((c: any) => c.lane).sort((a: any, b: any) => a - b),
+      drivers: drivers.map((d: any) => ({ id: d.id, name: titleOf('drivers', d) })),
       increments: tokenSet.increments,
       decrements: tokenSet.decrements,
-      color: l => HomeStats.laneColor(layout, l),
+      color: (l: any) => HomeStats.laneColor(layout, l),
       T: raceT,
       phase: () => live.phase,
-      label: lane => (eng.cars[carIndex(lane)] || {}).driverId || '',
+      label: (lane: any) => (eng.cars[carIndex(lane)] || {}).driverId || '',
       ops: tokenOps
     });
     // a session that was not ended (the app was closed or crashed): carry on with the time that was left, or save what it recorded
@@ -5448,7 +5476,7 @@ Undo puts it back while the race runs.`,
     if (kept && kept.data && kept.trackId && kept.trackId !== r.track.id && tokens.restore(kept.data, 0)) {
       // the session that was not ended was driven on another track: it is not carried onto this one (its laps would count for the wrong track records), what it recorded is saved with the track it was driven on
       tokens.closeAll(0);
-      eng.cars.forEach(c =>
+      eng.cars.forEach((c: any) =>
         tokens.assign(c.lane, {
           driverId: c.driverId || '',
           driverName: c.driverName || 'Guest',
@@ -5478,20 +5506,20 @@ Undo puts it back while the race runs.`,
       );
       live.restoring = false;
       if (carryOn) {
-        eng.cars.forEach((c, i) => {
+        eng.cars.forEach((c: any, i: any) => {
           const who = tokens.whoOf(c.lane),
             s = tokens.stintOf(c.lane);
           eng.restartCar(i, 0, who ? personOf(who.driverId) : undefined);
           if (who) Object.assign(eng.cfg.entries[i], personOf(who.driverId)); // (the names the other screens get are the ones of the earlier session)
           if (s) {
-            s.laps.forEach(l => {
+            s.laps.forEach((l: any) => {
               c.laps.push(l.t);
               c.bad.push(!!l.bad);
               if (l.late || l.invalid) c.invalid.push(c.laps.length - 1);
               if (l.removed) c.removed.push(c.laps.length - 1);
             });
             c.started = c.laps.length > 0;
-            c.total = c.laps.reduce((a, b) => a + b, 0);
+            c.total = c.laps.reduce((a: any, b: any) => a + b, 0);
             const g = RaceEngine.goodLaps(c);
             c.best = g.length ? Math.min(...g) : null;
           }
@@ -5504,7 +5532,7 @@ Undo puts it back while the race runs.`,
         } // (it was waiting for the review)
       } else {
         tokens.closeAll(0);
-        eng.cars.forEach(c =>
+        eng.cars.forEach((c: any) =>
           tokens.assign(c.lane, {
             driverId: c.driverId || '',
             driverName: c.driverName || 'Guest',
@@ -5522,16 +5550,19 @@ Undo puts it back while the race runs.`,
       eng: () => eng,
       lanes: Array.from({ length: lanes }, (_, l) => l),
       phase: () => live.phase,
-      send: (lane, how) => actions.bop(lane, how)
+      send: (lane: any, how: any) => actions.bop(lane, how)
     }); // the Balance of Power lane controls
   if (ui('systempanel') && typeof RaceSystems !== 'undefined')
-    live.systemPanel = RaceSystems.build(ui('systempanel'), { eng: () => eng, send: (key, enabled) => actions.system(key, enabled) });
+    live.systemPanel = RaceSystems.build(ui('systempanel'), {
+      eng: () => eng,
+      send: (key: any, enabled: any) => actions.system(key, enabled)
+    });
   if (eng.cfg.pitControl)
     live.pitPanel = PitHoldPanel.build(ui('pitholdpanel'), {
       eng: () => eng,
       phase: () => live.phase,
       now,
-      send: (lane, early) => actions.pitRelease(lane, early)
+      send: (lane: any, early: any) => actions.pitRelease(lane, early)
     });
   if (setup.endurance)
     live.enPanel = EndurancePanel.build(ui('enpanel'), {
@@ -5539,7 +5570,7 @@ Undo puts it back while the race runs.`,
       lanes: Array.from({ length: lanes }, (_, l) => l),
       phase: () => live.phase,
       now,
-      send: (lane, what, id) => (what === 'swap' ? actions.swap(lane, id) : actions.swapNext(lane, id))
+      send: (lane: any, what: any, id: any) => (what === 'swap' ? actions.swap(lane, id) : actions.swapNext(lane, id))
     }); // the swaps of an Endurance Race
   if (eng.damage && !cardsOn)
     live.dmPanel = DamagePanel.build(ui('dmpanel'), {
@@ -5548,17 +5579,17 @@ Undo puts it back while the race runs.`,
       incidents: eng.damage.incidents,
       phase: () => live.phase,
       now,
-      send: (lane, n) => actions.damage(lane, n)
+      send: (lane: any, n: any) => actions.damage(lane, n)
     }); // the damage of the cars (the Damage System)
   if (eng.failures && !cardsOn)
     live.flPanel = FailurePanel.build(ui('flpanel'), {
       eng: () => eng,
       lanes: Array.from({ length: lanes }, (_, l) => l),
-      failures: eng.failures.list.map((f, k) => ({ k, name: f.name, chance: f.chance })),
+      failures: eng.failures.list.map((f: any, k: any) => ({ k, name: f.name, chance: f.chance })),
       phase: () => live.phase,
       now,
-      send: (lane, k) => actions.failure(lane, k),
-      clear: lane => actions.failureClear(lane)
+      send: (lane: any, k: any) => actions.failure(lane, k),
+      clear: (lane: any) => actions.failureClear(lane)
     }); // Car Failures: give a car a failure or clear it (1.44.0)
   if (!tokens && !cardsOn)
     live.adjPanel = AdjustPanel.build(ui('adjpanel'), {
@@ -5572,7 +5603,7 @@ Undo puts it back while the race runs.`,
       penalty: () => !!(eng.penalty && eng.penalty.on),
       damage: () => !!eng.damage,
       champ: () => !!(heats && setup.resultBy === 'points'),
-      send: (group, lane, amount) => actions.pad(group, lane, amount),
+      send: (group: any, lane: any, amount: any) => actions.pad(group, lane, amount),
       refresh: () => update(),
       raceKey: () => eng
     }); // the Adjust pads: the same as on the Race Director page, but they adjust the race directly
@@ -5583,7 +5614,7 @@ Undo puts it back while the race runs.`,
       lanes: Array.from({ length: lanes }, (_, l) => l),
       phase: () => live.phase,
       now,
-      send: state => actions.weather(state)
+      send: (state: any) => actions.weather(state)
     }); // the weather controls
   if (!tokenSession)
     live.tyPanel = TyrePanel.build(ui('typanel'), {
@@ -5594,8 +5625,8 @@ Undo puts it back while the race runs.`,
       wear: !!eng.tyrewear,
       sets: !!(eng.tyrewear && eng.tyrewear.sets && eng.tyrewear.sets.mode !== 'none'),
       weather: !!eng.weather,
-      setTyre: (lane, code, save) => actions.tyre(lane, code, save),
-      queue: (lane, code) => actions.tyreNext(lane, code)
+      setTyre: (lane: any, code: any, save: any) => actions.tyre(lane, code, save),
+      queue: (lane: any, code: any) => actions.tyreNext(lane, code)
     }); // Tyre Change: the tyre of each car (every race)
   if (eng.pushSave)
     live.psPanel = PushSavePanel.build(ui('pspanel'), {
@@ -5606,10 +5637,10 @@ Undo puts it back while the race runs.`,
   if (penCfg.on && !cardsOn)
     live.penPanel = PenaltyPanel.build(ui('penpanel'), {
       eng: () => eng,
-      entries: () => eng.cars.map(c => ({ lane: c.lane, driverName: c.driverName })).sort((a, b) => a.lane - b.lane),
+      entries: () => eng.cars.map((c: any) => ({ lane: c.lane, driverName: c.driverName })).sort((a: any, b: any) => a.lane - b.lane),
       cfg: () => penCfg,
       phase: () => live.phase,
-      send: cmd => (cmd.type === 'penalty' ? actions.penalty(cmd.lane, cmd.n) : actions.assign(cmd.lane, cmd.typeIndex))
+      send: (cmd: any) => (cmd.type === 'penalty' ? actions.penalty(cmd.lane, cmd.n) : actions.assign(cmd.lane, cmd.typeIndex))
     }); // the Penalties folder: the same table as on the Race Director page, but the penalties are given right here
   if (cardsOn) {
     // the lane cards (1.72.0): what the Adjust, Penalties, Balance of Power, Damage and Car Failures folders did, as one card for each lane; they go through the same actions
@@ -5626,13 +5657,13 @@ Undo puts it back while the race runs.`,
       refresh: () => update(),
       raceKey: () => eng,
       send: {
-        pad: (g, l, a) => actions.pad(g, l, a),
-        assign: (l, ti) => actions.assign(l, ti),
-        damage: (l, n) => actions.damage(l, n),
-        failure: (l, k) => actions.failure(l, k),
-        failureClear: l => actions.failureClear(l),
-        bop: (l, how) => actions.bop(l, how),
-        weather: st => actions.weather(st)
+        pad: (g: any, l: any, a: any) => actions.pad(g, l, a),
+        assign: (l: any, ti: any) => actions.assign(l, ti),
+        damage: (l: any, n: any) => actions.damage(l, n),
+        failure: (l: any, k: any) => actions.failure(l, k),
+        failureClear: (l: any) => actions.failureClear(l),
+        bop: (l: any, how: any) => actions.bop(l, how),
+        weather: (st: any) => actions.weather(st)
       }
     });
     live.cardsOff = live.lcPanel.off;
@@ -5646,12 +5677,12 @@ Undo puts it back while the race runs.`,
       now,
       phase: () => live.phase,
       trkCards: () => live.trkCards || [],
-      color: l => HomeStats.laneColor(layout, l),
+      color: (l: any) => HomeStats.laneColor(layout, l),
       title: setup.name || '',
-      sub: `${SESSION_LABEL[setup.solo ? 'solo' : setup.ofType || setup.sessionType] || ''} · ${limitFull} · ${r.track.name}`,
+      sub: `${(SESSION_LABEL as any)[setup.solo ? 'solo' : setup.ofType || setup.sessionType] || ''} · ${limitFull} · ${r.track.name}`,
       elapsed: () => eng.elapsed(now()),
-      weather: st => actions.weather(st),
-      tyreNext: (l, code) => actions.tyreNext(l, code)
+      weather: (st: any) => actions.weather(st),
+      tyreNext: (l: any, code: any) => actions.tyreNext(l, code)
     });
   rcInit();
 
@@ -5659,7 +5690,7 @@ Undo puts it back while the race runs.`,
   // While a single race runs (or waits in the review), a snapshot of it goes to a file every few seconds and whenever something changes (a lap, a swap, a flag, a pause). After a crash or a power cut the Home tab
   // offers to carry on: the race comes back paused, with its clock where it was in the last snapshot, and starts again with Space. The laps that were driven in between are lost (the review can add them),
   // and the lap that was being driven is left out of the records. The file goes when the result is saved or deleted.
-  function lean(o) {
+  function lean(o: any) {
     return Object.fromEntries(Object.entries(o || {}).filter(([, v]) => !(typeof v === 'string' && v.length > 2000)));
   } // (a picture does not need to be written again every few seconds)
   // A heat race (1.24.0) keeps the same: the heats that are done (their results and laps), the finals and the lanes chosen for them, and the race that is racing now (or none while it waits between two races)
@@ -5678,8 +5709,8 @@ Undo puts it back while the race runs.`,
     resumes: live.resumeCount || 0,
     reruns: live.reruns,
     rerunAt: live.rerunAt,
-    ...(byTeam ? { drivers: people.map(p => p.driverId) } : {}),
-    teamHist: teamHist.map(l => l.slice()),
+    ...(byTeam ? { drivers: people.map((p: any) => p.driverId) } : {}),
+    teamHist: teamHist.map((l: any) => l.slice()),
     ...(live.stopping ? { stopping: true } : {}) // (audit 2026-11: Stop was pressed: after a crash the event still ends with this heat)
   });
   function checkpoint(force = false) {
@@ -5696,7 +5727,7 @@ Undo puts it back while the race runs.`,
         eng.status,
         eng.flag,
         heats ? heat.idx + ':' + Object.values<any>(heat.picks).reduce((n, x) => n + x.length, 0) : '',
-        eng.cars.reduce((n, c) => n + c.laps.length + c.points + (c.en ? c.en.swaps : 0) + (c.blockAt !== null ? 1 : 0), 0)
+        eng.cars.reduce((n: any, c: any) => n + c.laps.length + c.points + (c.en ? c.en.swaps : 0) + (c.blockAt !== null ? 1 : 0), 0)
       ].join('|');
     if (
       !force &&
@@ -5721,7 +5752,7 @@ Undo puts it back while the race runs.`,
           v: 1,
           savedAt: new Date().toISOString(),
           name: setup.name,
-          kind: SESSION_LABEL[setup.solo ? 'solo' : setup.ofType || setup.sessionType] || '',
+          kind: (SESSION_LABEL as any)[setup.solo ? 'solo' : setup.ofType || setup.sessionType] || '',
           trackName: r.track.name,
           wxSeed,
           wxHeat: wxLast,
@@ -5766,7 +5797,7 @@ Undo puts it back while the race runs.`,
       return Promise.resolve(resourceSaveFailed(x));
     }
   }
-  function resourceSaveFailed(x) {
+  function resourceSaveFailed(x: any) {
     if (!resourceState) {
       // (audit 2026-11) a race without resources goes on, but the Race Director is told that a crash now would lose it (it is tried again with the next change)
       live.cpFailed = true;
@@ -5797,7 +5828,7 @@ Undo puts it back while the race runs.`,
     try {
       if (api.clearResume && !tokens) await api.clearResume();
       return true;
-    } catch (x) {
+    } catch (x: any) {
       live.cpOff = false;
       ui('msg').textContent = 'Could not close recovery data: ' + x.message;
       return false;
@@ -5805,9 +5836,9 @@ Undo puts it back while the race runs.`,
   }
   // A heat race that comes back: the heats that are done, the finals, the laps and figures of the finished races, and the drivers of the teams are put back, and the race is made again for the race that was racing (or is next).
   // Says false when there is nothing more to restore (the race waits between two races, or it does not fit); true when the race that was racing is to be put back.
-  function resumeHeats(snap) {
+  function resumeHeats(snap: any) {
     const hs = snap.heat,
-      mapOf = x => new Map(Array.isArray(x) ? x.filter(e => Array.isArray(e) && e.length === 2) : []);
+      mapOf = (x: any) => new Map(Array.isArray(x) ? x.filter(e => Array.isArray(e) && e.length === 2) : []);
     if (!hs || typeof hs !== 'object' || !heat.restore(hs.state)) {
       live.cpOff = true;
       ui('msg').textContent = 'The saved race does not fit this race setup any more, so it could not be carried on.';
@@ -5815,11 +5846,11 @@ Undo puts it back while the race runs.`,
     }
     if (hs.stopping === true) live.stopping = true; // (audit 2026-11)
     if (byTeam && Array.isArray(hs.drivers))
-      hs.drivers.forEach((id, i) => {
+      hs.drivers.forEach((id: any, i: any) => {
         if (people[i] && typeof id === 'string') setDriver(i, id);
       });
     if (Array.isArray(hs.teamHist))
-      hs.teamHist.forEach((l, i) => {
+      hs.teamHist.forEach((l: any, i: any) => {
         if (teamHist[i] && Array.isArray(l)) {
           teamHist[i].length = 0;
           teamHist[i].push(...l.filter(x => typeof x === 'string'));
@@ -5861,7 +5892,7 @@ Undo puts it back while the race runs.`,
     ui('msg').textContent = 'The race was interrupted and is back, between two races. ' + betweenMsg();
     return false;
   }
-  function resumeRace(snap) {
+  function resumeRace(snap: any) {
     live.rvRestore = Array.isArray(snap.rvChanges) ? snap.rvChanges : null; // (2.4.0: the changes of a review that was going on)
     if (heats && !resumeHeats(snap)) return;
     if (!eng.restore(snap.eng)) {

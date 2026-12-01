@@ -7,7 +7,7 @@ const dir = fs.mkdtempSync(path.join(root, 'scale-'));
 const crypto = require('node:crypto');
 const sources = () => Object.fromEntries(['sqlite-store.js', 'sqlite-migration.js', 'sqlite-client.js', 'sqlite-worker.js'].map(name => [name,
   crypto.createHash('sha256').update(fs.readFileSync(path.resolve(__dirname, '../..', name))).digest('hex')]));
-function wav(seed) {
+function wav(seed: any) {
   const pcm = Buffer.alloc(128 * 1024, seed), h = Buffer.alloc(44);
   h.write('RIFF'); h.writeUInt32LE(pcm.length + 36, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16);
   h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(22050, 24); h.writeUInt32LE(44100, 28);

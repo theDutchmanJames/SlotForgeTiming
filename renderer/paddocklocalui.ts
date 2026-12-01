@@ -1,11 +1,12 @@
 (function (root: any) {
   'use strict';
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  function mount(api, dialog, run, state, loadCatalogue) {
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  function mount(api: any, dialog: any, run: any, state: any, loadCatalogue: any) {
     const section = dialog.querySelector('#paddock-connection'),
-      q = s => dialog.querySelector(s);
-    let hosts = [],
-      transfers = [];
+      q = (s: any) => dialog.querySelector(s);
+    let hosts: any[] = [],
+      transfers: any[] = [];
     const advanced = document.createElement('details');
     advanced.id = 'paddock-advanced';
     advanced.className = 'paddock-advanced';
@@ -47,9 +48,9 @@
         selected = new Set([...select.selectedOptions].map(o => o.value));
       select.innerHTML =
         locals
-          .filter(c => !c.paddock && !transfers.some(t => t.localId === c.id && !['rejected', 'cancelled'].includes(t.state)))
+          .filter((c: any) => !c.paddock && !transfers.some(t => t.localId === c.id && !['rejected', 'cancelled'].includes(t.state)))
           .map(
-            c =>
+            (c: any) =>
               `<option value="${esc(c.id)}" ${selected.has(c.id) ? 'selected' : ''}>${esc([c.brand, c.manufacturer, c.model].filter(Boolean).join(' ') || 'Unnamed car')}</option>`
           )
           .join('') || '<option disabled>No unlinked local cars</option>';
@@ -62,13 +63,14 @@
         '<option value="">Create new cars for review</option>' +
         catalog
           .filter(
-            c =>
+            (c: any) =>
               !c.archived &&
               Number.isSafeInteger(c.revision) &&
-              !locals.some(l => l.paddock?.databaseId === status.connection?.databaseId && l.paddock.carId === c.id)
+              !locals.some((l: any) => l.paddock?.databaseId === status.connection?.databaseId && l.paddock.carId === c.id)
           )
           .map(
-            c => `<option value="${esc(c.id)}">Link to ${esc(c.name)} · ${esc(c.maker || '')} · ${esc(c.raceClass || 'No class')}</option>`
+            (c: any) =>
+              `<option value="${esc(c.id)}">Link to ${esc(c.name)} · ${esc(c.maker || '')} · ${esc(c.raceClass || 'No class')}</option>`
           )
           .join('');
       target.value = before;
@@ -89,7 +91,7 @@
           .slice(0, 200)
           .map(
             t =>
-              `<article class="paddock-delivery"><b>${esc(t.name)}</b><span>${esc(labels[t.state] || t.state)}</span><small>${t.action === 'link' ? 'Link existing physical car' : 'Create a new Paddock car'}</small>${t.error ? `<p role="status">${esc(t.error)}</p>` : ''}<div class="row">${t.databaseId === status.connection?.databaseId ? `<button class="btn" data-transfer-check="${esc(t.id)}">Check / retry</button>${!['linked', 'rejected', 'cancelled'].includes(t.state) ? `<button class="btn" data-transfer-cancel="${esc(t.id)}">Cancel pending review</button>` : ''}${t.state === 'attention' ? `<button class="btn" data-transfer-origin="${esc(t.id)}">Find original review</button>` : ''}${t.state === 'conflict' ? `<button class="btn" data-transfer-review="${esc(t.id)}">Review changed car</button>` : ''}` : '<span>Reconnect the original Paddock library to manage this transfer.</span>'}</div></article>`
+              `<article class="paddock-delivery"><b>${esc(t.name)}</b><span>${esc((labels as any)[t.state] || t.state)}</span><small>${t.action === 'link' ? 'Link existing physical car' : 'Create a new Paddock car'}</small>${t.error ? `<p role="status">${esc(t.error)}</p>` : ''}<div class="row">${t.databaseId === status.connection?.databaseId ? `<button class="btn" data-transfer-check="${esc(t.id)}">Check / retry</button>${!['linked', 'rejected', 'cancelled'].includes(t.state) ? `<button class="btn" data-transfer-cancel="${esc(t.id)}">Cancel pending review</button>` : ''}${t.state === 'attention' ? `<button class="btn" data-transfer-origin="${esc(t.id)}">Find original review</button>` : ''}${t.state === 'conflict' ? `<button class="btn" data-transfer-review="${esc(t.id)}">Review changed car</button>` : ''}` : '<span>Reconnect the original Paddock library to manage this transfer.</span>'}</div></article>`
           )
           .join('') || '<p class="muted">No transfers yet. Nothing is moved or deleted automatically.</p>';
       if (transfers.length > 200)
@@ -110,7 +112,7 @@
           '<option value="">' +
           (hosts.length ? 'Choose a collection' : 'No collection found') +
           '</option>' +
-          hosts.map((h, i) => `<option value="${i}">${esc(h.name)} · ${esc(h.databaseId)}</option>`).join('');
+          hosts.map((h: any, i: any) => `<option value="${i}">${esc(h.name)} · ${esc(h.databaseId)}</option>`).join('');
         if (hosts.length === 1) q('[data-local-host]').value = '0';
       });
     q('[data-local-connect]').onclick = () =>
@@ -134,7 +136,7 @@
     };
     q('[data-transfer-create]').onclick = async () => {
       const ids = [...q('[data-transfer-cars]').selectedOptions].map(o => o.value),
-        target = state().catalog.find(c => c.id === q('[data-transfer-target]').value);
+        target = state().catalog.find((c: any) => c.id === q('[data-transfer-target]').value);
       if (!ids.length) {
         await Dialog.alert('Choose at least one local Timing car.');
         return;
@@ -159,7 +161,7 @@
     };
     q('[data-local-start]').onclick = () => run(() => api.paddockLocalStart());
     q('[data-transfer-refresh]').onclick = () => run(() => api.paddockTransferRefresh());
-    q('[data-transfer-list]').onclick = async e => {
+    q('[data-transfer-list]').onclick = async (e: any) => {
       const origin = e.target.closest('[data-transfer-origin]');
       if (origin)
         run(async () => {

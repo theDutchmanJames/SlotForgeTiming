@@ -4,7 +4,7 @@ const P=require('../integration/timing-legacy/project.cjs'),E=require('../paddoc
 const saved='2026-10-25T12:34:56.789Z';
 // Production lapRows omits valid:true and pit:false, as do old JSON/SQLite saves.
 function fixture(){return {session:{id:'native-race',sessionType:'qualifying',date:saved,setupName:'Qualifying',trackId:'track',trackName:'Club',standings:[{carId:'car',driverId:'driver',driverName:'James',laps:3,best:6795,pos:1}]},laps:[7021,6795,30302].map((time,i)=>({id:'lap-'+i,sessionId:'native-race',carId:'car',driverId:'driver',trackId:'track',lane:2,lapNumber:i+1,time,date:saved,...(i===2?{tooSlow:true,noTrackRecord:true,noPersonalBest:true}:{})}))};}
-const project=e=>P.session(e.session,e.laps,{databaseId:'library',carIds:{car:'canonical-car'}});
+const project=(e: any)=>P.session(e.session,e.laps,{databaseId:'library',carIds:{car:'canonical-car'}});
 test('native saved rows retain known lane, saved date and eligible laps without inventing clocks or distance',()=>{
  const e=fixture(),before=structuredClone(e),p=project(e),b=p.bundle,ls=b.race.participants[0].laps;
  assert.equal(p.projectionStatus,'projected');assert.deepEqual(e,before);assert.deepEqual(p.rawOriginal,e);
@@ -19,14 +19,14 @@ test('native exclusions, independent record controls, explicit unknowns and virt
  const e=fixture(),base=e.laps[0];
  const variants=[{}, {noTrackRecord:true},{noPersonalBest:true},{invalid:true},{tooSlow:true},{redFlag:true},{late:true},{pit:true},{valid:false},{valid:null},{pit:null},{virtualRival:true},{time:0},{invalid:1}];
  e.laps=variants.map((v,i)=>({...base,id:'case-'+i,lapNumber:i+1,...v}));
- const b=project(e).bundle,ls=b.race.participants.flatMap(p=>p.laps),byId=new Map<any, any>(ls.map((l: any)=>[l.originLapId,l]));
+ const b=project(e).bundle,ls=b.race.participants.flatMap((p: any)=>p.laps),byId=new Map<any, any>(ls.map((l: any)=>[l.originLapId,l]));
  assert.deepEqual(variants.map((_,i)=>{const l: any=byId.get('case-'+i);return [l.personalRecordEligible,l.trackRecordEligible];}),[[true,true],[true,false],[false,true],...Array.from<any, any>({length:11},()=>[false,false])]);
  assert.equal(byId.get('case-11').countsForDistance,false);assert.equal(byId.get('case-9').valid,null);assert.equal(byId.get('case-10').pit,null);
  assert(b.provenance.missing.includes('record-eligibility'));
 });
 test('only captured lane lengths supply distance; current track metadata is never a historical snapshot',()=>{
- const e: any=fixture();e.session.track={length:999,lanes:[999,999]};assert(project(e).bundle.race.participants[0].laps.every(l=>l.distanceM===null));
- e.session.paddockJournal={lanes:[20,22.5]};const b=project(e).bundle;assert(b.race.participants[0].laps.every(l=>l.distanceM===22.5));assert.equal(b.race.track.lanes[0].lengthM,22.5);
+ const e: any=fixture();e.session.track={length:999,lanes:[999,999]};assert(project(e).bundle.race.participants[0].laps.every((l: any)=>l.distanceM===null));
+ e.session.paddockJournal={lanes:[20,22.5]};const b=project(e).bundle;assert(b.race.participants[0].laps.every((l: any)=>l.distanceM===22.5));assert.equal(b.race.track.lanes[0].lengthM,22.5);
 });
 test('saved dates support actual ISO and epoch milliseconds without substituting race start or parsing ambiguous dates',()=>{
  for(const [value,expected]of [[saved,saved],[Date.parse(saved),saved],[0,'1970-01-01T00:00:00.000Z'],[null,null],['2026-10-25',null],['25/10/2026',null],[1e100,null],[Infinity,null]]){
@@ -42,7 +42,7 @@ test('corrections of adopted native history preserve exclusion semantics and sha
  assert.equal(d.guard.operations[0].action,'replace');assert.deepEqual(d.guard.operations[0].expected,old.baseline.expected);
 });
 test('Timing record adapter retains the saved-date basis from central history',()=>{
- const R=require('../shared-library-reads'),client={installationId:'source',localId:x=>x},r={sourceId:'source',sessionId:'session',originLapId:'lap',carId:'car',lane:2,durationMs:6795,startedAt:null,savedAt:saved};
+ const R=require('../shared-library-reads'),client={installationId:'source',localId:(x: any)=>x},r: any={sourceId:'source',sessionId:'session',originLapId:'lap',carId:'car',lane:2,durationMs:6795,startedAt:null,savedAt:saved};
  assert.equal(R.mappedRecord(r,client).date,saved);assert.equal(R.mappedRecord(r,client).dateBasis,'saved');
  r.startedAt='2026-10-25T12:00:00.000Z';assert.equal(R.mappedRecord(r,client).date,r.startedAt);assert.equal(R.mappedRecord(r,client).dateBasis,'started');
 });

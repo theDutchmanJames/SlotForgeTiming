@@ -4,13 +4,13 @@ const PluginDisplayClient = (() => {
   const D = PluginDisplay,
     demands = new Map(),
     cache = new Map();
-  let catalog = [],
+  let catalog: any[] = [],
     busy = false,
-    timer = null,
+    timer: any = null,
     catalogAt = 0,
-    page = null;
-  const session = S => String(S.raceId || (S.preview ? 'preview' : 'race'));
-  function read(req, S) {
+    page: any = null;
+  const session = (S: any) => String(S.raceId || (S.preview ? 'preview' : 'race'));
+  function read(req: any, S: any) {
     const owner = session(S),
       key = owner + '|' + req.key;
     demands.set(key, { req, S, owner, at: performance.now() });
@@ -25,9 +25,11 @@ const PluginDisplayClient = (() => {
       catalog = [];
     }
   }
-  function options(w) {
+  function options(w: any) {
     const scope = w.type === 'pluginlane' ? 'lane' : 'race',
-      entries = catalog.flatMap(p => p.display.widgets.filter(d => d.scope === scope).map(d => ({ p, d, key: p.id + '/' + d.id }))),
+      entries = catalog.flatMap(p =>
+        p.display.widgets.filter((d: any) => d.scope === scope).map((d: any) => ({ p, d, key: p.id + '/' + d.id }))
+      ),
       selected = entries.find(x => x.key === w.opt?.pluginView),
       choices = [
         ['', 'Choose a plugin widget'],
@@ -44,7 +46,7 @@ const PluginDisplayClient = (() => {
         rerender: true,
         hint: 'Install and start code plugins under App Settings → Plugins. Settings remain saved if a plugin is missing.'
       },
-      ...(selected?.d.settings || []).map(f => ({
+      ...(selected?.d.settings || []).map((f: any) => ({
         key: 'plugin_' + f.id,
         label: f.label,
         type: f.type === 'boolean' ? 'checkbox' : f.type,
@@ -52,20 +54,21 @@ const PluginDisplayClient = (() => {
         min: f.min,
         max: f.max,
         step: 'any',
-        ...(f.choices ? { choices: f.choices.map(v => [v, v]) } : {})
+        ...(f.choices ? { choices: f.choices.map((v: any) => [v, v]) } : {})
       }))
     ];
   }
-  function demandLayout(layout, S) {
+  function demandLayout(layout: any, S: any) {
     for (const w of layout?.widgets || [])
       if (D.TYPES.has(w.type)) {
         const r = D.request(w);
         if (r) read(r, S);
       }
   }
-  function raceViews(id) {
+  function raceViews(id: any) {
     const out = {};
-    for (const [k, v] of cache) if (k.startsWith(id + '|') && demands.get(k)?.req.kind === 'widgets') out[k.slice(id.length + 1)] = v;
+    for (const [k, v] of cache)
+      if (k.startsWith(id + '|') && demands.get(k)?.req.kind === 'widgets') (out as any)[k.slice(id.length + 1)] = v;
     return out;
   }
   function editor() {
@@ -117,7 +120,7 @@ const PluginDisplayClient = (() => {
             D.snapshot(S),
             batch.map(x => x.req)
           );
-        } catch (e) {
+        } catch (e: any) {
           result = Object.fromEntries(batch.map(x => [x.req.key, { error: String(e.message || e).slice(0, 300) }]));
         }
         for (const x of batch) {
@@ -146,7 +149,7 @@ const PluginDisplayClient = (() => {
     demandLayout,
     raceViews,
     catalog: () => catalog,
-    setPage: p => {
+    setPage: (p: any) => {
       page = p;
     },
     tick

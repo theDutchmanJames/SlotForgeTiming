@@ -1,6 +1,6 @@
 const assert=require('assert/strict'),fs=require('fs');
 const W=require('../renderer/widgets'),P=require('../renderer/widgetpreview'),T=require('../renderer/timing'),R=require('../renderer/rows'),C=require('../renderer/chartwidgets'),B=require('../renderer/widgetcompose');
-let checks=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};
+let checks=0;const eq=(a: any,b: any,m: any)=>{assert.deepEqual(a,b,m);checks++;};
 for(const d of W.REGISTRY){
  const w=W.newWidget(d.type,1,0,0),before=JSON.stringify(w);
  if(!d.button){eq(d.sample(1,w),T.content(w,P.state(w)).html,d.type+' registry uses production renderer');eq(W.sampleOf(d,1,w),d.sample(1,w),d.type+' shared entry point');}

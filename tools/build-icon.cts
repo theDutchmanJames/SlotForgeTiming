@@ -19,17 +19,17 @@ app.whenReady().then(async () => {
     webPreferences: { offscreen: true }
   });
   await win.loadURL('data:text/html,<body style="margin:0;background:transparent"></body>');
-  const draw = n =>
+  const draw = (n: any) =>
     win.webContents.executeJavaScript(`(async () => {
       const img = new Image(); img.src = 'data:image/svg+xml;base64,' + ${JSON.stringify(Buffer.from(svg).toString('base64'))};
       await img.decode(); const c = document.createElement('canvas'); c.width = c.height = ${n};
       const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, ${n}, ${n});
       return c.toDataURL('image/png').split(',')[1];
     })()`);
-  const png = async n => Buffer.from(await draw(n), 'base64');
+  const png = async (n: any) => Buffer.from(await draw(n), 'base64');
   fs.writeFileSync(path.join(root, 'build/icon.png'), await png(1024));
   const sizes = [16, 24, 32, 48, 64, 128, 256],
-    pics = [];
+    pics: any[] = [];
   for (const n of sizes) pics.push(await png(n));
   const head = Buffer.alloc(6 + 16 * sizes.length);
   head.writeUInt16LE(0, 0);

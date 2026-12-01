@@ -10,16 +10,17 @@ const RaceSystemsLib = (function (root: any) {
     { key: 'bop', label: 'Balance of Power', setup: 'bop' }
   ];
   const KEYS = ITEMS.map(x => x.key),
-    esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const clean = value => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).filter(k => KEYS.includes(k)))];
-  const toggle = (value, key, on) => clean(on ? clean(value).filter(k => k !== key) : [...clean(value), key]).join(',');
-  const configured = (s, item) =>
+    esc = (x: any) =>
+      String(x == null ? '' : x).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const clean = (value: any) => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).filter(k => KEYS.includes(k)))];
+  const toggle = (value: any, key: any, on: any) => clean(on ? clean(value).filter(k => k !== key) : [...clean(value), key]).join(',');
+  const configured = (s: any, item: any) =>
     item.key === 'bop' ? s.bop === 'on' : item.key === 'fuel' ? !!s.fuelRules || s.fuel === 'on' : !!s[item.setup];
-  const raceConfig = s => {
+  const raceConfig = (s: any) => {
     const list = clean(s.disabledSystems);
     return list.length && s.sessionType !== 'tokens' ? { systemsDisabled: list } : {};
   };
-  function lockControls(host, r) {
+  function lockControls(host: any, r: any) {
     if (!host || !host.querySelectorAll || !r.systemEnabled) return;
     for (const [key, folders] of [
       ['penalty', ['penalties']],
@@ -28,7 +29,7 @@ const RaceSystemsLib = (function (root: any) {
       ['weather', ['weather']]
     ] as [string, string[]][]) {
       folders.forEach(id =>
-        host.querySelectorAll(`[data-dirf="${id}"] .df-body`).forEach(el => {
+        host.querySelectorAll(`[data-dirf="${id}"] .df-body`).forEach((el: any) => {
           const off = !r.systemEnabled(key);
           el.inert = off;
           el.classList.toggle('system-is-off', off);
@@ -37,7 +38,7 @@ const RaceSystemsLib = (function (root: any) {
       );
     }
   }
-  function setupHtml(s, o: any = {}) {
+  function setupHtml(s: any, o: any = {}) {
     const off = clean(s.disabledSystems),
       items = ITEMS.filter(x => !o.compact || configured(s, x));
     if (!items.length) return '';
@@ -58,11 +59,11 @@ const RaceSystemsLib = (function (root: any) {
         const label = o.overview
           ? { damage: 'Damage & failures', safetycar: 'Safety Car', tyrewear: 'Tyre Wear' }[x.key] || x.label
           : x.label;
-        return `<button type="button" class="btn system-switch system-${x.key}${o.overview ? ' system-icon' : ''}${on ? ' on' : ''}" role="switch" aria-label="${esc(label)}" aria-checked="${on}" data-system-key="${x.key}"${o.id ? ` data-system-setup="${esc(o.id)}"` : ''} data-system-on="${on ? '0' : '1'}"${available ? '' : ' disabled'} title="${esc(label)} · ${on ? 'On' : 'Off'}. ${available ? 'Change the saved setup; an active race is unchanged' : 'Choose a system above first'}">${o.overview ? (root.Icons || require('./icons')).svg(icon, { size: 22 }) : `<span>${esc(label)}</span><b>${on ? 'On' : 'Off'}</b>`}</button>`;
+        return `<button type="button" class="btn system-switch system-${x.key}${o.overview ? ' system-icon' : ''}${on ? ' on' : ''}" role="switch" aria-label="${esc(label)}" aria-checked="${on}" data-system-key="${x.key}"${o.id ? ` data-system-setup="${esc(o.id)}"` : ''} data-system-on="${on ? '0' : '1'}"${available ? '' : ' disabled'} title="${esc(label)} · ${on ? 'On' : 'Off'}. ${available ? 'Change the saved setup; an active race is unchanged' : 'Choose a system above first'}">${o.overview ? (root.Icons || require!('./icons')).svg(icon, { size: 22 }) : `<span>${esc(label)}</span><b>${on ? 'On' : 'Off'}</b>`}</button>`;
       })
       .join('')}</div>`;
   }
-  function build(host, o) {
+  function build(host: any, o: any) {
     if (!host) return null;
     host.innerHTML =
       '<p class="muted">Switch selected systems on or off for this race. Values are retained; schedules pause while off. Pit work already underway and penalties already issued remain in force. Saved setups are unchanged.</p><div class="system-switches"></div>';

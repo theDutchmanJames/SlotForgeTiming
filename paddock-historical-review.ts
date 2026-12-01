@@ -13,9 +13,9 @@ const blocked = new Set<any>([
   'CHUNK_CONFLICT',
   'HASH_MISMATCH'
 ]);
-const stopped = p => p.stopped || p.quiescing || p.isRacing?.();
+const stopped = (p: any) => p.stopped || p.quiescing || p.isRacing?.();
 const methods = {
-  historicalReview(o: any = {}) {
+  historicalReview(this: any, o: any = {}) {
     if (o.action === 'list') return this.storage.historicalRead({ kind: 'list' });
     return this.exclusive(async () => {
       if (stopped(this)) throw Error('Finish the race before submitting or changing historical evidence.');
@@ -41,7 +41,7 @@ const methods = {
       return this.sendHistoricalReview(o.id);
     });
   },
-  async sendHistoricalReview(id) {
+  async sendHistoricalReview(this: any, id: any) {
     const row = await this.storage.historicalRead({ kind: 'get', id });
     if (!row) throw Error('Historical submission not found.');
     if (row.state === 'blocked' || row.state === 'complete') return S.summary(row);
@@ -57,7 +57,7 @@ const methods = {
       let r;
       try {
         r = await this.call(route + '?recoveryId=' + encodeURIComponent(q.recoveryId), undefined, 131072);
-      } catch (e) {
+      } catch (e: any) {
         if (e.code !== 'OPERATION_NOT_FOUND') throw e;
       }
       if (!r) {
@@ -95,25 +95,26 @@ const methods = {
             )
               throw Object.assign(Error('Invalid upload cancellation receipt.'), { code: 'RECEIPT_MISMATCH' });
             return await this.storage.historicalChange({ action: 'transportCancelled', id });
-          } catch (e) {
+          } catch (e: any) {
             if (!['UPLOAD_COMMITTED', 'UPLOAD_NOT_FOUND', 'UPLOAD_EXPIRED', 'UPLOAD_CANCELLED'].includes(e.code)) throw e;
             // Resolve a lost commit before treating cancelled/expired staging as local-only.
             try {
               r = await this.call(route + '?recoveryId=' + encodeURIComponent(q.recoveryId), undefined, 131072);
-            } catch (lookup) {
+            } catch (lookup: any) {
               if (lookup.code !== 'OPERATION_NOT_FOUND' || e.code === 'UPLOAD_COMMITTED') throw lookup;
               return await this.storage.historicalChange({ action: 'transportCancelled', id });
             }
           }
         }
         if (!r) {
-          const call = (path, body, limit, recovery, method) => this.call(path, body, limit || 131072, recovery, method);
+          const call = (path: any, body: any, limit: any, recovery: any, method: any) =>
+            this.call(path, body, limit || 131072, recovery, method);
           r =
             U.supported(this.historyCapability, 'import') && Buffer.byteLength(JSON.stringify(frozen.request)) > U.CHUNK
               ? await U.send(
                   call,
                   frozen.request,
-                  (_operationId, replaceUploadId) =>
+                  (_operationId: any, replaceUploadId: any) =>
                     this.storage.historicalChange({ action: 'upload', id, ...(replaceUploadId ? { replaceUploadId } : {}) }),
                   () => stopped(this),
                   this.historyCapability,
@@ -123,7 +124,7 @@ const methods = {
         }
       }
       await this.storage.historicalRead({ kind: 'verifyReceipt', id, receipt: r });
-      if (row.cancelRequested && r.items.some(i => i.status === 'pending') && !stopped(this)) {
+      if (row.cancelRequested && r.items.some((i: any) => i.status === 'pending') && !stopped(this)) {
         // Keep newly observed approval/rejection decisions even if cancellation loses its reply.
         await this.storage.historicalChange({ action: 'result', id, receipt: r });
         const cancel = {
@@ -131,13 +132,13 @@ const methods = {
           databaseId: q.databaseId,
           recoveryId: q.recoveryId,
           operationId: q.operationId,
-          itemIds: r.items.filter(i => i.status === 'pending').map(i => i.itemId)
+          itemIds: r.items.filter((i: any) => i.status === 'pending').map((i: any) => i.itemId)
         };
         r = await this.call(route + '/cancel', cancel, 131072);
         await this.storage.historicalRead({ kind: 'verifyReceipt', id, receipt: r });
       }
       return await this.storage.historicalChange({ action: 'result', id, receipt: r });
-    } catch (e) {
+    } catch (e: any) {
       return this.storage.historicalChange({
         action: 'result',
         id,
@@ -147,12 +148,12 @@ const methods = {
       });
     }
   },
-  async syncHistoricalReviews() {
+  async syncHistoricalReviews(this: any) {
     const c = (await this.connection()).connection;
     if (stopped(this) || c?.mode !== 'local' || c.automatic === false) return;
     const row = (await this.storage.historicalRead({ kind: 'list' }))
-      .filter(r => ['queued', 'pending'].includes(r.state) && r.databaseId === c.databaseId && r.nextAttempt <= Date.now())
-      .sort((a, b) => a.nextAttempt - b.nextAttempt)[0];
+      .filter((r: any) => ['queued', 'pending'].includes(r.state) && r.databaseId === c.databaseId && r.nextAttempt <= Date.now())
+      .sort((a: any, b: any) => a.nextAttempt - b.nextAttempt)[0];
     if (row) await this.sendHistoricalReview(row.id);
   }
 };

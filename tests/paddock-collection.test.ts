@@ -4,14 +4,14 @@ const Database=require('../db'),{Paddock}=require('../paddock'),{JsonPaddockStor
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
 const hostAvailable=fs.existsSync(path.join(source,'src/local-library.cjs'));
 const photo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF1sAAAAASUVORK5CYII=';
-async function approveCollection(store,kind){const q=require(path.join(source,'src/sqlite-query.cjs')),view=q.read(store,null,r=>require(path.join(source,'src/timing-collection-review.cjs')).inbox(r,true)).value;const items=view.rows.filter(r=>r.kind===kind);assert(items.length);const result=await require(path.join(source,'src/domain-tasks.cjs')).run(store,{kind:'timing-collection-review',input:{databaseId:view.databaseId,recoveryId:view.recoveryId,action:'approve',note:'Owner reviewed initial collection',items}});assert(result.results.every(r=>r.status==='approved'),JSON.stringify(result));}
-async function fixture(t,kind){
+async function approveCollection(store: any,kind: any){const q=require(path.join(source,'src/sqlite-query.cjs')),view=q.read(store,null,(r: any)=>require(path.join(source,'src/timing-collection-review.cjs')).inbox(r,true)).value;const items=view.rows.filter((r: any)=>r.kind===kind);assert(items.length);const result=await require(path.join(source,'src/domain-tasks.cjs')).run(store,{kind:'timing-collection-review',input:{databaseId:view.databaseId,recoveryId:view.recoveryId,action:'approve',note:'Owner reviewed initial collection',items}});assert(result.results.every((r: any)=>r.status==='approved'),JSON.stringify(result));}
+async function fixture(t: any,kind: any){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-first-')),file=path.join(dir,'timing.json');let db=new Database(file);
  db.data.slotcars=[{id:'old-car',brand:'NSR',model:'Old GT3',reference:'0143',picture:photo,damageFactor:1.3,custom:{club:'keep'},lapsDriven:123}];
  db.data.sessions=[{id:'old-session',date:'2018-03-03',setupName:'Years before Paddock',sessionType:'race',trackId:'old-track',trackName:'Original track',standings:[{carId:'old-car',driverName:'Original driver',laps:2,pos:1}]}];
  db.data.laps=[1,2].map(n=>({id:'old-lap-'+n,sessionId:'old-session',carId:'old-car',driverId:'driver',lane:1,heat:1,lapNumber:n,time:8000+n,valid:true,pit:false}));
  db.saveNow();db=new Database(file);db.saveNow();const originals=structuredClone({sessions:db.data.sessions,laps:db.data.laps}),bytes=fs.readFileSync(file);
- let worker,p,store,host;
+ let worker: any,p: any,store: any,host: any;
  if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));}
  p=worker?new Paddock(null,{storage:new SqlitePaddockStorage(new Repo(worker)),deliveryStore:worker}):new Paddock(db);
  const timers=()=>{clearTimeout(p.timer);clearTimeout(p.localTimer);};
@@ -26,12 +26,12 @@ async function fixture(t,kind){
  async function reopen(){timers();if(worker){await worker.close();worker=new Client();await worker.openWorking(path.join(dir,'work'));p.storage=new SqlitePaddockStorage(new Repo(worker));p.deliveryStore=worker;}else{await p.storage.db.writesIdle();p.storage=new JsonPaddockStorage(new Database(file));}}
  async function tick(){await p.syncLocalTransfers();await p.syncCollectionMigration();await p.syncHistoricalReviews();timers();}
  async function car(){return worker?(await worker.snapshot('slotcars','old-car',true)).record.value:p.storage.db.data.slotcars[0];}
- async function unchanged(){assert.deepEqual(worker?(await worker.snapshot('sessions','old-session',true)).record.value:p.storage.db.data.sessions[0],originals.sessions[0]);for(const lap of originals.laps)assert.deepEqual(worker?(await worker.snapshot('laps',lap.id,true)).record.value:p.storage.db.data.laps.find(l=>l.id===lap.id),lap);}
+ async function unchanged(){assert.deepEqual(worker?(await worker.snapshot('sessions','old-session',true)).record.value:p.storage.db.data.sessions[0],originals.sessions[0]);for(const lap of originals.laps)assert.deepEqual(worker?(await worker.snapshot('laps',lap.id,true)).record.value:p.storage.db.data.laps.find((l: any)=>l.id===lap.id),lap);}
  async function fake(){await p.storage.setConnection({mode:'local',automatic:true,databaseId:'collection',address:'http://127.0.0.1:5001',name:'Synthetic',localKey:'b'.repeat(64)+'.json',results:true,timing:true,historyGuard:{version:1,databaseId:'collection',recoveryId:'recovery'}},(await p.connection()).revision);}
  return {p,db,dir,originals,startHost,get store(){return store;},get host(){return host;},timers,reopen,tick,car,unchanged,fake};
 }
 for(const kind of ['json','sqlite']){
- test(kind+': Timing first, then clean Paddock; approved cars and genuinely old laps associate without invented captures',{skip:!hostAvailable,timeout:45000},async t=>{
+ test(kind+': Timing first, then clean Paddock; approved cars and genuinely old laps associate without invented captures',{skip:!hostAvailable,timeout:45000},async (t: any)=>{
   const f=await fixture(t,kind);assert.equal((await f.car()).paddock,undefined);await f.startHost();assert.equal(f.store.data.cars.length,0);
   const preview=await f.p.collectionMigration({action:'preview'});assert.equal(preview.cars.length,1);assert.equal(preview.laps,2);assert.equal(preview.cars[0].matches.length,0);assert(!JSON.stringify(preview).includes('base64'));
   await f.p.collectionMigration({action:'start',revision:preview.revision});f.timers();await f.tick();await f.tick();
@@ -49,7 +49,7 @@ for(const kind of ['json','sqlite']){
   const status=await f.p.collectionMigration({action:'status'});assert.equal(status.plan.state,'complete');assert.equal(status.plan.counts.sessions.complete,1);assert.equal(f.store.data.cars.length,1);assert.equal(f.store.data.timing.sessions.length,1);
   const stats=require(path.join(source,'src/shared-history-read.cjs')).read(f.store,'http://localhost/v1/shared-history/cars/'+c.paddock.carId+'/statistics');assert.equal(stats.historicalSessions,1,JSON.stringify(stats));await f.unchanged();
  });
- test(kind+': plan save, pause, restore block and photo-free preview preserve originals',async t=>{
+ test(kind+': plan save, pause, restore block and photo-free preview preserve originals',async (t: any)=>{
   const f=await fixture(t,kind);await f.fake();const preview=await f.p.storage.collectionRead({kind:'preview'});
   const first=await f.p.storage.collectionChange({action:'start',revision:preview.revision});await f.reopen();assert.equal((await f.p.storage.collectionChange({action:'start',revision:'stale'})).id,first.id);
   await f.p.storage.collectionChange({action:'pause'});await f.p.syncCollectionMigration();assert.equal((await f.p.localTransfers()).length,0);
@@ -59,8 +59,8 @@ for(const kind of ['json','sqlite']){
  });
 }
 test('possible identical-model matches require an explicit physical-car decision',()=>{
- const M=require('../paddock-collection-store');let row;const a={connection:()=>({mode:'local',databaseId:'db',historyGuard:{recoveryId:'r'}}),source:()=> 'source',catalog:()=>({cars:[{id:'remote',name:'Same model',model:'GT3',revision:1}]}),inventory:()=>({cars:[{id:'local',model:'GT3'}],sessions:[],laps:0}),get:()=>row,put:r=>row=r};
- const p=M.read(a,{kind:'preview'});assert.equal(p.cars[0].matches.length,1);assert.throws(()=>M.change(a,{action:'start',revision:p.revision}),/possible match/);M.change(a,{action:'start',revision:p.revision,choices:{local:{action:'create'}}});assert.equal(Object.values<any>(row.items)[0].target,undefined);
+ const M=require('../paddock-collection-store');let row: any;const a={connection:()=>({mode:'local',databaseId:'db',historyGuard:{recoveryId:'r'}}),source:()=> 'source',catalog:()=>({cars:[{id:'remote',name:'Same model',model:'GT3',revision:1}]}),inventory:()=>({cars:[{id:'local',model:'GT3'}],sessions:[],laps:0}),get:()=>row,put:(r: any)=>row=r};
+ const p=M.read(a,{kind:'preview'});assert.equal(p.cars[0].matches.length,1);assert.throws(()=>M.change(a,{action:'start',revision:p.revision}),/possible match/);M.change(a,{action:'start',revision:p.revision,choices:{local:{action:'create'}}});assert.equal(Object.values<any>(row!.items)[0].target,undefined);
 });
 test('migration progress distinguishes approval, exclusions and untouched originals',()=>{
  const html=require('../renderer/paddockcollection').progress({state:'running',counts:{cars:{linked:1},sessions:{queued:2}},items:[{name:'<car>',error:'Kept local'}]});assert.match(html,/Received or pending does not mean accepted/);assert.match(html,/&lt;car&gt;/);assert.match(html,/Review → Timing collection/);

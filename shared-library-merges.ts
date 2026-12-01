@@ -1,12 +1,12 @@
 'use strict';
 // Private client qualification only. Original aliases and historical evidence
 // stay in SharedLibraryClient; this projection is for current cars/settings.
-const fault = (code, message) => Object.assign(Error(message), { code });
-const id = v => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
-const hash = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
-const number = v => Number.isSafeInteger(v) && v >= 0;
+const fault = (code: any, message: any) => Object.assign(Error(message), { code });
+const id = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
+const hash = (v: any) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+const number = (v: any) => Number.isSafeInteger(v) && v >= 0;
 const FIELDS = ['tyreCompound', 'damageFactor', 'failureFactor', 'serviceInterval'];
-function validFields(fields, complete = false) {
+function validFields(fields: any, complete = false) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.keys(fields).some(k => !FIELDS.includes(k))) return false;
   if (complete && FIELDS.some(k => !Object.hasOwn(fields, k))) return false;
   return Object.entries(fields).every(([k, v]) =>
@@ -17,7 +17,7 @@ function validFields(fields, complete = false) {
         : typeof v === 'number' && Number.isFinite(v) && (k === 'serviceInterval' ? Number.isSafeInteger(v) && v >= 1 : v >= 0)
   );
 }
-function settings(value, { databaseId, recoveryId, sourceId, carId }) {
+function settings(value: any, { databaseId, recoveryId, sourceId, carId }: any) {
   if (
     !value ||
     value.version !== 1 ||
@@ -39,7 +39,7 @@ function settings(value, { databaseId, recoveryId, sourceId, carId }) {
     failureFactor: value.fields.failureFactor ?? 1,
     serviceInterval: value.fields.serviceInterval ?? null
   };
-  if (FIELDS.some(k => expected[k] !== value.effective[k]))
+  if (FIELDS.some(k => (expected as any)[k] !== value.effective[k]))
     throw fault('RECEIPT_MISMATCH', 'Timing settings defaults do not match their stored values.');
   return value;
 }
@@ -49,7 +49,7 @@ class MergeView {
   declare edges: any;
   declare generation: any;
   declare inflight: any;
-  constructor(client) {
+  constructor(client: any) {
     this.client = client;
     this.edges = new Map<any, any>();
     this.generation = null;
@@ -72,7 +72,7 @@ class MergeView {
           seen = new Set<any>();
         let cursor, revision;
         do {
-          const page = await c.handle.mergeMappings({ limit: 100, ...(cursor ? { cursor } : {}) });
+          const page: any = await c.handle.mergeMappings({ limit: 100, ...(cursor ? { cursor } : {}) });
           if (
             page.databaseId !== before.databaseId ||
             page.recoveryId !== before.recoveryId ||
@@ -108,11 +108,11 @@ class MergeView {
         this.edges = edges;
         this.generation = { ...after, mergeRevision: revision };
         return;
-      } catch (e) {
+      } catch (e: any) {
         if (!['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code) || attempt === 2) throw e;
       }
   }
-  resolve(carId, edges = this.edges) {
+  resolve(carId: any, edges = this.edges) {
     const seen = new Set<any>();
     while (edges.has(carId)) {
       if (seen.has(carId)) throw fault('MERGE_LINEAGE_CONFLICT', 'Cyclic merge mapping.');
@@ -121,7 +121,7 @@ class MergeView {
     }
     return carId;
   }
-  async binding(id) {
+  async binding(id: any) {
     await this.refresh();
     const carId = this.resolve(this.client.canonicalId(id));
     return settings(await this.client.handle.timingSettings({ sourceId: this.client.installationId, carId }), {
@@ -130,7 +130,7 @@ class MergeView {
       carId
     });
   }
-  async assertCurrent(id) {
+  async assertCurrent(id: any) {
     await this.refresh();
     const requested = this.client.canonicalId(id),
       canonical = this.resolve(requested);

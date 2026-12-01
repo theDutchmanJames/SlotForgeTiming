@@ -1,11 +1,11 @@
 // database: form fields: one input of a form, pictures (resized), galleries
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
-function fieldHtml(f, v, extra) {
+function fieldHtml(f: any, v: any, extra: any) {
   if (f.ui && FormUI.has(f.ui))
     return FormUI.field(f, v, {
       label: f.ask || ffl(f),
       hint: fh(f),
-      icon: n => Icons.svg(n, { size: 18, stroke: 1.8 }),
+      icon: (n: any) => Icons.svg(n, { size: 18, stroke: 1.8 }),
       picker: SetupWords.PICKER,
       parts: extra && extra.parts,
       partner: extra && extra.partner,
@@ -39,10 +39,10 @@ function fieldHtml(f, v, extra) {
       inp = `<input id="${id}" type="date" value="${esc(v)}">`;
       break;
     case 'choice':
-      inp = `<input id="${id}" list="${id}-l" value="${esc(v)}"><datalist id="${id}-l">${f.options.map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
+      inp = `<input id="${id}" list="${id}-l" value="${esc(v)}"><datalist id="${id}-l">${f.options.map((o: any) => `<option value="${esc(o)}">`).join('')}</datalist>`;
       break;
     case 'list':
-      inp = `<select id="${id}"><option value=""></option>${f.options.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      inp = `<select id="${id}"><option value=""></option>${f.options.map((o: any) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       break;
     case 'color': {
       // (2.4.0) the lane colours as swatches and one of your own; an optional colour can be left empty
@@ -51,10 +51,10 @@ function fieldHtml(f, v, extra) {
       break;
     }
     case 'select':
-      inp = `<select id="${id}">${f.options.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+      inp = `<select id="${id}">${f.options.map(([k, l]: any) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
       break;
     case 'ref': {
-      const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref] || []).map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref, r))}</option>`).join('')}</select>`;
+      const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref] || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref, r))}</option>`).join('')}</select>`;
       inp = f.createClass
         ? pick +
           `<div class="row class-create"><input id="${id}-new" maxlength="60" placeholder="New class, e.g. GT3 or Prototype" aria-label="New Race Class name"><button type="button" class="btn" data-class-create="${f.id}">Create class</button></div>`
@@ -165,24 +165,25 @@ function fieldHtml(f, v, extra) {
 }
 
 // A field with showIf is shown when any one of its conditions matches the current form values.
-const isShown = (f, get) => !f.showIf || f.showIf.some(c => Object.entries<any>(c).every(([k, vs]) => vs.includes(get(k) ?? ''))); // (a setting that has no value yet is empty: a race setup from before the setting existed)
+const isShown = (f: any, get: any) =>
+  !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(get(k) ?? ''))); // (a setting that has no value yet is empty: a race setup from before the setting existed)
 
 // A picture file as the address to keep in the database. How much it is shrunk depends on the picture quality setting (picture.js, App Settings > General > Pictures):
 // by default it is kept as it was uploaded. `max` is the size the place was made for (used by the standard quality); `png` is not needed any more: a picture is kept in the kind it came in.
-const fileAsDataUrl = file =>
+const fileAsDataUrl = (file: any) =>
   new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
     r.onerror = () => reject(new Error('That file could not be read.'));
     r.readAsDataURL(file);
   });
-function resizeImage(file, max = 256, png = false) {
+function resizeImage(file: any, max = 256, png = false) {
   // eslint-disable-line no-unused-vars
   return Picture.load(file, max, Picture.levelOf(state.settings && state.settings.pictureQuality), {
-    url: { create: f => URL.createObjectURL(f), revoke: u => URL.revokeObjectURL(u) },
+    url: { create: (f: any) => URL.createObjectURL(f), revoke: (u: any) => URL.revokeObjectURL(u) },
     newImage: () => new Image(),
     read: fileAsDataUrl,
-    newCanvas: (w, h) => {
+    newCanvas: (w: any, h: any) => {
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;

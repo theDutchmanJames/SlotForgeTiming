@@ -1,7 +1,7 @@
 // Shared names keep collection, publication and tests in agreement.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'../..');
-function names(version,platform){
+function names(version: any,platform: any){
   if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Expected a three-part release version');
   switch(platform){
     // (2.4.0) the names the update check of every SlotForge app looks for (update-check.cjs): <prefix>-<version>-<kind>-<arch>.<ext>
@@ -11,10 +11,10 @@ function names(version,platform){
     default:throw Error('Unsupported desktop platform');
   }
 }
-const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
-const assetName=name=>name.replaceAll(' ','.');
-function validate(version,tag){if(tag)assert.equal(tag,'v'+version,'Release tag must match package.json');}
-function collect(version,platform,commit){
+const digest=(bytes: any)=>crypto.createHash('sha256').update(bytes).digest('hex');
+const assetName=(name: any)=>name.replaceAll(' ','.');
+function validate(version: any,tag: any){if(tag)assert.equal(tag,'v'+version,'Release tag must match package.json');}
+function collect(version: any,platform: any,commit: any){
   const dest=path.join(root,'dist/downloads');fs.mkdirSync(dest,{recursive:true});
   const assets=names(version,platform).map(name=>{
     const source=path.join(root,'dist',name),bytes=fs.readFileSync(source);

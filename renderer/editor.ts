@@ -5,12 +5,12 @@ const PRESETS = [
   ['4:3', 4, 3],
   ['21:9', 21, 9]
 ];
-let editorKeyHandler = null;
+let editorKeyHandler: any = null;
 // The widget list and the settings panel stand beside the canvas, stay at the top of the window while the page scrolls, and scroll inside themselves when they are long.
 // Their height is what the window has left from where they start (1.29.1): a panel as tall as the whole window that starts below the top bar would push the whole page past the bottom of the window, and the app got a scrollbar of its own.
-const panelRoom = (windowH, top, below) => Math.max(160, Math.floor(windowH - Math.max(8, top) - Math.max(8, below || 0))); // top: where the panels start in the window; below: the room the page keeps under them (its padding)
+const panelRoom = (windowH: any, top: any, below: any) => Math.max(160, Math.floor(windowH - Math.max(8, top) - Math.max(8, below || 0))); // top: where the panels start in the window; below: the room the page keeps under them (its padding)
 let panelFitWired = false;
-function fitEditorWidgets(elements?) {
+function fitEditorWidgets(elements?: any) {
   if (!state.editing) return;
   const ed = state.editing,
     canvas = document.getElementById('canvas');
@@ -25,7 +25,7 @@ function fitEditorWidgets(elements?) {
     for (const el of list) el._sfBox = null;
   }
 }
-function fitEach(ed, list) {
+function fitEach(ed: any, list: any) {
   for (const el of list) {
     const w = ed.draft.widgets[Number(el.dataset.i)],
       val = el.querySelector(':scope > .lw-val');
@@ -37,11 +37,11 @@ function fitEach(ed, list) {
     WidgetView.fit({ el, val, w, layout: ed.draft }, preview || {}, { cell: ed.draft.kind === 'row' });
   }
 }
-let editorFitFrame = null,
+let editorFitFrame: any = null,
   editorFitAll = false;
 const editorFitElements = new Set();
-function scheduleEditorFit(elements?) {
-  if (elements) elements.forEach(el => editorFitElements.add(el));
+function scheduleEditorFit(elements?: any) {
+  if (elements) elements.forEach((el: any) => editorFitElements.add(el));
   else editorFitAll = true;
   if (editorFitFrame !== null) return;
   editorFitFrame = requestAnimationFrame(() => {
@@ -71,15 +71,15 @@ function fitPanels() {
       x.style.maxHeight = narrow ? '' : room + 'px';
     });
 }
-const clone = x => JSON.parse(JSON.stringify(x));
-const knownWidgets = list => (Array.isArray(list) ? list : []).filter(w => w && Widgets.def(w.type)); // a widget type this version does not know (from a file of another version) is left out instead of breaking the editor
+const clone = (x: any) => JSON.parse(JSON.stringify(x));
+const knownWidgets = (list: any) => (Array.isArray(list) ? list : []).filter(w => w && Widgets.def(w.type)); // a widget type this version does not know (from a file of another version) is left out instead of breaking the editor
 // (2.4.0 review) ...but it is kept aside and written back on save, so saving never deletes it
-const unknownWidgets = list => (Array.isArray(list) ? list : []).filter(w => w && !Widgets.def(w.type));
+const unknownWidgets = (list: any) => (Array.isArray(list) ? list : []).filter(w => w && !Widgets.def(w.type));
 const editorDirty = () => !!(state.editing && state.editing.dirty);
 // Every editor that holds a draft in memory, with changes that are not saved (asked before the window closes, see main.js closeGuard)
 function unsavedDrafts() {
-  const out = [];
-  const add = (ed, name) => {
+  const out: any[] = [];
+  const add = (ed: any, name: any) => {
     if (ed && ed.dirty) out.push(name);
   };
   add(typeof state !== 'undefined' && state.editing, 'Layout editor');
@@ -105,16 +105,16 @@ function editorLeave() {
 
 // Undo and redo: a remembered state is put back into the draft itself (the editor holds on to that object). The widgets that are new or different now
 // are selected, so you see what came back (a deleted widget) or what moved back.
-function restoreDraft(ed, s) {
+function restoreDraft(ed: any, s: any) {
   const d = ed.draft,
     had = new Map();
-  d.widgets.forEach(w => {
+  d.widgets.forEach((w: any) => {
     const k = JSON.stringify(w);
     had.set(k, (had.get(k) || 0) + 1);
   });
   Object.keys(d).forEach(k => delete d[k]);
   Object.assign(d, s.draft);
-  ed.sel = d.widgets.filter(w => {
+  ed.sel = d.widgets.filter((w: any) => {
     const k = JSON.stringify(w),
       n = had.get(k) || 0;
     if (n) {
@@ -128,7 +128,7 @@ function restoreDraft(ed, s) {
   ed.bgNode = null;
 }
 // typing in a text box has its own undo (the browser's); the other controls (a slider, a tick box, a colour) leave Ctrl+Z to the editor
-const typingIn = t =>
+const typingIn = (t: any) =>
   !!(
     t &&
     t.matches &&
@@ -139,15 +139,15 @@ const typingIn = t =>
 // Undo and redo for the editors that hold one draft: Audio Settings, Image Settings and Widget Builder (ed is audEd, imgEd or wbEd, with its draft and dirty).
 // Called every time the editor is drawn (after its HTML is in place): the steps themselves stay in ed.history, so they survive the redraws. p is the start of the
 // ids of its buttons: p-undo, p-redo and p-msg. Returns mark() for a change that goes on (typing: a quiet moment ends the step) and step() for a single action.
-let draftKeyHandler = null;
-function draftUndo(ed, p, redraw) {
-  const byId = id => document.getElementById(id);
+let draftKeyHandler: any = null;
+function draftUndo(ed: any, p: any, redraw: any) {
+  const byId = (id: any) => document.getElementById(id);
   const hist =
     ed.history ||
     (ed.history = Undo.create({
       clean: !ed.dirty,
       get: () => ({ draft: ed.draft }),
-      apply: s => {
+      apply: (s: any) => {
         const d = ed.draft;
         Object.keys(d).forEach(k => delete d[k]);
         Object.assign(d, s.draft);
@@ -162,11 +162,11 @@ function draftUndo(ed, p, redraw) {
     if (u) u.disabled = !hist.canUndo();
     if (r) r.disabled = !hist.canRedo();
   };
-  const say = t => {
+  const say = (t: any) => {
     const m = byId(p + '-msg');
     if (m) m.textContent = t;
   };
-  const go = redo => {
+  const go = (redo: any) => {
     if (!(redo ? hist.redo() : hist.undo())) {
       say(redo ? 'Nothing to redo.' : 'Nothing to undo.');
       return false;
@@ -182,7 +182,7 @@ function draftUndo(ed, p, redraw) {
   if (u) u.onclick = () => go(false);
   if (r) r.onclick = () => go(true);
   if (draftKeyHandler) document.removeEventListener('keydown', draftKeyHandler);
-  draftKeyHandler = e => {
+  draftKeyHandler = (e: any) => {
     const key = String(e.key).toLowerCase();
     if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y') || typingIn(e.target) || dlg.open === true || !byId(p + '-undo')) return; // (a text box has its own undo; and not when this editor is not on the screen)
     e.preventDefault();
@@ -205,12 +205,12 @@ function draftUndo(ed, p, redraw) {
   };
 }
 // the editor is closed: its steps are forgotten
-function draftUndoEnd(ed) {
+function draftUndoEnd(ed: any) {
   if (draftKeyHandler) document.removeEventListener('keydown', draftKeyHandler);
   draftKeyHandler = null;
   if (ed && ed.history) ed.history.dispose();
 }
-const undoButtons = p =>
+const undoButtons = (p: any) =>
   `<button class="btn" id="${p}-undo" title="Undo the last change (Ctrl+Z)" disabled>Undo</button><button class="btn" id="${p}-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>`;
 
 // The sub-tabs of the Race Setup tab: Race Setups leads, then the race systems in
@@ -265,13 +265,13 @@ const SETUP_FIELD = {
 };
 const SETUP_BASIC = ['fuel', 'penalties', 'damage', 'rotation', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
-  const all = SETUP_GROUPS.flatMap(g => g[1].map(t => t[0]));
-  return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden.filter(id => all.includes(id)) : [];
+  const all = SETUP_GROUPS.flatMap(g => g[1].map((t: any) => t[0]));
+  return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden.filter((id: any) => all.includes(id)) : [];
 };
 // the race setup fields of the hidden systems (the form leaves them out unless the setup uses one)
 const setupHiddenFields = (settings = typeof state !== 'undefined' ? state.settings : {}) =>
   setupHidden(settings)
-    .map(id => SETUP_FIELD[id])
+    .map((id: any) => (SETUP_FIELD as any)[id])
     .filter(Boolean);
 let setupShowHidden = false; // ("Show N hidden": for as long as the app runs)
 function chooseSetupTabs() {
@@ -281,7 +281,7 @@ function chooseSetupTabs() {
   d.className = 'appdlg ss-choose';
   d.setAttribute('aria-labelledby', 'ss-choose-title');
   d.innerHTML = `<h3 id="ss-choose-title">Which systems does your club use?</h3><p class="muted">Ticked systems have a tab here and a choice in the race setup form. Untick what you never use: nothing is deleted, and a race setup that already uses a system keeps it.</p>
-    ${SETUP_GROUPS.map(([name, items]) => `<fieldset class="vsgroup"><legend>${esc(name === 'Setups' ? 'Rotations & Championships' : name === 'Extras' ? 'More Systems' : name)}</legend>${items.map(([id, label]) => `<label class="vschip"><input type="checkbox" data-sstab="${id}"${hidden.has(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')}</fieldset>`).join('')}
+    ${SETUP_GROUPS.map(([name, items]) => `<fieldset class="vsgroup"><legend>${esc(name === 'Setups' ? 'Rotations & Championships' : name === 'Extras' ? 'More Systems' : name)}</legend>${items.map(([id, label]: any) => `<label class="vschip"><input type="checkbox" data-sstab="${id}"${hidden.has(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')}</fieldset>`).join('')}
     <div class="row"><button type="button" class="btn" data-sspreset="basic">Basic set (${SETUP_BASIC.length} that most clubs use)</button><button type="button" class="btn" data-sspreset="all">Everything</button></div>
     <div class="row appdlg-buttons"><button type="button" class="btn" data-ssdone="0">Cancel</button><button type="button" class="btn primary" data-ssdone="1">Save</button></div>`;
   document.body.appendChild(d);
@@ -305,7 +305,7 @@ function chooseSetupTabs() {
   d.showModal();
   all.length && d.querySelector('[data-sstab]').focus();
 }
-const setupColorOf = id => {
+const setupColorOf = (id: any) => {
   const all = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id);
   return all ? all[3] : 'race';
 };
@@ -313,22 +313,22 @@ const setupColorOf = id => {
 // The icons are plain; the one of the section that is open takes its colour (the colour of its folder on the race screen). A dot marks a system that a race setup
 // uses (used: the ids, filled in by renderSetup once the race setups are read). The buttons keep role "tab" and data-id, as every tab in the app does.
 const SETUP_HEADINGS = { Systems: 'Race systems', Setups: 'Events', Extras: 'More' };
-const setupTabsHtml = (current, used = new Set()) => {
+const setupTabsHtml = (current: any, used = new Set()) => {
   const [hid, hlabel, hicon] = SETUP_HERO;
-  const chip = ([id, label, icon, c]) =>
+  const chip = ([id, label, icon, c]: any) =>
     `<button type="button" class="sstab ss-${c}" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icon, { size: 16, stroke: 1.8, cls: 'ssico' })}<span class="sstext">${esc(label)}</span>${used.has(id) ? '<i class="ssuse" title="Used by a race setup"></i>' : ''}</button>`;
   const hidden = setupShowHidden ? [] : setupHidden(),
-    shown = items => items.filter(t => !hidden.includes(t[0]) || t[0] === current),
+    shown = (items: any) => items.filter((t: any) => !hidden.includes(t[0]) || t[0] === current),
     n = setupHidden().length;
   // (2.4.0) a clear button at the end of the list, with what it does in its name (it hides tabs: a race setup that uses a system keeps it)
   const tools = `<div class="sstools"><button type="button" class="sstool" data-sschoose title="Choose which systems have a tab here and a choice in the race setup form. Nothing is deleted.">${Icons.svg('sliders', { size: 16, stroke: 1.8 })}<span class="sstext">Hide unused systems…</span></button>${n ? `<button type="button" class="sstool" data-ssall aria-pressed="${setupShowHidden}">${Icons.svg(setupShowHidden ? 'up' : 'down', { size: 16, stroke: 1.8 })}<span class="sstext">${setupShowHidden ? 'Hide the ' + n + ' unused again' : 'Show ' + n + ' hidden'}</span></button>` : ''}</div>`;
   const groups = SETUP_GROUPS.map(([name, all]) => {
     const items = shown(all);
     return items.length
-      ? `<div class="ssgroup"><span class="sslabel">${esc(SETUP_HEADINGS[name] || name)}</span>${items.map(chip).join('')}</div>`
+      ? `<div class="ssgroup"><span class="sslabel">${esc((SETUP_HEADINGS as any)[name] || name)}</span>${items.map(chip).join('')}</div>`
       : '';
   }).join('');
-  return `<div class="ssrailtitle">Race Setup</div><button type="button" class="ssbig" role="tab" aria-selected="${hid === current}" data-id="${hid}"><span class="ssbigico">${Icons.svg(hicon, { size: 18, stroke: 1.8 })}</span><span class="sstext">${esc(hlabel)}</span></button>${groups}${[...used].some(id => SETUP_GROUPS.some(g => g[1].some(t => t[0] === id && !hidden.includes(id)))) ? '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>' : ''}${tools}`;
+  return `<div class="ssrailtitle">Race Setup</div><button type="button" class="ssbig" role="tab" aria-selected="${hid === current}" data-id="${hid}"><span class="ssbigico">${Icons.svg(hicon, { size: 18, stroke: 1.8 })}</span><span class="sstext">${esc(hlabel)}</span></button>${groups}${[...used].some(id => SETUP_GROUPS.some(g => g[1].some((t: any) => t[0] === id && !hidden.includes(id)))) ? '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>' : ''}${tools}`;
 };
 // (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
 const SETUP_NOTES = {
@@ -408,29 +408,29 @@ const SETUP_NOTES = {
     'Choose one in a race setup (Rules and Systems).'
   ]
 };
-function setupNote(box, sub) {
+function setupNote(box: any, sub: any) {
   if (!box) return;
-  const [lead, more, use] = SETUP_NOTES[sub] || SETUP_NOTES.racesetups;
+  const [lead, more, use] = (SETUP_NOTES as any)[sub] || SETUP_NOTES.racesetups;
   const tab = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === sub) || SETUP_HERO;
   box.innerHTML = `<span class="sn-tile">${Icons.svg(tab[2], { size: 20, stroke: 1.8 })}</span><p class="sn-lead">${esc(lead)}</p>${more ? `<p class="sn-more">${esc(more)}</p>` : ''}<p class="sn-use">${Icons.svg('arrow', { size: 14, stroke: 2 })}<span>${esc(use)}</span></p>`;
 }
 // (2.4.0) a race system as a card, the same as the cards of the other system pages (database/manager.js, sysCard): for the pages that draw their own list
 // (Virtual Rival, Multi-Class, Resource Systems). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
 const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 'race setup', empty, actions }: any) => {
-  const f = facts.filter(x => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
+  const f = facts.filter((x: any) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
   return `<article class="rscard syscard ss-${look}"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(icon, { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(eyebrow)}</div><div class="rsname">${esc(String(name || '').trim() || '(unnamed)')}</div></div></div>
-    <div class="rsfacts sysfacts">${f.map(([k, v]) => `<div class="gd"><span class="muted">${esc(k)}</span> ${esc(v)}</div>`).join('') || '<p class="muted">The standard settings.</p>'}</div></div>
+    <div class="rsfacts sysfacts">${f.map(([k, v]: any) => `<div class="gd"><span class="muted">${esc(k)}</span> ${esc(v)}</div>`).join('') || '<p class="muted">The standard settings.</p>'}</div></div>
     <section class="rslinked" aria-label="What uses ${esc(name)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + ' ' + what + (used.length === 1 ? '' : 's') : 'Not used yet'}</span></div>${
       used.length
         ? `<div class="rspills">${used
             .slice(0, 3)
-            .map(u => `<span class="rspill">${esc(String(u || '').trim() || '(unnamed)')}</span>`)
+            .map((u: any) => `<span class="rspill">${esc(String(u || '').trim() || '(unnamed)')}</span>`)
             .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
         : `<p class="rslinked-empty">${esc(empty || 'Choose it under Rules and systems in a race setup.')}</p>`
     }</section><div class="row rsactions">${actions}</div></article>`;
 };
 // the title of the page of a section
-const setupTitleOf = id => ([SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id) || SETUP_HERO)[1];
+const setupTitleOf = (id: any) => ([SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id) || SETUP_HERO)[1];
 
 // Race Setup tab: the race setups you can pick on the Home tab, and the penalty systems they can use
 async function renderSetup() {
@@ -450,7 +450,7 @@ async function renderSetup() {
         if (used.size && strip.isConnected !== false && state.tab === 'setup') strip.innerHTML = setupTabsHtml(state.setupSub, used);
       })
       .catch(() => {});
-  strip.onclick = async e => {
+  strip.onclick = async (e: any) => {
     const b = e.target.closest('[data-id]');
     if (!b) {
       if (e.target.closest('[data-sschoose]')) return chooseSetupTabs();
@@ -464,7 +464,7 @@ async function renderSetup() {
     const sub = state.setupSub;
     // (the window goes on while a question is open: still on this page, with this same editor open?)
     const here = () => state.tab === 'setup' && state.setupSub === sub && strip.isConnected !== false;
-    const discard = async (ed, message) =>
+    const discard = async (ed: any, message: any) =>
       !ed.dirty || ((await Dialog.confirm(message, { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) && here());
     // the rotation setup editor is closed by another tab: ask first when there are changes that are not saved
     if (rotEd && id !== 'rotation') {
@@ -603,9 +603,9 @@ const CUSTOM_NOTES = {
     'Install plugins and switch them on in App Settings › Plugins.'
   ]
 };
-function customNote(box, sub) {
+function customNote(box: any, sub: any) {
   if (!box) return;
-  const [lead, more, use] = CUSTOM_NOTES[sub] || CUSTOM_NOTES.layouts;
+  const [lead, more, use] = (CUSTOM_NOTES as any)[sub] || CUSTOM_NOTES.layouts;
   const tab = CUSTOM_TABS.find(t => t[0] === sub) || CUSTOM_TABS[0];
   box.innerHTML = `<span class="sn-tile">${Icons.svg(tab[2], { size: 20, stroke: 1.8 })}</span><p class="sn-lead">${esc(lead)}</p>${more ? `<p class="sn-more">${esc(more)}</p>` : ''}<p class="sn-use">${Icons.svg('arrow', { size: 14, stroke: 2 })}<span>${esc(use)}</span></p>`;
 }
@@ -619,14 +619,14 @@ async function renderCustom() {
   }
   // (2.4.0) the sections are a side list, grouped by when you use them (the design in docs/ui-reference/redesign-2026-11), and the page has the name of its section
   const sub = CUSTOM_TABS.some(t => t[0] === state.customSub) ? state.customSub : 'layouts';
-  view.innerHTML = `<div class="setupshell custshell"><nav class="custrail" aria-label="Customization sections"><div class="ssrailtitle">Customization</div><div class="sub" id="customtabs" role="tablist"></div></nav><div class="custpage"><h2 id="customtitle">${esc(CUSTOM_TABS.find(t => t[0] === sub)[1])}</h2><div class="sn" id="setupnote"></div><div id="setupbox"></div></div></div>`;
+  view.innerHTML = `<div class="setupshell custshell"><nav class="custrail" aria-label="Customization sections"><div class="ssrailtitle">Customization</div><div class="sub" id="customtabs" role="tablist"></div></nav><div class="custpage"><h2 id="customtitle">${esc(CUSTOM_TABS.find(t => t[0] === sub)![1])}</h2><div class="sn" id="setupnote"></div><div id="setupbox"></div></div></div>`;
   customNote(document.getElementById('setupnote'), sub);
   const tabsEl = document.getElementById('customtabs');
   renderTabs(
     tabsEl,
     CUSTOM_TABS.map(([id, label]) => [id, label]),
     state.customSub,
-    async id => {
+    async (id: any) => {
       // the picture set, widget and chart editors are closed by another tab: ask first when there are changes that are not saved
       // (the audio set editor, audEd, is kept open with its draft when you change tab and comes back with the Audio Settings tab, so nothing is lost here; closing the window asks about it, see unsavedDrafts)
       const sub = state.customSub,
@@ -639,7 +639,7 @@ async function renderCustom() {
         imgEd === was[0] &&
         wbEd === was[1] &&
         (typeof chartEd !== 'undefined' ? chartEd : null) === was[2];
-      const discard = async (ed, message) =>
+      const discard = async (ed: any, message: any) =>
         !(ed && ed.dirty) || ((await Dialog.confirm(message, { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) && here());
       if (!(await discard(imgEd, 'Discard your unsaved changes to this picture set?'))) return;
       if (!(await discard(wbEd, 'Discard your unsaved changes to this widget?'))) return;
@@ -666,7 +666,7 @@ async function renderCustom() {
   });
   const box = document.getElementById('setupbox');
   // (a heading of the section that only repeats the title of the page is left out of sight)
-  const titled = p =>
+  const titled = (p: any) =>
     Promise.resolve(p).then(() => {
       const t = document.getElementById('customtitle'),
         h = box.querySelector?.('h2,h3');
@@ -688,16 +688,16 @@ async function renderCustom() {
 // drivers chosen, at the size of a race screen (1600 wide) and scaled down to the width of the preview
 let rvPreviewCount = 4;
 const RV_STAGE_W = 1600;
-function rvPreview(box, o, designs) {
+function rvPreview(box: any, o: any, designs: any) {
   const stage = box.querySelector?.('#rv-stage');
   if (!stage || typeof WidgetPreview === 'undefined' || typeof ResultsView === 'undefined') return;
   try {
     const S = WidgetPreview.state({ type: 'leaderboard' }, { layout: {}, imageSets: [], chartDesigns: [] }),
       eng = S.eng,
-      cut = list => (list || []).slice(0, rvPreviewCount),
+      cut = (list: any) => (list || []).slice(0, rvPreviewCount),
       sample = Object.create(eng);
-    sample.standings = (...x) => cut(eng.standings(...x));
-    if (eng.displayStandings) sample.displayStandings = (...x) => cut(eng.displayStandings(...x));
+    sample.standings = (...x: any[]) => cut(eng.standings(...x));
+    if (eng.displayStandings) sample.displayStandings = (...x: any[]) => cut(eng.displayStandings(...x));
     stage.innerHTML = ResultsView.html(sample, o, {
       phase: 'finished',
       layout: S.layout || {},
@@ -726,21 +726,21 @@ function rvPreview(box, o, designs) {
     ro.observe(screen);
   }
 }
-let rvObserver = null;
-async function renderResultsSettings(box) {
+let rvObserver: any = null;
+async function renderResultsSettings(box: any) {
   const R = ResultsView,
     o = R.clean(state.settings.resultsView),
     designs = await api.list('rowdesigns'),
-    facts = (selected, optional = false) =>
+    facts = (selected: any, optional = false) =>
       `${optional ? `<option value="none"${selected === 'none' ? ' selected' : ''}>Do not show</option>` : ''}${R.METRICS.map(([key, name]) => `<option value="${key}"${key === selected ? ' selected' : ''}>${esc(name)}</option>`).join('')}`,
-    compare = selected =>
+    compare = (selected: any) =>
       `<option value="none"${selected === 'none' ? ' selected' : ''}>Do not show a comparison chart</option>${R.COMPARE_METRICS.map(([key, name]) => `<option value="${key}"${key === selected ? ' selected' : ''}>${esc(name)}</option>`).join('')}`,
     listMode = o.largeField === 'leaderboard';
   // (2.4.0) the settings in folders on the left, and on the right a live preview: the real Results Wall with a sample race, scaled to fit,
   // with a choice of how many drivers (5 or more shows what happens to a big field)
-  const fold = (title, sub, body) =>
+  const fold = (title: any, sub: any, body: any) =>
     `<details class="fgroup rvfold" open><summary><strong>${esc(title)}</strong><span class="muted">${esc(sub)}</span></summary><div class="rvfields">${body}</div></details>`;
-  const field = (id, label, sel, hint = '') =>
+  const field = (id: any, label: any, sel: any, hint = '') =>
     `<div class="field"><label for="${id}">${esc(label)}</label>${sel}${hint ? `<span class="muted hint">${esc(hint)}</span>` : ''}</div>`;
   box.innerHTML = `<div class="rvpage"><div class="rvsettings">${fold(
     'After the race',
@@ -798,7 +798,7 @@ async function renderResultsSettings(box) {
         ''
       )}</span></header><div class="rvscreen"><div class="rvstage" id="rv-stage"></div></div><p class="muted rvprevnote">${rvPreviewCount} drivers · sample data, not a saved race</p></section></div>`;
   rvPreview(box, o, designs);
-  box.onchange = async ev => {
+  box.onchange = async (ev: any) => {
     const t = ev.target,
       d = t.dataset || {};
     if (
@@ -820,7 +820,7 @@ async function renderResultsSettings(box) {
     if (msg) msg.textContent = 'Saved. The next finished race uses this Results Wall.';
     renderResultsSettings(box);
   };
-  box.onclick = ev => {
+  box.onclick = (ev: any) => {
     const n = ev.target.closest('[data-rv-count]');
     if (n) {
       rvPreviewCount = Number(n.dataset.rvCount) || 4;
@@ -834,7 +834,7 @@ async function renderResultsSettings(box) {
 }
 
 // Image Settings: picture sets for the Fuel and Race flag widgets. A set is made once and chosen in any widget of any layout.
-let imgEd = null; // the set being edited: { id, draft, dirty }
+let imgEd: any = null; // the set being edited: { id, draft, dirty }
 const SET_KINDS = [
   ['fuel', 'Fuel (pictures from full to empty)'],
   ['flag', 'Race flag (one picture per state)'],
@@ -855,8 +855,8 @@ const COND_SLOTS = [
   ['windspeed', 'Wind speed'],
   ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
 ];
-const TYRE_SLOTS = Wx.TYRES.map(t => [t.code, `${t.name} (${t.code})`]);
-const setSlots = d =>
+const TYRE_SLOTS = Wx.TYRES.map((t: any) => [t.code, `${t.name} (${t.code})`]);
+const setSlots = (d: any) =>
   d.kind === 'avatars'
     ? AVATAR_SLOTS
     : d.kind === 'tyres'
@@ -873,42 +873,42 @@ const setSlots = d =>
             : d.kind === 'lights'
               ? LIGHT_SLOTS
               : Widgets.FLAG_STATES;
-const setCount = d => setSlots(d).filter(([k]) => (d.images || (d.kind === 'fuel' ? [] : {}))[k]).length;
+const setCount = (d: any) => setSlots(d).filter(([k]: any) => (d.images || (d.kind === 'fuel' ? [] : {}))[k]).length;
 
-async function renderImageSets(box) {
+async function renderImageSets(box: any) {
   if (imgEd) return renderImageSetEditor(box);
   manager = null;
   const sets = await EditorData.choices(api, 'imagesets', 'media');
   // (2.4.0) every set is a card: a few of its pictures, what it is for, and how many of its pictures it has
-  const pics = r =>
-    (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter(x => typeof x === 'string' && x).slice(0, 6);
+  const pics = (r: any) =>
+    (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter((x: any) => typeof x === 'string' && x).slice(0, 6);
   box.innerHTML =
     `<div class="row"><button class="btn primary" id="newset">New picture set</button></div>` +
     (sets.length
       ? `<div class="lgrid">${sets
-          .map(r => {
+          .map((r: any) => {
             const have = setCount(r),
               all = setSlots(r).length,
               p = pics(r);
-            return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc((SET_KINDS.find(k => k[0] === r.kind) || [0, r.kind])[1])}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
+            return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map((src: any) => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc((SET_KINDS.find(k => k[0] === r.kind) || [0, r.kind])[1])}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
           })
           .join('')}</div>`
       : '<p class="muted">No picture sets yet.</p>');
 
   if (typeof LayoutTry !== 'undefined') LayoutTry.uses(box).catch(() => {}); // (2.4.0: the layouts that use each set)
-  const onSetClick = (box.onclick = async ev => {
+  const onSetClick = (box.onclick = async (ev: any) => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'newset') {
       imgEd = { id: null, draft: { name: 'New picture set', kind: 'fuel', steps: 10, images: [] }, dirty: true };
       return renderImageSets(box);
     }
-    let r = sets.find(x => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del));
+    let r = sets.find((x: any) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del));
     if (!r || b.disabled) return;
     b.disabled = true;
     try {
       if (b.dataset.edit || b.dataset.dup) {
-        r = await api.getRecord('imagesets', r.id);
+        r = await api.getRecord!('imagesets', r.id);
         if (box.isConnected === false || box.onclick !== onSetClick) return;
         if (!r) throw Error('This picture set no longer exists. Reopen the list and try again.');
       }
@@ -934,7 +934,7 @@ async function renderImageSets(box) {
         await api.remove('imagesets', r.id);
         if (box.isConnected !== false && box.onclick === onSetClick) await renderImageSets(box);
       }
-    } catch (error) {
+    } catch (error: any) {
       Dialog.alert(error.message);
     } finally {
       b.disabled = false;
@@ -943,9 +943,9 @@ async function renderImageSets(box) {
 }
 
 // The grid of a Start lights set. A cell with no picture of its own shows, dimmed, the picture it will use instead (see Widgets.lightBehind); a plain circle when there is none.
-function lightsGridHtml(d) {
+function lightsGridHtml(d: any) {
   const im = d.images || {};
-  const cell = (key, label) => {
+  const cell = (key: any, label: any) => {
     const own = im[key],
       behind = own ? '' : Widgets.lightBehind(im, key);
     return `<td class="lgcell"><label class="lgpick${own ? '' : behind ? ' behind' : ' none'}" title="${esc(label + (own ? '' : behind ? ': uses the ' + ((Widgets.LIGHT_ROWS.find(r => r[0] === behind.split('_')[0]) || [])[1] || behind) + ' picture' + (behind.includes('_') ? ' of light ' + behind.split('_')[1] : '') : ': a plain round light'))}">${own ? `<img src="${esc(own)}" alt="">` : behind ? `<img src="${esc(im[behind])}" alt="">` : '<span class="lgcircle" aria-hidden="true"></span>'}<input type="file" accept="image/*" aria-label="Picture for ${esc(label)}" data-slot="${key}"></label>${own ? `<button class="lgx" type="button" data-clear="${key}" aria-label="Remove the picture for ${esc(label)}" title="Remove">\u00d7</button>` : ''}</td>`;
@@ -954,11 +954,11 @@ function lightsGridHtml(d) {
 }
 // what the five lights look like in a state, from the pictures of the set (three lights on, two off): the countdown or a race state
 const LIGHT_PREVIEWS = [['countdown', 'The countdown'], ...Widgets.FLAG_STATES];
-function lightsPreviewHtml(d) {
+function lightsPreviewHtml(d: any) {
   const st = LIGHT_PREVIEWS.some(([k]) => k === imgEd.preview) ? imgEd.preview : 'countdown',
     im = d.images || {};
   return `<div class="lgprev"><label>Preview: <select id="is-prev">${LIGHT_PREVIEWS.map(([k, t]) => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-    <div class="lgprevbox" id="is-prevbox">${Widgets.lightsHtml(3, { pick: (i, lit) => Widgets.lightPic(im, st, i, lit) }, Widgets.lightColor({}, st))}</div><span class="muted">Three lights on, two off.</span></div>`;
+    <div class="lgprevbox" id="is-prevbox">${Widgets.lightsHtml(3, { pick: (i: any, lit: any) => Widgets.lightPic(im, st, i, lit) }, Widgets.lightColor({}, st))}</div><span class="muted">Three lights on, two off.</span></div>`;
 }
 
 const PS_KIND_NAMES = {
@@ -979,7 +979,7 @@ const PS_KIND_ICONS = {
   weather: 'weather',
   conditions: 'gauge'
 };
-function renderImageSetEditor(box) {
+function renderImageSetEditor(box: any) {
   const d = imgEd.draft,
     fuel = d.kind === 'fuel';
   // (2.4.0) Picture Bench: what the set is for as seven cards, the pictures as tiles you drop a file on (or click), and a big live preview on the right
@@ -988,9 +988,9 @@ function renderImageSetEditor(box) {
     all = setSlots(d).length;
   const kinds = `<fieldset id="is-kind" class="ps-kinds"${imgEd.id ? ' disabled' : ''}><legend>What is it for?${imgEd.id ? ' <span class="muted">(fixed once a set is saved)</span>' : ''}</legend><div class="ps-kgrid">${SET_KINDS.map(
     ([k, t]) =>
-      `<label class="ps-kind${k === d.kind ? ' on' : ''}" title="${esc(t)}"><input type="radio" name="is-kind" value="${k}"${k === d.kind ? ' checked' : ''}${imgEd.id ? ' disabled' : ''}><span class="ps-kico">${Icons.svg(PS_KIND_ICONS[k] || 'square', { size: 18, stroke: 1.8 })}</span><b>${esc(PS_KIND_NAMES[k] || t)}</b></label>`
+      `<label class="ps-kind${k === d.kind ? ' on' : ''}" title="${esc(t)}"><input type="radio" name="is-kind" value="${k}"${k === d.kind ? ' checked' : ''}${imgEd.id ? ' disabled' : ''}><span class="ps-kico">${Icons.svg((PS_KIND_ICONS as any)[k] || 'square', { size: 18, stroke: 1.8 })}</span><b>${esc((PS_KIND_NAMES as any)[k] || t)}</b></label>`
   ).join('')}</div></fieldset>`;
-  const tile = ([k, label], i) => {
+  const tile = ([k, label]: any, i: any) => {
     const img = (d.images || {})[k],
       std =
         d.kind === 'avatars'
@@ -1021,23 +1021,23 @@ function renderImageSetEditor(box) {
         img = (d.images || [])[stepNo];
       return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : `<span class="ps-none">No picture ${stepNo + 1}: the widget shows the fuel number here.</span>`}</div><input type="range" id="is-fuelpct" min="0" max="100" value="${pct}" aria-label="Fuel left"><div class="ps-scale"><span>Empty</span><b>${pct}% left · picture ${stepNo + 1}</b><span>Full</span></div>`;
     }
-    const keys = slots.map(x => x[0]),
+    const keys = slots.map((x: any) => x[0]),
       cur = keys.includes(imgEd.pvSlot) ? imgEd.pvSlot : keys[0],
       img = (d.images || {})[cur],
-      label = (slots.find(x => x[0] === cur) || [0, ''])[1];
+      label = (slots.find((x: any) => x[0] === cur) || [0, ''])[1];
     const std =
       d.kind === 'avatars'
         ? `<img class="ps-bigstd" src="${esc(Avatars.STANDARD[Number(cur) - 1])}" alt="">`
         : ['tyres', 'weather', 'conditions'].includes(d.kind)
           ? `<span class="ps-bigstd">${WxW.slotIcon(d.kind, cur)}</span>`
           : `<span class="ps-none">No picture: the widget shows "${esc(String(label))}" as text.</span>`;
-    return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : std}</div><label class="ps-field">Show<select id="is-pv">${slots.map(([k, t]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(String(t))}</option>`).join('')}</select></label>`;
+    return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : std}</div><label class="ps-field">Show<select id="is-pv">${slots.map(([k, t]: any) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(String(t))}</option>`).join('')}</select></label>`;
   };
   box.innerHTML = `<div class="ps-bench">${pitBoard({
     cls: 'ps-pitboard',
     back: 'Picture sets',
     backId: 'is-back',
-    eyebrow: 'Picture set · ' + (PS_KIND_NAMES[d.kind] || d.kind).toLowerCase(),
+    eyebrow: 'Picture set · ' + ((PS_KIND_NAMES as any)[d.kind] || d.kind).toLowerCase(),
     name: `<input type="text" class="pb-name" id="is-name" value="${esc(d.name)}" maxlength="40" aria-label="Name">`,
     msgId: 'is-msg',
     undoId: 'is-undo',
@@ -1053,15 +1053,15 @@ function renderImageSetEditor(box) {
   const U = draftUndo(imgEd, 'is', () => renderImageSetEditor(box)),
     mark = U.mark,
     step = U.step;
-  const $ = id => document.getElementById(id);
-  $('is-name').oninput = e => {
+  const $ = (id: any) => document.getElementById(id);
+  $('is-name').oninput = (e: any) => {
     d.name = e.target.value;
     mark();
   };
   pbWatch(box, () => imgEd && imgEd.dirty);
   const pvBox = $('is-pvbox');
   if (pvBox)
-    pvBox.oninput = pvBox.onchange = e => {
+    pvBox.oninput = pvBox.onchange = (e: any) => {
       if (e.target.id === 'is-fuelpct') {
         // (only the picture and its words change while the slider is dragged: the slider itself stays, so the drag goes on)
         imgEd.pvFuel = Number(e.target.value);
@@ -1079,17 +1079,17 @@ function renderImageSetEditor(box) {
     };
   if (box.addEventListener && !box._psDrop) {
     box._psDrop = true; // (one set of listeners for the box: they act on the editor that is open)
-    box.addEventListener('dragover', ev => {
+    box.addEventListener('dragover', (ev: any) => {
       const t = ev.target.closest && ev.target.closest('[data-drop]');
       if (!t || !imgEd) return;
       ev.preventDefault();
       t.classList.add('over');
     });
-    box.addEventListener('dragleave', ev => {
+    box.addEventListener('dragleave', (ev: any) => {
       const t = ev.target.closest && ev.target.closest('[data-drop]');
       if (t) t.classList.remove('over');
     });
-    box.addEventListener('drop', ev => {
+    box.addEventListener('drop', (ev: any) => {
       const t = ev.target.closest && ev.target.closest('[data-drop]');
       const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
       if (!t || !imgEd || !file) return;
@@ -1099,11 +1099,11 @@ function renderImageSetEditor(box) {
     });
   }
   if ($('is-prev'))
-    $('is-prev').onchange = e => {
+    $('is-prev').onchange = (e: any) => {
       imgEd.preview = e.target.value;
       renderImageSetEditor(box);
     };
-  $('is-kind').onchange = e => {
+  $('is-kind').onchange = (e: any) => {
     if (!e.target.value || e.target.value === d.kind) return;
     d.kind = e.target.value;
     d.images = d.kind === 'fuel' ? [] : {};
@@ -1111,7 +1111,7 @@ function renderImageSetEditor(box) {
     renderImageSetEditor(box);
   };
   if ($('is-steps'))
-    $('is-steps').onchange = e => {
+    $('is-steps').onchange = (e: any) => {
       d.steps = Widgets.clampInt(e.target.value, 2, 20, 10);
       d.images = (d.images || []).slice(0, d.steps);
       step();
@@ -1168,7 +1168,7 @@ function renderImageSetEditor(box) {
     imgEd = null;
     renderImageSets(box);
   };
-  box.onclick = ev => {
+  box.onclick = (ev: any) => {
     const b = ev.target.closest('button');
     if (b && b.dataset.clear !== undefined) {
       if (Array.isArray(d.images)) d.images[b.dataset.clear] = '';
@@ -1177,7 +1177,7 @@ function renderImageSetEditor(box) {
       renderImageSetEditor(box);
     }
   }; // (a picture set of a flag or of lights is a list of the cells that have a picture: a removed picture leaves no empty entry)
-  box.onchange = async ev => {
+  box.onchange = async (ev: any) => {
     const t = ev.target;
     if (t.dataset.slot === undefined || !t.files || !t.files[0]) return;
     try {
@@ -1191,14 +1191,14 @@ function renderImageSetEditor(box) {
       }
       step();
       renderImageSetEditor(box);
-    } catch (x) {
+    } catch (x: any) {
       $('is-msg').textContent = x.message;
     }
   };
 }
 
 // Leaderboard Editor: designs for one row of the leaderboard, built from the driver widgets
-async function renderRowList(box) {
+async function renderRowList(box: any) {
   manager = null;
   const designs = await api.list('rowdesigns');
   // (2.4.0) every design is a card: a preview of three sample drivers in it (the real rows, as in the editor), its note, its height and widgets
@@ -1223,7 +1223,7 @@ async function renderRowList(box) {
       }
     });
 
-  const keep = l =>
+  const keep = (l: any) =>
     clone({
       kind: 'row',
       name: l.name,
@@ -1254,7 +1254,7 @@ async function renderRowList(box) {
       leaderBg: l.leaderBg,
       leaderText: l.leaderText
     });
-  const open = (draft, id) => {
+  const open = (draft: any, id: any) => {
     state.editing = {
       id,
       kind: 'row',
@@ -1268,7 +1268,7 @@ async function renderRowList(box) {
     };
     render();
   };
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'newr') return open(Rows.defaultDesign(), null);
@@ -1295,19 +1295,19 @@ async function renderRowList(box) {
   };
 }
 
-async function renderLayoutList(box) {
+async function renderLayoutList(box: any) {
   manager = null;
   const layouts = await EditorData.choices(api, 'layouts');
-  const prop = l => `${l.ratioW}:${l.ratioH}`;
+  const prop = (l: any) => `${l.ratioW}:${l.ratioH}`;
   // (2.4.0) every layout is a card with a sketch of its page: the boxes of its widgets, drawn once the layout is read (the list itself does not carry them)
   // (2.4.0, "Try It") usedId: the race setups that use the layout come in under it
-  const card = (key, name, note, ratio, count, actions, builtIn = false, usedId = '') =>
+  const card = (key: any, name: any, note: any, ratio: any, count: any, actions: any, builtIn = false, usedId = '') =>
     `<div class="card lcard"><div class="lsketch" style="aspect-ratio:${ratio.replace(':', ' / ')}" data-sketch="${esc(key)}"></div><div class="lbody"><h3>${esc(name)}${builtIn ? ' <span class="ltag">Built in</span>' : ''}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="lmeta"><span>${esc(ratio)}</span><span>${count} widgets</span></div>${usedId ? `<div class="lt-usedline" data-lt-used="${esc(usedId)}"></div>` : ''}</div><div class="lactions">${actions}</div></div>`;
   box.innerHTML =
     `<div class="row"><button class="btn primary" id="newl">New layout</button></div>
     <div class="lgrid">` +
     layouts
-      .map(l =>
+      .map((l: any) =>
         card(
           l.id,
           l.name,
@@ -1340,15 +1340,19 @@ async function renderLayoutList(box) {
     ) +
     '</div>';
   // the sketches: the widgets of each layout as boxes on its page
-  const sketch = (el, l) => {
+  const sketch = (el: any, l: any) => {
     const ws = (l && l.widgets) || [];
     if (!el || !ws.length) return;
-    const W = Math.max(1, ...ws.map(w => (Number(w.x) || 0) + (Number(w.w) || 0))),
-      H = Math.max(1, ...ws.map(w => (Number(w.y) || 0) + (Number(w.h) || 0)), (W * (Number(l.ratioH) || 9)) / (Number(l.ratioW) || 16));
+    const W = Math.max(1, ...ws.map((w: any) => (Number(w.x) || 0) + (Number(w.w) || 0))),
+      H = Math.max(
+        1,
+        ...ws.map((w: any) => (Number(w.y) || 0) + (Number(w.h) || 0)),
+        (W * (Number(l.ratioH) || 9)) / (Number(l.ratioW) || 16)
+      );
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${ws
       .slice(0, 120)
       .map(
-        w =>
+        (w: any) =>
           `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"></rect>`
       )
       .join('')}</svg>`;
@@ -1357,8 +1361,8 @@ async function renderLayoutList(box) {
     sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
     sketch(box.querySelector('[data-sketch="builtin:token"]'), Widgets.tokenLayout());
     if (api.getRecord)
-      layouts.forEach(l =>
-        Promise.resolve(api.getRecord('layouts', l.id))
+      layouts.forEach((l: any) =>
+        Promise.resolve(api.getRecord!('layouts', l.id))
           .then(
             r =>
               box.isConnected !== false &&
@@ -1369,7 +1373,7 @@ async function renderLayoutList(box) {
   }
 
   if (typeof LayoutTry !== 'undefined' && box.querySelector) LayoutTry.cards(box, layouts).catch(() => {});
-  const open = (draft, id, tryIt = false) => {
+  const open = (draft: any, id: any, tryIt = false) => {
     state.editing = {
       id,
       draft: { guides: { v: [], h: [] }, laneColors: [], note: '', ...draft, widgets: knownWidgets(draft.widgets) },
@@ -1383,7 +1387,7 @@ async function renderLayoutList(box) {
     if (tryIt && typeof LayoutTry !== 'undefined') LayoutTry.start(state.editing, { fresh: true }); // (Try it: the editor opens playing)
     render();
   };
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [] }, null);
@@ -1401,13 +1405,13 @@ async function renderLayoutList(box) {
         null
       );
     }
-    let l = layouts.find(x => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del || b.dataset.try));
+    let l = layouts.find((x: any) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del || b.dataset.try));
     if (!l) return;
     if (b.dataset.edit || b.dataset.dup || b.dataset.try) {
       try {
         l = api.getRecord ? await api.getRecord('layouts', l.id) : l;
         if (!l) throw Error('This layout is no longer available. Refresh the list.');
-      } catch (error) {
+      } catch (error: any) {
         Dialog.alert(error.message);
         return;
       }
@@ -1465,9 +1469,9 @@ async function renderLayoutList(box) {
 // ed.sel holds the selected widgets themselves (one or several); everything below works on that list.
 // What a widget shows in the editor. A Leaderboard that uses a row design shows that design (eight made-up drivers, the most a race has), drawn as in a race:
 // the rows shrink as a whole until all of them are inside the frame.
-function editorPreviewContext(ed) {
+function editorPreviewContext(ed: any) {
   return {
-    chartPreviewTrack: (ed.previewTracks || []).find(t => t.id === ed.previewTrackId),
+    chartPreviewTrack: (ed.previewTracks || []).find((t: any) => t.id === ed.previewTrackId),
     layout: ed.draft,
     rowDesigns: ed.rowDesigns || [],
     chartDesigns: ed.chartDesigns || [],
@@ -1476,11 +1480,11 @@ function editorPreviewContext(ed) {
     play: typeof LayoutTry !== 'undefined' ? LayoutTry.shared(ed) : null // (2.4.0, "Try It": the sample race on the canvas, when it plays)
   };
 }
-function previewOf(def, w) {
+function previewOf(def: any, w: any) {
   return Widgets.sampleOf(def, w.lane, { ...w, previewContext: editorPreviewContext(state.editing) });
 }
 const TINY = 60; // a widget narrower or lower than this many units (6% of the width) is small on the screen
-function widgetHtml(w, sel, single, d) {
+function widgetHtml(w: any, sel: any, single: any, d: any) {
   const def = Widgets.def(w.type),
     row = d.kind === 'row',
     tiny = single && (w.w < TINY || w.h < TINY);
@@ -1504,10 +1508,10 @@ function widgetHtml(w, sel, single, d) {
 }
 
 // is the picture set with this id one that exists (and fits the widget)? does the widget carry pictures of its own?
-const setIn = (id, def) =>
+const setIn = (id: any, def: any) =>
   !!id &&
   (state.editing.imageSets || []).some(
-    r =>
+    (r: any) =>
       r.id === id &&
       ((def.type === 'fuel' && r.kind === 'fuel') ||
         (def.type === 'flag' && r.kind === 'flag') ||
@@ -1517,7 +1521,7 @@ const setIn = (id, def) =>
         (def.type === 'wxforecast' && r.kind === 'weather') ||
         (def.type === 'wxconditions' && r.kind === 'conditions'))
   );
-const ownPictures = w =>
+const ownPictures = (w: any) =>
   w.type === 'fuel'
     ? ((w.opt || {}).stepImages || []).some(Boolean)
     : w.type === 'flag'
@@ -1525,7 +1529,7 @@ const ownPictures = w =>
       : false;
 
 // (2.4.0, "Editor Panels") the arrange tools as small pictures: a box against a line for Align, the box in a stack for Layer
-const ARR_SVG = body =>
+const ARR_SVG = (body: any) =>
   `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
 const ARR_ICON = {
   'align-left': ARR_SVG(
@@ -1554,9 +1558,9 @@ const ARR_ICON = {
   'dist-y': ARR_SVG('<path d="M2 2h12M2 14h12"/><rect x="5" y="6" width="6" height="4" rx=".8"/>')
 };
 // (2.4.0, "Editor Panels") an explanation in the settings shows one line; More opens the rest, when there is more
-function foldSideHints(root) {
+function foldSideHints(root: any) {
   if (!root || !root.querySelectorAll) return;
-  root.querySelectorAll('.hint:not([data-fold]),.sidegroup p.muted:not([data-fold])').forEach(h => {
+  root.querySelectorAll('.hint:not([data-fold]),.sidegroup p.muted:not([data-fold])').forEach((h: any) => {
     if (!h.offsetParent) return; // (in a closed folder: measured when it opens)
     h.dataset.fold = '1';
     if (h.scrollHeight <= h.clientHeight + 2) return;
@@ -1575,7 +1579,7 @@ function sideHtml() {
   const sel = state.editing.sel;
   // The settings are grouped like folders (Title, Text, Background and border, the widget's own options); they start closed, and a folder stays as you left it
   const opened = state.sideOpen || (state.sideOpen = new Set()); // (1.29.1: the folders start closed; the ones you open stay open for the next widget)
-  const group = (name, label, inner) =>
+  const group = (name: any, label: any, inner: any) =>
     inner.trim()
       ? `<details class="sidegroup" data-side="${name}"${opened.has(name) ? ' open' : ''}><summary>${typeof WidgetSettings !== 'undefined' ? WidgetSettings.folderHeading(name, label) : esc(label)}</summary>${inner}</details>`
       : '';
@@ -1588,24 +1592,24 @@ function sideHtml() {
     ${group('arrange', 'Arrange', `${snapHint}<div class="row"><button class="btn" id="s-tidyall">Tidy all widgets to the grid</button></div>${tidyHint}`)}`;
   const single = sel.length === 1,
     w0 = sel[0],
-    defs = sel.map(w => Widgets.def(w.type)),
+    defs = sel.map((w: any) => Widgets.def(w.type)),
     row = state.editing.draft.kind === 'row';
-  const common = get => {
+  const common = (get: any) => {
     const v = get(w0);
-    return sel.every(w => get(w) === v) ? v : undefined;
+    return sel.every((w: any) => get(w) === v) ? v : undefined;
   };
-  const color = (key, label) => {
-    const v = common(w => w[key]);
+  const color = (key: any, label: any) => {
+    const v = common((w: any) => w[key]);
     return `<div class="field"><label>${label}</label><div class="inline"><input type="color" data-color="${key}" value="${esc(v || '#888888')}" aria-label="${label}">
       <label><input type="checkbox" data-theme="${key}" ${v === '' ? 'checked' : ''}> Theme default</label></div></div>`;
   };
-  const lane = common(w => w.lane),
-    follow = common(w => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
-    allLane = defs.every(d => d.perLane) && !row;
-  const size = common(w => w.textSize),
-    tsize = common(w => w.titleSize),
-    showT = common(w => w.showTitle !== false);
-  const sameType = sel.every(w => w.type === w0.type),
+  const lane = common((w: any) => w.lane),
+    follow = common((w: any) => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
+    allLane = defs.every((d: any) => d.perLane) && !row;
+  const size = common((w: any) => w.textSize),
+    tsize = common((w: any) => w.titleSize),
+    showT = common((w: any) => w.showTitle !== false);
+  const sameType = sel.every((w: any) => w.type === w0.type),
     d0 = defs[0];
   const flagStyle = w0.type === 'flag' ? Widgets.flagStyleOf(w0.opt) : '';
   const opts = w0.opt?.composition
@@ -1613,15 +1617,15 @@ function sideHtml() {
     : !sameType
       ? ''
       : (typeof PluginDisplay !== 'undefined' && PluginDisplay.TYPES.has(w0.type)
-          ? PluginDisplayClient.options(w0).filter((_, i) => i === 0 || sel.every(w => w.opt?.pluginView === w0.opt?.pluginView))
+          ? PluginDisplayClient.options(w0).filter((_, i) => i === 0 || sel.every((w: any) => w.opt?.pluginView === w0.opt?.pluginView))
           : d0.options
         )
           .filter(
-            o =>
+            (o: any) =>
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
               !(
                 o.liveTrackOnly &&
-                !sel.every(w => (state.editing.chartDesigns || []).find(d => d.id === w.opt?.chartDesign)?.style === 'track')
+                !sel.every((w: any) => (state.editing.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign)?.style === 'track')
               ) &&
               !(o.classic && (w0.opt || {}).design) &&
               !(o.rowsOnly && !(w0.opt || {}).design) &&
@@ -1629,37 +1633,37 @@ function sideHtml() {
               !(o.when && !o.when.includes(flagStyle)) &&
               !(o.show && !o.show(w0.opt || {}))
           )
-          .map(o => {
+          .map((o: any) => {
             // (show: a setting that only appears when it is of use, for instance the lane to compare with)
             const v =
                 o.key === 'flagStyle'
                   ? flagStyle
-                  : (common(w => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
+                  : (common((w: any) => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
               id = `o-${o.key}`;
             if (o.type === 'imageset')
               return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (plain round lights)' : d0.type === 'avatar' ? 'Standard avatars (built in)' : o.noneLabel || 'None'}</option>${d0.type === 'avatar' ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
                 state.editing.imageSets || []
               )
-                .filter(r => r.kind === o.kind)
-                .map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`)
+                .filter((r: any) => r.kind === o.kind)
+                .map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`)
                 .join(
                   ''
-                )}</select>${d0.type === 'avatar' || (state.editing.imageSets || []).some(r => r.kind === o.kind) ? '' : '<p class="muted">No sets yet. Make one under Customization > Picture sets.</p>'}${!setIn(v, d0) && sameType && ownPictures(w0) ? '<button class="btn" type="button" data-saveset="1">Save this widget\'s pictures as a set</button>' : ''}</div>`;
+                )}</select>${d0.type === 'avatar' || (state.editing.imageSets || []).some((r: any) => r.kind === o.kind) ? '' : '<p class="muted">No sets yet. Make one under Customization > Picture sets.</p>'}${!setIn(v, d0) && sameType && ownPictures(w0) ? '<button class="btn" type="button" data-saveset="1">Save this widget\'s pictures as a set</button>' : ''}</div>`;
             if (o.type === 'team')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing.teams || []).map(t => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing.teams || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
             if (o.type === 'chartdesign')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing.chartDesigns || []).some(r => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing.chartDesigns || []).map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing.chartDesigns || []).find(c => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing.previewTracks || []).map(t => `<option value="${esc(t.id)}"${t.id === state.editing.previewTrackId ? ' selected' : ''}>${esc(t.name)}${t.hasTrackDesign || t.trackDesign ? '' : ' · no imported design'}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing.chartDesigns || []).some((r: any) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing.chartDesigns || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing.chartDesigns || []).find((c: any) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing.previewTracks || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === state.editing.previewTrackId ? ' selected' : ''}>${esc(t.name)}${t.hasTrackDesign || t.trackDesign ? '' : ' · no imported design'}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
             if (o.type === 'rowdesign')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing.rowDesigns || []).map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing.rowDesigns || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
             if (o.type === 'checkbox')
               return `<div class="field"><label class="inline"><input id="${id}" type="checkbox" data-opt="${o.key}" ${v ? 'checked' : ''}> ${esc(o.label)}</label></div>`;
             if (o.type === 'range')
               return `<div class="field"><label for="${id}">${esc(o.label)} <output id="${id}-v">${esc(v)}${o.unit || ''}</output></label><input id="${id}" type="range" min="${o.min ?? 0}" max="${o.max ?? 100}" step="${o.step ?? 1}" data-opt="${o.key}" data-unit="${esc(o.unit || '')}" value="${esc(v)}">${o.hint ? `<span class="muted hint">${esc(o.hint)}</span>` : ''}</div>`;
             if (o.type === 'select')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}">${o.choices.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${(o.hintOf ? o.hintOf(v, w0.opt || {}) : o.hint) ? `<span class="muted hint">${esc(o.hintOf ? o.hintOf(v, w0.opt || {}) : o.hint)}</span>` : ''}</div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}">${o.choices.map(([k, t]: any) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${(o.hintOf ? o.hintOf(v, w0.opt || {}) : o.hint) ? `<span class="muted hint">${esc(o.hintOf ? o.hintOf(v, w0.opt || {}) : o.hint)}</span>` : ''}</div>`;
             if (o.type === 'imagelist') {
               // one picture per step, from full (first) to empty (last)
-              const cnt = Widgets.clampInt((w0.opt || {})[o.count] ?? d0.options.find(x => x.key === o.count).default, 2, 20, 10),
+              const cnt = Widgets.clampInt((w0.opt || {})[o.count] ?? d0.options.find((x: any) => x.key === o.count).default, 2, 20, 10),
                 list = (w0.opt || {})[o.key] || [];
               return `<div class="field"><label>${esc(o.label)}</label><div class="optlist">${Array.from(
                 { length: cnt },
@@ -1672,9 +1676,10 @@ function sideHtml() {
               const car = o.from === 'car',
                 team = o.from === 'team',
                 pk = car || team ? 'picture' : 'avatar',
-                pic = ((car ? state.editing.cars || [] : team ? state.editing.teams || [] : state.editing.drivers || []).find(x => x[pk]) ||
-                  {})[pk],
-                f = Widgets.frameOf(common(w => (w.opt || {})[o.key]) ?? null);
+                pic = ((car ? state.editing.cars || [] : team ? state.editing.teams || [] : state.editing.drivers || []).find(
+                  (x: any) => x[pk]
+                ) || {})[pk],
+                f = Widgets.frameOf(common((w: any) => (w.opt || {})[o.key]) ?? null);
               return `<div class="field frame" data-frame="${o.key}"><label>${esc(o.label)}</label>${pic ? '' : `<p class="muted">Add ${car ? 'a slotcar' : team ? 'a team' : 'a driver'} with a picture to see a preview. The setting still applies.</p>`}${frameInner(pic, f, `${w0.w} / ${w0.h}`, false)}</div>`;
             }
             if (o.type === 'image') {
@@ -1693,26 +1698,26 @@ function sideHtml() {
           })
           .join('');
   const slider = (
-    id,
-    label,
-    v,
-    min,
-    max,
-    step,
-    hint,
-    off
+    id: any,
+    label: any,
+    v: any,
+    min: any,
+    max: any,
+    step: any,
+    hint: any,
+    off: any
   ) => `<div class="field"><label for="${id}">${label} <output id="${id}-v">${v}%</output></label>
     <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}"${off ? ' disabled' : ''}>${hint ? `<span class="muted hint">${hint}</span>` : ''}</div>`;
-  const rad = common(w => Frame.cornerPct(w.radius) ?? '');
-  const bmode = common(w => Frame.mode(w)),
-    bshade = common(w => Frame.shade(w)),
-    bcolor = common(w => Frame.colorOf(w)),
-    bwidth = common(w => Frame.widthOf(w) ?? ''),
-    trans = common(w => Frame.transparency(w, state.editing.draft)),
-    followsLayout = common(w => Frame.ownTransparency(w) === null);
-  const alignSelect = (id, label, v) =>
+  const rad = common((w: any) => Frame.cornerPct(w.radius) ?? '');
+  const bmode = common((w: any) => Frame.mode(w)),
+    bshade = common((w: any) => Frame.shade(w)),
+    bcolor = common((w: any) => Frame.colorOf(w)),
+    bwidth = common((w: any) => Frame.widthOf(w) ?? ''),
+    trans = common((w: any) => Frame.transparency(w, state.editing.draft)),
+    followsLayout = common((w: any) => Frame.ownTransparency(w) === null);
+  const alignSelect = (id: any, label: any, v: any) =>
     `<div class="field"><label for="${id}">${label}</label><select id="${id}">${v === undefined ? '<option value="" selected>(different)</option>' : ''}${Widgets.ALIGNS.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  const titleBox = defs.some(d => !d.button)
+  const titleBox = defs.some((d: any) => !d.button)
     ? [
         single
           ? `<div class="field"><label for="s-title">${row ? 'Header text' : 'Title'} (empty = ${esc(d0.title || d0.label)})</label><input id="s-title" type="text" maxlength="40" value="${esc(w0.title || '')}"></div>`
@@ -1721,36 +1726,36 @@ function sideHtml() {
           ? ''
           : `<div class="field"><label class="inline"><input type="checkbox" id="s-showtitle" ${showT === false ? '' : 'checked'}> Show title</label></div>
       <div class="field"><label for="s-tsize">Title size (default 12)</label><input id="s-tsize" type="number" min="3" max="60" value="${esc(tsize || '')}" placeholder="${tsize === undefined ? 'different' : 12}"></div>
-      <div class="field"><label class="inline"><input type="checkbox" id="s-tbold" ${common(w => !!w.titleBold) ? 'checked' : ''}> Title in bold</label></div>
+      <div class="field"><label class="inline"><input type="checkbox" id="s-tbold" ${common((w: any) => !!w.titleBold) ? 'checked' : ''}> Title in bold</label></div>
       ${alignSelect(
         's-talign',
         'Title alignment',
-        common(w => Widgets.titleAlignOf(w))
+        common((w: any) => Widgets.titleAlignOf(w))
       )}`
       ].join('')
     : '';
   let textBox =
-    (defs.some(d => !d.button)
-      ? `<div class="field"><label class="inline"><input type="checkbox" id="s-vbold" ${common(w => w.valueBold !== false) ? 'checked' : ''}> Value in bold</label>
-      <label class="inline"><input type="checkbox" id="s-vital" ${common(w => !!w.valueItalic) ? 'checked' : ''}> Value in italic</label></div>`
+    (defs.some((d: any) => !d.button)
+      ? `<div class="field"><label class="inline"><input type="checkbox" id="s-vbold" ${common((w: any) => w.valueBold !== false) ? 'checked' : ''}> Value in bold</label>
+      <label class="inline"><input type="checkbox" id="s-vital" ${common((w: any) => !!w.valueItalic) ? 'checked' : ''}> Value in italic</label></div>`
       : '') +
-    (defs.some(d => !d.button && d.type !== 'leaderboard')
+    (defs.some((d: any) => !d.button && d.type !== 'leaderboard')
       ? alignSelect(
           's-valign',
           'Text alignment',
-          common(w => Widgets.valueAlignOf(w))
+          common((w: any) => Widgets.valueAlignOf(w))
         )
       : '') + // (the Leaderboard has none: its columns come from the layout you make)
     `<div class="field"><label for="s-size">Text size${single ? ` (default ${d0.textSize})` : ''}</label><input id="s-size" type="number" min="5" max="200" value="${esc(size || '')}" placeholder="${size === undefined ? 'different' : single ? d0.textSize : ''}"></div>` +
     color('textColor', 'Text colour');
-  if (defs.every(d => AllInOne.TYPES.has(d.type)))
+  if (defs.every((d: any) => AllInOne.TYPES.has(d.type)))
     textBox =
       (typeof WidgetSettings === 'undefined' ? color('textColor', 'Text colour') : '') +
       '<p class="muted">Text sizes and alignment follow the card arrangement. Resize the widget or choose fewer optional fields to keep everything readable.</p>';
-  const ownLaneStyle = common(w => Frame.ownLaneStyle(w));
+  const ownLaneStyle = common((w: any) => Frame.ownLaneStyle(w));
   const laneStyleBox =
-    !row && defs.some(d => d.perLane || d.type === 'leaderboard')
-      ? `<div class="field"><label for="s-lanestyle">Lane colour style</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing.draft))[1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
+    !row && defs.some((d: any) => d.perLane || d.type === 'leaderboard')
+      ? `<div class="field"><label for="s-lanestyle">Lane colour style</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing.draft))![1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
       : '';
   const frameBox =
     laneStyleBox +
@@ -1795,13 +1800,13 @@ function sideHtml() {
     sameType && d0.type === 'clock'
       ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background.</p></div>`
       : '';
-  const abtn = (k, t, tip?) =>
-      ARR_ICON[k]
-        ? `<button type="button" class="arr-i" data-arr="${k}" title="${esc(tip || t)}" aria-label="${esc(t)}">${ARR_ICON[k]}</button>`
+  const abtn = (k: any, t: any, tip?: any) =>
+      (ARR_ICON as any)[k]
+        ? `<button type="button" class="arr-i" data-arr="${k}" title="${esc(tip || t)}" aria-label="${esc(t)}">${(ARR_ICON as any)[k]}</button>`
         : `<button type="button" class="arr-t" data-arr="${k}"${tip ? ` title="${esc(tip)}"` : ''}>${t}</button>`,
     many = sel.length > 1;
-  const sizeIn = (k, label) => {
-    const v = common(w => w[k]);
+  const sizeIn = (k: any, label: any) => {
+    const v = common((w: any) => w[k]);
     return `<label>${label} <input type="number" data-size="${k}" min="${Widgets.MIN}" step="1" value="${v === undefined ? '' : esc(v)}" placeholder="${v === undefined ? 'different' : ''}"></label>`;
   };
   const arrangeTools =
@@ -1865,12 +1870,12 @@ function sideHtml() {
 }
 
 // drawing the editor: decorations, rows, geometry, the canvas and the side panel
-function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, row }) {
+function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, row }: any) {
   const drawDecorations = () => {
     const H = Hh();
     const lines =
-      d.guides.v.map(x => `<i class="gl gl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
-      d.guides.h.map(y => `<i class="gl gl-h" style="top:${(y / H) * 100}%"></i>`).join('');
+      d.guides.v.map((x: any) => `<i class="gl gl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
+      d.guides.h.map((y: any) => `<i class="gl gl-h" style="top:${(y / H) * 100}%"></i>`).join('');
     const gbox =
       ed.sel.length > 1
         ? (b =>
@@ -1879,26 +1884,26 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
           )
         : ''; // (the frame round several selected widgets, with a handle in each corner, 1.47.0)
     const sl = ed.snapLines
-      ? ed.snapLines.v.map(x => `<i class="snapl snapl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
-        ed.snapLines.h.map(y => `<i class="snapl snapl-h" style="top:${(y / H) * 100}%"></i>`).join('')
+      ? ed.snapLines.v.map((x: any) => `<i class="snapl snapl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
+        ed.snapLines.h.map((y: any) => `<i class="snapl snapl-h" style="top:${(y / H) * 100}%"></i>`).join('')
       : ''; // (the pink lines while you drag: an edge lines up)
     return lines + gbox + sl;
   };
   const refreshDecorations = () => {
     $('canvas')
       .querySelectorAll(':scope > .gl,:scope > .gbox,:scope > .snapl')
-      .forEach(el => el.remove());
+      .forEach((el: any) => el.remove());
     $('canvas').insertAdjacentHTML('beforeend', drawDecorations());
   };
   const drawRows = () => {
     if (row) {
-      const components = [];
+      const components: any[] = [];
       $('e-preview').innerHTML = Rows.sampleHtml(d, 5, ed.imageSets, { components, chartDesigns: ed.chartDesigns || [] });
       Rows.fitText($('e-preview'));
       WidgetView.updateComponents({ val: $('e-preview') }, { components });
     }
   };
-  const drawGeometry = group => {
+  const drawGeometry = (group: any) => {
     if (!mounted) {
       drawCanvas();
       return;
@@ -1915,7 +1920,8 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
       refreshDecorations();
     } else {
       $('canvas').innerHTML =
-        d.widgets.map(w => widgetHtml(w, ed.sel.includes(w), ed.sel.length === 1 && ed.sel[0] === w, d)).join('') + drawDecorations();
+        d.widgets.map((w: any) => widgetHtml(w, ed.sel.includes(w), ed.sel.length === 1 && ed.sel[0] === w, d)).join('') +
+        drawDecorations();
       fitEditorWidgets();
     }
     // the background picture is kept as one element (a big picture is not rebuilt on every move of a widget)
@@ -1948,10 +1954,10 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
         ['value', 's-vbold']
       ]) {
         const input = $(id),
-          weights = ed.sel.map(w => WidgetFonts.resolve(w, d)[role + 'Weight']);
+          weights = ed.sel.map((w: any) => WidgetFonts.resolve(w, d)[role + 'Weight']);
         if (input && weights.some(Boolean)) {
           input.disabled = true;
-          input.checked = weights.every(n => n >= 700);
+          input.checked = weights.every((n: any) => n >= 700);
           const note = document.createElement('small');
           note.className = 'muted hint';
           note.textContent = 'Weight is set under Fonts. Clear that weight override to use this switch.';
@@ -1961,9 +1967,9 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
 
     attachFrames(
       $('side'),
-      key => (ed.sel[0].opt || {})[key],
-      (key, f) => {
-        ed.sel.forEach(w => {
+      (key: any) => (ed.sel[0].opt || {})[key],
+      (key: any, f: any) => {
+        ed.sel.forEach((w: any) => {
           w.opt = w.opt || {};
           w.opt[key] = f;
         });
@@ -1974,14 +1980,14 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
   const refreshAssets = () => {
     if (typeof EditorData === 'undefined') return;
     EditorData.refresh(api, ed)
-      .then(changed => {
+      .then((changed: any) => {
         if (changed && state.editing === ed && ed.paintVersion === paintVersion && $('canvas')) {
           mounted?.invalidate();
           drawCanvas();
           drawSide();
         }
       })
-      .catch(error => {
+      .catch((error: any) => {
         if (state.editing === ed && ed.paintVersion === paintVersion && $('e-msg'))
           $('e-msg').textContent = 'Preview could not be loaded: ' + error.message;
       });
@@ -2000,10 +2006,10 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
   return { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets };
 }
 // adding widgets; saving, going back, removing and duplicating
-function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
-  window.editorAddCustom = id => {
+function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
+  window.editorAddCustom = (id: any) => {
     // a saved widget from the Widget Builder: add its kind, then give the copy its text, size and look
-    const r = (ed.customWidgets || []).find(x => x.id === id);
+    const r = (ed.customWidgets || []).find((x: any) => x.id === id);
     if (!r) return;
     const g = addWidget(r.type),
       H = Hh(),
@@ -2022,7 +2028,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
     step();
     redraw();
   };
-  window.editorAdd = (type, preset) => {
+  window.editorAdd = (type: any, preset: any) => {
     const g = addWidget(type);
     // (2.4.0) a ready-made look of a widget: the Fuel Strip is the Fuel widget with its strip style (SlotForgeRestyle.md "Widget Workshop")
     if (g && preset === 'fuelstrip') {
@@ -2036,10 +2042,10 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
     }
     hist.commit();
   };
-  const addWidget = type => {
+  const addWidget = (type: any) => {
     const def = Widgets.def(type),
       H = Hh();
-    const lane = !def.perLane ? null : row ? 0 : Math.min(Widgets.LANES - 1, d.widgets.filter(w => w.type === type).length);
+    const lane = !def.perLane ? null : row ? 0 : Math.min(Widgets.LANES - 1, d.widgets.filter((w: any) => w.type === type).length);
     const g = Widgets.newWidget(type, lane, 20, 20);
     g.w = Math.min(g.w, U);
     g.h = Math.min(g.h, H);
@@ -2048,7 +2054,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
       g.h = Math.min(g.h, Math.max(40, H - 10));
       g.textSize = 30;
     }
-    const free = (x, y) => !d.widgets.some(o => x < o.x + o.w && o.x < x + g.w && y < o.y + o.h && o.y < y + g.h);
+    const free = (x: any, y: any) => !d.widgets.some((o: any) => x < o.x + o.w && o.x < x + g.w && y < o.y + o.h && o.y < y + g.h);
     outer: for (let y = 10; y + g.h <= H; y += 10)
       for (let x = 10; x + g.w <= U; x += 10)
         if (free(x, y)) {
@@ -2066,17 +2072,17 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
     return g;
   };
   if (row) {
-    $('e-classview').onchange = e => {
+    $('e-classview').onchange = (e: any) => {
       d.classView = e.target.value;
       $('e-classid').disabled = d.classView !== 'class';
       mark();
     };
-    $('e-classid').onchange = e => {
+    $('e-classid').onchange = (e: any) => {
       d.classId = e.target.value;
       mark();
     };
   }
-  let savingP = null; // (a second click, or Ctrl+S, while the first is being written is the same save: a layout that is new would be added twice)
+  let savingP: any = null; // (a second click, or Ctrl+S, while the first is being written is the same save: a layout that is new would be added twice)
   const saveNow = async () => {
     ed.cancelGesture?.();
     d.name = d.name.trim();
@@ -2124,7 +2130,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
       savingP = null;
     }));
   // Undo and redo: the editor is drawn again from the remembered state
-  const goBack = redo => {
+  const goBack = (redo: any) => {
     ed.cancelGesture?.();
     if (!(redo ? hist.redo() : hist.undo())) {
       $('e-msg').textContent = redo ? 'Nothing to redo.' : 'Nothing to undo.';
@@ -2138,7 +2144,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
   window.editorUndo = () => goBack(false);
   window.editorRedo = () => goBack(true);
   const removeSel = () => {
-    d.widgets = d.widgets.filter(w => !ed.sel.includes(w));
+    d.widgets = d.widgets.filter((w: any) => !ed.sel.includes(w));
     ed.sel = [];
     step();
     redraw();
@@ -2147,7 +2153,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
     if (!ed.sel.length) return;
     const src = [...ed.sel],
       copies = Widgets.duplicateWidgets(src, ed.dupStep, U, Hh());
-    if (row) copies.forEach((g, i) => (g.lane = src[i].lane)); // (2.4.0 review: a cell of a row design has no lane of its own to move on to)
+    if (row) copies.forEach((g: any, i: any) => (g.lane = src[i].lane)); // (2.4.0 review: a cell of a row design has no lane of its own to move on to)
     d.widgets.push(...copies);
     ed.lastDup = { srcBox: Widgets.bbox(src), copies };
     ed.sel = copies;
@@ -2158,9 +2164,9 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }) {
   return { duplicateSel, removeSel };
 }
 // arranging and tidying the selection
-function edArranging({ $, Hh, U, d, ed, mark, redraw, step }) {
+function edArranging({ $, Hh, U, d, ed, mark, redraw, step }: any) {
   // Arrange (1.47.0): line up, spread out, mirror. Each is one step for Undo.
-  const arrange = kind => {
+  const arrange = (kind: any) => {
     const list = ed.sel;
     if (!list.length) return;
     const H = Hh(),
@@ -2186,7 +2192,7 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }) {
     } else if (kind.startsWith('align-')) {
       const where = kind.slice(6);
       nb = Widgets.alignRects(list, where, n > 1 ? Widgets.bbox(list) : { x: 0, y: 0, w: U, h: H });
-      msg = `Aligned ${words} ${{ left: 'to the left', center: 'in the center', right: 'to the right', top: 'to the top', middle: 'in the middle', bottom: 'to the bottom' }[where]}.`;
+      msg = `Aligned ${words} ${({ left: 'to the left', center: 'in the center', right: 'to the right', top: 'to the top', middle: 'in the middle', bottom: 'to the bottom' } as any)[where]}.`;
     } else if (kind === 'dist-x' || kind === 'dist-y') {
       if (n < 3) return;
       nb = Widgets.distributeRects(list, kind === 'dist-x' ? 'x' : 'y');
@@ -2204,12 +2210,12 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }) {
           ? `Flipped ${words} top to bottom.`
           : `Mirrored ${words} ${kind === 'mirror-sel' ? 'in the selection' : 'across the page'}.`;
     } else return;
-    const moved = list.filter((g, i) => g.x !== nb[i].x || g.y !== nb[i].y).length;
+    const moved = list.filter((g: any, i: any) => g.x !== nb[i].x || g.y !== nb[i].y).length;
     if (!moved && !mirrorX) {
       $('e-msg').textContent = 'They were already there.';
       return;
     }
-    list.forEach((g, i) => {
+    list.forEach((g: any, i: any) => {
       Object.assign(g, nb[i]);
       if (mirrorX) Object.assign(g, Widgets.mirrorSettings(g));
     });
@@ -2221,9 +2227,9 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }) {
   const tidySel = () => {
     const list = ed.sel.length ? ed.sel : d.widgets,
       nb = Widgets.tidy(list, U, Hh());
-    const changed = list.filter((g, i) => g.x !== nb[i].x || g.y !== nb[i].y || g.w !== nb[i].w || g.h !== nb[i].h).length;
+    const changed = list.filter((g: any, i: any) => g.x !== nb[i].x || g.y !== nb[i].y || g.w !== nb[i].w || g.h !== nb[i].h).length;
     if (changed) {
-      list.forEach((g, i) => Object.assign(g, nb[i]));
+      list.forEach((g: any, i: any) => Object.assign(g, nb[i]));
       step();
       redraw();
     }
@@ -2233,50 +2239,50 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }) {
   };
 
   // toolbar
-  $('e-name').oninput = e => {
+  $('e-name').oninput = (e: any) => {
     d.name = e.target.value;
     mark();
   };
-  $('e-note').oninput = e => {
+  $('e-note').oninput = (e: any) => {
     d.note = e.target.value;
     mark();
   };
   return { arrange, tidySel };
 }
 // the size and the ratio of the canvas
-function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, step }) {
+function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, step }: any) {
   if (row) {
-    $('e-rowh').oninput = e => {
+    $('e-rowh').oninput = (e: any) => {
       const v = Math.max(20, Math.min(400, Number(e.target.value) || 70));
       d.ratioH = v;
       d.ratioW = U;
-      d.widgets.forEach(g => {
+      d.widgets.forEach((g: any) => {
         g.y = Math.min(g.y, Math.max(0, v - g.h));
         g.h = Math.min(g.h, v);
       });
       mark();
       redraw();
     };
-    $('e-gap').oninput = e => {
+    $('e-gap').oninput = (e: any) => {
       d.gap = Math.max(0, Math.min(100, Number(e.target.value) || 0));
       mark();
       drawCanvas();
     };
-    $('e-radius').oninput = e => {
+    $('e-radius').oninput = (e: any) => {
       d.radius = Math.max(0, Math.min(50, Number(e.target.value) || 0));
       mark();
       drawCanvas();
     };
-    $('e-header').onchange = e => {
+    $('e-header').onchange = (e: any) => {
       d.header = e.target.checked;
       step();
       drawCanvas();
     };
     $('e-rowcolors').onclick = () => {
       const c = Rows.settings(d),
-        pair = (k, t) =>
-          `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc(c[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc(c[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td></tr>`;
-      const theme = (k, t, v) =>
+        pair = (k: any, t: any) =>
+          `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc((c as any)[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc((c as any)[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td></tr>`;
+      const theme = (k: any, t: any, v: any) =>
         `<tr><td>${t}</td><td><input type="color" id="rc-${k}" value="${esc(v || '#333333')}" aria-label="${t}"> <label><input type="checkbox" id="rc-${k}-th" ${v ? '' : 'checked'}> Theme</label></td></tr>`;
       dlg.innerHTML = `<form id="rcform"><h3>Row colours</h3>
         <table class="fields"><tr><th>Row</th><th>Colour</th></tr>${theme('rowText', 'Text', c.rowText)}${theme('rowBg', 'Background', c.rowBg)}${theme('altBg', 'Every second row', c.altBg)}${theme('headerText', 'Header text', c.headerText)}${theme('headerBg', 'Header background', c.headerBg)}</table>
@@ -2285,7 +2291,7 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
         <p class="muted">The strongest state wins: out, then pits, then penalty, then leader. A widget's own colour is used over these.</p>
         <div class="row"><button class="btn primary" type="submit">Apply</button><button class="btn" type="button" id="rc-cancel">Cancel</button></div></form>`;
       $('rc-cancel').onclick = () => dlg.close();
-      $('rcform').onsubmit = ev => {
+      $('rcform').onsubmit = (ev: any) => {
         ev.preventDefault();
         ['rowText', 'rowBg', 'altBg', 'headerText', 'headerBg'].forEach(k => {
           d[k] = $('rc-' + k + '-th').checked ? '' : $('rc-' + k).value;
@@ -2304,11 +2310,11 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
       dlg.showModal();
     };
   }
-  const setRatio = (w, h) => {
+  const setRatio = (w: any, h: any) => {
     d.ratioW = w;
     d.ratioH = h;
     const H = Hh();
-    d.widgets.forEach(g => {
+    d.widgets.forEach((g: any) => {
       g.y = Math.min(g.y, Math.max(0, H - g.h));
       g.h = Math.min(g.h, H);
     });
@@ -2316,16 +2322,16 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
     drawCanvas();
   };
   if (!row)
-    $('e-ratio').onchange = e => {
+    $('e-ratio').onchange = (e: any) => {
       if (e.target.value === 'custom') {
         $('e-custom').hidden = false;
         return;
       }
       const p = PRESETS.find(x => x[0] === e.target.value);
       $('e-custom').hidden = true;
-      $('e-rw').value = p[1];
-      $('e-rh').value = p[2];
-      setRatio(p[1], p[2]);
+      $('e-rw').value = p![1];
+      $('e-rh').value = p![2];
+      setRatio(p![1], p![2]);
       hist.commit();
     };
   const customRatio = () => {
@@ -2338,17 +2344,17 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
     $('e-rh').oninput = customRatio;
   }
   if (!row)
-    $('e-lradius').oninput = e => {
+    $('e-lradius').oninput = (e: any) => {
       const v = Frame.cornerPct(e.target.value);
       d.radius = v === null ? '' : v;
       mark();
       drawCanvas();
     };
-  $('e-snap').onchange = e => {
+  $('e-snap').onchange = (e: any) => {
     ed.snap = e.target.checked;
   };
   if (!row)
-    $('e-lanestyle').onchange = e => {
+    $('e-lanestyle').onchange = (e: any) => {
       if (!Frame.LANE_STYLES.some(x => x[0] === e.target.value)) return;
       d.laneColorStyle = e.target.value;
       step();
@@ -2369,7 +2375,7 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
         .toLowerCase();
       document.querySelectorAll('.ed-pal .palgroup').forEach(g => {
         let any = false;
-        g.querySelectorAll('button').forEach(b => {
+        g.querySelectorAll('button').forEach((b: any) => {
           const hit =
             !q ||
             String(b.textContent || '')
@@ -2388,7 +2394,7 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
     };
 }
 // the palette and the back button
-function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }) {
+function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }: any) {
   $('e-back').onclick = async () => {
     if (ed.dirty) {
       if (!(await Dialog.confirm('Discard your unsaved layout changes?', { ok: 'Discard changes', cancel: 'Keep editing', danger: true })))
@@ -2401,7 +2407,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
   document.querySelector('.ed-pal').addEventListener &&
     document.querySelector('.ed-pal').addEventListener(
       'toggle',
-      ev => {
+      (ev: any) => {
         const d = ev.target;
         if (d && d.dataset && d.dataset.pal) {
           if (d.open) state.palOpen.add(d.dataset.pal);
@@ -2410,7 +2416,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
       },
       true
     );
-  document.querySelector('.ed-pal').onclick = e => {
+  document.querySelector('.ed-pal').onclick = (e: any) => {
     const b = e.target.closest('[data-add]');
     if (b) window.editorAdd(b.dataset.add, b.dataset.preset);
     const c = e.target.closest('[data-addcw]');
@@ -2432,7 +2438,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
         <label><input type="radio" name="g-dir" id="g-dir-h"> Horizontal lines (one row per lane)</label><label><input type="radio" name="g-dir" id="g-dir-b"> Both</label></div>
       <p class="error" id="gerr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Place guidelines</button><button class="btn" type="button" id="g-cancel">Cancel</button></div></form>`;
       $('g-cancel').onclick = () => dlg.close();
-      $('gform').onsubmit = ev => {
+      $('gform').onsubmit = (ev: any) => {
         ev.preventDefault();
         const n = Number($('g-n').value);
         if (!Number.isInteger(n) || n < 2 || n > Widgets.LANES) {
@@ -2452,7 +2458,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
   // lane colours: a text and background colour per lane, inherited by that lane's widgets unless they have their own
   if (!row)
     $('e-lanecolors').onclick = () => {
-      const row = i => {
+      const row = (i: any) => {
         const c = (d.laneColors || [])[i] || {};
         return `<tr><td>Lane ${i + 1}</td><td><input type="color" id="lc-t-${i}" value="${esc(c.text || '#ffffff')}" aria-label="Lane ${i + 1} text colour"> <label><input type="checkbox" id="lc-tt-${i}" ${c.text ? '' : 'checked'}> Theme</label></td>
         <td><input type="color" id="lc-b-${i}" value="${esc(c.bg || '#333333')}" aria-label="Lane ${i + 1} background colour"> <label><input type="checkbox" id="lc-bt-${i}" ${c.bg ? '' : 'checked'}> Theme</label></td></tr>`;
@@ -2461,7 +2467,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
       <table class="fields"><tr><th></th><th>Text</th><th>Background</th></tr>${Array.from({ length: Widgets.LANES }, (_, i) => row(i)).join('')}</table>
       <div class="row"><button class="btn primary" type="submit">Apply</button><button class="btn" type="button" id="l-cancel">Cancel</button></div></form>`;
       $('l-cancel').onclick = () => dlg.close();
-      $('lform').onsubmit = ev => {
+      $('lform').onsubmit = (ev: any) => {
         ev.preventDefault();
         d.laneColors = Array.from({ length: Widgets.LANES }, (_, i) => ({
           text: $('lc-tt-' + i).checked ? '' : $('lc-t-' + i).value,
@@ -2477,7 +2483,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
     };
 }
 // the appearance folder
-function edAppearance({ $, d, redraw, row, step }) {
+function edAppearance({ $, d, redraw, row, step }: any) {
   // the page background: a picture behind all the widgets, and filters that only change the picture
   if (!row && $('e-appearance'))
     $('e-appearance').onclick = () => {
@@ -2485,11 +2491,11 @@ function edAppearance({ $, d, redraw, row, step }) {
       const openDefaults = new Set(['frame']);
       const show = () => {
         const panels = WidgetSettings.panel(draft, { ...d, widgetAppearance: {}, widgetFonts: {} }, [draft], { defaults: true });
-        const folder = (key, label, body) =>
+        const folder = (key: any, label: any, body: any) =>
           `<details class="sidegroup" data-side="${key}"${openDefaults.has(key) ? ' open' : ''}><summary>${WidgetSettings.folderHeading(key, label)}</summary>${body}</details>`;
         dlg.innerHTML = `<div class="ws-defaults"><h3>Widget appearance — layout defaults</h3><p class="muted">Applies to widgets without their own override, including widgets added later. Individual settings win. Changes apply when you choose Save defaults.</p>${folder('title', 'Fonts', panels.fonts)}${folder('frame', 'Appearance', panels.appearance)}${folder('advanced', 'Advanced', panels.advanced)}${folder('status', 'Race states & Lap Highlights', panels.status)}<div class="row"><button class="btn" id="wa-cancel">Cancel</button><button class="btn" id="wa-clear">Clear defaults</button><button class="btn primary" id="wa-save">Save defaults</button></div></div>`;
         dlg.querySelectorAll('details[data-side]').forEach(
-          el =>
+          (el: any) =>
             (el.ontoggle = () => {
               if (!el.isConnected) return;
               if (el.open) openDefaults.add(el.dataset.side);
@@ -2510,16 +2516,16 @@ function edAppearance({ $, d, redraw, row, step }) {
           redraw();
         };
       };
-      dlg.oninput = e => {
+      dlg.oninput = (e: any) => {
         const t = e.target;
         if (t.type === 'range' && t.previousElementSibling?.tagName === 'OUTPUT')
           t.previousElementSibling.textContent = t.value + (t.dataset.key === 'lapDuration' ? ' ms' : '%');
         if (t.dataset.ws) WidgetSettings.change(draft, t.dataset.ws, t.dataset.key, t.type === 'checkbox' ? t.checked : t.value);
       };
-      dlg.onchange = e => {
+      dlg.onchange = (e: any) => {
         if (e.target.dataset.ws) show();
       };
-      dlg.onclick = async e => {
+      dlg.onclick = async (e: any) => {
         const preview = e.target.closest('[data-lap-preview]');
         if (preview) {
           LapHighlights.pulse(
@@ -2537,7 +2543,7 @@ function edAppearance({ $, d, redraw, row, step }) {
           try {
             await WidgetFonts.scan();
             if (dlg.open) show();
-          } catch (err) {
+          } catch (err: any) {
             b.disabled = false;
             b.closest('.ws-section').querySelector('.hint').textContent = err.message;
           }
@@ -2556,10 +2562,10 @@ function edAppearance({ $, d, redraw, row, step }) {
     };
 }
 // the grid
-function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
+function edGrid({ $, U, d, drawCanvas, hist, mark, row }: any) {
   if (!row)
     $('e-background').onclick = () => {
-      const slider = (id, label, v, min, max, hint, always?) =>
+      const slider = (id: any, label: any, v: any, min: any, max: any, hint: any, always?: any) =>
         `<div class="field"><label for="${id}">${label} <output id="${id}-v">${v}%</output></label><input id="${id}" type="range" min="${min}" max="${max}" step="1" value="${v}"${always || Backdrop.has(d) ? '' : ' disabled'}>${hint ? `<span class="muted hint">${hint}</span>` : ''}</div>`;
       const preview = () => {
         const sample = Frame.css('', {}, 'var(--muted)', d);
@@ -2581,7 +2587,7 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
         ${slider('bg-wtrans', 'Widget transparency', Frame.layoutTransparency(d), 0, 100, 'The look of all widgets of this layout, also the ones you add later. Fades the widget background and border, not the text. A widget can have its own setting (Background and border) that wins.', true)}
         <p class="error" id="bg-err" role="alert"></p>
         <div class="row"><button class="btn" type="button" id="bg-reset">Reset filters</button><button class="btn primary" type="submit">Done</button></div></form>`;
-        const again = single => {
+        const again = (single: any) => {
           mark();
           drawCanvas();
           if (single) hist.commit();
@@ -2590,14 +2596,14 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
           $('bg-prev').outerHTML = preview();
           again(single);
         };
-        $('bg-file').onchange = async e => {
+        $('bg-file').onchange = async (e: any) => {
           const f = e.target.files && e.target.files[0];
           if (!f) return;
           try {
             d.bgImage = await resizeImage(f, 1920);
             again(true);
             show();
-          } catch (x) {
+          } catch (x: any) {
             $('bg-err').textContent = x.message;
           }
         };
@@ -2607,11 +2613,11 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
             again(true);
             show();
           };
-        $('bg-fit').onchange = e => {
+        $('bg-fit').onchange = (e: any) => {
           d.bgFit = e.target.value;
           refresh(true);
         };
-        $('bg-wtrans').oninput = e => {
+        $('bg-wtrans').oninput = (e: any) => {
           d.widgetTransparency = Frame.layoutTransparency({ widgetTransparency: e.target.value });
           $('bg-wtrans-v').textContent = `${d.widgetTransparency}%`;
           refresh();
@@ -2621,9 +2627,10 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
           ['bg-bright', 'bgBrightness'],
           ['bg-sat', 'bgSaturation']
         ].forEach(([id, key]) => {
-          $(id).oninput = e => {
+          $(id).oninput = (e: any) => {
             d[key] = Number(e.target.value);
-            $(id + '-v').textContent = `${Backdrop[{ bgBlur: 'blur', bgBrightness: 'brightness', bgSaturation: 'saturation' }[key]](d)}%`;
+            $(id + '-v').textContent =
+              `${(Backdrop as any)[{ bgBlur: 'blur', bgBrightness: 'brightness', bgSaturation: 'saturation' }[key]!](d)}%`;
             refresh();
           };
         });
@@ -2634,7 +2641,7 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
           again(true);
           show();
         };
-        $('bgform').onsubmit = ev => {
+        $('bgform').onsubmit = (ev: any) => {
           ev.preventDefault();
           dlg.close();
         };
@@ -2646,21 +2653,24 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }) {
     };
 
   // selecting, dragging and resizing: the geometry rules live in widgets.js
-  const toUnits = (ev, rect) => ({ x: ((ev.clientX - rect.left) * U) / rect.width, y: ((ev.clientY - rect.top) * U) / rect.width });
+  const toUnits = (ev: any, rect: any) => ({
+    x: ((ev.clientX - rect.left) * U) / rect.width,
+    y: ((ev.clientY - rect.top) * U) / rect.width
+  });
   return { toUnits };
 }
 // dragging, the marquee and group resize
-function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, mark, redraw, toUnits }) {
-  const gesture = (start, apply, finish) => {
+function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, mark, redraw, toUnits }: any) {
+  const gesture = (start: any, apply: any, finish: any) => {
     let ended = false;
     const queue =
       typeof EditorCanvas !== 'undefined'
-        ? EditorCanvas.latest(ev => {
+        ? EditorCanvas.latest((ev: any) => {
             if (!ended && state.editing === ed) apply(ev);
           })
         : null;
-    const accepts = ev => start.pointerId === undefined || ev.pointerId === undefined || start.pointerId === ev.pointerId;
-    const move = ev => {
+    const accepts = (ev: any) => start.pointerId === undefined || ev.pointerId === undefined || start.pointerId === ev.pointerId;
+    const move = (ev: any) => {
       if (accepts(ev)) {
         if (queue) queue.push(ev);
         else apply(ev);
@@ -2677,7 +2687,7 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
       ed.cancelGesture = null;
       finish(draw);
     };
-    const up = ev => {
+    const up = (ev: any) => {
         if (accepts(ev)) end();
       },
       blur = () => end();
@@ -2687,7 +2697,7 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
     window.addEventListener('pointercancel', up);
     window.addEventListener('blur', blur);
   };
-  const marquee = e => {
+  const marquee = (e: any) => {
     const rect = $('canvas').getBoundingClientRect(),
       s = toUnits(e, rect),
       base = e.shiftKey ? [...ed.sel] : [];
@@ -2695,8 +2705,8 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
     m.className = 'marq';
     $('canvas').appendChild(m);
     let moved = false;
-    const hit = r => d.widgets.filter(w => w.x < r.x + r.w && r.x < w.x + w.w && w.y < r.y + r.h && r.y < w.y + w.h);
-    const move = ev => {
+    const hit = (r: any) => d.widgets.filter((w: any) => w.x < r.x + r.w && r.x < w.x + w.w && w.y < r.y + r.h && r.y < w.y + w.h);
+    const move = (ev: any) => {
       const p = toUnits(ev, rect),
         r = { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) };
       moved = moved || r.w > 3 || r.h > 3;
@@ -2709,9 +2719,9 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
       ed.sel = [...new Set([...base, ...hit(r)])];
       $('canvas')
         .querySelectorAll('.lw')
-        .forEach(el => el.classList.toggle('sel', ed.sel.includes(d.widgets[Number(el.dataset.i)])));
+        .forEach((el: any) => el.classList.toggle('sel', ed.sel.includes(d.widgets[Number(el.dataset.i)])));
     };
-    const up = draw => {
+    const up = (draw: any) => {
       if (m.remove) m.remove();
       if (!moved && !e.shiftKey) ed.sel = [];
       if (draw) redraw();
@@ -2719,28 +2729,28 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
     gesture(e, move, up);
   };
   // resizing the selection: a corner of the frame round several widgets. The box that holds them is resized (snapping like a single widget does); every widget scales with it.
-  const groupResize = (e, handle) => {
+  const groupResize = (e: any, handle: any) => {
     const rect = $('canvas').getBoundingClientRect(),
       k = U / rect.width,
       H = Hh();
     const group = [...ed.sel],
       from = group.map(g => ({ x: g.x, y: g.y, w: g.w, h: g.h })),
       box0 = Widgets.bbox(from);
-    const others = d.widgets.filter(o => !group.includes(o)),
+    const others = d.widgets.filter((o: any) => !group.includes(o)),
       sx = e.clientX,
       sy = e.clientY;
     let moved = false;
     hist.hold();
-    const move = ev => {
+    const move = (ev: any) => {
       const mode = !ed.snap ? false : ev.ctrlKey || ev.metaKey ? 'grid' : true;
       const nb = Widgets.resizeWidget(box0, handle, (ev.clientX - sx) * k, (ev.clientY - sy) * k, others, U, H, mode, d.guides);
-      Widgets.scaleGroup(from, box0, nb, mode, U, H).forEach((q, i) => Object.assign(group[i], q));
+      Widgets.scaleGroup(from, box0, nb, mode, U, H).forEach((q: any, i: any) => Object.assign(group[i], q));
       ed.snapLines = Widgets.snapLines(Widgets.bbox(group), others, U, H, d.guides);
       moved = true;
       mark();
       drawGeometry(group);
     };
-    const up = draw => {
+    const up = (draw: any) => {
       ed.snapLines = null;
       if (draw && moved) {
         drawGeometry(group);
@@ -2754,8 +2764,8 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
   return { gesture, groupResize, marquee };
 }
 // the pointer on the canvas
-function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, gesture, groupResize, hist, mark, marquee, redraw }) {
-  $('canvas').onpointerdown = e => {
+function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, gesture, groupResize, hist, mark, marquee, redraw }: any) {
+  $('canvas').onpointerdown = (e: any) => {
     if (e.button !== undefined && e.button !== 0) return;
     ed.cancelGesture?.();
     hist.release(); // what was changed before (typing, a slider) is a step of its own
@@ -2773,7 +2783,7 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
     const w = d.widgets[Number(el.dataset.i)],
       handle = e.target.dataset.h || null;
     if (e.shiftKey) {
-      ed.sel = ed.sel.includes(w) ? ed.sel.filter(x => x !== w) : [...ed.sel, w];
+      ed.sel = ed.sel.includes(w) ? ed.sel.filter((x: any) => x !== w) : [...ed.sel, w];
       redraw();
       e.preventDefault();
       return;
@@ -2788,12 +2798,12 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
     const group = [...ed.sel],
       from = group.map(g => ({ x: g.x, y: g.y, w: g.w, h: g.h })),
       box0 = Widgets.bbox(from);
-    const others = d.widgets.filter(o => !group.includes(o)),
+    const others = d.widgets.filter((o: any) => !group.includes(o)),
       sx = e.clientX,
       sy = e.clientY;
     let moved = false;
     hist.hold(); // a drag is one step, however long it takes
-    const move = ev => {
+    const move = (ev: any) => {
       const dx = (ev.clientX - sx) * k,
         dy = (ev.clientY - sy) * k;
       const mode = !ed.snap ? false : ev.ctrlKey || ev.metaKey ? 'grid' : true; // holding Ctrl (Cmd): the grid only, no magnets
@@ -2813,7 +2823,7 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
       mark();
       drawGeometry(group);
     };
-    const up = draw => {
+    const up = (draw: any) => {
       ed.snapLines = null;
       if (draw && moved) {
         drawGeometry(group);
@@ -2834,11 +2844,11 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
   return { side };
 }
 // typing in the side panel
-function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
+function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
   if (side.addEventListener)
     side.addEventListener(
       'toggle',
-      ev => {
+      (ev: any) => {
         const g = ev.target;
         if (g && g.dataset && g.dataset.side) {
           if (g.open) state.sideOpen.add(g.dataset.side);
@@ -2849,12 +2859,12 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
       },
       true
     );
-  side.oninput = e => {
+  side.oninput = (e: any) => {
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
     if (typeof WidgetDesign !== 'undefined' && (t.dataset.wdFormat || t.dataset.wdRule !== undefined)) {
-      sel.forEach(w => WidgetDesign.input(w, t));
+      sel.forEach((w: any) => WidgetDesign.input(w, t));
       mark();
       drawCanvas(sel);
       return;
@@ -2863,7 +2873,7 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
       if (t.type === 'range' && t.previousElementSibling?.tagName === 'OUTPUT')
         t.previousElementSibling.textContent = t.value + (t.dataset.key === 'lapDuration' ? ' ms' : '%');
       if (t.type === 'number' && t.value !== '' && !Number.isFinite(t.valueAsNumber)) return;
-      sel.forEach(w => WidgetSettings.change(w, t.dataset.ws, t.dataset.key, t.type === 'checkbox' ? t.checked : t.value));
+      sel.forEach((w: any) => WidgetSettings.change(w, t.dataset.ws, t.dataset.key, t.type === 'checkbox' ? t.checked : t.value));
       mark();
       drawCanvas(sel);
       return;
@@ -2873,7 +2883,7 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
         v = Number(t.value),
         H = Hh();
       if (!Number.isFinite(v) || t.value === '') return; // the same width or height for all of them (1.47.0)
-      sel.forEach(g => {
+      sel.forEach((g: any) => {
         if (k === 'w') g.w = Math.max(Widgets.MIN, Math.min(U - g.x, v));
         else g.h = Math.max(Math.min(Widgets.MIN, H), Math.min(H - g.y, v));
       });
@@ -2896,16 +2906,16 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
       return;
     }
     if (t.id === 's-size')
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.textSize = t.value === '' ? '' : Number(t.value);
       });
     else if (t.id === 's-tsize')
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.titleSize = t.value === '' ? '' : Number(t.value);
       });
     else if (t.id === 's-title') sel[0].title = t.value;
     else if (t.id === 's-bshade') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.borderShade = Number(t.value);
       });
       const o = $('s-bshade-v');
@@ -2913,33 +2923,33 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
     } else if (t.id === 's-bcolor') {
       const h = Frame.hex(t.value);
       if (h)
-        sel.forEach(w => {
+        sel.forEach((w: any) => {
           w.borderColor = h;
         });
     } else if (t.id === 's-bwidth') {
       const v = Frame.widthOf({ borderWidth: t.value });
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.borderWidth = v === null ? '' : v;
       });
     } else if (t.id === 's-radius') {
       const v = Frame.cornerPct(t.value);
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.radius = v === null ? '' : v;
       });
     } else if (t.id === 's-trans') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.transparency = Number(t.value);
       });
       const o = $('s-trans-v');
       if (o) o.textContent = `${Frame.transparency(sel[0], d)}%`;
     } else if (t.dataset.color) {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w[t.dataset.color] = t.value;
       });
       const cb = side.querySelector(`[data-theme="${t.dataset.color}"]`);
       if (cb) cb.checked = false;
     } else if (t.dataset.opt)
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.opt = w.opt || {};
         if (t.dataset.opt === 'pluginView')
           Object.keys(w.opt)
@@ -2959,8 +2969,8 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }) {
   };
 }
 // changes in the side panel
-function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step }) {
-  side.onchange = async e => {
+function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step }: any) {
+  side.onchange = async (e: any) => {
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
@@ -2987,7 +2997,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
         step();
         redraw();
         $('e-msg').textContent = 'Imported style: ' + saved.name;
-      } catch (err) {
+      } catch (err: any) {
         $('e-msg').textContent = err.message;
       }
       return;
@@ -3003,7 +3013,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     }
     if (t.id === 's-lanestyle' && ['', ...Frame.LANE_STYLES.map(x => x[0]), 'none'].includes(t.value)) {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         if (t.value) w.laneColorStyle = t.value;
         else delete w.laneColorStyle;
       });
@@ -3017,7 +3027,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       try {
         const img = await resizeImage(t.files[0], 256, true),
           idx = Number(t.dataset.idx);
-        sel.forEach(w => {
+        sel.forEach((w: any) => {
           w.opt = w.opt || {};
           const a = [...(w.opt[t.dataset.optimglist] || [])];
           a[idx] = img;
@@ -3025,7 +3035,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
         });
         step();
         redraw();
-      } catch (x) {
+      } catch (x: any) {
         $('e-msg').textContent = x.message;
       }
       return;
@@ -3036,10 +3046,10 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       t.dataset.opt === 'design' ||
       t.dataset.opt === 'imageSet' ||
       t.dataset.opt === 'flagStyle' ||
-      (t.dataset.opt && ((Widgets.def(sel[0].type) || {}).options || []).some(o => o.rerender && o.key === t.dataset.opt))
+      (t.dataset.opt && ((Widgets.def(sel[0].type) || {}).options || []).some((o: any) => o.rerender && o.key === t.dataset.opt))
     ) {
       if (t.dataset.opt !== 'steps') {
-        sel.forEach(w => {
+        sel.forEach((w: any) => {
           w.opt = w.opt || {};
           w.opt[t.dataset.opt] = t.value;
         });
@@ -3053,19 +3063,19 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       if (!t.files || !t.files[0]) return;
       try {
         const img = await resizeImage(t.files[0], 512, true);
-        sel.forEach(w => {
+        sel.forEach((w: any) => {
           w.opt = w.opt || {};
           w.opt[t.dataset.optimg] = img;
         });
         step();
         redraw();
-      } catch (x) {
+      } catch (x: any) {
         $('e-msg').textContent = x.message;
       }
       return;
     }
     if (t.id === 's-transfollow') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.transparency = t.checked ? '' : Frame.transparency(w, d);
       });
       step();
@@ -3073,7 +3083,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     } // unticking keeps what it looks like now, as the widget's own setting
     if (t.id === 's-bmode' && Frame.MODES.includes(t.value)) {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.borderMode = t.value;
       });
       step();
@@ -3081,7 +3091,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     } // the shade slider is only for "Shade of the background"
     if (t.id === 's-lane' && t.value !== '') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         if (t.value === 'follow')
           w.follow = true; // (the widget keeps its lane for every race that is not Solo)
         else {
@@ -3093,14 +3103,14 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       drawCanvas(sel);
     }
     if (t.id === 's-tbold') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.titleBold = !!t.checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-talign' && Widgets.ALIGNS.some(a => a[0] === t.value)) {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.titleAlign = t.value;
       });
       step();
@@ -3108,7 +3118,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     }
     if (t.id === 's-valign' && Widgets.ALIGNS.some(a => a[0] === t.value)) {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         if (w.type !== 'leaderboard') w.valueAlign = t.value;
       });
       step();
@@ -3116,21 +3126,21 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     }
     if (t.id === 's-vbold') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.valueBold = !!t.checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-vital') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.valueItalic = !!t.checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-showtitle') {
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w.showTitle = !!t.checked;
       });
       step();
@@ -3140,7 +3150,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       // (2.4.0 review) unticked: the colour beside it is used (before, nothing happened and the box lied)
       const pick = side.querySelector(`[data-color="${t.dataset.theme}"]`),
         v = t.checked ? '' : (pick && pick.value) || '';
-      sel.forEach(w => {
+      sel.forEach((w: any) => {
         w[t.dataset.theme] = v;
       });
       step();
@@ -3149,8 +3159,8 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
   };
 }
 // clicks in the side panel
-function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side, step, tidySel }) {
-  side.onclick = async e => {
+function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side, step, tidySel }: any) {
+  side.onclick = async (e: any) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset?.lanebtn !== undefined) {
@@ -3158,7 +3168,7 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
       const pick = $('s-lane');
       if (pick) {
         pick.value = b.dataset.lanebtn;
-        side.querySelectorAll('[data-lanebtn]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        side.querySelectorAll('[data-lanebtn]').forEach((x: any) => x.setAttribute('aria-pressed', String(x === b)));
         side.onchange({ target: pick });
       }
       return;
@@ -3213,7 +3223,7 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
     if (b.dataset?.lapPreview) {
       const kind = b.dataset.lapPreview === 'lap' ? '' : b.dataset.lapPreview;
       LapHighlights.pulse(side.querySelector('.lap-settings-preview'), ed.sel[0], d, kind);
-      ed.sel.forEach(w => {
+      ed.sel.forEach((w: any) => {
         const el = document.querySelector('#canvas .lw[data-i="' + d.widgets.indexOf(w) + '"]');
         if (el) LapHighlights.pulse(el, w, d, kind);
       });
@@ -3228,15 +3238,15 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
           redraw();
           $('e-msg').textContent =
             count + ' installed font families available in the font selectors. Type a name while a selector is focused to find it.';
-        } catch (err) {
+        } catch (err: any) {
           b.disabled = false;
           $('e-msg').textContent = err.message;
         }
         return;
       }
-      if (action === 'font-highvis') ed.sel.forEach(w => WidgetFonts.highVisibility(w));
+      if (action === 'font-highvis') ed.sel.forEach((w: any) => WidgetFonts.highVisibility(w));
       if (action === 'font-reset')
-        ed.sel.forEach(w => {
+        ed.sel.forEach((w: any) => {
           delete w.fonts;
         });
       if (action === 'copy') {
@@ -3245,24 +3255,24 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
         return;
       }
       if (action === 'paste') {
-        if (!ed.sel.map(w => WidgetSettings.paste(w)).some(Boolean)) {
+        if (!ed.sel.map((w: any) => WidgetSettings.paste(w)).some(Boolean)) {
           $('e-msg').textContent = 'Copy an appearance first.';
           return;
         }
       }
       if (action === 'reverse')
-        ed.sel.forEach(w => WidgetSettings.change(w, 'appearance', 'angle', (Frame.appearance(w, d).angle + 180) % 360));
+        ed.sel.forEach((w: any) => WidgetSettings.change(w, 'appearance', 'angle', (Frame.appearance(w, d).angle + 180) % 360));
       if (action === 'inherit')
-        ed.sel.forEach(w => {
+        ed.sel.forEach((w: any) => {
           if (w.appearance) delete w.appearance[b.dataset.key];
         });
-      if (action === 'reset-group') ed.sel.forEach(w => WidgetSettings.resetGroup(w, b.dataset.group));
+      if (action === 'reset-group') ed.sel.forEach((w: any) => WidgetSettings.resetGroup(w, b.dataset.group));
       if (action === 'icon-reset')
-        ed.sel.forEach(w => {
+        ed.sel.forEach((w: any) => {
           if (w.typography) delete w.typography.iconSize;
         });
       if (action === 'reset')
-        ed.sel.forEach(w => {
+        ed.sel.forEach((w: any) => {
           delete w.appearance;
         });
       step();
@@ -3270,7 +3280,7 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
       return;
     }
     if (b.dataset && b.dataset.clearopt) {
-      ed.sel.forEach(w => {
+      ed.sel.forEach((w: any) => {
         if (!w.opt) return;
         if (b.dataset.idx !== undefined) {
           const a = [...(w.opt[b.dataset.clearopt] || [])];
@@ -3287,7 +3297,7 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
       const w = ed.sel[0],
         o = w.opt || {},
         fuel = w.type === 'fuel',
-        n = (ed.imageSets || []).filter(r => r.kind === (fuel ? 'fuel' : 'flag')).length + 1;
+        n = (ed.imageSets || []).filter((r: any) => r.kind === (fuel ? 'fuel' : 'flag')).length + 1;
       const set = fuel
         ? {
             name: `Fuel pictures ${n}`,
@@ -3303,7 +3313,7 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
       api.add('imagesets', set).then(async row => {
         ed.imageSets = await EditorData.choices(api, 'imagesets');
         ed.previewLoads = new Map();
-        ed.sel.forEach(x => {
+        ed.sel.forEach((x: any) => {
           x.opt = x.opt || {};
           x.opt.imageSet = row.id;
         });
@@ -3325,8 +3335,8 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
   if (editorKeyHandler) document.removeEventListener('keydown', editorKeyHandler);
 }
 // the keyboard
-function edKeys({ d, ed, redraw, removeSel }) {
-  editorKeyHandler = e => {
+function edKeys({ d, ed, redraw, removeSel }: any) {
+  editorKeyHandler = (e: any) => {
     const mod = e.ctrlKey || e.metaKey,
       key = String(e.key).toLowerCase();
     if (mod && (key === 'z' || key === 'y') && !typingIn(e.target) && dlg.open !== true) {
@@ -3358,16 +3368,16 @@ function edKeys({ d, ed, redraw, removeSel }) {
 // under it, whether it is saved, Undo / Redo and Save. Under it: the tools in named groups. Ids stay those of each editor (o.backId…).
 const PB_BACK =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-const pbIcon = name => (typeof Icons !== 'undefined' ? Icons.svg(name, { size: 16, stroke: 1.8 }) : '');
-const pbGroup = (label, html) => `<div class="pb-grp">${label ? `<span class="pb-gl">${esc(label)}</span>` : ''}${html}</div>`;
-function pitBoard(o) {
+const pbIcon = (name: any) => (typeof Icons !== 'undefined' ? Icons.svg(name, { size: 16, stroke: 1.8 }) : '');
+const pbGroup = (label: any, html: any) => `<div class="pb-grp">${label ? `<span class="pb-gl">${esc(label)}</span>` : ''}${html}</div>`;
+function pitBoard(o: any) {
   const undo = o.undoId
     ? `<button class="btn ghost icon" type="button" id="${o.undoId}" title="Undo the last change (Ctrl+Z)" aria-label="Undo" disabled>${pbIcon('undo')}</button><button class="btn ghost icon" type="button" id="${o.redoId}" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>${pbIcon('redo')}</button>`
     : '';
   return `<header class="pitboard${o.cls ? ' ' + o.cls : ''}"><div class="pb-top"><button type="button" class="pb-back" id="${o.backId}" title="Back to ${esc(o.back)}">${PB_BACK}<span>${esc(o.back)}</span></button><span class="pb-vline" aria-hidden="true"></span><div class="pb-who"><span class="pb-eye">${esc(o.eyebrow)}</span>${o.name}${o.note || ''}</div><div class="pb-end">${o.msgId ? `<span id="${o.msgId}" class="pb-msg" role="status"></span>` : ''}${o.end || ''}<span class="pb-state" data-pb-state aria-live="polite"></span>${undo}<button class="btn primary" type="${o.saveType || 'button'}" id="${o.saveId}">${esc(o.save)}</button></div></div>${o.tools ? `<div class="pb-tools">${o.tools}</div>` : ''}</header>`;
 }
 // the state beside Save: "Unsaved changes" with a yellow dot, or "Saved"; it follows the editor while it is on screen
-function pbWatch(root, dirty) {
+function pbWatch(root: any, dirty: any) {
   const el = root && root.querySelector ? root.querySelector('[data-pb-state]') : null;
   if (!el) return;
   const show = () => {
@@ -3417,11 +3427,11 @@ function renderEditor() {
   const groups = [...new Set(REG.map(x => x.group))].sort(
     (a, b) => ((GROUP_ORDER.indexOf(a) + 100) % 100) - ((GROUP_ORDER.indexOf(b) + 100) % 100)
   );
-  const savedWidgets = (ed.customWidgets || []).filter(r => !row || /lane$/.test(r.type));
+  const savedWidgets = (ed.customWidgets || []).filter((r: any) => !row || /lane$/.test(r.type));
   // the widget list: each group is a folder that can be opened and closed (it stays as you left it)
   state.palOpen = state.palOpen || new Set();
   // (2.4.0, SlotForgeRestyle.md "Editor Panels") a folder: its name in Barlow, how many widgets it holds, a chevron; the widgets as quiet rows with a + on hover
-  const folder = (name, buttons) =>
+  const folder = (name: any, buttons: any) =>
     `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;
   const palette = () =>
     groups
@@ -3439,17 +3449,17 @@ function renderEditor() {
       .join('') +
     (savedWidgets.length
       ? '<div class="pal-cap">Yours</div>' +
-        folder('Custom', savedWidgets.map(r => `<button class="pal-it" data-addcw="${esc(r.id)}">${esc(r.name)}</button>`).join(''))
+        folder('Custom', savedWidgets.map((r: any) => `<button class="pal-it" data-addcw="${esc(r.id)}">${esc(r.name)}</button>`).join(''))
       : '');
   const hasGuides = () => d.guides.v.length + d.guides.h.length > 0;
   const S = row ? Rows.settings(d) : null;
   // (2.4.0) the Pit Board: back, the name and the note, Undo / Redo / Save on top; the tools in groups below; the settings of the page in one panel
-  const field = (label, html, title = '') =>
+  const field = (label: any, html: any, title = '') =>
     `<label class="pb-field"${title ? ` title="${esc(title)}"` : ''}><span>${label}</span>${html}</label>`;
   const pageSettings = row
-    ? field('Row height', `<input type="number" id="e-rowh" min="20" max="400" value="${esc(S.rowH)}">`) +
-      field('Space between rows', `<input type="number" id="e-gap" min="0" max="100" value="${esc(S.gap)}">`) +
-      field('Rounded corners (0 = square)', `<input type="number" id="e-radius" min="0" max="50" value="${esc(S.radius)}">`) +
+    ? field('Row height', `<input type="number" id="e-rowh" min="20" max="400" value="${esc(S!.rowH)}">`) +
+      field('Space between rows', `<input type="number" id="e-gap" min="0" max="100" value="${esc(S!.gap)}">`) +
+      field('Rounded corners (0 = square)', `<input type="number" id="e-radius" min="0" max="50" value="${esc(S!.radius)}">`) +
       field(
         'Classification',
         `<select id="e-classview">${[
@@ -3463,7 +3473,7 @@ function renderEditor() {
       ) +
       field(
         'Class',
-        `<select id="e-classid"${d.classView === 'class' ? '' : ' disabled'}><option value="">Choose class…</option>${(ed.classDefs || []).map(c => `<option value="${esc(c.id)}"${d.classId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
+        `<select id="e-classid"${d.classView === 'class' ? '' : ' disabled'}><option value="">Choose class…</option>${(ed.classDefs || []).map((c: any) => `<option value="${esc(c.id)}"${d.classId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
       )
     : field(
         'Proportions',
@@ -3478,7 +3488,7 @@ function renderEditor() {
         'Lane colour style',
         `<select id="e-lanestyle">${Frame.LANE_STYLES.map(([key, label]) => `<option value="${key}"${key === Frame.layoutLaneStyle(d) ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       );
-  const toggle = (id, on, icon, label, title) =>
+  const toggle = (id: any, on: any, icon: any, label: any, title: any) =>
     `<label class="pb-tool pb-toggle" title="${esc(title)}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${pbIcon(icon)}<span>${label}</span></label>`;
   const tools =
     pbGroup(
@@ -3497,7 +3507,7 @@ function renderEditor() {
     pbGroup(
       'Look',
       row
-        ? `<button class="pb-tool" type="button" id="e-rowcolors">${pbIcon('paint')}<span>Colours</span></button>${toggle('e-header', S.header, 'alignleft', 'Header row', 'A header row above the drivers')}`
+        ? `<button class="pb-tool" type="button" id="e-rowcolors">${pbIcon('paint')}<span>Colours</span></button>${toggle('e-header', S!.header, 'alignleft', 'Header row', 'A header row above the drivers')}`
         : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button><button class="pb-tool" type="button" id="e-lanecolors">${pbIcon('lines')}<span>Lane colours</span></button>`
     ) +
     `<details class="pb-pop" id="e-pagesettings"${ed.pbOpen ? ' open' : ''}><summary class="pb-tool">${pbIcon('sliders')}<span>${row ? 'Row settings' : 'Page settings'}</span></summary><div class="pb-popbody"><span class="pb-eye">${row ? 'Row settings' : 'Page settings'}</span>${pageSettings}</div></details>`;
@@ -3506,7 +3516,7 @@ function renderEditor() {
     back: row ? 'Row designs' : 'Layouts',
     backId: 'e-back',
     eyebrow: row
-      ? `${ed.id ? 'Edit row design' : 'New row design'} · height ${S.rowH}`
+      ? `${ed.id ? 'Edit row design' : 'New row design'} · height ${S!.rowH}`
       : `${ed.id ? 'Edit layout' : 'New layout'} · ${preset ? preset[0] : d.ratioW + ':' + d.ratioH}`,
     name: `<input type="text" class="pb-name" id="e-name" value="${esc(d.name)}" maxlength="40" aria-label="Name">`,
     note: `<input type="text" class="pb-note" id="e-note" value="${esc(d.note || '')}" maxlength="120" placeholder="Click to add a note (shown in the list)" aria-label="Note">`,
@@ -3520,14 +3530,14 @@ function renderEditor() {
     <div class="ed-main"><aside class="ed-pal" aria-label="Widgets"><div class="pal-search"><input type="search" id="e-palsearch" placeholder="Find a widget" aria-label="Find a widget"></div><div class="pal-cap">Widgets</div>${palette()}</aside>
       <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, in the pits, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
       <aside class="ed-side" id="side"></aside></div>`;
-  const $ = id => document.getElementById(id);
+  const $ = (id: any) => document.getElementById(id);
   // the steps for Undo and Redo: mark() says something changed (a drag or a typed word becomes one step after a quiet moment); step() ends the step now, for a single action
   const hist =
     ed.history ||
     (ed.history = Undo.create({
       clean: !ed.dirty,
       get: () => ({ draft: ed.draft }),
-      apply: s => restoreDraft(ed, s),
+      apply: (s: any) => restoreDraft(ed, s),
       onchange: () => {
         if (ed.syncUndo) ed.syncUndo();
       }
@@ -3552,7 +3562,7 @@ function renderEditor() {
   // The desktop editor keeps mounted nodes and only refits changed widgets.
   const mounted =
     typeof EditorCanvas !== 'undefined'
-      ? EditorCanvas.create({ canvas: $('canvas'), layout: d, html: w => widgetHtml(w, false, false, d), fit: fitEditorWidgets })
+      ? EditorCanvas.create({ canvas: $('canvas'), layout: d, html: (w: any) => widgetHtml(w, false, false, d), fit: fitEditorWidgets })
       : null;
   const { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets } = edDrawing({
     $,
@@ -3575,7 +3585,7 @@ function renderEditor() {
         mounted?.invalidate();
         drawCanvas();
       },
-      select: i => {
+      select: (i: any) => {
         if (!d.widgets[i]) return;
         ed.sel = [d.widgets[i]];
         drawCanvas();

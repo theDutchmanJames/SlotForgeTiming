@@ -23,7 +23,7 @@ const SOURCES: [string, boolean | string][] = [
   ['native/parallel', true],
   ['node_modules/flag-icons', true]
 ];
-const SKIP = rel =>
+const SKIP = (rel: any) =>
   /\.d\.(c|m)?ts$/.test(rel) || // (types only)
   rel.startsWith('vendor/slotforge-library/merge-contract/') ||
   (rel.startsWith('vendor/slotforge-library/') && rel.endsWith('.md')) ||
@@ -31,16 +31,16 @@ const SKIP = rel =>
 const TOP = /^[^/]+\.(js|ts)$/; // (the project root: the files of the main process; eslint.config.cts and the other tools stay out)
 
 // the name a source has in app/: x.ts is x.js (x.cts x.cjs, x.mts x.mjs)
-const outName = rel =>
+const outName = (rel: any) =>
   rel
     .replace(/\.ts$/, '.js')
     .replace(/\.cts$/, '.cjs')
     .replace(/\.mts$/, '.mjs');
-const isTs = rel => /\.(c|m)?ts$/.test(rel) && !/\.d\.(c|m)?ts$/.test(rel);
+const isTs = (rel: any) => /\.(c|m)?ts$/.test(rel) && !/\.d\.(c|m)?ts$/.test(rel);
 // what app/ gets: Map of the name in app/ → { rel (the source), to (the name in app/), strip (a TypeScript file) }
 function plan() {
   const files = new Map();
-  const add = rel => {
+  const add = (rel: any) => {
     if (SKIP(rel)) return;
     const strip = isTs(rel),
       to = strip ? outName(rel) : rel;
@@ -49,7 +49,16 @@ function plan() {
   };
   for (const [src, deep] of SOURCES) {
     // a single file that became TypeScript is its twin (update-check.cjs → update-check.cts)
-    const twin = deep === false && !fs.existsSync(path.join(root, src)) && /\.(c|m)?js$/.test(src) ? src.replace(/js$/, 'ts') : null,
+    // (whether the file is really there: under the tests' hook (tools/ts-sources.cts) a missing x.cjs "exists" as its x.cts)
+    const there = (f: string) => {
+      try {
+        fs.statSync(f);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const twin = deep === false && !there(path.join(root, src)) && /\.(c|m)?js$/.test(src) ? src.replace(/js$/, 'ts') : null,
       abs = path.join(root, twin || src);
     if (!fs.existsSync(abs)) continue;
     if (deep === false) add(twin || src);
@@ -64,7 +73,7 @@ function plan() {
 }
 
 // a .ts file as JavaScript: the same text with the types blanked out (the lines and columns stay); a file that is not erasable TypeScript is an error
-function strip(text, rel) {
+function strip(text: any, rel: any) {
   const js = stripTypeScriptTypes(text, { mode: 'strip' });
   if (js.length !== text.length || js.split('\n').length !== text.split('\n').length)
     throw new Error(`${rel}: stripping the types moved the lines`);
@@ -72,7 +81,7 @@ function strip(text, rel) {
 }
 
 // the package.json of app/: what the app reads of it (the name, the version, main, the dependencies), not the settings of the installer
-function appPackage(text) {
+function appPackage(text: any) {
   const p = JSON.parse(text);
   const keep = ['name', 'version', 'description', 'author', 'license', 'homepage', 'repository', 'bugs', 'main', 'engines', 'dependencies'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => k in p).map(k => [k, p[k]])), null, 2) + '\n';
@@ -80,7 +89,7 @@ function appPackage(text) {
 
 // every file and folder in app/, deepest first; a link (a symlink or a Windows junction) is listed as itself and never followed, so nothing outside app/
 // is ever looked at or removed
-function walk(dir, rel = '', list = []) {
+function walk(dir: any, rel = '', list: any[] = []) {
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
     const r = rel ? rel + '/' + d.name : d.name,
       abs = path.join(dir, d.name);
@@ -106,18 +115,18 @@ function build({ check = false, quiet = false } = {}) {
   if (fs.existsSync(out)) {
     const base = fs.realpathSync(out) + path.sep;
     for (const e of walk(out)) {
-      if (e.kind === 'dir') {
-        if (!check && fs.readdirSync(e.abs).length === 0) fs.rmdirSync(e.abs);
+      if ((e as any).kind === 'dir') {
+        if (!check && fs.readdirSync((e as any).abs).length === 0) fs.rmdirSync((e as any).abs);
         continue;
       }
-      if (e.kind === 'file' && files.has(e.rel)) continue;
-      stale.push(e.rel + ' (gone)');
+      if ((e as any).kind === 'file' && files.has((e as any).rel)) continue;
+      stale.push((e as any).rel + ' (gone)');
       if (check) continue;
-      if (e.kind === 'link')
-        fs.unlinkSync(e.abs); // (the link only, never what it points to)
+      if ((e as any).kind === 'link')
+        fs.unlinkSync((e as any).abs); // (the link only, never what it points to)
       else {
-        if (!fs.realpathSync(e.abs).startsWith(base)) throw new Error(`${e.rel} is outside app/: not removed`);
-        fs.unlinkSync(e.abs);
+        if (!fs.realpathSync((e as any).abs).startsWith(base)) throw new Error(`${(e as any).rel} is outside app/: not removed`);
+        fs.unlinkSync((e as any).abs);
       }
       removed++;
     }

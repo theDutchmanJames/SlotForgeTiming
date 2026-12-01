@@ -1,28 +1,30 @@
 'use strict';
-function matches(s, entity, id) {
+function matches(s: any, entity: any, id: any) {
   const key = entity === 'drivers' ? 'driverId' : 'carId';
   return entity === 'tracks'
     ? s.trackId === id
-    : (s.standings || []).some(x => x[key] === id) ||
-        (s.paddockJournal?.heats || []).some(h =>
-          (h.entries || []).some(e => e[key] === id || (entity === 'drivers' && (e.changes || []).some(c => c.driverId === id)))
+    : (s.standings || []).some((x: any) => x[key] === id) ||
+        (s.paddockJournal?.heats || []).some((h: any) =>
+          (h.entries || []).some(
+            (e: any) => e[key] === id || (entity === 'drivers' && (e.changes || []).some((c: any) => c.driverId === id))
+          )
         );
 }
-function json(data, entity, id) {
+function json(data: any, entity: any, id: any) {
   if (!['tracks', 'drivers'].includes(entity)) throw Error('Unsupported shared cascade.');
   const key = entity === 'tracks' ? 'trackId' : 'driverId',
-    ids = new Set<any>(data.laps.filter(l => l[key] === id).map(l => l.sessionId));
+    ids = new Set<any>(data.laps.filter((l: any) => l[key] === id).map((l: any) => l.sessionId));
   for (const s of data.sessions) if (matches(s, entity, id)) ids.add(s.id);
   return [...ids];
 }
-function sql(s, entity, id) {
+function sql(s: any, entity: any, id: any) {
   if (!['tracks', 'drivers'].includes(entity) || typeof id !== 'string') throw Error('Unsupported shared cascade.');
   const column = entity === 'tracks' ? 'trackId' : 'driverId',
     ids = new Set<any>(
       s
         .statement(`SELECT DISTINCT sessionId FROM lap_index WHERE ${column}=?`)
         .all(id)
-        .map(r => r.sessionId)
+        .map((r: any) => r.sessionId)
     );
   for (const row of s.statement("SELECT id FROM records WHERE entity='sessions'").iterate()) {
     const value = s.get('sessions', row.id, true).value;

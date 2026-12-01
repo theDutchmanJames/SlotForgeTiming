@@ -3,12 +3,12 @@ const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
 const FORMAT = 'slotforge-timing-shared-backup';
-async function digest(file) {
+async function digest(file: any) {
   const h = crypto.createHash('sha256');
   for await (const chunk of fs.createReadStream(file)) h.update(chunk);
   return h.digest('hex');
 }
-async function files(root, relative = '') {
+async function files(root: any, relative = ''): Promise<any> {
   const rows = [];
   for (const name of await fs.promises.readdir(path.join(root, relative))) {
     const key = path.join(relative, name),
@@ -21,7 +21,7 @@ async function files(root, relative = '') {
   }
   return rows;
 }
-async function create({ client, destination, privateBackup, version = '', backend, profile }) {
+async function create({ client, destination, privateBackup, version = '', backend, profile }: any) {
   if (!path.isAbsolute(destination) || !['json', 'sqlite'].includes(backend)) throw Error('Choose a new absolute backup folder.');
   // Exclusive folder plus a final manifest: an interrupted attempt is never
   // mistaken for a verified backup, and no existing backup can be overwritten.
@@ -85,7 +85,7 @@ async function create({ client, destination, privateBackup, version = '', backen
   await fs.promises.rename(pending, path.join(destination, 'manifest.json'));
   return { saved: true, path: destination, manifest };
 }
-async function verify(directory) {
+async function verify(directory: any) {
   const target = path.join(directory, 'manifest.json'),
     stat = await fs.promises.lstat(target);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1024 * 1024) throw Error('Invalid backup manifest.');
@@ -96,11 +96,11 @@ async function verify(directory) {
     m.state !== 'verified' ||
     !['json', 'sqlite'].includes(m.backend) ||
     !Array.isArray(m.files) ||
-    !m.files.some(f => f.path === 'library.sfpbackup')
+    !m.files.some((f: any) => f.path === 'library.sfpbackup')
   )
     throw Error('Incomplete shared-library backup.');
-  const actual = (await files(directory)).filter(f => f.path !== 'manifest.json');
-  const canonical = a => JSON.stringify([...a].sort((a, b) => a.path.localeCompare(b.path)));
+  const actual = (await files(directory)).filter((f: any) => f.path !== 'manifest.json');
+  const canonical = (a: any) => JSON.stringify([...a].sort((a, b) => a.path.localeCompare(b.path)));
   if (canonical(actual) !== canonical(m.files)) throw Error('Backup files or checksums changed. Nothing was restored.');
   return m;
 }

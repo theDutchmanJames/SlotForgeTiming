@@ -1,49 +1,49 @@
 // Soft lift (1.46.0): the Depth setting (renderer/depth.js) and the depth layer of the style sheet (the part "Soft lift" at the end of renderer/styles.css).
 const fs = require('fs'), path = require('path');
 const D = require('../renderer/depth.js'), T = require('../renderer/theme.js'), { has } = require('./source.cjs');
-let fails = 0; const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const R = path.join(__dirname, '..', 'renderer'), read = f => fs.readFileSync(path.join(R, f), 'utf8');
+let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const R = path.join(__dirname, '..', 'renderer'), read = (f: any) => fs.readFileSync(path.join(R, f), 'utf8');
 
 // ---- the levels
-ok('there are four levels: Flat, Soft lift (the standard), Medium, Thick card', D.LEVELS.map(l => l[0]).join() === '0,35,55,75' && /^Flat/.test(D.LEVELS[0][1]) && /^Soft lift.*standard/.test(D.LEVELS[1][1]) && /^Medium/.test(D.LEVELS[2][1]) && /^Thick card/.test(D.LEVELS[3][1]) && D.DEFAULT === 35);
+ok('there are four levels: Flat, Soft lift (the standard), Medium, Thick card', D.LEVELS.map((l: any) => l[0]).join() === '0,35,55,75' && /^Flat/.test(D.LEVELS[0][1]) && /^Soft lift.*standard/.test(D.LEVELS[1][1]) && /^Medium/.test(D.LEVELS[2][1]) && /^Thick card/.test(D.LEVELS[3][1]) && D.DEFAULT === 35);
 ok('nothing saved yet is the standard (Soft lift)', D.levelOf(undefined) === 35 && D.levelOf(null) === 35 && D.levelOf('') === 35 && D.levelOf('  ') === 35 && D.factorOf(undefined) === 0.35);
-ok('every level is kept as it is, also when it was saved as text', D.LEVELS.every(l => D.levelOf(l[0]) === l[0] && D.levelOf(String(l[0])) === l[0]) && D.levelOf(' 55 ') === 55);
+ok('every level is kept as it is, also when it was saved as text', D.LEVELS.every((l: any) => D.levelOf(l[0]) === l[0] && D.levelOf(String(l[0])) === l[0]) && D.levelOf(' 55 ') === 55);
 ok('Flat (0) is a real choice and is not turned into the standard', D.levelOf(0) === 0 && D.levelOf('0') === 0 && D.factorOf(0) === 0 && D.factorOf('0') === 0);
 ok('a level that is not offered becomes the standard', [1, 34, 36, 100, -35, 35.5, 54.9, 76, '35.5', 'thick', NaN, Infinity].every(v => D.levelOf(v) === 35));
 ok('...also something that is not a number or a text (false must not become Flat)', [false, true, {}, [], [0], [35], () => 0, Symbol('x')].every(v => D.levelOf(v) === 35));
-ok('the factor is the level divided by 100, what the style sheet gets as --depth', D.LEVELS.every(l => D.factorOf(l[0]) === l[0] / 100) && D.factorOf(75) === 0.75 && D.factorOf(35) === 0.35);
+ok('the factor is the level divided by 100, what the style sheet gets as --depth', D.LEVELS.every((l: any) => D.factorOf(l[0]) === l[0] / 100) && D.factorOf(75) === 0.75 && D.factorOf(35) === 0.35);
 
 // ---- the style sheet
-const split = (v, ch) => { const out = []; let depth = 0, cur = ''; for (const c of v) { if (c === '(') depth++; if (c === ')') depth--; if (c === ch && depth === 0) { out.push(cur); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); };
+const split = (v: any, ch: any) => { const out = []; let depth = 0, cur = ''; for (const c of v) { if (c === '(') depth++; if (c === ')') depth--; if (c === ch && depth === 0) { out.push(cur); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); };
 const css = read('styles.css'), from = css.indexOf('/* ---- Soft lift (1.46.0)'), until = css.indexOf('/* Race Results:', from), layer = from > 0 && until > from ? css.slice(from, until) : '';
 ok('the style sheet has the Soft lift part, after the base styles, bounded before the Race Results styles', from > 0 && until > from && layer.length > 2000);
-const rules = []; for (const m of layer.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) rules.push({ sel: m[1].trim().replace(/\s+/g, ' '), body: m[2].trim().replace(/\s+/g, ' ') });
-const decls = body => split(body, ';').map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(':'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
+const rules: any[] = []; for (const m of layer.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) rules.push({ sel: m[1].trim().replace(/\s+/g, ' '), body: m[2].trim().replace(/\s+/g, ' ') });
+const decls = (body: any) => split(body, ';').map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(':'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
 ok('the part holds only custom properties, box-shadow and transform: no colour, background, border or size of anything is changed', rules.length >= 13 && rules.every(r => decls(r.body).every(([k]) => k.startsWith('--') || k === 'box-shadow' || k === 'transform')));
 ok('...and it never adds a part (no content, no pseudo element, no position)', !/::?(before|after)|content:|position:|background|border|outline|filter/.test(layer.replace(/\/\*[\s\S]*?\*\//g, '')));
-const ruleOf = sel => rules.find(r => r.sel === sel);
+const ruleOf = (sel: any) => rules.find(r => r.sel === sel);
 const root = ruleOf('html');
 ok('the standard depth in the style sheet is the standard level of the Depth (0.35), as --depth, and --d follows it', !!root && /--depth:\.35;/.test(root.body) && /--d:var\(--depth\)/.test(root.body) && D.factorOf(undefined) === 0.35);
 ok('...with the light white from above, the black shadow and the full strength (--k:1) on a dark page', /--k:1;/.test(root.body) && /--hl:255,255,255;/.test(root.body) && /--sh:0,0,0;/.test(root.body));
 const light = ruleOf('[data-theme="light"],[data-theme="ocean"],[data-tone="light"]');
 ok('a light page (Light, Ocean, and a Custom theme with light panels) has softer shadows in the colour of its text (--k .6)', !!light && /--k:\.6;/.test(light.body) && /--sh:29,34,41;/.test(light.body) && /--lipa:\.18/.test(light.body));
 // which ready-made themes are light is decided by their panels; the style sheet names the same ones
-{ const sheet = {}; for (const m of css.matchAll(/^\[data-theme="(\w+)"\]\{([^}]*)\}/gm)) sheet[m[1]] = Object.fromEntries(m[2].split(';').filter(Boolean).map(x => x.split(':')).map(([k, v]) => [k.replace(/^--/, ''), v]));
-  const lightOnes = Object.keys(sheet).filter(k => T.isLight(sheet[k].panel)).sort().join(), named = [...(light ? light.sel : '').matchAll(/data-theme="(\w+)"/g)].map(m => m[1]).sort().join();
+{ const sheet = {}; for (const m of css.matchAll(/^\[data-theme="(\w+)"\]\{([^}]*)\}/gm)) (sheet as any)[m[1]] = Object.fromEntries(m[2].split(';').filter(Boolean).map((x: any) => x.split(':')).map(([k, v]: any) => [k.replace(/^--/, ''), v]));
+  const lightOnes = Object.keys(sheet).filter(k => T.isLight((sheet as any)[k].panel)).sort().join(), named = [...(light ? light.sel : '').matchAll(/data-theme="(\w+)"/g)].map(m => m[1]).sort().join();
   ok('...and those are exactly the ready-made themes whose panels are light', lightOnes === 'light,ocean' && named === lightOnes);
-  ok('the Custom theme is told apart the same way: light panels are light, dark panels and rubbish are not', T.isLight('#ffffff') && T.isLight('#f1efea') && T.isLight('#e8f1f6') && !T.isLight('#222831') && !T.isLight('#000') && !T.isLight('#1e1e1e') && !T.isLight('red') && !T.isLight(undefined) && !T.isLight('') && Object.keys(sheet).every(k => T.isLight(sheet[k].panel) === (k === 'light' || k === 'ocean'))); }
+  ok('the Custom theme is told apart the same way: light panels are light, dark panels and rubbish are not', T.isLight('#ffffff') && T.isLight('#f1efea') && T.isLight('#e8f1f6') && !T.isLight('#222831') && !T.isLight('#000') && !T.isLight('#1e1e1e') && !T.isLight('red') && !T.isLight(undefined) && !T.isLight('') && Object.keys(sheet).every(k => T.isLight((sheet as any)[k].panel) === (k === 'light' || k === 'ocean'))); }
 ok('a widget has a depth of its own: the page\'s depth times how solid it is (--wf, from frame.js), solid when nothing says', !!ruleOf('.lw') && ruleOf('.lw').body === '--d:calc(var(--depth)*var(--wf,1))');
 
 // the surfaces, buttons, keys and what is pressed in
 const surf = rules.find(r => r.sel.startsWith('.card,')), btn = rules.find(r => r.sel.startsWith('.btn:not(:disabled),')), key = rules.find(r => r.sel.startsWith('.trk-btn:not(:disabled),'));
-const sels = r => (r ? split(r.sel, ',') : []);
+const sels = (r: any) => (r ? split(r.sel, ',') : []);
 ok('cards, bars, folders, dialogs, tiles and the widgets of a layout stand up', ['.card', '.bar', '.ed-bar', '.ed-pal', '.ed-side', '.gcard', '.viewbar', '.fgroup', '.audgroup', '.dbfolder', '.audhelp', '.lv-tile', '.lv-board', '.lv-stat', '.tkchip', '.helpwelcome', 'dialog'].every(s => sels(surf).includes(s)));
 ok('...a widget only when it is not a cell of a row design, not a flat one (the row designs of the editor), and not a button widget (those are keys)', sels(surf).includes('.lw:not(.rcell):not(.flat):not(.btnw)'));
 ok('buttons are shallow: .btn (when it can be used), plan cards, and the sub-tab buttons that are not the open one', ['.btn:not(:disabled)', '.roplan', '.sstab:not([aria-selected="true"])', '.ssbig:not([aria-selected="true"])'].every(s => sels(btn).includes(s)));
 ok('the lane buttons of the race screen and the button widgets of a layout are the big, key-like ones', sels(key).join() === '.trk-btn:not(:disabled),.lw.btnw');
 ok('a button that cannot be used stays flat (it is left out of the rules above)', [surf, btn, key].every(r => !sels(r).some(s => /^\.btn$|^\.trk-btn$/.test(s))));
-ok('each of the three has the same five layers: light edge, light from above, shade below, the lip, the shadow', [surf, btn, key].every(r => { const v = decls(r.body).find(d => d[0] === 'box-shadow')[1]; return split(v, ',').length === 5; }) && decls(surf.body)[0][1].split(' ').length > 5);
-ok('the lip (the thickness) is the only layer with a hard edge: no blur, an offset that grows with the depth', [surf, btn, key].every(r => /0 calc\(\d(\.\d)?px\*var\(--d\)\) 0 rgba\(var\(--sh\),var\(--lipa\)\)/.test(r.body)));
+ok('each of the three has the same five layers: light edge, light from above, shade below, the lip, the shadow', [surf, btn, key].every(r => { const v = decls(r!.body).find(d => d[0] === 'box-shadow')![1]; return split(v, ',').length === 5; }) && decls(surf!.body)[0][1].split(' ').length > 5);
+ok('the lip (the thickness) is the only layer with a hard edge: no blur, an offset that grows with the depth', [surf, btn, key].every(r => /0 calc\(\d(\.\d)?px\*var\(--d\)\) 0 rgba\(var\(--sh\),var\(--lipa\)\)/.test(r!.body)));
 const pressed = ruleOf('.btn:not(:disabled):active,.btn[aria-pressed="true"]:not(:disabled),.lw.btnw:active');
 ok('a pressed button, a switched on one and a pressed button widget move down and sit in', !!pressed && /transform:translateY\(calc\(2px\*var\(--d\)\)\)/.test(pressed.body) && /box-shadow:inset 0 calc\(2px \+ 2px\*var\(--d\)\)/.test(pressed.body));
 const trkP = ruleOf('.trk-btn:not(:disabled):active'), trkOn = ruleOf('.trk-btn[aria-pressed="true"],.trk-btn[data-active="true"]');
@@ -55,13 +55,13 @@ ok('the bar at the top throws a short shadow on the page', !!header && /^box-sha
 ok('the full screen view of a race still has no ring and no shadow on its canvas (a rule with more weight than the one above)', /\.fullview \.canvas\.live\{margin:0;box-shadow:none\}/.test(css.slice(0, from)));
 
 // ---- Flat draws nothing: with --depth 0 every layer of every shadow is invisible (no colour, or no size at all), except the ring of the canvas and the small press of the lane buttons
-const calc = (expr, d, k) => { const e = expr.replace(/var\(--d\)/g, String(d)).replace(/var\(--k\)/g, String(k)).replace(/var\(--lipa\)/g, '.5').replace(/calc/g, '').replace(/(\d|\))px/g, '$1').replace(/\bmax\b/g, 'Math.max'); return Function('return (' + e + ')')(); };
-const layers = (value, d, k) => split(value.replace(/var\(--hl\)/g, '255,255,255').replace(/var\(--sh\)/g, '0,0,0'), ',').map(layer => {
+const calc = (expr: any, d: any, k: any) => { const e = expr.replace(/var\(--d\)/g, String(d)).replace(/var\(--k\)/g, String(k)).replace(/var\(--lipa\)/g, '.5').replace(/calc/g, '').replace(/(\d|\))px/g, '$1').replace(/\bmax\b/g, 'Math.max'); return Function('return (' + e + ')')(); };
+const layers = (value: any, d: any, k: any) => split(value.replace(/var\(--hl\)/g, '255,255,255').replace(/var\(--sh\)/g, '0,0,0'), ',').map(layer => {
   const ci = layer.search(/rgba\(|var\(--line\)|color-mix\(/), lens = split(layer.slice(0, ci).replace(/^inset\s+/, ''), ' ').map(x => calc(x, d, k)), colour = layer.slice(ci);
   const alpha = colour.startsWith('rgba(') ? calc(split(colour.slice(5, -1), ',')[3], d, k) : 1;
   return { inset: /^inset/.test(layer), lens, alpha, colour };
 });
-const visible = l => l.alpha > 0 && !(!l.inset && l.lens.every(x => x === 0));
+const visible = (l: any) => l.alpha > 0 && !(!l.inset && l.lens.every((x: any) => x === 0));
 let shown = 0, everyLayer = 0;
 for (const r of rules) for (const [k, v] of decls(r.body)) if (k === 'box-shadow') for (const kk of [1, 0.6]) {
   const ls = layers(v, 0, kk); everyLayer += ls.length;
@@ -69,8 +69,8 @@ for (const r of rules) for (const [k, v] of decls(r.body)) if (k === 'box-shadow
   if (seen.some(l => !(l.colour === 'var(--line)' || /color-mix/.test(l.colour)))) { console.log('  visible at 0:', r.sel, JSON.stringify(seen)); shown += 100; }
 }
 ok('with --depth 0 (Flat) no layer of any shadow shows, on a dark and on a light page, except the old 1 px ring of the canvas and the ring of a switched on Pit/Call', everyLayer > 40 && shown === 4);
-{ const probe = layers(surf.body.slice('box-shadow:'.length), 0.35, 1); ok('...and at the standard depth they do show (a light edge, a lip of 1.4 px, a shadow of 6.5 px down)', probe.filter(visible).length === 5 && probe[3].lens[1] === 1.4 && Math.abs(probe[4].lens[1] - 6.5) < 1e-9); }
-{ const deep = layers(surf.body.slice('box-shadow:'.length), 0.75, 1); ok('...and at Thick card the lip is 3 px and the shadow 10.5 px down', deep[3].lens[1] === 3 && Math.abs(deep[4].lens[1] - 10.5) < 1e-9); }
+{ const probe = layers(surf!.body.slice('box-shadow:'.length), 0.35, 1); ok('...and at the standard depth they do show (a light edge, a lip of 1.4 px, a shadow of 6.5 px down)', probe.filter(visible).length === 5 && probe[3].lens[1] === 1.4 && Math.abs(probe[4].lens[1] - 6.5) < 1e-9); }
+{ const deep = layers(surf!.body.slice('box-shadow:'.length), 0.75, 1); ok('...and at Thick card the lip is 3 px and the shadow 10.5 px down', deep[3].lens[1] === 3 && Math.abs(deep[4].lens[1] - 10.5) < 1e-9); }
 
 // ---- the app
 const app = read('app.js'), ui = read('themeui.js'), html = read('index.html');
@@ -94,7 +94,7 @@ ok('layersOn: on when nothing is saved (and for a setting that is no setting)', 
 ok('...only an explicit false switches it off (0, "false", null or a text do not)', D.layersOn({ widgetLayers: false }) === false && [0, '', 'false', null, undefined, 'off', NaN, true, 1, 'on'].every(v => D.layersOn({ widgetLayers: v }) === true));
 { const fn = (/function applyLayers\(\) \{[^}]*\}/.exec(ui) || [''])[0];
   const vm = require('vm'), page: any = { documentElement: { dataset: {} } }, state = { settings: {} };
-  const run = st => { state.settings = st; vm.runInNewContext(fn + '; applyLayers();', { document: page, Depth: D, state }); return page.documentElement.dataset.layers; };
+  const run = (st: any) => { state.settings = st; vm.runInNewContext(fn + '; applyLayers();', { document: page, Depth: D, state }); return page.documentElement.dataset.layers; };
   ok('applyLayers puts data-layers on the page: "on" by default and "off" when the tickbox was taken away', run({}) === 'on' && run({ widgetLayers: false }) === 'off' && run({ widgetLayers: true }) === 'on' && run(undefined) === 'on'); }
 { const boot = app.slice(app.lastIndexOf('(async () => {')); const live = boot.indexOf("location.hash === '#live'");
   ok('the layers are put on the page at the start, before the Live Race window or the main window goes its own way (and so also on a phone)', boot.indexOf('applyLayers()') > 0 && boot.indexOf('applyLayers()') < live); }

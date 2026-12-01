@@ -3,13 +3,13 @@ const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:
 const out=path.resolve(__dirname,'../../../outputs/setup-ui-refinement');fs.mkdirSync(out,{recursive:true});
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
-dialog.showErrorBox=(t,m)=>{console.error(t,m);app.exit(1);};
-const wait=ms=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(2),100000);let done=false;
-app.on('browser-window-created',(_,win)=>{win.show=()=>{};win.hide();win.webContents.on('console-message',(_e,level,message)=>{if(level>=2)console.error(message);});win.webContents.on('did-finish-load',async()=>{
+dialog.showErrorBox=(t: any,m: any)=>{console.error(t,m);app.exit(1);};
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(2),100000);let done=false;
+app.on('browser-window-created',(_: any,win: any)=>{win.show=()=>{};win.hide();win.webContents.on('console-message',(_e: any,level: any,message: any)=>{if(level>=2)console.error(message);});win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const until=async condition=>{for(let i=0;i<160;i++){if(await run('return '+condition))return;await wait(30);}throw Error('Timeout '+condition);};
- const shot=async name=>{await wait(130);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const until=async (condition: any)=>{for(let i=0;i<160;i++){if(await run('return '+condition))return;await wait(30);}throw Error('Timeout '+condition);};
+ const shot=async (name: any)=>{await wait(130);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  try{
   await until('!!state.schema.racesetups');
   win.setMinimumSize(0,0);win.setContentSize(1600,1000);win.setOpacity(0);win.showInactive();

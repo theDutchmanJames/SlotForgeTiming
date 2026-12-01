@@ -6,31 +6,32 @@ const crypto = require('node:crypto');
 const schema = require('./schema');
 const FORMAT = 1,
   APP_ID = 0x5346544d;
-const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const set = (target, key, value) => Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
-function media(value) {
+const hash = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
+const object = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const set = (target: any, key: any, value: any) =>
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+function media(value: any) {
   if (typeof value !== 'string') return null;
   const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(value);
   if (!m) return null;
   const bytes = Buffer.from(m[2], 'base64');
   return { mime: m[1], bytes, digest: hash(bytes), original: value === `data:${m[1]};base64,${bytes.toString('base64')}` ? null : value };
 }
-function encode(value, entity = '') {
+function encode(value: any, entity = '') {
   const leaves = [],
-    assets = [];
-  const strip = (v, parts) => {
+    assets: any[] = [];
+  const strip = (v: any, parts: any): any => {
     const m = media(v);
     if (m) {
       assets.push([JSON.stringify(parts), m]);
       return null;
     }
-    if (Array.isArray(v)) return v.map((x, i) => strip(x, [...parts, i]));
-    if (object(v)) return Object.fromEntries(Object.entries(v).map(([key, x]) => [key, strip(x, [...parts, key])]));
+    if (Array.isArray(v)) return v.map((x, i): any => strip(x, [...parts, i]));
+    if (object(v)) return Object.fromEntries(Object.entries(v).map(([key, x]): any => [key, strip(x, [...parts, key])]));
     return v;
   };
-  const shapeOf = (v, parts = []) => {
-    if (object(v)) return ['object', Object.entries(v).map(([key, x]) => [key, shapeOf(x, [...parts, key])])];
+  const shapeOf = (v: any, parts: any[] = []): any => {
+    if (object(v)) return ['object', Object.entries(v).map(([key, x]): any => [key, shapeOf(x, [...parts, key])])];
     const key = JSON.stringify(parts);
     // Arrays remain bounded JSON leaves, but embedded media is extracted.
     leaves.push([key, JSON.stringify(strip(v, parts))]);
@@ -48,7 +49,7 @@ class SqliteStore {
   declare db: any;
   declare file: any;
   declare statements: any;
-  constructor(file, { create = false, writable = false } = {}) {
+  constructor(file: any, { create = false, writable = false } = {}) {
     if (create && writable) throw Error('Create a verified copy before forking a writable database.');
     this.file = file;
     this.db = null;
@@ -110,11 +111,11 @@ class SqliteStore {
       throw error;
     }
   }
-  statement(sql) {
+  statement(sql: any) {
     if (!this.statements.has(sql)) this.statements.set(sql, this.db.prepare(sql));
     return this.statements.get(sql);
   }
-  transaction(fn) {
+  transaction(fn: any) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = fn();
@@ -129,7 +130,7 @@ class SqliteStore {
       throw error;
     }
   }
-  putRecord(entity, id, ordinal, value) {
+  putRecord(entity: any, id: any, ordinal: any, value: any) {
     const { shape, leaves, assets } = encode(value, entity);
     this.statement('INSERT INTO records VALUES(?,?,?,?)').run(entity, id, ordinal, JSON.stringify(shape));
     const field = this.statement('INSERT INTO fields VALUES(?,?,?,?)');
@@ -137,7 +138,7 @@ class SqliteStore {
     const asset = this.statement('INSERT INTO assets VALUES(?,?,?,?,?,?,?)');
     for (const [key, m] of assets) asset.run(entity, id, key, m.mime, m.bytes, m.digest, m.original);
   }
-  import(data, checkpoint: (...args: any[]) => any = () => {}) {
+  import(data: any, checkpoint: (...args: any[]) => any = () => {}) {
     if (!object(data)) throw Error('Expected a JSON database object.');
     if (data.version !== undefined && data.version !== 1) throw Error('Unsupported legacy database version.');
     if (
@@ -187,7 +188,7 @@ class SqliteStore {
             ids.add(row.id);
             this.putRecord(key, row.id, i, row);
             if (key === 'laps') {
-              const text = v => (typeof v === 'string' ? v : null);
+              const text = (v: any) => (typeof v === 'string' ? v : null);
               this.statement('INSERT INTO lap_index VALUES(?,?,?,?,?,?,?,?,?)').run(
                 row.id,
                 'laps',
@@ -206,29 +207,29 @@ class SqliteStore {
       }
     });
   }
-  get(entity, id, includeMedia = false) {
+  get(entity: any, id: any, includeMedia = false) {
     if (typeof includeMedia !== 'boolean') throw Error('Invalid media selection.');
     const record = this.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!record) return null;
     const values = new Map<any, any>(
       this.statement('SELECT path,json FROM fields WHERE entity=? AND id=?')
         .all(entity, id)
-        .map(f => [f.path, f.json])
+        .map((f: any) => [f.path, f.json])
     );
     const used = new Set<any>();
-    const build = shape => {
+    const build = (shape: any) => {
       if (shape[0] === 'field') {
         if (!values.has(shape[1]) || used.has(shape[1])) throw Error('Invalid stored field shape.');
         used.add(shape[1]);
         return JSON.parse(values.get(shape[1]));
       }
-      return Object.fromEntries(shape[1].map(([key, next]) => [key, build(next)]));
+      return Object.fromEntries(shape[1].map(([key, next]: any) => [key, build(next)]));
     };
     let value = build(JSON.parse(record.shape));
     if (used.size !== values.size) throw Error('Unexpected stored fields.');
     const assets = this.statement('SELECT path,mime,digest,length(bytes) AS size FROM assets WHERE entity=? AND id=? ORDER BY path')
       .all(entity, id)
-      .map(a => ({ ...a, path: JSON.parse(a.path) }));
+      .map((a: any) => ({ ...a, path: JSON.parse(a.path) }));
     if (includeMedia)
       for (const asset of assets) {
         const a = this.statement('SELECT bytes,original FROM assets WHERE entity=? AND id=? AND path=?').get(
@@ -246,17 +247,17 @@ class SqliteStore {
       }
     return { value, assets };
   }
-  field(entity, id, parts) {
+  field(entity: any, id: any, parts: any) {
     if (!Array.isArray(parts) || parts.some(p => typeof p !== 'string')) throw Error('Invalid field path.');
     const row = this.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, JSON.stringify(parts));
     if (!row) return { present: false };
     const assets = this.statement('SELECT path,mime,digest,length(bytes) AS size FROM assets WHERE entity=? AND id=?')
       .all(entity, id)
-      .map(a => ({ ...a, path: JSON.parse(a.path) }))
-      .filter(a => parts.every((p, i) => a.path[i] === p));
+      .map((a: any) => ({ ...a, path: JSON.parse(a.path) }))
+      .filter((a: any) => parts.every((p, i) => a.path[i] === p));
     return { present: true, value: JSON.parse(row.json), ...(assets.length ? { assets } : {}) };
   }
-  page(entity, after = -1, limit = 50) {
+  page(entity: any, after = -1, limit = 50) {
     if (
       !Object.hasOwn(schema, entity) ||
       !Number.isSafeInteger(after) ||
@@ -268,14 +269,14 @@ class SqliteStore {
       throw Error('Invalid page query.');
     return this.statement('SELECT id,ordinal FROM records WHERE entity=? AND ordinal>? ORDER BY ordinal LIMIT ?').all(entity, after, limit);
   }
-  sessionLaps(sessionId, after = -1, limit = 100) {
+  sessionLaps(sessionId: any, after = -1, limit = 100) {
     if (typeof sessionId !== 'string' || !Number.isSafeInteger(after) || after < -1 || !Number.isInteger(limit) || limit < 1 || limit > 200)
       throw Error('Invalid lap query.');
     return this.statement(
       "SELECT r.id,r.ordinal FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?"
     ).all(sessionId, after, limit);
   }
-  asset(entity, id, parts) {
+  asset(entity: any, id: any, parts: any) {
     const a = this.statement('SELECT mime,bytes,digest FROM assets WHERE entity=? AND id=? AND path=?').get(
       entity,
       id,
@@ -283,11 +284,11 @@ class SqliteStore {
     );
     return a ? { ...a, bytes: Buffer.from(a.bytes) } : null;
   }
-  verify(data) {
+  verify(data: any) {
     if (this.statement('PRAGMA integrity_check').get().integrity_check !== 'ok' || this.statement('PRAGMA foreign_key_check').all().length)
       throw Error('SQLite integrity verification failed.');
     const roots = this.statement('SELECT * FROM roots ORDER BY ordinal').all();
-    if (JSON.stringify(roots.map(r => r.key)) !== JSON.stringify(Object.keys(data))) throw Error('Root ordering mismatch.');
+    if (JSON.stringify(roots.map((r: any) => r.key)) !== JSON.stringify(Object.keys(data))) throw Error('Root ordering mismatch.');
     let records = 0;
     for (const root of roots) {
       if (root.kind === 'meta') {
@@ -297,7 +298,7 @@ class SqliteStore {
       } else {
         const ids = this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(root.key);
         if (ids.length !== data[root.key].length) throw Error('Collection count mismatch.');
-        ids.forEach((row, i) => {
+        ids.forEach((row: any, i: any) => {
           if (JSON.stringify(this.get(root.key, row.id, true)?.value) !== JSON.stringify(data[root.key][i]))
             throw Error(`Record verification failed: ${root.key}/${row.id}`);
           records++;

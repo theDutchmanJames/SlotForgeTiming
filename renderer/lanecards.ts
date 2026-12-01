@@ -17,13 +17,13 @@ const LaneCards = (() => {
   const DRAWER_FROM = 3; // (from this many lanes the log is a drawer; with fewer it stands next to the cards)
 
   // the setting: the cards are the standard, 'folders' brings the old folders back
-  const on = settings => !(settings && settings.directorView === 'folders');
-  const racingOf = phase => phase === 'running' || phase === 'paused';
-  const kindOf = k => (k === 'red' || k === 'out' ? 'red' : k === 'amber' || k === 'minor' ? 'amber' : 'ok');
-  const fmt = n => AdjustPad.fmt(n);
-  const secText = s => `+${Number.isInteger(s) ? s : s.toFixed(1)} s`;
+  const on = (settings: any) => !(settings && settings.directorView === 'folders');
+  const racingOf = (phase: any) => phase === 'running' || phase === 'paused';
+  const kindOf = (k: any) => (k === 'red' || k === 'out' ? 'red' : k === 'amber' || k === 'minor' ? 'amber' : 'ok');
+  const fmt = (n: any) => AdjustPad.fmt(n);
+  const secText = (s: any) => `+${Number.isInteger(s) ? s : s.toFixed(1)} s`;
   // the number on the card: points are plain numbers; time, laps and championship points say whether they were added (+) or taken off (−)
-  function valueText(g, n) {
+  function valueText(g: any, n: any) {
     if (g === 'points' || g === 'damage') return String(n);
     const zero = Math.abs(n) < 0.0005;
     return g === 'time'
@@ -35,7 +35,7 @@ const LaneCards = (() => {
         : `${n > 0 ? '+' : '−'}${fmt(Math.abs(n))}`;
   }
   // which of the two buttons of a pad do not work now (the same rules as the Adjust folder)
-  function padOff(g, c, drow, racing) {
+  function padOff(g: any, c: any, drow: any, racing: any) {
     if (!racing || !c) return { plus: true, minus: true };
     if (g === 'points') return { plus: !!c.dq, minus: !!c.dq || c.points <= 0 };
     if (g === 'damage') return { plus: !drow || !drow.give, minus: !drow || !drow.take };
@@ -44,7 +44,7 @@ const LaneCards = (() => {
 
   // ---- what the cards show: worked out from the engine, nothing drawn here (so it can be tested without a page) ----
   // { racing, groups: [the pads that are shown], steps: { group: the amount of the + and − buttons }, usable, wx: { on, info, buttons }, rows: [...], log: html }
-  function view(o) {
+  function view(o: any) {
     const eng = typeof o.eng === 'function' ? o.eng() : o.eng,
       phase = o.phase(),
       lanes = o.lanes,
@@ -64,29 +64,29 @@ const LaneCards = (() => {
     const groups = ORDER.filter(g => (g === 'points' ? pen : g === 'damage' ? dv.on : g === 'champ' ? canAdj && champ : canAdj));
     const steps = {};
     groups.forEach(g => {
-      steps[g] = AdjustPad.valuesOf(S, g)[0];
+      (steps as any)[g] = AdjustPad.valuesOf(S, g)[0];
     }); // (the + and − buttons add the first value of the list, the others are in the pop-up)
     const incidents = dv.on
       ? dv.incidents && dv.incidents.length
-        ? dv.incidents.map(x => ({ name: x.name, points: x.points }))
+        ? dv.incidents.map((x: any) => ({ name: x.name, points: x.points }))
         : [{ name: '', points: 1 }]
       : [];
-    const rows = lanes.map(lane => {
-      const c = eng.cars.find(x => x.lane === lane);
+    const rows = lanes.map((lane: any) => {
+      const c = eng.cars.find((x: any) => x.lane === lane);
       if (!c) return { lane, show: false };
       const drow = dv.on ? dv.rows.find(r => r.lane === lane) || null : null,
         frow = fv.on ? fv.rows.find(r => r.lane === lane) || null : null,
         brow = bv.on ? bv.rows.find(r => r.lane === lane && r.show) || null : null;
-      const trow = tv.rows.find(r => r.lane === lane) || null,
-        wrow = wear ? wear.rows.find(r => r.lane === lane) || null : null;
+      const trow = tv.rows.find((r: any) => r.lane === lane) || null,
+        wrow = wear ? wear.rows.find((r: any) => r.lane === lane) || null : null;
       const pads = {};
       groups.forEach(g => {
         const n = AdjustPanel.valueOf(eng, lane, g),
           off = padOff(g, c, drow, racing);
-        pads[g] = { n, text: g === 'points' && c.dq ? 'DQ' : valueText(g, n), plusOff: off.plus, minusOff: off.minus };
+        (pads as any)[g] = { n, text: g === 'points' && c.dq ? 'DQ' : valueText(g, n), plusOff: off.plus, minusOff: off.minus };
       });
       const sec = pen && eng.penMs ? eng.penMs(c) / 1000 : 0,
-        pend = pen ? (c.pending || []).map(p => p.name) : [];
+        pend = pen ? (c.pending || []).map((p: any) => p.name) : [];
       const chips = [];
       if (c.dq) chips.push({ t: 'Disqualified', k: 'red' });
       if (sec || pend.length)
@@ -112,7 +112,7 @@ const LaneCards = (() => {
           pen && types.length
             ? {
                 off: !racing || !!c.dq,
-                items: types.map((ty, ti) => ({
+                items: types.map((ty: any, ti: any) => ({
                   ti,
                   name: ty.name,
                   cost: ty.cost,
@@ -158,7 +158,7 @@ const LaneCards = (() => {
   }
 
   // ---- the page ----
-  const h = (tag, cls?, attrs?, kids?) => {
+  const h = (tag: any, cls?: any, attrs?: any, kids?: any) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
     if (attrs)
@@ -169,28 +169,28 @@ const LaneCards = (() => {
         else if (k === 'hidden' || k === 'disabled') el[k] = !!v;
         else el.setAttribute(k, v === true ? '' : String(v));
       });
-    (kids || []).forEach(x => {
+    (kids || []).forEach((x: any) => {
       if (x) el.appendChild(x);
     });
     return el;
   };
-  const set = (el, text) => {
+  const set = (el: any, text: any) => {
     if (el && el.textContent !== text) el.textContent = text;
   };
-  const flag = (el, name, v) => {
+  const flag = (el: any, name: any, v: any) => {
     const s = String(v);
     if (el.getAttribute(name) !== s) el.setAttribute(name, s);
   };
-  const btn = (cls, text, attrs) => h('button', cls, { type: 'button', text, ...(attrs || {}) });
+  const btn = (cls: any, text: any, attrs: any) => h('button', cls, { type: 'button', text, ...(attrs || {}) });
   // the pop-up of a pad: the amounts of the list as + and − buttons, and a field for any other amount (Give / Take back)
-  function amountsPop(g, vals) {
+  function amountsPop(g: any, vals: any) {
     const gr = AdjustPad.byId(g),
-      row = sign =>
+      row = (sign: any) =>
         h(
           'div',
           'lc-poprow',
           null,
-          vals.map(v =>
+          vals.map((v: any) =>
             btn(`lc-pb ${sign > 0 ? 'lc-pp' : 'lc-pm'}`, `${sign > 0 ? '+' : '−'}${fmt(v)}`, {
               'data-pad-do': g,
               'data-sign': sign,
@@ -202,12 +202,12 @@ const LaneCards = (() => {
     const other = h('input', 'lc-other', {
       type: 'number',
       min: 0,
-      step: gr.whole ? 1 : 'any',
+      step: gr!.whole ? 1 : 'any',
       placeholder: 'other',
       'data-pad-other': g,
-      'aria-label': `Other amount of ${gr.title.toLowerCase()}`
+      'aria-label': `Other amount of ${gr!.title.toLowerCase()}`
     });
-    const title = h('strong', null, { text: TITLE[g] }),
+    const title = h('strong', null, { text: (TITLE as any)[g] }),
       now = h('span', 'lc-popnow muted');
     const pop = h('div', 'lc-pop lc-amounts', { role: 'dialog', 'data-lc-pop': 'amt:' + g, hidden: true }, [
       h('div', 'lc-pophead', null, [title, now]),
@@ -227,7 +227,7 @@ const LaneCards = (() => {
     return { pop, title, now, other };
   }
 
-  function build(box, o) {
+  function build(box: any, o: any) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       S = () => (o.settings ? o.settings() : (typeof state !== 'undefined' && state.settings) || {});
     const mem = o.memory || {};
@@ -243,18 +243,18 @@ const LaneCards = (() => {
     const refresh = () => (o.refresh ? o.refresh() : update());
     const opts = () => o;
     let sig = '',
-      cards = [],
-      strip = [],
-      ui = null,
-      logKey = null,
-      lastView = null;
-    const cardOf = lane => cards.find(x => x.lane === lane);
+      cards: any[] = [],
+      strip: any[] = [],
+      ui: any = null,
+      logKey: any = null,
+      lastView: any = null;
+    const cardOf = (lane: any) => cards.find(x => x.lane === lane);
 
     function draw() {
       const s = S(),
         vals = {};
       ORDER.forEach(g => {
-        vals[g] = AdjustPad.valuesOf(s, g);
+        (vals as any)[g] = AdjustPad.valuesOf(s, g);
       });
       sig = AdjustPad.signature(s);
       cards = [];
@@ -276,7 +276,7 @@ const LaneCards = (() => {
       ui.wxSeg = h('div', 'lc-seg', { role: 'group', 'aria-label': 'Weather' });
       ui.wx.appendChild(ui.wxLabel);
       ui.wx.appendChild(ui.wxSeg);
-      lanes.forEach(lane => {
+      lanes.forEach((lane: any) => {
         const sb = h('button', 'lc-stripb', { type: 'button', 'data-lc-pick': lane, 'aria-pressed': 'false', hidden: true }),
           dot = h('i', 'lc-dot'),
           sn = h('b', null, { text: String(lane + 1) }),
@@ -296,13 +296,13 @@ const LaneCards = (() => {
         cd.pads = h('div', 'lc-pads');
         ORDER.forEach(g => {
           const p: any = { cell: h('div', 'lc-pad', { 'data-pad': g, style: AdjustPad.styleOf(g), hidden: true }) },
-            step = vals[g][0],
-            ap = amountsPop(g, vals[g]);
+            step = (vals as any)[g][0],
+            ap = amountsPop(g, (vals as any)[g]);
           p.minus = btn('lc-pm', '−', { 'data-pad-do': g, 'data-sign': -1, 'data-v': step });
           p.plus = btn('lc-pp', '+', { 'data-pad-do': g, 'data-sign': 1, 'data-v': step });
           p.val = btn('lc-val', '0', { 'data-lc-open': 'amt:' + g, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
           Object.assign(p, { title: ap.title, now: ap.now, other: ap.other, step });
-          p.cell.appendChild(h('div', 'lc-padl', { text: LABEL[g] }));
+          p.cell.appendChild(h('div', 'lc-padl', { text: (LABEL as any)[g] }));
           p.cell.appendChild(h('div', 'lc-padrow', null, [p.minus, p.val, p.plus]));
           p.cell.appendChild(ap.pop);
           cd.pad[g] = p;
@@ -422,14 +422,14 @@ const LaneCards = (() => {
     }
 
     // the texts that name the driver (labels for a screen reader, the titles of the pop-ups)
-    function names(cd, who) {
+    function names(cd: any, who: any) {
       ORDER.forEach(g => {
         const p = cd.pad[g],
           u = AdjustPad.unitText(g, p.step);
         p.plus.setAttribute('aria-label', `Add ${u} to ${who}`);
         p.minus.setAttribute('aria-label', `Deduct ${u} from ${who}`);
-        p.val.setAttribute('aria-label', `Other amounts of ${TITLE[g].toLowerCase()} for ${who}`);
-        set(p.title, `${TITLE[g]} · ${who}`);
+        p.val.setAttribute('aria-label', `Other amounts of ${(TITLE as any)[g].toLowerCase()} for ${who}`);
+        set(p.title, `${(TITLE as any)[g]} · ${who}`);
       });
       set(cd.penTitle, `Penalties · ${who}`);
       set(cd.dmgTitle, `Damage · ${who}`);
@@ -442,12 +442,12 @@ const LaneCards = (() => {
       cd.named = who;
     }
     // the lists in the pop-ups are made when the race gives them (the penalties of the system, the incidents, the failures): once
-    function lists(v) {
+    function lists(v: any) {
       cards.forEach(cd => {
-        const pen = v.rows.find(r => r.lane === cd.lane && r.pen);
+        const pen = v.rows.find((r: any) => r.lane === cd.lane && r.pen);
         if (pen && cd.penItems.length !== pen.pen.items.length) {
           cd.penList.innerHTML = '';
-          cd.penItems = pen.pen.items.map(x => {
+          cd.penItems = pen.pen.items.map((x: any) => {
             const detail = x.legacy
               ? `−${x.cost}`
               : [
@@ -472,7 +472,7 @@ const LaneCards = (() => {
         }
         if (v.incidents.length && cd.dmgItems.length !== v.incidents.length) {
           cd.dmgList.innerHTML = '';
-          cd.dmgItems = v.incidents.map(x => {
+          cd.dmgItems = v.incidents.map((x: any) => {
             const b = btn('lc-pb lc-incb', x.name ? `${x.name} +${x.points}` : `+${x.points}`, {
               'data-lc-inc': x.points,
               'aria-label': `${x.name || 'Damage'}, ${x.points} damage ${x.points === 1 ? 'point' : 'points'}`
@@ -512,11 +512,11 @@ const LaneCards = (() => {
         mem.pop = null;
         hist.clear();
       }
-      const shown = v.rows.filter(r => r.show);
-      if (mem.pick === null || !shown.some(r => r.lane === mem.pick)) mem.pick = shown.length ? shown[0].lane : null;
+      const shown = v.rows.filter((r: any) => r.show);
+      if (mem.pick === null || !shown.some((r: any) => r.lane === mem.pick)) mem.pick = shown.length ? shown[0].lane : null;
       if (!v.racing) mem.pop = null; // (the controls are off: nothing stays open)
       lists(v);
-      hist.settle((l, g) => AdjustPanel.valueOf(eng, l, g), when());
+      hist.settle((l: any, g: any) => AdjustPanel.valueOf(eng, l, g), when());
       set(ui.last, !v.racing ? 'The controls work while the race is running or paused.' : hist.line());
       ui.undo.disabled = !v.racing || !hist.canUndo();
       // the weather: the state buttons stand in the bar (the folder keeps the tyres of the cars)
@@ -524,13 +524,13 @@ const LaneCards = (() => {
       if (v.wx.on) {
         if (ui.wxBtns.length !== v.wx.buttons.length) {
           ui.wxSeg.innerHTML = '';
-          ui.wxBtns = v.wx.buttons.map(b => {
+          ui.wxBtns = v.wx.buttons.map((b: any) => {
             const x = btn('lc-segb', b.text, { 'data-lc-wx': b.state, 'aria-pressed': 'false' });
             ui.wxSeg.appendChild(x);
             return x;
           });
         }
-        v.wx.buttons.forEach((b, i) => {
+        v.wx.buttons.forEach((b: any, i: any) => {
           ui.wxBtns[i].disabled = !!b.disabled;
           flag(ui.wxBtns[i], 'aria-pressed', !!b.on);
           set(ui.wxBtns[i], b.text);
@@ -538,7 +538,7 @@ const LaneCards = (() => {
         ui.wxSeg.setAttribute('title', v.wx.info);
       }
       cards.forEach(cd => {
-        const r = v.rows.find(x => x.lane === cd.lane),
+        const r = v.rows.find((x: any) => x.lane === cd.lane),
           sp = strip.find(x => x.lane === cd.lane);
         cd.el.hidden = !r.show;
         sp.sb.hidden = !r.show;
@@ -563,7 +563,7 @@ const LaneCards = (() => {
         if (cd.chipKey !== ck) {
           cd.chipKey = ck;
           cd.chips.innerHTML = '';
-          r.chips.forEach(x => cd.chips.appendChild(h('span', `lc-chip lc-chip-${x.k}`, { text: x.t })));
+          r.chips.forEach((x: any) => cd.chips.appendChild(h('span', `lc-chip lc-chip-${x.k}`, { text: x.t })));
         }
         ORDER.forEach(g => {
           const p = cd.pad[g],
@@ -581,7 +581,7 @@ const LaneCards = (() => {
         if (r.pen) {
           cd.penB.disabled = r.pen.off;
           set(cd.penNow, `${r.points} points`);
-          r.pen.items.forEach((x, i) => {
+          r.pen.items.forEach((x: any, i: any) => {
             if (cd.penItems[i]) cd.penItems[i].disabled = x.off;
           });
           set(cd.penPend, r.pen.pending.length ? `Not served yet: ${r.pen.pending.join(', ')}` : '');
@@ -590,7 +590,7 @@ const LaneCards = (() => {
         if (r.dmg) {
           cd.dmgB.disabled = !r.dmg.give;
           set(cd.dmgNow, r.dmg.note || r.dmg.chip);
-          cd.dmgItems.forEach(b => {
+          cd.dmgItems.forEach((b: any) => {
             b.disabled = !r.dmg.give;
           });
         }
@@ -600,13 +600,13 @@ const LaneCards = (() => {
           cd.failB.disabled = !r.fail.give;
           cd.failClr.disabled = !r.fail.clear;
           cd.failGive.disabled = !r.fail.give;
-          cd.failRadios.forEach(x => {
+          cd.failRadios.forEach((x: any) => {
             x.disabled = !r.fail.give;
           });
           set(cd.failNow, r.fail.note || r.fail.chip);
         }
         {
-          const car = (getE()?.cars || []).find(c => c.lane === cd.lane && !c.virtualRival),
+          const car = (getE()?.cars || []).find((c: any) => c.lane === cd.lane && !c.virtualRival),
             racing = ['running', 'paused'].includes(o.phase ? o.phase() : '') && getE()?.type === 'race'; // (Retire only in a race)
           cd.retB.hidden = !(send.retire && racing && car && !car.done && !car.dq);
           cd.unretB.hidden = !(send.unretire && racing && car && car.retiredBy === 'director');
@@ -658,20 +658,20 @@ const LaneCards = (() => {
         applyPop();
       }
     };
-    const laneOf = el => {
+    const laneOf = (el: any) => {
       const c = el.closest ? el.closest('[data-lc-lane]') : null;
       return c ? Number(c.dataset.lcLane) : null;
     };
-    const unfocus = b => {
+    const unfocus = (b: any) => {
       if (b && b.blur) b.blur();
     }; // (so Space and the number keys of the race go on working)
 
-    function press(b) {
+    function press(b: any) {
       const lane = laneOf(b),
         pop = b.closest('[data-lc-pop]');
       if (b.disabled || lane === null) return;
       const eng = getE(),
-        car = eng.cars.find(c => c.lane === lane),
+        car = eng.cars.find((c: any) => c.lane === lane),
         r = AdjustPad.read(b, pop || undefined);
       if (!r || !car) return;
       hist.push({
@@ -687,7 +687,7 @@ const LaneCards = (() => {
       refresh();
     }
     // a click somewhere in the cards (t: the element that was clicked)
-    function click(t) {
+    function click(t: any) {
       if (!t || !t.closest) return;
       let b;
       if ((b = t.closest('[data-lc-pick]'))) {
@@ -745,7 +745,7 @@ const LaneCards = (() => {
       }
       if ((b = t.closest('[data-lc-failgive]'))) {
         const cd = cardOf(laneOf(b)),
-          sel = cd && cd.failRadios.find(x => x.checked);
+          sel = cd && cd.failRadios.find((x: any) => x.checked);
         if (!b.disabled && cd && send.failure) send.failure(cd.lane, sel ? Number(sel.value) : -1);
         closePop();
         unfocus(b);
@@ -753,15 +753,15 @@ const LaneCards = (() => {
       }
       if ((b = t.closest('[data-lc-retire]'))) {
         const lane = laneOf(b),
-          car = (getE()?.cars || []).find(c => c.lane === lane);
+          car = (getE()?.cars || []).find((c: any) => c.lane === lane);
         if (b.disabled || !send.retire || !car) return;
         unfocus(b);
         const laps = Array.isArray(car.laps) ? car.laps.length : 0;
         Promise.resolve(
           typeof Dialog === 'undefined' ||
             Dialog.confirm(
-              `${car.driverName || 'The car on lane ' + (lane + 1)} is out of the race with the laps so far, listed as DNF (about ${laps} lap${laps === 1 ? '' : 's'}). The race no longer waits for this car.`,
-              { title: `Retire lane ${lane + 1}?`, ok: 'Retire car', cancel: 'Keep it racing', danger: true }
+              `${car.driverName || 'The car on lane ' + (lane! + 1)} is out of the race with the laps so far, listed as DNF (about ${laps} lap${laps === 1 ? '' : 's'}). The race no longer waits for this car.`,
+              { title: `Retire lane ${lane! + 1}?`, ok: 'Retire car', cancel: 'Keep it racing', danger: true }
             )
         ).then(yes => {
           if (yes) send.retire(lane);
@@ -787,7 +787,7 @@ const LaneCards = (() => {
       if (!t.closest('[data-lc-pop]')) closePop(); // (a click anywhere else on the cards closes the pop-up)
     }
     // Escape closes the pop-up; Enter in the field "other" gives that amount
-    function key(ev) {
+    function key(ev: any) {
       if (!ev || !ev.target) return;
       if (ev.key === 'Escape' && mem.pop) {
         const opener = (cardOf(mem.pop.lane).pops[mem.pop.key] || {}).opener;
@@ -807,14 +807,14 @@ const LaneCards = (() => {
     }
     // a click outside the cards closes the pop-up too (the listener goes by itself when the cards are not on the page any more)
     // (and Escape does too, wherever the focus is: a button that was pressed has let go of it, so the keys of the race keep working)
-    let outside = null,
-      escape = null;
+    let outside: any = null,
+      escape: any = null;
     if (typeof document !== 'undefined' && document.addEventListener) {
-      outside = ev => {
+      outside = (ev: any) => {
         if (box.isConnected === false) return off();
         if (mem.pop && ev.target && box.contains && !box.contains(ev.target)) closePop();
       };
-      escape = ev => {
+      escape = (ev: any) => {
         if (box.isConnected === false) return off();
         if (ev && ev.key === 'Escape' && mem.pop) closePop();
       };
@@ -832,14 +832,14 @@ const LaneCards = (() => {
 
     draw();
     if (o.bind !== false) {
-      box.onclick = ev => click(ev.target);
+      box.onclick = (ev: any) => click(ev.target);
     }
     box.onkeydown = key;
     return { update, click, key, draw, view: () => lastView, usable: () => view(opts()).usable, memory: mem, off };
   }
 
   // open a folder of the page and bring it into view (the tyre button of a card opens Tyre Change)
-  function reveal(root, id) {
+  function reveal(root: any, id: any) {
     if (!root || !root.querySelector) return false;
     const f = root.querySelector(`details[data-dirf="${id}"]`);
     if (!f) return false;

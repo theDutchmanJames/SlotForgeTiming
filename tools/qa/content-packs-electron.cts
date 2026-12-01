@@ -8,12 +8,12 @@ const input=path.join(out,'club-night.slotforge-pack'),output=path.join(out,'exp
 const pack={format:P.FORMAT,apiVersion:1,manifest:{id:'example.club-night',name:'Club Night Collection',author:'SlotForge example',license:'CC0-1.0',description:'An editable timing screen, comparison chart and teal app palette.',version:'1.0.0',minAppVersion:'1.99.2'},items:{chartdesigns:[{id:'lap-chart',name:'Club lap comparison',style:'bars',drivers:'selected',lanes:[0,1,2,3],reference:'none'}],layouts:[{id:'club-layout',name:'Club timing screen',ratioW:16,ratioH:9,widgets:[W.newWidget('name',0,20,20),{...W.newWidget('racechart',null,20,180),w:900,h:350,opt:{chartDesign:'lap-chart'}}]}]},themes:[{id:'teal',name:'Club Teal',colors:{...Theme.DEFAULT,accent:'#43c9b0'}}]};
 fs.writeFileSync(input,JSON.stringify(P.validate(pack,version),null,2));
 dialog.showOpenDialog=async()=>({canceled:false,filePaths:[input]});dialog.showSaveDialog=async()=>({canceled:false,filePath:output});
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async name=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
- const click=async selector=>{await run(`document.querySelector(${JSON.stringify(selector)}).click();`);for(let i=0;i<60;i++){await wait(50);if(await run(`return !document.querySelector('#settingsbox[aria-busy]');`))return;}throw Error('UI operation timed out');};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const click=async (selector: any)=>{await run(`document.querySelector(${JSON.stringify(selector)}).click();`);for(let i=0;i<60;i++){await wait(50);if(await run(`return !document.querySelector('#settingsbox[aria-busy]');`))return;}throw Error('UI operation timed out');};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1280,1000);win.showInactive();await wait(400);
   await run(`window.packErrors=[];addEventListener('error',e=>packErrors.push(e.message));addEventListener('unhandledrejection',e=>packErrors.push(String(e.reason)));window.confirm=()=>true;window.ck=(v,m)=>{if(!v)throw Error(m)};state.tab='settings';state.settingsSub='transfer';await render();ck(document.getElementById('tr-export')&&document.getElementById('bk-save'),'Original sharing and backups available');document.querySelector('[data-transfer-view=\"packs\"]').click();`);

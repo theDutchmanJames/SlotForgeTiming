@@ -2,18 +2,18 @@ const fs=require('fs'),path=require('path'),os=require('os'),repo=path.resolve(_
 const {app,dialog}=req('electron'),out=path.resolve(__dirname,'../../../outputs/connections-navigation');fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-dealership-review-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);new(req('./db'))(path.join(profile,'slotforge-timing.json')).saveNow();fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-const lib=req('./vendor/slotforge-library/index.cjs'),open=lib.open;lib.open=o=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
-req('./tools/qa/qa-completion.cts').preventRelaunch(app);req('./tools/qa/file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t,m)=>{console.error(t,m);app.exit(1);};
+const lib=req('./vendor/slotforge-library/index.cjs'),open=lib.open;lib.open=(o: any)=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
+req('./tools/qa/qa-completion.cts').preventRelaunch(app);req('./tools/qa/file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t: any,m: any)=>{console.error(t,m);app.exit(1);};
 const assert=require('assert/strict'),capture=true,images=out;
-const wait = ms => new Promise(r => setTimeout(r, ms)); let done = false;
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms)); let done = false;
 const timeout = setTimeout(() => { console.error('Dealership Electron check timed out'); app.exit(1); }, 120000); timeout.unref();
-app.on('browser-window-created', (_e, win) => {
+app.on('browser-window-created', (_e: any, win: any) => {
   win.hide(); win.webContents.setBackgroundThrottling(false);
-  win.webContents.on('console-message', e => { if (e.level === 'error') console.error('RENDERER', e.message); });
+  win.webContents.on('console-message', (e: any) => { if (e.level === 'error') console.error('RENDERER', e.message); });
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;
-    const run = code => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
-    const shot = async name => { if (!capture) return; win.webContents.invalidate(); await wait(100); win.webContents.invalidate(); await wait(100); fs.writeFileSync(path.join(images, name + '.png'), (await win.webContents.capturePage()).toPNG()); console.log('Captured ' + name); };
+    const run = (code: any) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
+    const shot = async (name: any) => { if (!capture) return; win.webContents.invalidate(); await wait(100); win.webContents.invalidate(); await wait(100); fs.writeFileSync(path.join(images, name + '.png'), (await win.webContents.capturePage()).toPNG()); console.log('Captured ' + name); };
 
 
     try {
@@ -80,7 +80,7 @@ app.on('browser-window-created', (_e, win) => {
       assert.deepEqual(await run('return dqErrors;'),[]);
       fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes:9,narrow:600,settingsNavigation:true,inlineConnect:true,discovery:true,wrongPassword:true,disconnectKeepsCache:true,offlineSelection:true,pendingResultsPreserved:true,detachedPage:true}));
       req('./tools/qa/qa-completion.cts').complete();clearTimeout(timeout);app.quit();
-    }catch(e){console.error(e.stack||e);app.exit(1);}
+    }catch(e: any){console.error(e.stack||e);app.exit(1);}
   });
 });
 req('./main');

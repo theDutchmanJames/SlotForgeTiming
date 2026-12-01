@@ -6,24 +6,24 @@ const HS = require('../renderer/homestats');
 const base = { hardware: 'trackmate', trackmate: true, netOn: false, hasSetup: false, drivers: 1, cars: 1, tracks: 1 };
 
 test('nothing wrong: no problem chips', () => {
-  const keys = HS.chips(base).map(c => c.key);
+  const keys = HS.chips(base).map((c: any) => c.key);
   assert(!keys.includes('unused') && !keys.includes('library'));
 });
 
 test('connected timing hardware that is not in use is a warning chip that opens Timing Hardware', () => {
-  const c = HS.chips({ ...base, unused: ['DS Electronics'] }).find(x => x.key === 'unused');
+  const c = HS.chips({ ...base, unused: ['DS Electronics'] }).find((x: any) => x.key === 'unused');
   assert.equal(c.text, 'DS Electronics is connected but not counting laps');
   assert.equal(c.state, 'warn');
   assert.equal(c.go, 'hardware');
-  assert.equal(HS.chips({ ...base, unused: ['DS Electronics', 'Arduino Sketch'] }).find(x => x.key === 'unused').text, 'DS Electronics and Arduino Sketch are connected but not counting laps');
+  assert.equal(HS.chips({ ...base, unused: ['DS Electronics', 'Arduino Sketch'] }).find((x: any) => x.key === 'unused').text, 'DS Electronics and Arduino Sketch are connected but not counting laps');
 });
 
 test('races that could not reach the shared library are counted in a chip that opens Connections', () => {
-  const one = HS.chips({ ...base, libraryWaiting: 1 }).find(x => x.key === 'library');
+  const one = HS.chips({ ...base, libraryWaiting: 1 }).find((x: any) => x.key === 'library');
   assert.equal(one.text, '1 result waiting in Paddock');
   assert.equal(one.go, 'connections');
-  assert.equal(HS.chips({ ...base, libraryWaiting: 3 }).find(x => x.key === 'library').text, '3 results waiting in Paddock');
-  assert.equal(HS.chips({ ...base, libraryWaiting: 0 }).find(x => x.key === 'library'), undefined);
+  assert.equal(HS.chips({ ...base, libraryWaiting: 3 }).find((x: any) => x.key === 'library').text, '3 results waiting in Paddock');
+  assert.equal(HS.chips({ ...base, libraryWaiting: 0 }).find((x: any) => x.key === 'library'), undefined);
 });
 
 // (2.4.0, Status Lights) the chips are in the drop-down of the status lights of the main menu now: mainbar.js passes both, racecheck.js makes them buttons

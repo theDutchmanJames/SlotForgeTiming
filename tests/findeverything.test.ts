@@ -53,23 +53,23 @@ const D = {
   ]
 };
 const items = F.build(D, { champ: () => ({ leader: 'Anna', driven: 1, next: 'Round 2' }) });
-const titles = r => r.list.map(x => x.t);
+const titles = (r: any) => r.list.map((x: any) => x.t);
 
 test('every kind of thing is found, each with a line of facts', () => {
-  const kinds = new Set(items.map(x => x.kind));
+  const kinds = new Set(items.map((x: any) => x.kind));
   ['driver', 'car', 'track', 'team', 'race', 'setup', 'champ', 'system', 'custom', 'help', 'page', 'do'].forEach(k =>
     assert(kinds.has(k), k)
   );
-  const t = items.find(x => x.key === 'track:t');
+  const t = items.find((x: any) => x.key === 'track:t');
   assert.equal(t.sub, '4 lanes · 22.6–24.5 m · best 5.000 Anna');
   assert.equal(t.kicker, 'Track · raced on 1 time');
-  assert.equal(items.find(x => x.key === 'track:t2').sub, '2 lanes · 15 m · best 6.000 Bjorn', 'one length: the track length');
-  assert.equal(items.find(x => x.key === 'driver:a').sub, 'Team QA Racing · 1 race · best 5.000');
-  const race = items.find(x => x.key === 'race:s1');
+  assert.equal(items.find((x: any) => x.key === 'track:t2').sub, '2 lanes · 15 m · best 6.000 Bjorn', 'one length: the track length');
+  assert.equal(items.find((x: any) => x.key === 'driver:a').sub, 'Team QA Racing · 1 race · best 5.000');
+  const race = items.find((x: any) => x.key === 'race:s1');
   assert.match(race.sub, /^Thu 19 Nov · Club Oval · Anna won · 2 drivers$/);
   assert.deepEqual(race.facts[0], ['Winner', 'Anna']);
   assert.equal(race.setupId, 'su', 'the race setup of a race, by its name: Race it again');
-  assert.equal(items.find(x => x.key === 'champ:ch').sub, '2 rounds · 1 driver · Anna leads · next Round 2');
+  assert.equal(items.find((x: any) => x.key === 'champ:ch').sub, '2 rounds · 1 driver · Anna leads · next Round 2');
   assert.equal(F.build({ tracks: [{ id: 'x', name: 'X', lanes: 2, length: 10 }] }, { unit: 'ft' })[0].sub, '2 lanes · 32.8 ft');
 });
 
@@ -83,14 +83,14 @@ test('the best match first, with what is linked to it', () => {
   assert.equal(F.search(items, 'anan').best.t, 'Anna', 'one letter wrong');
   const anna = F.search(items, 'anna');
   assert.deepEqual(
-    anna.list.filter(x => x.g === 'With Anna').map(x => x.t),
+    anna.list.filter((x: any) => x.g === 'With Anna').map((x: any) => x.t),
     ['QA Racing', 'Winter Cup', 'Check race'],
     'a driver: the team, the championships and the races'
   );
   assert.deepEqual(
     F.search(items, 'qa racing')
-      .list.filter(x => x.g === 'Drivers of QA Racing')
-      .map(x => x.t),
+      .list.filter((x: any) => x.g === 'Drivers of QA Racing')
+      .map((x: any) => x.t),
     ['Anna', 'Bjorn']
   );
   assert.equal(F.search(items, 'nov').best.key, 'race:s1', 'a race by its month');
@@ -117,15 +117,15 @@ test('the chips: a count per kind, one kind at a time, the races of one thing', 
 test('nothing typed: Recent and Do; ">" only the things to do', () => {
   let recent = F.remember(
     [],
-    items.find(x => x.key === 'track:t')
+    items.find((x: any) => x.key === 'track:t')
   );
   recent = F.remember(
     recent,
-    items.find(x => x.key === 'driver:a')
+    items.find((x: any) => x.key === 'driver:a')
   );
   recent = F.remember(
     recent,
-    items.find(x => x.key === 'track:t')
+    items.find((x: any) => x.key === 'track:t')
   );
   recent = F.remember(recent, {
     kind: 'setting',
@@ -138,19 +138,19 @@ test('nothing typed: Recent and Do; ">" only the things to do', () => {
   assert.equal(
     F.remember(
       recent,
-      items.find(x => x.kind === 'do')
+      items.find((x: any) => x.kind === 'do')
     ),
     recent,
     'a thing to do is not remembered'
   );
   const r = F.search(items, '', { recent });
   assert.deepEqual(
-    r.list.filter(x => x.g === 'Recent').map(x => x.t),
+    r.list.filter((x: any) => x.g === 'Recent').map((x: any) => x.t),
     ['Club logo', 'Club Oval', 'Anna'],
     'the newest first, each once; a setting kept as it was; a record that is gone left out'
   );
   assert.deepEqual(
-    r.list.filter(x => x.g === 'Do').map(x => x.t),
+    r.list.filter((x: any) => x.g === 'Do').map((x: any) => x.t),
     ['Back up now', 'Add a driver']
   );
   assert.deepEqual(titles(F.search(items, '>', { recent })), ['Back up now', 'Add a driver']);
@@ -163,7 +163,7 @@ test('nothing typed: Recent and Do; ">" only the things to do', () => {
 });
 
 test('the actions of each kind: Enter is the first', () => {
-  const ids = k => F.actionsOf(items.find(x => x.key === k)).map(a => a.id);
+  const ids = (k: any) => F.actionsOf(items.find((x: any) => x.key === k)).map((a: any) => a.id);
   assert.deepEqual(ids('track:t'), ['edit', 'races', 'book']);
   assert.deepEqual(ids('driver:a'), ['edit', 'races', 'book']);
   assert.deepEqual(ids('race:s1'), ['open', 'again']);

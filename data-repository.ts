@@ -7,97 +7,99 @@ class DataRepository {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare db: any;
   declare getResourceStore: any;
-  constructor(db, { getResourceStore = () => null } = {}) {
+  constructor(db: any, { getResourceStore = () => null } = {}) {
     this.db = db;
     this.getResourceStore = getResourceStore;
   }
-  list(entity) {
+  list(entity: any) {
     return this.db.list(entity);
   }
-  choices(entity) {
-    return this.db.list(entity).map(r => ({ id: r.id, name: r.name || 'Untitled' }));
+  choices(entity: any) {
+    return this.db.list(entity).map((r: any) => ({ id: r.id, name: r.name || 'Untitled' }));
   }
-  transferChoices(entity) {
+  transferChoices(entity: any) {
     const keys = entity === 'sessions' ? ['setupName', 'date'] : require('./schema')[entity]?.title;
     if (!keys) throw Error('Unknown item type.');
-    return this.db.list(entity).map(r => ({ id: r.id, ...Object.fromEntries(keys.filter(k => r[k] !== undefined).map(k => [k, r[k]])) }));
+    return this.db
+      .list(entity)
+      .map((r: any) => ({ id: r.id, ...Object.fromEntries(keys.filter((k: any) => r[k] !== undefined).map((k: any) => [k, r[k]])) }));
   }
-  homeStatistics(options) {
+  homeStatistics(options: any) {
     return require('./dashboard-read').home(require('./dashboard-read').jsonSource(this.db), options);
   }
-  homeSessions(options) {
+  homeSessions(options: any) {
     return require('./dashboard-read').navigation(require('./dashboard-read').jsonSource(this.db), options);
   }
-  raceSeason(options) {
+  raceSeason(options: any) {
     const S = require('./season-read');
     return S.read(S.jsonSource(this.db), options);
   }
-  raceCharts(ids) {
+  raceCharts(ids: any) {
     return require('./display-read').charts(require('./race-read').jsonSource(this.db), ids);
   }
-  raceInputs(options) {
+  raceInputs(options: any) {
     return require('./race-read').read(require('./race-read').jsonSource(this.db), options);
   }
-  editorRead(kind, entity, value) {
+  editorRead(kind: any, entity: any, value: any) {
     const history = require('./setup-history-read');
     return history.KINDS.includes(kind)
       ? history.json(this.db, kind, entity, value)
       : require('./editor-read').read(require('./editor-read').jsonSource(this.db), kind, entity, value);
   }
-  referencePage(entity, options) {
+  referencePage(entity: any, options: any) {
     return require('./reference-read').jsonPage(this.db, entity, options);
   }
-  referenceDetails(entity, ids, revision) {
+  referenceDetails(entity: any, ids: any, revision: any) {
     return require('./reference-read').jsonDetails(this.db, entity, ids, revision);
   }
-  historyReferences(rows) {
+  historyReferences(rows: any) {
     return require('./history-read').jsonReferences(this.db, rows);
   }
   // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
-  historyKnown(ids) {
-    const held = new Set<any>(this.db.data.sessions.map(s => s.id));
+  historyKnown(ids: any) {
+    const held = new Set<any>(this.db.data.sessions.map((s: any) => s.id));
     return require('./history-read')
       .knownRequest(ids)
-      .filter(id => held.has(id));
+      .filter((id: any) => held.has(id));
   }
-  historyPage(pool, options) {
+  historyPage(pool: any, options: any) {
     return require('./history-read').jsonPage(this.db, pool, options);
   }
-  historySession(pool, id, options) {
+  historySession(pool: any, id: any, options: any) {
     return require('./history-read').jsonSession(this.db, pool, id, options);
   }
-  carStatistics(id) {
+  carStatistics(id: any) {
     return require('./history-read').jsonCar(this.db, id);
   }
-  driverProgress(id) {
+  driverProgress(id: any) {
     return require('./driver-progress').jsonDriver(this.db, id);
   }
-  catalogue(entity, options) {
+  catalogue(entity: any, options: any) {
     return require('./catalogue-read').jsonPage(this.db, entity, options);
   }
-  cataloguePicture(entity, id, revision) {
+  cataloguePicture(entity: any, id: any, revision: any) {
     return require('./catalogue-read').jsonPicture(this.db, entity, id, revision);
   }
-  get(entity, id) {
+  get(entity: any, id: any) {
     return this.db.getRecord(entity, id);
   }
   localCars() {
     return this.db.localCarSummaries();
   }
-  linkedLaps(entity, id) {
+  linkedLaps(entity: any, id: any) {
     return this.db.linkedLaps(entity, id);
   }
-  customFields(entity) {
+  customFields(entity: any) {
     return this.db.listCustomFields(entity);
   }
-  affectedSharedSessions(entity, id) {
+  affectedSharedSessions(entity: any, id: any) {
     return require('./shared-library-cascade').json(this.db.data, entity, id);
   }
-  async attachSharedHistory(input) {
-    const old = this.db.data.sessions.find(s => s.id === input.sessionId),
+  async attachSharedHistory(input: any) {
+    const old = this.db.data.sessions.find((s: any) => s.id === input.sessionId),
       next = require('./shared-library-adopted-history').attach(
         old,
-        this.db.data.laps.filter(l => l.sessionId === input.sessionId),
+        this.db.data.laps.filter((l: any) => l.sessionId === input.sessionId),
         input
       );
     const index = this.db.data.sessions.indexOf(old);
@@ -112,8 +114,8 @@ class DataRepository {
       throw e;
     }
   }
-  async importSharedPrepared({ items }) {
-    const before = Object.fromEntries(require('./transfer').ORDER.map(e => [e, this.db.data[e].length])),
+  async importSharedPrepared({ items }: any) {
+    const before = Object.fromEntries(require('./transfer').ORDER.map((e: any) => [e, this.db.data[e].length])),
       fields = this.db.data.customFields;
     try {
       require('./shared-library-import').applyPrivate(this.db.data, items);
@@ -126,7 +128,7 @@ class DataRepository {
     }
   }
   // (audit 2.2.5) a background write that fails takes the change back (db.guard / takeUndo)
-  async undone(change) {
+  async undone(change: any) {
     const result = change(),
       undo = this.db.takeUndo?.();
     try {
@@ -137,10 +139,10 @@ class DataRepository {
     }
     return result;
   }
-  async add(entity, item) {
+  async add(entity: any, item: any) {
     return this.undone(() => this.db.add(entity, item));
   }
-  async update(entity, id, patch) {
+  async update(entity: any, id: any, patch: any) {
     if (entity === 'slotcars') {
       // Paddock owns linked catalogue fields. Local race/maintenance fields
       // remain editable, exactly as in the former main-process handler.
@@ -150,17 +152,17 @@ class DataRepository {
     }
     return this.undone(() => this.db.update(entity, id, patch));
   }
-  async libraryResult(sessionId, action) {
+  async libraryResult(sessionId: any, action: any) {
     return this.undone(() => this.db.libraryResult(sessionId, action));
   }
-  async remove(entity, id) {
+  async remove(entity: any, id: any) {
     if (entity === 'sessions') return this.removeSession(id);
     await this.undone(() => this.db.remove(entity, id));
   } // (a session takes its laps and the cars' lap counters with it, as on SQLite)
-  async mergeDrivers(fromId, intoId) {
+  async mergeDrivers(fromId: any, intoId: any) {
     return this.undone(() => this.db.mergeDrivers(fromId, intoId));
   }
-  async saveSession(session, laps) {
+  async saveSession(session: any, laps: any) {
     if (session.resourceRunId) {
       const resources = this.getResourceStore();
       if (!resources) throw new Error('Resource storage is not ready.');
@@ -168,16 +170,16 @@ class DataRepository {
     }
     return this.db.saveSessionAsync(session, laps);
   }
-  async removeSession(id) {
+  async removeSession(id: any) {
     await this.undone(() => this.db.removeSession(id));
   }
-  async addCustomField(entity, field) {
+  async addCustomField(entity: any, field: any) {
     return this.undone(() => this.db.addCustomField(entity, field));
   }
-  async removeCustomField(entity, id) {
+  async removeCustomField(entity: any, id: any) {
     await this.undone(() => this.db.removeCustomField(entity, id));
   }
-  async setCustomFieldGroup(entity, id, group) {
+  async setCustomFieldGroup(entity: any, id: any, group: any) {
     return this.undone(() => this.db.setCustomFieldGroup(entity, id, group));
   }
 }

@@ -75,12 +75,12 @@ const ORDER_DEPS = [
   'championships',
   'sessions'
 ];
-const trLabel = (e, r) => (e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r));
-const trKind = (e, n) => ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
+const trLabel = (e: any, r: any) => (e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r));
+const trKind = (e: any, n: any) => ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
 
 const TR_FOLDERS = ['backups', 'export', 'import', 'storage'];
 // ---- words of the backups (pure, for the tests too) ----
-const abSize = n =>
+const abSize = (n: any) =>
   n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' kB';
 const BV_WORDS = {
   drivers: ['driver', 'drivers'],
@@ -89,25 +89,29 @@ const BV_WORDS = {
   racesetups: ['race setup', 'race setups'],
   sessions: ['race', 'races']
 };
-const bvHolds = c =>
-  c ? ['drivers', 'tracks', 'sessions'].map(k => `${Number(c[k]) || 0} ${BV_WORDS[k][(Number(c[k]) || 0) === 1 ? 0 : 1]}`).join(' · ') : '';
+const bvHolds = (c: any) =>
+  c
+    ? ['drivers', 'tracks', 'sessions']
+        .map(k => `${Number(c[k]) || 0} ${(BV_WORDS as any)[k][(Number(c[k]) || 0) === 1 ? 0 : 1]}`)
+        .join(' · ')
+    : '';
 // "Today, 21:04", "Yesterday, 08:32", "Tue 17 Nov, 08:32" (now: the moment it is said)
-function bvWhen(iso, now = Date.now()) {
+function bvWhen(iso: any, now = Date.now()) {
   const d: any = new Date(iso);
   if (!iso || isNaN(d)) return '–';
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    day = x => new Date(x).toDateString(),
+    day = (x: any) => new Date(x).toDateString(),
     n: any = new Date(now);
   if (day(d) === day(n)) return 'Today, ' + t;
   if (day(d) === day(n - 864e5)) return 'Yesterday, ' + t;
   return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + t;
 }
-function bvAgo(iso, now = Date.now()) {
+function bvAgo(iso: any, now = Date.now()) {
   const days = Math.floor((now - Date.parse(iso)) / 864e5);
   return !Number.isFinite(days) || days < 1 ? '' : days === 1 ? '1 day ago' : `${days} days ago`;
 }
 // the card on top: { tone: 'ok' | 'late' | 'bad' | 'off', kicker, title, line }
-function bvHealth(st, list, now = Date.now()) {
+function bvHealth(st: any, list: any, now = Date.now()) {
   const last = list && list.length ? list[0] : null,
     every = st && st.every === 'week' ? 'Every week' : 'Every day the app is used',
     keep = st ? `the newest ${st.keep} kept` : '';
@@ -143,7 +147,7 @@ function bvHealth(st, list, now = Date.now()) {
   };
 }
 // what a restore loses, in words: the races since the backup, and what is more now than in the backup
-function bvLost(backupCounts, now, lost) {
+function bvLost(backupCounts: any, now: any, lost: any) {
   const bits = [];
   if (lost && lost.races)
     bits.push(
@@ -152,12 +156,12 @@ function bvLost(backupCounts, now, lost) {
   if (backupCounts && now)
     ['drivers', 'tracks', 'slotcars', 'racesetups'].forEach(k => {
       const d = (Number(now[k]) || 0) - (Number(backupCounts[k]) || 0);
-      if (d > 0) bits.push(`${d} ${BV_WORDS[k][d === 1 ? 0 : 1]} added since`);
+      if (d > 0) bits.push(`${d} ${(BV_WORDS as any)[k][d === 1 ? 0 : 1]} added since`);
     });
   return bits.length ? bits.join(', ') + '.' : 'Nothing that the backup does not have, as far as the app can tell.';
 }
 // the export file's name: the first ticked item, and how many more
-function trFileName(first, n) {
+function trFileName(first: any, n: any) {
   const base =
     String(first || 'SlotForge items')
       .replace(/[\\/:*?"<>|]/g, ' ')
@@ -166,7 +170,7 @@ function trFileName(first, n) {
 }
 
 // ---- automatic backups: the schedule ----
-function autoBackupText(st) {
+function autoBackupText(st: any) {
   if (!st) return '';
   if (st.running) return 'Making a backup now…';
   const last = st.lastAt ? new Date(st.lastAt).toLocaleString() : '';
@@ -176,7 +180,7 @@ function autoBackupText(st) {
     return st.on ? 'No automatic backup yet: the first one is made a minute or two after the app starts.' : 'Automatic backups are off.';
   return `Last backup: ${last}${st.bytes ? ', ' + abSize(st.bytes) : ''}. ${st.count} kept in the folder.`;
 }
-function bvScheduleHtml(st) {
+function bvScheduleHtml(st: any) {
   if (!st) return '<p class="muted">Automatic backups work in the desktop app.</p>';
   return `<div class="bv-card"><div class="bv-ch"><h4>Schedule</h4><small>when backups are made by themselves</small><span class="bv-sp"></span><label class="bv-on"><input type="checkbox" id="ab-on"${st.on ? ' checked' : ''}> On</label></div>
     <div class="bv-sched"><label>How often<span class="bs-gearsel" role="group"><button type="button" data-ab-every="day" class="${st.every === 'day' ? 'on' : ''}">Every day used</button><button type="button" data-ab-every="week" class="${st.every === 'week' ? 'on' : ''}">Every week</button></span></label>
@@ -184,17 +188,17 @@ function bvScheduleHtml(st) {
     <label>Folder<span class="bv-folder"><b>${esc(st.folder)}</b><button type="button" class="btn sm" id="ab-folder">Change…</button>${st.folder !== st.defaultFolder ? '<button type="button" class="btn sm" id="ab-default">Use the standard folder</button>' : ''}</span></label></div>
     <div class="bv-foot">Never during a race. Only its own automatic backups are removed when there are more than ${esc(st.keep)}; backups made by hand stay.</div></div>`;
 }
-function bindAutoBackup(box) {
-  const $ = id => box.querySelector('#' + id),
+function bindAutoBackup(box: any) {
+  const $ = (id: any) => box.querySelector('#' + id),
     redraw = () => renderTransferSettings(box);
   if (!$('ab-on')) return;
-  const set: any = async patch => {
+  const set: any = async (patch: any) => {
     state.settings = await api.setSettings({ autoBackup: { ...(state.settings.autoBackup || {}), ...patch } });
     redraw();
   };
-  $('ab-on').onchange = e => set({ on: e.target.checked });
-  box.querySelectorAll('[data-ab-every]').forEach(b => (b.onclick = () => set({ every: b.dataset.abEvery })));
-  $('ab-keep').onchange = e => {
+  $('ab-on').onchange = (e: any) => set({ on: e.target.checked });
+  box.querySelectorAll('[data-ab-every]').forEach((b: any) => (b.onclick = () => set({ every: b.dataset.abEvery })));
+  $('ab-keep').onchange = (e: any) => {
     const n = Math.floor(Number(e.target.value));
     if (n >= 1 && n <= 60) set({ keep: n });
   };
@@ -206,7 +210,7 @@ function bindAutoBackup(box) {
 }
 
 // ---- the restore question: what the backup holds next to what there is now, and what is lost ----
-function bvRestoreHtml(pick, counts) {
+function bvRestoreHtml(pick: any, counts: any) {
   const e = pick.entry || {},
     now = pick.now || {},
     rows = ['drivers', 'tracks', 'slotcars', 'racesetups', 'sessions'];
@@ -216,7 +220,7 @@ function bvRestoreHtml(pick, counts) {
         .map(k => {
           const a = Number(counts[k]) || 0,
             b = Number(now[k]) || 0;
-          return `<tr><td>${esc(BV_WORDS[k][1][0].toUpperCase() + BV_WORDS[k][1].slice(1))}</td><td>${a}</td><td${a !== b ? ' class="bv-diff"' : ''}>${b}</td></tr>`;
+          return `<tr><td>${esc((BV_WORDS as any)[k][1][0].toUpperCase() + (BV_WORDS as any)[k][1].slice(1))}</td><td>${a}</td><td${a !== b ? ' class="bv-diff"' : ''}>${b}</td></tr>`;
         })
         .join('')}</tbody></table>`
     : `<p class="muted">${pick.folder ? 'A backup folder of the shared library: the car library and the racing history of both apps, and the settings of Timing.' : 'What it holds could not be read.'}</p>`;
@@ -225,13 +229,13 @@ function bvRestoreHtml(pick, counts) {
     <p class="muted bv-safe">What you have now is first saved as a backup “Before a restore”, so you can come back to it from the list. Timing restarts to restore.</p></div>
     <div class="row appdlg-buttons"><button type="button" class="btn" data-bv-answer="">Keep what I have</button><button type="button" class="btn danger" data-bv-answer="yes">Restore the backup of ${esc(isNaN(new Date(e.date) as any) ? '' : new Date(e.date).toLocaleDateString([], { day: 'numeric', month: 'short' }))} and restart</button></div>`;
 }
-function bvAsk(html) {
+function bvAsk(html: any) {
   return new Promise(resolve => {
     const d = document.createElement('dialog');
     d.className = 'appdlg bv-dlg';
     d.innerHTML = html;
     document.body.appendChild(d);
-    const done = v => {
+    const done = (v: any) => {
       d.close();
       d.remove();
       resolve(v);
@@ -249,7 +253,7 @@ function bvAsk(html) {
   });
 }
 
-async function renderTransferSettings(box) {
+async function renderTransferSettings(box: any) {
   box.onclick = box.oninput = box.onchange = null;
   if (!api.exportData) {
     box.innerHTML = '<p class="muted">Export and import work in the Windows app.</p>';
@@ -269,26 +273,27 @@ async function renderTransferSettings(box) {
     }
   const chosen = {};
   Object.entries<any>(trState.picks).forEach(([e, set]) => {
-    if (set.size) chosen[e] = [...set];
+    if (set.size) (chosen as any)[e] = [...set];
   });
-  const deps = Object.keys(chosen).length ? await api.exportDeps(chosen) : {};
-  const labelOf = (e, id) => {
-    const r = (lists[e] || []).find(x => x.id === id);
+  const deps = Object.keys(chosen).length ? await api.exportDeps!(chosen) : {};
+  const labelOf = (e: any, id: any) => {
+    const r = (lists[e] || []).find((x: any) => x.id === id);
     return r ? trLabel(e, r) : '(missing)';
   };
   const picked = () => Object.values<any>(trState.picks).reduce((n, s) => n + s.size, 0);
-  const sel = e => trState.picks[e] || (trState.picks[e] = new Set());
+  const sel = (e: any) => trState.picks[e] || (trState.picks[e] = new Set());
   const pending = trState.pending,
     bk = trState.bk;
-  const tf = (id, title, note, body) => folderHtml('transfer', id, title, note, `<div class="fbody"><div class="bv">${body}</div></div>`); // (.bv: the settings sheet leaves it as it is)
+  const tf = (id: any, title: any, note: any, body: any) =>
+    folderHtml('transfer', id, title, note, `<div class="fbody"><div class="bv">${body}</div></div>`); // (.bv: the settings sheet leaves it as it is)
   const bv = await bvJob,
     abSt = bv ? bv.status : api.autoBackupStatus ? await api.autoBackupStatus().catch(() => null) : null,
     blist = (bv && bv.list) || [];
   // ---- Backups ----
   const health = bvHealth(abSt, blist);
   const KIND = { auto: ['Automatic', '#3ecf8e'], hand: ['By hand', '#3b82f6'], safety: ['For safety', '#f2b705'] };
-  const sumOf = b => b.counts || (trState.sums[b.id] && trState.sums[b.id].counts) || null;
-  const holdsCell = b => {
+  const sumOf = (b: any) => b.counts || (trState.sums[b.id] && trState.sums[b.id].counts) || null;
+  const holdsCell = (b: any) => {
     const c = sumOf(b),
       s: any = trState.sums[b.id];
     return c
@@ -299,7 +304,7 @@ async function renderTransferSettings(box) {
           ? esc(s.error)
           : '<span class="muted">reading…</span>';
   };
-  const totalBytes = blist.reduce((n, b) => n + (b.bytes || 0), 0);
+  const totalBytes = blist.reduce((n: any, b: any) => n + (b.bytes || 0), 0);
   const backupsBody = `<div class="bv-hero bv-${health.tone}"><span class="bv-shield" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>${health.tone === 'ok' ? '<path d="M8.5 12l2.5 2.5 4.5-5"/>' : '<path d="M12 8v5M12 16.5v.01"/>'}</svg></span>
     <div><span class="bv-k">${esc(health.kicker)}</span><h3>${esc(health.title)}</h3><p>${esc(health.line)}</p>
     <div class="bv-chips"><span class="bv-chip"><b>${blist.length}</b> ${blist.length === 1 ? 'backup' : 'backups'}</span>${totalBytes ? `<span class="bv-chip"><b>${esc(abSize(totalBytes))}</b> in all</span>` : ''}${bv && bv.sameDrive ? '<span class="bv-chip warn">⚠ On the same drive as your data: choose a folder on a USB stick or another drive</span>' : ''}</div></div>
@@ -310,8 +315,8 @@ async function renderTransferSettings(box) {
       blist.length
         ? `<table class="bv-list"><thead><tr><th>When</th><th>Kind</th><th>What it holds</th><th>Size</th><th></th></tr></thead><tbody>${blist
             .map(
-              (b, i) =>
-                `<tr${i === 0 ? ' class="bv-latest"' : ''}><td class="bv-d"><b>${esc(bvWhen(b.date))}</b><small>${esc(b.note ? '“' + b.note + '”' : bvAgo(b.date) || b.name)}</small></td><td><span class="bv-kind" style="--c:${KIND[b.kind] ? KIND[b.kind][1] : '#888'}"><i></i>${esc(KIND[b.kind] ? KIND[b.kind][0] : b.kind)}</span></td><td class="bv-n">${holdsCell(b)}</td><td class="bv-n">${b.bytes ? esc(abSize(b.bytes)) : ''}</td><td class="bv-a"><button type="button" class="btn sm ghost" data-bv-show="${esc(b.id)}" title="Show it in its folder">Show</button><button type="button" class="btn sm" data-bv-restore="${esc(b.id)}">Restore…</button></td></tr>`
+              (b: any, i: any) =>
+                `<tr${i === 0 ? ' class="bv-latest"' : ''}><td class="bv-d"><b>${esc(bvWhen(b.date))}</b><small>${esc(b.note ? '“' + b.note + '”' : bvAgo(b.date) || b.name)}</small></td><td><span class="bv-kind" style="--c:${(KIND as any)[b.kind] ? (KIND as any)[b.kind][1] : '#888'}"><i></i>${esc((KIND as any)[b.kind] ? (KIND as any)[b.kind][0] : b.kind)}</span></td><td class="bv-n">${holdsCell(b)}</td><td class="bv-n">${b.bytes ? esc(abSize(b.bytes)) : ''}</td><td class="bv-a"><button type="button" class="btn sm ghost" data-bv-show="${esc(b.id)}" title="Show it in its folder">Show</button><button type="button" class="btn sm" data-bv-restore="${esc(b.id)}">Restore…</button></td></tr>`
             )
             .join('')}</tbody></table>`
         : '<p class="muted bv-empty">No backup yet. Back up now makes the first one.</p>'
@@ -337,15 +342,15 @@ async function renderTransferSettings(box) {
   const kinds = TR_GROUPS.map(([name, es]) => ({
     name,
     es,
-    n: es.reduce((a, e) => a + (lists[e] || []).length, 0),
-    ticked: es.reduce((a, e) => a + sel(e).size, 0)
+    n: es.reduce((a: any, e: any) => a + (lists[e] || []).length, 0),
+    ticked: es.reduce((a: any, e: any) => a + sel(e).size, 0)
   }));
   if (!trState.exKind || !kinds.some(k => k.name === trState.exKind)) trState.exKind = (kinds.find(k => k.n) || kinds[0]).name;
   const kind = kinds.find(k => k.name === trState.exKind),
     q = trState.exQ.trim().toLowerCase(),
-    rows = [];
-  kind.es.forEach(e =>
-    (lists[e] || []).forEach(r => {
+    rows: any[] = [];
+  kind!.es.forEach((e: any) =>
+    (lists[e] || []).forEach((r: any) => {
       if (!q || trLabel(e, r).toLowerCase().includes(q)) rows.push({ e, r });
     })
   );
@@ -355,7 +360,7 @@ async function renderTransferSettings(box) {
     return '';
   })();
   const depList = ORDER_DEPS.filter(e => deps[e]);
-  const depCount = depList.reduce((n, e) => n + deps[e].filter(d => d.required || !trState.skip.has(e + ':' + d.id)).length, 0);
+  const depCount = depList.reduce((n, e) => n + deps[e].filter((d: any) => d.required || !trState.skip.has(e + ':' + d.id)).length, 0);
   const fileName = trState.exName || trFileName(firstPicked, picked());
   const exportBody = `<div class="tr-ex"><div class="bv-card tr-pick"><div class="tr-bar"><input id="tr-q" placeholder="Find a track, a driver, a race setup…" value="${esc(trState.exQ)}" aria-label="Find items"><button type="button" class="btn sm" id="tr-all"${shown.length ? '' : ' disabled'}>Tick all shown</button></div>
     <div class="tr-kinds" role="group" aria-label="Kinds">${kinds.map(k => `<button type="button" class="tr-k${k.name === trState.exKind ? ' on' : ''}" data-tr-kind="${esc(k.name)}" aria-pressed="${k.name === trState.exKind}">${esc(k.name)} <b>${k.n}</b>${k.ticked ? `<i>${k.ticked} ticked</i>` : ''}</button>`).join('')}</div>
@@ -364,18 +369,20 @@ async function renderTransferSettings(box) {
         ? shown
             .map(
               ({ e, r }) =>
-                `<label class="tr-row"><input type="checkbox" data-item="${e}:${esc(r.id)}"${sel(e).has(r.id) ? ' checked' : ''}><span><b>${esc(trLabel(e, r))}</b>${kind.es.length > 1 ? ` <small>· ${esc(state.schema[e].label)}</small>` : ''}</span><span class="tr-uses">${sel(e).has(r.id) && trState.uses[e + ':' + r.id] ? esc(trState.uses[e + ':' + r.id]) : ''}</span></label>`
+                `<label class="tr-row"><input type="checkbox" data-item="${e}:${esc(r.id)}"${sel(e).has(r.id) ? ' checked' : ''}><span><b>${esc(trLabel(e, r))}</b>${kind!.es.length > 1 ? ` <small>· ${esc(state.schema[e].label)}</small>` : ''}</span><span class="tr-uses">${sel(e).has(r.id) && trState.uses[e + ':' + r.id] ? esc(trState.uses[e + ':' + r.id]) : ''}</span></label>`
             )
             .join('')
         : `<p class="muted tr-none">${q ? 'Nothing found.' : 'none yet'}</p>`
     }${rows.length > shown.length ? `<p class="muted tr-more">${rows.length - shown.length} more: use the search</p>` : ''}</div></div>
     <div class="bv-card tr-file"><span class="bv-k">Your file</span><h3>${picked() ? esc(fileName.replace(/\.json$/, '')) : 'Nothing ticked yet'}</h3>
     <ul class="tr-sum">${kinds
-      .flatMap(k => k.es.filter(e => sel(e).size).map(e => `<li><span>${esc(state.schema[e].plural)}</span><b>${sel(e).size}</b></li>`))
+      .flatMap(k =>
+        k.es.filter((e: any) => sel(e).size).map((e: any) => `<li><span>${esc(state.schema[e].plural)}</span><b>${sel(e).size}</b></li>`)
+      )
       .join('')}${depList
       .map(e => {
-        const on = deps[e].filter(d => d.required || !trState.skip.has(e + ':' + d.id)).length;
-        return `<li class="tr-also"><details><summary><span>+ the ${esc(trKind(e, 2))} they use</span><b>${on}</b></summary><label class="inline"><input type="checkbox" data-dall="${e}"${deps[e].every(d => d.required || !trState.skip.has(e + ':' + d.id)) ? ' checked' : ''}> all</label>${deps[e].map(d => `<label class="inline"><input type="checkbox" data-dep="${e}:${esc(d.id)}"${d.required || !trState.skip.has(e + ':' + d.id) ? ' checked' : ''}${d.required ? ' disabled' : ''}> ${esc(labelOf(e, d.id))}${d.required ? ' <span class="muted">(needed by a session)</span>' : ''}</label>`).join('')}</details></li>`;
+        const on = deps[e].filter((d: any) => d.required || !trState.skip.has(e + ':' + d.id)).length;
+        return `<li class="tr-also"><details><summary><span>+ the ${esc(trKind(e, 2))} they use</span><b>${on}</b></summary><label class="inline"><input type="checkbox" data-dall="${e}"${deps[e].every((d: any) => d.required || !trState.skip.has(e + ':' + d.id)) ? ' checked' : ''}> all</label>${deps[e].map((d: any) => `<label class="inline"><input type="checkbox" data-dep="${e}:${esc(d.id)}"${d.required || !trState.skip.has(e + ':' + d.id) ? ' checked' : ''}${d.required ? ' disabled' : ''}> ${esc(labelOf(e, d.id))}${d.required ? ' <span class="muted">(needed by a session)</span>' : ''}</label>`).join('')}</details></li>`;
       })
       .join('')}</ul>
     ${depList.length ? '<p class="muted tr-alsonote">Also take what these items use: untick anything you do not want in the file. Links to things left out are emptied on import.</p>' : ''}
@@ -389,16 +396,16 @@ async function renderTransferSettings(box) {
   const TR_SHOWN = 60,
     unseen = new Set();
   if (items)
-    [...new Set(items.map(m => m.e))].forEach(e =>
+    [...new Set(items.map((m: any) => m.e))].forEach(e =>
       items
-        .filter(m => m.e === e)
+        .filter((m: any) => m.e === e)
         .slice(TR_SHOWN)
-        .forEach(m => unseen.add(m))
+        .forEach((m: any) => unseen.add(m))
     );
-  const choiceOf = m =>
+  const choiceOf = (m: any) =>
     trState.choices[m.e + ':' + m.id] ||
     (m.match ? (unseen.has(m) || (m.e === 'sessions' && m.how === 'id') ? 'skip' : m.how === 'id' ? 'replace' : 'copy') : 'copy'); // (audit 2026-11: a race that is already here is skipped, or importing the same file twice doubles every race and lap)
-  const segOf = (m, now) => {
+  const segOf = (m: any, now: any) => {
     const opts = m.match
       ? m.e === 'sessions'
         ? [
@@ -416,10 +423,10 @@ async function renderTransferSettings(box) {
         ];
     return `<span class="bs-gearsel" role="group">${opts.map(([v, l]) => `<button type="button" class="${now === v ? 'on' : ''}" data-im="${esc(m.e + ':' + m.id)}" data-val="${v}" aria-pressed="${now === v}">${l}</button>`).join('')}</span>`;
   };
-  const tally = items ? items.reduce((t, m) => ((t[choiceOf(m)] = (t[choiceOf(m)] || 0) + 1), t), {}) : {};
-  const here = items ? items.filter(m => m.match).length : 0;
-  const racesHere = items ? items.filter(m => m.e === 'sessions' && m.match && m.how === 'id').length : 0;
-  const allNow = items && here ? [...new Set(items.filter(m => m.match && m.e !== 'sessions').map(choiceOf))] : [];
+  const tally = items ? items.reduce((t: any, m: any) => ((t[choiceOf(m)] = (t[choiceOf(m)] || 0) + 1), t), {}) : {};
+  const here = items ? items.filter((m: any) => m.match).length : 0;
+  const racesHere = items ? items.filter((m: any) => m.e === 'sessions' && m.match && m.how === 'id').length : 0;
+  const allNow = items && here ? [...new Set(items.filter((m: any) => m.match && m.e !== 'sessions').map(choiceOf))] : [];
   const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Timing, or from SlotForge Paddock (choose SlotForge Timing as the export format there).</span>'}</div>
     ${
       pending
@@ -446,19 +453,19 @@ async function renderTransferSettings(box) {
                       .join('')}</span>`
                   : ''
               }</div>
-          ${[...new Set<any>(items.map(m => m.e))]
+          ${[...new Set<any>(items.map((m: any) => m.e))]
             .map(
               e =>
                 `<div class="tr-grp">${esc(state.schema[e] ? state.schema[e].plural : e)}</div>${items
-                  .filter(m => m.e === e)
+                  .filter((m: any) => m.e === e)
                   .slice(0, TR_SHOWN)
-                  .map(m => {
+                  .map((m: any) => {
                     const now = choiceOf(m);
                     return `<div class="tr-it"><span><b>${esc(m.title || '(no name)')}</b></span><span class="tr-st" style="--c:${m.match ? '#f2b705' : '#3ecf8e'}"><i></i>${m.match ? `Already here: <em>${esc(m.match.title || m.match.id)}</em>` : 'New'}</span>${segOf(m, now)}</div>`;
                   })
                   .join('')}${(() => {
-                  const hidden = items.filter(m => m.e === e && unseen.has(m)),
-                    here = hidden.filter(m => m.match).length;
+                  const hidden = items.filter((m: any) => m.e === e && unseen.has(m)),
+                    here = hidden.filter((m: any) => m.match).length;
                   return hidden.length
                     ? `<p class="muted tr-more">${hidden.length} more not shown: ${hidden.length - here} new ${hidden.length - here === 1 ? 'one is' : 'ones are'} added${here ? `, ${here} already here ${here === 1 ? 'is' : 'are'} skipped unless you choose for all above` : ''}.</p>`
                     : '';
@@ -511,20 +518,20 @@ async function renderTransferSettings(box) {
   if (stor && typeof settingsStorageBind === 'function') settingsStorageBind();
   if (typeof TransferViews !== 'undefined') TransferViews.attach(box, 'items');
   folderWire(box);
-  const $ = id => document.getElementById(id),
-    msg = t => {
+  const $ = (id: any) => document.getElementById(id),
+    msg = (t: any) => {
       trState.msg = t;
       const m = $('tr-msg');
       if (m) m.textContent = t;
     };
-  const bmsg = t => {
+  const bmsg = (t: any) => {
     trState.bkMsg = t;
     const m = $('bk-msg');
     if (m) m.textContent = t;
   };
   const redraw = () => renderTransferSettings(box);
   // a backup that keeps what there is now, before a restore or an import (false when it could not be made)
-  const safety = async note => {
+  const safety = async (note: any) => {
     if (!api.backupMake) return true;
     const r = await api.backupMake({ kind: 'safety', note });
     if (r && r.skipped) {
@@ -539,7 +546,7 @@ async function renderTransferSettings(box) {
     }
     return true;
   };
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     const t = ev.target && ev.target.closest ? ev.target : null;
     const fa = t ? t.closest('[data-folderall]') : null;
     if (fa) {
@@ -559,8 +566,8 @@ async function renderTransferSettings(box) {
     }
     if (d.imall) {
       (items || [])
-        .filter(m => m.match && (m.e !== 'sessions' || d.imall !== 'replace'))
-        .forEach(m => (trState.choices[m.e + ':' + m.id] = d.imall));
+        .filter((m: any) => m.match && (m.e !== 'sessions' || d.imall !== 'replace'))
+        .forEach((m: any) => (trState.choices[m.e + ':' + m.id] = d.imall));
       return redraw();
     }
     if (d.bvShow) return api.backupShow(d.bvShow).catch(x => bmsg('Could not show it: ' + x.message));
@@ -589,12 +596,12 @@ async function renderTransferSettings(box) {
         bmsg('Restoring…');
         const result = pick.folder ? await api.libraryRestore(d.bvRestore) : await api.backupRestore();
         bmsg(result?.restarting ? 'Restarting to restore the backup.' : result?.canceled ? 'Cancelled.' : 'The backup is restored.');
-      } catch (x) {
+      } catch (x: any) {
         bmsg('Could not restore the backup: ' + x.message);
       }
     }
   };
-  box.oninput = ev => {
+  box.oninput = (ev: any) => {
     const t = ev.target;
     if (t && t.id === 'tr-q') {
       trState.exQ = t.value;
@@ -619,7 +626,7 @@ async function renderTransferSettings(box) {
       try {
         const result = await api.libraryRestore();
         bmsg(result.restarting ? 'Restarting to restore the shared library.' : 'Cancelled.');
-      } catch (e) {
+      } catch (e: any) {
         bmsg(e.message);
       } finally {
         button.disabled = false;
@@ -635,7 +642,7 @@ async function renderTransferSettings(box) {
         b.disabled = true;
         bmsg('Copying and verifying. Large backups can take several minutes…');
         try {
-          const result = await api[action]();
+          const result = await (api as any)[action]();
           bmsg(
             result.restarting
               ? 'Restarting to verify and restore the native backup.'
@@ -643,14 +650,14 @@ async function renderTransferSettings(box) {
                 ? 'Native backup saved: ' + result.path
                 : 'Cancelled.'
           );
-        } catch (e) {
+        } catch (e: any) {
           bmsg('Could not complete native backup operation: ' + e.message);
         } finally {
           b.disabled = false;
         }
       };
   bindAutoBackup(box);
-  if ($('ab-open')) $('ab-open').onclick = () => api.autoBackupOpen().catch(e => bmsg('Could not open the folder: ' + e.message));
+  if ($('ab-open')) $('ab-open').onclick = () => api.autoBackupOpen!().catch(e => bmsg('Could not open the folder: ' + e.message));
   if ($('ab-now'))
     $('ab-now').onclick = async () => {
       $('ab-now').disabled = true;
@@ -664,7 +671,7 @@ async function renderTransferSettings(box) {
           bmsg('Backed up.');
           redraw();
         }
-      } catch (e) {
+      } catch (e: any) {
         bmsg('Could not make the backup: ' + e.message);
         if ($('ab-now')) $('ab-now').disabled = false;
       }
@@ -674,7 +681,7 @@ async function renderTransferSettings(box) {
       const res = await api.backupSave();
       bmsg(res && res.saved ? `Backup saved: ${res.path}` : 'Not saved.');
       if (res && res.saved && api.backupList) redraw();
-    } catch (x) {
+    } catch (x: any) {
       bmsg('Could not save the backup: ' + x.message);
     }
   };
@@ -694,13 +701,13 @@ async function renderTransferSettings(box) {
         trState.bk = res;
         trState.bkMsg = '';
         redraw();
-      } catch (x) {
+      } catch (x: any) {
         bmsg('Could not read the file: ' + x.message);
       }
     };
   if (bk) {
     $('bk-cancel').onclick = async () => {
-      await api.backupCancel();
+      await api.backupCancel!();
       trState.bk = null;
       redraw();
     };
@@ -719,19 +726,19 @@ async function renderTransferSettings(box) {
         const result = await api.backupRestore();
         trState.bk = null;
         bmsg(result?.restarting ? 'Restarting to verify and restore the backup.' : 'The backup is restored.');
-      } catch (x) {
+      } catch (x: any) {
         bmsg('Could not restore the backup: ' + x.message);
       }
     };
   }
-  box.onchange = ev => {
+  box.onchange = (ev: any) => {
     const t = ev.target,
       ds = (t && t.dataset) || {};
     if (ds.dall) {
       const e = ds.dall;
       (deps[e] || [])
-        .filter(d => !d.required)
-        .forEach(d => {
+        .filter((d: any) => !d.required)
+        .forEach((d: any) => {
           if (t.checked) trState.skip.delete(e + ':' + d.id);
           else trState.skip.add(e + ':' + d.id);
         });
@@ -744,7 +751,7 @@ async function renderTransferSettings(box) {
     }
     if (ds.all) {
       const e = ds.all;
-      trState.picks[e] = new Set(t.checked ? lists[e].map(r => r.id) : []);
+      trState.picks[e] = new Set(t.checked ? lists[e].map((r: any) => r.id) : []);
       return redraw();
     }
     if (ds.item) {
@@ -760,7 +767,7 @@ async function renderTransferSettings(box) {
         Promise.resolve(api.exportDeps({ [e]: [id] }))
           .then(dd => {
             const words = ORDER_DEPS.filter(x => dd && dd[x] && dd[x].length)
-              .map(x => dd[x].map(d => labelOf(x, d.id)).filter(n => n !== '(missing)'))
+              .map(x => dd[x].map((d: any) => labelOf(x, d.id)).filter((n: any) => n !== '(missing)'))
               .flat();
             trState.uses[ds.item] = words.length
               ? 'uses ' + words.slice(0, 3).join(', ') + (words.length > 3 ? ` +${words.length - 3}` : '')
@@ -774,7 +781,7 @@ async function renderTransferSettings(box) {
   if (typeof box.addEventListener === 'function') {
     // a <details> that is opened or closed is remembered, so ticking a box does not close it
     if (box._trToggle) box.removeEventListener('toggle', box._trToggle, true);
-    box._trToggle = ev => {
+    box._trToggle = (ev: any) => {
       const d = ev.target;
       if (d && d.dataset && d.dataset.key) {
         if (d.open) trState.open.add(d.dataset.key);
@@ -807,13 +814,13 @@ async function renderTransferSettings(box) {
   $('tr-export').onclick = async () => {
     const extras = {};
     Object.entries<any>(deps).forEach(([e, list]) => {
-      const ids = list.filter(d => d.required || !trState.skip.has(e + ':' + d.id)).map(d => d.id);
-      if (ids.length) extras[e] = ids;
+      const ids = list.filter((d: any) => d.required || !trState.skip.has(e + ':' + d.id)).map((d: any) => d.id);
+      if (ids.length) (extras as any)[e] = ids;
     });
     try {
-      const res = await api.exportData(chosen, extras, ($('tr-name') && $('tr-name').value) || fileName);
+      const res = await api.exportData!(chosen, extras, ($('tr-name') && $('tr-name').value) || fileName);
       msg(res && res.saved ? `Saved ${Object.values<any>(res.counts || {}).reduce((a, b) => a + b, 0)} items: ${res.path}` : 'Not saved.');
-    } catch (x) {
+    } catch (x: any) {
       msg('Could not export: ' + x.message);
     }
   };
@@ -833,7 +840,7 @@ async function renderTransferSettings(box) {
       trState.pending = res;
       trState.msg = '';
       redraw();
-    } catch (x) {
+    } catch (x: any) {
       msg('Could not read the file: ' + x.message);
     }
   };
@@ -847,7 +854,7 @@ async function renderTransferSettings(box) {
     $('tr-apply').onclick = async () => {
       try {
         const choices = {};
-        (items || []).forEach(m => (choices[m.e + ':' + m.id] = choiceOf(m)));
+        (items || []).forEach((m: any) => ((choices as any)[m.e + ':' + m.id] = choiceOf(m)));
         if (items && !(await safety('Before an import'))) return;
         const counts = await api.importApply(items ? choices : undefined);
         const replaced = counts._replaced || 0,
@@ -863,17 +870,17 @@ async function renderTransferSettings(box) {
           (skipped ? `, skipped ${skipped}` : '') +
           '.';
         redraw();
-      } catch (x) {
+      } catch (x: any) {
         msg('Could not import: ' + x.message);
       }
     };
   }
   // the backups that do not say what they hold yet are read, one at a time (once per run of the app)
   if (api.backupSummary) {
-    const todo = blist.filter(b => !b.counts && !trState.sums[b.id]).slice(0, 6);
+    const todo = blist.filter((b: any) => !b.counts && !trState.sums[b.id]).slice(0, 6);
     if (todo.length)
       (async () => {
-        for (const b of todo) trState.sums[b.id] = await api.backupSummary(b.id).catch(x => ({ error: x.message }));
+        for (const b of todo) trState.sums[b.id] = await api.backupSummary!(b.id).catch(x => ({ error: x.message }));
         if (box.isConnected !== false && state.tab === 'settings') redraw();
       })();
   }

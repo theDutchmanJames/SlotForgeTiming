@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),path=require('node:path'),{fork}=require('node:child_process');
 const {Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime'),{TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),{make}=require('../tools/fixtures/timing-plugin.cjs');
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  // Verify that heartbeats actually renew writes, not merely a software status.
- const writes=[],messages=[],driver={connect:()=>[{kind:'lap',channel:0,on:false}],arm:()=>[{kind:'lap',channel:0,on:false}],outputs:async(_c,p)=>{writes.push(p);return true;},disconnect:()=>{}};
- const protocol=require('../plugintimingworker').create({timing:driver},{},{inputs:['lap'],channels:1,outputs:['master'],simulation:false},m=>messages.push(m));
+ const writes: any[]=[],messages: any[]=[],driver={connect:()=>[{kind:'lap',channel:0,on:false}],arm:()=>[{kind:'lap',channel:0,on:false}],outputs:async(_c: any,p: any)=>{writes.push(p);return true;},disconnect:()=>{}};
+ const protocol=require('../plugintimingworker').create({timing:driver},{},{inputs:['lap'],channels:1,outputs:['master'],simulation:false},(m: any)=>messages.push(m));
  const token={connection:'connection',generation:'one'};
  await protocol.handle('connect',token);await protocol.handle('outputs',{...token,values:{master:true}});await wait(380);protocol.pulse(token);await wait(20);
  assert.equal(writes.length,2);assert.equal(writes[1].values.master,true);assert.equal(writes[1].expiresInMs,1500);
@@ -12,8 +12,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  await protocol.close();assert.equal(writes.at(-1).values.master,false);assert.equal(writes.at(-1).expiresInMs,0);
  assert.deepEqual(messages,[]);
  const store=new Store(path.resolve(__dirname,'../.tmp-test/timing-worker-'+process.pid),'1.99.2'),pack=make();store.install(pack);
- let racing=false;const host=new Runtime(store,init=>{const p=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});p.postMessage=m=>p.send(m);return p;},{canStart:()=>!racing});
- const events=[],h=new TimingHost(host,{selected:()=>true,isRacing:()=>racing,emit:e=>events.push(e)}),c=C.config({id:pack.manifest.id,outputsOn:true});let heartbeat;
+ let racing=false;const host=new Runtime(store,(init: any)=>{const p=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});p.postMessage=(m: any)=>p.send(m);return p;},{canStart:()=>!racing});
+ const events: any[]=[],h=new TimingHost(host,{selected:()=>true,isRacing:()=>racing,emit:(e: any)=>events.push(e)}),c=C.config({id:pack.manifest.id,outputsOn:true});let heartbeat;
  try{
   await host.start(c.id);await h.connect(c);assert(h.connected);heartbeat=setInterval(()=>h.alive(),100);
   const {lease}=await h.race(true,2);await h.outputs({master:true,relay1:true},lease);

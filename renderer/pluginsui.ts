@@ -1,18 +1,18 @@
 // Plugin-authored text is escaped; no plugin HTML or script enters this renderer.
 const PluginsPage = (() => {
-  let pending = null,
+  let pending: any = null,
     notice = '',
     busy = false,
     renderTicket = 0;
-  const h = x => esc(String(x ?? ''));
+  const h = (x: any) => esc(String(x ?? ''));
   const destinations = {
     timing: { tab: 'settings', settingsSub: 'hardware', hwSub: 'plugin' },
     widgets: { tab: 'custom', customSub: 'layouts' },
     pages: { tab: 'custom', customSub: 'pluginpages' },
     rules: { tab: 'setup', setupSub: 'setups' }
   };
-  const shortcut = (where, label) => `<button class="btn" data-plugin-go="${where}">${label}</button>`;
-  function features(m) {
+  const shortcut = (where: any, label: any) => `<button class="btn" data-plugin-go="${where}">${label}</button>`;
+  function features(m: any) {
     const buttons = [];
     if (m.timing) buttons.push(shortcut('timing', 'Open Timing Setup'));
     if (m.display?.widgets?.length) buttons.push(shortcut('widgets', 'Open Layout Editor'));
@@ -30,19 +30,19 @@ const PluginsPage = (() => {
   <article class="plugin-capability" data-capability="rules"><h4>Race rules</h4><p>Modify fuel use and tyre wear, add time consequences or award competition-point bonuses.</p><p class="muted">Edit a Race Setup → Rules and Systems → Plugin race rules. Rules are fixed before the race and kept with recovery data and results. Time Token Sessions do not support rule plugins.</p>${shortcut('rules', 'Open Race Setups')}</article>
   <article class="plugin-capability" data-capability="background"><h4>Background features &amp; commands</h4><p>Plugins can perform calculations, store their own data and provide commands. Settings and command buttons appear on each installed plugin’s card.</p><p class="muted">Starting a plugin also enables it on future normal launches. Stop and disable turns that automatic startup off.</p></article>
  </div><details class="plugin-technical"><summary>Technical details &amp; current limits</summary><p>Display API 1 uses app-rendered blocks and controls, not arbitrary HTML or scripts. Rule API 1 supports one rule plugin per Race Setup and evaluates a bounded, frozen program; it cannot replace the race engine. Raw lap timing stays intact.</p><p>Plugin code runs in a separate process with your operating-system access. This separation is not a security sandbox.</p></details>`;
-  function field(f, value, disabled) {
+  function field(f: any, value: any, disabled: any) {
     const a = `data-plugin-setting="${h(f.id)}" ${disabled ? 'disabled' : ''}`;
     const input =
       f.type === 'boolean'
         ? `<input type="checkbox" ${a} ${value ? 'checked' : ''}>`
         : f.type === 'select'
-          ? `<select ${a}>${f.choices.map(c => `<option ${c === value ? 'selected' : ''}>${h(c)}</option>`).join('')}</select>`
+          ? `<select ${a}>${f.choices.map((c: any) => `<option ${c === value ? 'selected' : ''}>${h(c)}</option>`).join('')}</select>`
           : `<input ${a} type="${f.type === 'number' ? 'number' : 'text'}" ${f.type === 'number' ? `min="${f.min}" max="${f.max}" step="any"` : 'maxlength="1000"'} value="${h(value)}">`;
     return `<label class="plugin-field ${f.type === 'boolean' ? 'plugin-check' : ''}"><span>${h(f.label)}</span>${input}</label>`;
   }
-  async function render(box) {
+  async function render(box: any) {
     const ticket = ++renderTicket,
-      model = await api.pluginsList();
+      model = await api.pluginsList!();
     if (ticket !== renderTicket || state.settingsSub !== 'plugins' || !box.isConnected) return;
     box.onclick = box.onchange = box.oninput = null;
     const locked = busy || model.raceLocked || !!model.error,
@@ -51,12 +51,12 @@ const PluginsPage = (() => {
   <section data-settings-group="installed"><h3>Installed plugins</h3><p>Started plugins also start on the next normal launch. Stop disables automatic startup. Refresh to see current status and logs.</p><button class="btn" id="plugin-refresh">Refresh status</button><div class="plugin-library">${
     model.plugins.length
       ? model.plugins
-          .map(p => {
+          .map((p: any) => {
             const active = ['starting', 'running', 'stopping'].includes(p.state),
               stop = active || p.enabled;
             return `<article class="plugin-card" data-plugin-id="${h(p.manifest.id)}"><header><div><h3>${h(p.manifest.name)}</h3><p>${h(p.manifest.author)} · v${h(p.manifest.version)}</p></div><span class="pill">${h(p.state)}</span></header><p>${h(p.manifest.description)}</p>${p.manifest.rules ? `<p><b>Race rules:</b> ${h(p.manifest.rules.label)} · choose in Race Setup → Rules and Systems</p>` : ''}${p.manifest.display ? `<p>${p.manifest.display.widgets.length} widgets · ${p.manifest.display.pages.length} pages · ${p.manifest.display.tools.length} tools</p>` : ''}${features(p.manifest)}<p class="plugin-status">${h(p.message || 'Installed, not running')}</p><div class="plugin-actions"><button class="btn ${stop ? '' : 'primary'}" data-plugin-action="${stop ? 'stop' : 'start'}" ${off || (!stop && model.safeMode ? 'disabled' : '')}>${stop ? 'Stop and disable' : 'Start trusted plugin'}</button>${p.previousVersion ? `<button class="btn" data-plugin-action="rollback" ${off}>Roll back to ${h(p.previousVersion)}</button>` : ''}<button class="btn" data-plugin-action="remove" ${off}>Remove</button></div>
-   ${p.manifest.settings.length ? `<details class="plugin-settings"><summary>Plugin settings · stop before editing</summary><div class="plugin-fields">${p.manifest.settings.map(f => field(f, p.settings[f.id], locked || active)).join('')}</div><button class="btn" data-plugin-action="settings" ${locked || active ? 'disabled' : ''}>Save plugin settings</button></details>` : ''}
-   ${p.manifest.commands.length ? `<div class="plugin-actions">${p.manifest.commands.map(c => `<button class="btn" data-plugin-action="command" data-command="${h(c.id)}" ${locked || p.state !== 'running' || p.commandPending ? 'disabled' : ''}>${h(c.label)}</button>`).join('')}</div>` : ''}
+   ${p.manifest.settings.length ? `<details class="plugin-settings"><summary>Plugin settings · stop before editing</summary><div class="plugin-fields">${p.manifest.settings.map((f: any) => field(f, p.settings[f.id], locked || active)).join('')}</div><button class="btn" data-plugin-action="settings" ${locked || active ? 'disabled' : ''}>Save plugin settings</button></details>` : ''}
+   ${p.manifest.commands.length ? `<div class="plugin-actions">${p.manifest.commands.map((c: any) => `<button class="btn" data-plugin-action="command" data-command="${h(c.id)}" ${locked || p.state !== 'running' || p.commandPending ? 'disabled' : ''}>${h(c.label)}</button>`).join('')}</div>` : ''}
    <details><summary>Details and session logs</summary><p>ID: ${h(p.manifest.id)} · Licence: ${h(p.manifest.license)}</p><p class="plugin-digest">SHA-256: ${h(p.digest)}</p><pre>${h(p.logs.join('\n') || 'No messages this session.')}</pre></details></article>`;
           })
           .join('')
@@ -67,14 +67,14 @@ const PluginsPage = (() => {
   <section data-settings-group="roadmap"><h3>What plugins can do</h3>${capabilities()}</section>`;
     AppSettingsPage.enhance(box, 'plugins');
     if (pending) box.querySelector('[data-interface-go="install"]')?.click();
-    const perform = async fn => {
+    const perform = async (fn: any) => {
       if (busy) return;
       busy = true;
       box.setAttribute('aria-busy', 'true');
-      box.querySelectorAll('button').forEach(b => (b.disabled = true));
+      box.querySelectorAll('button').forEach((b: any) => (b.disabled = true));
       try {
         notice = (await fn()) || 'Plugin library updated.';
-      } catch (e) {
+      } catch (e: any) {
         notice = 'Could not complete: ' + e.message;
       } finally {
         busy = false;
@@ -83,12 +83,12 @@ const PluginsPage = (() => {
       }
     };
     // (after a question the page may have been left or redrawn, which replaces the button: then nothing is done)
-    const still = b => b.isConnected && !b.disabled && !busy && state.settingsSub === 'plugins';
-    box.onclick = async e => {
+    const still = (b: any) => b.isConnected && !b.disabled && !busy && state.settingsSub === 'plugins';
+    box.onclick = async (e: any) => {
       const b = e.target.closest('button');
       if (!b || b.disabled || busy) return;
       if (Object.hasOwn(destinations, b.dataset.pluginGo)) {
-        Object.assign(state, destinations[b.dataset.pluginGo]);
+        Object.assign(state, (destinations as any)[b.dataset.pluginGo]);
         return window.render();
       }
 
@@ -128,7 +128,7 @@ const PluginsPage = (() => {
       }
       const a = b.dataset.pluginAction,
         card = b.closest('[data-plugin-id]'),
-        p = model.plugins.find(x => x.manifest.id === card?.dataset.pluginId);
+        p = model.plugins.find((x: any) => x.manifest.id === card?.dataset.pluginId);
       if (!p || !a) return;
       const id = p.manifest.id;
       const ask: any =
@@ -147,10 +147,10 @@ const PluginsPage = (() => {
               : null;
       if (ask && !(await Dialog.confirm(...(ask as [any, any])))) return;
       if (ask && (!still(b) || !model.plugins.includes(p))) return; // (the plugin list may have changed while asking)
-      let values;
+      let values: any;
       if (a === 'settings')
         values = Object.fromEntries(
-          p.manifest.settings.map(f => {
+          p.manifest.settings.map((f: any) => {
             const el = card.querySelector(`[data-plugin-setting="${f.id}"]`);
             return [
               f.id,

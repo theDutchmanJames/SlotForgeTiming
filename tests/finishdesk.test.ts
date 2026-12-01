@@ -3,13 +3,13 @@
 // a lap back in the records, and what the race screen still finds on the page.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-global.window = global;
-global.esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+(global as any).window = global;
+(global as any).esc = (s: any) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-global.Icons = { trophy: () => '<svg class="trophy"></svg>' };
-global.AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
-global.Distance = { sectorLabel: (s, k) => 'S' + k };
+(global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };
+(global as any).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
+global.Distance = { sectorLabel: (s: any, k: any) => 'S' + k };
 const Review = require('../renderer/review.js');
 
 // a race of 3 cars, 40 laps each: car 1 has a crossing missed (a lap of about two), car 2 one counted twice (a very short lap)
@@ -32,14 +32,14 @@ function race() {
 
 test('a lap far from the usual one is suspect: about two laps (a crossing missed) or very short (counted twice)', () => {
   const r = race(),
-    med = c => Review.median(c.laps);
+    med = (c: any) => Review.median(c.laps);
   const long = Review.lapFacts(r.cars[1], 20, med(r.cars[1]), false),
     short = Review.lapFacts(r.cars[2], 30, med(r.cars[2]), false),
     plain = Review.lapFacts(r.cars[0], 5, med(r.cars[0]), false);
   assert.equal(long.kind, 'sus');
-  assert.match(long.tags.map(x => x[1]).join(), /About 2 laps: a crossing missed\?/);
+  assert.match(long.tags.map((x: any) => x[1]).join(), /About 2 laps: a crossing missed\?/);
   assert.equal(short.kind, 'sus');
-  assert.match(short.tags.map(x => x[1]).join(), /counted twice/);
+  assert.match(short.tags.map((x: any) => x[1]).join(), /counted twice/);
   assert.equal(plain.kind, 'ok');
   r.setInvalid(0, 5, true);
   assert.equal(Review.lapFacts(r.cars[0], 5, med(r.cars[0]), false).kind, 'bad');
@@ -48,7 +48,7 @@ test('a lap far from the usual one is suspect: about two laps (a crossing missed
 test('the classification has a row per driver in its order, with a lap chart, and no lap buttons until a driver is picked', () => {
   Review.reset();
   const r = race(),
-    h = Review.finishHtml(r, { settings: {}, color: l => ['#e5484d', '#4c9aff', '#f2b705'][l] });
+    h = Review.finishHtml(r, { settings: {}, color: (l: any) => ['#e5484d', '#4c9aff', '#f2b705'][l] });
   assert.equal((h.match(/<article class="rfinish-card/g) || []).length, 3);
   assert.equal((h.match(/class="rf-sparkline"/g) || []).length, 3);
   assert.ok(h.includes('1 suspect'), 'the rows say how many laps are suspect');
@@ -80,13 +80,13 @@ test('several laps at once, the filter and a bar of the chart go through the sam
   const root: any = {};
   Review.bind(
     root,
-    c => {
+    (c: any) => {
       sent.push(c);
       Review.apply(r, c);
     },
     () => draws++
   );
-  const click = dataset => root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => null }) } });
+  const click = (dataset: any) => root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => null }) } });
   await click({ rv: 'laps', excl: '1', car: '1' });
   assert.deepEqual([...Review.ui.open], [1]);
   await click({ rv: 'laps', excl: '1', car: '2' });
@@ -110,7 +110,7 @@ test('several laps at once, the filter and a bar of the chart go through the sam
 
 test('the page keeps where the lap list was scrolled to', () => {
   const list = { dataset: { rxScroll: '2' }, scrollTop: 480 };
-  let after = null;
+  let after: any = null;
   const root = {
     innerHTML: '',
     querySelectorAll: () => (after ? [after] : [list]),
@@ -139,7 +139,7 @@ test('during the race (Race Director page): the drivers with their little chart,
     () => {},
     () => {}
   );
-  const click = (dataset, inNav?) =>
+  const click = (dataset: any, inNav?: any) =>
     root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => (inNav ? {} : null) }) } });
   await click({ rv: 'laps', excl: '1', car: '1' });
   h = Review.lapDeskHtml(r, {});

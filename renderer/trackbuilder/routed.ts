@@ -1,8 +1,8 @@
 (function (root: any, factory: any) {
   if (typeof module === 'object' && module.exports)
-    module.exports = factory(require('./geometry.cjs'), require('./routed-spline.js'), require('./table-shape.js'));
+    module.exports = factory(require!('./geometry.cjs'), require!('./routed-spline.js'), require!('./table-shape.js'));
   else root.RoutedTracks = factory(root.Geometry, root.RoutedSpline, root.TableShape);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (G, S, T) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (G: any, S: any, T: any) {
   'use strict';
   const ID = 'slotforge.routed',
     FAMILY = 'slotforge.routed.v1';
@@ -47,7 +47,7 @@
     s.laneCount = raw.laneCount ?? defaults.laneCount;
     if (!Number.isInteger(s.laneCount) || s.laneCount < 1 || s.laneCount > 8) throw Error('Choose 1–8 routed lanes.');
     for (const [k, [lo, hi]] of Object.entries(limits)) {
-      const v = raw[k] ?? defaults[k];
+      const v = raw[k] ?? (defaults as any)[k];
       if (!Number.isFinite(v) || v < lo || v > hi) throw Error(k + ' must be between ' + lo + ' and ' + hi + '.');
       s[k] = v;
     }
@@ -61,17 +61,17 @@
     if (s.laneCount > 1 && s.laneSpacingMm <= 2 * half) throw Error('Lane spacing must leave room between adjacent conductors.');
     return s;
   }
-  function workspace(raw) {
+  function workspace(raw: any) {
     if (raw == null) return { settings: settings(), display: 'surface' };
     if (typeof raw !== 'object' || Array.isArray(raw) || !['surface', 'conductors', 'slots'].includes(raw.display ?? 'surface'))
       throw Error('Invalid routed workspace.');
     return { settings: settings(raw.settings), display: raw.display ?? 'surface' };
   }
-  function width(s) {
+  function width(s: any) {
     const edges = S.clearances(s);
     return (s.laneCount - 1) * s.laneSpacingMm + edges.first + edges.last;
   }
-  function parameters(s, shape: any = { type: 'straight', lengthMm: 1000 }) {
+  function parameters(s: any, shape: any = { type: 'straight', lengthMm: 1000 }) {
     s = settings(s);
     if (shape?.squeeze !== undefined && shape.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
     if (!shape || !['straight', 'curve', S.TYPE].includes(shape.type))
@@ -103,7 +103,7 @@
     if ((p.lengthMm || p.innerRadiusMm) > 10000 || p.widthMm > 10000) throw Error('Routed dimensions must not exceed 10,000 mm.');
     return p;
   }
-  function validateParameters(p) {
+  function validateParameters(p: any) {
     const s = settings(p.routed);
     if (p.squeeze !== undefined && p.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
     if (!['straight', 'curve', S.TYPE].includes(p.type) || p.laneChange)
@@ -120,21 +120,21 @@
     if (
       Math.abs(expected.widthMm - p.widthMm) > 1e-6 ||
       offsets.length !== expected.laneOffsetsMm.length ||
-      offsets.some((v, i) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
+      offsets.some((v: any, i: any) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
     )
       throw Error('Routed profile disagrees with the surface width or slot offsets.');
     return s;
   }
-  function geometry(p) {
+  function geometry(p: any) {
     if (p.type === S.TYPE) return S.geometry(p);
     const g = G.derive(p);
     for (const c of g.connectors) {
-      const ps = c.lanes.map(l => l.position);
+      const ps = c.lanes.map((l: any) => l.position);
       c.position = [(ps[0][0] + ps.at(-1)[0]) / 2, (ps[0][1] + ps.at(-1)[1]) / 2];
     }
     return g;
   }
-  function definition(s, shape, id = 'routed:section', name?) {
+  function definition(s: any, shape: any, id = 'routed:section', name?: any) {
     const p = parameters(s, shape);
     return {
       id,
@@ -155,7 +155,7 @@
       mirror: true
     };
   }
-  function pack(s) {
+  function pack(s: any) {
     s = settings(s);
     const base = Math.max(300, s.innerClearanceMm + 50);
     return {
@@ -184,7 +184,7 @@
       trackSystem: 'routed'
     };
   }
-  function draw(d, print = false, mode = 'surface') {
+  function draw(d: any, print = false, mode = 'surface') {
     const p = d.parameters,
       s = p.routed,
       g = d.geometry;
@@ -195,7 +195,7 @@
       0.8
     );
     if (p.type === 'freeform')
-      return (typeof module === 'object' && module.exports ? require('./freeform.js') : globalThis.FreeForm).draw(d, print, mode);
+      return (typeof module === 'object' && module.exports ? require!('./freeform.js') : (globalThis as any).FreeForm).draw(d, print, mode);
     if (p.type === S.TYPE) {
       for (const [i, lane] of g.lanePaths.entries()) {
         if (mode !== 'slots' || print)
@@ -205,7 +205,7 @@
       }
       return body;
     }
-    const centerPath = offset =>
+    const centerPath = (offset: any) =>
       p.type === 'straight'
         ? `M 0 ${offset} H ${p.lengthMm}`
         : `M 0 ${-(p.innerRadiusMm + offset)} A ${p.innerRadiusMm + offset} ${p.innerRadiusMm + offset} 0 0 1 ${G.pt(p.innerRadiusMm + offset, (p.angleDeg * Math.PI) / 180)}`;
@@ -224,8 +224,8 @@
     }
     return body;
   }
-  function materials(items, defs) {
-    const routed = items.filter(p => defs[p.definitionId].parameters.routed),
+  function materials(items: any, defs: any) {
+    const routed = items.filter((p: any) => defs[p.definitionId].parameters.routed),
       lanes = new Map();
     let tableRoutingSections = 0,
       slotMm = 0,
@@ -238,7 +238,7 @@
       const d = defs[item.definitionId],
         p = d.parameters,
         s = p.routed,
-        total = d.geometry.lanePaths.reduce((n, l) => n + l.lengthMm, 0);
+        total = d.geometry.lanePaths.reduce((n: any, l: any) => n + l.lengthMm, 0);
       slotMm += total;
       const metal = d.geometry.conductorLengthMm ?? 2 * total,
         order = metal * (1 + s.allowancePct / 100);
@@ -274,38 +274,38 @@
       localLaneTotals: [...lanes].map(([label, lengthMm]) => ({ label, lengthMm }))
     };
   }
-  function tableBounds(bounds, g) {
+  function tableBounds(bounds: any, g: any) {
     if (!g || g.kind !== 'table') return bounds;
     const x = Math.min(bounds[0], g.x),
       y = Math.min(bounds[1], g.y);
     return [x, y, Math.max(bounds[0] + bounds[2], g.x + g.lengthMm) - x, Math.max(bounds[1] + bounds[3], g.y + g.widthMm) - y];
   }
-  function drawTable(g, print = false) {
+  function drawTable(g: any, print = false) {
     return g?.kind === 'table'
       ? `<g data-table="routed"><path d="${T.path(g)}" fill="${print ? '#fcfaf5' : '#dbc8a6'}" stroke="${print ? '#aaa' : '#a38c66'}" stroke-width="2"/><text x="${g.x + 15}" y="${g.y + 32}" font-size="20" fill="#655945">Table · ${T.description(g)}</text></g>`
       : '';
   }
-  function shapeOf(p) {
+  function shapeOf(p: any) {
     return p.type === S.TYPE
       ? {
           type: S.TYPE,
-          controlPointsMm: p.controlPointsMm.map(v => v.slice()),
+          controlPointsMm: p.controlPointsMm.map((v: any) => v.slice()),
           ...(p.squeeze !== undefined ? { squeeze: structuredClone(p.squeeze) } : {})
         }
       : p.type === 'straight'
         ? { type: 'straight', lengthMm: p.lengthMm }
         : { type: 'curve', slotRadiusMm: p.innerRadiusMm + S.clearances(p.routed).first, angleDeg: p.angleDeg };
   }
-  function minimumRadii(d) {
+  function minimumRadii(d: any) {
     return [S.TYPE, 'freeform'].includes(d.parameters.type)
       ? d.geometry.minRadiiMm
       : d.parameters.type === 'curve'
-        ? d.geometry.lanePaths.map(l => l.segments[0].radiusMm)
+        ? d.geometry.lanePaths.map((l: any) => l.segments[0].radiusMm)
         : d.geometry.lanePaths.map(() => null);
   }
   // Circles number lanes from inside out. A negative reference turn plus the
   // opposite placement reflection preserves those lane and edge assignments.
-  function flowingFromCurve(s, shape, flip = false) {
+  function flowingFromCurve(s: any, shape: any, flip = false) {
     s = settings(s);
     parameters(s, shape);
     const radius = shape.slotRadiusMm + ((s.laneCount - 1) * s.laneSpacingMm) / 2,

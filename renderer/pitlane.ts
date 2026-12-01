@@ -25,7 +25,7 @@ const PitLaneLib = (function (root: any) {
     [/finish the race/i, 'It waits until the race is over.'],
     [/locked|busy|SQLITE_BUSY/i, 'The shared library was busy. It tries again by itself.']
   ];
-  function reason(text) {
+  function reason(text: any) {
     const t = String(text || '').replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
     if (!t) return '';
     const hit = REASONS.find(([re]) => re.test(t));
@@ -33,7 +33,7 @@ const PitLaneLib = (function (root: any) {
   }
 
   // a delivery (paddock status) -> its state on the page
-  function stateOf(d) {
+  function stateOf(d: any) {
     if (d.status === 'sent') return { kind: 'ok', label: 'DELIVERED', c: G };
     if (d.status === 'withdrawn') return { kind: 'ok', label: 'WITHDRAWN', c: N };
     if (d.status === 'attention' && /time token|without captured|older race/i.test(d.error || ''))
@@ -41,8 +41,8 @@ const PitLaneLib = (function (root: any) {
     if (d.status === 'attention') return { kind: 'att', label: 'NEEDS A LOOK', c: R };
     return { kind: 'wait', label: 'WAITING', c: A };
   }
-  const where = d => (d.transport === 'engine' ? 'the shared library' : 'the Dealership');
-  function whyOf(d, st, o: any = {}) {
+  const where = (d: any) => (d.transport === 'engine' ? 'the shared library' : 'the Dealership');
+  function whyOf(d: any, st: any, o: any = {}) {
     if (st.kind === 'ok')
       return d.status === 'withdrawn'
         ? `Taken back from ${where(d)}`
@@ -53,20 +53,20 @@ const PitLaneLib = (function (root: any) {
       return 'Waiting for the Dealership (it is offline). It is sent by itself when it is back.';
     return d.error ? reason(d.error) + ' It is sent again by itself.' : `Waiting to be sent to ${where(d)}.`;
   }
-  const pad = n => String(n).padStart(2, '0');
+  const pad = (n: any) => String(n).padStart(2, '0');
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  function clock(iso) {
+  function clock(iso: any) {
     const d: any = new Date(iso); // (isNaN of a Date: its time)
     return isNaN(d) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
-  function when(iso) {
+  function when(iso: any) {
     const d: any = new Date(iso); // (isNaN of a Date: its time)
     return isNaN(d) ? '' : `${d.getDate()} ${MONTHS[d.getMonth()]} · ${clock(iso)}`;
   }
 
   // the results, newest first: one row per race (a race sent to both places shows once, with the state that needs you most)
-  function rows(deliveries, sessions, o: any = {}) {
-    const byId = new Map((sessions || []).map(s => [s.id, s]));
+  function rows(deliveries: any, sessions: any, o: any = {}) {
+    const byId = new Map((sessions || []).map((s: any) => [s.id, s]));
     const rank = { att: 0, wait: 1, stay: 2, ok: 3 };
     const out = new Map();
     for (const d of deliveries || []) {
@@ -89,16 +89,16 @@ const PitLaneLib = (function (root: any) {
       };
       const had = out.get(d.sessionId);
       if (!had) out.set(d.sessionId, row);
-      else if (rank[row.kind] < rank[had.kind]) out.set(d.sessionId, { ...row, why: row.why });
+      else if ((rank as any)[row.kind] < (rank as any)[had.kind]) out.set(d.sessionId, { ...row, why: row.why });
       else if (row.kind === 'ok' && had.kind === 'ok' && had.transport !== row.transport)
         had.why = 'Sent to the shared library and the Dealership';
     }
     return [...out.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
-  const count = (list, kind) => list.filter(r => r.kind === kind).length;
+  const count = (list: any, kind: any) => list.filter((r: any) => r.kind === kind).length;
 
   // the whole page: { tone ('ok' | 'fix' | 'off'), kicker, headline, line, pills, cards, rows, counts, fix: the steps of Fix it }
-  function summary(input) {
+  function summary(input: any) {
     const st = input.status || {},
       lib = input.library || {},
       c = st.connection && st.connection.mode !== 'local' ? st.connection : null,
@@ -203,7 +203,7 @@ const PitLaneLib = (function (root: any) {
       fix
     };
   }
-  const hostOf = a => {
+  const hostOf = (a: any) => {
     try {
       return new URL(a).hostname;
     } catch {
@@ -212,7 +212,7 @@ const PitLaneLib = (function (root: any) {
   };
 
   // the connection check, step by step, from what happened: [{ text, state: 'ok' | 'bad' | 'busy' | 'todo' }]
-  function connectSteps(o) {
+  function connectSteps(o: any) {
     const name = o.name || 'the Dealership',
       Name = name.charAt(0).toUpperCase() + name.slice(1);
     const steps = [
@@ -244,8 +244,8 @@ const PitLaneLib = (function (root: any) {
   }
 
   // the Dealerships found on the network: one card per Paddock (it answers on every network adapter), on its most likely address
-  function hosts(found) {
-    const score = a =>
+  function hosts(found: any) {
+    const score = (a: any) =>
       /\/\/192\.168\./.test(a) ? 0 : /\/\/10\./.test(a) ? 1 : /\/\/172\./.test(a) ? 2 : /\/\/(127\.|localhost)/.test(a) ? 4 : 3;
     const best = new Map();
     for (const h of Array.isArray(found) ? found : []) {

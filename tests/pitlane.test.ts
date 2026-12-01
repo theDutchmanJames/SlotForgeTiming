@@ -12,7 +12,7 @@ const { PaddockKeep, reconnect } = require('../paddock-keep.js');
 const { code, has } = require('./source.cjs');
 
 const D = '6583e8e1-d09e-459b-a2b3-6a321f4397b0';
-const sent = (id, transport = 'engine', at = '2026-11-18T20:54:50.441Z') => ({
+const sent = (id: any, transport = 'engine', at = '2026-11-18T20:54:50.441Z') => ({
   sessionId: id,
   name: 'Check race',
   status: 'sent',
@@ -63,7 +63,7 @@ test('the results: newest first, one row per race, the state that needs you most
     { dealershipOn: false }
   );
   assert.deepEqual(
-    rows.map(r => [r.id, r.kind, r.label]),
+    rows.map((r: any) => [r.id, r.kind, r.label]),
     [
       ['s3', 'att', 'NEEDS A LOOK'],
       ['s2', 'wait', 'WAITING'],
@@ -96,11 +96,11 @@ test('the headline and Fix it: what is wrong, and the steps that put it right in
   assert.equal(S.headline, '2 results need you');
   assert.match(S.line, /^One race cannot be shared until you look at it, one is waiting to be sent, the Dealership CLUB-PC is offline\./);
   assert.deepEqual(
-    S.fix.map(f => f.act),
+    S.fix.map((f: any) => f.act),
     ['reconnect', 'send', 'open']
   );
   assert.deepEqual(
-    S.pills.map(p => p.text),
+    S.pills.map((p: any) => p.text),
     ['THIS COMPUTER · ON', 'DEALERSHIP · OFFLINE']
   );
   assert.equal(S.cards.dealer.state, 'OFFLINE · CLUB-PC 192.168.1.20');
@@ -125,12 +125,12 @@ test('the headline and Fix it: what is wrong, and the steps that put it right in
 });
 
 test('the connection check, step by step', () => {
-  const st = e => P.connectSteps({ name: 'CLUB-PC', error: e }).map(s => s.state);
+  const st = (e: any) => P.connectSteps({ name: 'CLUB-PC', error: e }).map((s: any) => s.state);
   assert.deepEqual(st('connect ECONNREFUSED'), ['bad', 'todo', 'todo']);
   assert.deepEqual(st('UNAUTHENTICATED'), ['ok', 'bad', 'todo']);
   assert.deepEqual(st('This is a different Paddock database.'), ['ok', 'ok', 'bad']);
   assert.deepEqual(
-    P.connectSteps({ name: 'CLUB-PC', ok: true }).map(s => s.text),
+    P.connectSteps({ name: 'CLUB-PC', ok: true }).map((s: any) => s.text),
     ['Found CLUB-PC on the network', 'Password accepted', 'It is the same Paddock database']
   );
   assert.equal(P.connectSteps({ busy: true })[0].state, 'busy');
@@ -144,7 +144,7 @@ test('the Dealerships found: one card per Paddock, on its home-network address',
     { id: 'other', name: 'GARAGE', address: 'http://10.0.0.4:50410' }
   ]);
   assert.deepEqual(
-    H.map(h => h.address),
+    H.map((h: any) => h.address),
     ['http://192.168.1.13:51234', 'http://10.0.0.4:50410']
   );
 });
@@ -152,8 +152,8 @@ test('the Dealerships found: one card per Paddock, on its home-network address',
 // the remembered password: encrypted (a stand-in for Windows encryption here), for one Paddock database
 const fakeCrypt = (available = true) => ({
   available: () => available,
-  encrypt: t => Buffer.from('ENC:' + Buffer.from(t).toString('base64')),
-  decrypt: b => Buffer.from(String(b).slice(4), 'base64').toString()
+  encrypt: (t: any) => Buffer.from('ENC:' + Buffer.from(t).toString('base64')),
+  decrypt: (b: any) => Buffer.from(String(b).slice(4), 'base64').toString()
 });
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-keep-')), 'paddock-dealership.json');
 
@@ -173,12 +173,12 @@ test('the password remembered on this computer: kept encrypted, for its own Padd
 });
 
 // a stand-in Paddock: connect works on one address with one password
-function fakePaddock(o) {
+function fakePaddock(o: any) {
   const p = {
     connection: { address: o.saved, databaseId: D, name: 'CLUB-PC' },
     connected: !!o.connected,
     code: o.connected ? 'pw12' : '',
-    calls: [],
+    calls: [] as any[],
     async status() {
       return { connection: this.connection, connected: this.connected, hasCode: !!this.code };
     },
@@ -186,7 +186,7 @@ function fakePaddock(o) {
       this.connected = o.alive !== false;
       return this.connected;
     },
-    async connect({ address, code }) {
+    async connect({ address, code }: any) {
       this.calls.push(address);
       if (address !== o.live) throw Object.assign(Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
       if (code !== o.password) throw Object.assign(Error('Wrong Dealership password.'), { code: 'UNAUTHENTICATED' });

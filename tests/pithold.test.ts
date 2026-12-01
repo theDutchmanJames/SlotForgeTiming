@@ -1,9 +1,9 @@
 const assert = require('assert/strict'), E = require('../renderer/engine'), P = require('../renderer/pithold'), T = require('../renderer/tyrewear'), D = require('../renderer/damage');
 let groups = 0;
-const test = (name, fn) => { fn(); groups++; console.log('ok   ' + name); };
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+const test = (name: any, fn: any) => { fn(); groups++; console.log('ok   ' + name); };
+const near = (a: any, b: any) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 const mk = (mode = 'manual', extra: any = {}) => { const r = E.createRace({ type: 'race', laps: 50, entries: [{ lane: 0, driverName: 'A', tyre: 'S' }, { lane: 1, driverName: 'B', tyre: 'M' }], fuel: { on: true, tank: 100, perLap: 2, rate: 1, pitHold: 2000 }, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra }); r.start(1000); return r; };
-const pit = (r, on = true) => { if (on !== null) r.pitSensor(0, on, 10000); r.block(0, 10000); r.tick(12000); };
+const pit = (r: any, on: any = true) => { if (on !== null) r.pitSensor(0, on, 10000); r.block(0, 10000); r.tick(12000); };
 const due = 42000;
 
 test('legacy setups and token sessions keep Follow sensor; invalid settings are bounded', () => {
@@ -25,12 +25,12 @@ test('driver release requires removal, return and departure, and ignores the tim
   r.pitSensor(0, false, 16000); assert.ok(r.cars[0].pit);
   r.pitSensor(0, true, 19000); assert.ok(r.cars[0].pit); assert.equal(r.cross(0, 19000), false);
   r.pitSensor(0, false, 21000); assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].lastPit.duration, 11000);
-  assert.equal(r.events.find(e=>e.type==='pitrelease').by,'sensor'); assert.equal(r.events.find(e=>e.type==='pitrelease').early,true);
+  assert.equal(r.events.find((e: any)=>e.type==='pitrelease').by,'sensor'); assert.equal(r.events.find((e: any)=>e.type==='pitrelease').early,true);
   const b = mk('driver'); pit(b); b.tick(100000); assert.ok(b.cars[0].pit); b.pitSensor(0,false,101000); assert.ok(b.cars[0].pit); b.pitSensor(0,true,102000); b.pitSensor(0,false,103000); assert.equal(b.cars[0].pits.length,1);
 });
 test('timer mode closes exactly at deadline, even on a late tick', () => {
   const r = mk('auto', { pitControl: { mode: 'auto', seconds: 30, waitReturn: false } }); pit(r); r.pitSensor(0, false, 13000); r.tick(80000);
-  assert.equal(r.cars[0].lastPit.duration, due - 10000); assert.equal(r.events.find(e => e.type === 'pitrelease').t, due);
+  assert.equal(r.cars[0].lastPit.duration, due - 10000); assert.equal(r.events.find((e: any) => e.type === 'pitrelease').t, due);
   assert.equal(r.cars[0].pitRearm, false); assert.equal(r.cars[0].pits.length, 1);
 });
 test('pause and red flag freeze service; paused departure cannot release on resume', () => {
@@ -64,7 +64,7 @@ test('fuel, repairs and tyres run at their actual speeds, even beyond the servic
   r.tick(22000); near(r.fuelOf(0,22000),100); assert.equal(r.cars[0].dmg,1);
   r.tick(37000); assert.equal(r.cars[0].dmg,0); assert.equal(r.cars[0].twStops,0);
   r.tick(due); assert.equal(r.cars[0].twStops,0); r.tick(57000); assert.equal(r.cars[0].twStops,1); near(r.cars[0].twLife,100);
-  assert.equal(r.pitRelease(0,57000),true); assert.equal(r.events.filter(e=>e.type==='repaired').length,1);
+  assert.equal(r.pitRelease(0,57000),true); assert.equal(r.events.filter((e: any)=>e.type==='repaired').length,1);
 });
 test('penalties are additive after service, including multiple penalties and newly assigned penalties', () => {
   const penalty = E.penaltyConfig({ types: [{ name: 'SG', kind: 'stopgo', seconds: 10, extra: 2 }] });
@@ -72,12 +72,12 @@ test('penalties are additive after service, including multiple penalties and new
   r.tick(due); assert.equal(r.cars[0].served.length, 0); assert.equal(r.pitHoldOf(0, due).text, 'Serving penalty'); near(r.pitHoldOf(0, due).remaining, 20000);
   r.tick(52000); assert.equal(r.cars[0].served.length, 1); assert.equal(r.pitRelease(0, 52000, false, 'timer'), false);
   r.assign(0, 0, 53000); r.tick(72001); assert.equal(r.cars[0].served.length, 3); assert.equal(r.cars[0].lastPit.duration, 62000);
-  assert.deepEqual(r.cars[0].served.map(p => p.servedAt), [52000, 62000, 72000]);
+  assert.deepEqual(r.cars[0].served.map((p: any) => p.servedAt), [52000, 62000, 72000]);
 });
 test('early release is logged, keeps incomplete work and applies early-departure penalties', () => {
   const r = mk('manual', { penalty: E.penaltyConfig({ types: [{ name: 'SG', kind: 'stopgo', seconds: 10, extra: 2 }] }) });
   r.cars[0].fuel = 50; r.assign(0, 0, 9000); pit(r); assert.equal(r.pitRelease(0, 15000, true), true); assert.equal(r.cars[0].points, 2); assert.ok(r.cars[0].fuel < 100);
-  assert.equal(r.events.find(e => e.type === 'pitrelease').early, true); assert.equal(r.pitRelease(0, 16000, true), false);
+  assert.equal(r.events.find((e: any) => e.type === 'pitrelease').early, true); assert.equal(r.pitRelease(0, 16000, true), false);
 });
 test('race stop closes one pit, clears latch and prevents subsequent release or extra laps', () => {
   const r = mk(); pit(r); r.stop(17000); assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].pitHold, null); assert.equal(r.pitRelease(0, 50000), false); assert.equal(r.cross(0, 50000), false);
@@ -118,8 +118,8 @@ test('director releases any mode before deadline, retaining fuel and leaving unf
 test('timer releases both lanes at equal service durations despite lane lengths and late ticks', () => {
   const r=mk('auto',{laneLengths:[10,11],distance:{lanes:[{lane:0,length:10,laps:50},{lane:1,length:11,laps:46}]},tyrewear:T.clean({changeSeconds:90,effect:'off'},{laneLen:[10,11]})});
   pit(r);r.pitSensor(1,true,10400);r.block(1,10400);r.tick(12400);r.tick(100000);
-  assert.deepEqual(r.cars.map(c=>c.lastPit.duration),[32000,32000]);assert.deepEqual(r.cars.map(c=>c.twStops),[0,0]);
-  assert.deepEqual(r.events.filter(e=>e.type==='pitrelease').map(e=>e.t),[42000,42400]);
+  assert.deepEqual(r.cars.map((c: any)=>c.lastPit.duration),[32000,32000]);assert.deepEqual(r.cars.map((c: any)=>c.twStops),[0,0]);
+  assert.deepEqual(r.events.filter((e: any)=>e.type==='pitrelease').map((e: any)=>e.t),[42000,42400]);
 });
 test('15 seconds of fuel then 2 seconds of tyres finish at 17, and wait to 30 in timer mode', () => {
   const r=mk('auto',{tyrewear:T.clean({changeSeconds:2,stop:'add',effect:'off'})});r.cars[0].fuel=87;pit(r);

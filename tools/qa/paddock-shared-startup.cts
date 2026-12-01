@@ -10,11 +10,11 @@ const Discovery=require('../../paddock-local-discovery'),Launch=require('../../p
 const previous=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');
 const folder=Discovery.directory(),store=new Store(path.join(profile,'database.json'));store.persist(store.data);
 const registration=new Launcher({folder,profile,command:{executable:require(path.join(source,'node_modules/electron')),args:[source]}});
-let pid,p;const timer=setTimeout(()=>{console.error('Background qualification timed out');process.exitCode=1;},45000);timer.unref();
+let pid: any,p: any;const timer=setTimeout(()=>{console.error('Background qualification timed out');process.exitCode=1;},45000);timer.unref();
 (async()=>{
  await require(path.join(source,'src/local-library-security.cjs')).secureDirectory(folder);await registration.prepare();registration.publish(store);
  p=new(require('../../paddock').Paddock)(new(require('../../db'))(path.join(isolated,'timing.json')));
- p.localScan=()=>Discovery.scan({folder});p.launcherScan=()=>Launch.scan({folder:path.join(folder,'launchers')});p.localLaunch=async value=>{pid=await Launch.launch(value);};
+ p.localScan=()=>Discovery.scan({folder});p.launcherScan=()=>Launch.scan({folder:path.join(folder,'launchers')});p.localLaunch=async (value: any)=>{pid=await Launch.launch(value);};
  await p.startSharedLibrary();assert(p.connected,p.error);assert(pid,'used the registered command');
  assert.equal((await p.connection()).connection.databaseId,store.data.id);
  const opened=await p.sharedCar();const saved=await p.sharedSave({databaseId:opened.schema.databaseId,recoveryId:opened.schema.recoveryId,action:'create',set:{name:'Background startup test'}});assert.equal(saved.state,'committed',saved.error);
@@ -22,6 +22,6 @@ let pid,p;const timer=setTimeout(()=>{console.error('Background qualification ti
  console.log('Native local-library startup passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
  clearTimeout(timer);p?.stop();await p?.idle();
- if(pid){try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(pid),'/T','/F'],{windowsHide:true,stdio:'pipe'});else process.kill(pid,'SIGTERM');}catch(e){if(e.code!=='ESRCH')console.error('Test process cleanup:',e.message);}}
+ if(pid){try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(pid),'/T','/F'],{windowsHide:true,stdio:'pipe'});else process.kill(pid,'SIGTERM');}catch(e: any){if(e.code!=='ESRCH')console.error('Test process cleanup:',e.message);}}
  if(previous===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=previous;
 });

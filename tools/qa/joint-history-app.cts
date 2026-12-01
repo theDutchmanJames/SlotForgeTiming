@@ -14,8 +14,8 @@ process.env.LOCALAPPDATA=path.join(root,'discovery');
 process.env.SF_UI_QA_LOCAL_LIBRARY='1';
 require('./qa-completion.cts').preventRelaunch(app);
 require('./file-diagnostics.cts')(path.join(root,role+'-diagnostics.log'),()=>app.exit(1));
-dialog.showErrorBox=(title,message: any)=>{console.error(title,message);app.exit(1);};
-const timeout=setTimeout(()=>app.exit(2),240000);let win,chain=Promise.resolve();
+dialog.showErrorBox=(title: any,message: any)=>{console.error(title,message);app.exit(1);};
+const timeout=setTimeout(()=>app.exit(2),240000);let win: any,chain=Promise.resolve();
 process.on('disconnect',()=>app.exit(2));
 process.on('message',(message: any)=>{chain=chain.then(async()=>{
  try{
@@ -27,16 +27,16 @@ process.on('message',(message: any)=>{chain=chain.then(async()=>{
    assert(/^[a-z0-9-]+$/.test(message.name));
    fs.writeFileSync(path.join(root,role+'-'+message.name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());value=true;
   }else throw Error('Unknown qualification command');
-  process.send({id:message.id,value});
- }catch(error){process.send({id:message.id,error:error.stack||String(error)});}
+  process.send!({id:message.id,value});
+ }catch(error: any){process.send!({id:message.id,error:error.stack||String(error)});}
 });});
-app.on('browser-window-created',(_,window)=>{
+app.on('browser-window-created',(_: any,window: any)=>{
  window.show=()=>{};window.hide();
  window.webContents.on('did-finish-load',async()=>{
   if(!window.webContents.getURL().endsWith('/index.html'))return;
   win=window;win.setContentSize(1200,950);win.setOpacity(0);win.showInactive();
   await win.webContents.executeJavaScript("window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));void 0;");
-  process.send({ready:true,role});
+  process.send!({ready:true,role});
  });
 });
 if(role==='paddock'){
@@ -50,7 +50,7 @@ if(role==='paddock'){
  }
  // Only the approval gate's disposable in-memory copy is enabled here.
  const threads=require('node:worker_threads'),Worker=threads.Worker;
- threads.Worker=class extends Worker{constructor(file,options){super(path.resolve(String(file))===path.join(source,'src/domain-worker.cjs')?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
+ threads.Worker=class extends Worker{constructor(file: any,options: any){super(path.resolve(String(file))===path.join(source,'src/domain-worker.cjs')?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
  require(path.join(source,'src/main.cjs'));
 }else{
  const actual=path.join(appData,'slotforge-timing');fs.mkdirSync(actual,{recursive:true});

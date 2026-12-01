@@ -1,11 +1,11 @@
 // Deterministic, isolated preview races. Use the production engine/formatter for
 // stateful options instead of maintaining a second set of display rules.
 const WidgetPreviewLib = (function (root: any) {
-  const dep = (file, name) => (typeof module !== 'undefined' ? require('./' + file + '.js') : root[name]);
+  const dep = (file: any, name: any) => (typeof module !== 'undefined' ? require!('./' + file + '.js') : root[name]);
   const TYPES = new Set(
     dep('widgets', 'Widgets')
-      .REGISTRY.filter(d => !d.button)
-      .map(d => d.type)
+      .REGISTRY.filter((d: any) => !d.button)
+      .map((d: any) => d.type)
   );
   // Only the fixed scenario keys below are cached. Saved designs/assets are
   // applied to a fresh view on every render, never retained by these engines.
@@ -86,7 +86,7 @@ const WidgetPreviewLib = (function (root: any) {
       for (let lap = 1; lap <= (history ? 90 : 5); lap++)
         for (let lane = 0; lane < 8; lane++)
           eng.cross(lane, lap * (10000 + lane * 73) + (history ? Math.round(Math.sin(lap * 2.4 + lane) * 160) : 0));
-    eng.cars.forEach((car, lane) => {
+    eng.cars.forEach((car: any, lane: any) => {
       car.bop = [-20, 0, 15][lane % 3];
       if (lane % 4 && !playing) eng.addDamage(lane, [0, 3, 9, 10][lane % 4], history ? 949000 : 60000);
     });
@@ -106,12 +106,12 @@ const WidgetPreviewLib = (function (root: any) {
       eng.cars[4].retired = true;
     }
     if (scenario === 'warning')
-      eng.cars.forEach(c => {
+      eng.cars.forEach((c: any) => {
         c.fuel = 12;
         c.twLife = 9;
       });
     if (scenario === 'pit') {
-      eng.cars.forEach((c, i) => {
+      eng.cars.forEach((c: any, i: any) => {
         eng.pitSensor(i, true, 78000);
         eng.block(i, 78000);
       });
@@ -135,11 +135,11 @@ const WidgetPreviewLib = (function (root: any) {
         rows: i === 0 ? entries.map((e, j) => ({ pos: j + 1, name: e.driverName, points: 10 - j, laps: 10 })) : []
       }))
     };
-    return (typeof module !== 'undefined' ? require('./liveshare.js') : LiveShare).makeShared({
+    return (typeof module !== 'undefined' ? require!('./liveshare.js') : LiveShare).makeShared({
       eng,
       now,
       phase: playing
-        ? { lights: 'countdown', red: 'paused', finished: 'finished' }[moment] || 'running'
+        ? ({ lights: 'countdown', red: 'paused', finished: 'finished' } as any)[moment] || 'running'
         : scenario === 'finished'
           ? 'finished'
           : scenario === 'red'
@@ -188,7 +188,7 @@ const WidgetPreviewLib = (function (root: any) {
       preview: true,
       layout,
       now: base.now + (options.offset || 0),
-      laneColorsOf: lane => {
+      laneColorsOf: (lane: any) => {
         const lc = layout.laneColors?.[lane] || {};
         return { bg: lc.bg || '', color: lc.text || '' };
       }
@@ -198,10 +198,10 @@ const WidgetPreviewLib = (function (root: any) {
     if (
       w.type === 'racechart' &&
       assets.chartPreviewTrack &&
-      (S.chartDesigns || []).find(d => d.id === w.opt?.chartDesign)?.style === 'track'
+      (S.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign)?.style === 'track'
     ) {
       S.track = assets.chartPreviewTrack;
-      S.eng = { ...S.eng, cars: S.eng.cars.filter(c => c.lane < Number(S.track.lanes)), rivals: [] };
+      S.eng = { ...S.eng, cars: S.eng.cars.filter((c: any) => c.lane < Number(S.track.lanes)), rivals: [] };
     }
     if (w.type === 'tokenclock')
       S.tokens = dep('tokens', 'Tokens').view({
@@ -219,11 +219,11 @@ const WidgetPreviewLib = (function (root: any) {
         }
       : S;
   }
-  function content(w, options?) {
+  function content(w: any, options?: any) {
     if (!TYPES.has(w.type)) return null;
     return dep('timing', 'Timing').content({ ...w, lane: w.lane ?? 0 }, state(w, options));
   }
-  function values(scope, scenario = 'race', lane = 0) {
+  function values(scope: any, scenario = 'race', lane = 0) {
     const S = state({}, { scenario }),
       T = dep('timing', 'Timing'),
       v = T.composeValues(S, scope === 'lane' ? S.carByLane(lane) : null, S.now);
@@ -233,7 +233,7 @@ const WidgetPreviewLib = (function (root: any) {
   // (2.4.0, "Try It") the sample race at a moment: the shared state the widgets read, and a line for the bar (lap and clock)
   function play(o: any = {}) {
     const S = context('play', o),
-      lead = Math.max(0, ...S.eng.cars.map(c => c.laps.length)),
+      lead = Math.max(0, ...S.eng.cars.map((c: any) => c.laps.length)),
       sec = Math.floor((Number(o.t) || 0) / 1000);
     return { shared: S, lap: lead, clock: `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` };
   }

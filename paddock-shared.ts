@@ -1,7 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const BASE = '/v1/local-library',
-  validId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+  validId = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 const rejected = new Set<any>([
   'CAR_WISHLIST',
   'INVALID_OPERATION',
@@ -18,7 +18,7 @@ const rejected = new Set<any>([
   'OPERATION_CONFLICT',
   'PAYLOAD_TOO_LARGE'
 ]);
-function projection(v) {
+function projection(v: any) {
   if (
     !v ||
     !validId(v.id) ||
@@ -30,13 +30,13 @@ function projection(v) {
     Array.isArray(v.fields) ||
     typeof v.fields.name !== 'string' ||
     v.fields.name.length > 200 ||
-    (v.truncated !== undefined && (!Array.isArray(v.truncated) || v.truncated.some(k => typeof k !== 'string'))) ||
+    (v.truncated !== undefined && (!Array.isArray(v.truncated) || v.truncated.some((k: any) => typeof k !== 'string'))) ||
     (v.unparsed !== undefined && (!v.unparsed || typeof v.unparsed !== 'object' || Array.isArray(v.unparsed)))
   )
     throw Object.assign(Error('Invalid shared car projection.'), { code: 'RECEIPT_MISMATCH' });
   return v;
 }
-function receipt(r, request) {
+function receipt(r: any, request: any) {
   if (
     !r ||
     r.version !== 1 ||
@@ -83,7 +83,7 @@ module.exports = {
       throw Error('Invalid shared car schema.');
     return schema;
   },
-  sharedCar(id) {
+  sharedCar(id: any) {
     return this.exclusive(async () => {
       const schema = await this.sharedContext();
       if (id === undefined || id === null) return { schema, car: null };
@@ -99,7 +99,7 @@ module.exports = {
   async sharedOperations() {
     return this.storage.sharedRead({ kind: 'list' });
   },
-  sharedSave(input) {
+  sharedSave(input: any) {
     return this.exclusive(async () => {
       if (this.isRacing?.()) throw Error('Finish the race before editing cars.');
       const schema = await this.sharedContext();
@@ -107,7 +107,7 @@ module.exports = {
         throw Error('This library was restored or changed. Reopen the car before saving. Your draft has not been sent.');
       if (!['create', 'patch', 'archive', 'restore'].includes(input.action)) throw Error('Invalid car action.');
       const outstanding = (await this.sharedOperations()).find(
-        x =>
+        (x: any) =>
           x.request.databaseId === schema.databaseId &&
           (x.state === 'pending' ||
             (x.state === 'blocked' && ['RECOVERY_CHANGED', 'RECEIPT_MISMATCH', 'OPERATION_CONFLICT'].includes(x.code))) &&
@@ -124,13 +124,13 @@ module.exports = {
         operationId: randomUUID(),
         action: input.action
       };
-      for (const k of ['carId', 'expectedRevision', 'set', 'clear']) if (Object.hasOwn(input, k)) request[k] = input[k];
+      for (const k of ['carId', 'expectedRevision', 'set', 'clear']) if (Object.hasOwn(input, k)) (request as any)[k] = input[k];
       if (Buffer.byteLength(JSON.stringify(request)) > 131072) throw Error('Car changes exceed the 128 KiB limit.');
       await this.storage.sharedChange({ action: 'create', request });
       return this.sendSharedOperation(request.operationId);
     });
   },
-  async sendSharedOperation(id) {
+  async sendSharedOperation(id: any) {
     const row = await this.storage.sharedRead({ kind: 'get', id });
     if (!row) throw Error('Saved operation not found.');
     if (row.transport === 'engine') throw Error('This save belongs to the shared database, not a network connection.');
@@ -144,13 +144,13 @@ module.exports = {
     try {
       try {
         result = await this.call(BASE + '/car-operations/' + r.sourceId + '/' + r.operationId, undefined, 262144, r.recoveryId);
-      } catch (e) {
+      } catch (e: any) {
         if (e.code !== 'OPERATION_NOT_FOUND') throw e;
         attemptedPost = true;
         result = await this.call(BASE + '/car-operations', r, 262144);
       }
       receipt(result, r);
-    } catch (e) {
+    } catch (e: any) {
       return this.storage.sharedChange({
         action: 'result',
         operationId: id,
@@ -166,17 +166,17 @@ module.exports = {
     this.nextCatalogueCheck = 0;
     return saved;
   },
-  sharedResolve(id) {
+  sharedResolve(id: any) {
     return this.exclusive(() => this.storage.sharedChange({ action: 'resolve', operationId: id }));
   },
-  sharedRetry(id) {
+  sharedRetry(id: any) {
     return this.exclusive(() => this.sendSharedOperation(id));
   },
   async syncSharedOperations() {
     const c = (await this.connection()).connection;
     if (c?.mode !== 'local' || c.automatic === false) return;
     for (const row of (await this.sharedOperations())
-      .filter(x => x.transport !== 'engine' && x.state === 'pending' && x.request.databaseId === c.databaseId)
+      .filter((x: any) => x.transport !== 'engine' && x.state === 'pending' && x.request.databaseId === c.databaseId)
       .slice(0, 10)) {
       if (this.isRacing?.() || this.stopped || this.quiescing) break;
       const next = await this.sendSharedOperation(row.id);

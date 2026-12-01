@@ -1,10 +1,11 @@
 'use strict';
 // Shared pure ledger transition; persistence and serialization belong to each backend.
 const { isDeepStrictEqual } = require('node:util');
-const own = (map, key) => (Object.hasOwn(map, key) ? map[key] : undefined);
-const put = (map, key, value) => Object.defineProperty(map, key, { value, enumerable: true, configurable: true, writable: true });
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-function applyCheckpoint(ledger, snap) {
+const own = (map: any, key: any) => (Object.hasOwn(map, key) ? map[key] : undefined);
+const put = (map: any, key: any, value: any) =>
+  Object.defineProperty(map, key, { value, enumerable: true, configurable: true, writable: true });
+const record = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
+function applyCheckpoint(ledger: any, snap: any) {
   // The acknowledged state must not remain aliased to a caller's mutable race snapshot.
   snap = JSON.parse(JSON.stringify(snap));
   if (!record(ledger) || ledger.v !== 1 || !record(ledger.accounts) || !record(ledger.runs) || !Array.isArray(ledger.history))

@@ -4,7 +4,7 @@
 // results, the More menu, the question when a driver is deleted (Retire or Merge first, the name typed), and lane boxes in a race setup.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-global.Speed = require('../renderer/speed.js');
+(global as any).Speed = require('../renderer/speed.js');
 const S = require('../renderer/database/sheets.js');
 const schema = require('../schema.js');
 const { code, has } = require('./source.cjs');
@@ -23,7 +23,7 @@ const oval = {
 test('the lane strip: every lane worked out from the bends, the difference to the longest, the sentence', () => {
   const { rows, top, low } = S.laneRows(oval);
   assert.deepEqual(
-    rows.map(r => [r.lane, Math.round(r.len * 100) / 100, r.from]),
+    rows.map((r: any) => [r.lane, Math.round(r.len * 100) / 100, r.from]),
     [
       [0, 22.62, 'worked out'],
       [1, 23.24, 'worked out'],
@@ -37,7 +37,7 @@ test('the lane strip: every lane worked out from the bends, the difference to th
   assert.equal(S.laneSay({ lanes: 2 }), 'Give the track a length to get speeds and distances.');
   const measured = S.laneRows({ ...oval, laneModifier: 'measured', laneLengths: '22.4, , 23.9' });
   assert.deepEqual(
-    measured.rows.map(r => [r.len, r.from]),
+    measured.rows.map((r: any) => [r.len, r.from]),
     [
       [22.4, 'measured'],
       [24.5, 'the track length'],
@@ -53,7 +53,7 @@ test('the lane strip: every lane worked out from the bends, the difference to th
 test('the header and the rail of a track, a driver and a team', () => {
   const d = S.describe('tracks', { ...oval, sectors: 3 }, {});
   assert.deepEqual(
-    d.pills.map(p => p.text),
+    d.pills.map((p: any) => p.text),
     ['4 lanes', '1:32', '22.62 m – 24.50 m', '3 sectors']
   );
   assert.deepEqual(d.ready, { ok: true, text: 'Ready to race' });
@@ -65,14 +65,14 @@ test('the header and the rail of a track, a driver and a team', () => {
   const dr = S.describe(
     'drivers',
     { name: 'Anna', callsign: 'ann', flag: 'NL', retired: 'retired' },
-    { country: c => (c === 'NL' ? 'Netherlands' : '') }
+    { country: (c: any) => (c === 'NL' ? 'Netherlands' : '') }
   );
   assert.deepEqual(
-    dr.pills.map(p => p.text),
+    dr.pills.map((p: any) => p.text),
     ['ANN', 'Netherlands']
   );
   assert.deepEqual(dr.ready, { ok: false, text: 'Retired' });
-  assert.equal(dr.say.map(p => p.t).join(''), 'Anna shows as ANN on the timing tower.');
+  assert.equal(dr.say.map((p: any) => p.t).join(''), 'Anna shows as ANN on the timing tower.');
   assert.equal(
     S.rail('drivers', { name: 'Anna', driverType: 'virtual' }, {}).virtualrival.state,
     'todo',
@@ -144,16 +144,16 @@ test('Delete a driver: what goes, Retire and Merge first, Delete only with the n
 
 test('the sheets: rails in the schema, the controls over the fields, More, lane boxes in a race setup', () => {
   assert.deepEqual(
-    schema.tracks.rail.map(x => x.id),
+    schema.tracks.rail.map((x: any) => x.id),
     ['basics', 'length', 'sectors', 'laps', 'extras']
   );
   assert.deepEqual(schema.tracks.used, { entity: 'racesetups', key: 'track' });
   assert.deepEqual(
-    schema.drivers.rail.map(x => x.id),
+    schema.drivers.rail.map((x: any) => x.id),
     ['basics', 'personal', 'avatar', 'virtualrival']
   );
   assert.deepEqual(
-    schema.teams.rail.map(x => x.id),
+    schema.teams.rail.map((x: any) => x.id),
     ['basics', 'picture']
   );
   assert(

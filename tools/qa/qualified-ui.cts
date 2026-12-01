@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process'),{randomUUID}=require('node:crypto');
 // Single-process app checks must finish their assertions; exit zero alone is not proof.
-module.exports=function run(script,out,timeout=120000,{windowsHide=true}={}){
+module.exports=function run(script: any,out: any,timeout=120000,{windowsHide=true}={}){
  fs.mkdirSync(out,{recursive:true});
  const runId=randomUUID(),completion=path.join(out,'completion.json');
  const env: any={...process.env,SF_UI_QA_RUN_ID:runId,SF_UI_QA_COMPLETION:completion};delete env.ELECTRON_RUN_AS_NODE;

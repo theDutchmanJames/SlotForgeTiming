@@ -11,7 +11,7 @@ const DialogLib = (function (root: any) {
     typeof root.HTMLDialogElement === 'function' &&
     typeof root.HTMLDialogElement.prototype.showModal === 'function' &&
     !!document.body;
-  function paragraphs(text) {
+  function paragraphs(text: any) {
     const box = document.createDocumentFragment();
     String(text ?? '')
       .split(/\n\s*\n/)
@@ -26,7 +26,7 @@ const DialogLib = (function (root: any) {
     return box;
   }
   // kind: 'confirm' (two buttons, resolves true/false) or 'alert' (one button, resolves undefined)
-  function show(kind, message, o: any = {}) {
+  function show(kind: any, message: any, o: any = {}) {
     if (!real()) {
       // (no page to draw on: the browser's own, or a test's stand-in)
       if (kind === 'confirm') return Promise.resolve(typeof root.confirm === 'function' ? !!root.confirm(message) : true);
@@ -61,7 +61,7 @@ const DialogLib = (function (root: any) {
         d.append(title, body, row);
         const before: any = document.activeElement;
         let done = false;
-        const finish = answer => {
+        const finish = (answer: any) => {
           if (done) return;
           done = true;
           d.close();
@@ -85,8 +85,8 @@ const DialogLib = (function (root: any) {
   }
   // (2.5.2) a question with a few answers as Choice Rows (o.choices: [{ value, label, note, ok }], the first is picked to begin with); the value of the
   // one picked, or null for Cancel. Without a page to draw on: the browser's own yes/no for the first answer.
-  function choose(message, o: any = {}) {
-    const list = Array.isArray(o.choices) ? o.choices.filter(c => c && c.label) : [];
+  function choose(message: any, o: any = {}) {
+    const list = Array.isArray(o.choices) ? o.choices.filter((c: any) => c && c.label) : [];
     if (!list.length) return Promise.resolve(null);
     if (!real())
       return Promise.resolve(typeof root.confirm === 'function' && !root.confirm(message + ' ' + list[0].label) ? null : list[0].value);
@@ -108,7 +108,7 @@ const DialogLib = (function (root: any) {
         const okBtn = document.createElement('button');
         okBtn.type = 'button';
         okBtn.className = 'btn ' + (o.danger ? 'danger' : 'primary');
-        const buttons = list.map((c, i) => {
+        const buttons = list.map((c: any, i: any) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'appdlg-choice';
@@ -126,9 +126,9 @@ const DialogLib = (function (root: any) {
           b.ondblclick = () => finish(c.value);
           return b;
         });
-        const pick = i => {
+        const pick = (i: any) => {
           picked = i;
-          buttons.forEach((b, k) => {
+          buttons.forEach((b: any, k: any) => {
             b.classList.toggle('on', k === i);
             b.setAttribute('aria-checked', String(k === i));
             b.tabIndex = k === i ? 0 : -1; // (a radio group is one Tab stop; the arrows move inside it)
@@ -147,7 +147,7 @@ const DialogLib = (function (root: any) {
         d.append(title, body, row);
         const before: any = document.activeElement;
         let done = false;
-        const finish = answer => {
+        const finish = (answer: any) => {
           if (done) return;
           done = true;
           d.close();
@@ -187,8 +187,8 @@ const DialogLib = (function (root: any) {
   }
   const api = {
     choose,
-    confirm: (message, options) => show('confirm', message, options),
-    alert: (message, options?) => show('alert', message, options),
+    confirm: (message: any, options: any) => show('confirm', message, options),
+    alert: (message: any, options?: any) => show('alert', message, options),
     // how many are open or waiting (tests, and the unsaved-changes check before closing)
     get open() {
       return typeof document !== 'undefined' && document.querySelectorAll ? document.querySelectorAll('dialog.appdlg[open]').length : 0;

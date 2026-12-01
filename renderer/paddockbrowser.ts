@@ -1,24 +1,25 @@
 // Public catalogue browser. One shared main-process revision check; no race-time polling.
 (function (root: any) {
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  function mount(box, api, options: any = {}) {
+  const esc = (s: any) =>
+    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  function mount(box: any, api: any, options: any = {}) {
     let data: any = { cars: [] },
       source = 'paddock',
       busy = false,
       closed = false,
-      timer,
+      timer: any,
       search = '',
       page = 0,
-      local = [],
+      local: any[] = [],
       markup = '',
       loadingImages = false,
       refreshing = false,
-      pendingRefresh = null,
-      connectionUI = null,
-      connectionMount = null,
-      connectionState;
+      pendingRefresh: any = null,
+      connectionUI: any = null,
+      connectionMount: any = null,
+      connectionState: any;
     // a car without a picture: a colour from its model (the same model of another maker gets the same colour), so a page of them is not all grey
-    const hueOf = text => {
+    const hueOf = (text: any) => {
       let h = 2166136261;
       for (const ch of String(text || '').toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
       return [0, 28, 48, 145, 178, 205, 230, 262, 292, 328][h % 10]; // (ten colours that look clearly different, not the whole wheel: most of it looks green)
@@ -36,7 +37,7 @@
         '<button class="btn primary" data-shared-add>Add slotcar</button><button class="btn" data-shared-saves>Save history &amp; recovery</button><button class="btn" data-local-only>Unlinked cars</button>';
       box.querySelector('.pb-toolbar').prepend(tools);
     }
-    const q = s => [...box.querySelectorAll(s)].find(el => !el.closest('[data-connection-form]')),
+    const q = (s: any) => [...box.querySelectorAll(s)].find(el => !el.closest('[data-connection-form]')),
       active = () => !closed && box.isConnected;
     function stop() {
       closed = true;
@@ -86,7 +87,7 @@
     }
     function paint() {
       if (!active()) return;
-      box.querySelectorAll('[data-source]').forEach(b => {
+      box.querySelectorAll('[data-source]').forEach((b: any) => {
         b.classList.toggle('on', b.dataset.source === source);
         b.setAttribute('aria-pressed', String(b.dataset.source === source));
       });
@@ -124,17 +125,17 @@
       const available = options.shared ? [...data.cars, ...local] : source === 'local' ? local : data.cars;
       const list = available
         .filter(
-          c =>
+          (c: any) =>
             (!options.accept || options.accept(c, source)) &&
             [c.name, c.maker, c.model, c.raceClassName || c.raceClass].join(' ').toLocaleLowerCase().includes(search.toLocaleLowerCase())
         )
-        .sort((a, b) => names.compare(a.name, b.name));
+        .sort((a: any, b: any) => names.compare(a.name, b.name));
       page = Math.min(page, Math.max(0, Math.ceil(list.length / 40) - 1));
       const html =
         list
           .slice(page * 40, page * 40 + 40)
           .map(
-            c =>
+            (c: any) =>
               `<article class="pb-car">${(source === 'local' ? c.picture : c.pictureKey) ? `<img data-picture="${esc(source + ':' + c.id + ':' + (c.pictureKey || ''))}" data-id="${esc(c.id)}" data-key="${esc(c.pictureKey || '')}" data-origin="${source}" decoding="async" alt="">` : `<span class="pb-car-placeholder" aria-hidden="true" style="--h:${hueOf(c.model || c.name)}">${typeof Icons !== 'undefined' && Icons.has('car') ? Icons.svg('car', { size: 40 }) : '▱'}</span>`}<div><h3>${esc(c.name)}</h3><p>${esc([c.maker, c.raceClassName || c.raceClass].filter(Boolean).join(' · '))}</p><small>${c._timingOnly || source === 'local' ? 'Not yet linked' : c.capturedAt ? 'Available offline · captured ' + esc(new Date(c.capturedAt).toLocaleString()) : 'Available when connected'}</small></div><button class="btn" data-use="${esc(c.id)}" data-local-car="${c._timingOnly ? '1' : ''}" ${source === 'paddock' && !c._timingOnly && !data.connected && !c.capturedAt ? 'data-unavailable' : ''}>${options.choose ? 'Select car' : 'View car'}</button>${options.shared && !c._timingOnly ? `<button class="btn" data-shared-edit="${esc(c.id)}" ${!data.connected || !data.sharedCars ? 'disabled' : ''}>Edit car</button>` : ''}</article>`
           )
           .join('') ||
@@ -152,7 +153,7 @@
         for (const key of imageCache.keys()) if (!keys.has(key)) imageCache.delete(key);
       }
       loadImages();
-      box.querySelectorAll('[data-use]').forEach(b => (b.disabled = (busy && !refreshing) || b.hasAttribute('data-unavailable')));
+      box.querySelectorAll('[data-use]').forEach((b: any) => (b.disabled = (busy && !refreshing) || b.hasAttribute('data-unavailable')));
       q('[data-count]').textContent = list.length + ' cars · Page ' + (page + 1) + ' of ' + Math.max(1, Math.ceil(list.length / 40));
       q('[data-prev]').disabled = page === 0;
       q('[data-next]').disabled = (page + 1) * 40 >= list.length;
@@ -161,14 +162,14 @@
       if (connectionMount) return connectionMount;
       const form = box.querySelector('[data-connection-form]');
       // Embedded buttons keep their own handlers; never invoke browser actions.
-      form.onclick = e => e.stopPropagation();
+      form.onclick = (e: any) => e.stopPropagation();
       connectionMount = PaddockUI.mount(api, form, {
         compact: true,
         onChanged: async () => {
           if (pendingRefresh) await pendingRefresh;
           return refresh();
         }
-      }).then(ui => {
+      }).then((ui: any) => {
         connectionUI = ui;
         if (!active()) ui?.stop();
         return ui;
@@ -190,16 +191,20 @@
           if (options.shared) {
             const rows = await api.paddockLocalCars();
             local = rows
-              .filter(c => !c.paddock)
-              .map(c => ({ ...c, _timingOnly: true, name: [c.brand, c.manufacturer, c.model].filter(Boolean).join(' ') || 'Unnamed car' }));
+              .filter((c: any) => !c.paddock)
+              .map((c: any) => ({
+                ...c,
+                _timingOnly: true,
+                name: [c.brand, c.manufacturer, c.model].filter(Boolean).join(' ') || 'Unnamed car'
+              }));
           }
           if (active()) q('[data-error]').textContent = data.error || '';
-        } catch (e) {
+        } catch (e: any) {
           if (active()) q('[data-error]').textContent = e.message;
         } finally {
           busy = false;
           refreshing = false;
-          box.querySelectorAll('img[data-picture][data-loaded]').forEach(img => {
+          box.querySelectorAll('img[data-picture][data-loaded]').forEach((img: any) => {
             if (!img.getAttribute('src')) delete img.dataset.loaded;
           });
           paint();
@@ -217,12 +222,12 @@
       if (source === 'paddock' && !document.hidden && (!modal || modal.contains(box))) await refresh();
       if (active()) timer = setTimeout(tick, 30000);
     }
-    q('[data-search]').oninput = e => {
+    q('[data-search]').oninput = (e: any) => {
       search = e.target.value;
       page = 0;
       paint();
     };
-    box.onclick = async e => {
+    box.onclick = async (e: any) => {
       const b = e.target.closest('button');
       if (!b) return;
       e.stopPropagation();
@@ -240,10 +245,10 @@
             api.list('raceclasses')
           ]);
           local = cars
-            .filter(c => !c.paddock)
-            .map(c => ({
+            .filter((c: any) => !c.paddock)
+            .map((c: any) => ({
               ...c,
-              raceClassName: classes.find(x => x.id === c.raceClass)?.name || '',
+              raceClassName: classes.find((x: any) => x.id === c.raceClass)?.name || '',
               name: [c.brand, c.manufacturer, c.model].filter(Boolean).join(' ') || 'Unnamed car'
             }));
           paint();
@@ -271,7 +276,7 @@
       busy = true;
       paint();
       try {
-        const selected = (b.dataset.localCar ? local : source === 'local' ? local : data.cars).find(c => c.id === b.dataset.use);
+        const selected = (b.dataset.localCar ? local : source === 'local' ? local : data.cars).find((c: any) => c.id === b.dataset.use);
         if (!selected) return;
         let car = selected._timingOnly || source === 'local' ? await api.getRecord('slotcars', selected.id) : null;
         if (!car) {
@@ -281,7 +286,7 @@
         }
         if (!car) throw Error('Reconnect to Paddock before selecting this car.');
         if (active()) await (options.choose || options.view)?.(car);
-      } catch (err) {
+      } catch (err: any) {
         if (active()) q('[data-error]').textContent = err.message;
       } finally {
         busy = false;
@@ -294,7 +299,7 @@
     });
     return { stop, refresh };
   }
-  function pick(api, choose, options: any = {}) {
+  function pick(api: any, choose: any, options: any = {}) {
     const dialog = document.createElement('dialog');
     dialog.className = 'paddock-dialog';
     dialog.innerHTML = `<header><div><span class="pf-eye">Parc fermé</span><h2>Choose a car</h2></div><button class="btn pf-close" data-close aria-label="Close" title="Close (Esc)">${typeof Icons !== 'undefined' && Icons.has('x') ? Icons.svg('x', { size: 18 }) : 'Close'}</button></header><div data-browser></div>`;
@@ -302,7 +307,7 @@
     dialog.showModal();
     const browser = mount(dialog.querySelector('[data-browser]'), api, {
       ...options,
-      choose: async car => {
+      choose: async (car: any) => {
         await choose(car);
         dialog.close();
       }

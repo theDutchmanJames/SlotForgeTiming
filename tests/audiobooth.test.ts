@@ -13,7 +13,7 @@ test('the presets as cards: how many calls each has on, what changes, and the on
   const club = Sound.profile(Sound.defaultSet(), 'Club');
   const P = AB.presets(club, Sound.profile, ids);
   assert.deepEqual(
-    P.list.map(p => p.name),
+    P.list.map((p: any) => p.name),
     ['Essential', 'Club', 'Broadcast']
   );
   assert.equal(P.closest, 'Club');
@@ -50,14 +50,14 @@ test('a name as it is said: written as it sounds, or a recording marked in the s
 });
 
 test('the sound engine plays a recorded name inside a sentence, and the speaker it plays on', async () => {
-  const heard = [];
+  const heard: any[] = [];
   Sound.state.backend = {
     voices: () => [],
-    speak: (t, o, done) => {
+    speak: (t: any, o: any, done: any) => {
       heard.push(t);
       done();
     },
-    file: (u, o, done) => {
+    file: (u: any, o: any, done: any) => {
       heard.push('[file]');
       done();
     },
@@ -82,11 +82,11 @@ test('the sample race: the start, a new leader, a fastest lap, a yellow flag, th
     { names: { b: { say: 'Byorn' } } }
   );
   assert.deepEqual(
-    steps.filter(s => s.title).map(s => s.title),
+    steps.filter((s: any) => s.title).map((s: any) => s.title),
     ['Before the start', 'Start lights', 'Lights out', 'New leader', 'Fastest lap', 'Yellow flag', 'Last lap', 'Winner']
   );
-  assert.equal(steps.find(s => s.id === 'fastestlap').vars.driver, 'Byorn');
-  assert.equal(steps.find(s => s.id === 'newleader').vars.driver, 'Anna');
+  assert.equal(steps.find((s: any) => s.id === 'fastestlap').vars.driver, 'Byorn');
+  assert.equal(steps.find((s: any) => s.id === 'newleader').vars.driver, 'Anna');
   const html = AB.sampleHtml(steps, 0, { prerace: true, newleader: 'now' });
   assert.match(html, /class="ab-tr done"[^]*Before the start[^]*said/);
   assert.match(html, /class="ab-tr now"[^]*New leader[^]*● speaking/);

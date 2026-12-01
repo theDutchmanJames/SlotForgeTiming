@@ -5,25 +5,25 @@
 // Built once; update() only changes what changed, so a button never moves under a finger.
 const WeatherPanel = (() => {
   const ICON = { dry: '☀️', cloudy: '☁️', wet: '🌧️', clearing: '🌤️' };
-  function build(box, o) {
+  function build(box: any, o: any) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       buttons = o.buttons !== false;
     box.hidden = false;
     box.innerHTML = `<div class="bophead"><strong>Weather</strong><span data-wx="info" class="muted"></span></div>
-      ${buttons ? `<div class="tkbtns wxbtns" role="group" aria-label="Weather">${Wx.STATES.map(([s, t]) => `<button class="btn" type="button" data-wx="${s}" aria-pressed="false">${ICON[s]} ${t}</button>`).join('')}</div>` : ''}
+      ${buttons ? `<div class="tkbtns wxbtns" role="group" aria-label="Weather">${Wx.STATES.map(([s, t]: any) => `<button class="btn" type="button" data-wx="${s}" aria-pressed="false">${(ICON as any)[s]} ${t}</button>`).join('')}</div>` : ''}
       <div class="wrap"><table class="fields boptable wxtable"><thead><tr><th>Lane</th><th>Driver</th><th>Tyres</th><th>To do</th><th>Hindered</th></tr></thead><tbody>${o.lanes
         .map(
-          l => `<tr data-lane="${l}">
+          (l: any) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-wx="who"></td><td><span class="tyrechip" data-wx="tyre"></span></td><td data-wx="todo"></td><td data-wx="hinder"></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    box.onclick = ev => {
+    box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-wx]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       o.send(b.dataset.wx);
     };
-    const set = (el, text) => {
+    const set = (el: any, text: any) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -32,17 +32,17 @@ const WeatherPanel = (() => {
       if (!v.on) return;
       set(box.querySelector('[data-wx="info"]'), v.info);
       if (buttons)
-        v.buttons.forEach(b => {
+        v.buttons.forEach((b: any) => {
           const bt = box.querySelector(`button[data-wx="${b.state}"]`);
           if (!bt) return;
           bt.disabled = b.disabled;
           const pressed = b.on ? 'true' : 'false';
           if (bt.getAttribute && bt.getAttribute('aria-pressed') !== pressed && bt.setAttribute) bt.setAttribute('aria-pressed', pressed);
         });
-      v.rows.forEach(r => {
+      v.rows.forEach((r: any) => {
         const tr = box.querySelector(`tr[data-lane="${r.lane}"]`);
         if (!tr) return;
-        const q = s => tr.querySelector(`[data-wx="${s}"]`);
+        const q = (s: any) => tr.querySelector(`[data-wx="${s}"]`);
         set(q('who'), r.who);
         set(q('todo'), r.todo);
         set(q('hinder'), r.hinderText);

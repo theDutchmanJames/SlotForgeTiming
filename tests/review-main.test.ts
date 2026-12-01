@@ -8,7 +8,7 @@ const test = require('node:test'),
   path = require('node:path'),
   crypto = require('node:crypto');
 const { code, has } = require('./source.cjs');
-const temp = t => {
+const temp = (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-main-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -27,7 +27,7 @@ test('F1: an import checks every item to replace first, and is not pending any m
 
 test('F2: merging drivers relabels team members, stints, best lap by, class and heat rows, and virtual rivals', () => {
   const RC = require('../record-cascades');
-  const d = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []]));
+  const d: any = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []]));
   d.drivers = [
     { id: 'a', name: 'A' },
     { id: 'b', name: 'B' }
@@ -43,20 +43,20 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
     }
   ];
   RC.merge(d, 'a', 'b', () => {});
-  const s = d.sessions[0];
+  const s: any = d.sessions[0];
   assert.equal(JSON.stringify(s).includes('"a"'), false, JSON.stringify(s));
   assert.equal(s.standings[0].stints[0].driverId, 'b');
   assert.equal(s.heatResults[0].rows[0].driverId, 'b');
   assert.equal(standings[0].stints[0].driverId, 'a', 'the old objects are not changed in place (a failed merge puts them back)');
 });
 
-test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', t => {
+test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', (t: any) => {
   const Database = require('../db'),
     dir = temp(t),
     file = path.join(dir, 'x.json');
   const real = fs.renameSync;
   let fails = 2;
-  fs.renameSync = (...a) => {
+  fs.renameSync = (...a: any[]) => {
     if (fails-- > 0) throw Object.assign(Error('busy'), { code: 'EBUSY' });
     return real(...a);
   };
@@ -97,11 +97,11 @@ test('F5: the track of a fuel rule, a safety car system and a push and save syst
   };
   const b = T.collect(data, { fuelrules: ['f1'], safetycarsystems: ['s1'], pushsavesystems: ['p1'] }, true);
   assert.deepEqual(
-    b.items.tracks.map(x => x.id),
+    b.items.tracks.map((x: any) => x.id),
     ['t1']
   );
   const row = { id: 'f', paceSource: 'track', paceTrack: 'gone' };
-  T.refsOf('fuelrules', row).forEach(r => r.set(''));
+  T.refsOf('fuelrules', row).forEach((r: any) => r.set(''));
   assert.equal(row.paceSource, 'constant', 'a fuel rule whose track did not come along uses a constant amount');
 });
 
@@ -117,8 +117,8 @@ test('F6: a replaced team or championship keeps no empty drivers', () => {
   };
   const list = T.matches(bundle, { teams: [{ id: 'mine', name: 'Team X' }], championships: [{ id: 'cup', name: 'Cup' }] });
   const p = T.plan(bundle, list, { 'teams:ft': 'replace', 'championships:fc': 'replace' });
-  assert.deepEqual(p.replace.find(r => r.e === 'teams').row.drivers, []);
-  assert.deepEqual(p.replace.find(r => r.e === 'championships').row.roster, []);
+  assert.deepEqual(p.replace.find((r: any) => r.e === 'teams').row.drivers, []);
+  assert.deepEqual(p.replace.find((r: any) => r.e === 'championships').row.roster, []);
 });
 
 test('F7: a network server that could not start is closed again', async () => {
@@ -127,23 +127,23 @@ test('F7: a network server that could not start is closed again', async () => {
   const first = createServer(o),
     port = await first.listen(0, '127.0.0.1');
   const second = createServer(o);
-  await assert.rejects(second.listen(port, '127.0.0.1'), e => e.code === 'EADDRINUSE');
+  await assert.rejects(second.listen(port, '127.0.0.1'), (e: any) => e.code === 'EADDRINUSE');
   await second.close(); // (resolves for a server that never listened)
   await first.close();
   assert(has(code('main.js'), 'server.close().catch(() => {});'));
 });
 
-test('F8: a backup of another kind asked for during a run is made after it, and idle() waits for both', async t => {
+test('F8: a backup of another kind asked for during a run is made after it, and idle() waits for both', async (t: any) => {
   const A = require('../auto-backup'),
     dir = temp(t),
-    made = [];
+    made: any[] = [];
   let release;
   const gate = new Promise(r => (release = r));
   const ab = A.createAutoBackup({
     settings: () => ({ autoBackup: { folder: dir } }),
     defaultFolder: dir,
     stateFile: path.join(dir, 'state.json'),
-    make: async target => {
+    make: async (target: any) => {
       made.push(path.basename(target).split('-')[2]);
       if (made.length === 1) await gate;
       fs.writeFileSync(target, '{}');
@@ -156,7 +156,7 @@ test('F8: a backup of another kind asked for during a run is made after it, and 
   const waiting = ab.idle().then(() => (idle = true));
   await new Promise(r => setImmediate(r));
   assert.equal(idle, false, 'idle waits for the run');
-  release();
+  release!();
   await Promise.all([auto, hand, again, waiting]);
   assert.deepEqual(made, ['auto', 'hand'], 'the second automatic request joins the running one; the hand backup is made after it');
   const main = code('main.js');
@@ -167,7 +167,7 @@ test('F9: every PDF export has a temporary file of its own', () => {
   assert(has(code('main.js'), "`slotforge-timing-${require('node:crypto').randomUUID()}.html`"));
 });
 
-test('F10: a restore that could not be staged leaves no copy of the backup', async t => {
+test('F10: a restore that could not be staged leaves no copy of the backup', async (t: any) => {
   const Activation = require('../storage-activation'),
     profile = temp(t),
     generation = crypto.randomUUID(),
@@ -190,13 +190,13 @@ test('F10: a restore that could not be staged leaves no copy of the backup', asy
     /busy now/
   );
   assert.deepEqual(
-    fs.readdirSync(path.join(profile, 'sqlite')).filter(n => n.startsWith('restore-input-')),
+    fs.readdirSync(path.join(profile, 'sqlite')).filter((n: any) => n.startsWith('restore-input-')),
     []
   );
   assert(has(code('storage-activation.js'), 'fs.rmSync(target, { recursive: true, force: true });'));
 });
 
-test('F11: the backup index is written whole, and a backup note reads the index only after counting', t => {
+test('F11: the backup index is written whole, and a backup note reads the index only after counting', (t: any) => {
   const BI = require('../backup-index'),
     dir = temp(t),
     file = path.join(dir, 'sub', 'backup-index.json');

@@ -59,14 +59,14 @@ test('a car is drawn in its livery with its number; a driver gets a helmet in th
 });
 
 const ctx = (o: any = {}) => ({
-  title: i => i.name,
+  title: (i: any) => i.name,
   stat: () => null,
-  laps: i => i.lapsDriven || 0,
-  due: i => !!i.due,
-  archived: i => !!i.archived,
+  laps: (i: any) => i.lapsDriven || 0,
+  due: (i: any) => !!i.due,
+  archived: (i: any) => !!i.archived,
   className: () => '',
   colors: () => undefined,
-  dist: n => n + ' m',
+  dist: (n: any) => n + ' m',
   ...o
 });
 
@@ -79,7 +79,7 @@ test('the filters with their counts, and the sorts', () => {
   ];
   const f = G.filters('slotcars', cars, ctx());
   assert.deepEqual(
-    f.map(x => [x.id, x.n]),
+    f.map((x: any) => [x.id, x.n]),
     [
       ['all', 4],
       ['ready', 2],
@@ -89,7 +89,7 @@ test('the filters with their counts, and the sorts', () => {
     ]
   );
   assert.deepEqual(
-    G.filterItems('slotcars', 'ready', cars, ctx()).map(i => i.id),
+    G.filterItems('slotcars', 'ready', cars, ctx()).map((i: any) => i.id),
     ['a', 'b']
   );
   const drivers = [
@@ -98,7 +98,7 @@ test('the filters with their counts, and the sorts', () => {
     { id: '3', name: 'C', driverType: 'virtual' }
   ];
   assert.deepEqual(
-    G.filters('drivers', drivers, ctx()).map(x => [x.id, x.n]),
+    G.filters('drivers', drivers, ctx()).map((x: any) => [x.id, x.n]),
     [
       ['racing', 1],
       ['virtual', 1],
@@ -112,18 +112,18 @@ test('the filters with their counts, and the sorts', () => {
     { id: 'z', lanes: 4 }
   ];
   assert.deepEqual(
-    G.filters('tracks', tracks, ctx()).map(x => x.label),
+    G.filters('tracks', tracks, ctx()).map((x: any) => x.label),
     ['All', '2 lanes', '4 lanes']
   );
   assert.equal(G.filterItems('tracks', 'lanes4', tracks, ctx()).length, 2);
   const st = { a: { wins: 1, best: 5000 }, b: { wins: 3, best: 4800 }, c: { wins: 0 } };
-  const c2 = ctx({ stat: i => st[i.id] });
+  const c2 = ctx({ stat: (i: any) => (st as any)[i.id] });
   assert.deepEqual(
-    G.sortItems('slotcars', 'best', cars.slice(0, 3), c2).map(i => i.id),
+    G.sortItems('slotcars', 'best', cars.slice(0, 3), c2).map((i: any) => i.id),
     ['b', 'a', 'c']
   );
   assert.deepEqual(
-    G.sortItems('drivers', 'wins', [{ id: 'a' }, { id: 'c' }, { id: 'b' }], c2).map(i => i.id),
+    G.sortItems('drivers', 'wins', [{ id: 'a' }, { id: 'c' }, { id: 'b' }], c2).map((i: any) => i.id),
     ['b', 'a', 'c']
   );
   assert.equal(G.sortItems('drivers', 'name', drivers, c2), drivers, 'name keeps the order of the database');
@@ -208,12 +208,12 @@ test('a club list from a CSV file: columns by name, the same name skipped, calls
     { name: 'Bjorn', callsign: 'BJO', flag: 'NO' }
   ]);
   assert.deepEqual(
-    r.skipped.map(s => s.why),
+    r.skipped.map((s: any) => s.why),
     ['twice in the file', 'already in the database']
   );
   const plain = G.roster('Chris Hale,Hammer\nDana Ruiz\n');
   assert.deepEqual(
-    plain.drivers.map(d => d.name),
+    plain.drivers.map((d: any) => d.name),
     ['Chris Hale', 'Dana Ruiz'],
     'no header: name, nickname, callsign, country'
   );
@@ -227,12 +227,12 @@ test('a club list from a CSV file: columns by name, the same name skipped, calls
       { id: '1', name: 'Anna A.' },
       { id: '2', name: 'Anna' },
       { id: '3', name: 'Bob' }
-    ]).map(d => d.id),
+    ]).map((d: any) => d.id),
     ['2']
   );
   const log = G.logAdd([{ date: '2026-10-02', note: 'old' }], { date: '2026-11-19', note: 'New braids', laps: 164 });
   assert.deepEqual(
-    log.map(x => x.note),
+    log.map((x: any) => x.note),
     ['New braids', 'old']
   );
 });
@@ -259,10 +259,10 @@ test('the page: Garage lists in the manager, the menus, retire and merge; the Bu
   assert(has(code('renderer/landing.js'), "allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired)"));
   const S = require('../schema.js');
   assert.deepEqual(
-    S.slotcars.rail.map(r => r.id),
+    S.slotcars.rail.map((r: any) => r.id),
     ['basics', 'technical', 'pictures', 'stats']
   );
-  assert(['color', 'retired'].every(k => S.drivers.fields.some(f => f.key === k)));
-  assert(['number', 'availability', 'colour'].every(k => S.slotcars.fields.some(f => f.key === k)));
+  assert(['color', 'retired'].every(k => S.drivers.fields.some((f: any) => f.key === k)));
+  assert(['number', 'availability', 'colour'].every(k => S.slotcars.fields.some((f: any) => f.key === k)));
   assert(has(code('renderer/database.js'), 'track.picture'), 'a track photo shows on its card in the race setup');
 });

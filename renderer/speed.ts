@@ -86,13 +86,13 @@ const SpeedLib = (function (root: any) {
   // short-lived "track shape" of version 0.60.0 keeps what that said (a figure-eight has equal lanes).
   const MODIFIERS = ['none', 'bends', 'measured'];
   function modifier(track: SpeedTrack): 'none' | 'bends' | 'measured' {
-    if (track && MODIFIERS.includes(track.laneModifier)) return track.laneModifier;
+    if (track && MODIFIERS.includes((track as any).laneModifier)) return track.laneModifier!;
     return track && track.trackShape === 'figure8' ? 'none' : 'bends';
   }
   // How many full turns the track makes (left bends minus right bends): a loop makes 1, a figure-eight 0 (its left and right bends cancel out). It is the
   // whole number that was entered, from 0; without a usable number it is 1.
   function turns(track: SpeedTrack): number {
-    if (!track || (!MODIFIERS.includes(track.laneModifier) && track.trackShape !== 'other')) return 1; // an old track: a loop
+    if (!track || (!MODIFIERS.includes((track as any).laneModifier) && track.trackShape !== 'other')) return 1; // an old track: a loop
     const n = Math.round(Number(track.netTurns));
     return track.netTurns !== '' && track.netTurns !== null && track.netTurns !== undefined && Number.isFinite(n) && n >= 0 ? n : 1;
   }
@@ -118,13 +118,13 @@ const SpeedLib = (function (root: any) {
       lanes = Math.max(1, Math.round(Number(track && track.lanes)) || 1);
     const l = Math.max(0, Math.min(lanes - 1, Math.round(Number(lane)) || 0));
     if (mod === 'measured') {
-      const own = parseLaneLengths(track.laneLengths)[l];
-      if (own > 0) return own;
+      const own = parseLaneLengths(track!.laneLengths)[l];
+      if (own! > 0) return own;
     }
     if (!(len > 0)) return null;
     if (mod !== 'bends') return len;
-    const sp = Number(track.laneSpacing) > 0 ? Number(track.laneSpacing) : 100,
-      steps = track.outsideLane === 'first' ? l : lanes - 1 - l;
+    const sp = Number(track!.laneSpacing) > 0 ? Number(track!.laneSpacing) : 100,
+      steps = track!.outsideLane === 'first' ? l : lanes - 1 - l;
     return Math.max(0.001, len - (steps * 2 * Math.PI * turns(track) * sp) / 1000);
   }
   const api = {

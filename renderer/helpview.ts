@@ -1,13 +1,14 @@
 // Help navigation and learning examples. The source articles stay in help.js.
 const HelpViewLib = (function (root: any) {
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const plain = s =>
+  const esc = (s: any) =>
+    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  const plain = (s: any) =>
     String(s)
       .replace(/<[^>]*>/g, ' ')
-      .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, x) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[x])
+      .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, x) => (({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }) as any)[x])
       .replace(/\s+/g, ' ')
       .trim();
-  const normal = s =>
+  const normal = (s: any) =>
     plain(s)
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -168,23 +169,25 @@ const HelpViewLib = (function (root: any) {
     ['settings/performance', 'performance', 'Open Performance'],
     ['settings/updates', 'settingsnavigation', 'Open Updates and help']
   ];
-  const routeOfKey = key => {
+  const routeOfKey = (key: any) => {
     const [tab, sub] = key.split('/');
     if (!sub) return { tab };
-    return { tab, [{ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' }[tab]]: sub };
+    return { tab, [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as any)[tab]]: sub };
   };
   // a page as a key: "setup/fuel", "database/drivers", "rules"
-  const pageKey = st =>
+  const pageKey = (st: any) =>
     !st || !st.tab
       ? ''
-      : {
-          database: 'database/' + st.sub,
-          setup: 'setup/' + st.setupSub,
-          custom: 'custom/' + st.customSub,
-          settings: 'settings/' + st.settingsSub
-        }[st.tab] || st.tab;
+      : (
+          {
+            database: 'database/' + st.sub,
+            setup: 'setup/' + st.setupSub,
+            custom: 'custom/' + st.customSub,
+            settings: 'settings/' + st.settingsSub
+          } as any
+        )[st.tab] || st.tab;
   const PAGE_HELP = Object.fromEntries(PAGE_LIST.map(([k, id]) => [k, id]));
-  const topicOfPage = st => PAGE_HELP[pageKey(st)] || '';
+  const topicOfPage = (st: any) => PAGE_HELP[pageKey(st)] || '';
   // Only these known destinations can navigate out of Help; articles never supply commands.
   const ROUTES = {
     pluginrules: { tab: 'setup', setupSub: 'setups' },
@@ -198,7 +201,7 @@ const HelpViewLib = (function (root: any) {
   const ROUTE_LABEL: any = {};
   PAGE_LIST.forEach(([k, id, label]) => {
     if (ROUTE_LABEL[id]) return;
-    if (!ROUTES[id]) ROUTES[id] = routeOfKey(k);
+    if (!(ROUTES as any)[id]) (ROUTES as any)[id] = routeOfKey(k);
     ROUTE_LABEL[id] = label;
   });
   ROUTE_LABEL.pluginrules = 'Open Race Setups';
@@ -229,25 +232,25 @@ const HelpViewLib = (function (root: any) {
     hardware: ['parallel', 'arduino'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
-  function fuelExample(tank, burn, rate) {
+  function fuelExample(tank: any, burn: any, rate: any) {
     const v = [tank, burn, rate].map(x => (typeof x === 'string' && x.trim() === '' ? NaN : Number(x)));
     if (v.some(x => !Number.isFinite(x) || x <= 0) || v[0] > 10000 || v[1] > 1000 || v[2] > 1000) return null;
     return { laps: v[0] / v[1], seconds: v[0] / v[2] };
   }
-  function create(source) {
+  function create(source: any) {
     const topics = source.folders(),
-      byId = new Map<any, any>(topics.map(t => [t.id, t]));
+      byId = new Map<any, any>(topics.map((t: any) => [t.id, t]));
     const assigned = new Set(GROUPS.flatMap(g => g[2]));
     const groups = GROUPS.map(([id, title, ids]) => ({
       id,
       title,
-      ids: (id === 'widgets' ? topics.filter(t => !assigned.has(t.id)).map(t => t.id) : ids).filter(id => byId.has(id))
+      ids: (id === 'widgets' ? topics.filter((t: any) => !assigned.has(t.id)).map((t: any) => t.id) : ids).filter((id: any) => byId.has(id))
     }));
     // (2.4.0) in each group the article of a page comes first, the articles that go deeper after it
     const lead = new Set(PAGE_LIST.map(x => x[1]));
-    groups.forEach(g => (g.ids = [...g.ids.filter(id => lead.has(id)), ...g.ids.filter(id => !lead.has(id))]));
-    const groupOf = id => groups.find(g => g.ids.includes(id));
-    const index = topics.map(t => ({
+    groups.forEach(g => (g.ids = [...g.ids.filter((id: any) => lead.has(id)), ...g.ids.filter((id: any) => !lead.has(id))]));
+    const groupOf = (id: any) => groups.find(g => g.ids.includes(id));
+    const index = topics.map((t: any) => ({
       ...t,
       text: plain(t.body),
       titleKey: normal(t.title),
@@ -265,18 +268,21 @@ const HelpViewLib = (function (root: any) {
       articleOpened: new Set(),
       fuel: { tank: 100, burn: 2, rate: 10 }
     };
-    function search(query) {
+    function search(query: any) {
       const q = normal(String(query || '').slice(0, 200)),
         terms = q.split(' ').filter(Boolean);
       if (!terms.length) return [];
       return index
-        .filter(t => terms.every(w => t.key.includes(w)))
-        .map(t => ({ ...t, score: t.titleKey === q ? 3 : t.titleKey.includes(q) ? 2 : terms.some(w => t.titleKey.includes(w)) ? 1 : 0 }))
-        .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+        .filter((t: any) => terms.every(w => t.key.includes(w)))
+        .map((t: any) => ({
+          ...t,
+          score: t.titleKey === q ? 3 : t.titleKey.includes(q) ? 2 : terms.some(w => t.titleKey.includes(w)) ? 1 : 0
+        }))
+        .sort((a: any, b: any) => b.score - a.score || a.title.localeCompare(b.title));
     }
-    const tone = id => source.tones?.[id] || '';
-    const attr = id => (tone(id) ? ` data-system="${tone(id)}"` : '');
-    function select(id) {
+    const tone = (id: any) => source.tones?.[id] || '';
+    const attr = (id: any) => (tone(id) ? ` data-system="${tone(id)}"` : '');
+    function select(id: any) {
       if (id !== 'start-guide' && id !== 'help-home' && !byId.has(id)) return false;
       state.topic = id;
       if (byId.has(id) && source.read) source.read(id);
@@ -287,16 +293,16 @@ const HelpViewLib = (function (root: any) {
       if (g) state.opened.add(g.id);
       return true;
     }
-    const links = ids =>
+    const links = (ids: any) =>
       ids
-        .filter(id => byId.has(id))
-        .map(id => `<button class="btn" type="button" data-help-topic="${id}">${esc(byId.get(id).title)} →</button>`)
+        .filter((id: any) => byId.has(id))
+        .map((id: any) => `<button class="btn" type="button" data-help-topic="${id}">${esc(byId.get(id).title)} →</button>`)
         .join('');
     function rail() {
-      return `<button type="button" class="help-topic help-start" data-help-topic="help-home"${state.topic === 'help-home' && !state.query ? ' aria-current="page"' : ''}>Help home</button><button type="button" class="help-topic help-start" data-help-topic="start-guide"${state.topic === 'start-guide' && !state.query ? ' aria-current="page"' : ''}>Start here · Your first race</button><button class="btn help-browse" type="button" data-help-browse aria-expanded="${state.mobile}" aria-controls="help-groups">Browse help topics ▾</button><div id="help-groups" class="help-groups${state.mobile ? ' expanded' : ''}">${groups.map(g => `<details data-help-group="${g.id}"${state.opened.has(g.id) ? ' open' : ''}><summary>${esc(g.title)}<span class="help-count">${g.ids.length}</span></summary>${g.ids.map(id => `<button type="button" class="help-topic" data-help-topic="${id}"${attr(id)}${state.topic === id && !state.query ? ' aria-current="page"' : ''}>${esc(byId.get(id).title)}</button>`).join('')}</details>`).join('')}</div><p class="help-offline">Available offline<br>${topics.length} topics · All themes</p>`;
+      return `<button type="button" class="help-topic help-start" data-help-topic="help-home"${state.topic === 'help-home' && !state.query ? ' aria-current="page"' : ''}>Help home</button><button type="button" class="help-topic help-start" data-help-topic="start-guide"${state.topic === 'start-guide' && !state.query ? ' aria-current="page"' : ''}>Start here · Your first race</button><button class="btn help-browse" type="button" data-help-browse aria-expanded="${state.mobile}" aria-controls="help-groups">Browse help topics ▾</button><div id="help-groups" class="help-groups${state.mobile ? ' expanded' : ''}">${groups.map(g => `<details data-help-group="${g.id}"${state.opened.has(g.id) ? ' open' : ''}><summary>${esc(g.title)}<span class="help-count">${g.ids.length}</span></summary>${g.ids.map((id: any) => `<button type="button" class="help-topic" data-help-topic="${id}"${attr(id)}${state.topic === id && !state.query ? ' aria-current="page"' : ''}>${esc(byId.get(id).title)}</button>`).join('')}</details>`).join('')}</div><p class="help-offline">Available offline<br>${topics.length} topics · All themes</p>`;
     }
     // (2.4.0) over a form (state.locked) the drawer does not leave the page: no page buttons
-    const route = (id, label) =>
+    const route = (id: any, label: any) =>
       state.locked ? '' : `<button class="btn help-open" type="button" data-help-route="${id}">${esc(label)} ↗</button>`;
     function reader() {
       const q = state.query.trim();
@@ -304,9 +310,9 @@ const HelpViewLib = (function (root: any) {
         const hits = search(q);
         const sets = source.settings ? source.settings(q).slice(0, 4) : [];
         state.settings = sets;
-        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map(t => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “fuel”, “sensor” or “layout”.</p>'}${
+        return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="muted" role="status">${hits.length} ${hits.length === 1 ? 'topic' : 'topics'} matching “${esc(q)}”</p>${hits.map((t: any) => `<button type="button" class="help-hit" data-help-topic="${t.id}"><strong>${marked(t.title, q)}</strong><small>${esc(groupOf(t.id)?.title)} · ${esc(t.note)}</small><span>${marked(snippet(t.text, q), q)}</span></button>`).join('') || '<p>No matching topics. Try “fuel”, “sensor” or “layout”.</p>'}${
           sets.length
-            ? `<h4>Settings</h4><div class="help-sets">${sets.map((e, i) => `<button type="button" class="help-hit help-set" data-help-setting="${i}"><strong>${marked(e.t, q)}</strong><small>${esc(e.where || 'App Settings')}</small><span class="help-go">Go to setting →</span></button>`).join('')}</div>`
+            ? `<h4>Settings</h4><div class="help-sets">${sets.map((e: any, i: any) => `<button type="button" class="help-hit help-set" data-help-setting="${i}"><strong>${marked(e.t, q)}</strong><small>${esc(e.where || 'App Settings')}</small><span class="help-go">Go to setting →</span></button>`).join('')}</div>`
             : ''
         }`;
       }
@@ -341,16 +347,16 @@ const HelpViewLib = (function (root: any) {
             ''
           )}</div></div><h4>Where to change it</h4><p><b>Layout Editor → Widget appearance → Race states &amp; Lap Highlights</b> sets the layout defaults. Select a widget and open the same folder to override them.</p><div class="help-actions">${route('layouts', 'Open Layouts')}</div>${more(t, 'Colours, duration and per-widget settings')}`;
       // (2.4.0) every article of a page opens it (not in the drawer opened on that page: you are there)
-      if (ROUTES[id] && ROUTE_LABEL[id] && !content.includes(`data-help-route="${id}"`) && !(state.drawer && state.page === id))
+      if ((ROUTES as any)[id] && ROUTE_LABEL[id] && !content.includes(`data-help-route="${id}"`) && !(state.drawer && state.page === id))
         content += `<div class="help-actions">${route(id, ROUTE_LABEL[id])}</div>`;
-      const at = g.ids.indexOf(id),
-        prev = g.ids[at - 1],
-        next = g.ids[at + 1];
-      const step = (x, dir) =>
+      const at = g!.ids.indexOf(id),
+        prev = g!.ids[at - 1],
+        next = g!.ids[at + 1];
+      const step = (x: any, dir: any) =>
         x
           ? `<button type="button" class="help-step ${dir}" data-help-topic="${x}"><small>${dir === 'prev' ? '← Before' : 'Next →'}</small>${esc(byId.get(x).title)}</button>`
           : '<span></span>';
-      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(id === 'fuel' ? 'Fuel Systems' : t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links(RELATED[id] || g.ids.filter(x => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
+      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(id === 'fuel' ? 'Fuel Systems' : t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as any)[id] || g!.ids.filter((x: any) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
     }
     // (2.4.0, SlotForgeRestyle.md "Help Desk") the Help home: your first race (ticked from your data), what you read lately, a tile per group
     function homeHtml() {
@@ -368,7 +374,7 @@ const HelpViewLib = (function (root: any) {
       ];
       const done = p ? steps.filter(x => x[2]).length : 0,
         nextAt = p ? steps.findIndex(x => !x[2]) : -1;
-      const recent = (source.recent ? source.recent() : []).filter(id => byId.has(id)).slice(0, 6);
+      const recent = (source.recent ? source.recent() : []).filter((id: any) => byId.has(id)).slice(0, 6);
       return `<div class="help-home"><section class="help-startcard"><span class="help-k">Start here${p ? ` · ${done} of 4 done` : ''}</span><h3 tabindex="-1">Your first race, step by step</h3>${
         p
           ? `<div class="help-progress" role="progressbar" aria-label="Your first race" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${done}"><span style="width:${done * 25}%"></span></div>`
@@ -388,9 +394,9 @@ const HelpViewLib = (function (root: any) {
         })
         .join('')}</div></div></div>`;
     }
-    const plural = (n, w) => `${n} ${n === 1 ? w : w + 's'}`;
+    const plural = (n: any, w: any) => `${n} ${n === 1 ? w : w + 's'}`;
     // the typed words marked in a text (escaped)
-    function marked(text, q) {
+    function marked(text: any, q: any) {
       const terms = String(q)
         .toLowerCase()
         .split(/\s+/)
@@ -403,10 +409,10 @@ const HelpViewLib = (function (root: any) {
         .map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)))
         .join('');
     }
-    function more(t, title) {
+    function more(t: any, title: any) {
       return `<details class="help-more" data-help-more="${t.id}"${state.articleOpened.has(t.id) ? ' open' : ''}><summary>${title}</summary><div class="help-article-body">${t.body}</div></details>`;
     }
-    function snippet(text, q) {
+    function snippet(text: any, q: any) {
       const terms = String(q).toLowerCase().split(/\s+/);
       const at = Math.max(0, terms.map(w => text.toLowerCase().indexOf(w)).find(n => n >= 0) || 0),
         start = Math.max(0, at - 45);
@@ -414,7 +420,7 @@ const HelpViewLib = (function (root: any) {
     }
     function fuelResult() {
       const r = fuelExample(state.fuel.tank, state.fuel.burn, state.fuel.rate),
-        fmt = n => Number(n.toFixed(1)).toLocaleString();
+        fmt = (n: any) => Number(n.toFixed(1)).toLocaleString();
       return r
         ? `<div><small>Base range · tank ÷ use</small><strong>${fmt(r.laps)} laps</strong></div><div><small>Empty to full · tank ÷ rate</small><strong>${fmt(r.seconds)} seconds</strong></div>`
         : 'Enter a positive value within each field’s range.';
@@ -424,22 +430,22 @@ const HelpViewLib = (function (root: any) {
         return `<section class="help-hub help-drawer-in" aria-label="Help"><header class="help-dhead"><label class="help-search help-dsearch"><span class="help-k">Search Help</span><input type="search" data-help-search maxlength="200" placeholder="Search Help" value="${esc(state.query)}" aria-controls="help-reader"></label><button type="button" class="btn ghost sm" data-help-close aria-label="Close Help">Esc</button></header><div id="help-reader" class="help-reader">${reader()}</div><footer class="help-dfoot"><span><kbd>F1</kbd> help for this page</span>${state.locked ? '' : '<button type="button" class="btn sm" data-help-full>Open in Help ↗</button>'}</footer></section>`;
       return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first lap to your own race experience.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “pit stop”, “tyres” or “flash”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
     }
-    function render(box, options: any = {}) {
+    function render(box: any, options: any = {}) {
       box.innerHTML = html();
       const watch = () => {
-        box.querySelectorAll?.('[data-help-group]').forEach(el => {
+        box.querySelectorAll?.('[data-help-group]').forEach((el: any) => {
           el.ontoggle = () => {
             if (el.isConnected === false) return;
             if (el.open) {
               state.opened.clear();
               state.opened.add(el.dataset.helpGroup);
-              box.querySelectorAll('[data-help-group]').forEach(other => {
+              box.querySelectorAll('[data-help-group]').forEach((other: any) => {
                 if (other !== el) other.open = false;
               });
             } else state.opened.delete(el.dataset.helpGroup);
           };
         });
-        box.querySelectorAll?.('[data-help-more]').forEach(el => {
+        box.querySelectorAll?.('[data-help-more]').forEach((el: any) => {
           el.ontoggle = () => {
             if (el.isConnected === false) return;
             if (el.open) state.articleOpened.add(el.dataset.helpMore);
@@ -459,7 +465,7 @@ const HelpViewLib = (function (root: any) {
           r.scrollIntoView?.({ block: 'nearest' });
         }
       };
-      box.onclick = e => {
+      box.onclick = (e: any) => {
         const b = e.target?.closest?.('button');
         if (!b) return;
         if (b.dataset.helpTopic && select(b.dataset.helpTopic)) {
@@ -476,9 +482,9 @@ const HelpViewLib = (function (root: any) {
         if (b.hasAttribute?.('data-help-full') && options.onFull) return options.onFull(state.topic);
         if (b.dataset.helpSetting !== undefined && options.onSetting && state.settings[Number(b.dataset.helpSetting)])
           return options.onSetting(state.settings[Number(b.dataset.helpSetting)]);
-        if (b.dataset.helpRoute && ROUTES[b.dataset.helpRoute] && options.onNavigate)
+        if (b.dataset.helpRoute && (ROUTES as any)[b.dataset.helpRoute] && options.onNavigate)
           Promise.resolve()
-            .then(() => options.onNavigate({ ...ROUTES[b.dataset.helpRoute] }))
+            .then(() => options.onNavigate({ ...(ROUTES as any)[b.dataset.helpRoute] }))
             .catch(() => {
               if (box.isConnected) {
                 const r = box.querySelector('#help-reader');
@@ -487,11 +493,11 @@ const HelpViewLib = (function (root: any) {
             });
         if (b.dataset.helpFlash) {
           const demo = box.querySelector('.help-lap-demo'),
-            L = typeof module !== 'undefined' ? require('./laphighlights') : root.LapHighlights;
+            L = typeof module !== 'undefined' ? require!('./laphighlights') : root.LapHighlights;
           L?.pulse(demo, { appearance: { lapDuration: 700 } }, {}, b.dataset.helpFlash === 'lap' ? '' : b.dataset.helpFlash);
         }
       };
-      box.oninput = e => {
+      box.oninput = (e: any) => {
         if (e.target?.hasAttribute?.('data-help-search')) {
           state.query = e.target.value.slice(0, 200);
           repaint();
@@ -503,7 +509,7 @@ const HelpViewLib = (function (root: any) {
           if (result) result.innerHTML = fuelResult();
         }
       };
-      box.onkeydown = e => {
+      box.onkeydown = (e: any) => {
         if (e.key === 'Escape' && e.target?.hasAttribute?.('data-help-search')) {
           state.query = '';
           e.target.value = '';

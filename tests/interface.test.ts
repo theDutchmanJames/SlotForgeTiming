@@ -18,7 +18,7 @@ function themes() {
     re = /^\[data-theme="([a-z]+)"\]\{([^}]*)\}/gm;
   let m;
   while ((m = re.exec(css)))
-    out[m[1]] = Object.fromEntries(
+    (out as any)[m[1]] = Object.fromEntries(
       m[2]
         .split(';')
         .filter(Boolean)
@@ -31,8 +31,8 @@ test('every ready-made theme has readable text: normal, quiet, in the accent col
   const all = themes();
   assert.deepEqual(
     Object.keys(all).sort(),
-    Theme.THEMES.map(t => t[0])
-      .filter(t => t !== 'custom')
+    Theme.THEMES.map((t: any) => t[0])
+      .filter((t: any) => t !== 'custom')
       .sort()
   );
   for (const [name, c] of Object.entries<any>(all)) {
@@ -52,7 +52,7 @@ test('every ready-made theme has readable text: normal, quiet, in the accent col
   }
 });
 test('the accent as a text colour and as the fill behind button text go through their own colours', () => {
-  for (const name of fs.readdirSync(R).filter(n => n.endsWith('.css'))) {
+  for (const name of fs.readdirSync(R).filter((n: any) => n.endsWith('.css'))) {
     const s = fs.readFileSync(path.join(R, name), 'utf8');
     assert(!/(^|[;{\s])color:var\(--accent\)/.test(s), name + ': text in the accent colour uses --accent-text');
     for (const rule of s.match(/\{[^{}]*color:var\(--on-accent\)[^{}]*\}/g) || [])
@@ -70,16 +70,16 @@ test('the settings search finds a setting by a few words in any order, with its 
   assert.equal(SI.search('timing hard')[0].k, 'page');
   assert.deepEqual(SI.search('  '), []);
   assert.deepEqual(SI.search('xyzzy'), []);
-  assert(SI.search('backup').some(e => e.t === 'Your backups')); // (2.4.0, Backup Vault: one Backups section);
-  assert(SI.search('pair').some(e => e.t === 'Pair a phone'));
+  assert(SI.search('backup').some((e: any) => e.t === 'Your backups')); // (2.4.0, Backup Vault: one Backups section);
+  assert(SI.search('pair').some((e: any) => e.t === 'Pair a phone'));
   assert(SI.search('e', 99).length <= 99);
 });
 test('every word of the settings search is still on its page (a renamed setting is noticed: refresh the index with tools/settings-index)', () => {
-  const read = d =>
+  const read = (d: any) =>
     fs
       .readdirSync(d)
-      .filter(n => /\.(js|ts|html)$/.test(n) && !n.endsWith('.d.ts') && n !== 'settingsindex.js') // (a screen that became .ts too: TypeScript, phase 4)
-      .map(n => fs.readFileSync(path.join(d, n), 'utf8'))
+      .filter((n: any) => /\.(js|ts|html)$/.test(n) && !n.endsWith('.d.ts') && n !== 'settingsindex.js') // (a screen that became .ts too: TypeScript, phase 4)
+      .map((n: any) => fs.readFileSync(path.join(d, n), 'utf8'))
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
   const composed = new Set([
@@ -89,14 +89,14 @@ test('every word of the settings search is still on its page (a renamed setting 
     'Edit all tyre wear system rules',
     'Create tyre wear system'
   ]); // (put together from the name of the system while the page runs)
-  const missing = SI.ENTRIES.filter(e => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
-    e => e.t
+  const missing = SI.ENTRIES.filter((e: any) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
+    (e: any) => e.t
   );
   assert.deepEqual(missing, []);
 });
 
 // ---- pairing a phone by QR code ----
-function serve(settings) {
+function serve(settings: any) {
   const s = createServer({
     getSettings: () => settings,
     schema: {},
@@ -109,9 +109,9 @@ function serve(settings) {
     failDelay: 1,
     lockMs: 1
   });
-  return s.listen(0, '127.0.0.1').then(port => ({ s, port }));
+  return s.listen(0, '127.0.0.1').then((port: any) => ({ s, port }));
 }
-const post = (port, p, data): Promise<any> =>
+const post = (port: any, p: any, data: any): Promise<any> =>
   new Promise((resolve, reject) => {
     const body = JSON.stringify(data);
     const req = http.request(
@@ -127,9 +127,9 @@ const post = (port, p, data): Promise<any> =>
           Origin: 'http://127.0.0.1:' + port
         }
       },
-      res => {
+      (res: any) => {
         let t = '';
-        res.on('data', c => (t += c));
+        res.on('data', (c: any) => (t += c));
         res.on('end', () => resolve({ code: res.statusCode, body: JSON.parse(t || '{}') }));
       }
     );
@@ -190,7 +190,7 @@ test('hidden Race Setup systems leave the strip and the race setup form, unless 
     'resourceSystem'
   ])
     assert(src.includes(`: '${k}'`), k);
-  const schemaKeys = require('../schema.js').racesetups.fields.map(f => f.key);
+  const schemaKeys = require('../schema.js').racesetups.fields.map((f: any) => f.key);
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
     if (/System|Rules|safetyCar|tyreWear|weather|pushSave|bop|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));

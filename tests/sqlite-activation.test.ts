@@ -1,30 +1,30 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const Activation=require('../storage-activation'),D=require('../db'),Runtime=require('../sqlite-runtime');
-function fixture(t,setup: any=()=>{}){
+function fixture(t: any,setup: any=()=>{}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-activation-')),db: any=new D(path.join(dir,'slotforge-timing.json'));db.data.drivers=[{id:'driver',name:'Kept'}];db.data.slotcars=[{id:'car',model:'Kept'}];db.saveNow();
  (setup as any)(db);db.saveNow();const original=fs.readFileSync(db.file);t.after(async()=>{await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,db};
 }
-test('activation is explicit, verified, durable and never falls back to legacy JSON',async t=>{
+test('activation is explicit, verified, durable and never falls back to legacy JSON',async (t: any)=>{
  const {dir}=fixture(t);assert.equal(await Activation.startup(dir),null);Activation.request(dir);const chosen=await Activation.startup(dir);assert.equal(chosen.backend,'sqlite');
  let r=await Runtime.open(chosen.directory,{profileRoot:dir});await r.records.update('drivers','driver',{name:'SQLite only'});await r.lifecycle.shutdown();
  r=await Runtime.open((await Activation.startup(dir)).directory,{profileRoot:dir});assert.equal((await r.records.get('drivers','driver')).name,'SQLite only');await r.lifecycle.shutdown();
  fs.writeFileSync(path.join(chosen.directory,'working','working.sqlite'),'broken');await assert.rejects(Runtime.open(chosen.directory));assert.equal(Activation.selected(dir).generation,chosen.generation);
  fs.writeFileSync(path.join(dir,'storage-backend.json'),'{broken');await assert.rejects(Activation.startup(dir),/cannot be read/);
 });
-for(const phase of ['before-copy','copy-verified','fork-created','working-verified','before-publish','after-publish'])test('abrupt activation exit at '+phase+' preserves a recoverable selection',async t=>{
+for(const phase of ['before-copy','copy-verified','fork-created','working-verified','before-publish','after-publish'])test('abrupt activation exit at '+phase+' preserves a recoverable selection',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);
  const script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).then(()=>process.exit(0)).catch(()=>process.exit(1));";
  const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
  const published=Activation.selected(dir);assert.equal(!!published,phase==='after-publish');const selected=await Activation.startup(dir);if(published)assert.equal(selected.generation,published.generation);
  const r=await Runtime.open(selected.directory,{profileRoot:dir});try{assert.equal((await r.records.get('drivers','driver')).name,'Kept');}finally{await r.lifecycle.shutdown();}
 });
-test('invalid requests and escaping selections fail closed without a new database',async t=>{
+test('invalid requests and escaping selections fail closed without a new database',async (t: any)=>{
  const {dir}=fixture(t);fs.writeFileSync(path.join(dir,'sqlite-activation-request.json'),JSON.stringify({format:Activation.REQUEST,version:9,id:'x'}));await assert.rejects(Activation.startup(dir),/Invalid/);
  fs.writeFileSync(path.join(dir,'storage-backend.json'),JSON.stringify({format:Activation.FORMAT,version:1,backend:'sqlite',generation:'../elsewhere'}));await assert.rejects(Activation.startup(dir),/Unsupported/);assert(!fs.existsSync(path.join(dir,'sqlite')));
 });
 
-for(const phase of ['session-written','laps-written','finalization-reconciled','before-commit','after-commit'])test('abrupt finalization exit at '+phase+' commits all results or none',async t=>{
+for(const phase of ['session-written','laps-written','finalization-reconciled','before-commit','after-commit'])test('abrupt finalization exit at '+phase+' commits all results or none',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);const selected=await Activation.startup(dir),work=path.join(selected.directory,'working');
  const snap={v:1,race:{storageRunId:'run',setup:{id:'race'}},eng:{v:1},phase:'review'};
  let r=await Runtime.open(selected.directory);await r.lifecycle.saveResume(snap);await r.client.command({id:'connect',type:'setPaddockConnection',expectedRevision:0,connection:{databaseId:'host',address:'127.0.0.1:5000',name:'Fixture',timing:true,results:true}});await r.lifecycle.shutdown();
@@ -41,14 +41,14 @@ for(const phase of ['session-written','laps-written','finalization-reconciled','
   await r.records.removeSession(saved);await assert.rejects(r.records.saveSession(command.session,command.laps),/deleted/);
  }finally{await r.lifecycle.shutdown();}
 });
-test('token stints reconcile atomically and late settings cannot resurrect saved stints',async t=>{
+test('token stints reconcile atomically and late settings cannot resurrect saved stints',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);const selected=await Activation.startup(dir);let r=await Runtime.open(selected.directory);
  const tokens={setup:{storageRunId:'token-run',data:{v:1,closed:[{id:1},{id:2}],lanes:[{stint:null}]}}};await r.lifecycle.updateSettings({tokenSessions:tokens});
  await r.records.saveSession({saveKey:'token-run:1',sessionType:'tokens',standings:[]},[]);assert.deepEqual(r.lifecycle.settings().tokenSessions.setup.data.closed,[{id:2}]);await r.lifecycle.updateSettings({tokenSessions:tokens});await r.lifecycle.shutdown();
  r=await Runtime.open(selected.directory);try{assert.deepEqual(r.lifecycle.settings().tokenSessions.setup.data.closed,[{id:2}]);await r.records.saveSession({saveKey:'token-run:2',sessionType:'tokens',standings:[]},[]);await r.lifecycle.updateSettings({tokenSessions:tokens});assert.deepEqual(r.lifecycle.settings().tokenSessions,{});}finally{await r.lifecycle.shutdown();}
 });
 
-for(const phase of ['copy-verified','fork-created','before-publish','after-publish'])test('restore activation survives exit at '+phase+' and keeps the previous SQLite generation',async t=>{
+for(const phase of ['copy-verified','fork-created','before-publish','after-publish'])test('restore activation survives exit at '+phase+' and keeps the previous SQLite generation',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);const original=await Activation.startup(dir);let r=await Runtime.open(original.directory);
  const file=path.join(dir,'backup.json');await r.bulk.backup(file,{});await r.records.update('drivers','driver',{name:'After backup'});await r.lifecycle.shutdown();
  await Activation.requestRestore(dir,file,await Activation.digest(file));
@@ -58,19 +58,19 @@ for(const phase of ['copy-verified','fork-created','before-publish','after-publi
  r=await Runtime.open(selected.directory);assert.equal((await r.records.get('drivers','driver')).name,'Kept');await r.lifecycle.shutdown();
  r=await Runtime.open(original.directory);assert.equal((await r.records.get('drivers','driver')).name,'After backup');await r.lifecycle.shutdown();
 });
-test('changed restore input is rejected and changed JSON cannot be activated',async t=>{
- const {dir,db}=fixture(t);Activation.request(dir);await assert.rejects(Activation.startup(dir,{checkpoint:p=>{if(p==='working-verified')fs.writeFileSync(db.file,'{}');}}),/changed before activation/);
+test('changed restore input is rejected and changed JSON cannot be activated',async (t: any)=>{
+ const {dir,db}=fixture(t);Activation.request(dir);await assert.rejects(Activation.startup(dir,{checkpoint:(p: any)=>{if(p==='working-verified')fs.writeFileSync(db.file,'{}');}}),/changed before activation/);
  // Restore the generated source before the fixture's unchanged-source check.
  db.saveNow();assert.equal(Activation.selected(dir),null);const selected=await Activation.startup(dir),r=await Runtime.open(selected.directory);const file=path.join(dir,'backup.json');await r.bulk.backup(file,{});await r.lifecycle.shutdown();
  const hash=await Activation.digest(file);fs.appendFileSync(file,' ');await assert.rejects(Activation.requestRestore(dir,file,hash),/changed after/);assert.equal(Activation.selected(dir).generation,selected.generation);
 });
-test('pending changes can be cancelled without removing either database or completed selection',async t=>{
+test('pending changes can be cancelled without removing either database or completed selection',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);assert.equal(Activation.canCancel(dir),true);Activation.cancel(dir);assert.equal(await Activation.startup(dir),null);
  Activation.request(dir);const selected=await Activation.startup(dir);const r=await Runtime.open(selected.directory),file=path.join(dir,'backup.json');await r.bulk.backup(file,{});await r.lifecycle.shutdown();
  await Activation.requestRestore(dir,file,await Activation.digest(file));assert.equal(Activation.canCancel(dir),true);Activation.cancel(dir);assert.equal((await Activation.startup(dir)).generation,selected.generation);assert.equal(Activation.canCancel(dir),false);
  await assert.rejects(Activation.requestRestore(dir,file,await Activation.digest(file),{beforePublish:()=>{throw Error('Race started');}}),/Race started/);assert.equal(Activation.canCancel(dir),false);
 });
-for(const phase of ['before-commit','after-commit'])test('token settings survive an abrupt finalization exit '+phase,async t=>{
+for(const phase of ['before-commit','after-commit'])test('token settings survive an abrupt finalization exit '+phase,async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);const chosen=await Activation.startup(dir);let r=await Runtime.open(chosen.directory);
  const tokens={setup:{storageRunId:'tokens',data:{v:1,closed:[{id:1},{id:2}],lanes:[{stint:null}]}}};await r.lifecycle.updateSettings({tokenSessions:tokens});await r.lifecycle.shutdown();
  const command={id:'token-save',type:'finalizeSession',session:{saveKey:'tokens:1',sessionType:'tokens',standings:[]},laps:[]},file=path.join(dir,'token-command.json');fs.writeFileSync(file,JSON.stringify(command));
@@ -83,13 +83,13 @@ test('copying results strips their finalization identity; SQLite performance rep
  const main=P.cleanMain({database:{backend:'sqlite',physicalBytes:8192,media:{count:2,bytes:4096}}});const report=P.report(null,main,{});assert.match(report,/SQLite storage/);assert.doesNotMatch(report,/Race save: 0|Database file \(1\.61/);
 });
 
-test('shutdown drains an accepted finalization without failing its settings refresh',async t=>{
+test('shutdown drains an accepted finalization without failing its settings refresh',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);const chosen=await Activation.startup(dir);let r=await Runtime.open(chosen.directory);
  const saving=r.records.saveSession({saveKey:'shutdown-run',standings:[]},[]),closing=r.lifecycle.shutdown();
  const id=await saving;await closing;r=await Runtime.open(chosen.directory);try{assert.equal((await r.records.list('sessions'))[0].id,id);}finally{await r.lifecycle.shutdown();}
 });
 
-test('conversion reconciles already-saved legacy recovery identities on its copy',async t=>{
+test('conversion reconciles already-saved legacy recovery identities on its copy',async (t: any)=>{
  const {dir}=fixture(t,(db: any)=>{
   db.data.sessions=[{id:'saved',saveKey:'legacy-run',standings:[]},{id:'stint',saveKey:'tokens:1',standings:[]}];
   db.setSettings({tokenSessions:{setup:{storageRunId:'tokens',data:{closed:[{id:1},{id:2}],lanes:[{stint:null}]}}}});
@@ -100,7 +100,7 @@ test('conversion reconciles already-saved legacy recovery identities on its copy
  assert.deepEqual(fs.readFileSync(path.join(dir,'race-resume.json')),before);
 });
 
-test('native backup and restore preserve deleted-result finalization tombstones',async t=>{
+test('native backup and restore preserve deleted-result finalization tombstones',async (t: any)=>{
  const {dir}=fixture(t);Activation.request(dir);const chosen=await Activation.startup(dir),r=await Runtime.open(chosen.directory);
  const session={saveKey:'deleted-run',standings:[]},backup=path.join(dir,'native-backup'),destination=path.join(dir,'native-restored');
  try{const id=await r.records.saveSession(session,[]);await r.records.removeSession(id);await r.client.backupSnapshot(backup);await r.client.restoreSnapshot(backup,destination);}finally{await r.lifecycle.shutdown();}

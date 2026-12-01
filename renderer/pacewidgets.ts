@@ -3,10 +3,10 @@
 // the page that draws the widgets (timing.js) takes the content, and the Driver stats grid and the Leaderboard take the cells (looks 'cell' and 'wear').
 // Looks: a badge (PUSH, NORMAL or SAVE with the percentage over the best lap), a gauge (a half circle with a needle), a bar (a marker on a strip) and the wear only (tyres x1.35, fuel x1.22).
 const PaceWLib = (function (root: any) {
-  const Ps = typeof module !== 'undefined' ? require('./pushsave.js') : root.PushSave;
-  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
+  const esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([0-9 ,.%]+\)|hsla?\([0-9 ,.%]+\)|var\(--[a-z-]+\)|[a-z]+)$/i;
-  const cssVal = v => (typeof v === 'string' && COLOR.test(v.trim()) ? v.trim() : '');
+  const cssVal = (v: any) => (typeof v === 'string' && COLOR.test(v.trim()) ? v.trim() : '');
 
   const LOOKS = [
     ['badge', 'A badge (PUSH, NORMAL or SAVE)'],
@@ -14,8 +14,8 @@ const PaceWLib = (function (root: any) {
     ['bar', 'A bar with a marker'],
     ['wear', 'The wear only (tyres ×1.35, fuel ×1.22)']
   ];
-  const isGauge = o => ((o && o.look) || 'badge') === 'gauge';
-  const hasState = o => o?.look !== 'wear';
+  const isGauge = (o: any) => ((o && o.look) || 'badge') === 'gauge';
+  const hasState = (o: any) => o?.look !== 'wear';
   const OPTIONS = [
     { key: 'look', label: 'Show the pace as', type: 'select', default: 'badge', rerender: true, choices: LOOKS },
     {
@@ -47,38 +47,39 @@ const PaceWLib = (function (root: any) {
   for (const option of OPTIONS)
     if (['showPct', 'showWear', 'showRef', 'pushColor', 'normalColor', 'saveColor'].includes(option.key)) option.show = hasState;
   const DEFAULTS = Object.fromEntries(OPTIONS.map(o => [o.key, o.default]));
-  const optOf = (opt, k) => (opt && opt[k] !== undefined ? opt[k] : DEFAULTS[k]);
-  const gaugeScale = opt => Math.min(80, Math.max(20, Math.round(Number(optOf(opt, 'gaugeScale')) || 55)));
-  const look = opt => {
+  const optOf = (opt: any, k: any) => (opt && opt[k] !== undefined ? opt[k] : DEFAULTS[k]);
+  const gaugeScale = (opt: any) => Math.min(80, Math.max(20, Math.round(Number(optOf(opt, 'gaugeScale')) || 55)));
+  const look = (opt: any) => {
     const l = optOf(opt, 'look');
     return l === 'cell' || LOOKS.some(x => x[0] === l) ? l : 'badge';
   }; // ('cell' is the look of the Pace cell of the grids, not one to choose)
-  const colorOf = (opt, kind) => {
+  const colorOf = (opt: any, kind: any) => {
     const k = kind === 'push' ? 'pushColor' : kind === 'save' ? 'saveColor' : 'normalColor';
     return cssVal(optOf(opt, k)) || DEFAULTS[k];
   };
-  const secText = ms => (ms > 0 ? `${(Math.round(ms) / 1000).toFixed(3)} s` : '');
+  const secText = (ms: any) => (ms > 0 ? `${(Math.round(ms) / 1000).toFixed(3)} s` : '');
 
   // the words under the pace: how far over the best lap, or why the lap wears as usual
-  const paceLine = (info, opt) =>
+  const paceLine = (info: any, opt: any) =>
     info.p !== null && info.p !== undefined ? (optOf(opt, 'showPct') !== false ? Ps.pctText(info.p) : '') : Ps.whyText(info.why);
   // tyres ×1.35 · fuel ×1.22 (only for what the system changes)
-  function wearLine(info, cfg) {
+  function wearLine(info: any, cfg: any) {
     const parts = [];
     if (cfg.tyres.on) parts.push(`tyres ${Ps.multText(info.tyres)}`);
     if (cfg.fuel.on) parts.push(`fuel ${Ps.multText(info.fuel)}`);
     return parts.join(' · ');
   }
-  const refLine = info => (info.ref > 0 ? `${secText(info.ref)}${info.src ? ', ' + Ps.sourceText(info.src) : ''}` : 'no reference lap yet');
+  const refLine = (info: any) =>
+    info.ref > 0 ? `${secText(info.ref)}${info.src ? ', ' + Ps.sourceText(info.src) : ''}` : 'no reference lap yet';
 
   // one of the zones of the pace scale, as a share of the scale (0 to 1): PUSH from 0, NORMAL around normal pace, SAVE after that; the scale ends a quarter after the most saving pace
-  function scale(cfg) {
+  function scale(cfg: any) {
     if (cfg.mode === 'median') return { max: cfg.saveAt, a: 0.48, b: 0.52 };
     const band = Math.min(Ps.BAND, cfg.normal / 2),
       max = cfg.saveAt * 1.25;
     return { max, a: Math.max(0, cfg.normal - band) / max, b: Math.min(max, cfg.normal + band) / max };
   }
-  const share = (cfg, p) => {
+  const share = (cfg: any, p: any) => {
     if (cfg.mode === 'median') {
       const n = Number(p) || 0;
       // Keep the benchmark in the centre even when push/save thresholds differ.
@@ -93,17 +94,17 @@ const PaceWLib = (function (root: any) {
   // The pace gauge: three coloured pace zones, quiet tick marks and a needle. The
   // needle position is always the actual pace share (push on the left, saving on
   // the right); it is never chosen just for how the widget looks.
-  function gaugeSvg(info, cfg, opt) {
+  function gaugeSvg(info: any, cfg: any, opt: any) {
     const sc = scale(cfg),
       cx = 80,
       cy = 78,
       r = 61,
-      round = n => Math.round(n * 100) / 100;
-    const pt = (f, rr) => {
+      round = (n: any) => Math.round(n * 100) / 100;
+    const pt = (f: any, rr: any) => {
       const a = Math.PI * (1 - f);
       return [round(cx + rr * Math.cos(a)), round(cy - rr * Math.sin(a))];
     };
-    const arc = (f0, f1, col) => {
+    const arc = (f0: any, f1: any, col: any) => {
       if (f1 - f0 <= 0.0005) return '';
       const [x0, y0] = pt(f0, r),
         [x1, y1] = pt(f1, r);
@@ -124,21 +125,21 @@ const PaceWLib = (function (root: any) {
     );
   }
   // the bar: a strip with the three zones and a marker at the pace
-  function barHtml(info, cfg, opt) {
+  function barHtml(info: any, cfg: any, opt: any) {
     const sc = scale(cfg),
       has = info.p !== null && info.p !== undefined,
-      pct = n => Math.round(n * 1000) / 10;
+      pct = (n: any) => Math.round(n * 1000) / 10;
     const bg = `linear-gradient(90deg,${colorOf(opt, 'push')} 0 ${pct(sc.a)}%,${colorOf(opt, 'normal')} ${pct(sc.a)}% ${pct(sc.b)}%,${colorOf(opt, 'save')} ${pct(sc.b)}% 100%)`;
     return `<span class="psbar" style="background:${bg}">${has ? `<i class="psmark" style="left:${pct(share(cfg, info.p))}%"></i>` : ''}</span>`;
   }
-  const pill = (info, opt) => {
+  const pill = (info: any, opt: any) => {
     const k = info.p !== null && info.p !== undefined ? info.kind : 'normal',
       col = colorOf(opt, k);
     return `<b class="pspill psk-${k}" style="background:${col}"><span>${Ps.kindText(k)}</span></b>`;
   };
 
   // the content of the widget for the pace info of one car: { html }
-  function rowHtml(info, cfg, opt) {
+  function rowHtml(info: any, cfg: any, opt: any) {
     if (!info || !cfg) return { html: '–' };
     const lk = look(opt),
       line = paceLine(info, opt),
@@ -165,13 +166,13 @@ const PaceWLib = (function (root: any) {
   }
 
   // the content for the car of a lane: c is the car of the race, S the race the widgets are drawn from (S.eng)
-  function content(opt, c, S) {
+  function content(opt: any, c: any, S: any) {
     const eng = S && S.eng;
     if (!eng || !eng.pushSave || !c || !eng.psInfo) return { html: '–' };
     return rowHtml(eng.psInfo(c), eng.pushSave, opt);
   }
   // text for a list or the audio (no markup): "PUSH +0.4%, tyres ×1.35 · fuel ×1.22"
-  function cellText(info, cfg) {
+  function cellText(info: any, cfg: any) {
     if (!info || !cfg) return '';
     const head =
       info.p !== null && info.p !== undefined
@@ -183,12 +184,12 @@ const PaceWLib = (function (root: any) {
   // ---- the made-up values of the layout editor ----
   const SAMPLE_CFG = Ps.clean(Ps.defaults()),
     SAMPLE_P = [-1.5, 0, 7.1, -0.5, 5];
-  function sampleInfo(l) {
+  function sampleInfo(l: any) {
     const p = SAMPLE_P[l % SAMPLE_P.length],
       e = Ps.lapEffect(SAMPLE_CFG, { lapMs: 10000 * (1 + p / 100), ref: 10000, lapNo: 5 });
     return { kind: e.kind, p: e.p, why: e.why, tyres: e.tyres, fuel: e.fuel, ref: 10000, src: 'median' };
   }
-  const sample = (l, w) => rowHtml(sampleInfo(l), SAMPLE_CFG, (w && w.opt) || {}).html;
+  const sample = (l: any, w: any) => rowHtml(sampleInfo(l), SAMPLE_CFG, (w && w.opt) || {}).html;
 
   const api = {
     LOOKS,

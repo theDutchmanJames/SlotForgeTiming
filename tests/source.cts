@@ -9,13 +9,21 @@ const fs = require('node:fs'),
   path = require('node:path'),
   { order } = require('./renderer-scripts.cjs');
 const root = path.join(__dirname, '..');
-// a file's source; a renderer file includes its parts in renderer/<name>/ in index.html order
-const code = rel => {
-  const parts = rel.startsWith('renderer/')
-    ? order.filter(s => s.startsWith(rel.slice('renderer/'.length).replace(/\.js$/, '') + '/'))
-    : [];
-  return [...parts.map(p => 'renderer/' + p), rel].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+// a converted file as the JavaScript it was written as: tools/untyped.cts
+const untyped = require('../tools/untyped.cts');
+const read = (f: string): string => {
+  const abs = path.join(root, f),
+    twin = abs.replace(/\.(c?)js$/, '.$1ts');
+  // (the twin first: through the hook (tools/ts-sources.cts) a missing x.js "exists" too, and reads as this same untyped text)
+  return twin !== abs && fs.existsSync(twin) ? untyped(fs.readFileSync(twin, 'utf8')) : fs.readFileSync(abs, 'utf8');
 };
-const flat = s => String(s).replace(/\s+/g, '').replace(/"/g, "'");
-const has = (text, snippet) => flat(text).includes(flat(snippet));
-module.exports = { code, flat, has, root };
+// a file's source; a renderer file includes its parts in renderer/<name>/ in index.html order
+const code = (rel: any) => {
+  const parts = rel.startsWith('renderer/')
+    ? order.filter((s: any) => s.startsWith(rel.slice('renderer/'.length).replace(/\.js$/, '') + '/'))
+    : [];
+  return [...parts.map((p: any) => 'renderer/' + p), rel].map(read).join('\n');
+};
+const flat = (s: any) => String(s).replace(/\s+/g, '').replace(/"/g, "'");
+const has = (text: any, snippet: any) => flat(text).includes(flat(snippet));
+module.exports = { code, flat, has, root, untyped };

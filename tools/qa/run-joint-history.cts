@@ -2,28 +2,28 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{randomUUID}=require('node:crypto');
 const out=path.resolve(__dirname,'../../../outputs/joint-history'),source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||path.resolve(__dirname,'../../../../SlotForge Slotcar Database');
 fs.mkdirSync(out,{recursive:true});
-const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const delay=(ms: any)=>new Promise(resolve=>setTimeout(resolve,ms));
 const gates=[path.resolve(__dirname,'../../paddock-rich-gate.js'),path.join(source,'src/rich-history-gate.cjs'),path.join(source,'src/historical-approval-gate.cjs')];
 const originals=gates.map(file=>{const value=fs.readFileSync(file);assert(value.toString().includes('const VERIFIED = false;'));return value;});
 const active=new Set();
-function launch(role,root,backend){
+function launch(role: any,root: any,backend: any){
  const env: any={...process.env,SF_UI_QA_RUN_ID:randomUUID()};delete env.ELECTRON_RUN_AS_NODE;
  const fd=fs.openSync(path.join(root,role+'-launcher.log'),'a');
  const electron=role==='paddock'?require(path.join(source,'node_modules/electron')):require('electron');
  const child: any=spawn(electron,[path.join(__dirname,'joint-history-app.cts'),role,root,backend,source],{env,stdio:['ignore',fd,fd,'ipc'],windowsHide:true});fs.closeSync(fd);active.add(child);
- let number=0;const pending=new Map();let readyResolve,readyReject;
+ let number=0;const pending=new Map();let readyResolve: any,readyReject: any;
  const ready=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
  const startupTimer=setTimeout(()=>{readyReject(Error(role+' startup timed out'));child.kill();},60000);
- child.on('message',m=>{if(m.ready){clearTimeout(startupTimer);return readyResolve();}const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error)):p.resolve(m.value);}});
- const exited=new Promise(resolve=>child.on('exit',(code,signal)=>{clearTimeout(startupTimer);active.delete(child);const error=Error(role+' exited: '+code+'/'+signal);readyReject(error);for(const p of pending.values()){clearTimeout(p.timer);p.reject(error);}pending.clear();resolve({code,signal});}));
+ child.on('message',(m: any)=>{if(m.ready){clearTimeout(startupTimer);return readyResolve();}const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error)):p.resolve(m.value);}});
+ const exited=new Promise(resolve=>child.on('exit',(code: any,signal: any)=>{clearTimeout(startupTimer);active.delete(child);const error=Error(role+' exited: '+code+'/'+signal);readyReject(error);for(const p of pending.values()){clearTimeout(p.timer);p.reject(error);}pending.clear();resolve({code,signal});}));
  child.on('error',readyReject);
- function request(action,extra={}){return new Promise((resolve,reject)=>{const id=++number,timer=setTimeout(()=>{pending.delete(id);reject(Error(role+' command timed out: '+action));},30000);pending.set(id,{resolve,reject,timer});child.send({id,action,...extra});});}
- return {ready,run:code=>request('eval',{code}),shot:name=>request('screenshot',{name}),async quit(){child.send({action:'quit'});const timer=setTimeout(()=>child.kill(),15000);const result: any=await exited;clearTimeout(timer);assert.equal(result.code,0,role+' orderly shutdown');}};
+ function request(action: any,extra={}){return new Promise((resolve,reject)=>{const id=++number,timer=setTimeout(()=>{pending.delete(id);reject(Error(role+' command timed out: '+action));},30000);pending.set(id,{resolve,reject,timer});child.send({id,action,...extra});});}
+ return {ready,run:(code: any)=>request('eval',{code}),shot:(name: any)=>request('screenshot',{name}),async quit(){child.send({action:'quit'});const timer=setTimeout(()=>child.kill(),15000);const result: any=await exited;clearTimeout(timer);assert.equal(result.code,0,role+' orderly shutdown');}};
 }
-async function until(app,condition){for(let i=0;i<250;i++){if(await app.run('return '+condition))return;await delay(80);}await app.shot('failure');throw Error('Timeout: '+condition+'; '+await app.run('return document.body.innerText.slice(-2500)'));}
-async function idle(app){await until(app,'!(await api.paddockStatus()).busy');}
-async function results(app){await idle(app);await app.run("state.tab='database';state.sub='results';state.resultsSub='racing';await render();");await until(app,'!!document.querySelector("[data-historical-review] details")');}
-async function submit(app,name,laps){
+async function until(app: any,condition: any){for(let i=0;i<250;i++){if(await app.run('return '+condition))return;await delay(80);}await app.shot('failure');throw Error('Timeout: '+condition+'; '+await app.run('return document.body.innerText.slice(-2500)'));}
+async function idle(app: any){await until(app,'!(await api.paddockStatus()).busy');}
+async function results(app: any){await idle(app);await app.run("state.tab='database';state.sub='results';state.resultsSub='racing';await render();");await until(app,'!!document.querySelector("[data-historical-review] details")');}
+async function submit(app: any,name: any,laps: any){
  await idle(app);
  const saved=await app.run(`return api.saveSession({setupName:${JSON.stringify(name)},sessionType:'race',date:'2020-04-12',trackId:'old-track',trackName:'Original club circuit',standings:[{carId:'old-car',driverId:'old-driver',driverName:'Historic driver',carName:'Original car',pos:1,laps:${laps},total:${laps*8500},best:8500}]},Array.from({length:${laps}},(_,i)=>({carId:'old-car',driverId:'old-driver',driverName:'Historic driver',trackId:'old-track',lane:1,heat:1,lapNumber:i+1,time:8500,valid:true,pit:false})));`);
  await results(app);
@@ -37,13 +37,13 @@ async function submit(app,name,laps){
  await app.shot('pending');await app.run('document.querySelector("[data-historical-close]").click()');
  return saved;
 }
-async function review(app,name){
+async function review(app: any,name: any){
  await app.run("await loadView();openReview('Historical imports');");
  await until(app,`[...document.querySelectorAll('[data-action="history-import-inspect"]')].some(b=>b.closest('.panel')?.textContent.includes(${JSON.stringify(name)}))`);
  await app.run(`const button=[...document.querySelectorAll('[data-action="history-import-inspect"]')].find(b=>b.closest('.panel')?.textContent.includes(${JSON.stringify(name)}));button.click();`);
  await until(app,'!!document.querySelector("[data-action=history-evidence-approve]")');
 }
-async function run(backend){
+async function run(backend: any){
  const root=fs.mkdtempSync(path.join(out,backend+'-'));fs.writeFileSync(path.join(root,'qualification.json'),JSON.stringify({backend,synthetic:true}));
  console.log(backend+': opening two isolated desktop apps');
  let paddock=launch('paddock',root,backend);await paddock.ready;await until(paddock,"typeof db!=='undefined'&&!!db?.id");
@@ -80,7 +80,7 @@ async function run(backend){
  await paddock.run("document.querySelector('#history-reject-note').value='Rejected in joint test';document.querySelector('#dialog button[type=submit]').click()");await until(paddock,"!document.querySelector('#dialog').open");
  await idle(timing);await timing.run("document.querySelector('[data-review-refresh]').click()");await until(timing,"document.querySelector('[data-historical-review]').textContent.includes('Rejected — not accepted')");
  await submit(timing,'Joint cancel '+backend,2);await idle(timing);await timing.run("document.querySelector('[data-review-cancel]').click()");await until(timing,"document.querySelector('[data-historical-review]').textContent.includes('Cancelled — not accepted')");
- const statuses: any=await timing.run("return (await api.paddockHistoricalReview({action:'list'})).map(r=>({state:r.state,status:r.items[0].status}))");assert.deepEqual(statuses.map(x=>x.status).sort(),['approved','cancelled','rejected']);assert(statuses.every(x=>x.state==='complete'));
+ const statuses: any=await timing.run("return (await api.paddockHistoricalReview({action:'list'})).map(r=>({state:r.state,status:r.items[0].status}))");assert.deepEqual(statuses.map((x: any)=>x.status).sort(),['approved','cancelled','rejected']);assert(statuses.every((x: any)=>x.state==='complete'));
  assert.equal(await timing.run("return (await api.historyPage('racing',{})).sessions.items.length"),3);
  await idle(timing);await timing.run("document.querySelector('[data-central-refresh]').click()");await until(timing,'document.querySelectorAll(".central-session").length===1');
  await timing.shot('decisions');

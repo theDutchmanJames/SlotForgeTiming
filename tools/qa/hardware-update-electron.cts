@@ -2,12 +2,12 @@ const fs=require('fs'),path=require('path'),os=require('os'),repo=path.resolve(_
 const {app,dialog}=req('electron'),out=path.resolve(__dirname,'../../../outputs/hardware-update');fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-hardware-review-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);new(req('./db'))(path.join(profile,'slotforge-timing.json')).saveNow();fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-const lib=req('./vendor/slotforge-library/index.cjs'),open=lib.open;lib.open=o=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
-req('./tools/qa/qa-completion.cts').preventRelaunch(app);req('./tools/qa/file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t,m)=>{console.error(t,m);app.exit(1);};
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),70000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
+const lib=req('./vendor/slotforge-library/index.cjs'),open=lib.open;lib.open=(o: any)=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
+req('./tools/qa/qa-completion.cts').preventRelaunch(app);req('./tools/qa/file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t: any,m: any)=>{console.error(t,m);app.exit(1);};
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),70000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
 if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-try{const run=c=>win.webContents.executeJavaScript('(async()=>{'+c+'})()');for(let i=0;i<150;i++){if(await run('return !!state.schema.racesetups'))break;await wait(40);}
+try{const run=(c: any)=>win.webContents.executeJavaScript('(async()=>{'+c+'})()');for(let i=0;i<150;i++){if(await run('return !!state.schema.racesetups'))break;await wait(40);}
 
 win.setContentSize(1500,1100);
 const checks=await run(`state.tab='settings';state.settingsSub='hardware';state.hwSub='trackmate';state.settings.timingHw='trackmate';await render();
@@ -40,5 +40,5 @@ fs.writeFileSync(path.join(out,'track-call-narrow.png'),(await win.webContents.c
 await run('hw.open=false;Trackmate.link.setConnected(false);');
 fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({checks,themes,bounds},null,2));
 req('./tools/qa/qa-completion.cts').complete();app.quit();
-}catch(e){console.error(e.stack);app.exit(1);}
+}catch(e: any){console.error(e.stack);app.exit(1);}
 });});req('./main');

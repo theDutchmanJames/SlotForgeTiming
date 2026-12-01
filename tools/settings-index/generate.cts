@@ -26,9 +26,9 @@ const SUBS = {
   ds: 'DS Electronics',
   plugin: 'Plugin interface'
 };
-const entries = [];
+const entries: any[] = [];
 const seen = new Set();
-const push = e => {
+const push = (e: any) => {
   const key = e.t.toLowerCase();
   if (seen.has(key)) return;
   seen.add(key);

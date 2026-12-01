@@ -3,13 +3,13 @@ const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:
 const {make}=require('../fixtures/timing-plugin.cjs');
 const out=path.resolve(__dirname,'../../../outputs/plugin-timing'),data=path.resolve(__dirname,'../../.tmp-test/plugin-timing-electron-'+process.pid);fs.mkdirSync(out,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const pack=make(),file=path.join(out,'simulated-timing.slotforge-plugin');fs.writeFileSync(file,JSON.stringify(pack,null,2));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=s=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
- const until=async code=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(40);}throw Error('Timed out: '+code);};
- const shot=async name=>{await wait(350);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
- const input=async(kind,on,channel=0)=>run(`await api.pluginTimingSimulate({kind:${JSON.stringify(kind)},channel:${channel},on:${on}});`);
+ const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const until=async (code: any)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(40);}throw Error('Timed out: '+code);};
+ const shot=async (name: any)=>{await wait(350);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const input=async(kind: any,on: any,channel=0)=>run(`await api.pluginTimingSimulate({kind:${JSON.stringify(kind)},channel:${channel},on:${on}});`);
  const cross=async(channel=0)=>{await input('lap',true,channel);await wait(30);await input('lap',false,channel);await wait(60);};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1440,1050);win.showInactive();await wait(500);

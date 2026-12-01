@@ -1,12 +1,12 @@
 'use strict';
 // Historical intake is evidence, never a measured-result delivery or an award.
 const hash = require('./paddock-value-hash');
-const id = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
-const text = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
-const numeric = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
-const iso = v =>
+const id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+const text = (v: any, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+const numeric = (v: any, min: any, max: any) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
+const iso = (v: any) =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
-function capture(session, laps) {
+function capture(session: any, laps: any) {
   if (!session || !id(session.id)) throw Error('Saved session not found or its identity is unsupported.');
   if (session.sessionType === 'tokens') throw Error('Token stints are not supported by Historical Review yet.');
   if (session.paddockDelivery?.payload || session.paddockDelivery?.previousPayload || session.paddockDelivery?.receipt)
@@ -17,7 +17,7 @@ function capture(session, laps) {
     throw Error('The original evidence exceeds the 48 MiB local journal limit.');
   return evidence;
 }
-function project(e, databaseId, reviewedCars: any = {}, nativeTiming = false) {
+function project(e: any, databaseId: any, reviewedCars: any = {}, nativeTiming = false) {
   const { session: s, laps } = e,
     participants = [],
     groups = new Map<any, any>(),
@@ -26,11 +26,11 @@ function project(e, databaseId, reviewedCars: any = {}, nativeTiming = false) {
   const missing = new Set<any>(['crossing-times', 'driver-boundaries', 'classification', 'record-eligibility', 'race-date']);
   const virtualIds = new Set<any>(
     (s.virtualRivals || [])
-      .flatMap(v => v.rivals || [v])
-      .flatMap(v => [v.carId, v.driverId, v.id])
+      .flatMap((v: any) => v.rivals || [v])
+      .flatMap((v: any) => [v.carId, v.driverId, v.id])
       .filter(Boolean)
   );
-  const names = new Map<any, any>((s.standings || []).map(r => [r.carId, r]));
+  const names = new Map<any, any>((s.standings || []).map((r: any) => [r.carId, r]));
   for (const l of laps) {
     if (nativeTiming && l.sessionId !== undefined && l.sessionId !== s.id)
       throw Error('A saved lap belongs to another session. Retain its original evidence for reconciliation.');
@@ -66,7 +66,7 @@ function project(e, databaseId, reviewedCars: any = {}, nativeTiming = false) {
       participants.push(p);
     }
     const driverId = id(l.driverId) ? l.driverId : null;
-    if (driverId && !p.drivers.some(d => d.id === driverId))
+    if (driverId && !p.drivers.some((d: any) => d.id === driverId))
       p.drivers.push({ id: driverId, name: text(l.driverName || names.get(l.carId)?.driverName) || driverId });
     const lane = Number.isInteger(l.lane) && l.lane >= 1 && l.lane <= 64 ? l.lane : null;
     if (lane) lanes.add(lane);
@@ -151,19 +151,19 @@ function project(e, databaseId, reviewedCars: any = {}, nativeTiming = false) {
   if (nativeTiming) {
     mapped.provenance.evidence +=
       ' Native Timing saved-lap semantics preserve explicit exclusions and omitted false flags; this is a local database conversion, not Historical Review approval.';
-    if (participants.every(p => p.laps.every(l => l.valid !== null && l.pit !== null && l.durationMs !== null)))
-      mapped.provenance.missing = mapped.provenance.missing.filter(k => k !== 'record-eligibility');
+    if (participants.every(p => p.laps.every((l: any) => l.valid !== null && l.pit !== null && l.durationMs !== null)))
+      mapped.provenance.missing = mapped.provenance.missing.filter((k: any) => k !== 'record-eligibility');
   }
   if (Object.keys(reviewedCars).length)
     mapped.provenance.evidence +=
       ' Physical car identities without captured configurations were explicitly reconciled through the initial collection migration. Configurations remain unknown.';
   return mapped;
 }
-const bundle = (e, databaseId, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, false);
+const bundle = (e: any, databaseId: any, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, false);
 // Local adoption and corrections of adopted Timing originals only. The shared
 // engine must verify the originals itself; this function is not an authority flag.
-const nativeBundle = (e, databaseId, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, true);
-function preview(e, db, reviewedCars) {
+const nativeBundle = (e: any, databaseId: any, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, true);
+function preview(e: any, db: any, reviewedCars: any) {
   const b = bundle(e, db, reviewedCars);
   return {
     sessionId: e.session.id,
@@ -172,7 +172,7 @@ function preview(e, db, reviewedCars) {
     track: b.race.track.name,
     laps: e.laps.length,
     missing: b.provenance.missing,
-    participants: b.race.participants.map(p => ({ name: p.displayName, kind: p.kind, carId: p.carId, laps: p.laps.length })),
+    participants: b.race.participants.map((p: any) => ({ name: p.displayName, kind: p.kind, carId: p.carId, laps: p.laps.length })),
     bundle: b
   };
 }

@@ -4,35 +4,37 @@
 // Pure: it works on plain objects, so it can be tested without a screen. widgetbuilder.js and widgetstudio.js use it.
 const WidgetLinksLib = (function (root: any) {
   'use strict';
-  const clone = v => JSON.parse(JSON.stringify(v ?? null));
-  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const clone = (v: any) => JSON.parse(JSON.stringify(v ?? null));
+  const same = (a: any, b: any) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   // what a copy in a layout takes from the saved widget (its place, size, lane and look in the layout stay)
-  function contentOf(r, toWidget) {
+  function contentOf(r: any, toWidget: any) {
     const w = toWidget(r, 0);
     return { type: w.type, opt: clone(w.opt), textSize: w.textSize, valueBold: w.valueBold, valueItalic: w.valueItalic, title: w.title };
   }
   // is this widget of a layout a copy of the saved widget r? Linked by src, or (a copy from before 2.4.0) the same kind with the same content
-  function isCopy(w, r, toWidget) {
+  function isCopy(w: any, r: any, toWidget: any) {
     if (!w || !r) return false;
     if (w.src) return w.src === r.id;
     const c = contentOf(r, toWidget);
     return w.type === c.type && same(w.opt, c.opt) && (w.title || '') === (c.title || '');
   }
   // where a saved widget is used: [{ id, name, kind ('layouts' | 'rowdesigns'), count }]
-  function usage(r, lists, toWidget) {
+  function usage(r: any, lists: any, toWidget: any) {
     const out = [];
     for (const [kind, list] of Object.entries(lists || {}))
       for (const l of Array.isArray(list) ? list : []) {
-        const n = (Array.isArray(l.widgets) ? l.widgets : []).filter(w => isCopy(w, r, toWidget)).length;
+        const n = (Array.isArray(l.widgets) ? l.widgets : []).filter((w: any) => isCopy(w, r, toWidget)).length;
         if (n) out.push({ id: l.id, name: l.name || (kind === 'rowdesigns' ? 'Leaderboard row' : 'Layout'), kind, count: n });
       }
     return out;
   }
-  const usedText = u =>
-    !u.length ? 'Not in a layout yet' : `Used in ${u.length} ${u.length === 1 ? 'layout' : 'layouts'} · ${u.map(x => x.name).join(', ')}`;
+  const usedText = (u: any) =>
+    !u.length
+      ? 'Not in a layout yet'
+      : `Used in ${u.length} ${u.length === 1 ? 'layout' : 'layouts'} · ${u.map((x: any) => x.name).join(', ')}`;
   // the widgets of a layout with its copies of r brought up to date (place, size, lane and look stay) and linked; { widgets, changed }
   // before: the widget as it was saved until now (an unlinked copy is found by that content)
-  function updateCopies(widgets, r, toWidget, before) {
+  function updateCopies(widgets: any, r: any, toWidget: any, before: any) {
     const c = contentOf(r, toWidget),
       oldTitle = before ? contentOf(before, toWidget).title || '' : null;
     let changed = 0;
@@ -54,7 +56,7 @@ const WidgetLinksLib = (function (root: any) {
     return { widgets: next, changed };
   }
   // the widget r added to a layout: at the top left (the Layout Editor moves it), lane 1 for a per-driver widget (the next free lane when it is there already)
-  function addTo(widgets, r, toWidget, o: any = {}) {
+  function addTo(widgets: any, r: any, toWidget: any, o: any = {}) {
     const list = Array.isArray(widgets) ? widgets : [],
       mine = list.filter(w => isCopy(w, r, toWidget)),
       per = !!o.perLane,
@@ -72,7 +74,7 @@ const WidgetLinksLib = (function (root: any) {
 
   // ---- Simple and Canvas: one widget, two ways to make it ----
   // a simple text widget as canvas blocks: one text block that fills the canvas, with the same words and size
-  function toCanvas(r) {
+  function toCanvas(r: any) {
     if (!r || r.composition) return r;
     if (r.type === 'imagelane' || r.type === 'imagerace') {
       if ((r.rules || []).length) return null; // (a picture with rules has no canvas equal)
@@ -99,10 +101,10 @@ const WidgetLinksLib = (function (root: any) {
       ])
     };
   }
-  const simpleRest = r => ({ name: r.name, type: r.type, w: r.w, h: r.h });
-  const frame = children => ({ version: 1, root: { id: 'canvas', kind: 'free', frame: { x: 0, y: 0, w: 100, h: 100 }, children } });
+  const simpleRest = (r: any) => ({ name: r.name, type: r.type, w: r.w, h: r.h });
+  const frame = (children: any) => ({ version: 1, root: { id: 'canvas', kind: 'free', frame: { x: 0, y: 0, w: 100, h: 100 }, children } });
   // a canvas that is one text block (without rules) is a simple text widget again; anything more stays canvas (null)
-  function toSimple(r) {
+  function toSimple(r: any) {
     if (!r || !r.composition) return r;
     const kids = (r.composition.root && r.composition.root.children) || [];
     if (kids.length !== 1 || kids[0].kind !== 'text' || (kids[0].rules || []).length) return null;
@@ -119,7 +121,7 @@ const WidgetLinksLib = (function (root: any) {
   }
 
   // ---- the rules of a simple picture: the first condition, and more that must all hold ("and") ----
-  const conditionsOf = rule =>
+  const conditionsOf = (rule: any) =>
     [{ var: rule.var, op: rule.op || '=', value: rule.value }, ...(Array.isArray(rule.and) ? rule.and : [])].filter(c => c && c.var);
 
   const api = { contentOf, isCopy, usage, usedText, updateCopies, addTo, toCanvas, toSimple, conditionsOf };

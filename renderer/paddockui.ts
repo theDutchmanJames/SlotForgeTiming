@@ -1,12 +1,13 @@
 (function (root: any) {
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  async function mount(api, dialog, options: any = {}) {
-    let status,
-      locals,
-      catalog = [],
-      catalogDatabaseId,
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  async function mount(api: any, dialog: any, options: any = {}) {
+    let status: any,
+      locals: any,
+      catalog: any[] = [],
+      catalogDatabaseId: any,
       busy = false,
-      cooldownTimer,
+      cooldownTimer: any,
       carPage = 0,
       carCount = 0,
       closed = false;
@@ -24,7 +25,7 @@
     observer.observe(document.body, { childList: true, subtree: true });
     try {
       [status, locals] = await Promise.all([api.paddockStatus(), api.paddockLocalCars()]);
-    } catch (e) {
+    } catch (e: any) {
       if (active()) dialog.textContent = 'Could not load connection settings: ' + e.message;
       stop();
       return;
@@ -49,10 +50,10 @@
       <div class="row"><button class="btn" data-browse>Load catalogue</button><button class="btn" data-refresh>Refresh linked cars</button><input data-search placeholder="Find a car…" aria-label="Find a Paddock car"></div><div data-catalog></div><div class="pb-pages"><button class="btn" data-car-prev>Previous</button><span data-car-count></span><button class="btn" data-car-next>Next</button></div><details><summary>Linked cars and offline configurations</summary><div data-linked></div></details></section>
       <section id="paddock-results"><h3>Result delivery</h3><p>Finalized results are saved locally, then sent automatically.</p><details class="paddock-how"><summary>How result delivery works</summary><p>Corrections replace earlier results; deleting a session queues a withdrawal. Connection failures keep results waiting. Use <b>Check Paddock result</b> beside a delivered session to fetch its latest receipt and warnings without uploading it again. Historical sessions are checked on demand, not while racing. With an updated same-computer library, pending results carry a saved operation ID and restore generation. Lost replies recover that exact operation. Larger results use resumable chunks; receiving chunks alone does not mark a result delivered. The current 8 MiB and 50,000-lap limits still apply. A restored library or conflicting revision needs comparison with Race history; retry never overwrites the newer result or changes the saved recovery identity.</p></details><p class="muted">Original captured car configurations are preserved. Separate class standings stay in Timing. Time Token Sessions and older races without captured configurations are not uploaded.</p><div class="row"><button class="btn" data-retry>Retry pending results</button><button class="btn" data-status-refresh>Refresh local status</button></div><div data-deliveries></div></section>
       </main></div>`;
-    const q = s => dialog.querySelector(s),
-      error = text =>
+    const q = (s: any) => dialog.querySelector(s),
+      error = (text: any) =>
         (q('[data-error]').textContent = String(text || '').replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
-    const remaining = (value, code?) => {
+    const remaining = (value: any, code?: any) => {
       try {
         const url = new URL(value.includes('://') ? value : 'http://' + value),
           host = url.hostname;
@@ -60,12 +61,12 @@
           0,
           ...(status.cooldowns || [])
             .filter(
-              x =>
+              (x: any) =>
                 (!code || x.code === code) &&
                 x.host === (host === 'localhost' ? '127.0.0.1' : host) &&
                 (!x.address || new URL(x.address).port === url.port)
             )
-            .map(x => Math.ceil((x.until - Date.now()) / 1000))
+            .map((x: any) => Math.ceil((x.until - Date.now()) / 1000))
         );
       } catch {
         return 0;
@@ -90,7 +91,7 @@
       q('[data-disconnect]').disabled = q('[data-forget]').disabled = busy || !status.connection || status.connection.mode === 'local';
       dialog
         .querySelectorAll('[data-browse],[data-refresh],[data-retry],[data-link],[data-receipt]')
-        .forEach(x => (x.disabled = busy || saved > 0));
+        .forEach((x: any) => (x.disabled = busy || saved > 0));
       q('[data-car-prev]').disabled = busy || carPage === 0;
       q('[data-car-next]').disabled = busy || (carPage + 1) * 40 >= carCount;
       if (seconds) cooldownTimer = setTimeout(cooldown, 1000);
@@ -118,16 +119,16 @@
       q('[data-linked]').innerHTML = status.linked.length
         ? status.linked
             .map(
-              c =>
+              (c: any) =>
                 `<p><b>${esc(c.name)}</b> · ${c.archived ? 'Unavailable in Paddock' : 'Available'}<br><small>Configuration captured ${esc(c.capturedAt ? new Date(c.capturedAt).toLocaleString() : 'not yet')}</small></p>`
             )
             .join('')
         : '<p class="muted">No linked cars yet.</p>';
       q('[data-deliveries]').innerHTML = status.deliveries.length
         ? status.deliveries
-            .map(d => {
+            .map((d: any) => {
               const warnings = d.warnings || [],
-                needsCorrection = warnings.some(w => w.code === 'SESSION_REQUIRES_CORRECTION');
+                needsCorrection = warnings.some((w: any) => w.code === 'SESSION_REQUIRES_CORRECTION');
               const label =
                 d.status === 'sent'
                   ? needsCorrection
@@ -142,13 +143,13 @@
                     : d.status === 'withdrawn'
                       ? 'Withdrawal queued'
                       : 'Needs attention';
-              const warningText = w =>
+              const warningText = (w: any) =>
                 w.code === 'SESSION_REQUIRES_CORRECTION'
                   ? 'Paddock excludes this session from statistics because its measured lap intervals overlap. Review and correct the saved laps, or deliberately delete the session to send a withdrawal. Retrying unchanged results will not fix it.'
                   : w.code === 'CAR_ARCHIVED'
                     ? 'This car is archived in Paddock. Its historical result was accepted.'
                     : 'Paddock reported ' + w.code + '. Inspect this result in Paddock.';
-              return `<div class="paddock-delivery"><b>${esc(d.name)}</b><span>${esc(label)}</span>${d.error ? `<p>${esc(d.error)}</p>` : ''}${warnings.map(w => `<p class="paddock-warning"><b>${esc(w.carName || w.carId)}</b>: ${esc(warningText(w))}</p>`).join('')}${d.receiptCheckError ? `<p class="paddock-warning">Latest check failed: ${esc(d.receiptCheckError)} Last saved receipt retained.</p>` : ''}${d.receiptCheckedAt ? `<p class="muted">Receipt checked ${esc(new Date(d.receiptCheckedAt).toLocaleString())}</p>` : ''}${d.status === 'sent' && d.databaseId === status.connection?.databaseId ? `<button class="btn" data-receipt="${esc(d.sessionId)}">Check Paddock result</button>` : ''}</div>`;
+              return `<div class="paddock-delivery"><b>${esc(d.name)}</b><span>${esc(label)}</span>${d.error ? `<p>${esc(d.error)}</p>` : ''}${warnings.map((w: any) => `<p class="paddock-warning"><b>${esc(w.carName || w.carId)}</b>: ${esc(warningText(w))}</p>`).join('')}${d.receiptCheckError ? `<p class="paddock-warning">Latest check failed: ${esc(d.receiptCheckError)} Last saved receipt retained.</p>` : ''}${d.receiptCheckedAt ? `<p class="muted">Receipt checked ${esc(new Date(d.receiptCheckedAt).toLocaleString())}</p>` : ''}${d.status === 'sent' && d.databaseId === status.connection?.databaseId ? `<button class="btn" data-receipt="${esc(d.sessionId)}">Check Paddock result</button>` : ''}</div>`;
             })
             .join('')
         : '<p class="muted">No Paddock results yet. Race with a linked car to create one.</p>';
@@ -166,12 +167,13 @@
           .map(
             c =>
               `<div class="paddock-car"><div><b>${esc(c.name)}</b><p class="muted">${esc(c.maker)} · ${esc(c.raceClass || 'No race class')}</p></div>${
-                locals.some(l => l.paddock?.databaseId === status.connection?.databaseId && l.paddock.carId === c.id)
+                locals.some((l: any) => l.paddock?.databaseId === status.connection?.databaseId && l.paddock.carId === c.id)
                   ? '<span>Linked</span>'
                   : `<select data-local="${esc(c.id)}" aria-label="Timing car for ${esc(c.name)}"><option value="">Create new Timing car</option>${locals
-                      .filter(l => !l.paddock && status.connection?.mode !== 'local')
+                      .filter((l: any) => !l.paddock && status.connection?.mode !== 'local')
                       .map(
-                        l => `<option value="${esc(l.id)}">${esc([l.brand, l.manufacturer, l.model].filter(Boolean).join(' '))}</option>`
+                        (l: any) =>
+                          `<option value="${esc(l.id)}">${esc([l.brand, l.manufacturer, l.model].filter(Boolean).join(' '))}</option>`
                       )
                       .join('')}</select><button class="btn" data-link="${esc(c.id)}">Use this car</button>`
               }</div>`
@@ -185,12 +187,12 @@
       catalogDatabaseId = view.connection?.databaseId;
       if (view.error) throw Error(view.error);
     }
-    async function run(fn) {
+    async function run(fn: any) {
       if (busy || !active()) return;
       busy = true;
       error('');
-      let failure = null;
-      dialog.querySelectorAll('button,input,select').forEach(x => (x.disabled = true));
+      let failure: any = null;
+      dialog.querySelectorAll('button,input,select').forEach((x: any) => (x.disabled = true));
       try {
         await fn();
       } catch (e) {
@@ -211,7 +213,7 @@
         failure = failure || e;
       } finally {
         busy = false;
-        dialog.querySelectorAll('button,input,select').forEach(x => (x.disabled = false));
+        dialog.querySelectorAll('button,input,select').forEach((x: any) => (x.disabled = false));
         localUI?.paint();
         cooldown();
       }
@@ -223,7 +225,7 @@
     const localUI = root.PaddockLocalUI?.mount(api, dialog, run, () => ({ status, locals, catalog }), loadCatalogue);
     try {
       await localUI?.refresh();
-    } catch (e) {
+    } catch (e: any) {
       error('Could not load transfer history: ' + e.message);
     }
     q('[data-find]').onclick = () =>
@@ -235,7 +237,7 @@
             '<option value="">' +
             (hosts.length ? 'Choose a host' : 'No host found — enter address manually') +
             '</option>' +
-            hosts.map(h => `<option value="${esc(h.address)}">${esc(h.name)} · ${esc(h.address)}</option>`).join('');
+            hosts.map((h: any) => `<option value="${esc(h.address)}">${esc(h.name)} · ${esc(h.address)}</option>`).join('');
           if (!hosts.length)
             throw Error(
               'No Paddock host replied after several attempts. Make sure Paddock hosting is active on the same local network. Discovery uses UDP port 47778 and may be blocked even when connecting by address works; you can enter the host address below.'
@@ -244,7 +246,7 @@
           q('[data-find]').textContent = 'Find Dealership on network';
         }
       });
-    q('[data-hosts]').onchange = e => {
+    q('[data-hosts]').onchange = (e: any) => {
       if (e.target.value) q('[data-address]').value = e.target.value;
       cooldown();
     };
@@ -279,7 +281,7 @@
     q('[data-refresh]').onclick = () => run(() => api.paddockRefresh());
     q('[data-retry]').onclick = () => run(() => api.paddockRetry());
     q('[data-status-refresh]').onclick = () => run(async () => {});
-    q('[data-deliveries]').onclick = e => {
+    q('[data-deliveries]').onclick = (e: any) => {
       const b = e.target.closest('[data-receipt]');
       if (b) run(() => api.paddockCheckReceipt(b.dataset.receipt));
     };
@@ -298,7 +300,7 @@
       cars();
       cooldown();
     };
-    q('[data-catalog]').onclick = e => {
+    q('[data-catalog]').onclick = (e: any) => {
       const b = e.target.closest('[data-link]');
       if (b)
         run(async () => {
@@ -308,7 +310,7 @@
         });
     };
     dialog.querySelectorAll('[data-jump]').forEach(
-      b =>
+      (b: any) =>
         (b.onclick = () => {
           const target = q('#paddock-' + b.dataset.jump);
           if (target.tagName === 'DETAILS') target.open = true;
@@ -325,7 +327,7 @@
       guidance.innerHTML = '<summary>Password and connection guidance</summary>';
       q('#paddock-connection')
         .querySelectorAll(':scope > p.muted')
-        .forEach(p => guidance.append(p));
+        .forEach((p: any) => guidance.append(p));
       q('#paddock-connection').append(guidance);
     }
     // A catalogue refresh can detect a lost connection while this form remains open.
@@ -338,7 +340,7 @@
         status = latest;
         paint();
         cooldown();
-      } catch (e) {
+      } catch (e: any) {
         if (active()) error(e.message);
       }
     }
@@ -347,11 +349,11 @@
     cooldown();
     return { dialog, stop, refresh, isBusy: () => busy };
   }
-  async function open(api, onSaved) {
+  async function open(api: any, onSaved: any) {
     const dialog = document.createElement('dialog');
     dialog.className = 'paddock-dialog';
     document.body.append(dialog);
-    let ui;
+    let ui: any;
     dialog.onclose = () => {
       ui?.stop();
       dialog.remove();

@@ -3,12 +3,12 @@
 const assert = require('node:assert/strict');
 const H = require('../shared-library-history');
 const saved = '2026-10-25T12:34:56.789Z';
-let groups = 0; const done = m => { groups++; console.log('ok   ' + m); };
+let groups = 0; const done = (m: any) => { groups++; console.log('ok   ' + m); };
 function fixture(){return {session:{id:'native-race',sessionType:'qualifying',date:saved,setupName:'Qualifying',trackId:'track',trackName:'Club',standings:[{carId:'car',driverId:'driver',driverName:'James',laps:3,best:6795,pos:1}]},laps:[7021,6795,30302].map((time,i)=>({id:'lap-'+i,sessionId:'native-race',carId:'car',driverId:'driver',trackId:'track',lane:2,lapNumber:i+1,time,date:saved,...(i===2?{tooSlow:true,noTrackRecord:true,noPersonalBest:true}:{})}))};}
 const lib = () => ({ sharedLibrary: { version: 1, databaseId: 'library', recoveryId: 'epoch', sourceId: 'source' }, adoptedCarIds: { car: 'canonical-car' } });
 const adopted = () => ({ transport: 'engine', status: 'adopted', baseline: { version: 1, provenance: 'historical', expected: { revision: 1, state: 'active', contentHash: 'a'.repeat(64) } } });
-const db = e => ({ laps: e.laps, paddock: { withdrawals: [] } });
-const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
+const db = (e: any) => ({ laps: e.laps, paddock: { withdrawals: [] } });
+const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1);
 { // #12 a withdrawn race stays withdrawn
   const e: any = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted());
   assert.equal(e.session.paddockDelivery.status, 'pending', e.session.paddockDelivery.error);
@@ -48,21 +48,21 @@ const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
   done('...a block saved by an older version (without its prior delivery) is still refused, as before');
 }
 { // #14 option A: after a restore of the shared library, new changes of older races are written for its current generation
-  const restored = (d, older = ['epoch']) => ({ ...d, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch2', older } } });
+  const restored = (d: any, older = ['epoch']) => ({ ...d, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch2', older } } });
   { const e: any = fixture(); e.session.paddockJournal = lib(); const old = adopted(); e.session.paddockDelivery = old;
     H.revise(restored(db(e)), e.session); const d = e.session.paddockDelivery;
     assert.equal(d.status, 'pending', d.error); assert.equal(d.guard.operations.length, 1); assert.equal(d.guard.operations[0].recoveryId, 'epoch2'); assert.deepEqual(d.guard.operations[0].expected, old.baseline.expected);
     assert.equal(e.session.paddockJournal.sharedLibrary.recoveryId, 'epoch');
     done('#14: a correction of a race from before a restore is written for the restored library (the race keeps its own record of where it was raced)');
     H.revise(restored(db(e)), e.session); const d2 = e.session.paddockDelivery;
-    assert.equal(d2.guard.operations.length, 2); assert.ok(d2.guard.operations.every(o => o.recoveryId === 'epoch2'));
+    assert.equal(d2.guard.operations.length, 2); assert.ok(d2.guard.operations.every((o: any) => o.recoveryId === 'epoch2'));
     done('...and a second correction travels with the first one, both for the restored library'); }
   { const e: any = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted()); const waiting = e.session.paddockDelivery; assert.equal(waiting.guard.operations[0].recoveryId, 'epoch');
     e.laps[0].noTrackRecord = true; H.revise(restored(db(e)), e.session); const b = e.session.paddockDelivery;
     assert.ok(b.guardBlocked); assert.equal(b.error, H.HELD); assert.deepEqual(b.guard.operations, waiting.guard.operations);
     done('#14: changes from before the restore that were never confirmed stay held, with their own message');
     const r = restored(db(e)); H.withdraw(r, e.session, 'Session deleted in Timing.'); assert.equal(e.session.paddockDelivery.status, 'withdrawn');
-    const wo = r.paddock.withdrawals.at(-1).guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every(o => o.recoveryId === 'epoch'));
+    const wo = r.paddock.withdrawals.at(-1).guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every((o: any) => o.recoveryId === 'epoch'));
     done('...such a race can still be deleted: its withdrawal stays with the held changes (held too), as before'); }
   { const e: any = fixture(); e.session.paddockJournal = lib(); e.session.paddockDelivery = adopted();
     const other = { laps: e.laps, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'another-library', recoveryId: 'x' } } };
@@ -75,10 +75,10 @@ const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
   { // a second restore: the race was corrected for epoch2 (still waiting), then the library was restored again to epoch4
     const e: any = fixture(); e.session.paddockJournal = lib(); e.session.paddockDelivery = adopted(); H.revise(restored(db(e)), e.session);
     assert.equal(e.session.paddockDelivery.guard.operations[0].recoveryId, 'epoch2');
-    const again = { laps: e.laps, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch4', older: ['epoch', 'epoch2'] } } };
+    const again: any = { laps: e.laps, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch4', older: ['epoch', 'epoch2'] } } };
     e.laps[0].noTrackRecord = true; H.revise(again, e.session); assert.equal(e.session.paddockDelivery.error, H.HELD);
     H.withdraw(again, e.session, 'Session deleted in Timing.'); assert.equal(e.session.paddockDelivery.status, 'withdrawn');
-    const wo = again.paddock.withdrawals.at(-1).guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every(o => o.recoveryId === 'epoch2'));
+    const wo = again.paddock.withdrawals.at(-1)!.guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every((o: any) => o.recoveryId === 'epoch2'));
     done('#14: after a second restore a race with a waiting correction is held, and can still be deleted (its withdrawal goes with the held correction, in its generation)'); }
   { const P = require('../paddock-storage');
     assert.deepEqual(P.nextGuard(undefined, { databaseId: 'library', recoveryId: 'e1' }, ['e0', 'e1', 'e0', 'bad id!']), { version: 1, databaseId: 'library', recoveryId: 'e1', older: ['e0'] });
@@ -93,11 +93,11 @@ const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
   { // #27 the local library is not looked for again at every poll
     const fs = require('fs'), os = require('os'), path = require('path'), Database = require('../db'), { Paddock } = require('../paddock');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-')), db = new Database(path.join(dir, 'timing.json')), p = new Paddock(db), key = 'a'.repeat(64) + '.json';
-    let descriptor = { format: 'slotforge-local-library', version: 1, instanceId: 'instance-1', pid: 1, address: 'http://127.0.0.1:51000', token: 't'.repeat(43), databaseId: 'library-1', name: 'Test library', key }, scans = 0;
+    let descriptor: any = { format: 'slotforge-local-library', version: 1, instanceId: 'instance-1', pid: 1, address: 'http://127.0.0.1:51000', token: 't'.repeat(43), databaseId: 'library-1', name: 'Test library', key }, scans = 0;
     p.localScan = async () => { scans++; return descriptor ? [{ ...descriptor }] : []; };
-    let offered = true; p.localStill = async d => offered && !!descriptor && ['instanceId', 'token', 'address', 'databaseId', 'pid'].every(k => descriptor[k] === d[k]);
+    let offered = true; p.localStill = async (d: any) => offered && !!descriptor && ['instanceId', 'token', 'address', 'databaseId', 'pid'].every(k => (descriptor as any)[k] === d[k]);
     const sentTo = []; 
-    p.hostRequest = async (base, route, code, dbId, body, limit, instance) => { sentTo.push(base);
+    p.hostRequest = async (base: any, route: any, code: any, dbId: any, body: any, limit: any, instance: any) => { sentTo.push(base);
       if (!descriptor || base !== descriptor.address || code !== descriptor.token || instance !== descriptor.instanceId) throw Object.assign(Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
       if (route === '/v1/status') return { id: descriptor.databaseId, name: 'Test library', localInstanceId: descriptor.instanceId, permissions: { browse: true }, capabilities: { localLibrary: { version: 1, imports: '/v1/local-library/imports' } } };
       throw Object.assign(Error('Unexpected ' + route), { code: 'NOT_FOUND' });
@@ -109,12 +109,12 @@ const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
     descriptor = { ...descriptor, token: 'u'.repeat(43), instanceId: 'restarted', address: 'http://127.0.0.1:51001' };
     await p.ensureLocal(c); assert.equal(scans, 2); assert.equal(p.code, 'u'.repeat(43)); assert.equal(p.localDescriptor.instanceId, 'restarted');
     done('...and looked up again when it no longer answers (Paddock restarted, new credentials)');
-    { const keep = descriptor; descriptor = null; const before = sentTo.length; await assert.rejects(p.ensureLocal(c), e => e.code === 'LOCAL_UNAVAILABLE'); assert.equal(sentTo.length, before); descriptor = keep;
+    { const keep = descriptor; descriptor = null; const before = sentTo.length; await assert.rejects(p.ensureLocal(c), (e: any) => e.code === 'LOCAL_UNAVAILABLE'); assert.equal(sentTo.length, before); descriptor = keep;
       done('...and when Paddock no longer offers it (its descriptor is gone), nothing is sent to the old address: the token stays home'); }
     await p.ensureLocal(c);
     descriptor = { ...descriptor, databaseId: 'replacement', token: 'v'.repeat(43) };
     await assert.rejects(p.ensureLocal(c), /different database/);
-    descriptor = null; p.localDescriptor = null; await assert.rejects(p.ensureLocal(c), e => e.code === 'LOCAL_UNAVAILABLE');
+    descriptor = null; p.localDescriptor = null; await assert.rejects(p.ensureLocal(c), (e: any) => e.code === 'LOCAL_UNAVAILABLE');
     done('...a different database or a missing library is still found out');
     p.stop?.(); await p.idle?.(); await db.writesIdle(); fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -135,11 +135,11 @@ const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
   { // #28 a delivery that keeps failing waits longer each time
     const D = require('../shared-library-delivery');
     assert.deepEqual([0, 1, 2, 3, 4, 5, 50, undefined].map(D.retryAfter), [60000, 120000, 240000, 480000, 900000, 900000, 900000, 60000]);
-    const commands = [];
+    const commands: any[] = [];
     const store = {
-      outbox: async (_db, { after }) => after ? [] : [{ key: 'k', sequence: 1, attempts: 3, status: 'pending' }],
+      outbox: async (_db: any, { after }: any) => after ? [] : [{ key: 'k', sequence: 1, attempts: 3, status: 'pending' }],
       deliverySnapshot: async () => ({ transport: 'engine', payloadHash: 'h', guardBlocked: 'Blocked for the test' }),
-      command: async c => { commands.push(c); return c.type === 'claimDelivery' ? { attemptToken: 'a', payloadHash: 'h' } : { applied: true }; },
+      command: async (c: any) => { commands.push(c); return c.type === 'claimDelivery' ? { attemptToken: 'a', payloadHash: 'h' } : { applied: true }; },
     };
     await assert.rejects(new D({ status: async () => ({ databaseId: 'library' }) }, store).run(), /Blocked for the test/);
     assert.equal(commands.find(c => c.type === 'failDelivery').retryAfterMs, 480000);
@@ -164,16 +164,16 @@ const lastWithdrawal = d => d.paddock.withdrawals.at(-1);
     done('#14: the conversion to SQLite keeps it, SQLite storage sets it, and its preparation state includes it');
   }
   { // #14 Retry for shared race results, and delivery to the restored library
-    const D = require('../shared-library-delivery'), commands = [];
+    const D = require('../shared-library-delivery'), commands: any[] = [];
     const rows = [{ key: 'a', sequence: 1, status: 'attention', payloadHash: 'ha' }, { key: 'b', sequence: 2, status: 'attention', payloadHash: 'hb' }, { key: 'c', sequence: 3, status: 'attention', payloadHash: 'hc' }, { key: 'd', sequence: 4, status: 'sent', payloadHash: 'hd' }];
     rows.push({ key: 'e', sequence: 5, status: 'attention', payloadHash: 'he' });
     const snaps = { a: { transport: 'engine', guard: { operations: [{ databaseId: 'library', recoveryId: 'now' }] } }, b: { transport: 'engine', guardBlocked: H.HELD }, c: { transport: 'network' }, e: { transport: 'engine', guard: { operations: [{ databaseId: 'library', recoveryId: 'before-restore' }] } } };
-    const store = { outbox: async (_db, { status, after }) => status === 'pending' ? [] : rows.filter(r => r.sequence > after), deliverySnapshot: async k => snaps[k], command: async c => { commands.push(c); return {}; } };
+    const store = { outbox: async (_db: any, { status, after }: any) => status === 'pending' ? [] : rows.filter(r => r.sequence > after), deliverySnapshot: async (k: any) => (snaps as any)[k], command: async (c: any) => { commands.push(c); return {}; } };
     const r = await new D({ status: async () => ({ databaseId: 'library', recoveryId: 'now' }) }, store).retry();
     assert.deepEqual(commands.map(c => [c.type, c.deliveryKey, c.expectedHash]), [['retryDelivery', 'a', 'ha']]); assert.equal(r.offered, 1);
     done('#14: Retry offers the shared-library race results that need attention again; held (also those written before a restore), blocked and network results are left alone');
-    const cmds = [], two = [{ key: 'x', sequence: 1, status: 'pending', payloadHash: 'h', attempts: 0 }, { key: 'y', sequence: 2, status: 'pending', payloadHash: 'h', attempts: 0 }];
-    const st2 = { outbox: async (_db, { after }) => two.filter(r => r.sequence > after), deliverySnapshot: async k => ({ transport: 'engine', payloadHash: 'h', ...(k === 'x' ? { guardBlocked: 'first fails' } : {}), payload: null, guard: { operations: [] } }), command: async c => { cmds.push(c); return c.type === 'claimDelivery' ? { attemptToken: 't', payloadHash: 'h' } : {}; } };
+    const cmds: any[] = [], two = [{ key: 'x', sequence: 1, status: 'pending', payloadHash: 'h', attempts: 0 }, { key: 'y', sequence: 2, status: 'pending', payloadHash: 'h', attempts: 0 }];
+    const st2 = { outbox: async (_db: any, { after }: any) => two.filter(r => r.sequence > after), deliverySnapshot: async (k: any) => ({ transport: 'engine', payloadHash: 'h', ...(k === 'x' ? { guardBlocked: 'first fails' } : {}), payload: null, guard: { operations: [] } }), command: async (c: any) => { cmds.push(c); return c.type === 'claimDelivery' ? { attemptToken: 't', payloadHash: 'h' } : {}; } };
     await assert.rejects(new D({ status: async () => ({ databaseId: 'library', recoveryId: 'now' }) }, st2).run(), /first fails/);
     assert.deepEqual(cmds.filter(c => c.type === 'claimDelivery').map(c => c.deliveryKey), ['x', 'y']);
     done('...and one result that fails no longer stops the others in the same run (the first failure is still reported)');

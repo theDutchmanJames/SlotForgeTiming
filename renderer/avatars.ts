@@ -6,7 +6,7 @@ const AvatarsLib = (function (root: any) {
   const STANDARD = Array.from({ length: LANES }, (_, i) => `avatars/Lane${i + 1}.png`); // (an address in the renderer folder: the app and the Live Race pages on phones both find it there)
   // the picture for a lane (0 = lane 1): the picture of the chosen set when it has one for that lane, else the standard one. opt: the settings of an Avatar widget.
   // A widget set to "no avatars" (imageSet: 'none') gives nothing: the first letter of the name is shown instead.
-  const forLane = (opt, lane) => {
+  const forLane = (opt: any, lane: any) => {
     if (opt && opt.imageSet === 'none') return '';
     const n = Math.round(Number(lane));
     if (!Number.isFinite(n) || n < 0 || n >= LANES) return '';

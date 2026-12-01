@@ -10,4 +10,4 @@ for(const r of results){
  r.status=run.status;r.error=run.error?.message;r.rechecked=true;console.log((run.status===0?'PASS ':'FAIL ')+name);
  fs.writeFileSync(path.join(out,'final-results.json'),JSON.stringify(results,null,2));
 }
-process.exitCode=results.some(r=>r.status!==0)?1:0;
+process.exitCode=results.some((r: any)=>r.status!==0)?1:0;

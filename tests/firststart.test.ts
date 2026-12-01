@@ -39,15 +39,15 @@ test('the laps of a race, a driver or a track are found through the lap index fi
     addLap.run('lap' + i, 's' + (i % 300), 'd' + (i % 40));
   }
   db.exec('COMMIT;ANALYZE');
-  const plan = sql =>
+  const plan = (sql: any) =>
     db
       .prepare('EXPLAIN QUERY PLAN ' + sql)
       .all('s7', -1, 101)
-      .map(r => r.detail)[0];
-  const q = j =>
+      .map((r: any) => r.detail)[0];
+  const q = (j: any) =>
     `SELECT r.id,r.ordinal FROM lap_index l ${j} records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?`;
   assert.match(plan(q('CROSS JOIN')), /^SEARCH l USING COVERING INDEX lap_session/);
-  const rows = j => db.prepare(q(j)).all('s7', -1, 101);
+  const rows = (j: any) => db.prepare(q(j)).all('s7', -1, 101);
   assert.deepEqual(rows('CROSS JOIN'), rows('JOIN'), 'the same laps in the same order');
   assert.equal(rows('CROSS JOIN').length, 20);
 });
@@ -93,16 +93,16 @@ test('the opening screen shows a new status line and title, the newest replacing
   const inserted = new Map();
   let key = 0;
   class Window extends EventEmitter {
-    constructor(options) {
+    constructor(options: any) {
       super();
       win = this;
       this.webContents = new EventEmitter();
       this.webContents.setWindowOpenHandler = () => {};
-      this.webContents.insertCSS = async css => {
+      this.webContents.insertCSS = async (css: any) => {
         inserted.set(++key, css);
         return key;
       };
-      this.webContents.removeInsertedCSS = async k => inserted.delete(k);
+      this.webContents.removeInsertedCSS = async (k: any) => inserted.delete(k);
     }
     loadFile() {
       return Promise.resolve();
@@ -111,7 +111,7 @@ test('the opening screen shows a new status line and title, the newest replacing
     isVisible() {
       return true;
     }
-    setTitle(t) {
+    setTitle(t: any) {
       this.title = t;
     }
     isDestroyed() {
@@ -124,7 +124,7 @@ test('the opening screen shows a new status line and title, the newest replacing
   await new Promise(r => setImmediate(r));
   f.status('Copying your race history into the car library: 5 of 2,500 races');
   await new Promise(r => setImmediate(r));
-  assert.equal(win.title, 'Opening SlotForge Timing · Copying your race history into the car library: 5 of 2,500 races');
+  assert.equal(win!.title, 'Opening SlotForge Timing · Copying your race history into the car library: 5 of 2,500 races');
   assert.equal(inserted.size, 1, 'one status at a time');
   assert.match([...inserted.values()][0], /\.status::after\{content:"Copying your race history into the car library: 5 of 2,500 races"/);
   f.dispose();

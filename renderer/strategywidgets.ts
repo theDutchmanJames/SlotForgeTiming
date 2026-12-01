@@ -1,8 +1,8 @@
 // Read-only race information. Shared by editor samples, timing and leaderboard rows.
 const StrategyWidgetsLib = (function (root: any) {
-  const E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine;
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const clock = ms => {
+  const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
+  const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const clock = (ms: any) => {
     const n = Math.max(0, Math.ceil(ms / 100));
     return `${String(Math.floor(n / 600)).padStart(2, '0')}:${String(Math.floor(n / 10) % 60).padStart(2, '0')}.${n % 10}`;
   };
@@ -55,12 +55,13 @@ const StrategyWidgetsLib = (function (root: any) {
     ['stinttime', 'Stint Time', 'Team and Swaps', [{ ...detail }]]
   ];
   const TYPES = new Set(DEFINITIONS.map(d => d[0]));
-  const model = (value, note = '', tone = '', progress = null) => ({ value, note, tone, progress });
-  const unavailable = note => model('—', note);
-  const timeAt = (e, t) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
-  const out = c => (c.dq ? model('DQ', 'Driver disqualified', 'bad') : c.retired ? model('OUT', 'Driver retired') : null);
-  const pendingMs = c => (c.pending || []).reduce((n, p) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
-  function read(type, c, S, opt: any = {}) {
+  const model = (value: any, note = '', tone = '', progress: any = null) => ({ value, note, tone, progress });
+  const unavailable = (note: any) => model('—', note);
+  const timeAt = (e: any, t: any) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
+  const out = (c: any) => (c.dq ? model('DQ', 'Driver disqualified', 'bad') : c.retired ? model('OUT', 'Driver retired') : null);
+  const pendingMs = (c: any) =>
+    (c.pending || []).reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
+  function read(type: any, c: any, S: any, opt: any = {}) {
     const e = S.eng,
       i = e.cars.indexOf(c),
       t = timeAt(e, S.now),
@@ -73,7 +74,7 @@ const StrategyWidgetsLib = (function (root: any) {
       const h = e.pitHoldOf(i, t);
       if (!h || !c.pitHold) return model('—', c.blockAt != null ? 'Waiting for pit entry' : 'Not in pits');
       const total = ph.seconds * 1000 + (c.pitHold.extraMs || 0);
-      const progress = total > 0 ? Math.max(0, Math.min(1, 1 - h.remaining / total)) : 0;
+      const progress: any = total > 0 ? Math.max(0, Math.min(1, 1 - h.remaining / total)) : 0;
       const extra = c.pitHold.extraMs > 0 ? ` · +${c.pitHold.extraMs / 1000} s penalty` : '';
       if (e.status !== 'running') return model('PAUSED', `${clock(h.remaining)} remaining`, 'warn', progress);
       if (h.randomHold) return model('HOLD', 'Pit exit held by Random Flag', 'warn', progress);
@@ -90,12 +91,12 @@ const StrategyWidgetsLib = (function (root: any) {
     }
     if (type === 'fuelrange') {
       if (!e.fuel || !e.fuel.on) return unavailable('Fuel system off');
-      const Ps = typeof module !== 'undefined' ? require('./pushsave.js') : root.PushSave;
+      const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
       const policy = Ps?.estimatePolicy(e.cfg?.calculations?.estimates || {});
       const count = Math.max(3, Math.min(20, Math.round(policy?.fuelWindow || Number(opt.sampleLaps) || 5)));
       const samples = (c.fuelSamples || [])
         .filter(
-          x =>
+          (x: any) =>
             x &&
             Number.isFinite(x.used) &&
             x.used > 0 &&
@@ -112,11 +113,11 @@ const StrategyWidgetsLib = (function (root: any) {
           policy?.fuelMethod === 'median'
             ? Ps.benchmark(
                 'median',
-                samples.map(x => x.used),
+                samples.map((x: any) => x.used),
                 0,
                 { minimum: 3 }
               )
-            : samples.reduce((n, x) => n + x.used, 0) / samples.length;
+            : samples.reduce((n: any, x: any) => n + x.used, 0) / samples.length;
       if (!Number.isFinite(remaining)) return unavailable('Fuel unavailable');
       const laps = Math.max(0, remaining) / used;
       return model(`≈ ${laps.toFixed(1)} laps`, `Estimated · last ${samples.length} laps`, laps < 2 ? 'warn' : '');
@@ -124,7 +125,7 @@ const StrategyWidgetsLib = (function (root: any) {
     if (type === 'gapnext') {
       const T = typeof Timing !== 'undefined' ? Timing : typeof module !== 'undefined' ? null : globalThis.Timing,
         rows = e.standings(),
-        row = rows.find(r => r.car === c),
+        row = rows.find((r: any) => r.car === c),
         gap = (T && T.gapsOf ? T.gapsOf(S) : e.gapInfo())[i]; // (2.4.0: once a paint, not once a widget)
       if (!row || !gap) return unavailable('No classified position');
       if (row.pos === 1) return model('LEADER', 'No driver ahead');
@@ -145,7 +146,7 @@ const StrategyWidgetsLib = (function (root: any) {
         else if (queue[0].kind === 'stopgo')
           left = Math.max(0, queue[0].seconds * 1000 - (t - c.blockAt)) + Math.max(0, ms - queue[0].seconds * 1000);
       }
-      const drive = queue.filter(p => p.kind === 'drivethrough').length;
+      const drive = queue.filter((p: any) => p.kind === 'drivethrough').length;
       const note = `${queue.length} pit ${queue.length === 1 ? 'penalty' : 'penalties'}${drive ? ` · ${drive} drive-through` : ''}${e.status === 'paused' ? ' · paused' : ''}`;
       return model(ms ? clock(left) : 'PIT REQUIRED', note, 'warn');
     }
@@ -192,7 +193,7 @@ const StrategyWidgetsLib = (function (root: any) {
     }
     return unavailable('');
   }
-  function html(m, opt: any = {}) {
+  function html(m: any, opt: any = {}) {
     const tone = ['good', 'warn', 'bad'].includes(m.tone) ? m.tone : '';
     const note = opt.details !== false && m.note ? `<span class="strategy-note">${esc(m.note)}</span>` : '';
     const bar =
@@ -210,7 +211,7 @@ const StrategyWidgetsLib = (function (root: any) {
     safetycartarget: model('12.000 s', 'Last lap −0.250 s · too fast', 'bad'),
     stinttime: model('04:32.1', 'Current driver · James')
   };
-  const api = { TYPES, DEFINITIONS, read, html, clock, sample: (type, opt) => html(SAMPLES[type], opt) };
+  const api = { TYPES, DEFINITIONS, read, html, clock, sample: (type: any, opt: any) => html((SAMPLES as any)[type], opt) };
   root.StrategyWidgets = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -4,13 +4,13 @@ const T = require('../renderer/timing');
 const W = require('../renderer/widgets');
 
 let groups = 0;
-const test = (name, fn) => { fn(); groups++; console.log('ok  ' + name); };
+const test = (name: any, fn: any) => { fn(); groups++; console.log('ok  ' + name); };
 
 function raceState(): any {
   const eng = E.createRace({ type: 'race', laps: 20, minLap: 100, entries: [{ lane: 0, driverName: 'Alex' }, { lane: 1, driverName: 'Sam' }] });
   eng.start(0); eng.cross(0, 5000); eng.cross(1, 6000);
   const standings = () => eng.standings();
-  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: c => standings().find(r => r.car === c), carByLane: lane => eng.cars[lane], flashOf: () => null };
+  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: (c: any) => standings().find((r: any) => r.car === c), carByLane: (lane: any) => eng.cars[lane], flashOf: () => null };
 }
 
 test('Gap to Leader keeps the familiar time gap by default', () => {
@@ -29,7 +29,7 @@ test('Gap in laps falls back to time until the leader has a valid lap', () => {
   assert.equal(T.gapText(s, s.eng.cars[1], { display: 'laps' }), '+1.000');
 });
 test('Race Clock offers Original, Digital and Pit Wall with legacy aliases', () => {
-  assert.deepEqual(W.CLOCK_STYLES.map(x => x[0]), ['classic', 'digital', 'pitwall']);
+  assert.deepEqual(W.CLOCK_STYLES.map((x: any) => x[0]), ['classic', 'digital', 'pitwall']);
   assert.equal(W.clockStyleOf({ type: 'clock', opt: {} }), 'classic');
   assert.equal(W.clockClassOf({ type: 'clock', opt: { style: 'timing' } }), ' clock-pitwall');
   assert.equal(W.clockStyleOf({type:'clock',opt:{style:'minimal'}}),'classic');

@@ -9,10 +9,10 @@ const { test } = require('node:test'),
 const { open } = require('../vendor/slotforge-library/index.cjs'),
   L = require('../vendor/slotforge-library/engine/src/shared-library-location.cjs'),
   { relocatable } = require('../shared-library-relocation.js');
-const identity = s => ({ databaseId: s.databaseId, recoveryId: s.recoveryId });
-const names = async h => (await h.catalogue()).cars.map(c => c.fields.name).sort();
+const identity = (s: any) => ({ databaseId: s.databaseId, recoveryId: s.recoveryId });
+const names = async (h: any) => (await h.catalogue()).cars.map((c: any) => c.fields.name).sort();
 
-test('a handle opened before the move follows the library, and a write made after it lands in the new file', async t => {
+test('a handle opened before the move follows the library, and a write made after it lands in the new file', async (t: any) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-move-')),
     root = path.join(base, 'registration'),
     opts = { application: 'SlotForge Timing', installationId: 'Timing', sharedRoot: root, legacyProfiles: [] };
@@ -20,8 +20,8 @@ test('a handle opened before the move follows the library, and a write made afte
     s = await seed.status();
   await seed.carWrite({ ...identity(s), operationId: 'seed', action: 'create', set: { name: 'Before the move' } });
   await seed.close();
-  const moves = [];
-  const h = relocatable(await open(opts), () => open(opts), { onMoved: info => moves.push(info) });
+  const moves: any[] = [];
+  const h = relocatable(await open(opts), () => open(opts), { onMoved: (info: any) => moves.push(info) });
   t.after(async () => {
     await h.close().catch(() => {});
     fs.rmSync(base, { recursive: true, force: true });
@@ -64,7 +64,7 @@ test('while a move is going on (LIBRARY_BUSY) a call waits and tries again; othe
   const h = relocatable(fake, async () => fake, { wait: async () => waited++ });
   assert.deepEqual(await h.status(), { ok: true });
   assert.equal(waited, 2);
-  await assert.rejects(h.catalogue(), e => e.code === 'SOMETHING_ELSE');
+  await assert.rejects(h.catalogue(), (e: any) => e.code === 'SOMETHING_ELSE');
   const stuck = relocatable(
     {
       status: async () => {
@@ -75,7 +75,7 @@ test('while a move is going on (LIBRARY_BUSY) a call waits and tries again; othe
     async () => null,
     { wait: async () => {}, busyTries: 3 }
   );
-  await assert.rejects(stuck.status(), e => e.code === 'LIBRARY_BUSY', 'it gives up after a while instead of waiting for ever');
+  await assert.rejects(stuck.status(), (e: any) => e.code === 'LIBRARY_BUSY', 'it gives up after a while instead of waiting for ever');
 });
 
 test('the library client of Timing uses it', () => {

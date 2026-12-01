@@ -17,8 +17,8 @@
 //   { type: 'ack' }                           the answer to a keep-alive (when they stop while the ticks go on, the box has rebooted into Trackmate mode: send V again)
 // Buffered crossings ([B lane ms], laps counted while the PC was away) come out as ordinary hits with their box time.
 const ArduinoBoxLib = (function (root: any) {
-  const H = typeof module !== 'undefined' ? require('./hardware.js') : root.Hardware;
-  const TM = typeof module !== 'undefined' ? require('./trackmate.js') : root.Trackmate;
+  const H = typeof module !== 'undefined' ? require!('./hardware.js') : root.Hardware;
+  const TM = typeof module !== 'undefined' ? require!('./trackmate.js') : root.Trackmate;
   const QUIET = 250; // ms without a letter before a lane sensor counts as free. The Trackmate link uses 500; the box ends a pass itself and repeats letters every 50 ms, and its blackout is 300 ms, so two real cars are never closer than that: 250 lets two cars 0.3-0.5 s apart count as two laps
   const KEEPALIVE_MS = 1000; // how often the page sends "!"
   const ROLES = [
@@ -36,8 +36,8 @@ const ArduinoBoxLib = (function (root: any) {
     [1, 'LED strip (WS2812) on D6'],
     [2, 'Plain LEDs on D7..D13']
   ];
-  const lightChoices = board => LIGHTS.map(([v, label]) => [v, v === 2 && board === 'mega' ? 'Plain LEDs on D30..D36' : label]);
-  function outputConflict(options, key, value, board) {
+  const lightChoices = (board: any) => LIGHTS.map(([v, label]) => [v, v === 2 && board === 'mega' ? 'Plain LEDs on D30..D36' : label]);
+  function outputConflict(options: any, key: any, value: any, board: any) {
     if (board === 'mega') return '';
     const n = Number(value),
       lights = (options.lights || [1])[0],
@@ -47,21 +47,23 @@ const ArduinoBoxLib = (function (root: any) {
       return 'On a Nano, plain LEDs and lane relays share D7–D13. Disable one before enabling the other, or use an LED strip.';
     return '';
   }
-  const cmd = text => H.cmd(text); // text + LF, as the Trackmate commands are sent
-  function optionError(options, key, value, board) {
-    const range = {
-      blackout: [0, 5000],
-      lights: [0, 2],
-      pixels: [7, 60],
-      bright: [0, 255],
-      lanerelays: [0, board === 'mega' ? 8 : 7],
-      lanepix: [0, 1],
-      relaync: [0, 1],
-      lanerelaysnc: [0, 1],
-      buzzer: [0, 1],
-      safeoff: [0, 1],
-      ladder: [0, 1]
-    }[key];
+  const cmd = (text: any) => H.cmd(text); // text + LF, as the Trackmate commands are sent
+  function optionError(options: any, key: any, value: any, board: any) {
+    const range = (
+      {
+        blackout: [0, 5000],
+        lights: [0, 2],
+        pixels: [7, 60],
+        bright: [0, 255],
+        lanerelays: [0, board === 'mega' ? 8 : 7],
+        lanepix: [0, 1],
+        relaync: [0, 1],
+        lanerelaysnc: [0, 1],
+        buzzer: [0, 1],
+        safeoff: [0, 1],
+        ladder: [0, 1]
+      } as any
+    )[key];
     const n = Number(value);
     if (!range) return 'Unknown Arduino option.';
     if (!/^[+-]?\d+$/.test(String(value)) || !Number.isInteger(n) || n < range[0] || n > range[1])
@@ -74,7 +76,7 @@ const ArduinoBoxLib = (function (root: any) {
   // (audit 2.2.5) What came before a CR, as clock ticks. A tick is "digits LF". When a CR got lost on the way, two ticks arrive as one ("200 LF 200 LF CR"):
   // each counts, so the clock stays right. Anything that cannot be a clock step (no digits, more than 4 digits, over 5 s) is not a tick: counting it would
   // jump the clock and make every sensor that is covered let go at once (a car on the pit sensor would leave and count a lap).
-  function ticksOf(cur) {
+  function ticksOf(cur: any) {
     const parts = [];
     let digits = [],
       raw = []; // (raw: the bytes as they came, for the monitor)
@@ -90,19 +92,19 @@ const ArduinoBoxLib = (function (root: any) {
     }
     if (digits.length) parts.push({ digits, raw });
     else if (parts.length) parts[parts.length - 1].raw.push(...raw);
-    const text = p => String.fromCharCode(...p.digits);
+    const text = (p: any) => String.fromCharCode(...p.digits);
     if (!parts.length || !parts.every(p => /^\d{1,4}$/.test(text(p)) && Number(text(p)) <= 5000))
       return [{ type: 'other', raw: cur.concat(13) }];
     parts[parts.length - 1].raw.push(13);
     return parts.map(p => ({ type: 'tick', ms: Number(text(p)), raw: p.raw }));
   }
   function parser() {
-    let cur = [],
-      ext = null,
+    let cur: any[] = [],
+      ext: any = null,
       discardExt = false;
     return {
-      feed(bytes) {
-        const out = [];
+      feed(bytes: any) {
+        const out: any[] = [];
         Array.from<any>(bytes).forEach(b => {
           // (audit 2.2.5) An event is one line. A CR, LF, a new "[" or a byte that is not printable ends an event that was cut off (the box restarted half-way),
           // and that byte is then read as usual: the lap letters after it are not swallowed while waiting for a "]" that never comes.
@@ -153,12 +155,12 @@ const ArduinoBoxLib = (function (root: any) {
     };
   }
   // "[P2+]" -> { tag: 'P', n: 2, sign: '+' }; "[T1 123]" -> { tag: 'T', n: 1, args: [123] }; "[V 1.0.0 nano 8]" -> { tag: 'V', args: ['1.0.0','nano','8'] }
-  function parseExt(text) {
+  function parseExt(text: any) {
     const m = /^([A-Z!])(\d*)([+-]?)\s*(.*)$/.exec(text);
     if (!m) return null;
     return { tag: m[1], n: m[2] === '' ? null : Number(m[2]), sign: m[3] || '', args: m[4] ? m[4].split(/\s+/) : [] };
   }
-  const note = m =>
+  const note = (m: any) =>
     m.type === 'lane'
       ? `lane ${m.lane} sensor`
       : m.type === 'call'
@@ -168,7 +170,7 @@ const ArduinoBoxLib = (function (root: any) {
           : m.type === 'ext'
             ? describeExt(m.text)
             : '';
-  function describeExt(text) {
+  function describeExt(text: any) {
     const e = parseExt(text);
     if (!e) return text;
     return (
@@ -192,24 +194,25 @@ const ArduinoBoxLib = (function (root: any) {
     version: () => cmd('V'),
     keepalive: () => cmd('!'),
     trackmateMode: () => cmd('G'),
-    lights: c => cmd('L' + c), // '0'..'5', 'G', 'S', 'Y'
-    beep: n => cmd('B' + Math.max(1, Math.min(3, n | 0))),
-    mainPower: on => cmd('M' + (on ? 1 : 0)),
-    lanePower: (lane0, on) => cmd('Q' + (lane0 + 1) + (on ? 1 : 0)),
-    lanePixel: (lane0, hex) => cmd('N' + (lane0 + 1) + ' ' + String(hex).replace('#', '')),
+    lights: (c: any) => cmd('L' + c), // '0'..'5', 'G', 'S', 'Y'
+    beep: (n: any) => cmd('B' + Math.max(1, Math.min(3, n | 0))),
+    mainPower: (on: any) => cmd('M' + (on ? 1 : 0)),
+    lanePower: (lane0: any, on: any) => cmd('Q' + (lane0 + 1) + (on ? 1 : 0)),
+    lanePixel: (lane0: any, hex: any) => cmd('N' + (lane0 + 1) + ' ' + String(hex).replace('#', '')),
     calibrate: () => cmd('X'),
-    thresholds: (pin, arm, trig) => cmd(`H${pin} ${arm | 0} ${trig | 0}`),
-    pinRole: (pin, role, index, kind) => cmd(`P${pin} ${role === 'L' || role === 'P' ? role + index : role} ${kind | 0}`), // role: 'L' | 'P' | 'K' | 'N'
-    option: (key, value) => cmd(`O ${key} ${value}`),
+    thresholds: (pin: any, arm: any, trig: any) => cmd(`H${pin} ${arm | 0} ${trig | 0}`),
+    pinRole: (pin: any, role: any, index: any, kind: any) =>
+      cmd(`P${pin} ${role === 'L' || role === 'P' ? role + index : role} ${kind | 0}`), // role: 'L' | 'P' | 'K' | 'N'
+    option: (key: any, value: any) => cmd(`O ${key} ${value}`),
     save: () => cmd('W'),
     list: () => cmd('?'),
-    readings: on => cmd('Z' + (on ? 1 : 0)),
-    trackmateInit: o => H.trackmateInit(o) // the Trackmate setup the box also understands
+    readings: (on: any) => cmd('Z' + (on ? 1 : 0)),
+    trackmateInit: (o: any) => H.trackmateInit(o) // the Trackmate setup the box also understands
   };
 
   // ---- the link ----
   // (2.4.0 review) the saved pit sensor map (abPitMap): for each of the 8 pit sensors the lane (from 0); anything that is not one is sensor n = lane n
-  function pitMap(saved) {
+  function pitMap(saved: any) {
     return Array.from({ length: 8 }, (_, i) => {
       const v = Array.isArray(saved) ? saved[i] : undefined;
       return Number.isInteger(v) && v >= 0 && v < 8 ? v : i;
@@ -239,14 +242,14 @@ const ArduinoBoxLib = (function (root: any) {
       statusSubs = new Set<any>();
     let P = parser(),
       hwMs = 0,
-      recent = [],
-      offset = null,
-      sender = null;
+      recent: any[] = [],
+      offset: any = null,
+      sender: any = null;
     const lastHit = Array(8).fill(0);
     // (a frame with a sensor number out of 1..8 or a time that is not one whole number of ms is dropped, as noise on the line: it never reaches the race as a lane undefined or a NaN time)
-    const okN = n => Number.isInteger(n) && n >= 1 && n <= 8,
-      okMs = a => a.length === 1 && /^\d+$/.test(a[0]) && Number(a[0]) <= 4294967295;
-    const emit = e =>
+    const okN = (n: any) => Number.isInteger(n) && n >= 1 && n <= 8,
+      okMs = (a: any) => a.length === 1 && /^\d+$/.test(a[0]) && Number(a[0]) <= 4294967295;
+    const emit = (e: any) =>
       subs.forEach(f => {
         try {
           f(e);
@@ -254,35 +257,35 @@ const ArduinoBoxLib = (function (root: any) {
           /* a listener problem never stops the stream */
         }
       });
-    const toPc = h => (offset === null ? clock() : h + offset);
+    const toPc = (h: any) => (offset === null ? clock() : h + offset);
     const relativeB = () => {
       const v = L.version && String(L.version.version).split('.').map(Number);
       return !v || v.length < 3 || v[0] > 1 || v[1] > 0 || v[2] >= 5;
     }; // (firmware 1.0.5 and later send a buffered lap as "ms ago"; an unknown version is taken as current)
-    L.on = f => {
+    L.on = (f: any) => {
       subs.add(f);
       return () => subs.delete(f);
     };
     L.emit = emit;
-    L.onStatus = f => {
+    L.onStatus = (f: any) => {
       statusSubs.add(f);
       return () => statusSubs.delete(f);
     };
-    L.setConnected = on => {
+    L.setConnected = (on: any) => {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
     };
-    L.setPower = on => {
+    L.setPower = (on: any) => {
       L.power = on;
       statusSubs.forEach(f => f(L.connected));
     };
-    L.setMap = saved => {
+    L.setMap = (saved: any) => {
       L.map = TM.laneMap(saved);
     };
-    L.setPitMap = saved => {
+    L.setPitMap = (saved: any) => {
       L.pitMap = pitMap(saved);
     };
     L.reset = () => {
@@ -305,10 +308,10 @@ const ArduinoBoxLib = (function (root: any) {
       L.power = null;
     };
     // the page installs how bytes reach the box; the race glue and the page send through here
-    L.setSender = f => {
+    L.setSender = (f: any) => {
       sender = f;
     };
-    L.send = bytes => {
+    L.send = (bytes: any) => {
       if (sender && L.connected) {
         try {
           sender(bytes);
@@ -317,7 +320,7 @@ const ArduinoBoxLib = (function (root: any) {
         }
       }
     };
-    L.feed = bytes => {
+    L.feed = (bytes: any) => {
       const arrival = clock(),
         msgs = P.feed(bytes);
       msgs.forEach(m => {
@@ -347,18 +350,18 @@ const ArduinoBoxLib = (function (root: any) {
             L.version = { version: e.args[0], board: e.args[1], pins: Number(e.args[2]) || 8 };
             emit({ type: 'version', ...L.version });
           } else if (e.tag === 'P' && okN(e.n) && (e.sign === '+' || e.sign === '-')) {
-            const pit = e.n - 1,
+            const pit = e.n! - 1,
               on = e.sign === '+';
             if (L.pitCovered[pit] !== on) {
               L.pitCovered[pit] = on;
               emit({ type: 'pit', pit, lane: L.pitMap[pit], in: on, at: toPc(hwMs) });
             }
-          } else if (e.tag === 'K' && okN(e.n) && L.map[e.n - 1] !== undefined)
-            emit({ type: 'button', lane: L.map[e.n - 1], at: toPc(hwMs) });
+          } else if (e.tag === 'K' && okN(e.n) && L.map[e.n! - 1] !== undefined)
+            emit({ type: 'button', lane: L.map[e.n! - 1], at: toPc(hwMs) });
           else if (e.tag === 'T' && okN(e.n) && okMs(e.args)) {
             // The sketch confirms release explicitly. QUIET remains the fallback for older streams.
-            L.covered[e.n - 1] = false;
-            emit({ type: 'trap', lane: L.map[e.n - 1], ms: Number(e.args[0]) || 0, at: toPc(hwMs) });
+            L.covered[e.n! - 1] = false;
+            emit({ type: 'trap', lane: L.map[e.n! - 1], ms: Number(e.args[0]) || 0, at: toPc(hwMs) });
           } else if (e.tag === 'Z' && e.n !== null) {
             L.readings[e.n] = Number(e.args[0]);
             emit({ type: 'reading', pin: e.n, raw: Number(e.args[0]) });
@@ -369,10 +372,10 @@ const ArduinoBoxLib = (function (root: any) {
           } else if (e.tag === 'S') {
             L.safe = e.sign === '+';
             emit({ type: 'safe', on: L.safe });
-          } else if (e.tag === 'B' && okN(e.n) && okMs(e.args) && L.map[e.n - 1] !== undefined) {
+          } else if (e.tag === 'B' && okN(e.n) && okMs(e.args) && L.map[e.n! - 1] !== undefined) {
             const v = Number(e.args[0]);
             L.hits++;
-            emit({ type: 'hit', lane: L.map[e.n - 1], at: toPc(relativeB() ? hwMs - v : v), buffered: true });
+            emit({ type: 'hit', lane: L.map[e.n! - 1], at: toPc(relativeB() ? hwMs - v : v), buffered: true });
           } // (1.0.5: ms before the tick that came with it; 1.0.4 and before: the absolute box time, right only when the box clock started at the connection)
           else if (e.tag === 'O') {
             if (e.args[0] === 'pin') {
@@ -392,7 +395,7 @@ const ArduinoBoxLib = (function (root: any) {
     return L;
   }
   // the check lights beside the sensors, as on the Trackmate page
-  const ledsOn = (litAt, now, hold = 1000, count = 8) => TM.ledsOn(litAt, now, hold, count);
+  const ledsOn = (litAt: any, now: any, hold = 1000, count = 8) => TM.ledsOn(litAt, now, hold, count);
 
   const api = {
     parser,

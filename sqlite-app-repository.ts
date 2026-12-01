@@ -2,10 +2,10 @@
 const { randomUUID } = require('node:crypto');
 const { SqliteCompatibilityReads } = require('./compatibility-read');
 const Repository = require('./sqlite-repository');
-const json = value => JSON.parse(JSON.stringify(value));
+const json = (value: any) => JSON.parse(JSON.stringify(value));
 // Renderer-facing results with the worker's typed mutation/receipt contracts.
 class SqliteAppRepository extends SqliteCompatibilityReads {
-  constructor(client, { resources, afterSession = async () => {} }: any = {}) {
+  constructor(client: any, { resources, afterSession = async () => {} }: any = {}) {
     super(client);
     this.commands = new Repository(client);
     this.resources = resources;
@@ -14,7 +14,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
     this.pending = 0;
     this.stopping = false;
   }
-  queue(fn) {
+  queue(fn: any) {
     if (this.stopping) return Promise.reject(Error('Storage is shutting down.'));
     if (this.pending >= 32) return Promise.reject(Error('Storage queue is full.'));
     this.pending++;
@@ -31,19 +31,19 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
   stop() {
     this.stopping = true;
   }
-  version(entity, id) {
+  version(entity: any, id: any) {
     return this.client.revision(entity, id);
   }
   editorScope() {
     return this.client.editorScope();
   }
-  editorSave(request) {
+  editorSave(request: any) {
     const input = json(request);
     return this.queue(async () => {
       let result;
       try {
         result = await this.client.command({ ...input, type: 'editorSave' });
-      } catch (error) {
+      } catch (error: any) {
         if (error.code === 'EDITOR_GENERATION_CHANGED') return { ok: false, error: error.message, code: error.code, retain: true };
         // Only a readable, absent receipt proves this attempt did not commit.
         // Worker loss, timeout and lost acknowledgements retain the caller's ID.
@@ -54,7 +54,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return { ok: true, value };
     });
   }
-  add(entity, value) {
+  add(entity: any, value: any) {
     const item = json(value),
       commandId = randomUUID();
     return this.queue(async () => {
@@ -62,7 +62,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return this.get(entity, result.recordId);
     });
   }
-  update(entity, id, value) {
+  update(entity: any, id: any, value: any) {
     const patch = json(value),
       commandId = randomUUID();
     return this.queue(async () => {
@@ -86,11 +86,11 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return this.get(entity, id);
     });
   }
-  libraryResult(sessionId, action) {
+  libraryResult(sessionId: any, action: any) {
     const commandId = randomUUID();
     return this.queue(async () => (await this.commands.execute(commandId, 'libraryResult', { sessionId, action }))?.changed === true);
   }
-  remove(entity, id) {
+  remove(entity: any, id: any) {
     const commandId = randomUUID();
     return this.queue(async () => {
       const before = await this.client.snapshot(entity, id);
@@ -98,7 +98,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       await this.commands.remove(entity, id, { commandId, expectedRevision: before.revision });
     });
   }
-  mergeDrivers(fromId, intoId) {
+  mergeDrivers(fromId: any, intoId: any) {
     const commandId = randomUUID();
     return this.queue(async () => {
       const [from, into] = await Promise.all([this.client.snapshot('drivers', fromId), this.client.snapshot('drivers', intoId)]);
@@ -109,19 +109,19 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       });
     });
   }
-  removeSession(id) {
+  removeSession(id: any) {
     return this.remove('sessions', id);
   }
-  affectedSharedSessions(entity, id) {
+  affectedSharedSessions(entity: any, id: any) {
     return this.client.request('affectedSharedSessions', entity, id);
   }
-  attachSharedHistory(input) {
+  attachSharedHistory(input: any) {
     return this.queue(() => this.client.command({ ...json(input), id: randomUUID(), type: 'attachSharedHistory' }));
   }
-  importSharedPrepared(input) {
+  importSharedPrepared(input: any) {
     return this.queue(() => this.client.command({ ...json(input), type: 'importSharedPrepared' }));
   }
-  saveSession(value, rows) {
+  saveSession(value: any, rows: any) {
     const session = json(value),
       laps = json(rows),
       commandId = randomUUID();
@@ -134,7 +134,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return id;
     });
   }
-  addCustomField(entity, value) {
+  addCustomField(entity: any, value: any) {
     const field = json(value),
       commandId = randomUUID();
     return this.queue(
@@ -143,7 +143,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
           .field
     );
   }
-  setCustomFieldGroup(entity, id, group) {
+  setCustomFieldGroup(entity: any, id: any, group: any) {
     const commandId = randomUUID();
     return this.queue(
       async () =>
@@ -155,7 +155,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
         ).field
     );
   }
-  removeCustomField(entity, id) {
+  removeCustomField(entity: any, id: any) {
     const commandId = randomUUID();
     return this.queue(async () => {
       await this.commands.removeCustomField(entity, id, { commandId, expectedRevision: await this.version('@meta', 'customFields') });
@@ -183,7 +183,7 @@ for (const name of [
   'catalogue',
   'cataloguePicture'
 ])
-  SqliteAppRepository.prototype[name] = function (...args) {
+  SqliteAppRepository.prototype[name] = function (...args: any[]) {
     return this.client[name](...args);
   };
 module.exports = SqliteAppRepository;

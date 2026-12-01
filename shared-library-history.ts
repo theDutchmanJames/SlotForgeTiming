@@ -4,8 +4,8 @@
 const { randomUUID } = require('node:crypto');
 const R = require('./paddock-rich-delivery'),
   H = require('./paddock-history-write');
-const id = v => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
-function context(s) {
+const id = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
+function context(s: any) {
   const c = s.paddockJournal?.sharedLibrary;
   if (c?.version !== 1 || !['databaseId', 'recoveryId', 'sourceId'].every(k => id(c[k])))
     throw Error('Missing original shared-library race identity.');
@@ -17,7 +17,7 @@ function context(s) {
 // another version refuses it. Changes made before the restore that were never confirmed stay held, as the restore design requires.
 const HELD =
   'This race has changes from before the shared library was restored that were never confirmed. They are held and will not be sent to the restored library. Compare this race in Paddock.';
-function generation(s, old, db) {
+function generation(s: any, old: any, db: any) {
   const c = context(s),
     g = db?.paddock?.sharedLibraryGuard;
   if (
@@ -30,10 +30,10 @@ function generation(s, old, db) {
   )
     return c; // (only a race of a generation known to be older)
   const waiting = old && old.status !== 'sent' ? old.guard?.operations || [] : [];
-  if (waiting.some(o => o.recoveryId !== g.recoveryId)) throw Error(HELD);
+  if (waiting.some((o: any) => o.recoveryId !== g.recoveryId)) throw Error(HELD);
   return { ...c, recoveryId: g.recoveryId };
 }
-function append(s, p, old, rawOriginal, current) {
+function append(s: any, p: any, old: any, rawOriginal: any, current: any) {
   const c = current || context(s),
     base = old?.payload || old?.previousPayload;
   if (base && (!R.isRich(base) || base.databaseId !== c.databaseId || base.source.id !== c.sourceId || base.sessionId !== s.id))
@@ -59,7 +59,7 @@ function append(s, p, old, rawOriginal, current) {
   if (p.state === 'withdrawn') op.withdrawalReason = p.reason;
   else op.bundle = structuredClone(p.bundle);
   const previous = old?.status === 'sent' ? [] : old?.guard?.operations || [];
-  if (previous.some(o => o.recoveryId !== c.recoveryId)) throw Error('The original shared recovery generation changed.');
+  if (previous.some((o: any) => o.recoveryId !== c.recoveryId)) throw Error('The original shared recovery generation changed.');
   const operations = [...previous, op];
   if (operations.length > 16 || Buffer.byteLength(JSON.stringify(operations)) > 48 * 1024 * 1024)
     throw Error('Recover pending shared results before adding more corrections.');
@@ -79,7 +79,7 @@ function append(s, p, old, rawOriginal, current) {
 }
 // (audit 2.2.5) A preparation that failed keeps the delivery it started from ("prior", without the operations and original evidence, which the blocked
 // delivery keeps itself). The next preparation or a withdrawal starts again from there, so one failure no longer blocks the race for good.
-function before(old) {
+function before(old: any) {
   if (!old?.guardBlocked || !Object.hasOwn(old, 'prior')) return old;
   if (!old.prior) return null;
   const p = {
@@ -92,7 +92,7 @@ function before(old) {
   return p;
 }
 // (its payload is the blocked delivery's previousPayload: not kept twice)
-function kept(old) {
+function kept(old: any) {
   if (!old) return null;
   const p = { ...old, hadPayload: !!old.payload };
   delete p.payload;
@@ -101,12 +101,12 @@ function kept(old) {
   delete p.prior;
   return p;
 }
-function original(s, rows) {
+function original(s: any, rows: any) {
   const session = structuredClone(s);
   delete session.paddockDelivery;
   return { session, laps: structuredClone(rows) };
 }
-function prepare(s, rows, blocked, db) {
+function prepare(s: any, rows: any, blocked: any, db: any) {
   const old = before(blocked);
   try {
     const c = generation(s, old, db);
@@ -140,7 +140,7 @@ function prepare(s, rows, blocked, db) {
       bundle
     };
     s.paddockDelivery = append(s, p, old, original(s, rows), c);
-  } catch (e) {
+  } catch (e: any) {
     s.paddockDelivery = {
       transport: 'engine',
       name: s.setupName || 'Saved session',
@@ -158,16 +158,16 @@ function prepare(s, rows, blocked, db) {
     };
   }
 }
-function revise(db, s) {
+function revise(db: any, s: any) {
   if (s.paddockDelivery?.status === 'withdrawn') return;
   prepare(
     s,
-    db.laps.filter(l => l.sessionId === s.id),
+    db.laps.filter((l: any) => l.sessionId === s.id),
     s.paddockDelivery,
     db
   );
 }
-function withdraw(db, s, reason) {
+function withdraw(db: any, s: any, reason: any) {
   const blocked = s.paddockDelivery;
   if (!blocked || blocked.status === 'withdrawn') return;
   const old = before(blocked);
@@ -205,22 +205,22 @@ function withdraw(db, s, reason) {
 // off the list (it stays in Timing, only not shared); a race the library already holds is corrected or deleted in Timing instead.
 // (a block saved by an older version has no "prior": when nothing of the race was ever sent, it is prepared again from the start, else it would
 // only repeat its own error)
-const failed = d => d?.transport === 'engine' && d.status === 'attention' && !d.payload;
-const neverShared = d => failed(d) && !d.prior && !d.previousPayload && !d.guard?.operations?.length && !d.receipt && !d.baseline;
-function reconvert(db, s) {
+const failed = (d: any) => d?.transport === 'engine' && d.status === 'attention' && !d.payload;
+const neverShared = (d: any) => failed(d) && !d.prior && !d.previousPayload && !d.guard?.operations?.length && !d.receipt && !d.baseline;
+function reconvert(db: any, s: any) {
   const d = s.paddockDelivery;
   if (!failed(d)) return false;
   if (neverShared(d))
     prepare(
       s,
-      db.laps.filter(l => l.sessionId === s.id),
+      db.laps.filter((l: any) => l.sessionId === s.id),
       undefined,
       db
     );
   else revise(db, s);
   return true;
 }
-function dismiss(s) {
+function dismiss(s: any) {
   const d = s.paddockDelivery;
   if (!neverShared(d)) throw Error('This race is already in the shared library. Correct or delete the race in Timing instead.');
   s.paddockDelivery = {

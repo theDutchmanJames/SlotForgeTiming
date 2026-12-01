@@ -10,10 +10,10 @@ const root = path.join(__dirname, '..'),
   file = path.join(root, 'types', 'renderer', 'api-generated.d.ts');
 
 // the methods of the api: [{ name, params: [name, optional], kind: 'invoke' | 'send' | 'other', channel }]
-function methods(src) {
+function methods(src: any) {
   const ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script', range: true });
-  let obj = null;
-  const visit = n => {
+  let obj: any = null;
+  const visit = (n: any) => {
     if (!n || typeof n !== 'object' || obj) return;
     if (
       n.type === 'CallExpression' &&
@@ -33,7 +33,7 @@ function methods(src) {
     const name = p.key.name || p.key.value,
       fn = p.value;
     if (!/Function/.test(fn.type)) throw new Error(`preload.js: api.${name} is not a function`);
-    const params = fn.params.map((q, i) => {
+    const params = fn.params.map((q: any, i: any) => {
       if (q.type === 'Identifier') return [q.name, false];
       if (q.type === 'AssignmentPattern' && q.left.type === 'Identifier') return [q.left.name, true];
       if (q.type === 'RestElement' && q.argument.type === 'Identifier') return ['...' + q.argument.name, false];
@@ -45,7 +45,7 @@ function methods(src) {
     if (body.type === 'CallExpression') {
       const c = body.callee,
         callee = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' ? (c.object.name || '') + '.' + c.property.name : '';
-      const lit = i => (body.arguments[i] && body.arguments[i].type === 'Literal' ? body.arguments[i].value : '');
+      const lit = (i: any) => (body.arguments[i] && body.arguments[i].type === 'Literal' ? body.arguments[i].value : '');
       if (callee === 'call' || callee === 'catalogueCall' || callee === 'ipcRenderer.invoke') ((kind = 'invoke'), (channel = lit(0)));
       else if (callee === 'editorSave') ((kind = 'invoke'), (channel = lit(1)));
       else if (callee === 'ipcRenderer.send') ((kind = 'send'), (channel = lit(0)));
@@ -64,7 +64,7 @@ function guarded() {
   const files = fs
     .readdirSync(dir, { recursive: true })
     .map(String)
-    .filter(f => /\.(js|ts)$/.test(f) && !/^(fonts|assets|avatars)[\/]/.test(f));
+    .filter((f: any) => /\.(js|ts)$/.test(f) && !/^(fonts|assets|avatars)[\/]/.test(f));
   const patterns = [
     /\bapi\.(\w+)\s*&&/g,
     /\bapi\.(\w+)\s*\?(?![.?])/g,
@@ -88,7 +88,7 @@ function webMethods() {
       : fs.readFileSync(path.join(root, 'renderer', 'webapi.js'), 'utf8'),
     ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }),
     names = new Set();
-  const visit = n => {
+  const visit = (n: any) => {
     if (!n || typeof n !== 'object') return;
     if (
       n.type === 'AssignmentExpression' &&
@@ -110,7 +110,7 @@ function optional() {
   return new Set([...guarded()].filter(n => !web.has(n)));
 }
 
-function render(list, optional = new Set()) {
+function render(list: any, optional = new Set()) {
   const out = [];
   out.push(
     '// Made by tools/types-from-preload.cts from preload.js and the renderer: do not change it by hand (run node tools/types-from-preload.cts after a change).'
@@ -122,7 +122,7 @@ function render(list, optional = new Set()) {
   out.push('declare namespace SF {');
   out.push('  interface ApiGenerated {');
   for (const m of list) {
-    const params = m.params.map(([n, opt]) => (n.startsWith('...') ? `${n}: any[]` : `${n}${opt ? '?' : ''}: any`)).join(', ');
+    const params = m.params.map(([n, opt]: any) => (n.startsWith('...') ? `${n}: any[]` : `${n}${opt ? '?' : ''}: any`)).join(', ');
     const ret = m.kind === 'invoke' ? 'Promise<any>' : m.kind === 'send' ? 'void' : 'any';
     if (m.channel) out.push(`    /** ${m.kind === 'send' ? 'sends' : 'asks'} '${m.channel}' */`);
     out.push(`    ${m.name}${optional.has(m.name) ? '?' : ''}(${params}): ${ret};`);
@@ -134,7 +134,7 @@ function render(list, optional = new Set()) {
 
 // the channels preload.js uses, by kind: invoke (an answer is awaited: the main process must handle it) and send (no answer: the main process must
 // listen with on or once). Every route counts, also outside the api object.
-function channels(preloadSrc) {
+function channels(preloadSrc: any) {
   const invoke = new Set(),
     send = new Set();
   for (const m of preloadSrc.matchAll(/\b(?:call|catalogueCall|ipcRenderer\.invoke)\(\s*'([^']+)'/g)) invoke.add(m[1]);
@@ -146,12 +146,12 @@ function channels(preloadSrc) {
 function handled() {
   const handle = new Set(),
     on = new Set();
-  for (const f of fs.readdirSync(root).filter(f => /\.(c?js|c?ts)$/.test(f))) {
+  for (const f of fs.readdirSync(root).filter((f: any) => /\.(c?js|c?ts)$/.test(f))) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of src.matchAll(/\b(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)) handle.add(m[1]);
     for (const m of src.matchAll(/\bipcMain\.(?:on|once)\(\s*'([^']+)'/g)) on.add(m[1]);
     // pluginipc and packipc name their channels with a prefix: handle('list', ...) is 'plugins:list' / 'packs:list' (an ipcMain.handle)
-    const prefix = { pluginipc: 'plugins:', packipc: 'packs:' }[f.replace(/\.(c?js|c?ts)$/, '')];
+    const prefix = ({ pluginipc: 'plugins:', packipc: 'packs:' } as any)[f.replace(/\.(c?js|c?ts)$/, '')];
     if (prefix) for (const m of src.matchAll(/(?<![.\w])handle\(\s*'([^']+)'/g)) handle.add(prefix + m[1]);
   }
   return { handle, on };

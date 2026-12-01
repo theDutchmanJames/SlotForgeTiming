@@ -4,13 +4,13 @@
 // with the races already finalized, and the changes kept with the result (the break, Race Over, the Record Book and the Race Report).
 const test = require('node:test'),
   assert = require('node:assert/strict');
-global.window = global;
-global.esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+(global as any).window = global;
+(global as any).esc = (s: any) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-global.Icons = { trophy: () => '<svg class="trophy"></svg>' };
-global.AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
-global.Distance = { sectorLabel: (s, k) => 'S' + k };
+(global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };
+(global as any).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
+global.Distance = { sectorLabel: (s: any, k: any) => 'S' + k };
 const Review = require('../renderer/review.js');
 const RaceOver = require('../renderer/raceover.js');
 const { code, has } = require('./source.cjs');
@@ -32,7 +32,7 @@ function race() {
 
 test('a change is listed with its words and the place before and after; the last one can be undone', () => {
   const r = race(),
-    log = [];
+    log: any[] = [];
   assert.equal(Review.record(r, { op: 'adjust', car: 0, ms: 5000 }, log), true);
   assert.deepEqual(
     log.map(x => [x.kind, x.name, x.text, x.from, x.to]),
@@ -50,7 +50,7 @@ test('a change is listed with its words and the place before and after; the last
 
 test('time added for a penalty and the penalty settled is one change, with no way back; nothing that did not change is listed', () => {
   const r = race(),
-    log = [];
+    log: any[] = [];
   r.cars[1].pending.push({ name: 'Jump start', unserved: 5 });
   Review.record(r, { op: 'addtime', car: 1, ms: 5000 }, log);
   Review.record(r, { op: 'forgive', car: 1, k: 0 }, log);

@@ -14,7 +14,7 @@ const { migrateCopy } = require('../sqlite-migration'),
   { WorkingStore, forkCopy } = require('../sqlite-working');
 const { code, has } = require('./source.cjs');
 
-test('a backup made through the database worker is checked aside, holds the latest saves and restores', async t => {
+test('a backup made through the database worker is checked aside, holds the latest saves and restores', async (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-backupspeed-')),
     db = new Database(path.join(dir, 'source.json'));
   db.data.drivers = [{ id: 'd', name: 'Driver' }];
@@ -76,15 +76,15 @@ test('the worker answers a request that finishes later, and the backup is publis
   assert.ok(has(code('sqlite-bulk-check.js'), 'const counts = Bulk.verify(workerData.file);'));
 });
 
-test("Timing's part and the library's part of a backup run side by side, and either failing leaves no finished backup", async t => {
+test("Timing's part and the library's part of a backup run side by side, and either failing leaves no finished backup", async (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-backupboth-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const events = [];
+  const events: any[] = [];
   const client = {
     installationId: 'timing-test',
     status: async () => ({ databaseId: 'db', recoveryId: 'rc', revision: 3 }),
     handle: {
-      backup: async input => {
+      backup: async (input: any) => {
         events.push('library start');
         fs.writeFileSync(input.destination, 'library');
         events.push('library done');
@@ -92,7 +92,7 @@ test("Timing's part and the library's part of a backup run side by side, and eit
       }
     }
   };
-  const privateBackup = fail => async target => {
+  const privateBackup = (fail: any) => async (target: any) => {
     events.push('timing start');
     await new Promise(r => setTimeout(r, 150));
     if (fail) throw Error('check failed');
@@ -116,7 +116,7 @@ test("Timing's part and the library's part of a backup run side by side, and eit
   assert.ok(!fs.existsSync(path.join(lib, 'manifest.json')));
 });
 
-test('a restore uses the collection that staging validated, the same as opening the staged library again', async t => {
+test('a restore uses the collection that staging validated, the same as opening the staged library again', async (t: any) => {
   const fixture = require('./support/shared-library-merge-fixture');
   const { client } = await fixture(t, 'sqlite');
   const s = await client.status(),

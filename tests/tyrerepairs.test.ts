@@ -3,7 +3,7 @@ const Ty=require('../renderer/tyrewidgets'),W=require('../renderer/widgets'),T=r
 const row=Ty.sampleRow(1);
 for(const name of ['Club $1','Club $&',"Club $'",'Club $`','<img src=x>']){
  const h=Ty.rowHtml({...row,tyre:name},{look:'bar',barStyle:'digital',showName:true}).html;
- const escaped=name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const escaped=name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'} as any)[c]);
  assert(h.includes(`<span class="tg-name">${escaped}</span>`));
  assert.equal((h.match(/class="fg-meter /g)||[]).length,1);
 }
@@ -12,7 +12,7 @@ for(const field of ['showPct','showLeft','showGrip'])for(const dir of ['horizont
  assert(h.includes('fg-single'));assert(!h.includes('<strong class="fg-value"></strong>'));assert(!h.includes('class="fg-detail"'));
  assert(h.includes(field==='showPct'?'62%':field==='showLeft'?'14 laps left':'grip +2%'));
 }
-const style=Ty.OPTIONS.find(o=>o.key==='barStyle'),icon=Ty.OPTIONS.find(o=>o.key==='showIcon');
+const style=Ty.OPTIONS.find((o: any)=>o.key==='barStyle'),icon=Ty.OPTIONS.find((o: any)=>o.key==='showIcon');
 const old={look:'bar',dir:'vertical'},before=JSON.stringify(old),fresh=W.newWidget('tyrelife',0,0,0);
 assert.equal(style.defaultOf(old),'legacy');assert(!icon.show(old));
 assert(!Ty.rowHtml(row,old).html.includes('fuel-gauge'));assert.equal(JSON.stringify(old),before);
@@ -22,7 +22,7 @@ for(const opt of [{showIcon:false},{barWarning:false},{imageSet:''}]){
 }
 assert(!Ty.rowHtml(row,{...old,barStyle:'legacy',showIcon:true}).html.includes('fuel-gauge'));
 const leader={lane:0,laps:[10000,12000,14000]},car={lane:1,laps:[]},rows=[{car:leader,pos:1},{car,pos:2,gapMs:6000}];
-const base: any={setup:{sessionType:'race'},eng:{cars:[leader,car],cfg:{calculations:{estimates:{gapMethod:'median'}}},gapInfo:()=>[]},standings:()=>rows,rowOf:c=>rows.find(r=>r.car===c)};
+const base: any={setup:{sessionType:'race'},eng:{cars:[leader,car],cfg:{calculations:{estimates:{gapMethod:'median'}}},gapInfo:()=>[]},standings:()=>rows,rowOf:(c: any)=>rows.find(r=>r.car===c)};
 let sorts=0;const original=Array.prototype.sort;
 try{
  Array.prototype.sort=function(...args){sorts++;return original.apply(this,args)};

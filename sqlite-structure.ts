@@ -43,7 +43,7 @@ const delivery = {
   ]
 };
 const finalization = { session_finalizations: ['saveKey', 'sessionId'] };
-function fault(detail) {
+function fault(detail: any) {
   return Object.assign(
     Error(
       'Required database storage is missing or incompatible: ' +
@@ -53,19 +53,19 @@ function fault(detail) {
     { code: 'STORAGE_STRUCTURE_INVALID' }
   );
 }
-function tables(db, definitions) {
+function tables(db: any, definitions: any) {
   for (const [name, columns] of Object.entries(definitions) as [string, any][]) {
     if (db.prepare('SELECT type FROM sqlite_master WHERE name=?').get(name)?.type !== 'table') throw fault(name);
     const found = new Set<any>(
       db
         .prepare('PRAGMA table_info(' + name + ')')
         .all()
-        .map(r => r.name)
+        .map((r: any) => r.name)
     );
     for (const column of columns) if (!found.has(column)) throw fault(name + '.' + column);
   }
 }
-function check(db) {
+function check(db: any) {
   tables(db, base);
   const raw = db.prepare("SELECT value FROM info WHERE key='workingFormat'").get()?.value;
   if (raw !== undefined && !['1', '2', '3', '4', '5', '6'].includes(raw)) throw fault('unsupported working format');

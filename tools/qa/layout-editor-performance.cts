@@ -6,14 +6,14 @@ fs.mkdirSync(out,{recursive:true});
 const userRoot=path.join(app.getPath('appData'),'slotforge-timing');
 const db=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-timing.json'),'utf8'));
 const settings=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-timing.settings.json'),'utf8'));
-const layout=db.layouts.find(x=>x.name==='JamesUI v2');
+const layout=db.layouts.find((x: any)=>x.name==='JamesUI v2');
 if(!layout)throw Error('Expected test layout was not found');
 const input={layout,settings,rowDesigns:db.rowdesigns,chartDesigns:db.chartdesigns,imageSets:db.imagesets,customWidgets:db.customwidgets};
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/layout-performance-'+process.pid));
 let done=false;setTimeout(()=>app.exit(2),240000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  try{
   win.setContentSize(1680,1360);
   await run(`window.qaInput=${JSON.stringify(input)};`);
@@ -39,5 +39,5 @@ app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-fin
    console.log('WIDGET OPTION REGRESSIONS',controls.checks);
   }
   console.log(JSON.stringify(results,null,2));app.exit(0);
- }catch(e){console.error(e.stack);app.exit(1);}
+ }catch(e: any){console.error(e.stack);app.exit(1);}
 });});require('../../main.js');

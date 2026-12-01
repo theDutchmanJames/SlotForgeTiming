@@ -2,25 +2,25 @@
 // leaving too early, the deadline in laps, a car that damage retires or disqualifies, taking points back, a pause in a stop, and what a screen is told.
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;
-const entry = (lane, over?) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
-const rec = over => ({ ...Dm.defaults(), ...over });
+const entry = (lane: any, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
+const rec = (over: any) => ({ ...Dm.defaults(), ...over });
 const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: 600, laps: o.laps || 0, minLap: 800,
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5, dqPoints: o.dq || '' }),
   damage: o.damage === null ? undefined : Dm.clean(rec(o.rec || {}), o.deslot === undefined ? 0 : o.deslot), fuel: o.fuel, entries: o.entries || [entry(0), entry(1)] });
-const types = (R, ty, car?) => R.events.filter(e => e.type === ty && (car === undefined || e.car === car));
+const types = (R: any, ty: any, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
 // the car drives laps of 'lapMs' from 'from' until 'to'
-const drive = (R, i, from, to, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
-const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.started = true; }); return R; };
+const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
 
 // ---- which races have damage ----
 { ok('a race without a Damage System has none: no rules, no damage points', mk({ damage: null }).damage === null);
   const N = started({ damage: null });
   ok('...and nothing can be added', N.addDamage(0, 3, SEC) === false && N.damageOf(0, SEC) === null);
   ok('a race and a timed race have damage; a practice and a qualifying do not', mk().damage !== null && mk({ type: 'race', laps: 9 }).damage !== null && mk({ type: 'practice' }).damage === null && mk({ type: 'qualifying' }).damage === null);
-  ok('a car starts without damage', mk().cars.every(c => c.dmg === 0 && c.dmgLvl === -1 && c.dmgDue === null && c.dmgOut === '' && c.repairs.length === 0 && c.dmgTotal === 0)); }
+  ok('a car starts without damage', mk().cars.every((c: any) => c.dmg === 0 && c.dmgLvl === -1 && c.dmgDue === null && c.dmgOut === '' && c.repairs.length === 0 && c.dmgTotal === 0)); }
 
 // ---- damage points ----
 { const R = mk();
@@ -84,7 +84,7 @@ const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.s
 { const R = started(); R.addDamage(0, 3, 5 * SEC); R.block(0, 10 * SEC); R.tick(12 * SEC); R.tick(17 * SEC); R.unblock(0, 17 * SEC);
   const e = types(R, 'repairearly');
   ok('leaving before the repair is done: logged, the damage stays, and the car gets the penalty point (1)', e.length === 1 && e[0].name === 'Light damage' && e[0].points === 3 && e[0].extra === 1 && R.cars[0].dmg === 3 && R.cars[0].points === 1 && types(R, 'repaired').length === 0);
-  const pen = types(R, 'penalty').filter(x => x.why === 'damage');
+  const pen = types(R, 'penalty').filter((x: any) => x.why === 'damage');
   ok('...the point is a penalty point of the penalty system, logged as coming from the damage', pen.length === 1 && pen[0].delta === 1);
   R.block(0, 40 * SEC); R.tick(42 * SEC); R.tick(50 * SEC);
   ok('...and the next stop can still repair it', R.cars[0].dmg === 0 && types(R, 'repaired').length === 1); }
@@ -107,7 +107,7 @@ const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.s
 
 // ---- the repair and the other work in the stop ----
 { const fuel = RE.fuelConfig({ pitHold: 2 }, { tank: 100, perLap: 1, rate: 5, empty: 'warn' });
-  const mkF = stop => { const R = mk({ fuel, rec: { stop } }); R.start(0); R.cars.forEach(c => { c.started = true; }); R.cars[0].fuel = 51; R.addDamage(0, 3, 5 * SEC); R.block(0, 10 * SEC); return R; }; // (the stop begins with a crossing of the line, which uses 1 litre: 50 are left)
+  const mkF = (stop: any) => { const R = mk({ fuel, rec: { stop } }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); R.cars[0].fuel = 51; R.addDamage(0, 3, 5 * SEC); R.block(0, 10 * SEC); return R; }; // (the stop begins with a crossing of the line, which uses 1 litre: 50 are left)
   const O = mkF('overlap'); O.tick(20 * SEC);
   ok('at the same time as the refuelling (50 litres at 5 a second = 10 seconds), the repair takes the longest of the two: 10 seconds', O.cars[0].dmg === 0);
   const A = mkF('add'); A.tick(20 * SEC);
@@ -115,10 +115,10 @@ const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.s
   A.tick(31 * SEC); ok('...the pit stop starts at 12 s, the tank is full at 22 s, and the 10 seconds of the repair end at 32 s', A.cars[0].dmg === 3);
   A.tick(32 * SEC); ok('...so at 32 seconds', A.cars[0].dmg === 0 && types(A, 'repaired')[0].ms === 22 * SEC);
   ok('a screen is told the time to stand for the two together', (() => { const X = mkF('add'); X.tick(12 * SEC); return X.damageOf(0, 12 * SEC).standLeft === 20 * SEC; })());
-  const Z = mk({ rec: { stop: 'add' } }); Z.start(0); Z.cars.forEach(c => { c.started = true; }); Z.addDamage(0, 3, 5 * SEC); Z.block(0, 10 * SEC); Z.tick(21 * SEC);
+  const Z = mk({ rec: { stop: 'add' } }); Z.start(0); Z.cars.forEach((c: any) => { c.started = true; }); Z.addDamage(0, 3, 5 * SEC); Z.block(0, 10 * SEC); Z.tick(21 * SEC);
   ok('one after the other without fuel: it starts when the pit stop starts (after the pit hold), so 12 + 10 seconds', Z.cars[0].dmg === 3);
   Z.tick(22 * SEC); ok('...done at 22 seconds', Z.cars[0].dmg === 0 && types(Z, 'repaired')[0].ms === 12 * SEC);
-  const T = mk({ rec: { stop: 'add' } }); T.start(0); T.cars.forEach(c => { c.started = true; }); T.addDamage(0, 3, 5 * SEC); T.block(0, 10 * SEC);
+  const T = mk({ rec: { stop: 'add' } }); T.start(0); T.cars.forEach((c: any) => { c.started = true; }); T.addDamage(0, 3, 5 * SEC); T.block(0, 10 * SEC);
   ok('a screen is told nothing is left to stand for a car that is not standing, and a count that starts at the pit hold for one that is', T.damageOf(1, 11 * SEC).standLeft === null && T.damageOf(0, 10 * SEC).standLeft === 12 * SEC); }
 
 // ---- the deadline ----
@@ -144,9 +144,9 @@ const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.s
   R.addDamage(0, -1, 303 * SEC);
   ok('and when the points are taken back to the level of before, the deadline stays as it is', R.cars[0].dmgLvl === 2 && R.cars[0].dmgDue === 11); }
 { const R = started({ rec: { latePoints: 0 } }); drive(R, 0, 0, 30 * SEC); R.addDamage(0, 9, 31 * SEC); drive(R, 0, 30 * SEC, 8 * 30 * SEC);
-  ok('with 0 points for a late lap it is only logged', types(R, 'damagelate').length >= 1 && types(R, 'damagelate').every(e => e.points === 0) && R.cars[0].points === 0);
+  ok('with 0 points for a late lap it is only logged', types(R, 'damagelate').length >= 1 && types(R, 'damagelate').every((e: any) => e.points === 0) && R.cars[0].points === 0);
   const N = started({ penalty: false }); drive(N, 0, 0, 30 * SEC); N.addDamage(0, 9, 31 * SEC); drive(N, 0, 30 * SEC, 8 * 30 * SEC);
-  ok('...and without a penalty system', types(N, 'damagelate').length >= 1 && types(N, 'damagelate').every(e => e.points === 0)); }
+  ok('...and without a penalty system', types(N, 'damagelate').length >= 1 && types(N, 'damagelate').every((e: any) => e.points === 0)); }
 
 // ---- the car that damage puts out ----
 { const R = started(); R.addDamage(0, 10, 5 * SEC); R.block(0, 10 * SEC); R.tick(11 * SEC);
@@ -189,7 +189,7 @@ const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.s
   ok('a fragile car gets double from a deslot', F.cars[0].dmg === 2); }
 { const R = started({ deslot: 25 }); R.cross(0, 20 * SEC); R.addDamage(0, 3, 21 * SEC); R.block(0, 22 * SEC); R.tick(24 * SEC); R.tick(40 * SEC); R.unblock(0, 41 * SEC);
   R.cross(0, 80 * SEC);
-  ok('the lap in which the car stood in the pits is not a deslot, however long it took', R.cars[0].dmg === 0 && types(R, 'damage').filter(e => e.why === 'deslot').length === 0);
+  ok('the lap in which the car stood in the pits is not a deslot, however long it took', R.cars[0].dmg === 0 && types(R, 'damage').filter((e: any) => e.why === 'deslot').length === 0);
   R.cross(0, 80 * SEC + 26 * SEC);
   ok('...the next slow lap is', R.cars[0].dmg === 1);
   const P = started({ deslot: 25 }); P.cross(0, 20 * SEC); P.pause(30 * SEC); P.resume(100 * SEC); P.cross(0, 110 * SEC);
@@ -221,16 +221,16 @@ const started = (o?) => { const R = mk(o); R.start(0); R.cars.forEach(c => { c.s
 // ---- 1.23.0: a heat race: the result of a heat says what the damage did to each car, and the overall result adds it up ----
 { const people = [0, 1].map(i => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
   const H = RE.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]], resultBy: 'laps', points: [] });
-  const heat = () => { const R = RE.createRace({ type: 'race', laps: 2, endRule: 'all', minLap: 800, damage: Dm.clean(rec({}), 0), entries: H.entries() }); R.start(0); R.cars.forEach(c => { c.started = true; }); return R; };
+  const heat = () => { const R = RE.createRace({ type: 'race', laps: 2, endRule: 'all', minLap: 800, damage: Dm.clean(rec({}), 0), entries: H.entries() }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
   const R1 = heat(); R1.addDamage(0, 3, 5 * SEC); R1.block(0, 10 * SEC); R1.tick(25 * SEC); R1.unblock(0, 26 * SEC); R1.addDamage(0, 2, 40 * SEC);
   R1.cross(0, 50 * SEC); R1.cross(0, 80 * SEC); R1.cross(1, 30 * SEC); R1.cross(1, 60 * SEC);
-  const a = H.record(R1).rows, a0 = a.find(x => x.participant === 0), a1 = a.find(x => x.participant === 1);
+  const a = H.record(R1).rows, a0 = a.find((x: any) => x.participant === 0), a1 = a.find((x: any) => x.participant === 1);
   ok('the row of a heat says what the damage did to the car: the note and the figures', a0.damageNote === '5 damage points, 1 repair (10 seconds in the pits), 2 damage points not repaired' && a0.damagePoints === 5 && a0.repairs === 1 && a0.repairMs === 10 * SEC && !('damageOut' in a0));
   ok('...a car without damage has nothing', !('damageNote' in a1) && !('damagePoints' in a1) && !('repairs' in a1) && !('repairMs' in a1));
   const R2 = heat(); R2.addDamage(0, 10, 5 * SEC); R2.block(0, 10 * SEC); R2.tick(14 * SEC); R2.cross(1, 30 * SEC); R2.cross(1, 60 * SEC);
-  const b0 = H.record(R2).rows.find(x => x.participant === 0);
+  const b0 = H.record(R2).rows.find((x: any) => x.participant === 0);
   ok('...a car that damage put out says so (every heat starts without damage: the 5 points of heat 1 are not in heat 2)', b0.damageNote === '10 damage points, retired by damage' && b0.damagePoints === 10 && b0.repairs === 0 && b0.damageOut === 'retire');
-  const ov = H.overall(), o0 = ov.find(x => x.participant === 0), o1 = ov.find(x => x.participant === 1);
+  const ov = H.overall(), o0 = ov.find((x: any) => x.participant === 0), o1 = ov.find((x: any) => x.participant === 1);
   ok('the overall result adds the damage of the heats up: points, repairs, time in the pits, and in how many heats the car was put out', o0.damageNote === '15 damage points in 2 heats, 1 repair (10 seconds in the pits), retired by damage in 1 heat' && o0.damagePoints === 15 && o0.repairs === 1 && o0.repairMs === 10 * SEC);
   ok('...a driver without damage has nothing in the overall result', !('damageNote' in o1) && !('damagePoints' in o1)); }
 ok('a stand-in race (no Damage System) gives rows with no damage note, and an overall result without one', (() => { const people = [0].map(i => ({ driverId: 'd', carId: 'c', driverName: 'D', carName: 'car' })); const H = RE.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }]], resultBy: 'laps', points: [] }); const r = H.record({ standings: () => [{ pos: 1, car: { participant: 0, laps: [1], total: 1, best: 1 } }] }).rows[0]; return !('damageNote' in r) && !('damageNote' in H.overall()[0]); })());

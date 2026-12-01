@@ -1,8 +1,8 @@
 // The Home header picture: height, position and dragging (renderer/banner.js)
 const B = require('../renderer/banner.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 // height
 ok('a height from 5 to 60 is used', [5, 18, 60].every(n => B.height({ homeHeaderHeight: n }) === n));

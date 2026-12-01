@@ -5,7 +5,7 @@ const C = require('./catalogue-read');
 const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH'], tracks: ['name'], teams: ['name'], imagesets: ['name', 'kind'] };
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
 const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap', 'trackDesign'];
-function read(source, kind, entity, value: any = {}) {
+function read(source: any, kind: any, entity: any, value: any = {}) {
   if (kind === 'media') {
     require('./media-set-read').check(entity);
     const { cursor = null } = value || {},
@@ -22,7 +22,7 @@ function read(source, kind, entity, value: any = {}) {
     if (cursor && cursor.revision !== revision) throw C.stale();
     const rows = source.rows(entity, cursor?.ordinal ?? -1, 101);
     return {
-      items: rows.slice(0, 100).map(({ id }) => source.mediaSummary(entity, id)),
+      items: rows.slice(0, 100).map(({ id }: any) => source.mediaSummary(entity, id)),
       revision,
       next: rows.length > 100 ? { entity, kind: 'media', revision, ordinal: rows[99].ordinal } : null
     };
@@ -42,9 +42,9 @@ function read(source, kind, entity, value: any = {}) {
       throw Error('Invalid editor cursor.');
     if (cursor && cursor.revision !== revision) throw C.stale();
     const rows = source.rows(entity, cursor?.ordinal ?? -1, 101),
-      items = rows.slice(0, 100).map(({ id }) => {
+      items = rows.slice(0, 100).map(({ id }: any) => {
         const item: any = { id };
-        for (const key of KEYS[entity]) {
+        for (const key of (KEYS as any)[entity]) {
           const v = source.field(entity, id, key);
           if (v !== undefined) item[key] = v;
         }
@@ -56,7 +56,7 @@ function read(source, kind, entity, value: any = {}) {
   }
   if (kind === 'sample') {
     if (!Object.hasOwn(PICTURES, entity)) throw Error('Unsupported framing sample.');
-    const key = PICTURES[entity],
+    const key = (PICTURES as any)[entity],
       id = source.firstPicture(entity, key);
     return id ? [{ id, [key]: source.field(entity, id, key, true) }] : [];
   }
@@ -66,27 +66,27 @@ function read(source, kind, entity, value: any = {}) {
     const item = { id: value };
     for (const key of TRACK_KEYS) {
       const v = source.field(entity, value, key, true);
-      if (v !== undefined) item[key] = v;
+      if (v !== undefined) (item as any)[key] = v;
     }
     return item;
   }
   throw Error('Unsupported editor read.');
 }
-function jsonSource(db) {
-  const row = (e, id) => db.list(e).find(r => r.id === id);
+function jsonSource(db: any) {
+  const row = (e: any, id: any) => db.list(e).find((r: any) => r.id === id);
   return {
     revision: () => C.jsonRevision(db),
-    mediaSummary: (e, id) => require('./media-set-read').summary(e, row(e, id)),
-    rows: (e, after, limit) =>
+    mediaSummary: (e: any, id: any) => require('./media-set-read').summary(e, row(e, id)),
+    rows: (e: any, after: any, limit: any) =>
       db
         .list(e)
-        .map((r, ordinal) => ({ id: r.id, ordinal }))
+        .map((r: any, ordinal: any) => ({ id: r.id, ordinal }))
         .slice(after + 1, after + 1 + limit),
-    exists: (e, id) => !!row(e, id),
-    field: (e, id, key) => structuredClone(row(e, id)?.[key]),
-    count: (e, id, key) => (Array.isArray(row(e, id)?.[key]) ? row(e, id)[key].length : 0),
-    has: (e, id, key) => !!row(e, id)?.[key],
-    firstPicture: (e, key) => db.list(e).find(r => r[key])?.id
+    exists: (e: any, id: any) => !!row(e, id),
+    field: (e: any, id: any, key: any) => structuredClone(row(e, id)?.[key]),
+    count: (e: any, id: any, key: any) => (Array.isArray(row(e, id)?.[key]) ? row(e, id)[key].length : 0),
+    has: (e: any, id: any, key: any) => !!row(e, id)?.[key],
+    firstPicture: (e: any, key: any) => db.list(e).find((r: any) => r[key])?.id
   };
 }
 module.exports = { read, jsonSource };

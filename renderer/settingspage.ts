@@ -102,15 +102,15 @@ const AppSettingsPage = (() => {
       ]
     }
   };
-  const icon = name => Icons.svg(Icons.has(name) ? name : 'settings', { size: 18 });
-  function enhance(box, key) {
+  const icon = (name: any) => Icons.svg(Icons.has(name) ? name : 'settings', { size: 18 });
+  function enhance(box: any, key: any) {
     // Older headless screen tests use plain objects; only real DOM is decorated.
-    if (!box || box.nodeType !== 1 || !pages[key]) return;
-    const config = pages[key],
+    if (!box || box.nodeType !== 1 || !(pages as any)[key]) return;
+    const config = (pages as any)[key],
       first = config.first || config.sections[0][0];
     if (!views.has(key)) views.set(key, { active: first, open: {} });
     const v = views.get(key),
-      nodes = [];
+      nodes: any[] = [];
     for (const [id, title, note, ico] of config.sections) {
       const source = box.querySelector(`:scope > [data-folder="${key}:${id}"],:scope > [data-settings-group="${id}"]`);
       if (!source) continue;
@@ -152,7 +152,7 @@ const AppSettingsPage = (() => {
     if (reveal) {
       v.active = reveal;
       v.open[reveal] = true;
-      nodes.find(n => n.id === reveal).section.open = true;
+      nodes.find(n => n.id === reveal)!.section.open = true;
     }
     // Remaining nodes include General/Transfer's existing Open all / Close all.
     const extras = [...box.childNodes].filter(n => !nodes.some(s => s.section === n));
@@ -186,7 +186,7 @@ const AppSettingsPage = (() => {
     nodes.forEach(n => root.querySelector(`[data-interface-section="${n.id}"]`).replaceWith(n.section));
     box.replaceChildren(root);
     const buttons = [...root.querySelectorAll('[data-interface-go]')];
-    const highlight = id => {
+    const highlight = (id: any) => {
       v.active = id;
       buttons.forEach(b => {
         const on = b.dataset.interfaceGo === id;
@@ -195,7 +195,7 @@ const AppSettingsPage = (() => {
         else b.removeAttribute('aria-current');
       });
     };
-    const remember = n => {
+    const remember = (n: any) => {
       v.open[n.id] = n.section.open;
       // Keep legacy folder tools and preview/performance toggle handlers working.
       if (n.section.dataset.folder) {

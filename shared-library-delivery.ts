@@ -2,10 +2,11 @@
 const { randomUUID } = require('node:crypto'),
   H = require('./paddock-history-write'),
   R = require('./paddock-rich-delivery');
-const fault = (code, message) => Object.assign(Error(message), { code });
+const fault = (code: any, message: any) => Object.assign(Error(message), { code });
 const O = require('./shared-library-original-history');
 // (audit 2.2.5) A delivery that keeps failing waits longer each time: 1, 2, 4, 8 minutes, then every 15 minutes (attempts: the tries before this one).
-const retryAfter = attempts => Math.min(15 * 60000, 60000 * 2 ** Math.min(4, Math.max(0, Number.isSafeInteger(attempts) ? attempts : 0)));
+const retryAfter = (attempts: any) =>
+  Math.min(15 * 60000, 60000 * 2 ** Math.min(4, Math.max(0, Number.isSafeInteger(attempts) ? attempts : 0)));
 // Uses the existing JSON/SQLite durable outbox but never the HTTP sender.
 class SharedLibraryDelivery {
   declare closed: any;
@@ -14,7 +15,7 @@ class SharedLibraryDelivery {
   declare isRacing: any;
   declare running: any;
   declare store: any;
-  constructor(client, store, { isRacing = () => false } = {}) {
+  constructor(client: any, store: any, { isRacing = () => false } = {}) {
     this.client = client;
     this.store = store;
     this.isRacing = isRacing;
@@ -50,7 +51,7 @@ class SharedLibraryDelivery {
             databaseId: state.databaseId,
             transport: 'engine'
           });
-        } catch (e) {
+        } catch (e: any) {
           if (e.code === 'DELIVERY_NOT_READY') continue;
           throw e;
         }
@@ -71,7 +72,7 @@ class SharedLibraryDelivery {
             let r;
             try {
               r = await this.client.handle.receipt({ operationId: op.operationId, databaseId: op.databaseId, recoveryId: op.recoveryId });
-            } catch (e) {
+            } catch (e: any) {
               if (e.code !== 'OPERATION_NOT_FOUND') throw e;
             }
             if (!r) {
@@ -94,7 +95,7 @@ class SharedLibraryDelivery {
             checkError: original ? '' : H.notice(receipt)
           });
           if (applied.applied) sent++;
-        } catch (e) {
+        } catch (e: any) {
           await this.store.command({
             id: randomUUID(),
             type: 'failDelivery',
@@ -126,11 +127,12 @@ class SharedLibraryDelivery {
         if (!['attention', 'pending'].includes(row.status)) continue;
         const snap = await this.store.deliverySnapshot(row.key);
         if (snap.transport !== 'engine' || snap.guardBlocked) continue;
-        if ((snap.guard?.operations || []).some(op => op.databaseId !== state.databaseId || op.recoveryId !== state.recoveryId)) continue; // (held: written for a library before a restore, or for another library)
+        if ((snap.guard?.operations || []).some((op: any) => op.databaseId !== state.databaseId || op.recoveryId !== state.recoveryId))
+          continue; // (held: written for a library before a restore, or for another library)
         try {
           await this.store.command({ id: randomUUID(), type: 'retryDelivery', deliveryKey: row.key, expectedHash: row.payloadHash });
           offered++;
-        } catch (e) {
+        } catch (e: any) {
           if (e.code !== 'DELIVERY_NOT_READY') throw e;
         }
       }

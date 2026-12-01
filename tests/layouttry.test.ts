@@ -9,7 +9,7 @@ const C = require('../renderer/layoutcheck.js');
 const { code, has } = require('./source.cjs');
 
 test('the sample race moves, at every moment, with the lanes asked for', () => {
-  const at = t => P.play({ lanes: 4, t, moment: 'racing' });
+  const at = (t: any) => P.play({ lanes: 4, t, moment: 'racing' });
   const a = at(30000),
     b = at(65000);
   assert.equal(a.shared.eng.cars.length, 4);
@@ -41,7 +41,7 @@ test('the sample race moves, at every moment, with the lanes asked for', () => {
 test('the words a custom text does not know, and what to use', () => {
   const w = { type: 'textlane', lane: 0, title: 'Lap counter', opt: { text: 'LAP {laps} / {lapsleft} {nmae} {xyz} {name}' } };
   assert.deepEqual(
-    C.unknownWords(w).map(x => [x.word, x.other, x.suggest]),
+    C.unknownWords(w).map((x: any) => [x.word, x.other, x.suggest]),
     [
       ['lapsleft', 'race', 'lapstogo'],
       ['nmae', '', 'name'],
@@ -54,7 +54,7 @@ test('the words a custom text does not know, and what to use', () => {
   );
   assert.equal(C.advice(C.unknownWords(w)[1], 'textlane'), '{nmae} is not a word of a lane. Did you mean {name}? It shows as typed.');
   assert.deepEqual(
-    C.unknownWords({ type: 'textrace', opt: { text: '{best}' } }).map(x => x.other),
+    C.unknownWords({ type: 'textrace', opt: { text: '{best}' } }).map((x: any) => x.other),
     ['lane']
   );
   assert.deepEqual(
@@ -66,7 +66,7 @@ test('the words a custom text does not know, and what to use', () => {
   assert.deepEqual(C.unknownWords({ type: 'textlane' }), [], 'the default text is fine');
   const pr = C.problems({ widgets: [{ type: 'clock' }, w] });
   assert.deepEqual(
-    pr.map(p => [p.index, p.title, p.lane, p.words.length]),
+    pr.map((p: any) => [p.index, p.title, p.lane, p.words.length]),
     [[1, 'Lap counter', 1, 3]]
   );
 });
@@ -79,7 +79,7 @@ test('who uses a layout, and what deleting it changes', () => {
     { id: 'd', name: 'Other', layout: 'X' }
   ];
   assert.deepEqual(
-    C.usedBy(setups, 'L').map(u => [u.name, u.screen]),
+    C.usedBy(setups, 'L').map((u: any) => [u.name, u.screen]),
     [
       ['QA heats', 'main'],
       ['Token night', 'second'],

@@ -13,15 +13,16 @@ const GeneralPage = (() => {
     ['storage', 'Database storage', 'database', 'Where everything is saved, and how much room it takes.'],
     ['updates', 'Updates and help', 'info', 'New versions, a file for bug reports, and the setup guide.']
   ];
-  const ico = (n, size = 16) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size, stroke: 1.8 }) : '');
-  const el = (tag, cls, html?) => {
+  const ico = (n: any, size = 16) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size, stroke: 1.8 }) : '');
+  const el = (tag: any, cls: any, html?: any) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
     if (html !== undefined) e.innerHTML = html;
     return e;
   };
-  const optText = select => (select && select.selectedOptions && select.selectedOptions[0] ? select.selectedOptions[0].textContent : '');
-  const short = t =>
+  const optText = (select: any) =>
+    select && select.selectedOptions && select.selectedOptions[0] ? select.selectedOptions[0].textContent : '';
+  const short = (t: any) =>
     String(t || '')
       .replace(/\s*\(.*\)\s*$/, '')
       .trim();
@@ -30,10 +31,10 @@ const GeneralPage = (() => {
   // the other topics are built too, out of sight, so every control keeps its handlers and the settings search can find it
   let shownTopics = TOPICS.map(t => t[0]);
   const PAGE_NAMES = { look: 'Display and units', home: 'Home and club', performance: 'Performance', updates: 'Updates and help' };
-  function build(box, only) {
+  function build(box: any, only: any) {
     if (!box || box.nodeType !== 1) return;
-    const get = id => box.querySelector('#' + id),
-      fieldOf = id => get(id) && get(id).closest('.field'),
+    const get = (id: any) => box.querySelector('#' + id),
+      fieldOf = (id: any) => get(id) && get(id).closest('.field'),
       S = (typeof state !== 'undefined' && state.settings) || {};
     if (!get('uiscale')) return;
     shownTopics = Array.isArray(only) && only.length ? only.filter(id => TOPICS.some(t => t[0] === id)) : TOPICS.map(t => t[0]);
@@ -59,10 +60,12 @@ const GeneralPage = (() => {
     const rail = el(
       'nav',
       'gs-rail',
-      `<div class="gs-railtitle">${esc(PAGE_NAMES[shownTopics[0]] || 'General')}</div>${TOPICS.filter(t => shownTopics.includes(t[0]))
+      `<div class="gs-railtitle">${esc((PAGE_NAMES as any)[shownTopics[0]] || 'General')}</div>${TOPICS.filter(t =>
+        shownTopics.includes(t[0])
+      )
         .map(
           ([id, name, icon]) =>
-            `<button type="button" class="gs-ri" data-gtopic-btn="${id}" aria-pressed="${id === topic}">${ico(icon)}<span><b>${esc(name)}</b><small>${esc(status[id] || '')}</small></span></button>`
+            `<button type="button" class="gs-ri" data-gtopic-btn="${id}" aria-pressed="${id === topic}">${ico(icon)}<span><b>${esc(name)}</b><small>${esc((status as any)[id] || '')}</small></span></button>`
         )
         .join('')}`
     );
@@ -84,24 +87,24 @@ const GeneralPage = (() => {
     });
     // ---- (2.4.0) the topics as a Settings Sheet: groups of slim rows, the controls of the folders moved into them ----
     const K = SettingsSheet;
-    const hintOf = id => {
+    const hintOf = (id: any) => {
       const f = fieldOf(id);
       return f ? [...f.querySelectorAll(':scope > .hint, :scope > span.muted.hint')].slice(0, 1) : [];
     };
-    const ctl = (id, unit?) => (get(id) ? K.kit(get(id), unit) : null);
+    const ctl = (id: any, unit?: any) => (get(id) ? K.kit(get(id), unit) : null);
     // a segmented choice with our own short words on its buttons
-    const seg = (id, words) => {
+    const seg = (id: any, words: any) => {
       const s = get(id);
       if (!s) return null;
       const g = K.segmented(s) || segAny(s);
-      if (g && words) g.querySelectorAll('button').forEach(b => (b.textContent = words[b.dataset.v] || b.textContent));
+      if (g && words) g.querySelectorAll('button').forEach((b: any) => (b.textContent = words[b.dataset.v] || b.textContent));
       return [g, s]; // (the list goes with it, out of sight: the page finds it by its id)
     };
     // (a list with more than five options: the same segmented choice, built here)
-    const segAny = s => {
+    const segAny = (s: any) => {
       const g = el('span', 'ss-seg');
       const draw = () =>
-        g.querySelectorAll('button').forEach(b => {
+        g.querySelectorAll('button').forEach((b: any) => {
           b.classList.toggle('on', b.dataset.v === s.value);
           b.setAttribute('aria-pressed', String(b.dataset.v === s.value));
         });
@@ -122,20 +125,20 @@ const GeneralPage = (() => {
       draw();
       return g;
     };
-    const R = (title, desc, controls, o: any = {}) =>
+    const R = (title: any, desc: any, controls: any, o: any = {}) =>
       K.row({ title, desc, hint: o.hint || [], ctl: [].concat(controls), cls: o.cls || '' });
-    const group = (into, title, note, rows) => {
+    const group = (into: any, title: any, note: any, rows: any) => {
       if (title) into.append(el('h4', 'ss-gh', `${esc(title)}${note ? `<span>${esc(note)}</span>` : ''}`));
       const sh = el('div', 'ss-sheet');
-      rows.filter(Boolean).forEach(r => sh.append(r));
+      rows.filter(Boolean).forEach((r: any) => sh.append(r));
       into.append(sh);
       return sh;
     };
-    const hidden = ids =>
+    const hidden = (ids: any) =>
       ids
         .map(get)
         .filter(Boolean)
-        .map(x => (x.classList.add('ss-hidden'), x));
+        .map((x: any) => (x.classList.add('ss-hidden'), x));
     // Look and size
     group(sections.look, 'Size', '', [
       R(
@@ -187,8 +190,8 @@ const GeneralPage = (() => {
         const p = get('hdrprev');
         p.tabIndex = 0;
         p.setAttribute('aria-label', 'The header picture: drag it, or move it with the arrow keys');
-        p.addEventListener('keydown', ev => {
-          const k = { ArrowLeft: ['hdrx', -1], ArrowRight: ['hdrx', 1], ArrowUp: ['hdry', -1], ArrowDown: ['hdry', 1] }[ev.key];
+        p.addEventListener('keydown', (ev: any) => {
+          const k = ({ ArrowLeft: ['hdrx', -1], ArrowRight: ['hdrx', 1], ArrowUp: ['hdry', -1], ArrowDown: ['hdry', 1] } as any)[ev.key];
           const inp = k && get(k[0]);
           if (!inp || inp.disabled) return;
           ev.preventDefault();
@@ -198,7 +201,7 @@ const GeneralPage = (() => {
         });
         p.addEventListener('dblclick', () => get('hdrcenter') && get('hdrcenter').click());
       }
-      const pos = (x, y, centre) => {
+      const pos = (x: any, y: any, centre: any) => {
         const wrap = el('span', 'ss-pos');
         [
           [x, 'Left / right'],
@@ -252,7 +255,7 @@ const GeneralPage = (() => {
                     'over-left': 'On picture, left',
                     'over-right': 'On picture, right'
                   };
-                g.querySelectorAll('button').forEach(x => (x.textContent = words[x.dataset.v] || x.textContent));
+                g.querySelectorAll('button').forEach((x: any) => (x.textContent = (words as any)[x.dataset.v] || x.textContent));
                 return g;
               })(),
               logoSide
@@ -261,7 +264,7 @@ const GeneralPage = (() => {
         get('logow') ? R('Width', 'A share of the header', K.kit(get('logow'), '%'), { cls: 'ss-sub' }) : null,
         get('logox') ? R('Position', 'Inside the space of the logo', pos('logox', 'logoy', 'logocenter'), { cls: 'ss-sub' }) : null
       ]);
-      hidden(['hdrhv', 'hdrxv', 'hdryv', 'logowv', 'logoxv', 'logoyv']).forEach(o => sections.home.append(o));
+      hidden(['hdrhv', 'hdrxv', 'hdryv', 'logowv', 'logoxv', 'logoyv']).forEach((o: any) => sections.home.append(o));
     }
     // Picture quality
     group(sections.pictures, 'Uploads', '', [
@@ -271,7 +274,7 @@ const GeneralPage = (() => {
     ]);
     // Performance
     {
-      const sw = (id, title) => {
+      const sw = (id: any, title: any) => {
         const f = fieldOf(id);
         const h = f ? [...f.querySelectorAll('.hint')].slice(0, 1) : [];
         return R(title, '', ctl(id), { hint: h, cls: 'ss-switchrow' });
@@ -313,18 +316,18 @@ const GeneralPage = (() => {
     requestAnimationFrame(() => K.folds(page));
 
     // the folders are empty now: they and their Open all / Close all go
-    box.querySelectorAll(':scope > details, :scope > .fgtools, :scope > .row').forEach(n => n.remove());
+    box.querySelectorAll(':scope > details, :scope > .fgtools, :scope > .row').forEach((n: any) => n.remove());
     box.prepend(page);
-    rail.onclick = ev => {
+    rail.onclick = (ev: any) => {
       const b = ev.target.closest('[data-gtopic-btn]');
       if (b) show(b.dataset.gtopicBtn);
     };
   }
   // Database storage: the format with its state, the file with a copy button, then the three numbers in one row. body: the part drawn by
   // settingsStorageHtml (app.js); R and group: how a row and a group of the sheet are made (the ones of build, or of storageOn)
-  function storageView(body, R, group) {
+  function storageView(body: any, R: any, group: any) {
     const wrap = el('div', 'ss-storage'),
-      txt = e => String((e && e.textContent) || '').trim();
+      txt = (e: any) => String((e && e.textContent) || '').trim();
     if (body) {
       const fmt = txt(body.querySelector('.row strong')),
         code = body.querySelector('code'),
@@ -365,15 +368,15 @@ const GeneralPage = (() => {
     return wrap;
   }
   // (2.4.0, Settings Hub) the storage drawn in another page (Backups and storage): the same rows as in General
-  function storageOn(host) {
+  function storageOn(host: any) {
     if (!host || host.nodeType !== 1 || typeof SettingsSheet === 'undefined') return;
     const K = SettingsSheet;
-    const R = (title, desc, controls, o: any = {}) =>
+    const R = (title: any, desc: any, controls: any, o: any = {}) =>
       K.row({ title, desc, hint: o.hint || [], ctl: [].concat(controls), cls: o.cls || '' });
-    const group = (into, title, note, rows) => {
+    const group = (into: any, title: any, note: any, rows: any) => {
       if (title) into.append(el('h4', 'ss-gh', `${esc(title)}${note ? `<span>${esc(note)}</span>` : ''}`));
       const sh = el('div', 'ss-sheet');
-      rows.filter(Boolean).forEach(r => sh.append(r));
+      rows.filter(Boolean).forEach((r: any) => sh.append(r));
       into.append(sh);
       return sh;
     };
@@ -381,7 +384,7 @@ const GeneralPage = (() => {
     host.replaceChildren(wrap);
   }
   // show a topic (also used by the settings search: a setting found in another topic opens that topic first)
-  function show(id) {
+  function show(id: any) {
     if (!shownTopics.includes(id)) return;
     topic = id;
     const all = shownTopics.length > 1;
@@ -424,7 +427,7 @@ const SettingsRail = (() => {
       tabs: '#hwtabs > .tab',
       tabsLabel: 'Timing hardware',
       secTabs: '#hwhero',
-      hide: id => {
+      hide: (id: any) => {
         const dev = typeof HwDesk !== 'undefined' && typeof state !== 'undefined' ? HwDesk.deviceOf(state.hwSub) : null;
         return !!dev && !(state.settings && state.settings.hwDiagnostics) && dev.diag.includes(id);
       }
@@ -433,10 +436,11 @@ const SettingsRail = (() => {
     plugins: { lead: 'Extra features you install yourself.' }
   };
   const active = new Map(); // page (and tab) -> the section that is shown
-  let obs = null,
+  let obs: any = null,
     raf = 0,
     sig = '';
-  const ico = n => (typeof Icons !== 'undefined' ? Icons.svg(Icons.has && !Icons.has(n) ? 'settings' : n, { size: 16, stroke: 1.8 }) : '');
+  const ico = (n: any) =>
+    typeof Icons !== 'undefined' ? Icons.svg(Icons.has && !Icons.has(n) ? 'settings' : n, { size: 16, stroke: 1.8 }) : '';
   // (2.4.0) a section whose icon is a sign (the hardware pages: ⌁ ◉ ⇄ …) gets the line picture that means the same, like every other rail
   const GLYPH = {
     '⌁': 'parallel',
@@ -452,13 +456,13 @@ const SettingsRail = (() => {
     '☷': 'rules',
     '✓': 'check'
   };
-  const railIcon = icon =>
+  const railIcon = (icon: any) =>
     !icon
       ? ico('settings')
-      : typeof Icons !== 'undefined' && (GLYPH[icon] || (Icons.has && Icons.has(icon)))
-        ? ico(GLYPH[icon] || icon)
+      : typeof Icons !== 'undefined' && ((GLYPH as any)[icon] || (Icons.has && Icons.has(icon)))
+        ? ico((GLYPH as any)[icon] || icon)
         : `<i class="sr-ico" aria-hidden="true">${/^\s*</.test(icon) ? icon : esc(icon)}</i>`; // (a picture the page drew itself stays as it is)
-  const txt = e => String((e && e.textContent) || '').trim();
+  const txt = (e: any) => String((e && e.textContent) || '').trim();
   function detach() {
     if (obs) obs.disconnect();
     obs = null;
@@ -466,9 +470,9 @@ const SettingsRail = (() => {
     raf = 0;
     sig = '';
   }
-  function attach(box, key) {
+  function attach(box: any, key: any) {
     detach();
-    if (!box || box.nodeType !== 1 || !PAGES[key] || typeof MutationObserver === 'undefined') return;
+    if (!box || box.nodeType !== 1 || !(PAGES as any)[key] || typeof MutationObserver === 'undefined') return;
     const run = () => {
       raf = 0;
       if (!box.isConnected) return detach();
@@ -481,7 +485,7 @@ const SettingsRail = (() => {
     raf = requestAnimationFrame(run);
   }
   // the tabs of the page: what they are called, what they say under it, and which one is open
-  const tabsOf = (canvas, cfg) =>
+  const tabsOf = (canvas: any, cfg: any) =>
     cfg.tabs
       ? [...canvas.querySelectorAll(cfg.tabs)].map(el => {
           const small = el.querySelector('small,.hwt-state'),
@@ -501,7 +505,7 @@ const SettingsRail = (() => {
         })
       : [];
   // the sections of the sheet on the page: the buttons of its own side list say what they are, and which part of the page they open
-  const sectionsOf = canvas => {
+  const sectionsOf = (canvas: any) => {
     const sheet = sheetSections(canvas);
     if (sheet.length) return sheet;
     // (2.4.0: the Parallel Port page has a side list of its own inside the page, .pp-nav buttons that open [data-section]: it joins the Double Rail too)
@@ -531,7 +535,7 @@ const SettingsRail = (() => {
       icon: ''
     }));
   };
-  const sheetSections = canvas =>
+  const sheetSections = (canvas: any) =>
     [...canvas.querySelectorAll('.tm-nav[data-interface-go],.tm-nav[data-tm-go]')].map(b => {
       const go = b.dataset.interfaceGo || b.dataset.tmGo || ''; // (the Timing Hardware pages name them data-tm-go)
       const cap =
@@ -556,8 +560,8 @@ const SettingsRail = (() => {
         icon: (b.querySelector('i') || {}).innerHTML || ''
       };
     });
-  function refresh(box, key) {
-    const cfg = PAGES[key];
+  function refresh(box: any, key: any) {
+    const cfg = (PAGES as any)[key];
     if (obs) obs.disconnect();
     try {
       let gs = box.querySelector(':scope > .gs.sr');
@@ -578,7 +582,7 @@ const SettingsRail = (() => {
         allSecs = sectionsOf(canvas).filter(s => s.el),
         secs = cfg.hide ? allSecs.filter(s => !cfg.hide(s.id)) : allSecs,
         tabKey = key + ':' + (tabs.find(t => t.on) || { label: '' }).label;
-      if (cfg.tabs) canvas.querySelectorAll(cfg.tabs).forEach(t => t.parentElement && t.parentElement.classList.add('sr-tabsource'));
+      if (cfg.tabs) canvas.querySelectorAll(cfg.tabs).forEach((t: any) => t.parentElement && t.parentElement.classList.add('sr-tabsource'));
       let cur = active.get(tabKey);
       if (!secs.some(s => s.id === cur)) cur = secs[0] && secs[0].id;
       if (cur) active.set(tabKey, cur);
@@ -599,7 +603,7 @@ const SettingsRail = (() => {
             const after = canvas.querySelector(cfg.secTabs);
             if (after) after.after(bar);
             else canvas.prepend(bar);
-            bar.onclick = ev => {
+            bar.onclick = (ev: any) => {
               const b = ev.target.closest('[data-sr-sec]');
               if (!b) return;
               const k = key + ':' + (tabsOf(canvas, cfg).find(x => x.on) || { label: '' }).label;
@@ -670,7 +674,7 @@ const SettingsRail = (() => {
       ]);
       if (nextSig !== sig) {
         sig = nextSig;
-        let lastCap = null;
+        let lastCap: any = null;
         rail.innerHTML =
           `<div class="gs-railtitle">${esc(title)}</div>${cfg.lead ? `<p class="sr-lead">${esc(cfg.lead)}</p>` : ''}` +
           (tabs.length
@@ -690,7 +694,7 @@ const SettingsRail = (() => {
                 })
                 .join('')}`
             : '');
-        rail.onclick = ev => {
+        rail.onclick = (ev: any) => {
           const t = ev.target.closest('[data-sr-tab]');
           if (t) {
             const tab = tabsOf(canvas, cfg)[Number(t.dataset.srTab)];
@@ -716,7 +720,7 @@ const SettingsRail = (() => {
     }
   }
   // the settings search found something in a section that is not shown: show that section
-  function reveal(el) {
+  function reveal(el: any) {
     const sec = el && el.closest && el.closest('.sr-sec');
     const box = el && el.closest && el.closest('#settingsbox');
     if (!sec || !box || !sec.hidden) return;
@@ -725,12 +729,12 @@ const SettingsRail = (() => {
     if (btn) btn.click();
   }
   // (2.4.0) show a section of the page that is open (the Timing Desk: Choose the port opens Connection)
-  function show(id) {
+  function show(id: any) {
     const box = document.getElementById('settingsbox');
     const key = (typeof state !== 'undefined' && state.settingsSub) || '';
-    if (!box || !PAGES[key]) return;
+    if (!box || !(PAGES as any)[key]) return;
     const canvas = box.querySelector('.sr-canvas');
-    const k = key + ':' + ((canvas && tabsOf(canvas, PAGES[key]).find(x => x.on)) || { label: '' }).label;
+    const k = key + ':' + ((canvas && tabsOf(canvas, (PAGES as any)[key]).find(x => x.on)) || { label: '' }).label;
     active.set(k, id);
     refresh(box, key);
   }

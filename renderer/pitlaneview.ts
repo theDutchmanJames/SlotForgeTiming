@@ -3,10 +3,10 @@
 // older local service, the delivery log) stay under "Older connections and repair" (paddockui.js).
 let plFilter = 'all',
   plMore = false,
-  plHosts = null, // the Dealerships found on the network (null: not looked yet)
+  plHosts: any = null, // the Dealerships found on the network (null: not looked yet)
   plPick = '',
-  plTyped = null, // (an address typed by hand: kept while the page is drawn again)
-  plSteps = null,
+  plTyped: any = null, // (an address typed by hand: kept while the page is drawn again)
+  plSteps: any = null,
   plBusy = false,
   plFinding = false;
 const PL_ICON = {
@@ -20,7 +20,7 @@ const PL_ICON = {
 };
 async function plLoad() {
   const [status, library, keep, sessions] = await Promise.all([
-    api.paddockStatus(),
+    api.paddockStatus!(),
     api.libraryStatus ? api.libraryStatus().catch(() => null) : null,
     api.paddockKeep ? api.paddockKeep().catch(() => ({})) : {},
     api.list('sessions').catch(() => [])
@@ -32,17 +32,17 @@ async function plLoad() {
     dealerCars = ((await api.paddockCatalogue(false).catch(() => null))?.cars || []).length; // (2.4.0 review: the catalogue is a view { cars, … })
   return { status, library, keep: keep || {}, sessions, cars, dealerCars };
 }
-const plPill = (c, t) => `<span class="pl-pill" style="--c:${c}"><i></i>${esc(t)}</span>`;
-async function renderPitLane(box, note = '') {
+const plPill = (c: any, t: any) => `<span class="pl-pill" style="--c:${c}"><i></i>${esc(t)}</span>`;
+async function renderPitLane(box: any, note = '') {
   let data;
   try {
     data = await plLoad();
-  } catch (e) {
+  } catch (e: any) {
     box.innerHTML = `<p class="err">Could not read the Paddock connection: ${esc(e.message)}</p>`;
     return;
   }
   if (box.isConnected === false) return;
-  const S = PitLane.summary({ ...data, remembered: !!data.keep.remembered });
+  const S = PitLane.summary({ ...data, remembered: !!(data as any).keep.remembered });
   if (typeof homeLibraryWaiting !== 'undefined' && homeLibraryWaiting !== S.counts.open) {
     homeLibraryWaiting = S.counts.open; // (the light in the main menu follows)
     if (typeof MainBar !== 'undefined' && MainBar.lights) MainBar.lights();
@@ -56,8 +56,8 @@ async function renderPitLane(box, note = '') {
         ? `<button type="button" class="btn primary" data-pl="goconnect">Connect to a Dealership</button><small>Or start Paddock on this computer</small>`
         : `<button type="button" class="btn" data-pl="cars">Browse Paddock cars</button><small>Opens Database › Slotcars</small>`
   }</div><p class="pl-note" role="status">${esc(note)}</p></section>`;
-  const card = (c2, icon, k, title, state, big, line, buttons) =>
-    `<article class="pl-card" style="--c:${c2}"><div class="pl-top"><span class="pl-ic">${icon}</span><div><span class="pl-k">${k}</span><h3>${title}</h3></div></div><span class="pl-st">● ${esc(state)}</span><div class="pl-big">${big.map(([v, l]) => `<div><b>${v === null || v === undefined ? '—' : esc(v)}</b><small>${l}</small></div>`).join('')}</div><p>${esc(line)}</p><div class="pl-row">${buttons}</div></article>`;
+  const card = (c2: any, icon: any, k: any, title: any, state: any, big: any, line: any, buttons: any) =>
+    `<article class="pl-card" style="--c:${c2}"><div class="pl-top"><span class="pl-ic">${icon}</span><div><span class="pl-k">${k}</span><h3>${title}</h3></div></div><span class="pl-st">● ${esc(state)}</span><div class="pl-big">${big.map(([v, l]: any) => `<div><b>${v === null || v === undefined ? '—' : esc(v)}</b><small>${l}</small></div>`).join('')}</div><p>${esc(line)}</p><div class="pl-row">${buttons}</div></article>`;
   const trio = `<div class="pl-trio">${card(
     K.library.c,
     PL_ICON.pc,
@@ -103,7 +103,7 @@ async function renderPitLane(box, note = '') {
   )}</div>`;
   const shown = S.rows.filter(r => plFilter === 'all' || (plFilter === 'open' ? r.kind === 'att' || r.kind === 'wait' : r.kind === 'ok'));
   const cut = plMore ? shown : shown.slice(0, 12);
-  const rowHtml = r =>
+  const rowHtml = (r: any) =>
     `<div class="pl-tr ${r.kind}"><span class="pl-d">${esc(r.when)}</span><span><b>${esc(r.name)}</b><small${r.detail ? ` title="${esc(r.detail)}"` : ''}>${esc(r.why)}</small></span><span>${plPill(r.c, r.label)}</span><span class="pl-a">${
       r.kind === 'att' ? `<button type="button" class="btn sm" data-pl-open="${esc(r.id)}">Open the race</button>` : ''
     }${r.canSend ? `<button type="button" class="btn sm" data-pl="send">${r.kind === 'att' ? 'Try again' : 'Send now'}</button>` : ''}${r.removable ? `<button type="button" class="btn sm ghost" data-pl-leave="${esc(r.id)}" title="Do not share this race">Leave out</button>` : ''}${
@@ -124,39 +124,39 @@ async function renderPitLane(box, note = '') {
       : `<p class="pl-empty">${S.rows.length ? 'Nothing here.' : 'No race has been sent to Paddock yet. Finished races are sent by themselves.'}</p>`
   }${shown.length > cut.length ? `<div class="pl-moreline"><button type="button" class="btn sm ghost" data-pl="more">Show all ${shown.length}</button></div>` : ''}</div>`;
   const hosts = plHosts || [];
-  const pick = hosts.find(h => h.address === plPick) || null;
+  const pick = hosts.find((h: any) => h.address === plPick) || null;
   const connect = `<div class="pl-panel" id="paddock-connect"><div class="pl-ph"><h2>${c ? 'Dealership' : 'Connect to a Dealership'}</h2><span class="pl-k">Paddock on another computer</span></div><div class="pl-conn"><div><span class="pl-k">Found on your network</span><div class="pl-hosts">${
     plHosts === null
       ? '<p class="pl-empty">Looking for Paddock on your network…</p>'
       : hosts.length
         ? hosts
             .map(
-              h =>
+              (h: any) =>
                 `<button type="button" class="pl-host${h.address === plPick ? ' on' : ''}" data-pl-host="${esc(h.address)}" aria-pressed="${h.address === plPick}">${PL_ICON.net}<span><b>${esc(h.name)}</b><small>${esc(h.address.replace(/^https?:\/\//, ''))}</small></span>${c && c.databaseId === h.id ? '<em>yours</em>' : ''}${h.address === plPick ? `<i>${PL_ICON.check}</i>` : ''}</button>`
             )
             .join('')
         : '<p class="pl-empty">No Dealership answered. Start Dealership hosting in Paddock, or type its address.</p>'
-  }<div class="pl-row"><button type="button" class="btn sm ghost" data-pl="find">Look again</button><button type="button" class="btn sm ghost" data-pl="typeaddr">Type an address instead…</button></div><label class="pl-f" id="pl-addrbox"${plTyped !== null ? '' : ' hidden'}>Address and port<input id="pl-addr" placeholder="192.168.1.20:51234" value="${esc(plTyped || '')}" autocomplete="off"></label></div></div><div class="pl-side"><label class="pl-f">Dealership password<input id="pl-code" type="password" maxlength="128" autocomplete="off" spellcheck="false" placeholder="The password set in Paddock"></label><label class="pl-chk"><input type="checkbox" id="pl-remember"${data.keep.canRemember === false ? ' disabled' : ' checked'}> ${
-    data.keep.canRemember === false
+  }<div class="pl-row"><button type="button" class="btn sm ghost" data-pl="find">Look again</button><button type="button" class="btn sm ghost" data-pl="typeaddr">Type an address instead…</button></div><label class="pl-f" id="pl-addrbox"${plTyped !== null ? '' : ' hidden'}>Address and port<input id="pl-addr" placeholder="192.168.1.20:51234" value="${esc(plTyped || '')}" autocomplete="off"></label></div></div><div class="pl-side"><label class="pl-f">Dealership password<input id="pl-code" type="password" maxlength="128" autocomplete="off" spellcheck="false" placeholder="The password set in Paddock"></label><label class="pl-chk"><input type="checkbox" id="pl-remember"${(data as any).keep.canRemember === false ? ' disabled' : ' checked'}> ${
+    (data as any).keep.canRemember === false
       ? 'Windows cannot keep it encrypted here: it is kept until Timing closes'
       : 'Remember it on this computer (kept encrypted by Windows)'
   }</label><button type="button" class="btn${K.dealer.on ? '' : ' primary'}" data-pl="connect"${plBusy ? ' disabled' : ''}>${K.dealer.on ? 'Connect again' : 'Connect'}${pick ? ' to ' + esc(pick.name) : ''}</button>${
     plSteps
-      ? `<ul class="pl-steps">${plSteps.map(s => `<li class="${s.state}"><i>${s.state === 'ok' ? '✓' : s.state === 'bad' ? '!' : s.state === 'busy' ? '…' : '·'}</i>${esc(s.text)}</li>`).join('')}</ul>`
+      ? `<ul class="pl-steps">${plSteps.map((s: any) => `<li class="${s.state}"><i>${s.state === 'ok' ? '✓' : s.state === 'bad' ? '!' : s.state === 'busy' ? '…' : '·'}</i>${esc(s.text)}</li>`).join('')}</ul>`
       : ''
-  }<p class="pl-fine">Passwords are case-sensitive. ${data.keep.remembered ? 'A password is remembered on this computer. <button type="button" class="pl-link" data-pl="forgetpw">Forget it</button>' : ''}</p></div></div></div>`;
+  }<p class="pl-fine">Passwords are case-sensitive. ${(data as any).keep.remembered ? 'A password is remembered on this computer. <button type="button" class="pl-link" data-pl="forgetpw">Forget it</button>' : ''}</p></div></div></div>`;
   const older = `<details class="pl-older" id="paddock-older"><summary>Older connections and repair</summary><p>Linking Paddock cars to your own Timing cars, the local integration service of Paddock before 2.0, forgetting a host, and the delivery log.</p><div data-pl-older></div></details>`;
   box.innerHTML = `<div class="pl">${hero}${trio}${results}${connect}${older}</div>`;
   if (plHosts === null && !(c && data.status.connected)) plFind(box);
-  box.querySelector('#paddock-older').ontoggle = ev => {
+  box.querySelector('#paddock-older').ontoggle = (ev: any) => {
     const host = box.querySelector('[data-pl-older]');
     if (ev.target.open && !host.childElementCount && typeof PaddockUI !== 'undefined') PaddockUI.mount(api, host);
   };
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     const b = ev.target.closest('button');
     if (!b || !box.contains(b)) return;
     const q = b.dataset,
-      redraw = (n?) => renderPitLane(box, n);
+      redraw = (n?: any) => renderPitLane(box, n);
     if (q.plFilter) {
       plFilter = q.plFilter;
       plMore = false;
@@ -173,9 +173,9 @@ async function renderPitLane(box, note = '') {
       if (!(await Dialog.confirm('Leave this race out of Paddock?\n\nIt stays in Timing; it is only not shared.', { ok: 'Leave it out' })))
         return;
       try {
-        await api.libraryResultsRemove(q.plLeave);
+        await api.libraryResultsRemove!(q.plLeave);
         return redraw('Left out of Paddock.');
-      } catch (e) {
+      } catch (e: any) {
         return redraw(PitLane.reason(e.message));
       }
     }
@@ -206,7 +206,7 @@ async function renderPitLane(box, note = '') {
       return render();
     }
     if (act === 'forgetpw') {
-      await api.paddockKeep('forget');
+      await api.paddockKeep!('forget');
       return redraw('The remembered password is forgotten.');
     }
     if (act === 'disconnect') {
@@ -219,7 +219,7 @@ async function renderPitLane(box, note = '') {
     if (act === 'fix') return plFix(box, S);
   };
 }
-async function plFind(box) {
+async function plFind(box: any) {
   if (plFinding) return;
   plFinding = true;
   try {
@@ -232,14 +232,14 @@ async function plFind(box) {
   if (!plPick && plHosts.length) plPick = plHosts[0].address;
   if (box.isConnected !== false && box.querySelector('.pl')) renderPitLane(box);
 }
-function plOpenRace(id) {
+function plOpenRace(id: any) {
   state.focusSession = id;
   state.resultsSub = 'racing';
   state.tab = 'database';
   state.sub = 'results';
   render();
 }
-async function plSend(box) {
+async function plSend(box: any) {
   plBusy = true;
   let n = '';
   try {
@@ -260,12 +260,12 @@ async function plSend(box) {
   }
   return renderPitLane(box, n);
 }
-async function plReconnect(box) {
+async function plReconnect(box: any) {
   plBusy = true;
   let r;
   try {
-    r = await api.paddockKeep('reconnect');
-  } catch (e) {
+    r = await api.paddockKeep!('reconnect');
+  } catch (e: any) {
     r = { ok: false, reason: e.message };
   } finally {
     plBusy = false;
@@ -290,13 +290,13 @@ async function plReconnect(box) {
   box.querySelector('#pl-code')?.focus();
   return r;
 }
-async function plConnect(box, c) {
+async function plConnect(box: any, c: any) {
   const code = box.querySelector('#pl-code').value,
     typed = box.querySelector('#pl-addrbox').hidden ? '' : box.querySelector('#pl-addr').value.trim(),
     address = typed || plPick || c?.address || '';
   if (typed) plTyped = typed;
   const remember = !!box.querySelector('#pl-remember')?.checked;
-  const host = (plHosts || []).find(h => h.address === address);
+  const host = (plHosts || []).find((h: any) => h.address === address);
   const name = host?.name || c?.name || '';
   if (!address) return renderPitLane(box, 'Choose a Dealership, or type its address.');
   if (!code) return renderPitLane(box, 'Enter the Dealership password.');
@@ -310,7 +310,7 @@ async function plConnect(box, c) {
     plSteps = PitLane.connectSteps({ name, ok: true });
     plBusy = false;
     return renderPitLane(box, `Connected${name ? ' to ' + name : ''}.${remember ? ' The password is remembered on this computer.' : ''}`);
-  } catch (e) {
+  } catch (e: any) {
     plSteps = PitLane.connectSteps({ name, error: e.message });
     plBusy = false;
     await renderPitLane(box, PitLane.reason(e.message));
@@ -318,7 +318,7 @@ async function plConnect(box, c) {
   }
 }
 // Fix it: the steps of the summary in order (connect again, send what waits, open the race that needs a look)
-async function plFix(box, S) {
+async function plFix(box: any, S: any) {
   for (const step of S.fix) {
     if (step.act === 'reconnect') {
       const r = await plReconnect(box);
@@ -326,7 +326,7 @@ async function plFix(box, S) {
     }
     if (step.act === 'send') await plSend(box);
     if (step.act === 'open') {
-      const att = S.rows.filter(r => r.kind === 'att');
+      const att = S.rows.filter((r: any) => r.kind === 'att');
       if (att.length === 1) return plOpenRace(att[0].id);
       plFilter = 'open';
       await renderPitLane(box, `${att.length} races need a look: open each one to see why.`);

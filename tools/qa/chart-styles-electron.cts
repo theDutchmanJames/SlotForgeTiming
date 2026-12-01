@@ -1,8 +1,8 @@
 // Actual application, isolated user data; no connection to hardware or user's dev window.
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const data=path.resolve(__dirname,'../../.tmp-test/chart-styles-'+process.pid),out=path.resolve(__dirname,'../../../outputs/chart-styles-implementation');fs.mkdirSync(data,{recursive:true});fs.mkdirSync(out,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;const timeout=setTimeout(()=>app.exit(1),150000);
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=s=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;const timeout=setTimeout(()=>app.exit(1),150000);
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
 try{
  await wait(700);win.setMinimumSize(0,0);win.setContentSize(1200,1000);win.showInactive();
  await run(`window.chartErrors=[];window.addEventListener('error',e=>chartErrors.push(e.message));state.tab='custom';state.customSub='charts';await render();document.querySelector('#chart-new').click();window.field=(k,v)=>{const e=document.querySelector('[data-chart-field="'+k+'"]');if(e.type==='checkbox')e.checked=v;else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));};field('drivers','selected');for(let i=4;i<8;i++)if(document.querySelector('[data-chart-lane="'+i+'"]').checked)document.querySelector('[data-chart-lane="'+i+'"]').click();`);

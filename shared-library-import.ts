@@ -8,8 +8,8 @@ const fs = require('node:fs'),
   hash = require('./paddock-value-hash'),
   A = require('./storage-activation'),
   schema = require('./schema');
-const file = profile => path.join(profile, 'shared-library-import.json');
-function read(profile) {
+const file = (profile: any) => path.join(profile, 'shared-library-import.json');
+function read(profile: any) {
   try {
     const s = fs.lstatSync(file(profile));
     if (!s.isFile() || s.isSymbolicLink() || s.size > 64 * 1024 * 1024) throw Error('Invalid retained import journal.');
@@ -22,12 +22,12 @@ function read(profile) {
     )
       throw Error('Retained import changed.');
     return j;
-  } catch (e) {
+  } catch (e: any) {
     if (e.code === 'ENOENT') return null;
     throw e;
   }
 }
-async function prepare(client, profile, bundle) {
+async function prepare(client: any, profile: any, bundle: any) {
   const prior = read(profile),
     inputHash = hash(bundle);
   if (prior?.phase === 'prepared') {
@@ -65,7 +65,7 @@ async function prepare(client, profile, bundle) {
   A.publish(file(profile), j);
   return j;
 }
-async function resume(client, base, profile) {
+async function resume(client: any, base: any, profile: any) {
   const j = read(profile);
   if (!j) return null;
   if (j.phase === 'complete') return j.counts;
@@ -97,20 +97,20 @@ async function resume(client, base, profile) {
     );
     const r = await client.handle.adoptCar({ ...context, operationId: j.operations['slotcars:' + row.id], ...spec });
     if (!r?.carId) throw Error('Car import acknowledgement was incomplete.');
-    carIds[row.id] = r.carId;
+    (carIds as any)[row.id] = r.carId;
   }
   for (const row of j.items.sessions) {
-    const laps = j.items.laps.filter(l => l.sessionId === row.id),
+    const laps = j.items.laps.filter((l: any) => l.sessionId === row.id),
       spec = project.session(row, laps, { databaseId: j.databaseId, carIds });
     await client.handle.adoptSession({
       ...context,
       operationId: j.operations['sessions:' + row.id],
       ...spec,
-      carIds: [...new Set<any>(laps.map(l => carIds[l.carId]).filter(Boolean))]
+      carIds: [...new Set<any>(laps.map((l: any) => (carIds as any)[l.carId]).filter(Boolean))]
     });
   }
-  const known = new Set<any>(j.items.sessions.map(s => s.id)),
-    orphans = j.items.laps.filter(l => !known.has(l.sessionId));
+  const known = new Set<any>(j.items.sessions.map((s: any) => s.id)),
+    orphans = j.items.laps.filter((l: any) => !known.has(l.sessionId));
   if (orphans.length) {
     if (!j.orphans) throw Error('Retain this older orphan import for reconciliation.');
     await client.handle.adoptSession({
@@ -121,11 +121,11 @@ async function resume(client, base, profile) {
       bundle: null,
       projectionReason: 'Imported original laps have no surviving session.',
       rawOriginal: { session: null, laps: orphans },
-      carIds: [...new Set<any>(orphans.map(l => carIds[l.carId]).filter(Boolean))]
+      carIds: [...new Set<any>(orphans.map((l: any) => (carIds as any)[l.carId]).filter(Boolean))]
     });
   }
   for (const row of j.items.slotcars) {
-    const service = await client.handle.serviceRead({ carId: carIds[row.id] });
+    const service = await client.handle.serviceRead({ carId: (carIds as any)[row.id] });
     if (service.service.revision) continue;
     const values: any = {};
     for (const k of ['lapsDriven', 'lapsSinceService', 'servicesDone']) if (Number.isSafeInteger(row[k]) && row[k] >= 0) values[k] = row[k];
@@ -134,7 +134,7 @@ async function resume(client, base, profile) {
       ...context,
       operationId: 'service-' + j.operations['slotcars:' + row.id],
       action: 'initialize',
-      carId: carIds[row.id],
+      carId: (carIds as any)[row.id],
       expectedCarRevision: service.carRevision,
       expectedRevision: 0,
       values
@@ -151,7 +151,7 @@ async function resume(client, base, profile) {
 // matched to this one here, as Transfer.apply does: an extra field with the same
 // label and type is reused, a clash of titles gets "(imported)". Deterministic,
 // so a resumed import recognises the rows it already added.
-function applyPrivate(data, items) {
+function applyPrivate(data: any, items: any) {
   const next = structuredClone(data.customFields || {}),
     fieldMap: any = {},
     rows = {};
@@ -160,33 +160,34 @@ function applyPrivate(data, items) {
     next[e] ||= [];
     fieldMap[e] = {};
     for (const field of items.customFields?.[e] || []) {
-      const old = next[e].find(f => f.id === field.id);
+      const old = next[e].find((f: any) => f.id === field.id);
       if (old && hash(old) !== hash(field)) throw Error('An imported field identity conflicts.');
-      const same = old || next[e].find(f => f.label === field.label && f.type === field.type);
+      const same = old || next[e].find((f: any) => f.label === field.label && f.type === field.type);
       if (!same) next[e].push(field);
       fieldMap[e][field.id] = (same || field).id;
     }
   }
   for (const e of T.ORDER) {
     if (e === 'slotcars') continue;
-    const mine = new Set<any>((items[e] || []).map(r => r.id)),
-      placed = data[e].filter(x => !mine.has(x.id));
-    rows[e] = [];
+    const mine = new Set<any>((items[e] || []).map((r: any) => r.id)),
+      placed = data[e].filter((x: any) => !mine.has(x.id));
+    (rows as any)[e] = [];
     for (const src of items[e] || []) {
       const row = structuredClone(src);
       if (row.custom) row.custom = Object.fromEntries(Object.entries(row.custom).map(([k, v]) => [fieldMap[e][k] || k, v]));
       const parts =
-          e === 'sessions' || e === 'laps' ? [] : (schema[e].title || []).filter(k => typeof row[k] === 'string' && row[k] !== ''),
+          e === 'sessions' || e === 'laps' ? [] : (schema[e].title || []).filter((k: any) => typeof row[k] === 'string' && row[k] !== ''),
         title = parts.length ? T.titleOf(e, row) : '';
-      if (title && placed.some(x => T.titleOf(e, x) === title)) row[parts.at(-1)] += ' (imported)';
-      const old = data[e].find(x => x.id === row.id);
+      if (title && placed.some((x: any) => T.titleOf(e, x) === title)) row[parts.at(-1)] += ' (imported)';
+      const old = data[e].find((x: any) => x.id === row.id);
       if (old && hash(old) !== hash(row) && hash(old) !== hash(src))
         throw Error('An imported item changed before recovery. Keep the import journal.');
       placed.push(row);
-      rows[e].push(row);
+      (rows as any)[e].push(row);
     }
   }
-  for (const e of T.ORDER) if (e !== 'slotcars') for (const row of rows[e]) if (!data[e].some(x => x.id === row.id)) data[e].push(row);
+  for (const e of T.ORDER)
+    if (e !== 'slotcars') for (const row of (rows as any)[e]) if (!data[e].some((x: any) => x.id === row.id)) data[e].push(row);
   data.customFields = next;
 }
 module.exports = { read, prepare, resume, applyPrivate };

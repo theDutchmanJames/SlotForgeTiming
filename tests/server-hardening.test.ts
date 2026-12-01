@@ -3,11 +3,11 @@
 const http = require('http'), net = require('net'), path = require('path'), os = require('os');
 const { createServer, localHost, cleanCommand } = require('../server.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const R = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
-const make = (extra?) => { const cmds = []; const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({ netPassword: '1234' }), list: () => [], customFields: () => [], getLive: () => ({}), onCommand: c => cmds.push(c), failDelay: 0, ...extra }); return { srv, cmds }; };
-const call = (port, url, data, headers: any = { 'Content-Type': 'application/json' }): Promise<any> => new Promise((resolve, reject) => {
-  const req = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers, agent: false }, res => { const parts = []; res.on('data', c => parts.push(c)); res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString()); } catch { /* not json */ } resolve({ code: res.statusCode, json: j || {}, retry: res.headers['retry-after'] }); }); });
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const R = path.join(__dirname, '..'), wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const make = (extra?: any) => { const cmds: any[] = []; const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({ netPassword: '1234' }), list: () => [], customFields: () => [], getLive: () => ({}), onCommand: (c: any) => cmds.push(c), failDelay: 0, ...extra }); return { srv, cmds }; };
+const call = (port: any, url: any, data: any, headers: any = { 'Content-Type': 'application/json' }): Promise<any> => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers, agent: false }, (res: any) => { const parts: any[] = []; res.on('data', (c: any) => parts.push(c)); res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString()); } catch { /* not json */ } resolve({ code: res.statusCode, json: j || {}, retry: res.headers['retry-after'] }); }); });
   req.on('error', reject); req.end(typeof data === 'string' ? data : JSON.stringify(data));
 });
 
@@ -19,7 +19,7 @@ const call = (port, url, data, headers: any = { 'Content-Type': 'application/jso
   ok('...this computer\'s own name behind a home router (.fritz.box, .localdomain, .home, .internal) is answered, other names there are not', [me + '.fritz.box', me.toUpperCase() + '.FRITZ.BOX:8787', me + '.localdomain', me + '.home', me + '.internal'].every(localHost) && !['evil.fritz.box', 'x.' + me + '.fritz.box', 'fritz.box', 'other.localdomain'].some(localHost));
 
   // ---- 4. commands: review checked strictly, unknown fields stripped ----
-  const rv = c => cleanCommand({ type: 'review', ...c });
+  const rv = (c: any) => cleanCommand({ type: 'review', ...c });
   ok('known review corrections pass with only their own fields', JSON.stringify(rv({ op: 'dq', car: 2, sid: undefined, on: false, recalc: false, evil: 1 })) === '{"type":"review","op":"dq","car":2}'
     && JSON.stringify(rv({ op: 'invalid', car: 0, lap: 3, on: true, recalc: false })) === '{"type":"review","op":"invalid","car":0,"lap":3,"on":true}'
     && rv({ op: 'finalize' }) && rv({ op: 'addtime', car: 1, ms: 5000 }) && rv({ op: 'adjust', car: 1, ms: -3000 }) && rv({ op: 'adjust', car: 1, points: 1.5 }) && rv({ op: 'sector', car: 1, sector: null }) && rv({ op: 'sectormove', car: 1, dir: -1 }) && rv({ op: 'tkremove', sid: 4, lap: 0, recalc: true }) && rv({ op: 'forgive', car: 0, k: 1 }));
@@ -70,7 +70,7 @@ const call = (port, url, data, headers: any = { 'Content-Type': 'application/jso
     r = await call(port, '/api/command', { token, cmd: { type: 'review', op: 'addtime', car: 0, ms: 1e15 } }); ok('...and a wrong one is refused', r.code === 400 && cmds.length === 2);
     r = await call(port, '/api/command', '{"token":"' + token + '","cmd":{"type":"review","op":"__proto__","car":0}}'); ok('...also a prototype name', r.code === 400 && cmds.length === 2);
     // the Host guard over a real connection
-    const raw = text => new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts = []; s.on('data', d => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
+    const raw = (text: any) => new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: any[] = []; s.on('data', (d: any) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
     r = await raw(`GET /api/live HTTP/1.1\r\nHost: ${me}.attacker.com:${port}\r\nConnection: close\r\n\r\n`); ok('a page reached by a public name that starts with this computer\'s name is refused', r.startsWith('HTTP/1.1 421'));
     r = await raw(`GET /api/live HTTP/1.1\r\nHost: ${me}.local:${port}\r\nConnection: close\r\n\r\n`); ok('...the .local name of this computer is answered', r.startsWith('HTTP/1.1 200'));
     await srv.close();
@@ -93,8 +93,8 @@ const call = (port, url, data, headers: any = { 'Content-Type': 'application/jso
   // ---- 5. live updates: a full server refuses, a device has at most 8 ----
   {
     const { srv } = make({ limitLoopback: true }), port = await srv.listen(0, '127.0.0.1');
-    const socks = [], heads = [], closed = new Set();
-    for (let i = 0; i < 9; i++) { const s = net.connect(port, '127.0.0.1', () => s.write('GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')); s.on('error', () => {}); s.on('data', d => { heads[i] = heads[i] || d.toString(); }); s.on('close', () => closed.add(i)); socks.push(s); await wait(10); }
+    const socks = [], heads: any[] = [], closed = new Set();
+    for (let i = 0; i < 9; i++) { const s = net.connect(port, '127.0.0.1', () => s.write('GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')); s.on('error', () => {}); s.on('data', (d: any) => { heads[i] = heads[i] || d.toString(); }); s.on('close', () => closed.add(i)); socks.push(s); await wait(10); }
     await wait(150);
     ok('one device follows with at most 8 connections; the 9th is refused and nobody is pushed off', srv.clientCount() === 8 && heads[8].startsWith('HTTP/1.1 503') && heads.slice(0, 8).every(h => h.startsWith('HTTP/1.1 200')) && closed.size === 0);
     socks.forEach(s => s.destroy()); await wait(50); await srv.close();

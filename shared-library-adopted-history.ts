@@ -1,11 +1,11 @@
 'use strict';
 const hash = require('./paddock-value-hash');
-function evidence(session, laps) {
+function evidence(session: any, laps: any) {
   const s = structuredClone(session);
   delete s.paddockDelivery;
-  return { session: s, laps: structuredClone(laps).sort((a, b) => String(a.id).localeCompare(String(b.id))) };
+  return { session: s, laps: structuredClone(laps).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))) };
 }
-function attach(session, laps, input) {
+function attach(session: any, laps: any, input: any) {
   if (!session || hash(evidence(session, laps)) !== input.expectedHash)
     throw Error('The saved race changed while opening its shared history. Reopen it before editing.');
   const b = input.baseline,
@@ -27,7 +27,7 @@ function attach(session, laps, input) {
   out.paddockDelivery = { transport: 'engine', status: 'adopted', baseline: b, name: out.setupName || 'Adopted session', payload: null };
   return out;
 }
-async function prepare(base, client, id) {
+async function prepare(base: any, client: any, id: any) {
   const session = await base.get('sessions', id);
   if (!session || session.paddockDelivery?.transport === 'engine') return;
   const sourceId = client.installationId,
@@ -43,7 +43,7 @@ async function prepare(base, client, id) {
   let raw;
   try {
     raw = await client.originalHistory({ kind: 'detail', sourceId, originalId: id });
-  } catch (e) {
+  } catch (e: any) {
     if (e.code !== 'UNSUPPORTED_COVERAGE') throw e;
     raw = { originalOnly: false };
   }
@@ -59,7 +59,7 @@ async function prepare(base, client, id) {
   for (const row of laps)
     if (row.carId) {
       const mapped = client.aliases.get(row.carId);
-      if (mapped) carIds[row.carId] = mapped;
+      if (mapped) (carIds as any)[row.carId] = mapped;
     }
   await base.attachSharedHistory({
     sessionId: id,

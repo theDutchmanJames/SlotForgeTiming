@@ -3,9 +3,9 @@
 const LiveCanvas = (() => {
   const mounted = new WeakMap();
   const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  const lap = () => (typeof LapHighlights !== 'undefined' ? LapHighlights : require('./laphighlights.js'));
-  const view = () => (typeof WidgetView !== 'undefined' ? WidgetView : require('./widgetview.js'));
-  function fail(n, error) {
+  const lap = () => (typeof LapHighlights !== 'undefined' ? LapHighlights : require!('./laphighlights.js'));
+  const view = () => (typeof WidgetView !== 'undefined' ? WidgetView : require!('./widgetview.js'));
+  function fail(n: any, error: any) {
     if (n.disposed) return;
     const message = String(error?.message || error);
     if (n.error !== message) console.error('A widget could not be drawn (' + n.w?.type + '):', error);
@@ -14,7 +14,7 @@ const LiveCanvas = (() => {
     n.el.classList?.add('widget-error');
     if (n.el.setAttribute) n.el.setAttribute('data-widget-error', 'Widget unavailable — retrying');
   }
-  function protect(n, fn) {
+  function protect(n: any, fn: any) {
     if (n.disposed || (n.error && clock() < n.retryAt)) return;
     try {
       fn();
@@ -26,10 +26,10 @@ const LiveCanvas = (() => {
       fail(n, error);
     }
   }
-  function fitValue(n, out = n?.out || {}, tm?) {
-    view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? r => tm.note(n.w.type, r) : undefined });
+  function fitValue(n: any, out = n?.out || {}, tm?: any) {
+    view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? (r: any) => tm.note(n.w.type, r) : undefined });
   }
-  function schedule(n) {
+  function schedule(n: any) {
     if (n.disposed || n.raf != null || typeof requestAnimationFrame === 'undefined') return;
     n.raf = requestAnimationFrame(() => {
       n.raf = null;
@@ -41,7 +41,7 @@ const LiveCanvas = (() => {
         });
     });
   }
-  function dispose(nodes) {
+  function dispose(nodes: any) {
     if (!nodes || nodes.disposed) return;
     nodes.disposed = true;
     for (const n of nodes) {
@@ -52,9 +52,9 @@ const LiveCanvas = (() => {
       n.raf = null;
     }
   }
-  function build(canvas, layout, lanes, o: any = {}) {
+  function build(canvas: any, layout: any, lanes: any, o: any = {}) {
     dispose(mounted.get(canvas));
-    const nodes = [];
+    const nodes: any[] = [];
     mounted.set(canvas, nodes);
     canvas.innerHTML = '';
     canvas.style.aspectRatio = `${layout.ratioW} / ${layout.ratioH}`;
@@ -74,7 +74,7 @@ const LiveCanvas = (() => {
       }
     }
     Object.defineProperties(nodes, {
-      update: { value: (S, tm) => paint(nodes, S, tm) },
+      update: { value: (S: any, tm: any) => paint(nodes, S, tm) },
       resize: { value: () => nodes.forEach(n => schedule(n)) },
       dispose: { value: () => dispose(nodes) }
     });
@@ -83,7 +83,7 @@ const LiveCanvas = (() => {
   }
   // (audit 2026-11, speed) drawNode writes; what it returns measures and fits. paint() writes every widget first and fits them all after, so the
   // page is laid out once for the fitting, not once per widget. The theme is read once per paint.
-  function drawNode(n, S, tm, theme) {
+  function drawNode(n: any, S: any, tm: any, theme: any) {
     const t0 = tm ? tm.now() : 0,
       L = n.last;
     const inputKey = n.w.designRules?.length ? null : Timing.contentKey?.(n.w, S);
@@ -130,7 +130,7 @@ const LiveCanvas = (() => {
       if (tm) tm.add(n.w.type, t1 - t0, t2 - t1, tm.now() - t3);
     };
   }
-  function finishNode(n, S, tm, { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }) {
+  function finishNode(n: any, S: any, tm: any, { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }: any) {
     // Colours/control state do not rebuild SVG, images or compound child nodes.
     // (2.4.0 review, speed) a running lap timer: only digits changed in plain text whose font has equal-width digits, so the last fit still holds
     // and the forced layouts of a new fit are skipped. A resize or a font that loaded still fits again.
@@ -155,12 +155,12 @@ const LiveCanvas = (() => {
     n.inputKey = inputKey;
     n.themeKey = themeKey;
   }
-  function paint(nodes, S, tm?) {
+  function paint(nodes: any, S: any, tm?: any) {
     if (!nodes || nodes.disposed) return;
     const frame = Timing.beginFrame ? Timing.beginFrame(S) : S,
       theme = Frame.themeKey?.() || '',
-      fits = [];
-    nodes.forEach(n =>
+      fits: any[] = [];
+    nodes.forEach((n: any) =>
       protect(n, () => {
         const fit = drawNode(n, frame, tm, theme);
         if (fit) fits.push([n, fit]);
@@ -171,7 +171,7 @@ const LiveCanvas = (() => {
   // The fullscreen view: only the widgets of the layout, as large as the window allows, without the buttons (the race is run with the keys).
   // A small bar with a way out appears when the pointer moves (or the screen is touched) and goes away again after a moment. Esc closes the view.
   // o.onClose runs once, when the view is closed (by the button, Esc or close()). Returns { nodes, root, close }: paint the nodes like those of build().
-  function fullView(layout, lanes, o: any = {}) {
+  function fullView(layout: any, lanes: any, o: any = {}) {
     const root = document.createElement('div'),
       canvas = document.createElement('div'),
       bar = document.createElement('div'),
@@ -190,17 +190,17 @@ const LiveCanvas = (() => {
     document.body.appendChild(root);
     const view: any = { nodes: build(canvas, Widgets.withoutControls(layout, lanes).layout, lanes, { maxH: 0 }), root, close };
     // (2.5.2) the same page with another layout, without leaving full screen (Solo: the followed lane changed)
-    view.relayout = l => {
+    view.relayout = (l: any) => {
       if (!closed) view.nodes = build(canvas, Widgets.withoutControls(l, lanes).layout, lanes, { maxH: 0 });
     };
-    let timer = null,
+    let timer: any = null,
       closed = false;
     const show = () => {
       root.classList.add('show');
       clearTimeout(timer);
       timer = setTimeout(() => root.classList.remove('show'), 2500);
     };
-    const onKey = ev => {
+    const onKey = (ev: any) => {
       if (ev.key === 'Escape') close();
     };
     function close() {

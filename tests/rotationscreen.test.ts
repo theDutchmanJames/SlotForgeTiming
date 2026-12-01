@@ -8,78 +8,78 @@ process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL 
 process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack || e.message); process.exit(1); });
 // (the stand-in does not read html: when the whole editor is drawn again, the parts inside it are given the html that the real page would have, as the real page does)
 const parts = ['ro-pool', 'ro-hold', 'ro-grid', 'ro-remarks', 'ro-names', 'ro-groups', 'ro-how', 'ro-plans', 'ro-genopts', 'ro-count', 'ro-msg'];
-const syncParts = html => parts.forEach(id => {
+const syncParts = (html: any) => parts.forEach(id => {
   const open = html.indexOf(`id="${id}"`); if (open < 0) return;
-  const start = html.indexOf('>', open) + 1, tag = /<(\w+)/.exec(html.slice(html.lastIndexOf('<', open)))[1], re = new RegExp(`<(/?)${tag}\\b`, 'g'); re.lastIndex = start;
+  const start = html.indexOf('>', open) + 1, tag = /<(\w+)/.exec(html.slice(html.lastIndexOf('<', open)))![1], re = new RegExp(`<(/?)${tag}\\b`, 'g'); re.lastIndex = start;
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
-  const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
+  const el = (els as any)[id] || ((els as any)[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? t[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { t[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
+const mk = (id?: any) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+  { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
 const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t, f) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t, f) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: id => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
-const store = {
+const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
-const saved = [], writes = [];
-const sent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const saved = [], writes: any[] = [];
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state, m) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = d => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
-const api: any = { liveStatic: s => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: d => { const m = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: f => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: f => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: c => { cmds.push(c); cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: f => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
-  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async p => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async e => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s, l) => { saved.push([s, l]); },
-  add: async (e, item) => { const row = { ...item, id: 'N' + (store[e].length + 1) }; store[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
-  update: async (e, id, p) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = store[e].find(x => x.id === id); Object.assign(r, p); return r; },
-  remove: async (e, id) => { writes.push(['remove', e, id]); store[e] = store[e].filter(x => x.id !== id); } };
+const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
+const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
+  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
+  list: async (e: any) => JSON.parse(JSON.stringify((store as any)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); },
+  add: async (e: any, item: any) => { const row = { ...item, id: 'N' + ((store as any)[e].length + 1) }; (store as any)[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
+  update: async (e: any, id: any, p: any) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = (store as any)[e].find((x: any) => x.id === id); Object.assign(r, p); return r; },
+  remove: async (e: any, id: any) => { writes.push(['remove', e, id]); (store as any)[e] = (store as any)[e].filter((x: any) => x.id !== id); } };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
-const appConsole = { ...console, expected: false, seen: 0, error: (...a) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
+const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
-for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
+for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = s => vm.runInContext(s, ctx), E = id => document.getElementById(id);
-const say = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const until = async (cond, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = k => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
+const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
+const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = type => run('live.nodes').find(n => n.w.type === type);
-const flagIs = name => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
-const rows = (...ids) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup, track, r) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };const Wx_ = () => vm.runInContext('Wx', ctx), same_ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
+const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
+const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };const Wx_ = () => vm.runInContext('Wx', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 const Rot = require(R + 'renderer/rotation.js');
 (async () => {
   await wait(50); ctx.__sent = sent;
-  const rotRec = () => ({ id: 'r1', name: 'Club night', participants: 8, lanes: 4, note: '', names: ['Alex', 'Sam'], groups: [{ name: 'Pros', members: [0, 1] }], heats: [
+  const rotRec: any = () => ({ id: 'r1', name: 'Club night', participants: 8, lanes: 4, note: '', names: ['Alex', 'Sam'], groups: [{ name: 'Pros', members: [0, 1] }], heats: [
     { label: 'A', locked: false, places: [0, 1, 2, 3].map((p, lane) => ({ p, lane })) }, { label: 'B', locked: false, places: [4, 5, 6, 7].map((p, lane) => ({ p, lane })) }, { label: 'C', locked: false, places: [0, 2, 4, 6].map((p, lane) => ({ p, lane })) }] });
   store.rotationsetups = [];
   store.drivers = ['Alex', 'Sam', 'Kim', 'Lee', 'Max', 'Zoe', 'Jan', 'Tim'].map((n, i) => ({ id: 'd' + (i + 1), name: n }));
   store.slotcars = Array.from({ length: 8 }, (_, i) => ({ id: 'c' + (i + 1), brand: 'Car' + (i + 1) }));
 
   const box = () => E('setupmgr'), html = () => box().innerHTML;
-  const press = b => box().onclick({ target: { closest: () => ({ dataset: {}, disabled: false, ...b }) } });
-  const planBtn = k => press({ dataset: { plan: k } });
-  const cell = (i, l) => press({ dataset: { cell: `${i}:${l}` } }), chip = p => press({ dataset: { pp: String(p) } }), btn = id => press({ id });
+  const press = (b: any) => box().onclick({ target: { closest: () => ({ dataset: {}, disabled: false, ...b }) } });
+  const planBtn = (k: any) => press({ dataset: { plan: k } });
+  const cell = (i: any, l: any) => press({ dataset: { cell: `${i}:${l}` } }), chip = (p: any) => press({ dataset: { pp: String(p) } }), btn = (id: any) => press({ id });
   const draft = () => JSON.parse(run('JSON.stringify(rotEd.draft)')), hist = () => run('rotEd.history.stats()');
   const msg = () => E('ro-msg').textContent;
-  const secIs = (dom, open) => { const m = new RegExp(`<details class="fgroup rssec" data-fg="\\w+" id="${dom}"( open)?>`).exec(html()); return !!m && (!!m[1] === open); }; // (1.77.0: a section of the page is a folding card; open or shut)
-  const noteTone = txt => ((E('ro-remarks').innerHTML.split('<p class="rsnote ').find(x => x.includes(txt)) || '').split('"')[0]); // (the remarks are notes: info or warn)
-  const places = (rec, i) => rec.heats[i].places.map(e => e.p + '@' + e.lane).join(' ');
-  const labels = () => draft().heats.map(h => h.label).join('');
+  const secIs = (dom: any, open: any) => { const m = new RegExp(`<details class="fgroup rssec" data-fg="\\w+" id="${dom}"( open)?>`).exec(html()); return !!m && (!!m[1] === open); }; // (1.77.0: a section of the page is a folding card; open or shut)
+  const noteTone = (txt: any) => ((E('ro-remarks').innerHTML.split('<p class="rsnote ').find((x: any) => x.includes(txt)) || '').split('"')[0]); // (the remarks are notes: info or warn)
+  const places = (rec: any, i: any) => rec.heats[i].places.map((e: any) => e.p + '@' + e.lane).join(' ');
+  const labels = () => draft().heats.map((h: any) => h.label).join('');
   const cellsHtml = () => (html().match(/data-cell="/g) || []).length;
-  const keyOf = (k, o: any = {}) => { ctx.__k = { key: k, target: { matches: () => false }, preventDefault() {}, ...o }; run('draftKeyHandler(__k)'); };
-  const typing = (el, v) => el.oninput({ target: { value: v } });
-  const setSize = (n, l) => { E('ro-n').value = String(n); E('ro-lanes').value = String(l); };
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const edit = async id => { await run('render()'); await wait(20); await press({ dataset: { edit: id } }); };
+  const keyOf = (k: any, o: any = {}) => { ctx.__k = { key: k, target: { matches: () => false }, preventDefault() {}, ...o }; run('draftKeyHandler(__k)'); };
+  const typing = (el: any, v: any) => el.oninput({ target: { value: v } });
+  const setSize = (n: any, l: any) => { E('ro-n').value = String(n); E('ro-lanes').value = String(l); };
+  const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+  const edit = async (id: any) => { await run('render()'); await wait(20); await press({ dataset: { edit: id } }); };
   run("state.settings = { theme: 'dark' }; rotEd = null; state.tab = 'setup'; state.setupSub = 'rotation'"); await run('render()'); await wait(50);
 
   // ---------- the tab and the list ----------
@@ -123,17 +123,17 @@ const Rot = require(R + 'renderer/rotation.js');
   E('ro-redo').onclick(); say('Redo brings it back', places(draft(), 1) === '5@1 6@2 1@3' && msg() === 'Redone.');
   keyOf('z', { ctrlKey: true }); say('Ctrl+Z is Undo', places(draft(), 1) === '1@0 5@1 6@2');
   keyOf('y', { ctrlKey: true }); say('Ctrl+Y is Redo', places(draft(), 1) === '5@1 6@2 1@3');
-  keyOf('z', { ctrlKey: true, target: { matches: s => s.includes('input'), type: 'text' } }); say('Ctrl+Z inside a text box is left to the text box', places(draft(), 1) === '5@1 6@2 1@3');
+  keyOf('z', { ctrlKey: true, target: { matches: (s: any) => s.includes('input'), type: 'text' } }); say('Ctrl+Z inside a text box is left to the text box', places(draft(), 1) === '5@1 6@2 1@3');
 
   // ---------- the size ----------
   ctx.confirm = () => false; setSize(6, 4); E('ro-n').onchange(); await wait(20);
   say('fewer participants take places away and ask first; No leaves the rotation as it was (drawn again)', draft().participants === 8 && html().includes('value="8"') && cellsHtml() === 8 && (html().match(/data-pp="/g) || []).length === 8);
-  let asked = ''; ctx.confirm = t => { asked = t; return true; }; setSize(6, 4); E('ro-n').onchange(); await wait(20);
-  say('...Yes takes them away: 6 participants, the place of P7 is gone (P8 has none), and the question said how many ("1 place")', draft().participants === 6 && !draft().heats.some(h => h.places.some(e => e.p >= 6)) && asked.includes('takes away 1 place that no longer fit. Undo brings it back.') && (html().match(/data-pp="/g) || []).length === 6 && html().includes('value="6"'));
+  let asked = ''; ctx.confirm = (t: any) => { asked = t; return true; }; setSize(6, 4); E('ro-n').onchange(); await wait(20);
+  say('...Yes takes them away: 6 participants, the place of P7 is gone (P8 has none), and the question said how many ("1 place")', draft().participants === 6 && !draft().heats.some((h: any) => h.places.some((e: any) => e.p >= 6)) && asked.includes('takes away 1 place that no longer fit. Undo brings it back.') && (html().match(/data-pp="/g) || []).length === 6 && html().includes('value="6"'));
   E('ro-undo').onclick(); say('...and Undo gives the 8 participants and their places back', draft().participants === 8 && places(draft(), 1) === '5@1 6@2 1@3' && (html().match(/data-pp="/g) || []).length === 8);
   asked = ''; setSize(10, 4); E('ro-n').onchange(); await wait(20); say('more participants ask nothing and add chips', asked === '' && draft().participants === 10 && (html().match(/data-pp="/g) || []).length === 10);
   setSize(10, 6); E('ro-lanes').onchange(); await wait(20); say('more lanes add a column to every heat', draft().lanes === 6 && html().includes('<th>Lane 6</th>') && cellsHtml() === 12);
-  setSize(10, 3); E('ro-lanes').onchange(); await wait(20); say('fewer lanes take away the places in the lanes that go, and ask first (the places of lane 4 and higher; several places: "places" and "them")', draft().lanes === 3 && !html().includes('<th>Lane 4</th>') && /takes away [2-9] places that no longer fit\. Undo brings them back\./.test(asked) && draft().heats.every(h => h.places.every(e => e.lane < 3)));
+  setSize(10, 3); E('ro-lanes').onchange(); await wait(20); say('fewer lanes take away the places in the lanes that go, and ask first (the places of lane 4 and higher; several places: "places" and "them")', draft().lanes === 3 && !html().includes('<th>Lane 4</th>') && /takes away [2-9] places that no longer fit\. Undo brings them back\./.test(asked) && draft().heats.every((h: any) => h.places.every((e: any) => e.lane < 3)));
   while (hist().undo > 0) E('ro-undo').onclick();
   say('...everything is undone step by step to the rotation as it was made', draft().participants === 8 && draft().lanes === 4 && places(draft(), 0) === '0 1 2 3'.split(' ').map((p, l) => p + '@' + l).join(' '));
 
@@ -145,18 +145,18 @@ const Rot = require(R + 'renderer/rotation.js');
     say('(set-up: Alex and Sam are named and in the group "Group 1")', draft().names[1] === 'Sam' && draft().groups.length === 1 && draft().groups[0].members.join() === '0,1');
     say('the participants have an Add button above the pool and an × for each one in the list of names; the section is shut to begin with, as nobody has a name yet', html().includes('data-addp="1"') && delBtns() === n0 && secIs('ro-namesbox', false) && html().includes('aria-label="Take participant 3 out"'));
     say('the × of participant 3 is the one with number 2 (the numbers in the page start at 0), and it says so for a screen reader', html().includes('data-delp="2" aria-label="Take participant 3 out"') && html().includes(`data-delp="${n0 - 1}" aria-label="Take participant ${n0} out"`) && !html().includes(`data-delp="${n0}"`));
-    let focused = ''; box().querySelector = sel => ({ focus() { focused = sel; } });
+    let focused = ''; box().querySelector = (sel: any) => ({ focus() { focused = sel; } });
     press({ dataset: { addp: '1' } }); await wait(20); delete box().querySelector;
     say('Add a participant puts the cursor in the name of the new participant', focused === `[data-name="${n0}"]`);
     say('Add a participant adds P9 at the end: in no heat, with no name, the others as they were, one step to undo', draft().participants === n0 + 1 && same(draft().names.slice(0, n0), before.names) && draft().names[n0] === '' && same(draft().heats, before.heats) && (html().match(/data-pp="/g) || []).length === n0 + 1 && hist().undo === u0 + 1);
     E('ro-undo').onclick(); say('...and Undo takes P9 away again', draft().participants === n0 && (html().match(/data-pp="/g) || []).length === n0);
     E('ro-redo').onclick(); say('...Redo brings it back', draft().participants === n0 + 1);
     // taking one out: Sam is P2, in heat A only; the participants after Sam move up one number
-    let q = ''; ctx.confirm = t => { q = t; return false; };
+    let q = ''; ctx.confirm = (t: any) => { q = t; return false; };
     press({ dataset: { delp: '1' } }); await wait(20);
     say('taking out a participant who is in a heat asks first, and says who and in how many heats', q.includes('Sam is in 1 heat. Taking them out removes them from that heat, and everybody after them moves up one number. Undo brings them back.') && q.includes('Continue?'));
     say('...No leaves the rotation as it was', draft().participants === n0 + 1 && places(draft(), 0) === '0@0 1@1 2@2 3@3' && hist().undo === u0 + 1);
-    ctx.confirm = t => { q = t; return true; };
+    ctx.confirm = (t: any) => { q = t; return true; };
     press({ dataset: { delp: '1' } }); await wait(20);
     say('...Yes takes Sam out: 8 participants again; heat A has P1, and P3 and P4 as P2 and P3, in the lanes they had', draft().participants === n0 && places(draft(), 0) === '0@0 1@2 2@3' && delBtns() === n0);
     say('...the name goes with the participant, the names after it move up, and Sam leaves the group', draft().names[0] === 'Alex' && !draft().names.includes('Sam') && draft().names.length === n0 && draft().groups[0].members.join() === '0');
@@ -206,13 +206,13 @@ const Rot = require(R + 'renderer/rotation.js');
   await planBtn('perdriver'); box().oninput({ target: { id: 'ro-geach', value: '2', dataset: {} } });
   ctx.confirm = () => false; const before = JSON.stringify(draft().heats); await btn('ro-gen');
   say('Make the heats asks first when there are heats, and No changes nothing', JSON.stringify(draft().heats) === before);
-  asked = ''; ctx.confirm = t => { asked = t; return true; }; await btn('ro-gen');
-  say('...Yes replaces them: 2 heats for everybody is 4 heats of 4, nothing is empty, nobody races none or more than twice, and the question says that locked heats go too', draft().heats.length === 4 && draft().heats.every(h => h.places.length === 4) && cellsHtml() === 16 && asked.includes('Locked heats are replaced too') && E('ro-remarks').innerHTML.includes('Every participant races 2 heats.') && msg() === '');
+  asked = ''; ctx.confirm = (t: any) => { asked = t; return true; }; await btn('ro-gen');
+  say('...Yes replaces them: 2 heats for everybody is 4 heats of 4, nothing is empty, nobody races none or more than twice, and the question says that locked heats go too', draft().heats.length === 4 && draft().heats.every((h: any) => h.places.length === 4) && cellsHtml() === 16 && asked.includes('Locked heats are replaced too') && E('ro-remarks').innerHTML.includes('Every participant races 2 heats.') && msg() === '');
   E('ro-undo').onclick(); say('...and Undo brings the old heats back', JSON.stringify(draft().heats) === before);
   await planBtn('manual'); box().oninput({ target: { id: 'ro-gheats', value: '3', dataset: {} } }); await btn('ro-gen');
-  say('"Shuffled over a number of heats": 3 heats (8 participants over 3 heats of 4 lanes: 12 places)', draft().heats.length === 3 && draft().heats.every(h => h.places.length === 4));
+  say('"Shuffled over a number of heats": 3 heats (8 participants over 3 heats of 4 lanes: 12 places)', draft().heats.length === 3 && draft().heats.every((h: any) => h.places.length === 4));
   await planBtn('roundrobin'); box().oninput({ target: { id: 'ro-geven', checked: true, dataset: {} } }); await btn('ro-gen');
-  say('a round robin with the same number of heats for everybody: every participant races the same', Rot.check(draft()).some(c => /^Every participant races \d+ heats\.$/.test(c.text)));
+  say('a round robin with the same number of heats for everybody: every participant races the same', Rot.check(draft()).some((c: any) => /^Every participant races \d+ heats\.$/.test(c.text)));
   await planBtn('rotation'); await btn('ro-gen');
   say('a lane rotation: 8 heats, everybody races once in every lane... (4 heats each: all four lanes once)', draft().heats.length === 8 && html().includes('Every participant races 4 heats.') && E('ro-remarks').innerHTML.includes('The lanes are shared evenly.'));
 
@@ -301,9 +301,9 @@ const Rot = require(R + 'renderer/rotation.js');
   await btn('ro-rev'); say('reversing the order turns the heats round, and the locked heat stays where it is (A B C becomes C B A)', labels() === 'CBA' && draft().heats[1].locked === true);
   await btn('ro-rev'); say('...and again', labels() === 'ABC');
   await btn('ro-shufo'); say('shuffling the order keeps the locked heat in place, and all the heats', draft().heats[1].label === 'B' && labels().split('').sort().join('') === 'ABC');
-  const orig = Object.fromEntries(rotRec().heats.map(h => [h.label, h.places.map(e => e.p).sort().join()]));
-  await btn('ro-shufl'); say('shuffling the lanes keeps the participants of every heat (and the locked heat exactly as it is)', draft().heats.every(h => h.places.map(e => e.p).sort().join() === orig[h.label]) && places(draft(), 1) === '4@0 5@1 6@2 7@3');
-  await btn('ro-even'); say('Even out the lanes gives the lanes out again: every heat keeps its participants', draft().heats.every(h => new Set(h.places.map(e => e.lane)).size === h.places.length) && same(draft().heats.map(h => h.places.length), [4, 4, 4]));
+  const orig = Object.fromEntries(rotRec().heats.map((h: any) => [h.label, h.places.map((e: any) => e.p).sort().join()]));
+  await btn('ro-shufl'); say('shuffling the lanes keeps the participants of every heat (and the locked heat exactly as it is)', draft().heats.every((h: any) => h.places.map((e: any) => e.p).sort().join() === orig[h.label]) && places(draft(), 1) === '4@0 5@1 6@2 7@3');
+  await btn('ro-even'); say('Even out the lanes gives the lanes out again: every heat keeps its participants', draft().heats.every((h: any) => new Set(h.places.map((e: any) => e.lane)).size === h.places.length) && same(draft().heats.map((h: any) => h.places.length), [4, 4, 4]));
   await press({ dataset: { lock: '1' } }); say('Unlock unlocks', draft().heats[1].locked === false);
   while (hist().undo > 0) E('ro-undo').onclick();
   await press({ dataset: { up: '2' } }); say('Up moves heat C above heat B', labels() === 'ACB');
@@ -338,9 +338,9 @@ const Rot = require(R + 'renderer/rotation.js');
   run("state.setupSub = 'rotation'"); await run('render()'); await wait(30);
   writes.length = 0; await press({ dataset: { dup: 'r1' } }); await wait(20);
   say('Duplicate saves a copy with "(copy)" in its name', writes.some(w => w[0] === 'add' && w[1] === 'rotationsetups' && w[2].name === 'Friday night (copy)' && w[2].heats.length === 3));
-  ctx.confirm = t => { asked = t; return false; }; writes.length = 0; await press({ dataset: { del: 'r1' } });
+  ctx.confirm = (t: any) => { asked = t; return false; }; writes.length = 0; await press({ dataset: { del: 'r1' } });
   say('Delete asks first, and says what happens to the race setups that use it; No deletes nothing', asked.includes('Delete the rotation setup "Friday night"') && asked.includes('plan their heats from their own settings again') && !writes.some(w => w[0] === 'remove'));
-  ctx.confirm = () => true; await press({ dataset: { del: 'r1' } }); await wait(20); say('...Yes deletes it', writes.some(w => w[0] === 'remove' && w[2] === 'r1') && !store.rotationsetups.some(r => r.id === 'r1'));
+  ctx.confirm = () => true; await press({ dataset: { del: 'r1' } }); await wait(20); say('...Yes deletes it', writes.some(w => w[0] === 'remove' && w[2] === 'r1') && !store.rotationsetups.some((r: any) => r.id === 'r1'));
 
   // ---------- a rotation without heats, and the plan to start from ----------
   store.rotationsetups = [{ id: 'r9', name: 'Twenty', note: '', participants: 20, lanes: 4, names: [], groups: [], heats: [] }];
@@ -358,7 +358,7 @@ const Rot = require(R + 'renderer/rotation.js');
 
   // ---------- 1.14.0: the Rotation Editor made clearer ----------
   store.rotationsetups = []; await run('render()'); await wait(20); await btn('newrot');
-  say('1.14.0 (1.77.0: a rail form): a page in order: name and buttons, the rail, then the size, the plans, the participants, the heats with their tools and the remarks, how often, and the groups', (() => { const h = html(); const at = x => h.indexOf(x); return at('id="ro-name"') < at('id="rs-rail-size"') && at('id="rs-rail-size"') < at('id="ro-sizebox"') && at('id="ro-sizebox"') < at('id="ro-genbox"') && at('id="ro-genbox"') < at('id="ro-namesbox"') && at('id="ro-namesbox"') < at('id="ro-heatsbox"') && at('id="ro-heatsbox"') < at('id="ro-pool"') && at('id="ro-pool"') < at('id="ro-add"') && at('id="ro-add"') < at('id="ro-grid"') && at('id="ro-grid"') < at('id="ro-remarks"') && at('id="ro-remarks"') < at('id="ro-howbox"') && at('id="ro-howbox"') < at('id="ro-groupsbox"'); })() && html().includes('Drag one to a place, or click it to pick it up') && html().includes('click a place to fill it or to swap it with another place'));
+  say('1.14.0 (1.77.0: a rail form): a page in order: name and buttons, the rail, then the size, the plans, the participants, the heats with their tools and the remarks, how often, and the groups', (() => { const h = html(); const at = (x: any) => h.indexOf(x); return at('id="ro-name"') < at('id="rs-rail-size"') && at('id="rs-rail-size"') < at('id="ro-sizebox"') && at('id="ro-sizebox"') < at('id="ro-genbox"') && at('id="ro-genbox"') < at('id="ro-namesbox"') && at('id="ro-namesbox"') < at('id="ro-heatsbox"') && at('id="ro-heatsbox"') < at('id="ro-pool"') && at('id="ro-pool"') < at('id="ro-add"') && at('id="ro-add"') < at('id="ro-grid"') && at('id="ro-grid"') < at('id="ro-remarks"') && at('id="ro-remarks"') < at('id="ro-howbox"') && at('id="ro-howbox"') < at('id="ro-groupsbox"'); })() && html().includes('Drag one to a place, or click it to pick it up') && html().includes('click a place to fill it or to swap it with another place'));
   say('...the places are drawn as places: an empty one says "empty" (and is marked), a filled one has the participant', !html().includes('hpcell empty') && html().includes('class="hpcell" data-cell="0:0"'));
   setSize(10, 4); E('ro-n').onchange(); await wait(20);
   say('the number of heats of the plan follows the size until you choose one: 10 participants on 4 lanes is 3 heats (it was 2 for 8)', run('rotEd.gen.heats') === 3 && E('ro-genopts').innerHTML.includes('value="3"'));
@@ -392,7 +392,7 @@ const Rot = require(R + 'renderer/rotation.js');
 
   // ---------- 1.16.0: drag and drop, and a colour for every participant ----------
   store.rotationsetups = []; await run('render()'); await wait(20); await btn('newrot');
-  { const col = p => Rot.colorOf(p);
+  { const col = (p: any) => Rot.colorOf(p);
     say('1.16.0: every participant has a colour by number: on the chip, on its places in the heats and on its name in the list of names (nothing of it is saved with the rotation)',
       E('ro-pool').innerHTML.includes(`data-pp="0"`) && E('ro-pool').innerHTML.includes(`--pc:${col(0)}`) && E('ro-pool').innerHTML.includes(`--pc:${col(7)}`) && E('ro-grid').innerHTML.includes(`data-p="0" data-color="${col(0)}"`)
       && E('ro-names').innerHTML.includes(`<i class="rodot" style="--pc:${col(1)}"></i>P2`) && col(0) !== col(1) && !JSON.stringify(draft()).includes('#') && !JSON.stringify(draft()).includes('color'));
@@ -405,13 +405,13 @@ const Rot = require(R + 'renderer/rotation.js');
     await cell(1, 2); say('a picked place marks the places of its participant (P7 stands in one)', /rogrid hl/.test(E('ro-grid').innerHTML) && /hpcell sel mine" data-cell="1:2"/.test(E('ro-grid').innerHTML)); await btn('ro-drop'); }
 
   // the pointer, with stand-ins for the elements (they know the data they carry and what closest() finds)
-  { const isIn = (sel, e) => sel.split(',').some(s => { s = s.trim(); return s.startsWith('#') ? e.id === s.slice(1) : s.startsWith('[data-') ? e.dataset[s.slice(6, -1)] !== undefined : false; });
-    const thing = (ds, id = '') => { const e = { dataset: ds, id, cls: new Set(), pid: null, textContent: ds.short || '', classList: { add: c => e.cls.add(c), remove: c => e.cls.delete(c) }, setPointerCapture: x => { e.pid = x; }, releasePointerCapture: () => { e.pid = null; }, closest: sel => (isIn(sel, e) ? e : null) }; return e; };
-    const chipEl = p => thing({ pp: String(p), short: 'P' + (p + 1), color: Rot.colorOf(p) }), cellEl = (h, l, p?) => thing(p === undefined ? { cell: `${h}:${l}` } : { cell: `${h}:${l}`, p: String(p), short: 'P' + (p + 1), color: Rot.colorOf(p) }), gripEl = h => thing({ hh: String(h), }), rowEl = h => thing({ hrow: String(h) }), trayEl = () => thing({}, 'ro-pool');
-    let under = null; document.elementFromPoint = () => under;
-    const ev = (x, y, o: any = {}) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, target: null, ...o });
-    const downOn = (t, x = 50, y = 50, o: any = {}) => box().onpointerdown(ev(x, y, { target: t, ...o })), moveTo = (x, y, o: any = {}) => box().onpointermove(ev(x, y, o)), upAt = (x, y, o: any = {}) => box().onpointerup(ev(x, y, o));
-    const drag = async (src, over, x = 200, y = 120) => { downOn(src); under = over; moveTo(x, y); upAt(x, y); under = null; };
+  { const isIn = (sel: any, e: any) => sel.split(',').some((s: any) => { s = s.trim(); return s.startsWith('#') ? e.id === s.slice(1) : s.startsWith('[data-') ? e.dataset[s.slice(6, -1)] !== undefined : false; });
+    const thing = (ds: any, id = '') => { const e = { dataset: ds, id, cls: new Set(), pid: null, textContent: ds.short || '', classList: { add: (c: any) => e.cls.add(c), remove: (c: any) => e.cls.delete(c) }, setPointerCapture: (x: any) => { e.pid = x; }, releasePointerCapture: () => { e.pid = null; }, closest: (sel: any) => (isIn(sel, e) ? e : null) }; return e; };
+    const chipEl = (p: any) => thing({ pp: String(p), short: 'P' + (p + 1), color: Rot.colorOf(p) }), cellEl = (h: any, l: any, p?: any) => thing(p === undefined ? { cell: `${h}:${l}` } : { cell: `${h}:${l}`, p: String(p), short: 'P' + (p + 1), color: Rot.colorOf(p) }), gripEl = (h: any) => thing({ hh: String(h), }), rowEl = (h: any) => thing({ hrow: String(h) }), trayEl = () => thing({}, 'ro-pool');
+    let under: any = null; document.elementFromPoint = () => under;
+    const ev = (x: any, y: any, o: any = {}) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, target: null, ...o });
+    const downOn = (t: any, x = 50, y = 50, o: any = {}) => box().onpointerdown(ev(x, y, { target: t, ...o })), moveTo = (x: any, y: any, o: any = {}) => box().onpointermove(ev(x, y, o)), upAt = (x: any, y: any, o: any = {}) => box().onpointerup(ev(x, y, o));
+    const drag = async (src: any, over: any, x = 200, y = 120) => { downOn(src); under = over; moveTo(x, y); upAt(x, y); under = null; };
     say('the editor takes the pointer: the box has a handler for the pointer going down, moving, going up and being cancelled', ['onpointerdown', 'onpointermove', 'onpointerup', 'onpointercancel'].every(k => typeof box()[k] === 'function'));
 
     // a participant onto a place
@@ -486,7 +486,7 @@ const Rot = require(R + 'renderer/rotation.js');
   const form = E('dlg').innerHTML;
     say('the race setup form has a Rotation setup choice, with the rotations and the explanation, in the Heats group (1.69.0: it was in Length and result), first, before how the heats are planned', form.includes('id="f-rotation"') && form.includes('None: plan the heats from the settings below') && form.includes('>Club night</option>') && form.includes('Race Setup &gt; Rotation Setups') && form.indexOf('data-fg="heats"') < form.indexOf('id="f-rotation"') && form.indexOf('id="f-rotation"') < form.indexOf('id="f-heatPlan"') && form.indexOf('id="f-heatPlan"') < form.indexOf('data-fg="scoring"')); // (2.4.0: Points and finals follows the Heats group)
   const F = run('state.schema.racesetups.fields'), isShown = run('isShown');
-  const shown = (type, extra: any = {}) => F.filter(f => isShown(f, k => ({ sessionType: type, heatBy: 'laps', heatPlan: 'manual', resultBy: 'laps', rotation: '', ...extra })[k])).map(f => f.key);
+  const shown = (type: any, extra: any = {}) => F.filter((f: any) => isShown(f, (k: any) => ({ sessionType: type, heatBy: 'laps', heatPlan: 'manual', resultBy: 'laps', rotation: '', ...extra })[k])).map((f: any) => f.key);
   const plan = ['heatPlan', 'heats', 'heatsEach', 'heatEven', 'heatSeeding'], keep = ['heatBy', 'rotation', 'laps', 'resultBy', 'countBy', 'dropWorst', 'tieBreak', 'finals', 'breakSeconds'];
   say('without a rotation the settings that plan the heats are asked, as before', shown('heats', { heatPlan: 'manual' }).includes('heats') && shown('heats', { heatPlan: 'perdriver' }).includes('heatsEach') && shown('heats', { heatPlan: 'roundrobin' }).includes('heatEven') && shown('heats').includes('heatPlan') && shown('heats').includes('heatSeeding') && shown('heats', { rotation: undefined }).includes('heatPlan'));
   say('with a rotation they are not asked, and everything about the length and the result still is', plan.every(k => !shown('heats', { rotation: 'r1' }).includes(k)) && plan.every(k => !shown('heats', { rotation: 'r1', heatPlan: 'perdriver' }).includes(k)) && keep.every(k => shown('heats', { rotation: 'r1' }).includes(k)));
@@ -495,16 +495,16 @@ const Rot = require(R + 'renderer/rotation.js');
   // ---------- the Home tab ----------
   const keepAll = { racesetups: store.racesetups, tracks: store.tracks, last: run('state.settings.lastSetupId'), asg: run('state.settings.assignments') };
   store.tracks = [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }];
-  const homeSetup = over => ({ id: 'hs1', name: 'Club heats', sessionType: 'heats', track: 't4', heatBy: 'laps', laps: 6, heatPlan: 'manual', heats: 2, resultBy: 'laps', rotation: 'r1', ...over });
-  const asg = (n, extra: any = {}) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + (i + 1), carId: 'c' + (i + 1), ...(extra[i] || {}) }));
-  const home = async (over: any = {}, n = 8, extra?, rec?, edits?) => {
+  const homeSetup: any = (over: any) => ({ id: 'hs1', name: 'Club heats', sessionType: 'heats', track: 't4', heatBy: 'laps', laps: 6, heatPlan: 'manual', heats: 2, resultBy: 'laps', rotation: 'r1', ...over });
+  const asg = (n: any, extra: any = {}) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + (i + 1), carId: 'c' + (i + 1), ...(extra[i] || {}) }));
+  const home = async (over: any = {}, n = 8, extra?: any, rec?: any, edits?: any) => {
     store.racesetups = [homeSetup(over)]; store.rotationsetups = rec === null ? [] : [rec || rotRec()];
     run("state.settings.lastSetupId = 'hs1'; state.settings.assignments = " + JSON.stringify({ hs1: asg(n, extra) }) + "; state.settings.heatEdits = " + JSON.stringify(edits || {}) + "; state.settings.heatSeeds = { hs1: 5 }; state.tab = 'home'; state.race = null; state.rotMsg = null; live = null");
     await run('render()'); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"');
   };
-  const tick = async (i, on) => { await E('view').onchange({ target: { dataset: { absent: String(i) }, checked: on, closest: () => null } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
-  const clickHome = async b => { await E('view').onclick({ target: { closest: sel => (sel === 'button' ? { dataset: {}, ...b } : null) } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
-  const hp = h => (h.match(/class="hpcell/g) || []).length, assignments = () => run('state.settings.assignments.hs1');
+  const tick = async (i: any, on: any) => { await E('view').onchange({ target: { dataset: { absent: String(i) }, checked: on, closest: () => null } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
+  const clickHome = async (b: any) => { await E('view').onclick({ target: { closest: (sel: any) => (sel === 'button' ? { dataset: {}, ...b } : null) } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
+  const hp = (h: any) => (h.match(/class="hpcell/g) || []).length, assignments = () => run('state.settings.assignments.hs1');
 
   let h = await home();
   say('a race setup with a rotation: the Home tab plans the heats from it: 3 heats of 4 places, with their labels', h.includes('<h4>Heat plan</h4>') && hp(h) === 12 && h.includes('<span class="muted">A</span>') && h.includes('<span class="muted">C</span>') && h.includes('Rotation setup "Club night": 8 participants, 4 lanes, 3 heats.'));
@@ -521,7 +521,7 @@ const Rot = require(R + 'renderer/rotation.js');
   h = await home(); h = await tick(0, true);
   say('the first participant can be away too: the plan has no Alex, and the tick shows', /data-absent="0" checked/.test(h) && !/class="hpcell[^"]*"[^>]*>Alex</.test(h) && (h.match(/data-absent="\d+"[^>]* checked/g) || []).length === 1);
   await clickHome({ id: 'start' }); const r0 = JSON.parse(run('JSON.stringify(state.race)'));
-  say('...and the race starts without them (7 participants, no Alex, the heats as planned with the new numbers)', r0.rows.length === 7 && r0.rows.every(r => r.driverId !== 'd1') && same(r0.schedule, Rot.scheduleFor(rotRec(), [0]).schedule));
+  say('...and the race starts without them (7 participants, no Alex, the heats as planned with the new numbers)', r0.rows.length === 7 && r0.rows.every((r: any) => r.driverId !== 'd1') && same(r0.schedule, Rot.scheduleFor(rotRec(), [0]).schedule));
   run('state.race = null; live = null');
   h = await home({ rotation: '' }, 2); say('a heat race that plans itself keeps two rows at least: with two rows there is no Remove button', !h.includes('data-remove='));
   h = await home({ rotation: '' }, 3); say('...with three each row can be removed', (h.match(/data-remove="/g) || []).length === 3);
@@ -545,14 +545,14 @@ const Rot = require(R + 'renderer/rotation.js');
   say('a heat with one car left is mentioned', h.includes('Heat 1 has one car only, because the others are not here.'));
   h = await home({}, 8, { 1: { absent: true } }); await clickHome({ id: 'start' });
   const race = JSON.parse(run('JSON.stringify(state.race)')), exp = Rot.scheduleFor(rotRec(), [1]);
-  say('Start with Sam away: the race gets 7 participants (without Sam), the heats as planned with the new numbers, and the labels', race.rows.length === 7 && race.rows.every(r => r.driverId !== 'd2') && same(race.schedule, exp.schedule) && same(race.labels, ['A', 'B', 'C']) && race.setup.rotation === 'r1' && run('state.tab') === 'race');
+  say('Start with Sam away: the race gets 7 participants (without Sam), the heats as planned with the new numbers, and the labels', race.rows.length === 7 && race.rows.every((r: any) => r.driverId !== 'd2') && same(race.schedule, exp.schedule) && same(race.labels, ['A', 'B', 'C']) && race.setup.rotation === 'r1' && run('state.tab') === 'race');
   await wait(60); const rh = E('racehost').innerHTML;
   const hl = E('heatlist').innerHTML;
   say('...and the race screen lists the heats with their labels and the drivers by lane (the heat list)', rh.includes('Heat list (3 heats)') && hl.includes('<span class="muted">A</span>') && hl.includes('Lane 1: Alex') && !hl.includes('Sam') && hl.includes('Lane 4: Lee') && hl.includes('hl-next') && (hl.match(/<tr class="hl-/g) || []).length === 3);
   run('state.race = null; live = null');
 
   // 1.7.0: the heat list as a sheet to print (Home)
-  { const pdfs = []; api.exportPdf = async (html, name) => { pdfs.push([html, name]); return pdfs.length === 1 ? { saved: true, path: 'C:\\Sheets\\x.pdf' } : pdfs.length === 2 ? { saved: false } : Promise.reject(new Error('disk full')); };
+  { const pdfs: any[] = []; api.exportPdf = async (html: any, name: any) => { pdfs.push([html, name]); return pdfs.length === 1 ? { saved: true, path: 'C:\\Sheets\\x.pdf' } : pdfs.length === 2 ? { saved: false } : Promise.reject(new Error('disk full')); };
     h = await home();
     say('the heat plan has a Print the heat list button and a place for its message', h.includes('id="heatsheet"') && h.includes('Print the heat list') && h.includes('id="heatsheetmsg"'));
     await clickHome({ id: 'heatsheet' });
@@ -598,7 +598,7 @@ const Rot = require(R + 'renderer/rotation.js');
   say('(5 participants have a driver, 3 have none yet)', (h.match(/Participant \d needs a driver and a car\./g) || []).length === 3);
   h = await clickHome({ id: 'rotnames' });
   say('the button picks the drivers whose names are the names of the participants who have none yet: Zoe and Jan; "Nobody" has no driver; the message says so', assignments()[5].driverId === 'd6' && assignments()[6].driverId === 'd7' && assignments()[7].driverId === '' && h.includes('Picked 2 drivers by name.') && h.includes('No driver is called Nobody.'));
-  say('...the participants who had a driver keep it', assignments().slice(0, 5).every((r, i) => r.driverId === 'd' + (i + 1)));
+  say('...the participants who had a driver keep it', assignments().slice(0, 5).every((r: any, i: any) => r.driverId === 'd' + (i + 1)));
   h = await tick(0, true); say('...and the message goes when something else is changed', !h.includes('Picked 2 drivers by name.'));
 
   // no rotation: as before

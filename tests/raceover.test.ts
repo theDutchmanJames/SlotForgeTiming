@@ -12,15 +12,15 @@ const { code, has } = require('./source.cjs');
 // a race of 3 drivers and 12 laps: Anna leads, Bjorn passes her on lap 3, Anna takes it back on lap 8 and wins; her 4.850 on lap 9 is the fastest lap
 function race() {
   const pace = [0, 4990, 5100],
-    laps = [];
+    laps: any[] = [];
   ['d0', 'd1', 'd2'].forEach((id, d) =>
     Array.from({ length: 12 }, (_, k) => {
       const time = d ? pace[d] : k < 2 ? 4950 : k < 5 ? 5080 : k === 8 ? 4850 : 4900;
       laps.push({ driverId: id, lapNumber: k + 1, lane: d + 1, time });
     })
   );
-  const total = id => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0),
-    best = id => laps.filter(l => l.driverId === id).reduce((m, l) => Math.min(m, l.time), Infinity);
+  const total = (id: any) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0),
+    best = (id: any) => laps.filter(l => l.driverId === id).reduce((m, l) => Math.min(m, l.time), Infinity);
   const standings = [
     { driverId: 'd0', driverName: 'Anna', carName: 'NSR Corvette #7', lane: 0, laps: 12 },
     { driverId: 'd1', driverName: 'Bjorn', carName: 'NSR Mosler', lane: 1, laps: 12 },
@@ -36,7 +36,7 @@ test('the figures of a race: the rows with their gaps, the fastest lap, the lead
   const { session, laps } = race();
   const f = RO.figures(session, laps, { recordBefore: 4950, trackName: 'Club Oval' });
   assert.deepEqual(
-    f.rows.map(x => [x.pos, x.name, x.lane]),
+    f.rows.map((x: any) => [x.pos, x.name, x.lane]),
     [
       [1, 'Anna', 0],
       [2, 'Bjorn', 1],
@@ -48,13 +48,13 @@ test('the figures of a race: the rows with their gaps, the fastest lap, the lead
   assert.deepEqual(f.fastest, { name: 'Anna', time: 4850, lap: 9 });
   assert.deepEqual(f.record, { before: 4950, now: 4850, by: 'Anna' }, 'faster than the record before the race: a new track record');
   assert.equal(f.changes, 2, 'Bjorn takes the lead, Anna takes it back');
-  const texts = f.moments.map(m => `${m.lap}: ${m.text}`);
-  assert(texts.some(t => /Bjorn passes Anna for the lead/.test(t)) && texts.some(t => /Anna passes Bjorn for the lead/.test(t)));
-  assert(texts.some(t => /^\d+: Anna leads the last \d+ laps$/.test(t)));
+  const texts = f.moments.map((m: any) => `${m.lap}: ${m.text}`);
+  assert(texts.some((t: any) => /Bjorn passes Anna for the lead/.test(t)) && texts.some((t: any) => /Anna passes Bjorn for the lead/.test(t)));
+  assert(texts.some((t: any) => /^\d+: Anna leads the last \d+ laps$/.test(t)));
   assert(texts.includes('9: 4.850: new track record on Club Oval'));
   assert.deepEqual(
-    f.moments.map(m => m.lap),
-    [...f.moments.map(m => m.lap)].sort((a, b) => a - b),
+    f.moments.map((m: any) => m.lap),
+    [...f.moments.map((m: any) => m.lap)].sort((a, b) => a - b),
     'in the order of the race'
   );
   // no record before (the first race on the track) is the first record; a slower race beats nothing; no record known: nothing said
@@ -67,7 +67,7 @@ test('the figures of a race: the rows with their gaps, the fastest lap, the lead
   calm.session.standings = calm.session.standings.map(x => (x.driverId === 'd1' ? { ...x, total: x.total + 2400 } : x));
   const g = RO.figures(calm.session, calm.laps, {});
   assert.equal(g.changes, 0);
-  assert(g.moments.some(m => m.text === 'Anna leads from start to finish'));
+  assert(g.moments.some((m: any) => m.text === 'Anna leads from start to finish'));
 });
 
 test('Race over: the winner big with the helmet of the lane, the highlights, the actions, the timing tower and the race story', () => {

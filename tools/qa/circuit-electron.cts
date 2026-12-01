@@ -4,11 +4,11 @@ const out=path.resolve(__dirname,'../../../outputs/circuit-integration');fs.mkdi
 const data=path.resolve(__dirname,'../../.tmp-test/circuit-'+process.pid);fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const names=['closed-routed-oval','closed-flowing-track','closed-tabletop-track','closed-freeform-circuit','l-table-with-squeeze'];
 const fixtures=Object.fromEntries(names.map(n=>[n,JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../tests/fixtures/circuit',n+'.slotforge.json')))]));
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),180000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),180000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
-  const shot=async name=>{await wait(120);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+  const shot=async (name: any)=>{await wait(120);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
   try{
     win.setMinimumSize(0,0);win.setContentSize(1440,1000);await wait(350);
     await run(`window.qaErrors=[];window.ck=(v,m)=>{if(!v)throw Error(m);};addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.fixtures=${JSON.stringify(fixtures)};state.tab='database';state.sub='tracks';await render();`);
@@ -42,5 +42,5 @@ app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-fin
       await run('actualLive.close();');
     }
     assert.deepEqual(await run('return qaErrors'),[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,examples:names,checks:['FreeForm sensor guidance and preview','600px scrollable import','Database save and reopen','Real LiveCanvas renderer in both appearances','All cars present, moving and synchronized','Pause stops movement, no invented laps','Eight themes','600px widgets','No renderer errors']},null,2));console.log('CIRCUIT ELECTRON PASS');app.quit();
-  }catch(e){fs.writeFileSync(path.join(out,'failure.txt'),String(e.stack||e));console.error(e);await shot('failure');app.exit(1);}
+  }catch(e: any){fs.writeFileSync(path.join(out,'failure.txt'),String(e.stack||e));console.error(e);await shot('failure');app.exit(1);}
 });});require('../../main');

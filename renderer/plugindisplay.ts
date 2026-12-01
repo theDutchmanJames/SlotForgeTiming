@@ -1,38 +1,38 @@
 // Display API 1. Data only: this module never evaluates plugin HTML, CSS or JS.
 const PluginDisplayLib = (function (root: any) {
-  const fail = m => {
+  const fail = (m: any) => {
       throw Error(m);
     },
-    obj = v => v && typeof v === 'object' && !Array.isArray(v);
-  const check = (v, m) => {
+    obj = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
+  const check = (v: any, m: any) => {
     if (!v) fail(m);
   };
-  const keys = (v, allowed) => {
+  const keys = (v: any, allowed: any) => {
     check(obj(v), 'Expected an object.');
     check(
       Object.keys(v).every(k => allowed.includes(k)),
       'Unsupported display field.'
     );
   };
-  const text = (v, max = 200) => {
+  const text = (v: any, max = 200) => {
     check(typeof v === 'string' && v.length <= max && !/[\x00-\x08\x0b-\x1f]/.test(v), 'Invalid display text.');
     return v;
   };
-  const id = v => {
+  const id = (v: any) => {
     check(
       typeof v === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(v) && !['constructor', 'prototype', '__proto__'].includes(v),
       'Invalid contribution ID.'
     );
     return v;
   };
-  const num = (v, min, max) => {
+  const num = (v: any, min: any, max: any) => {
     check(Number.isFinite(v) && v >= min && v <= max, 'Display number outside range.');
     return v;
   };
   function fields(raw = []) {
     check(Array.isArray(raw) && raw.length <= 12, 'Too many input fields.');
     const seen = new Set();
-    return raw.map(f => {
+    return raw.map((f: any) => {
       keys(f, ['id', 'label', 'type', 'default', 'min', 'max', 'choices']);
       const n: any = { id: id(f.id), label: text(f.label, 80), type: f.type };
       check(n.label.trim().length > 0, 'Input label is empty.');
@@ -45,14 +45,14 @@ const PluginDisplayLib = (function (root: any) {
       }
       if (n.type === 'select') {
         check(Array.isArray(f.choices) && f.choices.length > 0 && f.choices.length <= 24, 'Invalid input choices.');
-        n.choices = f.choices.map(v => text(v, 100));
+        n.choices = f.choices.map((v: any) => text(v, 100));
         check(new Set(n.choices).size === n.choices.length, 'Duplicate choices.');
       }
       n.default = value(n, f.default);
       return n;
     });
   }
-  function value(f, v) {
+  function value(f: any, v: any) {
     if (f.type === 'text') return text(v, 200);
     if (f.type === 'number') return num(v, f.min, f.max);
     if (f.type === 'boolean') {
@@ -62,14 +62,14 @@ const PluginDisplayLib = (function (root: any) {
     check(f.choices.includes(v), 'Unknown choice.');
     return v;
   }
-  function inputs(schema, raw: any = {}) {
+  function inputs(schema: any, raw: any = {}) {
     keys(
       raw,
-      schema.map(f => f.id)
+      schema.map((f: any) => f.id)
     );
-    return Object.fromEntries(schema.map(f => [f.id, value(f, raw[f.id] === undefined ? f.default : raw[f.id])]));
+    return Object.fromEntries(schema.map((f: any) => [f.id, value(f, raw[f.id] === undefined ? f.default : raw[f.id])]));
   }
-  function descriptor(raw) {
+  function descriptor(raw: any) {
     keys(raw, ['api', 'widgets', 'pages', 'tools']);
     check(raw.api === 1, 'Unsupported display API.');
     const result = { api: 1 };
@@ -77,7 +77,7 @@ const PluginDisplayLib = (function (root: any) {
       const list = raw[kind] || [];
       check(Array.isArray(list) && list.length <= 12, 'Too many contributions.');
       const seen = new Set();
-      result[kind] = list.map(d => {
+      (result as any)[kind] = list.map((d: any) => {
         keys(d, kind === 'widgets' ? ['id', 'label', 'description', 'scope', 'settings'] : ['id', 'label', 'description', 'settings']);
         const n: any = {
           id: id(d.id),
@@ -98,9 +98,9 @@ const PluginDisplayLib = (function (root: any) {
     return result;
   }
   const tones = ['normal', 'muted', 'green', 'amber', 'red', 'blue', 'purple', 'lane'];
-  function view(raw) {
+  function view(raw: any) {
     let count = 0;
-    function visit(n, depth) {
+    function visit(n: any, depth: any) {
       check(++count <= 64 && depth <= 6, 'Display is too complex.');
       keys(n, ['kind', 'text', 'label', 'value', 'min', 'max', 'tone', 'children', 'points']);
       check(['text', 'metric', 'bar', 'row', 'column', 'line'].includes(n.kind), 'Unknown display block.');
@@ -119,11 +119,11 @@ const PluginDisplayLib = (function (root: any) {
       }
       if (n.kind === 'line') {
         check(Array.isArray(n.points) && n.points.length >= 2 && n.points.length <= 120, 'A line needs 2–120 points.');
-        o.points = n.points.map(p => num(p, -1e9, 1e9));
+        o.points = n.points.map((p: any) => num(p, -1e9, 1e9));
       }
       if (['row', 'column'].includes(n.kind)) {
         check(Array.isArray(n.children) && n.children.length > 0 && n.children.length <= 16, 'Invalid display children.');
-        o.children = n.children.map(x => visit(x, depth + 1));
+        o.children = n.children.map((x: any) => visit(x, depth + 1));
       }
       return o;
     }
@@ -131,9 +131,10 @@ const PluginDisplayLib = (function (root: any) {
     check(JSON.stringify(result).length <= 16000, 'Display is too large.');
     return result;
   }
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  function html(raw) {
-    const draw = n => {
+  const esc = (s: any) =>
+    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  function html(raw: any) {
+    const draw = (n: any) => {
       const label = n.label ? `<small>${esc(n.label)}</small>` : '',
         cls = `pd-block pd-${n.kind} pd-${n.tone || 'normal'}`;
       if (n.children) return `<div class="${cls}">${n.children.map(draw).join('')}</div>`;
@@ -143,14 +144,14 @@ const PluginDisplayLib = (function (root: any) {
         const lo = Math.min(...n.points),
           hi = Math.max(...n.points),
           span = hi - lo || 1;
-        return `<div class="${cls}">${label}<svg viewBox="0 0 300 80" role="img" aria-label="${esc(n.label || 'Trend')}"><polyline fill="none" stroke="currentColor" stroke-width="3" points="${n.points.map((v, i) => `${3 + (i * 294) / (n.points.length - 1)},${77 - ((v - lo) * 74) / span}`).join(' ')}"/></svg><small>${esc(lo)} – ${esc(hi)}</small></div>`;
+        return `<div class="${cls}">${label}<svg viewBox="0 0 300 80" role="img" aria-label="${esc(n.label || 'Trend')}"><polyline fill="none" stroke="currentColor" stroke-width="3" points="${n.points.map((v: any, i: any) => `${3 + (i * 294) / (n.points.length - 1)},${77 - ((v - lo) * 74) / span}`).join(' ')}"/></svg><small>${esc(lo)} – ${esc(hi)}</small></div>`;
       }
       return `<div class="${cls}">${label}<span>${esc(n.text)}</span></div>`;
     };
     return `<div class="plugin-view">${draw(view(raw))}</div>`;
   }
   const TYPES = new Set(['pluginlane', 'pluginrace']);
-  function request(w) {
+  function request(w: any) {
     const source = String(w.opt?.pluginView || ''),
       split = source.lastIndexOf('/');
     if (split < 1) return null;
@@ -165,7 +166,7 @@ const PluginDisplayLib = (function (root: any) {
     const lane = w.type === 'pluginlane' ? w.lane : null;
     return { key: JSON.stringify([source, lane, settings]), plugin, item, lane, settings, kind: 'widgets' };
   }
-  function content(w, S) {
+  function content(w: any, S: any) {
     const req = request(w);
     if (!req) return { html: html({ kind: 'text', text: 'Choose a plugin widget in Content settings.', tone: 'muted' }) };
     const entry = S.pluginViews !== undefined ? S.pluginViews[req.key] : root.PluginDisplayClient?.read(req, S);
@@ -182,8 +183,8 @@ const PluginDisplayLib = (function (root: any) {
       return { html: html({ kind: 'text', text: 'Invalid plugin display', tone: 'red' }) };
     }
   }
-  function snapshot(S) {
-    const scalar = v =>
+  function snapshot(S: any) {
+    const scalar = (v: any) =>
       Object.fromEntries(
         Object.entries(v).filter(
           ([, x]) =>
@@ -193,7 +194,7 @@ const PluginDisplayLib = (function (root: any) {
             (typeof x === 'string' && x.length <= 500)
         )
       );
-    const T = root.Timing || (typeof module !== 'undefined' ? require('./timing') : null),
+    const T = root.Timing || (typeof module !== 'undefined' ? require!('./timing') : null),
       now = S.now;
     return {
       api: 1,
@@ -212,21 +213,21 @@ const PluginDisplayLib = (function (root: any) {
               lapStartIndex: Math.max(0, (c.laps || []).length - 100),
               lapTimesMs: (c.laps || []).slice(-100),
               invalidLapIndices: (c.invalid || [])
-                .filter(i => i >= Math.max(0, (c.laps || []).length - 100) && i < (c.laps || []).length)
+                .filter((i: any) => i >= Math.max(0, (c.laps || []).length - 100) && i < (c.laps || []).length)
                 .slice(-100)
             }
           : null;
       }).filter(Boolean)
     };
   }
-  function cleanSnapshot(s) {
+  function cleanSnapshot(s: any) {
     keys(s, ['api', 'session', 'preview', 'phase', 'elapsedMs', 'track', 'race', 'lanes']);
     check(s.api === 1 && typeof s.preview === 'boolean', 'Invalid snapshot.');
     text(s.session, 100);
     text(s.phase, 40);
     text(s.track, 200);
     num(s.elapsedMs, 0, 1e15);
-    const scalars = v => {
+    const scalars = (v: any) => {
       check(obj(v) && Object.keys(v).length <= 180, 'Invalid snapshot values.');
       for (const [k, x] of Object.entries(v)) {
         check(/^[a-zA-Z][a-zA-Z0-9_]*$/.test(k) && !['constructor', 'prototype'].includes(k), 'Invalid value name.');
@@ -242,7 +243,7 @@ const PluginDisplayLib = (function (root: any) {
     scalars(s.race);
     check(Array.isArray(s.lanes) && s.lanes.length <= 8, 'Invalid lanes.');
     const seen = new Set();
-    s.lanes.forEach(l => {
+    s.lanes.forEach((l: any) => {
       keys(l, ['lane', 'values', 'lapTimesMs', 'invalidLapIndices', 'lapStartIndex']);
       if (l.lapStartIndex !== undefined) check(Number.isSafeInteger(l.lapStartIndex) && l.lapStartIndex >= 0, 'Invalid lap sample origin.');
       check(Number.isInteger(l.lane) && l.lane >= 0 && l.lane < 8 && !seen.has(l.lane), 'Invalid lane.');
@@ -250,7 +251,7 @@ const PluginDisplayLib = (function (root: any) {
       scalars(l.values);
       for (const k of ['lapTimesMs', 'invalidLapIndices']) {
         check(Array.isArray(l[k]) && l[k].length <= 100, 'Invalid lap samples.');
-        l[k].forEach(n => {
+        l[k].forEach((n: any) => {
           num(n, 0, 1e15);
           if (k === 'invalidLapIndices')
             check(

@@ -1,14 +1,14 @@
 // Production form and live-control smoke test for 1.84.0. Uses a private app-data folder; no timing hardware is opened.
 const { app } = require('electron'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const data = path.join(__dirname, '../../.tmp-test/race-updates-electron-' + process.pid); fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms)); let done = false;
+const wait = (ms: any) => new Promise(resolve => setTimeout(resolve, ms)); let done = false;
 const timeout = setTimeout(() => { console.error('Race updates Electron check timed out'); app.exit(1); }, 45000); timeout.unref();
-app.on('browser-window-created', (_event, win) => {
+app.on('browser-window-created', (_event: any, win: any) => {
   win.hide(); win.on('show', () => win.hide());
-  win.webContents.on('console-message', e => { if (e.level === 'error') console.error('RENDERER', e.message); });
+  win.webContents.on('console-message', (e: any) => { if (e.level === 'error') console.error('RENDERER', e.message); });
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;
-    const run = code => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
+    const run = (code: any) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
     try {
       await wait(600); win.setSize(1280, 900);
       await run(`window.upQA={};upQA.track=await api.add('tracks',{name:'Race updates QA',lanes:2});upQA.fuel=await api.add('fuelrules',{name:'QA fuel',tank:20,perLap:1,rate:5});state.refs.tracks=await api.list('tracks');state.refs.fuelrules=await api.list('fuelrules');
@@ -38,7 +38,7 @@ app.on('browser-window-created', (_event, win) => {
         LiveView.unmount();upQA.host.remove();live.leave();live.alive=false;state.race=null;`);
       console.log('ELECTRON RACE UPDATES PASSED ' + JSON.stringify({ savedDefaults: true, redFlagSetting: true, mainControls: true, sharedDirector: true, redLap: true }));
       clearTimeout(timeout); app.quit();
-    } catch (e) { console.error(e.stack || e); app.exit(1); }
+    } catch (e: any) { console.error(e.stack || e); app.exit(1); }
   });
 });
 require('../../main');

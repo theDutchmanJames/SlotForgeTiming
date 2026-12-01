@@ -7,7 +7,7 @@ const test = require('node:test'),
 const Rot = require('../renderer/rotation.js');
 const { code, has } = require('./source.cjs');
 
-const rec = heats => Rot.clean({ name: 'R', participants: 3, lanes: 4, names: ['Anna', 'Bjorn', 'Chris'], heats });
+const rec = (heats: any) => Rot.clean({ name: 'R', participants: 3, lanes: 4, names: ['Anna', 'Bjorn', 'Chris'], heats });
 
 test('lane fairness: who races a lane too often, and who never races a lane they could have', () => {
   const lopsided = rec(
@@ -15,7 +15,7 @@ test('lane fairness: who races a lane too often, and who never races a lane they
   );
   const f = Rot.fairness(lopsided);
   assert.deepEqual(
-    f.uneven.map(u => [u.p, u.over, u.none]),
+    f.uneven.map((u: any) => [u.p, u.over, u.none]),
     [
       [0, [0], [1, 2, 3]],
       [1, [1], [0]]

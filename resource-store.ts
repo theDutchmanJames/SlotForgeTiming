@@ -5,12 +5,12 @@ class ResourceStore {
   declare backend: any;
   declare pending: any;
   declare tail: any;
-  constructor(db, { backend }: any = {}) {
+  constructor(db: any, { backend }: any = {}) {
     this.backend = backend || new JsonResources(db);
     this.tail = Promise.resolve();
     this.pending = 0;
   }
-  queue(fn) {
+  queue(fn: any) {
     this.pending++;
     const p = this.tail
       .catch(() => {})
@@ -24,14 +24,14 @@ class ResourceStore {
   async idle() {
     await this.tail.catch(() => {});
   }
-  begin(profileId, context) {
+  begin(profileId: any, context: any) {
     context = structuredClone(context);
     return this.queue(async () => (await this.backend.begin(profileId, context)).state);
   }
   read() {
     return this.queue(async () => (await this.backend.read()).ledger);
   }
-  save(snap) {
+  save(snap: any) {
     snap = structuredClone(snap);
     const id = commandId();
     return this.queue(async () => {
@@ -40,7 +40,7 @@ class ResourceStore {
       return true;
     });
   }
-  saveSession(session, laps) {
+  saveSession(session: any, laps: any) {
     session = structuredClone(session);
     laps = structuredClone(laps);
     const id = commandId();

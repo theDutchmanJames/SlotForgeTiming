@@ -1,9 +1,9 @@
 const assert=require('assert/strict'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),E=require('../renderer/engine'),W=require('../renderer/weather'),Ps=require('../renderer/pushsave'),LS=require('../renderer/liveshare'),Widgets=require('../renderer/tyrewidgets'),Res=require('../renderer/resources');
-const near=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} != ${b}`);
+const near=(a: any,b: any)=>assert(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const base={tempOn:'on',paceWear:'off',effect:'off',setsMode:'none',changeSeconds:2,tyres:{M:{wear:2}},temperature:{tyres:{M:{...Temp.DEFAULT}}}};
 const config=(rec={},other={})=>({type:'race',laps:1000,entries:[{lane:0,tyre:'M',driverId:'d',carId:'c',driverName:'Alex'}],fuel:{on:true,tank:10000,perLap:.1,rate:10,pitHold:1000},tyrewear:T.clean({...base,...rec}),...other});
 const race=(rec={},other={})=>{const r=E.createRace(config(rec,other));r.start(0);return r;};
-let n=0;function test(name,fn){fn();console.log('ok '+name);n++;}
+let n=0;function test(name: any,fn: any){fn();console.log('ok '+name);n++;}
 test('off by default and old records have identical wear',()=>{assert.equal(T.defaults().tempOn,'off');assert.equal(T.clean({}).temperature,null);const r=race({tempOn:'off'});r.cross(0,10000);near(r.cars[0].twLife,98);assert.equal(r.twOf(0,10000).temperature,null);});
 test('sanitization bounds every coefficient and enforces a nonempty range',()=>{const c=Temp.clean({ambient:{dry:Infinity},tyres:{M:{low:149,high:20,warm:-1,coldWear:999,start:NaN}}},['M']);assert.equal(c.tyres.M.high,150);assert.equal(c.tyres.M.warm,0);assert.equal(c.tyres.M.coldWear,200);assert.equal(c.tyres.M.start,20);assert.equal(c.ambient.dry,20);for(const junk of [null,[],false,42,'oops']){assert.deepEqual(Temp.clean({tyres:{M:junk}},['M']).tyres.M,Temp.DEFAULT);}});
 test('warmup reaches working range; sustained push gets hot; saving cools',()=>{const cfg=Temp.clean({},['M']);let t=20;for(let i=0;i<20;i++)t=Temp.lap(cfg,'M',t);near(t,75);for(let i=0;i<10;i++)t=Temp.lap(cfg,'M',t,'push');assert.equal(Temp.view(cfg,'M',t).state,'hot');for(let i=0;i<10;i++)t=Temp.lap(cfg,'M',t,'save');assert.equal(Temp.view(cfg,'M',t).state,'cold');assert.equal(Temp.view(cfg,'M',75).multiplier,1);});
@@ -39,7 +39,7 @@ test('a late zero-time pit tick cools from the actual fitting time, not the proc
  const r=race({changeSeconds:0,temperature:{tyres:{M:{...Temp.DEFAULT,start:45}}}});r.block(0,10000);r.tick(41000);near(r.cars[0].twTemp,35);
 });
 test('late timer release cools only to the actual release, including stopping and yellow flags',()=>{
- const scenario=(late,{stop=false,pause=false,yellow=false,penalty=false,quick=false,confirm=true}={})=>{
+ const scenario=(late: any,{stop=false,pause=false,yellow=false,penalty=false,quick=false,confirm=true}={})=>{
   const r=race({changeSeconds:quick?0:120,temperature:{tyres:{M:{...Temp.DEFAULT,start:45}}}},{pitControl:{mode:'auto',seconds:2},penalty:E.penaltyConfig({types:[{name:'Stop',kind:'stopgo',seconds:5}]})});
   r.cars[0].twTemp=90;if(penalty)r.assign(0,0,9000);if(yellow)r.setFlag('yellow',9000);r.block(0,10000);if(confirm)r.tick(11000);
   if(!late)r.tick(penalty?18000:13000);if(stop)r.stop(43000);else if(pause)r.pause(43000);else r.tick(43000);

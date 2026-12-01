@@ -1,10 +1,11 @@
 (function (root: any) {
   'use strict';
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  function lapsHtml(rows) {
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  function lapsHtml(rows: any) {
     return `<div class="wrap"><table class="fields"><thead><tr><th>Lap</th><th>Lane</th><th>Saved time (s)</th><th>Saved flags</th></tr></thead><tbody>${rows
       .map(
-        l =>
+        (l: any) =>
           `<tr><td>${esc(l.lapNumber ?? 'Unknown')}</td><td>${esc(l.lane ?? 'Unknown')}</td><td>${Number.isFinite(l.time) ? (l.time / 1000).toFixed(3) : 'Unknown'}</td><td>${
             ['invalid', 'late', 'pit', 'noPersonalBest', 'noTrackRecord']
               .filter(k => l[k])
@@ -14,9 +15,9 @@
       )
       .join('')}</tbody></table></div>`;
   }
-  async function mount(box, api) {
+  async function mount(box: any, api: any) {
     let offset = 0,
-      token,
+      token: any,
       serial = 0,
       state = 'active';
     async function load(reset = false) {
@@ -75,12 +76,12 @@
                     lapsHtml(p.rows);
                   target.querySelector('[data-before]').onclick = () => laps(Math.max(0, at - 100));
                   target.querySelector('[data-after]').onclick = () => laps(p.nextOffset);
-                } catch (e) {
+                } catch (e: any) {
                   if (request === lapRequest && target.isConnected) target.textContent = e.message + ' Refresh originals to reload.';
                 }
               }
               await laps();
-            } catch (e) {
+            } catch (e: any) {
               if (content.isConnected) {
                 opened = false;
                 content.textContent = e.message + ' Refresh originals to reload.';
@@ -88,7 +89,7 @@
             }
           };
         }
-      } catch (e) {
+      } catch (e: any) {
         if (generation === serial && box.isConnected) {
           box.innerHTML = `<p role="alert">${esc(e.message)}</p><button class="btn">Refresh originals</button>`;
           box.querySelector('button').onclick = () => load(true);

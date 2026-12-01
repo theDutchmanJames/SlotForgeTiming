@@ -2,7 +2,7 @@
 const path = require('node:path');
 // Script-free, no preload and no application IPC. It exists only while the
 // asynchronous storage/bootstrap work prepares the real application window.
-function create({ BrowserWindow, quit }) {
+function create({ BrowserWindow, quit }: any) {
   const win = new BrowserWindow({
     width: 460,
     height: 270,
@@ -19,11 +19,11 @@ function create({ BrowserWindow, quit }) {
   });
   let disposed = false,
     settled = false,
-    resolveReady;
+    resolveReady: any;
   const ready = new Promise(resolve => {
     resolveReady = resolve;
   });
-  const settle = value => {
+  const settle = (value: any) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
@@ -31,7 +31,7 @@ function create({ BrowserWindow, quit }) {
   };
   // A feedback-page failure must not leave database startup waiting forever.
   const timer = setTimeout(() => settle(false), 5000);
-  win.on('close', event => {
+  win.on('close', (event: any) => {
     if (!disposed) {
       event.preventDefault();
       win.setTitle('Finishing database preparation…');
@@ -39,7 +39,7 @@ function create({ BrowserWindow, quit }) {
     }
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.on('will-navigate', (event: any) => event.preventDefault());
   win.once('ready-to-show', () => {
     if (disposed || win.isDestroyed()) return;
     win.show();
@@ -57,9 +57,9 @@ function create({ BrowserWindow, quit }) {
   win.loadFile(path.join(__dirname, 'renderer', 'startup.html')).catch(() => settle(false));
   // (2.4.0) a long step says how far it is: the status line and the window title. The page stays script-free: the words are set with a
   // style from outside (the newest replaces the one before), and the title is the window's own.
-  let shownCss = null,
+  let shownCss: any = null,
     shownText = '';
-  const status = text => {
+  const status = (text: any) => {
     if (disposed || win.isDestroyed() || typeof text !== 'string' || text === shownText) return;
     shownText = text;
     win.setTitle(text ? 'Opening SlotForge Timing · ' + text : 'Opening SlotForge Timing');
@@ -70,7 +70,7 @@ function create({ BrowserWindow, quit }) {
     if (css)
       win.webContents
         .insertCSS(css)
-        .then(key => {
+        .then((key: any) => {
           if (disposed || win.isDestroyed() || shownText !== text) return win.webContents.removeInsertedCSS(key).catch(() => {});
           shownCss = key;
         })

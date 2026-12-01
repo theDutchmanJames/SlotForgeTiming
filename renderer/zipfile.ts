@@ -10,31 +10,31 @@ const ZipFileLib = (function (root: any) {
     }
     return t;
   })();
-  const crc32 = bytes => {
+  const crc32 = (bytes: any) => {
     let c = 0xffffffff;
     for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   };
-  const utf8 = s => {
+  const utf8 = (s: any) => {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
     return Uint8Array.from(Buffer.from(s, 'utf8'));
   };
   // MS-DOS date and time of now (the zip format's time stamps)
-  const dosTime = d => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
-  const dosDate = d => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
-  function make(files, when = new Date()) {
-    const parts = [],
-      central = [];
+  const dosTime = (d: any) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
+  const dosDate = (d: any) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
+  function make(files: any, when = new Date()) {
+    const parts: any[] = [],
+      central: any[] = [];
     let offset = 0;
-    const w16 = (a, v) => a.push(v & 0xff, (v >>> 8) & 0xff),
-      w32 = (a, v) => a.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
-    files.forEach(f => {
+    const w16 = (a: any, v: any) => a.push(v & 0xff, (v >>> 8) & 0xff),
+      w32 = (a: any, v: any) => a.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
+    files.forEach((f: any) => {
       const name = utf8(f.name),
         data = f.bytes || utf8(f.text || ''),
         crc = crc32(data),
         t = dosTime(when),
         d = dosDate(when);
-      const local = [];
+      const local: any[] = [];
       w32(local, 0x04034b50);
       w16(local, 20);
       w16(local, 0x0800);
@@ -47,7 +47,7 @@ const ZipFileLib = (function (root: any) {
       w16(local, name.length);
       w16(local, 0);
       parts.push(Uint8Array.from(local), name, data);
-      const c = [];
+      const c: any[] = [];
       w32(c, 0x02014b50);
       w16(c, 20);
       w16(c, 20);
@@ -69,7 +69,7 @@ const ZipFileLib = (function (root: any) {
       offset += local.length + name.length + data.length;
     });
     const cdSize = central.reduce((n, a) => n + a.length, 0),
-      end = [];
+      end: any[] = [];
     w32(end, 0x06054b50);
     w16(end, 0);
     w16(end, 0);

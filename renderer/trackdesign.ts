@@ -1,17 +1,18 @@
 // Track Builder adapter. Imported geometry is always regenerated from bounded templates.
 (function (root: any) {
   'use strict';
-  const I = typeof module !== 'undefined' ? require('./trackbuilder/integration.js') : root.SlotForgeIntegration;
+  const I = typeof module !== 'undefined' ? require!('./trackbuilder/integration.js') : root.SlotForgeIntegration;
   const MAX_BYTES = 5 * 1024 * 1024;
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   // The shared exporter also reports receiver-development advice. This runtime
   // already supports those contracts; only show actionable import guidance.
-  function importIssues(doc) {
+  function importIssues(doc: any) {
     return (doc?.compatibility?.issues || []).filter(
-      w => !['freeform-runtime', 'routed-runtime', 'elevation-order-unavailable'].includes(w.code)
+      (w: any) => !['freeform-runtime', 'routed-runtime', 'elevation-order-unavailable'].includes(w.code)
     );
   }
-  function normalize(raw, withGeometry = false) {
+  function normalize(raw: any, withGeometry = false) {
     const json = typeof raw === 'string' ? raw : JSON.stringify(raw);
     if (typeof json !== 'string' || new TextEncoder().encode(json).length > MAX_BYTES)
       throw Error('Choose a SlotForge Circuit JSON file no larger than 5 MiB.');
@@ -28,7 +29,7 @@
             typeof atob === 'function'
               ? atob(d.referenceImage.split(',')[1])
               : Buffer.from(d.referenceImage.split(',')[1], 'base64').toString('binary');
-          const u = n => b.charCodeAt(n) * 16777216 + (b.charCodeAt(n + 1) << 16) + (b.charCodeAt(n + 2) << 8) + b.charCodeAt(n + 3);
+          const u = (n: any) => b.charCodeAt(n) * 16777216 + (b.charCodeAt(n + 1) << 16) + (b.charCodeAt(n + 2) << 8) + b.charCodeAt(n + 3);
           const w = u(16),
             h = u(20);
           if (
@@ -46,11 +47,11 @@
       }
     return changed ? I.prepare(doc, undefined, withGeometry) : doc;
   }
-  function configure(document, laneRoutes, confirmed = false) {
+  function configure(document: any, laneRoutes: any, confirmed = false) {
     return configured(normalize(document), laneRoutes, confirmed);
   }
-  function configured(doc, laneRoutes, confirmed) {
-    const ids = new Set(doc.track.lanes.map(l => l.id));
+  function configured(doc: any, laneRoutes: any, confirmed: any) {
+    const ids = new Set(doc.track.lanes.map((l: any) => l.id));
     if (!Array.isArray(laneRoutes) || laneRoutes.length > 8 || laneRoutes.some(id => typeof id !== 'string' || (id && !ids.has(id))))
       throw Error('Choose a valid design route for each lane.');
     if (new Set(laneRoutes.filter(Boolean)).size !== laneRoutes.filter(Boolean).length)
@@ -71,8 +72,8 @@
       confirmedMappingRevision: confirmed ? doc.timing.routeMappingRevision : null
     };
   }
-  function restoreMapping(doc, previous, count) {
-    const ids = doc.track.lanes.map(l => l.id),
+  function restoreMapping(doc: any, previous: any, count: any) {
+    const ids = doc.track.lanes.map((l: any) => l.id),
       known = previous?.document?.design?.id === doc.design.id && Array.isArray(previous.laneRoutes);
     const n = Math.min(8, Math.max(1, Math.floor(Number(count) || 1)));
     const laneRoutes = Array.from({ length: n }, (_, i) =>
@@ -89,23 +90,23 @@
     );
     return { laneRoutes, confirmed };
   }
-  function validateSaved(raw, withGeometry = false) {
+  function validateSaved(raw: any, withGeometry = false) {
     if (raw == null) return null;
     if (raw.version !== 1) throw Error('Unsupported saved track design version.');
     const doc = normalize(raw.document, withGeometry);
     const confirmed = !!raw.confirmedMappingRevision && raw.confirmedMappingRevision === doc.timing.routeMappingRevision;
     return configured(doc, raw.laneRoutes || [], confirmed);
   }
-  function patch(existing, saved, options: any = {}) {
+  function patch(existing: any, saved: any, options: any = {}) {
     const design = validateSaved(saved),
-      doc = design.document,
+      doc = design!.document,
       out: any = { trackDesign: design };
     if (!existing || options.name) out.name = doc.title;
-    if (!existing || options.lanes) out.lanes = design.laneRoutes.length || doc.track.laneCount || doc.track.slotCountsInDrawing[0] || 1;
+    if (!existing || options.lanes) out.lanes = design!.laneRoutes.length || doc.track.laneCount || doc.track.slotCountsInDrawing[0] || 1;
     const n = Number(out.lanes ?? existing?.lanes);
-    if (n !== design.laneRoutes.length) throw Error('The lane mapping must match the Track Database lane count.');
+    if (n !== design!.laneRoutes.length) throw Error('The lane mapping must match the Track Database lane count.');
     if (options.lengths) {
-      const lengths = design.laneRoutes.map(id => doc.track.lanes.find(l => l.id === id)?.lengthMm / 1000);
+      const lengths = design!.laneRoutes.map(id => doc.track.lanes.find((l: any) => l.id === id)?.lengthMm / 1000);
       if (lengths.length !== n || lengths.some(v => !Number.isFinite(v) || v <= 0))
         throw Error('Nominal lengths need a closed route mapped to every timing lane.');
       out.laneModifier = 'measured';
@@ -120,18 +121,18 @@
     return out;
   }
   const cache = new WeakMap();
-  function routeBounds(routes) {
+  function routeBounds(routes: any) {
     let x = Infinity,
       y = Infinity,
       right = -Infinity,
       bottom = -Infinity;
-    const add = p => {
+    const add = (p: any) => {
       x = Math.min(x, p[0]);
       y = Math.min(y, p[1]);
       right = Math.max(right, p[0]);
       bottom = Math.max(bottom, p[1]);
     };
-    const mod = n => ((n % 360) + 360) % 360;
+    const mod = (n: any) => ((n % 360) + 360) % 360;
     for (const r of routes)
       for (const s of r.segments) {
         if (s.type === 'polyline') s.points.forEach(add);
@@ -148,17 +149,17 @@
       }
     return [x, y, Math.max(1, right - x), Math.max(1, bottom - y)];
   }
-  function runtime(saved, laneCount) {
+  function runtime(saved: any, laneCount: any) {
     if (!saved || typeof saved !== 'object') return null;
     let value = cache.get(saved);
     if (value === undefined) {
       try {
         const c = validateSaved(saved, true),
-          doc = c.document,
+          doc = c!.document,
           routes = doc.preparedGeometry.routes;
-        if (!c.confirmedMappingRevision) throw Error('Confirm lane mapping and timing line in Database → Tracks → Track design.');
-        const plans = routes.map(r => {
-          const offset = doc.timing.startFinishOffsets.find(o => o.routeId === r.id)?.offsetMm;
+        if (!c!.confirmedMappingRevision) throw Error('Confirm lane mapping and timing line in Database → Tracks → Track design.');
+        const plans = routes.map((r: any) => {
+          const offset = doc.timing.startFinishOffsets.find((o: any) => o.routeId === r.id)?.offsetMm;
           if (!Number.isFinite(offset)) throw Error('Timing line unavailable.');
           const speed = I.travelPlan(r, doc.profile, offset, doc.timing.direction),
             count = Math.min(4096, Math.max(128, Math.ceil(r.lengthMm / 10))),
@@ -177,10 +178,10 @@
           config: c,
           doc,
           plans,
-          laneBounds: routeBounds(routes.filter(r => c.laneRoutes.includes(r.id))),
+          laneBounds: routeBounds(routes.filter((r: any) => c!.laneRoutes.includes(r.id))),
           picture: I.picture(doc, { maxDimension: 1600 })
         };
-      } catch (e) {
+      } catch (e: any) {
         value = { error: e.message };
       }
       cache.set(saved, value);
@@ -189,14 +190,14 @@
       return { error: 'Track lane count changed. Confirm the lane mapping in Database → Tracks.' };
     return value;
   }
-  function lapDuration(rt, lane) {
+  function lapDuration(rt: any, lane: any) {
     if (!rt || rt.error) return null;
-    const seconds = rt.plans.find(p => p.route.id === rt.config.laneRoutes[lane])?.total;
+    const seconds = rt.plans.find((p: any) => p.route.id === rt.config.laneRoutes[lane])?.total;
     return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
   }
-  function pose(rt, lane, fraction) {
+  function pose(rt: any, lane: any, fraction: any) {
     const id = rt.config.laneRoutes[lane],
-      p = rt.plans.find(p => p.route.id === id);
+      p = rt.plans.find((p: any) => p.route.id === id);
     if (!p) return null;
     const target = Math.min(1, Math.max(0, fraction)) * p.total,
       a = p.times;
@@ -211,7 +212,7 @@
     const q = I.atTravel(p.route, distance, p.offset, rt.doc.timing.direction);
     return { ...q, angle: q.heading };
   }
-  function fit(rt, w, h, coloured = false) {
+  function fit(rt: any, w: any, h: any, coloured = false) {
     // Only artwork needs table/scenery bounds. Invisible scenery must not shrink
     // the coloured lanes. Keep space for the fixed-pixel car bodies at the edges.
     const b = coloured
@@ -224,18 +225,18 @@
       scale = Math.min((w - margin) / b[2], (h - margin) / b[3]);
     return { x: (w - b[2] * scale) / 2 - b[0] * scale, y: (h - b[3] * scale) / 2 - b[1] * scale, scale };
   }
-  function point(rt, lane, p, w, h, coloured = false) {
+  function point(rt: any, lane: any, p: any, w: any, h: any, coloured = false) {
     const q = pose(rt, lane, p);
     if (!q) return null;
     const f = fit(rt, w, h, coloured);
     return { ...q, x: f.x + q.x * f.scale, y: f.y + q.y * f.scale };
   }
-  function drawing(rt, w, h, lanes) {
+  function drawing(rt: any, w: any, h: any, lanes: any) {
     const f = fit(rt, w, h, !!lanes),
       body = lanes
         ? lanes
-            .map(s => {
-              const p = rt.plans.find(p => p.route.id === rt.config.laneRoutes[s.lane]);
+            .map((s: any) => {
+              const p = rt.plans.find((p: any) => p.route.id === rt.config.laneRoutes[s.lane]);
               return p
                 ? `<path data-track-lane="${s.lane}" d="${p.path}" fill="none" stroke="${esc(s.color)}" stroke-opacity=".65" stroke-width="2" vector-effect="non-scaling-stroke"/>`
                 : '';
@@ -243,16 +244,16 @@
             .join('')
         : rt.picture.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
     const lines = rt.plans
-      .map(p => {
+      .map((p: any) => {
         const q = I.atTravel(p.route, 0, p.offset, rt.doc.timing.direction);
         return `<g transform="translate(${q.x} ${q.y}) rotate(${q.heading})"><path d="M0 -18V18" stroke="#fff" stroke-width="6"/><path d="M0 -18V18" stroke="#15191d" stroke-width="6" stroke-dasharray="6 6"/></g>`;
       })
       .join('');
     return `<g transform="translate(${f.x} ${f.y}) scale(${f.scale})">${body}${lines}</g>`;
   }
-  async function thumbnail(document) {
+  async function thumbnail(document: any) {
     const doc = structuredClone(document);
-    const load = src =>
+    const load = (src: any) =>
       new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
@@ -273,7 +274,7 @@
         canvas = globalThis.document.createElement('canvas');
       canvas.width = picture.width;
       canvas.height = picture.height;
-      canvas.getContext('2d').drawImage(img, 0, 0);
+      canvas.getContext('2d')!.drawImage(img, 0, 0);
       return canvas.toDataURL('image/png');
     } finally {
       URL.revokeObjectURL(url);

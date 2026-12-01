@@ -75,11 +75,11 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
     stateFile,
     busy: () => busy,
     now: () => t,
-    make: async target => {
+    make: async (target: any) => {
       fs.writeFileSync(target, fail ? 'half' : '{"app":"slotforge-timing-backup"}');
       if (fail) throw Error('Disk full');
     },
-    onChange: st => changes.push(st)
+    onChange: (st: any) => changes.push(st)
   });
   for (let i = 0; i < 3; i++) {
     const r = await ab.run();
@@ -118,23 +118,23 @@ test('a faster record of a race that did not reach the library replaces the libr
     { id: 'P3', trackId: 't3', driverId: 'a', time: 7000, pendingLibrary: true }
   ];
   assert.deepEqual(
-    SR.mergeRecords('tracks', lib, local, false).map(r => r.id),
+    SR.mergeRecords('tracks', lib, local, false).map((r: any) => r.id),
     ['P1', 'L2'],
     'not the last page: a track that is not on it may be on the next one'
   );
   assert.deepEqual(
-    SR.mergeRecords('tracks', lib, local, true).map(r => r.id),
+    SR.mergeRecords('tracks', lib, local, true).map((r: any) => r.id),
     ['P1', 'L2', 'P3']
   );
   assert.deepEqual(
-    SR.mergeRecords('personal', lib, [{ id: 'P4', trackId: 't1', driverId: 'b', time: 4000 }], true).map(r => r.id),
+    SR.mergeRecords('personal', lib, [{ id: 'P4', trackId: 't1', driverId: 'b', time: 4000 }], true).map((r: any) => r.id),
     ['L1', 'L2', 'P4'],
     'personal bests are per driver'
   );
 });
 
 test('only the sessions of this computer that the library does not have (or has an older copy of) count', async () => {
-  const lap = (id, sessionId, time, trackId = 't1', driverId = 'a') => ({ id, sessionId, time, trackId, driverId });
+  const lap = (id: any, sessionId: any, time: any, trackId = 't1', driverId = 'a') => ({ id, sessionId, time, trackId, driverId });
   const base = {
     historyPage: async () => ({
       revision: 'r1',
@@ -145,27 +145,27 @@ test('only the sessions of this computer that the library does not have (or has 
       personal: { items: [lap('5', 'held', 4500, 't2')], next: null },
       refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
     }),
-    historySession: async (pool, id) => ({ deliveryStatus: { sent: 'delivered', held: 'attention', gone: null }[id] || null })
+    historySession: async (pool: any, id: any) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as any)[id] || null })
   };
   const rows = { sent: { state: 'active' }, held: { state: 'active' }, gone: { state: 'withdrawn' } };
   const client = {
     installationId: 'me',
     status: async () => ({ databaseId: 'db', recoveryId: 'rc' }),
-    handle: { timingRead: async o => ({ databaseId: 'db', recoveryId: 'rc', row: rows[o.sessionId] || null }) }
+    handle: { timingRead: async (o: any) => ({ databaseId: 'db', recoveryId: 'rc', row: (rows as any)[o.sessionId] || null }) }
   };
   const r = await SR.undeliveredRecords(base, client, 'racing', 'tok');
   assert.deepEqual(
-    r.tracks.map(x => x.id),
+    r.tracks.map((x: any) => x.id),
     ['2', '3']
   );
-  assert(r.tracks.every(x => x.pendingLibrary));
+  assert(r.tracks.every((x: any) => x.pendingLibrary));
   assert.deepEqual(
-    r.personal.map(x => x.id),
+    r.personal.map((x: any) => x.id),
     ['5']
   );
   const one = await SR.undeliveredRecords(base, client, 'racing', 'tok', { trackId: 't3' });
   assert.deepEqual(
-    one.tracks.map(x => x.id),
+    one.tracks.map((x: any) => x.id),
     ['3']
   );
 });
@@ -200,7 +200,7 @@ test('the CSV has the results table as the PDF has it, safe for a spreadsheet', 
   assert.match(lines[4], /^2,"'=Sam, ""the rocket""",Slot\.it Porsche,2,5\.600/, 'quoted, and a leading = is not run as a formula');
   const t = R.sessionTable({ session, laps });
   assert.equal(t.rows.length, 2);
-  assert(!t.rows.flat().some(c => /<|&amp;/.test(c)), 'plain text, no HTML');
+  assert(!t.rows.flat().some((c: any) => /<|&amp;/.test(c)), 'plain text, no HTML');
 });
 
 test('the text for a chat has the podium, the laps and the fastest valid lap', () => {
@@ -229,7 +229,7 @@ test('the web page is the report, readable on a phone, and the PDF report did no
 
 // ---- driver progress ----
 test('driver progress: per track and month, the best, the average of the real pace, the consistency and the change', () => {
-  const L = (time, date, more: any = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
+  const L = (time: any, date: any, more: any = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
   const laps = [
     L(5400, '2026-09-05T19:00:00Z'),
     L(5500, '2026-09-05T19:01:00Z'),
@@ -243,15 +243,15 @@ test('driver progress: per track and month, the best, the average of the real pa
     { trackId: 't2', time: 7000, sessionId: 'x' } // (the date comes from the session)
   ];
   const p = DP.progress(laps, {
-    dateOf: sid => (sid === 'x' ? '2026-10-10T18:00:00Z' : ''),
-    trackName: id => ({ t1: 'Club oval', t2: 'Garage' })[id]
+    dateOf: (sid: any) => (sid === 'x' ? '2026-10-10T18:00:00Z' : ''),
+    trackName: (id: any) => ({ t1: 'Club oval', t2: 'Garage' } as any)[id]
   });
   assert.equal(p.laps, 8);
   assert.equal(p.sessions, 3);
   const t1 = p.tracks[0];
   assert.equal(t1.name, 'Club oval');
   assert.deepEqual(
-    t1.months.map(m => [m.month, m.laps, m.best, m.avg, m.median]),
+    t1.months.map((m: any) => [m.month, m.laps, m.best, m.avg, m.median]),
     [
       ['2026-09', 4, 5400, 5500, 5500],
       ['2026-10', 3, 5100, 5150, 5150]

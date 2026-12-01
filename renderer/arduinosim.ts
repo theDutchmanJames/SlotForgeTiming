@@ -3,19 +3,26 @@
 // answers ? and takes P/H/O/W. The keep-alive rule applies: no line from the PC for 3 s in SlotForge mode = safe state, laps buffered, sent on return.
 // Pure apart from asPort(): the page drives it with tick(now) and write(bytes); what the box "sends" comes out of onData(cb).
 const ArduinoSimLib = (function (root: any) {
-  const AB = typeof module !== 'undefined' ? require('./arduinobox.js') : root.ArduinoBox;
+  const AB = typeof module !== 'undefined' ? require!('./arduinobox.js') : root.ArduinoBox;
   const DEFAULT_CARS = [
     { lane: 1, lapMs: 5800, noise: 300, coverMs: 45, pitEvery: 11, pitMs: 4000 },
     { lane: 2, lapMs: 6100, noise: 350, coverMs: 50, pitEvery: 9, pitMs: 4500 },
     { lane: 3, lapMs: 5650, noise: 250, coverMs: 42, pitEvery: 14, pitMs: 3800 },
     { lane: 4, lapMs: 6400, noise: 500, coverMs: 55, pitEvery: 8, pitMs: 5000 }
   ];
-  const text = s => Uint8Array.from(Array.from<any, number>(s, c => c.charCodeAt(0)));
+  const text = (s: any) => Uint8Array.from(Array.from<any, number>(s, c => c.charCodeAt(0)));
 
   function createSim(o: any = {}) {
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random;
-    const cars = (o.cars || DEFAULT_CARS).map(c => ({ ...c, nextCross: null, coveredUntil: 0, laps: 0, inPitUntil: 0, pitOn: false }));
+    const cars = (o.cars || DEFAULT_CARS).map((c: any) => ({
+      ...c,
+      nextCross: null,
+      coveredUntil: 0,
+      laps: 0,
+      inPitUntil: 0,
+      pitOn: false
+    }));
     const pins = Array.from({ length: 8 }, (_, i) => ({
       role: i < 4 ? 'L' : 'P',
       index: i < 4 ? i + 1 : i - 3,
@@ -51,43 +58,43 @@ const ArduinoSimLib = (function (root: any) {
       lastFromPc = clock(),
       lineBuf = '',
       lineOverflow = false;
-    S.onData = f => {
+    S.onData = (f: any) => {
       subs.add(f);
       return () => subs.delete(f);
     };
-    const out = s => subs.forEach(f => f(text(s)));
-    const tick = now => {
+    const out = (s: any) => subs.forEach(f => f(text(s)));
+    const tick = (now: any) => {
       out(String(Math.round(now - lastTick)) + '\n\r');
       lastTick = now;
     };
-    const ev = (now, s) => {
+    const ev = (now: any, s: any) => {
       if (S.slotforge) {
         tick(now);
         out('[' + s + ']');
       }
     };
-    const laneOf = l => pins.find(p => p.role === 'L' && p.index === l);
+    const laneOf = (l: any) => pins.find(p => p.role === 'L' && p.index === l);
     S.start = () => {
       S.running = true;
       const now = clock();
-      cars.forEach(c => {
+      cars.forEach((c: any) => {
         c.nextCross = now + c.lapMs * (0.5 + rnd() * 0.5);
       });
     };
     S.stop = () => {
       S.running = false;
-      cars.forEach(c => {
+      cars.forEach((c: any) => {
         c.nextCross = null;
       });
     };
 
     // ---- lines from the PC ----
-    const handle = (line, now) => {
+    const handle = (line: any, now: any) => {
       lastFromPc = now;
       if (S.away) {
         S.away = false;
         ev(now, 'S-');
-        S.buffered.forEach(b => ev(now, `B${b.lane} ${Math.round(now) - b.at}`));
+        S.buffered.forEach((b: any) => ev(now, `B${b.lane} ${Math.round(now) - b.at}`));
         S.buffered = [];
       } // (as the firmware since 1.0.5: ms ago)
       const c = line[0],
@@ -161,7 +168,7 @@ const ArduinoSimLib = (function (root: any) {
         if (S.slotforge) out('[!]');
       }
     };
-    S.write = bytes => {
+    S.write = (bytes: any) => {
       Array.from<any>(bytes).forEach(b => {
         const ch = String.fromCharCode(b);
         if (ch === '\n' || ch === '\r') {
@@ -192,7 +199,7 @@ const ArduinoSimLib = (function (root: any) {
         });
       }
       if (S.running)
-        cars.forEach(c => {
+        cars.forEach((c: any) => {
           if (c.nextCross !== null && now >= c.nextCross) {
             c.laps++;
             c.coveredUntil = now + c.coverMs;
@@ -228,7 +235,7 @@ const ArduinoSimLib = (function (root: any) {
         });
       if (now - lastTick >= 200) tick(now);
       if (now - lastLetters >= 50) {
-        cars.forEach(c => {
+        cars.forEach((c: any) => {
           if (c.coveredUntil && now < c.coveredUntil && !S.away && laneOf(c.lane)) out(String.fromCharCode(64 + c.lane));
         });
         lastLetters = now;
@@ -236,7 +243,7 @@ const ArduinoSimLib = (function (root: any) {
       if (S.readings && S.slotforge && now - lastReadings >= 250) {
         pins.forEach((p, i) => {
           if (p.role === 'L' || p.role === 'P') {
-            const car = cars.find(c =>
+            const car = cars.find((c: any) =>
               p.role === 'L' ? c.lane === p.index && c.coveredUntil && now < c.coveredUntil : c.pitOn && c.lane === p.index
             );
             out(`[Z${i} ${car ? Math.round(p.trig * 0.6) : p.base + Math.round((rnd() - 0.5) * 30)}]`);
@@ -257,7 +264,7 @@ const ArduinoSimLib = (function (root: any) {
       tick(now);
       out('W');
     };
-    S.pressLaneButton = lane => ev(clock(), `K${lane}`);
+    S.pressLaneButton = (lane: any) => ev(clock(), `K${lane}`);
     S.reboot = () => {
       S.slotforge = false;
       S.readings = false;
@@ -267,24 +274,24 @@ const ArduinoSimLib = (function (root: any) {
       S.mainPower = false; // (like the firmware: it starts with the track power off and every lane powered)
       S.lanePower = Array(8).fill(true);
     }; // (a brown-out: back in Trackmate mode, settings from EEPROM)
-    S.crossNow = lane => {
-      const c = cars.find(x => x.lane === lane);
+    S.crossNow = (lane: any) => {
+      const c = cars.find((x: any) => x.lane === lane);
       if (c && c.nextCross !== null) c.nextCross = clock();
     };
 
     // ---- as a Web Serial port ----
     S.asPort = (tickMs = 10) => {
-      let ctrl = null,
-        timer = null,
-        off = null;
-      const port = {
+      let ctrl: any = null,
+        timer: any = null,
+        off: any = null;
+      const port: any = {
         virtual: true,
         getInfo: () => ({ usbVendorId: 0x1a86, usbProductId: 0x7523, virtual: true }),
         async open() {
           port.readable = new ReadableStream({
             start(c) {
               ctrl = c;
-              off = S.onData(b => {
+              off = S.onData((b: any) => {
                 try {
                   ctrl.enqueue(b);
                 } catch (x) {

@@ -6,7 +6,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 const { code, has } = require('./source.cjs');
 const E = require('../renderer/engine.js');
-const ent = n => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
+const ent = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
 
 test('the gaps in the standings are the same with the summing loop', () => {
   const r = E.createRace({ type: 'race', laps: 50, entries: ent(3) });

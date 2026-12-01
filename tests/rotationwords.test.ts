@@ -1,16 +1,16 @@
 // 1.77.0: the words of the rotation setup editor (renderer/rotationwords.js): the pills, the sentence "In plain words", the status and the notes and dots of the rail.
 // Pure functions of the rotation as the editor holds it, so they are tested here without a screen.
 const W = require('../renderer/rotationwords.js'), Rot = require('../renderer/rotation.js');
-let fails = 0; const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const text = parts => parts.map(p => p.t).join('');
-const bold = parts => parts.filter(p => p.b).map(p => p.t);
-const grid = rows => rows.map((places, i) => ({ label: '', locked: false, places: places.map((p, lane) => ({ p, lane })) }));
+let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const text = (parts: any) => parts.map((p: any) => p.t).join('');
+const bold = (parts: any) => parts.filter((p: any) => p.b).map((p: any) => p.t);
+const grid = (rows: any) => rows.map((places: any, i: any) => ({ label: '', locked: false, places: places.map((p: any, lane: any) => ({ p, lane })) }));
 // the rotation of the design board: 8 participants on 4 lanes, 6 heats of 4, everybody races 3 heats, heat 1 is locked, P7 and P8 race one lane twice
 const board = (o: any = {}) => {
   const heats = grid([[0, 1, 2, 3], [4, 5, 6, 7], [1, 0, 5, 4], [2, 3, 6, 7], [3, 2, 7, 6], [5, 4, 1, 0]]); heats[0].locked = true;
   return Rot.clean({ name: 'Thursday club night', participants: 8, lanes: 4, names: ['Jan', 'Eva', 'Tom', 'Sara'], groups: [{ name: 'Juniors', members: [4, 5, 6, 7] }], heats, ...o }, true);
 };
-const rec = (heats, o: any = {}) => Rot.clean({ name: 'R', participants: 8, lanes: 4, heats: grid(heats), ...o }, true);
+const rec = (heats: any, o: any = {}) => Rot.clean({ name: 'R', participants: 8, lanes: 4, heats: grid(heats), ...o }, true);
 
 // ---- the design board ----
 { const d = W.describe(board());
@@ -25,7 +25,7 @@ const rec = (heats, o: any = {}) => Rot.clean({ name: 'R', participants: 8, lane
 
 // ---- a rotation with no heats ----
 { const d = W.describe(rec([])), r = W.rail(rec([]));
-  ok('no heats: the pills say so, and there is no "heats each"', d.pills.map(p => p.text).join('|') === '8 drivers|4 lanes|No heats yet');
+  ok('no heats: the pills say so, and there is no "heats each"', d.pills.map((p: any) => p.text).join('|') === '8 drivers|4 lanes|No heats yet');
   ok('...the sentence says so and what to do', text(d.say) === '8 drivers on 4 lanes, and no heats yet. Add a heat, or start from a plan.' && JSON.stringify(bold(d.say)) === JSON.stringify(['8 drivers', '4 lanes', 'no heats']));
   ok('...it is not ready: add a heat', d.ready.ok === false && d.ready.text === 'Add a heat');
   ok('...the plan and the heats ask for a look (amber), there is nothing to count yet, no names, no groups', r.plan.state === 'todo' && r.heats.state === 'todo' && r.heats.rail === 'No heats yet' && r.how.rail === 'Nothing to count yet' && r.how.state === 'plain' && r.names.rail === 'No names' && r.names.state === 'plain' && r.groups.rail === 'No groups' && r.groups.state === 'plain');
@@ -42,7 +42,7 @@ ok('a remark that only informs is not a thing to look at (heats of different siz
   ok('one participant without a heat is named, and "everybody races" is not said', t.includes(' P8 races no heat.') && !t.includes('Everybody races') && JSON.stringify(bold(d.say)).includes('"P8"'));
   ok('...two are named together, three are listed, and more than three are counted', text(W.describe(rec([[0, 1, 2, 3], [4, 5]])).say).includes(' P7 and P8 race no heat.') && text(W.describe(rec([[0, 1, 2, 3], [4]])).say).includes(' P6, P7 and P8 race no heat.')
     && text(W.describe(rec([[0, 1, 2, 3]])).say).includes(' P5, P6, P7 and 1 more race no heat.'));
-  ok('...there is no "heats each" pill while somebody races none, and the status asks for a look', d.pills.map(p => p.text).join('|') === '8 drivers|4 lanes|2 heats' && d.ready.text === '1 thing to look at');
+  ok('...there is no "heats each" pill while somebody races none, and the status asks for a look', d.pills.map((p: any) => p.text).join('|') === '8 drivers|4 lanes|2 heats' && d.ready.text === '1 thing to look at');
   ok('...the heats ask for a look in the rail, and how often everybody races counts from 0', W.rail(rec([[0, 1, 2, 3], [4, 5, 6, 0]])).heats.state === 'todo' && W.rail(rec([[0, 1, 2, 3], [4, 5, 6, 0]])).how.rail === '0 to 2 · lanes even'); }
 
 // ---- different numbers of heats ----
@@ -78,7 +78,7 @@ ok('a difference of one lane is still even; two is not', (() => { const a = rec(
 // ---- teams ----
 { const d = rec([[0, 1, 2, 3], [4, 5, 6, 7]], { participantsAre: 'teams' });
   ok('teams are called teams: in the pill, the sentence and the rail', W.describe(d).pills[0].text === '8 teams' && text(W.describe(d).say).startsWith('8 teams race in 2 heats') && W.rail(d).size.rail === '8 teams · 4 lanes' && W.describe(rec([], { participantsAre: 'teams' })).say[0].t === '8 teams');
-  ok('...a team without a name is T1, T2...', W.describe(rec([[0, 1, 2, 3]], { participantsAre: 'teams', participants: 8 })).say.some(p => p.t.includes('T5')) && text(W.describe(rec([[0, 1, 2, 3]], { participantsAre: 'teams' })).say).includes('T5, T6, T7 and 1 more race no heat')); }
+  ok('...a team without a name is T1, T2...', W.describe(rec([[0, 1, 2, 3]], { participantsAre: 'teams', participants: 8 })).say.some((p: any) => p.t.includes('T5')) && text(W.describe(rec([[0, 1, 2, 3]], { participantsAre: 'teams' })).say).includes('T5, T6, T7 and 1 more race no heat')); }
 
 // ---- groups ----
 ok('a group without a name is "Group 2" (the second), a group without members is "nobody yet", two groups are told together', (() => {
@@ -86,7 +86,7 @@ ok('a group without a name is "Group 2" (the second), a group without members is
   return text(W.describe(d).say).endsWith('Groups Pros (Jan and Eva) and Group 2 (nobody yet) can be put in a heat in one go.') && W.rail(d).groups.rail === '2 groups'; })());
 ok('the sentence tells a difference of one lane from a difference of two, as the rail does', (() => { const a = rec([[0, 1], [0, 1], [1, 0]], { participants: 2, lanes: 2 }), b = rec([[0, 1], [0, 1], [0, 1]], { participants: 2, lanes: 2 }); return text(W.describe(a).say).includes('The lanes are shared evenly.') && text(W.describe(b).say).includes('The lanes are not shared evenly: some race one lane more often than another.'); })());
 ok('a group whose name is only spaces is told by its number, as one without a name (the editor holds what is typed, not what is saved)', (() => { const d = { ...rec([[0, 1, 2, 3]], { names: ['Jan'] }), groups: [{ name: '   ', members: [0] }] }; return text(W.describe(d).say).endsWith('Group 1 (Jan) can be put in a heat in one go.'); })());
-ok('a rotation with nobody in it (the number box is empty for a moment) says no heats and has no "each" pill', (() => { const d = W.describe({ name: 'R', participants: 0, lanes: 2, names: [], groups: [], heats: [] }); return d.pills.map(x => x.text).join('|') === '0 drivers|2 lanes|No heats yet' && d.ready.text === 'Add a heat'; })());
+ok('a rotation with nobody in it (the number box is empty for a moment) says no heats and has no "each" pill', (() => { const d = W.describe({ name: 'R', participants: 0, lanes: 2, names: [], groups: [], heats: [] }); return d.pills.map((x: any) => x.text).join('|') === '0 drivers|2 lanes|No heats yet' && d.ready.text === 'Add a heat'; })());
 ok('one group with one member: "Pros (Jan) can be put in a heat in one go."; five members are listed with "and 1 more"', text(W.describe(rec([[0, 1, 2, 3]], { names: ['Jan'], groups: [{ name: 'Pros', members: [0] }] })).say).endsWith('Pros (Jan) can be put in a heat in one go.')
   && text(W.describe(rec([[0, 1, 2, 3]], { groups: [{ name: 'Kids', members: [0, 1, 2, 3, 4] }] })).say).includes('Kids (P1, P2, P3, P4 and 1 more)'));
 ok('no groups: nothing is said about groups', !text(W.describe(rec([[0, 1, 2, 3]])).say).includes('group'));
@@ -99,7 +99,7 @@ ok('no groups: nothing is said about groups', !text(W.describe(rec([[0, 1, 2, 3]
   ok('a rotation that has no names says "No names", and its dot is an open ring', W.rail(rec([[0, 1, 2, 3]])).names.rail === 'No names' && W.rail(rec([[0, 1, 2, 3]])).names.state === 'plain'); }
 
 // ---- the plan to start from ----
-{ const r = (ctx?) => W.rail(board(), ctx).plan.rail;
+{ const r = (ctx?: any) => W.rail(board(), ctx).plan.rail;
   ok('the plan note names the plan: shuffled with its heats, same number each with the heats for everybody, the other two by name', r({ plan: 'manual', heats: 5 }) === 'Shuffled · 5 heats' && r({ plan: 'perdriver', each: 2 }) === 'Same number each · 2 heats' && r({ plan: 'roundrobin', heats: 9, each: 3 }) === 'Round robin' && r({ plan: 'rotation', heats: 9 }) === 'Lane rotation');
   ok('...one heat is "1 heat", and a number that is not a number is left out', r({ plan: 'manual', heats: 1 }) === 'Shuffled · 1 heat' && r({ plan: 'perdriver', each: 1 }) === 'Same number each · 1 heat' && r({ plan: 'manual', heats: 'x' }) === 'Shuffled' && r({ plan: 'perdriver', each: 0 }) === 'Same number each' && r({ plan: 'manual', heats: '4' }) === 'Shuffled · 4 heats' && r({ plan: 'manual', heats: 4.7 }) === 'Shuffled · 4 heats');
   ok('...no choice, or an unknown one, is the shuffled plan', r() === 'Shuffled' && r({}) === 'Shuffled' && r({ plan: 'nope', heats: 3 }) === 'Shuffled · 3 heats');
@@ -107,7 +107,7 @@ ok('no groups: nothing is said about groups', !text(W.describe(rec([[0, 1, 2, 3]
 
 // ---- the rail: the heats and how often ----
 ok('a heat with one car only is a thing to look at (amber), a heat with fewer cars than lanes is not', W.rail(rec([[0, 1, 2, 3], [4]], { participants: 5 })).heats.state === 'todo' && W.rail(rec([[0, 1, 2, 3], [4, 5]], { participants: 6 })).heats.state === 'ok');
-ok('the pills never leave out the size: a rotation with 2 participants on 1 lane', W.describe(rec([[0], [1]], { participants: 2, lanes: 1 })).pills.map(p => p.text).join('|') === '2 drivers|1 lane|2 heats|1 heat each');
+ok('the pills never leave out the size: a rotation with 2 participants on 1 lane', W.describe(rec([[0], [1]], { participants: 2, lanes: 1 })).pills.map((p: any) => p.text).join('|') === '2 drivers|1 lane|2 heats|1 heat each');
 ok('the module does not change the rotation it is given', (() => { const d = board(), before = JSON.stringify(d); W.describe(d); W.rail(d, { plan: 'manual', heats: 3 }); return JSON.stringify(d) === before; })());
 
 // ---- joinAnd ----

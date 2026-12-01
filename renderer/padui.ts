@@ -1,13 +1,14 @@
 // App Settings > Race Director (1.12.0): the values on the adjust pads of the Race Director page and of the race review, and how the pads are laid out.
 // One list of values per group, for the whole app. The layout (horizontal or vertical) is kept on the device where it is chosen: on a phone or tablet it is that device's own choice.
 
-function renderPadSettings(box) {
+function renderPadSettings(box: any) {
   const S = state.settings || {},
     lay = AdjustPad.layoutOf(S),
-    $ = id => document.getElementById(id),
+    $ = (id: any) => document.getElementById(id),
     cards = typeof LaneCards === 'undefined' || LaneCards.on(S);
-  const field =
-    g => `<div class="field" style="max-width:520px"><label for="pad-${g.id}">${esc(g.title)} <span class="muted">(${esc(g.note)})</span></label>
+  const field = (
+    g: any
+  ) => `<div class="field" style="max-width:520px"><label for="pad-${g.id}">${esc(g.title)} <span class="muted">(${esc(g.note)})</span></label>
       <input id="pad-${g.id}" type="text" inputmode="decimal" autocomplete="off" data-padlist="${g.id}" value="${esc(AdjustPad.listText(AdjustPad.valuesOf(S, g.id)))}" aria-describedby="pad-${g.id}-hint">
       <span class="muted hint" id="pad-${g.id}-hint">Up to ${AdjustPad.MAXV} values, separated by commas. ${g.whole ? 'Whole numbers.' : 'Use a dot for decimals (a comma also works: 0,5).'} The standard is ${esc(AdjustPad.listText(g.defaults))}.</span></div>`;
   box.innerHTML = `<section data-settings-group="view"><h3>Race Director view</h3><p class="muted" style="max-width:70ch">The Race Director adds or takes off penalty points, race time, laps and championship points with pads: a <strong>+</strong> button, a value and a <strong>−</strong> button.
@@ -32,7 +33,7 @@ function renderPadSettings(box) {
   if (typeof bindNetAccess === 'function') bindNetAccess();
   if (box.addEventListener && !box._goBound) {
     box._goBound = true;
-    box.addEventListener('click', ev => {
+    box.addEventListener('click', (ev: any) => {
       const g = ev.target.closest && ev.target.closest('[data-settings-go]');
       if (!g) return;
       state.settingsSub = g.dataset.settingsGo;
@@ -42,11 +43,11 @@ function renderPadSettings(box) {
   const preview = () => {
     $('pad-preview').innerHTML = AdjustPad.padsHtml(state.settings || {}, {});
   };
-  const save = async patch => {
+  const save = async (patch: any) => {
     state.settings = await api.setSettings(patch);
     preview();
   };
-  box.onchange = async ev => {
+  box.onchange = async (ev: any) => {
     const inp = ev.target && ev.target.closest ? ev.target.closest('[data-padlist]') : null;
     if (!inp) return;
     const g = AdjustPad.byId(inp.dataset.padlist);
@@ -55,14 +56,14 @@ function renderPadSettings(box) {
     inp.value = AdjustPad.listText(list); // (what is kept: sorted, without doubles and mistakes)
     await save({ [g.key]: list });
   };
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     const v = ev.target && ev.target.closest ? ev.target.closest('[data-dview]') : null;
     if (v && v.dataset && v.dataset.dview) {
       // the Race Director view: lane cards or the folders
       state.settings = await api.setSettings({ directorView: v.dataset.dview === 'folders' ? 'folders' : 'cards' });
       box
         .querySelectorAll('[data-dview]')
-        .forEach(x =>
+        .forEach((x: any) =>
           x.setAttribute('aria-pressed', String(x.dataset.dview === (state.settings.directorView === 'folders' ? 'folders' : 'cards')))
         );
       return;
@@ -76,6 +77,6 @@ function renderPadSettings(box) {
     await save({ padLayout: b.dataset.padlayout === 'v' ? 'v' : 'h' });
     box
       .querySelectorAll('[data-padlayout]')
-      .forEach(x => x.setAttribute('aria-pressed', String(x.dataset.padlayout === AdjustPad.layoutOf(state.settings))));
+      .forEach((x: any) => x.setAttribute('aria-pressed', String(x.dataset.padlayout === AdjustPad.layoutOf(state.settings))));
   };
 }

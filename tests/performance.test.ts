@@ -10,7 +10,7 @@ const { test } = require('node:test'),
 const SR = require('../shared-library-reads.js'),
   Records = require('../shared-library-records.js');
 
-function fakeLibrary(cars, revision = 1) {
+function fakeLibrary(cars: any, revision = 1) {
   const calls = { catalogue: 0, settings: 0, custom: 0, service: 0 };
   const client = {
     installationId: 'me',
@@ -26,12 +26,12 @@ function fakeLibrary(cars, revision = 1) {
         token: { id: 'db', revision: client.revision, epoch: 'e' }
       };
     },
-    async currentSettings(id) {
+    async currentSettings(id: any) {
       calls.settings++;
       return { localCarId: 'local-' + id, effective: { tyreCompound: 'M' }, bindingToken: 'b-' + id, revision: 1, mergeRevision: 1 };
     },
-    localId: id => 'local-' + id,
-    canonicalId: id => id,
+    localId: (id: any) => 'local-' + id,
+    canonicalId: (id: any) => id,
     handle: {
       customRead: async () => (calls.custom++, { definitions: [], values: {} }),
       serviceRead: async () => (calls.service++, { service: { lastServicedAt: '', servicesDone: 0, lapsDriven: 42, lapsSinceService: 7 } }),
@@ -42,7 +42,7 @@ function fakeLibrary(cars, revision = 1) {
   const base = { list: async () => [], referencePage: async () => ({ items: [] }) };
   return { client, base, calls };
 }
-const car = (id, revision = 1) => ({
+const car = (id: any, revision = 1) => ({
   id,
   revision,
   archived: false,
@@ -93,8 +93,8 @@ test('the details are kept in a file for the next start, and only used for the s
 test('records of races not yet in the library come from the delivery list; with nothing waiting, local records are not even read', async () => {
   let pages = 0,
     asked = 0;
-  const read = [];
-  const lap = (id, sessionId, trackId) => ({ id, sessionId, trackId, driverId: 'd', time: 4000 });
+  const read: any[] = [];
+  const lap = (id: any, sessionId: any, trackId: any) => ({ id, sessionId, trackId, driverId: 'd', time: 4000 });
   const base = {
     historyPage: async () => (
       pages++,
@@ -105,7 +105,7 @@ test('records of races not yet in the library come from the delivery list; with 
         refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
       }
     ),
-    historySession: async (pool, id) => (
+    historySession: async (pool: any, id: any) => (
       read.push(id),
       {
         laps: id === 'held' ? [lap('1', 'held', 't1'), { ...lap('4', 'held', 't1'), time: 4500 }] : [lap('2', 'sent', 't2')],
@@ -125,11 +125,11 @@ test('records of races not yet in the library come from the delivery list; with 
   };
   const r = await SR.undeliveredRecords(base, client, 'racing', 'tok');
   assert.deepEqual(
-    r.tracks.map(x => x.id),
+    r.tracks.map((x: any) => x.id),
     ['1']
   );
   assert.deepEqual(
-    r.personal.map(x => x.id),
+    r.personal.map((x: any) => x.id),
     ['1']
   );
   assert.deepEqual(read, ['held'], 'only the race that waits is read');

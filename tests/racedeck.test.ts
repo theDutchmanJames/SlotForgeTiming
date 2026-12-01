@@ -5,11 +5,11 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('fs'),
   path = require('path');
-const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const R = (f: any) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const race = R('renderer/race.js'),
   css = R('renderer/styles.css'),
   html = R('renderer/index.html');
-global.window = global;
+(global as any).window = global;
 const D = require('../renderer/racedeck.js');
 
 test('the desk is loaded after the lane cards and mounted only with the lane cards on', () => {
@@ -44,28 +44,28 @@ test('the styles: the Race Director box sits in the grid, the lanes follow their
 test('a racing system says its state in a part of its own (the desk shows a dot), and "needs Fuel" stays', () => {
   const S = require('../renderer/racesystems.js');
   const made = [];
-  global.document = {
-    createElement: tag => {
+  (global as any).document = {
+    createElement: (tag: any) => {
       const e = {
         tag,
-        children: [],
+        children: [] as any[],
         dataset: {},
         attrs: {},
         className: '',
         textContent: '',
         classList: {
           set: new Set(),
-          toggle(c, on) {
+          toggle(c: any, on: any) {
             on ? this.set.add(c) : this.set.delete(c);
           },
-          contains(c) {
+          contains(c: any) {
             return this.set.has(c);
           }
         },
-        setAttribute(k, v) {
-          this.attrs[k] = v;
+        setAttribute(k: any, v: any) {
+          (this.attrs as any)[k] = v;
         },
-        appendChild(c) {
+        appendChild(c: any) {
           this.children.push(c);
         }
       };
@@ -74,8 +74,8 @@ test('a racing system says its state in a part of its own (the desk shows a dot)
     }
   };
   const grid = {
-      children: [],
-      appendChild(c) {
+      children: [] as any[],
+      appendChild(c: any) {
         this.children.push(c);
       }
     },
@@ -91,19 +91,19 @@ test('a racing system says its state in a part of its own (the desk shows a dot)
   };
   const p = S.build(host, { eng: () => eng, send() {} });
   const [fuel, ps] = grid.children;
-  assert.equal(fuel.textContent, 'Fuel');
-  assert.equal(fuel.children[0].className, 'ss-state');
-  assert.equal(fuel.children[0].textContent, ' · On');
-  assert.equal(ps.children[0].textContent, ' · On (needs Fuel)');
-  assert.equal(ps.classList.contains('ss-need'), true);
+  assert.equal((fuel as any).textContent, 'Fuel');
+  assert.equal((fuel as any).children[0].className, 'ss-state');
+  assert.equal((fuel as any).children[0].textContent, ' · On');
+  assert.equal((ps as any).children[0].textContent, ' · On (needs Fuel)');
+  assert.equal((ps as any).classList.contains('ss-need'), true);
   const before = made.length;
   p.update();
   assert.equal(made.length, before, 'nothing is made again while the state stays');
   on = false;
   p.update();
-  assert.equal(ps.children.at(-1).textContent, ' · Off');
-  assert.equal(ps.classList.contains('ss-need'), false);
-  delete global.document;
+  assert.equal((ps as any).children.at(-1).textContent, ' · Off');
+  assert.equal((ps as any).classList.contains('ss-need'), false);
+  delete (global as any).document;
 });
 
 test('the Race Director page of Live Race has the same desk, with its own commands', () => {

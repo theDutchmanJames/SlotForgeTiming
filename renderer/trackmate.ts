@@ -5,7 +5,7 @@
 // 1.51.1: a sensor that stays covered is a car that stands on it: once the letters have kept coming for the pit hold time (the race setup says how long: "Pit stop: the sensor must be
 // blocked this long"), the link says { type: 'block', lane, at } (at = the first letter, when the car arrived), and when the letters stop { type: 'free', lane, at } (the car has left).
 const TrackmateLib = (function (root: any) {
-  const H = typeof module !== 'undefined' ? require('./hardware.js') : root.Hardware;
+  const H = typeof module !== 'undefined' ? require!('./hardware.js') : root.Hardware;
   const QUIET = 500; // ms without a letter before the sensor counts as free again
   const LEAVE = 128; // a held sensor sends a letter about every 256 ms: the car left somewhere between its last letter and the one that did not come, so halfway
   const MIN_HOLD = 500; // a pass of a car over the sensor can send letters for about half a second: a hold shorter than this is never a stop
@@ -17,14 +17,14 @@ const TrackmateLib = (function (root: any) {
       statusSubs = new Set<any>();
     let parser = H.trackmateParser(),
       hwMs = 0,
-      recent = [],
-      offset = null;
+      recent: any[] = [],
+      offset: any = null;
     const active = Array(8).fill(false),
       lastHit = Array(8).fill(0),
       firstHit = Array(8).fill(0),
       firstAt = Array(8).fill(0),
       held = Array(8).fill(false);
-    const emit = e =>
+    const emit = (e: any) =>
       subs.forEach(f => {
         try {
           f(e);
@@ -33,36 +33,36 @@ const TrackmateLib = (function (root: any) {
         }
       });
     // the device clock in the PC's clock: the smallest (arrival - device clock) of the last 25 messages is the one with the least USB delay
-    const toPc = h => (offset === null ? clock() : h + offset);
-    L.on = f => {
+    const toPc = (h: any) => (offset === null ? clock() : h + offset);
+    L.on = (f: any) => {
       subs.add(f);
       return () => subs.delete(f);
     };
     const sensors = new Set<any>(),
-      sensor = (lane, on, at) =>
+      sensor = (lane: any, on: any, at: any) =>
         sensors.forEach(f => {
           try {
             f({ lane, on, at });
           } catch (_) {}
         });
-    L.onSensor = f => {
+    L.onSensor = (f: any) => {
       sensors.add(f);
       return () => sensors.delete(f);
     };
     L.sensorLevels = () => active.map((on, lane) => ({ lane, on }));
     L.emit = emit; // lets other code hand in an event as if the device had sent it (the tests do)
-    L.onStatus = f => {
+    L.onStatus = (f: any) => {
       statusSubs.add(f);
       return () => statusSubs.delete(f);
     };
-    L.setConnected = on => {
+    L.setConnected = (on: any) => {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
     };
-    L.setPower = on => {
+    L.setPower = (on: any) => {
       L.power = on;
       statusSubs.forEach(f => f(L.connected));
     }; // the track power as last switched (unknown = null)
@@ -82,16 +82,16 @@ const TrackmateLib = (function (root: any) {
       L.lastDataAt = 0; // (follow-up audit: a reconnected interface is not "silent" because of the time before it was unplugged)
     };
     // how long a sensor must stay covered before it is a car in the pits (milliseconds; the race sets it from its setup, never below half a second)
-    L.setHold = ms => {
+    L.setHold = (ms: any) => {
       const n = Number(ms);
       L.holdMs = Number.isFinite(n) && n >= 0 ? Math.max(MIN_HOLD, Math.round(n)) : 2000;
     };
     // bytes from the port; returns the whole messages (for the monitor screen)
-    L.feed = bytes => {
+    L.feed = (bytes: any) => {
       L.lastDataAt = typeof performance !== 'undefined' ? performance.now() : Date.now(); // (audit 2026-11: when the interface last sent anything; a race notices silence)
       const arrival = clock(),
         msgs = parser.feed(bytes);
-      msgs.forEach(m => {
+      msgs.forEach((m: any) => {
         if (m.type === 'tick') {
           hwMs += m.ms;
           L.ticks++;
@@ -130,7 +130,7 @@ const TrackmateLib = (function (root: any) {
     return L;
   }
   // Which lane each sensor (A, B...) counts for: a list where item n is the lane (0-based) of sensor n. Anything missing or wrong falls back to "sensor n = lane n".
-  function laneMap(saved, count = 8) {
+  function laneMap(saved: any, count = 8) {
     const out = Array.from({ length: count }, (_, i) => i),
       seen = new Set();
     if (Array.isArray(saved) && saved.length) {
@@ -147,7 +147,7 @@ const TrackmateLib = (function (root: any) {
     return out;
   }
   // give sensor `sensor` the lane `lane`; the sensor that had that lane gets the lane this one had (so no lane is ever used twice)
-  function swapLane(map, sensor, lane) {
+  function swapLane(map: any, sensor: any, lane: any) {
     const m = map.slice(),
       other = m.indexOf(lane);
     if (other >= 0 && other !== sensor) m[other] = m[sensor];
@@ -156,7 +156,7 @@ const TrackmateLib = (function (root: any) {
   }
   // The check lights beside the sensors: litAt[i] is when sensor i last sent a letter (a time in ms, or null/undefined for never). A light is on while that was
   // less than `hold` ms ago (a car over a sensor sends letters all the time, so the light stays on while it is there and a little after).
-  const ledsOn = (litAt, now, hold = 1000, count = 8) =>
+  const ledsOn = (litAt: any, now: any, hold = 1000, count = 8) =>
     Array.from({ length: count }, (_, i) => {
       const t = litAt && litAt[i];
       return typeof t === 'number' && Number.isFinite(t) && now - t >= 0 && now - t < hold;

@@ -4,9 +4,9 @@ const out=path.resolve(__dirname,'../../../outputs/circuit-audit');fs.mkdirSync(
 const data=path.resolve(__dirname,'../../.tmp-test/circuit-audit-'+process.pid);fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const raw=fs.readFileSync(path.resolve(__dirname,'../../tests/fixtures/circuit/closed-freeform-circuit.slotforge.json'),'utf8');
 let done=false;setTimeout(()=>app.exit(2),90000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
   try{
     win.setContentSize(1200,900);
     await run(`window.ck=(v,m)=>{if(!v)throw Error(m);};window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));window.raw=${raw};window.writes=[];window.mock={list:async()=>[],add:async(e,item)=>writes.push(item)};
@@ -21,5 +21,5 @@ app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-fin
       window.layout={name:'Large table',ratioW:10,ratioH:6,widgets:[{...Widgets.newWidget('racechart',0,10,10),w:485,h:570,title:'Coloured lanes · fitted to track',opt:{chartDesign:'audit',trackDrawing:'oval'}},{...Widgets.newWidget('racechart',0,505,10),w:485,h:570,title:'Artwork · full table',opt:{chartDesign:'audit',trackDrawing:'design'}}]};window.ctx={raceId:'audit',eng,now:2500,phase:'paused',setup:{},layout,track:{lanes:6,trackDesign:config},chartDesigns:[{id:'audit',style:'track',pace:'profile'}],base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity};window.actualLive=LiveCanvas.fullView(layout,6);LiveCanvas.paint(actualLive.nodes,LiveShare.makeShared(ctx));const b=actualLive.nodes[0].val.querySelector('svg').viewBox.baseVal;const points=Array.from({length:101},(_,i)=>TrackDesign.point(rt,0,i/100,b.width,b.height,true));ck(Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x))>b.width*.7,'Invisible table does not shrink lanes');`);
     await new Promise(r=>setTimeout(r,100));fs.writeFileSync(path.join(out,'large-table.png'),(await win.webContents.capturePage()).toPNG());await run('actualLive.close();');assert.deepEqual(await run('return errors'),[]);
     fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['Pending file read blocks old save','Read/parse failures and retry','Close during read','Controls stay locked during preview','Coloured lanes ignore invisible table','No renderer errors']},null,2));console.log('CIRCUIT AUDIT ELECTRON PASS');app.quit();
-  }catch(e){fs.writeFileSync(path.join(out,'failure.txt'),String(e.stack||e));console.error(e);app.exit(1);}
+  }catch(e: any){fs.writeFileSync(path.join(out,'failure.txt'),String(e.stack||e));console.error(e);app.exit(1);}
 });});require('../../main');

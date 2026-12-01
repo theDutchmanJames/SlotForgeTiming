@@ -3,10 +3,10 @@
 const G = require('../renderer/livegrid.js');
 const Rows = require('../renderer/rows.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const spots = g => g.boards.map(b => `${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');
-const board = (c, r, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt });
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const spots = (g: any) => g.boards.map((b: any) => `${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');
+const board = (c: any, r: any, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt });
 
 // ---- a grid that holds together ----
 ok('nothing at all is a grid of one cell without a board', same(G.clean(null), { cols: 1, rows: 1, boards: [] }) && same(G.clean('x'), { cols: 1, rows: 1, boards: [] }));
@@ -16,7 +16,7 @@ ok('...the limits are 6 and 4', G.MAXC === 6 && G.MAXR === 4);
   ok('the boards are kept in reading order, row by row', spots(g) === '1.1:1x1 2.1:1x1 2.2:1x1 3.2:1x1'); }
 ok('a board whose corner is outside the grid is dropped; a board that sticks out is cut back', spots(G.clean({ cols: 2, rows: 2, boards: [board(3, 1), board(1, 3), board(0, 1), board(1, 1, 5, 5)] })) === '1.1:2x2');
 ok('two boards on the same cell: the first stays, the later one is dropped', spots(G.clean({ cols: 3, rows: 1, boards: [board(1, 1, 2, 1), board(2, 1), board(3, 1)] })) === '1.1:2x1 3.1:1x1');
-ok('what is not a board is ignored, a missing or odd settings object becomes an empty one', same(G.clean({ cols: 2, rows: 1, boards: [null, 5, 'x', { c: 1, r: 1, opt: [1] }, { c: 2, r: 1, opt: { design: 'D' } }] }).boards.map(b => b.opt), [{}, { design: 'D' }]));
+ok('what is not a board is ignored, a missing or odd settings object becomes an empty one', same(G.clean({ cols: 2, rows: 1, boards: [null, 5, 'x', { c: 1, r: 1, opt: [1] }, { c: 2, r: 1, opt: { design: 'D' } }] }).boards.map((b: any) => b.opt), [{}, { design: 'D' }]));
 { const src = { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, { design: 'A' })] }, g = G.clean(src); g.boards[0].opt.design = 'B';
   ok('cleaning gives a copy: the settings it came from are not changed', src.boards[0].opt.design === 'A'); }
 
@@ -30,15 +30,15 @@ ok('a saved grid that is not a grid (a number, a list) is not used: the old boar
 
 // ---- what is where ----
 const four = G.clean({ cols: 4, rows: 1, boards: [board(1, 1), board(2, 1), board(3, 1), board(4, 1)] });
-ok('4 boards side by side: each cell has its board', four.boards.length === 4 && G.cells(four).every((x, i) => x.board && x.index === i && x.c === i + 1 && x.r === 1));
+ok('4 boards side by side: each cell has its board', four.boards.length === 4 && G.cells(four).every((x: any, i: any) => x.board && x.index === i && x.c === i + 1 && x.r === 1));
 { const g = G.clean({ cols: 3, rows: 2, boards: [board(1, 1, 2, 2), board(3, 1)] }), cs = G.cells(g);
-  ok('a board that covers more cells is drawn once, at its corner; the cells it covers are not drawn on their own', cs.length === 3 && same(cs.map(x => (x.board ? 'B' + x.index : 'e') + x.c + '.' + x.r), ['B01.1', 'B13.1', 'e3.2']));
+  ok('a board that covers more cells is drawn once, at its corner; the cells it covers are not drawn on their own', cs.length === 3 && same(cs.map((x: any) => (x.board ? 'B' + x.index : 'e') + x.c + '.' + x.r), ['B01.1', 'B13.1', 'e3.2']));
   ok('...a cell without a board is empty', cs[2].empty === true && !cs[2].board);
   ok('...boardAt finds the board that covers a cell, from any of its cells', G.boardAt(g, 2, 2) === g.boards[0] && G.boardAt(g, 1, 2) === g.boards[0] && G.boardAt(g, 3, 2) === null && G.boardAt(g, 3, 1) === g.boards[1]); }
 ok('the size and the place in words', G.sizeText({ cols: 4, rows: 1 }) === '4 columns × 1 row' && G.sizeText({ cols: 1, rows: 2 }) === '1 column × 2 rows' && G.where(board(2, 3)) === 'column 2, row 3');
 
 // ---- changes ----
-ok('a bigger grid keeps the boards and adds empty cells', spots(G.resize(four, 4, 2)) === spots(four) && G.cells(G.resize(four, 4, 2)).filter(x => x.empty).length === 4);
+ok('a bigger grid keeps the boards and adds empty cells', spots(G.resize(four, 4, 2)) === spots(four) && G.cells(G.resize(four, 4, 2)).filter((x: any) => x.empty).length === 4);
 ok('a smaller grid drops the boards outside it', spots(G.resize(four, 2, 1)) === '1.1:1x1 2.1:1x1');
 { const g = G.resize(G.clean({ cols: 3, rows: 2, boards: [board(1, 1, 3, 2)] }), 2, 1);
   ok('...and cuts a board that is bigger than the new grid back to fit', spots(g) === '1.1:2x1'); }
@@ -62,7 +62,7 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
 
 // ---- the places a leaderboard shows (rows.js) ----
 { const list = [1, 2, 3, 4, 5, 6, 7, 8].map(pos => ({ pos }));
-  const pos = o => Rows.range(list, o).map(x => x.pos).join();
+  const pos = (o: any) => Rows.range(list, o).map((x: any) => x.pos).join();
   ok('no places chosen: everybody', Rows.range(list, undefined) === list && Rows.range(list, {}) === list && Rows.range(list, { from: 1, to: 0 }) === list && Rows.range(list, { from: '', to: '' }) === list);
   ok('places 5 to 8, or 1 to 4', pos({ from: 5, to: 8 }) === '5,6,7,8' && pos({ from: 1, to: 4 }) === '1,2,3,4');
   ok('...from a place to the last, or to a place from the first', pos({ from: 6 }) === '6,7,8' && pos({ to: 3 }) === '1,2,3');
@@ -71,14 +71,14 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
   ok('...the list it came from is not changed', list.length === 8); }
 
 // ---- the Leaderboard widget has the two settings ----
-{ const W = require('../renderer/widgets.js'), o = W.def('leaderboard').options, from = o.find(x => x.key === 'from'), to = o.find(x => x.key === 'to');
+{ const W = require('../renderer/widgets.js'), o = W.def('leaderboard').options, from = o.find((x: any) => x.key === 'from'), to = o.find((x: any) => x.key === 'to');
   ok('the Leaderboard widget has From place (1) and To place (0 = to the last), numbers from 0 or 1 to 99', from && to && from.type === 'number' && from.default === 1 && from.min === 1 && to.type === 'number' && to.default === 0 && to.min === 0 && to.max === 99 && from.max === 99);
   ok('...they apply to a row design and to the classic table (they are not "classic only" or "rows only")', !from.classic && !to.classic && !from.rowsOnly && !to.rowsOnly); }
 
 // ---- 1.67.0: the board can count over all heats ----
 { const W = require('../renderer/widgets.js'), G = require('../renderer/livegrid.js'), fs = require('fs'), view = fs.readFileSync(__dirname + '/../renderer/liveview.js', 'utf8');
-  const co = W.def('leaderboard').options.find(x => x.key === 'countOver');
-  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so every layout stays as it was) or all heats so far', !!co && co.type === 'select' && co.default === 'heat' && co.choices.map(c => c[0]).join() === 'heat,all' && /heat/i.test(co.choices[0][1]) && /all heats/i.test(co.choices[1][1]));
+  const co = W.def('leaderboard').options.find((x: any) => x.key === 'countOver');
+  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so every layout stays as it was) or all heats so far', !!co && co.type === 'select' && co.default === 'heat' && co.choices.map((c: any) => c[0]).join() === 'heat,all' && /heat/i.test(co.choices[0][1]) && /all heats/i.test(co.choices[1][1]));
   ok('...it is not one of the classic-only settings (the board settings have their own choice for it, so it is not shown twice)', !co.classic);
   ok('...the board settings of the Live Race page have the choice, once, and a change is saved with the board (data-lb="countOver")', (view.match(/data-lb="countOver"/g) || []).length === 1 && /id="lb-over"/.test(view));
   const g0 = G.gridOf({ liveGrid: { cols: 1, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { from: 2, to: 4 } }] } }), g1 = G.gridOf({ liveGrid: G.setOpt(g0, 0, { countOver: 'all' }) });

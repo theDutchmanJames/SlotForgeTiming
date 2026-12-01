@@ -1,6 +1,6 @@
 // Digital level processing shared by timing plugins. No native hardware dependency.
 const DigitalInputsLib = (function (root: any) {
-  const key = address => (typeof address === 'string' ? address : '');
+  const key = (address: any) => (typeof address === 'string' ? address : '');
   const sensor = () => ({ address: null, active: true });
   function config(v: any = {}) {
     return {
@@ -15,9 +15,9 @@ const DigitalInputsLib = (function (root: any) {
       rearm: v.rearm ?? 0
     };
   }
-  function assignments(c) {
-    const a = c.lap.slice(0, c.lanes).map((s, lane) => ({ ...s, kind: 'lap', lane }));
-    if (c.pitMode === 'separate') a.push(...c.pit.slice(0, c.lanes).map((s, lane) => ({ ...s, kind: 'pit', lane })));
+  function assignments(c: any) {
+    const a = c.lap.slice(0, c.lanes).map((s: any, lane: any) => ({ ...s, kind: 'lap', lane }));
+    if (c.pitMode === 'separate') a.push(...c.pit.slice(0, c.lanes).map((s: any, lane: any) => ({ ...s, kind: 'pit', lane })));
     if (c.trackcall) a.push({ ...c.call, kind: 'call' });
     return a;
   }
@@ -30,8 +30,8 @@ const DigitalInputsLib = (function (root: any) {
       hold = 2000,
       last = -Infinity;
     const L: any = { connected: false, power: null, config: c, counts: Array(8).fill(0), total: 0, lastAt: null };
-    const publish = (set, e) =>
-      set.forEach(f => {
+    const publish = (set: any, e: any) =>
+      set.forEach((f: any) => {
         try {
           f(e);
         } catch (x) {
@@ -39,16 +39,16 @@ const DigitalInputsLib = (function (root: any) {
           else console.error(x);
         }
       });
-    L.on = f => (listeners.add(f), () => listeners.delete(f));
-    L.onStatus = f => (statuses.add(f), () => statuses.delete(f));
-    L.onSensor = f => (observers.add(f), () => observers.delete(f));
-    L.configure = v => {
+    L.on = (f: any) => (listeners.add(f), () => listeners.delete(f));
+    L.onStatus = (f: any) => (statuses.add(f), () => statuses.delete(f));
+    L.onSensor = (f: any) => (observers.add(f), () => observers.delete(f));
+    L.configure = (v: any) => {
       c = config(v);
       L.config = c;
       sensors.clear();
       last = -Infinity;
     };
-    L.setConnected = v => {
+    L.setConnected = (v: any) => {
       v = !!v;
       if (v === L.connected) return;
       L.connected = v;
@@ -57,12 +57,12 @@ const DigitalInputsLib = (function (root: any) {
       last = -Infinity;
       publish(statuses, v);
     };
-    L.setPower = v => {
+    L.setPower = (v: any) => {
       if (L.power === !!v) return;
       L.power = !!v;
       publish(statuses, L.connected);
     };
-    L.setHold = ms => {
+    L.setHold = (ms: any) => {
       hold = Number.isFinite(ms) ? Math.max(0, ms) : 2000;
     };
     L.rearm = (options: any = {}) => {
@@ -82,16 +82,16 @@ const DigitalInputsLib = (function (root: any) {
     };
     L.sensorLevels = () =>
       assignments(c)
-        .filter(a => ['lap', 'pit', 'call'].includes(a.kind))
-        .map(a => ({
+        .filter((a: any) => ['lap', 'pit', 'call'].includes(a.kind))
+        .map((a: any) => ({
           lane: a.lane,
           kind: a.kind,
           on: sensors.get(key(a.address))?.on ?? null,
           value: sensors.get(key(a.address))?.value ?? null,
           type: 'digital'
         }));
-    const presence = (a, on, at) => publish(observers, { lane: a.lane, kind: a.kind, on, at });
-    L.tick = at => {
+    const presence = (a: any, on: any, at: any) => publish(observers, { lane: a.lane, kind: a.kind, on, at });
+    L.tick = (at: any) => {
       if (!L.connected || !Number.isFinite(at)) return;
       for (const a of assignments(c)) {
         const st = sensors.get(key(a.address));
@@ -101,9 +101,9 @@ const DigitalInputsLib = (function (root: any) {
         }
       }
     };
-    L.feed = e => {
+    L.feed = (e: any) => {
       if (!L.connected || !e || !Number.isFinite(e.at) || e.at < last) return false;
-      const a = assignments(c).find(a => a.kind !== 'output' && key(a.address) === e.key);
+      const a = assignments(c).find((a: any) => a.kind !== 'output' && key(a.address) === e.key);
       if (!a || !Number.isFinite(e.value)) return false;
       if (e.value !== 0 && e.value !== 1) return false;
       last = e.at;

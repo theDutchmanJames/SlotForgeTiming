@@ -5,12 +5,12 @@ const { createHash } = require('node:crypto');
 const ROOT = '/v1/scalable',
   MAX = 8 * 1024 * 1024,
   PHOTO = 12 * 1024 * 1024;
-const id = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
-const cursor = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
-function check(ok) {
+const id = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
+const cursor = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
+function check(ok: any) {
   if (!ok) throw Error('Invalid Paddock scalable response; the previous catalogue was kept.');
 }
-function media(value, carId) {
+function media(value: any, carId: any) {
   if (value === null) return null;
   check(
     value &&
@@ -24,7 +24,7 @@ function media(value, carId) {
   );
   return { hash: value.hash, mime: value.mime, size: value.size, encoding: value.encoding, url: value.url };
 }
-function car(c) {
+function car(c: any) {
   check(c && id(c.id) && Number.isSafeInteger(c.revision) && c.revision >= 0 && typeof c.archived === 'boolean');
   check(
     ['name', 'maker', 'marque', 'model', 'scale', 'raceClass', 'availability'].every(k => typeof c[k] === 'string' && c[k].length <= 10000)
@@ -43,19 +43,19 @@ class Scalable {
   declare databaseId: any;
   declare pending: any;
   declare photos: any;
-  constructor(call, databaseId) {
-    this.call = route => call(route, undefined, MAX);
+  constructor(call: any, databaseId: any) {
+    this.call = (route: any) => call(route, undefined, MAX);
     this.databaseId = databaseId;
     this.photos = new Map<any, any>();
     this.bytes = 0;
     this.pending = new Map<any, any>();
   }
-  base(v) {
+  base(v: any) {
     if (v?.databaseId !== this.databaseId) throw Object.assign(Error('Paddock database identity changed.'), { code: 'DATABASE_MISMATCH' });
     check(v && v.version === 1);
     return v;
   }
-  async listing(attempt = 0) {
+  async listing(attempt = 0): Promise<any> {
     const cars = [],
       seen = new Set<any>();
     let offset = 0,
@@ -90,13 +90,13 @@ class Scalable {
         check(v.cars.length > 0 && v.nextOffset === offset + v.cars.length);
         offset = v.nextOffset;
       }
-    } catch (e) {
+    } catch (e: any) {
       if (e.code === 'SNAPSHOT_CHANGED' && attempt === 0) return this.listing(1);
       throw e;
     }
     throw Error('Paddock catalogue exceeds the supported page count.');
   }
-  async changes(applied) {
+  async changes(applied: any) {
     check(cursor(applied));
     const entries = new Map<any, any>();
     let next = applied;
@@ -123,7 +123,7 @@ class Scalable {
     // backlog only grew and every refresh failed
     return { reset: true };
   }
-  async profile(carId) {
+  async profile(carId: any) {
     check(id(carId));
     const v = await this.call(ROOT + '/cars/' + carId + '/profile'),
       p = v?.profile;
@@ -144,7 +144,7 @@ class Scalable {
     car({ ...p.car, revision: p.configuration.carRevision, media: ref });
     return { ...p, media: ref };
   }
-  cached(ref) {
+  cached(ref: any) {
     if (!ref) return '';
     const p = this.photos.get(ref.hash);
     if (!p) return '';
@@ -152,7 +152,7 @@ class Scalable {
     this.photos.set(ref.hash, p);
     return p;
   }
-  async picture(ref) {
+  async picture(ref: any) {
     if (!ref) return '';
     const cached = this.cached(ref);
     if (cached) return cached;
@@ -166,7 +166,7 @@ class Scalable {
       this.pending.delete(key);
     }
   }
-  async download(ref) {
+  async download(ref: any) {
     const chunks = [];
     let offset = 0;
     while (offset < ref.size) {

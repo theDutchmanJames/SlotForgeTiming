@@ -1,7 +1,8 @@
 // Read-only Pit Stops overviews. Event indexing is incremental and bounded;
 // mounting a widget never creates events, starts timers or changes race rules.
 const PitWidgetsLib = (function (root: any) {
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const CATEGORIES = [
     ['damage', 'Damage and failures', '#ed777b'],
     ['penalty', 'Penalties', '#edbf45'],
@@ -21,7 +22,7 @@ const PitWidgetsLib = (function (root: any) {
     default: 'all',
     choices: [['all', 'All lanes'], ...Array.from({ length: 8 }, (_, i) => [String(i), 'Lane ' + (i + 1)])]
   };
-  const options = type => [
+  const options = (type: any) => [
     { ...lane },
     {
       key: 'maxItems',
@@ -44,12 +45,13 @@ const PitWidgetsLib = (function (root: any) {
       default: true
     }))
   ];
-  const bound = (v, d, min, max) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d);
-  const selected = (lane, opt) => opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
-  const enabled = (e, key, fallback) => (e.systemEnabled ? e.systemEnabled(key) : !!fallback);
-  const tone = category => CATEGORIES.find(c => c[0] === category)?.[2] || '#aab3be';
-  const tyreName = (e, code) => e.cfg?.tyrewear?.tyres?.[code]?.name || code || '';
-  const clock = ms =>
+  const bound = (v: any, d: any, min: any, max: any) =>
+    Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d;
+  const selected = (lane: any, opt: any) => opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
+  const enabled = (e: any, key: any, fallback: any) => (e.systemEnabled ? e.systemEnabled(key) : !!fallback);
+  const tone = (category: any) => CATEGORIES.find(c => c[0] === category)?.[2] || '#aab3be';
+  const tyreName = (e: any, code: any) => e.cfg?.tyrewear?.tyres?.[code]?.name || code || '';
+  const clock = (ms: any) =>
     Number.isFinite(ms)
       ? Math.floor(Math.max(0, ms) / 60000)
           .toString()
@@ -59,17 +61,17 @@ const PitWidgetsLib = (function (root: any) {
           .toString()
           .padStart(2, '0')
       : '—';
-  const flagName = flag => (flag === 'red' ? 'Red flag · race paused' : flag === 'yellow' ? 'Yellow flag · caution' : 'Green flag');
-  const pitDetail = (action, laps) => {
+  const flagName = (flag: any) => (flag === 'red' ? 'Red flag · race paused' : flag === 'yellow' ? 'Yellow flag · caution' : 'Green flag');
+  const pitDetail = (action: any, laps: any) => {
     const job = action === 'dq' ? 'disqualification' : action === 'retire' ? 'retirement' : 'repair';
     return laps !== null && laps !== undefined ? (laps <= 0 ? 'Pit now' : 'Pit within ' + laps + ' laps') + ' · ' + job : 'Pit for ' + job;
   };
-  function attention(S, opt: any = {}) {
+  function attention(S: any, opt: any = {}) {
     const e = S.eng,
-      rows = [],
+      rows: any[] = [],
       now = e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : S.now;
     if (['ready', 'finished'].includes(e.status)) return { rows, total: 0, flag: '', status: e.status };
-    const add = (car, category, title, detail, priority = 1) => {
+    const add = (car: any, category: any, title: any, detail: any, priority = 1) => {
       if (opt['show' + category] !== false && selected(car.lane, opt))
         rows.push({ lane: car.lane, name: car.driverName || 'Driver', category, title, detail, priority });
     };
@@ -91,7 +93,7 @@ const PitWidgetsLib = (function (root: any) {
       // Turning a system off prevents new penalties; assigned stops still apply.
       if ((c.pending || []).length) {
         const pending = c.pending,
-          seconds = pending.reduce((n, p) => n + (p.kind === 'stopgo' ? Number(p.seconds) || 0 : 0), 0);
+          seconds = pending.reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? Number(p.seconds) || 0 : 0), 0);
         add(
           c,
           'penalty',
@@ -157,7 +159,7 @@ const PitWidgetsLib = (function (root: any) {
           swap.lost
             ? 'Laps no longer count until the swap'
             : swap.next
-              ? 'Next: ' + (c.roster?.find(d => d.id === swap.next)?.name || swap.next)
+              ? 'Next: ' + (c.roster?.find((d: any) => d.id === swap.next)?.name || swap.next)
               : 'Choose the next driver',
           swap.overdue ? 3 : swap.due ? 2 : 1
         );
@@ -211,10 +213,10 @@ const PitWidgetsLib = (function (root: any) {
       status: e.status
     };
   }
-  function describe(event, compound = code => code || '') {
+  function describe(event: any, compound = (code: any) => code || '') {
     const x = event,
       n = Number(x.points) || 0,
-      seconds = v => (Number.isFinite(v) ? (v / 1000).toFixed(1) + ' s' : '');
+      seconds = (v: any) => (Number.isFinite(v) ? (v / 1000).toFixed(1) + ' s' : '');
     switch (x.type) {
       case 'damage':
         return ['damage', x.delta < 0 ? 'Damage reduced' : 'Damage recorded', n + ' damage points' + (x.name ? ' · ' + x.name : '')];
@@ -312,9 +314,15 @@ const PitWidgetsLib = (function (root: any) {
         return [
           'flags',
           'Track call resolved',
-          ({ penalty: 'Penalty assigned', lapplus: 'A lap given', lapminus: 'A lap taken', red: 'Red flag', resume: 'Racing resumed' }[
-            x.how
-          ] || 'Dismissed') + (x.note ? ' · ' + x.note : '')
+          ((
+            {
+              penalty: 'Penalty assigned',
+              lapplus: 'A lap given',
+              lapminus: 'A lap taken',
+              red: 'Red flag',
+              resume: 'Racing resumed'
+            } as any
+          )[x.how] || 'Dismissed') + (x.note ? ' · ' + x.note : '')
         ]; // (2.4.0: the decisions of Race Control, and what happened in words)
       case 'pitstart':
         return ['pits', 'Entered the pits', ''];
@@ -347,7 +355,7 @@ const PitWidgetsLib = (function (root: any) {
           'resources',
           'Service blocked · resources exhausted',
           (x.missing || [])
-            .map(k =>
+            .map((k: any) =>
               k === 'repair'
                 ? 'repair credits'
                 : k === 'component'
@@ -361,16 +369,18 @@ const PitWidgetsLib = (function (root: any) {
       case 'systemtoggle':
         return [
           'systems',
-          ({
-            fuel: 'Fuel',
-            penalty: 'Penalties',
-            damage: 'Damage and failures',
-            safetycar: 'Safety Car',
-            tyrewear: 'Tyre Wear',
-            weather: 'Weather',
-            pushsave: 'Push & Save',
-            bop: 'Balance of Power'
-          }[x.system] || 'Race system') + (x.enabled ? ' enabled' : ' disabled'),
+          ((
+            {
+              fuel: 'Fuel',
+              penalty: 'Penalties',
+              damage: 'Damage and failures',
+              safetycar: 'Safety Car',
+              tyrewear: 'Tyre Wear',
+              weather: 'Weather',
+              pushsave: 'Push & Save',
+              bop: 'Balance of Power'
+            } as any
+          )[x.system] || 'Race system') + (x.enabled ? ' enabled' : ' disabled'),
           'Existing obligations are retained'
         ];
       case 'weather':
@@ -382,7 +392,7 @@ const PitWidgetsLib = (function (root: any) {
   // One index per engine. Viewers replace arrays but preserve the unchanged prefix.
   // Keep only the newest 50 entries per category/lane, rather than rescanning laps.
   const indexes = new WeakMap();
-  function recent(S, opt: any = {}) {
+  function recent(S: any, opt: any = {}) {
     const e = S.eng,
       events = e.events || [];
     let index = indexes.get(e);
@@ -433,13 +443,13 @@ const PitWidgetsLib = (function (root: any) {
       }
     return { rows, total, status: e.status };
   }
-  function html(type, m, opt: any = {}) {
+  function html(type: any, m: any, opt: any = {}) {
     const limit = bound(opt.maxItems, 6, 1, 20),
       rows = m.rows.slice(0, limit),
       events = type === 'recentevents';
     const items = rows
       .map(
-        row =>
+        (row: any) =>
           `<div class="pcw-row" style="--pcw-tone:${tone(row.category)}">${events && opt.timestamps !== false ? `<time>${clock(row.raceMs)}</time>` : ''}${opt.laneLabels !== false && row.lane >= 0 ? `<span class="pcw-lane">${row.lane + 1}</span>` : ''}<div class="pcw-message"><strong>${esc(row.name ? row.name + ' · ' : '')}${esc(row.title)}</strong>${opt.details !== false && row.detail ? `<small>${esc(row.detail)}</small>` : ''}</div></div>`
       )
       .join('');
@@ -452,10 +462,10 @@ const PitWidgetsLib = (function (root: any) {
           : 'No active alerts';
     return `<div class="pcw" data-total="${m.total}" role="group" aria-label="${events ? 'Recent Events' : 'Needs Attention'}"><div class="pcw-meta">${!events && m.flag ? `<span class="pcw-flag pcw-${m.flag}">${flagName(m.flag)}</span>` : `<span>${events ? 'Newest first' : m.total + ' active'}</span>`}</div><div class="pcw-rows">${items || `<div class="pcw-empty">${empty}</div>`}</div><small class="pcw-more"${m.total <= rows.length ? ' hidden' : ''}>+${Math.max(0, m.total - rows.length)} more</small></div>`;
   }
-  function content(type, S, opt: any = {}) {
+  function content(type: any, S: any, opt: any = {}) {
     return { html: html(type, type === 'needsattention' ? attention(S, opt) : recent(S, opt), opt) };
   }
-  function fit(n) {
+  function fit(n: any) {
     const frame = root.Frame,
       box = n.val.querySelector('.pcw');
     if (!box) return;
@@ -463,7 +473,7 @@ const PitWidgetsLib = (function (root: any) {
       more = box.querySelector('.pcw-more'),
       total = Number(box.dataset.total) || 0;
     rows.forEach(row => (row.hidden = false));
-    const update = count => {
+    const update = (count: any) => {
       more.hidden = total <= count;
       more.textContent = '+' + Math.max(0, total - count) + ' more · enlarge widget to see more';
     };

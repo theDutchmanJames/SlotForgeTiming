@@ -1,16 +1,16 @@
 // The same held-pit controls on the race computer and the authenticated phone/second-screen director.
 const PitHoldPanelLib = (function (root: any) {
-  const clock = ms => {
+  const clock = (ms: any) => {
     const s = Math.ceil(Math.max(0, ms) / 1000);
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
-  function build(host, o) {
+  function build(host: any, o: any) {
     if (!host) return null;
     host.innerHTML =
       '<p class="muted">Remove the car for service. Lap and pit triggers for that lane are ignored during the stop. The Race Director can release at any time. Fuel already added is kept; unfinished tyre changes, repairs and penalties stay unfinished. Penalties add time after service.</p><div class="pit-hold-grid"></div>';
     const grid = host.querySelector('.pit-hold-grid'),
       rows = new Map();
-    const make = lane => {
+    const make = (lane: any) => {
       const el = document.createElement('section');
       el.className = 'card pit-hold-card';
       el.innerHTML =
@@ -23,14 +23,14 @@ const PitHoldPanelLib = (function (root: any) {
       const r = o.eng(),
         t = o.now();
       if (!r) return;
-      const present = new Set(r.cars.map(c => c.lane));
+      const present = new Set(r.cars.map((c: any) => c.lane));
       rows.forEach((el, lane) => {
         if (!present.has(lane)) {
           el.remove();
           rows.delete(lane);
         }
       });
-      r.cars.forEach((c, i) => {
+      r.cars.forEach((c: any, i: any) => {
         let el = rows.get(c.lane);
         if (!el) {
           el = make(c.lane);

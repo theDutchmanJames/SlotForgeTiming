@@ -6,10 +6,10 @@ const R = path.join(__dirname, '..') + path.sep;
 const Database = require(R + 'db'), Repo = require(R + 'data-repository');
 const { migrateCopy } = require(R + 'sqlite-migration'), { forkCopy, WorkingStore } = require(R + 'sqlite-working');
 const Client = require(R + 'sqlite-client'), Life = require(R + 'storage-lifecycle'), { SqliteCompatibilityReads } = require(R + 'compatibility-read');
-let groups = 0; const done = n => { groups++; console.log('ok   ' + n); };
-const tmp = name => fs.mkdtempSync(path.join(os.tmpdir(), 'sa-' + name + '-'));
-const onDisk = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-const quiet = f => { const e = console.error; console.error = () => {}; try { return f(); } finally { console.error = e; } };
+let groups = 0; const done = (n: any) => { groups++; console.log('ok   ' + n); };
+const tmp = (name: any) => fs.mkdtempSync(path.join(os.tmpdir(), 'sa-' + name + '-'));
+const onDisk = (file: any) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const quiet = (f: any) => { const e = console.error; console.error = () => {}; try { return f(); } finally { console.error = e; } };
 
 (async () => {
   { // ---- JSON: written in the program's own time ----
@@ -20,7 +20,7 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     assert.equal(db.data.drivers.length, 0);
     fs.rmdirSync(file + '.tmp');
     db.add('drivers', { name: 'Alice' });
-    assert.deepEqual(onDisk(file).drivers.map(d => d.name), ['Alice']);
+    assert.deepEqual(onDisk(file).drivers.map((d: any) => d.name), ['Alice']);
     done('JSON: an "Add" whose write fails leaves nothing behind; retrying it gives one record, not two');
 
     const id = db.data.drivers[0].id;
@@ -29,7 +29,7 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     fs.mkdirSync(file + '.tmp');
     assert.throws(() => quiet(() => db.remove('drivers', id)));
     fs.rmdirSync(file + '.tmp');
-    assert.deepEqual(db.data.drivers.map(d => d.id), [id]); assert.equal(db.data.laps.length, 1); assert.equal(db.data.sessions[0].standings.length, 1);
+    assert.deepEqual(db.data.drivers.map((d: any) => d.id), [id]); assert.equal(db.data.laps.length, 1); assert.equal(db.data.sessions[0].standings.length, 1);
     done('JSON: a removal whose write fails is taken back with everything it changed (laps, standings)');
 
     fs.mkdirSync(file + '.tmp');
@@ -76,15 +76,15 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     const dir = tmp('bg2'), file = path.join(dir, 'db.json'), db = new Database(file), repo = new Repo(db);
     const row = await repo.add('drivers', { name: 'Orig' }); db.bg = true;
     const realOpen = fs.promises.open; let release, mode = 'gate';
-    fs.promises.open = async (...a) => { if (mode === 'gate') { mode = 'fail'; await new Promise(r => { release = r; }); return realOpen(...a); } if (mode === 'fail') throw Object.assign(Error('disk full'), { code: 'ENOSPC' }); return realOpen(...a); };
+    fs.promises.open = async (...a: any[]) => { if (mode === 'gate') { mode = 'fail'; await new Promise(r => { release = r; }); return realOpen(...a); } if (mode === 'fail') throw Object.assign(Error('disk full'), { code: 'ENOSPC' }); return realOpen(...a); };
     const w0 = repo.add('tracks', { name: 'T' }), a = quiet(() => repo.update('drivers', row.id, { name: 'A' })), b = quiet(() => repo.update('drivers', row.id, { name: 'B' }));
-    release(); await w0; await assert.rejects(a); await assert.rejects(b);
+    release!(); await w0; await assert.rejects(a); await assert.rejects(b);
     assert.equal(db.data.drivers[0].name, 'Orig');
     done('JSON (background): two changes of the same field that fail in one write are both taken back (the latest first)');
     mode = 'ok'; await db.fileIdle();
-    let n = 0, open2; fs.promises.open = async (...x) => { if (n++ === 0) { await new Promise(r => { open2 = r; }); throw Object.assign(Error('locked'), { code: 'EBUSY' }); } return realOpen(...x); };
+    let n = 0, open2; fs.promises.open = async (...x: any[]) => { if (n++ === 0) { await new Promise(r => { open2 = r; }); throw Object.assign(Error('locked'), { code: 'EBUSY' }); } return realOpen(...x); };
     const fa = quiet(() => repo.update('drivers', row.id, { name: 'Failed' })), fb = repo.add('tracks', { name: 'Queued' });
-    await new Promise(r => setTimeout(r, 20)); open2(); await assert.rejects(fa); await fb;
+    await new Promise(r => setTimeout(r, 20)); open2!(); await assert.rejects(fa); await fb;
     await db.fileIdle();
     assert.equal(db.data.drivers[0].name, 'Orig'); assert.equal(onDisk(file).drivers[0].name, 'Orig');
     fs.promises.open = realOpen;
@@ -98,8 +98,8 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     fs.mkdirSync(db.settingsPath + '.tmp');
     assert.throws(() => quiet(() => db.replaceAll({ drivers: [{ id: 'x', name: 'FromBackup' }], settings: { theme: 'light' } })));
     fs.rmdirSync(db.settingsPath + '.tmp');
-    assert.deepEqual(db.data.drivers.map(d => d.name), ['Current']); assert.deepEqual(onDisk(file).drivers.map(d => d.name), ['Current']);
-    assert.deepEqual(new Database(file).data.drivers.map(d => d.name), ['Current']);
+    assert.deepEqual(db.data.drivers.map((d: any) => d.name), ['Current']); assert.deepEqual(onDisk(file).drivers.map((d: any) => d.name), ['Current']);
+    assert.deepEqual(new Database(file).data.drivers.map((d: any) => d.name), ['Current']);
     done('JSON restore: when the settings can not be written, the earlier database file is put back too');
   }
   { // ---- SQLite: closing after the worker failed ----
@@ -119,7 +119,7 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     db.data.tracks = Array.from({ length: 100 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} })); db.saveNow();
     migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
     const store = new WorkingStore(path.join(dir, 'work'));
-    const writeBetween = mode => { let pages = 0; return { compatibilityRead: async (...a) => { const v = store.compatibilityRead(...a); if (++pages === 1 && a[0] === 'page') {
+    const writeBetween = (mode: any) => { let pages = 0; return { compatibilityRead: async (...a: any[]) => { const v = store.compatibilityRead(...a); if (++pages === 1 && a[0] === 'page') {
       if (mode === 'resume') store.command({ id: 'resume-' + pages + Math.random(), type: 'setRaceResume', snapshot: { v: 1, race: { name: 'x' }, eng: { v: 1 } }, expectedRevision: store.revision('@meta', 'raceResume') });
       else store.command({ id: 'edit-' + Math.random(), type: 'updateRecord', entity: 'tracks', recordId: 't5', patch: { name: 'Renamed' }, expectedRevision: store.revision('tracks', 't5') }); }
       return structuredClone(v); } }; };
@@ -127,13 +127,13 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     assert.equal(a.length, 100);
     done('SQLite: a list of several pages is read while the race saves its recovery point (another collection)');
     const b = await new SqliteCompatibilityReads(writeBetween('track')).list('tracks');
-    assert.equal(b.length, 100); assert.equal(b.find(t => t.id === 't5').name, 'Renamed');
+    assert.equal(b.length, 100); assert.equal(b.find((t: any) => t.id === 't5').name, 'Renamed');
     done('...and when its own collection changes between two pages it is read again from the start, with the change');
     const p1 = store.compatibilityRead('page', 'tracks', { mode: 'full' });
     store.command({ id: 'resume-direct', type: 'setRaceResume', snapshot: { v: 1, race: { name: 'y' }, eng: { v: 1 } }, expectedRevision: store.revision('@meta', 'raceResume') });
     assert.ok(store.compatibilityRead('page', 'tracks', { mode: 'full', cursor: p1.next }).items.length > 0);
     store.command({ id: 'edit-direct', type: 'updateRecord', entity: 'tracks', recordId: 't6', patch: { name: 'Again' }, expectedRevision: store.revision('tracks', 't6') });
-    assert.throws(() => store.compatibilityRead('page', 'tracks', { mode: 'full', cursor: p1.next }), e => e.code === 'CATALOGUE_CHANGED');
+    assert.throws(() => store.compatibilityRead('page', 'tracks', { mode: 'full', cursor: p1.next }), (e: any) => e.code === 'CATALOGUE_CHANGED');
     done('...a page cursor is only stale when its own collection changed (checked page by page, without a retry)');
     const Cat = require('../sqlite-catalogue');
     const c1 = store.catalogue('tracks', { limit: 10 }), rev1 = c1.revision;
@@ -144,17 +144,17 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     const seq = Number(Cat.revision(store).split(':').pop());
     store.statement('INSERT INTO command_receipts VALUES(?,?,?)').run('fake-cf', 'x', '{}');
     store.statement('INSERT INTO changes(commandId,kind,changed) VALUES(?,?,?)').run('fake-cf', 'test', JSON.stringify({ records: [{ entity: '@meta', id: 'customFields' }], counts: { '@meta': 1 }, requiresRefresh: false }));
-    assert.throws(() => store.catalogue('tracks', { limit: 10, cursor: c1.next }), e => e.code === 'CATALOGUE_CHANGED');
+    assert.throws(() => store.catalogue('tracks', { limit: 10, cursor: c1.next }), (e: any) => e.code === 'CATALOGUE_CHANGED');
     assert.ok(Cat.unchangedSince(store, ['tracks'], Cat.revision(store).replace(/:\d+$/, ':' + seq)));
     assert.ok(!Cat.unchangedSince(store, [['@meta', 'customFields']], Cat.revision(store).replace(/:\d+$/, ':' + seq)));
     assert.ok(Cat.unchangedSince(store, [['@meta', 'paddock']], Cat.revision(store).replace(/:\d+$/, ':' + seq)));
     store.command({ id: 'edit-cat', type: 'updateRecord', entity: 'tracks', recordId: 't7', patch: { name: 'Third' }, expectedRevision: store.revision('tracks', 't7') });
-    assert.throws(() => store.cataloguePicture('tracks', 't1', rev1), e => e.code === 'CATALOGUE_CHANGED');
+    assert.throws(() => store.cataloguePicture('tracks', 't1', rev1), (e: any) => e.code === 'CATALOGUE_CHANGED');
     done('...but they are stale when the custom fields or the collection itself changed');
     store.close();
   }
   { // ---- conversion to SQLite and race recovery ----
-    const convert = (main, sidecar?) => { const dir = tmp('conv'), file = path.join(dir, 'slotforge-timing.json'); fs.writeFileSync(file, JSON.stringify(main));
+    const convert = (main: any, sidecar?: any) => { const dir = tmp('conv'), file = path.join(dir, 'slotforge-timing.json'); fs.writeFileSync(file, JSON.stringify(main));
       if (sidecar !== undefined) fs.writeFileSync(path.join(dir, 'race-resume.json'), sidecar);
       migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
       const store = new WorkingStore(path.join(dir, 'work')); try { return store.snapshot('@meta', 'raceResume', true).record?.value ?? null; } finally { store.close(); } };
@@ -168,11 +168,11 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     done('...a damaged or unknown recovery file does not block the conversion either (JSON storage ignores it too)');
   }
   { // ---- editor saves: retry identities ----
-    const store = new Map(), sent = [], api: any = {};
-    const localStorage = { get length() { return store.size; }, key: n => [...store.keys()][n] ?? null, getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-    let lose = false, hold = null;
-    const ipcRenderer = { invoke: async (ch, ...a) => { if (ch === 'db:editor-scope') return 'scope'; if (ch === 'db:editor-save') { sent.push(a[0]); if (hold && JSON.stringify(a[0].args).includes('slow')) { const h = hold; hold = null; await h.wait; throw Error('lost'); } if (lose) throw Error('lost'); return { ok: true, value: a[0].args }; } return null; }, send() {}, on() {}, removeListener() {} };
-    const ctx = { require: m => m === 'electron' ? { contextBridge: { exposeInMainWorld: (_n, v) => Object.assign(api, v) }, ipcRenderer, webUtils: {} } : require(m), localStorage, crypto: require('crypto').webcrypto, TextEncoder, console, setTimeout, clearTimeout, Promise, structuredClone, process: { platform: process.platform } };
+    const store = new Map(), sent: any[] = [], api: any = {};
+    const localStorage = { get length() { return store.size; }, key: (n: any) => [...store.keys()][n] ?? null, getItem: (k: any) => store.has(k) ? store.get(k) : null, setItem: (k: any, v: any) => store.set(k, String(v)), removeItem: (k: any) => store.delete(k) };
+    let lose = false, hold: any = null;
+    const ipcRenderer = { invoke: async (ch: any, ...a: any[]) => { if (ch === 'db:editor-scope') return 'scope'; if (ch === 'db:editor-save') { sent.push(a[0]); if (hold && JSON.stringify(a[0].args).includes('slow')) { const h = hold; hold = null; await h.wait; throw Error('lost'); } if (lose) throw Error('lost'); return { ok: true, value: a[0].args }; } return null; }, send() {}, on() {}, removeListener() {} };
+    const ctx = { require: (m: any) => m === 'electron' ? { contextBridge: { exposeInMainWorld: (_n: any, v: any) => Object.assign(api, v) }, ipcRenderer, webUtils: {} } : require(m), localStorage, crypto: require('crypto').webcrypto, TextEncoder, console, setTimeout, clearTimeout, Promise, structuredClone, process: { platform: process.platform } };
     ctx.crypto.randomUUID = () => require('crypto').randomUUID();
     vm.createContext(ctx); vm.runInContext(fs.readFileSync(R + 'preload.js', 'utf8'), ctx);
     lose = true; await assert.rejects(api.update('drivers', 'd1', { flag: true })); lose = false;
@@ -192,7 +192,7 @@ const quiet = f => { const e = console.error; console.error = () => {}; try { re
     done('...an unconfirmed "Add" keeps its identity (it is about no known record yet)');
     let open; hold = { wait: new Promise(r => { open = r; }) };
     const before = sent.length, slow = api.update('drivers', 'd3', { slow: 1 }); while (sent.length === before) await new Promise(r => setTimeout(r, 1)); const slowId = sent.at(-1).id;
-    await api.update('drivers', 'd3', { fast: 1 }); open(); await assert.rejects(slow);
+    await api.update('drivers', 'd3', { fast: 1 }); open!(); await assert.rejects(slow);
     await api.update('drivers', 'd3', { slow: 1 });
     assert.equal(sent.at(-1).id, slowId);
     done('...a confirmed save does not drop the identity of another save of the same record that is still on its way');

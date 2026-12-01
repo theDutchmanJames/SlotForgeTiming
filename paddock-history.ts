@@ -4,15 +4,15 @@
 const { createHash } = require('node:crypto');
 const ROOT = '/v1/scalable/results',
   CACHE = 'paddockHistoryCache';
-const id = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
-const token = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
-const cursor = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
-const integer = x => Number.isSafeInteger(x) && x >= 0;
-const key = (databaseId, route) =>
+const id = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
+const token = (x: any) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+const cursor = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
+const integer = (x: any) => Number.isSafeInteger(x) && x >= 0;
+const key = (databaseId: any, route: any) =>
   createHash('sha256')
     .update(JSON.stringify([databaseId, route]))
     .digest('hex');
-function check(ok) {
+function check(ok: any) {
   if (!ok) throw Object.assign(Error('Invalid central history response. The previous cached page was kept.'), { code: 'HISTORY_INVALID' });
 }
 function route(o: any = {}) {
@@ -30,7 +30,7 @@ function route(o: any = {}) {
   check(o.kind === 'laps' && id(o.participantId) && integer(o.offset ?? 0));
   return base + '/laps/' + o.participantId + '?token=' + o.token + '&offset=' + (o.offset ?? 0);
 }
-function validate(v, o, databaseId) {
+function validate(v: any, o: any, databaseId: any) {
   if (o.protocol === 'shared') return require('./paddock-history-read-v1').validate(v, o, databaseId);
   check(v?.version === 1 && v.databaseId === databaseId);
   if (o.kind === 'list') {
@@ -85,7 +85,9 @@ function validate(v, o, databaseId) {
             Array.isArray(p.standings) &&
             Array.isArray(p.heats)
         );
-        check(Array.isArray(p.adjustments) && typeof p.notes === 'string' && p.heats.every(h => id(h.id) && typeof h.name === 'string'));
+        check(
+          Array.isArray(p.adjustments) && typeof p.notes === 'string' && p.heats.every((h: any) => id(h.id) && typeof h.name === 'string')
+        );
         const seen = new Set<any>();
         for (const e of p.participants) {
           check(
@@ -103,12 +105,17 @@ function validate(v, o, databaseId) {
           for (const d of e.drivers) check(id(d.id) && typeof d.name === 'string');
           for (const s of e.stints)
             check(
-              id(s.id) && e.drivers.some(d => d.id === s.driverId) && p.heats.some(h => h.id === s.heatId) && integer(s.lane) && s.lane > 0
+              id(s.id) &&
+                e.drivers.some((d: any) => d.id === s.driverId) &&
+                p.heats.some((h: any) => h.id === s.heatId) &&
+                integer(s.lane) &&
+                s.lane > 0
             );
         }
-        check(Array.isArray(v.lapCounts) && v.lapCounts.every(x => seen.has(x.participantId) && integer(x.count)));
+        check(Array.isArray(v.lapCounts) && v.lapCounts.every((x: any) => seen.has(x.participantId) && integer(x.count)));
         check(
-          v.lapCounts.length === p.participants.length && new Set<any>(v.lapCounts.map(x => x.participantId)).size === v.lapCounts.length
+          v.lapCounts.length === p.participants.length &&
+            new Set<any>(v.lapCounts.map((x: any) => x.participantId)).size === v.lapCounts.length
         );
         for (const s of p.standings)
           check(
@@ -120,12 +127,12 @@ function validate(v, o, databaseId) {
               (s.position === null || (integer(s.position) && s.position > 0)) &&
               ['finished', 'dnf', 'dns', 'disqualified'].includes(s.status)
           );
-        check(new Set<any>(p.standings.map(s => s.participantId)).size === p.standings.length);
+        check(new Set<any>(p.standings.map((s: any) => s.participantId)).size === p.standings.length);
       }
       check(Array.isArray(v.summaries) && Array.isArray(v.warnings) && typeof v.requiresCorrection === 'boolean');
       check(
         v.warnings.every(
-          w => typeof w === 'string' || (w && typeof w === 'object' && (typeof w.message === 'string' || typeof w.code === 'string'))
+          (w: any) => typeof w === 'string' || (w && typeof w === 'object' && (typeof w.message === 'string' || typeof w.code === 'string'))
         )
       );
       for (const s of v.summaries) {
@@ -179,10 +186,10 @@ function validate(v, o, databaseId) {
   }
   return v;
 }
-function cacheRow(databaseId, path, value) {
+function cacheRow(databaseId: any, path: any, value: any) {
   return { id: key(databaseId, path), databaseId, route: path, value, checkedAt: new Date().toISOString() };
 }
-function matches(result, deliveries, databaseId) {
+function matches(result: any, deliveries: any, databaseId: any) {
   // Delivery keys include source identity: a second installation may use the same
   // session ID. Names and session IDs alone are never sufficient evidence.
   const k = require('./delivery-key').keyOf({
@@ -193,8 +200,8 @@ function matches(result, deliveries, databaseId) {
     state: result.state
   });
   return (
-    deliveries.find(d => d.key === k && d.status === 'sent' && (d.format || 'timing-v1') === (result.format || 'timing-v1'))?.sessionId ||
-    null
+    deliveries.find((d: any) => d.key === k && d.status === 'sent' && (d.format || 'timing-v1') === (result.format || 'timing-v1'))
+      ?.sessionId || null
   );
 }
 module.exports = {
@@ -205,11 +212,11 @@ module.exports = {
   cacheRow,
   matches,
   methods: {
-    historyRead(options: any = { kind: 'list' }) {
+    historyRead(this: any, options: any = { kind: 'list' }) {
       // Existing SSE supplies hints. This local IPC query does not scan history or
       // issue a network request and does not acknowledge the remote change cursor.
       if (options?.kind === 'hint')
-        return this.connection().then(async ({ connection: c }) => {
+        return this.connection().then(async ({ connection: c }: any) => {
           const sync = c?.mode === 'local' ? await this.storage.historySyncRead({ kind: 'hint', databaseId: c.databaseId }) : null;
           return {
             databaseId: c?.mode === 'local' ? c.databaseId : null,
@@ -275,7 +282,7 @@ module.exports = {
                   };
                   value = validate(value, options, databaseId);
                 }
-              } catch (e) {
+              } catch (e: any) {
                 if (['DATABASE_MISMATCH', 'UNAUTHENTICATED', 'INSTANCE_CHANGED'].includes(e.code)) throw e;
               }
             }
@@ -284,7 +291,7 @@ module.exports = {
             const next = cacheRow(databaseId, path, value);
             await this.storage.historyCachePut(next);
             row = next;
-          } catch (e) {
+          } catch (e: any) {
             // Never disguise a changed/deleted/revoked result as a current cached one.
             if (e.code === 'RECOVERY_CHANGED') await this.ensureLocal(c);
             if (

@@ -2,11 +2,11 @@
 // form (schema.js), the plan that is rolled when the race starts and the flags it raises and lifts (engine.js), the warning beforehand, the race log, and the snapshot of a race that is carried on.
 const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../schema.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const on = (o: any = {}) => ({ rndOn: 'on', ...o });
-const cycle = arr => { let k = 0; return () => arr[k++ % arr.length]; }; // a "random" number that is not random: the same few over and over
-const seq = (...v) => { let k = 0; return () => v[Math.min(k++, v.length - 1)]; }; // ...or these in turn, and then the last one for ever (the first roll is always the chance, the second the count when it is rolled)
+const cycle = (arr: any) => { let k = 0; return () => arr[k++ % arr.length]; }; // a "random" number that is not random: the same few over and over
+const seq = (...v: any[]) => { let k = 0; return () => v[Math.min(k++, v.length - 1)]; }; // ...or these in turn, and then the last one for ever (the first roll is always the chance, the second the count when it is rolled)
 
 // ---- the rules: what a record says ----
 ok('a new system has the random flags off: a record without them (or with "off", or not a record) has none', Sc.cleanRandom({}) === null && Sc.cleanRandom({ rndOn: 'off', rndMin: 5 }) === null && Sc.cleanRandom(null) === null && Sc.cleanRandom('x') === null && !('rnd' in Sc.clean({})));
@@ -31,7 +31,7 @@ ok('a config that was cleaned before (and sent to another window) is made safe a
 
 // ---- the plan: how many, when, how long ----
 const span = { laps: 20, ms: 0 };
-const roll = (o, sp, rand) => Sc.roll(Sc.cleanRandom(on(o)), sp || span, rand || cycle([0.5]));
+const roll = (o: any, sp: any, rand: any) => Sc.roll(Sc.cleanRandom(on(o)), sp || span, rand || cycle([0.5]));
 ok('no settings (or no length of the race at all) is no plan; a race by laps measures in laps, any other race in milliseconds', same(Sc.roll(null, span, cycle([0])), { unit: 'laps', plan: [] }) && Sc.unitOf({ laps: 20, ms: 0 }) === 'laps' && Sc.unitOf({ laps: 0, ms: 600000 }) === 'ms' && Sc.unitOf(null) === 'ms' && Sc.unitOf({ laps: 0, ms: 0 }) === 'ms');
 ok('a chance of 0% is never a flag, of 100% always (the chance is that the race has any flags at all)', roll({ rndChance: 0, rndMode: 'exact', rndMin: 3 }, span, cycle([0])).plan.length === 0 && roll({ rndChance: 100, rndMode: 'exact', rndMin: 3 }, span, cycle([0.999])).plan.length === 3);
 ok('...in between it is a roll against the percent: 40% and a roll of 0.39 gives flags, 0.40 and above none', roll({ rndChance: 40, rndMode: 'exact', rndMin: 2 }, span, cycle([0.39, 0.5])).plan.length === 2 && roll({ rndChance: 40, rndMode: 'exact', rndMin: 2 }, span, cycle([0.4, 0.5])).plan.length === 0);
@@ -44,17 +44,17 @@ ok('...one more at a time: 50% with the rolls 0.1, 0.2 and then 0.9 after the ch
 ok('never more than 20 flags, however much is asked', roll({ rndMode: 'exact', rndMin: 20 }, { laps: 500, ms: 0 }, cycle([0.5])).plan.length === 20 && Sc.cleanRandom(on({ rndMin: 25 })).min === 20);
 ok('0 flags is no flags', roll({ rndMode: 'exact', rndMin: 0 }, span, cycle([0.5])).plan.length === 0);
 { const p = roll({ rndMode: 'exact', rndMin: 4, rndFrom: 20, rndTo: 80 }, { laps: 50, ms: 0 }, cycle([0.2, 0.9, 0.5, 0.1, 0.7, 0.3, 0.6, 0.8, 0.4])).plan;
-  ok('in a race by laps the places are laps of the leader: between the earliest and the latest moment, sorted, at least a lap apart', p.length === 4 && p.every(x => x.at >= 10 && x.at <= 40) && p.every((x, i) => i === 0 || x.at - p[i - 1].at >= 1) && p.every((x, i) => i === 0 || x.at >= p[i - 1].at));
+  ok('in a race by laps the places are laps of the leader: between the earliest and the latest moment, sorted, at least a lap apart', p.length === 4 && p.every((x: any) => x.at >= 10 && x.at <= 40) && p.every((x: any, i: any) => i === 0 || x.at - p[i - 1].at >= 1) && p.every((x: any, i: any) => i === 0 || x.at >= p[i - 1].at));
   ok('...the same rolls give the same plan (nothing but the rolls decides)', same(roll({ rndMode: 'exact', rndMin: 4, rndFrom: 20, rndTo: 80 }, { laps: 50, ms: 0 }, cycle([0.2, 0.9, 0.5, 0.1, 0.7, 0.3, 0.6, 0.8, 0.4])).plan, p) && !same(roll({ rndMode: 'exact', rndMin: 4, rndFrom: 20, rndTo: 80 }, { laps: 50, ms: 0 }, cycle([0.9, 0.1, 0.4])).plan, p)); }
 ok('...never before lap 1 and never after the last lap but one, whatever the moments say', roll({ rndMode: 'exact', rndMin: 1, rndFrom: 0, rndTo: 100 }, span, cycle([0])).plan[0].at === 1 && roll({ rndMode: 'exact', rndMin: 1, rndFrom: 0, rndTo: 100 }, span, cycle([0.999])).plan[0].at <= 19 && roll({ rndMode: 'exact', rndMin: 1, rndFrom: 0, rndTo: 100 }, span, cycle([0.999])).plan[0].at > 18);
-ok('...no room at all (a race of one lap, or moments that are before lap 1): no flags; a race of two laps has room for one, at lap 1', roll({ rndMode: 'exact', rndMin: 2 }, { laps: 1, ms: 0 }, cycle([0.5])).plan.length === 0 && roll({ rndMode: 'exact', rndMin: 2, rndFrom: 0, rndTo: 2 }, span, cycle([0.5])).plan.length === 0 && same(roll({ rndMode: 'exact', rndMin: 2 }, { laps: 2, ms: 0 }, cycle([0.5])).plan.map(x => x.at), [1]));
-ok('...too many for the room: fewer flags, one lap apart (3 flags where laps 2 to 4 are free)', (() => { const p = roll({ rndMode: 'exact', rndMin: 9, rndFrom: 10, rndTo: 20 }, span, cycle([0.5])).plan; return p.length === 3 && p.every((x, i) => i === 0 || x.at - p[i - 1].at >= 1) && p[0].at >= 2 && p[2].at <= 4; })());
+ok('...no room at all (a race of one lap, or moments that are before lap 1): no flags; a race of two laps has room for one, at lap 1', roll({ rndMode: 'exact', rndMin: 2 }, { laps: 1, ms: 0 }, cycle([0.5])).plan.length === 0 && roll({ rndMode: 'exact', rndMin: 2, rndFrom: 0, rndTo: 2 }, span, cycle([0.5])).plan.length === 0 && same(roll({ rndMode: 'exact', rndMin: 2 }, { laps: 2, ms: 0 }, cycle([0.5])).plan.map((x: any) => x.at), [1]));
+ok('...too many for the room: fewer flags, one lap apart (3 flags where laps 2 to 4 are free)', (() => { const p = roll({ rndMode: 'exact', rndMin: 9, rndFrom: 10, rndTo: 20 }, span, cycle([0.5])).plan; return p.length === 3 && p.every((x: any, i: any) => i === 0 || x.at - p[i - 1].at >= 1) && p[0].at >= 2 && p[2].at <= 4; })());
 { const q = roll({ rndMode: 'exact', rndMin: 3, rndLen: 20, rndGap: 10, rndFrom: 10, rndTo: 90 }, { laps: 0, ms: 600000 }, cycle([0.3, 0.8, 0.1, 0.6])).plan;
-  ok('in a timed race, a qualifying or a practice the places are milliseconds of the race clock, a flag and its gap apart (the length of one flag + the gap)', q.length === 3 && q.every(x => x.at >= 60000 && x.at <= 540000 && x.len === 20000) && q.every((x, i) => i === 0 || x.at - q[i - 1].at >= 30000));
+  ok('in a timed race, a qualifying or a practice the places are milliseconds of the race clock, a flag and its gap apart (the length of one flag + the gap)', q.length === 3 && q.every((x: any) => x.at >= 60000 && x.at <= 540000 && x.len === 20000) && q.every((x: any, i: any) => i === 0 || x.at - q[i - 1].at >= 30000));
   ok('...the moments are those at which a flag goes up, so the last one may begin at the latest moment', q[2].at <= 540000); }
 ok('...too many for the time: fewer flags (in a minute, with 20 s flags and a gap of 10 s, the places are 30 s apart: three at most)', roll({ rndMode: 'exact', rndMin: 5, rndLen: 20, rndGap: 10, rndFrom: 0, rndTo: 100 }, { laps: 0, ms: 60000 }, cycle([0.5])).plan.length === 3 && roll({ rndMode: 'exact', rndMin: 5, rndLen: 20, rndGap: 10, rndFrom: 20, rndTo: 80 }, { laps: 0, ms: 60000 }, cycle([0.5])).plan.length === 2);
 ok('...a free practice has no end: the minutes of the setting are its length', roll({ rndMode: 'exact', rndMin: 1, rndFree: 10, rndFrom: 50, rndTo: 50 }, { laps: 0, ms: 0 }, cycle([0.5])).plan[0].at === 300000);
-ok('the length: always the same, or a time between the two (rounded to a tenth of a second)', roll({ rndMode: 'exact', rndMin: 2, rndLen: 25 }, span, cycle([0.7])).plan.every(x => x.len === 25000)
+ok('the length: always the same, or a time between the two (rounded to a tenth of a second)', roll({ rndMode: 'exact', rndMin: 2, rndLen: 25 }, span, cycle([0.7])).plan.every((x: any) => x.len === 25000)
   && roll({ rndMode: 'exact', rndMin: 1, rndLenMode: 'range', rndLen: 20, rndLenMax: 60 }, span, seq(0, 0, 0.5)).plan[0].len === 20000 && roll({ rndMode: 'exact', rndMin: 1, rndLenMode: 'range', rndLen: 20, rndLenMax: 60 }, span, seq(0, 0.5, 0.5)).plan[0].len === 40000
   && roll({ rndMode: 'exact', rndMin: 1, rndLenMode: 'range', rndLen: 20, rndLenMax: 60 }, span, seq(0, 0.9999, 0.5)).plan[0].len === 60000 && roll({ rndMode: 'exact', rndMin: 1, rndLenMode: 'range', rndLen: 20, rndLenMax: 60 }, span, seq(0, 0.5013, 0.5)).plan[0].len === 40100);
 
@@ -66,25 +66,25 @@ ok('the log says which flag it is, how long it lasts, when it is about to come, 
   && Sc.randomEventText({ type: 'randomsoon', n: 2 }) === 'Random yellow flag 2 is about to come' && Sc.randomEventText({ type: 'randomend', n: 1, by: 'time' }) === 'Random yellow flag 1 is over (the time was up)' && Sc.randomEventText({ type: 'randomend', n: 1, by: 'hand' }) === 'Random yellow flag 1 is over (lifted by hand)' && Sc.randomEventText(null) === '');
 
 // ---- the form: the folder Random flags ----
-{ const sys = S.safetycarsystems, f = k => sys.fields.find(x => x.key === k), grp = sys.groups.find(x => x.id === 'random'), inRnd = sys.fields.filter(x => ['random', 'when', 'ends'].includes(x.group) && x.type !== 'sctimeline'); // (1.76.0: the flags are three groups of one section, and the bar of the flags is drawn, not a setting)
-  const shown = (fld, rec) => !fld.showIf || fld.showIf.some(c => Object.entries<any>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
-  const visible = rec => inRnd.filter(x => shown(x, rec)).map(x => x.key);
-  ok('the folder Random Flags is a folder of the Safety car system, after the target pace, its penalty points and the pit work (2.4.0), closed to begin with, with a note (1.76.0: with When and How long it is the section Random flags of the rail)', grp && grp.title === 'Random Flags' && /random moments/.test(grp.note) && grp.open === false && sys.groups.map(x => x.id).join() === 'behind,scpoints,scpit,random,when,ends' && sys.rail.find(x => x.id === 'flags').groups.join() === 'random,when,ends');
-  ok('...with 17 settings: all of them can be changed by the user, including pit exit and a Race Director instruction', inRnd.length === 17 && inRnd.every(x => x.label && x.hint) && same(inRnd.map(x => x.key), ['rndOn', 'rndPitExit', 'rndNote', 'rndMode', 'rndMin', 'rndMax', 'rndMore', 'rndChance', 'rndFrom', 'rndTo', 'rndGap', 'rndFree', 'rndEnd', 'rndLenMode', 'rndLen', 'rndLenMax', 'rndWarn']));
-  ok('...it is off to begin with, and with it off nothing else of the folder shows', f('rndOn').default === 'off' && same(visible({}), ['rndOn']) && same(visible({ rndOn: 'off' }), ['rndOn']) && same(sys.fields.filter(x => x.group === 'random' && x.type === 'sctimeline').map(x => x.key), ['rndLine']) && !shown(f('rndLine'), {}) && shown(f('rndLine'), { rndOn: 'on' }));
+{ const sys = S.safetycarsystems, f = (k: any) => sys.fields.find((x: any) => x.key === k), grp = sys.groups.find((x: any) => x.id === 'random'), inRnd = sys.fields.filter((x: any) => ['random', 'when', 'ends'].includes(x.group) && x.type !== 'sctimeline'); // (1.76.0: the flags are three groups of one section, and the bar of the flags is drawn, not a setting)
+  const shown = (fld: any, rec: any) => !fld.showIf || fld.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
+  const visible = (rec: any) => inRnd.filter((x: any) => shown(x, rec)).map((x: any) => x.key);
+  ok('the folder Random Flags is a folder of the Safety car system, after the target pace, its penalty points and the pit work (2.4.0), closed to begin with, with a note (1.76.0: with When and How long it is the section Random flags of the rail)', grp && grp.title === 'Random Flags' && /random moments/.test(grp.note) && grp.open === false && sys.groups.map((x: any) => x.id).join() === 'behind,scpoints,scpit,random,when,ends' && sys.rail.find((x: any) => x.id === 'flags').groups.join() === 'random,when,ends');
+  ok('...with 17 settings: all of them can be changed by the user, including pit exit and a Race Director instruction', inRnd.length === 17 && inRnd.every((x: any) => x.label && x.hint) && same(inRnd.map((x: any) => x.key), ['rndOn', 'rndPitExit', 'rndNote', 'rndMode', 'rndMin', 'rndMax', 'rndMore', 'rndChance', 'rndFrom', 'rndTo', 'rndGap', 'rndFree', 'rndEnd', 'rndLenMode', 'rndLen', 'rndLenMax', 'rndWarn']));
+  ok('...it is off to begin with, and with it off nothing else of the folder shows', f('rndOn').default === 'off' && same(visible({}), ['rndOn']) && same(visible({ rndOn: 'off' }), ['rndOn']) && same(sys.fields.filter((x: any) => x.group === 'random' && x.type === 'sctimeline').map((x: any) => x.key), ['rndLine']) && !shown(f('rndLine'), {}) && shown(f('rndLine'), { rndOn: 'on' }));
   ok('...switched on: pit exit and the Director instruction appear with the chance, count, timing and warning; M and "more" wait for their way to count; the lengths wait for "by itself"', same(visible({ rndOn: 'on', rndMode: 'exact', rndEnd: 'director' }), ['rndOn', 'rndPitExit', 'rndNote', 'rndMode', 'rndMin', 'rndChance', 'rndFrom', 'rndTo', 'rndGap', 'rndFree', 'rndEnd', 'rndWarn']));
   ok('...from N to M shows M, at least N shows the chance for one more', visible({ rndOn: 'on', rndMode: 'range', rndEnd: 'director' }).includes('rndMax') && !visible({ rndOn: 'on', rndMode: 'range', rndEnd: 'director' }).includes('rndMore') && visible({ rndOn: 'on', rndMode: 'atleast', rndEnd: 'director' }).includes('rndMore') && !visible({ rndOn: 'on', rndMode: 'atleast', rndEnd: 'director' }).includes('rndMax'));
   ok('...by itself shows the length (and "between two times" shows the longest), only the Race Director does not', visible({ rndOn: 'on', rndEnd: 'timer' }).includes('rndLenMode') && visible({ rndOn: 'on', rndEnd: 'timer' }).includes('rndLen') && !visible({ rndOn: 'on', rndEnd: 'timer' }).includes('rndLenMax') && visible({ rndOn: 'on', rndEnd: 'timer', rndLenMode: 'range' }).includes('rndLenMax') && !visible({ rndOn: 'on', rndEnd: 'director' }).includes('rndLen'));
-  ok('...the choices are those of the rules, and the standard numbers are the starting values', same(f('rndMode').options.map(o => o[0] || o.value), Sc.RND_MODES.map(x => x[0])) && same(f('rndEnd').options.map(o => o[0] || o.value), Sc.RND_ENDS.map(x => x[0])) && f('rndMode').default === 'atleast' && f('rndChance').default === 100 && f('rndMin').default === 2 && f('rndLen').default === 30 && f('rndFrom').default === 10 && f('rndTo').default === 90 && f('rndGap').default === 30 && f('rndFree').default === 20 && f('rndWarn').default === 0);
+  ok('...the choices are those of the rules, and the standard numbers are the starting values', same(f('rndMode').options.map((o: any) => o[0] || o.value), Sc.RND_MODES.map((x: any) => x[0])) && same(f('rndEnd').options.map((o: any) => o[0] || o.value), Sc.RND_ENDS.map((x: any) => x[0])) && f('rndMode').default === 'atleast' && f('rndChance').default === 100 && f('rndMin').default === 2 && f('rndLen').default === 30 && f('rndFrom').default === 10 && f('rndTo').default === 90 && f('rndGap').default === 30 && f('rndFree').default === 20 && f('rndWarn').default === 0);
   ok('...the limits of the fields are those of the rules (the chance 0 to 100, the count 0 to 20, the length 5 to 600 seconds, the warning 0 to 60 seconds)', f('rndChance').min === 0 && f('rndChance').max === 100 && f('rndMin').max === Sc.MAX_FLAGS && f('rndLen').min === 5 && f('rndLen').max === 600 && f('rndWarn').max === 60 && f('rndFree').min === 1 && f('rndFree').max === 240 && f('rndGap').max === 600); }
 
 // ---- the race engine ----
-const entries = n => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
-const mk = (rec, o: any = {}) => E.createRace({ type: o.type || 'race', laps: o.laps === undefined ? 20 : o.laps, duration: o.duration || 30, endRule: 'all', entries: entries(2), safetycar: o.sc === null ? undefined : Sc.clean({ target: 15, ...rec }), rnd: o.rnd || (() => 0) });
-const started = (rec, o?) => { const R = mk(rec, o); R.start(0); R.cars.forEach(c => { c.started = true; }); return R; };
-const of = (R, ty) => R.events.filter(e => e.type === ty).map(({raceMs,lane,driverName,...payload})=>payload); // Shared journal metadata has its own Pit Stops tests.
+const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
+const mk = (rec: any, o: any = {}) => E.createRace({ type: o.type || 'race', laps: o.laps === undefined ? 20 : o.laps, duration: o.duration || 30, endRule: 'all', entries: entries(2), safetycar: o.sc === null ? undefined : Sc.clean({ target: 15, ...rec }), rnd: o.rnd || (() => 0) });
+const started = (rec: any, o?: any) => { const R = mk(rec, o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
+const of = (R: any, ty: any) => R.events.filter((e: any) => e.type === ty).map(({raceMs,lane,driverName,...payload}: any)=>payload); // Shared journal metadata has its own Pit Stops tests.
 // the leader drives laps of 7 seconds; the clock ticks every 100 ms. Returns the time at the end.
-const drive = (R, from, to, lapMs = 7000, car = 0) => { let t = from; while (t < to) { t += 100; R.tick(t); if (t % lapMs === 0) R.cross(car, t); } return t; };
+const drive = (R: any, from: any, to: any, lapMs = 7000, car = 0) => { let t = from; while (t < to) { t += 100; R.tick(t); if (t % lapMs === 0) R.cross(car, t); } return t; };
 const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, rndFrom: 10, rndTo: 90 }; // two flags at laps 2 and 3 (with rolls of 0), 20 s each
 
 { const N = started({}), M = started({ rndOn: 'off' }), X = started({}, { sc: null });
@@ -94,7 +94,7 @@ const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, r
   ok('a race with random flags has its settings, and no plan before the start', R.randomFlags && R.randomFlags.min === 2 && R.rndInfo() === null);
   R.start(0);
   ok('the plan is rolled when the race starts: two flags at laps 2 and 3, 20 seconds each, none raised yet', same(R.rndInfo(), { unit: 'laps', plan: [{ at: 2, len: 20000 }, { at: 3, len: 20000 }], next: 0, up: null }));
-  R.cars.forEach(c => { c.started = true; });
+  R.cars.forEach((c: any) => { c.started = true; });
   const plan = R.rndInfo().plan; R.tick(500); ok('...it is rolled once (a later tick or start does not roll again)', same(R.rndInfo().plan, plan)); }
 { const R = started(two);
   let t = drive(R, 0, 14000); ok('no flag before its lap: nothing at the end of lap 2 while the leader has not crossed', R.flag === '' && of(R, 'randomflag').length === 0);
@@ -167,14 +167,14 @@ const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, r
   t = drive(R, t, 12000); ok('...logged once, however long it lasts', of(R, 'randomsoon').length === 1 && R.rndSoon === true);
   t = drive(R, t, 14100); ok('...and over when the flag is up', R.flag === 'yellow' && R.rndSoon === false);
   t = drive(R, t, 34100); ok('...the flag comes down, and the next one is warned for too (in its own time: lap 3, the warning for flag 2)', R.flag === '' && of(R, 'randomsoon').length >= 1);
-  t = drive(R, t, 40000); ok('...once for every flag', of(R, 'randomsoon').map(e => e.n).join() === '1,2' || of(R, 'randomsoon').length === 2); }
+  t = drive(R, t, 40000); ok('...once for every flag', of(R, 'randomsoon').map((e: any) => e.n).join() === '1,2' || of(R, 'randomsoon').length === 2); }
 { const R = started(two); drive(R, 0, 13000); ok('without a warning (0 seconds, the standard) nothing is announced', R.rndSoon === false && of(R, 'randomsoon').length === 0); }
 { const R = started({ rndOn: 'on', rndMode: 'exact', rndMin: 1, rndFrom: 50, rndTo: 50, rndLen: 20, rndWarn: 10 }, { type: 'qualifying', duration: 2 }); // at 60 s
   R.tick(49000); ok('the warning by the clock (a qualifying): not at 11 seconds', R.rndSoon === false); R.tick(50000); ok('...yes at 10 seconds', R.rndSoon === true && of(R, 'randomsoon').length === 1);
   R.pause(50500); R.tick(51000); ok('...the warning stays on while the race is paused (the flag is as close as before)', R.rndSoon === true && R.status === 'paused'); R.resume(60000); R.tick(69400); ok('...the time that it was paused does not count: 60 s on the race clock are 9.5 seconds after the resume', R.status === 'running' && R.flag === '' && R.rndSoon === true); R.tick(69500); ok('...and the flag goes up then, with only one warning in the log', R.flag === 'yellow' && R.rndSoon === false && of(R, 'randomsoon').length === 1); }
 
 // ---- the snapshot of a race that is carried on ----
-{ const A = started({ ...two, rndWarn: 5 }), through = R => JSON.parse(JSON.stringify(R.snapshot(R.status === 'running' ? 20000 : 0)));
+{ const A = started({ ...two, rndWarn: 5 }), through = (R: any) => JSON.parse(JSON.stringify(R.snapshot(R.status === 'running' ? 20000 : 0)));
   drive(A, 0, 20000);
   const file = through(A);
   ok('the snapshot has the plan, how far it has come and the flag that is up (plain data)', file.rn && file.rn.plan.length === 2 && file.rn.i === 1 && file.rn.up && file.rn.up.n === 1 && file.rn.unit === 'laps' && same(JSON.parse(JSON.stringify(file.rn)), file.rn));

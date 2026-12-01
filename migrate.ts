@@ -6,7 +6,7 @@ const OLD = 'slot-lap-timer',
   NEW = 'slotforge-timing'; // each name is both the data folder and the start of the file names in it
 
 // Returns true when something was copied.
-function migrate(appData, { strict = false } = {}) {
+function migrate(appData: any, { strict = false } = {}) {
   try {
     const from = path.join(appData, OLD),
       to = path.join(appData, NEW);
@@ -14,7 +14,7 @@ function migrate(appData, { strict = false } = {}) {
     if (fs.existsSync(path.join(to, NEW + '.json'))) return false;
     fs.mkdirSync(to, { recursive: true });
     // Publish the main database last; a failed sidecar copy must not look like a completed migration.
-    const files = fs.readdirSync(from).sort((a, b) => Number(a === OLD + '.json') - Number(b === OLD + '.json'));
+    const files = fs.readdirSync(from).sort((a: any, b: any) => Number(a === OLD + '.json') - Number(b === OLD + '.json'));
     for (const f of files) {
       const resume = f === 'race-resume.json'; // (an interrupted race: its file name does not carry the app name)
       if (!resume && (!f.startsWith(OLD) || !f.endsWith('.json'))) continue;
@@ -25,7 +25,7 @@ function migrate(appData, { strict = false } = {}) {
       fs.renameSync(temporary, target);
     }
     return true;
-  } catch (error) {
+  } catch (error: any) {
     if (strict) throw new Error('Legacy database migration could not finish. Your old database is retained. ' + error.message);
     return false;
   }

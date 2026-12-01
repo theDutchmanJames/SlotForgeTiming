@@ -1,21 +1,21 @@
 (function (root: any, factory: any) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./routed.js'), require('./elevation.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require!('./routed.js'), require!('./elevation.js'));
   else root.FreeForm = factory(root.RoutedTracks, root.TrackElevation);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (R, H) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (R: any, H: any) {
   'use strict';
   const S = R.Spline,
     TYPE = 'freeform',
     MAX = 96,
-    clone = v => structuredClone(v),
-    dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-    add = (a, b) => a.map((v, i) => v + b[i]),
-    sub = (a, b) => a.map((v, i) => v - b[i]),
-    mul = (a, n) => a.map(v => v * n),
-    lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t),
+    clone = (v: any) => structuredClone(v),
+    dist = (a: any, b: any) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+    add = (a: any, b: any) => a.map((v: any, i: any) => v + b[i]),
+    sub = (a: any, b: any) => a.map((v: any, i: any) => v - b[i]),
+    mul = (a: any, n: any) => a.map((v: any) => v * n),
+    lerp = (a: any, b: any, t: any) => a.map((v: any, i: any) => v + (b[i] - v) * t),
     uid = () => globalThis.crypto?.randomUUID?.() || 'ff-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-  const point = p => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
-    id = v => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
-  function squeeze(raw, lanes) {
+  const point = (p: any) => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
+    id = (v: any) => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
+  function squeeze(raw: any, lanes: any) {
     if (
       !raw ||
       Array.isArray(raw) ||
@@ -27,13 +27,13 @@
       raw.spacingMm > 300 ||
       !Array.isArray(raw.domain) ||
       raw.domain.length !== 2 ||
-      raw.domain.some(v => !Number.isFinite(v) || v < 0 || v > 1) ||
+      raw.domain.some((v: any) => !Number.isFinite(v) || v < 0 || v > 1) ||
       raw.domain[1] - raw.domain[0] < 1e-8
     )
       throw Error('Invalid FreeForm squeeze. Generate at least two lanes and use supported spacing and span limits.');
     return { version: 1, spacingMm: raw.spacingMm, domain: raw.domain.slice() };
   }
-  function validate(raw) {
+  function validate(raw: any) {
     if (
       !raw ||
       Object.keys(raw).some(
@@ -53,7 +53,7 @@
       ![1, -1].includes(raw.side) ||
       !Array.isArray(raw.laneIds) ||
       raw.laneIds.length !== raw.laneCount ||
-      raw.laneIds.some(v => !id(v)) ||
+      raw.laneIds.some((v: any) => !id(v)) ||
       new Set(raw.laneIds).size !== raw.laneIds.length
     )
       throw Error('Invalid FreeForm v1 circuit or lane settings.');
@@ -62,7 +62,7 @@
       if (e.startMm !== 0 || e.endMm !== 0) throw Error('Set FreeForm heights on anchors, not on the whole circuit.');
     }
     const ids = new Set(),
-      nodes = raw.nodes.map(n => {
+      nodes = raw.nodes.map((n: any) => {
         if (
           !n ||
           Object.keys(n).some(k => !['id', 'p', 'in', 'out', 'mode', 'locked', 'heightMm', 'squeeze'].includes(k)) ||
@@ -99,7 +99,7 @@
       ...('elevation' in raw ? { elevation: H.settings(raw.elevation) } : {})
     };
   }
-  function laneSettings(count, reference = 1, side = 1) {
+  function laneSettings(count: any, reference = 1, side = 1) {
     if (!Number.isInteger(count) || count < 1 || count > 8) throw Error('Choose between 1 and 8 lanes.');
     if (!Number.isInteger(reference) || reference < 1 || reference > count) throw Error('Choose a drawn lane within the total lane count.');
     if (![1, -1].includes(side)) throw Error('Choose left or right for lane generation.');
@@ -117,25 +117,25 @@
       nodes: []
     };
   }
-  function configure(model, count, reference, side) {
+  function configure(model: any, count: any, reference: any, side: any) {
     laneSettings(count, reference, side);
-    if (count === 1 && model.nodes.some(n => n.squeeze)) throw Error('Reset all squeezes before reducing the circuit to one lane.');
+    if (count === 1 && model.nodes.some((n: any) => n.squeeze)) throw Error('Reset all squeezes before reducing the circuit to one lane.');
     const m = clone(model),
-      old = new Map(m.laneIds.map((id, i) => [(i + 1 - m.referenceLane) * m.side, id]));
+      old = new Map(m.laneIds.map((id: any, i: any) => [(i + 1 - m.referenceLane) * m.side, id]));
     m.laneCount = count;
     m.referenceLane = reference;
     m.side = side;
     m.laneIds = Array.from({ length: count }, (_, i) => old.get((i + 1 - reference) * side) || uid());
     return validate(m);
   }
-  function reverseNumbers(model) {
+  function reverseNumbers(model: any) {
     const m = clone(model);
     m.referenceLane = m.laneCount + 1 - m.referenceLane;
     m.side = -m.side;
     m.laneIds.reverse();
     return m;
   }
-  function automatic(model) {
+  function automatic(model: any) {
     const m = clone(model),
       n = m.nodes.length;
     for (let i = 0; i < n; i++) {
@@ -158,7 +158,7 @@
     }
     return m;
   }
-  function append(model, p) {
+  function append(model: any, p: any) {
     if (!point(p)) throw Error('Place anchors within 50,000 mm of the editing origin.');
     if (model.closed) throw Error('Reopen the loop before adding an endpoint.');
     if (model.nodes.length >= MAX) throw Error('FreeForm supports up to ' + MAX + ' anchors.');
@@ -175,12 +175,12 @@
     });
     return automatic(m);
   }
-  function controls(m, i) {
+  function controls(m: any, i: any) {
     const a = m.nodes[i],
       b = m.nodes[(i + 1) % m.nodes.length];
     return [a.p, add(a.p, a.out), add(b.p, b.in), b.p].map(p => p.slice());
   }
-  function split(model, index, t) {
+  function split(model: any, index: any, t: any) {
     const m = clone(model),
       n = m.nodes.length;
     if (n >= MAX || index < 0 || index >= n - (m.closed ? 0 : 1) || !Number.isFinite(t) || t <= 0.001 || t >= 0.999)
@@ -217,21 +217,21 @@
     m.nodes.splice(index + 1, 0, node);
     return { model: m, nodeId: node.id };
   }
-  function remove(model, index) {
+  function remove(model: any, index: any) {
     const m = clone(model);
     if (!m.nodes[index] || m.nodes[index].locked) throw Error('Select an unlocked anchor.');
     m.nodes.splice(index, 1);
     if (m.nodes.length < 3) m.closed = false;
     return automatic(m);
   }
-  function close(model) {
+  function close(model: any) {
     if (model.nodes.length < 3) throw Error('Draw at least three anchors before closing the loop.');
     const m = clone(model);
     m.closed = true;
     return automatic(m);
   }
-  function oval(profile) {
-    let m = empty(profile.laneCount);
+  function oval(profile: any) {
+    let m: any = empty(profile.laneCount);
     const r = Math.max(550, (profile.laneCount - 1) * profile.laneSpacingMm + 180),
       k = 0.5522847498307936,
       c = [r + 250, r + 250];
@@ -248,9 +248,9 @@
     m.closed = true;
     return m;
   }
-  function polyline(points, headings, curvatures, fractions) {
+  function polyline(points: any, headings: any, curvatures: any, fractions: any) {
     const distancesMm = [0];
-    for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1) + dist(points[i - 1], points[i]));
+    for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1)! + dist(points[i - 1], points[i]));
     return {
       type: 'polyline',
       samplingTargetMm: S.EPS,
@@ -262,7 +262,7 @@
       referenceFractions: fractions
     };
   }
-  function bounds(points) {
+  function bounds(points: any) {
     if (!points.length) return [0, 0, 100, 100];
     let x = Infinity,
       y = Infinity,
@@ -276,7 +276,7 @@
     }
     return [x, y, Math.max(1, xx - x), Math.max(1, yy - y)];
   }
-  function crossing(paths, closed, allow) {
+  function crossing(paths: any, closed: any, allow: any) {
     const cell = 100,
       grid = new Map();
     let checked = 0;
@@ -306,7 +306,7 @@
                 Math.max(q.a[1], q.b[1]) < Math.min(a[1], b[1]) - 1e-7
               )
                 continue;
-              const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+              const cross = (a: any, b: any, c: any) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
               if (cross(a, b, q.a) * cross(a, b, q.b) <= 0 && cross(q.a, q.b, a) * cross(q.a, q.b, b) <= 0) {
                 const hit = { point: mul(add(a, b), 0.5), paths: [p, q.p] };
                 if (!allow?.(record, q, hit)) return hit;
@@ -320,18 +320,18 @@
     return null;
   }
   const cache = new Map();
-  function geometry(parameters) {
+  function geometry(parameters: any) {
     const m = parameters.freeform,
       s = parameters.routed,
       key = JSON.stringify([m, s]);
     if (cache.has(key)) return clone(cache.get(key));
     const count = m.nodes.length - (m.closed ? 0 : 1),
-      issues = [],
+      issues: any[] = [],
       warnings = [],
       spans = [],
       referencePoints = [];
     let refTotal = 0;
-    const fail = (code, message, extra: any = {}) => issues.push({ code, message, ...extra });
+    const fail = (code: any, message: any, extra: any = {}) => issues.push({ code, message, ...extra });
     if (m.nodes.length < 2) fail('draft', 'Place at least two anchors to draw a reference slot.');
     let sampleCount = 0;
     for (let i = 0; i < count; i++) {
@@ -365,8 +365,8 @@
           throw Error('This draft exceeds the FreeForm sampling budget. Use fewer or gentler curves.');
         span.lengthMm = span.geometry.reference.lengthMm;
         refTotal += span.lengthMm;
-        referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map(p => add(p, origin)));
-      } catch (e) {
+        referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map((p: any) => add(p, origin)));
+      } catch (e: any) {
         span.geometry = null;
         fail('geometry', 'Curve ' + (i + 1) + ': ' + e.message, { nodeId: span.id });
         for (let j = i ? 1 : 0; j <= 32; j++) {
@@ -431,16 +431,16 @@
       }
     }
     let lanes = [],
-      conductors = [],
+      conductors: any[] = [],
       radii = [],
       sampledOutline = referencePoints.slice(),
       reference = null,
       conductorLengthMm = 0;
     if (spans.length && spans.every(q => q.geometry) && !issues.length) {
       const refPoints = [],
-        refD = [],
+        refD: any[] = [],
         mapping = [],
-        heightsMm = [];
+        heightsMm: any[] = [];
       let offset = 0;
       for (const span of spans) {
         const g = span.geometry;
@@ -487,9 +487,9 @@
       }
       const metal = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm,
         delta = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm / 2;
-      const offsetLane = (index, d) => {
+      const offsetLane = (index: any, d: any) => {
         const seg = lanes[index].segments[0];
-        return seg.points.map((p, j) => [
+        return seg.points.map((p: any, j: any) => [
           p[0] - Math.sin((seg.headingsDeg[j] * Math.PI) / 180) * d,
           p[1] + Math.cos((seg.headingsDeg[j] * Math.PI) / 180) * d
         ]);
@@ -497,9 +497,9 @@
       // Resolve each projected crossing against the same interpolated heights
       // used by the editor. A bridge never disables local offset-fold checks.
       const elevation = H.settings(m.elevation, s.boardThicknessMm),
-        bridges = [],
-        passages = [];
-      const allow = (a, b, hit) => {
+        bridges: any[] = [],
+        passages: any[] = [];
+      const allow = (a: any, b: any, hit: any) => {
         const u = sub(a.b, a.a),
           v = sub(b.b, b.a),
           den = u[0] * v[1] - u[1] * v[0];
@@ -517,7 +517,7 @@
         }
         const da = refD[a.i - 1] + (refD[a.i] - refD[a.i - 1]) * ta,
           db = refD[b.i - 1] + (refD[b.i] - refD[b.i - 1]) * tb,
-          near = (x, y) => {
+          near = (x: any, y: any) => {
             const delta = Math.abs(x - y);
             return (m.closed ? Math.min(delta, refTotal - delta) : delta) < 2 * ((m.laneCount - 1) * s.laneSpacingMm + 2 * metal);
           },
@@ -553,7 +553,7 @@
               (hit.gapMm !== undefined ? ' Gap ' + hit.gapMm.toFixed(1) + ' mm; ' + hit.requiredMm + ' mm required.' : ''),
             hit
           );
-      } catch (e) {
+      } catch (e: any) {
         fail('complexity', e.message);
       }
       for (const bridge of bridges)
@@ -580,7 +580,7 @@
       );
     }
     const valid = issues.length === 0 && lanes.length > 0,
-      points = sampledOutline.length ? sampledOutline : m.nodes.map(n => n.p),
+      points = sampledOutline.length ? sampledOutline : m.nodes.map((n: any) => n.p),
       b = bounds(points),
       box = [
         [b[0], b[1]],
@@ -612,7 +612,7 @@
     cache.set(key, g);
     return clone(g);
   }
-  function parameters(raw, profile) {
+  function parameters(raw: any, profile: any) {
     const freeform = validate(raw);
     if (!profile || profile.laneCount !== freeform.laneCount) throw Error('FreeForm lane count disagrees with its construction profile.');
     const routed = R.settings({ ...profile, constructionMode: 'table' });
@@ -627,7 +627,7 @@
       freeform
     };
   }
-  function definition(model, profile, id = 'freeform:' + model.id, name = 'FreeForm circuit') {
+  function definition(model: any, profile: any, id = 'freeform:' + model.id, name = 'FreeForm circuit') {
     const p = parameters(model, profile);
     return {
       id,
@@ -642,12 +642,12 @@
       mirror: true
     };
   }
-  function check(d, table, pose) {
+  function check(d: any, table: any, pose: any) {
     const g = d.geometry,
       m = d.parameters.freeform,
       s = d.parameters.routed,
       issues = clone(g.issues).concat(clone(g.warnings || [])),
-      world = p => {
+      world = (p: any) => {
         if (!pose) return p;
         const a = (pose.angle * Math.PI) / 180,
           y = p[1] * (pose.flip ? -1 : 1);
@@ -655,11 +655,11 @@
       };
     for (const issue of issues) if (issue.point) issue.point = world(issue.point);
     if (!m.closed) issues.push({ code: 'open', message: 'Open FreeForm draft. Close the loop for racing routes and Live Preview.' });
-    if (g.minRadiiMm.some(r => r !== null && r < s.minRadiusMm))
+    if (g.minRadiiMm.some((r: any) => r !== null && r < s.minRadiusMm))
       issues.push({ code: 'radius', message: 'One or more slots are tighter than the preferred minimum radius.' });
     if (table?.kind === 'table') {
       const tooClose = g.previewLanes.some(
-        (l, i) =>
+        (l: any, i: any) =>
           !R.Table.fits(
             table,
             l.segments[0].points.map(world),
@@ -677,7 +677,7 @@
     } else issues.push({ code: 'table-missing', message: 'Add a table to check the routing footprint against the board.' });
     return issues;
   }
-  function draw(d, print = false, mode = 'surface') {
+  function draw(d: any, print = false, mode = 'surface') {
     const g = d.geometry;
     if (!g.previewLanes.length)
       return (
@@ -685,8 +685,8 @@
           ? '<path d="' + g.referenceSvgPath + '" fill="none" stroke="' + (print ? '#555' : '#d24e4e') + '" stroke-width="3"/>'
           : '') +
         g.issues
-          .filter(i => i.point)
-          .map(i => '<circle cx="' + i.point[0] + '" cy="' + i.point[1] + '" r="12" fill="none" stroke="#d24e4e" stroke-width="3"/>')
+          .filter((i: any) => i.point)
+          .map((i: any) => '<circle cx="' + i.point[0] + '" cy="' + i.point[1] + '" r="12" fill="none" stroke="#d24e4e" stroke-width="3"/>')
           .join('')
       );
     let body = '';
@@ -712,14 +712,14 @@
     }
     return body;
   }
-  function edge(d, lane, delta = 0) {
+  function edge(d: any, lane: any, delta = 0) {
     const s = d.geometry.lanePaths[lane].segments[0];
-    return s.points.map((p, i) => [
+    return s.points.map((p: any, i: any) => [
       p[0] - Math.sin((s.headingsDeg[i] * Math.PI) / 180) * delta,
       p[1] + Math.cos((s.headingsDeg[i] * Math.PI) / 180) * delta
     ]);
   }
-  function crossSection(d, fraction) {
+  function crossSection(d: any, fraction: any) {
     const g = d.geometry;
     if (!g.valid) return null;
     const seg = g.lanePaths[0].segments[0],
@@ -731,7 +731,7 @@
       side = d.parameters.freeform.side;
     return [edge(d, 0, -side * metal), edge(d, g.lanePaths.length - 1, side * metal)].map(ps => lerp(ps[i], ps[i + 1], f));
   }
-  function locate(d, fraction) {
+  function locate(d: any, fraction: any) {
     const r = d.geometry.reference;
     if (!r) return null;
     const value = fraction * r.lengthMm;
@@ -742,10 +742,10 @@
       f = (value - r.distancesMm[i - 1]) / (r.distancesMm[i] - r.distancesMm[i - 1] || 1);
     return { nodeId: b.nodeId, t: a.nodeId === b.nodeId ? a.t + (b.t - a.t) * f : b.t * f };
   }
-  function fraction(d, mark) {
+  function fraction(d: any, mark: any) {
     const r = d.geometry.reference;
     if (!r || !mark) return null;
-    const indexes = r.mapping.map((q, i) => (q.nodeId === mark.nodeId ? i : -1)).filter(i => i >= 0);
+    const indexes = r.mapping.map((q: any, i: any) => (q.nodeId === mark.nodeId ? i : -1)).filter((i: any) => i >= 0);
     if (!indexes.length) return null;
     const first = indexes[0],
       before = first ? r.distancesMm[first - 1] : 0;
@@ -761,11 +761,11 @@
     }
     return r.distancesMm[last] / r.lengthMm;
   }
-  function editingFrame(model, pose) {
+  function editingFrame(model: any, pose: any) {
     const m = transformed(model, pose);
     let offset = [0, 0];
-    if (m.nodes.some(n => !point(n.p))) {
-      const b = bounds(m.nodes.map(n => n.p));
+    if (m.nodes.some((n: any) => !point(n.p))) {
+      const b = bounds(m.nodes.map((n: any) => n.p));
       offset = [b[0] + b[2] / 2, b[1] + b[3] / 2];
       for (const n of m.nodes) n.p = sub(n.p, offset);
     }
@@ -775,16 +775,16 @@
       throw Error('This placed circuit is too large for the FreeForm editing area. Reduce its extent before editing.');
     }
   }
-  function transformed(model, pose) {
+  function transformed(model: any, pose: any) {
     const m = clone(model),
       a = (pose.angle * Math.PI) / 180,
       c = Math.cos(a),
       s = Math.sin(a),
-      v = p => {
+      v = (p: any) => {
         const y = p[1] * (pose.flip ? -1 : 1);
         return [p[0] * c - y * s, p[0] * s + y * c];
       };
-    m.nodes = m.nodes.map(n => ({ ...n, p: add(v(n.p), [pose.x, pose.y]), in: v(n.in), out: v(n.out) }));
+    m.nodes = m.nodes.map((n: any) => ({ ...n, p: add(v(n.p), [pose.x, pose.y]), in: v(n.in), out: v(n.out) }));
     if (pose.flip) m.side = -m.side;
     return m;
   }

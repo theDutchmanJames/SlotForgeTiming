@@ -5,29 +5,29 @@
   if (typeof module === 'object' && module.exports) module.exports = value;
   else root.PaddockRace = value;
 })(globalThis, () => {
-  const clone = x => JSON.parse(JSON.stringify(x));
-  function attach(engine, journal, id, clock: any = () => Date.now(), toWall: any = () => clock()) {
+  const clone = (x: any) => JSON.parse(JSON.stringify(x));
+  function attach(engine: any, journal: any, id: any, clock: any = () => Date.now(), toWall: any = () => clock()) {
     if (!journal) return engine;
     if (!journal.heats.length && journal.marks === undefined) journal.marks = 1; // (2.4.0: a new journal marks the laps the hardware measured itself)
-    let heat = journal.heats.find(h => h.id === id);
+    let heat = journal.heats.find((h: any) => h.id === id);
     const ensure = () =>
       heat ||
       ((heat = { id, name: 'Heat ' + id, startedAt: clock(), endedAt: null, entries: [], crossings: {} }), journal.heats.push(heat), heat);
-    const driverAt = (c, n) => {
-      const stint = (c.en?.stints || []).findLast(s => n >= s.l0),
+    const driverAt = (c: any, n: any) => {
+      const stint = (c.en?.stints || []).findLast((s: any) => n >= s.l0),
         driverId = stint?.d || c.driverId || 'guest';
-      return { driverId, driverName: (c.roster || []).find(d => d.id === driverId)?.name || c.driverName || 'Guest' };
+      return { driverId, driverName: (c.roster || []).find((d: any) => d.id === driverId)?.name || c.driverName || 'Guest' };
     };
     const start = engine.start,
       cross = engine.cross;
-    engine.start = function (...args) {
+    engine.start = function (...args: any[]) {
       const answer = start.apply(this, args);
       if (engine.status === 'running') {
         const h = ensure();
         h.startedAt = toWall(args[0]);
         h.endedAt = null;
         h.crossings = {};
-        h.entries = engine.cars.map(c => ({
+        h.entries = engine.cars.map((c: any) => ({
           carId: c.carId || '',
           driverId: c.driverId || 'guest',
           driverName: c.driverName || 'Guest',
@@ -36,7 +36,7 @@
       }
       return answer;
     };
-    engine.cross = function (...args) {
+    engine.cross = function (...args: any[]) {
       const c = engine.cars[args[0]],
         count = c?.laps.length,
         before = engine.status;
@@ -53,12 +53,12 @@
       return answer;
     };
     const removeLap = engine.removeLap;
-    engine.removeLap = function (i, n, recalc) {
+    engine.removeLap = function (i: any, n: any, recalc: any) {
       const c = engine.cars[i],
         count = c?.laps.length;
       // Upgrade existing checkpoints before their original indices change.
       if (c)
-        ensure().crossings[String(c.lane)]?.forEach((crossing, index) => {
+        ensure().crossings[String(c.lane)]?.forEach((crossing: any, index: any) => {
           if (crossing && !crossing.driverId) Object.assign(crossing, driverAt(c, index));
         });
       const result = removeLap.call(this, i, n, recalc);
@@ -67,35 +67,35 @@
     };
     for (const method of ['tick', 'stop']) {
       const original = engine[method];
-      engine[method] = function (...args) {
+      engine[method] = function (...args: any[]) {
         const before = engine.status,
           result = original.apply(this, args);
         if (before !== 'finished' && engine.status === 'finished') ensure().endedAt = clock();
         return result;
       };
     }
-    engine.paddockReview = driverAtLap => {
+    engine.paddockReview = (driverAtLap: any) => {
       const h = ensure();
       h.endedAt = h.endedAt || clock();
       h.endedBy = engine.endedBy || '';
       h.weatherNote = engine.weatherNote?.() || '';
-      h.entries = engine.cars.map(c => ({
+      h.entries = engine.cars.map((c: any) => ({
         carId: c.carId || '',
-        driverId: h.entries.find(e => e.lane === c.lane + 1)?.driverId || c.driverId || 'guest',
-        driverName: h.entries.find(e => e.lane === c.lane + 1)?.driverName || c.driverName || 'Guest',
+        driverId: h.entries.find((e: any) => e.lane === c.lane + 1)?.driverId || c.driverId || 'guest',
+        driverName: h.entries.find((e: any) => e.lane === c.lane + 1)?.driverName || c.driverName || 'Guest',
         lane: c.lane + 1,
         resultEffects: { reviewMs: c.adjMs || 0, penaltyMs: engine.penMs?.(c) || 0, pluginMs: engine.pluginTimeOf?.(c) || 0 },
         changes: engine.events
-          .filter(e => e.type === 'swapdone' && e.lane === c.lane && Number.isFinite(e.paddockAt))
-          .map(e => ({ at: e.paddockAt, driverId: e.to, driverName: e.toName })),
-        laps: c.laps.map((time, n) => ({
+          .filter((e: any) => e.type === 'swapdone' && e.lane === c.lane && Number.isFinite(e.paddockAt))
+          .map((e: any) => ({ at: e.paddockAt, driverId: e.to, driverName: e.toName })),
+        laps: c.laps.map((time: any, n: any) => ({
           number: n + 1,
           time,
           at: h.crossings[String(c.lane)]?.[n]?.at,
           driverId: h.crossings[String(c.lane)]?.[n]?.driverId || driverAtLap?.(c, n) || c.driverId || 'guest',
           driverName:
             h.crossings[String(c.lane)]?.[n]?.driverName ||
-            (c.roster || []).find(d => d.id === (driverAtLap?.(c, n) || c.driverId))?.name ||
+            (c.roster || []).find((d: any) => d.id === (driverAtLap?.(c, n) || c.driverId))?.name ||
             c.driverName ||
             'Guest',
           removed: c.removed.includes(n),

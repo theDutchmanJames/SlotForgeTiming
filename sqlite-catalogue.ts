@@ -2,7 +2,7 @@
 const C = require('./catalogue-read'),
   schema = require('./schema');
 const { randomUUID } = require('node:crypto');
-function read(s, entity, id, parts) {
+function read(s: any, entity: any, id: any, parts: any) {
   // Scalar leaves are selected directly; framed objects are reconstructed only when requested.
   const path = JSON.stringify(parts),
     leaf = s.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, path);
@@ -18,14 +18,14 @@ function read(s, entity, id, parts) {
     let target = result;
     for (const k of p.slice(0, -1)) {
       if (!Object.hasOwn(target, k)) Object.defineProperty(target, k, { value: {}, enumerable: true });
-      target = target[k];
+      target = (target as any)[k];
     }
     Object.defineProperty(target, p.at(-1), { value: JSON.parse(l.json), enumerable: true });
   }
   return result;
 }
 // (audit 2026-11, speed) several top-level fields of one record in one query, each as read() gives it (undefined when it is not there)
-function readFields(s, entity, id, keys) {
+function readFields(s: any, entity: any, id: any, keys: any) {
   const want = new Set<any>(keys),
     leaves = new Map<any, any>(),
     trees = new Map<any, any>();
@@ -41,7 +41,7 @@ function readFields(s, entity, id, keys) {
   const out = {};
   for (const k of keys) {
     if (leaves.has(k)) {
-      out[k] = JSON.parse(leaves.get(k));
+      (out as any)[k] = JSON.parse(leaves.get(k));
       continue;
     }
     const rows = trees.get(k);
@@ -51,18 +51,18 @@ function readFields(s, entity, id, keys) {
       let target = result;
       for (const x of p.slice(0, -1)) {
         if (!Object.hasOwn(target, x)) Object.defineProperty(target, x, { value: {}, enumerable: true });
-        target = target[x];
+        target = (target as any)[x];
       }
       Object.defineProperty(target, p.at(-1), { value: JSON.parse(json), enumerable: true });
     }
-    out[k] = result;
+    (out as any)[k] = result;
   }
   return out;
 }
-function index(s, entity, id) {
+function index(s: any, entity: any, id: any) {
   s.statement('DELETE FROM catalogue_index WHERE entity=? AND id=?').run(entity, id);
   if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(entity, id)) return;
-  const name = C.label(entity, p => read(s, entity, id, p));
+  const name = C.label(entity, (p: any) => read(s, entity, id, p));
   const linked =
     entity === 'slotcars' &&
     (s
@@ -78,7 +78,7 @@ function index(s, entity, id) {
   const local = !linked;
   s.statement('INSERT INTO catalogue_index VALUES(?,?,?,?,?,?)').run(entity, id, C.key(name), C.fold(name), name, local ? 1 : 0);
 }
-function upgrade(s) {
+function upgrade(s: any) {
   s.transaction(() => {
     const format = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
     if (['3', '4', '5', '6'].includes(format)) {
@@ -100,10 +100,10 @@ function upgrade(s) {
     }
   });
 }
-function sync(s) {
+function sync(s: any) {
   for (const { entity, id } of s.changed.values()) if (C.ENTITIES.includes(entity)) index(s, entity, id);
 }
-function revision(s) {
+function revision(s: any) {
   return (
     s.statement("SELECT value FROM info WHERE key='catalogueIdentity'").get().value +
     ':' +
@@ -114,13 +114,13 @@ function revision(s) {
   );
 }
 // t is a collection, or [collection, id] for one record (for '@meta', of which other records change during every race)
-function touches(c, t) {
+function touches(c: any, t: any) {
   if (typeof t === 'string') return Object.hasOwn(c.counts, t);
   if (!Object.hasOwn(c.counts, t[0])) return false;
-  return c.requiresRefresh !== false || !Array.isArray(c.records) || c.records.some(r => !r || (r.entity === t[0] && r.id === t[1]));
+  return c.requiresRefresh !== false || !Array.isArray(c.records) || c.records.some((r: any) => !r || (r.entity === t[0] && r.id === t[1]));
 }
 // Whether none of these collections changed since that revision (2.2.5: a page cursor or a picture is not stale because laps were saved meanwhile).
-function unchangedSince(store, tables, since) {
+function unchangedSince(store: any, tables: any, since: any) {
   const now = revision(store);
   if (now === since) return true;
   if (typeof since !== 'string') return false;
@@ -139,11 +139,11 @@ function unchangedSince(store, tables, since) {
     } catch {
       return false;
     }
-    if (!c || typeof c.counts !== 'object' || c.counts === null || tables.some(t => touches(c, t))) return false;
+    if (!c || typeof c.counts !== 'object' || c.counts === null || tables.some((t: any) => touches(c, t))) return false;
   }
   return true;
 }
-function page(s, entity, options) {
+function page(s: any, entity: any, options: any) {
   const o = C.options(entity, options);
   return s.transaction(() => {
     const rev = revision(s);
@@ -162,8 +162,8 @@ function page(s, entity, options) {
       .statement(`SELECT id,sortKey FROM catalogue_index WHERE ${where.join(' AND ')} ORDER BY sortKey,id LIMIT ?`)
       .all(...args, o.limit + 1);
     const custom = read(s, '@meta', 'customFields', [entity]) || [];
-    const items = rows.slice(0, o.limit).map(r => ({
-      record: C.summary(entity, r.id, p => read(s, entity, r.id, p), custom),
+    const items = rows.slice(0, o.limit).map((r: any) => ({
+      record: C.summary(entity, r.id, (p: any) => read(s, entity, r.id, p), custom),
       hasPicture:
         !!s
           .statement('SELECT 1 FROM assets WHERE entity=? AND id=? AND path=?')
@@ -184,7 +184,7 @@ function page(s, entity, options) {
     };
   });
 }
-function picture(s, entity, id, expected) {
+function picture(s: any, entity: any, id: any, expected: any) {
   C.check(entity);
   return s.transaction(() => {
     if (!unchangedSince(s, [entity], expected)) throw C.stale();

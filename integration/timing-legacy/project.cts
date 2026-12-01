@@ -6,7 +6,7 @@ const projectionRoot = fs.existsSync(path.join(__dirname, 'projection'))
   : path.resolve(__dirname, '../..');
 const E = require(path.join(projectionRoot, 'paddock-historical-evidence.js'));
 const PROJECTION_VERSION = 2; // Native omission semantics; no public intake permission.
-function car(raw, { raceClasses = [], databaseId }: any = {}) {
+function car(raw: any, { raceClasses = [], databaseId }: any = {}) {
   const data: any = {
     name: String(raw.name || [raw.brand, raw.manufacturer, raw.model].filter(Boolean).join(' ') || raw.id),
     maker: raw.brand || '',
@@ -16,7 +16,7 @@ function car(raw, { raceClasses = [], databaseId }: any = {}) {
     scale: String(raw.scale || ''),
     technical: {}
   };
-  const text = value => (value === undefined || value === null ? '' : String(value).trim());
+  const text = (value: any) => (value === undefined || value === null ? '' : String(value).trim());
   for (const k of ['number', 'livery']) if (raw[k] !== undefined) data[k] = text(raw[k]);
   data.technical.motor = text(raw.motor);
   data.technical.rearTyres = text(raw.tyres);
@@ -29,7 +29,7 @@ function car(raw, { raceClasses = [], databaseId }: any = {}) {
   if (grams && Number(grams[1].replace(',', '.')) <= 100000) data.technical.weight = grams[1].replace(',', '.');
   // Unsupported values remain intact in rawOriginal; never guess units or ratios.
   if (Array.isArray(raw.extraPictures) && raw.extraPictures.length)
-    data.photos = raw.extraPictures.map((image, i) => ({
+    data.photos = raw.extraPictures.map((image: any, i: any) => ({
       id:
         'timing-photo-' +
         require('node:crypto')
@@ -40,7 +40,7 @@ function car(raw, { raceClasses = [], databaseId }: any = {}) {
       data: image
     }));
   if (typeof raw.picture === 'string') data.picture = raw.picture;
-  const cls = raceClasses.find(c => c.id === raw.raceClass);
+  const cls = raceClasses.find((c: any) => c.id === raw.raceClass);
   if (cls) data.raceClass = cls.name;
   return {
     originalId: raw.id,
@@ -49,7 +49,7 @@ function car(raw, { raceClasses = [], databaseId }: any = {}) {
     ...(raw.paddock?.databaseId === databaseId && raw.paddock?.carId ? { existingCarId: raw.paddock.carId } : {})
   };
 }
-function session(raw, laps, { databaseId, carIds = {} }: any = {}) {
+function session(raw: any, laps: any, { databaseId, carIds = {} }: any = {}) {
   const rawOriginal = structuredClone({ session: raw, laps }),
     result = { originalId: raw.id, sessionId: raw.id, rawOriginal };
   // Local adoption preserves every source field. Projection is additional,
@@ -60,7 +60,7 @@ function session(raw, laps, { databaseId, carIds = {} }: any = {}) {
     const bundle = E.nativeBundle(rawOriginal, databaseId, carIds);
     if (Buffer.byteLength(JSON.stringify(bundle)) > 8 * 1024 * 1024) throw Error('History exceeds the current 8 MiB projection limit.');
     return { ...result, bundle, projectionStatus: 'projected' };
-  } catch (error) {
+  } catch (error: any) {
     return { ...result, bundle: null, projectionStatus: 'raw-only', projectionReason: String(error.message).slice(0, 1000) };
   }
 }

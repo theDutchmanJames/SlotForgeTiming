@@ -4,7 +4,7 @@
 // disposable package. The manifest lists every qualification-only difference.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../..'),outputs=path.resolve(root,'../outputs');
-const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+const hash=(b: any)=>crypto.createHash('sha256').update(b).digest('hex');
 async function main(){
  const original=fs.readFileSync(path.join(root,'shared-library-client.js')),closed='mergeCompatibility=false';assert(original.toString().includes(closed));
  assert.equal(require('../../vendor/slotforge-library/engine/src/car-merge-storage.cjs').enabled(),false);

@@ -21,7 +21,7 @@ test('how an interface stands, and its card', () => {
   assert.match(ard, /<button type="button" class="btn sm primary" data-hd-use="arduino">Connect &amp; use<\/button>/);
   assert.match(D.soonCard(), /oXigen Digital.*Coming later/s);
   assert.deepEqual(
-    D.DEVICES.map(d => d.id),
+    D.DEVICES.map((d: any) => d.id),
     ['trackmate', 'arduino', 'parallel', 'ds', 'plugin'],
     'no Other page, no oXigen page'
   );

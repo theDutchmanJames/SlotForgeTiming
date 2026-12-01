@@ -9,7 +9,7 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "strict": false,
+    "strict": true,
     "noErrorTruncation": true,
     "forceConsistentCasingInFileNames": true
   }

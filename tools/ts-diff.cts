@@ -12,15 +12,15 @@ const root = path.join(__dirname, '..'),
   rev = process.argv[2] || 'HEAD';
 const OPTS = { ecmaVersion: 'latest', sourceType: 'script' };
 // the syntax tree without positions
-const tree = src =>
+const tree = (src: any) =>
   JSON.parse(
     JSON.stringify(espree.parse(src, OPTS), (k, v) =>
       k === 'start' || k === 'end' || k === 'range' || k === 'loc' ? undefined : typeof v === 'bigint' ? v + 'n' : v
     )
   );
 // the phase 2 wrapper taken out: const XLib = (function (root) { ... return api; })(...) (or return api_; any plain name); declare var X (stripped already) -> (function ...)(...);
-function unwrap(ast) {
-  ast.body = ast.body.map(n => {
+function unwrap(ast: any) {
+  ast.body = ast.body.map((n: any) => {
     const d = n.type === 'VariableDeclaration' && n.declarations.length === 1 ? n.declarations[0] : null;
     if (!d || !/Lib$/.test(d.id.name || '') || !d.init || d.init.type !== 'CallExpression') return n;
     const fn = d.init.callee,
@@ -32,12 +32,12 @@ function unwrap(ast) {
   });
   return ast;
 }
-const toks = src =>
+const toks = (src: any) =>
   espree
     .tokenize(src, OPTS)
-    .map(t => t.value)
-    .filter(v => v !== '(' && v !== ')');
-function diff(a, b) {
+    .map((t: any) => t.value)
+    .filter((v: any) => v !== '(' && v !== ')');
+function diff(a: any, b: any) {
   const n = a.length,
     m = b.length,
     dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
@@ -53,7 +53,7 @@ function diff(a, b) {
   }
   return out;
 }
-const git = args =>
+const git = (args: any) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 // (also the files that are not added to git yet)
 const files = [

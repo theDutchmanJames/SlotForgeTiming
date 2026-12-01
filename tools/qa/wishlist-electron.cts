@@ -4,8 +4,8 @@ const backend=process.env.SF_SHARED_ENGINE_BACKEND||'json',out=path.resolve(__di
 const isolated=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'sf-engine-'));app.setPath('appData',isolated);app.disableHardwareAcceleration();process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');
 // This check always uses a new library, never a user's registered database.
 const sharedRoot=path.join(isolated,'shared');fs.mkdirSync(sharedRoot);
-const engine=require('../../vendor/slotforge-library/index.cjs'),engineOpen=engine.open;engine.open=options=>engineOpen({...options,sharedRoot});
-require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(isolated,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(title,message)=>{console.error(title,message);app.exit(1);};
+const engine=require('../../vendor/slotforge-library/index.cjs'),engineOpen=engine.open;engine.open=(options: any)=>engineOpen({...options,sharedRoot});
+require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(isolated,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(title: any,message: any)=>{console.error(title,message);app.exit(1);};
 const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);
 const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'native-timing',connection:null,withdrawals:[]};db.data.slotcars=[{id:'original-car',brand:'NSR',manufacturer:'Aston Martin',model:'Original GT3',damageFactor:1.3}];db.saveNow();
 db.data.drivers=[{id:'legacy-driver',name:'James'}];db.data.tracks=[{id:'legacy-track',name:'Club circuit',lanes:2,length:25}];
@@ -19,13 +19,13 @@ if(backend==='sqlite'){
 }
 fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
 assert.equal(require('../../shared-library-activation').enabled,true); // Verify ordinary enabled startup.
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false,peer;
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false,peer: any;
 const timeout=setTimeout(()=>app.exit(2),110000);
-app.on('browser-window-created',(_,win)=>{win.show=()=>{};win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>{win.show=()=>{};win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()').catch(error=>{throw Error(error.message+' / '+code);});
- const until=async condition=>{for(let i=0;i<200;i++){if(await run('return '+condition))return;await wait(40);}throw Error('Timeout: '+condition+' / '+await run('return document.body.innerText.slice(0,2000)'));};
- const shot=async name=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()').catch((error: any)=>{throw Error(error.message+' / '+code);});
+ const until=async (condition: any)=>{for(let i=0;i<200;i++){if(await run('return '+condition))return;await wait(40);}throw Error('Timeout: '+condition+' / '+await run('return document.body.innerText.slice(0,2000)'));};
+ const shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  try{
   await until('!!state.schema.slotcars');win.setContentSize(1200,850);win.setOpacity(0);win.showInactive();
   assert.equal(require('../../vendor/slotforge-library/engine/src/wishlist-activation.json').enabled,false);
@@ -38,10 +38,10 @@ app.on('browser-window-created',(_,win)=>{win.show=()=>{};win.hide();win.webCont
   await until('document.body.innerText.includes("Wanted label car")');assert(!await run('return document.body.innerText.includes("Wishlist GT3")'));await shot('catalogue-excludes-wishlist');
   await run("state.tab='home';await render()");await until('!!document.querySelector("select[data-k=carId]")');
   const names=()=>run('return [...document.querySelectorAll("select[data-k=carId] option")].map(x=>x.textContent)');
-  assert(!(await names()).some(x=>x.includes('Wishlist GT3')));assert((await names()).some(x=>x.includes('Wanted label car')));await shot('home-excludes-wishlist');
+  assert(!(await names()).some((x: any)=>x.includes('Wishlist GT3')));assert((await names()).some((x: any)=>x.includes('Wanted label car')));await shot('home-excludes-wishlist');
   await run("state.tab='database';state.sub='slotcars';await render();document.activeElement?.blur()");
   store.mutate('car.purchase',{id:wish,revision:1,confirmed:true});await until('document.body.innerText.includes("Wishlist GT3")');await shot('purchased-same-car-visible');
-  await run("state.tab='home';await render()");await until('!!document.querySelector("select[data-k=carId]")');assert((await names()).some(x=>x.includes('Wishlist GT3')));await shot('home-purchased-selectable');
+  await run("state.tab='home';await render()");await until('!!document.querySelector("select[data-k=carId]")');assert((await names()).some((x: any)=>x.includes('Wishlist GT3')));await shot('home-purchased-selectable');
   const capture=await run('return api.paddockPrepare(['+JSON.stringify(wish)+'])');assert.equal(capture.captures[wish].configuration.carId,wish);
   assert.deepEqual(await run('return qaErrors'),[]);await peer.close();peer=null;
   fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,backend,isolated,sharedRoot,capability:1,activation:false,checks:['actual database excludes wish','legacy Wanted visible','Home selectors exclude wish','purchase refresh while open','same ID selectable after purchase','actual race configuration capture','no renderer errors']},null,2));

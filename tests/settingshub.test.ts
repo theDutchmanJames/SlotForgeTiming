@@ -40,7 +40,7 @@ test('the Overview: every page with how it stands, and the band on top', () => {
   const h = SO.html(t);
   assert(h.includes('data-so-go="director"') && h.includes('Ready for race night') && h.includes('1 thing to look at'));
   assert.deepEqual(
-    SO.GROUPS.map(g => g[0]),
+    SO.GROUPS.map((g: any) => g[0]),
     ['Look and feel', 'Race night', 'Your data', 'This computer']
   );
 });
@@ -92,11 +92,11 @@ test('what moved: Database storage, the Race Director password, Paddock and Cont
 });
 
 test('the settings search, Find and Help know the new places', () => {
-  assert.equal(SI.ENTRIES.filter(e => e.s === 'general' || e.s === 'network').length, 0);
+  assert.equal(SI.ENTRIES.filter((e: any) => e.s === 'general' || e.s === 'network').length, 0);
   assert.equal(SI.search('password race director')[0].where, 'Race Director');
-  assert(SI.search('database storage').some(e => e.where === 'Backups and storage'));
-  assert(SI.search('club logo').some(e => e.where === 'Home and club'));
-  assert(SI.search('paddock').some(e => e.k === 'page' && e.s === 'paddock'));
+  assert(SI.search('database storage').some((e: any) => e.where === 'Backups and storage'));
+  assert(SI.search('club logo').some((e: any) => e.where === 'Home and club'));
+  assert(SI.search('paddock').some((e: any) => e.k === 'page' && e.s === 'paddock'));
   const help = code('renderer/help.js');
   ['App Settings → Connections', 'App Settings, General', 'App Settings → General', 'App Settings → Import and Export'].forEach(t =>
     assert(!help.includes(t), t)

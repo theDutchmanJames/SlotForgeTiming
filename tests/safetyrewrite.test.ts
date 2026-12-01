@@ -4,21 +4,21 @@ const assert = require('assert');
 const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../schema.js'), W = require('../renderer/systemwords.js');
 
 let fails = 0;
-const ok = (name, fn) => {
+const ok = (name: any, fn: any) => {
   try { fn(); console.log('ok   ' + name); }
-  catch (err) { fails++; console.log('FAIL ' + name + '\n' + err.message); }
+  catch (err: any) { fails++; console.log('FAIL ' + name + '\n' + err.message); }
 };
-const words = d => d.say.map(x => x.t).join('');
+const words = (d: any) => d.say.map((x: any) => x.t).join('');
 const rec = { name: 'Club Safety Car', safetyTrack: 'club', targetOn: 'on', target: 15, pointsOn: 'on', points: 2, pitOn: 'on', pitPercent: 50,
   rndOn: 'on', rndMode: 'exact', rndMin: 1, rndFrom: 0, rndTo: 0, rndLen: 20, rndPitExit: 'on', rndNote: 'Pit lane closed — wait for green' };
 
 ok('the redesigned form has the reference Track, global-rule toggles and Random Flag conditions', () => {
-  const f = k => S.safetycarsystems.fields.find(x => x.key === k);
-  assert.equal(S.safetycarsystems.groups.find(x => x.id === 'random').title, 'Random Flags');
+  const f = (k: any) => S.safetycarsystems.fields.find((x: any) => x.key === k);
+  assert.equal(S.safetycarsystems.groups.find((x: any) => x.id === 'random').title, 'Random Flags');
   assert.equal(f('safetyTrack').ref, 'tracks');
-  assert.deepEqual(f('targetOn').options.map(x => x[0]), ['off', 'on']);
-  assert.deepEqual(f('pointsOn').options.map(x => x[0]), ['off', 'on']);
-  assert.deepEqual(f('pitOn').options.map(x => x[0]), ['off', 'on']);
+  assert.deepEqual(f('targetOn').options.map((x: any) => x[0]), ['off', 'on']);
+  assert.deepEqual(f('pointsOn').options.map((x: any) => x[0]), ['off', 'on']);
+  assert.deepEqual(f('pitOn').options.map((x: any) => x[0]), ['off', 'on']);
   assert.equal(f('rndPitExit').default, 'off');
   assert.equal(f('rndNote').maxLength, 180);
 });
@@ -39,7 +39,7 @@ ok('plain words make the Track reference, yellow Track Call scope and Random Fla
   assert.ok(W.rail('safetycarsystems', rec, { track: { id: 'club', name: 'Club Circuit' } }).flags.row.includes('hold at pit exit'));
 });
 
-const race = pitControl => {
+const race = (pitControl: any) => {
   const r = E.createRace({ type: 'timed', duration: 1, entries: [{ lane: 0, driverName: 'Alex' }], safetycar: Sc.clean(rec), ...(pitControl ? { pitControl } : {}) });
   r.start(0); return r;
 };
@@ -51,7 +51,7 @@ ok('a Random Flag holds cars already in the pits until it ends, then returns to 
   assert.equal(r.flag, 'yellow');
   assert.equal(r.cars[0].rndPitExit, true);
   assert.equal(r.pitHoldOf(0, 0).randomHold, true);
-  assert.equal(r.events.find(x => x.type === 'randomflag').note, rec.rndNote);
+  assert.equal(r.events.find((x: any) => x.type === 'randomflag').note, rec.rndNote);
   r.tick(6000);
   assert.equal(r.pitRelease(0, 6000), false);
   r.setFlag('yellow', 10000); r.tick(10000);
@@ -76,7 +76,7 @@ ok('switching Safety Car off during a Random Flag clears a pit-exit hold instead
   assert.equal(r.pitHoldOf(0, 3000).randomHold, undefined);
 });
 
-ok('timer release after a Random Flag records the flag clearance, never an earlier deadline',()=>{const r=race({mode:'auto',seconds:5});r.block(0,0);r.tick(0);r.tick(8000);assert(r.cars[0].pitHold);r.setFlag('yellow',10000);r.tick(10000);assert.equal(r.cars[0].lastPit.duration,10000);assert.equal(r.events.find(x=>x.type==='pitrelease').t,10000);});
+ok('timer release after a Random Flag records the flag clearance, never an earlier deadline',()=>{const r=race({mode:'auto',seconds:5});r.block(0,0);r.tick(0);r.tick(8000);assert(r.cars[0].pitHold);r.setFlag('yellow',10000);r.tick(10000);assert.equal(r.cars[0].lastPit.duration,10000);assert.equal(r.events.find((x: any)=>x.type==='pitrelease').t,10000);});
 
 console.log(fails ? `\n${fails} SAFETY REWRITE TESTS FAILED` : '\nALL SAFETY REWRITE TESTS PASSED');
 process.exitCode = fails ? 1 : 0;

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const H=require('../renderer/laphighlights'),F=require('../renderer/frame'),E=require('../renderer/engine'),LS=require('../renderer/liveshare');
 const base={personal:new Map([['a',9000]]),track:8000},live={flash:new Map(),bestBy:new Map(),bestAll:Infinity};
-const car={driverId:'a',driverName:'Alex',lane:0,laps:[],bad:[],invalid:[],removed:[]};
+const car: any={driverId:'a',driverName:'Alex',lane:0,laps:[],bad:[],invalid:[],removed:[]};
 assert.equal(H.record(car,0,live,base,1),false,'formation has no completed lap');
 for(const [time,kind]of [[9500,''],[8500,'pb'],[7500,'record']]){const before=car.laps.length;car.laps.push(time);H.record(car,before,live,base,10+before);assert.equal(live.flash.get(car).kind,kind);}
 const best=live.bestAll;car.invalid.push(car.laps.length);car.laps.push(1000);H.record(car,3,live,base,50);assert.equal(live.flash.get(car).kind,'');assert.equal(live.bestAll,best,'invalid red-flag lap never changes records');
@@ -14,7 +14,7 @@ const clean=F.cleanAppearance({lapEnabled:false,lapDuration:9000,lapIntensity:-1
 assert.deepEqual(F.pickLayout({widgetAppearance:clean}).widgetAppearance,clean);
 // No DOM writes are needed for initial snapshots, unchanged frames, global
 // widgets, expired events or hidden tabs. Animation geometry is tested in Electron.
-const c={lane:0,driverId:'a',laps:[9000],bad:[],invalid:[],removed:[]};let flash={at:100,time:9000,kind:'pb',index:0};
+const c: any={lane:0,driverId:'a',laps:[9000],bad:[],invalid:[],removed:[]};let flash={at:100,time:9000,kind:'pb',index:0};
 const S={eng:{cars:[c]},now:100,carByLane:()=>c,flashOf:()=>flash};const n: any={w:{type:'name',lane:0},layout:{},el:{isConnected:true,dataset:{}},val:{}};
 H.update(n,S);assert.equal(n.lapActive.size,0,'opening a display does not replay history');H.update(n,S);assert.equal(n.lapActive.size,0);
 c.laps.push(8500);flash={at:200,time:8500,kind:'pb',index:1};S.now=200;H.update(n,S);assert.equal(n.lapActive.size,1);H.update(n,S);assert.equal(n.lapTargets.size,1);

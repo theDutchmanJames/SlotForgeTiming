@@ -11,7 +11,7 @@ const SCHEMA = `CREATE TABLE delivery_outbox(
   CREATE INDEX delivery_ready ON delivery_outbox(databaseId,current,status,nextAttemptAt,leaseUntil,sequence);
   CREATE INDEX delivery_owner ON delivery_outbox(owner,current);`;
 const { keyOf } = require('./delivery-key');
-function index(s, owner, delivery) {
+function index(s: any, owner: any, delivery: any) {
   const p = delivery?.payload,
     key = keyOf(p);
   if (!key) {
@@ -55,17 +55,17 @@ function index(s, owner, delivery) {
     delivery.receiptCheckError || ''
   );
 }
-function syncSession(s, id) {
+function syncSession(s: any, id: any) {
   const owner = 'session:' + id;
   s.statement('UPDATE delivery_outbox SET current=0 WHERE owner=?').run(owner);
   const delivery = s.get('sessions', id, true)?.value?.paddockDelivery;
   if (delivery && delivery.status !== 'withdrawn') index(s, owner, delivery);
 }
-function syncWithdrawals(s) {
+function syncWithdrawals(s: any) {
   s.statement("UPDATE delivery_outbox SET current=0 WHERE owner='withdrawal'").run();
   for (const delivery of s.field('@meta', 'paddock', ['withdrawals']).value || []) index(s, 'withdrawal', delivery);
 }
-function upgrade(s) {
+function upgrade(s: any) {
   const current = s.statement("SELECT value FROM info WHERE key='workingFormat'").get()?.value;
   if (['2', '3', '4', '5', '6'].includes(current)) {
     s.statement('SELECT key,owner,payloadHash,current,attemptToken,leaseUntil,nextAttemptAt FROM delivery_outbox LIMIT 0').all();
@@ -80,19 +80,19 @@ function upgrade(s) {
     s.statement("UPDATE info SET value='2' WHERE key='workingFormat'").run();
   });
 }
-function syncChanges(s) {
+function syncChanges(s: any) {
   for (const change of s.changed.values()) {
     if (change.entity === 'sessions') syncSession(s, change.id);
     if (change.entity === '@meta' && change.id === 'paddock') syncWithdrawals(s);
   }
 }
-function get(s, key) {
+function get(s: any, key: any) {
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) throw Error('Invalid delivery identity.');
   const row = s.statement('SELECT * FROM delivery_outbox WHERE key=?').get(key);
   if (!row) throw Error('Delivery not found.');
   return row;
 }
-function page(s, databaseId, { after = 0, limit = 50, status = 'all' } = {}) {
+function page(s: any, databaseId: any, { after = 0, limit = 50, status = 'all' } = {}) {
   if (
     typeof databaseId !== 'string' ||
     !databaseId ||
@@ -111,13 +111,13 @@ function page(s, databaseId, { after = 0, limit = 50, status = 'all' } = {}) {
     )
     .all(databaseId, after, status, status, limit);
 }
-function payload(s, key, token) {
+function payload(s: any, key: any, token: any) {
   const row = get(s, key);
   if (!row.current || row.status !== 'pending' || row.attemptToken !== token || row.leaseUntil <= s.clock())
     throw Error('Delivery attempt expired or was superseded.');
   return JSON.parse(row.payload);
 }
-function snapshot(s, key, options: any = {}) {
+function snapshot(s: any, key: any, options: any = {}) {
   const row = get(s, key);
   return {
     key: row.key,
@@ -128,7 +128,7 @@ function snapshot(s, key, options: any = {}) {
     ...guard(s, row, options.engineOriginals === true)
   };
 }
-function guard(s, row, includeOriginals = false) {
+function guard(s: any, row: any, includeOriginals = false) {
   const C = require('./sqlite-catalogue');
   const d = row.owner.startsWith('session:')
     ? Object.fromEntries(
@@ -137,7 +137,7 @@ function guard(s, row, includeOriginals = false) {
           C.read(s, 'sessions', row.owner.slice(8), ['paddockDelivery', k])
         ])
       )
-    : (s.field('@meta', 'paddock', ['withdrawals']).value || []).find(d => keyOf(d.payload) === row.key);
+    : (s.field('@meta', 'paddock', ['withdrawals']).value || []).find((d: any) => keyOf(d.payload) === row.key);
   return {
     guard: d?.guard || null,
     guardBlocked: d?.guardBlocked || null,
@@ -145,7 +145,7 @@ function guard(s, row, includeOriginals = false) {
     ...(includeOriginals ? { engineOriginals: d?.engineOriginals || null } : {})
   };
 }
-function mirror(s, row, patch) {
+function mirror(s: any, row: any, patch: any) {
   if (!row.current) return false;
   if (row.owner.startsWith('session:')) {
     const id = row.owner.slice(8),
@@ -164,7 +164,7 @@ function mirror(s, row, patch) {
   if (matched) setPath(s, '@meta', 'paddock', ['withdrawals'], list);
   return matched;
 }
-function claimDelivery(s, { deliveryKey, databaseId, leaseMs = 30000, transport = 'network' }) {
+function claimDelivery(s: any, { deliveryKey, databaseId, leaseMs = 30000, transport = 'network' }: any) {
   const row = get(s, deliveryKey),
     now = s.clock();
   if (row.databaseId !== databaseId) throw Error('Delivery belongs to another Paddock database.');
@@ -185,7 +185,7 @@ function claimDelivery(s, { deliveryKey, databaseId, leaseMs = 30000, transport 
   s.touch('@delivery', row.key);
   return { deliveryKey: row.key, attemptToken, payloadHash: row.payloadHash, leaseUntil: now + leaseMs };
 }
-function prepareDeliveryUpload(s, c) {
+function prepareDeliveryUpload(s: any, c: any) {
   const row = get(s, c.deliveryKey),
     g = guard(s, row);
   if (
@@ -202,7 +202,7 @@ function prepareDeliveryUpload(s, c) {
   s.touch('@delivery', row.key);
   return next.upload;
 }
-function acknowledgeDelivery(s, { deliveryKey, attemptToken, receipt, guardReceipt, checkError }) {
+function acknowledgeDelivery(s: any, { deliveryKey, attemptToken, receipt, guardReceipt, checkError }: any) {
   const row = get(s, deliveryKey);
   if (row.attemptToken !== attemptToken || typeof attemptToken !== 'string') return { applied: false, stale: true };
   checkedReceipt(receipt, JSON.parse(row.payload));
@@ -232,7 +232,7 @@ function acknowledgeDelivery(s, { deliveryKey, attemptToken, receipt, guardRecei
   s.checkpoint('delivery-acknowledged');
   return { applied, superseded: !applied };
 }
-function failDelivery(s, { deliveryKey, attemptToken, code = '', message, retryAfterMs = 60000 }) {
+function failDelivery(s: any, { deliveryKey, attemptToken, code = '', message, retryAfterMs = 60000 }: any) {
   const row = get(s, deliveryKey);
   if (row.attemptToken !== attemptToken || typeof attemptToken !== 'string') return { applied: false, stale: true };
   if (
@@ -256,7 +256,7 @@ function failDelivery(s, { deliveryKey, attemptToken, code = '', message, retryA
   s.touch('@delivery', row.key);
   return { applied, superseded: !applied, status };
 }
-function retryDelivery(s, { deliveryKey, expectedHash }) {
+function retryDelivery(s: any, { deliveryKey, expectedHash }: any) {
   const row = get(s, deliveryKey);
   if (row.leaseUntil > s.clock()) throw Object.assign(Error('Delivery is leased.'), { code: 'DELIVERY_NOT_READY' });
   if (!row.current || row.payloadHash !== expectedHash || !['attention', 'pending'].includes(row.status) || !keyOf(JSON.parse(row.payload)))
@@ -268,7 +268,7 @@ function retryDelivery(s, { deliveryKey, expectedHash }) {
   s.touch('@delivery', row.key);
   return { pending: true };
 }
-function recordDeliveryCheck(s, { deliveryKey, expectedHash, receipt, error }) {
+function recordDeliveryCheck(s: any, { deliveryKey, expectedHash, receipt, error }: any) {
   const row = get(s, deliveryKey);
   if (!row.current || row.status !== 'sent' || row.payloadHash !== expectedHash) return { applied: false, stale: true };
   const patch = receipt

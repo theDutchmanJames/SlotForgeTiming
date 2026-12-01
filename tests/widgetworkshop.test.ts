@@ -9,7 +9,7 @@ const W = require('../renderer/widgets.js');
 const { code, has } = require('./source.cjs');
 
 // as wbToWidget in widgetbuilder.js: a saved widget -> a widget for a layout
-const toWidget = (r, lane) => {
+const toWidget = (r: any, lane: any) => {
   const g: any = { id: 'n', type: r.type, lane, x: 0, y: 0, w: 300, h: 60, opt: {} };
   g.opt = /^image/.test(r.type) ? { image: r.image || '', fit: r.fit || 'contain', rules: r.rules || [] } : { text: r.text };
   g.w = Number(r.w) || g.w;
@@ -65,7 +65,7 @@ test('Add to a layout: at the top left, linked, a per-driver widget on the next 
   let ws = L.addTo([], lap, toWidget, { perLane: true, lanes: 8, width: 1000, height: 562 });
   ws = L.addTo(ws, lap, toWidget, { perLane: true, lanes: 8, width: 1000, height: 562 });
   assert.deepEqual(
-    ws.map(w => [w.x, w.y, w.lane, w.src]),
+    ws.map((w: any) => [w.x, w.y, w.lane, w.src]),
     [
       [20, 20, 0, 'cw1'],
       [20, 20, 1, 'cw1']
@@ -80,7 +80,7 @@ test('Simple and Canvas: a text widget becomes one text block and back; more tha
   const c = L.toCanvas(lap);
   assert.equal(c.composition.root.kind, 'free');
   assert.deepEqual(
-    c.composition.root.children.map(k => [k.kind, k.text, k.size]),
+    c.composition.root.children.map((k: any) => [k.kind, k.text, k.size]),
     [['text', 'LAP {laps}', 30]]
   );
   const s = L.toSimple(c);

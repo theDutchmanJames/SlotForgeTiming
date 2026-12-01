@@ -46,9 +46,9 @@ const ALSO = {
   'racesetups.dropWorst': ['true', 'false'],
   'racesetups.sessionType': ['"timed"']
 };
-const quote = v => JSON.stringify(String(v));
+const quote = (v: any) => JSON.stringify(String(v));
 // the type of a field as it is stored
-function typeOf(f, where = '') {
+function typeOf(f: any, where = '') {
   switch (f.type || 'text') {
     case 'text':
     case 'longtext':
@@ -66,9 +66,12 @@ function typeOf(f, where = '') {
     case 'tracklength':
       return 'Num';
     case 'select': {
-      const values = [...new Set((f.options || []).map(o => (Array.isArray(o) ? o[0] : o)))];
+      const values = [...new Set((f.options || []).map((o: any) => (Array.isArray(o) ? o[0] : o)))];
       return values.length
-        ? [...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))), ...(ALSO[where] || [])].join(' | ')
+        ? [
+            ...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))),
+            ...((ALSO as any)[where] || [])
+          ].join(' | ')
         : 'string';
     }
     case 'members':
@@ -79,13 +82,13 @@ function typeOf(f, where = '') {
       return 'unknown'; // (the editors of their own: fuel maths, penalty rules, weather timelines, ...)
   }
 }
-const comment = s =>
+const comment = (s: any) =>
   String(s || '')
     .replace(/\*\//g, '* /')
     .replace(/\s+/g, ' ')
     .trim();
 
-function render(schema) {
+function render(schema: any) {
   const out = [];
   out.push(
     '// Made by tools/types-from-schema.cts from schema.js: do not change it by hand (run node tools/types-from-schema.cts after a change of schema.js).'
@@ -102,7 +105,7 @@ function render(schema) {
   out.push('    /** fields that schema.js does not list (statistics, looks, data of a later version): read them with a check */');
   out.push('    [extra: string]: unknown;');
   out.push('  }');
-  const missing = Object.keys(schema).filter(k => !NAMES[k] && !BY_HAND.includes(k));
+  const missing = Object.keys(schema).filter(k => !(NAMES as any)[k] && !BY_HAND.includes(k));
   if (missing.length)
     throw new Error('schema.js has kinds of record without a type name in tools/types-from-schema.cts: ' + missing.join(', '));
   for (const [key, name] of Object.entries(NAMES)) {
@@ -112,8 +115,8 @@ function render(schema) {
     out.push(`  /** ${comment(def.label || key)} (${key}) */`);
     out.push(`  interface ${name} extends RecordBase {`);
     const seen = new Set(['id']);
-    const fields = (def.fields || []).filter(f => f && f.key && !seen.has(f.key) && seen.add(f.key));
-    if (!fields.some(f => f.key === 'name') && (def.title || []).includes('name'))
+    const fields = (def.fields || []).filter((f: any) => f && f.key && !seen.has(f.key) && seen.add(f.key));
+    if (!fields.some((f: any) => f.key === 'name') && (def.title || []).includes('name'))
       fields.unshift({ key: 'name', type: 'text', label: 'Name' });
     for (const f of fields) {
       const label = comment(f.label);
@@ -123,7 +126,7 @@ function render(schema) {
     out.push('  }');
   }
   const unused = Object.keys(ALSO).filter(
-    k => !schema[k.split('.')[0]]?.fields?.some(f => f.key === k.split('.')[1] && f.type === 'select')
+    k => !schema[k.split('.')[0]]?.fields?.some((f: any) => f.key === k.split('.')[1] && f.type === 'select')
   );
   if (unused.length) throw new Error('ALSO names a select field schema.js does not have: ' + unused.join(', '));
   out.push('');

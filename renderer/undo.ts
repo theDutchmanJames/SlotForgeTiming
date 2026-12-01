@@ -5,23 +5,23 @@ const UndoLib = (function (root: any) {
   const PIC = '$pic',
     BIG = 1000; // a text longer than this (a picture) is kept once, however many snapshots hold it
 
-  function create(o) {
+  function create(o: any) {
     const opt = o || {};
     const get = opt.get,
       apply = opt.apply;
     const limit = Math.max(1, Math.floor(opt.limit) || 100); // most steps remembered
     const maxChars = Math.max(1000, Math.floor(opt.maxChars) || 20000000); // and the most text they may take together (the pictures are not counted: they are kept once)
     const wait = opt.wait === undefined ? 600 : opt.wait; // quiet time that ends a step, in milliseconds
-    const setT = opt.setTimer || ((f, ms) => setTimeout(f, ms)),
-      clearT = opt.clearTimer || (t => clearTimeout(t));
+    const setT = opt.setTimer || ((f: any, ms: any) => setTimeout(f, ms)),
+      clearT = opt.clearTimer || ((t: any) => clearTimeout(t));
     const note = () => {
       if (typeof opt.onchange === 'function') opt.onchange();
     };
 
     // pictures: a snapshot holds a number instead of the picture's text. (They stay for as long as the editor is open.)
-    const pics = [],
+    const pics: any[] = [],
       picIds = new Map();
-    const pack = state =>
+    const pack = (state: any) =>
       JSON.stringify(state, (k, v) => {
         if (typeof v === 'string' && v.length > BIG) {
           let id = picIds.get(v);
@@ -34,15 +34,15 @@ const UndoLib = (function (root: any) {
         }
         return v;
       });
-    const unpack = text =>
+    const unpack = (text: any) =>
       JSON.parse(text, (k, v) => (v !== null && typeof v === 'object' && typeof v[PIC] === 'number' ? pics[v[PIC]] : v));
 
     let present = pack(get()),
       saved = opt.clean ? present : null; // present: the state at the last step; saved: the state that is on disk
-    let past = [],
-      future = [],
+    let past: any[] = [],
+      future: any[] = [],
       pending = false,
-      timer = null,
+      timer: any = null,
       held = false;
     const clearTimer = () => {
       if (timer !== null) {
@@ -83,7 +83,7 @@ const UndoLib = (function (root: any) {
       }
       return present;
     };
-    const step = back => {
+    const step = (back: any) => {
       commit();
       const from = back ? past : future,
         to = back ? future : past;
@@ -113,7 +113,7 @@ const UndoLib = (function (root: any) {
         commit();
       },
       // the state that was written to disk: after undoing back to it, nothing is unsaved any more
-      markSaved: token => {
+      markSaved: (token: any) => {
         saved = token === undefined ? commit() : token;
       },
       isClean: () => !pending && saved !== null && present === saved,

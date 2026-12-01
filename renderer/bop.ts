@@ -103,7 +103,7 @@ const BopLib = (function (root: any) {
       tank: bool(o.tank, DEFAULTS.tank)
     };
     if (Array.isArray(o.laneFactors))
-      c.laneFactors = o.laneFactors.map(f => (typeof f === 'number' && f > 0 && Number.isFinite(f) ? f : 1));
+      c.laneFactors = o.laneFactors.map((f: any) => (typeof f === 'number' && f > 0 && Number.isFinite(f) ? f : 1));
     return c;
   }
   // The settings page's values (the free-form settings of the app, bopMode, bopWho...) with their defaults
@@ -147,7 +147,7 @@ const BopLib = (function (root: any) {
   const standardSettings = () => {
     const o: Record<string, unknown> = {};
     Object.keys(KEYS).forEach(k => {
-      o[KEYS[k]] = DEFAULTS[k];
+      o[(KEYS as any)[k]] = (DEFAULTS as any)[k];
     });
     return o;
   };
@@ -196,7 +196,7 @@ const BopLib = (function (root: any) {
       if (c.rate !== false) r += n;
       if (c.tank === true) t += n;
     });
-    const cap = v => Math.max(-MAXP, Math.min(MAXP, v));
+    const cap = (v: any) => Math.max(-MAXP, Math.min(MAXP, v));
     return { use: 1 - cap(u) / 100, rate: 1 + cap(r) / 100, tank: 1 + cap(t) / 100 };
   }
 
@@ -220,7 +220,7 @@ const BopLib = (function (root: any) {
         m = s.length >> 1;
       v = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
     }
-    return v / (laneFactor > 0 ? laneFactor : 1);
+    return v / (laneFactor! > 0 ? laneFactor : 1)!;
   }
 
   // Who gets how much. paces: one number per car (ms), null for a car that takes no part (no pace yet, finished, out). wasActive: was BoP on at the last look
@@ -228,20 +228,20 @@ const BopLib = (function (root: any) {
   // Gives { active, spread (s), percent (the strength now), pct: one signed percentage per car }.
   function plan(paces: (number | null)[], cfg: BopConfig, wasActive: boolean) {
     const pct = paces.map(() => 0),
-      idx = [];
+      idx: any[] = [];
     paces.forEach((p, i) => {
       if (typeof p === 'number' && Number.isFinite(p)) idx.push(i);
     });
     if (idx.length < 2) return { active: false, spread: 0, percent: 0, pct };
-    const lo = Math.min(...idx.map(i => paces[i])),
-      hi = Math.max(...idx.map(i => paces[i])),
+    const lo = Math.min(...idx.map(i => paces[i]!)),
+      hi = Math.max(...idx.map(i => paces[i]!)),
       spread = (hi - lo) / 1000;
     if (!(spread > 0) || spread < (wasActive ? cfg.remove : cfg.apply)) return { active: false, spread, percent: 0, pct };
     const P = cfg.scale === 'scaled' ? cfg.percent * Math.min(1, spread / cfg.full) : cfg.percent,
       mid = (lo + hi) / 2,
       half = (hi - lo) / 2;
     idx.forEach(i => {
-      const w = cfg.grade === 'graded' ? (paces[i] - mid) / half : paces[i] === hi ? 1 : paces[i] === lo ? -1 : 0; // positive: slower than the middle (helped), negative: faster (hindered)
+      const w = cfg.grade === 'graded' ? (paces[i]! - mid) / half : paces[i] === hi ? 1 : paces[i] === lo ? -1 : 0; // positive: slower than the middle (helped), negative: faster (hindered)
       if ((cfg.who === 'hinder' && w > 0) || (cfg.who === 'help' && w < 0)) return;
       const v = Math.round(P * w);
       pct[i] = v === 0 ? 0 : v;
@@ -285,7 +285,7 @@ const BopLib = (function (root: any) {
     const cfg = eng && eng.bop;
     if (!cfg) return { on: false, mode: '', info: '', rows: [] };
     const open = OPEN.includes(phase) && eng.status !== 'finished',
-      sec = x => (Math.round(x * 100) / 100).toFixed(2) + ' s';
+      sec = (x: any) => (Math.round(x * 100) / 100).toFixed(2) + ' s';
     const info =
       cfg.mode === 'manual'
         ? 'Manual: press Hinder or Help for a lane.'
@@ -297,8 +297,8 @@ const BopLib = (function (root: any) {
               ? `the fastest and slowest car are ${sec(eng.bopSpread)} apart, below ${sec(cfg.apply)}: nothing applies.`
               : 'waiting for laps from at least two cars.');
     const rows = (lanes || []).map(lane => {
-      const c = (eng.cars || []).find(x => x.lane === lane),
-        btn = (text, dis, on) => ({ text, disabled: !!dis, on: !!on });
+      const c = (eng.cars || []).find((x: any) => x.lane === lane),
+        btn = (text: any, dis: any, on: any) => ({ text, disabled: !!dis, on: !!on });
       if (!c) return { lane, show: false };
       const bop = c.bop || 0,
         out = !open || c.done || c.retired || c.dq,
@@ -324,8 +324,8 @@ const BopLib = (function (root: any) {
   // The periods in which a car had BoP, from the race log: events { type: bopon|bopoff|bopchange, car, pct, lap (laps it had finished at that moment) }.
   // Gives [{ pct, from (the first lap it applied to), to (the last lap it applied to, or null while it still applies) }].
   function periodsOf(events: any[] | null | undefined, car: number) {
-    const out = [];
-    let cur = null;
+    const out: any[] = [];
+    let cur: any = null;
     (events || []).forEach(e => {
       if (!e || e.car !== car || !['bopon', 'bopoff', 'bopchange'].includes(e.type)) return;
       const lap = Number(e.lap) || 0;
@@ -340,7 +340,7 @@ const BopLib = (function (root: any) {
     return out.filter(p => p.to === null || p.to >= p.from);
   }
   // "hindered 20% (from the start to lap 12), helped 10% (from lap 14)", "hindered 20% (laps 5 to 12)", "helped 10% (lap 7)"
-  const when = p =>
+  const when = (p: any) =>
     p.to === null
       ? p.from === 1
         ? 'from the start'

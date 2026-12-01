@@ -1,20 +1,22 @@
 // Read-only widget compositions. No scripts, race commands, or nested custom widgets.
 const WidgetComposeLib = (function (root: any) {
-  const esc = v =>
+  const esc = (v: any) =>
     String(v ?? '').replace(
       /[&<>"']/g,
       c =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;'
-        })[c]
+        (
+          ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+          }) as any
+        )[c]
     );
-  const num = (v, d, min, max) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : d);
-  const widgets = () => (typeof module !== 'undefined' ? require('./widgets.js') : root.Widgets);
-  const Free = typeof module !== 'undefined' ? require('./widgetfree.js') : root.WidgetFree;
+  const num = (v: any, d: any, min: any, max: any) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : d);
+  const widgets = () => (typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets);
+  const Free = typeof module !== 'undefined' ? require!('./widgetfree.js') : root.WidgetFree;
   const KINDS = [
     ['free', 'Free Canvas / Group'],
     ['value', 'Value'],
@@ -104,7 +106,7 @@ const WidgetComposeLib = (function (root: any) {
     trackrecord: 's',
     yellowtarget: 's'
   };
-  const group = k =>
+  const group = (k: any) =>
     /^(name|nickname|callsign|team|car|lane)$/.test(k)
       ? 'Driver & car'
       : /^(fuel)/.test(k)
@@ -129,7 +131,7 @@ const WidgetComposeLib = (function (root: any) {
         label,
         group: group(key),
         type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-        unit: NUMERIC[key] || ''
+        unit: (NUMERIC as any)[key] || ''
       })),
       ...(scope === 'lane'
         ? EXTRA.map(([key, label, group, type, unit, sample]) => ({
@@ -143,14 +145,14 @@ const WidgetComposeLib = (function (root: any) {
         : [])
     ];
   }
-  const clone = v => JSON.parse(JSON.stringify(v));
-  const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-  const array = v => (Array.isArray(v) ? v : []);
+  const clone = (v: any) => JSON.parse(JSON.stringify(v));
+  const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const array = (v: any) => (Array.isArray(v) ? v : []);
   function clean(raw: any = {}) {
     raw = object(raw) ? raw : {};
     let count = 0;
     const ids = new Set();
-    function walk(n, depth) {
+    function walk(n: any, depth: any): any {
       if (!object(n) || depth > 6 || count >= 80) return null;
       count++;
       let id = String(n.id || 'b' + count)
@@ -188,7 +190,7 @@ const WidgetComposeLib = (function (root: any) {
           ? n.rules
               .filter(object)
               .slice(0, 12)
-              .map(r => ({
+              .map((r: any) => ({
                 match: r.match === 'any' ? 'any' : 'all',
                 conditions: array(r.conditions)
                   .filter(object)
@@ -206,7 +208,7 @@ const WidgetComposeLib = (function (root: any) {
           : [],
         children: ['row', 'column', 'grid', 'free'].includes(kind)
           ? array(n.children)
-              .map(x => walk(x, depth + 1))
+              .map((x): any => walk(x, depth + 1))
               .filter(Boolean)
           : []
       };
@@ -224,19 +226,19 @@ const WidgetComposeLib = (function (root: any) {
       )
     };
   }
-  function components(scope) {
+  function components(scope: any) {
     return widgets().REGISTRY.filter(
-      d => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
+      (d: any) => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
     );
   }
-  const decode = v =>
+  const decode = (v: any) =>
     String(v ?? '')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
       .replace(/&amp;/g, '&');
-  function test(c, values) {
+  function test(c: any, values: any) {
     const reading = values[c.key],
       a = typeof reading === 'number' && !Number.isFinite(reading) ? null : reading;
     if (c.op === 'missing') return a == null;
@@ -262,25 +264,27 @@ const WidgetComposeLib = (function (root: any) {
         return false;
     }
   }
-  function matched(n, values) {
+  function matched(n: any, values: any) {
     return n.rules.find(
-      r => r.conditions.length && (r.match === 'any' ? r.conditions.some(c => test(c, values)) : r.conditions.every(c => test(c, values)))
+      (r: any) =>
+        r.conditions.length &&
+        (r.match === 'any' ? r.conditions.some((c: any) => test(c, values)) : r.conditions.every((c: any) => test(c, values)))
     );
   }
-  function format(key, v, n: any = {}, meta) {
+  function format(key: any, v: any, n: any = {}, meta: any) {
     if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '—';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (typeof v !== 'number') return String(v);
-    const def = meta?.find(x => x.key === key),
+    const def = meta?.find((x: any) => x.key === key),
       unit = def?.unit || '',
       digits = n.decimals ?? (unit === 's' ? 3 : unit === '×' ? 2 : unit === 'L' ? 1 : 0);
     return v.toFixed(digits) + (n.unit === false || !unit ? '' : unit === '%' ? '%' : ' ' + unit);
   }
-  function render(raw, values: any = {}, o: any = {}) {
+  function render(raw: any, values: any = {}, o: any = {}) {
     const doc = clean(raw),
       meta = catalog(o.scope),
-      fmt = (k, n) => format(k, values[k], n, meta);
-    function draw(n) {
+      fmt = (k: any, n: any) => format(k, values[k], n, meta);
+    function draw(n: any) {
       const rule = matched(n, values);
       if (rule?.action === 'hide' && !o.edit) return '';
       const tone = rule?.action === 'tone' ? rule.tone : 'normal',
@@ -292,13 +296,13 @@ const WidgetComposeLib = (function (root: any) {
       else if (n.kind === 'text')
         body = `<span class="wc-text">${esc(rule?.action === 'text' ? rule.text : n.text).replace(/\{(\w+)\}/g, (_, k) => esc(fmt(k, n)))}</span>`;
       else if (n.kind === 'icon')
-        body = `<span class="wc-icon" aria-label="${esc(n.label || n.icon)}">${ICONS[rule?.action === 'icon' ? rule.icon : n.icon]}</span>${label}${(rule?.action === 'text' ? rule.text : n.text) ? `<span class="wc-text">${esc(rule?.action === 'text' ? rule.text : n.text)}</span>` : ''}`;
+        body = `<span class="wc-icon" aria-label="${esc(n.label || n.icon)}">${(ICONS as any)[rule?.action === 'icon' ? rule.icon : n.icon]}</span>${label}${(rule?.action === 'text' ? rule.text : n.text) ? `<span class="wc-text">${esc(rule?.action === 'text' ? rule.text : n.text)}</span>` : ''}`;
       else if (n.kind === 'image')
         body = n.image
           ? `<img src="${esc(n.image)}" alt="${esc(n.label)}" style="object-fit:${n.fit}">`
           : '<span class="wc-label">Choose a picture</span>';
       else if (n.kind === 'component') {
-        const d = components(o.scope).find(d => d.type === n.component);
+        const d = components(o.scope).find((d: any) => d.type === n.component);
         const out = d ? o.component?.(n) : null;
         if (out?.render && o.components) o.components.push({ id: n.id, render: out.render, state: out.state });
         const html = typeof out === 'string' ? out : out?.html || '';
@@ -327,11 +331,11 @@ const WidgetComposeLib = (function (root: any) {
     }
     return `<div class="wc-root" data-wc-scope="${o.scope || 'lane'}">${draw(doc.root)}</div>`;
   }
-  function sampleValues(scope, scenario = 'racing', lane = 0) {
-    const P = typeof module !== 'undefined' ? require('./widgetpreview.js') : root.WidgetPreview;
+  function sampleValues(scope: any, scenario = 'racing', lane = 0) {
+    const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.values(scope, scenario, lane);
   }
-  function sample(raw, lane = 0, o: any = {}) {
+  function sample(raw: any, lane = 0, o: any = {}) {
     const W = widgets(),
       scope = o.scope || 'lane';
     return render(raw, o.values || sampleValues(scope, o.scenario, lane), {
@@ -339,7 +343,7 @@ const WidgetComposeLib = (function (root: any) {
       scope,
       component:
         o.component ||
-        (n => {
+        ((n: any) => {
           const w = { ...W.newWidget(n.component, lane, 0, 0), opt: n.options };
           return W.sampleOf(W.def(w.type), lane, { ...w, previewScenario: o.scenario });
         })
@@ -347,8 +351,8 @@ const WidgetComposeLib = (function (root: any) {
   }
   function template(kind = 'lane') {
     let id = 0;
-    const b = (kind, p: any = {}) => ({ id: 'b' + ++id, kind, ...p });
-    const val = (key, label, role = 'value') => b('value', { key, label, role });
+    const b = (kind: any, p: any = {}) => ({ id: 'b' + ++id, kind, ...p });
+    const val = (key: any, label: any, role = 'value') => b('value', { key, label, role });
     let children;
     if (kind === 'timing')
       children = [
@@ -391,7 +395,15 @@ const WidgetComposeLib = (function (root: any) {
     return clean({ root: b('column', { children }) });
   }
   function freeTemplate(kind = 'lane') {
-    const value = (id, key, label, frame, role = 'value') => ({ id, kind: 'value', key, label, frame, role, unit: false });
+    const value = (id: any, key: any, label: any, frame: any, role = 'value') => ({
+      id,
+      kind: 'value',
+      key,
+      label,
+      frame,
+      role,
+      unit: false
+    });
     const full = { x: 0, y: 0, w: 100, h: 100 };
     const children =
       kind === 'blank'
@@ -424,20 +436,20 @@ const WidgetComposeLib = (function (root: any) {
                 ];
     return clean({ root: { id: 'canvas', kind: 'free', frame: full, children } });
   }
-  function find(doc, id) {
+  function find(doc: any, id: any) {
     let hit;
-    function walk(n, parent) {
+    function walk(n: any, parent: any) {
       if (n.id === id) hit = { node: n, parent };
-      n.children?.forEach(x => walk(x, n));
+      n.children?.forEach((x: any) => walk(x, n));
     }
     walk(doc.root, null);
     return hit;
   }
-  function fit(el, w: any = {}) {
+  function fit(el: any, w: any = {}) {
     const r = el?.querySelector?.('.wc-root');
     if (!r || !root.getComputedStyle) return;
     const frame = el.closest?.('.lw') || el;
-    r.querySelectorAll('.wc-standard').forEach(x => {
+    r.querySelectorAll('.wc-standard').forEach((x: any) => {
       const v = x.querySelector('.lw-val');
       if (v) v.style.position = 'absolute';
       root.WidgetView?.fitCell(x, w);
@@ -474,7 +486,7 @@ const WidgetComposeLib = (function (root: any) {
             F.fitSize(
               min,
               max,
-              size => {
+              (size: any) => {
                 n.style.fontSize = size + 'px';
               },
               () => F.textFits(block, block) && block.scrollWidth <= block.clientWidth + 1 && block.scrollHeight <= block.clientHeight + 1

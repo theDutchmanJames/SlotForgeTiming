@@ -1,11 +1,11 @@
 'use strict';
 // Settings and recovery are storage operations, not renderer-owned cached database objects.
 const { randomUUID } = require('node:crypto');
-const copy = value => structuredClone(value);
-const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const validResume = value =>
+const copy = (value: any) => structuredClone(value);
+const plain = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validResume = (value: any) =>
   plain(value) && value.v === 1 && plain(value.race) && (plain(value.eng) || (plain(value.heat) && plain(value.heat.state)));
-function settingsPatch(value) {
+function settingsPatch(value: any) {
   if (!plain(value) || !Object.keys(value).every(k => !['__proto__', 'constructor', 'prototype'].includes(k)))
     throw Error('Invalid settings patch.');
   const normalized = JSON.parse(JSON.stringify(value));
@@ -15,13 +15,13 @@ function settingsPatch(value) {
 class JsonLifecycleBackend {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare db: any;
-  constructor(db) {
+  constructor(db: any) {
     this.db = db;
   }
   settings() {
     return copy(this.db.getSettings());
   }
-  async saveSettings(patch) {
+  async saveSettings(patch: any) {
     await this.db.sw.whenIdle();
     const next = { ...this.db.getSettings(), ...patch };
     // Publish to memory only after the sidecar is durable. A rejected edit remains rejected on screen.
@@ -33,7 +33,7 @@ class JsonLifecycleBackend {
     await this.db.resumeIdle();
     return copy(this.db.getResume());
   }
-  saveResume(snapshot) {
+  saveResume(snapshot: any) {
     return this.db.saveResumeAsync(snapshot);
   }
   async clearResume() {
@@ -53,13 +53,13 @@ class JsonLifecycleBackend {
 class SqliteLifecycleBackend {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare client: any;
-  constructor(client) {
+  constructor(client: any) {
     this.client = client;
   }
   async settings() {
     return (await this.client.snapshot('@meta', 'settings', true)).record?.value || { theme: 'dark' };
   }
-  async saveSettings(patch, id) {
+  async saveSettings(patch: any, id: any) {
     const snapshot = await this.client.snapshot('@meta', 'settings');
     await this.client.command({ id, type: 'setSettings', patch, expectedRevision: snapshot.revision });
     return this.settings();
@@ -68,15 +68,15 @@ class SqliteLifecycleBackend {
     const record = (await this.client.snapshot('@meta', 'raceResume', true)).record;
     return validResume(record?.value) ? record.value : null;
   }
-  async writeResume(snapshot, id) {
+  async writeResume(snapshot: any, id: any) {
     const before = await this.client.snapshot('@meta', 'raceResume');
     await this.client.command({ id, type: 'setRaceResume', snapshot, expectedRevision: before.revision });
     return true;
   }
-  saveResume(snapshot, id) {
+  saveResume(snapshot: any, id: any) {
     return this.writeResume(snapshot, id);
   }
-  clearResume(id) {
+  clearResume(id: any) {
     return this.writeResume(null, id);
   }
   pending() {
@@ -105,7 +105,7 @@ class StorageLifecycle {
   declare resumeTail: any;
   declare settingsTail: any;
   declare stopping: any;
-  constructor(backend, { resources = null } = {}) {
+  constructor(backend: any, { resources = null } = {}) {
     this.backend = backend;
     this.resources = resources;
     this.settingsTail = Promise.resolve();
@@ -122,18 +122,18 @@ class StorageLifecycle {
     if (!this.cached) throw Error('Storage settings are not ready.');
     return copy(this.cached);
   }
-  queue(kind, fn) {
+  queue(kind: any, fn: any) {
     if (this.stopping) return Promise.reject(Error('Storage is shutting down.'));
     if (this.pendingCount >= 32) return Promise.reject(Error('Storage queue is full. Wait for pending saves.'));
     this.pendingCount++;
-    const job = this[kind]
+    const job = (this as any)[kind]
       .catch(() => {})
       .then(fn)
       .finally(() => this.pendingCount--);
-    this[kind] = job;
+    (this as any)[kind] = job;
     return job;
   }
-  updateSettings(value) {
+  updateSettings(value: any) {
     const patch = settingsPatch(value),
       id = randomUUID();
     return this.queue('settingsTail', async () => {
@@ -154,7 +154,7 @@ class StorageLifecycle {
       return copy(ledger?.checkpoint || (await this.backend.resume()));
     });
   }
-  saveResume(value) {
+  saveResume(value: any) {
     if (!validResume(value)) return Promise.resolve(false);
     let snapshot;
     try {

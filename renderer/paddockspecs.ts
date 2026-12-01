@@ -106,9 +106,10 @@
   ];
   const labels = Object.fromEntries(groups.flatMap(g => g[3])),
     PAGE = 50;
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const publicText = v => (typeof v === 'string' ? v : '');
-  function model(item) {
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  const publicText = (v: any) => (typeof v === 'string' ? v : '');
+  function model(item: any) {
     const link = item?.paddock;
     if (!link) return null;
     const c = link.configuration;
@@ -143,17 +144,17 @@
           title,
           color,
           fields: fields
-            .filter(([key]) => typeof technical[key] === 'string' && technical[key].trim())
-            .map(([key, label]) => ({ key, label, value: technical[key] }))
+            .filter(([key]: any) => typeof technical[key] === 'string' && technical[key].trim())
+            .map(([key, label]: any) => ({ key, label, value: technical[key] }))
         }))
         .filter(g => g.fields.length),
       components: (Array.isArray(c.components) ? c.components : [])
         .slice(0, 1000)
         .filter(
-          x =>
+          (x: any) =>
             x && typeof x.name === 'string' && x.name.trim() && Number.isSafeInteger(x.quantity) && x.quantity > 0 && x.quantity <= 1000000
         )
-        .map(x => ({
+        .map((x: any) => ({
           name: x.name,
           quantity: x.quantity,
           field: Object.hasOwn(labels, x.field) ? labels[x.field] : '',
@@ -161,21 +162,21 @@
         }))
     };
   }
-  function componentHtml(m, page) {
+  function componentHtml(m: any, page: any) {
     const rows = m.components.slice(page * PAGE, (page + 1) * PAGE);
-    return `<ul class="pcs-parts">${rows.map(x => `<li><strong>${esc(x.name)}</strong><span>Quantity: ${x.quantity}</span>${x.field || x.position ? `<span class="muted">${esc([x.field, x.position].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>${m.components.length > PAGE ? `<div class="pcs-pages"><button type="button" class="btn" data-pcs-page="${page - 1}" ${page === 0 ? 'disabled' : ''}>Previous components</button><span>Page ${page + 1} of ${Math.ceil(m.components.length / PAGE)}</span><button type="button" class="btn" data-pcs-page="${page + 1}" ${(page + 1) * PAGE >= m.components.length ? 'disabled' : ''}>Next components</button></div>` : ''}`;
+    return `<ul class="pcs-parts">${rows.map((x: any) => `<li><strong>${esc(x.name)}</strong><span>Quantity: ${x.quantity}</span>${x.field || x.position ? `<span class="muted">${esc([x.field, x.position].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>${m.components.length > PAGE ? `<div class="pcs-pages"><button type="button" class="btn" data-pcs-page="${page - 1}" ${page === 0 ? 'disabled' : ''}>Previous components</button><span>Page ${page + 1} of ${Math.ceil(m.components.length / PAGE)}</span><button type="button" class="btn" data-pcs-page="${page + 1}" ${(page + 1) * PAGE >= m.components.length ? 'disabled' : ''}>Next components</button></div>` : ''}`;
   }
-  function html(item) {
+  function html(item: any) {
     const m = model(item);
     if (!m) return '';
     const captured = m.capturedAt ? new Date(m.capturedAt).toLocaleString() : 'Date unavailable';
-    return `<section class="paddock-specs" aria-label="Paddock specifications"><h3>Paddock specifications <span class="badge">Read only</span></h3><p class="muted">Saved configuration · ${esc(captured)}. This date describes the saved copy, not the connection status.</p><p>Manage these details in Paddock. Use <b>App Settings → Connections → Paddock → Older connections and repair → Refresh linked cars</b> to update the saved copy. Timing’s simulation settings and service history remain local.</p>${m.message ? `<p role="status">${esc(m.message)}</p>` : ''}${m.groups.map(g => `<details class="pcs-group" style="--pcs-colour:${g.color}"><summary>${esc(g.title)} <span>${g.fields.length} fields</span></summary><dl>${g.fields.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl></details>`).join('')}${m.components.length ? `<details class="pcs-group" style="--pcs-colour:#91a8b8"><summary>Installed components <span>${m.components.length} items</span></summary><div data-pcs-components>${componentHtml(m, 0)}</div></details>` : ''}${!m.message && !m.groups.length && !m.components.length ? '<p class="muted">No public specifications or installed components are filled in for this saved configuration.</p>' : ''}</section>`;
+    return `<section class="paddock-specs" aria-label="Paddock specifications"><h3>Paddock specifications <span class="badge">Read only</span></h3><p class="muted">Saved configuration · ${esc(captured)}. This date describes the saved copy, not the connection status.</p><p>Manage these details in Paddock. Use <b>App Settings → Connections → Paddock → Older connections and repair → Refresh linked cars</b> to update the saved copy. Timing’s simulation settings and service history remain local.</p>${m.message ? `<p role="status">${esc(m.message)}</p>` : ''}${m.groups.map(g => `<details class="pcs-group" style="--pcs-colour:${g.color}"><summary>${esc(g.title)} <span>${g.fields.length} fields</span></summary><dl>${g.fields.map((f: any) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl></details>`).join('')}${m.components.length ? `<details class="pcs-group" style="--pcs-colour:#91a8b8"><summary>Installed components <span>${m.components.length} items</span></summary><div data-pcs-components>${componentHtml(m, 0)}</div></details>` : ''}${!m.message && !m.groups.length && !m.components.length ? '<p class="muted">No public specifications or installed components are filled in for this saved configuration.</p>' : ''}</section>`;
   }
-  function mount(section, item) {
+  function mount(section: any, item: any) {
     if (!section) return;
     const m = model(item);
     if (!m) return;
-    section.addEventListener('click', e => {
+    section.addEventListener('click', (e: any) => {
       const button = e.target.closest('[data-pcs-page]');
       if (!button || !section.contains(button)) return;
       e.preventDefault();

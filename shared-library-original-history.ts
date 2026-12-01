@@ -3,15 +3,15 @@
 // separate from measured history: no record eligibility or mileage is inferred.
 const hash = require('./paddock-value-hash'),
   { randomUUID } = require('node:crypto');
-const isOriginal = p => p?.format === 'original-history-v1';
-const fail = message => {
+const isOriginal = (p: any) => p?.format === 'original-history-v1';
+const fail = (message: any) => {
   throw Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
 };
-function request(op, rawOriginal) {
+function request(op: any, rawOriginal: any) {
   const { requestHash, contentHash, ...input } = op;
   return { ...input, ...(rawOriginal ? { rawOriginal } : {}) };
 }
-function payload(op) {
+function payload(op: any) {
   return {
     format: 'original-history-v1',
     databaseId: op.databaseId,
@@ -23,7 +23,7 @@ function payload(op) {
     contentHash: op.contentHash
   };
 }
-function append(s, rows, old, action, reason, current) {
+function append(s: any, rows: any, old: any, action: any, reason: any, current: any) {
   const c = current || require('./shared-library-history').context(s),
     prior =
       old?.payload ||
@@ -106,7 +106,7 @@ function append(s, rows, old, action, reason, current) {
   preflight(result);
   return result;
 }
-function preflight(s) {
+function preflight(s: any) {
   if (
     s.transport !== 'engine' ||
     !isOriginal(s.payload) ||
@@ -141,7 +141,7 @@ function preflight(s) {
   if (hash(payload(previous)) !== hash(s.payload) || Buffer.byteLength(JSON.stringify(s.engineOriginals)) > 200 * 1024 * 1024)
     fail('Original history snapshot changed or is too large.');
 }
-function receipt(r, op, p = payload(op)) {
+function receipt(r: any, op: any, p = payload(op)) {
   if (
     !r ||
     r.status !== 'committed' ||
@@ -154,7 +154,7 @@ function receipt(r, op, p = payload(op)) {
     throw Object.assign(Error('The original history receipt does not match the retained evidence.'), { code: 'RECEIPT_MISMATCH' });
   return r;
 }
-const legacy = (r, p) => ({
+const legacy = (r: any, p: any) => ({
   ok: true,
   databaseId: p.databaseId,
   sourceId: p.source.id,

@@ -2,10 +2,10 @@ const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),
 const out=path.resolve(__dirname,'../../../outputs/tyre-repairs');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/tyre-repairs-'+process.pid));app.disableHardwareAcceleration();
 let done=false;setTimeout(()=>app.exit(2),90000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async name=>{await new Promise(r=>setTimeout(r,120));fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG())};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: any)=>{await new Promise(r=>setTimeout(r,120));fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG())};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1200,950);win.showInactive();
   await run(`window.repairErrors=[];addEventListener('error',e=>repairErrors.push(e.message));`);

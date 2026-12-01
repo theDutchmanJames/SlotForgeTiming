@@ -1,6 +1,7 @@
 // Presentation controls only. Racing data, lane bindings and widget options are never copied.
 const WidgetSettings = (() => {
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const labels = {
     solid: 'Solid',
     gradient: 'Gradient',
@@ -65,7 +66,7 @@ const WidgetSettings = (() => {
     border: ['border', 'borderColor', 'borderShade', 'borderWidth', 'borderOpacity'],
     accent: ['accent', 'accentColor', 'accentShade', 'edge', 'accentWidth', 'accentOpacity']
   };
-  const icon = name => (typeof Icons !== 'undefined' ? Icons.svg(name, { size: 17 }) : '');
+  const icon = (name: any) => (typeof Icons !== 'undefined' ? Icons.svg(name, { size: 17 }) : '');
   const folderIcons = {
     arrange: 'move',
     place: 'move',
@@ -76,33 +77,33 @@ const WidgetSettings = (() => {
     advanced: 'sliders',
     status: 'flag'
   };
-  const folderHeading = (name, label) => icon(folderIcons[name] || 'sliders') + `<span>${esc(label)}</span>`;
-  function section(name, label, body, iconName = 'sliders', footer = '') {
+  const folderHeading = (name: any, label: any) => icon((folderIcons as any)[name] || 'sliders') + `<span>${esc(label)}</span>`;
+  function section(name: any, label: any, body: any, iconName = 'sliders', footer = '') {
     return body.trim()
       ? `<section class="ws-section" data-ws-group="${name}" aria-label="${esc(label)}"><h4>${icon(iconName)}<span>${esc(label)}</span></h4><div class="ws-fields">${body}</div>${footer}</section>`
       : '';
   }
   // Removing a group only clears its new overrides. Original widget fields and
   // layout defaults stay intact, as do every other appearance group and content.
-  function resetGroup(w, name) {
+  function resetGroup(w: any, name: any) {
     if (name === 'lap-highlights' && w.opt) {
       delete w.opt.pbColor;
       delete w.opt.recordColor;
     }
     if (!Object.hasOwn(resetKeys, name) || !w.appearance) return;
     const next = { ...w.appearance };
-    for (const key of resetKeys[name]) delete next[key];
+    for (const key of (resetKeys as any)[name]) delete next[key];
     if (Object.keys(next).length) w.appearance = next;
     else delete w.appearance;
   }
-  function panel(w, layout, selection = [w], { defaults = false } = {}) {
+  function panel(w: any, layout: any, selection = [w], { defaults = false } = {}) {
     const design: any = typeof WidgetDesign !== 'undefined' ? WidgetDesign.panels(w, layout) : {};
     const a = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout),
       t = Frame.typography(w);
     const composite = /^aio/.test(w.type),
       picture = composite || ['pace', 'tyrelife', 'avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
       special = ['racechart', 'leaderboard'].includes(w.type);
-    const control = (scope, key, label, choices, hint = '') => {
+    const control = (scope: any, key: any, label: any, choices: any, hint = '') => {
       const source = scope === 'appearance' ? a : t,
         values = selection.map(x => (scope === 'appearance' ? Frame.appearance(x, layout) : Frame.typography(x))[key]),
         mixed = values.some(v => v !== values[0]),
@@ -111,18 +112,18 @@ const WidgetSettings = (() => {
       let field;
       if (choices)
         field = `<select ${data}>${mixed ? '<option value="" disabled selected>Different values</option>' : ''}${choices
-          .map(item => {
-            const [value, name] = Array.isArray(item) ? item : [item, labels[item] || item];
+          .map((item: any) => {
+            const [value, name] = Array.isArray(item) ? item : [item, (labels as any)[item] || item];
             return `<option value="${esc(value)}"${!mixed && String(value) === String(v) ? ' selected' : ''}>${esc(name)}</option>`;
           })
           .join('')}</select>`;
       else if (typeof v === 'boolean') field = `<input type="checkbox" ${data} ${v ? 'checked' : ''}>`;
       else if (key.endsWith('Color')) field = `<input type="color" ${data} value="${esc(v)}">`;
       else if (['lapIntensity', 'lapDuration'].includes(key)) {
-        const [min, max, step] = Frame.APP_NUMBERS[key];
+        const [min, max, step] = (Frame.APP_NUMBERS as any)[key];
         field = `<output>${v}${key === 'lapDuration' ? ' ms' : '%'}</output><input type="range" ${data} min="${min}" max="${max}" step="${step}" value="${v}">`;
       } else {
-        const [min, max, step = 1] = (scope === 'appearance' ? Frame.APP_NUMBERS : Frame.TYPE_NUMBERS)[key];
+        const [min, max, step = 1] = ((scope === 'appearance' ? Frame.APP_NUMBERS : Frame.TYPE_NUMBERS) as any)[key];
         field = `<input type="number" ${data} min="${min}" max="${max}" step="${step}" value="${mixed || v == null ? '' : esc(v)}" placeholder="${mixed ? 'Different values' : 'Original'}">`;
       }
       const compact =
@@ -143,18 +144,18 @@ const WidgetSettings = (() => {
         ].includes(key) && !hint;
       return `<label class="ws-control${compact ? ' ws-compact' : ''}"><span>${esc(label)}</span>${field}${hint ? `<small>${esc(hint)}</small>` : ''}</label>${scope === 'appearance' && !Object.values(resetKeys).some(keys => keys.includes(key)) && selection.some(x => Object.hasOwn(x.appearance || {}, key)) ? `<button class="btn ws-inherit" data-ws-action="inherit" data-key="${key}">Use layout / original</button>` : ''}${key === 'iconSize' && selection.some(x => Object.hasOwn(x.typography || {}, key)) ? '<button class="btn ws-inherit" data-ws-action="icon-reset">Use original picture sizing</button>' : ''}`;
     };
-    const ap = (k, label, choices?, hint?) => control('appearance', k, label, choices, hint),
-      ty = (k, label, choices?, hint?) => control('typography', k, label, choices, hint);
-    const colours = (key, label) =>
-      ap(key, label, Frame.APP_CHOICES[key]) +
+    const ap = (k: any, label: any, choices?: any, hint?: any) => control('appearance', k, label, choices, hint),
+      ty = (k: any, label: any, choices?: any, hint?: any) => control('typography', k, label, choices, hint);
+    const colours = (key: any, label: any) =>
+      ap(key, label, (Frame.APP_CHOICES as any)[key]) +
       (a[key] === 'custom'
         ? ap(key + 'Color', 'Custom colour')
         : a[key] === 'shade'
           ? ap(key + 'Shade', 'Shade (%)', null, 'Negative darkens; positive lightens.')
           : '') +
       (a[key] !== 'none' ? ap(key + 'Width', 'Thickness (layout units)') : '');
-    const reset = name =>
-      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => resetKeys[name].some(k => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Lap Highlights' : name}</button>`;
+    const reset = (name: any) =>
+      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as any)[name].some((k: any) => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Lap Highlights' : name}</button>`;
     const background =
       ap('fill', 'Fill style', Frame.APP_CHOICES.fill) +
       (a.fill !== 'none'
@@ -346,7 +347,7 @@ const WidgetSettings = (() => {
         )
     };
   }
-  function change(w, scope, key, value) {
+  function change(w: any, scope: any, key: any, value: any) {
     if (scope === 'fonts' && typeof WidgetFonts !== 'undefined') {
       WidgetFonts.change(w, key, value);
     } else if (scope === 'appearance') {
@@ -366,9 +367,9 @@ const WidgetSettings = (() => {
     }
   }
   // Whitelist legacy fields as well so copying an original widget is useful.
-  let clipboard = null;
-  function copy(w, layout) {
-    const a = Frame.appearance(w, layout);
+  let clipboard: any = null;
+  function copy(w: any, layout: any) {
+    const a: any = Frame.appearance(w, layout);
     if (a.radiusPixels === null) {
       const r = Frame.cornerPct(w.radius) ?? Frame.cornerPct(layout?.radius);
       if (r !== null) a.radiusPixels = (r * Math.min(w.w, w.h)) / 100;
@@ -376,7 +377,7 @@ const WidgetSettings = (() => {
     clipboard = { appearance: Frame.cleanAppearance(a) };
     return true;
   }
-  function paste(w) {
+  function paste(w: any) {
     if (!clipboard) return false;
     w.appearance = JSON.parse(JSON.stringify(clipboard.appearance));
     return true;

@@ -1,6 +1,6 @@
 // Transient, lane-scoped presentation. No timing, layout or content mutations.
 const LapHighlightsLib = (function (root: any) {
-  const F = () => (typeof module !== 'undefined' ? require('./frame.js') : root.Frame);
+  const F = () => (typeof module !== 'undefined' ? require!('./frame.js') : root.Frame);
   const keys = [
     'lapEnabled',
     'lapAppearance',
@@ -21,7 +21,7 @@ const LapHighlightsLib = (function (root: any) {
     if (!Object.hasOwn(saved, 'lapRecordColor') && F().hex(w.opt?.recordColor)) a.lapRecordColor = F().hex(w.opt.recordColor);
     return a;
   }
-  function eligible(c, index) {
+  function eligible(c: any, index: any) {
     return (
       Number.isFinite(c.laps[index]) &&
       !c.bad?.[index] &&
@@ -32,7 +32,7 @@ const LapHighlightsLib = (function (root: any) {
     );
   }
   // Called after an accepted physical crossing, including a combined pit sensor.
-  function record(c, before, live, base, at) {
+  function record(c: any, before: any, live: any, base: any, at: any) {
     if (c.laps.length <= before) return false;
     const index = c.laps.length - 1,
       time = c.laps[index];
@@ -50,7 +50,7 @@ const LapHighlightsLib = (function (root: any) {
     live.flash.set(c, { at, time, kind, index });
     return true;
   }
-  function eventFor(c, S) {
+  function eventFor(c: any, S: any) {
     if (!Array.isArray(c?.laps)) return null;
     const f = S.flashOf?.(c),
       index = c.laps.length - 1;
@@ -61,27 +61,27 @@ const LapHighlightsLib = (function (root: any) {
       return { at: S.now, time: c.laps[index], kind: '', key: ['virtual', c.driverId, c.laps.length, c.total].join(':') };
     return null;
   }
-  const mounted = new WeakMap();
-  function cancel(el) {
+  const mounted = new WeakMap<any, any>();
+  function cancel(el: any) {
     const m = mounted.get(el);
     if (m) {
-      m.animations.forEach(a => a.cancel());
-      m.layers.forEach(e => e.remove());
+      m.animations.forEach((a: any) => a.cancel());
+      m.layers.forEach((e: any) => e.remove());
       mounted.delete(el);
     }
   }
-  function pulse(el, w, layout, kind = '', age = 0) {
+  function pulse(el: any, w: any, layout: any, kind = '', age = 0) {
     const a = settings(w, layout);
     cancel(el);
     if (!a.lapEnabled || el?.nodeType !== 1 || !el.animate || age < 0 || age >= a.lapDuration) return;
     const lane = F().laneColour(w, layout),
       eventColour = kind === 'record' ? a.lapRecordColor : kind === 'pb' ? a.lapPbColor : a.lapColor;
     const colour = a.lapSource === 'lane' && lane && !(a.lapKeepRecords && kind) ? lane : eventColour;
-    const m = { layers: [], animations: [] };
+    const m: any = { layers: [], animations: [] };
     mounted.set(el, m);
     for (const type of ['surface', 'glow']) {
       if (a.lapAppearance !== 'both' && a.lapAppearance !== type) continue;
-      const layer = el.ownerDocument.createElement('span');
+      const layer: any = el.ownerDocument.createElement('span');
       layer.className = 'lap-highlight lap-highlight-' + type;
       layer.setAttribute('aria-hidden', 'true');
       layer.style.setProperty('--lap-flash', colour);
@@ -97,21 +97,21 @@ const LapHighlightsLib = (function (root: any) {
             { opacity: peak * 0.6, offset: 0.38 },
             { opacity: 0, offset: 1 }
           ];
-      const animation = layer.animate(frames, { duration: a.lapDuration, easing: 'ease-out' });
+      const animation: any = layer.animate(frames, { duration: a.lapDuration, easing: 'ease-out' });
       animation.currentTime = age;
       m.animations.push(animation);
     }
-    Promise.all(m.animations.map(a => a.finished.catch(() => {}))).then(() => {
+    Promise.all(m.animations.map((a: any) => a.finished.catch(() => {}))).then(() => {
       if (mounted.get(el) === m) cancel(el);
     });
   }
-  function dispose(n) {
+  function dispose(n: any) {
     for (const el of n.lapTargets || []) cancel(el);
     n.lapTargets?.clear();
     n.lapSeen?.clear();
     n.lapActive?.clear();
   }
-  function update(n, S) {
+  function update(n: any, S: any) {
     const rows = n.w.type === 'leaderboard',
       bound = Number.isInteger(n.w.lane) && n.w.lane >= 0;
     if (!rows && !bound) return;

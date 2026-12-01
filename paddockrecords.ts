@@ -1,18 +1,18 @@
 // Pure conversion and durable delivery state; kept in the same transaction as results.
 const crypto = require('node:crypto');
-const id = x =>
+const id = (x: any) =>
   String(x || '')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 100) || 'unknown';
-const finite = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
-function state(db) {
+const finite = (x: any) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+function state(db: any) {
   return db.paddock || (db.paddock = { sourceId: crypto.randomUUID(), connection: null, withdrawals: [] });
 }
 // Explanatory metadata only: the receiving app must not reapply these amounts.
 // Read final reviewed totals, never sum events (which can have been undone).
-function resultContext(session, heats, mapping) {
-  const adjustments = [];
-  const amount = (participantId, kind, value, reason) => {
+function resultContext(session: any, heats: any, mapping: any) {
+  const adjustments: any[] = [];
+  const amount = (participantId: any, kind: any, value: any, reason: any) => {
     if (value === undefined || value === null || value === 0) return;
     if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 1e9)
       throw Error('A recorded result adjustment is outside Paddock’s supported range.');
@@ -22,16 +22,16 @@ function resultContext(session, heats, mapping) {
   for (const row of session.standings || []) {
     const participant = mapping.get(row.carId);
     if (!participant) continue;
-    const entries = heats.flatMap(h => h.entries.filter(e => e.carId === row.carId));
+    const entries = heats.flatMap((h: any) => h.entries.filter((e: any) => e.carId === row.carId));
     const exact =
       entries.length &&
       entries.every(
-        e =>
+        (e: any) =>
           e.resultEffects &&
           ['reviewMs', 'penaltyMs', 'pluginMs'].every(k => typeof e.resultEffects[k] === 'number' && Number.isFinite(e.resultEffects[k]))
       );
     const scope = heats.length > 1 ? ' across the recorded heats (elapsed-time total)' : '';
-    const sum = k => entries.reduce((n, e) => n + e.resultEffects[k], 0);
+    const sum = (k: any) => entries.reduce((n: any, e: any) => n + e.resultEffects[k], 0);
     const plugin = exact ? sum('pluginMs') : row.pluginTimeMs;
     amount(
       participant.id,
@@ -65,7 +65,7 @@ function resultContext(session, heats, mapping) {
   const lines = [
     'Reviewed Timing result. Durations use whole milliseconds. Classification already includes race adjustments; do not apply them again.'
   ];
-  const text = v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '');
+  const text = (v: any) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '');
   if (session.multiclass) lines.push('Class standings and class awards remain in Timing; Paddock v1 receives overall classification only.');
   if (session.scoring || session.finals)
     lines.push(
@@ -77,7 +77,7 @@ function resultContext(session, heats, mapping) {
     lines.push('Session recovered/resumed ' + session.resumed + ' time(s).');
   for (const h of heats) {
     if (h.endedBy && (!session.endedBy || heats.length > 1)) lines.push(text(h.name) + ': ended ' + text(h.endedBy));
-    const legacy = (session.heatResults || []).find(r => String(r.heat) === String(h.id));
+    const legacy = (session.heatResults || []).find((r: any) => String(r.heat) === String(h.id));
     const weather = text(h.weatherNote || legacy?.weatherNote);
     if (weather && weather !== text(session.weatherNote)) lines.push(text(h.name) + ': weather ' + weather);
   }
@@ -88,7 +88,7 @@ function resultContext(session, heats, mapping) {
   }
   return { adjustments, notes };
 }
-function build(db, session, rows) {
+function build(db: any, session: any, rows: any) {
   const j = session.paddockJournal;
   if (!j?.captures || !j.heats?.length) return null;
   const captures = Object.entries<any>(j.captures).filter(([, c]) => c?.configuration);
@@ -96,17 +96,17 @@ function build(db, session, rows) {
   const databaseId = captures[0][1].configuration.databaseId;
   if (captures.some(([, c]) => c.configuration.databaseId !== databaseId))
     throw Error('Cars from different Paddock databases cannot share a delivery.');
-  const hs = j.heats.filter(h => h.entries?.length && h.endedAt != null);
+  const hs = j.heats.filter((h: any) => h.entries?.length && h.endedAt != null);
   if (!hs.length) throw Error('No captured heat timing is available.');
-  const began = Math.floor(Math.min(...hs.map(h => h.startedAt))),
-    ended = Math.ceil(Math.max(...hs.map(h => h.endedAt)));
-  const offset = x => Math.max(0, Math.round(x - began));
-  const rowKey = (car, lane, lap, heat) => JSON.stringify([car, lane, lap, String(heat || '')]);
-  const savedRows = new Map<any, any>(rows.map(r => [rowKey(r.carId, r.lane, r.lapNumber, r.heat), r]));
+  const began = Math.floor(Math.min(...hs.map((h: any) => h.startedAt))),
+    ended = Math.ceil(Math.max(...hs.map((h: any) => h.endedAt)));
+  const offset = (x: any) => Math.max(0, Math.round(x - began));
+  const rowKey = (car: any, lane: any, lap: any, heat: any) => JSON.stringify([car, lane, lap, String(heat || '')]);
+  const savedRows = new Map<any, any>(rows.map((r: any) => [rowKey(r.carId, r.lane, r.lapNumber, r.heat), r]));
   const participants = [],
     mapping = new Map<any, any>(),
-    lanes = j.lanes.map((length, i) => ({ lane: i + 1, lengthM: length > 0 ? length : null }));
-  const heats = hs.map(h => ({ id: id(h.id), name: h.name, startedAtMs: offset(h.startedAt), endedAtMs: offset(h.endedAt) }));
+    lanes = j.lanes.map((length: any, i: any) => ({ lane: i + 1, lengthM: length > 0 ? length : null }));
+  const heats = hs.map((h: any) => ({ id: id(h.id), name: h.name, startedAtMs: offset(h.startedAt), endedAtMs: offset(h.endedAt) }));
   for (const h of hs)
     for (const e of h.entries) {
       const key = e.carId || 'unlinked-' + e.lane;
@@ -134,7 +134,7 @@ function build(db, session, rows) {
       for (let k = 0; k < changes.length; k++) {
         const change = changes[k],
           driverId = id(change.driverId);
-        if (!p.drivers.some(d => d.id === driverId))
+        if (!p.drivers.some((d: any) => d.id === driverId))
           p.drivers.push({ id: driverId, name: String(change.driverName || 'Guest').slice(0, 200) });
         const stint = {
           id: 'stint-' + p.stints.length,
@@ -229,7 +229,7 @@ function build(db, session, rows) {
     ...context
   };
 }
-function prepare(db, s, rows, old) {
+function prepare(db: any, s: any, rows: any, old: any) {
   if (s.paddockJournal?.sharedLibrary) return require('./shared-library-history').prepare(s, rows, old, db);
   try {
     const rich = require('./paddock-rich-delivery');
@@ -244,7 +244,7 @@ function prepare(db, s, rows, old) {
       };
       require('./paddock-history-write').attach(db, s.paddockDelivery);
     }
-  } catch (e) {
+  } catch (e: any) {
     s.paddockDelivery = {
       name: s.setupName || 'Saved session',
       sessionId: s.id,
@@ -256,7 +256,7 @@ function prepare(db, s, rows, old) {
     };
   }
 }
-function revise(db, s) {
+function revise(db: any, s: any) {
   if (s.paddockDelivery?.transport === 'engine' || s.paddockJournal?.sharedLibrary)
     return require('./shared-library-history').revise(db, s);
   if (!s.paddockDelivery || s.paddockDelivery.status === 'withdrawn') return;
@@ -266,7 +266,7 @@ function revise(db, s) {
   prepare(
     db,
     candidate,
-    db.laps.filter(l => l.sessionId === s.id),
+    db.laps.filter((l: any) => l.sessionId === s.id),
     old
   );
   s.paddockDelivery = candidate.paddockDelivery || {
@@ -293,7 +293,7 @@ function revise(db, s) {
     }
   }
 }
-function withdraw(db, s, reason) {
+function withdraw(db: any, s: any, reason: any) {
   if (s.paddockDelivery?.transport === 'engine') return require('./shared-library-history').withdraw(db, s, reason);
   const d = s.paddockDelivery;
   if (!d || d.status === 'withdrawn') return;
@@ -323,7 +323,7 @@ function withdraw(db, s, reason) {
   s.paddockDelivery = { ...d, payload: next, status: 'withdrawn' };
 }
 // Qualification candidate only: never attached to an outbox or sent automatically.
-function richCandidate(session, rows, databaseId) {
+function richCandidate(session: any, rows: any, databaseId: any) {
   return require('./paddock-rich-mapper').measured(session, rows, databaseId);
 }
 module.exports = { state, build, prepare, revise, withdraw, richCandidate };

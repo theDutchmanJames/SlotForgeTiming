@@ -1,17 +1,17 @@
 // Full app + real IPC + compiled helper with in-memory ports. Separate database; no physical hardware.
 const { app } = require('electron'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), { spawn } = require('child_process');
 const data = path.join(__dirname, '../../.tmp-test/parallel-electron-' + process.pid); fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
-let helper, controller;
+let helper: any, controller: any;
 const real = require('../../parallelport');
-require.cache[require.resolve('../../parallelport')].exports = { createController: options => (controller = real.createController({ ...options, allowSimulation: true, spawn: () => (helper = spawn(path.join(__dirname, '../../native/parallel/SlotForgeParallel.exe'), ['--simulate'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })) })) };
-const pause = ms => new Promise(r => setTimeout(r, ms)); let done = false;
+require.cache[require.resolve('../../parallelport')]!.exports = { createController: (options: any) => (controller = real.createController({ ...options, allowSimulation: true, spawn: () => (helper = spawn(path.join(__dirname, '../../native/parallel/SlotForgeParallel.exe'), ['--simulate'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })) })) };
+const pause = (ms: any) => new Promise(r => setTimeout(r, ms)); let done = false;
 const timeout = setTimeout(() => { console.error('Electron Parallel Port QA timed out'); app.exit(1); }, 45000); timeout.unref();
-app.on('browser-window-created', (_e, win) => {
+app.on('browser-window-created', (_e: any, win: any) => {
   win.hide(); win.on('show', () => win.hide());
-  win.webContents.on('console-message', (_event, ...args) => { const message = _event.message || args[1]; if (_event.level === 'error' || args[0] === 3) console.error('RENDERER', message); });
+  win.webContents.on('console-message', (_event: any, ...args: any[]) => { const message = _event.message || args[1]; if (_event.level === 'error' || args[0] === 3) console.error('RENDERER', message); });
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;
-    const run = code => win.webContents.executeJavaScript('(async()=>{' + (code.includes(';') || code.startsWith('const ') ? code : 'return ' + code) + '})()');
+    const run = (code: any) => win.webContents.executeJavaScript('(async()=>{' + (code.includes(';') || code.startsWith('const ') ? code : 'return ' + code) + '})()');
     try {
       await pause(700);
       await run("state.tab='settings';state.settingsSub='hardware';state.hwSub='parallel';render()");

@@ -39,36 +39,36 @@ const ORDER = [
   'sessions',
   'laps'
 ];
-const clone = x => JSON.parse(JSON.stringify(x));
+const clone = (x: any) => JSON.parse(JSON.stringify(x));
 // the group of a form that an extra field is shown in: a group of that form in this version, otherwise '' (More)
-const groupOf = (e, g) => (typeof g === 'string' && (schema[e].groups || []).some(x => x.id === g) ? g : '');
+const groupOf = (e: any, g: any) => (typeof g === 'string' && (schema[e].groups || []).some((x: any) => x.id === g) ? g : '');
 
 // Every link from one row to another: { entity: what it points to, get(), set(id) }
-function refsOf(entity, row) {
+function refsOf(entity: any, row: any) {
   const out = [],
-    field = (key, target) => {
+    field = (key: any, target: any) => {
       if (row[key] !== undefined && row[key] !== '' && row[key] !== null)
         out.push({
           entity: target,
           get: () => row[key],
-          set: v => {
+          set: (v: any) => {
             row[key] = v;
           }
         });
     };
-  const field2 = (o, key, target) => {
+  const field2 = (o: any, key: any, target: any) => {
     if (o && o[key])
       out.push({
         entity: target,
         get: () => o[key],
-        set: v => {
+        set: (v: any) => {
           o[key] = v;
         }
       });
   };
-  const composition = doc => {
+  const composition = (doc: any) => {
     let count = 0;
-    const walk = (node, depth = 0) => {
+    const walk = (node: any, depth = 0) => {
       if (!node || depth > 6 || ++count > 80) return;
       if (node.kind === 'component') {
         const o = node.options || {};
@@ -76,12 +76,12 @@ function refsOf(entity, row) {
         field2(o, 'team', 'teams');
         if (node.component === 'racechart') field2(o, 'chartDesign', 'chartdesigns');
       }
-      if (Array.isArray(node.children)) node.children.forEach(n => walk(n, depth + 1));
+      if (Array.isArray(node.children)) node.children.forEach((n: any) => walk(n, depth + 1));
     };
     walk(doc?.root);
   };
-  const widgets = (list, withDesign) =>
-    (list || []).forEach(w => {
+  const widgets = (list: any, withDesign: any) =>
+    (list || []).forEach((w: any) => {
       const o = w && w.opt;
       if (!o) return;
       if (o.composition) composition(o.composition);
@@ -91,9 +91,9 @@ function refsOf(entity, row) {
       if (withDesign && o.design !== 'none') field2(o, 'design', 'rowdesigns');
     });
   if (['slotcars', 'drivers', 'teams'].includes(entity)) field('raceClass', 'raceclasses');
-  const classRefs = p => {
-    (p?.classes || []).forEach(c => field2(c, 'id', 'raceclasses'));
-    (p?.driverClasses || []).forEach(c => {
+  const classRefs = (p: any) => {
+    (p?.classes || []).forEach((c: any) => field2(c, 'id', 'raceclasses'));
+    (p?.driverClasses || []).forEach((c: any) => {
       field2(c, 'driverId', 'drivers');
       field2(c, 'classId', 'raceclasses');
     });
@@ -107,20 +107,20 @@ function refsOf(entity, row) {
     classRefs(row.multiclass);
     // Overall identity links are registered below. Register every field once:
     // importing twice would try to remap an already imported id and clear it.
-    (row.standings || []).forEach(r => {
+    (row.standings || []).forEach((r: any) => {
       field2(r, 'raceClass', 'raceclasses');
       field2(r, 'bestBy', 'drivers');
-      (r.drivers || []).forEach(d => field2(d, 'driverId', 'drivers'));
-      (r.stints || []).forEach(d => field2(d, 'driverId', 'drivers'));
+      (r.drivers || []).forEach((d: any) => field2(d, 'driverId', 'drivers'));
+      (r.stints || []).forEach((d: any) => field2(d, 'driverId', 'drivers'));
     });
-    for (const r of [...(row.classStandings || []), ...(row.heatResults || []).flatMap(h => h.rows || [])]) {
+    for (const r of [...(row.classStandings || []), ...(row.heatResults || []).flatMap((h: any) => h.rows || [])]) {
       field2(r, 'raceClass', 'raceclasses');
       field2(r, 'driverId', 'drivers');
       field2(r, 'carId', 'slotcars');
       field2(r, 'teamId', 'teams');
       field2(r, 'bestBy', 'drivers');
-      (r.drivers || []).forEach(d => field2(d, 'driverId', 'drivers'));
-      (r.stints || []).forEach(d => field2(d, 'driverId', 'drivers'));
+      (r.drivers || []).forEach((d: any) => field2(d, 'driverId', 'drivers'));
+      (r.stints || []).forEach((d: any) => field2(d, 'driverId', 'drivers'));
     }
   }
   if (entity === 'virtualrivalsystems') field('trackId', 'tracks');
@@ -130,7 +130,7 @@ function refsOf(entity, row) {
     out.push({
       entity: 'tracks',
       get: () => row.paceTrack,
-      set: v => {
+      set: (v: any) => {
         row.paceTrack = v;
         if (!v) row.paceSource = 'constant';
       }
@@ -156,12 +156,12 @@ function refsOf(entity, row) {
   }
   if (entity === 'audiosets')
     Object.values<any>(row.calls || {}).forEach(c =>
-      ((c && c.lines) || []).forEach(l => {
+      ((c && c.lines) || []).forEach((l: any) => {
         if (l && l.only && l.only.driver)
           out.push({
             entity: 'drivers',
             get: () => l.only.driver,
-            set: v => {
+            set: (v: any) => {
               l.only.driver = v || 'gone';
             }
           });
@@ -169,22 +169,22 @@ function refsOf(entity, row) {
     ); // ("only for this driver" in a sentence; a driver that did not come along stays a name nobody has, so the sentence is not said for everybody)
   if (entity === 'championships') {
     // (rounds: the track, sessions: the race setup, roster: the driver and the team. What did not come along is empty: see apply)
-    (row.rounds || []).forEach(r => {
+    (row.rounds || []).forEach((r: any) => {
       field2(r, 'track', 'tracks');
-      (r.sessions || []).forEach(x => field2(x, 'setup', 'racesetups'));
+      (r.sessions || []).forEach((x: any) => field2(x, 'setup', 'racesetups'));
     });
-    (row.roster || []).forEach(x => {
+    (row.roster || []).forEach((x: any) => {
       field2(x, 'driver', 'drivers');
       field2(x, 'team', 'teams');
     });
   }
   if (entity === 'teams')
-    (Array.isArray(row.drivers) ? row.drivers : []).forEach((id, i) => {
+    (Array.isArray(row.drivers) ? row.drivers : []).forEach((id: any, i: any) => {
       if (id)
         out.push({
           entity: 'drivers',
           get: () => row.drivers[i],
-          set: v => {
+          set: (v: any) => {
             row.drivers[i] = v;
           }
         });
@@ -197,12 +197,12 @@ function refsOf(entity, row) {
   if (entity === 'customwidgets' && row.composition) composition(row.composition);
   if (entity === 'sessions') {
     field('trackId', 'tracks');
-    (row.standings || []).forEach(s => {
+    (row.standings || []).forEach((s: any) => {
       if (s.driverId)
         out.push({
           entity: 'drivers',
           get: () => s.driverId,
-          set: v => {
+          set: (v: any) => {
             s.driverId = v;
           }
         });
@@ -210,7 +210,7 @@ function refsOf(entity, row) {
         out.push({
           entity: 'slotcars',
           get: () => s.carId,
-          set: v => {
+          set: (v: any) => {
             s.carId = v;
           }
         });
@@ -218,7 +218,7 @@ function refsOf(entity, row) {
         out.push({
           entity: 'teams',
           get: () => s.teamId,
-          set: v => {
+          set: (v: any) => {
             s.teamId = v;
           }
         });
@@ -226,12 +226,12 @@ function refsOf(entity, row) {
   }
   if (entity === 'sessions') {
     (row.virtualRivals || [])
-      .flatMap(x => x.rivals || [x])
-      .forEach(r => {
+      .flatMap((x: any) => x.rivals || [x])
+      .forEach((r: any) => {
         field2(r, 'driverId', 'drivers');
         field2(r.profile, 'trackId', 'tracks');
       });
-    (row.rivalClassification || []).forEach(r => field2(r, 'driverId', 'drivers'));
+    (row.rivalClassification || []).forEach((r: any) => field2(r, 'driverId', 'drivers'));
   }
   if (entity === 'laps') {
     field('sessionId', 'sessions');
@@ -244,23 +244,27 @@ function refsOf(entity, row) {
 }
 
 // picks: { entity: [ids] }. withDeps: also take what the picked items use. Sessions always take theirs and their laps.
-function collect(data, picks, withDeps = true, info: any = {}) {
+function collect(data: any, picks: any, withDeps = true, info: any = {}) {
   // Storage readers can resolve only the selected records, without loading the catalogue.
-  const find = (e, id) => (typeof data.findRecord === 'function' ? data.findRecord(e, id) : (data[e] || []).find(r => r.id === id));
-  const laps = id => (typeof data.lapsFor === 'function' ? data.lapsFor(id) : (data.laps || []).filter(l => l.sessionId === id));
-  const tyres = compound =>
-    typeof data.tyresFor === 'function' ? data.tyresFor(compound) : (data.tyrewearsystems || []).filter(s => s.tyres && s.tyres[compound]);
+  const find = (e: any, id: any) =>
+    typeof data.findRecord === 'function' ? data.findRecord(e, id) : (data[e] || []).find((r: any) => r.id === id);
+  const laps = (id: any) =>
+    typeof data.lapsFor === 'function' ? data.lapsFor(id) : (data.laps || []).filter((l: any) => l.sessionId === id);
+  const tyres = (compound: any) =>
+    typeof data.tyresFor === 'function'
+      ? data.tyresFor(compound)
+      : (data.tyrewearsystems || []).filter((s: any) => s.tyres && s.tyres[compound]);
   const have = {},
-    queue = [];
-  const take = (entity, row, deps) => {
-    const s = have[entity] || (have[entity] = new Map<any, any>());
+    queue: any[] = [];
+  const take = (entity: any, row: any, deps: any) => {
+    const s = (have as any)[entity] || ((have as any)[entity] = new Map<any, any>());
     if (s.has(row.id)) return;
     s.set(row.id, row);
     queue.push([entity, row, deps]);
   };
   Object.entries<any>(picks || {}).forEach(([entity, ids]) => {
     if (!Object.hasOwn(schema, entity)) return;
-    (ids || []).forEach(id => {
+    (ids || []).forEach((id: any) => {
       const row = find(entity, id);
       if (row) take(entity, row, withDeps || entity === 'sessions');
     });
@@ -272,7 +276,7 @@ function collect(data, picks, withDeps = true, info: any = {}) {
     // Deleted catalogue labels still belong to historical results. Carry their
     // frozen definitions so importing a session can remap its class identities.
     if (entity === 'sessions')
-      (row.multiclass?.classes || []).forEach(c => {
+      (row.multiclass?.classes || []).forEach((c: any) => {
         if (c.id && !find('raceclasses', c.id)) take('raceclasses', { id: c.id, name: c.name, color: c.color, icon: c.icon }, true);
       });
     // A custom compound is embedded in its Tyre Wear System rather than being
@@ -289,8 +293,8 @@ function collect(data, picks, withDeps = true, info: any = {}) {
   const items = {},
     customFields = {};
   ORDER.forEach(e => {
-    if (!have[e]) return;
-    items[e] = [...have[e].values()].map(row => {
+    if (!(have as any)[e]) return;
+    (items as any)[e] = [...(have as any)[e].values()].map(row => {
       const out = clone(row);
       delete out.paddock;
       delete out.paddockJournal;
@@ -302,9 +306,9 @@ function collect(data, picks, withDeps = true, info: any = {}) {
       return out;
     });
     const used = new Set<any>();
-    items[e].forEach(r => Object.keys(r.custom || {}).forEach(k => used.add(k)));
-    const defs = ((data.customFields || {})[e] || []).filter(f => used.has(f.id));
-    if (defs.length) customFields[e] = clone(defs);
+    (items as any)[e].forEach((r: any) => Object.keys(r.custom || {}).forEach(k => used.add(k)));
+    const defs = ((data.customFields || {})[e] || []).filter((f: any) => used.has(f.id));
+    if (defs.length) (customFields as any)[e] = clone(defs);
   });
   return {
     format: FORMAT,
@@ -319,32 +323,32 @@ function collect(data, picks, withDeps = true, info: any = {}) {
 
 // What the picked items use (transitively), apart from the picked items themselves: { entity: [{ id, required }] }. Laps are not listed (they belong to their session).
 // required: a picked session cannot do without it.
-function dependencies(data, picks) {
+function dependencies(data: any, picks: any) {
   const all = collect(data, picks, true).items,
     forced = collect(data, { sessions: (picks && picks.sessions) || [] }, false).items,
     out = {};
   ORDER.forEach(e => {
-    if (e === 'laps' || !all[e]) return;
+    if (e === 'laps' || !(all as any)[e]) return;
     const mine = new Set<any>((picks && picks[e]) || []),
-      need = new Set<any>((forced[e] || []).map(r => r.id)),
-      list = all[e].filter(r => !mine.has(r.id)).map(r => ({ id: r.id, required: need.has(r.id) }));
-    if (list.length) out[e] = list;
+      need = new Set<any>(((forced as any)[e] || []).map((r: any) => r.id)),
+      list = (all as any)[e].filter((r: any) => !mine.has(r.id)).map((r: any) => ({ id: r.id, required: need.has(r.id) }));
+    if (list.length) (out as any)[e] = list;
   });
   return out;
 }
 
-const titleOf = (entity, row) => {
+const titleOf = (entity: any, row: any) => {
   const k = schema[entity] && schema[entity].title;
   return k
     ? k
-        .map(x => row[x])
-        .filter(x => x !== undefined && x !== '')
+        .map((x: any) => row[x])
+        .filter((x: any) => x !== undefined && x !== '')
         .join(' ')
     : '';
 };
 
 // is this a file of ours? -> { ok, error, summary: { entity: { count, names } } }
-function check(bundle) {
+function check(bundle: any) {
   if (!bundle || typeof bundle !== 'object' || (bundle.format !== FORMAT && !OLD_FORMATS.includes(bundle.format)))
     return { ok: false, error: 'This is not an export file from this app.' };
   if (!(bundle.fileVersion <= FILE_VERSION))
@@ -360,14 +364,14 @@ function check(bundle) {
       return { ok: false, error: `The file contains duplicate identities (${e}).` };
     if (e === 'sessions' && list.some(r => !Array.isArray(r.standings)))
       return { ok: false, error: 'The file is damaged (sessions without results).' };
-    if (list.length) summary[e] = { count: list.length, names: list.slice(0, 12).map(r => titleOf(e, r)) };
+    if (list.length) (summary as any)[e] = { count: list.length, names: list.slice(0, 12).map(r => titleOf(e, r)) };
   }
   return Object.keys(summary).length ? { ok: true, summary } : { ok: false, error: 'The file has nothing to import.' };
 }
 
 // Adds everything in the bundle to the database as new copies (new ids; links between the copies are kept; a clash of names gets "(imported)").
 // All or nothing: a damaged file that fails halfway leaves the database as it was.
-function apply(db, bundle) {
+function apply(db: any, bundle: any) {
   const c = check(bundle);
   if (!c.ok) throw new Error(c.error);
   const d = db.data,
@@ -398,7 +402,7 @@ function apply(db, bundle) {
       defs.forEach(f => {
         if (!f || typeof f !== 'object') return;
         const mine =
-          d.customFields[e].find(x => x.label === f.label && x.type === f.type) ||
+          d.customFields[e].find((x: any) => x.label === f.label && x.type === f.type) ||
           (d.customFields[e].push({
             id: crypto.randomUUID().slice(0, 8),
             label: f.label,
@@ -413,7 +417,9 @@ function apply(db, bundle) {
     // (2.5.2, follow-up audit) a race rescued to a file is skipped, with its laps, when that same race was saved here after all (its race key)
     const rescuedHere = new Set<any>(),
       savedKey =
-        typeof d.savedKey === 'function' ? d.savedKey : k => d.sessions.some(x => x.saveKey === k) || (d.deletedSaveKeys || []).includes(k);
+        typeof d.savedKey === 'function'
+          ? d.savedKey
+          : (k: any) => d.sessions.some((x: any) => x.saveKey === k) || (d.deletedSaveKeys || []).includes(k);
     for (const e of ORDER) {
       for (const src of bundle.items[e] || []) {
         if (e === 'sessions' && typeof src.rescueKey === 'string' && src.rescueKey && savedKey(src.rescueKey)) {
@@ -431,7 +437,7 @@ function apply(db, bundle) {
         }
         if (e === 'tracks' && Object.hasOwn(row, 'trackDesign')) row.trackDesign = TrackDesign.validateSaved(row.trackDesign);
         const oldId = row.id;
-        row.id = map[e][oldId] && !d[e].some(x => x.id === map[e][oldId]) ? map[e][oldId] : crypto.randomUUID();
+        row.id = map[e][oldId] && !d[e].some((x: any) => x.id === map[e][oldId]) ? map[e][oldId] : crypto.randomUUID();
         map[e][oldId] = row.id;
         refsOf(e, row).forEach(r => r.set(map[r.entity] && map[r.entity][r.get()] !== undefined ? map[r.entity][r.get()] : ''));
         if (e === 'racesetups') {
@@ -439,7 +445,7 @@ function apply(db, bundle) {
           RaceLimit.upgradeScoring(row);
         } // (a file made before 1.62.0 may hold a Timed race: that is a Race limited by a time now; one from before 1.65.0 has heats of a time that count laps or points)
         if (e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
-        if (e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter(x => x && x.driver); // (a driver that did not come along is not in the roster)
+        if (e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver); // (a driver that did not come along is not in the roster)
         if (e === 'sessions' && row.champ) {
           const m = map.championships[row.champ.id];
           if (m) row.champ.id = m;
@@ -448,15 +454,15 @@ function apply(db, bundle) {
         if (row.custom) {
           const m = {};
           Object.entries<any>(row.custom).forEach(([k, v]) => {
-            if (fieldMap[e] && fieldMap[e][k]) m[fieldMap[e][k]] = v;
+            if (fieldMap[e] && fieldMap[e][k]) (m as any)[fieldMap[e][k]] = v;
           });
           row.custom = m;
         } else row.custom = {};
         // a clash of titles (the whole title: a car is brand + make + model) is marked on the last part that has text
         const parts =
-            e === 'sessions' || e === 'laps' ? [] : (schema[e].title || []).filter(k => typeof row[k] === 'string' && row[k] !== ''),
+            e === 'sessions' || e === 'laps' ? [] : (schema[e].title || []).filter((k: any) => typeof row[k] === 'string' && row[k] !== ''),
           title = parts.length ? titleOf(e, row) : '';
-        if (title && d[e].some(x => titleOf(e, x) === title)) row[parts[parts.length - 1]] += ' (imported)';
+        if (title && d[e].some((x: any) => titleOf(e, x) === title)) row[parts[parts.length - 1]] += ' (imported)';
         d[e].push(row);
         counts[e] = (counts[e] || 0) + 1;
       }
@@ -470,8 +476,8 @@ function apply(db, bundle) {
   const counted = [];
   try {
     const CarStats = require('./renderer/carstats.js'),
-      dateOf = new Map<any, any>(d.sessions.slice(had.sessions).map(x => [x.id, x.date]));
-    const old = new Map<any, any>(d.slotcars.slice(0, had.slotcars).map(c => [c.id, c]));
+      dateOf = new Map<any, any>(d.sessions.slice(had.sessions).map((x: any) => [x.id, x.date]));
+    const old = new Map<any, any>(d.slotcars.slice(0, had.slotcars).map((c: any) => [c.id, c]));
     const replaced = new Set<any>(Array.isArray(bundle.replaced) ? bundle.replaced : []);
     for (const l of d.laps.slice(had.laps)) {
       const car = old.get(l.carId);
@@ -500,16 +506,16 @@ function apply(db, bundle) {
 
 // (2.4.0, SlotForgeRestyle.md "Backup Vault") Import: which items of a file are already here. existing: { entity: [{ id, ...the keys of its title }] }
 // -> [{ e, id, title, match: { id, title } | null, how: 'id' | 'name' }]: the same identity (a file made from this database), or else the same name
-const MATCHED = e => e !== 'laps';
-function matches(bundle, existing) {
+const MATCHED = (e: any) => e !== 'laps';
+function matches(bundle: any, existing: any) {
   const out = [];
   for (const e of ORDER) {
     if (!MATCHED(e)) continue;
     const mine = (existing && existing[e]) || [];
     for (const row of (bundle.items && bundle.items[e]) || []) {
       const title = e === 'sessions' ? [row.setupName, row.date].filter(Boolean).join(' · ') : titleOf(e, row),
-        byId = mine.find(x => x.id === row.id),
-        byName = !byId && e !== 'sessions' && title ? mine.find(x => titleOf(e, x) === title) : null,
+        byId = mine.find((x: any) => x.id === row.id),
+        byName = !byId && e !== 'sessions' && title ? mine.find((x: any) => titleOf(e, x) === title) : null,
         m = byId || byName;
       out.push({
         e,
@@ -525,7 +531,7 @@ function matches(bundle, existing) {
 // The import as chosen: choices['e:id'] = 'copy' (the standard), 'replace' (an item that is already here takes the file's content) or 'skip'.
 // -> { bundle: what is added (with keep: links to my items, and the ids of the copies chosen now), replace: [{ e, id (mine), row (the file's, its
 // links pointing at the ids it gets) }], skipped }. newId: makes an id (crypto.randomUUID). A sessions or a lap is never replaced.
-function plan(bundle, list, choices, newId = () => crypto.randomUUID()) {
+function plan(bundle: any, list: any, choices: any, newId = () => crypto.randomUUID()) {
   const b = clone(bundle),
     keep: any = {},
     drop: any = {},
@@ -544,10 +550,10 @@ function plan(bundle, list, choices, newId = () => crypto.randomUUID()) {
       replace.push({ e: m.e, id: m.match.id, from: m.id });
     } else keep[m.e][m.id] = newId();
   }
-  for (const e of Object.keys(drop)) if (b.items[e]) b.items[e] = b.items[e].filter(r => !drop[e].has(r.id));
+  for (const e of Object.keys(drop)) if (b.items[e]) b.items[e] = b.items[e].filter((r: any) => !drop[e].has(r.id));
   // the laps of a session that is skipped go with it
   const goneSessions = drop.sessions || new Set<any>();
-  if (goneSessions.size && b.items.laps) b.items.laps = b.items.laps.filter(l => !goneSessions.has(l.sessionId));
+  if (goneSessions.size && b.items.laps) b.items.laps = b.items.laps.filter((l: any) => !goneSessions.has(l.sessionId));
   // (2.5.2) a rescued results file names the links it keeps as they are (its drivers, car and track, which are not in the file); the choices win
   if (bundle.keep && typeof bundle.keep === 'object')
     for (const [e, ids] of Object.entries<any>(bundle.keep))
@@ -557,7 +563,7 @@ function plan(bundle, list, choices, newId = () => crypto.randomUUID()) {
   b.keep = keep;
   b.replaced = replace.map(r => r.e + ':' + r.id); // (follow-up audit: a replaced car brings its own lap counts)
   const rows = replace.map(r => {
-    const row = clone((bundle.items[r.e] || []).find(x => x.id === r.from));
+    const row = clone((bundle.items[r.e] || []).find((x: any) => x.id === r.from));
     delete row.id;
     delete row.paddock;
     delete row.paddockJournal;
@@ -566,13 +572,13 @@ function plan(bundle, list, choices, newId = () => crypto.randomUUID()) {
     refsOf(r.e, row).forEach(ref => ref.set((keep[ref.entity] && keep[ref.entity][ref.get()]) || ''));
     // (2.4.0 review) as for a copy: a driver that did not come along leaves the team and the roster, an older race setup is brought up to date
     if (r.e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
-    if (r.e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter(x => x && x.driver);
+    if (r.e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver);
     if (r.e === 'racesetups') {
       RaceLimit.upgrade(row);
       RaceLimit.upgradeScoring(row);
     }
     // (a setting the file does not have is empty there: mine is emptied too, so it ends up the same as the file's)
-    ((schema[r.e] && schema[r.e].fields) || []).forEach(f => {
+    ((schema[r.e] && schema[r.e].fields) || []).forEach((f: any) => {
       if (!Object.hasOwn(row, f.key)) row[f.key] = f.type === 'members' ? [] : '';
     });
     return { e: r.e, id: r.id, row };

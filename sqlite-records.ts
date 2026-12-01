@@ -7,30 +7,30 @@ const CarStats = require('./renderer/carstats');
 const Cascades = require('./record-cascades');
 const { COPY_FIELDS } = require('./paddock');
 
-function entity(name, history = false) {
+function entity(name: any, history = false) {
   if (!Object.hasOwn(schema, name) || (!history && ['laps', 'sessions'].includes(name)))
     throw Error('Use a supported record type or a dedicated history command.');
 }
-function revision(value) {
+function revision(value: any) {
   if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid expected revision.');
 }
-function expectMeta(s, id, expected) {
+function expectMeta(s: any, id: any, expected: any) {
   revision(expected);
   if (s.revision('@meta', id) !== expected) throw Error('Metadata revision conflict. Reload before saving.');
 }
-function ensureMeta(s, id) {
+function ensureMeta(s: any, id: any) {
   if (!s.get('@meta', id)) s.replace('@meta', id, {});
 }
 
 // Replace just one subtree, including its media. Other BLOBs are never read or rewritten.
-function setPath(s, table, id, parts, value, remove = false) {
+function setPath(s: any, table: any, id: any, parts: any, value: any, remove = false) {
   const row = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(table, id);
-  if (!row || !parts.length || parts.some(p => typeof p !== 'string')) throw Error('Invalid record field path.');
+  if (!row || !parts.length || parts.some((p: any) => typeof p !== 'string')) throw Error('Invalid record field path.');
   const shape = JSON.parse(row.shape);
   let node = shape;
   for (const key of parts.slice(0, -1)) {
     if (node[0] !== 'object') throw Error('Cannot edit through a non-object field.');
-    let member = node[1].find(([k]) => k === key);
+    let member = node[1].find(([k]: any) => k === key);
     if (!member) {
       if (remove) return;
       member = [key, ['object', []]];
@@ -43,21 +43,21 @@ function setPath(s, table, id, parts, value, remove = false) {
     throw Error('Cannot edit through a non-object field.');
   }
   const key = parts.at(-1),
-    index = node[1].findIndex(([k]) => k === key);
+    index = node[1].findIndex(([k]: any) => k === key);
   if (remove && index < 0) return;
-  const matches = encoded => {
+  const matches = (encoded: any) => {
     const path = JSON.parse(encoded);
-    return parts.every((p, i) => path[i] === p);
+    return parts.every((p: any, i: any) => path[i] === p);
   };
   const previous = s
     .statement('SELECT path FROM fields WHERE entity=? AND id=?')
     .all(table, id)
-    .filter(r => matches(r.path))
-    .map(r => r.path);
+    .filter((r: any) => matches(r.path))
+    .map((r: any) => r.path);
   const oldAssets = s
     .statement('SELECT path FROM assets WHERE entity=? AND id=?')
     .all(table, id)
-    .filter(r => matches(r.path));
+    .filter((r: any) => matches(r.path));
   for (const path of previous) s.statement('DELETE FROM fields WHERE entity=? AND id=? AND path=?').run(table, id, path);
   for (const a of oldAssets) s.statement('DELETE FROM assets WHERE entity=? AND id=? AND path=?').run(table, id, a.path);
   let leaves = [];
@@ -68,14 +68,14 @@ function setPath(s, table, id, parts, value, remove = false) {
     const encoded = encode(wrapper);
     leaves = encoded.leaves;
     let branch = encoded.shape;
-    for (const part of parts) branch = branch[1].find(([k]) => k === part)[1];
+    for (const part of parts) branch = branch[1].find(([k]: any) => k === part)[1];
     if (index < 0) node[1].push([key, branch]);
     else node[1][index][1] = branch;
     for (const [path, json] of leaves) s.statement('INSERT INTO fields VALUES(?,?,?,?)').run(table, id, path, json);
     for (const [path, a] of encoded.assets)
       s.statement('INSERT INTO assets VALUES(?,?,?,?,?,?,?)').run(table, id, path, a.mime, a.bytes, a.digest, a.original);
   }
-  for (const path of new Set<any>([...previous, ...leaves.map(l => l[0])]))
+  for (const path of new Set<any>([...previous, ...leaves.map((l: any) => l[0])]))
     s.statement('INSERT INTO field_versions VALUES(?,?,?,1) ON CONFLICT(entity,id,path) DO UPDATE SET version=version+1').run(
       table,
       id,
@@ -84,15 +84,15 @@ function setPath(s, table, id, parts, value, remove = false) {
   s.statement('UPDATE records SET shape=? WHERE entity=? AND id=?').run(JSON.stringify(shape), table, id);
   s.touch(table, id);
 }
-function patchRecord(s, table, id, patch) {
+function patchRecord(s: any, table: any, id: any, patch: any) {
   for (const [key, value] of Object.entries(patch)) if (key !== 'id') setPath(s, table, id, [key], value);
 }
-function trackPatch(table, patch) {
+function trackPatch(table: any, patch: any) {
   return table === 'tracks' && Object.hasOwn(patch, 'trackDesign')
     ? { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) }
     : patch;
 }
-function addRecord(s, { entity: table, item }) {
+function addRecord(s: any, { entity: table, item }: any) {
   entity(table);
   if (!object(item)) throw Error('Invalid record.');
   item = trackPatch(table, { ...item });
@@ -101,7 +101,7 @@ function addRecord(s, { entity: table, item }) {
   s.insert(table, row);
   return { recordId: row.id, revision: s.revision(table, row.id) };
 }
-function updateRecord(s, { entity: table, recordId, patch, expectedRevision }) {
+function updateRecord(s: any, { entity: table, recordId, patch, expectedRevision }: any) {
   entity(table);
   s.expect(table, recordId, expectedRevision);
   if (!object(patch)) throw Error('Invalid record patch.');
@@ -114,7 +114,7 @@ function updateRecord(s, { entity: table, recordId, patch, expectedRevision }) {
   patchRecord(s, table, recordId, patch);
   return { recordId, revision: s.revision(table, recordId) };
 }
-function resetService(s, { carId, expectedRevision }) {
+function resetService(s: any, { carId, expectedRevision }: any) {
   s.expect('slotcars', carId, expectedRevision);
   const car = Object.fromEntries(['servicesDone', 'serviceDate'].map(k => [k, s.field('slotcars', carId, [k]).value]));
   patchRecord(s, 'slotcars', carId, {
@@ -124,7 +124,7 @@ function resetService(s, { carId, expectedRevision }) {
   });
   return { recordId: carId, revision: s.revision('slotcars', carId) };
 }
-function setSettings(s, { patch, expectedRevision }) {
+function setSettings(s: any, { patch, expectedRevision }: any) {
   expectMeta(s, 'settings', expectedRevision);
   if (!object(patch)) throw Error('Invalid settings patch.');
   if (Object.hasOwn(patch, 'tokenSessions'))
@@ -133,14 +133,14 @@ function setSettings(s, { patch, expectedRevision }) {
   for (const [key, value] of Object.entries(patch)) setPath(s, '@meta', 'settings', [key], value);
   return { revision: s.revision('@meta', 'settings') };
 }
-function definitions(s, table) {
+function definitions(s: any, table: any) {
   entity(table);
   return s.field('@meta', 'customFields', [table]).value || [];
 }
-function group(table, value) {
-  return typeof value === 'string' && schema[table].groups?.some(g => g.id === value) ? value : '';
+function group(table: any, value: any) {
+  return typeof value === 'string' && schema[table].groups?.some((g: any) => g.id === value) ? value : '';
 }
-function addCustomDefinition(s, { entity: table, field, expectedRevision }) {
+function addCustomDefinition(s: any, { entity: table, field, expectedRevision }: any) {
   entity(table);
   expectMeta(s, 'customFields', expectedRevision);
   if (
@@ -160,40 +160,40 @@ function addCustomDefinition(s, { entity: table, field, expectedRevision }) {
   )
     throw Error('Invalid custom-field choices.');
   const list = definitions(s, table);
-  let id;
+  let id: any;
   do {
     id = crypto.randomUUID().slice(0, 8);
-  } while (list.some(f => f.id === id));
+  } while (list.some((f: any) => f.id === id));
   const saved = { id, label: field.label, type: field.type, options, group: group(table, field.group) };
   ensureMeta(s, 'customFields');
   setPath(s, '@meta', 'customFields', [table], [...list, saved]);
   return { field: saved, revision: s.revision('@meta', 'customFields') };
 }
-function setCustomGroup(s, { entity: table, fieldId, group: selected, expectedRevision }) {
+function setCustomGroup(s: any, { entity: table, fieldId, group: selected, expectedRevision }: any) {
   expectMeta(s, 'customFields', expectedRevision);
   const list = definitions(s, table),
-    field = list.find(f => f.id === fieldId);
+    field = list.find((f: any) => f.id === fieldId);
   if (!field) throw Error('Unknown extra field');
   field.group = group(table, selected);
   setPath(s, '@meta', 'customFields', [table], list);
   return { field, revision: s.revision('@meta', 'customFields') };
 }
-function removeCustomDefinition(s, { entity: table, fieldId, expectedRevision }) {
+function removeCustomDefinition(s: any, { entity: table, fieldId, expectedRevision }: any) {
   expectMeta(s, 'customFields', expectedRevision);
   const list = definitions(s, table);
-  if (!list.some(f => f.id === fieldId)) throw Error('Unknown extra field');
+  if (!list.some((f: any) => f.id === fieldId)) throw Error('Unknown extra field');
   setPath(
     s,
     '@meta',
     'customFields',
     [table],
-    list.filter(f => f.id !== fieldId)
+    list.filter((f: any) => f.id !== fieldId)
   );
   for (const row of s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(table))
     setPath(s, table, row.id, ['custom', fieldId], null, true);
   return { revision: s.revision('@meta', 'customFields') };
 }
-function setChampionshipAwards(s, { edits }) {
+function setChampionshipAwards(s: any, { edits }: any) {
   if (!Array.isArray(edits) || !edits.length || edits.length > 10000 || new Set<any>(edits.map(e => e.sessionId)).size !== edits.length)
     throw Error('Invalid championship award batch.');
   for (const edit of edits) {
@@ -210,11 +210,11 @@ function setChampionshipAwards(s, { edits }) {
 }
 
 // (2.4.0, "Record Book") a saved result corrected: the same entries in a new order with time or laps adjusted or a car out, and the line that says why
-function correctResult(s, { sessionId, standings, correction, expectedRevision }) {
+function correctResult(s: any, { sessionId, standings, correction, expectedRevision }: any) {
   s.expect('sessions', sessionId, expectedRevision);
   const session = s.get('sessions', sessionId, true).value;
   const before = Array.isArray(session.standings) ? session.standings : [];
-  const key = r => JSON.stringify([r && r.driverId, r && r.carId, r && r.teamId]);
+  const key = (r: any) => JSON.stringify([r && r.driverId, r && r.carId, r && r.teamId]);
   if (
     !Array.isArray(standings) ||
     standings.length !== before.length ||
@@ -231,7 +231,7 @@ function correctResult(s, { sessionId, standings, correction, expectedRevision }
   return { sessionId, revision: s.revision('sessions', sessionId) };
 }
 
-function removeRecord(s, { entity: table, recordId, expectedRevision }) {
+function removeRecord(s: any, { entity: table, recordId, expectedRevision }: any) {
   entity(table, true);
   if (table === 'sessions') return s.deleteSession({ sessionId: recordId, expectedRevision });
   s.expect(table, recordId, expectedRevision);
@@ -244,10 +244,10 @@ function removeRecord(s, { entity: table, recordId, expectedRevision }) {
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map(r => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep)).value);
+      .map((r: any) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep)).value);
     before.set(dep, structuredClone(data[dep]));
   }
-  const lapKey = { tracks: 'trackId', drivers: 'driverId', slotcars: 'carId', laps: 'id' }[table];
+  const lapKey = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId', laps: 'id' } as any)[table];
   if (lapKey) {
     const where =
       table === 'tracks'
@@ -257,21 +257,21 @@ function removeRecord(s, { entity: table, recordId, expectedRevision }) {
     data.laps = s
       .statement(`SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE ${where} ORDER BY r.ordinal`)
       .all(...args)
-      .map(r => s.get('laps', r.id, true).value);
+      .map((r: any) => s.get('laps', r.id, true).value);
   }
   const state = s.paddockState();
   data.paddock = state.paddock;
   const paddockBefore = JSON.stringify(data.paddock);
-  Cascades.remove(data, table, recordId, predicate => {
+  Cascades.remove(data, table, recordId, (predicate: any) => {
     const removed = data.laps.filter(predicate);
     // Preserve original order and each lap's session-date fallback.
-    s.counters(removed, new Map<any, any>(data.sessions.map(session => [session.id, session.date])), -1);
-    for (const lap of removed) s.erase('laps', lap.id);
+    s.counters(removed, new Map<any, any>(data.sessions.map((session: any) => [session.id, session.date])), -1);
+    for (const lap of removed) s.erase('laps', (lap as any).id);
     data.laps = data.laps.filter(l => !predicate(l));
   });
   if (table === 'laps') s.erase('laps', recordId);
   for (const [dep, oldRows] of before) {
-    const survivors = new Map<any, any>(data[dep].map(row => [row.id, row]));
+    const survivors = new Map<any, any>(data[dep].map((row: any) => [row.id, row]));
     for (const old of oldRows) {
       const next = survivors.get(old.id);
       if (!next) {
@@ -290,33 +290,33 @@ function removeRecord(s, { entity: table, recordId, expectedRevision }) {
 }
 // (2.4) One driver merged into another, with the rules of the JSON database (record-cascades.merge). A relabelled lap is put again at its
 // own place (replace keeps lap_index and the derived tables right); the cars stay the same, so their lap counters do not change.
-function mergeDrivers(s, { fromId, intoId, expectedFromRevision, expectedIntoRevision }) {
+function mergeDrivers(s: any, { fromId, intoId, expectedFromRevision, expectedIntoRevision }: any) {
   if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw Error('Choose two drivers to merge.');
   if (fromId === intoId) throw Error('A driver cannot be merged into itself.');
   if (!s.get('drivers', fromId)) throw Error('The driver to merge was not found.');
   if (!s.get('drivers', intoId)) throw Error('The driver to keep was not found.');
   s.expect('drivers', fromId, expectedFromRevision);
   s.expect('drivers', intoId, expectedIntoRevision);
-  const data = Object.fromEntries(Object.keys(schema).map(k => [k, []])),
+  const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])),
     before = new Map<any, any>();
   for (const dep of Cascades.dependencies('drivers')) {
     if (dep === 'laps') continue;
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map(r => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep)).value);
+      .map((r: any) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep)).value);
     before.set(dep, structuredClone(data[dep]));
   }
   data.laps = s
     .statement("SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.driverId=? ORDER BY r.ordinal")
     .all(fromId)
-    .map(r => s.get('laps', r.id, true).value);
+    .map((r: any) => s.get('laps', r.id, true).value);
   const state = s.paddockState();
   data.paddock = state.paddock;
   const paddockBefore = JSON.stringify(data.paddock);
   let laps = 0;
-  Cascades.merge(data, fromId, intoId, (predicate, patch) => {
-    data.laps = data.laps.map(lap => {
+  Cascades.merge(data, fromId, intoId, (predicate: any, patch: any) => {
+    data.laps = data.laps.map((lap: any) => {
       if (!predicate(lap)) return lap;
       const next = { ...lap, driverId: patch.driverId };
       if (Object.hasOwn(lap, 'driverName') && Object.hasOwn(patch, 'driverName')) next.driverName = patch.driverName;
@@ -326,7 +326,7 @@ function mergeDrivers(s, { fromId, intoId, expectedFromRevision, expectedIntoRev
     });
   });
   for (const [dep, oldRows] of before) {
-    const survivors = new Map<any, any>(data[dep].map(row => [row.id, row]));
+    const survivors = new Map<any, any>(data[dep].map((row: any) => [row.id, row]));
     for (const old of oldRows) {
       const next = survivors.get(old.id);
       if (!next) {

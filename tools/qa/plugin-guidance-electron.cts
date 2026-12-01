@@ -2,12 +2,12 @@
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/plugin-guidance');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/plugin-guidance-'+process.pid));app.disableHardwareAcceleration();
-let file,done=false;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
-const wait=ms=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+let file: any,done=false;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async name=>{await wait(120);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: any)=>{await wait(120);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1440,1100);await wait(400);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};state.tab='settings';state.settingsSub='plugins';await render();window.qaSettings=JSON.stringify(await api.getSettings());`);

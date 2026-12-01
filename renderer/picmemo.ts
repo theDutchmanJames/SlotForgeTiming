@@ -9,14 +9,14 @@ const PicMemoLib = (function (root: any) {
   const MAX_ENTRIES = 16; // the pictures remembered by one place that builds text
   const MAX_CHARS = 128e6; // and the most text it holds on to (a few big pictures); beyond that the oldest are let go
   const site = () => ({ list: [], chars: 0 });
-  const same = (a, b) => {
+  const same = (a: any, b: any) => {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
   };
-  const isBig = v => typeof v === 'string' && v.length >= BIG;
+  const isBig = (v: any) => typeof v === 'string' && v.length >= BIG;
   // deps: everything the text is made from, in a fixed order (strings, numbers, booleans). build(): makes the text.
-  function once(s, deps, build) {
+  function once(s: any, deps: any, build: any) {
     if (!s || !deps.some(isBig)) return build();
     const L = s.list;
     for (let i = 0; i < L.length; i++) {
@@ -52,21 +52,21 @@ const PicMemoLib = (function (root: any) {
   const MAX_LINK_BYTES = 256e6; // and the most bytes they hold on to; beyond that the oldest is let go
   const links = { on: false, map: new Map(), bytes: 0, gen: 0 }; // (gen: changes whenever a link is let go or the links are switched, so text made with the old ones is made again, 1.60.8)
   const DATA_HEAD = /^data:([^;,]*)(;base64)?,/;
-  const bytesOf = b64 => {
+  const bytesOf = (b64: any) => {
     if (typeof (Uint8Array as any).fromBase64 === 'function') return (Uint8Array as any).fromBase64(b64); // (not in the ES2023 types yet)
     const bin = atob(b64),
       u = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return u;
   };
-  const letGo = e => {
+  const letGo = (e: any) => {
     try {
       if (e.size && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(e.url);
     } catch (x) {
       /* it is gone either way */
     }
   };
-  function link(src) {
+  function link(src: any) {
     if (!links.on || !isBig(src)) return src;
     const kept = links.map.get(src);
     if (kept) return kept.url;
@@ -93,7 +93,7 @@ const PicMemoLib = (function (root: any) {
     }
     return e.url;
   }
-  function setLinks(on) {
+  function setLinks(on: any) {
     const was = links.on;
     links.on = !!on;
     if (!on) clearLinks();
@@ -114,18 +114,18 @@ const PicMemoLib = (function (root: any) {
   // of pictures (the start lights set, when the race screen is built) is made ready one picture at a time, each in a moment of its own (setTimeout), so the screen stays free: the link is made, and a
   // picture that is not on the screen is asked to decode (Image.decode, off the main thread). Never more than three quarters of what the links may hold, so a picture that is in use is not let go for it.
   const READY_SHARE = 0.75;
-  const ready = { queue: [], set: new Set(), busy: false, gen: 0, made: 0, left: 0, ms: 0 };
+  const ready: any = { queue: [], set: new Set(), busy: false, gen: 0, made: 0, left: 0, ms: 0 };
   const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-  const soon = fn => {
+  const soon = (fn: any) => {
     try {
       return typeof setTimeout === 'function' ? setTimeout(fn, 0) : fn();
     } catch (x) {
       return fn();
     }
   };
-  const roomFor = src =>
+  const roomFor = (src: any) =>
     links.map.size + 1 <= api.MAX_LINKS * READY_SHARE && links.bytes + Math.ceil(src.length * 0.75) <= api.MAX_LINK_BYTES * READY_SHARE;
-  function warm(url) {
+  function warm(url: any) {
     // (the browser decodes the picture now, not at the first light; what comes of it is up to the browser)
     try {
       if (typeof Image === 'function') {
@@ -146,9 +146,9 @@ const PicMemoLib = (function (root: any) {
     ready.set.clear();
     ready.busy = false;
   }
-  function readyStep(g) {
+  function readyStep(g: any) {
     if (g !== ready.gen) return;
-    const src = ready.queue.shift();
+    const src: any = ready.queue.shift();
     if (src === undefined) {
       ready.busy = false;
       return;
@@ -167,7 +167,7 @@ const PicMemoLib = (function (root: any) {
     else ready.busy = false;
   }
   // list: pictures (data text), the ones that are needed first at the front. Returns how many were put in the queue (a picture that is small, already a link, or already in the queue is not)
-  function prepare(list) {
+  function prepare(list: any) {
     if (!links.on || !Array.isArray(list)) return 0;
     let n = 0;
     for (const src of list)

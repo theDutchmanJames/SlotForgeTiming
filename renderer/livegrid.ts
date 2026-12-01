@@ -5,26 +5,26 @@
 const LiveGridLib = (function (root: any) {
   'use strict';
   // make(maxColumns, maxRows) gives the rules for a grid of that most size. The Leaderboard and Home grids are 6 x 4 (the LiveGrid below); the Driver stats grid (drivergrid.js) is 4 x 8.
-  function make(MAXC, MAXR) {
-    const whole = (v, lo, hi, d) => {
+  function make(MAXC: any, MAXR: any) {
+    const whole = (v: any, lo: any, hi: any, d: any) => {
       const n = Math.floor(Number(v));
       return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
     };
-    const plain = o => (o && typeof o === 'object' && !Array.isArray(o) ? { ...o } : {});
-    const overlaps = (a, b) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
-    const covers = (b, c, r) => c >= b.c && c < b.c + b.w && r >= b.r && r < b.r + b.h;
-    const reading = (a, b) => a.r - b.r || a.c - b.c;
+    const plain = (o: any) => (o && typeof o === 'object' && !Array.isArray(o) ? { ...o } : {});
+    const overlaps = (a: any, b: any) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
+    const covers = (b: any, c: any, r: any) => c >= b.c && c < b.c + b.w && r >= b.r && r < b.r + b.h;
+    const reading = (a: any, b: any) => a.r - b.r || a.c - b.c;
 
     // Any grid (from the settings, a file, a mistake) made into one that holds together: the size within the limits, every board inside the grid
     // (a board whose corner is outside is dropped, one that sticks out is cut back), no two boards on the same cell (the later one is dropped).
-    function clean(g) {
+    function clean(g: any) {
       const cols = whole(g && g.cols, 1, MAXC, 1),
         rows = whole(g && g.rows, 1, MAXR, 1),
-        boards = [];
+        boards: any[] = [];
       const list = (g && Array.isArray(g.boards) ? g.boards : [])
-        .filter(x => x && typeof x === 'object')
-        .map(x => ({ c: Math.floor(Number(x.c)), r: Math.floor(Number(x.r)), x }));
-      list.sort(reading).forEach(({ c, r, x }) => {
+        .filter((x: any) => x && typeof x === 'object')
+        .map((x: any) => ({ c: Math.floor(Number(x.c)), r: Math.floor(Number(x.r)), x }));
+      list.sort(reading).forEach(({ c, r, x }: any) => {
         if (!(c >= 1 && c <= cols && r >= 1 && r <= rows)) return;
         const b = { c, r, w: whole(x.w, 1, cols - c + 1, 1), h: whole(x.h, 1, rows - r + 1, 1), opt: plain(x.opt) };
         if (!boards.some(o => overlaps(o, b))) boards.push(b);
@@ -33,7 +33,7 @@ const LiveGridLib = (function (root: any) {
     }
 
     // Before 1.11.0 the page had one or two boards (one under the other, or side by side): the same thing as a grid of 1 x 1, 1 x 2 or 2 x 1.
-    function legacy(s) {
+    function legacy(s: any) {
       const cfg = (s && s.liveBoards) || {},
         two = cfg.count === 2,
         side = cfg.side === true;
@@ -46,13 +46,13 @@ const LiveGridLib = (function (root: any) {
       };
     }
     // The grid the settings ask for (the saved grid, or the old one or two boards when none was saved yet).
-    const gridOf = s => clean(s && s.liveGrid && typeof s.liveGrid === 'object' ? s.liveGrid : legacy(s));
+    const gridOf = (s: any) => clean(s && s.liveGrid && typeof s.liveGrid === 'object' ? s.liveGrid : legacy(s));
 
-    const boardAt = (g, c, r) => g.boards.find(b => covers(b, c, r)) || null;
-    const fits = (g, b, w, h) =>
-      b.c + w - 1 <= g.cols && b.r + h - 1 <= g.rows && !g.boards.some(o => o !== b && overlaps({ c: b.c, r: b.r, w, h }, o));
+    const boardAt = (g: any, c: any, r: any) => g.boards.find((b: any) => covers(b, c, r)) || null;
+    const fits = (g: any, b: any, w: any, h: any) =>
+      b.c + w - 1 <= g.cols && b.r + h - 1 <= g.rows && !g.boards.some((o: any) => o !== b && overlaps({ c: b.c, r: b.r, w, h }, o));
     // The most columns and rows a board can cover where it is (the cells next to it must be free).
-    function maxSpan(g, b) {
+    function maxSpan(g: any, b: any) {
       let w = 1,
         h = 1;
       while (fits(g, b, w + 1, b.h)) w++;
@@ -61,7 +61,7 @@ const LiveGridLib = (function (root: any) {
     }
 
     // What to draw, in reading order: a board at its corner cell, an empty cell where no board is, and nothing for the cells a bigger board covers.
-    function cells(g) {
+    function cells(g: any) {
       const out = [];
       for (let r = 1; r <= g.rows; r++)
         for (let c = 1; c <= g.cols; c++) {
@@ -73,29 +73,36 @@ const LiveGridLib = (function (root: any) {
     }
 
     // The changes. Each gives a new grid and leaves the old one alone; a change that cannot be made gives the grid back as it was.
-    const resize = (g, cols, rows) => clean({ cols, rows, boards: g.boards });
-    function add(g, c, r, opt) {
+    const resize = (g: any, cols: any, rows: any) => clean({ cols, rows, boards: g.boards });
+    function add(g: any, c: any, r: any, opt: any) {
       if (!(c >= 1 && c <= g.cols && r >= 1 && r <= g.rows) || boardAt(g, c, r)) return g;
       return clean({ cols: g.cols, rows: g.rows, boards: [...g.boards, { c, r, w: 1, h: 1, opt: plain(opt) }] });
     }
-    const remove = (g, i) => (g.boards[i] ? clean({ cols: g.cols, rows: g.rows, boards: g.boards.filter((_, j) => j !== i) }) : g);
-    function setSpan(g, i, w, h) {
+    const remove = (g: any, i: any) =>
+      g.boards[i] ? clean({ cols: g.cols, rows: g.rows, boards: g.boards.filter((_: any, j: any) => j !== i) }) : g;
+    function setSpan(g: any, i: any, w: any, h: any) {
       const b = g.boards[i];
       if (!b) return g;
       const nw = whole(w, 1, g.cols, b.w),
         nh = whole(h, 1, g.rows, b.h);
       if (!fits(g, b, nw, nh)) return g;
-      return clean({ cols: g.cols, rows: g.rows, boards: g.boards.map((x, j) => (j === i ? { ...x, w: nw, h: nh } : x)) });
+      return clean({ cols: g.cols, rows: g.rows, boards: g.boards.map((x: any, j: any) => (j === i ? { ...x, w: nw, h: nh } : x)) });
     }
-    const setOpt = (g, i, patch) =>
+    const setOpt = (g: any, i: any, patch: any) =>
       g.boards[i]
-        ? clean({ cols: g.cols, rows: g.rows, boards: g.boards.map((x, j) => (j === i ? { ...x, opt: { ...x.opt, ...patch } } : x)) })
+        ? clean({
+            cols: g.cols,
+            rows: g.rows,
+            boards: g.boards.map((x: any, j: any) => (j === i ? { ...x, opt: { ...x.opt, ...patch } } : x))
+          })
         : g;
-    const setOptAll = (g, i, opt) =>
-      g.boards[i] ? clean({ cols: g.cols, rows: g.rows, boards: g.boards.map((x, j) => (j === i ? { ...x, opt: plain(opt) } : x)) }) : g;
+    const setOptAll = (g: any, i: any, opt: any) =>
+      g.boards[i]
+        ? clean({ cols: g.cols, rows: g.rows, boards: g.boards.map((x: any, j: any) => (j === i ? { ...x, opt: plain(opt) } : x)) })
+        : g;
 
-    const sizeText = g => `${g.cols} ${g.cols === 1 ? 'column' : 'columns'} × ${g.rows} ${g.rows === 1 ? 'row' : 'rows'}`;
-    const where = b => `column ${b.c}, row ${b.r}`;
+    const sizeText = (g: any) => `${g.cols} ${g.cols === 1 ? 'column' : 'columns'} × ${g.rows} ${g.rows === 1 ? 'row' : 'rows'}`;
+    const where = (b: any) => `column ${b.c}, row ${b.r}`;
 
     return { MAXC, MAXR, clean, legacy, gridOf, boardAt, maxSpan, cells, resize, add, remove, setSpan, setOpt, setOptAll, sizeText, where };
   }

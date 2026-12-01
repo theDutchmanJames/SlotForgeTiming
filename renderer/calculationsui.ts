@@ -11,7 +11,7 @@ const CalculationPage = (() => {
     compareWith: any = {},
     lapSource: any = { kind: 'example', race: '', driver: '', races: null, laps: null, left: [] },
     lastRefs: any = {},
-    findIndex = null;
+    findIndex: any = null;
   // the examples that use a saved system (to compare with another one)
   const LAB_ENTITY = { wear: 'pushsavesystems', penalty: 'penaltysystems', safety: 'safetycarsystems', scoring: 'championships' };
   // the formulas that show the numbers of Try it in their example
@@ -52,24 +52,24 @@ const CalculationPage = (() => {
     'rotationsetups',
     'tracks'
   ];
-  const formula = (title, equation, text, worked?) =>
+  const formula = (title: any, equation: any, text: any, worked?: any) =>
     `<article class="calc-equation" data-formula="${esc(title)}"><h4>${esc(title)}</h4><code>${esc(equation)}</code><p>${esc(text)}</p>${
-      worked || LIVE[title]
-        ? `<p class="calc-worked"${LIVE[title] ? ` data-worked="${LIVE[title]}"` : ''}><b>${LIVE[title] ? 'With your numbers' : 'Example'}</b> <span>${esc(worked || '')}</span></p>`
+      worked || (LIVE as any)[title]
+        ? `<p class="calc-worked"${(LIVE as any)[title] ? ` data-worked="${(LIVE as any)[title]}"` : ''}><b>${(LIVE as any)[title] ? 'With your numbers' : 'Example'}</b> <span>${esc(worked || '')}</span></p>`
         : ''
     }</article>`;
-  const input = (key, label, value, max = 1000) =>
+  const input = (key: any, label: any, value: any, max = 1000) =>
     `<label>${esc(label)}<input type="number" data-policy="${key}" min="0" max="${max}" step="1" value="${value}" required></label>`;
-  const methods = current =>
+  const methods = (current: any) =>
     PushSave.BENCHMARKS.map(
       ([key, title]) =>
         `<option value="${key}"${current === key ? ' selected' : ''}>${esc(title.replace('recent valid', 'eligible').replace('in this race', 'in the selected history'))}</option>`
     ).join('');
-  const routeButton = (tab, sub, text) =>
+  const routeButton = (tab: any, sub: any, text: any) =>
     `<button type="button" class="btn" data-calc-route="${tab}" data-sub="${sub}">${esc(text)}</button>`;
-  const choice = (key, label, value, options) =>
-    `<label>${esc(label)}<select name="${key}">${options.map(([v, t]) => `<option value="${v}"${String(value) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-  const number = (key, label, value, min, max, step = 1) =>
+  const choice = (key: any, label: any, value: any, options: any) =>
+    `<label>${esc(label)}<select name="${key}">${options.map(([v, t]: any) => `<option value="${v}"${String(value) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  const number = (key: any, label: any, value: any, min: any, max: any, step = 1) =>
     `<label>${esc(label)}<input name="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${value}" required></label>`;
   function extraControls() {
     const e = PushSave.calculationSettings(state.settings).estimates;
@@ -87,14 +87,16 @@ const CalculationPage = (() => {
     return `<form class="calc-policy" data-extra="estimates"><h4>Estimate preferences</h4><p>Display estimates only: these choices do not change classification, measured timing or fuel consumption. Fuel history is 3–20 laps, or 0 to keep each widget’s existing setting.</p><div class="calc-fields">${fields}</div><div class="calc-preview" data-extra-preview></div><button type="submit" class="btn">Save for new races</button> <button type="button" class="btn" data-extra-reset>Restore defaults</button><span class="calc-save" role="status"></span><p class="muted">Restore defaults fills this form; Save applies it. Running and recovered races keep their starting choices.</p></form>`;
   }
   const trials = {};
-  function lab(kind, title, fields, note) {
-    const ent = LAB_ENTITY[kind],
+  function lab(kind: any, title: any, fields: any, note: any) {
+    const ent = (LAB_ENTITY as any)[kind],
       rows = (ent && lastRefs[ent]) || [];
     const cmp =
       rows.length > 1
         ? `<label class="cb-cmp">Compare with<select data-cb-compare="${kind}"><option value="">Nothing</option>${rows
-            .filter(r => r.id !== selected[ent])
-            .map(r => `<option value="${esc(r.id)}"${compareWith[kind] === r.id ? ' selected' : ''}>${esc(titleOf(ent, r))}</option>`)
+            .filter((r: any) => r.id !== selected[ent])
+            .map(
+              (r: any) => `<option value="${esc(r.id)}"${compareWith[kind] === r.id ? ' selected' : ''}>${esc(titleOf(ent, r))}</option>`
+            )
             .join('')}</select></label>`
         : '';
     return `<details class="calc-lab" open data-lab="${kind}"><summary>${title}</summary><p class="muted">${note}</p><div class="calc-fields">${fields}${cmp}</div><output class="calc-preview" aria-live="polite"></output></details>`;
@@ -223,12 +225,12 @@ const CalculationPage = (() => {
       );
     return '';
   }
-  function wireTools(box, refs) {
-    const record = (entity, draft = true) => {
-      const row = refs[entity]?.find(r => r.id === selected[entity]) || refs[entity]?.[0];
+  function wireTools(box: any, refs: any) {
+    const record = (entity: any, draft = true) => {
+      const row: any = refs[entity]?.find((r: any) => r.id === selected[entity]) || refs[entity]?.[0];
       return row && draft && drafts[entity] ? { ...row, ...drafts[entity] } : row;
     };
-    box.querySelectorAll('[data-extra]').forEach(form => {
+    box.querySelectorAll('[data-extra]').forEach((form: any) => {
       const read = () =>
         Object.fromEntries([...form.querySelectorAll('[name]')].map(el => [el.name, el.type === 'number' ? Number(el.value) : el.value]));
       const refresh = () => {
@@ -241,7 +243,7 @@ const CalculationPage = (() => {
         for (const [k, v] of Object.entries(PushSave.estimatePolicy())) form.elements[k].value = v;
         refresh();
       };
-      form.onsubmit = async ev => {
+      form.onsubmit = async (ev: any) => {
         ev.preventDefault();
         if (!form.reportValidity()) return;
         const v = read();
@@ -253,10 +255,11 @@ const CalculationPage = (() => {
       };
       refresh();
     });
-    box.querySelectorAll('[data-lab]').forEach(panel => {
+    box.querySelectorAll('[data-lab]').forEach((panel: any) => {
       const kind = panel.dataset.lab;
-      for (const el of panel.querySelectorAll('[name]')) if (trials[kind]?.[el.name] !== undefined) el.value = trials[kind][el.name];
-      panel.querySelector('[data-cb-compare]')?.addEventListener('input', ev => (compareWith[kind] = ev.target.value));
+      for (const el of panel.querySelectorAll('[name]'))
+        if ((trials as any)[kind]?.[el.name] !== undefined) el.value = (trials as any)[kind][el.name];
+      panel.querySelector('[data-cb-compare]')?.addEventListener('input', (ev: any) => (compareWith[kind] = ev.target.value));
       const draw = () => {
         if ([...panel.querySelectorAll('input')].some(el => !el.checkValidity() || el.value === '')) {
           panel.querySelector('output').textContent = 'Enter valid example values to see the calculation.';
@@ -265,10 +268,10 @@ const CalculationPage = (() => {
         const v = Object.fromEntries(
           [...panel.querySelectorAll('[name]')].map(el => [el.name, el.type === 'number' ? Number(el.value) : el.value])
         );
-        trials[kind] = v;
-        const n = x => Number(x.toFixed(3)),
-          stat = (label, value) => `<span>${esc(label)}<strong>${esc(value)}</strong></span>`;
-        const compute = rec => {
+        (trials as any)[kind] = v;
+        const n = (x: any) => Number(x.toFixed(3)),
+          stat = (label: any, value: any) => `<span>${esc(label)}<strong>${esc(value)}</strong></span>`;
+        const compute = (rec: any) => {
           let html = '';
           const live: any = {};
           if (kind === 'service') {
@@ -293,7 +296,7 @@ const CalculationPage = (() => {
               `<p><b>Work completes: ${n(natural)} s · timer release: ${n(total)} s (including ${n(v.penalty)} s penalty)</b></p>` +
               ['fuel', 'repair', 'tyres', 'penalty']
                 .map((k, i) => {
-                  const start = k === 'penalty' ? duration : ends[k] - j[k],
+                  const start = k === 'penalty' ? duration : ends[k]! - (j as any)[k],
                     end = k === 'penalty' ? total : ends[k];
                   return `<div class="calc-job"><span>${['Fuel', 'Repairs', 'Tyres', 'Penalty'][i]} · ${n(start)}–${n(end)} s</span><div><i style="margin-left:${(start / max) * 100}%;width:${((end - start) / max) * 100}%;background:${['var(--c-fuel)', 'var(--c-dmg)', 'var(--c-tyre)', 'var(--c-pen)'][i]}"></i></div></div>`;
                 })
@@ -305,7 +308,7 @@ const CalculationPage = (() => {
                 ? `Timer ${n(v.window)} s + penalty ${n(v.penalty)} s → released at ${n(total)} s.`
                 : `No timer: released when the work is done (${n(natural)} s) + ${n(v.penalty)} s penalty = ${n(total)} s.`;
           } else if (kind === 'combined') {
-            const lever = k => ({
+            const lever = (k: any) => ({
                 use: ['all', 'use'].includes(v[k + 'Lever']),
                 rate: ['all', 'rate'].includes(v[k + 'Lever']),
                 tank: ['all', 'tank'].includes(v[k + 'Lever'])
@@ -330,7 +333,7 @@ const CalculationPage = (() => {
               `<p>${v.base}% base × ${v.weather} weather × ${v.temperature} temperature × ${n(p.tyres)} Push & Save = <b>${n(total)}%</b>. Remaining life stops at 0%.</p><p>${ps ? 'Push & Save: ' + esc(ps.name) : 'No Push & Save selected: pace has no effect on wear.'}</p>`;
             live.wear = `${v.base}% × ${v.weather} × ${v.temperature} × ${n(p.tyres)} = ${n(total)}% of tyre life this lap.`;
           } else if (kind === 'penalty') {
-            const row = rec('penaltysystems');
+            const row: any = rec('penaltysystems');
             if (!row) html = '<p>Create a Penalty System below to try its ladder.</p>';
             else {
               const p = RaceEngine.penaltyConfig(row),
@@ -343,17 +346,17 @@ const CalculationPage = (() => {
               live.penalty = `${v.points} points with ${row.name}: ${n(RaceEngine.penaltyMs(p, v.points) / 1000)} s and ${e.laps} ${e.laps === 1 ? 'lap' : 'laps'} deducted.`;
             }
           } else if (kind === 'safety') {
-            const row = rec('safetycarsystems');
+            const row: any = rec('safetycarsystems');
             if (!row) html = '<p>Create a Safety Car System below to try its rules.</p>';
             else {
               const c = SafetyCar.clean(row),
-                failed = c.target > 0 && v.lap * 1000 < c.target;
+                failed = c!.target > 0 && v.lap * 1000 < c!.target;
               html =
-                stat('Full-yellow lap', failed ? 'Too fast' : c.target ? 'Target met' : 'No target enforced') +
-                stat('Penalty points', failed ? c.points : 0) +
-                stat('Service work', `${n(v.service * (1 - c.pit / 100))} s`) +
+                stat('Full-yellow lap', failed ? 'Too fast' : c!.target ? 'Target met' : 'No target enforced') +
+                stat('Penalty points', failed ? c!.points : 0) +
+                stat('Service work', `${n(v.service * (1 - c!.pit / 100))} s`) +
                 `<p>Using ${esc(row.name)}. The service reduction is fixed at pit entry.</p>`;
-              live.safety = `A ${v.lap} s full-yellow lap is ${failed ? 'too fast' : 'fine'}; ${v.service} s of work becomes ${n(v.service * (1 - c.pit / 100))} s.`;
+              live.safety = `A ${v.lap} s full-yellow lap is ${failed ? 'too fast' : 'fine'}; ${v.service} s of work becomes ${n(v.service * (1 - c!.pit / 100))} s.`;
             }
           } else if (kind === 'estimate') {
             const range = Math.floor(v.fuelLeft / v.used + 1e-9),
@@ -379,7 +382,7 @@ const CalculationPage = (() => {
               `<p>Starting set: ${v.sets ? 1 : 0}; completed tyre changes: ${changes}/${v.changes}; damage repairs: ${damage}/${v.damage}; failure repairs: ${failures}/${v.failures}.</p>`;
             live.resources = `${v.sets} sets − 1 starting set − ${changes} ${changes === 1 ? 'tyre change' : 'tyre changes'} = ${sets - changes} unused.`;
           } else if (kind === 'scoring') {
-            const row = rec('championships');
+            const row: any = rec('championships');
             if (!row) html = '<p>Create a Championship below to preview its points table.</p>';
             else {
               const c = Champ.clean(row);
@@ -388,61 +391,63 @@ const CalculationPage = (() => {
                   html: '<p>This championship awards points for opponents beaten. Use a position-table championship for this table preview; its scoring rules are unchanged.</p>',
                   live
                 };
-              const score = pos => ChampPts.scaled((c.points[pos - 1] ?? c.pointsRest) + v.bonus, v.share, v.round);
+              const score = (pos: any) => ChampPts.scaled((c.points[pos - 1] ?? c.pointsRest) + v.bonus, v.share, v.round);
               html =
                 stat('Overall points', score(v.overall)) +
                 stat('Class points', score(v.classPos)) +
                 `<p>Separate standings using ${esc(row.name)}. Bonuses shown here assume both example entries are eligible.</p>`;
             }
           } else if (kind === 'drops') {
-            const a = v.scores.split(',').map(s => s.trim());
-            if (!a.length || a.some(x => x === '' || !Number.isFinite(+x) || +x < 0)) {
+            const a = v.scores.split(',').map((s: any) => s.trim());
+            if (!a.length || a.some((x: any) => x === '' || !Number.isFinite(+x) || +x < 0)) {
               html = '<p>Enter non-negative round scores separated by commas.</p>';
             } else {
               const scores = a.map(Number),
                 dropped = new Set(
                   scores
-                    .map((score, i) => ({ score, i }))
-                    .sort((a, b) => a.score - b.score || a.i - b.i)
+                    .map((score: any, i: any) => ({ score, i }))
+                    .sort((a: any, b: any) => a.score - b.score || a.i - b.i)
                     .slice(0, Math.min(v.drop, scores.length - 1))
-                    .map(x => x.i)
+                    .map((x: any) => x.i)
                 );
-              live.drops = `Scores ${scores.join(', ')}, ${dropped.size} dropped → ${scores.reduce((t, x, i) => t + (dropped.has(i) ? 0 : x), 0)} points.`;
+              live.drops = `Scores ${scores.join(', ')}, ${dropped.size} dropped → ${scores.reduce((t: any, x: any, i: any) => t + (dropped.has(i) ? 0 : x), 0)} points.`;
               html =
-                scores.map((x, i) => `<span>Round ${i + 1}: ${dropped.has(i) ? `<s>${x}</s> · dropped` : `<b>${x}</b>`}</span>`).join('') +
+                scores
+                  .map((x: any, i: any) => `<span>Round ${i + 1}: ${dropped.has(i) ? `<s>${x}</s> · dropped` : `<b>${x}</b>`}</span>`)
+                  .join('') +
                 stat(
                   'Kept total',
-                  scores.reduce((s, x, i) => s + (dropped.has(i) ? 0 : x), 0)
+                  scores.reduce((s: any, x: any, i: any) => s + (dropped.has(i) ? 0 : x), 0)
                 );
             }
           }
           return { html, live };
         };
-        const ent = LAB_ENTITY[kind],
-          main = compute(entity => record(entity, true));
+        const ent = (LAB_ENTITY as any)[kind],
+          main = compute((entity: any) => record(entity, true));
         let extra = '';
         if (ent && drafts[ent]) {
-          const saved = compute(entity => record(entity, false));
+          const saved = compute((entity: any) => record(entity, false));
           if (saved.html !== main.html) extra += `<div class="cb-also"><b>With the saved values</b>${saved.html}</div>`;
         }
-        const cmp = ent && compareWith[kind] ? refs[ent]?.find(r => r.id === compareWith[kind]) : null;
+        const cmp = ent && compareWith[kind] ? refs[ent]?.find((r: any) => r.id === compareWith[kind]) : null;
         if (cmp)
-          extra += `<div class="cb-also"><b>Compare: ${esc(titleOf(ent, cmp))}</b>${compute(entity => (entity === ent ? cmp : record(entity, true))).html}</div>`;
+          extra += `<div class="cb-also"><b>Compare: ${esc(titleOf(ent, cmp))}</b>${compute((entity: any) => (entity === ent ? cmp : record(entity, true))).html}</div>`;
         panel.querySelector('output').innerHTML = main.html + extra;
         for (const [k, t] of Object.entries(main.live))
-          box.querySelectorAll(`[data-worked="${k}"] span`).forEach(el => (el.textContent = t));
+          box.querySelectorAll(`[data-worked="${k}"] span`).forEach((el: any) => (el.textContent = t));
       };
       panel.oninput = draw;
       draw();
     });
   }
-  function policyCard(prefix, title, color) {
+  function policyCard(prefix: any, title: any, color: any) {
     const p = PushSave.policyFromSettings(state.settings, prefix);
     return `<form class="calc-policy" data-prefix="${prefix}" style="--calc-accent:${color}"><h4>${title}</h4><p>Used by the current Push & Save model. Legacy systems retain their original reference rules.</p><div class="calc-fields"><label>Benchmark<select data-policy="Benchmark">${methods(p.benchmark)}</select></label>${input('Window', 'Recent eligible laps · 0 = all', p.pacePolicy.window)}${input('Minimum', 'Minimum samples · 0 = automatic', p.pacePolicy.minimum)}</div><p class="muted">Automatic: median / average / weighted / trimmed need 3 samples; previous / best need 1. Track target needs no history. The current lap is compared with earlier laps, never with itself. Weighted: oldest to newest weights 1, 2, 3… Trimmed: remove 10% from each end, rounded down (fewer than 10 samples: ordinary average).</p><output data-preview="${prefix}" class="calc-preview"></output><button class="btn" type="submit">Save ${title} calculation</button><span class="calc-save" role="status"></span></form>`;
   }
-  function recordControl(e, refs, fields = []) {
+  function recordControl(e: any, refs: any, fields: any[] = []) {
     const rows = refs[e] || [],
-      current = rows.find(r => r.id === selected[e]) || rows[0];
+      current = rows.find((r: any) => r.id === selected[e]) || rows[0];
     if (current) selected[e] = current.id;
     const schema: any = state.schema[e];
     if (!schema) return '';
@@ -450,17 +455,17 @@ const CalculationPage = (() => {
     const inline = current
       ? fields
           .map(key => {
-            const f = schema.fields.find(f => f.key === key);
+            const f = schema.fields.find((f: any) => f.key === key);
             if (!f || !['number', 'select'].includes(f.type)) return '';
             if (f.type === 'select')
-              return `<label>${esc(f.label)}<select data-record-field="${key}">${f.options.map(([v, t]) => `<option value="${esc(v)}"${(current[key] ?? f.default) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+              return `<label>${esc(f.label)}<select data-record-field="${key}">${f.options.map(([v, t]: any) => `<option value="${esc(v)}"${(current[key] ?? f.default) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
             return `<label>${esc(f.label)}${f.suffix ? ` (${esc(f.suffix)})` : ''}<input type="number" min="${f.min ?? 0}"${f.max !== undefined ? ` max="${f.max}"` : ''} step="any" data-record-field="${key}" value="${esc(current[key] ?? f.default ?? 0)}" required></label>`;
           })
           .join('')
       : '';
-    return `<section class="calc-record" data-entity="${e}"><label>${esc(schema.label)}<select data-record-select${rows.length ? '' : ' disabled'}>${rows.length ? rows.map(r => `<option value="${esc(r.id)}"${r.id === current.id ? ' selected' : ''}>${esc(titleOf(e, r))}</option>`).join('') : '<option>No saved systems yet</option>'}</select></label>${inline ? `<form class="calc-record-form"><div class="calc-fields">${inline}</div><button class="btn">Save system values</button><span role="status" class="calc-save"></span></form>` : ''}<div class="calc-actions"><button class="btn" type="button" data-edit-record${current ? '' : ' disabled'}>Edit all ${esc(schema.label.toLowerCase())} rules</button><button class="btn" type="button" data-new-record>Create ${esc(schema.label.toLowerCase())}</button></div><p class="muted">These are the original saved settings. Changes also appear in Race Setup and apply to new races that use this system.</p></section>`;
+    return `<section class="calc-record" data-entity="${e}"><label>${esc(schema.label)}<select data-record-select${rows.length ? '' : ' disabled'}>${rows.length ? rows.map((r: any) => `<option value="${esc(r.id)}"${r.id === current.id ? ' selected' : ''}>${esc(titleOf(e, r))}</option>`).join('') : '<option>No saved systems yet</option>'}</select></label>${inline ? `<form class="calc-record-form"><div class="calc-fields">${inline}</div><button class="btn">Save system values</button><span role="status" class="calc-save"></span></form>` : ''}<div class="calc-actions"><button class="btn" type="button" data-edit-record${current ? '' : ' disabled'}>Edit all ${esc(schema.label.toLowerCase())} rules</button><button class="btn" type="button" data-new-record>Create ${esc(schema.label.toLowerCase())}</button></div><p class="muted">These are the original saved settings. Changes also appear in Race Setup and apply to new races that use this system.</p></section>`;
   }
-  function content(refs) {
+  function content(refs: any) {
     if (active === 'resources')
       return `${formula('Resource balance', 'remaining = initial allocation + director adjustments − completed services', 'Each driver, slotcar or team has its own account. Event accounts span heats; championship accounts span loaded championship sessions. Points awards and result deletion do not change balances. Editing a profile does not refill existing accounts.', 'Three tyre sets − one starting set − one completed tyre change = one unused set.')}${formula('Service cost', 'tyre change = 1 set of the fitted compound\ndamage repair = 1 repair credit\nfailure repair = 1 repair credit + 1 replacement component', 'Each limit applies only when enabled. Failure repair reserves both supplies together. Insufficient supplies leave work undone, without charging a partial cost. Starting sets count; abandoned work and penalties consume no repair credits.', 'Damage plus failure repaired in one stop: two repair credits and one component when both limits are on.')}${routeButton('setup', 'resources', 'Edit Resource Systems')}`;
     if (active === 'pace')
@@ -538,12 +543,12 @@ const CalculationPage = (() => {
   }
   // (2.4.0) the laps of a real race as the example: the races, then a driver's laps (the last one is the new lap)
   async function loadRaces() {
-    const page = await api.historyPage('racing', {});
+    const page = await api.historyPage!('racing', {});
     lapSource.revision = page.revision;
     lapSource.races = ((page.sessions && page.sessions.items) || [])
-      .filter(x => x && x.sessionType !== 'tokens')
+      .filter((x: any) => x && x.sessionType !== 'tokens')
       .slice(0, 40)
-      .map(x => ({
+      .map((x: any) => ({
         id: x.id,
         name: `${x.setupName || 'Race'}${x.trackName ? ' · ' + x.trackName : ''} · ${new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
       }));
@@ -556,27 +561,27 @@ const CalculationPage = (() => {
     const d = await api.historySession('racing', lapSource.race, { revision: lapSource.revision, exportAll: true });
     lapSource.laps = (d && d.laps) || [];
     lapSource.drivers = ((d && d.session && d.session.standings) || [])
-      .filter(x => x.driverId)
-      .map(x => ({ id: x.driverId, name: x.driverName || 'Driver' }));
-    if (!lapSource.drivers.some(x => x.id === lapSource.driver)) lapSource.driver = lapSource.drivers[0]?.id || '';
+      .filter((x: any) => x.driverId)
+      .map((x: any) => ({ id: x.driverId, name: x.driverName || 'Driver' }));
+    if (!lapSource.drivers.some((x: any) => x.id === lapSource.driver)) lapSource.driver = lapSource.drivers[0]?.id || '';
     useDriver();
   }
   function useDriver() {
     const mine = (lapSource.laps || [])
-      .filter(l => l.driverId === lapSource.driver && l.time > 0)
-      .sort((a, b) => a.lapNumber - b.lapNumber);
+      .filter((l: any) => l.driverId === lapSource.driver && l.time > 0)
+      .sort((a: any, b: any) => a.lapNumber - b.lapNumber);
     if (mine.length < 2) return;
     example.laps = mine
       .slice(0, -1)
-      .map(l => (l.time / 1000).toFixed(3))
+      .map((l: any) => (l.time / 1000).toFixed(3))
       .join(', ');
     example.lap = Number((mine.at(-1).time / 1000).toFixed(3));
-    lapSource.left = mine.slice(0, -1).map(l => !!(l.invalid || l.pit || l.removed || l.excluded));
+    lapSource.left = mine.slice(0, -1).map((l: any) => !!(l.invalid || l.pit || l.removed || l.excluded));
   }
   function sourceHtml() {
     const race = lapSource.kind === 'race';
-    const sel = (attr, label, list, cur) =>
-      `<select ${attr} aria-label="${label}">${(list || []).map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+    const sel = (attr: any, label: any, list: any, cur: any) =>
+      `<select ${attr} aria-label="${label}">${(list || []).map((x: any) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
     return `<div class="cb-src"><span class="cb-seg" role="group" aria-label="Example laps"><button type="button" data-cb-src="example" class="${race ? '' : 'on'}" aria-pressed="${!race}">Example laps</button><button type="button" data-cb-src="race" class="${race ? 'on' : ''}" aria-pressed="${race}">From a real race</button></span>${
       race
         ? lapSource.races && lapSource.races.length
@@ -588,7 +593,7 @@ const CalculationPage = (() => {
         : ''
     }</div><div class="cb-bars" id="cb-bars" aria-hidden="true"></div><label class="cb-slide"><span>New lap</span><input type="range" data-cb-lap min="1" max="20" step="0.01" value="${esc(example.lap)}" aria-label="New lap in seconds"><b data-cb-lapv></b></label><div class="cb-out" id="cb-pace" aria-live="polite"></div>`;
   }
-  async function render(box, note = '') {
+  async function render(box: any, note = '') {
     const rows = await Promise.all(entities.map(e => api.list(e as SF.Entity))),
       refs = Object.fromEntries(entities.map((e, i) => [e, rows[i]]));
     if (!box.isConnected) return;
@@ -602,7 +607,7 @@ const CalculationPage = (() => {
     tpl.innerHTML = (active === 'estimates' ? extraControls() : '') + laboratories() + content(refs);
     const tries = [],
       rules = [],
-      formulas = [],
+      formulas: any[] = [],
       routes = [];
     let intro = '';
     for (const n of [...tpl.content.children]) {
@@ -619,14 +624,14 @@ const CalculationPage = (() => {
     const users = new Set();
     const chips = ents
       .map(e => {
-        const row = refs[e]?.find(r => r.id === selected[e]);
+        const row: any = refs[e]?.find(r => r.id === selected[e]);
         if (!row || e === 'racesetups' || e === 'tracks') return '';
-        CalcBench.usedBy(refs.racesetups, fields, e, row.id).forEach(n => users.add(n));
+        CalcBench.usedBy(refs.racesetups, fields, e, row.id).forEach((n: any) => users.add(n));
         return `<span class="cb-chip"><i></i>${esc(state.schema[e]?.label || e)}: ${esc(titleOf(e, row))}</span>`;
       })
       .join('');
     const used = chips ? `<span class="cb-chip">${esc(CalcBench.usedText([...users]))}</span>` : '';
-    const bench = `<header class="cb-hd"><div><span class="cb-k">Calculations · ${esc(section[1])}</span><h1>${esc(question)}</h1><p>${esc(line)}</p>${chips ? `<div class="cb-used">${chips}${used}</div>` : ''}</div><div class="cb-tools"><div class="cb-find"><input type="search" data-cb-find placeholder="Find a calculation…" aria-label="Find a calculation" autocomplete="off"><div class="cb-found" hidden></div></div><button type="button" class="btn sm" data-cb-sheet title="Every formula on one page, to print or keep">Formula sheet</button></div></header>
+    const bench = `<header class="cb-hd"><div><span class="cb-k">Calculations · ${esc(section![1])}</span><h1>${esc(question)}</h1><p>${esc(line)}</p>${chips ? `<div class="cb-used">${chips}${used}</div>` : ''}</div><div class="cb-tools"><div class="cb-find"><input type="search" data-cb-find placeholder="Find a calculation…" aria-label="Find a calculation" autocomplete="off"><div class="cb-found" hidden></div></div><button type="button" class="btn sm" data-cb-sheet title="Every formula on one page, to print or keep">Formula sheet</button></div></header>
       <div class="cb-bench"><section class="cb-try" aria-label="Try it"><div class="cb-tryh"><h2>Try it</h2><span class="cb-tag">Preview · nothing is saved</span><button type="button" class="btn sm ghost" data-cb-reset>Reset</button></div><div class="cb-tryb">${active === 'pace' ? sourceHtml() : ''}${[...tries.filter(t => t.startsWith('<section class="calc-example')), ...tries.filter(t => !t.startsWith('<section class="calc-example'))].join('')}${
         !tries.length && active !== 'pace'
           ? '<p class="cb-none">This topic has no example to try. Its rules are beside it, its formulas below.</p>'
@@ -634,9 +639,9 @@ const CalculationPage = (() => {
       }</div></section>
       <section class="cb-rules" aria-label="Your rules"><div class="cb-rulh"><h2>Your rules</h2><span class="cb-k">saved · used in new races</span></div><div class="cb-rulb">${rules.join('') || '<p class="cb-none">Nothing to set here.</p>'}${routes.length ? `<div class="cb-routes">${routes.join('')}</div>` : ''}</div><div class="cb-save"><span class="cb-dot" aria-hidden="true"></span><span data-cb-state role="status">${esc(note || 'Everything is saved')}</span><button type="button" class="btn sm ghost" data-cb-undo disabled>Undo</button><button type="button" class="btn primary sm" data-cb-saveall disabled>Save</button></div></section></div>
       <section class="cb-how" aria-label="How it is worked out"><div class="cb-howh"><h2>How it is worked out</h2><span class="cb-k">${Object.values(LIVE).some(k => formulas.join('').includes(`data-worked="${k}"`)) ? 'with your numbers from Try it' : ''}</span></div>${intro ? `<p class="cb-intro">${esc(intro)}</p>` : ''}<div class="cb-fm">${formulas.join('')}</div></section>`;
-    box.innerHTML = `<section class="calc-page calc-expanded setuppage"><header class="calc-head"><div><p class="eyebrow">SETTINGS FOR FUTURE RACES</p><h3>Calculations</h3><p>In plain words: choose how pace is measured, see what every racing system adds, and tune the original settings in one place.</p></div><aside><b>Predictable races</b><span>A running race keeps its starting rules. New results retain those rules for review.</span></aside></header><div class="calc-shell"><nav class="calc-rail" aria-label="Calculation sections">${sections.map(([id, title, note, color]) => `<button class="btn" type="button" data-calc-section="${id}" aria-current="${id === active ? 'page' : 'false'}" style="--calc-accent:${color}"><b>${title}</b><small>${note}</small></button>`).join('')}</nav><main class="calc-content cb-on" style="--calc-accent:${section[3]};--cb:${section[3]}">${bench}</main></div></section>`;
+    box.innerHTML = `<section class="calc-page calc-expanded setuppage"><header class="calc-head"><div><p class="eyebrow">SETTINGS FOR FUTURE RACES</p><h3>Calculations</h3><p>In plain words: choose how pace is measured, see what every racing system adds, and tune the original settings in one place.</p></div><aside><b>Predictable races</b><span>A running race keeps its starting rules. New results retain those rules for review.</span></aside></header><div class="calc-shell"><nav class="calc-rail" aria-label="Calculation sections">${sections.map(([id, title, note, color]) => `<button class="btn" type="button" data-calc-section="${id}" aria-current="${id === active ? 'page' : 'false'}" style="--calc-accent:${color}"><b>${title}</b><small>${note}</small></button>`).join('')}</nav><main class="calc-content cb-on" style="--calc-accent:${section![3]};--cb:${section![3]}">${bench}</main></div></section>`;
     box.querySelectorAll('[data-calc-section]').forEach(
-      b =>
+      (b: any) =>
         (b.onclick = async () => {
           if (
             box._cbDirty &&
@@ -649,7 +654,7 @@ const CalculationPage = (() => {
         })
     );
     box.querySelectorAll('[data-calc-route]').forEach(
-      b =>
+      (b: any) =>
         (b.onclick = () => {
           state.tab = b.dataset.calcRoute;
           if (state.tab === 'custom') state.customSub = b.dataset.sub;
@@ -658,15 +663,15 @@ const CalculationPage = (() => {
         })
     );
     box.querySelectorAll('[data-example]').forEach(
-      el =>
+      (el: any) =>
         (el.oninput = () => {
-          example[el.dataset.example] = el.value;
+          (example as any)[el.dataset.example] = el.value;
           preview(box);
         })
     );
-    box.querySelectorAll('[data-prefix]').forEach(form => {
+    box.querySelectorAll('[data-prefix]').forEach((form: any) => {
       form.oninput = () => preview(box);
-      form.onsubmit = async ev => {
+      form.onsubmit = async (ev: any) => {
         ev.preventDefault();
         if (!form.reportValidity()) return;
         const p = readPolicy(form),
@@ -685,7 +690,7 @@ const CalculationPage = (() => {
     });
     const bop = box.querySelector('.calc-bop');
     if (bop)
-      bop.onsubmit = async ev => {
+      bop.onsubmit = async (ev: any) => {
         ev.preventDefault();
         const data: any = Object.fromEntries(new FormData(bop));
         if (+data.bopMinLaps > +data.bopWindow) {
@@ -696,10 +701,10 @@ const CalculationPage = (() => {
         data.bopMinLaps = +data.bopMinLaps;
         await save(bop, () => api.setSettings(data), true);
       };
-    box.querySelectorAll('[data-entity]').forEach(panel => {
+    box.querySelectorAll('[data-entity]').forEach((panel: any) => {
       const e = panel.dataset.entity,
         row = refs[e].find(r => r.id === selected[e]);
-      panel.querySelector('[data-record-select]').onchange = async ev => {
+      panel.querySelector('[data-record-select]').onchange = async (ev: any) => {
         if (
           box._cbDirty &&
           !(await Dialog.confirm('Choose another system without saving your changes?', { ok: 'Choose it', danger: true }))
@@ -711,7 +716,7 @@ const CalculationPage = (() => {
         selected[e] = ev.target.value;
         render(box);
       };
-      const edit = async item => {
+      const edit = async (item: any) => {
         if (e === 'championships' || e === 'rotationsetups') {
           state.tab = 'setup';
           state.setupSub = e === 'championships' ? 'championships' : 'rotation';
@@ -748,21 +753,21 @@ const CalculationPage = (() => {
           drafts[e] = patchOf();
           fuelPreview(box);
           preview(box);
-          box.querySelectorAll('[data-lab]').forEach(el => el.dispatchEvent(new Event('input')));
+          box.querySelectorAll('[data-lab]').forEach((el: any) => el.dispatchEvent(new Event('input')));
         };
-        form.onsubmit = async ev => {
+        form.onsubmit = async (ev: any) => {
           ev.preventDefault();
           if (!form.reportValidity()) return;
           const patch = patchOf();
-          if (e === 'pushsavesystems' && row.mode !== 'median' && patch.saveAt <= patch.normal) {
+          if (e === 'pushsavesystems' && row!.mode !== 'median' && patch.saveAt <= patch.normal) {
             form.querySelector('.calc-save').textContent = 'Full save must be slower than normal pace.';
             return;
           }
           await save(form, async () => {
-            const result = await api.update(e, row.id, patch);
-            Object.assign(row, patch);
+            const result = await api.update(e, row!.id, patch);
+            Object.assign(row!, patch);
             delete drafts[e];
-            box.querySelectorAll('[data-lab]').forEach(el => el.dispatchEvent(new Event('input')));
+            box.querySelectorAll('[data-lab]').forEach((el: any) => el.dispatchEvent(new Event('input')));
             return result;
           });
         };
@@ -774,11 +779,12 @@ const CalculationPage = (() => {
     benchWire(box);
   }
   // (2.4.0, "Engineer's Bench") one save bar for the rules of a topic, Undo, Reset, the real race, Find and the formula sheet
-  function benchWire(box) {
+  function benchWire(box: any) {
     const forms = [...box.querySelectorAll('.cb-rules form')];
     forms.forEach(f => (f._submit = f.onsubmit));
-    const fieldsOf = f => [...f.querySelectorAll('input, select')].filter(el => el.name || el.dataset.policy || el.dataset.recordField);
-    const snap = new Map(forms.map(f => [f, fieldsOf(f).map(el => [el, el.value])]));
+    const fieldsOf = (f: any) =>
+      [...f.querySelectorAll('input, select')].filter(el => el.name || el.dataset.policy || el.dataset.recordField);
+    const snap = new Map<any, any>(forms.map(f => [f, fieldsOf(f).map(el => [el, el.value])]));
     const bar = box.querySelector('.cb-save'),
       st = bar.querySelector('[data-cb-state]'),
       undo = bar.querySelector('[data-cb-undo]'),
@@ -787,7 +793,7 @@ const CalculationPage = (() => {
       forms.flatMap(f =>
         snap
           .get(f)
-          .filter(([el, v]) => el.value !== v)
+          .filter(([el, v]: any) => el.value !== v)
           .map(() => f)
       );
     const show = () => {
@@ -801,7 +807,7 @@ const CalculationPage = (() => {
     // (2.4.0 review) a form saved with its own button is saved: what it holds now is where Undo goes back to, and the bar no longer counts it
     forms.forEach(f => {
       if (!f._submit) return;
-      f.onsubmit = async ev => {
+      f.onsubmit = async (ev: any) => {
         const said = f.querySelector('.calc-save');
         if (said) said.textContent = ''; // (an earlier "Saved" is not taken for this one)
         await f._submit(ev);
@@ -828,7 +834,7 @@ const CalculationPage = (() => {
         if (moved) f.dispatchEvent(new Event('input', { bubbles: true }));
       }
       drafts = {};
-      box.querySelectorAll('[data-lab]').forEach(el => el.dispatchEvent(new Event('input')));
+      box.querySelectorAll('[data-lab]').forEach((el: any) => el.dispatchEvent(new Event('input')));
       preview(box);
       show();
       st.textContent = 'Changes undone.';
@@ -857,7 +863,7 @@ const CalculationPage = (() => {
       render(box, 'Saved for new races.');
     };
     box.querySelector('[data-cb-reset]').onclick = () => {
-      for (const k of Object.keys(trials)) delete trials[k];
+      for (const k of Object.keys(trials)) delete (trials as any)[k];
       example = { ...EXAMPLE };
       compareWith = {};
       lapSource.kind = 'example';
@@ -865,7 +871,7 @@ const CalculationPage = (() => {
     };
     // the laps of a real race
     box.querySelectorAll('[data-cb-src]').forEach(
-      b =>
+      (b: any) =>
         (b.onclick = async () => {
           lapSource.kind = b.dataset.cbSrc;
           try {
@@ -874,7 +880,7 @@ const CalculationPage = (() => {
               await loadLaps();
             } else if (lapSource.kind === 'race') useDriver();
             else example = { ...EXAMPLE };
-          } catch (e) {
+          } catch (e: any) {
             lapSource.races = [];
             st.textContent = 'Could not read the races: ' + e.message;
           }
@@ -913,20 +919,20 @@ const CalculationPage = (() => {
       found.innerHTML = hits.length
         ? hits
             .map(
-              h =>
+              (h: any) =>
                 `<button type="button" data-cb-go="${esc(h.topic)}" data-cb-f="${esc(h.title)}"><b>${esc(h.title)}</b><small>${esc(h.topicTitle)}</small></button>`
             )
             .join('')
         : '<p>Nothing found. Try another word, such as fuel, gap or points.</p>';
     };
-    find.onkeydown = ev => {
+    find.onkeydown = (ev: any) => {
       if (ev.key === 'Escape') {
         find.value = '';
         found.hidden = true;
       }
       if (ev.key === 'Enter') found.querySelector('button')?.click();
     };
-    found.onclick = async ev => {
+    found.onclick = async (ev: any) => {
       const b = ev.target.closest('[data-cb-go]');
       if (!b) return;
       if (b.dataset.cbGo !== active) {
@@ -958,12 +964,12 @@ const CalculationPage = (() => {
           'html'
         );
         st.textContent = res && res.saved ? 'Formula sheet saved to ' + res.path : 'The formula sheet was not saved.';
-      } catch (e) {
+      } catch (e: any) {
         st.textContent = 'Could not save the formula sheet: ' + e.message;
       }
     };
   }
-  async function save(form, write, settings = false) {
+  async function save(form: any, write: any, settings = false) {
     const button = form.querySelector('button'),
       status = form.querySelector('.calc-save');
     button.disabled = true;
@@ -971,24 +977,24 @@ const CalculationPage = (() => {
       const result = await write();
       if (settings) state.settings = result;
       status.textContent = 'Saved for new races';
-    } catch (e) {
+    } catch (e: any) {
       status.textContent = 'Could not save: ' + e.message;
     } finally {
       button.disabled = false;
     }
   }
-  function readPolicy(form) {
-    const value = key => form.querySelector(`[data-policy="${key}"]`).value;
+  function readPolicy(form: any) {
+    const value = (key: any) => form.querySelector(`[data-policy="${key}"]`).value;
     return { benchmark: value('Benchmark'), window: Number(value('Window')), minimum: Number(value('Minimum')) };
   }
-  function preview(box) {
+  function preview(box: any) {
     const laps = String(example.laps)
       .split(',')
       .map(s => s.trim())
       .filter(Boolean)
       .map(Number)
       .filter(n => Number.isFinite(n) && n > 0);
-    box.querySelectorAll('[data-prefix]').forEach(form => {
+    box.querySelectorAll('[data-prefix]').forEach((form: any) => {
       const p = readPolicy(form),
         ref = PushSave.benchmark(
           p.benchmark,
@@ -1005,15 +1011,15 @@ const CalculationPage = (() => {
     });
   }
   // (2.4.0, "Engineer's Bench") the new lap against its benchmark, big: the bars of the laps, the slider, the verdict, a gauge and what it does
-  function benchPace(box, laps, ref, lap, pace) {
+  function benchPace(box: any, laps: any, ref: any, lap: any, pace: any) {
     const target = box.querySelector('#cb-pace');
     if (!target) return;
     const rows = lastRefs.pushsavesystems || [],
-      saved = rows.find(r => r.id === selected.pushsavesystems) || rows[0];
+      saved = rows.find((r: any) => r.id === selected.pushsavesystems) || rows[0];
     const draft = saved && drafts.pushsavesystems ? { ...saved, ...drafts.pushsavesystems } : saved;
-    const cfgOf = r => (r ? PushSave.clean(r) : null),
+    const cfgOf = (r: any) => (r ? PushSave.clean(r) : null),
       cfg = cfgOf(draft);
-    const effOf = c =>
+    const effOf = (c: any) =>
       c && ref > 0 && lap > 0 ? PushSave.lapEffect(c, { ref, lapMs: lap, lapNo: 100 }) : { tyres: 1, fuel: 1, kind: 'normal' };
     const eff = effOf(cfg);
     const pushAt = cfg ? cfg.pushAt : 3,
@@ -1031,7 +1037,7 @@ const CalculationPage = (() => {
       cfg ? '' : '<p class="cb-vs">No Push & Save system yet: pace has no effect on wear or fuel.</p>'
     }${also}`;
     // the formulas with these numbers
-    const say = (k, t) => box.querySelectorAll(`[data-worked="${k}"] span`).forEach(el => (el.textContent = t));
+    const say = (k: any, t: any) => box.querySelectorAll(`[data-worked="${k}"] span`).forEach((el: any) => (el.textContent = t));
     if (pace !== null) {
       say(
         'pace',
@@ -1044,15 +1050,15 @@ const CalculationPage = (() => {
     } else say('pace', 'Add enough earlier laps (or a track target) for a benchmark.');
     // the earlier laps as bars, the benchmark as a line, the new lap in the colour of the topic
     const slow = cfg && ref > 0 ? (cfg.slow || 150) / 100 : 0;
-    const left = laps.map((s, i) => !!(lapSource.kind === 'race' && lapSource.left[i]) || (slow > 0 && s * 1000 > ref * slow));
+    const left = laps.map((s: any, i: any) => !!(lapSource.kind === 'race' && lapSource.left[i]) || (slow > 0 && s * 1000 > ref * slow));
     const step = Math.max(1, Math.ceil(laps.length / 10)); // (at most about ten numbers under the bars)
     const bars = CalcBench.lapBars(laps, ref / 1000, lap / 1000, left),
       host = box.querySelector('#cb-bars');
     if (host)
       host.innerHTML = bars
-        ? `<div class="cb-barrow">${bars.bars.map(b => `<span class="${b.out ? 'out' : ''}" style="height:${b.pct}%" title="${b.s.toFixed(3)} s${b.out ? ' · left out' : ''}"></span>`).join('')}${bars.lap ? `<span class="new" style="height:${bars.lap.pct}%" title="New lap ${bars.lap.s.toFixed(3)} s"></span>` : ''}${
+        ? `<div class="cb-barrow">${bars.bars.map((b: any) => `<span class="${b.out ? 'out' : ''}" style="height:${b.pct}%" title="${b.s.toFixed(3)} s${b.out ? ' · left out' : ''}"></span>`).join('')}${bars.lap ? `<span class="new" style="height:${bars.lap.pct}%" title="New lap ${bars.lap.s.toFixed(3)} s"></span>` : ''}${
             bars.ref ? `<em style="bottom:${bars.ref.pct}%"><small>benchmark ${bars.ref.s.toFixed(2)} s</small></em>` : ''
-          }</div><div class="cb-barx">${bars.bars.map((b, i) => `<span>${i % step === 0 ? b.s.toFixed(1) : ''}</span>`).join('')}${bars.lap ? `<span class="new">${bars.lap.s.toFixed(1)}</span>` : ''}</div>${
+          }</div><div class="cb-barx">${bars.bars.map((b: any, i: any) => `<span>${i % step === 0 ? b.s.toFixed(1) : ''}</span>`).join('')}${bars.lap ? `<span class="new">${bars.lap.s.toFixed(1)}</span>` : ''}</div>${
             left.some(Boolean) ? '<small class="cb-left">Striped laps are left out (slow, pit or invalid).</small>' : ''
           }`
         : '<p class="cb-none">Enter earlier laps to see them here.</p>';
@@ -1067,7 +1073,7 @@ const CalculationPage = (() => {
       if (shown) shown.textContent = (lap / 1000).toFixed(2) + ' s';
     }
   }
-  function fuelPreview(box) {
+  function fuelPreview(box: any) {
     const target = box.querySelector('#calc-fuel-example'),
       panel = box.querySelector('[data-entity="fuelrules"]');
     if (!target || !panel) return;
@@ -1075,7 +1081,7 @@ const CalculationPage = (() => {
       target.textContent = 'Choose or create a Fuel System to preview its range and refuel duration.';
       return;
     }
-    const value = key => Number(panel.querySelector(`[data-record-field="${key}"]`)?.value);
+    const value = (key: any) => Number(panel.querySelector(`[data-record-field="${key}"]`)?.value);
     const tank = value('tank'),
       use = value('perLap'),
       rate = value('rate');

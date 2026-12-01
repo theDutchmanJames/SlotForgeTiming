@@ -16,12 +16,12 @@ function register({
   launch,
   getSettings = (): any => ({}),
   onTiming = () => {}
-}) {
+}: any) {
   const store = new Store(root, appVersion);
   const runtime = new Runtime(
     store,
     launch ||
-      (init =>
+      ((init: any) =>
         utilityProcess.fork(path.join(__dirname, 'pluginworker.js'), [], {
           cwd: init.dataDir,
           stdio: 'pipe',
@@ -37,14 +37,14 @@ function register({
   const display = new (require('./plugindisplayhost').DisplayHost)(runtime);
   runtime.displays = display;
   const rules = new (require('./pluginrulehost').RuleHost)(runtime);
-  let pending = null,
+  let pending: any = null,
     busy = false;
   const idle = () => {
     if (isRacing() || timing.reservation) throw Error('Finish the race and finalise its results before changing or running plugins.');
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
-  const handle = (name, fn, mutation = false) =>
-    ipcMain.handle('plugins:' + name, async (e, ...args) => {
+  const handle = (name: any, fn: any, mutation = false) =>
+    ipcMain.handle('plugins:' + name, async (e: any, ...args: any[]) => {
       const win = getMain();
       if (!win || win.isDestroyed() || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame)
         throw Error('Manage plugins in the main app window.');
@@ -62,12 +62,12 @@ function register({
   handle('list', () => ({ ...runtime.list(), raceLocked: isRacing() || !!timing.reservation, appVersion }));
   handle('displayCatalog', () => display.catalog());
   handle('ruleCatalog', () => rules.catalog());
-  handle('rulePrepare', (_e, id, saved) => rules.prepare(id, saved), true);
-  handle('displayRender', (_e, snapshot, requests) => display.render(snapshot, requests));
-  handle('displayTool', (_e, request) => display.tool(request), true);
+  handle('rulePrepare', (_e: any, id: any, saved: any) => rules.prepare(id, saved), true);
+  handle('displayRender', (_e: any, snapshot: any, requests: any) => display.render(snapshot, requests));
+  handle('displayTool', (_e: any, request: any) => display.tool(request), true);
   handle(
     'open',
-    async e => {
+    async (e: any) => {
       pending = null;
       const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
         properties: ['openFile'],
@@ -78,7 +78,8 @@ function register({
       const file = r.filePaths[0];
       P.ok(fs.statSync(file).size <= P.MAX_BYTES, 'Plugin exceeds 32 MB.');
       const candidate = P.validate(JSON.parse(fs.readFileSync(file, 'utf8')), appVersion),
-        previousVersion = store.state.plugins.find(r => r.current.manifest.id === candidate.manifest.id)?.current.manifest.version || '';
+        previousVersion =
+          store.state.plugins.find((r: any) => r.current.manifest.id === candidate.manifest.id)?.current.manifest.version || '';
       P.ok(!previousVersion || P.compare(candidate.manifest.version, previousVersion) > 0, 'Choose a newer version, or use Roll back.');
       pending = candidate;
       return { ...P.summary(pending), previousVersion };
@@ -94,7 +95,7 @@ function register({
       P.ok(pending, 'Choose and review a plugin first.');
       const reviewed = pending,
         id = reviewed.manifest.id;
-      if (store.state.plugins.some(r => r.current.manifest.id === id)) await runtime.stop(id);
+      if (store.state.plugins.some((r: any) => r.current.manifest.id === id)) await runtime.stop(id);
       idle();
       const result = store.install(reviewed);
       pending = null;
@@ -104,17 +105,17 @@ function register({
   );
   handle(
     'start',
-    async (_e, id, digest, trust) => {
+    async (_e: any, id: any, digest: any, trust: any) => {
       P.ok(trust === true, 'Confirm that you trust this plugin to run with your operating-system access.');
       P.ok(store.get(id).current.digest === digest, 'Plugin changed. Review it again.');
       return runtime.start(id);
     },
     true
   );
-  handle('stop', (_e, id) => runtime.stop(id), true);
+  handle('stop', (_e: any, id: any) => runtime.stop(id), true);
   handle(
     'settings',
-    (_e, id, values) => {
+    (_e: any, id: any, values: any) => {
       P.ok(!runtime.workers.has(id), 'Stop the plugin before changing its settings.');
       store.saveSettings(id, values);
     },
@@ -122,7 +123,7 @@ function register({
   );
   handle(
     'command',
-    (_e, id, command) => {
+    (_e: any, id: any, command: any) => {
       P.ok(!timing.uses(id), 'Disconnect the timing interface before running general plugin commands.');
       return runtime.command(id, command);
     },
@@ -130,7 +131,7 @@ function register({
   );
   handle(
     'rollback',
-    async (_e, id) => {
+    async (_e: any, id: any) => {
       await runtime.stop(id);
       idle();
       store.rollback(id);
@@ -139,7 +140,7 @@ function register({
   );
   handle(
     'remove',
-    async (_e, id, deleteData) => {
+    async (_e: any, id: any, deleteData: any) => {
       P.ok(typeof deleteData === 'boolean', 'Choose whether to remove saved plugin data.');
       await runtime.stop(id);
       idle();
@@ -157,7 +158,7 @@ function register({
     true
   );
   handle('timingList', () => ({ ...timing.state(), entries: timing.entries(), saved: getSettings().pluginTiming || null }));
-  handle('timingConnect', (_e, value) => {
+  handle('timingConnect', (_e: any, value: any) => {
     P.ok(
       JSON.stringify(timing.validate(value)) === JSON.stringify(timing.validate(getSettings().pluginTiming)),
       'Save the lane configuration before connecting.'
@@ -166,12 +167,12 @@ function register({
   });
   handle('timingClose', () => timing.disconnect());
   handle('timingAlive', () => timing.alive());
-  handle('timingRace', (_e, on, lanes, lease) => timing.race(on, lanes, lease));
-  handle('timingOutputs', (_e, value, lease) => timing.outputs(value, lease));
-  handle('timingSimulate', (_e, value) => timing.simulate(value));
+  handle('timingRace', (_e: any, on: any, lanes: any, lease: any) => timing.race(on, lanes, lease));
+  handle('timingOutputs', (_e: any, value: any, lease: any) => timing.outputs(value, lease));
+  handle('timingSimulate', (_e: any, value: any) => timing.simulate(value));
   // Timing drivers use the controller above; they cannot call arbitrary app IPC.
 
-  runtime.boot().catch(e => {
+  runtime.boot().catch((e: any) => {
     runtime.error = 'Plugin startup failed: ' + e.message;
   });
   return runtime;

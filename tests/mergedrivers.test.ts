@@ -48,7 +48,7 @@ const seed = () => ({
   ]
 });
 
-function fixture(t) {
+function fixture(t: any) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-'));
   const file = path.join(dir, 'database.json');
   fs.writeFileSync(file, JSON.stringify(seed()));
@@ -60,15 +60,15 @@ function fixture(t) {
   });
   return db;
 }
-const snapshot = db => JSON.stringify(db.data);
+const snapshot = (db: any) => JSON.stringify(db.data);
 
-test('the kept driver takes over all of the duplicate and the duplicate is removed', async t => {
+test('the kept driver takes over all of the duplicate and the duplicate is removed', async (t: any) => {
   const db = fixture(t);
   const result = await new Repository(db).mergeDrivers('dup', 'anna');
   assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna', laps: 2 });
   for (const d of [db, new Database(db.file)]) {
     const laps = d.list('laps');
-    assert.deepEqual(laps.map(l => l.driverId), ['anna', 'anna', 'bob'], 'laps relabelled');
+    assert.deepEqual(laps.map((l: any) => l.driverId), ['anna', 'anna', 'bob'], 'laps relabelled');
     assert.equal(laps[1].driverName, 'Anna', 'a lap that carries a name gets the kept name');
     assert.equal(Object.hasOwn(laps[0], 'driverName'), false, 'a lap without a name gets none');
     const s1 = d.list('sessions')[0];
@@ -83,13 +83,13 @@ test('the kept driver takes over all of the duplicate and the duplicate is remov
     const [m1, m2] = d.list('multiclasssystems');
     assert.deepEqual(m1.driverClasses, [{ driverId: 'anna', classId: 'x' }], 'multiclass dedupe');
     assert.deepEqual(m2.driverClasses, [{ driverId: 'anna', classId: 'y' }]);
-    assert.deepEqual(d.list('drivers').map(r => r.id), ['anna', 'bob'], 'duplicate removed');
+    assert.deepEqual(d.list('drivers').map((r: any) => r.id), ['anna', 'bob'], 'duplicate removed');
     assert.equal(d.list('slotcars')[0].lapsDriven, 3, 'car lap counters unchanged');
     assert.equal(d.linkedLaps('drivers', 'anna'), 2);
   }
 });
 
-test('invalid merges throw clear errors and change nothing', async t => {
+test('invalid merges throw clear errors and change nothing', async (t: any) => {
   const db = fixture(t),
     before = snapshot(db);
   assert.throws(() => db.mergeDrivers('anna', 'anna'), /cannot be merged into itself/);
@@ -101,7 +101,7 @@ test('invalid merges throw clear errors and change nothing', async t => {
   assert.equal(new Database(db.file).list('drivers').length, 3);
 });
 
-test('a merge that fails half-way leaves nothing half-done', async t => {
+test('a merge that fails half-way leaves nothing half-done', async (t: any) => {
   const db = fixture(t),
     before = snapshot(db);
   Object.freeze(db.data.championships[1].roster[0]); // (the roster change throws after the laps, standings and teams were changed)
@@ -109,7 +109,7 @@ test('a merge that fails half-way leaves nothing half-done', async t => {
   assert.equal(snapshot(db), before);
 });
 
-test('a merge whose write fails is taken back', async t => {
+test('a merge whose write fails is taken back', async (t: any) => {
   const db = fixture(t),
     before = snapshot(db),
     commit = db.commit;
@@ -125,14 +125,14 @@ test('the IPC handler merges when the backend can and says unsupported when it c
   const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const start = source.indexOf("ipcMain.handle('db:merge-drivers'");
   assert.ok(start > 0);
-  const handlerOf = records => {
+  const handlerOf: any = (records: any) => {
     let fn;
     const chunk = source.slice(start, source.indexOf('\n  );', start) + 5);
-    new Function('ipcMain', 'records', chunk)({ handle: (_n, f) => (fn = f) }, records);
+    new Function('ipcMain', 'records', chunk)({ handle: (_n: any, f: any) => (fn = f) }, records);
     return fn;
   };
-  assert.deepEqual(await handlerOf({ mergeDrivers: (a, b) => ({ merged: true, a, b }) })(null, 'x', 'y'), { merged: true, a: 'x', b: 'y' });
-  assert.deepEqual(handlerOf({})(null, 'x', 'y'), {
+  assert.deepEqual(await handlerOf({ mergeDrivers: (a: any, b: any) => ({ merged: true, a, b }) })!(null, 'x', 'y'), { merged: true, a: 'x', b: 'y' });
+  assert.deepEqual(handlerOf({})!(null, 'x', 'y'), {
     unsupported: true,
     reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.'
   });
@@ -140,7 +140,7 @@ test('the IPC handler merges when the backend can and says unsupported when it c
 });
 
 // ---- SQLite: the same rules as a storage command (sqlite-records.mergeDrivers), through SqliteAppRepository ----
-function sqliteFixture(t) {
+function sqliteFixture(t: any) {
   const { migrateCopy } = require('../sqlite-migration');
   const { WorkingStore, forkCopy } = require('../sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-sqlite-')),
@@ -149,7 +149,7 @@ function sqliteFixture(t) {
     work = path.join(dir, 'work');
   const source: any = seed();
   source.tracks = [{ id: 'tr', name: 'Track' }];
-  source.laps = source.laps.map(l => ({ ...l, trackId: 'tr', lane: 1, lapNumber: 1, valid: true, time: l.time * 1000 }));
+  source.laps = source.laps.map((l: any) => ({ ...l, trackId: 'tr', lane: 1, lapNumber: 1, valid: true, time: l.time * 1000 }));
   fs.writeFileSync(file, JSON.stringify(source));
   migrateCopy({ source: file, destination: copy });
   forkCopy(copy, work);
@@ -161,25 +161,25 @@ function sqliteFixture(t) {
   });
   return store;
 }
-const rows = (s, table) =>
+const rows = (s: any, table: any) =>
   s
     .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
     .all(table)
-    .map(r => s.get(table, r.id, true).value);
+    .map((r: any) => s.get(table, r.id, true).value);
 
-test('SQLite: the kept driver takes over all of the duplicate and the duplicate is removed', async t => {
+test('SQLite: the kept driver takes over all of the duplicate and the duplicate is removed', async (t: any) => {
   const s = sqliteFixture(t),
     SqliteAppRepository = require('../sqlite-app-repository');
-  const client = { snapshot: (e, id) => s.snapshot(e, id), command: input => s.command(input) };
+  const client = { snapshot: (e: any, id: any) => s.snapshot(e, id), command: (input: any) => s.command(input) };
   const repo = new SqliteAppRepository(client);
   const beforeAnna = s.driverProgress('anna');
   assert.equal(beforeAnna.laps, 0);
   const result = await repo.mergeDrivers('dup', 'anna');
   assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna', laps: 2 });
-  assert.deepEqual(rows(s, 'laps').map(l => [l.id, l.driverId]), [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']], 'laps relabelled in place');
+  assert.deepEqual(rows(s, 'laps').map((l: any) => [l.id, l.driverId]), [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']], 'laps relabelled in place');
   assert.equal(rows(s, 'laps')[1].driverName, 'Anna');
   assert.deepEqual(
-    s.statement('SELECT id, driverId FROM lap_index ORDER BY id').all().map(r => [r.id, r.driverId]),
+    s.statement('SELECT id, driverId FROM lap_index ORDER BY id').all().map((r: any) => [r.id, r.driverId]),
     [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']],
     'lap_index follows'
   );
@@ -190,25 +190,25 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
   const s1 = rows(s, 'sessions')[0];
   assert.deepEqual(s1.standings[0], { pos: 1, driverId: 'anna', driverName: 'Anna', carId: 'car1' }, 'standings relabelled with name');
   assert.deepEqual(s1.paddockJournal.heats[0].entries[0].changes[0], { driverId: 'anna', driverName: 'Anna' });
-  assert.deepEqual(rows(s, 'teams').map(r => r.drivers), [['anna', 'bob'], ['anna']], 'team without duplicate');
+  assert.deepEqual(rows(s, 'teams').map((r: any) => r.drivers), [['anna', 'bob'], ['anna']], 'team without duplicate');
   assert.deepEqual(
-    rows(s, 'championships').map(c => c.roster),
+    rows(s, 'championships').map((c: any) => c.roster),
     [[{ driver: 'anna', team: 't1' }], [{ driver: 'anna', team: 't2' }]],
     'roster dedupe'
   );
   assert.deepEqual(
-    rows(s, 'multiclasssystems').map(m => m.driverClasses),
+    rows(s, 'multiclasssystems').map((m: any) => m.driverClasses),
     [[{ driverId: 'anna', classId: 'x' }], [{ driverId: 'anna', classId: 'y' }]],
     'multiclass dedupe'
   );
-  assert.deepEqual(rows(s, 'drivers').map(r => r.id), ['anna', 'bob'], 'duplicate removed');
+  assert.deepEqual(rows(s, 'drivers').map((r: any) => r.id), ['anna', 'bob'], 'duplicate removed');
   assert.equal(rows(s, 'slotcars')[0].lapsDriven, 3, 'car lap counters unchanged');
 });
 
-test('SQLite: invalid or stale merges throw and change nothing', async t => {
+test('SQLite: invalid or stale merges throw and change nothing', async (t: any) => {
   const s = sqliteFixture(t),
     SqliteAppRepository = require('../sqlite-app-repository');
-  const repo = new SqliteAppRepository({ snapshot: (e, id) => s.snapshot(e, id), command: input => s.command(input) });
+  const repo = new SqliteAppRepository({ snapshot: (e: any, id: any) => s.snapshot(e, id), command: (input: any) => s.command(input) });
   const state = () => JSON.stringify(['drivers', 'laps', 'sessions', 'teams', 'championships', 'multiclasssystems'].map(t => rows(s, t)));
   const before = state();
   await assert.rejects(repo.mergeDrivers('anna', 'anna'), /cannot be merged into itself/);

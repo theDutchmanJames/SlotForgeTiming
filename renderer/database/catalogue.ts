@@ -5,11 +5,11 @@ const cataloguePages = new Map();
 let stopCataloguePictures = () => {};
 let cataloguePictureActive = 0,
   cataloguePictureWake = () => {};
-const catalogueImage = (marker, cls = '', frame = null) =>
+const catalogueImage = (marker: any, cls = '', frame = null) =>
   `<img class="${cls}" data-catalogue-picture="${esc(marker.id)}" alt=""${frame ? ` style="transform:${Widgets.frameTransform(frame)}"` : ''}>`;
-function loadCataloguePictures(box, entity, revision, current) {
+function loadCataloguePictures(box: any, entity: any, revision: any, current: any) {
   let stopped = false;
-  const queue = [],
+  const queue: any[] = [],
     queued = new Set();
   const observer = new IntersectionObserver(
     entries => {
@@ -21,7 +21,7 @@ function loadCataloguePictures(box, entity, revision, current) {
     },
     { rootMargin: '100px' }
   );
-  function enqueue(img) {
+  function enqueue(img: any) {
     if (queued.has(img)) return;
     queued.add(img);
     queue.push(img);
@@ -32,12 +32,12 @@ function loadCataloguePictures(box, entity, revision, current) {
       const img = queue.shift();
       cataloguePictureActive++;
       (typeof CatalogueThumbnails === 'undefined'
-        ? api.cataloguePicture(entity, img.dataset.cataloguePicture, revision)
+        ? api.cataloguePicture!(entity, img.dataset.cataloguePicture, revision)
         : CatalogueThumbnails.get(JSON.stringify([entity, img.dataset.cataloguePicture, revision]), () =>
-            api.cataloguePicture(entity, img.dataset.cataloguePicture, revision)
+            api.cataloguePicture!(entity, img.dataset.cataloguePicture, revision)
           )
       )
-        .then(src => {
+        .then((src: any) => {
           if (!stopped && current() && img.isConnected && src) img.src = src;
         })
         .catch(() => {
@@ -50,7 +50,7 @@ function loadCataloguePictures(box, entity, revision, current) {
     }
   }
   cataloguePictureWake = pump;
-  box.querySelectorAll('[data-catalogue-picture]').forEach(img => observer.observe(img));
+  box.querySelectorAll('[data-catalogue-picture]').forEach((img: any) => observer.observe(img));
   return () => {
     stopped = true;
     queue.length = 0;

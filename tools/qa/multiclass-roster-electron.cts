@@ -1,9 +1,9 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const output=path.resolve(__dirname,'../../../outputs/systems-repairs');fs.mkdirSync(output,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/roster-'+process.pid));app.disableHardwareAcceleration();
-let done=false,step=0;const wait=ms=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>{console.error('QA timeout '+step);app.exit(1);},120000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false,step=0;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>{console.error('QA timeout '+step);app.exit(1);},120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>{console.log('STEP '+(++step));return win.webContents.executeJavaScript('(async()=>{'+code+'})()');},shot=async name=>{await wait(400);fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: any)=>{console.log('STEP '+(++step));return win.webContents.executeJavaScript('(async()=>{'+code+'})()');},shot=async (name: any)=>{await wait(400);fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{await wait(600);win.setMinimumSize(0,0);win.setContentSize(1200,1000);
  await run(`window.qaErrors=[];window.alert=m=>{throw Error(m);};window.confirm=()=>true;addEventListener('error',e=>qaErrors.push(e.message));state.settings=await api.setSettings({timingHw:'none'});window.car=await api.add('slotcars',{brand:'NSR',model:'Corvette'});state.tab='database';state.sub='slotcars';await render();openForm('slotcars',car);document.querySelector('#f-raceClass-new').value='GT3';document.querySelector('[data-class-create]').click();`);await wait(250);
  assert.equal(await run(`return document.querySelector('label[for="f-raceClass"]').textContent;`),'Race Class');

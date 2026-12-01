@@ -2,13 +2,13 @@
 const Compose = require('./renderer/widgetcompose');
 // Follow the same explicit references consumed by Widgets.resolveOpt, Timing
 // and ChartWidgets. Inline pictures/compositions stay in their owning document.
-function read(source, layouts) {
+function read(source: any, layouts: any) {
   const ids = { rowdesigns: new Set<any>(), chartdesigns: new Set<any>(), imagesets: new Set<any>(), teams: new Set<any>() },
     rows = [];
-  const add = (entity, id) => {
-    if (typeof id === 'string' && id) ids[entity].add(id);
+  const add = (entity: any, id: any) => {
+    if (typeof id === 'string' && id) (ids as any)[entity].add(id);
   };
-  function widget(w, depth = 0) {
+  function widget(w: any, depth = 0) {
     if (depth > 32) throw Error('Widget composition nesting is too deep.');
     if (!w || typeof w !== 'object') return;
     const o = w.opt || {};
@@ -17,7 +17,7 @@ function read(source, layouts) {
     if (w.type === 'racechart') add('chartdesigns', o.chartDesign);
     if (['teamname', 'teampicture'].includes(w.type)) add('teams', o.team);
     if (['textlane', 'textrace'].includes(w.type) && o.composition) {
-      const visit = n => {
+      const visit = (n: any) => {
         if (!n) return;
         if (n.kind === 'component') widget({ type: n.component, opt: n.options }, depth + 1);
         for (const c of n.children || []) visit(c);
@@ -35,7 +35,7 @@ function read(source, layouts) {
       for (const w of row.widgets || []) widget(w);
     }
   }
-  const selected = entity => [...ids[entity]].map(id => source.get(entity, id)).filter(Boolean);
+  const selected = (entity: any) => [...(ids as any)[entity]].map(id => source.get(entity, id)).filter(Boolean);
   return {
     rowdesigns: rows,
     chartdesigns: selected('chartdesigns'),
@@ -44,7 +44,7 @@ function read(source, layouts) {
     chartIds: [...ids.chartdesigns]
   };
 }
-function charts(source, ids) {
+function charts(source: any, ids: any) {
   if (!Array.isArray(ids) || ids.length > 4096 || ids.some(id => typeof id !== 'string' || !id)) throw Error('Invalid chart selection.');
   return [...new Set<any>(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
 }

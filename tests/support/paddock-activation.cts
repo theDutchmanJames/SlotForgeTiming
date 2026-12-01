@@ -10,13 +10,13 @@ async function main(){
  assert.equal(require('../../paddock-rich-gate').enabled(),enabled);
  for(const kind of ['json','sqlite'])for(const mode of ['local','network'])for(const hostEnabled of [false,true]){
   const dir=path.join(root,`${kind}-${mode}-${hostEnabled}`);fs.mkdirSync(dir);
-  const file=path.join(dir,'source.json');let db=new Database(file),client;
+  const file=path.join(dir,'source.json');let db=new Database(file),client: any;
   db.data.paddock={sourceId:'timing-test',withdrawals:[],connection:{mode,databaseId:'paddock-demo',...(mode==='local'?{historyGuard:{version:1,databaseId:'paddock-demo',recoveryId:'original-generation',richWrites:hostEnabled}}:{})}};
   db.saveNow();const original=fs.readFileSync(file),work=path.join(dir,'work');
   try{
    if(kind==='sqlite'){require('../../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../../sqlite-working').forkCopy(path.join(dir,'copy'),work);client=new Client();await client.openWorking(work);}
    const e=evidence(),id=client?(await client.command({id:randomUUID(),type:'finalizeSession',session:e.session,laps:e.laps})).sessionId:await db.saveSessionAsync(e.session,e.laps);
-   async function snapshot(){return client?(await client.snapshot('sessions',id,true)).record.value.paddockDelivery:db.data.sessions.find(s=>s.id===id).paddockDelivery;}
+   async function snapshot(){return client?(await client.snapshot('sessions',id,true)).record.value.paddockDelivery:db.data.sessions.find((s: any)=>s.id===id).paddockDelivery;}
    const first=await snapshot(),rich=enabled&&mode==='local'&&hostEnabled;
    assert.equal(R.isRich(first.payload),rich,`${kind}/${mode}/${hostEnabled}: ${first.error}`);assert.equal(first.status,'pending');
    if(client){await client.close();client=new Client();await client.openWorking(work);}else{await db.writesIdle();db=new Database(file);}
@@ -32,9 +32,9 @@ async function main(){
     let calls=0;await assert.rejects(H.send(async()=>{calls++;},first,()=>false,{capability:{...capability,formats:['timing-v1']}}),{code:'HISTORY_REVIEW_REQUIRED'});assert.equal(calls,0,'host downgrade never falls back to legacy');
     R.preflight(first);assert.equal(first.guard.operations[0].recoveryId,'original-generation');
     // A rollback to a closed release must preserve bytes, not resend legacy.
-    const gatePath=require.resolve('../../paddock-rich-gate'),saved=require.cache[gatePath].exports;
-    require.cache[gatePath].exports={enabled:()=>false,assertEnabled:()=>{throw Object.assign(Error('Closed'),{code:'HISTORY_REVIEW_REQUIRED'});}};
-    try{await assert.rejects(H.send(async()=>{calls++;},first,()=>false,{capability}),{code:'HISTORY_REVIEW_REQUIRED'});assert.equal(calls,0);}finally{require.cache[gatePath].exports=saved;}
+    const gatePath=require.resolve('../../paddock-rich-gate'),saved=require.cache[gatePath]!.exports;
+    require.cache[gatePath]!.exports={enabled:()=>false,assertEnabled:()=>{throw Object.assign(Error('Closed'),{code:'HISTORY_REVIEW_REQUIRED'});}};
+    try{await assert.rejects(H.send(async()=>{calls++;},first,()=>false,{capability}),{code:'HISTORY_REVIEW_REQUIRED'});assert.equal(calls,0);}finally{require.cache[gatePath]!.exports=saved;}
     assert.deepEqual(await snapshot(),first);
    }
   }finally{await client?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(file),original);}

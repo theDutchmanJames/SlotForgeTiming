@@ -7,27 +7,27 @@
 (function (root: any) {
   'use strict';
   const desktop = root.api; // (Timing: its preload exposes window.api, see docs/update-check-handoff.md)
-  let state = null;
-  let card = null;
+  let state: any = null;
+  let card: any = null;
   let say: any = () => {};
-  let loading = null;
+  let loading: any = null;
   let app = 'Circuit'; // the app's name in the words below
   let kept = 'your tracks stay where they are'; // what an update keeps
   const dismissed = new Set(); // versions closed this session (they come back at the next start)
 
-  const el = (tag, props: any = {}, children = []) => {
+  const el: any = (tag: any, props: any = {}, children = []) => {
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children.filter(c => c != null));
     return node;
   };
-  const when = ms => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const day = ms => new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
-  const mb = bytes =>
+  const when = (ms: any) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const day = (ms: any) => new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
+  const mb = (bytes: any) =>
     bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
       : `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-  async function call(action, payload?) {
+  async function call(action: any, payload?: any) {
     const answer = await desktop.updateCheck(action, payload);
     if (!answer || answer.error) throw Error(answer?.error || 'The update check is not available.');
     return answer.value;
@@ -68,7 +68,7 @@
 
   // Opens by itself once per version and session, when nothing else is open (the welcome
   // screen on a first start, for example); it waits until that window is closed.
-  let waiting = null;
+  let waiting: any = null;
   function maybeOpen() {
     const s = state;
     if (!s?.notify || !s.latest || dismissed.has(s.latest.version) || dialog()?.open) return;
@@ -87,7 +87,7 @@
     if (!d.open) d.showModal();
   }
 
-  const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
+  const cap = (text: any) => text.charAt(0).toUpperCase() + text.slice(1);
   const DONE = () => ({
     setup: `Close ${app}, then open the installer. It replaces this version; ${kept}.`,
     portable: `Close ${app}, then start the new portable app. You can delete the old one afterwards; ${kept}.`,
@@ -98,10 +98,10 @@
 
   function renderDialog() {
     const d = ensureDialog();
-    const s = state;
+    const s: any = state;
     if (!s?.latest) return d.open && d.close();
     const v = s.latest.version;
-    const file = s.latest.file;
+    const file: any = s.latest.file;
     const dl = s.download || { state: 'idle' };
     const mine = dl.name && file && dl.name === file.name;
     const phase = mine ? dl.state : 'idle';
@@ -117,12 +117,12 @@
     }
     d.dataset.rendered = key;
 
-    const button = (text, className, onclick, id?) => {
+    const button = (text: any, className: any, onclick: any, id?: any) => {
       const b = el('button', { type: 'button', className, textContent: text, onclick });
       if (id) b.id = id;
       return b;
     };
-    const close = el('button', { type: 'button', className: 'btn quiet', textContent: '✕', onclick: () => d.close() });
+    const close: any = el('button', { type: 'button', className: 'btn quiet', textContent: '✕', onclick: () => d.close() });
     close.setAttribute('aria-label', 'Close');
 
     const facts = el('div', { className: 'ss-sheet update-facts' }, [
@@ -138,7 +138,7 @@
           el(
             'ul',
             {},
-            notes.map(n =>
+            notes.map((n: any) =>
               el('li', {}, [n.title ? el('b', { textContent: n.title + (n.text ? ': ' : '') }) : null, n.text])
             )
           ),
@@ -148,7 +148,7 @@
     let progress = null;
     let actions;
     if (phase === 'downloading') {
-      const bar = el('progress', { max: dl.total || 1, value: dl.received || 0 });
+      const bar: any = el('progress', { max: dl.total || 1, value: dl.received || 0 });
       bar.setAttribute('aria-label', 'Download progress');
       progress = el('div', { className: 'update-progress' }, [
         bar,
@@ -160,7 +160,7 @@
     } else if (phase === 'done') {
       progress = el('div', { className: 'update-done', role: 'status' }, [
         el('b', { textContent: `Saved in Downloads: ${dl.name}` }),
-        el('span', { textContent: DONE()[s.kind] || `Close ${app}, then install the new version.` }),
+        el('span', { textContent: (DONE() as any)[s.kind] || `Close ${app}, then install the new version.` }),
       ]);
       actions = [
         button('Close', 'btn', () => d.close()),
@@ -197,7 +197,7 @@
     d.replaceChildren(...parts.filter(Boolean)); // no progress area before a download
   }
 
-  function fact(name, value) {
+  function fact(name: any, value: any) {
     return el('div', { className: 'ss-row' }, [
       el('div', { className: 'ss-t' }, [el('b', { textContent: name })]),
       el('div', { className: 'ss-ctl' }, [el('span', { className: 'update-val', textContent: value })]),
@@ -208,7 +208,7 @@
     try {
       state = await call('download');
       show();
-    } catch (e) {
+    } catch (e: any) {
       say(e.message, true);
       load();
     }
@@ -217,7 +217,7 @@
   async function cancel() {
     try {
       state = await call('cancel');
-    } catch (e) {
+    } catch (e: any) {
       say(e.message, true);
     }
     load();
@@ -226,7 +226,7 @@
   async function reveal() {
     try {
       await call('show');
-    } catch (e) {
+    } catch (e: any) {
       say(e.message, true);
       load();
     }
@@ -235,7 +235,7 @@
   async function open() {
     try {
       await call('open');
-    } catch (e) {
+    } catch (e: any) {
       say(e.message, true);
     }
   }
@@ -248,7 +248,7 @@
       dialog()?.close();
       show();
       say(`${app} ${version} skipped. You will hear about the next version; Settings → Updates still has this one.`);
-    } catch (e) {
+    } catch (e: any) {
       say(e.message, true);
       load();
     }
@@ -278,7 +278,7 @@
     try {
       state = await call('enable', { enabled: !state?.enabled });
       show();
-    } catch (e) {
+    } catch (e: any) {
       say(e.message, true);
       show(); // put the switch back
     }
@@ -287,8 +287,8 @@
   // ---------------------------------------------------------------- Settings → Updates
 
   // Settings Sheet rows: name and a short line on the left, one control on the right.
-  function row(name, desc, ...controls) {
-    const text = el('div', { className: 'ss-t' }, [el('b', { textContent: name })]);
+  function row(name: any, desc: any, ...controls: any[]) {
+    const text: any = el('div', { className: 'ss-t' }, [el('b', { textContent: name })]);
     if (desc) text.append(el('span', { className: 'ss-desc', textContent: desc }));
     return el('div', { className: 'ss-row' }, [text, el('div', { className: 'ss-ctl' }, controls)]);
   }

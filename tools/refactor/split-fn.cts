@@ -31,32 +31,32 @@ let fn = null;
   }
 })(ast);
 if (!fn) throw Error('function not found');
-const tryBlock = fn.body.body.find(x => x.type === 'TryStatement' && x.block.body.length > 20);
+const tryBlock = fn.body.body.find((x: any) => x.type === 'TryStatement' && x.block.body.length > 20);
 const stmts = spec.inTry && tryBlock ? tryBlock.block.body : fn.body.body;
 // top-level flow statements inside a statement (not inside nested functions)
-function flow(n, inLoop) {
+function flow(n: any, inLoop: any): any {
   if (!n || typeof n.type !== 'string') return false;
   if (/Function/.test(n.type) || n.type === 'ClassBody') return false;
   if (n.type === 'ReturnStatement') return true;
   if ((n.type === 'BreakStatement' || n.type === 'ContinueStatement') && !inLoop && !n.label) return true;
   const loop = inLoop || /Loop|ForStatement|ForIn|ForOf|While|Switch/.test(n.type);
-  return Object.keys(n).some(k => {
+  return Object.keys(n).some((k): any => {
     const v = n[k];
-    return Array.isArray(v) ? v.some(x => flow(x, loop)) : v && typeof v === 'object' && v.type ? flow(v, loop) : false;
+    return Array.isArray(v) ? v.some((x): any => flow(x, loop)) : v && typeof v === 'object' && v.type ? flow(v, loop) : false;
   });
 }
 // an await of the statement itself (not inside a nested function)
-function awaits(n) {
+function awaits(n: any): any {
   if (!n || typeof n.type !== 'string') return false;
   if (/Function/.test(n.type)) return false;
   if (n.type === 'AwaitExpression' || (n.type === 'ForOfStatement' && n.await)) return true;
-  return Object.keys(n).some(k => {
+  return Object.keys(n).some((k): any => {
     const v = n[k];
     return Array.isArray(v) ? v.some(awaits) : v && typeof v === 'object' && v.type ? awaits(v) : false;
   });
 }
 // the comment lines right above a statement belong to it
-function leading(start) {
+function leading(start: any) {
   let a = start;
   for (;;) {
     const prevEnd = a - 1; // (the newline that ends the line above)
@@ -70,12 +70,12 @@ function leading(start) {
 const edits = [];
 let defs = '';
 for (const [from, to, name, comment] of spec.groups) {
-  const part = stmts.filter(s => s.loc.start.line >= from && s.loc.start.line <= to);
+  const part = stmts.filter((s: any) => s.loc.start.line >= from && s.loc.start.line <= to);
   if (!part.length) throw Error(`group ${name}: no statements in ${from}-${to}`);
   const last = part[part.length - 1];
   if (last.loc.end.line > to) throw Error(`group ${name}: statement at ${last.loc.start.line} ends at ${last.loc.end.line}, after ${to}`);
   const i0 = stmts.indexOf(part[0]);
-  if (stmts.slice(i0, i0 + part.length).some((s, i) => s !== part[i])) throw Error(`group ${name}: not consecutive`);
+  if (stmts.slice(i0, i0 + part.length).some((s: any, i: any) => s !== part[i])) throw Error(`group ${name}: not consecutive`);
   for (const s of part) if (flow(s, false)) throw Error(`group ${name}: the statement at line ${s.loc.start.line} returns or breaks`);
   const lineOf = src.lastIndexOf('\n', part[0].range[0] - 1) + 1,
     begin = /^\s*$/.test(src.slice(lineOf, part[0].range[0])) ? leading(lineOf) : part[0].range[0]; // (a statement that starts its line takes the comments above it along)

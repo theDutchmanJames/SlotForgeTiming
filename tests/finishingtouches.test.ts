@@ -6,7 +6,7 @@ const test = require('node:test'),
   fs = require('fs'),
   path = require('path');
 const R = path.join(__dirname, '..', 'renderer');
-const read = f => fs.readFileSync(path.join(R, f), 'utf8');
+const read = (f: any) => fs.readFileSync(path.join(R, f), 'utf8');
 
 test('the startup window: the checkered strip, five start lights instead of the bar, the font of the app allowed, the lights held when motion is reduced', () => {
   const html = read('startup.html'),

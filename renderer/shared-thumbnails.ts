@@ -12,7 +12,7 @@ if (window.api.onThumbnailJob) {
     for (const id of pending) window.api.thumbnailResult(id, null);
     pending.clear();
   };
-  window.api.onThumbnailJob(job => {
+  window.api.onThumbnailJob((job: any) => {
     if (failed) return window.api.thumbnailResult(job.id, null);
     pending.add(job.id);
     thumbnailWorker.postMessage(job);

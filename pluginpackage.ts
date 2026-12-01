@@ -3,23 +3,23 @@ const crypto = require('node:crypto');
 const FORMAT = 'slotforge-code-plugin',
   API = 1,
   MAX_BYTES = 32 * 1024 * 1024;
-const ok = (condition, message) => {
+const ok = (condition: any, message: any) => {
   if (!condition) throw Error(message);
 };
-const object = x => !!x && typeof x === 'object' && !Array.isArray(x);
-const clone = x => JSON.parse(JSON.stringify(x));
-const version = x => typeof x === 'string' && /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(x);
-const compare = (a, b) => {
+const object = (x: any) => !!x && typeof x === 'object' && !Array.isArray(x);
+const clone = (x: any) => JSON.parse(JSON.stringify(x));
+const version = (x: any) => typeof x === 'string' && /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(x);
+const compare = (a: any, b: any) => {
   const x = a.split('.').map(Number),
     y = b.split('.').map(Number);
   return Math.sign(x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
 };
-const id = x => typeof x === 'string' && /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(x) && x.length <= 80;
-function keys(value, allowed, label) {
+const id = (x: any) => typeof x === 'string' && /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(x) && x.length <= 80;
+function keys(value: any, allowed: any, label: any) {
   ok(object(value), 'Invalid ' + label + '.');
   for (const k of Object.keys(value)) ok(allowed.includes(k), 'Unsupported ' + label + ' field: ' + k);
 }
-function text(value, label, max = 200, optional = false) {
+function text(value: any, label: any, max = 200, optional = false) {
   if (optional && value === undefined) return '';
   ok(
     typeof value === 'string' && value.length <= max && (optional || value.trim()) && !/[<>\x00-\x1f]/.test(value),
@@ -27,12 +27,12 @@ function text(value, label, max = 200, optional = false) {
   );
   return value.trim();
 }
-function relative(file) {
+function relative(file: any) {
   ok(typeof file === 'string' && file.length <= 200 && /^[a-zA-Z0-9_./-]+$/.test(file), 'Invalid package path.');
   const parts = file.split('/');
   ok(
     parts.length <= 8 &&
-      parts.every(p => p && p !== '.' && p !== '..' && !p.endsWith('.') && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(p)),
+      parts.every((p: any) => p && p !== '.' && p !== '..' && !p.endsWith('.') && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(p)),
     'Unsafe package path: ' + file
   );
   ok(
@@ -41,7 +41,7 @@ function relative(file) {
   );
   return file;
 }
-function manifest(raw) {
+function manifest(raw: any) {
   keys(
     raw,
     [
@@ -92,7 +92,7 @@ function manifest(raw) {
     'Too many commands or settings.'
   );
   const identifiers = new Set<any>();
-  const fieldId = (v, prefix) => {
+  const fieldId = (v: any, prefix: any) => {
     ok(
       typeof v === 'string' &&
         /^[a-z][a-z0-9_-]{0,39}$/.test(v) &&
@@ -103,11 +103,11 @@ function manifest(raw) {
     identifiers.add(prefix + v);
     return v;
   };
-  const cleanCommands = commands.map(c => {
+  const cleanCommands = commands.map((c: any) => {
     keys(c, ['id', 'label'], 'command');
     return { id: fieldId(c.id, 'c'), label: text(c.label, 'command label', 80) };
   });
-  const cleanSettings = settings.map(f => {
+  const cleanSettings = settings.map((f: any) => {
     keys(f, ['id', 'label', 'type', 'default', 'min', 'max', 'choices'], 'setting');
     ok(['text', 'number', 'boolean', 'select'].includes(f.type), 'Unsupported setting type.');
     const n: any = { id: fieldId(f.id, 's'), label: text(f.label, 'setting label', 80), type: f.type };
@@ -121,7 +121,7 @@ function manifest(raw) {
     }
     if (f.type === 'select') {
       ok(Array.isArray(f.choices) && f.choices.length > 0 && f.choices.length <= 30, 'Invalid setting choices.');
-      n.choices = f.choices.map(v => text(v, 'choice', 80));
+      n.choices = f.choices.map((v: any) => text(v, 'choice', 80));
       ok(new Set<any>(n.choices).size === n.choices.length, 'Duplicate setting choices.');
     }
     n.default = setting(n, f.default);
@@ -146,7 +146,7 @@ function manifest(raw) {
     ...(raw.rules === undefined ? {} : { rules: require('./renderer/ruleplugin').descriptor(raw.rules) })
   };
 }
-function setting(field, value) {
+function setting(field: any, value: any) {
   if (field.type === 'text') return text(value, 'setting ' + field.id, 1000, true);
   if (field.type === 'boolean') {
     ok(typeof value === 'boolean', 'Setting ' + field.id + ' must be on or off.');
@@ -162,22 +162,22 @@ function setting(field, value) {
   ok(field.choices.includes(value), 'Invalid choice for ' + field.id + '.');
   return value;
 }
-function settings(m, raw: any = {}) {
+function settings(m: any, raw: any = {}) {
   keys(
     raw,
-    m.settings.map(f => f.id),
+    m.settings.map((f: any) => f.id),
     'settings'
   );
-  return Object.fromEntries(m.settings.map(f => [f.id, setting(f, raw[f.id] === undefined ? f.default : raw[f.id])]));
+  return Object.fromEntries(m.settings.map((f: any) => [f.id, setting(f, raw[f.id] === undefined ? f.default : raw[f.id])]));
 }
-function compatible(m, appVersion, platform = process.platform, arch = process.arch) {
+function compatible(m: any, appVersion: any, platform = process.platform, arch = process.arch) {
   ok(
     compare(appVersion, m.minAppVersion) >= 0 && (!m.maxAppVersion || compare(appVersion, m.maxAppVersion) <= 0),
     'Plugin is incompatible with this SlotForge version.'
   );
   ok(m.platforms.includes(platform) && m.architectures.includes(arch), 'Plugin does not support this platform and architecture.');
 }
-function validate(raw, appVersion) {
+function validate(raw: any, appVersion: any) {
   ok(Buffer.byteLength(JSON.stringify(raw) || '') <= MAX_BYTES, 'Plugin exceeds 32 MB.');
   keys(raw, ['format', 'apiVersion', 'manifest', 'entry', 'files'], 'plugin package');
   ok(
@@ -209,7 +209,7 @@ function validate(raw, appVersion) {
     ok(bytes.toString('base64') === encoded, 'Invalid base64 encoding.');
     total += bytes.length;
     ok(total <= 20 * 1024 * 1024, 'Decoded plugin exceeds 20 MB.');
-    files[name] = encoded;
+    (files as any)[name] = encoded;
   }
   for (const name of seen) {
     let p = name;
@@ -222,8 +222,8 @@ function validate(raw, appVersion) {
   ok(raw.entry.endsWith('.cjs') && Object.hasOwn(files, raw.entry), 'Entry point must be a packaged .cjs file.');
   return { format: FORMAT, apiVersion: API, manifest: m, entry: raw.entry, files };
 }
-const digest = pack => crypto.createHash('sha256').update(JSON.stringify(pack)).digest('hex');
-const summary = pack => ({
+const digest = (pack: any) => crypto.createHash('sha256').update(JSON.stringify(pack)).digest('hex');
+const summary = (pack: any) => ({
   manifest: clone(pack.manifest),
   digest: digest(pack),
   fileCount: Object.keys(pack.files).length,

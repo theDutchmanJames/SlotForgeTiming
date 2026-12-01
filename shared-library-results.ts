@@ -4,8 +4,8 @@
 const H = require('./history-read'),
   Stats = require('./renderer/stats'),
   C = require('./catalogue-read');
-const scoped = (source, id, own) => (!id ? id : source === own ? id : 'shared:' + JSON.stringify([source, id]));
-function identity(id, own) {
+const scoped = (source: any, id: any, own: any) => (!id ? id : source === own ? id : 'shared:' + JSON.stringify([source, id]));
+function identity(id: any, own: any) {
   if (typeof id !== 'string') throw Error('Invalid session identity.');
   if (!id.startsWith('shared:')) return { sourceId: own, sessionId: id };
   let pair;
@@ -22,21 +22,21 @@ function identity(id, own) {
 // normally none. Read once for each library and Timing revision: the race list used to skip this computer's races in the library one by one,
 // which walked all of them for every page (167 s with 2,500 races).
 const missingCache = new WeakMap(); // (for each Timing store)
-async function ownMissing(base, client, localRevision, token, read) {
+async function ownMissing(base: any, client: any, localRevision: any, token: any, read: any) {
   const key = JSON.stringify([client.installationId, localRevision, token]);
   if (missingCache.get(base)?.key === key) return missingCache.get(base).ids;
   const ids = (await read(client, { kind: 'sessionIds', sourceId: client.installationId, token })).ids,
     held = new Set<any>(await base.historyKnown(ids)),
-    missing = ids.filter(id => !held.has(id));
+    missing = ids.filter((id: any) => !held.has(id));
   missingCache.set(base, { key, ids: missing });
   return missing;
 }
-async function sessions(base, client, pool, cursor, localRevision, token, read) {
+async function sessions(base: any, client: any, pool: any, cursor: any, localRevision: any, token: any, read: any) {
   let lo = cursor?.localOffset ?? cursor?.offset ?? 0,
     so = cursor?.sharedOffset ?? 0;
   if (![lo, so].every(v => Number.isSafeInteger(v) && v >= 0)) throw Error('Invalid session page.');
-  let locals = [],
-    shared = [],
+  let locals: any[] = [],
+    shared: any[] = [],
     localEnd = false,
     sharedEnd = false;
   async function localHead() {
@@ -127,7 +127,7 @@ async function sessions(base, client, pool, cursor, localRevision, token, read) 
   await read(client, { kind: 'resultSessions', limit: 1, token });
   return { items, next };
 }
-async function detail(base, client, pool, id, options, revision, read) {
+async function detail(base: any, client: any, pool: any, id: any, options: any, revision: any, read: any) {
   const { sourceId, sessionId } = identity(id, client.installationId),
     own = sourceId === client.installationId;
   const o = H.detailOptions(options),
@@ -139,9 +139,9 @@ async function detail(base, client, pool, id, options, revision, read) {
   // Unsent corrections remain visible, with the existing durable delivery path.
   if (['pending', 'attention'].includes(saved?.deliveryStatus)) return { ...local, revision: JSON.stringify(revision) };
   const original = await client.handle.extensionRead({ namespace: 'timing.historyOriginals', sourceId, originalId: sessionId });
-  let session,
+  let session: any,
     laps,
-    tracks = [],
+    tracks: any[] = [],
     cars = [],
     drivers = [];
   const useOriginal =
@@ -179,14 +179,14 @@ async function detail(base, client, pool, id, options, revision, read) {
       standings: []
     };
     laps = [];
-    const laneCount = Math.max(1, ...(race.track.lanes || []).map(l => l.lane));
+    const laneCount = Math.max(1, ...(race.track.lanes || []).map((l: any) => l.lane));
     tracks = [
       {
         id: race.track.id,
         name: race.track.name,
         lanes: laneCount,
         laneModifier: 'measured',
-        laneLengths: Array.from({ length: laneCount }, (_, i) => race.track.lanes.find(l => l.lane === i + 1)?.lengthM ?? null)
+        laneLengths: Array.from({ length: laneCount }, (_, i) => race.track.lanes.find((l: any) => l.lane === i + 1)?.lengthM ?? null)
       }
     ];
     for (const p of race.participants) {
@@ -201,7 +201,7 @@ async function detail(base, client, pool, id, options, revision, read) {
           token: head.resultToken
         });
         for (const l of page.laps) {
-          const stint = p.stints?.find(s => s.id === l.stintId),
+          const stint = p.stints?.find((s: any) => s.id === l.stintId),
             driverId = l.driverId ?? stint?.driverId;
           laps.push({
             id: l.originLapId || l.id,
@@ -221,7 +221,7 @@ async function detail(base, client, pool, id, options, revision, read) {
         }
         offset = page.nextOffset;
       } while (offset !== null);
-      const a = classification.find(a => a.participantId === p.id && (!a.scope || a.scope === 'overall')),
+      const a = classification.find((a: any) => a.participantId === p.id && (!a.scope || a.scope === 'overall')),
         d = p.drivers?.[0];
       const clean = laps.filter(l => l.carId === (p.carId || p.id) && !l.invalid && !l.pit && l.time > 0);
       // (2.5.4) the lane of the car, from 0, when all its laps were on one lane (a driver's page shows it and works out the distance with it)
@@ -235,13 +235,13 @@ async function detail(base, client, pool, id, options, revision, read) {
         pos: a?.position ?? null,
         laps: a?.laps ?? null,
         best: clean.length ? clean.reduce((n, l) => Math.min(n, l.time), Infinity) : null,
-        ...(Number.isInteger(lane) && lane >= 0 ? { lane } : {}),
+        ...(Number.isInteger(lane) && lane! >= 0 ? { lane } : {}),
         total: a?.elapsedMs ?? null,
         points: a?.points ?? null,
         dq: a?.status === 'disqualified',
         retired: a?.status === 'dnf' || a?.status === 'retired' // (2.4.0 review) the shared classification calls a retired car 'dnf'
       });
-      if (a?.scoreUnit === 'points' || a?.points != null) session.resultBy = 'points';
+      if (a?.scoreUnit === 'points' || a?.points != null) (session as any).resultBy = 'points';
       drivers.push(...(p.drivers || []));
       cars.push({ id: p.carId || p.id, model: p.carName || p.displayName });
     }
@@ -249,13 +249,13 @@ async function detail(base, client, pool, id, options, revision, read) {
   // Shared-only sessions retain source-scoped track/driver IDs. Never match a
   // different physical car, track or driver merely by its displayed name.
   const carIds = new Map<any, any>();
-  for (const cid of new Set<any>([...session.standings.map(x => x.carId), ...laps.map(l => l.carId)].filter(Boolean))) {
+  for (const cid of new Set<any>([...session.standings.map((x: any) => x.carId), ...laps.map((l: any) => l.carId)].filter(Boolean))) {
     const origin = await client.handle.origin({ sourceId, entity: 'car', originalId: cid }),
       captured = original?.value.session?.paddockJournal?.captures?.[cid]?.configuration?.carId;
     carIds.set(cid, client.localId(origin?.carId || captured || cid));
   }
-  const mapCar = cid => carIds.get(cid) || cid,
-    mapId = v => scoped(sourceId, v, client.installationId);
+  const mapCar = (cid: any) => carIds.get(cid) || cid,
+    mapId = (v: any) => scoped(sourceId, v, client.installationId);
   for (const row of session.standings) {
     cars.push({ id: row.carId, model: row.carName || '' });
     drivers.push({ id: row.driverId, name: row.driverName || '' });
@@ -264,7 +264,14 @@ async function detail(base, client, pool, id, options, revision, read) {
   }
   session = { ...session, id, trackId: mapId(session.trackId), readOnly: true };
   laps = laps
-    .map(l => ({ ...l, id: mapId(l.id), sessionId: id, trackId: mapId(l.trackId), driverId: mapId(l.driverId), carId: mapCar(l.carId) }))
+    .map((l: any) => ({
+      ...l,
+      id: mapId(l.id),
+      sessionId: id,
+      trackId: mapId(l.trackId),
+      driverId: mapId(l.driverId),
+      carId: mapCar(l.carId)
+    }))
     .sort(H.lapOrder);
   tracks = tracks.map(t => ({ ...t, id: mapId(t.id) }));
   cars = cars.map(c => ({ ...c, id: mapCar(c.id) }));
@@ -272,7 +279,7 @@ async function detail(base, client, pool, id, options, revision, read) {
   if (own) {
     const related = await base.historyReferences([
       { entity: 'tracks', id: session.trackId || '' },
-      ...[...new Set<any>(laps.map(l => l.carId).filter(Boolean))].map(id => ({ entity: 'slotcars', id }))
+      ...[...new Set<any>(laps.map((l: any) => l.carId).filter(Boolean))].map(id => ({ entity: 'slotcars', id }))
     ]);
     if (related[0]) tracks = [related[0]];
     cars.push(...related.slice(1).filter(Boolean));
@@ -292,17 +299,17 @@ async function detail(base, client, pool, id, options, revision, read) {
     refs
   };
 }
-async function allLocalLaps(base, pool, id, revision) {
+async function allLocalLaps(base: any, pool: any, id: any, revision: any) {
   const d = await base.historySession(pool, id, { revision, exportAll: true });
   return d?.laps || [];
 }
-async function currentOriginal(client, sourceId, state, raw) {
+async function currentOriginal(client: any, sourceId: any, state: any, raw: any) {
   // A peer may correct the accepted result without replacing Timing's native
   // companion. Never let that older companion overwrite the current result.
   const carIds = {};
-  for (const id of new Set<any>((raw.laps || []).map(l => l.carId).filter(Boolean))) {
+  for (const id of new Set<any>((raw.laps || []).map((l: any) => l.carId).filter(Boolean))) {
     const origin = await client.handle.origin({ sourceId, entity: 'car', originalId: id });
-    if (origin?.carId) carIds[id] = origin.carId;
+    if (origin?.carId) (carIds as any)[id] = origin.carId;
   }
   try {
     const databaseId = (await client.status()).databaseId;

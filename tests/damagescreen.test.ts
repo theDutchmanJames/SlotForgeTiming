@@ -8,61 +8,61 @@ process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL 
 process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack || e.message); process.exit(1); });
 // (the stand-in does not read html: when the whole editor is drawn again, the parts inside it are given the html that the real page would have, as the real page does)
 const parts = ['ro-pool', 'ro-hold', 'ro-grid', 'ro-remarks', 'ro-names', 'ro-groups', 'ro-how', 'ro-genopts', 'ro-msg'];
-const syncParts = html => parts.forEach(id => {
+const syncParts = (html: any) => parts.forEach(id => {
   const open = html.indexOf(`id="${id}"`); if (open < 0) return;
-  const start = html.indexOf('>', open) + 1, tag = /<(\w+)/.exec(html.slice(html.lastIndexOf('<', open)))[1], re = new RegExp(`<(/?)${tag}\\b`, 'g'); re.lastIndex = start;
+  const start = html.indexOf('>', open) + 1, tag = /<(\w+)/.exec(html.slice(html.lastIndexOf('<', open)))![1], re = new RegExp(`<(/?)${tag}\\b`, 'g'); re.lastIndex = start;
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
-  const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
+  const el = (els as any)[id] || ((els as any)[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? t[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { t[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
+const mk = (id?: any) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+  { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
 const els = {};
-const keyListeners = new Set(); const document = { addEventListener(t, f) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t, f) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: id => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av1' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
-const saved = [], writes = [];
-const sent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const saved: any[] = [], writes = [];
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state, m) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = d => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
-const api: any = { liveStatic: s => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: d => { const m = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: f => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: f => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: c => { cmds.push(c); cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: f => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
-  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async p => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async e => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s, l) => { saved.push([s, l]); },
-  add: async (e, item) => { const row = { ...item, id: 'N' + (store[e].length + 1) }; store[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
-  update: async (e, id, p) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = store[e].find(x => x.id === id); Object.assign(r, p); return r; },
-  remove: async (e, id) => { writes.push(['remove', e, id]); store[e] = store[e].filter(x => x.id !== id); } };
+const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
+const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
+  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
+  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); },
+  add: async (e: any, item: any) => { const row = { ...item, id: 'N' + (store[e].length + 1) }; store[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
+  update: async (e: any, id: any, p: any) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = store[e].find((x: any) => x.id === id); Object.assign(r, p); return r; },
+  remove: async (e: any, id: any) => { writes.push(['remove', e, id]); store[e] = store[e].filter((x: any) => x.id !== id); } };
 // the file that keeps a race that is running (the main program writes it next to the database)
 const kept = { snap: null, saves: 0, clears: 0 };
-api.saveResume = async snap => { kept.snap = JSON.parse(JSON.stringify(snap)); kept.saves++; return true; }; api.getResume = async () => (kept.snap ? JSON.parse(JSON.stringify(kept.snap)) : null); api.clearResume = async () => { kept.snap = null; kept.clears++; return true; };
+api.saveResume = async (snap: any) => { kept.snap = JSON.parse(JSON.stringify(snap)); kept.saves++; return true; }; api.getResume = async () => (kept.snap ? JSON.parse(JSON.stringify(kept.snap)) : null); api.clearResume = async () => { kept.snap = null; kept.clears++; return true; };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
-const appConsole = { ...console, expected: false, seen: 0, error: (...a) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
+const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
-for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
+for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = s => vm.runInContext(s, ctx), E = id => document.getElementById(id);
-const say = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const until = async (cond, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = k => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
+const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
+const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = type => run('live.nodes').find(n => n.w.type === type);
-const flagIs = name => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
-const rows = (...ids) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup, track, r, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
-const eng = () => run('live.engine()'), same_ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
+const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
+const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
+const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
 
-const events = type => eng().events.filter(e => e.type === type);
-const give = (lane, n) => E('dmpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { n: String(n) }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
-const car = i => eng().cars[i];
+const events = (type: any) => eng().events.filter((e: any) => e.type === type);
+const give = (lane: any, n: any) => E('dmpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { n: String(n) }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
+const car = (i: any) => eng().cars[i];
 const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), live.phase)');
 
 (async () => {
@@ -71,18 +71,18 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
     levels: [{ name: 'Light damage', from: 3, seconds: 0.2, urgency: 'whenever', within: 0, action: 'repair' }, { name: 'Heavy damage', from: 9, seconds: 0.2, urgency: 'asap', within: 2, action: 'repair' }, { name: 'Critical damage', from: 10, seconds: 0, urgency: 'asap', within: 1, action: 'retire' }],
     incidents: [{ name: 'Contact', points: 2 }, { name: 'Hard crash', points: 4 }] }];
   store.penaltysystems = [{ id: 'p1', name: 'Standard', everyPoints: 5, everySeconds: 5 }];
-  const dsetup = (over?) => ({ id: 'ds1', name: 'Damage race', sessionType: 'race', laps: 5, endRule: 'all', damageSystem: 'dm1', penaltySystem: 'p1', pitHold: 0.1, layout: '', ...over });
+  const dsetup = (over?: any) => ({ id: 'ds1', name: 'Damage race', sessionType: 'race', laps: 5, endRule: 'all', damageSystem: 'dm1', penaltySystem: 'p1', pitHold: 0.1, layout: '', ...over });
   const track = { ...store.tracks[0], deslotTime: 0 };
-  const lapOn = async lane => { key(String(lane + 1)); await wait(80); };
-  const give1 = async (lane, n) => { await give(lane, n); await wait(20); };
+  const lapOn = async (lane: any) => { key(String(lane + 1)); await wait(80); };
+  const give1 = async (lane: any, n: any) => { await give(lane, n); await wait(20); };
 
   // ---------- the race with a Damage System ----------
   await openRace(dsetup(), track, rows(1, 2));
-  say('the race has the rules of the Damage System: three levels, two incidents, and no deslot time (the track has none)', eng().damage && eng().damage.levels.map(l => l.name).join() === 'Light damage,Heavy damage,Critical damage' && eng().damage.incidents.map(x => x.name + x.points).join() === 'Contact2,Hard crash4' && eng().damage.deslotMs === 0);
+  say('the race has the rules of the Damage System: three levels, two incidents, and no deslot time (the track has none)', eng().damage && eng().damage.levels.map((l: any) => l.name).join() === 'Light damage,Heavy damage,Critical damage' && eng().damage.incidents.map((x: any) => x.name + x.points).join() === 'Contact2,Hard crash4' && eng().damage.deslotMs === 0);
   say('...the damage panel is there, with a button for every incident and for taking points back', !!run('live.dmPanel') && E('dmpanel').hidden === false && E('dmpanel').innerHTML.includes('Contact +2') && E('dmpanel').innerHTML.includes('Hard crash +4') && E('dmpanel').innerHTML.includes('Take back one damage point on lane 1'));
-  say('...before the start no damage can be given, and the panel says nothing is to be given or taken', eng().addDamage(0, 2, 10) === false && view().rows.every(r => !r.give && !r.take));
+  say('...before the start no damage can be given, and the panel says nothing is to be given or taken', eng().addDamage(0, 2, 10) === false && view().rows.every((r: any) => !r.give && !r.take));
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-  say('while racing the buttons can give, but not take back where there is no damage', view().rows.every(r => r.give && !r.take && r.points === 0 && r.chip === 'No damage'));
+  say('while racing the buttons can give, but not take back where there is no damage', view().rows.every((r: any) => r.give && !r.take && r.points === 0 && r.chip === 'No damage'));
   await give1(0, 2);
   say('the button "Contact +2" gives lane 1 two damage points (not lane 2), logged as a damage event', car(0).dmg === 2 && car(1).dmg === 0 && events('damage').length === 1 && events('damage')[0].delta === 2 && events('damage')[0].car === 0);
   say('...the panel now shows them: "Minor damage" below the first level, and the points can be taken back', view().rows[0].points === 2 && view().rows[0].chip === 'Minor damage' && view().rows[0].take === true && view().rows[1].take === false);
@@ -95,7 +95,7 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
   await wait(60);
   say('...(and nothing else changed)', car(0).dmg === 3 && car(1).dmg === 4 && events('damage').length === 4);
   await wait(300);
-  say('what is shared with the other windows: the rules in the settings and the damage of the cars', sent.stat.cfg.damage && sent.stat.cfg.damage.levels.length === 3 && !('rnd' in sent.stat.cfg) && sent.dyn.cars[0].dmg === 3 && sent.dyn.cars[1].dmg === 4 && sent.dyn.cars[1].dmgLvl === 0);
+  say('what is shared with the other windows: the rules in the settings and the damage of the cars', sent.stat!.cfg.damage && sent.stat!.cfg.damage.levels.length === 3 && !('rnd' in sent.stat!.cfg) && sent.dyn!.cars[0].dmg === 3 && sent.dyn!.cars[1].dmg === 4 && sent.dyn!.cars[1].dmgLvl === 0);
   say('...and a race that is continued after a crash keeps the damage (the snapshot of the race has it)', kept.snap && JSON.stringify(kept.snap).includes('"dmg":3') && JSON.stringify(kept.snap).includes('"dmg":4'));
 
   // the repair: lane 1 goes to the pits, stands still for 0.2 seconds, and the damage is gone
@@ -125,7 +125,7 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
   await wait(100); await until(() => phase() === 'finished', 5000); await wait(200);
   const s1 = saved[0] && saved[0][0];
   say('the race is saved: the damage note and the figures of every car, and the retired one is marked as out by damage', saved.length === 1 && s1.standings.length === 2);
-  const out = s1.standings.find(x => x.damageOut), other = s1.standings.find(x => !x.damageOut);
+  const out = s1.standings.find((x: any) => x.damageOut), other = s1.standings.find((x: any) => !x.damageOut);
   say('...the car that damage put out: retired, with the note, the points, the repair and the time in the pits', out && out.retired === true && out.damageOut === 'retire' && out.damagePoints === 18 && out.repairs === 1 && out.repairMs >= 190 && /retired by damage/.test(out.damageNote) && /1 repair/.test(out.damageNote) && /left the pits too early once/.test(out.damageNote) && /late for the pits once/.test(out.damageNote));
   say('...the other car: its points and what was not repaired', other && /^4 damage points, 4 damage points not repaired$/.test(other.damageNote) && !other.damageOut);
   say('...the results say why a car is out (not "out of fuel")', run(`Stats.outText(${JSON.stringify(out)})`) === 'retired, too much damage' && run(`Stats.notesText(${JSON.stringify(other)})`).startsWith('Damage: '));
@@ -154,12 +154,12 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
 
   // ---------- 1.13.0: the Adjust panel on the Race tab: the pads of the Race Director page, for the race in this window ----------
   const adjFakes = () => { // (stand-in buttons for the panel: the fake page does not parse HTML)
-    const mkb = (dataset, extra: any = {}) => ({ dataset, disabled: false, hidden: false, ...extra });
-    const laneB = [0, 1].map(l => mkb({ adjLane: String(l) }, { setAttribute(k, v) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
+    const mkb = (dataset: any, extra: any = {}) => ({ dataset, disabled: false, hidden: false, ...extra });
+    const laneB = [0, 1].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: any, v: any) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
     const pads = ['points', 'damage', 'time', 'laps', 'champ'].map(id => ({ dataset: { pad: id }, hidden: false, btns: [mkb({ sign: '1' }), mkb({ sign: '-1' })], querySelectorAll() { return this.btns; } }));
-    const undoB = mkb({}), layB = ['h', 'v'].map(v => mkb({ adjLayout: v }, { setAttribute(k, x) { this[k] = x; } }));
-    E('adjpanel').querySelectorAll = sel => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []);
-    const clickA = async (sel, dataset, extra: any = {}) => { E('adjpanel').onclick({ target: { closest: x => (x === sel ? { dataset, disabled: false, ...extra } : null) } }); await wait(20); };
+    const undoB = mkb({}), layB = ['h', 'v'].map(v => mkb({ adjLayout: v }, { setAttribute(k: any, x: any) { this[k] = x; } }));
+    E('adjpanel').querySelectorAll = (sel: any) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []);
+    const clickA = async (sel: any, dataset: any, extra: any = {}) => { E('adjpanel').onclick({ target: { closest: (x: any) => (x === sel ? { dataset, disabled: false, ...extra } : null) } }); await wait(20); };
     return { laneB, pads, undoB, layB, clickA };
   };
   await openRace(dsetup({ id: 'ds4' }), track, rows(1, 2));
@@ -225,7 +225,7 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
   {
     await openRace(dsetup({ id: 'ds7', name: 'Damage heats', sessionType: 'heats', heatBy: 'laps', laps: 2, heatPlan: 'manual', heats: 2, resultBy: 'laps' }), track, rows(1, 2));
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-    const onLane1 = () => eng().cars.find(c => c.lane === 0); // (the car on lane 1: the lanes are drawn for every heat, so it can be either driver)
+    const onLane1 = () => eng().cars.find((c: any) => c.lane === 0); // (the car on lane 1: the lanes are drawn for every heat, so it can be either driver)
     const p1 = onLane1().participant;
     await give1(0, 4);
     run('live.pitBtns[0].b.onclick()'); await wait(400); run('live.pitBtns[0].b.onclick()'); await wait(40); // (repaired, then away again)
@@ -239,8 +239,8 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
     run('live.pitBtns[0].b.onclick()'); await wait(300);
     for (let n = 0; n < 3; n++) { key('2'); await wait(80); } // (the other car drives the heat to its end)
     await until(() => phase() === 'finished', 4000); await wait(200);
-    const s2 = saved.at(-1) && saved.at(-1)[0], hr = (s2 && s2.heatResults) || [], rowOf = (h, p) => ((hr[h] || {}).rows || []).find(x => x.participant === p) || {};
-    const q1 = 1 - p1, q2 = 1 - p2, stOf = p => ((s2 && s2.standings) || []).find(x => x.driverId === 'd' + (p + 1)) || {};
+    const s2 = saved.at(-1) && saved.at(-1)[0], hr = (s2 && s2.heatResults) || [], rowOf = (h: any, p: any) => ((hr[h] || {}).rows || []).find((x: any) => x.participant === p) || {};
+    const q1 = 1 - p1, q2 = 1 - p2, stOf = (p: any) => ((s2 && s2.standings) || []).find((x: any) => x.driverId === 'd' + (p + 1)) || {};
     say('the heats are saved with what the damage did to each car in that heat: the note and the figures (a car without damage has none)', hr.length === 2 && /^6 damage points, 1 repair \(\d+(\.\d)? seconds? in the pits\), 2 damage points not repaired$/.test(rowOf(0, p1).damageNote) && rowOf(0, p1).damagePoints === 6 && rowOf(0, p1).repairs === 1 && rowOf(0, p1).repairMs >= 190 && !('damageOut' in rowOf(0, p1)) && !('damageNote' in rowOf(0, q1)) && !('damageNote' in rowOf(1, q2)));
     say('...the heat that damage put a car out of says so', rowOf(1, p2).damageNote === '12 damage points, retired by damage' && rowOf(1, p2).damageOut === 'retire' && rowOf(1, p2).damagePoints === 12 && rowOf(1, p2).repairs === 0);
     const inPits = '\\d+(\\.\\d)? seconds? in the pits', mine = stOf(p1), other = stOf(q1);

@@ -1,7 +1,7 @@
 'use strict';
 const ROOT = 'sharedCarOperations',
   POLICY = 'paddockLocalPolicy';
-function summary(row) {
+function summary(row: any) {
   return {
     id: row.id,
     state: row.state,
@@ -24,8 +24,8 @@ function summary(row) {
       : {})
   };
 }
-const id = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
-function change(a, input) {
+const id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+function change(a: any, input: any) {
   if (input.action === 'policy') {
     if (typeof input.disabled !== 'boolean') throw Error('Invalid local library preference.');
     a.policy({ disabled: input.disabled });
@@ -103,26 +103,26 @@ function change(a, input) {
   }
   throw Error('Unsupported shared journal operation.');
 }
-function sqlAdapter(s) {
+function sqlAdapter(s: any) {
   return {
-    get: id => s.get(ROOT, id, true)?.value || null,
-    put: row => {
+    get: (id: any) => s.get(ROOT, id, true)?.value || null,
+    put: (row: any) => {
       const stored = { ...row, summary: summary(row) };
       return s.get(ROOT, row.id) ? s.replace(ROOT, row.id, stored) : s.insert(ROOT, stored);
     },
-    policy: value => s.replace('@meta', POLICY, value)
+    policy: (value: any) => s.replace('@meta', POLICY, value)
   };
 }
-function sqlRead(s, o) {
+function sqlRead(s: any, o: any) {
   if (o.kind === 'policy') return s.get('@meta', POLICY)?.value || {};
   if (o.kind === 'get') return sqlAdapter(s).get(o.id);
   if (o.kind === 'list')
     return s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(ROOT)
-      .map(x => require('./sqlite-catalogue').read(s, ROOT, x.id, ['summary']))
+      .map((x: any) => require('./sqlite-catalogue').read(s, ROOT, x.id, ['summary']))
       .filter(Boolean);
   throw Error('Invalid shared journal read.');
 }
-module.exports = { ROOT, POLICY, change, summary, sqlRead, sqlCommand: (s, input) => change(sqlAdapter(s), input) };
+module.exports = { ROOT, POLICY, change, summary, sqlRead, sqlCommand: (s: any, input: any) => change(sqlAdapter(s), input) };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

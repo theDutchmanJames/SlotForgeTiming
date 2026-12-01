@@ -4,13 +4,13 @@ const fs = require('node:fs'),
 const P = require('./pluginpackage'),
   Database = require('./db');
 // All host-managed paths stay inside this root. Never follow package symlinks.
-function within(root, ...parts) {
+function within(root: any, ...parts: any[]) {
   const file = path.resolve(root, ...parts),
     prefix = path.resolve(root) + path.sep;
   P.ok(file.startsWith(prefix), 'Path escapes plugin storage.');
   return file;
 }
-function noLinks(file) {
+function noLinks(file: any) {
   let p = path.resolve(file);
   while (true) {
     if (fs.existsSync(p)) P.ok(!fs.lstatSync(p).isSymbolicLink(), 'Symbolic links are not allowed in plugin storage.');
@@ -19,15 +19,15 @@ function noLinks(file) {
     p = parent;
   }
 }
-function safeFile(file) {
+function safeFile(file: any) {
   noLinks(file);
   P.ok(fs.statSync(file).isFile(), 'Expected a regular plugin file.');
 }
-function removeTree(root, target) {
+function removeTree(root: any, target: any) {
   const file = within(root, path.relative(root, target));
   noLinks(file);
   if (!fs.existsSync(file)) return;
-  const inspect = p => {
+  const inspect = (p: any) => {
     P.ok(!fs.lstatSync(p).isSymbolicLink(), 'Refusing to remove a linked plugin directory.');
     if (fs.statSync(p).isDirectory()) for (const n of fs.readdirSync(p)) inspect(path.join(p, n));
   };
@@ -41,7 +41,7 @@ class Store {
   declare file: any;
   declare root: any;
   declare state: any;
-  constructor(root, appVersion) {
+  constructor(root: any, appVersion: any) {
     this.root = path.resolve(root);
     this.appVersion = appVersion;
     this.file = within(this.root, 'library.json');
@@ -66,13 +66,13 @@ class Store {
         }
         this.state = s;
       }
-    } catch (e) {
+    } catch (e: any) {
       this.error = 'Plugin library unavailable; no plugins will start. ' + e.message;
     }
   }
-  checkRecord(r) {
+  checkRecord(r: any) {
     P.ok(P.object(r) && typeof r.enabled === 'boolean', 'Invalid plugin entry.');
-    const snapshot = s => {
+    const snapshot = (s: any) => {
       P.ok(P.object(s) && /^[a-f0-9]{64}$/.test(s.digest), 'Invalid package fingerprint.');
       s.manifest = P.manifest(s.manifest);
       P.ok(s.slot === s.manifest.version + '-' + s.digest.slice(0, 16), 'Invalid plugin directory.');
@@ -84,18 +84,18 @@ class Store {
       P.ok(r.previous.manifest.id === r.current.manifest.id, 'Invalid rollback identity.');
     }
   }
-  get(id) {
+  get(id: any) {
     P.ok(!this.error, this.error);
-    const r = this.state.plugins.find(r => r.current.manifest.id === id);
+    const r = this.state.plugins.find((r: any) => r.current.manifest.id === id);
     P.ok(r, 'Plugin not found.');
     return r;
   }
-  mutate(change) {
+  mutate(change: any) {
     P.ok(!this.error, this.error);
     const next = P.clone(this.state);
     change(next);
     P.ok(next.plugins.length <= 32, 'At most 32 plugins can be installed.');
-    next.plugins.forEach(r => this.checkRecord(r));
+    next.plugins.forEach((r: any) => this.checkRecord(r));
     noLinks(this.file);
     if (fs.existsSync(this.file)) {
       noLinks(this.file + '.bak');
@@ -104,16 +104,16 @@ class Store {
     Database.writeAtomic(this.file, JSON.stringify(next));
     this.state = next;
   }
-  packageDir(snapshot) {
+  packageDir(snapshot: any) {
     return within(this.root, 'packages', snapshot.manifest.id, snapshot.slot);
   }
-  install(raw) {
+  install(raw: any) {
     P.ok(!this.error, this.error);
     const pack = P.validate(raw, this.appVersion),
       m = pack.manifest,
       hash = P.digest(pack),
       slot = m.version + '-' + hash.slice(0, 16),
-      old = this.state.plugins.find(r => r.current.manifest.id === m.id);
+      old = this.state.plugins.find((r: any) => r.current.manifest.id === m.id);
     P.ok(!old || P.compare(m.version, old.current.manifest.version) > 0, 'Install a higher version, or use Roll back.');
     P.ok(old || this.state.plugins.length < 32, 'At most 32 plugins can be installed.');
     const snapshot = { manifest: m, digest: hash, slot, settings: P.settings(m) },
@@ -135,8 +135,8 @@ class Store {
       if (fs.existsSync(dest)) {
         this.verifySnapshot(snapshot);
       } else fs.renameSync(stage, dest);
-      this.mutate(s => {
-        const i = s.plugins.findIndex(r => r.current.manifest.id === m.id),
+      this.mutate((s: any) => {
+        const i = s.plugins.findIndex((r: any) => r.current.manifest.id === m.id),
           prior = s.plugins[i];
         const r = { current: snapshot, enabled: false, ...(prior ? { previous: prior.current } : {}) };
         if (prior) s.plugins[i] = r;
@@ -147,7 +147,7 @@ class Store {
     }
     return P.summary(pack);
   }
-  verifySnapshot(s) {
+  verifySnapshot(s: any) {
     P.compatible(s.manifest, this.appVersion);
     const dir = this.packageDir(s),
       file = path.join(dir, 'bundle.slotforge-plugin');
@@ -161,7 +161,7 @@ class Store {
     );
     P.settings(p.manifest, s.settings);
     const expected = new Set<any>([...Object.keys(p.files), 'bundle.slotforge-plugin']);
-    const walk = (folder, prefix = '') => {
+    const walk = (folder: any, prefix = '') => {
       noLinks(folder);
       for (const name of fs.readdirSync(folder)) {
         const f = path.join(folder, name),
@@ -183,7 +183,7 @@ class Store {
     P.ok(!expected.size, 'Plugin files are missing.');
     return { dir, p };
   }
-  verify(id) {
+  verify(id: any) {
     const s = this.get(id).current,
       { dir, p } = this.verifySnapshot(s);
     const data = within(this.root, 'data', id);
@@ -191,38 +191,38 @@ class Store {
     fs.mkdirSync(data, { recursive: true });
     return { entry: path.join(dir, p.entry), dataDir: data, manifest: P.clone(s.manifest), settings: P.clone(s.settings) };
   }
-  enable(id, on) {
+  enable(id: any, on: any) {
     this.get(id);
     P.ok(typeof on === 'boolean', 'Invalid enabled state.');
-    this.mutate(s => {
-      s.plugins.find(r => r.current.manifest.id === id).enabled = on;
+    this.mutate((s: any) => {
+      s.plugins.find((r: any) => r.current.manifest.id === id).enabled = on;
     });
   }
   disableAll() {
-    this.mutate(s => s.plugins.forEach(r => (r.enabled = false)));
+    this.mutate((s: any) => s.plugins.forEach((r: any) => (r.enabled = false)));
   }
-  saveSettings(id, values) {
+  saveSettings(id: any, values: any) {
     const r = this.get(id),
       clean = P.settings(r.current.manifest, values);
-    this.mutate(s => {
-      s.plugins.find(r => r.current.manifest.id === id).current.settings = clean;
+    this.mutate((s: any) => {
+      s.plugins.find((r: any) => r.current.manifest.id === id).current.settings = clean;
     });
   }
-  rollback(id) {
+  rollback(id: any) {
     const r = this.get(id);
     P.ok(r.previous, 'No previous version available.');
     P.compatible(r.previous.manifest, this.appVersion);
-    this.mutate(s => {
-      const x = s.plugins.find(r => r.current.manifest.id === id);
+    this.mutate((s: any) => {
+      const x = s.plugins.find((r: any) => r.current.manifest.id === id);
       [x.current, x.previous] = [x.previous, x.current];
       x.enabled = false;
     });
   }
-  remove(id, deleteData = false) {
+  remove(id: any, deleteData = false) {
     P.ok(P.id(id), 'Invalid plugin identity.');
     this.get(id);
-    this.mutate(s => {
-      s.plugins = s.plugins.filter(r => r.current.manifest.id !== id);
+    this.mutate((s: any) => {
+      s.plugins = s.plugins.filter((r: any) => r.current.manifest.id !== id);
     });
     // Registry removal first: a cleanup failure must not leave executable code enabled.
     removeTree(this.root, within(this.root, 'packages', id));

@@ -2,17 +2,17 @@
 const ROOT = '/v1/shared-history',
   ID = /^[A-Za-z0-9_-]{1,100}$/,
   HASH = /^[a-f0-9]{64}$/;
-const text = (v, re) => typeof v === 'string' && re.test(v),
-  opaque = v => typeof v === 'string' && v.length > 0 && v.length <= 8192 && /^[A-Za-z0-9_.-]+$/.test(v);
-const check = ok => {
+const text = (v: any, re: any) => typeof v === 'string' && re.test(v),
+  opaque = (v: any) => typeof v === 'string' && v.length > 0 && v.length <= 8192 && /^[A-Za-z0-9_.-]+$/.test(v);
+const check = (ok: any) => {
   if (!ok)
     throw Object.assign(Error('Invalid shared history response or filter. Previous cached data was retained.'), {
       code: 'HISTORY_INVALID'
     });
 };
-const tuple = v =>
+const tuple = (v: any) =>
   v && Number.isSafeInteger(v.revision) && v.revision > 0 && text(v.contentHash, HASH) && ['active', 'withdrawn'].includes(v.state);
-function supported(c) {
+function supported(c: any) {
   return (
     c?.features?.historyReads === true &&
     c.sessions === ROOT + '/sessions' &&
@@ -22,7 +22,7 @@ function supported(c) {
     c.lapPageSize === 250
   );
 }
-function route(o, wire = false) {
+function route(o: any, wire = false) {
   const q = new URLSearchParams();
   let base = ROOT + '/sessions';
   if (o.kind === 'list' || o.kind === 'statistics') {
@@ -90,7 +90,7 @@ function route(o, wire = false) {
   }
   return base + (q.size ? '?' + q : '');
 }
-function validate(v, o, db) {
+function validate(v: any, o: any, db: any) {
   check(v?.version === 1 && v.databaseId === db && text(v.recoveryId, ID));
   if (o.recoveryId && o.recoveryId !== v.recoveryId)
     throw Object.assign(Error('The library was restored. Refresh history before continuing.'), { code: 'RECOVERY_CHANGED' });
@@ -143,7 +143,7 @@ function validate(v, o, db) {
       );
     const n = {
       ...v,
-      results: v.entries.map(e => ({ ...e, revision: e.accepted.revision, state: e.accepted.state })),
+      results: v.entries.map((e: any) => ({ ...e, revision: e.accepted.revision, state: e.accepted.state })),
       nextOffset: null,
       protocol: 'shared'
     };
@@ -161,7 +161,7 @@ function validate(v, o, db) {
   check(
     tuple(v.accepted) &&
       Array.isArray(v.lapCounts) &&
-      v.lapCounts.every(c => c && text(c.participantId, ID) && Number.isSafeInteger(c.count) && c.count >= 0)
+      v.lapCounts.every((c: any) => c && text(c.participantId, ID) && Number.isSafeInteger(c.count) && c.count >= 0)
   );
   if (v.body?.format === 'history-v1') return require('./paddock-rich-read').head(v);
   let p = v.body?.payload;
@@ -182,15 +182,15 @@ function validate(v, o, db) {
         p?.revision === v.accepted.revision &&
         p?.state === v.accepted.state &&
         Array.isArray(p.participants) &&
-        p.participants.every(e => e && text(e.id, ID))
+        p.participants.every((e: any) => e && text(e.id, ID))
     );
   const counts =
     v.accepted.state === 'active'
-      ? p.participants.map(e => v.lapCounts.find(c => c.participantId === e.id) || { participantId: e.id, count: 0 })
+      ? p.participants.map((e: any) => v.lapCounts.find((c: any) => c.participantId === e.id) || { participantId: e.id, count: 0 })
       : [];
   check(
-    new Set<any>(v.lapCounts.map(c => c.participantId)).size === v.lapCounts.length &&
-      v.lapCounts.every(c => counts.some(e => e.participantId === c.participantId))
+    new Set<any>(v.lapCounts.map((c: any) => c.participantId)).size === v.lapCounts.length &&
+      v.lapCounts.every((c: any) => counts.some((e: any) => e.participantId === c.participantId))
   );
   const summary = v.sessionSummary;
   check(!summary || summary.payloadHash === require('./paddock').hash(p));

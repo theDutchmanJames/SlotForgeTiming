@@ -3,21 +3,21 @@
 // no picture set (Customization > Picture sets: Tyres, Weather and Conditions sets). The register of the widgets (widgets.js) takes the options and the
 // samples from here, the page that draws the widgets (timing.js) takes the content.
 const WxWLib = (function (root: any) {
-  const Wx: any = typeof module !== 'undefined' ? require('./weather.js') : root.Wx;
-  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const PM = typeof module !== 'undefined' ? require('./picmemo.js') : root.PicMemo; // the text of a picture is built once (1.60.2)
+  const Wx: any = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx;
+  const esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const PM = typeof module !== 'undefined' ? require!('./picmemo.js') : root.PicMemo; // the text of a picture is built once (1.60.2)
   const SITE_PIC = PM.site();
-  const link = src => (PM && typeof PM.link === 'function' ? PM.link(src) : src); // a big picture as a short link, once the app has switched that on (1.60.8, picmemo.js)
-  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const link = (src: any) => (PM && typeof PM.link === 'function' ? PM.link(src) : src); // a big picture as a short link, once the app has switched that on (1.60.8, picmemo.js)
+  const cap = (s: any) => s[0].toUpperCase() + s.slice(1);
   // black or white text, whichever reads better on a colour like #e8002d
-  const onColor = hex => {
+  const onColor = (hex: any) => {
     const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
     if (!m) return '#fff';
     const n = parseInt(m[1], 16),
       l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
     return l > 0.6 ? '#000' : '#fff';
   };
-  const SET_OPTION = (kind, none) => ({
+  const SET_OPTION = (kind: any, none: any) => ({
     key: 'imageSet',
     label: 'Picture set (made under Customization > Picture sets)',
     type: 'imageset',
@@ -40,10 +40,10 @@ const WxWLib = (function (root: any) {
   };
   // END TYRE LETTERS
   // ---- the pictures that are drawn when there is no picture set ----
-  const svg = (label, cls, view, inner, style?) =>
+  const svg = (label: any, cls: any, view: any, inner: any, style?: any) =>
     `<svg class="${cls}" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}"${style ? ` style="${style}"` : ''}>${inner}</svg>`;
   // Flat rubber, two compound markings with horizontal cuts, and centred vector letters.
-  function tyreSvg(code, cls) {
+  function tyreSvg(code: any, cls: any) {
     const t = Wx.tyreOf(code) || Wx.tyreOf(Wx.DEFAULT_TYRE),
       letter = t.code === 'INT' ? 'I' : t.code;
     return svg(
@@ -51,20 +51,20 @@ const WxWLib = (function (root: any) {
       cls,
       '0 0 100 100',
       `<circle cx="50" cy="50" r="50" fill="#121619"/><path class="tyre-bands" fill="${t.color}" d="M14.87 43.57 A35.714 35.714 0 0 1 85.13 43.57 L77.38 43.57 A28.125 28.125 0 0 0 22.62 43.57 Z M14.87 56.43 A35.714 35.714 0 0 0 85.13 56.43 L77.38 56.43 A28.125 28.125 0 0 1 22.62 56.43 Z"/>` +
-        `<path data-tyre-letter="${letter}" fill="${t.color}" d="${TYRE_LETTERS[letter]}"/>`
+        `<path data-tyre-letter="${letter}" fill="${t.color}" d="${(TYRE_LETTERS as any)[letter]}"/>`
     );
   }
   const CLOUD = 'M14 36h20a8 8 0 0 0 1.2-15.9A11 11 0 0 0 13.9 23 7 7 0 0 0 14 36z';
-  const rays = (cx, cy, r1, r2, color, w) =>
+  const rays = (cx: any, cy: any, r1: any, r2: any, color: any, w: any) =>
     `<g stroke="${color}" stroke-width="${w}" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => {
       const a = (i * Math.PI) / 4,
-        f = n => n.toFixed(1);
+        f = (n: any) => n.toFixed(1);
       return `<line x1="${f(cx + r1 * Math.cos(a))}" y1="${f(cy + r1 * Math.sin(a))}" x2="${f(cx + r2 * Math.cos(a))}" y2="${f(cy + r2 * Math.sin(a))}"/>`;
     }).join('')}</g>`;
-  const cloud = (extra, transform) =>
+  const cloud = (extra: any, transform: any) =>
     `<path d="${CLOUD}" fill="#cdd5e0" stroke="#8691a3" stroke-width="1.6" stroke-linejoin="round"${transform ? ` transform="${transform}"` : ''}${extra || ''}/>`;
   // the weather: the sun (Dry), a cloud (Cloudy), a cloud with rain (Wet), the sun coming out from behind a cloud (Clearing)
-  function stateSvg(state, cls) {
+  function stateSvg(state: any, cls: any) {
     const name = Wx.stateName(state);
     if (state === 'cloudy') return svg(name, cls, '0 0 48 48', cloud('', 'translate(0 -2)'));
     if (state === 'wet')
@@ -83,12 +83,13 @@ const WxWLib = (function (root: any) {
       );
     return svg(name, cls, '0 0 48 48', `<circle cx="24" cy="24" r="9" fill="#ffc400"/>${rays(24, 24, 14, 19, '#ffc400', 3)}`);
   }
-  const THERMO = (x, y, k) =>
+  const THERMO = (x: any, y: any, k: any) =>
     `<g transform="translate(${x} ${y}) scale(${k})"><path d="M20 6a4 4 0 0 1 8 0v20.5a8 8 0 1 1-8 0z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="24" cy="35" r="4.2" fill="#e8002d"/><rect x="22.6" y="14" width="2.8" height="21" fill="#e8002d"/></g>`;
   // the conditions: track temperature (a thermometer by a road), air temperature (a thermometer), wind speed (three curls of wind), wind direction (an arrow that points the way the wind blows)
-  function condSvg(kind, dir, cls) {
+  function condSvg(kind: any, dir: any, cls: any) {
     const label =
-      { tracktemp: 'Track temperature', airtemp: 'Air temperature', windspeed: 'Wind speed', winddir: 'Wind direction' }[kind] || kind;
+      ({ tracktemp: 'Track temperature', airtemp: 'Air temperature', windspeed: 'Wind speed', winddir: 'Wind direction' } as any)[kind] ||
+      kind;
     if (kind === 'tracktemp')
       return svg(
         label,
@@ -113,15 +114,15 @@ const WxWLib = (function (root: any) {
     );
   }
   // the arrow points the way the wind blows: the opposite of where it comes from (a wind from the north, 0 degrees, blows to the south)
-  const rotationOf = dir => ((((Math.round(Number(dir)) || 0) + 180) % 360) + 360) % 360;
-  const pic = (src, alt, cls, style) =>
+  const rotationOf = (dir: any) => ((((Math.round(Number(dir)) || 0) + 180) % 360) + 360) % 360;
+  const pic = (src: any, alt: any, cls: any, style: any) =>
     PM.once(
       SITE_PIC,
       [src, alt, cls, style || ''],
       () => `<img class="${cls}" src="${esc(link(src))}" alt="${esc(alt)}"${style ? ` style="${style}"` : ''}>`
     );
   // an icon from a picture set when it has the picture, else the drawn one. solo: one picture that fills the widget (the flag widget does the same); else a small icon in a line of text.
-  const icon = (kind, key, images, dir, solo) => {
+  const icon = (kind: any, key: any, images: any, dir: any, solo: any) => {
     const src = images && images[key],
       cls = solo ? (src ? 'flagimg' : 'flagsvg') : 'wxic',
       rot = kind === 'cond' && key === 'winddir' ? `transform:rotate(${rotationOf(dir)}deg)` : '';
@@ -130,12 +131,14 @@ const WxWLib = (function (root: any) {
         ? `${Wx.tyreName(key)} tyres`
         : kind === 'state'
           ? Wx.stateName(key)
-          : { tracktemp: 'Track temperature', airtemp: 'Air temperature', windspeed: 'Wind speed', winddir: 'Wind direction' }[key] || '';
+          : ({ tracktemp: 'Track temperature', airtemp: 'Air temperature', windspeed: 'Wind speed', winddir: 'Wind direction' } as any)[
+              key
+            ] || '';
     if (src) return pic(src, alt, cls, rot);
     return kind === 'tyre' ? tyreSvg(key, cls) : kind === 'state' ? stateSvg(key, cls) : condSvg(key, dir, cls);
   };
   // the standard picture of a slot of a picture set (the set editor shows it dimmed where there is no picture of your own)
-  const slotIcon = (kind, key) => icon(kind === 'tyres' ? 'tyre' : kind === 'weather' ? 'state' : 'cond', key, null, 0, false);
+  const slotIcon = (kind: any, key: any) => icon(kind === 'tyres' ? 'tyre' : kind === 'weather' ? 'state' : 'cond', key, null, 0, false);
 
   // ---- the settings of the widgets ----
   const TYRE_OPTIONS = [
@@ -179,16 +182,17 @@ const WxWLib = (function (root: any) {
     ['wind', 'Wind speed'],
     ['dir', 'Wind direction (degrees)']
   ];
-  const ownKey = (state, item) => 'own' + cap(state) + cap(item);
+  const ownKey = (state: any, item: any) => 'own' + cap(state) + cap(item);
   // the numbers of the widget itself, when it does not use the weather system: they are in the units that are shown; the standard is the standard of the weather system, in those units
-  const ownDefault = (state, item, opt) => Math.round(Wx.toUnits(item, Wx.COND[state][item], 'metric', Wx.unitsOf(null, opt && opt.units)));
-  const ownOf = (opt, units) => {
+  const ownDefault = (state: any, item: any, opt: any) =>
+    Math.round(Wx.toUnits(item, Wx.COND[state][item], 'metric', Wx.unitsOf(null, opt && opt.units)));
+  const ownOf = (opt: any, units: any) => {
     const out = {};
-    Wx.STATES.forEach(([s]) => {
-      out[s] = {};
+    Wx.STATES.forEach(([s]: any) => {
+      (out as any)[s] = {};
       OWN_ITEMS.forEach(([item]) => {
         const v = opt && opt[ownKey(s, item)];
-        out[s][item] =
+        (out as any)[s][item] =
           v !== undefined && v !== '' && Number.isFinite(Number(v))
             ? Number(v)
             : Math.round(Wx.toUnits(item, Wx.COND[s][item], 'metric', units));
@@ -243,9 +247,9 @@ const WxWLib = (function (root: any) {
       type: 'note',
       label:
         'Your own values, for every state of the weather. They are in the units chosen above. The wind direction is where the wind comes from: 0 north, 90 east, 180 south, 270 west.',
-      show: o => o.values === 'own'
+      show: (o: any) => o.values === 'own'
     },
-    ...Wx.STATES.flatMap(([s, sn]) =>
+    ...Wx.STATES.flatMap(([s, sn]: any) =>
       OWN_ITEMS.map(([item, name]) => ({
         key: ownKey(s, item),
         label: `${sn}: ${name.toLowerCase()}`,
@@ -254,19 +258,19 @@ const WxWLib = (function (root: any) {
         ...(item === 'dir' ? { max: 359 } : {}),
         step: 1,
         default: ownDefault(s, item, null),
-        defaultOf: o => ownDefault(s, item, o),
-        show: o => o.values === 'own'
+        defaultOf: (o: any) => ownDefault(s, item, o),
+        show: (o: any) => o.values === 'own'
       }))
     )
   ];
 
   // ---- what the widgets show ----
-  const tyreInner = (code, opt, solo) => icon('tyre', Wx.cleanTyre(code), opt && opt.tyreImages, 0, solo);
+  const tyreInner = (code: any, opt: any, solo: any) => icon('tyre', Wx.cleanTyre(code), opt && opt.tyreImages, 0, solo);
   // the Tyres widget: the tyre of the car of the lane (the tyre of its Slotcar until a pit stop changes it); amber, with a word, when the car has to change
-  function tyreContent(opt, c, S) {
+  function tyreContent(opt: any, c: any, S: any) {
     opt = opt || {};
     const eng = S.eng,
-      Wx = globalThis.Wx ? globalThis.Wx.withTyres(eng.cfg?.tyrewear?.tyres) : require('./weather').withTyres(eng.cfg?.tyrewear?.tyres),
+      Wx = globalThis.Wx ? globalThis.Wx.withTyres(eng.cfg?.tyrewear?.tyres) : require!('./weather').withTyres(eng.cfg?.tyrewear?.tyres),
       code = Wx.cleanTyre(c.tyre),
       t = Wx.tyreOf(code),
       show = ['icon', 'name', 'both'].includes(opt.tyreShow) ? opt.tyreShow : 'icon';
@@ -291,7 +295,7 @@ const WxWLib = (function (root: any) {
     };
   }
   // the Weather Forecast widget: the weather now, and (when the forecast decides) the next change and when it comes
-  function forecastContent(opt, S, t) {
+  function forecastContent(opt: any, S: any, t: any) {
     opt = opt || {};
     const o = Wx.outlook(S.eng, t) || { state: 'dry', name: Wx.stateName('dry'), next: null },
       show = ['icon', 'text', 'both'].includes(opt.show) ? opt.show : 'both';
@@ -301,7 +305,7 @@ const WxWLib = (function (root: any) {
     return { html: show === 'text' ? text : `<span class="wxw">${icon('state', o.state, opt.stateImages, 0, false)}${text}</span>` };
   }
   // the conditions that belong to the widget now: { units, state, track, air, wind, dir } or null
-  function conditionsOf(opt, eng) {
+  function conditionsOf(opt: any, eng: any) {
     opt = opt || {};
     const cfg = eng.weather || null,
       state = eng.wxState || 'dry',
@@ -311,17 +315,17 @@ const WxWLib = (function (root: any) {
       : Wx.conditionsFor(cfg, state, null, want);
   }
   // the Track Conditions widget: icons with the track temperature, the air temperature, the wind speed and the direction of the wind
-  function conditionsContent(opt, S) {
+  function conditionsContent(opt: any, S: any) {
     opt = opt || {};
     const c = conditionsOf(opt, S.eng);
     if (!c) return { html: '–' };
     return { html: conditionsHtml(c, opt) };
   }
-  function conditionsHtml(c, opt) {
+  function conditionsHtml(c: any, opt: any) {
     const tx = Wx.condText(c),
       imgs = opt && opt.condImages,
       layout = ['row', 'column', 'grid'].includes(opt && opt.layout) ? opt.layout : 'row',
-      on = k => !(opt && opt[k] === false);
+      on = (k: any) => !(opt && opt[k] === false);
     const items = [];
     if (on('showTrack')) items.push(['tracktemp', tx.track]);
     if (on('showAir')) items.push(['airtemp', tx.air]);
@@ -332,10 +336,10 @@ const WxWLib = (function (root: any) {
   }
   // the {variables} of the custom text widgets and the rules of the custom image widgets (a dash when there is nothing)
   // (the values are HTML, like every other {variable} of the text widgets: a custom tyre name is the user's own text, so it is escaped here)
-  function laneVars(c, eng) {
+  function laneVars(c: any, eng: any) {
     return { tyre: c ? esc(Wx.withTyres(eng?.cfg?.tyrewear?.tyres).tyreName(c.tyre)) : '–' };
   }
-  function raceVars(eng, t) {
+  function raceVars(eng: any, t: any) {
     const o = eng.weather ? Wx.outlook(eng, t) : null,
       tx = Wx.condText(eng.weather ? Wx.conditionsFor(eng.weather, eng.wxState || 'dry', null, '') : null);
     return {
@@ -349,7 +353,7 @@ const WxWLib = (function (root: any) {
   }
   // what the layout editor shows (the made-up values of a lane or of a race)
   const SAMPLE_TYRES = ['S', 'M', 'H', 'SS', 'INT', 'W'];
-  function tyreSample(l, opt) {
+  function tyreSample(l: any, opt: any) {
     const code = SAMPLE_TYRES[l % SAMPLE_TYRES.length],
       t = Wx.tyreOf(code),
       show = ['icon', 'name', 'both'].includes(opt && opt.tyreShow) ? opt.tyreShow : 'icon';
@@ -358,7 +362,7 @@ const WxWLib = (function (root: any) {
       ? `<span class="wxw">${tyreInner(t.icon || code, opt, false)}<span class="wxt">${esc(t.name)}</span></span>`
       : tyreInner(t.icon || code, opt, true);
   }
-  function forecastSample(opt) {
+  function forecastSample(opt: any) {
     opt = opt || {};
     const show = ['icon', 'text', 'both'].includes(opt.show) ? opt.show : 'both',
       next = opt.showNext !== false ? '<small>Clearing in 3 laps</small>' : '';
@@ -366,7 +370,7 @@ const WxWLib = (function (root: any) {
     const text = `<span class="wxt">Wet${next}</span>`;
     return show === 'text' ? text : `<span class="wxw">${icon('state', 'wet', opt.stateImages, 0, false)}${text}</span>`;
   }
-  function conditionsSample(opt) {
+  function conditionsSample(opt: any) {
     opt = opt || {};
     const own = opt.values === 'own',
       want = opt.units,
@@ -381,12 +385,12 @@ const WxWLib = (function (root: any) {
   // just enough to fit, so nothing is pushed out of the widget (1.16.1). It scales with the font size, so the picture and the small line shrink with the text. Works in the browser only:
   // it measures the page. measure(el, val) -> { boxW, boxH, w, h } (the room in the widget, the room the content needs) can be replaced, to test.
   const FIT_CLASS = /(^|\s)(wxw|wxt)(\s|$)/; // (the picture and text of the Forecast and Tyres widgets; the Track Conditions row wraps by itself)
-  const measureFit = (el, val) => {
+  const measureFit = (el: any, val: any) => {
     const r = document.createRange();
     r.selectNodeContents(el);
     const b = r.getBoundingClientRect(),
       cs = typeof getComputedStyle === 'function' ? getComputedStyle(val) : null,
-      px = k => (cs ? parseFloat(cs[k]) || 0 : 0);
+      px = (k: any) => (cs ? parseFloat(cs[k]) || 0 : 0);
     return {
       boxW: val.clientWidth - px('paddingLeft') - px('paddingRight'),
       boxH: val.clientHeight - px('paddingTop') - px('paddingBottom'),
@@ -394,7 +398,7 @@ const WxWLib = (function (root: any) {
       h: b.height
     };
   };
-  function fit(val, measure) {
+  function fit(val: any, measure: any) {
     const el = val && val.firstElementChild;
     if (!el || !FIT_CLASS.test(String(el.className || ''))) return;
     el.style.fontSize = '';
@@ -403,7 +407,7 @@ const WxWLib = (function (root: any) {
       el.style.fontSize = `${Math.max(20, Math.floor(Math.min(m.boxW / m.w, m.boxH / m.h) * 100))}%`;
   }
   // every value box in root that holds a weather widget
-  function fitAll(root, measure) {
+  function fitAll(root: any, measure: any) {
     if (!root || !root.querySelectorAll) return;
     Array.from(root.querySelectorAll('.lw-val')).forEach(v => fit(v, measure));
   }

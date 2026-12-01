@@ -11,10 +11,10 @@ const { code, has } = require('./source.cjs');
 test('F1: a refused service save does not lock the car for later saves', async () => {
   const S = require('../paddock-shared-store'),
     rows = new Map(),
-    a = { get: id => rows.get(id), put: r => rows.set(r.id, structuredClone(r)), policy() {} },
+    a = { get: (id: any) => rows.get(id), put: (r: any) => rows.set(r.id, structuredClone(r)), policy() {} },
     storage = {
-      sharedRead: async o => (o.kind === 'get' ? structuredClone(rows.get(o.id) || null) : [...rows.values()].map(S.summary)),
-      sharedChange: async i => S.change(a, i)
+      sharedRead: async (o: any) => (o.kind === 'get' ? structuredClone(rows.get(o.id) || null) : [...rows.values()].map(S.summary)),
+      sharedChange: async (i: any) => S.change(a, i)
     };
   const { SharedLibraryClient } = require('../shared-library-client');
   const handle: any = {
@@ -72,25 +72,25 @@ test('F3: a value hashes the same before and after it is saved as JSON; plain JS
   assert.equal(P(v), P(saved));
   // plain JSON data: the canonical text (and so every stored hash) is unchanged
   const plain = { z: [1, null, 'a'], a: { y: true, b: 0.5 } },
-    old = x =>
+    old = (x: any): any =>
       Array.isArray(x)
         ? '[' + x.map(old).join(',') + ']'
         : x && typeof x === 'object'
           ? '{' +
             Object.keys(x)
               .sort()
-              .map(k => JSON.stringify(k) + ':' + old(x[k]))
+              .map((k): any => JSON.stringify(k) + ':' + old(x[k]))
               .join(',') +
             '}'
           : JSON.stringify(x);
-  const sha = t => require('node:crypto').createHash('sha256').update(t).digest('hex');
+  const sha = (t: any) => require('node:crypto').createHash('sha256').update(t).digest('hex');
   assert.equal(H(plain), sha(old(plain)));
   assert.equal(P(plain), sha(old(plain)));
 });
 
 test('F4: after a move the new handle is opened first (waiting while busy), then the old one is closed', async () => {
   const { relocatable } = require('../shared-library-relocation');
-  const order = [];
+  const order: any[] = [];
   const old = {
       status: async () => {
         throw Object.assign(Error('moved'), { code: 'LIBRARY_MOVED' });
@@ -111,7 +111,7 @@ test('F4: after a move the new handle is opened first (waiting while busy), then
   assert.equal(await h.status(), 'ok');
   assert.deepEqual(order, ['open new', 'close old']);
   // an open that fails keeps the old handle open and usable for the next try
-  const order2 = [];
+  const order2: any[] = [];
   let fail = true;
   const old2 = {
       status: async () => {
@@ -145,17 +145,17 @@ test('F7: racing a car while its transfer is reviewed is no conflict; an edit of
   const a = {
     connection: () => ({ mode: 'local', databaseId: 'db' }),
     sourceId: () => 'src',
-    car: id => (id === car.id ? car : null),
+    car: (id: any) => (id === car.id ? car : null),
     revision: () => null,
     className: () => '',
     linked: () => null,
-    get: id => rows.get(id) || null,
+    get: (id: any) => rows.get(id) || null,
     list: () => [...rows.values()].map(x => x.summary),
-    put: (id, x) => rows.set(id, { id, ...x }),
-    part: (id, key, x) => (rows.get(id)[key] = x),
+    put: (id: any, x: any) => rows.set(id, { id, ...x }),
+    part: (id: any, key: any, x: any) => (rows.get(id)[key] = x),
     link: () => (linked = true)
   };
-  const approve = id => {
+  const approve = (id: any) => {
     rows.get(id).receipt = { cars: [{ status: 'approved', present: true, archived: false, paddockCarId: 'pcar' }] };
   };
   const profile = {
@@ -194,7 +194,7 @@ test('F9: an approved car that is already linked elsewhere needs attention inste
   assert(has(local, "'LINK_CONFLICT' ].includes(e.code) || /already (has a link|linked)/.test(e.message || '');"));
 });
 
-test('F10: a held restore whose staging folder was removed does not block reading the journal', t => {
+test('F10: a held restore whose staging folder was removed does not block reading the journal', (t: any) => {
   const R = require('../shared-library-restore');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'review-paddock-')),
     id = randomUUID();

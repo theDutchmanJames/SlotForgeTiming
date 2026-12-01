@@ -1,6 +1,7 @@
 // Gameplay temperatures, never physical sensor measurements. Pure and clock-free.
 (function (root: any) {
-  const n = (v, d, lo, hi) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, Number(v))) : d);
+  const n = (v: any, d: any, lo: any, hi: any) =>
+    Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, Number(v))) : d;
   const DEFAULT = { start: 20, low: 60, high: 90, warm: 12, cool: 20, coldWear: 20, hotWear: 30 };
   const AMBIENT = { dry: 20, cloudy: 18, wet: 15, clearing: 18 };
   function compound(x: any = {}) {
@@ -25,14 +26,14 @@
       tyres: Object.fromEntries(codes.map(k => [k, compound(x.tyres?.[k])]))
     };
   }
-  const settings = (cfg, code) => compound(cfg?.tyres?.[code]);
-  const ambient = (cfg, weather) => cfg?.ambient?.[weather] ?? AMBIENT[weather] ?? AMBIENT.dry;
-  const approach = (v, target, step) => v + Math.sign(target - v) * Math.min(Math.abs(target - v), Math.max(0, step));
-  function cool(cfg, code, value, seconds, weather) {
+  const settings = (cfg: any, code: any) => compound(cfg?.tyres?.[code]);
+  const ambient = (cfg: any, weather: any) => cfg?.ambient?.[weather] ?? (AMBIENT as any)[weather] ?? AMBIENT.dry;
+  const approach = (v: any, target: any, step: any) => v + Math.sign(target - v) * Math.min(Math.abs(target - v), Math.max(0, step));
+  function cool(cfg: any, code: any, value: any, seconds: any, weather: any) {
     const s = settings(cfg, code);
     return approach(n(value, s.start, -20, 180), ambient(cfg, weather), (s.cool * Math.max(0, seconds)) / 60);
   }
-  function lap(cfg, code, value, kind = 'normal', weather = 'dry') {
+  function lap(cfg: any, code: any, value: any, kind = 'normal', weather = 'dry') {
     const s = settings(cfg, code),
       mid = (s.low + s.high) / 2,
       span = s.high - s.low;
@@ -41,7 +42,7 @@
     const target = Math.max(-20, Math.min(180, mid + intensity * 0.75 * span + (ambient(cfg, weather) - ambient(cfg, 'dry')) * 0.5));
     return approach(n(value, s.start, -20, 180), target, s.warm);
   }
-  function view(cfg, code, value) {
+  function view(cfg: any, code: any, value: any) {
     const s = settings(cfg, code),
       temp = n(value, s.start, -20, 180),
       state = temp < s.low ? 'cold' : temp > s.high ? 'hot' : 'working';
@@ -60,7 +61,7 @@
       high: s.high
     };
   }
-  function intensity(cfg, pace) {
+  function intensity(cfg: any, pace: any) {
     if (!cfg || !pace || pace.w || !Number.isFinite(pace.p)) return 0;
     const p = pace.p;
     if (cfg.mode === 'median') return p < 0 ? Math.min(1, -p / Math.max(0.1, cfg.pushAt)) : -Math.min(1, p / Math.max(0.1, cfg.saveAt));

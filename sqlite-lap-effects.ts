@@ -23,12 +23,12 @@ const keys = {
   car: ['sessionId', 'token', 'trackId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'pit', 'date'],
   home: ['sessionId', 'token', 'trackId', 'driverId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'date']
 };
-function signatures(value) {
+function signatures(value: any) {
   return Object.fromEntries(
     Object.entries(keys).map(([kind, list]) => [kind, value === null ? null : JSON.stringify(list.map(k => [typeof value[k], value[k]]))])
   );
 }
-function remember(s, id, insert = false) {
+function remember(s: any, id: any, insert = false) {
   if (!s.changed) return;
   let changes = commands.get(s.changed);
   if (!changes) {
@@ -39,7 +39,7 @@ function remember(s, id, insert = false) {
   const row = insert ? null : s.statement("SELECT json FROM fields WHERE entity='laps' AND id=? AND path='[]'").get(id);
   changes.set(id, { before: signatures(row ? JSON.parse(row.json) : null) });
 }
-function changed(s, id, kind) {
+function changed(s: any, id: any, kind: any) {
   const row = commands.get(s.changed)?.get(id);
   if (!row) return true;
   if (!row.after) {

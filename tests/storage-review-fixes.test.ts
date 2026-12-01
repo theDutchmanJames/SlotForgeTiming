@@ -6,13 +6,13 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const Transfer=require('../transfer'),Packs=require('../contentpacks'),Import=require('../shared-library-import'),Cascades=require('../record-cascades');
 const Backup=require('../backup'),{migrate}=require('../migrate'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
 const {migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working');
-const empty=()=>{const d={customFields:{}};for(const k of Object.keys(schema)){d[k]=[];d.customFields[k]=[];}return d;};
-const temp=t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;};
+const empty=()=>{const d={customFields:{}};for(const k of Object.keys(schema)){(d as any)[k]=[];(d.customFields as any)[k]=[];}return d;};
+const temp=(t: any)=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;};
 
 test('a top-level layout widget fixed to a team exports and remaps that team',()=>{
  const src: any=empty();src.teams.push({id:'T1',name:'Red'});
  src.layouts.push({id:'L1',name:'X',widgets:[{type:'teamname',opt:{team:'T1'}},{type:'composed',opt:{composition:{root:{kind:'component',component:'teamname',options:{team:'T1'}}}}}]});
- const bundle=Transfer.collect(src,{layouts:['L1']});assert.deepEqual(bundle.items.teams.map(t=>t.id),['T1']);
+ const bundle=Transfer.collect(src,{layouts:['L1']});assert.deepEqual(bundle.items.teams.map((t: any)=>t.id),['T1']);
  assert.deepEqual(Transfer.dependencies(src,{layouts:['L1']}).teams,[{id:'T1',required:false}]);
  const d: any=empty();Transfer.apply({data:d,saveNow(){}},bundle);const id=d.teams[0].id;
  assert.equal(d.layouts[0].widgets[0].opt.team,id);assert.equal(d.layouts[0].widgets[1].opt.composition.root.options.team,id);
@@ -21,7 +21,7 @@ test('a top-level layout widget fixed to a team exports and remaps that team',()
 });
 
 test('content packs refuse a personal team link on a top-level widget, as in a composition',()=>{
- const pack=team=>({format:Packs.FORMAT,apiVersion:Packs.API,manifest:{id:'club.review',name:'R',version:'1.0.0',author:'A',license:'CC0',minAppVersion:'1.0.0'},items:{layouts:[{id:'L1',name:'X',widgets:[team]}]}});
+ const pack=(team: any)=>({format:Packs.FORMAT,apiVersion:Packs.API,manifest:{id:'club.review',name:'R',version:'1.0.0',author:'A',license:'CC0',minAppVersion:'1.0.0'},items:{layouts:[{id:'L1',name:'X',widgets:[team]}]}});
  assert.throws(()=>Packs.validate(pack({type:'teamname',opt:{team:'T1'}})),/Missing dependency: teams/);
  assert.throws(()=>Packs.validate(pack({type:'composed',opt:{composition:{root:{kind:'component',component:'teamname',options:{team:'T1'}}}}})),/Missing dependency: teams/);
  assert.doesNotThrow(()=>Packs.validate(pack({type:'teamname',opt:{}})));
@@ -38,13 +38,13 @@ test('shared-library private import reuses matching fields and marks name clashe
  const journal=()=>{const facade=empty();Transfer.apply({data:facade,saveNow(){}},bundle);return facade;},first=journal();
  Import.applyPrivate(priv,first);Import.applyPrivate(priv,first); // (a resumed import adds nothing twice)
  Import.applyPrivate(priv,journal());
- assert.deepEqual(priv.customFields.drivers.map(f=>f.label),['Club','Pit']);
- assert.deepEqual(priv.drivers.map(d=>d.name),['Ann','Ann (imported)','Bob','Ann (imported)','Bob (imported)']);
+ assert.deepEqual(priv.customFields.drivers.map((f: any)=>f.label),['Club','Pit']);
+ assert.deepEqual(priv.drivers.map((d: any)=>d.name),['Ann','Ann (imported)','Bob','Ann (imported)','Bob (imported)']);
  const pit=priv.customFields.drivers[1].id;assert.deepEqual(priv.drivers[1].custom,{abc12345:'y'});assert.deepEqual(priv.drivers[4].custom,{[pit]:'z'});
  const changed: any=structuredClone(first);changed.drivers[0].name='Other';assert.throws(()=>Import.applyPrivate(priv,changed),/changed before recovery/);
 });
 
-test('deleting a track clears Virtual Rival System tracks on JSON and SQLite alike',async t=>{
+test('deleting a track clears Virtual Rival System tracks on JSON and SQLite alike',async (t: any)=>{
  assert.ok(Cascades.dependencies('tracks').includes('virtualrivalsystems'));
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'source.json'));
  db.data.tracks=[{id:'t',name:'Track'},{id:'u',name:'Other'}];db.data.virtualrivalsystems=[{id:'v',name:'Ghost',trackId:'t'},{id:'w',name:'Keep',trackId:'u'}];db.saveNow();
@@ -52,7 +52,7 @@ test('deleting a track clears Virtual Rival System tracks on JSON and SQLite ali
  db.remove('tracks','t');
  store.command({id:'del',type:'removeRecord',entity:'tracks',recordId:'t',expectedRevision:0});
  const sql=['v','w'].map(id=>store.get('virtualrivalsystems',id).value.trackId);
- assert.deepEqual(db.data.virtualrivalsystems.map(v=>v.trackId),['','u']);assert.deepEqual(sql,['','u']);
+ assert.deepEqual(db.data.virtualrivalsystems.map((v: any)=>v.trackId),['','u']);assert.deepEqual(sql,['','u']);
 });
 
 test('backups without identities or with duplicate identities are refused',()=>{
@@ -61,14 +61,14 @@ test('backups without identities or with duplicate identities are refused',()=>{
  assert.equal(Backup.check(Backup.make({drivers:[{id:'a'},{id:'b'}]})).ok,true);
 });
 
-test('the old-name migration carries an interrupted race',t=>{
+test('the old-name migration carries an interrupted race',(t: any)=>{
  const app=temp(t),from=path.join(app,'slot-lap-timer');fs.mkdirSync(from);
  fs.writeFileSync(path.join(from,'slot-lap-timer.json'),'{}');fs.writeFileSync(path.join(from,'race-resume.json'),'{"race":1}');fs.writeFileSync(path.join(from,'notes.json'),'{}');
  assert.equal(migrate(app,{strict:true}),true);const to=path.join(app,'slotforge-timing');
  assert.equal(fs.readFileSync(path.join(to,'race-resume.json'),'utf8'),'{"race":1}');assert.ok(fs.existsSync(path.join(to,'slotforge-timing.json')));assert.ok(!fs.existsSync(path.join(to,'notes.json')));
 });
 
-test("generic remove('sessions') on JSON takes the laps and car counters along",async t=>{
+test("generic remove('sessions') on JSON takes the laps and car counters along",async (t: any)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'database.json'));t.after(async()=>{await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
  db.data.slotcars=[{id:'c',model:'Car',lapsDriven:2,lapsSinceService:2}];db.data.sessions=[{id:'s',date:'2026-01-01',standings:[{carId:'c'}]}];
  db.data.laps=[{id:'l1',sessionId:'s',carId:'c',time:1},{id:'l2',sessionId:'s',carId:'c',time:1}];db.saveNow();

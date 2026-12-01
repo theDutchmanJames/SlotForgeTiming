@@ -6,7 +6,7 @@ const {app,BrowserWindow,dialog}=require('electron');
 const outputs=path.resolve(__dirname,'../../../outputs'),parent=path.resolve(process.env.SF_TIMING_CANDIDATE_DIR||''),out=path.resolve(process.env.SF_TIMING_CANDIDATE_SMOKE||'');
 assert.equal(path.dirname(parent),outputs);assert(path.basename(parent).startsWith('timing-2.2.0-candidate-'));assert.equal(path.dirname(out),parent);assert(path.basename(out).startsWith('smoke-'));assert(process.env.SF_UI_QA_RUN_ID);
 require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
-dialog.showErrorBox=(title,message)=>{console.error(title,message);app.exit(1);};
+dialog.showErrorBox=(title: any,message: any)=>{console.error(title,message);app.exit(1);};
 const manifest=JSON.parse(fs.readFileSync(path.join(parent,'candidate-manifest.json'))),archive=path.join(parent,'dist/win-unpacked/resources/app.asar');
 const archiveBytes=()=>require('original-fs').readFileSync(archive);
 assert.equal(manifest.archive,archive);assert.equal(manifest.archiveSha256,crypto.createHash('sha256').update(archiveBytes()).digest('hex'));
@@ -15,11 +15,11 @@ process.env.LOCALAPPDATA=path.join(out,'private-discovery');delete process.env.S
 app.setAsDefaultProtocolClient=()=>false;app.removeAsDefaultProtocolClient=()=>false;app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);
 assert.equal(require(path.join(archive,'package.json')).version,'2.2.0');assert.equal(require(path.join(archive,'paddock-rich-gate.js')).enabled(),true);
-const errors=[];let started=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(2),75000);
-app.on('browser-window-created',(_,win)=>{
+const errors: any[]=[];let started=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(2),75000);
+app.on('browser-window-created',(_: any,win: any)=>{
  win.setOpacity(0);win.show=()=>{};win.showInactive=()=>{};
- win.webContents.on('render-process-gone',(_,info)=>errors.push(info));
- win.webContents.on('did-fail-load',(_,code,text)=>errors.push({code,text}));
+ win.webContents.on('render-process-gone',(_: any,info: any)=>errors.push(info));
+ win.webContents.on('did-fail-load',(_: any,code: any,text: any)=>errors.push({code,text}));
  win.webContents.on('did-finish-load',async()=>{
   if(started||!win.webContents.getURL().endsWith('/renderer/index.html'))return;started=true;
   try{

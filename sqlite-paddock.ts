@@ -3,11 +3,11 @@ const crypto = require('node:crypto');
 const { object } = require('./sqlite-store');
 const { address, profilePatch, validateProfile: validate } = require('./paddock');
 const { setPath, patchRecord, expectMeta } = require('./sqlite-records');
-function ensure(s) {
+function ensure(s: any) {
   if (!s.get('@meta', 'paddock')) s.replace('@meta', 'paddock', { sourceId: crypto.randomUUID(), connection: null, withdrawals: [] });
 }
 // (audit 2.2.5, #14) the shared library's identity and restore generation, as the library reports it at startup
-function setSharedLibraryGuard(s, { guard }) {
+function setSharedLibraryGuard(s: any, { guard }: any) {
   const { sharedGuard, nextGuard } = require('./paddock-storage'),
     id = sharedGuard(guard).databaseId;
   ensure(s);
@@ -17,7 +17,7 @@ function setSharedLibraryGuard(s, { guard }) {
       `SELECT DISTINCT a.json FROM fields a JOIN fields b ON b.entity=a.entity AND b.id=a.id WHERE a.entity='sessions' AND a.path='["paddockJournal","sharedLibrary","recoveryId"]' AND b.path='["paddockJournal","sharedLibrary","databaseId"]' AND b.json=?`
     )
     .all(JSON.stringify(id))
-    .map(r => {
+    .map((r: any) => {
       try {
         return JSON.parse(r.json);
       } catch {
@@ -29,11 +29,11 @@ function setSharedLibraryGuard(s, { guard }) {
   setPath(s, '@meta', 'paddock', ['sharedLibraryGuard'], g);
   return { changed: true };
 }
-function connected(s, databaseId) {
+function connected(s: any, databaseId: any) {
   if (!databaseId || s.field('@meta', 'paddock', ['connection', 'databaseId']).value !== databaseId)
     throw Error('Paddock database identity changed.');
 }
-function setPaddockConnection(s, { connection, expectedRevision }) {
+function setPaddockConnection(s: any, { connection, expectedRevision }: any) {
   expectMeta(s, 'paddock', expectedRevision);
   if (
     connection !== null &&
@@ -83,7 +83,7 @@ function setPaddockConnection(s, { connection, expectedRevision }) {
   setPath(s, '@meta', 'paddock', ['connection'], value);
   return { revision: s.revision('@meta', 'paddock') };
 }
-function linkPaddockCar(s, { profile, localId, expectedRevision, preservePicture = false }) {
+function linkPaddockCar(s: any, { profile, localId, expectedRevision, preservePicture = false }: any) {
   validate(profile);
   connected(s, profile.databaseId);
   if (profile.car.archived) throw Error('This car is archived in Paddock.');
@@ -102,8 +102,8 @@ function linkPaddockCar(s, { profile, localId, expectedRevision, preservePicture
   const classes = s
       .statement("SELECT id,json FROM fields WHERE entity='raceclasses' AND path='[\"name\"]'")
       .all()
-      .map(c => ({ id: c.id, name: JSON.parse(c.json) })),
-    known = new Set<any>(classes.map(c => c.id));
+      .map((c: any) => ({ id: c.id, name: JSON.parse(c.json) })),
+    known = new Set<any>(classes.map((c: any) => c.id));
   const patch = profilePatch(profile, classes);
   if (preservePicture && row) {
     delete patch.picture;
@@ -129,7 +129,7 @@ function linkPaddockCar(s, { profile, localId, expectedRevision, preservePicture
   s.checkpoint('paddock-car-written');
   return { recordId, revision: s.revision('slotcars', recordId) };
 }
-function applyPaddockCatalogue(s, { databaseId, cache, updates, expectedRevision }) {
+function applyPaddockCatalogue(s: any, { databaseId, cache, updates, expectedRevision }: any) {
   expectMeta(s, 'paddock', expectedRevision);
   connected(s, databaseId);
   if (
@@ -176,8 +176,8 @@ function applyPaddockCatalogue(s, { databaseId, cache, updates, expectedRevision
       const classes = s
           .statement("SELECT id,json FROM fields WHERE entity='raceclasses' AND path='[\"name\"]'")
           .all()
-          .map(c => ({ id: c.id, name: JSON.parse(c.json) })),
-        known = new Set<any>(classes.map(c => c.id));
+          .map((c: any) => ({ id: c.id, name: JSON.parse(c.json) })),
+        known = new Set<any>(classes.map((c: any) => c.id));
       const patch = profilePatch({ databaseId, car, configuration: { technical: car.technical } }, classes);
       if (row.paddock.configuration) patch.paddock.configuration = row.paddock.configuration;
       else delete patch.paddock.configuration;
@@ -191,7 +191,7 @@ function applyPaddockCatalogue(s, { databaseId, cache, updates, expectedRevision
   s.checkpoint('catalogue-written');
   return { revision: s.revision('@meta', 'paddock') };
 }
-function cachePaddockConfigurations(s, { updates }) {
+function cachePaddockConfigurations(s: any, { updates }: any) {
   if (!Array.isArray(updates) || updates.length > 32 || new Set<any>(updates.map(u => u.recordId)).size !== updates.length)
     throw Error('Invalid capture batch.');
   let databaseId;
@@ -216,7 +216,7 @@ function cachePaddockConfigurations(s, { updates }) {
   }
   return { updated: updates.map(u => ({ recordId: u.recordId, revision: s.revision('slotcars', u.recordId) })) };
 }
-function archivePaddockCar(s, { recordId, expectedRevision }) {
+function archivePaddockCar(s: any, { recordId, expectedRevision }: any) {
   s.expect('slotcars', recordId, expectedRevision);
   const id = s.field('slotcars', recordId, ['paddock', 'databaseId']).value;
   connected(s, id);
@@ -225,19 +225,19 @@ function archivePaddockCar(s, { recordId, expectedRevision }) {
 }
 module.exports = {
   commands: {
-    collectionMigration: (s, o) => {
+    collectionMigration: (s: any, o: any) => {
       const M = require('./paddock-collection-store');
       return M.change(M.sqlAdapter(s), o.input) ?? null;
     },
-    historicalReview: (s, o) => {
+    historicalReview: (s: any, o: any) => {
       const H = require('./paddock-historical-store');
       return H.change(H.sqlAdapter(s), o.input);
     },
-    syncPaddockHistory: (s, input) => {
+    syncPaddockHistory: (s: any, input: any) => {
       const S = require('./paddock-history-sync-store');
       return S.apply(S.sqlAdapter(s), input);
     },
-    cachePaddockHistory: (s, { row }) => {
+    cachePaddockHistory: (s: any, { row }: any) => {
       const H = require('./paddock-history');
       if (!row || row.id !== H.key(row.databaseId, row.route) || Buffer.byteLength(JSON.stringify(row)) > 9 * 1024 * 1024)
         throw Error('Invalid history cache entry.');
@@ -246,14 +246,14 @@ module.exports = {
       else s.insert(H.CACHE, row);
       return { cached: true };
     },
-    sharedCarOperation: (s, input) => require('./paddock-shared-store').sqlCommand(s, input),
+    sharedCarOperation: (s: any, input: any) => require('./paddock-shared-store').sqlCommand(s, input),
     setSharedLibraryGuard,
     setPaddockConnection,
     linkPaddockCar,
     applyPaddockCatalogue,
     cachePaddockConfigurations,
     archivePaddockCar,
-    localLibraryTransfer: (s, input) => require('./paddock-local-transfers').sqlCommand(s, input)
+    localLibraryTransfer: (s: any, input: any) => require('./paddock-local-transfers').sqlCommand(s, input)
   }
 };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

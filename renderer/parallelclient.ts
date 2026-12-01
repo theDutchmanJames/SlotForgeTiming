@@ -15,8 +15,8 @@ const pp: any = {
   t0: 0
 };
 const ppSettings = () => ParallelPort.config(state.settings.parallelPort);
-const ppNotify = () => pp.listeners.forEach(f => f());
-const ppLog = text => {
+const ppNotify = () => pp.listeners.forEach((f: any) => f());
+const ppLog = (text: any) => {
   pp.logs.push(text);
   if (pp.logs.length > 1000) pp.logs.splice(0, 200);
   ppNotify();
@@ -37,7 +37,7 @@ function ppInit() {
         ppNotify();
       });
   if (typeof MainClock !== 'undefined') MainClock.sync(api); // (2.4.0 review: the offset to the main process's clock, measured once)
-  api.onParallel(event => {
+  api.onParallel((event: any) => {
     if (event.type === 'sample') {
       const sample = { ...event, at: typeof MainClock !== 'undefined' ? MainClock.toLocal(event.at) : event.at - performance.timeOrigin }; // (2.4.0 review: on this window's clock)
       const raw = event.status + ':' + event.control;
@@ -59,7 +59,7 @@ function ppInit() {
         if (pp.pending.length < 16384) pp.pending.push(sample);
         else {
           pp.error = 'Timing buffer overflow while connecting.';
-          api.parallelClose().catch(() => {});
+          api.parallelClose!().catch(() => {});
         }
       } else ParallelPort.link.feed(sample);
     } else if (event.type === 'state') {
@@ -71,9 +71,9 @@ function ppInit() {
   });
   if (api.parallelAlive)
     setInterval(() => {
-      if (pp.backend.connected) api.parallelAlive().catch(() => {});
+      if (pp.backend.connected) api.parallelAlive!().catch(() => {});
     }, 500);
-  ParallelPort.link.on(event => {
+  ParallelPort.link.on((event: any) => {
     const stamp = ((event.at - pp.t0) / 1000).toFixed(3).padStart(9);
     ppLog(
       stamp +
@@ -83,8 +83,9 @@ function ppInit() {
           : 'Lane ' +
             (event.lane + 1) +
             ' · ' +
-            ({ hit: 'crossing', block: 'pit hold reached', free: 'sensor clear', pit: event.in ? 'pit entered' : 'pit left' }[event.type] ||
-              event.type))
+            (({ hit: 'crossing', block: 'pit hold reached', free: 'sensor clear', pit: event.in ? 'pit entered' : 'pit left' } as any)[
+              event.type
+            ] || event.type))
     );
   });
 }
@@ -115,7 +116,7 @@ async function ppConnect() {
     pp.lastRaw = null;
     ppLog('Connected to ' + config.name + '. Clock alignment uncertainty ±' + Number(result.clockUncertainty || 0).toFixed(3) + ' ms.');
     return true;
-  } catch (x) {
+  } catch (x: any) {
     ParallelPort.link.setConnected(false);
     pp.error = x.message;
     ppLog('Connection failed: ' + x.message);

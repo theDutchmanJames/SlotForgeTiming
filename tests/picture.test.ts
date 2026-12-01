@@ -1,13 +1,13 @@
 // What happens to an uploaded picture (picture.js): kept as it is, or shrunk, and in which kind it is saved again.
 const P = require('../renderer/picture.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const MB = 1024 * 1024;
 const f: (...args: any[]) => any = (type, size) => ({ type, size });
-const d = (width, height) => ({ width, height });
+const d = (width: any, height: any) => ({ width, height });
 
 ok('the standard quality is Original, an unknown value is Original too', P.DEFAULT_LEVEL === 'original' && P.levelOf(undefined) === 'original' && P.levelOf('banana') === 'original' && P.levelOf('high') === 'high' && P.levelOf('standard') === 'standard');
-ok('the three qualities are offered in this order', P.LEVELS.map(l => l[0]).join() === 'original,high,standard');
+ok('the three qualities are offered in this order', P.LEVELS.map((l: any) => l[0]).join() === 'original,high,standard');
 
 // original
 ok('original: a picture that fits is saved exactly as it came (JPEG, PNG, WebP, GIF)', ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].every(t => P.plan(f(t, 3 * MB), d(3000, 2000), 'original', 512).keep === true));
@@ -32,11 +32,11 @@ ok('missing or zero sizes never give a picture of 0 px', (() => { const p = P.pl
 ok('the note under the picture sets points to the setting', P.NOTE.includes('App Settings') && P.NOTE.includes('Pictures'));
 
 // load: the whole way from the chosen file to the address that is kept, with a stand-in for the page
-const world = (naturalWidth, naturalHeight, broken?) => { const log = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
+const world = (naturalWidth: any, naturalHeight: any, broken?: any) => { const log: any = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
   const env = { url: { create: () => 'blob:x', revoke: () => { log.revoked++; } },
-    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(v) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
-    newCanvas: (w, h) => ({ getContext: () => ({ set fillStyle(v) { log.fill = v; }, fillRect() {}, drawImage: (i, x, y, dw, dh) => { log.drawn = [dw, dh]; } }), toDataURL: (mime, q) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
-    read: async f => { log.read++; return 'data:' + f.type + ';base64,ORIGINAL'; } };
+    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(v: any) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
+    newCanvas: (w: any, h: any) => ({ getContext: () => ({ set fillStyle(v: any) { log.fill = v; }, fillRect() {}, drawImage: (i: any, x: any, y: any, dw: any, dh: any) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: any, q: any) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
+    read: async (f: any) => { log.read++; return 'data:' + f.type + ';base64,ORIGINAL'; } };
   return { env, log }; };
 (async () => {
   let w = world(3000, 2000);
@@ -44,14 +44,14 @@ const world = (naturalWidth, naturalHeight, broken?) => { const log = { revoked:
   w = world(6000, 4000);
   ok('load, original: a picture over 4000 px is drawn at 4000 and saved as a JPEG at 92% on a white ground', await P.load(f('image/jpeg', 5 * MB), 512, 'original', w.env) === 'data:image/jpeg;base64,NEW' && JSON.stringify(w.log.saved) === '["image/jpeg",0.92,4000,2667]' && w.log.fill === '#fff' && w.log.read === 0);
   w = world(800, 800);
-  ok('load, standard: a WebP is saved as a PNG without a white ground, so its transparency stays (the older versions made it a JPEG with a white background)', await P.load(f('image/webp', 90000), 512, 'standard', w.env) === 'data:image/png;base64,NEW' && w.log.saved[0] === 'image/png' && w.log.fill === null && JSON.stringify(w.log.drawn) === '[512,512]');
+  ok('load, standard: a WebP is saved as a PNG without a white ground, so its transparency stays (the older versions made it a JPEG with a white background)', await P.load(f('image/webp', 90000), 512, 'standard', w.env) === 'data:image/png;base64,NEW' && w.log.saved![0] === 'image/png' && w.log.fill === null && JSON.stringify(w.log.drawn) === '[512,512]');
   w = world(800, 600);
   ok('load, standard: a JPEG is saved at 85% and the size the place was made for', await P.load(f('image/jpeg', 200000), 512, 'standard', w.env) === 'data:image/jpeg;base64,NEW' && JSON.stringify(w.log.saved) === '["image/jpeg",0.85,512,384]');
   w = world(10, 10, true);
-  let err = ''; try { await P.load(f('text/plain', 5), 512, 'original', w.env); } catch (x) { err = x.message; }
+  let err = ''; try { await P.load(f('text/plain', 5), 512, 'original', w.env); } catch (x: any) { err = x.message; }
   ok('load: a file that is not a picture says so (and gives the temporary address back)', err === 'That file is not a picture.' && w.log.revoked === 1);
   w = world(100, 100); w.env.read = async () => { throw new Error('That file could not be read.'); };
-  err = ''; try { await P.load(f('image/png', 10), 512, 'original', w.env); } catch (x) { err = x.message; }
+  err = ''; try { await P.load(f('image/png', 10), 512, 'original', w.env); } catch (x: any) { err = x.message; }
   ok('load: a file that cannot be read is an error, not a silent empty picture', err === 'That file could not be read.');
   console.log(fails ? `\n${fails} PICTURE TESTS FAILED` : '\npicture: all PASSED');
   process.exit(fails ? 1 : 0);

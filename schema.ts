@@ -23,9 +23,9 @@ const Tw = require('./renderer/tyrewear.js'); // the standard numbers of a tyre 
 const Sc = require('./renderer/safetycar.js'); // the standard numbers of a safety car system (one place for them)
 const Ps = require('./renderer/pushsave.js'); // the standard numbers and the ready-made systems of a push and save system (one place for them)
 // the 12 numbers of the hindrance table of a weather system: the weather state by the kind of tyre
-const WX_TABLE = [];
-Wx.STATES.forEach(([state, stateName]) =>
-  Wx.CLASSES.forEach(cls =>
+const WX_TABLE: any[] = [];
+Wx.STATES.forEach(([state, stateName]: any) =>
+  Wx.CLASSES.forEach((cls: any) =>
     WX_TABLE.push({
       key: Wx.HKEYS[state + '/' + cls],
       group: 'hinder',
@@ -54,8 +54,8 @@ const WX_COND: any[] = [
     hint: 'The numbers below are in these units (changing the units does not convert them). A Track Conditions widget can show the other units.'
   }
 ];
-Wx.STATES.forEach(([state, stateName]) =>
-  Wx.COND_ITEMS.forEach(([item, , itemName]) =>
+Wx.STATES.forEach(([state, stateName]: any) =>
+  Wx.COND_ITEMS.forEach(([item, , itemName]: any) =>
     WX_COND.push({
       key: Wx.CKEYS[state + '/' + item],
       group: 'conditions',
@@ -352,7 +352,7 @@ module.exports = {
         label: 'Tyre choice (for the Weather System)',
         type: 'select',
         default: Wx.DEFAULT_TYRE,
-        options: Wx.TYRES.map(t => [t.code, `${t.name} (${t.code})`]),
+        options: Wx.TYRES.map((t: any) => [t.code, `${t.name} (${t.code})`]),
         hint: 'The tyre this car races on (when the track is dry, in a race with a Weather System). There a pit stop changes it to Wet (or Intermediate) when it rains, and back to this one when the track is dry again. The Race Director can give a car another tyre during any race (in the Tyre Change folder), for that race only or here too.'
       },
       {

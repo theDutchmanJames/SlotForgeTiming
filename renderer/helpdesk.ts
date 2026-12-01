@@ -3,10 +3,10 @@
 // Help (help.js, helpview.js) keeps the articles; this file keeps what you read lately, the figures of your first race, and the drawer.
 const HelpDesk = (() => {
   const RECENT_KEY = 'sf-help-recent';
-  let box = null,
-    view = null,
+  let box: any = null,
+    view: any = null,
     progressAt = 0,
-    progressP = null;
+    progressP: any = null;
   const HV = () => (typeof HelpView !== 'undefined' ? HelpView : null);
   // ---- what you read lately (this computer only; nothing breaks without it) ----
   function recent() {
@@ -17,7 +17,7 @@ const HelpDesk = (() => {
       return [];
     }
   }
-  function read(id) {
+  function read(id: any) {
     try {
       localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter(x => x !== id)].slice(0, 6)));
     } catch {
@@ -25,9 +25,9 @@ const HelpDesk = (() => {
     }
   }
   // the settings that match a search of Help: they open where they are
-  function settings(q) {
+  function settings(q: any) {
     if (typeof SettingsIndex === 'undefined' || !String(q || '').trim()) return [];
-    return SettingsIndex.search(q, 6).map(e => ({
+    return SettingsIndex.search(q, 6).map((e: any) => ({
       ...e,
       where: e.where || (SettingsIndex.where ? SettingsIndex.where(e) : 'App Settings')
     }));
@@ -36,7 +36,7 @@ const HelpDesk = (() => {
   function progress() {
     if (progressP && Date.now() - progressAt < 30000) return progressP;
     progressAt = Date.now();
-    const n = e =>
+    const n = (e: any) =>
       typeof api !== 'undefined' && api.list
         ? Promise.resolve(api.list(e))
             .then(l => (Array.isArray(l) ? l.length : 0))
@@ -68,9 +68,9 @@ const HelpDesk = (() => {
       const hit = DIALOG_HELP.find(([sel]) => (dlg.matches && dlg.matches(sel)) || dlg.querySelector(sel));
       if (hit) return hit[1];
     }
-    return HV() && typeof state !== 'undefined' ? HV().topicOfPage(state) : '';
+    return HV() && typeof state !== 'undefined' ? HV()!.topicOfPage(state) : '';
   }
-  const go = async dest => {
+  const go = async (dest: any) => {
     if (typeof MainBar !== 'undefined' && MainBar.leave && !(await MainBar.leave())) return; // (unsaved layout changes are asked about first)
     Object.assign(state, dest);
     await render();
@@ -87,7 +87,7 @@ const HelpDesk = (() => {
         ev.preventDefault();
         close();
       });
-      view = HV().create({
+      view = HV()!.create({
         folders: Help.folders,
         WELCOME: Help.WELCOME,
         tones: Help.tones,
@@ -97,7 +97,7 @@ const HelpDesk = (() => {
       });
     }
     view.state.drawer = true;
-    view.state.page = HV().topicOfPage(typeof state !== 'undefined' ? state : null);
+    view.state.page = HV()!.topicOfPage(typeof state !== 'undefined' ? state : null);
     view.state.query = '';
     // over a form the page must stay as it is: the drawer has no page buttons then
     const modal = [...document.querySelectorAll('dialog[open]')].some(d => d !== box && d.matches(':modal'));
@@ -107,14 +107,14 @@ const HelpDesk = (() => {
       view.render(box, {
         progress: progress(),
         onClose: close,
-        onFull: id => full(id),
-        onNavigate: async dest => {
+        onFull: (id: any) => full(id),
+        onNavigate: async (dest: any) => {
           if (view.state.locked) return; // (over a form: the page stays)
           await go(dest);
-          view.state.page = HV().topicOfPage(state);
+          view.state.page = HV()!.topicOfPage(state);
           draw();
         },
-        onSetting: async e => {
+        onSetting: async (e: any) => {
           if (view.state.locked) return;
           close();
           await go({ tab: 'settings' });
@@ -138,7 +138,7 @@ const HelpDesk = (() => {
   }
   const isOpen = () => !!(box && box.open);
   // Open in Help: the article in App Settings, Help
-  async function full(id) {
+  async function full(id: any) {
     close();
     if (typeof Help !== 'undefined' && id) Help.view().select(id);
     await go({ tab: 'settings', settingsSub: 'help' });
@@ -147,7 +147,7 @@ const HelpDesk = (() => {
   function decorate() {
     if (typeof document === 'undefined' || !HV() || typeof state === 'undefined' || ['home', 'live', 'race'].includes(state.tab)) return;
     if (state.tab === 'settings' && state.settingsSub === 'help') return;
-    const id = HV().topicOfPage(state);
+    const id = HV()!.topicOfPage(state);
     if (!id) return;
     const title = document.querySelector('#view h2');
     if (title && title.dataset.hlpTopic !== id) {
@@ -164,7 +164,7 @@ const HelpDesk = (() => {
   }
   // (2.4.0, design pass: "Page Note, folded") a page note shows its first line; More opens the rest (and stays open for that note while the app runs)
   const opened = new Set();
-  const noteKey = n => ((n.querySelector(':scope > .sn-lead') || {}).textContent || '').trim().slice(0, 80);
+  const noteKey = (n: any) => ((n.querySelector(':scope > .sn-lead') || {}).textContent || '').trim().slice(0, 80);
   function foldNotes() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     document.querySelectorAll('#view .sn, dialog[open] .sn').forEach(n => {
@@ -174,7 +174,7 @@ const HelpDesk = (() => {
       if (n.dataset.fold === key) return; // (the Race Setup note is one element whose words change with the page: folded again for new words)
       n.dataset.fold = key;
       n.classList.remove('sn-fold', 'sn-open');
-      n.querySelectorAll(':scope > .sn-toggle').forEach(x => x.remove());
+      n.querySelectorAll(':scope > .sn-toggle').forEach((x: any) => x.remove());
       const more = n.querySelector(':scope > .sn-more, :scope > .sn-use'),
         lh = parseFloat(getComputedStyle(lead).lineHeight) || 20;
       if (!more && lead.scrollHeight <= lh * 1.6) return; // (one line and nothing under it: nothing to fold)
@@ -224,7 +224,7 @@ const HelpDesk = (() => {
       new MutationObserver(() => {
         if (queued) return;
         queued = true;
-        (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : f => setTimeout(f, 0))(() => {
+        (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: any) => setTimeout(f, 0))(() => {
           queued = false;
           foldNotes();
         });

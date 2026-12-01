@@ -2,10 +2,10 @@
 const schema = require('./schema'),
   C = require('./catalogue-read');
 const ENTITIES = ['tracks', 'drivers', 'slotcars', 'teams', 'layouts', 'audiosets', 'imagesets'];
-function check(entity) {
+function check(entity: any) {
   if (!ENTITIES.includes(entity)) throw Error('Unsupported reference collection.');
 }
-function options(entity, value: any = {}) {
+function options(entity: any, value: any = {}) {
   check(entity);
   const { limit = 200, cursor = null } = value;
   if (
@@ -23,7 +23,7 @@ function options(entity, value: any = {}) {
     throw Error('Invalid reference query.');
   return { limit, cursor };
 }
-function project(entity, id, read) {
+function project(entity: any, id: any, read: any) {
   check(entity);
   const keys =
     entity === 'layouts'
@@ -32,7 +32,7 @@ function project(entity, id, read) {
         ? ['name']
         : entity === 'imagesets'
           ? ['name', 'kind']
-          : schema[entity].fields.filter(f => !['image', 'gallery', 'longtext'].includes(f.type)).map(f => f.key);
+          : schema[entity].fields.filter((f: any) => !['image', 'gallery', 'longtext'].includes(f.type)).map((f: any) => f.key);
   const result: any = { id };
   for (const key of keys) {
     const value = read([key]);
@@ -43,25 +43,27 @@ function project(entity, id, read) {
       paddock = {};
     for (const key of fields) {
       const value = read(['paddock', key]);
-      if (value !== undefined) paddock[key] = value;
+      if (value !== undefined) (paddock as any)[key] = value;
     }
     if (read(['paddock'])) result.paddock = paddock;
   }
   return structuredClone(result);
 }
-function cursor(entity, revision, ordinal) {
+function cursor(entity: any, revision: any, ordinal: any) {
   return { entity, kind: 'references', revision, ordinal };
 }
-function jsonPage(db, entity, value) {
+function jsonPage(db: any, entity: any, value: any) {
   const o = options(entity, value),
     revision = C.jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw C.stale();
   const offset = o.cursor ? o.cursor.ordinal + 1 : 0,
     rows = db.list(entity),
-    items = rows.slice(offset, offset + o.limit).map(row => project(entity, row.id, parts => parts.reduce((v, k) => v?.[k], row)));
+    items = rows
+      .slice(offset, offset + o.limit)
+      .map((row: any) => project(entity, row.id, (parts: any) => parts.reduce((v: any, k: any) => v?.[k], row)));
   return { items, revision, next: rows.length > offset + o.limit ? cursor(entity, revision, offset + o.limit - 1) : null };
 }
-function selection(entity, ids, revision) {
+function selection(entity: any, ids: any, revision: any) {
   check(entity);
   if (
     !Array.isArray(ids) ||
@@ -72,10 +74,10 @@ function selection(entity, ids, revision) {
   )
     throw Error('Invalid reference selection.');
 }
-function jsonDetails(db, entity, ids, revision) {
+function jsonDetails(db: any, entity: any, ids: any, revision: any) {
   selection(entity, ids, revision);
   if (C.jsonRevision(db) !== revision) throw C.stale();
-  return ids.map(id => db.getRecord(entity, id));
+  return ids.map((id: any) => db.getRecord(entity, id));
 }
 module.exports = { ENTITIES, check, options, project, cursor, selection, jsonPage, jsonDetails };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

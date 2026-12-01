@@ -4,9 +4,9 @@
 const C = require('./sqlite-catalogue'),
   Home = require('./renderer/homestats'),
   Stats = require('./renderer/stats');
-const text = v => (typeof v === 'string' ? v : '');
-const date = v => (Number.isFinite(Date.parse(v)) ? Date.parse(v) : null);
-function lap(s, id, row) {
+const text = (v: any) => (typeof v === 'string' ? v : '');
+const date = (v: any) => (Number.isFinite(Date.parse(v)) ? Date.parse(v) : null);
+function lap(s: any, id: any, row: any) {
   if (!row) return;
   const l = JSON.parse(row.json),
     time = Number(l.time);
@@ -26,7 +26,7 @@ function lap(s, id, row) {
     l.date ? 0 : 1
   );
 }
-function adjust(s, row, delta) {
+function adjust(s: any, row: any, delta: any) {
   const key = [row.trackId, row.carId, row.lane];
   if (delta > 0)
     s.statement(
@@ -45,7 +45,7 @@ function adjust(s, row, delta) {
     }
   }
 }
-function index(s, entity, id) {
+function index(s: any, entity: any, id: any) {
   if (entity === 'sessions') {
     s.statement('DELETE FROM home_dates WHERE id=?').run(id);
     if (s.statement("SELECT 1 FROM records WHERE entity='sessions' AND id=?").get(id))
@@ -64,12 +64,12 @@ function index(s, entity, id) {
     if (added) adjust(s, added, 1);
   }
 }
-function stamp(s) {
+function stamp(s: any) {
   s.statement("INSERT INTO info VALUES('homeIndexSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
-function upgrade(s) {
+function upgrade(s: any) {
   s.transaction(() => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const revision = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
@@ -111,12 +111,12 @@ function upgrade(s) {
     stamp(s);
   });
 }
-function sync(s) {
+function sync(s: any) {
   for (const { entity, id } of s.changed.values())
     if (entity === 'sessions' || (entity === 'laps' && require('./sqlite-lap-effects').changed(s, id, 'home'))) index(s, entity, id);
 }
-function summary(s, o, { last, cars, tracks, now }) {
-  const needed = new Set<any>(o.boards.map(b => b.key)),
+function summary(s: any, o: any, { last, cars, tracks, now }: any) {
+  const needed = new Set<any>(o.boards.map((b: any) => b.key)),
     rec = new Map<any, any>(),
     personal = new Map<any, any>(),
     weekly = new Map<any, any>(),
@@ -126,7 +126,7 @@ function summary(s, o, { last, cars, tracks, now }) {
   let valid = 0,
     lastLap = null;
   const order = new WeakMap();
-  const load = id => {
+  const load = (id: any) => {
     const l = C.read(s, 'laps', id, []);
     order.set(l, s.statement("SELECT ordinal FROM records WHERE entity='laps' AND id=?").get(id).ordinal);
     return l;
@@ -140,7 +140,7 @@ function summary(s, o, { last, cars, tracks, now }) {
       ? s
           .statement('SELECT trackId,MIN(ordinal) first FROM history_laps WHERE token=0 GROUP BY trackId ORDER BY first')
           .all()
-          .map(x => x.trackId)
+          .map((x: any) => x.trackId)
       : [o.trackId];
     for (const id of ids) {
       trackOrder.set(id, trackOrder.size);
@@ -152,7 +152,7 @@ function summary(s, o, { last, cars, tracks, now }) {
   }
   if (needed.has('record') || needed.has('bests')) {
     // Only selected grid drivers can appear in either card.
-    for (const id of new Set<any>([...o.driverIds, ...o.grid.map(x => x.driverId)])) {
+    for (const id of new Set<any>([...o.driverIds, ...o.grid.map((x: any) => x.driverId)])) {
       const row = s
         .statement(
           'SELECT id FROM history_laps WHERE token=0 AND personal=1 AND trackId=? AND driverId=? AND time>0 ORDER BY time,ordinal LIMIT 1'
@@ -162,7 +162,7 @@ function summary(s, o, { last, cars, tracks, now }) {
     }
   }
   if (needed.has('fastest')) {
-    const all = o.boards.some(b => b.key === 'fastest' && b.scope === 'all'),
+    const all = o.boards.some((b: any) => b.key === 'fastest' && b.scope === 'all'),
       week = Home.weekStart(now).getTime();
     // (2.4.0) the laps of this week in two parts that each use an index: the laps with a date of their own, and the laps dated by their session
     // (one CASE over both scanned every lap ever driven)
@@ -187,8 +187,8 @@ function summary(s, o, { last, cars, tracks, now }) {
     }
   }
   if (needed.has('glance') || needed.has('mileage')) {
-    const periods = new Set<any>(o.boards.filter(b => b.key === 'mileage').map(b => b.period));
-    const add = (rows, period) => {
+    const periods = new Set<any>(o.boards.filter((b: any) => b.key === 'mileage').map((b: any) => b.period));
+    const add = (rows: any, period: any) => {
       for (const r of rows) {
         const len = Stats.lapLength(tracks.get(r.trackId) || {}, { lane: r.lane });
         if (period === 'all') {
@@ -197,10 +197,10 @@ function summary(s, o, { last, cars, tracks, now }) {
           if (needed.has('glance') && len > 0) distances.set(r.trackId, (distances.get(r.trackId) || 0) + len * r.laps);
         }
         if (periods.has(period) && r.carId && cars.has(r.carId)) {
-          let m = mile[period].get(r.carId);
+          let m = (mile as any)[period].get(r.carId);
           if (!m) {
             m = { carId: r.carId, name: cars.get(r.carId), picture: '', laps: 0, dist: new Map<any, any>() };
-            mile[period].set(r.carId, m);
+            (mile as any)[period].set(r.carId, m);
           }
           m.laps += r.laps;
           if (len > 0) m.dist.set(r.trackId, (m.dist.get(r.trackId) || 0) + len * r.laps);

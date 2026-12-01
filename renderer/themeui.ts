@@ -2,7 +2,7 @@
 
 // the Custom theme's colours go on the page itself; every other theme comes from styles.css
 function applyTheme() {
-  const root = document.documentElement,
+  const root: any = document.documentElement,
     t = state.settings.theme,
     custom = t === 'custom',
     c = Theme.customOf(state.settings);
@@ -39,19 +39,19 @@ function applyLayers() {
 }
 
 // the colours of a ready-made theme, read from its tile on this screen (the tile carries that theme), so styles.css stays the only place they are written down
-function themePalette(key) {
+function themePalette(key: any) {
   const cs = getComputedStyle(document.querySelector(`[data-pick="${key}"]`));
-  return Object.fromEntries(Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || Theme.DEFAULT[k]]));
+  return Object.fromEntries(Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || (Theme.DEFAULT as any)[k]]));
 }
-const customVars = c => Theme.COLORS.map(([k]) => `--${k}:${c[k]}`).join(';') + `;--on-accent:${Theme.onAccent(c.accent)}`; // c holds checked colours only
+const customVars = (c: any) => Theme.COLORS.map(([k]) => `--${k}:${c[k]}`).join(';') + `;--on-accent:${Theme.onAccent(c.accent)}`; // c holds checked colours only
 
-function renderThemeSettings(box) {
+function renderThemeSettings(box: any) {
   const current = state.settings.theme,
     colors = Theme.customOf(state.settings);
   const tile = ([
     k,
     name
-  ]) => `<button type="button" class="themetile" data-theme="${k}" data-pick="${k}" aria-pressed="${current === k}"${k === 'custom' ? ` style="${customVars(colors)}"` : ''}>
+  ]: any) => `<button type="button" class="themetile" data-theme="${k}" data-pick="${k}" aria-pressed="${current === k}"${k === 'custom' ? ` style="${customVars(colors)}"` : ''}>
       <span class="themesw" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${current === k ? '✓ ' : ''}${esc(name)}</span></button>`;
   box.innerHTML = `<section data-settings-group="themes"><h3>Choose a theme</h3><p class="muted">Choose how the app looks. The theme is used on this computer and on tablets and phones that follow the race. Choose <em>Custom</em> to use your own colours, which you set below.</p>
     <div class="themegrid" role="group" aria-label="Theme">${Theme.THEMES.map(tile).join('')}</div>
@@ -63,13 +63,13 @@ function renderThemeSettings(box) {
       .map(([k, n]) => `<option value="${k}">${esc(n)}</option>`)
       .join('')}</select><button type="button" class="btn" id="th-copy">Copy its colours</button></div></section>`;
   if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'theme');
-  const $ = id => document.getElementById(id);
-  const save = async patch => {
+  const $ = (id: any) => document.getElementById(id);
+  const save = async (patch: any) => {
     state.settings = await api.setSettings(patch);
     applyTheme();
     renderThemeSettings(box);
   };
-  const onBoxClick = (box.onclick = async ev => {
+  const onBoxClick = (box.onclick = async (ev: any) => {
     const b = ev.target.closest('[data-pick]');
     if (b) {
       // the first time Custom is chosen it starts from the theme you were looking at
@@ -90,7 +90,7 @@ function renderThemeSettings(box) {
       return save({ theme: 'custom', customColors: themePalette(from) });
     }
   });
-  box.oninput = ev => {
+  box.oninput = (ev: any) => {
     // while a colour is being chosen: show it straight away, save when the choice is made
     const k = ev.target.dataset && ev.target.dataset.color;
     if (!k) return;
@@ -100,7 +100,7 @@ function renderThemeSettings(box) {
     box.querySelector('[data-pick="custom"]').style.cssText = customVars(colors);
     $('th-warn').textContent = Theme.problems(colors).join(' ');
   };
-  box.onchange = ev => {
+  box.onchange = (ev: any) => {
     if (ev.target.dataset && ev.target.dataset.color) save({ theme: 'custom', customColors: { ...colors } });
   };
 }

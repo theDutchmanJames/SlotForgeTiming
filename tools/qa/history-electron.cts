@@ -4,15 +4,15 @@ require('./qa-completion.cts').preventRelaunch(app);
 const out=path.resolve(__dirname,'../../../outputs/sqlite-conversion/history-ui');fs.mkdirSync(out,{recursive:true});
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);app.disableHardwareAcceleration();
 require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
-let done=false,pdf='';const timer=setTimeout(()=>app.exit(2),90000),wait=ms=>new Promise(r=>setTimeout(r,ms));
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false,pdf='';const timer=setTimeout(()=>app.exit(2),90000),wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const until=async expression=>{for(let i=0;i<100;i++){if(await run('return '+expression))return;await wait(50);}throw Error('Timed out: '+expression);};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const until=async (expression: any)=>{for(let i=0;i<100;i++){if(await run('return '+expression))return;await wait(50);}throw Error('Timed out: '+expression);};
  try{
   await wait(300);win.setContentSize(1200,900);
   assert.equal((await run('return api.storageStatus()')).backend,'sqlite','History QA must exercise SQLite');
-  ipcMain.removeHandler('pdf:export');ipcMain.handle('pdf:export',(_e,html)=>{pdf=html;return {saved:false};});
+  ipcMain.removeHandler('pdf:export');ipcMain.handle('pdf:export',(_e: any,html: any)=>{pdf=html;return {saved:false};});
   await run(`window.historyErrors=[];addEventListener('error',e=>historyErrors.push(e.message));addEventListener('unhandledrejection',e=>historyErrors.push(String(e.reason)));
    window.qaDriver=await api.add('drivers',{name:'James'});window.qaCar=await api.add('slotcars',{brand:'SlotForge',model:'GT3',scale:'1:32'});window.qaTrack=await api.add('tracks',{name:'Club Circuit',length:22,lanes:2});
    window.qaSessions=[];for(let i=0;i<26;i++){const token=i===0;qaSessions.push(await api.saveSession({date:'2026-11-03',setupName:token?'Club token session':'Club race '+i,sessionType:token?'tokens':'race',trackId:qaTrack.id,trackName:qaTrack.name,token:token?{lane:1,bought:120}:undefined,standings:[{pos:1,driverId:qaDriver.id,driverName:'James',carId:qaCar.id,carName:'SlotForge GT3',laps:240,best:5000,total:1228680}]},Array.from({length:240},(_,j)=>({driverId:qaDriver.id,carId:qaCar.id,trackId:qaTrack.id,token,lapNumber:j+1,time:5000+j,lane:1,date:'2026-11-03'}))));}

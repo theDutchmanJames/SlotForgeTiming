@@ -2,12 +2,12 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path');
 const out=path.resolve(__dirname,'../../../outputs/system-clarity'),data=path.resolve(__dirname,'../../.tmp-test/calculations-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;
 const timeout=setTimeout(()=>app.exit(1),55000);timeout.unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=s=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
- const capture=async name=>{await wait(150);fs.writeFileSync(path.join(out,name),(await win.webContents.capturePage()).toPNG());};
+ const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const capture=async (name: any)=>{await wait(150);fs.writeFileSync(path.join(out,name),(await win.webContents.capturePage()).toPNG());};
  try{
   await wait(500);win.setMinimumSize(0,0);win.setContentSize(1200,950);win.showInactive();
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};window.input=(q,v)=>{const el=document.querySelector(q);ck(el,'Missing '+q);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};

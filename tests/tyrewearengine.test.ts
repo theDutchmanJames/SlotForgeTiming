@@ -2,24 +2,24 @@
 // the rule at 0%, a pit stop that gives a fresh set (with a time to change, at the same time as the other work or after it), the pause and the snapshot, and: lap times are never touched.
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), Bp = require('../renderer/bop.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a, b, d = 1e-6) => Math.abs(a - b) < d;
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
 
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const pen = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
-const entries = (n, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
+const entries = (n: any, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
 // rec: the record of the Tyre Wear System; o: { type, cars, tyres, noFuel, noPenalty, ctx (lane lengths...), weather (a weather record), bop, fuel }
-const race = (rec, o: any = {}) => {
+const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.tyres), fuel: o.noFuel ? undefined : fuel(o.fuel), penalty: o.noPenalty ? undefined : pen,
     tyrewear: rec === null ? undefined : T.clean(rec, o.ctx), weather: o.weather ? W.clean(o.weather, 1) : undefined, bop: o.bop, ...(o.cfg || {}) });
   r.start(0); return r;
 };
-const at = (r, i, t) => r.cross(i, t), pit = (r, i, tb, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
-const evs = (r, ...types) => r.events.filter(e => types.includes(e.type));
-const lit = (r, i) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
-const clocks = new WeakMap(), clock = r => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i, ms) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
-const drive = (r, laps, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_, i) => go(i, ms)); };
+const at = (r: any, i: any, t: any) => r.cross(i, t), pit = (r: any, i: any, tb: any, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
+const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
+const lit = (r: any, i: any) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
+const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: any, ms: any) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
+const drive = (r: any, laps: any, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_: any, i: any) => go(i, ms)); };
 const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { wear: 50 } } }; // two laps to nothing (only the tyres that a test drives are given)
 
 // ---- when it is there ----
@@ -29,8 +29,8 @@ const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { 
     && ['practice', 'qualifying'].every(type => E.createRace({ type, duration: 10, entries: entries(2), tyrewear: T.clean(rec) }).tyrewear === null)
     && ['practice', 'qualifying'].every(type => E.createRace({ type, duration: 10, entries: entries(2), tyrewear: T.clean({ practice: 'on', qualifying: 'on' }) }).tyrewear !== null)
     && E.createRace({ type: 'practice', duration: 10, entries: entries(2), tyrewear: T.clean({ practice: 'on' }) }).tyrewear !== null && E.createRace({ type: 'qualifying', duration: 10, entries: entries(2), tyrewear: T.clean({ practice: 'on' }) }).tyrewear === null);
-  ok('a race without it has nothing: no settings, no life shown, nothing changes', (() => { const r = race(null); drive(r, 3); return r.tyrewear === null && r.twOf(0, 0) === null && r.cars.every(c => c.tw === 0 && c.twLife === 100) && !evs(r, 'tyrefresh', 'tyreworn').length; })());
-  ok('every car starts on a fresh set: 100%, no stops', (() => { const r = race(rec); return r.cars.every(c => c.twLife === 100 && c.twStops === 0 && c.tw !== undefined); })()); }
+  ok('a race without it has nothing: no settings, no life shown, nothing changes', (() => { const r = race(null); drive(r, 3); return r.tyrewear === null && r.twOf(0, 0) === null && r.cars.every((c: any) => c.tw === 0 && c.twLife === 100) && !evs(r, 'tyrefresh', 'tyreworn').length; })());
+  ok('every car starts on a fresh set: 100%, no stops', (() => { const r = race(rec); return r.cars.every((c: any) => c.twLife === 100 && c.twStops === 0 && c.tw !== undefined); })()); }
 
 // ---- the wear of a lap ----
 { const r = race({}); at(r, 0, 10000); at(r, 1, 10000);
@@ -39,7 +39,7 @@ const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { 
   ok('...every lap again: 91 and 94', near(r.cars[0].twLife, 91) && near(r.cars[1].twLife, 94));
   ok('the measured lap times are exactly what they were: the wear never touches them', same(r.cars[0].laps, [10000, 10000]) && r.cars[0].best === 10000 && r.cars[0].total === 20000);
   const q = race(null); at(q, 0, 10000); at(q, 0, 20000);
-  ok('...the same as a race without Tyre Wear (laps, best, total, standings)', same(q.cars[0].laps, r.cars[0].laps) && q.cars[0].best === r.cars[0].best && same(q.standings().map(x => x.index), r.standings().map(x => x.index)));
+  ok('...the same as a race without Tyre Wear (laps, best, total, standings)', same(q.cars[0].laps, r.cars[0].laps) && q.cars[0].best === r.cars[0].best && same(q.standings().map((x: any) => x.index), r.standings().map((x: any) => x.index)));
   ok('what a screen asks for: the tyre, the life, the level, what is left, the stops', (() => { const d = r.twOf(0, 20000); return d.tyre === 'S' && near(d.life, 91) && d.level === 'ok' && Math.ceil(d.left.laps) === 21 && d.stops === 0 && d.fitting === null && d.fitLeft === null; })()); }
 { const r = race({ ...FAST }); at(r, 0, 10000); at(r, 0, 20000); at(r, 0, 30000);
   ok('the life stops at 0% (it is never negative) and the event is logged once, with the lap and the rule', r.cars[0].twLife === 0 && evs(r, 'tyreworn').length === 1 && evs(r, 'tyreworn')[0].car === 0 && evs(r, 'tyreworn')[0].lap === 2 && evs(r, 'tyreworn')[0].tyre === 'S' && evs(r, 'tyreworn')[0].rule === 'points'); }
@@ -94,7 +94,7 @@ const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { 
 
 // ---- the rule at 0% ----
 { const r = race({ ...FAST, zero: 'points', zeroPoints: 2 }); [10000, 20000, 30000, 40000].forEach(t => at(r, 0, t));
-  ok('penalty points every lap at 0%: the lap that wears the tyres out is free, then 2 points for every lap on worn out tyres', r.cars[0].twLife === 0 && r.cars[0].laps.length === 4 && r.cars[0].points === 4 && evs(r, 'penalty').filter(e => e.why === 'tyres').length === 2); }
+  ok('penalty points every lap at 0%: the lap that wears the tyres out is free, then 2 points for every lap on worn out tyres', r.cars[0].twLife === 0 && r.cars[0].laps.length === 4 && r.cars[0].points === 4 && evs(r, 'penalty').filter((e: any) => e.why === 'tyres').length === 2); }
 { const r = race({ ...FAST, zero: 'points' }, { noPenalty: true }); [10000, 20000, 30000, 40000].forEach(t => at(r, 0, t));
   ok('...without a penalty system there are no points, the race goes on', r.cars[0].points === 0 && r.cars[0].laps.length === 4); }
 { const r = race({ ...FAST, zero: 'none' }); [10000, 20000, 30000, 40000].forEach(t => at(r, 0, t));
@@ -111,7 +111,7 @@ const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { 
 // (a car that stops on the sensor has crossed the line: that lap counts, so a stop after two laps is the third lap, and the car comes in with 86.5% on a Soft)
 { const r = race({ changeSeconds: 0 }); at(r, 0, 10000); at(r, 0, 20000); pit(r, 0, 30000);
   ok('without a time to change tyres the new set is on from the start of the stop: 100%, one stop', r.cars[0].twLife === 100 && r.cars[0].twStops === 1 && r.cars[0].twDoneAt === 30000 && evs(r, 'tyrefresh').length === 1 && evs(r, 'tyrefresh')[0].tyre === 'S' && evs(r, 'tyrefresh')[0].ms === 0);
-  ok('...the log has the stop, then the new tyres', evs(r, 'pitstart', 'tyrefresh').map(e => e.type).join() === 'pitstart,tyrefresh' && r.twOf(0, 33500).fitting === null); }
+  ok('...the log has the stop, then the new tyres', evs(r, 'pitstart', 'tyrefresh').map((e: any) => e.type).join() === 'pitstart,tyrefresh' && r.twOf(0, 33500).fitting === null); }
 { const r = race({ changeSeconds: 4 }); at(r, 0, 10000); at(r, 0, 20000); r.block(0, 30000); r.tick(32500);
   ok('with 4 seconds to change tyres the car is still on its old tyres when the stop has started (2 s): 86.5%, the stop is on, the new set is coming', r.cars[0].pit && near(r.cars[0].twLife, 86.5) && r.cars[0].twStops === 0 && !evs(r, 'tyrefresh').length);
   const d = r.twOf(0, 32500);
@@ -149,7 +149,7 @@ const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { 
   ok('...a car that leaves early stays on the wrong tyres: still Soft, still due to change', q.cars[0].tyre === 'S' && q.cars[0].wxDue && q.cars[0].wxDue.kind === 'wet'); }
 { const r = race({ changeSeconds: 0 }, { tyres: ['S', 'S'], weather: { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 } });
   at(r, 0, 10000); at(r, 1, 10000); at(r, 0, 20000); pit(r, 0, 21000);
-  ok('no time to change: the weather\'s Wet tyres and the fresh life are on at the start of the stop, as the weather alone has always done', r.cars[0].tyre === 'W' && r.cars[0].twLife === 100 && evs(r, 'tyres', 'tyrefresh').map(e => e.type).join() === 'tyres,tyrefresh'); }
+  ok('no time to change: the weather\'s Wet tyres and the fresh life are on at the start of the stop, as the weather alone has always done', r.cars[0].tyre === 'W' && r.cars[0].twLife === 100 && evs(r, 'tyres', 'tyrefresh').map((e: any) => e.type).join() === 'tyres,tyrefresh'); }
 { const r = race({ changeSeconds: 0 }); at(r, 0, 10000); at(r, 0, 20000); r.setTyre(0, 'H', 20500);
   ok('the Race Director\'s instant tyre change is a correction: the life stays as it is, the grip follows the other tyre (a Hard has no bonus)', near(r.cars[0].twLife, 91) && r.cars[0].tyre === 'H' && r.cars[0].tw === 0 && evs(r, 'tyrefresh').length === 0); }
 

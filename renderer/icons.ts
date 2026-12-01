@@ -102,18 +102,18 @@ const IconsLib = (function (root: any) {
     settings:
       '<path d="M10.3 4.9 10.75 2.68h2.5L13.7 4.9A7.3 7.3 0 0 1 15.81 5.78L17.7 4.53 19.47 6.3 18.22 8.19A7.3 7.3 0 0 1 19.1 10.3L21.32 10.75v2.5L19.1 13.7A7.3 7.3 0 0 1 18.22 15.81L19.47 17.7 17.7 19.47 15.81 18.22A7.3 7.3 0 0 1 13.7 19.1L13.25 21.32h-2.5L10.3 19.1A7.3 7.3 0 0 1 8.19 18.22L6.3 19.47 4.53 17.7 5.78 15.81A7.3 7.3 0 0 1 4.9 13.7L2.68 13.25v-2.5L4.9 10.3A7.3 7.3 0 0 1 5.78 8.19L4.53 6.3 6.3 4.53 8.19 5.78A7.3 7.3 0 0 1 10.3 4.9z"/><circle cx="12" cy="12" r="3"/>'
   };
-  const has = id => Object.prototype.hasOwnProperty.call(PATHS, id);
+  const has = (id: any) => Object.prototype.hasOwnProperty.call(PATHS, id);
   // o.size: width and height in pixels; o.cls: the class of the picture; o.stroke: the thickness of the line (in the 24 x 24 drawing)
-  const svg = (id, o?) => {
+  const svg = (id: any, o?: any) => {
     if (!has(id)) return '';
     const size = Math.round(Number(o && o.size)) || 24,
       stroke = Number(o && o.stroke) || 1.6,
       cls = String((o && o.cls) || '').replace(/[^\w -]/g, '');
-    return `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[id]}</svg>`;
+    return `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(PATHS as any)[id]}</svg>`;
   };
   // The winner's cup (next to the winner of a race or a heat in the results, the PDF and the race review). Unlike the line pictures above it has its own colours (gold),
   // so it looks the same on every theme and on paper. o.size: width and height in pixels.
-  const trophy = o => {
+  const trophy = (o: any) => {
     const size = Math.round(Number(o && o.size)) || 16;
     return (
       `<svg class="trophy" viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="Winner"><title>Winner</title>` +

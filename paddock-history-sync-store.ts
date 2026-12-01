@@ -2,11 +2,11 @@
 const H = require('./paddock-history');
 const STATE = 'paddockHistorySync',
   STAGE = 'paddockHistoryStage';
-const stateId = db => H.key(db, 'sync-state');
-const base = db => ({ id: stateId(db), databaseId: db, version: 0, cursor: null, work: null, updatedAt: '' });
-const sessionRoute = route =>
+const stateId = (db: any) => H.key(db, 'sync-state');
+const base = (db: any) => ({ id: stateId(db), databaseId: db, version: 0, cursor: null, work: null, updatedAt: '' });
+const sessionRoute = (route: any) =>
   /^\/v1\/(?:scalable\/results|shared-history\/sessions)\/([A-Za-z0-9_-]{1,100})\/([A-Za-z0-9_-]{1,100})(?:\?|\/laps\/)/.exec(route || '');
-function tracked(rows) {
+function tracked(rows: any) {
   const map = new Map<any, any>();
   for (const row of rows) {
     const m = sessionRoute(row.route);
@@ -19,7 +19,7 @@ function tracked(rows) {
   }
   return [...map.values()];
 }
-function apply(a, input) {
+function apply(a: any, input: any) {
   const { databaseId, expected, next, action } = input,
     current = a.get(STATE, stateId(databaseId)) || base(databaseId);
   if (current.version !== expected) throw Error('History synchronisation state changed. Retry from the saved checkpoint.');
@@ -43,7 +43,7 @@ function apply(a, input) {
       JSON.stringify(next.work.entries) !== JSON.stringify(current.work.entries))
   )
     throw Error('History batch identity changed.');
-  const eraseWhere = (table, test) => {
+  const eraseWhere = (table: any, test: any) => {
     for (const row of a.rows(table, databaseId)) if (test(row)) a.erase(table, row.id);
   };
   if (action === 'begin' || action === 'discard') eraseWhere(STAGE, () => true);
@@ -79,11 +79,11 @@ function apply(a, input) {
     const item = current.work?.entries[current.work.next];
     if (next.work.next !== current.work.next + 1 || next.work.active) throw Error('Invalid completed history item.');
     if (!item) throw Error('No history item is ready to publish.');
-    const same = row => {
+    const same = (row: any) => {
       const m = sessionRoute(row.route);
       return m && m[1] === item.sourceId && m[2] === item.sessionId;
     };
-    const stages = a.rows(STAGE, databaseId).filter(r => r.stageId === current.work.active?.id);
+    const stages = a.rows(STAGE, databaseId).filter((r: any) => r.stageId === current.work.active?.id);
     if (!input.removed) {
       const active = current.work.active;
       if (!active || active.participant !== active.counts.length) throw Error('Staged history is incomplete.');
@@ -91,7 +91,7 @@ function apply(a, input) {
       for (const count of active.counts) {
         let offset = 0,
           ended = false;
-        for (const page of active.pages.filter(p => p.participantId === count.participantId)) {
+        for (const page of active.pages.filter((p: any) => p.participantId === count.participantId)) {
           if (ended || page.offset !== offset) throw Error('Staged lap sequence is incomplete.');
           expected.add(H.route({ kind: 'laps', ...active, participantId: count.participantId, offset }));
           ended = page.nextOffset === null;
@@ -99,7 +99,8 @@ function apply(a, input) {
         }
         if (!ended) throw Error('Staged lap sequence is incomplete.');
       }
-      if (stages.length !== expected.size || stages.some(r => !expected.has(r.route))) throw Error('Staged history pages are missing.');
+      if (stages.length !== expected.size || stages.some((r: any) => !expected.has(r.route)))
+        throw Error('Staged history pages are missing.');
     } else if (current.work.active) throw Error('Cannot remove a partially staged session.');
     eraseWhere(H.CACHE, same);
     for (const item of stages) {
@@ -128,20 +129,20 @@ function apply(a, input) {
     )
       throw Error('Missing history listing.');
     H.validate(row.value, { kind: 'list', ...(row.route.startsWith('/v1/shared-history/') ? { protocol: 'shared' } : {}) }, databaseId);
-    eraseWhere(H.CACHE, r => !sessionRoute(r.route));
+    eraseWhere(H.CACHE, (r: any) => !sessionRoute(r.route));
     a.put(H.CACHE, row);
   }
   const saved = { ...next, version: current.version + 1, updatedAt: new Date().toISOString() };
   a.put(STATE, saved);
   return saved;
 }
-function sqlAdapter(s) {
+function sqlAdapter(s: any) {
   const C = require('./sqlite-catalogue');
   return {
     connection: () => C.read(s, '@meta', 'paddock', ['connection']),
-    field: (table, id, path) => C.read(s, table, id, path),
-    get: (table, id) => s.get(table, id, true)?.value || null,
-    rows: (table, db) =>
+    field: (table: any, id: any, path: any) => C.read(s, table, id, path),
+    get: (table: any, id: any) => s.get(table, id, true)?.value || null,
+    rows: (table: any, db: any) =>
       s
         .statement(
           `SELECT d.id,r.json route,j.json stageId FROM fields d
@@ -150,15 +151,19 @@ function sqlAdapter(s) {
   WHERE d.entity=? AND d.path='["databaseId"]' AND d.json=?`
         )
         .all(table, JSON.stringify(db))
-        .map(r => ({ id: r.id, route: r.route ? JSON.parse(r.route) : undefined, stageId: r.stageId ? JSON.parse(r.stageId) : undefined })),
-    put: (table, row) =>
+        .map((r: any) => ({
+          id: r.id,
+          route: r.route ? JSON.parse(r.route) : undefined,
+          stageId: r.stageId ? JSON.parse(r.stageId) : undefined
+        })),
+    put: (table: any, row: any) =>
       s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(table, row.id)
         ? s.replace(table, row.id, row)
         : s.insert(table, row),
-    erase: (table, id) => s.erase(table, id)
+    erase: (table: any, id: any) => s.erase(table, id)
   };
 }
-function read(a, o) {
+function read(a: any, o: any) {
   if (o.kind === 'hint') {
     const id = stateId(o.databaseId);
     return {

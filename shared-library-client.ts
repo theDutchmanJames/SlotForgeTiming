@@ -21,7 +21,7 @@ const rejectCodes = new Set<any>([
   'PAYLOAD_TOO_LARGE',
   'RECEIPT_MISMATCH'
 ]);
-const fail = (code, message) => Object.assign(Error(message), { code });
+const fail = (code: any, message: any) => Object.assign(Error(message), { code });
 // (2.4.0 review) the blocked outcomes that Save history can acknowledge (paddock-shared-store.js "resolve")
 const REVIEWABLE = [
   'RECOVERY_CHANGED',
@@ -68,12 +68,12 @@ class SharedLibraryClient {
     mergeCompatibility = true,
     engine = require('./vendor/slotforge-library/index.cjs'),
     ...options
-  }) {
+  }: any) {
     if (!storage?.sharedRead || !storage?.sharedChange) throw Error('A durable save journal is required.');
     let handle = await engine.open({ ...options, application: 'SlotForge Timing', installationId });
     try {
       const bootstrap = await handle.bootstrapInfo?.(),
-        original = bootstrap?.adoption?.find(r => r.originKey === options.originKey);
+        original = bootstrap?.adoption?.find((r: any) => r.originKey === options.originKey);
       if (original && original.sourceId !== installationId) {
         installationId = original.sourceId;
         await handle.close();
@@ -85,7 +85,7 @@ class SharedLibraryClient {
         handle,
         () => engine.open({ ...options, application: 'SlotForge Timing', installationId: reopenAs }),
         {
-          onMoved: ({ movedTo }) =>
+          onMoved: ({ movedTo }: any) =>
             console.warn('The shared library was moved by Paddock; Timing follows it to ' + (movedTo || 'its new folder') + '.')
         }
       );
@@ -103,7 +103,7 @@ class SharedLibraryClient {
       throw e;
     }
   }
-  constructor(handle, installationId, storage) {
+  constructor(handle: any, installationId: any, storage: any) {
     this.handle = handle;
     this.installationId = installationId;
     this.storage = storage;
@@ -112,7 +112,7 @@ class SharedLibraryClient {
     this.tail = Promise.resolve();
     this.closed = false;
   }
-  exclusive(fn) {
+  exclusive(fn: any) {
     if (this.closed) return Promise.reject(Error('Shared library is closing.'));
     const run = this.tail.then(fn);
     this.tail = run.catch(() => {});
@@ -154,28 +154,28 @@ class SharedLibraryClient {
           this.reverse = reverse;
         }
         return { aliases, reverse };
-      } catch (e) {
+      } catch (e: any) {
         if (e.code !== 'QUERY_CHANGED' || attempt === 2) throw e;
       }
   }
-  canonicalId(id) {
+  canonicalId(id: any) {
     return this.aliases.get(id) || id;
   }
-  localId(id) {
+  localId(id: any) {
     return this.reverse.get(id) || id;
   }
-  async car(id, options?) {
+  async car(id: any, options?: any) {
     return this.handle.car(this.canonicalId(id), options);
   }
-  async currentCar(id, options?) {
+  async currentCar(id: any, options?: any) {
     if (!this.merges) return this.car(id, options);
     const binding = await this.merges.binding(id);
     return this.handle.car(binding.carId, options);
   }
-  async currentSettings(id) {
+  async currentSettings(id: any) {
     return this.merges ? this.merges.binding(id) : null;
   }
-  async contributions(options) {
+  async contributions(options: any) {
     if (!this.merges) throw Error('Merge contribution reads are not activated for this client.');
     const before = await this.status(),
       value = await this.handle.mergeContributions(options);
@@ -191,7 +191,7 @@ class SharedLibraryClient {
     await this.merges?.refresh();
     return this.handle.catalogue(options);
   }
-  async original(id, options: any = {}) {
+  async original(id: any, options: any = {}) {
     return this.handle.extensionRead({
       namespace: 'timing.carExtras',
       sourceId: this.installationId,
@@ -199,29 +199,31 @@ class SharedLibraryClient {
       ...options
     });
   }
-  async profile(id, includePicture = false) {
+  async profile(id: any, includePicture = false) {
     return this.handle.profile({ carId: this.canonicalId(id), includePicture });
   }
-  async editor(id, tyreSystems = []) {
+  async editor(id: any, tyreSystems = []) {
     const schema = await this.schema(),
       car = id ? await this.currentCar(id) : null,
       binding = car ? await this.currentSettings(car.id) : null;
     const fields = structuredClone(
-      require('./schema').slotcars.fields.filter(f => ['tyreCompound', 'damageFactor', 'failureFactor', 'serviceInterval'].includes(f.key))
+      require('./schema').slotcars.fields.filter((f: any) =>
+        ['tyreCompound', 'damageFactor', 'failureFactor', 'serviceInterval'].includes(f.key)
+      )
     );
     const extra = binding
       ? { revision: binding.revision, value: binding.fields }
       : id
-        ? await this.original(id, { selectedFields: fields.map(f => f.key) })
+        ? await this.original(id, { selectedFields: fields.map((f: any) => f.key) })
         : null;
-    if (binding) fields.find(f => f.key === 'serviceInterval').max = Number.MAX_SAFE_INTEGER;
-    const tyre = fields.find(f => f.key === 'tyreCompound'),
+    if (binding) fields.find((f: any) => f.key === 'serviceInterval').max = Number.MAX_SAFE_INTEGER;
+    const tyre = fields.find((f: any) => f.key === 'tyreCompound'),
       choices = new Map<any, any>(tyre.options);
     for (const system of tyreSystems)
       for (const item of require('./renderer/weather')
-        .withTyres(system.tyres)
-        .TYRES.filter(t => t.custom))
-        choices.set(item.code, `${item.name} — ${system.name}`);
+        .withTyres((system as any).tyres)
+        .TYRES.filter((t: any) => t.custom))
+        choices.set(item.code, `${item.name} — ${(system as any).name}`);
     if (extra?.value.tyreCompound && !choices.has(extra.value.tyreCompound))
       choices.set(extra.value.tyreCompound, 'Previously selected custom tyre (system unavailable)');
     tyre.options = [...choices];
@@ -242,7 +244,7 @@ class SharedLibraryClient {
       }
     };
   }
-  async prepare(ids) {
+  async prepare(ids: any) {
     if (this.paused) throw Error('The shared library is preparing to restart.');
     if (!Array.isArray(ids) || ids.length > 32 || ids.some(id => typeof id !== 'string')) throw Error('Choose the cars for this race.');
     const unique = ids.filter(Boolean);
@@ -253,7 +255,7 @@ class SharedLibraryClient {
     if (this.merges)
       for (const id of unique) {
         await this.merges.assertCurrent(id);
-        settings[id] = await this.currentSettings(id);
+        (settings as any)[id] = await this.currentSettings(id);
       }
     const before = await this.status(),
       captures = {};
@@ -261,21 +263,21 @@ class SharedLibraryClient {
       const p = await this.profile(id);
       if (p.car.archived) throw Error('An archived car cannot start a race.');
       if (p.databaseId !== before.databaseId) throw fail('DATABASE_MISMATCH', 'Car configuration belongs to another library.');
-      captures[id] = { name: p.car.name, configuration: p.configuration };
+      (captures as any)[id] = { name: p.car.name, configuration: p.configuration };
     }
     // First capture may persist the library signing key. Check car revisions,
     // then bracket those checks with a stable catalogue generation.
     const checking = await this.status();
     for (const id of unique) {
       const car = await this.car(id);
-      if (car.archived || car.revision !== captures[id].configuration.carRevision)
+      if (car.archived || car.revision !== (captures as any)[id].configuration.carRevision)
         throw fail('QUERY_CHANGED', 'A selected car changed while preparing this race.');
     }
     if (this.merges)
       for (const id of unique) {
         await this.merges.assertCurrent(id);
         const now = await this.currentSettings(id);
-        if (now.bindingToken !== settings[id].bindingToken || now.mergeRevision !== settings[id].mergeRevision)
+        if (now.bindingToken !== (settings as any)[id].bindingToken || now.mergeRevision !== (settings as any)[id].mergeRevision)
           throw fail('QUERY_CHANGED', 'Timing settings changed while preparing this race.');
       }
     const after = await this.status();
@@ -297,7 +299,7 @@ class SharedLibraryClient {
     require('./paddock-history-read-v1').route(o); // Reuse the qualified input rules.
     const raw = await this.handle.historyRead({
       ...o,
-      kind: { list: 'sessions', head: 'detail' }[o.kind] || o.kind,
+      kind: ({ list: 'sessions', head: 'detail' } as any)[o.kind] || o.kind,
       ...(o.carId ? { carId: this.canonicalId(o.carId) } : {})
     });
     const value = require('./paddock-history-read-v1').validate(
@@ -316,7 +318,7 @@ class SharedLibraryClient {
     };
   }
   async operations() {
-    return (await this.storage.sharedRead({ kind: 'list' })).filter(r => r.transport === 'engine');
+    return (await this.storage.sharedRead({ kind: 'list' })).filter((r: any) => r.transport === 'engine');
   }
   async originalHistory(options: any = {}) {
     const before = await this.status(),
@@ -328,13 +330,13 @@ class SharedLibraryClient {
   async recoverSaves() {
     return this.exclusive(async () => {
       if (this.paused || this.isRacing?.()) return;
-      for (const row of (await this.operations()).filter(r => r.state === 'pending').slice(0, 32)) {
+      for (const row of (await this.operations()).filter((r: any) => r.state === 'pending').slice(0, 32)) {
         if (this.closed || this.paused || this.isRacing?.()) break;
         await this.send(row.id);
       }
     });
   }
-  startDelivery(store, isRacing) {
+  startDelivery(store: any, isRacing: any) {
     this.isRacing = isRacing;
     this.delivery = new (require('./shared-library-delivery'))(this, store, { isRacing: () => this.paused || isRacing() });
     this.scheduleHistory();
@@ -363,14 +365,14 @@ class SharedLibraryClient {
     }, delay);
     this.historyTimer.unref?.();
   }
-  save(input) {
+  save(input: any) {
     return this.exclusive(async () => {
       if (this.paused) throw Error('The shared library is preparing to restart.');
       const s = await this.status();
       if (input.databaseId !== s.databaseId || input.recoveryId !== s.recoveryId)
         throw fail('RECOVERY_CHANGED', 'The library changed or was restored. Reopen the draft before saving.');
       const outstanding = (await this.operations()).find(
-        r =>
+        (r: any) =>
           r.request.databaseId === s.databaseId &&
           (r.state === 'pending' ||
             (r.state === 'blocked' &&
@@ -404,7 +406,7 @@ class SharedLibraryClient {
       return this.send(request.operationId);
     });
   }
-  retry(id) {
+  retry(id: any) {
     return this.exclusive(() => this.send(id));
   }
   // (audit 2.2.5, #14) Retry for race results; its error is the one App Settings shows
@@ -414,12 +416,12 @@ class SharedLibraryClient {
       const r = await this.delivery.retry();
       this.deliveryError = '';
       return r;
-    } catch (e) {
+    } catch (e: any) {
       this.deliveryError = String(e.message);
       throw e;
     }
   }
-  stateSave(method, input) {
+  stateSave(method: any, input: any) {
     return this.exclusive(async () => {
       if (this.paused) throw Error('The shared library is preparing to restart.');
       if (!['serviceWrite', 'customDefinitionWrite', 'timingSettingsWrite'].includes(method))
@@ -435,7 +437,7 @@ class SharedLibraryClient {
       // cannot be acknowledged, and kept every later save of that car or field refused for good
       if (
         (await this.operations()).some(
-          r =>
+          (r: any) =>
             r.request.databaseId === s.databaseId &&
             (r.state === 'pending' || (r.state === 'blocked' && REVIEWABLE.includes(r.code))) &&
             (input.carId ? r.request.carId === input.carId : r.request.action === 'definition')
@@ -453,13 +455,13 @@ class SharedLibraryClient {
       return this.send(request.operationId);
     });
   }
-  async send(id) {
+  async send(id: any) {
     const row = await this.storage.sharedRead({ kind: 'get', id });
     if (!row || row.transport !== 'engine') throw Error('Not a direct shared-library operation.');
     if (row.state !== 'pending') return row;
     const r = row.request;
     if (r.sourceId !== this.installationId) throw Error('This operation belongs to another Timing installation.');
-    let result;
+    let result: any;
     try {
       const s = await this.status();
       if (r.databaseId !== s.databaseId) throw fail('DATABASE_MISMATCH', 'Reconnect the original shared database.');
@@ -467,7 +469,7 @@ class SharedLibraryClient {
         throw fail('RECOVERY_CHANGED', 'The shared database was restored. Do not automatically repeat this save.');
       try {
         result = await this.handle.receipt({ operationId: r.operationId, databaseId: r.databaseId, recoveryId: r.recoveryId });
-      } catch (e) {
+      } catch (e: any) {
         if (e.code !== 'OPERATION_NOT_FOUND') throw e;
         if (!this.merges && (r.timingSettings || r.engineMethod === 'timingSettingsWrite'))
           throw fail(
@@ -476,7 +478,7 @@ class SharedLibraryClient {
           );
         const { engineMethod, ...input } = r;
         if (engineMethod === 'customDefinitionWrite') delete input.action;
-        result = await this.handle[engineMethod || 'carWrite'](input);
+        result = await (this.handle as any)[engineMethod || 'carWrite'](input);
       }
       if (r.engineMethod === 'timingSettingsWrite') {
         require('./shared-library-merges').settings(result, r);
@@ -525,7 +527,7 @@ class SharedLibraryClient {
             throw fail('RECEIPT_MISMATCH', 'Effective settings receipt does not match the saved change.');
         }
       }
-    } catch (e) {
+    } catch (e: any) {
       return this.storage.sharedChange({
         action: 'result',
         operationId: id,

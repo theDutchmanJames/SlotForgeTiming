@@ -1,10 +1,10 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {SharedLibraryClient}=require('../../shared-library-client'),engine=require('../../vendor/slotforge-library/index.cjs');
-async function fixture(t,backend,seed: any=()=>{}){
+async function fixture(t: any,backend: any,seed: any=()=>{}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-common-engine-')),profile=path.join(root,'slotforge-timing');fs.mkdirSync(profile);
  const Database=require('../../db'),db: any=new Database(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'timing-test'};db.data.customFields.slotcars=[{id:'keep',label:'Legacy note',type:'number',options:[]}];db.data.slotcars=[{id:'old-car',brand:'NSR',model:'Historic',gearing:'9/27',tyres:'Rubber',weight:'80 g',damageFactor:1.3,custom:{keep:42}}];db.saveNow();
- (seed as any)(db.data);db.saveNow();const original=fs.readFileSync(db.file);let worker,storage;
+ (seed as any)(db.data);db.saveNow();const original=fs.readFileSync(db.file);let worker: any,storage;
  if(backend==='sqlite'){
   const generation=require('node:crypto').randomUUID(),copy=path.join(profile,'sqlite',generation),work=path.join(copy,'working');fs.mkdirSync(path.dirname(copy),{recursive:true});
   require('../../sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../../sqlite-working').forkCopy(copy,work);

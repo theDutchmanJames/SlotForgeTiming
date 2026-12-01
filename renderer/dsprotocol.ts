@@ -3,19 +3,19 @@
 const DsProtocolLib = (function (root: any) {
   'use strict';
   const SIZE = 21;
-  const isBytes = value => ArrayBuffer.isView(value) && Object.prototype.toString.call(value) === '[object Uint8Array]';
-  function checksum(bytes) {
+  const isBytes = (value: any) => ArrayBuffer.isView(value) && Object.prototype.toString.call(value) === '[object Uint8Array]';
+  function checksum(bytes: any) {
     let sum = bytes[19];
     for (let i = 1; i < 18; i++) sum += bytes[i];
     return sum & 255;
   }
-  function bcd(byte) {
+  function bcd(byte: any) {
     const hi = byte >>> 4,
       lo = byte & 15;
     if (hi > 9 || lo > 9) throw new Error('Invalid BCD');
     return hi * 10 + lo;
   }
-  function decodeFrame(bytes, model) {
+  function decodeFrame(bytes: any, model: any) {
     if (model !== 'ds200' && model !== 'ds300') throw new Error('Unsupported DS timing model');
     if (!isBytes(bytes) || bytes.length !== SIZE) throw new Error('Expected 21 bytes');
     if (bytes[0] !== 0xe0 || bytes[20] !== 0xeb || bytes[2] !== SIZE) throw new Error('Invalid framing');
@@ -32,7 +32,7 @@ const DsProtocolLib = (function (root: any) {
         166: 'end-pause',
         167: 'abort'
       };
-      return { ...base, kind: 'control', code: bytes[8], action: names[bytes[8]] || 'unknown' };
+      return { ...base, kind: 'control', code: bytes[8], action: (names as any)[bytes[8]] || 'unknown' };
     }
     if (bytes[7] !== 0x1b) return { ...base, kind: 'other' };
     const codes = model === 'ds200' ? [1, 2] : [128, 64, 32, 16, 8, 4, 2, 1];
@@ -51,13 +51,13 @@ const DsProtocolLib = (function (root: any) {
     declare model: any;
     declare pending: any;
     declare rejectedCandidates: any;
-    constructor(model) {
+    constructor(model: any) {
       if (!['ds200', 'ds300'].includes(model)) throw new Error('Unsupported DS timing model');
       this.model = model;
       this.pending = [];
       this.rejectedCandidates = 0;
     }
-    push(chunk) {
+    push(chunk: any) {
       if (!isBytes(chunk)) throw new Error('Expected bytes');
       const events = [];
       for (const byte of chunk) {

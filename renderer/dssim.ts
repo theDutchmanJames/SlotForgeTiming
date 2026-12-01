@@ -6,16 +6,16 @@ const DsSimLib = (function (root: any) {
   const SIZE = 21,
     RESERVED = [0xe0, 0xeb];
   const LANE_CODES = { ds200: [1, 2], ds300: [128, 64, 32, 16, 8, 4, 2, 1] };
-  const bcd = n => ((Math.floor(n / 10) % 10) << 4) | (n % 10);
-  const checksum = f => {
+  const bcd = (n: any) => ((Math.floor(n / 10) % 10) << 4) | (n % 10);
+  const checksum = (f: any) => {
     let sum = f[19];
     for (let i = 1; i < 18; i++) sum += f[i];
     return sum & 255;
   };
   // one frame: { model, seq, lane (1..), counter, ms (the lap time) | marker: true }
-  function frame(o) {
+  function frame(o: any) {
     const f = new Uint8Array(SIZE),
-      codes = LANE_CODES[o.model] || LANE_CODES.ds300;
+      codes = (LANE_CODES as any)[o.model] || LANE_CODES.ds300;
     f[0] = 0xe0;
     f[1] = o.seq & 255;
     f[2] = SIZE;
@@ -66,26 +66,26 @@ const DsSimLib = (function (root: any) {
       running: false,
       sent: 0
     };
-    const send = bytes => {
+    const send = (bytes: any) => {
       S.sent++;
       listeners.forEach(f => f(bytes));
     };
-    S.onData = f => {
+    S.onData = (f: any) => {
       listeners.add(f);
       return () => listeners.delete(f);
     };
     S.write = () => {}; // (a DS takes no commands from Timing)
-    const lapMs = c => Math.max(1500, Math.round(c.lapMs + (rnd() * 2 - 1) * c.noise));
+    const lapMs = (c: any) => Math.max(1500, Math.round(c.lapMs + (rnd() * 2 - 1) * c.noise));
     S.start = (t = clock()) => {
       S.running = true;
-      S.cars.forEach((c, i) => (c.next = t + 1200 + i * 180)); // (the cars set off one after another, so the first crossings do not all come at once)
+      S.cars.forEach((c: any, i: any) => (c.next = t + 1200 + i * 180)); // (the cars set off one after another, so the first crossings do not all come at once)
     };
     S.stop = () => {
       S.running = false;
     };
     S.tick = (t = clock()) => {
       if (!S.running) return;
-      S.cars.forEach(c => {
+      S.cars.forEach((c: any) => {
         while (c.next !== null && t >= c.next) {
           S.seq = (S.seq + 1) & 255;
           if (RESERVED.includes(S.seq)) S.seq = (S.seq + 1) & 255;
@@ -103,17 +103,17 @@ const DsSimLib = (function (root: any) {
       });
     };
     S.asPort = (tickMs = 20) => {
-      let ctrl = null,
-        timer = null,
-        off = null;
-      const port = {
+      let ctrl: any = null,
+        timer: any = null,
+        off: any = null;
+      const port: any = {
         virtual: true,
         getInfo: () => ({ virtual: true }),
         async open() {
           port.readable = new ReadableStream({
             start(c) {
               ctrl = c;
-              off = S.onData(b => {
+              off = S.onData((b: any) => {
                 try {
                   ctrl.enqueue(b);
                 } catch (x) {

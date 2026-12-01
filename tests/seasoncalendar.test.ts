@@ -20,7 +20,7 @@ test('a round date: read from the text of before, kept as YYYY-MM-DD, said in wo
   assert.equal(C.dateText('Sat 3 Oct'), 'Sat 3 Oct', 'a date that can not be read stays as it was typed');
   const c = C.clean({ rounds: [{ date: 'Thu 5 Nov 2026' }, { date: 'Sat 3 Oct' }] });
   assert.deepEqual(
-    c.rounds.map(r => r.date),
+    c.rounds.map((r: any) => r.date),
     ['2026-11-05', 'Sat 3 Oct']
   );
   assert.equal(C.setRound(c, 1, { date: '2026-10-03' }).rec.rounds[1].date, '2026-10-03');
@@ -32,11 +32,11 @@ test('fill the dates: one step after the round before; the calendar file', () =>
     rounds: [{ date: '2026-11-05', track: 't1', sessions: [{ setup: 's1' }] }, {}, { date: '2027-01-28' }, {}]
   });
   assert.deepEqual(
-    C.fillDates(c, '2026-11-05', '2weeks').rec.rounds.map(r => r.date),
+    C.fillDates(c, '2026-11-05', '2weeks').rec.rounds.map((r: any) => r.date),
     ['2026-11-05', '2026-11-19', '2027-01-28', '2027-02-11']
   );
   assert.deepEqual(
-    C.fillDates(C.clean({ rounds: [{}, {}] }), '2027-01-31', 'month').rec.rounds.map(r => r.date),
+    C.fillDates(C.clean({ rounds: [{}, {}] }), '2027-01-31', 'month').rec.rounds.map((r: any) => r.date),
     ['2027-01-31', '2027-02-28'],
     'the 31st in February: its last day'
   );
@@ -77,7 +77,7 @@ test('adjustments: a driver of the roster, points and a reason; they count in th
     ]
   });
   assert.deepEqual(
-    st.drivers.map(d => [d.name, d.total, d.adj]),
+    st.drivers.map((d: any) => [d.name, d.total, d.adj]),
     [
       ['Bjorn', 5, 5],
       ['Zed', 0, 0],
@@ -86,7 +86,7 @@ test('adjustments: a driver of the roster, points and a reason; they count in th
   );
   assert.equal(st.adjustments[0].roundLabel, 'Round 1');
   const t = P.tableOf(r.rec, st, 'drivers');
-  const adjAt = t.columns.findIndex(x => x.label === 'Adj.');
+  const adjAt = t.columns.findIndex((x: any) => x.label === 'Adj.');
   assert(adjAt > 0 && t.columns[adjAt + 1].label === 'Points');
   assert.deepEqual(t.rows[0].cells[adjAt], { t: '+5', cls: 'pos', title: '+5: Correction: lap count' });
   assert.equal(t.rows[1].raced, false, 'a driver with no points and no adjustment has not raced');

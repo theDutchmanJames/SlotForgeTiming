@@ -1,19 +1,19 @@
 'use strict';
 const {app,nativeTheme,dialog,ipcMain}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const appRoot=process.env.SF_STARTUP_QA_APP_ROOT||path.resolve(__dirname,'../..'),fromApp=name=>require(path.join(appRoot,name));
+const appRoot=process.env.SF_STARTUP_QA_APP_ROOT||path.resolve(__dirname,'../..'),fromApp=(name: any)=>require(path.join(appRoot,name));
 const mode=process.env.SF_STARTUP_QA_MODE||'normal',out=process.env.SF_STARTUP_QA_OUTPUT||path.resolve(__dirname,'../../../outputs/startup-feedback',mode);fs.mkdirSync(out,{recursive:true});
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);process.env.LOCALAPPDATA=path.join(profile,'local');app.disableHardwareAcceleration();
-const engine=fromApp("vendor/slotforge-library/index.cjs"),engineOpen=engine.open;engine.open=options=>engineOpen({...options,sharedRoot:path.join(profile,'shared-library')});
+const engine=fromApp("vendor/slotforge-library/index.cjs"),engineOpen=engine.open;engine.open=(options: any)=>engineOpen({...options,sharedRoot:path.join(profile,'shared-library')});
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
-const wait=ms=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("sqlite-runtime"),open=runtime.open;
-let release,started=false,finished=false,directory,feedback,mainCount=0,verified=false,opened,writeFinished=false,renderDelayed=false;const errors=[];
-dialog.showErrorBox=(title,message)=>{errors.push({title,message});console.error(title,message);};
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("sqlite-runtime"),open=runtime.open;
+let release: any,started=false,finished=false,directory: any,feedback: any,mainCount=0,verified=false,opened: any,writeFinished=false,renderDelayed=false;const errors: any[]=[];
+dialog.showErrorBox=(title: any,message: any)=>{errors.push({title,message});console.error(title,message);};
 const Feedback=fromApp("startup-feedback"),createFeedback=Feedback.create;
-Feedback.create=options=>createFeedback({...options,BrowserWindow:class extends options.BrowserWindow{constructor(value){super(value);feedback=this;}}});
+Feedback.create=(options: any)=>createFeedback({...options,BrowserWindow:class extends options.BrowserWindow{constructor(value: any){super(value);feedback=this;}}});
 const gate=new Promise(resolve=>{release=resolve;});
-runtime.open=async(...args)=>{started=true;directory=args[0];assert.ok(feedback?.isVisible(),'feedback is visible before storage opens');await gate;if(mode==='storage-failure')throw Error('QA storage unavailable');const result=await open(...args);opened=result;finished=true;return result;};
+runtime.open=async(...args: any[])=>{started=true;directory=args[0];assert.ok(feedback?.isVisible(),'feedback is visible before storage opens');await gate;if(mode==='storage-failure')throw Error('QA storage unavailable');const result=await open(...args);opened=result;finished=true;return result;};
 const rollout=fromApp("storage-rollout"),rolloutStartup=rollout.startup;
-rollout.startup=async(...args)=>{if(mode.startsWith('large-')){started=true;assert.ok(feedback?.isVisible());await gate;}const result=await rolloutStartup(...args);if(mode==='large-json')finished=true;return result;};
+rollout.startup=async(...args: any[])=>{if(mode.startsWith('large-')){started=true;assert.ok(feedback?.isVisible());await gate;}const result=await rolloutStartup(...args);if(mode==='large-json')finished=true;return result;};
 if(mode.startsWith('large-')){
  const dir=path.join(profile,'slotforge-timing');fs.mkdirSync(dir,{recursive:true});const db=new(fromApp("db"))(path.join(dir,'slotforge-timing.json'));
  db.data.drivers=Array.from({length:2000},(_,i)=>({id:'qa-driver-'+i,name:'QA Driver '+i}));
@@ -23,24 +23,24 @@ if(mode.startsWith('large-')){
 }
 // Delay the first renderer read; this used to expose an unfinished main window.
 const handle=ipcMain.handle.bind(ipcMain);
-ipcMain.handle=(channel,listener)=>handle(channel,async(...args)=>{
+ipcMain.handle=(channel: any,listener: any)=>handle(channel,async(...args: any[])=>{
  if(channel==='settings:get'&&['slow-render','boot-failure'].includes(mode)&&!renderDelayed){renderDelayed=true;await wait(750);const win=require('electron').BrowserWindow.fromWebContents(args[0].sender);assert.ok(feedback.isVisible());assert.equal(win.isVisible(),false);if(mode==='boot-failure')throw Error('QA first screen failed');}
  return listener(...args);
 });
 const realExit=app.exit.bind(app);
-app.exit=code=>{
+app.exit=(code: any)=>{
  if(mode==='storage-failure'&&code===1&&errors.length===1&&errors[0].message==='QA storage unavailable'){
   assert.equal(mainCount,0);assert.equal(finished,false);assert.equal(opened,undefined);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,mode,profile,errors}));require('./qa-completion.cts').complete();realExit(0);return;
  }realExit(code);
 };
 const timer=setTimeout(()=>app.exit(2),60000);
-app.on('browser-window-created',(_,win)=>{
+app.on('browser-window-created',(_: any,win: any)=>{
 
  if(mode==='load-failure'){
-  const load=win.loadFile.bind(win);win.loadFile=(file,...args)=>{
+  const load=win.loadFile.bind(win);win.loadFile=(file: any,...args: any[])=>{
    if(path.basename(file)!=='index.html')return load(file,...args);
-   const command=opened.client.command.bind(opened.client);opened.client.command=async value=>{await wait(150);return command(value);};
-   opened.records.add('drivers',{name:'Accepted before page failure'}).then(()=>{writeFinished=true;},error=>errors.push({writeError:error.message}));
+   const command=opened.client.command.bind(opened.client);opened.client.command=async (value: any)=>{await wait(150);return command(value);};
+   opened.records.add('drivers',{name:'Accepted before page failure'}).then(()=>{writeFinished=true;},(error: any)=>errors.push({writeError:error.message}));
    return Promise.reject(Error('QA main page could not load'));
   };
  }

@@ -1,31 +1,31 @@
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const E=require('../renderer/engine'),M=require('../renderer/multiclass'),R=require('../renderer/resources'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),LS=require('../renderer/liveshare'),En=require('../renderer/endurance'),Store=require('../resource-store'),C=require('../renderer/championship'),CP=require('../renderer/champpoints'),Transfer=require('../transfer'),schema=require('../schema');
-let n=0;const test=async(name,fn)=>{await fn();console.log('ok '+name);n++;};
+let n=0;const test=async(name: any,fn: any)=>{await fn();console.log('ok '+name);n++;};
 const entry=(i=0)=>({lane:i,participant:i,driverId:'d'+i,driverName:'Driver '+i,carId:'c'+i,tyre:'M',raceClass:'gt'});
 const mc=M.clean({classes:[{id:'gt',name:'GT3'}]});
 const heat=(mode='laps',extra={})=>E.createHeatRace({participants:[entry(),entry(1)],schedule:[[{p:0,lane:0},{p:1,lane:1}],[{p:0,lane:0},{p:1,lane:1}],[{p:0,lane:0},{p:1,lane:1}]],lanes:2,resultBy:mode,points:[10,8],fastestBonus:2,multiclass:mc,...extra});
 function round(dq=true){const e=E.createRace({type:'race',laps:7,entries:[entry(),entry(1)],multiclass:mc});e.start(0);for(let i=1;i<=7;i++){e.cross(0,i*1000);if(i%2===0)e.cross(1,i*1000);}e.stop(8000);if(dq)e.setDq(0,true);return e;}
-const profile=(extra?)=>({id:'supplies',...R.clean({owner:'driver',tyres:{M:3,H:2},...extra})});
-const race=(state,extra={})=>E.createRace({type:'race',laps:100,entries:[entry()],resources:state,tyrewear:T.clean({}),...extra});
+const profile=(extra?: any)=>({id:'supplies',...R.clean({owner:'driver',tyres:{M:3,H:2},...extra})});
+const race=(state: any,extra={})=>E.createRace({type:'race',laps:100,entries:[entry()],resources:state,tyrewear:T.clean({}),...extra});
 const thermal=T.clean({tempOn:'on',paceWear:'off',temperature:{tyres:{M:{...Temp.DEFAULT}}}});
 function hot(){const e=race(null,{tyrewear:thermal});e.start(0);e.cars[0].twTemp=90;e.pause(1000);return e;}
 (async()=>{
 await test('DQ heat contributes no class score, record or championship award in every scoring mode',()=>{
- for(const mode of ['laps','points','time']){const h=heat(mode),e=round();h.record(e);const rows=h.classOverall(),bad=rows.find(r=>r.driverId==='d0');assert.equal(rows[0].driverId,'d1');assert.equal(bad.classPos,null);assert.equal(bad.laps,0);assert.equal(bad.best,null);assert.equal(bad.classPoints,0);assert.equal(h.results[0].rows.find(r=>r.participant===0).points,0);assert(!M.resultsHtml(rows,mc,true).includes('1. Driver 0'));
+ for(const mode of ['laps','points','time']){const h=heat(mode),e=round();h.record(e);const rows=h.classOverall(),bad=rows.find((r: any)=>r.driverId==='d0');assert.equal(rows[0].driverId,'d1');assert.equal(bad.classPos,null);assert.equal(bad.laps,0);assert.equal(bad.best,null);assert.equal(bad.classPoints,0);assert.equal(h.results[0].rows.find((r: any)=>r.participant===0).points,0);assert(!M.resultsHtml(rows,mc,true).includes('1. Driver 0'));
  const c=C.clean({id:'ch',rounds:[{id:'r',sessions:[{id:'s',setup:'setup',share:100}]}],roster:[{driver:'d0',from:1},{driver:'d1',from:1}],points:[25,18]},true),session={id:'saved',date:'2026-10-27',sessionType:'heats',champ:{id:'ch',roundId:'r',sessionId:'s',kind:'race',awarded:1},multiclass:mc,standings:h.overall(),classStandings:rows};
- assert.equal(CP.standings(c,[session],{classId:'gt'}).drivers.find(r=>r.id==='d0').total,0);
+ assert.equal(CP.standings(c,[session],{classId:'gt'}).drivers.find((r: any)=>r.id==='d0').total,0);
  }
 });
 await test('valid heats survive a DQ and the dropped worst heat is the DQ',()=>{
- const h=heat('laps',{dropWorst:true});h.record(round());h.record(round(false));h.record(round(false));const d=h.classOverall().find(r=>r.driverId==='d0');assert.equal(d.scoreLaps,14);assert.equal(d.dq,undefined);assert.deepEqual(d.dropped,[1]);assert.equal(d.classPos,1);
- const mean=heat('laps',{countBy:'average'});mean.record(round());mean.record(round(false));assert.equal(mean.classOverall().find(r=>r.driverId==='d0').scoreLaps,3.5);
+ const h=heat('laps',{dropWorst:true});h.record(round());h.record(round(false));h.record(round(false));const d=h.classOverall().find((r: any)=>r.driverId==='d0');assert.equal(d.scoreLaps,14);assert.equal(d.dq,undefined);assert.deepEqual(d.dropped,[1]);assert.equal(d.classPos,1);
+ const mean=heat('laps',{countBy:'average'});mean.record(round());mean.record(round(false));assert.equal(mean.classOverall().find((r: any)=>r.driverId==='d0').scoreLaps,3.5);
 });
 await test('a disqualified class result cannot supply tie-breaking wins or a class best lap',()=>{
  const h=heat('points',{tieBreak:'wins'}),e=round();e.setDq(1,true);h.record(e);h.record(round(false));
- assert.equal(h.classOverall().find(r=>r.driverId==='d0').wins,1);
+ assert.equal(h.classOverall().find((r: any)=>r.driverId==='d0').wins,1);
  // A final DQ in places mode excludes the driver even when a valid heat had a faster lap.
  const final=heat('points',{finals:'single',finalMode:'places'});final.record(round(false));final.results.push({heat:2,final:'A',rows:[{participant:0,raceClass:'gt',pos:2,dq:true,laps:7,best:900,total:7000,points:0},{participant:1,raceClass:'gt',pos:1,laps:7,best:1800,total:14000,points:10}]});
- final.finalPlan=[{name:'A',drivers:[0,1]}];const rows=final.classOverall();assert(rows.find(r=>r.participant===0).dq);assert.equal(rows[0].classBest,1800);
+ final.finalPlan=[{name:'A',drivers:[0,1]}];const rows=final.classOverall();assert(rows.find((r: any)=>r.participant===0).dq);assert.equal(rows[0].classBest,1800);
 });
 await test('a tyre correction exchanges the original supplying account after a real driver swap',()=>{
  const s=R.prepare(profile(),{runId:'swap'}),e=race(s,{entries:[{...entry(),teamId:'team',roster:[{id:'d0',name:'Alex'},{id:'relief',name:'Blair'}]}],endurance:En.clean({sessionType:'endurance',swapMode:'free',swapConfirm:'button',swapSeconds:0,stintMin:0})});e.start(0);assert(e.swap(0,10000).ok);assert.equal(e.cars[0].driverId,'relief');e.cars[0].twLife=40;assert(e.setTyre(0,'H',11000));assert.equal(e.cars[0].twLife,40);
@@ -59,12 +59,12 @@ await test('the recovered paused thermal clock is identical in the second-screen
  e.resume(1000000);e.setFlag('yellow',1000000);e.tick(1030000);ctx.now=1030000;ctx.phase='running';v.feedDynamic(JSON.parse(JSON.stringify(sender.pack(ctx,ctx.now))),30500);assert.equal(v.shared(30500).eng.twOf(0,v.clock(30500)).temperature.value,e.twOf(0,1030000).temperature.value);
 });
 await test('resource profiles can be picked and exported without balances',()=>{
- const ui=fs.readFileSync(path.join(__dirname,'../renderer/transferui.js'),'utf8');for(const name of ['TR_GROUPS','ORDER_DEPS']){const x=vm.runInNewContext(ui.match(new RegExp('const '+name+'\\s*=\\s*(\\[[\\s\\S]*?\\]);\\r?\\n'))[1]);assert(name==='TR_GROUPS'?x.some(([,a])=>a.includes('resourcesystems')):x.includes('resourcesystems'));}
+ const ui=fs.readFileSync(path.join(__dirname,'../renderer/transferui.js'),'utf8');for(const name of ['TR_GROUPS','ORDER_DEPS']){const x=vm.runInNewContext(ui.match(new RegExp('const '+name+'\\s*=\\s*(\\[[\\s\\S]*?\\]);\\r?\\n'))[1]);assert(name==='TR_GROUPS'?x.some(([,a]: any)=>a.includes('resourcesystems')):x.includes('resourcesystems'));}
  const data: any=Object.fromEntries(Object.keys(schema).map(k=>[k,[]]));data.customFields={};data.resourcesystems=[profile()];data.resourceLedger={accounts:{secret:{}}};const bundle=Transfer.collect(data,{resourcesystems:['supplies']});assert.equal(bundle.items.resourcesystems.length,1);assert(!JSON.stringify(bundle).includes('secret'));
 });
 await test('car labels drive the class catalogue and enforce driver-car combinations',()=>{
  const defs=[{id:'gt',name:'GT3'},{id:'p',name:'Prototype'},{id:'unused',name:'Unused'}],db={cars:[{id:'gtcar',raceClass:'gt'},{id:'pcar',raceClass:'p'},{id:'unlabelled'}],drivers:[{id:'a'},{id:'b'}],teams:[]},p=M.clean({assignment:'roster',classes:defs.slice(0,2),driverClasses:[{driverId:'a',classId:'gt'},{driverId:'b',classId:'p'}]});
- assert.deepEqual(M.catalogue(db.cars,defs).map(c=>c.id),['gt','p']);assert.equal(M.resolve({driverId:'a',raceClass:'p'},p,db),'p');assert.equal(M.resolve({driverId:'a'},p,db),'gt');/* (2.4.0: the class chosen in the lane wins; the system's driver list is the default) */assert.deepEqual(M.carsFor({driverId:'a'},p,db).map(c=>c.id),['gtcar']);assert.equal(M.carsFor({driverId:'unknown'},p,db).length,0);assert(M.entryIssues(p,[{driverId:'a',carId:'pcar'}],db).length);assert.equal(M.entryIssues(p,[{driverId:'a',carId:'gtcar'}],db).length,0);
+ assert.deepEqual(M.catalogue(db.cars,defs).map((c: any)=>c.id),['gt','p']);assert.equal(M.resolve({driverId:'a',raceClass:'p'},p,db),'p');assert.equal(M.resolve({driverId:'a'},p,db),'gt');/* (2.4.0: the class chosen in the lane wins; the system's driver list is the default) */assert.deepEqual(M.carsFor({driverId:'a'},p,db).map((c: any)=>c.id),['gtcar']);assert.equal(M.carsFor({driverId:'unknown'},p,db).length,0);assert(M.entryIssues(p,[{driverId:'a',carId:'pcar'}],db).length);assert.equal(M.entryIssues(p,[{driverId:'a',carId:'gtcar'}],db).length,0);
  db.cars[0].raceClass='p';assert(M.entryIssues(p,[{driverId:'a',carId:'gtcar'}],db).length);assert.equal(M.entryIssues(p,[{absent:true}],db).length,0);
 });
 await test('a shared car requires the whole team roster to be assigned to the same class',()=>{

@@ -1,8 +1,8 @@
 const V = require('../renderer/viewset.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const cols = [{ key: 'a', on: true }, { key: 'b', on: true }, { key: 'c', on: false }];
-const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+const same = (x: any, y: any) => JSON.stringify(x) === JSON.stringify(y);
 
 ok('without a choice the defaults are shown, in the order of the columns', same(V.keys(cols, undefined), ['a', 'b']) && same(V.keys(cols, {}), ['a', 'b']) && same(V.keys(cols, null), ['a', 'b']));
 ok('a choice turns a column off or on', same(V.keys(cols, { a: false }), ['b']) && same(V.keys(cols, { c: true }), ['a', 'b', 'c']));

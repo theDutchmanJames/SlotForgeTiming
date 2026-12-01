@@ -6,7 +6,7 @@
 // (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
 // until then they are untyped (the race object R is any)
 const SoloLib = (function (root: any) {
-  const on = setup => !!setup && (setup.sessionType === 'solo' || setup.solo === true);
+  const on = (setup: any) => !!setup && (setup.sessionType === 'solo' || setup.solo === true);
   // the setup as the race runs it: a Free practice that knows it is a solo session
   // (audit 2026-11) no race systems: a Solo setup does not ask for them, and a value left from when it was another kind is not used (one physical car on
   // two lane entries would otherwise get a full tank and fresh tyres at every lane switch)
@@ -25,34 +25,34 @@ const SoloLib = (function (root: any) {
     rotation: '',
     fuel: '' // (follow-up audit: the fuel switch of before the fuel systems)
   };
-  const effective = setup =>
+  const effective = (setup: any) =>
     setup && setup.sessionType === 'solo' ? { ...setup, ...NO_SYSTEMS, sessionType: 'practice', solo: true } : setup;
-  const auto = setup => !!setup && setup.soloSwitch === 'auto';
+  const auto = (setup: any) => !!setup && setup.soloSwitch === 'auto';
   // the rows of the race: the one row of Home on every lane
-  const rows = (row, lanes) => Array.from({ length: Math.max(1, Math.floor(Number(lanes)) || 1) }, () => ({ ...row }));
-  const laneOf = (v, lanes) => {
+  const rows = (row: any, lanes: any) => Array.from({ length: Math.max(1, Math.floor(Number(lanes)) || 1) }, () => ({ ...row }));
+  const laneOf = (v: any, lanes: any) => {
     const n = Math.floor(Number(v));
     return Number.isInteger(n) && n >= 0 && n < lanes ? n : 0;
   };
-  const next = (lane, lanes) => (lanes > 0 ? (lane + 1) % lanes : 0);
+  const next = (lane: any, lanes: any) => (lanes > 0 ? (lane + 1) % lanes : 0);
   // a layout with its followed widgets on the followed lane (a widget keeps its own lane for every other race)
-  const layout = (lay, lane) =>
-    !lay || !Array.isArray(lay.widgets) || !lay.widgets.some(w => w && w.follow)
+  const layout = (lay: any, lane: any) =>
+    !lay || !Array.isArray(lay.widgets) || !lay.widgets.some((w: any) => w && w.follow)
       ? lay
-      : { ...lay, widgets: lay.widgets.map(w => (w && w.follow ? { ...w, lane } : w)) };
+      : { ...lay, widgets: lay.widgets.map((w: any) => (w && w.follow ? { ...w, lane } : w)) };
 
   // how the session went, by lane (and car), from the cars of the race as it ends: { rows: [{ lane (1, 2 ...), carId, carName, laps, best, avg }], all }.
   // A lap that was taken out, is invalid, too slow or a pit lap does not count for the best and the average (as everywhere else); it is a lap driven.
-  function table(cars) {
-    const sum = a => a.reduce((x, y) => x + y, 0),
-      allTimes = [];
+  function table(cars: any) {
+    const sum = (a: any) => a.reduce((x: any, y: any) => x + y, 0),
+      allTimes: any[] = [];
     let allLaps = 0;
     const rowsOut = (cars || [])
-      .map(c => {
+      .map((c: any) => {
         const gone = new Set(c.removed || []),
           bad = new Set([...(c.invalid || []), ...(c.pitLaps || [])]);
-        const kept = (c.laps || []).map((t, n) => ({ t, n })).filter(x => !gone.has(x.n));
-        const good = kept.filter(x => !(c.bad || [])[x.n] && !bad.has(x.n) && Number.isFinite(x.t) && x.t > 0).map(x => x.t);
+        const kept = (c.laps || []).map((t: any, n: any) => ({ t, n })).filter((x: any) => !gone.has(x.n));
+        const good = kept.filter((x: any) => !(c.bad || [])[x.n] && !bad.has(x.n) && Number.isFinite(x.t) && x.t > 0).map((x: any) => x.t);
         allLaps += kept.length;
         allTimes.push(...good);
         return {
@@ -64,8 +64,8 @@ const SoloLib = (function (root: any) {
           avg: good.length ? Math.round(sum(good) / good.length) : null
         };
       })
-      .filter(r => r.laps > 0)
-      .sort((x, y) => x.lane - y.lane);
+      .filter((r: any) => r.laps > 0)
+      .sort((x: any, y: any) => x.lane - y.lane);
     return {
       rows: rowsOut,
       all: {
@@ -76,14 +76,14 @@ const SoloLib = (function (root: any) {
     };
   }
   // the same as a table for the results (esc: makes text safe; time: a lap time as text; who: the driver's name for the last row)
-  function tableHtml(t, esc, time, who) {
+  function tableHtml(t: any, esc: any, time: any, who: any) {
     if (!t || !t.rows.length) return '';
-    const tm = v => (Number.isFinite(v) ? esc(time(v)) : '–');
+    const tm = (v: any) => (Number.isFinite(v) ? esc(time(v)) : '–');
     return (
       '<table class="fields solo-cars"><thead><tr><th>Car</th><th>Lane</th><th>Laps</th><th>Best</th><th>Average</th></tr></thead><tbody>' +
       t.rows
         .map(
-          r =>
+          (r: any) =>
             `<tr><td>${esc(r.carName || '(no car)')}</td><td>${esc(r.lane)}</td><td>${r.laps}</td><td>${tm(r.best)}</td><td>${tm(r.avg)}</td></tr>`
         )
         .join('') +
@@ -91,7 +91,7 @@ const SoloLib = (function (root: any) {
     );
   }
 
-  const withoutSystems = setup => (setup ? { ...setup, ...NO_SYSTEMS } : setup); // (audit 2026-11: a Time Token Session asks for no race systems either)
+  const withoutSystems = (setup: any) => (setup ? { ...setup, ...NO_SYSTEMS } : setup); // (audit 2026-11: a Time Token Session asks for no race systems either)
   const api = { on, effective, withoutSystems, auto, rows, laneOf, next, layout, table, tableHtml };
   root.Solo = api;
   if (typeof module !== 'undefined') module.exports = api;

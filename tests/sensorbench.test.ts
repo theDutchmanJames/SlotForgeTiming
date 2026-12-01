@@ -19,7 +19,7 @@ test('passes, lap times and the best; a car on a sensor is one pass', () => {
   assert.equal(M.hit(st, 0, 21800, o), 'bounce', 'gone and back within a second: the same car');
   assert.deepEqual({ passes: st.lanes[0].passes, lap: st.lanes[0].lap, best: st.lanes[0].best }, { passes: 3, lap: 9800, best: 9800 });
   assert.deepEqual(
-    st.log.map(e => [e.who, e.what]),
+    st.log.map((e: any) => [e.who, e.what]),
     [
       ['Lane 1', '9.800 s · best'],
       ['Lane 1', '10.200 s · best'],
@@ -55,7 +55,7 @@ test('the Trackcall button and the monitor as drawn', () => {
 });
 
 test('what a race does with the power, read from the race setup', () => {
-  const r = s => M.rules(s).map(([w, v]) => w + ': ' + v);
+  const r = (s: any) => M.rules(s).map(([w, v]: any) => w + ': ' + v);
   assert.deepEqual(r(null), [
     'While the lights count down: ON',
     'Lights out, racing: ON',
@@ -70,7 +70,7 @@ test('what a race does with the power, read from the race setup', () => {
     'The interface is lost in a race: OFF'
   ]);
   assert(r({ trackCallAction: 'power' }).includes('The Trackcall button: BUTTON'));
-  assert(!r({ trackCallAction: 'none' }).some(x => /flag/.test(x)), 'no button: no flag rules');
+  assert(!r({ trackCallAction: 'none' }).some((x: any) => /flag/.test(x)), 'no button: no flag rules');
   const h = M.powerHtml({ power: true, at: '18:24', relayNC: false, open: true, setupName: 'QA heats' });
   assert(h.includes('<h3>Power on</h3>') && h.includes('Switched on at 18:24 · relay normally open'));
   assert(h.includes('In a race the app switches it · QA heats'));

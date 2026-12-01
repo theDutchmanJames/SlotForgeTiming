@@ -7,7 +7,7 @@ const test = require('node:test'),
   path = require('node:path');
 const { code, has } = require('./source.cjs');
 
-test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async t => {
+test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async (t: any) => {
   const Database = require('../db'),
     Client = require('../sqlite-client'),
     { migrateCopy } = require('../sqlite-migration'),
@@ -49,13 +49,13 @@ test('Resume asks the timing hardware about the lanes of the race that was inter
 });
 
 test('the Arduino pit sensor works on the lane chosen for it in Lane Check, for the stop and for the hold', () => {
-  global.window = undefined;
+  (global as any).window = undefined;
   const P = require('../renderer/pitsensors.js');
-  const seen = [];
-  const listeners = [];
-  const link = { connected: true, pitCovered: [true, false], pitMap: [1, 0], on: f => (listeners.push(f), () => {}) };
-  const eng = { cars: [{ lane: 0 }, { lane: 1 }], pitSensor: (i, on) => seen.push([i, on]) };
-  const ps = (P.bind || (globalThis.PitSensors && globalThis.PitSensors.bind))({
+  const seen: any[] = [];
+  const listeners: any[] = [];
+  const link = { connected: true, pitCovered: [true, false], pitMap: [1, 0], on: (f: any) => (listeners.push(f), () => {}) };
+  const eng = { cars: [{ lane: 0 }, { lane: 1 }], pitSensor: (i: any, on: any) => seen.push([i, on]) };
+  const ps = (P.bind || ((globalThis as any).PitSensors && (globalThis as any).PitSensors.bind))({
     link,
     hardware: 'arduino',
     eng: () => eng,
@@ -72,13 +72,13 @@ test('two copies of the app share the backup folder: each keeps its own newest a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
-  const copy = name =>
+  const copy = (name: any) =>
     AB.createAutoBackup({
       settings: () => ({ autoBackup: { keep: 2, folder } }),
       defaultFolder: folder,
       stateFile: path.join(dir, name + '-state.json'),
       now: () => t,
-      make: async target => fs.writeFileSync(target, name)
+      make: async (target: any) => fs.writeFileSync(target, name)
     });
   const a = copy('installed'),
     b = copy('portable');
@@ -88,9 +88,9 @@ test('two copies of the app share the backup folder: each keeps its own newest a
     await b.run('scheduled');
     t += 1000;
   }
-  const left = fs.readdirSync(folder).map(n => fs.readFileSync(path.join(folder, n), 'utf8'));
-  assert.equal(left.filter(x => x === 'installed').length, 2, 'the installed app keeps its 2');
-  assert.equal(left.filter(x => x === 'portable').length, 2, 'the portable app keeps its 2');
+  const left = fs.readdirSync(folder).map((n: any) => fs.readFileSync(path.join(folder, n), 'utf8'));
+  assert.equal(left.filter((x: any) => x === 'installed').length, 2, 'the installed app keeps its 2');
+  assert.equal(left.filter((x: any) => x === 'portable').length, 2, 'the portable app keeps its 2');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -201,7 +201,7 @@ test('Home and Race Setup: hidden values not used, lane cars kept, wording, plan
   assert(has(L, 'The rotation setup of this race setup was deleted'));
   assert(has(L, "kind: heats ? (byTeam ? 'teams' : seats ? 'seats' : 'heats') : solo ? 'solo' : '',"));
   const RC = require('../renderer/racecheck.js');
-  const titles = o => RC.build(o).sections.find(x => x.key === 'race').items.map(x => x.title);
+  const titles = (o: any) => RC.build(o).sections.find((x: any) => x.key === 'race').items.map((x: any) => x.title);
   assert(titles({ hasSetup: true, entries: 8, lanes: 4, kind: 'heats' }).includes('8 participants with a car'));
   assert(titles({ hasSetup: true, stale: true, entries: 2, lanes: 2 }).includes('Open Home to check the next race again'));
   assert(
@@ -217,7 +217,7 @@ test('Live screens and phones: the race-over screen once, commands for the right
   r.start(0);
   const s = LS.sender({ heartbeat: 0 }),
     after = { key: 'k1', html: '<p>' + 'x'.repeat(5000) + '</p>' };
-  const ctx = t => ({ raceId: 'x', eng: r, phase: 'between', calling: false, lights: 0, heat: null, season: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, after });
+  const ctx = (t: any) => ({ raceId: 'x', eng: r, phase: 'between', calling: false, lights: 0, heat: null, season: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, after });
   const m1 = JSON.parse(JSON.stringify(s.pack(ctx(1000), 1000))),
     m2 = JSON.parse(JSON.stringify(s.pack(ctx(3000), 3000)));
   assert.equal(m1.after.html.length > 4000, true, 'the first message holds the screen');
@@ -246,20 +246,20 @@ test('Live screens and phones: the race-over screen once, commands for the right
     settings = { netPassword: 'pw', netPort: 9, autoBackup: { folder: 'C:/x' }, exportFolder: 'C:/y', theme: 'dark' };
   const serve = () => {
     const sv = S.createServer({ getSettings: () => settings, schema: {}, getLive: () => ({}), list: async () => [], customFields: async () => [], onCommand: async () => {}, root: path.join(__dirname, '..', 'renderer'), appRoot: path.join(__dirname, '..'), failDelay: 1, lockMs: 1, tokenMs: 400, tokens });
-    return sv.listen(0, '127.0.0.1').then(port => ({ sv, port }));
+    return sv.listen(0, '127.0.0.1').then((port: any) => ({ sv, port }));
   };
-  const req = (port, method, p, data?): Promise<any> =>
+  const req = (port: any, method: any, p: any, data?: any): Promise<any> =>
     new Promise((resolve, reject) => {
       const body = data ? JSON.stringify(data) : '';
-      const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: '127.0.0.1:' + port, Origin: 'http://127.0.0.1:' + port } }, res => {
+      const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: '127.0.0.1:' + port, Origin: 'http://127.0.0.1:' + port } }, (res: any) => {
         let t = '';
-        res.on('data', c => (t += c));
+        res.on('data', (c: any) => (t += c));
         res.on('end', () => resolve({ code: res.statusCode, body: JSON.parse(t || '{}') }));
       });
       q.on('error', reject);
       q.end(body);
     });
-  const wait = ms => new Promise(f => setTimeout(f, ms));
+  const wait = (ms: any) => new Promise(f => setTimeout(f, ms));
   let { sv, port } = await serve();
   try {
     const got = (await req(port, 'GET', '/api/settings')).body;
@@ -321,12 +321,12 @@ test('Speed: results remembered while nothing changed, one query per session, on
     ['["laps","0"]', '5000']
   ];
   const fake = {
-    statement: sql => ({
-      get: (e, id, path) => {
+    statement: (sql: any) => ({
+      get: (e: any, id: any, path: any) => {
         const x = rows.find(y => y[0] === path);
         return x ? { json: x[1] } : undefined;
       },
-      all: (e, id, n, prefix) => rows.filter(y => (prefix === undefined ? true : y[0].slice(0, n) === prefix)).map(([path, json]) => ({ path, json }))
+      all: (e: any, id: any, n: any, prefix: any) => rows.filter(y => (prefix === undefined ? true : y[0].slice(0, n) === prefix)).map(([path, json]) => ({ path, json }))
     })
   };
   const keys = ['id', 'date', 'champ', 'standings', 'trackId'];
@@ -374,7 +374,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   h.cross(0, 5000);
   h.retire(1, 6000);
   h.cross(0, 9000);
-  assert.equal(H.record(h).rows.find(x => x.participant === 1).dnf, true);
+  assert.equal(H.record(h).rows.find((x: any) => x.participant === 1).dnf, true);
   // the server passes the new fields on, checked
   const S = require('../server.js');
   assert.equal(S.cleanCommand({ type: 'stop', how: 'heat' }).how, 'heat');
@@ -403,7 +403,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
     items: { sessions: [{ id: 'rescued-1', rescueKey: 'run-1', setupName: 'Club night', standings: [{ driverId: 'd1' }] }], laps: [{ id: 'l1', sessionId: 'rescued-1', driverId: 'd1' }] },
     keep: { drivers: { d1: 'd1' } }
   };
-  const mk = sessions => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter(e => e !== 'sessions' && e !== 'laps').map(e => [e, []])) }, saveNow() {} });
+  const mk = (sessions: any) => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter((e: any) => e !== 'sessions' && e !== 'laps').map((e: any) => [e, []])) }, saveNow() {} });
   const here = mk([{ id: 's9', saveKey: 'run-1', standings: [] }]);
   T.apply(here, bundle);
   assert.equal(here.data.sessions.length, 1, 'saved here after all: not added twice');

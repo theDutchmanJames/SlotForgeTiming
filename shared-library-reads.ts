@@ -4,9 +4,9 @@ const H = require('./history-read'),
   Home = require('./renderer/homestats'),
   E = require('./renderer/engine'),
   C = require('./catalogue-read');
-const scoped = (source, id, own) => (source === own ? id : 'shared:' + JSON.stringify([source, id]));
-const tokenString = v => JSON.stringify(v);
-function decode(v) {
+const scoped = (source: any, id: any, own: any) => (source === own ? id : 'shared:' + JSON.stringify([source, id]));
+const tokenString = (v: any) => JSON.stringify(v);
+function decode(v: any) {
   try {
     const r = JSON.parse(v);
     if (!r || typeof r.private !== 'string' || !r.shared) throw Error();
@@ -15,18 +15,18 @@ function decode(v) {
     throw Error('Invalid shared history page.');
   }
 }
-async function read(client, options) {
+async function read(client: any, options: any) {
   try {
     const before = await client.status(),
       result = await client.handle.timingRead(options);
     if (result.databaseId !== before.databaseId || result.recoveryId !== before.recoveryId) throw C.stale();
     return result;
-  } catch (e) {
+  } catch (e: any) {
     if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code)) throw C.stale();
     throw e;
   }
 }
-function mappedRecord(r, client) {
+function mappedRecord(r: any, client: any) {
   return {
     id:
       r.sourceId === client.installationId && r.originLapId
@@ -50,7 +50,7 @@ function mappedRecord(r, client) {
 // The records the library shows only hold the races it accepted. A race of this computer that is still on its way, held for attention or refused keeps
 // its laps here; its track record and personal bests count too, marked pendingLibrary, until the library has the race. Only this computer's own sessions
 // that the library does not have (or has an older copy of: a correction still waiting) count, so a lap is never counted twice.
-async function undeliveredRecords(base, client, pool, token, only: any = {}) {
+async function undeliveredRecords(base: any, client: any, pool: any, token: any, only: any = {}) {
   // (performance: the races still on their way, held or refused are the ones in the delivery list of this computer with that state; one read of that list
   // instead of a question to the library for every race that holds a record, which took seconds with a few hundred races)
   let waiting = null;
@@ -59,8 +59,8 @@ async function undeliveredRecords(base, client, pool, token, only: any = {}) {
     if (sum && Array.isArray(sum.deliveries))
       waiting = new Set<any>(
         sum.deliveries
-          .filter(d => d && (!d.transport || d.transport === 'engine') && ['pending', 'attention'].includes(d.status))
-          .map(d => d.sessionId)
+          .filter((d: any) => d && (!d.transport || d.transport === 'engine') && ['pending', 'attention'].includes(d.status))
+          .map((d: any) => d.sessionId)
       );
   } catch {
     waiting = null; // (then each race is asked about, as before)
@@ -77,7 +77,7 @@ async function undeliveredRecords(base, client, pool, token, only: any = {}) {
         .then(() => base.historySession(pool, sessionId, { exportAll: true }))
         .catch(() => null);
       if (!full || !Array.isArray(full.laps)) continue;
-      for (const k of Object.keys(out.refs)) out.refs[k].push(...((full.refs && full.refs[k]) || []));
+      for (const k of Object.keys(out.refs)) (out.refs as any)[k].push(...((full.refs && full.refs[k]) || []));
       for (const l of full.laps) {
         if (!!l.token !== tokens || !(Number(l.time) > 0)) continue;
         if (only.trackId && l.trackId !== only.trackId) continue;
@@ -85,12 +85,13 @@ async function undeliveredRecords(base, client, pool, token, only: any = {}) {
         for (const kind of ['tracks', 'personal']) {
           if (l[kind === 'tracks' ? 'noTrackRecord' : 'noPersonalBest'] || (tokens && kind === 'personal' && !l.driverId)) continue;
           const key = kind === 'tracks' ? l.trackId || '' : (l.trackId || '') + '\n' + (l.driverId || ''),
-            old = best[kind].get(key);
-          if (!old || Number(l.time) < Number(old.time)) best[kind].set(key, l);
+            old = (best as any)[kind].get(key);
+          if (!old || Number(l.time) < Number(old.time)) (best as any)[kind].set(key, l);
         }
       }
     }
-    for (const kind of ['tracks', 'personal']) out[kind] = [...best[kind].values()].map(l => ({ ...l, pendingLibrary: true }));
+    for (const kind of ['tracks', 'personal'])
+      (out as any)[kind] = [...(best as any)[kind].values()].map(l => ({ ...l, pendingLibrary: true }));
     return out;
   }
   const first = await base.historyPage(pool),
@@ -105,12 +106,12 @@ async function undeliveredRecords(base, client, pool, token, only: any = {}) {
       for (const k of Object.keys(out.refs)) out.refs[k].push(...(p.refs[k] || []));
       next = p[section].next;
     }
-    out[section] = items.filter(
+    (out as any)[section] = items.filter(
       r => (!only.trackId || r.trackId === only.trackId) && (!only.driverIds || only.driverIds.includes(r.driverId))
     );
   }
   const known = new Map<any, any>();
-  const undelivered = async sessionId => {
+  const undelivered = async (sessionId: any) => {
     if (!sessionId) return false;
     if (waiting) return waiting.has(sessionId);
     if (!known.has(sessionId))
@@ -130,24 +131,24 @@ async function undeliveredRecords(base, client, pool, token, only: any = {}) {
   };
   for (const section of ['tracks', 'personal']) {
     const kept = [];
-    for (const r of out[section]) if (await undelivered(r.sessionId)) kept.push({ ...r, pendingLibrary: true });
-    out[section] = kept;
+    for (const r of (out as any)[section]) if (await undelivered(r.sessionId)) kept.push({ ...r, pendingLibrary: true });
+    (out as any)[section] = kept;
   }
   return out;
 }
-const recordKey = (section, r) => (section === 'tracks' ? r.trackId : r.trackId + '\n' + r.driverId);
+const recordKey = (section: any, r: any) => (section === 'tracks' ? r.trackId : r.trackId + '\n' + r.driverId);
 // a page of library records with the faster local ones in place (a key that is not on this page is added on the last page only)
-function mergeRecords(section, items, local, lastPage) {
+function mergeRecords(section: any, items: any, local: any, lastPage: any) {
   const out = items.slice();
   for (const l of local) {
-    const i = out.findIndex(r => recordKey(section, r) === recordKey(section, l));
+    const i = out.findIndex((r: any) => recordKey(section, r) === recordKey(section, l));
     if (i >= 0) {
       if (Number(l.time) < Number(out[i].time)) out[i] = l;
     } else if (lastPage) out.push(l);
   }
   return out;
 }
-async function historyPage(base, client, pool, options: any = {}) {
+async function historyPage(base: any, client: any, pool: any, options: any = {}) {
   const o = H.options(pool, options),
     active = (Object.values(o) as any[]).filter(Boolean),
     expected = active.length ? decode(active[0].revision) : null;
@@ -170,7 +171,7 @@ async function historyPage(base, client, pool, options: any = {}) {
       token
     });
     token = page.token;
-    sections[section] = { items: page.rows.map(r => mappedRecord(r, client)), nextOffset: page.nextOffset };
+    sections[section] = { items: page.rows.map((r: any) => mappedRecord(r, client)), nextOffset: page.nextOffset };
     {
       // (the records of races that did not reach the library yet). (2.4.0 review) on every page, not only the first: a faster local lap
       // whose key the library holds on a later page was shown nowhere
@@ -181,7 +182,7 @@ async function historyPage(base, client, pool, options: any = {}) {
       if (page.nextOffset === null && o[section]?.offset > 0) {
         const kept = [];
         for (const l of local) {
-          if (sections[section].items.some(r => recordKey(section, r) === recordKey(section, l))) kept.push(l);
+          if (sections[section].items.some((r: any) => recordKey(section, r) === recordKey(section, l))) kept.push(l);
           else {
             const held = await read(client, {
               kind: 'records',
@@ -202,8 +203,8 @@ async function historyPage(base, client, pool, options: any = {}) {
     }
     // (audit 2026-11, speed) the track and car of every row in one request, not two per row one after another
     // (a request holds at most 100 references: fifty rows)
-    const mapped = page.rows.map(r => mappedRecord(r, client)),
-      wanted = page.rows.flatMap((r, i) => [
+    const mapped = page.rows.map((r: any) => mappedRecord(r, client)),
+      wanted = page.rows.flatMap((r: any, i: any) => [
         { entity: 'tracks', id: r.sourceId === client.installationId ? r.trackId : '' },
         { entity: 'slotcars', id: mapped[i].carId }
       ]),
@@ -243,12 +244,12 @@ async function historyPage(base, client, pool, options: any = {}) {
   if (sessions.next) sessions.next = { ...sessions.next, pool, section: 'sessions', revision };
   return { ...local, ...sections, sessions, revision, refs };
 }
-async function historySession(base, client, pool, id, options: any = {}) {
+async function historySession(base: any, client: any, pool: any, id: any, options: any = {}) {
   const revision = options.revision || (await historyPage(base, client, pool)).revision,
     r = decode(revision);
   return require('./shared-library-results').detail(base, client, pool, id, options, r, read);
 }
-async function carStatistics(client, id, car) {
+async function carStatistics(client: any, id: any, car: any) {
   const carId = car.sharedLibrary?.carId || client.canonicalId(id),
     page = await read(client, { kind: 'carStatistics', carId, limit: 100 }),
     s = page.summary;
@@ -257,15 +258,15 @@ async function carStatistics(client, id, car) {
       ? (await read(client, { kind: 'carStatistics', carId, from: new Date(car.serviceDate).toISOString(), limit: 1, token: page.token }))
           .summary
       : s;
-  const distance = x => (x.distanceComplete ? x.distanceM : null);
-  const tracks = page.tracks.rows.map(r => ({
+  const distance = (x: any) => (x.distanceComplete ? x.distanceM : null);
+  const tracks = page.tracks.rows.map((r: any) => ({
     trackId: scoped(r.sourceId, r.trackId, client.installationId),
     name: r.trackName,
     laps: r.validLaps,
     best: r.bestPersonalLapMs ?? r.bestTrackLapMs,
     avg: r.averageLapMs
   }));
-  const fast = tracks.filter(r => r.best !== null).sort((a, b) => a.best - b.best)[0];
+  const fast = tracks.filter((r: any) => r.best !== null).sort((a: any, b: any) => a.best - b.best)[0];
   return {
     mileage: { laps: s.recordedLaps, distance: distance(s) },
     mileageSince: { laps: since.recordedLaps, distance: distance(since) },
@@ -279,7 +280,7 @@ async function carStatistics(client, id, car) {
     shared: true
   };
 }
-async function homeStatistics(base, client, options) {
+async function homeStatistics(base: any, client: any, options: any) {
   const o = D.options(options),
     now = new Date(o.now),
     week = Home.weekStart(now).toISOString(),
@@ -287,14 +288,14 @@ async function homeStatistics(base, client, options) {
   const global = await read(client, { kind: 'home', weekStart: week }),
     token = global.token,
     drivers = await base.list('drivers'),
-    driverName = id => drivers.find(d => d.id === id)?.name || 'Unknown driver',
+    driverName = (id: any) => drivers.find((d: any) => d.id === id)?.name || 'Unknown driver',
     cards: any = {};
-  const needYear = o.boards.some(b => b.period === 'year' && ['top', 'mileage'].includes(b.key)),
+  const needYear = o.boards.some((b: any) => b.period === 'year' && ['top', 'mileage'].includes(b.key)),
     year = needYear ? await read(client, { kind: 'home', from: Home.yearStart(now).toISOString(), weekStart: week, token }) : global;
   const recordRows = o.trackId
     ? (await read(client, { kind: 'records', scope: 'track', sort: 'time', sourceId: own, trackId: o.trackId, limit: 100, token })).rows
     : [];
-  let best = recordRows.sort((a, b) => a.durationMs - b.durationMs)[0];
+  let best = recordRows.sort((a: any, b: any) => a.durationMs - b.durationMs)[0];
   // (2.3.0: a race that did not reach the library still holds its records here)
   const pending = o.trackId
     ? await undeliveredRecords(base, client, 'racing', token, { trackId: o.trackId }).catch(() => ({
@@ -303,10 +304,10 @@ async function homeStatistics(base, client, options) {
         refs: { slotcars: [], sessions: [] }
       }))
     : { tracks: [], personal: [], refs: { slotcars: [], sessions: [] } };
-  const localTrack = pending.tracks[0];
+  const localTrack: any = pending.tracks[0];
   if (localTrack && (!best || Number(localTrack.time) < best.durationMs)) {
-    const car = (pending.refs.slotcars || []).find(c => c.id === localTrack.carId),
-      session = (pending.refs.sessions || []).find(x => x.id === localTrack.sessionId);
+    const car = (pending.refs.slotcars || []).find((c: any) => c.id === localTrack.carId),
+      session = (pending.refs.sessions || []).find((x: any) => x.id === localTrack.sessionId);
     best = {
       durationMs: Number(localTrack.time),
       driverId: localTrack.driverId,
@@ -318,7 +319,7 @@ async function homeStatistics(base, client, options) {
       pendingLibrary: true
     };
   }
-  const grid = [];
+  const grid: any[] = [];
   for (const g of o.grid) {
     if (grid.some(r => r.driverId === g.driverId) || !g.driverId) continue;
     const p = o.trackId
@@ -333,14 +334,14 @@ async function homeStatistics(base, client, options) {
           token
         })
       : { rows: [] };
-    let r = p.rows.sort((a, b) => a.durationMs - b.durationMs)[0];
-    const mine = pending.personal.find(x => x.driverId === g.driverId);
+    let r = p.rows.sort((a: any, b: any) => a.durationMs - b.durationMs)[0];
+    const mine: any = pending.personal.find((x: any) => x.driverId === g.driverId);
     if (mine && (!r || Number(mine.time) < r.durationMs)) {
-      const car = (pending.refs.slotcars || []).find(c => c.id === mine.carId);
+      const car = (pending.refs.slotcars || []).find((c: any) => c.id === mine.carId);
       r = {
         durationMs: Number(mine.time),
         carName: car ? car.name || [car.brand, car.manufacturer, car.model].filter(Boolean).join(' ') : '',
-        startedAt: mine.date || ((pending.refs.sessions || []).find(x => x.id === mine.sessionId) || {}).date || ''
+        startedAt: mine.date || ((pending.refs.sessions || []).find((x: any) => x.id === mine.sessionId) || {}).date || ''
       };
     }
     grid.push({
@@ -396,7 +397,7 @@ async function homeStatistics(base, client, options) {
     }
     if (b.key === 'mileage')
       cards[b.key] = {
-        mileage: view.topDistanceCars.slice(0, b.count).map(c => ({
+        mileage: view.topDistanceCars.slice(0, b.count).map((c: any) => ({
           carId: client.localId(c.carId),
           name: c.carName,
           picture: '',
@@ -409,11 +410,11 @@ async function homeStatistics(base, client, options) {
         topPeriod: b.period,
         top: (view.topWinners || [])
           .slice(0, b.count)
-          .map(w => ({ name: w.teamName || w.driverName, count: w.wins, date: w.lastWinAt || '' }))
+          .map((w: any) => ({ name: w.teamName || w.driverName, count: w.wins, date: w.lastWinAt || '' }))
       };
     if (b.key === 'recent')
       cards[b.key] = {
-        recent: global.recentSessions.slice(0, b.count).map(s => ({
+        recent: global.recentSessions.slice(0, b.count).map((s: any) => ({
           id: scoped(s.sourceId, s.sessionId, own),
           date: s.startedAt || s.savedAt || '',
           dateBasis: s.startedAt ? 'started' : s.savedAt ? 'saved' : null,
@@ -425,7 +426,7 @@ async function homeStatistics(base, client, options) {
     if (b.key === 'records') {
       const p = await read(client, { kind: 'records', scope: 'track', limit: Math.min(100, b.count * 4), token });
       cards[b.key] = {
-        records: p.rows.slice(0, b.count).map(r => ({
+        records: p.rows.slice(0, b.count).map((r: any) => ({
           trackId: scoped(r.sourceId, r.trackId, own),
           trackName: r.trackName,
           time: r.durationMs,
@@ -453,7 +454,7 @@ async function homeStatistics(base, client, options) {
         if (!tracks.has(id)) tracks.set(id, { trackId: id, trackName: r.trackName, rows: [] });
         const rows = tracks.get(id).rows,
           driverId = scoped(r.sourceId, r.driverId, own),
-          old = rows.find(x => x.driverId === driverId);
+          old = rows.find((x: any) => x.driverId === driverId);
         if (!old || r.durationMs < old.time) {
           if (old) rows.splice(rows.indexOf(old), 1);
           rows.push({ driverId, driver: r.driverName, time: r.durationMs, text: E.fmtTime(r.durationMs) });
@@ -463,7 +464,7 @@ async function homeStatistics(base, client, options) {
         fastestScope: b.scope,
         fastest: {
           since: week,
-          tracks: [...tracks.values()].map(t => ({ ...t, rows: t.rows.sort((a, b) => a.time - b.time).slice(0, b.count) }))
+          tracks: [...tracks.values()].map(t => ({ ...t, rows: t.rows.sort((a: any, b: any) => a.time - b.time).slice(0, b.count) }))
         }
       };
     }
@@ -484,12 +485,12 @@ async function homeStatistics(base, client, options) {
     const head = await client.handle.historyRead({ kind: 'detail', sourceId: s.sourceId, sessionId: s.sessionId }),
       body = head.body;
     if (body?.race) {
-      const entries = new Map<any, any>(body.race.participants.map(p => [p.id, p]));
+      const entries = new Map<any, any>(body.race.participants.map((p: any) => [p.id, p]));
       last.podium = (body.context?.classification || [])
-        .filter(a => a.scope === 'overall' && a.position !== null && a.status !== 'disqualified')
-        .sort((a, b) => a.position - b.position)
+        .filter((a: any) => a.scope === 'overall' && a.position !== null && a.status !== 'disqualified')
+        .sort((a: any, b: any) => a.position - b.position)
         .slice(0, 3)
-        .map(a => ({
+        .map((a: any) => ({
           pos: a.position,
           name: entries.get(a.participantId)?.displayName || entries.get(a.participantId)?.carName || 'Unknown driver',
           detail: a.laps === null ? '' : a.laps + ' laps'
@@ -502,7 +503,7 @@ async function homeStatistics(base, client, options) {
   // (2.4.0) the new cards (Lane balance, Grid form, Head to head, Milestones, Heat standings) and the races a week of At a glance: from the sessions and laps
   // that are kept on this computer, as without a shared library
   const LOCAL = ['lanes', 'form', 'h2h', 'milestones', 'heats'],
-    local = o.boards.filter(b => LOCAL.includes(b.key) || b.key === 'glance');
+    local = o.boards.filter((b: any) => LOCAL.includes(b.key) || b.key === 'glance');
   if (local.length && typeof base.homeStatistics === 'function') {
     try {
       const mine = await base.homeStatistics({ ...o, boards: local });

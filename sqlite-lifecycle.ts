@@ -1,6 +1,6 @@
 'use strict';
 const { validResume } = require('./storage-lifecycle');
-function setResume(store, { snapshot, expectedRevision }) {
+function setResume(store: any, { snapshot, expectedRevision }: any) {
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || store.revision('@meta', 'raceResume') !== expectedRevision)
     throw Error('Recovery revision conflict. Reload before saving.');
   if (snapshot !== null && !validResume(snapshot)) throw Error('Invalid race recovery snapshot.');
@@ -11,7 +11,7 @@ function setResume(store, { snapshot, expectedRevision }) {
   store.checkpoint('recovery-written');
   return { revision: store.revision('@meta', 'raceResume') };
 }
-function diagnostics(store) {
+function diagnostics(store: any) {
   const now = Date.now();
   if (store.lifecycleStats && now - store.lifecycleStats.at < 60000) return store.lifecycleStats.value;
   const pageSize = store.statement('PRAGMA page_size').get().page_size,

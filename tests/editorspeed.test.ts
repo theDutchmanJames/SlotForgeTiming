@@ -9,10 +9,10 @@ const { code, has } = require('./source.cjs');
 const LT = require('../renderer/layouttry.js');
 
 // a small stand-in for the page: elements, text, a template that reads simple markup, and a walker over elements and text
-function node(type, props) {
+function node(type: any, props: any) {
   return { nodeType: type, childNodes: [], attributes: [], ...props };
 }
-function parse(html, doc) {
+function parse(html: any, doc: any) {
   const root = node(11, { ownerDocument: doc }),
     stack = [root];
   for (const m of html.matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
@@ -24,12 +24,12 @@ function parse(html, doc) {
       const el = node(1, {
         nodeName: m[2].toUpperCase(),
         attributes: attrs,
-        getAttribute(n) {
-          const a = this.attributes.find(x => x.name === n);
+        getAttribute(n: any) {
+          const a = this.attributes.find((x: any) => x.name === n);
           return a ? a.value : null;
         },
-        setAttribute(n, v) {
-          const a = this.attributes.find(x => x.name === n);
+        setAttribute(n: any, v: any) {
+          const a = this.attributes.find((x: any) => x.name === n);
           if (a) a.value = v;
           else this.attributes.push({ name: n, value: v });
         }
@@ -42,20 +42,20 @@ function parse(html, doc) {
 }
 const doc = {
   createElement: () => ({
-    set innerHTML(h) {
-      this.content = parse(h, doc);
+    set innerHTML(h: any) {
+      (this as any).content = parse(h, doc);
     }
   }),
-  createTreeWalker(root) {
-    const list = [];
-    const walk = n => n.childNodes.forEach(c => (list.push(c), walk(c)));
+  createTreeWalker(root: any) {
+    const list: any[] = [];
+    const walk = (n: any) => n.childNodes.forEach((c: any) => (list.push(c), walk(c)));
     walk(root);
     let i = -1;
     return { nextNode: () => list[++i] || null };
   }
 };
-const live = html => Object.assign(parse(html, doc), { ownerDocument: doc });
-const texts = n => n.childNodes.map(c => (c.nodeType === 3 ? c.data : texts(c))).join('');
+const live = (html: any) => Object.assign(parse(html, doc), { ownerDocument: doc });
+const texts = (n: any) => n.childNodes.map((c: any) => (c.nodeType === 3 ? c.data : texts(c))).join('');
 
 test('only the numbers moved: they are written into the widget as it stands, and the sizes a fit set are kept', () => {
   const last = '<div class="aio-box"><b>Lap 3</b> <span data-p="42">9.734</span></div>',

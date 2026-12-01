@@ -4,10 +4,10 @@ const { randomUUID } = require('node:crypto'),
 const ROOT = '/v1/scalable',
   ID = /^[A-Za-z0-9_-]{1,100}$/,
   CURSOR = /^[A-Za-z0-9_-]{1,512}$/;
-function check(ok) {
+function check(ok: any) {
   if (!ok) throw Object.assign(Error('Invalid history change feed. The saved cursor was not advanced.'), { code: 'HISTORY_INVALID' });
 }
-function changes(v, db, from) {
+function changes(v: any, db: any, from: any) {
   check(
     v?.version === 1 &&
       v.databaseId === db &&
@@ -35,27 +35,27 @@ function changes(v, db, from) {
   check(!v.resetRequired || (!v.more && !v.entries.length));
   return { ...v, entries: [...seen.values()] };
 }
-const pageRoute = (a, participantId, offset) =>
+const pageRoute = (a: any, participantId: any, offset: any) =>
   H.route({ kind: 'laps', protocol: a.protocol, sourceId: a.sourceId, sessionId: a.sessionId, token: a.token, participantId, offset });
 module.exports = {
   changes,
   methods: {
-    async historySyncState() {
+    async historySyncState(this: any) {
       const c = (await this.connection()).connection;
       return c?.mode === 'local' ? this.storage.historySyncRead({ kind: 'state', databaseId: c.databaseId }) : null;
     },
     // Caller holds the existing Paddock exclusive gate. Four HTTP requests per
     // turn, with each staged page checkpointed; no unbounded startup lap download.
-    async syncHistory({ budget = 4 } = {}) {
+    async syncHistory(this: any, { budget = 4 } = {}) {
       budget = Math.max(1, Math.min(4, Number.isInteger(budget) ? budget : 4));
       this.historySyncPending = false;
       const c = (await this.connection()).connection;
       if (c?.mode !== 'local' || !c.results || !this.code || !this.scalable || this.stopped || this.quiescing || this.isRacing?.()) return;
       let state = await this.storage.historySyncRead({ kind: 'state', databaseId: c.databaseId });
-      const save = async (action, next, extra: any = {}) => {
+      const save = async (action: any, next: any, extra: any = {}) => {
         state = await this.storage.historySyncChange({ action, databaseId: c.databaseId, expected: state.version, next, ...extra });
       };
-      const get = async route => {
+      const get = async (route: any) => {
         if (budget <= 0) throw Error('History request budget exhausted.');
         budget--;
         this.active();
@@ -68,7 +68,7 @@ module.exports = {
         check(
           status?.version === 1 && status.databaseId === c.databaseId && typeof status.cursor === 'string' && CURSOR.test(status.cursor)
         );
-        const entries = (await tracked()).map(e => ({
+        const entries = (await tracked()).map((e: any) => ({
           sourceId: e.sourceId,
           sessionId: e.sessionId,
           ...(c.historyGuard?.reads ? { protocol: 'shared' } : {}),
@@ -78,7 +78,7 @@ module.exports = {
         await save('begin', { ...state, work: { id: randomUUID(), target: status.cursor, entries, next: 0, active: null, reset: true } });
       };
       try {
-        if (state.work && !c.historyGuard?.reads && state.work.entries.some(e => e.protocol === 'shared'))
+        if (state.work && !c.historyGuard?.reads && state.work.entries.some((e: any) => e.protocol === 'shared'))
           await save('discard', { ...state, work: null });
         if (!state.work) {
           if (!state.cursor) await startReset();
@@ -90,7 +90,7 @@ module.exports = {
                 c.databaseId,
                 state.cursor
               );
-            } catch (e) {
+            } catch (e: any) {
               if (e.code !== 'INVALID_CURSOR') throw e;
               delta = { resetRequired: true };
             }
@@ -98,7 +98,9 @@ module.exports = {
               if (!budget) return;
               await startReset();
             } else if (delta.cursor !== state.cursor || delta.entries.length) {
-              const known = new Set<any>((delta.entries.length ? await tracked() : []).map(e => JSON.stringify([e.sourceId, e.sessionId])));
+              const known = new Set<any>(
+                (delta.entries.length ? await tracked() : []).map((e: any) => JSON.stringify([e.sourceId, e.sessionId]))
+              );
               await save('begin', {
                 ...state,
                 work: {
@@ -106,8 +108,8 @@ module.exports = {
                   target: delta.cursor,
                   more: delta.more,
                   entries: delta.entries
-                    .filter(e => known.has(JSON.stringify([e.sourceId, e.sessionId])))
-                    .map(e => ({ ...e, ...(c.historyGuard?.reads ? { protocol: 'shared' } : {}) })),
+                    .filter((e: any) => known.has(JSON.stringify([e.sourceId, e.sessionId])))
+                    .map((e: any) => ({ ...e, ...(c.historyGuard?.reads ? { protocol: 'shared' } : {}) })),
                   next: 0,
                   active: null,
                   reset: false
@@ -150,7 +152,7 @@ module.exports = {
                   '/' +
                   item.sessionId
               );
-            } catch (e) {
+            } catch (e: any) {
               if (e.code === 'SESSION_NOT_FOUND') {
                 await save('publish', advance(), { removed: true });
                 continue;
@@ -213,7 +215,7 @@ module.exports = {
           await save('publish', advance());
         }
         this.historySyncError = '';
-      } catch (e) {
+      } catch (e: any) {
         this.historySyncError = String(e.message || e).slice(0, 500);
         // A correction or restoration during staging invalidates only the unfinished
         // job. Old visible cache and cursor survive; replay/reset discovers the truth.

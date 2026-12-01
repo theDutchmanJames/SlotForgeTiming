@@ -1,7 +1,7 @@
 const S = require('../renderer/speed.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const near = (a, b) => Math.abs(a - b) < 1e-6;
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const near = (a: any, b: any) => Math.abs(a - b) < 1e-6;
 ok('65 pieces x 200 mm = 13 m', S.lengthFromPieces([{ count: 65, mm: 200 }]) === 13);
 ok('several kinds of piece add up (40 x 200 mm + 25 x 350 mm)', S.lengthFromPieces([{ count: 40, mm: 200 }, { count: 25, mm: 350 }]) === 16.75);
 ok('rows without a count or length are ignored, text numbers work', S.lengthFromPieces([{ count: '', mm: 200 }, { count: '10', mm: '300' }, { count: 5, mm: 0 }]) === 3 && S.lengthFromPieces([]) === 0 && S.lengthFromPieces(undefined) === 0);
@@ -44,12 +44,12 @@ ok('measured: a lane without a length of its own has the track length, or nothin
 ok('measured: it does not matter which lane is the outside lane, or the spacing', S.laneLength({ ...meas, outsideLane: 'first', laneSpacing: 300 }, 2) === 16.2);
 ok('measured: a lane number outside the track is the nearest lane', S.laneLength(meas, 9) === 16.2 && S.laneLength(meas, -3) === 15.4);
 // ---- 1.22.0: the speed unit of the tables ----
-ok('the units are km/h and mph, in that order, with words for a list', JSON.stringify(S.UNITS.map(u => u[0])) === '["kmh","mph"]' && S.UNITS.every(u => typeof u[1] === 'string' && u[1].length > 5));
+ok('the units are km/h and mph, in that order, with words for a list', JSON.stringify(S.UNITS.map((u: any) => u[0])) === '["kmh","mph"]' && S.UNITS.every((u: any) => typeof u[1] === 'string' && u[1].length > 5));
 ok('unitOf: mph only when the setting says mph; anything else (nothing, km/h, a mistake, no settings) is km/h', S.unitOf({ speedUnit: 'mph' }) === 'mph' && S.unitOf({ speedUnit: 'kmh' }) === 'kmh' && S.unitOf({}) === 'kmh' && S.unitOf(null) === 'kmh' && S.unitOf({ speedUnit: 'MPH' }) === 'kmh' && S.unitOf({ speedUnit: 5 }) === 'kmh');
 ok('unitName: "mph" and "km/h" (km/h for anything else)', S.unitName('mph') === 'mph' && S.unitName('kmh') === 'km/h' && S.unitName(undefined) === 'km/h');
 ok('a speed in mph is the km/h figure times 0.621371 (100 km/h is 62.1 mph); km/h stays as it is', near(S.toUnit(100, 'mph'), 62.1371) && S.toUnit(100, 'kmh') === 100 && S.toUnit(100) === 100);
 // ---- 1.27.0: the distance unit (metres and kilometres, or feet and miles) ----
-ok('the distance units are metres and feet, in that order, with words for a list', JSON.stringify(S.DIST_UNITS.map(u => u[0])) === '["m","ft"]' && S.DIST_UNITS.every(u => typeof u[1] === 'string' && u[1].length > 5));
+ok('the distance units are metres and feet, in that order, with words for a list', JSON.stringify(S.DIST_UNITS.map((u: any) => u[0])) === '["m","ft"]' && S.DIST_UNITS.every((u: any) => typeof u[1] === 'string' && u[1].length > 5));
 ok('distUnitOf: feet only when the setting says ft; anything else (nothing, metres, a mistake, no settings) is metres', S.distUnitOf({ distanceUnit: 'ft' }) === 'ft' && S.distUnitOf({ distanceUnit: 'm' }) === 'm' && S.distUnitOf({}) === 'm' && S.distUnitOf(null) === 'm' && S.distUnitOf({ distanceUnit: 'FT' }) === 'm' && S.distUnitOf({ distanceUnit: 'miles' }) === 'm');
 ok('distUnitName: the words for the note of the folder', S.distUnitName('ft') === 'feet and miles' && S.distUnitName('m') === 'metres and kilometres' && S.distUnitName() === 'metres and kilometres');
 ok('the constants are the real ones: 0.3048 m in a foot, 1609.344 m in a mile, 25.4 mm in an inch', S.M_PER_FT === 0.3048 && S.M_PER_MILE === 1609.344 && S.MM_PER_IN === 25.4);

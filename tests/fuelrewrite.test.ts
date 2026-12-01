@@ -6,15 +6,15 @@ const E = require('../renderer/engine.js');
 const P = require('../renderer/pushsave.js');
 const W = require('../renderer/systemwords.js');
 let fails = 0;
-const ok = (name, value) => { console.log((value ? 'ok   ' : 'FAIL ') + name); if (!value) fails++; };
-const words = d => d.say.map(x => x.t).join('');
+const ok = (name: any, value: any) => { console.log((value ? 'ok   ' : 'FAIL ') + name); if (!value) fails++; };
+const words = (d: any) => d.say.map((x: any) => x.t).join('');
 
 const track = { id: 'club', name: 'Club Circuit', targetLap: 8 };
 const rule = { name: 'Club fuel', tank: 120, perLap: 2, rate: 10, paceSource: 'track', paceTrack: 'club', paceManual: '', empty: 'retire' };
 
-ok('the Track database has an optional Fuel reference lap time', schema.tracks.fields.some(f => f.key === 'targetLap' && f.group === 'laps' && f.optional));
-ok('the Fuel System has the three rewritten sections and has retired Fast and slow laps', schema.fuelrules.groups.map(g => g.id).join(',') === 'basics,pace,empty' && !schema.fuelrules.fields.some(f => ['targetLap', 'maxExtra', 'maxSaving'].includes(f.key)));
-ok('the three pace choices are constant, Track and Manual', schema.fuelrules.fields.find(f => f.key === 'paceSource').options.map(x => x[0]).join(',') === 'constant,track,manual');
+ok('the Track database has an optional Fuel reference lap time', schema.tracks.fields.some((f: any) => f.key === 'targetLap' && f.group === 'laps' && f.optional));
+ok('the Fuel System has the three rewritten sections and has retired Fast and slow laps', schema.fuelrules.groups.map((g: any) => g.id).join(',') === 'basics,pace,empty' && !schema.fuelrules.fields.some((f: any) => ['targetLap', 'maxExtra', 'maxSaving'].includes(f.key)));
+ok('the three pace choices are constant, Track and Manual', schema.fuelrules.fields.find((f: any) => f.key === 'paceSource').options.map((x: any) => x[0]).join(',') === 'constant,track,manual');
 
 const F = E.fuelConfig({}, rule, track);
 ok('a Track target resolves into the Fuel config but does not make ordinary fuel use vary', F.paceSource === 'track' && F.paceTarget === 8000 && F.target === 0 && E.fuelUse(F, 4000) === 2 && E.fuelUse(F, 16000) === 2);

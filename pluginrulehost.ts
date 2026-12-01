@@ -3,14 +3,14 @@ const P = require('./pluginpackage'),
 class RuleHost {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare runtime: any;
-  constructor(runtime) {
+  constructor(runtime: any) {
     this.runtime = runtime;
   }
   catalog() {
     return this.runtime
       .list()
-      .plugins.filter(p => p.manifest.rules)
-      .map(p => ({
+      .plugins.filter((p: any) => p.manifest.rules)
+      .map((p: any) => ({
         id: p.manifest.id,
         label: p.manifest.rules.label,
         description: p.manifest.rules.description,
@@ -18,7 +18,7 @@ class RuleHost {
         version: p.manifest.version
       }));
   }
-  async prepare(id, saved) {
+  async prepare(id: any, saved: any) {
     P.ok(typeof id === 'string' && P.id(id), 'Choose a valid rule plugin.');
     const r = this.runtime.store.get(id),
       current = r.current;

@@ -1,11 +1,11 @@
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/widget-design-options');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/widget-design-'+process.pid));app.disableHardwareAcceleration();
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async name=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1440,1000);win.showInactive();await wait(350);
   await run(`window.designErrors=[];addEventListener('error',e=>designErrors.push(e.message));addEventListener('unhandledrejection',e=>designErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};

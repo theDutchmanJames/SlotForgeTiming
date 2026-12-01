@@ -30,14 +30,14 @@ let fn = null;
   }
 })(ast);
 const fnScope = sm.acquire(fn);
-const innerTry = fn.body.body.find(x => x.type === 'TryStatement' && x.block.body.length > 20);
+const innerTry = fn.body.body.find((x: any) => x.type === 'TryStatement' && x.block.body.length > 20);
 const blockScope = innerTry ? sm.acquire(innerTry.block) : null;
 const scopeVars0 = innerTry ? [...fnScope.variables, ...blockScope.variables] : fnScope.variables;
 // which top-level statement of the function declares each local name
 const stmts = innerTry ? innerTry.block.body : fn.body.body;
 
 const declIn = new Map();
-stmts.forEach((s, i) => {
+stmts.forEach((s: any, i: any) => {
   for (const v of scopeVars0)
     for (const d of v.defs) if (d.node.range[0] >= s.range[0] && d.node.range[1] <= s.range[1]) declIn.set(v.name, i);
 });
@@ -46,13 +46,13 @@ const uses = stmts.map(() => new Set());
 for (const v of scopeVars0)
   for (const ref of v.references) {
     const at = ref.identifier.range[0],
-      i = stmts.findIndex(s => at >= s.range[0] && at < s.range[1]);
+      i = stmts.findIndex((s: any) => at >= s.range[0] && at < s.range[1]);
     if (i >= 0 && declIn.get(v.name) !== i) uses[i].add(v.name);
   }
 let free = 0,
   freeLines = 0;
-const rows = [];
-stmts.forEach((s, i) => {
+const rows: any[] = [];
+stmts.forEach((s: any, i: any) => {
   const names = [...scopeVars0].filter(v => declIn.get(v.name) === i).map(v => v.name);
   const lines = s.loc.end.line - s.loc.start.line + 1;
   if (!uses[i].size) {
@@ -69,7 +69,7 @@ for (const r of big.slice(0, 25))
 const byDeps = {};
 rows.forEach(r => {
   const b = r.deps === 0 ? '0' : r.deps <= 3 ? '1-3' : r.deps <= 8 ? '4-8' : '9+';
-  byDeps[b] = (byDeps[b] || 0) + r.lines;
+  (byDeps as any)[b] = ((byDeps as any)[b] || 0) + r.lines;
 });
 console.log('lines by number of locals used:', JSON.stringify(byDeps));
 console.log(
@@ -84,7 +84,7 @@ if (process.env.LOCALS) {
     const users = new Set();
     for (const ref of v.references) {
       const at = ref.identifier.range[0],
-        i = stmts.findIndex(s => at >= s.range[0] && at < s.range[1]);
+        i = stmts.findIndex((s: any) => at >= s.range[0] && at < s.range[1]);
       if (i >= 0) users.add(stmts[i].loc.start.line);
     }
     const d = declIn.get(v.name);
@@ -92,7 +92,7 @@ if (process.env.LOCALS) {
   }
 }
 if (process.env.LIST)
-  stmts.forEach(s =>
+  stmts.forEach((s: any) =>
     console.log(
       String(s.loc.start.line).padStart(5),
       String(s.loc.end.line - s.loc.start.line + 1).padStart(4),

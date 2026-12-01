@@ -24,15 +24,15 @@ const mk = () =>
       classList: { add() {}, remove() {}, toggle() {} }
     },
     {
-      get: (t, k) => (k in t ? t[k] : k === 'parentElement' ? mk() : () => mk()),
+      get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()),
       set: (t, k, v) => {
-        t[k] = v;
+        (t as any)[k] = v;
         return true;
       }
     }
   );
 const els = {};
-const copied = [];
+const copied: any[] = [];
 const iv = new Set(),
   raf = { calls: 0, cancelled: 0, last: null }; // (the timers that are running, and the frames the page asked for)
 class PO {
@@ -40,14 +40,14 @@ class PO {
   declare cb: any;
   declare disconnected: any;
   declare observed: any;
-  constructor(cb) {
+  constructor(cb: any) {
     (PO as any).last = this;
     ((PO as any).all = (PO as any).all || []).push(this);
     this.cb = cb;
     this.observed = null;
     this.disconnected = false;
   }
-  observe(o) {
+  observe(o: any) {
     this.observed = o;
   }
   disconnect() {
@@ -56,15 +56,15 @@ class PO {
 } // (the observer of long tasks)
 const keyListeners = new Set();
 const document: any = {
-  addEventListener(t, f) {
+  addEventListener(t: any, f: any) {
     if (t === 'keydown') keyListeners.add(f);
   },
-  removeEventListener(t, f) {
+  removeEventListener(t: any, f: any) {
     if (t === 'keydown') keyListeners.delete(f);
   },
   querySelector: () => mk(),
   querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: id => els[id] || (els[id] = mk()),
+  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()),
   documentElement: { dataset: {}, style: { setProperty() {} } },
   body: { contains: () => true },
   createElement: () => mk()
@@ -92,24 +92,24 @@ const store: any = {
 const saved = [],
   added = [],
   updated = [];
-const sent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 },
-  cbs = { stat: [], dyn: [], cmd: [] },
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 },
+  cbs: any = { stat: [], dyn: [], cmd: [] },
   cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state, m) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = d => {
+const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const plain = (d: any) => {
   const x = { ...d };
   delete x.seq;
   return x;
 }; // a whole state without a message number (what an older race window sends): always accepted
 const api: any = {
-  liveStatic: s => {
+  liveStatic: (s: any) => {
     sent.stat = JSON.parse(JSON.stringify(structuredClone(s)));
     sent.dyn = null;
     sent.last = null;
   },
-  livePush: d => {
-    const m = JSON.parse(JSON.stringify(structuredClone(d)));
+  livePush: (d: any) => {
+    const m: any = JSON.parse(JSON.stringify(structuredClone(d)));
     sent.last = m;
     sent.log.push(m);
     sent.n++;
@@ -122,40 +122,40 @@ const api: any = {
     }
   },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })),
-  onLive: f => {
+  onLive: (f: any) => {
     cbs.dyn.push(f);
     return () => {};
   },
-  onLiveStatic: f => {
+  onLiveStatic: (f: any) => {
     cbs.stat.push(f);
     return () => {};
   },
   liveOpen: async () => ({ second: true }),
-  liveCommand: c => {
+  liveCommand: (c: any) => {
     cmds.push(c);
-    cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c))));
+    cbs.cmd.forEach((f: any) => (f as any)(JSON.parse(JSON.stringify(c))));
   },
-  onCommand: f => {
+  onCommand: (f: any) => {
     cbs.cmd.push(f);
     return () => {
-      cbs.cmd = cbs.cmd.filter(x => x !== f);
+      cbs.cmd = cbs.cmd.filter((x: any) => x !== f);
     };
   },
   schema: async () => schema,
   getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }),
-  setSettings: async p => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }),
+  setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }),
   dbPath: async () => 'x',
-  list: async e => JSON.parse(JSON.stringify(store[e] || [])),
+  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])),
   customFields: async () => [],
   linkedLaps: async () => 0,
-  saveSession: async (s, l) => {
+  saveSession: async (s: any, l: any) => {
     saved.push([s, l]);
   },
-  add: async (e, rec) => {
+  add: async (e: any, rec: any) => {
     added.push([e, rec]);
     return {};
   },
-  update: async (e, id, rec) => {
+  update: async (e: any, id: any, rec: any) => {
     updated.push([e, id, rec]);
     return {};
   },
@@ -166,7 +166,7 @@ const appConsole = {
   ...console,
   expected: false,
   seen: 0,
-  error: (...a) => {
+  error: (...a: any[]) => {
     if (appConsole.expected) {
       appConsole.seen++;
       return;
@@ -185,7 +185,7 @@ const appConsole = {
 for (const k of Object.keys(api)) {
   const f = api[k];
   if (typeof f === 'function')
-    api[k] = (...x) => {
+    api[k] = (...x: any[]) => {
       x.forEach(v => {
         if (typeof v !== 'function') structuredClone(v);
       });
@@ -203,29 +203,29 @@ const ctx = vm.createContext({
   alert() {},
   setTimeout,
   clearTimeout,
-  setInterval: (f, ms) => {
+  setInterval: (f: any, ms: any) => {
     const id = setInterval(f, ms);
     iv.add(id);
     return id;
   },
-  clearInterval: id => {
+  clearInterval: (id: any) => {
     iv.delete(id);
     clearInterval(id);
   },
   performance,
-  requestAnimationFrame: f => {
+  requestAnimationFrame: (f: any) => {
     raf.calls++;
     raf.last = f;
     return setTimeout(() => f(performance.now()), 16);
   },
-  cancelAnimationFrame: id => {
+  cancelAnimationFrame: (id: any) => {
     raf.cancelled++;
     clearTimeout(id);
   },
   PerformanceObserver: PO,
   navigator: {
     clipboard: {
-      writeText: async t => {
+      writeText: async (t: any) => {
         copied.push(t);
       }
     }
@@ -348,31 +348,31 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'app.js'
 ]))
   vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = s => vm.runInContext(s, ctx),
-  E = id => document.getElementById(id);
-const say = (m, c) => {
+const run = (s: any) => vm.runInContext(s, ctx),
+  E = (id: any) => document.getElementById(id);
+const say = (m: any, c: any) => {
   console.log((c ? 'ok   ' : 'FAIL ') + m);
   if (!c) fails++;
 };
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const until = async (cond, ms = 8000) => {
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const until = async (cond: any, ms = 8000) => {
   for (let t = 0; t < ms && !cond(); t += 25) await wait(25);
 };
-const key = k => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = type => run('live.nodes').find(n => n.w.type === type);
-const flagIs = name => {
+const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
+const flagIs = (name: any) => {
   const h = node('flag').val.innerHTML;
   return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"');
 }; // the Race Flag widget draws a flag; its label names the state
-const rows = (...ids) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup, track, r, extra: any = {}) => {
+const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const openRace = async (setup: any, track: any, r: any, extra: any = {}) => {
   setup = { restartAfterRed: 'resume', ...setup };
   run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`);
   await run('render()');
 };
 const Wx_ = () => vm.runInContext('Wx', ctx),
-  same_ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 (async () => {
   await wait(50);
@@ -394,7 +394,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
     endRule: 'all',
     pitHold: 0.1
   };
-  const place = el => {
+  const place = (el: any) => {
     el.isConnected = true;
     el.parentElement = { getClientRects: () => [{}] };
     return el;
@@ -402,9 +402,9 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
   // like the real page: when the page is drawn again the old elements are gone from it (disconnected) and new ones are made
   const fresh = () => {
     for (const id of ['perfout', 'perfline', 'perfcopy', 'perfmsg', 'perfswitch'])
-      if (els[id]) {
-        els[id].isConnected = false;
-        delete els[id];
+      if ((els as any)[id]) {
+        (els as any)[id].isConnected = false;
+        delete (els as any)[id];
       }
   };
 
@@ -668,7 +668,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
       P().watching() === 0 && raf.cancelled === c0 + 1 && obs.disconnected === true && P().active() === false
     );
     const c1 = raf.calls;
-    raf.last(performance.now());
+    (raf as any).last!(performance.now());
     say('...and a frame that still comes does not ask for the next one', raf.calls === c1);
     const u3 = P().watch();
     say('...a new watcher starts again from nothing', P().watching() === 1 && (PO as any).last !== obs);
@@ -763,7 +763,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
 
   // 1.60.3: the look of the page (the depth and the layers of the widgets) is in the report, as the settings have it at that moment
   {
-    const look = async st => {
+    const look = async (st: any) => {
       run('state.settings = ' + st);
       const out = place(mk()),
         pn = P().panel({ out });
@@ -789,7 +789,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
 
   // 1.60.6: the report says whether the big pictures of the widgets go to the page as short links
   {
-    const links = async on => {
+    const links = async (on: any) => {
       run('PicMemo.setLinks(' + on + ')');
       const out = place(mk()),
         pn = P().panel({ out });
@@ -865,10 +865,10 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
     say(
       '...what they are told is in the figures: the parts by name and the widgets with their three times',
       s.parts
-        .map(x => x.name)
+        .map((x: any) => x.name)
         .sort()
         .join() === 'state,widgets' &&
-        s.parts.every(x => x.avg >= 0) &&
+        s.parts.every((x: any) => x.avg >= 0) &&
         s.widgets.length === 1 &&
         s.widgets[0].type === 'clock' &&
         s.widgets[0].draw === 2 &&
@@ -883,7 +883,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
       P()
         .monitor()
         .snapshot()
-        .parts.some(x => x.name === 'a')
+        .parts.some((x: any) => x.name === 'a')
     );
     u();
     say('...and when the last one stops looking they are gone again', P().phases() === null && P().widgetTimer() === null);
@@ -968,7 +968,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
   {
     const u = P().watch();
     P().noteUpdate(1);
-    const spin = ms => {
+    const spin = (ms: any) => {
       const t0 = performance.now();
       while (performance.now() - t0 < ms);
     };
@@ -978,8 +978,8 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
     spin(40);
     p('second');
     const pr = P().monitor().snapshot().parts,
-      f = pr.find(x => x.name === 'first'),
-      s = pr.find(x => x.name === 'second');
+      f = pr.find((x: any) => x.name === 'first'),
+      s = pr.find((x: any) => x.name === 'second');
     say(
       'the time of a part is the time since the call before it (40 ms of waiting, then 40 ms): the first part about 40 ms (not the time since the page started), the second about 40 ms (not 80)',
       !!f && !!s && f.avg >= 40 && f.avg < 70 && s.avg >= 40 && s.avg < 70
@@ -995,7 +995,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
     const m0 = P().monitor().snapshot();
     say(
       'a mark is kept (the nothing and the empty are not)',
-      m0.marks.length >= 1 && m0.marks[m0.marks.length - 1].text === 'Tab: settings' && m0.marks.every(x => x.text)
+      m0.marks.length >= 1 && m0.marks[m0.marks.length - 1].text === 'Tab: settings' && m0.marks.every((x: any) => x.text)
     );
     P().raceStarted();
     const m1 = P().monitor().snapshot();
@@ -1052,11 +1052,11 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
     const OLD = ctx.PerformanceObserver;
     let made = 0;
     ctx.PerformanceObserver = class { declare cb: any;
-      constructor(cb) {
+      constructor(cb: any) {
         made++;
         this.cb = cb;
       }
-      observe(o) {
+      observe(o: any) {
         if (o.type === 'long-animation-frame') throw new Error('not here');
       }
       disconnect() {}
@@ -1143,10 +1143,10 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
     await until(() => phase() === 'running', 3000);
     await wait(700);
     const s = P().monitor().snapshot(),
-      names = s.parts.map(x => x.name);
+      names = s.parts.map((x: any) => x.name);
     say(
       'a race that starts is marked, and its worst figures begin (at the start of the countdown)',
-      s.marks.filter(x => x.text === 'Race started').length >= 1 && s.marks.length > marksBefore && s.race !== null && s.race.seconds >= 0
+      s.marks.filter((x: any) => x.text === 'Race started').length >= 1 && s.marks.length > marksBefore && s.race !== null && s.race.seconds >= 0
     );
     const KNOWN = [
       'save point',
@@ -1170,20 +1170,20 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
       'the screen update tells where its time goes: the parts of an update are in the figures (the biggest twelve at most, all of them named parts of the update, the widgets and the state among them)',
       names.length >= 8 &&
         names.length <= 12 &&
-        names.every(n => KNOWN.includes(n)) &&
+        names.every((n: any) => KNOWN.includes(n)) &&
         names.includes('widgets') &&
         names.includes('state') &&
         new Set(names).size === names.length
     );
     say(
       '...and every part is a time (not NaN, not below zero)',
-      s.parts.every(x => Number.isFinite(x.avg) && x.avg >= 0)
+      s.parts.every((x: any) => Number.isFinite(x.avg) && x.avg >= 0)
     );
     say(
       '...the widgets are in the figures by type, with a time each, and the types are those of the page',
       s.widgets.length > 0 &&
-        s.widgets.every(w => Number.isFinite(w.avg) && w.avg >= 0 && w.count >= 1) &&
-        s.widgets.every(w => run('live.nodes').some(n => n.w.type === w.type))
+        s.widgets.every((w: any) => Number.isFinite(w.avg) && w.avg >= 0 && w.count >= 1) &&
+        s.widgets.every((w: any) => run('live.nodes').some((n: any) => n.w.type === w.type))
     );
     say('...and the worst figures of the race count the updates (the longest update is more than nothing)', s.race.update > 0);
     run('state.settings.perfLine = false');
@@ -1254,7 +1254,7 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
 
   {
     const tags = fs.readFileSync(R + 'renderer/index.html', 'utf8').match(/<script src="[^"]+"><\/script>/g) || [],
-      at = n => tags.findIndex(t => t.includes('"' + n + '"'));
+      at = (n: any) => tags.findIndex((t: any) => t.includes('"' + n + '"'));
     say(
       'index.html loads perf.js and then perfui.js, before race.js and app.js (the race screen and the settings use them)',
       at('perf.js') > at('webapi.js') &&

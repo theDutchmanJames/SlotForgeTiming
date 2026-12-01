@@ -18,8 +18,8 @@ test('a value never saved shows what the race uses; no "(optional)" beside "Miss
   assert.equal(require('../renderer/damage.js').clean({}).deslotPoints, 1, 'the race uses 1 point for a deslot when none is saved');
   const schema = require('../schema.js'),
     s = schema.tracks || (schema.SCHEMA || {}).tracks || (typeof schema === 'function' ? null : null);
-  const tracks = s || Object.values<any>(schema).find(x => x && Array.isArray(x.fields) && x.fields.some(f => f.key === 'laneModifier'));
-  const len = tracks.fields.find(f => f.key === 'length');
+  const tracks = s || Object.values<any>(schema).find(x => x && Array.isArray(x.fields) && x.fields.some((f: any) => f.key === 'laneModifier'));
+  const len = tracks.fields.find((f: any) => f.key === 'length');
   assert.equal(len.optional, true, 'it can still be left empty');
   assert.equal(len.optionalMark, false);
   assert(
@@ -50,7 +50,7 @@ test('which layouts use a chart design or a picture set', () => {
 });
 
 test('the suggestions for a word a text does not know', () => {
-  const sug = (type, text) => C.unknownWords({ type, opt: { text } }).map(u => [u.word, u.suggest]);
+  const sug = (type: any, text: any) => C.unknownWords({ type, opt: { text } }).map((u: any) => [u.word, u.suggest]);
   assert.deepEqual(sug('textrace', '{racename} {racedist}'), [
     ['racename', 'session'],
     ['racedist', 'racedistance']

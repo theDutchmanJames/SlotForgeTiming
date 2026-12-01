@@ -8,33 +8,33 @@ const PRIVATE = new Set<any>(['appName', 'welcome', 'clubLogo', 'homeHeader', 'd
 const MAX_TEXT = 120;
 
 // settings without secrets, names and pictures; long texts and data are replaced by what they are
-function cleanSettings(settings) {
+function cleanSettings(settings: any) {
   const out = {};
   for (const [k, v] of Object.entries<any>(settings || {})) {
     if (SECRET.test(k) || PRIVATE.has(k)) {
-      out[k] = v === undefined || v === null || v === '' ? v : '[left out]';
+      (out as any)[k] = v === undefined || v === null || v === '' ? v : '[left out]';
       continue;
     }
-    out[k] = cleanValue(v, 0);
+    (out as any)[k] = cleanValue(v, 0);
   }
   return out;
 }
-function cleanValue(v, depth) {
+function cleanValue(v: any, depth: any): any {
   if (typeof v === 'string') {
     if (v.startsWith('data:')) return `[picture or file, ${v.length} characters]`;
     return v.length > MAX_TEXT ? `[text, ${v.length} characters]` : v;
   }
-  if (Array.isArray(v)) return depth > 3 ? `[list of ${v.length}]` : v.slice(0, 50).map(x => cleanValue(x, depth + 1));
+  if (Array.isArray(v)) return depth > 3 ? `[list of ${v.length}]` : v.slice(0, 50).map((x): any => cleanValue(x, depth + 1));
   if (v && typeof v === 'object') {
     if (depth > 3) return '[object]';
     const o = {};
-    for (const [k, x] of Object.entries<any>(v)) o[k] = SECRET.test(k) || PRIVATE.has(k) ? '[left out]' : cleanValue(x, depth + 1);
+    for (const [k, x] of Object.entries<any>(v)) (o as any)[k] = SECRET.test(k) || PRIVATE.has(k) ? '[left out]' : cleanValue(x, depth + 1);
     return o;
   }
   return v;
 }
 // the user's own folder (it holds their Windows/macOS user name) becomes %USERPROFILE% / ~
-function redactPaths(text, home) {
+function redactPaths(text: any, home: any) {
   let s = String(text);
   if (home) {
     const variants = new Set<any>([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\'), home.replace(/\\/g, '\\\\')]);
@@ -45,10 +45,10 @@ function redactPaths(text, home) {
     /^[A-Za-z]:|\\/.test(m) ? '%USERPROFILE%' : '~'
   );
 }
-const section = (title, body) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
+const section = (title: any, body: any) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
 
 // info: { app, versions, system, storage, settings, timing, network, library, plugins, update, errors: [lines] }; home: the user's folder
-function report(info, home) {
+function report(info: any, home: any) {
   const parts = [
     'SlotForge Timing diagnostics',
     `Saved: ${new Date(info.when || Date.now()).toISOString()}`,
@@ -71,8 +71,8 @@ function report(info, home) {
 
 // a small ring of recent errors and warnings (main process and pages), kept in memory only
 function createErrorLog(max = 200) {
-  const lines = [];
-  const add = (level, text) => {
+  const lines: any[] = [];
+  const add = (level: any, text: any) => {
     lines.push(`${new Date().toISOString()} ${level} ${String(text).replace(/\s+$/, '').slice(0, 2000)}`);
     if (lines.length > max) lines.splice(0, lines.length - max);
   };

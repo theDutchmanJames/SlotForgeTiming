@@ -2,19 +2,19 @@
 const {app,nativeImage}=require('electron'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const out=path.resolve(__dirname,'../../../outputs',process.env.SCALABLE_PADDOCK==='1'?'paddock-scalable':'paddock-performance');fs.mkdirSync(out,{recursive:true});
 const profile=path.resolve(__dirname,'../../.tmp-test/paddock-performance-'+process.pid);fs.mkdirSync(profile,{recursive:true});app.setPath('appData',profile);app.disableHardwareAcceleration();
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false,server;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false,server: any;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
-  const until=async code=>{for(let i=0;i<300;i++){if(await run(code))return;await wait(30);}throw Error('Timed out: '+code);};
+  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+  const until=async (code: any)=>{for(let i=0;i<300;i++){if(await run(code))return;await wait(30);}throw Error('Timed out: '+code);};
   try{
     // Distinct photos, about 16 MB in total. No user's collection is read.
     const cars=Array.from({length:90},(_,i)=>{const pixels=crypto.randomBytes(256*128*4);for(let n=3;n<pixels.length;n+=4)pixels[n]=255;return {id:'car-'+i,name:'Test car '+String(i+1).padStart(3,'0'),maker:'Synthetic club',raceClass:'GT3',picture:nativeImage.createFromBitmap(pixels,{width:256,height:128}).toDataURL()};});
     let revision=1;const scalable=process.env.SCALABLE_PADDOCK==='1',status=()=>({id:'perf-host',name:'Photo-heavy test collection',revision,catalogueRevision:revision,permissions:{timingResults:true},capabilities:{timing:{versions:[1]},...(scalable?{scalable:{version:1,root:'/v1/scalable'}}:{})}});
-    server=http.createServer((req,res)=>{res.setHeader('Content-Type','application/json');const car=req.url.startsWith('/v1/timing/cars/')?cars.find(c=>c.id===decodeURIComponent(req.url.split('/').at(-1))):null;const value=car?{integrationVersion:1,databaseId:'perf-host',car,configuration:{databaseId:'perf-host',carId:car.id,capturedAt:new Date().toISOString(),signature:'a'.repeat(64),technical:{}}}:req.url==='/v1/status'?status():{...status(),cars,nextOffset:null};res.end(JSON.stringify(value));});
-    const wire=[];
-    if(scalable){server.removeAllListeners('request');server.on('request',(req,res)=>{
-      const u=new URL(req.url,'http://localhost'),base={version:1,databaseId:'perf-host'},ref=c=>({hash:crypto.createHash('sha256').update(c.picture).digest('hex'),mime:'image/png',size:Buffer.byteLength(c.picture),encoding:'utf8-data-uri',url:'/v1/scalable/cars/'+c.id+'/media/'+crypto.createHash('sha256').update(c.picture).digest('hex')}),metadata=c=>({id:c.id,revision,name:c.name,maker:c.maker,marque:'',model:'',scale:'',raceClass:c.raceClass,availability:'',archived:false,media:ref(c)});
+    server=http.createServer((req: any,res: any)=>{res.setHeader('Content-Type','application/json');const car=req.url.startsWith('/v1/timing/cars/')?cars.find(c=>c.id===decodeURIComponent(req.url.split('/').at(-1))):null;const value=car?{integrationVersion:1,databaseId:'perf-host',car,configuration:{databaseId:'perf-host',carId:car.id,capturedAt:new Date().toISOString(),signature:'a'.repeat(64),technical:{}}}:req.url==='/v1/status'?status():{...status(),cars,nextOffset:null};res.end(JSON.stringify(value));});
+    const wire: any[]=[];
+    if(scalable){server.removeAllListeners('request');server.on('request',(req: any,res: any)=>{
+      const u=new URL(req.url,'http://localhost'),base={version:1,databaseId:'perf-host'},ref=(c: any)=>({hash:crypto.createHash('sha256').update(c.picture).digest('hex'),mime:'image/png',size:Buffer.byteLength(c.picture),encoding:'utf8-data-uri',url:'/v1/scalable/cars/'+c.id+'/media/'+crypto.createHash('sha256').update(c.picture).digest('hex')}),metadata=(c: any)=>({id:c.id,revision,name:c.name,maker:c.maker,marque:'',model:'',scale:'',raceClass:c.raceClass,availability:'',archived:false,media:ref(c)});
       let value;if(u.pathname==='/v1/status'){if(req.headers['x-slotforge-extensions']!=='scalable-v1')throw Error('Missing extension negotiation');value=status();}
       else if(u.pathname==='/v1/scalable/cars'){const offset=Number(u.searchParams.get('offset')||0);value={...base,cursor:'rev'+revision,snapshot:'rev'+revision,cars:cars.slice(offset,offset+50).map(metadata),nextOffset:offset+50<cars.length?offset+50:null};}
       else if(u.pathname==='/v1/scalable/changes')value={...base,kind:'cars',resetRequired:false,reason:null,cursor:'rev'+revision,entries:u.searchParams.get('cursor')==='rev'+revision?[]:[{carId:'car-89',operation:'invalidate'}],more:false};

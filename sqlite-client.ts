@@ -29,9 +29,9 @@ class SqliteClient {
   spawn() {
     const worker = new Worker(path.join(__dirname, 'sqlite-worker.js'));
     this.worker = worker;
-    worker.on('message', message => {
+    worker.on('message', (message: any) => {
       if (worker !== this.worker) return;
-      const job = this.pending.get(message.id);
+      const job: any = this.pending.get(message.id);
       if (!job) return;
       if (message.started) {
         if (!job.timer) this.arm(job);
@@ -50,10 +50,10 @@ class SqliteClient {
       if (message.error) job.reject(Object.assign(Error(message.error.message), { code: message.error.code }));
       else job.resolve(message.value);
     });
-    worker.on('error', error => {
+    worker.on('error', (error: any) => {
       if (worker === this.worker) this.fail(error);
     });
-    worker.on('exit', code => {
+    worker.on('exit', (code: any) => {
       if (worker === this.worker && !this.closing)
         this.fail(Error(`SQLite worker exited (${code}); reopen and check the command receipt or migration manifest before retrying.`));
     });
@@ -63,7 +63,7 @@ class SqliteClient {
   revive() {
     // (no more than three new workers a minute: a database that keeps failing is reported, not tried for ever)
     const t = Date.now();
-    this.revivals = (this.revivals || []).filter(x => t - x < 60000);
+    this.revivals = (this.revivals || []).filter((x: any) => t - x < 60000);
     if (!this.reviving && this.revivals.length >= 3) return Promise.reject(this.failure);
     if (!this.reviving) this.revivals.push(t);
     if (!this.reviving)
@@ -88,7 +88,7 @@ class SqliteClient {
       });
     return this.reviving;
   }
-  arm(job) {
+  arm(job: any) {
     job.timer = setTimeout(() => {
       this.fail(
         Error(
@@ -98,7 +98,7 @@ class SqliteClient {
       if (this.worker) void this.worker.terminate();
     }, this.timeoutMs);
   }
-  fail(error) {
+  fail(error: any) {
     this.failure ||= error;
     for (const job of this.pending.values()) {
       clearTimeout(job.timer);
@@ -106,7 +106,7 @@ class SqliteClient {
     }
     this.pending.clear();
   }
-  request(operation, ...args) {
+  request(operation: any, ...args: any[]) {
     if (this.closing) return Promise.reject(this.failure || Error('SQLite worker is closing.'));
     if (this.failure || this.reviving) {
       if (operation === 'close') return Promise.reject(this.failure);
@@ -119,7 +119,7 @@ class SqliteClient {
     if (operation === 'open' || operation === 'openWorking') this.opened = { operation, args };
     return this.send(operation, args);
   }
-  send(operation, args) {
+  send(operation: any, args: any) {
     if (operation !== 'close' && this.pending.size >= 32) return Promise.reject(Error('SQLite request queue is full.'));
     return new Promise((resolve, reject) => {
       const id = ++this.sequence,
@@ -130,28 +130,28 @@ class SqliteClient {
       try {
         this.worker.postMessage({ id, operation, args });
       } catch (error) {
-        clearTimeout(job.timer);
+        clearTimeout((job as any).timer);
         this.pending.delete(id);
         reject(error);
       }
     });
   }
-  migrate(source, destination) {
+  migrate(source: any, destination: any) {
     return this.request('migrate', { source, destination });
   }
-  open(destination) {
+  open(destination: any) {
     return this.request('open', destination);
   }
-  forkCopy(source, destination) {
+  forkCopy(source: any, destination: any) {
     return this.request('forkCopy', source, destination);
   }
-  openWorking(destination) {
+  openWorking(destination: any) {
     return this.request('openWorking', destination);
   }
-  command(command) {
+  command(command: any) {
     return this.request('command', command);
   }
-  compatibilityRead(kind, entity, value) {
+  compatibilityRead(kind: any, entity: any, value: any) {
     return this.request('compatibilityRead', kind, entity, value);
   }
   lifecycleBarrier() {
@@ -160,127 +160,127 @@ class SqliteClient {
   lifecycleDiagnostics() {
     return this.request('lifecycleDiagnostics');
   }
-  bulkCollect(picks, deps = true, info: any = {}) {
+  bulkCollect(picks: any, deps = true, info: any = {}) {
     return this.request('bulkCollect', picks, deps, info);
   }
-  bulkDependencies(picks) {
+  bulkDependencies(picks: any) {
     return this.request('bulkDependencies', picks);
   }
-  inspectImport(file) {
+  inspectImport(file: any) {
     return this.request('inspectImport', file);
   }
-  bulkImport(file, commandId, digest) {
+  bulkImport(file: any, commandId: any, digest: any) {
     return this.request('bulkImport', file, commandId, digest);
   }
-  backupSnapshot(destination, info: any = {}) {
+  backupSnapshot(destination: any, info: any = {}) {
     return this.request('backupSnapshot', destination, info);
   }
-  restoreSnapshot(source, destination) {
+  restoreSnapshot(source: any, destination: any) {
     return this.request('restoreSnapshot', source, destination);
   }
-  exportLegacy(file, info: any = {}) {
+  exportLegacy(file: any, info: any = {}) {
     return this.request('exportLegacy', file, info);
   }
-  restoreLegacy(file, destination) {
+  restoreLegacy(file: any, destination: any) {
     return this.request('restoreLegacy', file, destination);
   }
-  receipt(id) {
+  receipt(id: any) {
     return this.request('receipt', id);
   }
   editorScope() {
     return this.request('editorScope');
   }
-  revision(entity, id) {
+  revision(entity: any, id: any) {
     return this.request('revision', entity, id);
   }
-  fieldVersion(entity, id, parts) {
+  fieldVersion(entity: any, id: any, parts: any) {
     return this.request('fieldVersion', entity, id, parts);
   }
-  changes(after, limit) {
+  changes(after: any, limit: any) {
     return this.request('changes', after, limit);
   }
-  outbox(databaseId, options) {
+  outbox(databaseId: any, options: any) {
     return this.request('outbox', databaseId, options);
   }
-  homeStatistics(options) {
+  homeStatistics(options: any) {
     return this.request('homeStatistics', options);
   }
-  homeSessions(options) {
+  homeSessions(options: any) {
     return this.request('homeSessions', options);
   }
-  raceSeason(options) {
+  raceSeason(options: any) {
     return this.request('raceSeason', options);
   }
-  raceCharts(ids) {
+  raceCharts(ids: any) {
     return this.request('raceCharts', ids);
   }
-  raceInputs(options) {
+  raceInputs(options: any) {
     return this.request('raceInputs', options);
   }
-  editorRead(kind, entity, value) {
+  editorRead(kind: any, entity: any, value: any) {
     return this.request('editorRead', kind, entity, value);
   }
-  referencePage(entity, options) {
+  referencePage(entity: any, options: any) {
     return this.request('referencePage', entity, options);
   }
-  referenceDetails(entity, ids, revision) {
+  referenceDetails(entity: any, ids: any, revision: any) {
     return this.request('referenceDetails', entity, ids, revision);
   }
-  historyReferences(rows) {
+  historyReferences(rows: any) {
     return this.request('historyReferences', rows);
   }
-  historyKnown(ids) {
+  historyKnown(ids: any) {
     return this.request('historyKnown', ids);
   }
-  historyPage(pool, options) {
+  historyPage(pool: any, options: any) {
     return this.request('historyPage', pool, options);
   }
-  historySession(pool, id, options) {
+  historySession(pool: any, id: any, options: any) {
     return this.request('historySession', pool, id, options);
   }
-  carStatistics(id) {
+  carStatistics(id: any) {
     return this.request('carStatistics', id);
   }
-  driverProgress(id) {
+  driverProgress(id: any) {
     return this.request('driverProgress', id);
   }
-  catalogue(entity, options) {
+  catalogue(entity: any, options: any) {
     return this.request('catalogue', entity, options);
   }
-  cataloguePicture(entity, id, revision) {
+  cataloguePicture(entity: any, id: any, revision: any) {
     return this.request('cataloguePicture', entity, id, revision);
   }
-  deliveryPayload(key, token) {
+  deliveryPayload(key: any, token: any) {
     return this.request('deliveryPayload', key, token);
   }
-  deliverySnapshot(key, options) {
+  deliverySnapshot(key: any, options: any) {
     return this.request('deliverySnapshot', key, options);
   }
-  snapshot(entity, id, includeMedia = false) {
+  snapshot(entity: any, id: any, includeMedia = false) {
     return this.request('snapshot', entity, id, includeMedia);
   }
-  paddockRead(kind, options) {
+  paddockRead(kind: any, options: any) {
     return this.request('paddockRead', kind, options);
   }
   resourceState() {
     return this.request('resourceState');
   }
-  resourceBegin(profileId, context) {
+  resourceBegin(profileId: any, context: any) {
     return this.request('resourceBegin', profileId, context);
   }
-  get(entity, id, includeMedia = false) {
+  get(entity: any, id: any, includeMedia = false) {
     return this.request('get', entity, id, includeMedia);
   }
-  field(entity, id, parts) {
+  field(entity: any, id: any, parts: any) {
     return this.request('field', entity, id, parts);
   }
-  page(entity, after, limit) {
+  page(entity: any, after: any, limit: any) {
     return this.request('page', entity, after, limit);
   }
-  sessionLaps(id, after, limit) {
+  sessionLaps(id: any, after: any, limit: any) {
     return this.request('sessionLaps', id, after, limit);
   }
-  asset(entity, id, parts) {
+  asset(entity: any, id: any, parts: any) {
     return this.request('asset', entity, id, parts);
   }
   close() {
@@ -294,11 +294,11 @@ class SqliteClient {
       );
     if (!this.closing)
       this.closing = this.request('close').then(
-        async value => {
+        async (value: any) => {
           await this.worker.terminate();
           return value;
         },
-        error => {
+        (error: any) => {
           this.closing = null;
           throw error;
         }

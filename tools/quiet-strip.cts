@@ -3,7 +3,7 @@
 // (docs/typescript-plan.md), so that one warning is not shown; every other warning is.
 const emit: any = process.emitWarning;
 if (!emit.__sfQuietStrip) {
-  const quiet = function (warning, ...rest) {
+  const quiet = function (warning: any, ...rest: any[]) {
     const text = String((warning && warning.message) || warning);
     if (/stripTypeScriptTypes is an experimental feature/.test(text)) return;
     return emit.call(process, warning, ...rest);

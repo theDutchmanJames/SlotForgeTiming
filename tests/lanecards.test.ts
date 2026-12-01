@@ -4,7 +4,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const { Dom } = require('./minidom.js');
 let fails = 0;
-const say = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const R: (...args: any[]) => any = f => path.join(__dirname, '../renderer', f);
 const RE = require(R('engine.js')), Dm = require(R('damage.js')), Fl = require(R('failures.js')), Bp = require(R('bop.js')), Wx = require(R('weather.js')), Pad = require(R('adjustpad.js'));
 const SafetyCar = require(R('safetycar.js')), TyreWear = require(R('tyretemperature.js', 'tyrewear.js'));
@@ -14,7 +14,7 @@ const dmgRec = { ...Dm.defaults(), failuresOn: 'on', failFrom: 10, failTo: 90, f
 const types = [{ name: 'Drivethrough', kind: 'drivethrough', seconds: 5, cost: 3, extra: 1, unserved: 10 }, { name: 'Jump start', kind: 'stopgo', seconds: 5, cost: 1, extra: 1, unserved: 10 }];
 const penCfg = (over: any = {}) => ({ on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types, fuelPoints: 0, ...over });
 const fuel = { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 };
-const entries = n => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['James', 'Bjornie', 'Kim', 'Lee'][i], carName: 'car' + i }));
+const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['James', 'Bjornie', 'Kim', 'Lee'][i], carName: 'car' + i }));
 // a race: o.pen (false: no penalty system), o.damage (false: none), o.bop, o.weather, o.type, o.lanes
 function race(o: any = {}) {
   const eng = RE.createRace({ type: o.type || 'race', laps: 20, endRule: 'all', entries: entries(o.lanes || 2), fuel, penalty: o.pen === false ? { on: false } : penCfg(o.pen || {}),
@@ -28,34 +28,34 @@ function world(o: any = {}) {
   const ctx = vm.createContext({ AdjustPad: Pad, Damage: Dm, Failures: Fl, Bop: Bp, Wx, SafetyCar, TyreWear, performance, console, document: dom.document, state: { settings: {} }, api: {} });
   const { LaneCards, AdjustPanel } = vm.runInContext(SRC, ctx);
   const w: any = { dom, box, eng, lanes, LaneCards, AdjustPanel, phase: 'running', t: 1000, settings: o.settings || {}, key: 'r1', sent: [], tyres: [], pen: o.pen !== false, champ: !!o.champ };
-  const idx = lane => eng.cars.findIndex(c => c.lane === lane), now = () => w.t, live = () => ['running', 'paused'].includes(w.phase);
+  const idx = (lane: any) => eng.cars.findIndex((c: any) => c.lane === lane), now = () => w.t, live = () => ['running', 'paused'].includes(w.phase);
   const send = {
-    pad: (g, lane, a) => { w.sent.push(['pad', g, lane, a]); const i = idx(lane); if (!live() || i < 0) return false;
+    pad: (g: any, lane: any, a: any) => { w.sent.push(['pad', g, lane, a]); const i = idx(lane); if (!live() || i < 0) return false;
       if (g === 'points') return eng.addPoints(i, Math.round(a), now()); if (g === 'damage') return eng.addDamage(i, a, now(), 'director');
       return eng.adjust(i, g === 'time' ? { ms: Math.round(a * 1000) } : g === 'laps' ? { laps: Math.round(a) } : { points: a }); },
-    assign: (lane, ti) => { w.sent.push(['assign', lane, ti]); if (live() && idx(lane) >= 0) eng.assign(idx(lane), ti, now()); },
-    damage: (lane, n) => { w.sent.push(['damage', lane, n]); if (live() && idx(lane) >= 0) eng.addDamage(idx(lane), n, now(), 'director'); },
-    failure: (lane, k) => { w.sent.push(['failure', lane, k]); if (live() && idx(lane) >= 0) eng.giveFailure(idx(lane), k, now()); },
-    failureClear: lane => { w.sent.push(['failureClear', lane]); if (live() && idx(lane) >= 0) eng.clearFailure(idx(lane), now()); },
-    bop: (lane, how) => { w.sent.push(['bop', lane, how]); if (idx(lane) >= 0) eng.bopPress(idx(lane), how, now()); },
-    weather: st => { w.sent.push(['weather', st]); eng.wxSet(st, now(), 'director'); },
+    assign: (lane: any, ti: any) => { w.sent.push(['assign', lane, ti]); if (live() && idx(lane) >= 0) eng.assign(idx(lane), ti, now()); },
+    damage: (lane: any, n: any) => { w.sent.push(['damage', lane, n]); if (live() && idx(lane) >= 0) eng.addDamage(idx(lane), n, now(), 'director'); },
+    failure: (lane: any, k: any) => { w.sent.push(['failure', lane, k]); if (live() && idx(lane) >= 0) eng.giveFailure(idx(lane), k, now()); },
+    failureClear: (lane: any) => { w.sent.push(['failureClear', lane]); if (live() && idx(lane) >= 0) eng.clearFailure(idx(lane), now()); },
+    bop: (lane: any, how: any) => { w.sent.push(['bop', lane, how]); if (idx(lane) >= 0) eng.bopPress(idx(lane), how, now()); },
+    weather: (st: any) => { w.sent.push(['weather', st]); eng.wxSet(st, now(), 'director'); },
   };
   w.cards = LaneCards.build(box, { eng: () => eng, lanes, phase: () => w.phase, now, settings: () => Pad.forSetup(w.settings, w.setup || {}), penalty: () => w.pen, penaltyTypes: () => types, champ: () => w.champ,
-    tyre: o.tyre, send, refresh: () => w.cards.update(), raceKey: () => w.key, openTyre: lane => w.tyres.push(lane), memory: o.memory, bind: o.bind });
+    tyre: o.tyre, send, refresh: () => w.cards.update(), raceKey: () => w.key, openTyre: (lane: any) => w.tyres.push(lane), memory: o.memory, bind: o.bind });
   const rawView = w.cards.view; w.cards.view = () => { w.cards.update(); return rawView(); }; // (the cards keep the view of their last update; a test that changed the race asks for a fresh one)
   w.cards.update();
   // finding things (the little page knows no selectors that go down: one step at a time)
-  w.card = lane => box.querySelector(`[data-lc-lane="${lane}"]`);
-  w.pad = (lane, g) => w.card(lane).querySelector(`[data-pad="${g}"]`);
-  w.plus = (lane, g) => w.pad(lane, g).querySelector('.lc-pp'); w.minus = (lane, g) => w.pad(lane, g).querySelector('.lc-pm'); w.val = (lane, g) => w.pad(lane, g).querySelector('.lc-val');
-  w.pop = (lane, key) => w.card(lane).querySelector(`[data-lc-pop="${key}"]`);
-  w.click = el => { if (!el) throw new Error('no such element'); w.cards.click(el); };
-  w.car = lane => eng.cars.find(c => c.lane === lane);
+  w.card = (lane: any) => box.querySelector(`[data-lc-lane="${lane}"]`);
+  w.pad = (lane: any, g: any) => w.card(lane).querySelector(`[data-pad="${g}"]`);
+  w.plus = (lane: any, g: any) => w.pad(lane, g).querySelector('.lc-pp'); w.minus = (lane: any, g: any) => w.pad(lane, g).querySelector('.lc-pm'); w.val = (lane: any, g: any) => w.pad(lane, g).querySelector('.lc-val');
+  w.pop = (lane: any, key: any) => w.card(lane).querySelector(`[data-lc-pop="${key}"]`);
+  w.click = (el: any) => { if (!el) throw new Error('no such element'); w.cards.click(el); };
+  w.car = (lane: any) => eng.cars.find((c: any) => c.lane === lane);
   w.undo = () => box.querySelector('[data-lc-undo]'); w.last = () => box.querySelector('.lc-last').textContent;
-  w.sentOf = k => w.sent.filter(x => x[0] === k);
+  w.sentOf = (k: any) => w.sent.filter((x: any) => x[0] === k);
   return w;
 }
-const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.map(c => c.textContent);
+const chipTexts = (w: any, lane: any) => w.card(lane).querySelector('.lc-chips').children.map((c: any) => c.textContent);
 
 (async () => {
   // ---- the setting ----
@@ -64,7 +64,7 @@ const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.
   say('the order of the pads on a card is penalty points, time, laps, damage, championship points; from 3 lanes the log is a drawer', LC.ORDER.join() === 'points,time,laps,damage,champ' && LC.DRAWER_FROM === 3);
   say('the numbers on a card: points are plain, time says + or − and seconds, laps and championship points say + or −',
     LC.valueText('points', 3) === '3' && LC.valueText('damage', 0) === '0' && LC.valueText('time', 5) === '+5 s' && LC.valueText('time', -10) === '−10 s' && LC.valueText('time', 0) === '0 s' && LC.valueText('laps', 1) === '+1' && LC.valueText('laps', -2) === '−2' && LC.valueText('champ', 2.5) === '+2.5' && LC.valueText('champ', 0) === '0');
-  const off = (g, c, d, r) => LC.padOff(g, c, d, r);
+  const off = (g: any, c: any, d: any, r: any) => LC.padOff(g, c, d, r);
   say('which buttons are off (the rules of the Adjust folder): nothing works when the race is not running or the car is gone', off('points', { points: 3 }, null, false).plus && off('points', { points: 3 }, null, false).minus && off('time', null, null, true).plus);
   say('...penalty points: the minus button is off at 0 points, both are off for a disqualified car; time, laps and championship points always work', off('points', { points: 0 }, null, true).minus && !off('points', { points: 0 }, null, true).plus && !off('points', { points: 2 }, null, true).minus && off('points', { points: 2, dq: true }, null, true).plus && off('points', { points: 2, dq: true }, null, true).minus && !off('time', { points: 0 }, null, true).minus && !off('laps', {}, null, true).plus && !off('champ', {}, null, true).minus);
   say('...damage points: the buttons follow what the Damage System allows (give, take)', !off('damage', {}, { give: true, take: false }, true).plus && off('damage', {}, { give: true, take: false }, true).minus && off('damage', {}, { give: false, take: true }, true).plus && !off('damage', {}, { give: false, take: true }, true).minus && off('damage', {}, null, true).plus);
@@ -74,31 +74,31 @@ const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.
   let v = w.cards.view();
   say('a race with penalties and damage: the pads are penalty points, time, laps and damage (no championship points)', v.groups.join() === 'points,time,laps,damage');
   say('+ and − add the first value of each list: 1 point, 5 s, 1 lap, 1 damage point (the other values are in the pop-up)', v.steps.points === 1 && v.steps.time === 5 && v.steps.laps === 1 && v.steps.damage === 1);
-  say('the page is usable, two lanes are shown, and the race is on', v.usable === true && v.racing === true && v.rows.length === 2 && v.rows.every(r => r.show));
+  say('the page is usable, two lanes are shown, and the race is on', v.usable === true && v.racing === true && v.rows.length === 2 && v.rows.every((r: any) => r.show));
   say('a clean car: the name of the driver and the car, "All clear", and the colour is ok', v.rows[0].who === 'James' && v.rows[0].car === 'car0' && v.rows[0].kind === 'ok' && v.rows[0].chips.length === 1 && v.rows[0].chips[0].t === 'All clear');
-  say('the named penalties of the system, with their cost, the damage incidents and the failures of the Damage System are in the view', v.rows[0].pen.items.map(x => x.name + x.cost).join() === 'Drivethrough3,Jump start1' && v.incidents.map(x => x.name + x.points).join() === 'Contact2,Hard crash4' && v.failures.map(f => f.name).join() === 'Slow Puncture,Lift and Coast');
-  say('...and the weather buttons (the Race Director sets it) and the Balance of Power of every car', v.wx.on === true && v.wx.buttons.length > 1 && v.rows.every(r => r.bop && r.bop.hinder && r.bop.help));
+  say('the named penalties of the system, with their cost, the damage incidents and the failures of the Damage System are in the view', v.rows[0].pen.items.map((x: any) => x.name + x.cost).join() === 'Drivethrough3,Jump start1' && v.incidents.map((x: any) => x.name + x.points).join() === 'Contact2,Hard crash4' && v.failures.map((f: any) => f.name).join() === 'Slow Puncture,Lift and Coast');
+  say('...and the weather buttons (the Race Director sets it) and the Balance of Power of every car', v.wx.on === true && v.wx.buttons.length > 1 && v.rows.every((r: any) => r.bop && r.bop.hinder && r.bop.help));
   say('the pads of a car: 0 points, +0 for time and laps; the minus of the points is off at 0', v.rows[0].pads.points.text === '0' && v.rows[0].pads.points.minusOff === true && v.rows[0].pads.points.plusOff === false && v.rows[0].pads.time.text === '0 s' && v.rows[0].pads.laps.text === '0');
   w.eng.addPoints(0, 5, 2000); w.eng.addPoints(1, 2, 2000); v = w.cards.view();
-  say('5 penalty points on the system (5 s every 5 points): the card is amber and says +5 s', v.rows[0].kind === 'amber' && v.rows[0].chips.some(c => c.t === '+5 s' && c.k === 'amber') && v.rows[0].pads.points.text === '5');
+  say('5 penalty points on the system (5 s every 5 points): the card is amber and says +5 s', v.rows[0].kind === 'amber' && v.rows[0].chips.some((c: any) => c.t === '+5 s' && c.k === 'amber') && v.rows[0].pads.points.text === '5');
   say('...and a car with 2 points has no penalty yet: ok', v.rows[1].kind === 'ok');
-  say('the named penalties cost points: 2 points buy Jump start (1) but not Drivethrough (3)', v.rows[1].pen.items[0].off === true && v.rows[1].pen.items[1].off === false && v.rows[0].pen.items.every(x => !x.off));
+  say('the named penalties cost points: 2 points buy Jump start (1) but not Drivethrough (3)', v.rows[1].pen.items[0].off === true && v.rows[1].pen.items[1].off === false && v.rows[0].pen.items.every((x: any) => !x.off));
   w.eng.addDamage(0, 2, 2100, 'director'); v = w.cards.view();
   say('2 damage points: the damage pad says 2 and the card carries the damage chip', v.rows[0].pads.damage.text === '2' && v.rows[0].chips.length >= 2);
-  say('...the chip of light damage is amber (Minor damage), so the card is amber', v.rows[0].chips.some(c => /damage/i.test(c.t) && c.k === 'amber') && v.rows[0].kind === 'amber');
+  say('...the chip of light damage is amber (Minor damage), so the card is amber', v.rows[0].chips.some((c: any) => /damage/i.test(c.t) && c.k === 'amber') && v.rows[0].kind === 'amber');
   w.phase = 'paused'; v = w.cards.view(); say('paused is racing too: the pads work', v.racing === true && v.rows[0].pads.time.plusOff === false);
   w.phase = 'ready'; v = w.cards.view();
-  say('before the start nothing works: every pad, the penalties, damage and failure are off', v.racing === false && v.rows.every(r => Object.values<any>(r.pads).every(p => p.plusOff && p.minusOff) && r.pen.off && r.pen.items.every(x => x.off) && !r.dmg.give && !r.fail.give));
+  say('before the start nothing works: every pad, the penalties, damage and failure are off', v.racing === false && v.rows.every((r: any) => Object.values<any>(r.pads).every(p => p.plusOff && p.minusOff) && r.pen.off && r.pen.items.every((x: any) => x.off) && !r.dmg.give && !r.fail.give));
   w.phase = 'finished'; v = w.cards.view(); say('...and after the finish', v.racing === false && v.rows[0].pads.laps.plusOff === true);
 
   // DQ: a car over the limit of the system
   const dq: any = world({ pen: { dq: 6 } }); dq.eng.addPoints(0, 6, 1500); v = dq.cards.view();
-  say('a disqualified car: the points pad says DQ, both buttons are off, a red "Disqualified" chip, the penalties are off', v.rows[0].dq === true && v.rows[0].pads.points.text === 'DQ' && v.rows[0].pads.points.plusOff && v.rows[0].pads.points.minusOff && v.rows[0].kind === 'red' && v.rows[0].chips.some(c => c.t === 'Disqualified' && c.k === 'red') && v.rows[0].pen.off);
+  say('a disqualified car: the points pad says DQ, both buttons are off, a red "Disqualified" chip, the penalties are off', v.rows[0].dq === true && v.rows[0].pads.points.text === 'DQ' && v.rows[0].pads.points.plusOff && v.rows[0].pads.points.minusOff && v.rows[0].kind === 'red' && v.rows[0].chips.some((c: any) => c.t === 'Disqualified' && c.k === 'red') && v.rows[0].pen.off);
 
   // which pads a race has
   v = world({ pen: false }).cards.view(); say('no penalty system: no penalty points pad and no named penalties', !v.groups.includes('points') && v.rows[0].pen === null && v.groups.join() === 'time,laps,damage');
   v = world({ damage: false }).cards.view(); say('no Damage System: no damage pad, no damage or failure buttons', !v.groups.includes('damage') && v.rows[0].dmg === null && v.rows[0].fail === null && v.incidents.length === 0 && v.failures.length === 0);
-  v = world({ bop: false, weather: false }).cards.view(); say('no Balance of Power and no weather system: nothing of them on the cards', v.rows.every(r => r.bop === null) && v.wx.on === false);
+  v = world({ bop: false, weather: false }).cards.view(); say('no Balance of Power and no weather system: nothing of them on the cards', v.rows.every((r: any) => r.bop === null) && v.wx.on === false);
   v = world({ champ: true }).cards.view(); say('a heat race with championship points: the pad of the championship points is there, 1 per click', v.groups.join() === 'points,time,laps,damage,champ' && v.steps.champ === 1);
   const pr: any = world({ type: 'practice', pen: false, damage: false, bop: false, weather: false }); v = pr.cards.view();
   say('practice without penalties, damage, Balance of Power or weather: there is nothing to adjust, so the page is not usable (it is hidden)', v.groups.length === 0 && v.usable === false && pr.cards.usable() === false);
@@ -204,14 +204,14 @@ const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.
 
   // the named penalties
   w = world(); w.eng.addPoints(1, 2, 1100); w.cards.update();
-  say('"Penalty ▾" is on while the race runs; its pop-up lists the penalties of the system with their cost', w.card(0).querySelector('[data-lc-open="pen"]').hidden === false && w.card(0).querySelector('[data-lc-open="pen"]').disabled === false && w.pop(0, 'pen').querySelectorAll('[data-lc-pen]').map(b => b.textContent).join() === 'Drivethrough (−3),Jump start (−1)');
+  say('"Penalty ▾" is on while the race runs; its pop-up lists the penalties of the system with their cost', w.card(0).querySelector('[data-lc-open="pen"]').hidden === false && w.card(0).querySelector('[data-lc-open="pen"]').disabled === false && w.pop(0, 'pen').querySelectorAll('[data-lc-pen]').map((b: any) => b.textContent).join() === 'Drivethrough (−3),Jump start (−1)');
   w.click(w.card(1).querySelector('[data-lc-open="pen"]'));
   const pb = w.pop(1, 'pen').querySelectorAll('[data-lc-pen]');
   say('a car with 2 points cannot afford Drivethrough (3): that button is off, Jump start (1) is on', pb[0].disabled === true && pb[1].disabled === false && w.pop(1, 'pen').visible);
   w.click(pb[0]); say('a button that is off does nothing', w.sentOf('assign').length === 0);
   w.click(pb[1]);
-  say('Jump start sends the penalty for lane 1, the pop-up closes, the car has a stop-and-go to serve, and the card says so', w.sentOf('assign')[0].join() === 'assign,1,1' && w.pop(1, 'pen').hidden === true && w.car(1).pending.length === 1 && chipTexts(w, 1).some(t => t.includes('Jump start to serve')) && w.card(1).dataset.kind === 'amber');
-  say('...the pop-up says which penalty is not served yet', w.pop(1, 'pen').querySelectorAll('.lc-popnote').some(p => p.textContent === 'Not served yet: Jump start'));
+  say('Jump start sends the penalty for lane 1, the pop-up closes, the car has a stop-and-go to serve, and the card says so', w.sentOf('assign')[0].join() === 'assign,1,1' && w.pop(1, 'pen').hidden === true && w.car(1).pending.length === 1 && chipTexts(w, 1).some((t: any) => t.includes('Jump start to serve')) && w.card(1).dataset.kind === 'amber');
+  say('...the pop-up says which penalty is not served yet', w.pop(1, 'pen').querySelectorAll('.lc-popnote').some((p: any) => p.textContent === 'Not served yet: Jump start'));
   say('...and the cost came off the points', w.car(1).points === 1 && w.val(1, 'points').textContent === '1');
   w.phase = 'ready'; w.cards.update(); say('before the start the penalty button is off', w.card(0).querySelector('[data-lc-open="pen"]').disabled === true);
   say('the log lists what happened (the penalty is in it), with a count on the log button', w.box.querySelector('.lc-loglist').innerHTML.includes('<li>') && /Log \(\d+\)/.test(w.box.querySelector('[data-lc-logbtn]').textContent));
@@ -220,25 +220,25 @@ const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.
   w = world();
   w.click(w.card(0).querySelector('[data-lc-open="dmg"]'));
   const ib = w.pop(0, 'dmg').querySelectorAll('[data-lc-inc]');
-  say('"Damage ▾": the incidents of the Damage System with their points', ib.map(b => b.textContent).join() === 'Contact +2,Hard crash +4' && ib[0].getAttribute('aria-label') === 'Contact, 2 damage points');
+  say('"Damage ▾": the incidents of the Damage System with their points', ib.map((b: any) => b.textContent).join() === 'Contact +2,Hard crash +4' && ib[0].getAttribute('aria-label') === 'Contact, 2 damage points');
   w.click(ib[1]);
   say('Hard crash gives 4 damage points to lane 0, the pop-up closes, the damage pad says 4', w.sentOf('damage')[0].join() === 'damage,0,4' && w.car(0).dmg === 4 && w.pop(0, 'dmg').hidden === true && w.val(0, 'damage').textContent === '4');
 
   // failures
   w = world(); w.click(w.card(1).querySelector('[data-lc-open="fail"]'));
   const radios = w.pop(1, 'fail').querySelectorAll('[data-lc-failk]');
-  say('"Failure ▾": a list to choose from: At random (chosen), then each failure with its chance', radios.map(r => r.value).join() === '-1,0,1' && radios[0].checked === true && w.pop(1, 'fail').querySelectorAll('label').map(l => l.children.map(c => c.textContent).filter(Boolean).join(' ')).join('|') === 'At random|Slow Puncture 5%|Lift and Coast 10%');
+  say('"Failure ▾": a list to choose from: At random (chosen), then each failure with its chance', radios.map((r: any) => r.value).join() === '-1,0,1' && radios[0].checked === true && w.pop(1, 'fail').querySelectorAll('label').map((l: any) => l.children.map((c: any) => c.textContent).filter(Boolean).join(' ')).join('|') === 'At random|Slow Puncture 5%|Lift and Coast 10%');
   radios[1].checked = true; radios[0].checked = false; w.click(w.pop(1, 'fail').querySelector('[data-lc-failgive]'));
   say('Give sends the failure that is chosen (Slow Puncture, no 0) for lane 1 and closes the pop-up', w.sentOf('failure')[0].join() === 'failure,1,0' && w.pop(1, 'fail').hidden === true);
   const fcard = w.card(1), fb = fcard.querySelector('[data-lc-open="fail"]'), fc = fcard.querySelector('[data-lc-failclear]');
-  say('...Clear ✕ replaces Failure ▾', fb.hidden === true && fc.hidden === false && chipTexts(w, 1).some(t => /puncture|failure/i.test(t)));
+  say('...Clear ✕ replaces Failure ▾', fb.hidden === true && fc.hidden === false && chipTexts(w, 1).some((t: any) => /puncture|failure/i.test(t)));
   w.click(fc);
   say('Clear ✕ clears the failure of lane 1: Failure ▾ is back', w.sentOf('failureClear')[0].join() === 'failureClear,1' && fb.hidden === false && fc.hidden === true);
   w.click(w.card(0).querySelector('[data-lc-open="fail"]')); w.click(w.pop(0, 'fail').querySelector('[data-lc-failgive]'));
   say('At random: -1 is sent', w.sentOf('failure')[1].join() === 'failure,0,-1');
 
   // Balance of Power
-  w = world(); const bopBtn = (lane, k) => w.card(lane).querySelector(`[data-lc-bop="${k}"]`);
+  w = world(); const bopBtn = (lane: any, k: any) => w.card(lane).querySelector(`[data-lc-bop="${k}"]`);
   say('Balance of Power (manual): Hinder, Off and Help on each card with the percentage; Auto and Accept only when the system has them', ['hinder', 'off', 'help'].every(k => bopBtn(0, k).hidden === false) && bopBtn(0, 'hinder').textContent === 'Hinder 20%' && bopBtn(0, 'auto').hidden === true && bopBtn(0, 'accept').hidden === true);
   w.click(bopBtn(0, 'hinder'));
   say('Hinder sends the command for lane 0 and the button is pressed', w.sentOf('bop')[0].join() === 'bop,0,hinder' && bopBtn(0, 'hinder').getAttribute('aria-pressed') === 'true' && bopBtn(0, 'help').getAttribute('aria-pressed') === 'false' && bopBtn(1, 'hinder').getAttribute('aria-pressed') === 'false');
@@ -247,12 +247,12 @@ const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.
 
   // weather
   w = world(); const wxb = w.box.querySelectorAll('[data-lc-wx]');
-  say('the weather buttons stand in the bar (the Race Director sets it): the states of the weather system', wxb.length > 1 && w.box.querySelector('.lc-wx').hidden === false && wxb.every(b => b.dataset.lcWx));
-  const wetB = wxb.find(b => b.getAttribute('aria-pressed') === 'false' && !b.disabled);
+  say('the weather buttons stand in the bar (the Race Director sets it): the states of the weather system', wxb.length > 1 && w.box.querySelector('.lc-wx').hidden === false && wxb.every((b: any) => b.dataset.lcWx));
+  const wetB = wxb.find((b: any) => b.getAttribute('aria-pressed') === 'false' && !b.disabled);
   w.click(wetB);
-  say('a state button sends that state, and then it is the one that is pressed', w.sentOf('weather')[0][1] === wetB.dataset.lcWx && w.box.querySelectorAll('[data-lc-wx]').find(b => b.dataset.lcWx === wetB.dataset.lcWx).getAttribute('aria-pressed') === 'true');
+  say('a state button sends that state, and then it is the one that is pressed', w.sentOf('weather')[0][1] === wetB.dataset.lcWx && w.box.querySelectorAll('[data-lc-wx]').find((b: any) => b.dataset.lcWx === wetB.dataset.lcWx).getAttribute('aria-pressed') === 'true');
   w.phase = 'finished'; w.cards.update();
-  say('when the race is over the weather buttons are off (and a click on one sends nothing)', w.box.querySelectorAll('[data-lc-wx]').every(b => b.disabled === true) && (w.click(wetB), w.sentOf('weather').length === 1));
+  say('when the race is over the weather buttons are off (and a click on one sends nothing)', w.box.querySelectorAll('[data-lc-wx]').every((b: any) => b.disabled === true) && (w.click(wetB), w.sentOf('weather').length === 1));
   say('no weather system: the weather part is hidden', world({ weather: false }).box.querySelector('.lc-wx').hidden === true);
 
   // the tyre button
@@ -315,7 +315,7 @@ const chipTexts = (w, lane) => w.card(lane).querySelector('.lc-chips').children.
     say('reveal() opens the folder of the page and says so; a folder that is not there gives false', LaneCards.reveal(page, 'tyre') === true && det.open === true && LaneCards.reveal(page, 'nothing') === false && LaneCards.reveal(null, 'tyre') === false); }
 
   // a card of a car that is not in the race (no engine car), a race with no lanes: nothing breaks
-  say('a race with no cars at all draws nothing and does not break', (() => { const x = world({ eng: RE.createRace({ type: 'race', laps: 5, entries: [], penalty: { on: false } }) }); return x.box.querySelectorAll('[data-lc-lane]').every(c => c.hidden); })());
+  say('a race with no cars at all draws nothing and does not break', (() => { const x = world({ eng: RE.createRace({ type: 'race', laps: 5, entries: [], penalty: { on: false } }) }); return x.box.querySelectorAll('[data-lc-lane]').every((c: any) => c.hidden); })());
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);
 })();

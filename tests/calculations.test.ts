@@ -2,10 +2,10 @@
 const Ps = require('../renderer/pushsave.js');
 const RaceEngine = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const near = (a, b) => Math.abs(a - b) < 1e-9;
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const near = (a: any, b: any) => Math.abs(a - b) < 1e-9;
 
-ok('the calculation page offers every named, safe pace benchmark', Ps.BENCHMARKS.map(x => x[0]).join(',') === 'median,average,weighted,trimmed,last,best,track'
+ok('the calculation page offers every named, safe pace benchmark', Ps.BENCHMARKS.map((x: any) => x[0]).join(',') === 'median,average,weighted,trimmed,last,best,track'
   && Ps.benchmarkOf('not-a-method') === 'median');
 ok('median, average, previous valid lap, best lap and a saved track target each produce their stated reference',
   Ps.benchmark('median', [10000, 10100, 20000, 10200]) === 10150
@@ -17,7 +17,7 @@ ok('rolling methods wait for three clean laps; last and best are available after
   Ps.benchmark('median', [10000, 10100]) === 0 && Ps.benchmark('average', [10000, 10100]) === 0
   && Ps.benchmark('last', [10000]) === 10000 && Ps.benchmark('best', [10000]) === 10000);
 
-const config = benchmark => ({ type: 'race', laps: 20, endRule: 'all', entries: [{ lane: 0, driverName: 'Alex' }], pushsave: { ...Ps.clean({ mode: 'median' }), benchmark } });
+const config = (benchmark: any) => ({ type: 'race', laps: 20, endRule: 'all', entries: [{ lane: 0, driverName: 'Alex' }], pushsave: { ...Ps.clean({ mode: 'median' }), benchmark } });
 const averageRace = RaceEngine.createRace(config('average'));
 averageRace.start(0); averageRace.cars[0].started = true;
 [10000, 20100, 30400].forEach(t => averageRace.cross(0, t));
@@ -36,7 +36,7 @@ ok('cleaning and the shared config reader retain history policies',
   Ps.fromConfig(Ps.clean({ mode: 'median', pacePolicy: { window: 6, minimum: 4 } })).pacePolicy.minimum === 4);
 // Model an already-frozen race from before the standalone pace control retired.
 // Recovery must preserve these rules; new-race cleaning is covered separately.
-const legacyTyres=(record,context)=>({...Tw.clean(record),pace:{on:record.paceWear==='on',strength:record.paceStrength||'normal',...context.pace}});
+const legacyTyres=(record: any,context: any)=>({...Tw.clean(record),pace:{on:record.paceWear==='on',strength:record.paceStrength||'normal',...context.pace}});
 const tyreCfg = legacyTyres({ paceWear: 'on', effect: 'off' }, { pace: { benchmark: 'average', pacePolicy: { window: 2, minimum: 2 } } });
 ok('tyre wear uses its independent selected policy and the actual production multiplier',
   Tw.paceReference(tyreCfg, [30000, 10000, 12000]) === 11000
@@ -115,7 +115,7 @@ for(const enabled of [true,false]){
  ok('Fuel Range uses the saved median and history override',Strategy.read('fuelrange',c,{eng:e,now:0},{sampleLaps:20}).value==='≈ 10.0 laps');
  c.invalid=[3];ok('invalidated consumption samples are excluded',Strategy.read('fuelrange',c,{eng:e,now:0}).value==='≈ 15.0 laps');}
 {const leader={laps:[10000,10000,40000],lane:0},car={laps:[],lane:1};const rows=[{car:leader,pos:1},{car,pos:2,gapMs:10000}];
- const s={setup:{sessionType:'race'},eng:{cars:[leader,car],cfg:{calculations:{estimates:{gapMethod:'average'}}},gapInfo:()=>[]},standings:()=>rows,rowOf:c=>rows.find(r=>r.car===c)};
+ const s={setup:{sessionType:'race'},eng:{cars:[leader,car],cfg:{calculations:{estimates:{gapMethod:'average'}}},gapInfo:()=>[]},standings:()=>rows,rowOf:(c: any)=>rows.find(r=>r.car===c)};
  ok('fractional gap uses chosen average without altering the authoritative time gap',Timing.gapLaps(s,car)==='+0.5 laps'&&rows[1].gapMs===10000);
  s.eng.cfg.calculations.estimates={gapMethod:'median'};ok('default median gap remains available',Timing.gapLaps(s,car)==='+1.0 lap');}
 {

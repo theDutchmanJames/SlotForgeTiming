@@ -7,10 +7,10 @@
 const SwapSeatsLib = (function (root: any) {
   // (audit 2026-11) a heat race of its own kind only: an Endurance Race of heats keeps a hidden 'lanes' left from when it was heats (its effective setup
   // says heats too, with ofType 'endurance'), and teams there bring their own car
-  const on = setup => !!setup && setup.sessionType === 'heats' && !setup.ofType && setup.heatCars === 'lanes';
+  const on = (setup: any) => !!setup && setup.sessionType === 'heats' && !setup.ofType && setup.heatCars === 'lanes';
 
   // the car of every lane, as saved for a race setup: one id for each lane ('' = none chosen), cleaned of cars that are gone (known: id => whether the car is still there)
-  const laneIds = (list, lanes, known?) =>
+  const laneIds = (list: any, lanes: any, known?: any) =>
     Array.from({ length: Math.max(0, Math.floor(Number(lanes)) || 0) }, (_, l) => {
       const id = Array.isArray(list) && typeof list[l] === 'string' ? list[l] : '';
       return id && (!known || known(id)) ? id : '';
@@ -18,12 +18,12 @@ const SwapSeatsLib = (function (root: any) {
 
   // what stops a race from starting: a lane without a car, a car on two lanes
   // (audit 2026-11) used: the lanes the heat plan races on (a Set), when known: a lane no heat uses needs no car
-  const problems = (ids, used) => {
+  const problems = (ids: any, used: any) => {
     const out = [];
-    const empty = ids.map((id, l) => (id || (used && !used.has(l)) ? -1 : l)).filter(l => l >= 0);
+    const empty = ids.map((id: any, l: any) => (id || (used && !used.has(l)) ? -1 : l)).filter((l: any) => l >= 0);
     if (empty.length)
       out.push(
-        `${empty.length === 1 ? 'Lane' : 'Lanes'} ${empty.map(l => l + 1).join(', ')} ${empty.length === 1 ? 'needs a car' : 'need a car'} (Swap Seats).`
+        `${empty.length === 1 ? 'Lane' : 'Lanes'} ${empty.map((l: any) => l + 1).join(', ')} ${empty.length === 1 ? 'needs a car' : 'need a car'} (Swap Seats).`
       );
     const picked = ids.filter(Boolean);
     if (picked.length !== new Set(picked).size) out.push('A car is on two lanes. Every lane needs its own car.');
@@ -31,10 +31,11 @@ const SwapSeatsLib = (function (root: any) {
   };
 
   // the cars of the lanes as the saved race keeps them
-  const keep = laneCars => (laneCars || []).map((c, lane) => ({ lane, carId: (c && c.carId) || '', carName: (c && c.carName) || '' }));
+  const keep = (laneCars: any) =>
+    (laneCars || []).map((c: any, lane: any) => ({ lane, carId: (c && c.carId) || '', carName: (c && c.carName) || '' }));
 
   // the time every lane car raced over all heats, with penalties (for Paddock's car journal): carId => ms
-  function carTimes(results) {
+  function carTimes(results: any) {
     const by = new Map();
     for (const hr of results || [])
       for (const r of hr.rows || []) {
@@ -46,13 +47,21 @@ const SwapSeatsLib = (function (root: any) {
   }
 
   // how every lane car did in a saved race: its laps over all heats, its best lap and who drove it. [{ lane, carId, carName, laps, best, by, drivers }]
-  function cars(session) {
+  function cars(session: any) {
     if (!session || !Array.isArray(session.laneCars) || !session.laneCars.length) return [];
-    const out = session.laneCars.map(c => ({ lane: c.lane, carId: c.carId, carName: c.carName, laps: 0, best: null, by: '', drivers: 0 })),
+    const out = session.laneCars.map((c: any) => ({
+        lane: c.lane,
+        carId: c.carId,
+        carName: c.carName,
+        laps: 0,
+        best: null,
+        by: '',
+        drivers: 0
+      })),
       seen = out.map(() => new Set());
     for (const hr of session.heatResults || [])
       for (const r of hr.rows || []) {
-        const i = out.findIndex(c => c.lane === r.lane);
+        const i = out.findIndex((c: any) => c.lane === r.lane);
         if (i < 0) continue;
         const c = out[i];
         c.laps += Number(r.laps) || 0;
@@ -62,12 +71,12 @@ const SwapSeatsLib = (function (root: any) {
           c.by = r.driverName || '';
         }
       }
-    out.forEach((c, i) => (c.drivers = seen[i].size));
+    out.forEach((c: any, i: any) => (c.drivers = seen[i].size));
     return out;
   }
 
   // the lanes (so the cars) every participant drove: participant => [lanes], in lane order
-  function driven(session) {
+  function driven(session: any) {
     const by = new Map();
     for (const hr of (session && session.heatResults) || [])
       for (const r of hr.rows || []) {
@@ -80,7 +89,7 @@ const SwapSeatsLib = (function (root: any) {
   }
 
   // the cars a participant drove, in words, for the Car column of a saved race: "All 4 cars", "3 of 4 cars (lanes 1, 2, 4)"; '' when the race is no Swap Seats race
-  function drivenText(session, participant) {
+  function drivenText(session: any, participant: any) {
     if (!session || !Array.isArray(session.laneCars) || !session.laneCars.length || !Number.isInteger(participant)) return '';
     const mine = driven(session).get(participant) || [],
       n = session.laneCars.length;
@@ -91,14 +100,14 @@ const SwapSeatsLib = (function (root: any) {
   }
 
   // the lane cars of a saved race as a table (esc: makes text safe; time: a lap time as text). '' when the race is no Swap Seats race
-  function carsTable(session, esc, time) {
+  function carsTable(session: any, esc: any, time: any) {
     const list = cars(session);
     if (!list.length) return '';
     return (
       '<table class="ss-cars"><thead><tr><th>Lane</th><th>Car</th><th>Laps</th><th>Best lap</th><th>Drivers</th></tr></thead><tbody>' +
       list
         .map(
-          c =>
+          (c: any) =>
             `<tr><td>${c.lane + 1}</td><td>${esc(c.carName || '(no car)')}</td><td>${c.laps}</td><td>${c.best ? esc(time(c.best)) + (c.by ? ' (' + esc(c.by) + ')' : '') : '–'}</td><td>${c.drivers}</td></tr>`
         )
         .join('') +

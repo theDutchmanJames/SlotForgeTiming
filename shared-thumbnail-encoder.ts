@@ -1,10 +1,10 @@
 'use strict';
 // Send decoding to a browser Worker; neither the UI thread nor the SQLite worker resizes photos.
-module.exports = function ({ ipcMain, getMain }) {
+module.exports = function ({ ipcMain, getMain }: any) {
   const pending = new Map<any, any>();
   let sequence = 0,
     ready = false,
-    observed;
+    observed: any;
   const reset = () => {
     ready = false;
     for (const job of pending.values()) {
@@ -13,15 +13,15 @@ module.exports = function ({ ipcMain, getMain }) {
     }
     pending.clear();
   };
-  const owner = e => {
+  const owner = (e: any) => {
     const win = getMain();
     return win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame;
   };
-  ipcMain.on('library:thumbnail-ready', e => {
+  ipcMain.on('library:thumbnail-ready', (e: any) => {
     if (!owner(e)) return;
     if (observed !== e.sender) {
       observed = e.sender;
-      observed.on('did-start-navigation', (_event, _url, inPlace, main) => {
+      observed.on('did-start-navigation', (_event: any, _url: any, inPlace: any, main: any) => {
         if (main && !inPlace) reset();
       });
       observed.on('render-process-gone', reset);
@@ -29,7 +29,7 @@ module.exports = function ({ ipcMain, getMain }) {
     }
     ready = true;
   });
-  ipcMain.on('library:thumbnail-result', (e, id, data) => {
+  ipcMain.on('library:thumbnail-result', (e: any, id: any, data: any) => {
     if (!owner(e)) return;
     const job = pending.get(id);
     if (!job) return;
@@ -37,7 +37,7 @@ module.exports = function ({ ipcMain, getMain }) {
     clearTimeout(job.timer);
     typeof data === 'string' ? job.resolve(data) : job.reject(Error('Photo preview could not be generated.'));
   });
-  return source =>
+  return (source: any) =>
     new Promise((resolve, reject) => {
       const win = getMain();
       if (!ready || !win || win.isDestroyed()) return reject(Error('Photo preview worker is not ready.'));

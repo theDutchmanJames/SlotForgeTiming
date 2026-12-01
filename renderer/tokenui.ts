@@ -2,8 +2,8 @@
 // The logic is in tokens.js; this file only draws and passes on what is pressed.
 // Board 12 (1.80.0) changes the settings page only. The same five settings and defaults are kept.
 const TokenSettings = (() => {
-  const rules = () => (typeof module !== 'undefined' && module.exports ? require('./tokens.js') : Tokens);
-  const settings = s => ({
+  const rules = () => (typeof module !== 'undefined' && module.exports ? require!('./tokens.js') : Tokens);
+  const settings = (s: any) => ({
     tokenIncrements: s.increments.join(', '),
     tokenDecrements: s.decrements.join(', '),
     tokenWarnSeconds: s.warnSeconds,
@@ -11,26 +11,26 @@ const TokenSettings = (() => {
     tokenOutColor: s.outColor
   });
   const standard = () => settings(rules().settingsOf({}));
-  function minutes(values, required) {
+  function minutes(values: any, required: any) {
     if (values.length > 8) return { error: 'Choose up to 8 buttons.' };
-    const list = values.map(x => String(x).trim()),
-      nums = list.map(x => Number(x.replace(',', '.')));
+    const list = values.map((x: any) => String(x).trim()),
+      nums = list.map((x: any) => Number(x.replace(',', '.')));
     if (required && !list.length) return { error: 'Keep at least one add-time button.' };
-    if (list.some((x, i) => !x || !Number.isFinite(nums[i]) || nums[i] <= 0 || nums[i] > 1440))
+    if (list.some((x: any, i: any) => !x || !Number.isFinite(nums[i]) || nums[i] <= 0 || nums[i] > 1440))
       return { error: 'Use a number above 0 and up to 1,440 minutes.' };
     if (new Set(nums).size !== nums.length) return { error: 'Choose a different number of minutes for each button.' };
     return { list: nums };
   }
-  function describe(s) {
+  function describe(s: any) {
     const R = rules(),
       d = R.settingsOf({});
-    const count: any = (n, name) => `${n} ${name} button${n === 1 ? '' : 's'}`;
-    const range = a =>
+    const count: any = (n: any, name: any) => `${n} ${name} button${n === 1 ? '' : 's'}`;
+    const range = (a: any) =>
       a.length
         ? `${a.length} button${a.length === 1 ? '' : 's'} · ${Math.min(...a)}${a.length > 1 ? ' to ' + Math.max(...a) : ''} min`
         : 'No take-off buttons';
-    const entry = (text, changed) => ({ rail: text, row: text, state: changed ? 'ok' : 'plain' });
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const entry = (text: any, changed: any) => ({ rail: text, row: text, state: changed ? 'ok' : 'plain' });
+    const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
     return {
       pills: [
         count(s.increments.length, 'add'),
@@ -57,7 +57,7 @@ const TOKEN_DEFAULT_SETTINGS = TokenSettings.standard();
 let tokenSettingsTail = Promise.resolve();
 
 // ---- the settings page ----
-async function renderTokenSettings(box) {
+async function renderTokenSettings(box: any) {
   const page = {
     s: Tokens.settingsOf(typeof Profiles !== 'undefined' ? Profiles.source('tokens') : state.settings),
     rail: 'add',
@@ -73,10 +73,10 @@ async function renderTokenSettings(box) {
     box.isConnected !== false &&
     (typeof state.tab !== 'string' || state.tab === 'setup') &&
     (typeof state.setupSub !== 'string' || state.setupSub === 'tokens');
-  const el = id => document.getElementById(id),
-    I = (n, size = 18) => Icons.svg(n, { size, stroke: 1.8 });
-  const keyOf = kind => (kind === 'add' ? 'increments' : 'decrements');
-  const editor = kind => {
+  const el = (id: any) => document.getElementById(id),
+    I = (n: any, size = 18) => Icons.svg(n, { size, stroke: 1.8 });
+  const keyOf = (kind: any) => (kind === 'add' ? 'increments' : 'decrements');
+  const editor = (kind: any) => {
     const values = page.s[keyOf(kind)];
     return (
       values
@@ -90,12 +90,13 @@ async function renderTokenSettings(box) {
         : '')
     );
   };
-  const preview = (kind, s) =>
-    s[keyOf(kind)].map(n => `<span class="tk-sample">${esc(kind === 'add' ? Tokens.incLabel(n) : Tokens.decLabel(n))}</span>`).join('') ||
-    '<span class="muted">No minus buttons</span>';
-  const amountBody = kind =>
+  const preview = (kind: any, s: any) =>
+    s[keyOf(kind)]
+      .map((n: any) => `<span class="tk-sample">${esc(kind === 'add' ? Tokens.incLabel(n) : Tokens.decLabel(n))}</span>`)
+      .join('') || '<span class="muted">No minus buttons</span>';
+  const amountBody = (kind: any) =>
     `<div class="tk-section"><div class="tk-question"><span id="tk-${kind}-label">How many minutes can you ${kind === 'add' ? 'add' : 'take off'}?</span><small class="muted">${kind === 'take' ? 'Optional · ' : ''}Up to 8 buttons</small></div><div class="tk-minutes" id="tk-${kind}-editor" role="group" aria-labelledby="tk-${kind}-label">${editor(kind)}</div><input id="${kind === 'add' ? 'tk-inc' : 'tk-dec'}" value="${page.s[keyOf(kind)].join(', ')}" type="hidden"><p class="muted hint">${kind === 'add' ? 'One box makes one button. Decimals such as 7.5 minutes work too.' : 'Remove all the boxes if you do not need take-off buttons.'}</p><p class="error" id="tk-${kind}-error" role="alert" hidden></p><div><p class="tk-caption">On the race screen</p><div class="tk-samples${kind === 'take' ? ' tk-minus' : ''}" id="${kind === 'add' ? 'tk-preview' : 'tk-dpreview'}">${preview(kind, page.s)}</div></div>${kind === 'take' ? `<div class="tk-info">${I('info')}<span>Taking time off reduces the time bought too. Undo gives it back. Only a lane with time running can have time taken off.</span></div>` : ''}</div>`;
-  const clock = (id, title, digits, note) =>
+  const clock = (id: any, title: any, digits: any, note: any) =>
     `<div class="tk-clock" id="tk-clock-${id}"><span class="tk-clock-title" id="tk-clock-${id}-title">${title}</span><strong id="tk-clock-${id}-digits">${digits}</strong><small id="tk-clock-${id}-note">${note}</small></div>`;
   const sections = [
     { id: 'add', title: 'Time to add', ask: 'The time you sell to a lane', icon: 'plus', body: amountBody('add') },
@@ -127,12 +128,12 @@ async function renderTokenSettings(box) {
     sections: sections.map(s => ({ ...s, domId: 'tk-section-' + s.id, open: true })),
     foot: `<span class="muted rsdef">Applies to all Time Token Sessions.</span><span id="tk-msg" role="status"></span><button class="btn" type="button" id="tk-retry" hidden>Retry saving</button><button class="btn" type="button" id="tk-reset">${I('undo')} Back to the standard settings</button>`
   });
-  const status = (text, ok = true) => {
+  const status = (text: any, ok = true) => {
     el('rsready').textContent = text;
     el('rsready').className = 'rsready' + (ok ? ' ok' : '');
   };
-  const error = (kind, text = '', blocking = true) => {
-    page.errors[kind] = blocking ? text : '';
+  const error = (kind: any, text = '', blocking = true) => {
+    (page.errors as any)[kind] = blocking ? text : '';
     el('tk-' + kind + '-error').textContent = text;
     el('tk-' + kind + '-error').hidden = !text;
   };
@@ -179,7 +180,7 @@ async function renderTokenSettings(box) {
           el('tk-msg').textContent = '';
           el('tk-retry').hidden = true;
         }
-      } catch (x) {
+      } catch (x: any) {
         if (active()) {
           el('tk-msg').textContent = 'Could not save: ' + (x.message || x);
           el('tk-retry').hidden = false;
@@ -193,7 +194,7 @@ async function renderTokenSettings(box) {
     tokenSettingsTail = job.then(() => {});
     return job;
   };
-  const read = kind => {
+  const read = (kind: any) => {
     const result = TokenSettings.minutes(
       page.s[keyOf(kind)].map((_, i) => el(`tk-${kind}-${i}`).value),
       kind === 'add'
@@ -204,21 +205,21 @@ async function renderTokenSettings(box) {
     paint();
     return true;
   };
-  const bind = kind =>
+  const bind = (kind: any) =>
     page.s[keyOf(kind)].forEach((n, i) => {
       const input = el(`tk-${kind}-${i}`);
       input.value = String(n);
       input.oninput = () => read(kind);
       input.onchange = () => (read(kind) ? save() : Promise.resolve(false));
     });
-  const rebuild = kind => {
+  const rebuild = (kind: any) => {
     el('tk-' + kind + '-editor').innerHTML = editor(kind);
     bind(kind);
   };
   ['add', 'take'].forEach(bind);
   // The hidden mirrors keep the original settings names and cleaning at the boundary.
   ['add', 'take'].forEach(kind => {
-    el(kind === 'add' ? 'tk-inc' : 'tk-dec').onchange = ev => {
+    el(kind === 'add' ? 'tk-inc' : 'tk-dec').onchange = (ev: any) => {
       page.s[keyOf(kind)] = kind === 'add' ? Tokens.parseIncrements(ev.target.value) : Tokens.parseDecrements(String(ev.target.value));
       error(kind);
       rebuild(kind);
@@ -226,23 +227,23 @@ async function renderTokenSettings(box) {
       return save();
     };
   });
-  el('tk-warn').oninput = ev => {
+  el('tk-warn').oninput = (ev: any) => {
     page.s.warnSeconds = Tokens.settingsOf({ tokenWarnSeconds: ev.target.value }).warnSeconds;
     if (page.s.warnSeconds) page.lastWarning = page.s.warnSeconds;
     paint(true);
   };
-  el('tk-warn').onchange = ev => {
+  el('tk-warn').onchange = (ev: any) => {
     el('tk-warn').oninput(ev);
     paint();
     return save();
   };
   ['warn', 'out'].forEach(kind => {
     const key = kind + 'Color';
-    el('tk-' + kind + 'color').oninput = ev => {
-      page.s[key] = Tokens.settingsOf({ ['token' + (kind === 'warn' ? 'Warn' : 'Out') + 'Color']: ev.target.value })[key];
+    el('tk-' + kind + 'color').oninput = (ev: any) => {
+      (page.s as any)[key] = (Tokens.settingsOf({ ['token' + (kind === 'warn' ? 'Warn' : 'Out') + 'Color']: ev.target.value }) as any)[key];
       paint();
     };
-    el('tk-' + kind + 'color').onchange = ev => {
+    el('tk-' + kind + 'color').onchange = (ev: any) => {
       el('tk-' + kind + 'color').oninput(ev);
       return save();
     };
@@ -267,7 +268,7 @@ async function renderTokenSettings(box) {
     if ((await save()) && active()) el('tk-msg').textContent = 'Back to the standard settings.';
   };
   el('tk-retry').onclick = save;
-  box.onclick = ev => {
+  box.onclick = (ev: any) => {
     const b = ev.target.closest && ev.target.closest('button');
     if (!b) return;
     const d = b.dataset || {};
@@ -325,7 +326,7 @@ async function renderTokenSettings(box) {
 const TokenPanel = (() => {
   const STATE_TEXT = { idle: 'No time', running: 'Running', warning: 'Almost up', out: "Time's up" };
   const ADD_GUARD = 600; // ms: a second press on the plus buttons (or on the minus buttons) of a lane this soon after the first is taken for a slip of the finger and ignored
-  function build(box, o) {
+  function build(box: any, o: any) {
     const getK = () => (typeof o.tokens === 'function' ? o.tokens() : o.tokens),
       clock = o.now || Date.now,
       lastAdd: any = {},
@@ -336,21 +337,21 @@ const TokenPanel = (() => {
         <button class="btn" data-tk="pause">Pause all</button></div>
       <div class="wrap"><table class="fields tktable"><thead><tr><th>Lane</th><th>Driver</th><th>Time left</th><th>${dec.length ? 'Add or take off time' : 'Add time'}</th><th></th></tr></thead><tbody>${o.lanes
         .map(
-          l => `<tr data-lane="${l}"${o.color ? ` style="--c:${esc(o.color(l))}"` : ''}>
+          (l: any) => `<tr data-lane="${l}"${o.color ? ` style="--c:${esc(o.color(l))}"` : ''}>
         <td><span class="tklane">Lane</span><strong>${l + 1}</strong></td>
-        <td><select data-tk="who" aria-label="Driver on lane ${l + 1}"><option value="">Guest</option>${o.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></td>
+        <td><select data-tk="who" aria-label="Driver on lane ${l + 1}"><option value="">Guest</option>${o.drivers.map((d: any) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></td>
         <td class="tkcell"><span class="tkclock" data-tk="clock">00:00</span> <span class="tkstate" data-tk="state">No time</span></td>
-        <td><div class="tkbtns">${o.increments.map(m => `<button class="btn" data-tk="add" data-min="${m}">${esc(Tokens.incLabel(m))}</button>`).join('')}</div>${dec.length ? `<div class="tkbtns tkminus">${dec.map(m => `<button class="btn" data-tk="sub" data-min="${m}" aria-label="Take ${m} minutes off lane ${l + 1}">${esc(Tokens.decLabel(m))}</button>`).join('')}</div>` : ''}</td>
+        <td><div class="tkbtns">${o.increments.map((m: any) => `<button class="btn" data-tk="add" data-min="${m}">${esc(Tokens.incLabel(m))}</button>`).join('')}</div>${dec.length ? `<div class="tkbtns tkminus">${dec.map((m: any) => `<button class="btn" data-tk="sub" data-min="${m}" aria-label="Take ${m} minutes off lane ${l + 1}">${esc(Tokens.decLabel(m))}</button>`).join('')}</div>` : ''}</td>
         <td><div class="tkbtns"><button class="btn" data-tk="undo" title="Take back the last time added (or End time now)">Undo</button><button class="btn danger" data-tk="end" title="The time is up right now">End time now</button><button class="btn" data-tk="clear" title="Switch the lane off (neutral) for the next driver">Clear</button></div></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    const row = l => box.querySelector(`tr[data-lane="${l}"]`);
-    box.onclick = ev => {
+    const row = (l: any) => box.querySelector(`tr[data-lane="${l}"]`);
+    box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-tk]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       const tr = b.closest('tr'),
-        lane = tr ? Number(tr.dataset.lane) : null,
+        lane: any = tr ? Number(tr.dataset.lane) : null,
         k = b.dataset.tk;
       if (k === 'pause') return o.ops.pause();
       if (k === 'add') {
@@ -369,14 +370,14 @@ const TokenPanel = (() => {
       if (k === 'end') return o.ops.end(lane);
       if (k === 'clear') return o.ops.clear(lane);
     };
-    box.onchange = ev => {
+    box.onchange = (ev: any) => {
       const s = ev.target;
       if (s && s.dataset && s.dataset.tk === 'who') {
         const tr = s.closest('tr');
         o.ops.who(Number(tr.dataset.lane), s.value);
       }
     };
-    const set = (el, text) => {
+    const set = (el: any, text: any) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -386,15 +387,15 @@ const TokenPanel = (() => {
         ph = o.phase(),
         open = ph === 'ready' || ph === 'running' || ph === 'paused' || ph === 'countdown' || ph === 'between',
         count: any = {};
-      o.lanes.forEach(l => {
+      o.lanes.forEach((l: any) => {
         const tr = row(l);
         if (!tr) return;
         const st = K.stateOf(l, T),
-          q = s => tr.querySelector(`[data-tk="${s}"]`);
+          q = (s: any) => tr.querySelector(`[data-tk="${s}"]`);
         const cls = 'tk-' + st;
         if (tr.className !== cls) tr.className = cls;
         set(q('clock'), Tokens.clockText(K.left(l, T)));
-        set(q('state'), STATE_TEXT[st]);
+        set(q('state'), (STATE_TEXT as any)[st]);
         const sc = q('state'),
           color = st === 'warning' ? K.warnColor : st === 'out' ? K.outColor : '';
         if (sc.dataset.c !== color) {
@@ -404,10 +405,10 @@ const TokenPanel = (() => {
           if (tr.style && tr.style.setProperty) tr.style.setProperty('--tkc', color || '');
         }
         count[st] = (count[st] || 0) + 1;
-        tr.querySelectorAll('[data-tk="add"]').forEach(b => {
+        tr.querySelectorAll('[data-tk="add"]').forEach((b: any) => {
           b.disabled = !open;
         });
-        tr.querySelectorAll('[data-tk="sub"]').forEach(b => {
+        tr.querySelectorAll('[data-tk="sub"]').forEach((b: any) => {
           b.disabled = !open || !(st === 'running' || st === 'warning');
         }); // (only a lane that is on has time to take off)
         q('undo').disabled = !open || !K.canUndo(l, T);

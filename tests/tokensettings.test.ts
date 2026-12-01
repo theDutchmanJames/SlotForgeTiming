@@ -23,21 +23,21 @@ async function check() {
   assert.equal(T.describe({...standard,warnSeconds:3600}).running,'1:01:15');
   assert.equal(T.describe({...standard,warnSeconds:.6}).warning,'00:01','Use the real Token Clock rounding for fractional seconds');
 
-  const elements = new Map();const document={activeElement:null,getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id);}};
-  function element(id) {return {id,innerHTML:'',textContent:'',value:'',hidden:false,disabled:false,open:true,isConnected:true,style:{},dataset:{},attributes:{},classList:{toggle(){}},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];},focus(){document.activeElement=this;},scrollIntoView(){this.scrolled=true;}};}
-  const writes=[];let fail=false;
+  const elements = new Map();const document: any={activeElement:null,getElementById(id: any){if(!elements.has(id))elements.set(id,element(id));return elements.get(id);}};
+  function element(this: any, id: any) {return {id,innerHTML:'',textContent:'',value:'',hidden:false,disabled:false,open:true,isConnected:true,style:{},dataset:{},attributes:{},classList:{toggle(){}},setAttribute(k: any,v: any){(this.attributes as any)[k]=v;},removeAttribute(k: any){delete (this.attributes as any)[k];},focus(){document.activeElement=this;},scrollIntoView(){(this as any).scrolled=true;}};}
+  const writes: any[]=[];let fail=false;
   const state: any={tab:'setup',setupSub:'tokens',settings:{theme:'ocean',unrelated:'kept'}};
-  const api={async setSettings(patch){writes.push(structuredClone(patch));if(fail)throw Error('disk full');return {...state.settings,...patch};}};
-  const ctx=vm.createContext({document,state,api,console,Promise,Set,Icons:{svg:()=>''},esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')});ctx.window=ctx;
+  const api={async setSettings(patch: any){writes.push(structuredClone(patch));if(fail)throw Error('disk full');return {...state.settings,...patch};}};
+  const ctx=vm.createContext({document,state,api,console,Promise,Set,Icons:{svg:()=>''},esc:(s: any)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')});ctx.window=ctx;
   for (const f of require('./renderer-scripts.cjs').expand(['listnum.js','tokens.js','railform.js','tokenui.js']))vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer',f),'utf8'),ctx,{filename:f});
-  const E=id=>document.getElementById(id),box=E('setupmgr');
+  const E=(id: any)=>document.getElementById(id),box=E('setupmgr');
   await vm.runInContext('renderTokenSettings(document.getElementById("setupmgr"))',ctx);
   assert.ok(box.innerHTML.includes('setupform ss-tok')&&box.innerHTML.includes('tk-section-warning'));
   assert.equal(writes.length,0,'Opening never writes defaults');
   E('tk-section-warning').ontoggle();assert.equal(box.tokenPage.rail,'add','Initial open events keep the first rail row selected');
   const shell=box.innerHTML;
-  const set=async(id,value)=>{E(id).value=String(value);return E(id).onchange({target:E(id)});};
-  const click=async data=>box.onclick({target:{closest:()=>({dataset:data})}});
+  const set=async(id: any,value: any)=>{E(id).value=String(value);return E(id).onchange({target:E(id)});};
+  const click=async (data: any)=>box.onclick({target:{closest:()=>({dataset:data})}});
   E('tk-add-0').value='7,5';E('tk-add-0').oninput();
   assert.equal(writes.length,0,'Typing previews before committing');assert.ok(E('tk-preview').innerHTML.includes('+7,5 min'));
   E('tk-add-0').focus();await set('tk-add-0','7,5');
@@ -63,8 +63,8 @@ async function check() {
   const normal=api.setSettings;let release;let calls=0;
   api.setSettings=patch=>{calls++;return new Promise(resolve=>{release=()=>resolve({...state.settings,...patch});});};
   const first=set('tk-warn','100');await new Promise(resolve=>setImmediate(resolve));
-  const second=set('tk-warncolor','#445566');assert.equal(calls,1,'Writes are serialized');release();await first;await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,2);release();await second;assert.equal(state.settings.tokenWarnSeconds,100);assert.equal(state.settings.tokenWarnColor,'#445566');
-  const late=set('tk-warn','120');await new Promise(resolve=>setImmediate(resolve));state.setupSub='bop';E('rsready').textContent='Another page';box.isConnected=false;release();await late;assert.equal(E('rsready').textContent,'Another page','A late save must not redraw another page');
+  const second=set('tk-warncolor','#445566');assert.equal(calls,1,'Writes are serialized');release!();await first;await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,2);release!();await second;assert.equal(state.settings.tokenWarnSeconds,100);assert.equal(state.settings.tokenWarnColor,'#445566');
+  const late=set('tk-warn','120');await new Promise(resolve=>setImmediate(resolve));state.setupSub='bop';E('rsready').textContent='Another page';box.isConnected=false;release!();await late;assert.equal(E('rsready').textContent,'Another page','A late save must not redraw another page');
   box.isConnected=true;state.setupSub='tokens';api.setSettings=normal;
   await vm.runInContext('renderTokenSettings(document.getElementById("setupmgr"))',ctx);await E('tk-reset').onclick();assert.deepEqual(T.settings(Tokens.settingsOf(state.settings)),T.standard());
   assert.ok(writes.every(p=>Object.keys(p).length===5),'Only the five token settings are written');

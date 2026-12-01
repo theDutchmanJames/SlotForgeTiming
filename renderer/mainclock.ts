@@ -6,9 +6,9 @@
 // before: subtract this window's timeOrigin.
 const MainClockLib = (function (root: any) {
   const perf = () => root.performance || (typeof performance !== 'undefined' ? performance : null);
-  let offset = null,
-    pending = null;
-  async function measure(api, tries) {
+  let offset: any = null,
+    pending: any = null;
+  async function measure(api: any, tries: any) {
     const p = perf();
     let best = null;
     for (let i = 0; i < tries; i++) {
@@ -21,7 +21,7 @@ const MainClockLib = (function (root: any) {
     return best;
   }
   // -> the offset (main clock minus this window's performance.now()), or null when it can not be measured
-  function sync(api, tries = 5) {
+  function sync(api: any, tries = 5) {
     if (!api || typeof api.mainClock !== 'function' || !perf()) return Promise.resolve(offset);
     if (!pending)
       pending = measure(api, tries)
@@ -35,7 +35,7 @@ const MainClockLib = (function (root: any) {
         });
     return pending;
   }
-  const toLocal = at => at - (offset !== null ? offset : perf().timeOrigin);
+  const toLocal = (at: any) => at - (offset !== null ? offset : perf().timeOrigin);
   const api = { sync, toLocal, offset: () => offset, reset: () => (offset = null) };
   root.MainClock = api;
   if (typeof module !== 'undefined') module.exports = api;

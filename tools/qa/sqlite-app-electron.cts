@@ -1,14 +1,14 @@
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const base=process.env.SF_SQLITE_QA_ROOT,stage=process.env.SF_SQLITE_QA_STAGE;
+const base=process.env.SF_SQLITE_QA_ROOT,stage: any=process.env.SF_SQLITE_QA_STAGE;
 if(!base||!['write','resume','verify'].includes(stage))throw Error('Use the isolated SQLite app launcher.');
 fs.mkdirSync(path.join(base,'appdata'),{recursive:true});app.setPath('appData',path.join(base,'appdata'));app.disableHardwareAcceleration();
 let chosenFile=path.join(base,'selected-export.json');
 dialog.showSaveDialog=async()=>({filePath:chosenFile,canceled:false});dialog.showOpenDialog=async()=>({filePaths:[chosenFile],canceled:false});
 require('./file-diagnostics.cts')(path.join(base,stage+'.log'),()=>app.exit(1));
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;const timeout=setTimeout(()=>{console.error('SQLite app QA timeout');app.exit(2);},75000);
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;const timeout=setTimeout(()=>{console.error('SQLite app QA timeout');app.exit(2);},75000);
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>{console.log('STEP '+code.slice(0,110));return win.webContents.executeJavaScript('(async()=>{'+code+'})()');};
+ const run=(code: any)=>{console.log('STEP '+code.slice(0,110));return win.webContents.executeJavaScript('(async()=>{'+code+'})()');};
  try{
   await wait(400);win.setContentSize(1280,900);assert((await run('return api.dbPath();')).endsWith('working.sqlite'));
   await run("window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.confirm=()=>true;window.alert=t=>{throw Error(t);};");

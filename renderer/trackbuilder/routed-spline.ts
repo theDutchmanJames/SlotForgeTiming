@@ -7,14 +7,14 @@
   // evaluated on its unit normal, never by scaling the cubic's control points.
   const TYPE = 'routed-spline',
     EPS = 0.025,
-    rad = d => (d * Math.PI) / 180,
-    deg = r => (r * 180) / Math.PI;
-  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  function clearances(s) {
+    rad = (d: any) => (d * Math.PI) / 180,
+    deg = (r: any) => (r * 180) / Math.PI;
+  const distance = (a: any, b: any) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  function clearances(s: any) {
     const metal = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm;
     return s.constructionMode === 'table' ? { first: metal, last: metal } : { first: s.innerClearanceMm, last: s.outerClearanceMm };
   }
-  function curve(raw) {
+  function curve(raw: any) {
     if (
       !Array.isArray(raw) ||
       raw.length !== 4 ||
@@ -27,7 +27,7 @@
       throw Error('Separate the ends and give both direction handles at least 1 mm of length.');
     return points;
   }
-  function evaluate(c, t) {
+  function evaluate(c: any, t: any) {
     const u = 1 - t,
       p = [0, 1].map(i => u * u * u * c[0][i] + 3 * u * u * t * c[1][i] + 3 * u * t * t * c[2][i] + t * t * t * c[3][i]);
     const v = [0, 1].map(i => 3 * u * u * (c[1][i] - c[0][i]) + 6 * u * t * (c[2][i] - c[1][i]) + 3 * t * t * (c[3][i] - c[2][i]));
@@ -46,10 +46,10 @@
       curvatureDerivative: (v[0] * jerk[1] - v[1] * jerk[0]) / speed ** 4 - (3 * crossVA * (v[0] * a[0] + v[1] * a[1])) / speed ** 6
     };
   }
-  const offset = (q, d) => [q.p[0] + q.normal[0] * d, q.p[1] + q.normal[1] * d];
-  const path = points => 'M ' + points.map(p => p.map(v => Number(v.toFixed(6))).join(' ')).join(' L ');
-  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  function intersects(a, b, c, d) {
+  const offset = (q: any, d: any) => [q.p[0] + q.normal[0] * d, q.p[1] + q.normal[1] * d];
+  const path = (points: any) => 'M ' + points.map((p: any) => p.map((v: any) => Number(v.toFixed(6))).join(' ')).join(' L ');
+  const cross = (a: any, b: any, c: any) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  function intersects(a: any, b: any, c: any, d: any) {
     if (
       Math.max(a[0], b[0]) < Math.min(c[0], d[0]) - 1e-7 ||
       Math.max(c[0], d[0]) < Math.min(a[0], b[0]) - 1e-7 ||
@@ -59,7 +59,7 @@
       return false;
     return cross(a, b, c) * cross(a, b, d) <= 0 && cross(c, d, a) * cross(c, d, b) <= 0;
   }
-  function simple(poly, closed) {
+  function simple(poly: any, closed: any) {
     const n = poly.length - (closed ? 0 : 1);
     for (let i = 0; i < n; i++)
       for (let j = i + 2; j < n; j++) {
@@ -68,9 +68,9 @@
       }
     return true;
   }
-  function samples(c, lo, hi, s) {
+  function samples(c: any, lo: any, hi: any, s: any) {
     const cache = new Map(),
-      at = t => {
+      at = (t: any) => {
         if (!cache.has(t)) cache.set(t, evaluate(c, t));
         return cache.get(t);
       };
@@ -87,11 +87,11 @@
         if (!worst || factor < worst.factor) worst = { side, offsetMm: d, factor, t: q.t, curvature: q.curvature };
       }
     }
-    if (worst.factor <= 0.002) {
-      const lane = worst.side === 'first' ? 1 : s.laneCount,
+    if (worst!.factor <= 0.002) {
+      const lane = worst!.side === 'first' ? 1 : s.laneCount,
         edges = clearances(s),
-        clearanceMm = worst.side === 'first' ? edges.first : edges.last,
-        slotRadiusMm = 1 / Math.abs(worst.curvature) - ((s.laneCount - 1) * s.laneSpacingMm) / 2,
+        clearanceMm = worst!.side === 'first' ? edges.first : edges.last,
+        slotRadiusMm = 1 / Math.abs(worst!.curvature) - ((s.laneCount - 1) * s.laneSpacingMm) / 2,
         kind = slotRadiusMm <= 0 ? 'slot' : s.constructionMode === 'table' ? 'conductor' : 'surface',
         message =
           kind === 'slot'
@@ -105,7 +105,7 @@
       throw error;
     }
     const out = [at(0)];
-    function split(a, b, depth) {
+    function split(a: any, b: any, depth: any) {
       const mid = (a.t + b.t) / 2,
         m = at(mid);
       let error = 0;
@@ -131,8 +131,8 @@
     if (out.length > 4097) throw Error('Use shorter sections for this flowing curve.');
     return out;
   }
-  function polyline(qs, d) {
-    const points = qs.map(q => offset(q, d)),
+  function polyline(qs: any, d: any) {
+    const points = qs.map((q: any) => offset(q, d)),
       distancesMm = [0];
     for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm[i - 1] + distance(points[i - 1], points[i]));
     return {
@@ -140,13 +140,13 @@
       samplingTargetMm: EPS,
       points,
       distancesMm,
-      headingsDeg: qs.map(q => q.heading),
-      curvaturesPerMm: qs.map(q => q.curvature / (1 - d * q.curvature)),
+      headingsDeg: qs.map((q: any) => q.heading),
+      curvaturesPerMm: qs.map((q: any) => q.curvature / (1 - d * q.curvature)),
       lengthMm: distancesMm.at(-1)
     };
   }
   const cache = new Map();
-  function derive(p) {
+  function derive(p: any) {
     const key = JSON.stringify([p.controlPointsMm, p.routed, p.squeeze, p.referenceOffsetMm, p.deferIntersections, p.squeezeDomain]);
     if (cache.has(key)) return cache.get(key);
     if (p.squeeze !== undefined) {
@@ -164,7 +164,7 @@
       hi = span / 2 + edges.last + shift,
       qs = samples(c, lo, hi, s),
       reference = polyline(qs, 0),
-      fractions = reference.distancesMm.map(d => d / reference.lengthMm);
+      fractions = reference.distancesMm.map(d => d / reference.lengthMm!);
     const first = qs.map(q => offset(q, lo)),
       last = qs.map(q => offset(q, hi)),
       outline = first.concat(last.slice().reverse());
@@ -229,7 +229,7 @@
   }
   // Both squeeze profiles use reference arc length, with zero first and second
   // derivatives at the section ends. Legacy ramps retain their exact behaviour.
-  function squeezeSettings(raw, s) {
+  function squeezeSettings(raw: any, s: any) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || ![1, 2].includes(raw.version))
       throw Error('Unsupported or malformed routed squeeze settings.');
     const apex = raw.version === 2,
@@ -248,19 +248,19 @@
       ? { version: 2, shape: 'apex', spacingMm: raw.spacingMm, anchorLane: raw.anchorLane }
       : { version: 1, spacingMm: raw.spacingMm, transitionMm: raw.transitionMm, anchorLane: raw.anchorLane };
   }
-  function arcMeasure(c) {
+  function arcMeasure(c: any) {
     const n = 2048,
       values = [0],
-      speed = t => evaluate(c, t).speed;
-    const integrate = (a, b) => ((b - a) * (speed(a) + 4 * speed((a + b) / 2) + speed(b))) / 6;
+      speed = (t: any) => evaluate(c, t).speed;
+    const integrate = (a: any, b: any) => ((b - a) * (speed(a) + 4 * speed((a + b) / 2) + speed(b))) / 6;
     for (let i = 1; i <= n; i++) values.push(values[i - 1] + integrate((i - 1) / n, i / n));
     return {
       length: values[n],
-      at(t) {
+      at(t: any) {
         const i = Math.min(n - 1, Math.floor(t * n));
         return values[i] + integrate(i / n, t);
       },
-      parameter(s) {
+      parameter(s: any) {
         let a = 0,
           b = 1;
         for (let i = 0; i < 40; i++) {
@@ -272,7 +272,7 @@
       }
     };
   }
-  function squeezed(p) {
+  function squeezed(p: any) {
     const c = curve(p.controlPointsMm),
       s = p.routed,
       z = squeezeSettings(p.squeeze, s),
@@ -292,7 +292,7 @@
       );
     const anchor = z.anchorLane === 'centre' ? (s.laneCount - 1) / 2 : z.anchorLane - 1,
       metal = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm;
-    function ramp(at) {
+    function ramp(at: any) {
       if (apex) {
         // One continuous bell, not two short ramps joined to a plateau.
         // w = 64*u^3*(1-u)^3; w(0)=w(1)=0 and w(1/2)=1.
@@ -313,7 +313,7 @@
       };
     }
     const memo = new Map();
-    function at(t) {
+    function at(t: any) {
       if (memo.has(t)) return memo.get(t);
       const q = evaluate(c, t),
         r = ramp(arc.at(t) + domain[0] * L),
@@ -353,9 +353,9 @@
     // A dense independent pass catches narrow curvature peaks before drawing.
     const minCurvatures = Array(s.laneCount).fill(0);
     for (let i = 0; i <= 2048; i++)
-      at(i / 2048).lanes.forEach((l, j) => (minCurvatures[j] = Math.max(minCurvatures[j], Math.abs(l.curvature))));
+      at(i / 2048).lanes.forEach((l: any, j: any) => (minCurvatures[j] = Math.max(minCurvatures[j], Math.abs(l.curvature))));
     const qs = [at(0)];
-    function split(a, b, depth) {
+    function split(a: any, b: any, depth: any) {
       const checks = [0.25, 0.5, 0.75].map(f => at(a.t + (b.t - a.t) * f));
       let error = 0,
         turn = 0;
@@ -366,7 +366,7 @@
             error,
             distance(
               checks[k].points[j],
-              a.points[j].map((v, i) => v + (b.points[j][i] - v) * f)
+              a.points[j].map((v: any, i: any) => v + (b.points[j][i] - v) * f)
             )
           );
         }
@@ -396,9 +396,9 @@
       .filter((t, i, a) => !i || t - a[i - 1] > 1e-10);
     for (let i = 1; i < breaks.length; i++) split(at(breaks[i - 1]), at(breaks[i]), 14);
     if (qs.length > 4097) throw Error('Use a longer, gentler squeeze or shorter routed sections.');
-    function line(points, headings, curvatures) {
+    function line(points: any, headings: any, curvatures: any) {
       const distancesMm = [0];
-      for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1) + distance(points[i - 1], points[i]));
+      for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1)! + distance(points[i - 1], points[i]));
       return {
         type: 'polyline',
         samplingTargetMm: EPS,
@@ -409,12 +409,12 @@
         lengthMm: distancesMm.at(-1)
       };
     }
-    qs.forEach(q => q.lanes.forEach((l, i) => (minCurvatures[i] = Math.max(minCurvatures[i], Math.abs(l.curvature)))));
+    qs.forEach(q => q.lanes.forEach((l: any, i: any) => (minCurvatures[i] = Math.max(minCurvatures[i], Math.abs(l.curvature)))));
     const reference = polyline(
         qs.map(v => v.q),
         0
       ),
-      fractions = reference.distancesMm.map(d => d / reference.lengthMm),
+      fractions = reference.distancesMm.map(d => d / reference.lengthMm!),
       lanePaths = Array.from({ length: s.laneCount }, (_, i) => {
         const ls = qs.map(v => v.lanes[i]),
           segment = {
@@ -496,25 +496,28 @@
     return g;
   }
   // Shared by CAD export: boundaries follow the actual slot normal, including ramps.
-  function edgePoints(p, g, offsetMm) {
+  function edgePoints(p: any, g: any, offsetMm: any) {
     if (p.squeeze === undefined) {
       const delta = offsetMm - p.laneOffsetsMm[0] - ((p.routed.laneCount - 1) * p.routed.laneSpacingMm) / 2;
-      return g.parametersT.map(t => offset(evaluate(p.controlPointsMm, t), delta));
+      return g.parametersT.map((t: any) => offset(evaluate(p.controlPointsMm, t), delta));
     }
     let lane = 0;
     for (let i = 1; i < p.laneOffsetsMm.length; i++)
       if (Math.abs(offsetMm - p.laneOffsetsMm[i]) < Math.abs(offsetMm - p.laneOffsetsMm[lane])) lane = i;
     const delta = offsetMm - p.laneOffsetsMm[lane],
       seg = g.lanePaths[lane].segments[0];
-    return seg.points.map((v, i) => [v[0] - Math.sin(rad(seg.headingsDeg[i])) * delta, v[1] + Math.cos(rad(seg.headingsDeg[i])) * delta]);
+    return seg.points.map((v: any, i: any) => [
+      v[0] - Math.sin(rad(seg.headingsDeg[i])) * delta,
+      v[1] + Math.cos(rad(seg.headingsDeg[i])) * delta
+    ]);
   }
-  function geometry(p) {
+  function geometry(p: any) {
     return structuredClone(derive(p));
   }
-  function validate(p) {
+  function validate(p: any) {
     derive(p);
   }
-  function interval(values, value) {
+  function interval(values: any, value: any) {
     let lo = 0,
       hi = values.length - 1;
     while (lo + 1 < hi) {
@@ -524,7 +527,7 @@
     }
     return { lo, hi, f: (value - values[lo]) / (values[hi] - values[lo] || 1) };
   }
-  function at(segment, d) {
+  function at(segment: any, d: any) {
     const { lo, hi, f } = interval(segment.distancesMm, Math.max(0, Math.min(segment.lengthMm, d))),
       a = segment.points[lo],
       b = segment.points[hi],
@@ -538,16 +541,16 @@
       curvature: segment.curvaturesPerMm[lo] * (1 - f) + segment.curvaturesPerMm[hi] * f
     };
   }
-  function distanceAtFraction(segment, fraction) {
+  function distanceAtFraction(segment: any, fraction: any) {
     const { lo, hi, f } = interval(segment.referenceFractions, Math.max(0, Math.min(1, fraction)));
     return segment.distancesMm[lo] + (segment.distancesMm[hi] - segment.distancesMm[lo]) * f;
   }
-  function crossSection(p, g, fraction) {
+  function crossSection(p: any, g: any, fraction: any) {
     const { lo, hi, f } = interval(g.reference.distancesMm, fraction * g.reference.lengthMm);
     if (p.squeeze !== undefined)
       return [0, p.widthMm].map(d => {
         const pts = edgePoints(p, g, d);
-        return pts[lo].map((v, i) => v + (pts[hi][i] - v) * f);
+        return pts[lo].map((v: any, i: any) => v + (pts[hi][i] - v) * f);
       });
     const t = g.parametersT[lo] + (g.parametersT[hi] - g.parametersT[lo]) * f,
       q = evaluate(p.controlPointsMm, t),
@@ -556,7 +559,7 @@
       span = (s.laneCount - 1) * s.laneSpacingMm;
     return [offset(q, -span / 2 - edges.first), offset(q, span / 2 + edges.last)];
   }
-  function preset(name, s) {
+  function preset(name: any, s: any) {
     const r = Math.max(600, ((s.laneCount - 1) * s.laneSpacingMm + s.innerClearanceMm + s.outerClearanceMm) * 1.1),
       k = 0.5522847498307936;
     if (name === 's-bend')

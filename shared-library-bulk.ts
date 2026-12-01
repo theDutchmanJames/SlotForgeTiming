@@ -1,7 +1,7 @@
 'use strict';
 const T = require('./transfer');
-function wrap(bulk, records, client, profile) {
-  async function collect(picks, deps = true, info: any = {}) {
+function wrap(bulk: any, records: any, client: any, profile: any) {
+  async function collect(picks: any, deps = true, info: any = {}) {
     const data: any = { customFields: {} },
       queue = [],
       seen = new Set<any>();
@@ -10,7 +10,7 @@ function wrap(bulk, records, client, profile) {
       data[e] = [];
       data.customFields[e] = await records.customFields(e);
     }
-    const add = async (e, id, follow) => {
+    const add = async (e: any, id: any, follow: any) => {
       const key = JSON.stringify([e, id]);
       if (seen.has(key)) return;
       seen.add(key);
@@ -28,7 +28,7 @@ function wrap(bulk, records, client, profile) {
     for (let n = 0; n < queue.length; n++) {
       const [e, row, follow] = queue[n];
       if (e === 'sessions') {
-        const detail = await records.historySession(row.sessionType === 'tokens' ? 'tokens' : 'racing', row.id, { exportAll: true });
+        const detail: any = await records.historySession(row.sessionType === 'tokens' ? 'tokens' : 'racing', row.id, { exportAll: true });
         for (const lap of detail?.laps || []) {
           bytes += Buffer.byteLength(JSON.stringify(lap));
           if (bytes > 48 * 1024 * 1024) throw Error('Selected race evidence exceeds 48 MiB. Create a complete backup instead.');
@@ -45,27 +45,27 @@ function wrap(bulk, records, client, profile) {
   }
   const adapter = {
     collect,
-    async dependencies(picks) {
+    async dependencies(picks: any) {
       const all = (await collect(picks, true)).items,
         required = (await collect({ sessions: picks?.sessions || [] }, false)).items,
         out = {};
       for (const e of T.ORDER) {
         if (e === 'laps' || !all[e]) continue;
         const own = new Set<any>(picks?.[e] || []),
-          need = new Set<any>((required[e] || []).map(x => x.id));
-        const rows = all[e].filter(r => !own.has(r.id)).map(r => ({ id: r.id, required: need.has(r.id) }));
-        if (rows.length) out[e] = rows;
+          need = new Set<any>((required[e] || []).map((x: any) => x.id));
+        const rows = all[e].filter((r: any) => !own.has(r.id)).map((r: any) => ({ id: r.id, required: need.has(r.id) }));
+        if (rows.length) (out as any)[e] = rows;
       }
       return out;
     },
-    async importItems(bundle) {
+    async importItems(bundle: any) {
       await require('./shared-library-import').prepare(client, profile, bundle);
       return require('./shared-library-import').resume(client, records, profile);
     }
   };
   return new Proxy(bulk, {
     get(target, key) {
-      return key in adapter ? adapter[key] : typeof target[key] === 'function' ? target[key].bind(target) : target[key];
+      return key in adapter ? (adapter as any)[key] : typeof target[key] === 'function' ? target[key].bind(target) : target[key];
     }
   });
 }

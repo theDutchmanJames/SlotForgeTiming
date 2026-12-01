@@ -12,11 +12,11 @@ const UiScaleLib = (function (root: any) {
   ];
   const DEFAULT = 100;
   // the percent of a saved value: one of the sizes above, anything else is the standard
-  const levelOf = v => {
+  const levelOf = (v: any) => {
     const n = Number(v);
     return LEVELS.some(l => l[0] === n) ? n : DEFAULT;
   };
-  const factorOf = v => levelOf(v) / 100; // (what the window is zoomed by: 1 is the standard)
+  const factorOf = (v: any) => levelOf(v) / 100; // (what the window is zoomed by: 1 is the standard)
   const api = { LEVELS, DEFAULT, levelOf, factorOf };
   root.UiScale = api;
   if (typeof module !== 'undefined') module.exports = api;

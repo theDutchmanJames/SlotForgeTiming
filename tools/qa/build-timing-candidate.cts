@@ -2,7 +2,7 @@
 // Build normal, unpublished Windows artifacts. Never launch an installed app.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'../..'),outputs=path.resolve(root,'../outputs');
-const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
+const digest=(b: any)=>crypto.createHash('sha256').update(b).digest('hex');
 async function main(){
  const pkg=require('../../package.json'),lock=require('../../package-lock.json');
  assert.equal(pkg.version,'2.2.0');assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
@@ -14,7 +14,7 @@ async function main(){
  const meta=JSON.parse(asar.extractFile(archive,'package.json'));
  assert.equal(meta.version,pkg.version);assert.equal(meta.main,'main.js');assert.equal(meta.installedQaRole,undefined);
  const gate=asar.extractFile(archive,'paddock-rich-gate.js');assert(gate.equals(fs.readFileSync(path.join(root,'paddock-rich-gate.js'))));assert.match(gate.toString(),/const VERIFIED = true;/);
- const files=asar.listPackage(archive).map(f=>f.replace(/^[/\\]/,'').replaceAll('\\','/')),sources=[];
+ const files=asar.listPackage(archive).map((f: any)=>f.replace(/^[/\\]/,'').replaceAll('\\','/')),sources=[];
  for(const file of files){
   const stat=asar.statFile(archive,path.normalize(file));if(stat.files)continue;
   assert(!/^(?:tools|tests|outputs|docs)\//.test(file),'QA/development directory shipped: '+file);

@@ -24,23 +24,23 @@ const RichTextLib = (function (root: any) {
     span: 'span'
   };
   const VOID = { br: 1, hr: 1 };
-  const esc = s =>
+  const esc = (s: any) =>
     s
       .replace(/&(?!(amp|lt|gt|nbsp|quot|#\d{1,6});)/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-  const colorOk = c =>
+  const colorOk = (c: any) =>
     /^#[0-9a-f]{3,8}$/i.test(c) ||
     /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\)$/i.test(c) ||
     /^[a-z]{3,20}$/i.test(c);
-  const attr = (s, name) => {
+  const attr = (s: any, name: any) => {
     const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(s);
     return m ? (m[1] ?? m[2] ?? m[3] ?? '') : '';
   };
   // a style="" attribute: only colour, highlight, size, bold, italic, underline, alignment and indent survive
-  function styleOf(style) {
-    const out = [];
-    style.split(';').forEach(d => {
+  function styleOf(style: any) {
+    const out: any[] = [];
+    style.split(';').forEach((d: any) => {
       const i = d.indexOf(':');
       if (i < 0) return;
       const k = d.slice(0, i).trim().toLowerCase(),
@@ -60,7 +60,7 @@ const RichTextLib = (function (root: any) {
     });
     return out.join(';');
   }
-  function clean(html) {
+  function clean(html: any) {
     html = String(html ?? '');
     if (!html) return '';
     if (!/<[a-z/!]/i.test(html)) return esc(html).replace(/\r?\n/g, '<br>'); // plain text from before there was formatting
@@ -78,7 +78,7 @@ const RichTextLib = (function (root: any) {
         out.push('&lt;');
         continue;
       }
-      const tag = TAGS[m[2].toLowerCase()];
+      const tag = (TAGS as any)[m[2].toLowerCase()];
       if (!tag) continue; // anything else is dropped (its text stays)
       if (m[1]) {
         // a closing tag: close what is open down to it, ignore it when it was never opened
@@ -100,13 +100,13 @@ const RichTextLib = (function (root: any) {
         if (st) a += ` style="${st}"`;
       }
       out.push(`<${tag}${a}>`);
-      if (!VOID[tag]) stack.push(tag);
+      if (!(VOID as any)[tag]) stack.push(tag);
     }
     while (stack.length) out.push(`</${stack.pop()}>`);
     return out.join('');
   }
   // the plain text of formatted rules (for an empty check)
-  const text = html =>
+  const text = (html: any) =>
     String(clean(html))
       .replace(/<[^>]*>/g, '')
       .replace(/&nbsp;/g, ' ')

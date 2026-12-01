@@ -3,9 +3,9 @@ const { createHash, randomUUID } = require('node:crypto');
 const ROOT = '/v1/shared-history/uploads',
   CHUNK = 262144,
   MAX = 8388608;
-const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const fail = message => Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
-function supported(c, kind = 'operation') {
+const sha = (bytes: any) => createHash('sha256').update(bytes).digest('hex');
+const fail = (message: any) => Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
+function supported(c: any, kind = 'operation') {
   return (
     (kind === 'import'
       ? c?.features?.resumableHistoricalImports === true && c?.features?.historicalReview === true
@@ -19,8 +19,8 @@ function supported(c, kind = 'operation') {
 }
 // Persisted before any transport request. The operation never changes; transport
 // can get a fresh ID only after confirmed expiry/cancellation/loss of staging.
-function prepare(guard, operationId, replaceUploadId, kind = 'operation') {
-  const op = guard?.operations?.find(x => x.operationId === operationId);
+function prepare(guard: any, operationId: any, replaceUploadId: any, kind = 'operation') {
+  const op = guard?.operations?.find((x: any) => x.operationId === operationId);
   if (!op) throw fail('Saved operation is missing.');
   const prior = guard.uploads?.[operationId];
   if (prior && !replaceUploadId) {
@@ -46,7 +46,7 @@ function prepare(guard, operationId, replaceUploadId, kind = 'operation') {
   };
   return { guard: { ...guard, uploads: { ...guard.uploads, [operationId]: upload } }, upload };
 }
-function verify(u, op, kind = 'operation') {
+function verify(u: any, op: any, kind = 'operation') {
   const m = u?.manifest,
     b = typeof u?.serialized === 'string' ? Buffer.from(u.serialized) : null;
   let parsed;
@@ -72,7 +72,7 @@ function verify(u, op, kind = 'operation') {
     throw fail('Saved upload bytes or identity changed.');
   return b;
 }
-function status(v, u) {
+function status(v: any, u: any) {
   const m = u.manifest,
     count = Math.ceil(m.byteLength / CHUNK);
   if (
@@ -85,7 +85,7 @@ function status(v, u) {
     !Array.isArray(v.received) ||
     v.received.length > count ||
     new Set<any>(v.received).size !== v.received.length ||
-    v.received.some(i => !Number.isInteger(i) || i < 0 || i >= count) ||
+    v.received.some((i: any) => !Number.isInteger(i) || i < 0 || i >= count) ||
     (v.state !== 'committed' && v.receipt !== null) ||
     (v.state === 'committed' && (!v.receipt || v.received.length !== count))
   )
@@ -93,7 +93,7 @@ function status(v, u) {
   if (v.state === 'expired') throw Object.assign(Error('Upload staging expired.'), { code: 'UPLOAD_EXPIRED' });
   return v;
 }
-async function send(call, op, prepareUpload, stopped, capability, options: any = {}) {
+async function send(call: any, op: any, prepareUpload: any, stopped: any, capability: any, options: any = {}) {
   const kind = options.kind || 'operation';
   let u = await prepareUpload(op.operationId),
     renewed = false;
@@ -111,7 +111,7 @@ async function send(call, op, prepareUpload, stopped, capability, options: any =
       check();
       try {
         v = status(await call(route + query), u);
-      } catch (e) {
+      } catch (e: any) {
         if (e.code !== 'UPLOAD_NOT_FOUND') throw e;
         check();
         v = status(await call(ROOT, m), u);
@@ -155,14 +155,14 @@ async function send(call, op, prepareUpload, stopped, capability, options: any =
       );
       if (v.state !== 'committed') throw fail('Upload has not been accepted as history.');
       return v.receipt;
-    } catch (e) {
+    } catch (e: any) {
       if (!['UPLOAD_EXPIRED', 'UPLOAD_CANCELLED'].includes(e.code) || renewed) throw e;
       // Acceptance always wins over transport expiry. Never manufacture a new
       // operation if its original receipt exists, even after staging disappeared.
       check();
       try {
         return await call(options.lookup ? options.lookup(op) : require('./paddock-history-write').lookup(op));
-      } catch (r) {
+      } catch (r: any) {
         if (r.code !== 'OPERATION_NOT_FOUND') throw r;
       }
       u = await prepareUpload(op.operationId, m.uploadId);

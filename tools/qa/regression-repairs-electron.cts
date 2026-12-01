@@ -5,13 +5,13 @@ const out = path.resolve(__dirname, '../../../outputs/regression-repairs');
 fs.mkdirSync(out, { recursive: true });
 const data = path.resolve(__dirname, '../../.tmp-test/repairs-' + process.pid);
 fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const timeout = setTimeout(() => app.exit(1), 55000); let done = false;
-app.on('browser-window-created', (_, win) => {
+app.on('browser-window-created', (_: any, win: any) => {
   win.hide(); win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return;
     done = true;
-    const run = s => win.webContents.executeJavaScript('(async()=>{' + s + '})()');
+    const run = (s: any) => win.webContents.executeJavaScript('(async()=>{' + s + '})()');
     try {
       await wait(600); win.setMinimumSize(0, 0); win.setContentSize(1200, 1000); win.showInactive();
       await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));

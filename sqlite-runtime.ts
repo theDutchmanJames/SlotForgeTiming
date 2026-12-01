@@ -3,11 +3,11 @@ const fs = require('node:fs'),
   path = require('node:path'),
   { randomUUID } = require('node:crypto');
 const FORMAT = 'slotforge-sqlite-test-profile';
-function validateProfile(directory, normalProfile, packaged = false) {
+function validateProfile(directory: any, normalProfile: any, packaged = false) {
   if (packaged) throw Error('SQLite test profiles are unavailable in packaged releases.');
   const real = fs.realpathSync(directory),
     normal = path.resolve(normalProfile);
-  const key = p => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const key = (p: any) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const normalReal = fs.existsSync(normal) ? fs.realpathSync(normal) : normal;
   if (key(real) === key(normalReal) || fs.existsSync(path.join(real, 'slotforge-timing.json')))
     throw Error('Use a separate SQLite test profile, never the existing application database.');
@@ -19,7 +19,7 @@ function validateProfile(directory, normalProfile, packaged = false) {
     throw Error('Invalid SQLite test working directory.');
   return real;
 }
-async function open(directory, { profileRoot = directory } = {}) {
+async function open(directory: any, { profileRoot = directory } = {}) {
   const Client = require('./sqlite-client'),
     client = new Client();
   try {
@@ -48,9 +48,9 @@ async function open(directory, { profileRoot = directory } = {}) {
     const file = path.join(directory, 'working', 'working.sqlite');
     const bulk = new (require('./bulk-storage').SqliteBulkStorage)(client);
     const importItems = bulk.importItems.bind(bulk);
-    bulk.importItems = (bundle, options = { commandId: randomUUID() }) => importItems(bundle, options);
+    bulk.importItems = (bundle: any, options = { commandId: randomUUID() }) => importItems(bundle, options);
     const profile = fs.realpathSync(profileRoot);
-    bulk.assertExportTarget = target => {
+    bulk.assertExportTarget = (target: any) => {
       const absolute = path.resolve(target);
       // Resolve directory junctions as well as existing file symlinks before protecting the profile.
       const resolved = fs.existsSync(absolute)
@@ -61,7 +61,7 @@ async function open(directory, { profileRoot = directory } = {}) {
         throw Error('Export outside the application profile to protect its database and recovery files.');
     };
     // Preserve the existing JSON backup dialog contract; native backups remain available to the worker tools.
-    bulk.backup = async (target, info) => {
+    bulk.backup = async (target: any, info: any) => {
       bulk.assertExportTarget(target);
       await lifecycle.idle();
       return client.exportLegacy(target, info);

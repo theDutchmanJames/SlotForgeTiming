@@ -1,14 +1,14 @@
 const { app, BrowserWindow, ipcMain, dialog, screen, safeStorage } = require('electron');
 // (2.4.0, "Paddock Pit Lane") the Dealership password remembered on this computer (paddock-keep.js), and reconnecting by itself every minute while
 // the Dealership is offline (never during a race)
-let paddockKeepStore = null,
-  paddockReconnectTimer = null;
+let paddockKeepStore: any = null,
+  paddockReconnectTimer: any = null;
 function paddockKeep() {
   if (!paddockKeepStore)
     paddockKeepStore = new (require('./paddock-keep').PaddockKeep)(path.join(app.getPath('userData'), 'paddock-dealership.json'), {
       available: () => safeStorage.isEncryptionAvailable(),
-      encrypt: text => safeStorage.encryptString(text),
-      decrypt: buf => safeStorage.decryptString(buf)
+      encrypt: (text: any) => safeStorage.encryptString(text),
+      decrypt: (buf: any) => safeStorage.decryptString(buf)
     });
   return paddockKeepStore;
 }
@@ -29,13 +29,13 @@ function paddockAutoReconnect() {
 }
 const fs = require('fs');
 const path = require('path');
-let Database, schema, createServer, QR, transfer, backup, LiveShare, parallel;
+let Database: any, schema: any, createServer: any, QR: any, transfer: any, backup: any, LiveShare: any, parallel: any;
 const os = require('os');
 // Recent errors and warnings of the main process and the main window, in memory only, for "Save diagnostics" (diagnostics.js)
 const errorLog = require('./diagnostics').createErrorLog();
 for (const level of ['error', 'warn']) {
-  const original = console[level].bind(console);
-  console[level] = (...args) => {
+  const original = (console as any)[level].bind(console);
+  (console as any)[level] = (...args: any[]) => {
     try {
       errorLog.add(
         level.toUpperCase(),
@@ -51,7 +51,7 @@ for (const level of ['error', 'warn']) {
 // One place for the data, whether the app is started from the folder, installed or run as the portable .exe
 const normalProfile = path.join(app.getPath('appData'), 'slotforge-timing');
 const testProfileArgs = process.argv.filter(a => a.startsWith('--sqlite-test-profile='));
-let sqliteTestProfile = null,
+let sqliteTestProfile: any = null,
   profileError = null;
 try {
   if (testProfileArgs.length > 1) throw Error('Choose one SQLite test profile.');
@@ -77,9 +77,18 @@ else
     }
   });
 
-let db, sqliteRuntime, records, bulkStorage, lifecycle, mainWin, resourceStore, pluginHost, paddock, sharedLibrary;
+let db: any,
+  sqliteRuntime: any,
+  records: any,
+  bulkStorage: any,
+  lifecycle: any,
+  mainWin: any,
+  resourceStore: any,
+  pluginHost: any,
+  paddock: any,
+  sharedLibrary: any;
 let startupClosing = false,
-  startupFeedback = null;
+  startupFeedback: any = null;
 const { WorkGate, Shutdown } = require('./work-gate'),
   appWork = new WorkGate();
 // Includes registrations made by feature modules; their existing ownership
@@ -89,52 +98,52 @@ const registerIpc = ipcMain.handle.bind(ipcMain);
 // same "Timing is closing" error for the caller, and the log is not filled with "Error occurred in handler" lines while the app shuts down.
 // (for developers: SF_IPC_TRACE=<file> writes every request of the window with how long the core took for it, one JSON line each)
 const ipcTrace = process.env.SF_IPC_TRACE
-  ? (channel, ms) =>
+  ? (channel: any, ms: any) =>
       fs.appendFile(
         process.env.SF_IPC_TRACE,
         JSON.stringify({ at: Math.round(performance.now()), channel, ms: Math.round(ms * 10) / 10 }) + '\n',
         () => {}
       )
   : null;
-ipcMain.handle = (channel, handler) =>
-  registerIpc(channel, (...args) => {
+ipcMain.handle = (channel: any, handler: any) =>
+  registerIpc(channel, (...args: any[]) => {
     if (appWork.closing) return { __sfAppClosing: true };
     if (!ipcTrace) return appWork.run(() => handler(...args));
     const t = performance.now();
     return Promise.resolve(appWork.run(() => handler(...args))).finally(() => ipcTrace(channel, performance.now() - t));
   });
-let pendingRestore = null; // a backup file chosen for restoring, waiting for the user to confirm
-let pendingRestoreSource = null;
-let pendingImport = null; // a file chosen for import, waiting for the user to confirm
-let pendingImportList = null; // (2.4.0) its items with the ones of mine they are (transfer.matches)
+let pendingRestore: any = null; // a backup file chosen for restoring, waiting for the user to confirm
+let pendingRestoreSource: any = null;
+let pendingImport: any = null; // a file chosen for import, waiting for the user to confirm
+let pendingImportList: any = null; // (2.4.0) its items with the ones of mine they are (transfer.matches)
 
 // The app windows only ever show index.html: a link, a dropped file or injected markup may not take a window to another page or open a new one
-function guardWindow(w) {
-  const page = u =>
+function guardWindow(w: any) {
+  const page = (u: any) =>
     String(u || '')
       .split('#')[0]
       .split('?')[0];
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // (the page it was opened on is compared as Electron wrote its address, so the drive letter and characters such as % in the install folder need no decoding)
-  w.webContents.on('will-navigate', (event, url) => {
+  w.webContents.on('will-navigate', (event: any, url: any) => {
     if (page(url) !== page(w.webContents.getURL())) event.preventDefault();
   });
 }
 // The PDF window may read only the report file it was given (and inline data): no other file, no network
 const pdfFiles = new Set<any>();
 // (2.4.0) the fonts and the wordmark of SlotForge in a report: the print window loads nothing but the file and inline data, so they go in as data
-let pdfAssetCache = null;
-function pdfAssets(html) {
+let pdfAssetCache: any = null;
+function pdfAssets(html: any) {
   if (!html.includes('/*SF-PDF-FONTS*/') && !html.includes('<!--SF-PDF-WORDMARK-->')) return html;
   if (!pdfAssetCache) {
-    const read = (...p) => {
+    const read = (...p: any[]) => {
       try {
         return fs.readFileSync(path.join(__dirname, 'renderer', ...p));
       } catch {
         return null;
       }
     };
-    const face = (family, file, weight, style) => {
+    const face = (family: any, file: any, weight: any, style: any) => {
       const b = read('fonts', ...file);
       return b
         ? `@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${b.toString('base64')}) format('truetype');font-weight:${weight};font-style:${style}}`
@@ -151,7 +160,7 @@ function pdfAssets(html) {
   }
   return html.split('/*SF-PDF-FONTS*/').join(pdfAssetCache.fonts).split('<!--SF-PDF-WORDMARK-->').join(pdfAssetCache.mark);
 }
-function pdfRequest(d, done) {
+function pdfRequest(d: any, done: any) {
   let ok = /^(data|blob):/i.test(d.url);
   if (!ok && /^file:/i.test(d.url)) {
     try {
@@ -164,17 +173,17 @@ function pdfRequest(d, done) {
 }
 // Before the main window closes: the page says which editors hold changes that are not saved. A page that does not answer within 2 s (hung, still loading) does not keep the app open.
 let unsavedSeq = 0;
-function unsavedDrafts(win) {
+function unsavedDrafts(win: any) {
   return new Promise(resolve => {
     if (win.isDestroyed() || win.webContents.isCrashed() || win.webContents.isLoading()) return resolve([]);
     const token = ++unsavedSeq;
-    let timer = null;
-    const done = list => {
+    let timer: any = null;
+    const done = (list: any) => {
       clearTimeout(timer);
       ipcMain.removeListener('app:unsaved-reply', reply);
-      resolve(Array.isArray(list) ? list.slice(0, 20).map(x => String(x).slice(0, 80)) : []);
+      resolve(Array.isArray(list) ? list.slice(0, 20).map((x: any) => String(x).slice(0, 80)) : []);
     };
-    const reply = (e, t, list) => {
+    const reply = (e: any, t: any, list: any) => {
       if (!win.isDestroyed() && e.sender === win.webContents && t === token) done(list);
     };
     ipcMain.on('app:unsaved-reply', reply);
@@ -186,10 +195,10 @@ function unsavedDrafts(win) {
     }
   });
 }
-function closeGuard(win) {
+function closeGuard(win: any) {
   let asking = false,
     confirmed = false;
-  win.on('close', event => {
+  win.on('close', (event: any) => {
     if (shutdown.ready) return;
     event.preventDefault();
     // (a quit that is already on its way, from a relaunch, a restore or a second close, is not asked about again)
@@ -246,7 +255,7 @@ async function createWindow() {
   guardWindow(win);
   closeGuard(win); // (closing asks about unsaved editor changes, then quits through the shutdown below)
   // warnings and errors of the page go into the diagnostics log too (newer Electron passes one event object, older ones the level as a number)
-  win.webContents.on('console-message', (event, level, message, line, source) => {
+  win.webContents.on('console-message', (event: any, level: any, message: any, line: any, source: any) => {
     const lv = typeof event?.level === 'string' ? event.level : ['verbose', 'info', 'warning', 'error'][level] || 'info';
     if (lv === 'warning' || lv === 'error')
       errorLog.add(
@@ -256,34 +265,34 @@ async function createWindow() {
           .pop()}:${event?.lineNumber ?? line ?? ''})`
       );
   });
-  win.webContents.on('render-process-gone', (_e, details) => errorLog.add('PAGE GONE', JSON.stringify(details || {})));
+  win.webContents.on('render-process-gone', (_e: any, details: any) => errorLog.add('PAGE GONE', JSON.stringify(details || {})));
   win.webContents.on('render-process-gone', () => {
     parallel.shutdown();
     pluginHost?.timing?.reset().catch(() => {});
   });
-  win.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => {
+  win.webContents.on('did-start-navigation', (_event: any, _url: any, inPlace: any, isMainFrame: any) => {
     if (isMainFrame && !inPlace) {
       parallel.shutdown();
       pluginHost?.timing?.reset().catch(() => {});
     }
   });
   // USB timing hardware: Electron lets the page use COM ports and HID devices once the app allows it and the user has chosen one
-  let pick = null; // the callback waiting for the user's choice
-  const ask = (kind, list, callback) => {
+  let pick: any = null; // the callback waiting for the user's choice
+  const ask = (kind: any, list: any, callback: any) => {
     if (pick) pick('');
     pick = callback;
     win.webContents.send('hw:choose', kind, list);
   };
   // (2.4.0) only what the app uses: COM ports and HID devices, the clipboard and full screen; no camera, microphone, location or notifications
   const ALLOWED = new Set<any>(['serial', 'hid', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen']);
-  win.webContents.session.setPermissionCheckHandler((_wc, permission) => ALLOWED.has(permission));
-  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED.has(permission)));
-  win.webContents.session.setDevicePermissionHandler(d => d.deviceType === 'serial' || d.deviceType === 'hid');
-  win.webContents.session.on('select-serial-port', (event, list, _wc, callback) => {
+  win.webContents.session.setPermissionCheckHandler((_wc: any, permission: any) => ALLOWED.has(permission));
+  win.webContents.session.setPermissionRequestHandler((_wc: any, permission: any, callback: any) => callback(ALLOWED.has(permission)));
+  win.webContents.session.setDevicePermissionHandler((d: any) => d.deviceType === 'serial' || d.deviceType === 'hid');
+  win.webContents.session.on('select-serial-port', (event: any, list: any, _wc: any, callback: any) => {
     event.preventDefault();
     ask(
       'serial',
-      list.map(p => ({
+      list.map((p: any) => ({
         portId: p.portId,
         displayName: p.displayName,
         portName: p.portName,
@@ -293,16 +302,16 @@ async function createWindow() {
       callback
     );
   });
-  win.webContents.on('select-hid-device', (event, details, callback) => {
+  win.webContents.on('select-hid-device', (event: any, details: any, callback: any) => {
     event.preventDefault();
     ask(
       'hid',
-      details.deviceList.map(d => ({ deviceId: d.deviceId, name: d.name, vendorId: d.vendorId, productId: d.productId })),
+      details.deviceList.map((d: any) => ({ deviceId: d.deviceId, name: d.name, vendorId: d.vendorId, productId: d.productId })),
       callback
     );
   });
   ipcMain.removeAllListeners('hw:chosen');
-  ipcMain.on('hw:chosen', (_e, id) => {
+  ipcMain.on('hw:chosen', (_e: any, id: any) => {
     if (pick) {
       const cb = pick;
       pick = null;
@@ -323,7 +332,7 @@ async function createWindow() {
   }
 }
 
-async function openingFailed(error) {
+async function openingFailed(error: any) {
   const closing = startupClosing;
   startupClosing = true;
   startupFeedback?.dispose();
@@ -335,24 +344,24 @@ async function openingFailed(error) {
 
 // The Live Race pages in their own window, on a second screen when there is one.
 // The race window pushes snapshots here; they are kept (so a window opened late catches up) and passed on.
-let liveWin = null;
-let perfCollector = null; // (the Performance report, 1.60.1: it is told when the Live Race window opens and how long that took)
+let liveWin: any = null;
+let perfCollector: any = null; // (the Performance report, 1.60.1: it is told when the Live Race window opens and how long that took)
 const live: any = { stat: null, dyn: null };
-function relay(channel, payload, from) {
-  BrowserWindow.getAllWindows().forEach(w => {
+function relay(channel: any, payload: any, from: any) {
+  BrowserWindow.getAllWindows().forEach((w: any) => {
     if (!w.isDestroyed() && w.webContents !== from) w.webContents.send(channel, payload);
   });
 }
 // the date of today on this computer, 2026-10-18 (toISOString is the date in London: after midnight in Amsterdam it is still yesterday)
 const localDate = () => {
   const d = new Date(),
-    p = n => String(n).padStart(2, '0');
+    p = (n: any) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 // a handler that throws must not become the dialog "A JavaScript error occurred in the main process": it is logged and the app goes on
 const safe =
-  (name, f) =>
-  (...a) => {
+  (name: any, f: any) =>
+  (...a: any[]) => {
     if (appWork.closing) return;
     try {
       return f(...a);
@@ -361,7 +370,7 @@ const safe =
     }
   };
 // Network access: other devices on the wifi follow the race in a browser (App Settings > Network access)
-const net = { server: null, port: 0, error: '' };
+const net: any = { server: null, port: 0, error: '' };
 let netChain = Promise.resolve();
 const netTokens = new Map<any, any>(); // (audit 2026-11) the Race Director logins outlive a restart of the server (a changed password still logs everyone out)
 function applyNet() {
@@ -385,25 +394,25 @@ async function applyNetNow() {
     appRoot: __dirname,
     schema,
     getSettings: () => lifecycle.settings(),
-    list: e => records.list(e),
-    customFields: e => records.customFields(e),
+    list: (e: any) => records.list(e),
+    customFields: (e: any) => records.customFields(e),
     getLive: () => ({ stat: live.stat, dyn: live.dyn }),
-    onCommand: c => relay('live:command', c, null),
+    onCommand: (c: any) => relay('live:command', c, null),
     tokens: netTokens
   });
   try {
     net.port = await server.listen(port);
     net.server = server;
     if (appWork.closing) server.quiesce();
-  } catch (e) {
+  } catch (e: any) {
     server.close().catch(() => {}); // (2.4.0 review) a server that could not start lets go of its timer
     net.error = e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Choose another port.` : `Could not start: ${e.message}`;
   }
 }
 function netStatus() {
-  const addrs = [];
+  const addrs: any[] = [];
   Object.values<any>(os.networkInterfaces()).forEach(list =>
-    (list || []).forEach(i => {
+    (list || []).forEach((i: any) => {
       if (i.family === 'IPv4' && !i.internal) addrs.push(i.address);
     })
   );
@@ -442,7 +451,7 @@ function openLiveWindow() {
   const opened = Date.now();
   const displays = screen.getAllDisplays(),
     primary = screen.getPrimaryDisplay();
-  const other = displays.find(d => d.id !== primary.id);
+  const other = displays.find((d: any) => d.id !== primary.id);
   const b = (other || primary).workArea;
   liveWin = new BrowserWindow({
     icon: path.join(__dirname, 'build', 'icon.png'),
@@ -475,7 +484,7 @@ function openLiveWindow() {
 
 // ---- the steps of the start of the app (called in this order by startupTask below) ----
 // (locals that several steps share)
-let watch, backgroundOn, paddockOwner, paddockIdle, library, resourceOwner, parallelOwner;
+let watch: any, backgroundOn: any, paddockOwner: any, paddockIdle: any, library: any, resourceOwner: any, parallelOwner: any;
 // the core modules
 function loadCore() {
   // Load application modules only after the small startup window is visible.
@@ -487,7 +496,7 @@ function loadCore() {
   backup = require('./backup');
   LiveShare = require('./renderer/liveshare.js');
   parallel = require('./parallelport').createController({
-    onEvent: event => {
+    onEvent: (event: any) => {
       if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('parallel:event', event);
     }
   });
@@ -496,15 +505,15 @@ function loadCore() {
 async function openStorageAndPaddock() {
   // what keeps the core busy and is worth a note in the Performance report (1.61.1): a full save of the database, a list sent to the window (each from 20 ms)
   watch = require('./perfstats').createWatcher({
-    mark: t => {
+    mark: (t: any) => {
       if (perfCollector) perfCollector.mark(t);
     },
     sizeOf: Database.approxSize
   });
-  if (db) db.onSave = info => watch.saved(info);
+  if (db) db.onSave = (info: any) => watch.saved(info);
   // since 1.61.2 a change to the database is written to its file in the background: the core goes on while the disk is busy, and the answer to the window comes when the file has the
   // change. The tickbox 'Save changes to the database in the background' (App Settings > General > Performance) switches it off: then the core waits for the disk, as before.
-  backgroundOn = s => !(s && typeof s === 'object' && s.backgroundSave === false);
+  backgroundOn = (s: any) => !(s && typeof s === 'object' && s.backgroundSave === false);
   const Life = require('./storage-lifecycle');
   if (!sqliteRuntime) {
     lifecycle = new Life.StorageLifecycle(new Life.JsonLifecycleBackend(db));
@@ -529,7 +538,7 @@ async function openStorageAndPaddock() {
       appData: app.getPath('appData'),
       originKey: descriptor?.originKey,
       // (2.4.0) the first start with a large history copies every race into the car library: the opening screen says how far it is
-      onProgress: p => startupFeedback?.status?.(libraryProgressText(p))
+      onProgress: (p: any) => startupFeedback?.status?.(libraryProgressText(p))
     };
     sharedLibrary = await require('./shared-library-client').SharedLibraryClient.open(libraryOptions);
     const recovery = require('./shared-library-restore');
@@ -540,7 +549,7 @@ async function openStorageAndPaddock() {
       startupFeedback?.status?.('Restoring the car library from your backup. With a large race history this takes several minutes…');
       try {
         await recovery.run(sharedLibrary, app.getPath('userData'));
-      } catch (error) {
+      } catch (error: any) {
         const answer = await dialog.showMessageBox({
           type: 'warning',
           title: 'Shared library restore needs attention',
@@ -572,7 +581,7 @@ async function openStorageAndPaddock() {
       const now = await sharedLibrary.status();
       await paddock.storage.setSharedLibraryGuard({ databaseId: now.databaseId, recoveryId: now.recoveryId });
     } catch (error) {
-      console.error('[shared library] generation', (error && error.message) || error);
+      console.error('[shared library] generation', (error && (error as any).message) || error);
     }
     sharedLibrary.startDelivery(paddock.deliveryStore, () => paddock.isRacing());
   }
@@ -581,11 +590,11 @@ async function openStorageAndPaddock() {
 }
 // the shared library and Paddock: what the pages may ask
 function registerLibraryHandlers() {
-  paddockOwner = e => {
+  paddockOwner = (e: any) => {
     if (!mainWin || e.sender !== mainWin.webContents || e.senderFrame !== mainWin.webContents.mainFrame)
       throw Error('Use the main Timing window.');
   };
-  paddockIdle = e => {
+  paddockIdle = (e: any) => {
     paddockOwner(e);
     if (paddock.isRacing()) throw Error('Finish the race before changing Paddock connections or cars.');
   };
@@ -593,10 +602,10 @@ function registerLibraryHandlers() {
     if (!sharedLibrary) throw Error('Shared database activation is not enabled.');
     return sharedLibrary;
   };
-  ipcMain.handle('library:status', e => {
+  ipcMain.handle('library:status', (e: any) => {
     paddockOwner(e);
     return sharedLibrary
-      ? sharedLibrary.status().then(s => ({
+      ? sharedLibrary.status().then((s: any) => ({
           available: true,
           ...s,
           deliveryError: sharedLibrary.deliveryError || '',
@@ -607,44 +616,44 @@ function registerLibraryHandlers() {
         }))
       : { available: false };
   });
-  ipcMain.handle('library:car', async (e, id) => {
+  ipcMain.handle('library:car', async (e: any, id: any) => {
     paddockIdle(e);
     return library().editor(id, await records.list('tyrewearsystems'));
   });
-  ipcMain.handle('library:save', (e, input) => {
+  ipcMain.handle('library:save', (e: any, input: any) => {
     paddockIdle(e);
     return library().save(input);
   });
-  ipcMain.handle('library:service', (e, input) => {
+  ipcMain.handle('library:service', (e: any, input: any) => {
     paddockIdle(e);
     return library().stateSave('serviceWrite', input);
   });
-  ipcMain.handle('library:saves', e => {
+  ipcMain.handle('library:saves', (e: any) => {
     paddockOwner(e);
     return library().operations();
   });
-  ipcMain.handle('library:original-history', (e, options) => {
+  ipcMain.handle('library:original-history', (e: any, options: any) => {
     paddockOwner(e);
     return library().originalHistory(options);
   });
-  ipcMain.handle('library:retry', (e, id) => {
+  ipcMain.handle('library:retry', (e: any, id: any) => {
     paddockIdle(e);
     return library().retry(id);
   });
   // (audit 2.2.5, #14) App Settings > Connections > Shared Library: the race results that need attention, and their Retry
-  ipcMain.handle('library:results', async e => {
+  ipcMain.handle('library:results', async (e: any) => {
     paddockOwner(e);
     const c = library(),
       all = (await paddock.storage.summary()).deliveries;
     return {
       deliveryError: c.deliveryError || '',
       results: all
-        .filter(d => d.transport === 'engine' && (d.status === 'attention' || (d.status === 'pending' && d.error)))
-        .map(d => ({ name: d.name, sessionId: d.sessionId, status: d.status, error: d.error, removable: !!d.neverShared }))
+        .filter((d: any) => d.transport === 'engine' && (d.status === 'attention' || (d.status === 'pending' && d.error)))
+        .map((d: any) => ({ name: d.name, sessionId: d.sessionId, status: d.status, error: d.error, removable: !!d.neverShared }))
     };
   });
   // (2.4.0) Retry first prepares the races whose conversion failed again (a later version may convert them), then offers every result again
-  ipcMain.handle('library:results-retry', async e => {
+  ipcMain.handle('library:results-retry', async (e: any) => {
     paddockIdle(e);
     const c = library();
     let converted = 0,
@@ -652,13 +661,13 @@ function registerLibraryHandlers() {
     for (const d of (await paddock.storage.summary()).deliveries)
       if (d.transport === 'engine' && d.convertFailed && d.sessionId) {
         await records.libraryResult(d.sessionId, 'reconvert');
-        const now = (await paddock.storage.summary()).deliveries.find(x => x.sessionId === d.sessionId && x.transport === 'engine');
+        const now = (await paddock.storage.summary()).deliveries.find((x: any) => x.sessionId === d.sessionId && x.transport === 'engine');
         if (now?.convertFailed) failed++;
         else converted++;
       }
     // (a delivery that is already running, or a library that does not answer, must not leave the button without an answer: after 20 s the page is
     // told that sending goes on by itself)
-    let timer;
+    let timer: any;
     const r = await Promise.race([
       c.retryResults(),
       new Promise(res => {
@@ -667,100 +676,100 @@ function registerLibraryHandlers() {
     ]).finally(() => clearTimeout(timer));
     return { ...r, converted, failed };
   });
-  ipcMain.handle('library:results-remove', async (e, sessionId) => {
+  ipcMain.handle('library:results-remove', async (e: any, sessionId: any) => {
     paddockIdle(e);
     if (typeof sessionId !== 'string' || !sessionId) throw Error('Not a race result.');
-    const d = (await paddock.storage.summary()).deliveries.find(x => x.sessionId === sessionId && x.transport === 'engine');
+    const d = (await paddock.storage.summary()).deliveries.find((x: any) => x.sessionId === sessionId && x.transport === 'engine');
     if (!d?.neverShared) throw Error('This race is already in the shared library. Correct or delete the race in Timing instead.');
     await records.libraryResult(sessionId, 'remove');
     return { removed: true };
   });
-  ipcMain.handle('library:resolve', async (e, id) => {
+  ipcMain.handle('library:resolve', async (e: any, id: any) => {
     paddockIdle(e);
     const c = library();
-    if (!(await c.operations()).some(r => r.id === id)) throw Error('Not a shared database save.');
+    if (!(await c.operations()).some((r: any) => r.id === id)) throw Error('Not a shared database save.');
     return c.storage.sharedChange({ action: 'resolve', operationId: id });
   });
-  ipcMain.handle('paddock:collection-migration', (e, options) => {
+  ipcMain.handle('paddock:collection-migration', (e: any, options: any) => {
     if (options?.action === 'status') paddockOwner(e);
     else paddockIdle(e);
     return paddock.collectionMigration(options);
   });
-  ipcMain.handle('paddock:historical-review', (e, options) => {
+  ipcMain.handle('paddock:historical-review', (e: any, options: any) => {
     if (options?.action === 'list') paddockOwner(e);
     else paddockIdle(e);
     return paddock.historicalReview(options);
   });
-  ipcMain.handle('paddock:history', (e, options) => {
+  ipcMain.handle('paddock:history', (e: any, options: any) => {
     paddockOwner(e);
     return sharedLibrary ? sharedLibrary.history(options) : paddock.historyRead(options);
   });
-  ipcMain.handle('paddock:status', e => {
+  ipcMain.handle('paddock:status', (e: any) => {
     paddockOwner(e);
     return paddock.status();
   });
-  ipcMain.handle('paddock:discover', e => {
+  ipcMain.handle('paddock:discover', (e: any) => {
     paddockIdle(e);
     return require('./paddock').discover();
   });
-  ipcMain.handle('paddock:shared-car', (e, id) => {
+  ipcMain.handle('paddock:shared-car', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.sharedCar(id);
   });
-  ipcMain.handle('paddock:shared-save', (e, input) => {
+  ipcMain.handle('paddock:shared-save', (e: any, input: any) => {
     paddockIdle(e);
     return paddock.sharedSave(input);
   });
-  ipcMain.handle('paddock:shared-saves', e => {
+  ipcMain.handle('paddock:shared-saves', (e: any) => {
     paddockOwner(e);
     return paddock.sharedOperations();
   });
-  ipcMain.handle('paddock:shared-resolve', (e, id) => {
+  ipcMain.handle('paddock:shared-resolve', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.sharedResolve(id);
   });
-  ipcMain.handle('paddock:shared-retry', (e, id) => {
+  ipcMain.handle('paddock:shared-retry', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.sharedRetry(id);
   });
-  ipcMain.handle('paddock:local-start', async e => {
+  ipcMain.handle('paddock:local-start', async (e: any) => {
     paddockIdle(e);
     await paddock.startSharedLibrary(true);
     return paddock.status();
   });
-  ipcMain.handle('paddock:local-discover', e => {
+  ipcMain.handle('paddock:local-discover', (e: any) => {
     paddockIdle(e);
     return paddock.discoverLocal();
   });
-  ipcMain.handle('paddock:transfers', e => {
+  ipcMain.handle('paddock:transfers', (e: any) => {
     paddockOwner(e);
     return paddock.localTransfers();
   });
-  ipcMain.handle('paddock:transfer-create', (e, items) => {
+  ipcMain.handle('paddock:transfer-create', (e: any, items: any) => {
     paddockIdle(e);
     return paddock.createLocalTransfers(items);
   });
-  ipcMain.handle('paddock:transfer-refresh', (e, id) => {
+  ipcMain.handle('paddock:transfer-refresh', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.refreshLocalTransfer(id);
   });
-  ipcMain.handle('paddock:transfer-cancel', (e, id) => {
+  ipcMain.handle('paddock:transfer-cancel', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.cancelLocalTransfer(id);
   });
-  ipcMain.handle('paddock:transfer-preview', (e, id) => {
+  ipcMain.handle('paddock:transfer-preview', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.previewLocalTransfer(id);
   });
-  ipcMain.handle('paddock:transfer-origin', (e, id) => {
+  ipcMain.handle('paddock:transfer-origin', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.findLocalOrigin(id);
   });
-  ipcMain.handle('paddock:transfer-accept', (e, id, expected) => {
+  ipcMain.handle('paddock:transfer-accept', (e: any, id: any, expected: any) => {
     paddockIdle(e);
     return paddock.acceptLocalTransfer(id, expected);
   });
-  ipcMain.handle('paddock:connect', async (e, input) => {
+  ipcMain.handle('paddock:connect', async (e: any, input: any) => {
     paddockIdle(e);
     const status = await paddock.connect(input);
     // (2.4.0, "Paddock Pit Lane") Remember it on this computer: the password kept encrypted by Windows, for reconnecting by itself
@@ -770,14 +779,14 @@ function registerLibraryHandlers() {
     }
     return { ...status, remembered: paddockKeep().has(status.connection?.databaseId) };
   });
-  ipcMain.handle('paddock:disconnect', async (e, forget) => {
+  ipcMain.handle('paddock:disconnect', async (e: any, forget: any) => {
     paddockIdle(e);
     const status = await paddock.disconnect(forget);
     if (forget) paddockKeep().forget();
     return status;
   });
   // (2.4.0) is a password remembered, can it be (Windows encryption), and connect again now (Fix it)
-  ipcMain.handle('paddock:keep', async (e, action) => {
+  ipcMain.handle('paddock:keep', async (e: any, action: any) => {
     paddockOwner(e);
     if (action === 'forget') paddockKeep().forget();
     if (action === 'reconnect') {
@@ -789,39 +798,39 @@ function registerLibraryHandlers() {
     }
     return paddockKeepState();
   });
-  ipcMain.handle('paddock:browse', e => {
+  ipcMain.handle('paddock:browse', (e: any) => {
     paddockIdle(e);
     return paddock.browse();
   });
-  ipcMain.handle('paddock:catalogue', (e, force) => {
+  ipcMain.handle('paddock:catalogue', (e: any, force: any) => {
     paddockOwner(e);
     return paddock.catalogue(force, false);
   });
-  ipcMain.handle('paddock:picture', (e, id, key) => {
+  ipcMain.handle('paddock:picture', (e: any, id: any, key: any) => {
     paddockOwner(e);
     return paddock.picture(id, key);
   });
-  ipcMain.handle('paddock:locals', e => {
+  ipcMain.handle('paddock:locals', (e: any) => {
     paddockOwner(e);
     return records.localCars();
   });
-  ipcMain.handle('paddock:link', (e, id, local) => {
+  ipcMain.handle('paddock:link', (e: any, id: any, local: any) => {
     paddockIdle(e);
     return paddock.link(id, local);
   });
-  ipcMain.handle('paddock:refresh', e => {
+  ipcMain.handle('paddock:refresh', (e: any) => {
     paddockIdle(e);
     return paddock.refresh();
   });
-  ipcMain.handle('paddock:prepare', (e, ids) => {
+  ipcMain.handle('paddock:prepare', (e: any, ids: any) => {
     paddockIdle(e);
     return sharedLibrary ? sharedLibrary.prepare(ids) : paddock.prepare(ids);
   });
-  ipcMain.handle('paddock:retry', e => {
+  ipcMain.handle('paddock:retry', (e: any) => {
     paddockIdle(e);
     return paddock.retry();
   });
-  ipcMain.handle('paddock:receipt', (e, id) => {
+  ipcMain.handle('paddock:receipt', (e: any, id: any) => {
     paddockIdle(e);
     return paddock.checkReceipt(id);
   });
@@ -853,7 +862,7 @@ function registerPluginHandlers() {
     appVersion: require('./package.json').version,
     root: path.join(app.getPath('userData'), 'plugins'),
     getSettings: () => lifecycle.settings(),
-    onTiming: event => {
+    onTiming: (event: any) => {
       if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('plugins:timing-event', event);
     }
   });
@@ -868,11 +877,11 @@ function registerDatabaseHandlers() {
     usage: sqliteRuntime
       ? await lifecycle
           .diagnostics()
-          .then(v => v.database)
+          .then((v: any) => v.database)
           .catch(() => null)
       : null
   }));
-  ipcMain.handle('storage:activate', async e => {
+  ipcMain.handle('storage:activate', async (e: any) => {
     paddockOwner(e);
     const idle = () => {
       if (
@@ -903,92 +912,98 @@ function registerDatabaseHandlers() {
     app.quit();
     return { restarting: true };
   });
-  ipcMain.handle('db:list', async (_e, entity) => {
+  ipcMain.handle('db:list', async (_e: any, entity: any) => {
     const rows = await records.list(entity);
     watch.sent(entity, rows);
     return rows;
   });
-  ipcMain.handle('db:get', (_e, entity, id) => records.get(entity, id));
-  const catalogueRead = async work => {
+  ipcMain.handle('db:get', (_e: any, entity: any, id: any) => records.get(entity, id));
+  const catalogueRead = async (work: any) => {
     try {
       return await work();
-    } catch (error) {
+    } catch (error: any) {
       if (error.code === 'CATALOGUE_CHANGED') return { catalogueStale: true };
       throw error;
     }
   };
-  ipcMain.handle('db:home-statistics', (_e, options) => catalogueRead(() => records.homeStatistics(options)));
-  ipcMain.handle('db:home-sessions', (_e, options) => catalogueRead(() => records.homeSessions(options)));
-  ipcMain.handle('db:race-season', (_e, options) => catalogueRead(() => records.raceSeason(options)));
-  ipcMain.handle('db:race-charts', (_e, ids) => catalogueRead(() => records.raceCharts(ids)));
-  ipcMain.handle('db:race-inputs', (_e, options) => catalogueRead(() => records.raceInputs(options)));
-  ipcMain.handle('db:editor-read', (_e, kind, entity, value) => catalogueRead(() => records.editorRead(kind, entity, value)));
-  ipcMain.handle('db:reference-page', (_e, entity, options) => catalogueRead(() => records.referencePage(entity, options)));
-  ipcMain.handle('db:reference-details', (_e, entity, ids, revision) =>
+  ipcMain.handle('db:home-statistics', (_e: any, options: any) => catalogueRead(() => records.homeStatistics(options)));
+  ipcMain.handle('db:home-sessions', (_e: any, options: any) => catalogueRead(() => records.homeSessions(options)));
+  ipcMain.handle('db:race-season', (_e: any, options: any) => catalogueRead(() => records.raceSeason(options)));
+  ipcMain.handle('db:race-charts', (_e: any, ids: any) => catalogueRead(() => records.raceCharts(ids)));
+  ipcMain.handle('db:race-inputs', (_e: any, options: any) => catalogueRead(() => records.raceInputs(options)));
+  ipcMain.handle('db:editor-read', (_e: any, kind: any, entity: any, value: any) =>
+    catalogueRead(() => records.editorRead(kind, entity, value))
+  );
+  ipcMain.handle('db:reference-page', (_e: any, entity: any, options: any) => catalogueRead(() => records.referencePage(entity, options)));
+  ipcMain.handle('db:reference-details', (_e: any, entity: any, ids: any, revision: any) =>
     catalogueRead(() => records.referenceDetails(entity, ids, revision))
   );
-  ipcMain.handle('db:history-page', (_e, pool, options) => catalogueRead(() => records.historyPage(pool, options)));
-  ipcMain.handle('db:history-session', (_e, pool, id, options) => catalogueRead(() => records.historySession(pool, id, options)));
-  ipcMain.handle('db:car-statistics', (_e, id) => records.carStatistics(id));
-  ipcMain.handle('db:driver-progress', (_e, id) => (records.driverProgress ? records.driverProgress(id) : null)); // (2.3.0)
-  ipcMain.handle('db:catalogue', (_e, entity, options) => catalogueRead(() => records.catalogue(entity, options)));
-  ipcMain.handle('db:catalogue-picture', (_e, entity, id, revision) => catalogueRead(() => records.cataloguePicture(entity, id, revision)));
-  ipcMain.handle('db:add', (_e, entity, item) => records.add(entity, item));
+  ipcMain.handle('db:history-page', (_e: any, pool: any, options: any) => catalogueRead(() => records.historyPage(pool, options)));
+  ipcMain.handle('db:history-session', (_e: any, pool: any, id: any, options: any) =>
+    catalogueRead(() => records.historySession(pool, id, options))
+  );
+  ipcMain.handle('db:car-statistics', (_e: any, id: any) => records.carStatistics(id));
+  ipcMain.handle('db:driver-progress', (_e: any, id: any) => (records.driverProgress ? records.driverProgress(id) : null)); // (2.3.0)
+  ipcMain.handle('db:catalogue', (_e: any, entity: any, options: any) => catalogueRead(() => records.catalogue(entity, options)));
+  ipcMain.handle('db:catalogue-picture', (_e: any, entity: any, id: any, revision: any) =>
+    catalogueRead(() => records.cataloguePicture(entity, id, revision))
+  );
+  ipcMain.handle('db:add', (_e: any, entity: any, item: any) => records.add(entity, item));
   ipcMain.handle('db:editor-scope', () => (sqliteRuntime ? records.editorScope() : null));
-  ipcMain.handle('db:editor-save', (e, request) => {
+  ipcMain.handle('db:editor-save', (e: any, request: any) => {
     if (!mainWin || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
       throw Error('Editor saves belong to the main app window.');
     if (!sqliteRuntime) throw Error('The database backend changed. Reopen the editor before saving.');
     return records.editorSave(request);
   });
-  ipcMain.handle('db:update', (_e, entity, id, patch) => records.update(entity, id, patch));
-  ipcMain.handle('db:remove', (_e, entity, id) => records.remove(entity, id));
-  ipcMain.handle('db:merge-drivers', (_e, from, into) =>
+  ipcMain.handle('db:update', (_e: any, entity: any, id: any, patch: any) => records.update(entity, id, patch));
+  ipcMain.handle('db:remove', (_e: any, entity: any, id: any) => records.remove(entity, id));
+  ipcMain.handle('db:merge-drivers', (_e: any, from: any, into: any) =>
     typeof records.mergeDrivers === 'function'
       ? records.mergeDrivers(from, into)
       : { unsupported: true, reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.' }
   );
-  ipcMain.handle('db:linked', (_e, entity, id) => records.linkedLaps(entity, id));
+  ipcMain.handle('db:linked', (_e: any, entity: any, id: any) => records.linkedLaps(entity, id));
 }
 // resource events, and saving or removing a session
 function registerResourceAndSessionHandlers() {
   if (!sqliteRuntime) resourceStore = new (require('./resource-store'))(db);
   lifecycle.resources = resourceStore;
-  resourceOwner = e => {
+  resourceOwner = (e: any) => {
     if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
       throw Error('Resource controls belong to the main app window.');
   };
-  ipcMain.handle('resources:begin', (e, id, context) => {
+  ipcMain.handle('resources:begin', (e: any, id: any, context: any) => {
     resourceOwner(e);
     return resourceStore.begin(id, context);
   });
-  ipcMain.handle('resources:ledger', e => {
+  ipcMain.handle('resources:ledger', (e: any) => {
     resourceOwner(e);
     return resourceStore.read();
   });
-  ipcMain.handle('session:save', async (_e, session, laps) => {
+  ipcMain.handle('session:save', async (_e: any, session: any, laps: any) => {
     const id = await records.saveSession(session, laps);
     paddock?.schedule(0);
     return id;
   });
-  ipcMain.handle('session:remove', (_e, id) => records.removeSession(id));
+  ipcMain.handle('session:remove', (_e: any, id: any) => records.removeSession(id));
 }
 // saving results as a web page, CSV or text, and as a PDF
 function registerExportHandlers() {
   // (2.3.0) the results as a web page, a CSV file or a text: asks where, then writes the text as it is. Only these three kinds, and only text.
-  ipcMain.handle('share:save', async (event, text, name, kind) => {
+  ipcMain.handle('share:save', async (event: any, text: any, name: any, kind: any) => {
     const kinds = { html: ['Web page', 'html'], csv: ['CSV (spreadsheet)', 'csv'], txt: ['Text', 'txt'], ics: ['Calendar', 'ics'] }; // (2.4.0: a championship's calendar)
-    if (!kinds[kind] || typeof text !== 'string' || text.length > 64 * 1024 * 1024) throw Error('Nothing to save.');
+    if (!(kinds as any)[kind] || typeof text !== 'string' || text.length > 64 * 1024 * 1024) throw Error('Nothing to save.');
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
-      defaultPath: path.basename(String(name || 'results.' + kinds[kind][1])),
-      filters: [{ name: kinds[kind][0], extensions: [kinds[kind][1]] }]
+      defaultPath: path.basename(String(name || 'results.' + (kinds as any)[kind][1])),
+      filters: [{ name: (kinds as any)[kind][0], extensions: [(kinds as any)[kind][1]] }]
     });
     if (canceled || !filePath) return { saved: false };
     Database.writeAtomic(filePath, text);
     return { saved: true, path: filePath };
   });
   // Turns a report (HTML) into a PDF: print it in a hidden window, then ask where to save it.
-  ipcMain.handle('pdf:export', async (event, html, name) => {
+  ipcMain.handle('pdf:export', async (event: any, html: any, name: any) => {
     const tmp = path.join(app.getPath('temp'), `slotforge-timing-${require('node:crypto').randomUUID()}.html`); // (2.4.0 review: two exports at once each have their own)
     fs.writeFileSync(tmp, pdfAssets(String(html)));
     // The report is static HTML: no script, no node, its own memory-only session that may load nothing but this file and inline data, and no navigation or new windows
@@ -1036,18 +1051,18 @@ function registerBackupHandlers() {
     isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)
   });
   // Export and import of items as a file
-  bulkAccess.handle('transfer:deps', (_e, picks) => bulkStorage.dependencies(picks));
+  bulkAccess.handle('transfer:deps', (_e: any, picks: any) => bulkStorage.dependencies(picks));
   bulkAccess.handle('transfer:choices', async () => {
     const items = {};
-    for (const entity of transfer.ORDER) if (entity !== 'laps') items[entity] = await records.transferChoices(entity);
+    for (const entity of transfer.ORDER) if (entity !== 'laps') (items as any)[entity] = await records.transferChoices(entity);
     return items;
   });
-  bulkAccess.handle('transfer:export', async (e, picks, extras, fileName) => {
+  bulkAccess.handle('transfer:export', async (e: any, picks: any, extras: any, fileName: any) => {
     // picks: the ticked items; extras: the ticked things they use
     const all = {};
     [picks, extras].forEach(src =>
       Object.entries<any>(src || {}).forEach(([k, ids]) => {
-        all[k] = [...new Set<any>([...(all[k] || []), ...ids])];
+        (all as any)[k] = [...new Set<any>([...((all as any)[k] || []), ...ids])];
       })
     );
     const bundle = await bulkStorage.collect(all, false, { version: app.getVersion() });
@@ -1068,7 +1083,7 @@ function registerBackupHandlers() {
     Database.writeAtomic(filePath, JSON.stringify(bundle));
     return { saved: true, path: filePath, counts: Object.fromEntries(Object.entries<any>(c.summary).map(([k, v]) => [k, v.count])) };
   });
-  bulkAccess.handle('transfer:open', async e => {
+  bulkAccess.handle('transfer:open', async (e: any) => {
     pendingImport = null;
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       properties: ['openFile'],
@@ -1085,7 +1100,7 @@ function registerBackupHandlers() {
       pendingImport = bundle;
       // (2.4.0, Backup Vault) every item with the one of mine that it is (the same identity, or the same name)
       const existing = {};
-      for (const e of transfer.ORDER) if (e !== 'laps' && bundle.items[e]?.length) existing[e] = await records.transferChoices(e);
+      for (const e of transfer.ORDER) if (e !== 'laps' && bundle.items[e]?.length) (existing as any)[e] = await records.transferChoices(e);
       pendingImportList = transfer.matches(bundle, existing);
       return {
         ...c,
@@ -1098,7 +1113,7 @@ function registerBackupHandlers() {
       return { ok: false, error: 'The file could not be read: it is not an export file from this app.' };
     }
   });
-  bulkAccess.handle('transfer:apply', async (_e, choices) => {
+  bulkAccess.handle('transfer:apply', async (_e: any, choices: any) => {
     if (!pendingImport) throw new Error('No file chosen.');
     await lifecycle.idle();
     bulkAccess.idle();
@@ -1114,7 +1129,7 @@ function registerBackupHandlers() {
     for (const r of p.replace)
       try {
         await records.update(r.e, r.id, r.row);
-      } catch (x) {
+      } catch (x: any) {
         throw Error(
           `Could not replace "${(r.row && (r.row.name || r.row.model)) || r.id}": ${x.message} Nothing was added; press Import to try again.`
         );
@@ -1130,7 +1145,7 @@ function registerBackupHandlers() {
     pendingImportList = null;
   });
   // Complete backup: the whole database in one file, and restoring it
-  const sharedBackup = async e => {
+  const sharedBackup = async (e: any) => {
     bulkAccess.idle();
     const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
       title: 'Create a complete shared-library backup folder',
@@ -1147,13 +1162,13 @@ function registerBackupHandlers() {
       destination: choice.filePath,
       backend: sqliteRuntime ? 'sqlite' : 'json',
       version: app.getVersion(),
-      privateBackup: target =>
+      privateBackup: (target: any) =>
         sqliteRuntime
           ? sqliteRuntime.client.backupSnapshot(target, { version: app.getVersion() })
           : bulkStorage.backup(target, { version: app.getVersion() })
     });
   };
-  bulkAccess.handle('library:restore', async (e, backupId) => {
+  bulkAccess.handle('library:restore', async (e: any, backupId: any) => {
     paddockIdle(e);
     // (2.4.0) a backup of the list (the page showed what it holds and asked); otherwise a folder is chosen and the question asked here
     const picked = typeof backupId === 'string' && backupId ? backupById(backupId) : null;
@@ -1200,12 +1215,12 @@ function registerBackupHandlers() {
         profile: app.getPath('userData'),
         directory: choice.filePaths[0],
         backend: sqliteRuntime ? 'sqlite' : 'json',
-        privateBackup: target =>
+        privateBackup: (target: any) =>
           sqliteRuntime
             ? sqliteRuntime.client.backupSnapshot(target, { version: app.getVersion() })
             : bulkStorage.backup(target, { version: app.getVersion() })
       });
-    } catch (error) {
+    } catch (error: any) {
       dialog.showErrorBox(
         'Shared-library restore was not scheduled',
         String(error.message) + '\nTiming will restart. Retained recovery files have not been deleted.'
@@ -1215,7 +1230,7 @@ function registerBackupHandlers() {
     app.quit();
     return { restarting: true };
   });
-  bulkAccess.handle('backup:save', async e => {
+  bulkAccess.handle('backup:save', async (e: any) => {
     if (sharedLibrary) {
       const r = await sharedBackup(e);
       if (r && r.saved && r.path) await noteBackup(r.path, { kind: 'hand', outside: true }).catch(() => {});
@@ -1250,7 +1265,7 @@ function registerBackupHandlers() {
     await noteBackup(filePath, { kind: 'hand', outside: true }).catch(() => {}); // (2.4.0: it shows in the list of backups)
     return { saved: true, path: filePath };
   });
-  bulkAccess.handle('backup:open', async e => {
+  bulkAccess.handle('backup:open', async (e: any) => {
     pendingRestore = null;
     pendingRestoreSource = null;
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
@@ -1319,7 +1334,7 @@ function registerBackupHandlers() {
       paddock.startLocal();
     }
     applyNet().finally(() =>
-      BrowserWindow.getAllWindows().forEach(w => {
+      BrowserWindow.getAllWindows().forEach((w: any) => {
         if (!w.isDestroyed()) w.webContents.reload();
       })
     );
@@ -1330,10 +1345,10 @@ function registerBackupHandlers() {
   const backupIndexFile = path.join(app.getPath('userData'), 'backup-index.json');
   const holdsNow = async () => {
     const out = {};
-    for (const e of BackupIndex.KEYS) out[e] = ((await records.transferChoices(e).catch(() => [])) || []).length;
+    for (const e of BackupIndex.KEYS) (out as any)[e] = ((await records.transferChoices(e).catch(() => [])) || []).length;
     return out;
   };
-  const noteBackup = async (target, o) => {
+  const noteBackup = async (target: any, o: any) => {
     // (2.4.0 review) the counts first, then read and write the index in one go: a note written meanwhile is not lost
     const counts = await holdsNow().catch(() => null);
     const ix = BackupIndex.read(backupIndexFile);
@@ -1354,7 +1369,7 @@ function registerBackupHandlers() {
             ? 'Paddock is busy'
             : '',
     folderKind: () => !!sharedLibrary,
-    make: async (target, folderKind) => {
+    make: async (target: any, folderKind: any) => {
       await resourceStore.idle();
       await lifecycle.idle();
       if (folderKind)
@@ -1364,15 +1379,15 @@ function registerBackupHandlers() {
           destination: target,
           backend: sqliteRuntime ? 'sqlite' : 'json',
           version: require('./package.json').version,
-          privateBackup: t =>
+          privateBackup: (t: any) =>
             sqliteRuntime
               ? sqliteRuntime.client.backupSnapshot(t, { version: require('./package.json').version })
               : bulkStorage.backup(t, { version: require('./package.json').version })
         });
       return bulkStorage.backup(target, { version: require('./package.json').version });
     },
-    afterMake: (target, o) => noteBackup(target, { kind: o.kind, note: o.note }).catch(() => {}),
-    onChange: st => {
+    afterMake: (target: any, o: any) => noteBackup(target, { kind: o.kind, note: o.note }).catch(() => {}),
+    onChange: (st: any) => {
       if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('autobackup:status', st);
     }
   });
@@ -1384,19 +1399,19 @@ function registerBackupHandlers() {
     const ix = BackupIndex.tidy(BackupIndex.read(backupIndexFile));
     return BackupIndex.entries(ix, require('./auto-backup').list(autoBackup.status().folder));
   };
-  const backupById = id => backupEntries().find(x => x.id === id) || null;
-  const sizeOf = p => {
+  const backupById = (id: any) => backupEntries().find((x: any) => x.id === id) || null;
+  const sizeOf = (p: any) => {
     try {
       const st = fs.statSync(p);
       if (!st.isDirectory()) return st.size;
-      return fs.readdirSync(p).reduce((n, x) => n + sizeOf(path.join(p, x)), 0);
+      return fs.readdirSync(p).reduce((n: any, x: any) => n + sizeOf(path.join(p, x)), 0);
     } catch {
       return 0;
     }
   };
   bulkAccess.handle('backups:list', async () => {
     const st = autoBackup.status(),
-      list = backupEntries().map(x => ({ ...x, bytes: sizeOf(x.path) }));
+      list = backupEntries().map((x: any) => ({ ...x, bytes: sizeOf(x.path) }));
     return {
       status: st,
       list,
@@ -1406,7 +1421,7 @@ function registerBackupHandlers() {
     };
   });
   // what an older backup without counts holds (a backup file of one piece is read; a folder says only what its manifest says)
-  bulkAccess.handle('backups:summary', async (_e, id) => {
+  bulkAccess.handle('backups:summary', async (_e: any, id: any) => {
     const b = backupById(id);
     if (!b) throw Error('That backup is not there any more.');
     if (b.folder) {
@@ -1420,7 +1435,7 @@ function registerBackupHandlers() {
     if (fs.statSync(b.path).size > 1024 * 1024 * 1024) return { error: 'The file is too big to read.' };
     const c = backup.check(JSON.parse(fs.readFileSync(b.path, 'utf8')));
     if (!c.ok) return { error: c.error };
-    const counts = Object.fromEntries(BackupIndex.KEYS.map(k => [k, c.counts[k] || 0]));
+    const counts = Object.fromEntries(BackupIndex.KEYS.map((k: any) => [k, c.counts[k] || 0]));
     const ix = BackupIndex.read(backupIndexFile);
     BackupIndex.record(ix, b.path, {
       kind: b.kind,
@@ -1432,24 +1447,26 @@ function registerBackupHandlers() {
     BackupIndex.write(backupIndexFile, ix);
     return { counts, appVersion: c.appVersion, date: c.date || b.date, laps: c.laps };
   });
-  bulkAccess.handle('backups:make', async (_e, o) => {
+  bulkAccess.handle('backups:make', async (_e: any, o: any) => {
     const kind = o && ['hand', 'safety'].includes(o.kind) ? o.kind : 'hand';
     return autoBackup.run(kind === 'safety' ? 'for safety' : 'by hand', { kind, note: o && o.note });
   });
-  bulkAccess.handle('backups:show', async (_e, id) => {
+  bulkAccess.handle('backups:show', async (_e: any, id: any) => {
     const b = backupById(id);
     if (!b) throw Error('That backup is not there any more.');
     require('electron').shell.showItemInFolder(b.path);
     return true;
   });
   // a backup of the list to restore: read and checked as with Restore from a backup (a folder of the shared library is restored with library:restore)
-  bulkAccess.handle('backups:pick', async (_e, id) => {
+  bulkAccess.handle('backups:pick', async (_e: any, id: any) => {
     pendingRestore = null;
     pendingRestoreSource = null;
     const b = backupById(id);
     if (!b) return { ok: false, error: 'That backup is not there any more.' };
     const sessions = (await records.transferChoices('sessions').catch(() => [])) || [];
-    const since = sessions.filter(x => String(x.date || '') > String(b.date || '')).sort((x, y) => (x.date < y.date ? 1 : -1));
+    const since = sessions
+      .filter((x: any) => String(x.date || '') > String(b.date || ''))
+      .sort((x: any, y: any) => (x.date < y.date ? 1 : -1));
     const lost = { races: since.length, last: since[0] ? { name: since[0].setupName || '', date: since[0].date } : null };
     if (b.folder) return { ok: true, folder: true, shared: !!sharedLibrary, entry: b, lost, now: await holdsNow() };
     try {
@@ -1465,7 +1482,7 @@ function registerBackupHandlers() {
       return { ok: false, error: 'The file could not be read: it is not a backup file from this app.' };
     }
   });
-  bulkAccess.handle('autobackup:folder', async e => {
+  bulkAccess.handle('autobackup:folder', async (e: any) => {
     const choice = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       title: 'Choose the folder for the automatic backups',
       defaultPath: autoBackup.status().folder,
@@ -1485,7 +1502,7 @@ function registerBackupHandlers() {
     pendingRestore = null;
     pendingRestoreSource = null;
   });
-  bulkAccess.handle('backup:native-save', async e => {
+  bulkAccess.handle('backup:native-save', async (e: any) => {
     if (sharedLibrary) return sharedBackup(e);
     if (!sqliteRuntime) throw Error('Native backups require SQLite storage.');
     const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
@@ -1500,7 +1517,7 @@ function registerBackupHandlers() {
     await sqliteRuntime.client.backupSnapshot(choice.filePath, { version: app.getVersion() });
     return { saved: true, path: choice.filePath };
   });
-  bulkAccess.handle('backup:native-restore', async e => {
+  bulkAccess.handle('backup:native-restore', async (e: any) => {
     if (sharedLibrary)
       throw Error('Use a coordinated shared-library backup restore. This older Timing-only restore cannot replace the common database.');
     if (!sqliteRuntime || sqliteTestProfile) throw Error('Use a production SQLite profile for native restore.');
@@ -1545,10 +1562,10 @@ function registerBackupHandlers() {
 }
 // custom fields, performance figures and the settings
 function registerCustomAndPerfHandlers() {
-  ipcMain.handle('custom:list', (_e, entity) => records.customFields(entity));
-  ipcMain.handle('custom:add', (_e, entity, field) => records.addCustomField(entity, field));
-  ipcMain.handle('custom:remove', (_e, entity, id) => records.removeCustomField(entity, id));
-  ipcMain.handle('custom:group', (_e, entity, id, group) => records.setCustomFieldGroup(entity, id, group));
+  ipcMain.handle('custom:list', (_e: any, entity: any) => records.customFields(entity));
+  ipcMain.handle('custom:add', (_e: any, entity: any, field: any) => records.addCustomField(entity, field));
+  ipcMain.handle('custom:remove', (_e: any, entity: any, id: any) => records.removeCustomField(entity, id));
+  ipcMain.handle('custom:group', (_e: any, entity: any, id: any, group: any) => records.setCustomFieldGroup(entity, id, group));
   // how the computer and the app are doing (the Performance line, 1.60.0): it only looks while somebody asks
   const perf = (perfCollector = require('./perfstats').createCollector({
     app,
@@ -1558,11 +1575,11 @@ function registerCustomAndPerfHandlers() {
     db,
     storage: lifecycle,
     version: app.getVersion(),
-    readText: p => fs.promises.readFile(p, 'utf8'),
+    readText: (p: any) => fs.promises.readFile(p, 'utf8'),
     windows: () =>
       BrowserWindow.getAllWindows()
-        .filter(w => !w.isDestroyed())
-        .map(w => {
+        .filter((w: any) => !w.isDestroyed())
+        .map((w: any) => {
           try {
             return {
               title: w.getTitle(),
@@ -1584,44 +1601,44 @@ function registerCustomAndPerfHandlers() {
 // the parallel port
 function registerParallelHandlers() {
   // A Live Race window or a subframe cannot open a port or drive its pins.
-  parallelOwner = e => {
+  parallelOwner = (e: any) => {
     if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
       throw Error('Parallel-port access belongs to the main app window.');
   };
-  ipcMain.handle('parallel:alive', e => {
+  ipcMain.handle('parallel:alive', (e: any) => {
     parallelOwner(e);
     return parallel.alive();
   });
-  ipcMain.handle('parallel:state', e => {
+  ipcMain.handle('parallel:state', (e: any) => {
     parallelOwner(e);
     return parallel.state();
   });
-  ipcMain.handle('parallel:check', (e, value) => {
+  ipcMain.handle('parallel:check', (e: any, value: any) => {
     parallelOwner(e);
     return parallel.check(value);
   });
-  ipcMain.handle('parallel:open', (e, value) => {
+  ipcMain.handle('parallel:open', (e: any, value: any) => {
     parallelOwner(e);
     return parallel.open(value);
   });
-  ipcMain.handle('parallel:close', e => {
+  ipcMain.handle('parallel:close', (e: any) => {
     parallelOwner(e);
     return parallel.close();
   });
-  ipcMain.handle('parallel:arm', (e, on) => {
+  ipcMain.handle('parallel:arm', (e: any, on: any) => {
     parallelOwner(e);
     return parallel.armTests(on);
   });
-  ipcMain.handle('parallel:test', (e, pin, on) => {
+  ipcMain.handle('parallel:test', (e: any, pin: any, on: any) => {
     parallelOwner(e);
     return parallel.test(pin, on);
   });
-  ipcMain.handle('parallel:race', (e, on, lanes, lease) => {
+  ipcMain.handle('parallel:race', (e: any, on: any, lanes: any, lease: any) => {
     parallelOwner(e);
     if (on && lifecycle.settings().timingHw !== 'parallel') throw Error('Parallel Port is not the timing hardware in use.');
     return parallel.setRace(on, lanes, lease);
   });
-  ipcMain.handle('parallel:outputs', (e, value, lease) => {
+  ipcMain.handle('parallel:outputs', (e: any, value: any, lease: any) => {
     parallelOwner(e);
     if (lifecycle.settings().timingHw !== 'parallel') throw Error('Parallel Port is not the timing hardware in use.');
     return parallel.outputs(value, lease);
@@ -1632,13 +1649,13 @@ function registerResumeAndLiveHandlers() {
   // the race save is written in the background (1.60.0): the program does not wait for the disk, a read waits for a save that is on its way
   ipcMain.handle('resume:get', () => lifecycle.resume());
   // (2.5.2) while a race is on, the computer and its screen do not go to sleep (Windows power saving would stop the timing and the screens)
-  let awakeId = null;
+  let awakeId: any = null;
   const letSleep = () => {
     const { powerSaveBlocker } = require('electron');
     if (awakeId !== null && powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId);
     awakeId = null;
   };
-  ipcMain.handle('race:awake', (e, on) => {
+  ipcMain.handle('race:awake', (e: any, on: any) => {
     const { powerSaveBlocker } = require('electron');
     if (on && awakeId === null) {
       awakeId = powerSaveBlocker.start('prevent-display-sleep');
@@ -1650,7 +1667,7 @@ function registerResumeAndLiveHandlers() {
         wc.removeListener('did-start-navigation', nav);
         wc.removeListener('destroyed', off);
       };
-      const nav = (ev, url, inPage, isMain) => {
+      const nav = (ev: any, url: any, inPage: any, isMain: any) => {
         if (isMain !== false && !inPage) off();
       };
       wc.on('render-process-gone', off);
@@ -1659,13 +1676,13 @@ function registerResumeAndLiveHandlers() {
     } else if (!on) letSleep();
     return awakeId !== null;
   });
-  ipcMain.handle('resume:save', (e, snap) => {
+  ipcMain.handle('resume:save', (e: any, snap: any) => {
     resourceOwner(e);
     return lifecycle.saveResume(snap);
   });
   // (2.5.2) the results could not be saved: they go to a file instead, an export file that Import reads back (the race with its laps, and what it
   // uses when the database can still tell). In Documents\SlotForge Timing rescued results; the folder is shown. -> { saved, path, error }
-  ipcMain.handle('results:rescue', async (e, session, laps, name) => {
+  ipcMain.handle('results:rescue', async (e: any, session: any, laps: any, name: any) => {
     resourceOwner(e);
     if (!session || typeof session !== 'object' || !Array.isArray(session.standings))
       return { saved: false, error: 'There is no result to save.' };
@@ -1673,7 +1690,7 @@ function registerResumeAndLiveHandlers() {
       list = Array.isArray(laps) ? JSON.parse(JSON.stringify(laps)) : [];
     s.id = typeof s.id === 'string' && s.id ? s.id : 'rescued-' + Date.now().toString(36);
     if (typeof s.saveKey === 'string' && s.saveKey) s.rescueKey = s.saveKey; // (an import skips it when the race was saved here after all)
-    list.forEach((l, i) => {
+    list.forEach((l: any, i: any) => {
       if (l && typeof l === 'object') {
         l.sessionId = s.id;
         if (typeof l.id !== 'string' || !l.id) l.id = s.id + '-' + i;
@@ -1683,9 +1700,9 @@ function registerResumeAndLiveHandlers() {
     const picks = {};
     try {
       for (const row of [s, ...list.slice(0, 5000)])
-        transfer.refsOf(row === s ? 'sessions' : 'laps', row).forEach(r => {
+        transfer.refsOf(row === s ? 'sessions' : 'laps', row).forEach((r: any) => {
           const id = r.get();
-          if (typeof id === 'string' && id) (picks[r.entity] = picks[r.entity] || new Set<any>()).add(id);
+          if (typeof id === 'string' && id) ((picks as any)[r.entity] = (picks as any)[r.entity] || new Set<any>()).add(id);
         });
       bundle = await bulkStorage.collect(Object.fromEntries(Object.entries<any>(picks).map(([k, v]) => [k, [...v]])), true, {
         version: app.getVersion()
@@ -1706,7 +1723,7 @@ function registerResumeAndLiveHandlers() {
         keep: Object.fromEntries(Object.entries<any>(picks).map(([k, v]) => [k, Object.fromEntries([...v].map(id => [id, id]))]))
       };
     bundle.items.sessions = [s];
-    bundle.items.laps = list.filter(l => l && typeof l === 'object');
+    bundle.items.laps = list.filter((l: any) => l && typeof l === 'object');
     const c = transfer.check(bundle);
     if (!c.ok) return { saved: false, error: c.error };
     const folder = path.join(app.getPath('documents'), 'SlotForge Timing rescued results'),
@@ -1724,17 +1741,17 @@ function registerResumeAndLiveHandlers() {
       Database.writeAtomic(file, JSON.stringify(bundle));
       require('electron').shell.showItemInFolder(file);
       return { saved: true, path: file };
-    } catch (x) {
+    } catch (x: any) {
       return { saved: false, error: x.message || String(x) };
     }
   });
-  ipcMain.handle('resume:clear', e => {
+  ipcMain.handle('resume:clear', (e: any) => {
     resourceOwner(e);
     return lifecycle.clearResume();
   });
   ipcMain.on(
     'live:static',
-    safe('live:static', (e, s) => {
+    safe('live:static', (e: any, s: any) => {
       live.stat = s;
       live.dyn = null;
       live.closed = false;
@@ -1744,7 +1761,7 @@ function registerResumeAndLiveHandlers() {
   );
   ipcMain.on(
     'live:push',
-    safe('live:push', (e, d) => {
+    safe('live:push', (e: any, d: any) => {
       // the race window sends what changed; the whole state is kept here for a window or phone that opens late
       const r = LiveShare.applyDynamic(live.dyn, d);
       if (!r.ok) {
@@ -1757,13 +1774,13 @@ function registerResumeAndLiveHandlers() {
   );
   ipcMain.on(
     'live:command',
-    safe('live:command', (e, c) => relay('live:command', c, null))
+    safe('live:command', (e: any, c: any) => relay('live:command', c, null))
   ); // Include the sender: the main window can show Race Director while its race is parked.
   ipcMain.handle('live:get', () => ({ stat: live.stat, dyn: live.dyn, ...(live.closed ? { closed: true } : {}) }));
   // (2.5.0) the race computer left its race (back to Home): the second screen shows Home again; a window that opens later is told so by live:get
   ipcMain.on(
     'live:closed',
-    safe('live:closed', e => {
+    safe('live:closed', (e: any) => {
       if (!mainWin || e.sender !== mainWin.webContents) return;
       live.closed = true;
       relay('live:closed', null, e.sender);
@@ -1772,20 +1789,20 @@ function registerResumeAndLiveHandlers() {
   // (2.5.0) Home was drawn again on the race computer (another setup, a driver or car picked, a race saved): the second screen draws its Home again
   ipcMain.on(
     'home:changed',
-    safe('home:changed', e => {
+    safe('home:changed', (e: any) => {
       if (!mainWin || e.sender !== mainWin.webContents) return;
       if (liveWin && !liveWin.isDestroyed()) liveWin.webContents.send('home:changed');
     })
   );
   // The window that asks (the main window with the race screen, for the fullscreen widget view) goes full screen or back; the answer is how it is now and how it was
-  ipcMain.handle('win:fullscreen', (e, on) => {
+  ipcMain.handle('win:fullscreen', (e: any, on: any) => {
     const w = BrowserWindow.fromWebContents(e.sender);
     if (!w || w.isDestroyed()) return { on: false, was: false };
     const was = w.isFullScreen();
     w.setFullScreen(on === undefined ? !was : !!on);
     return { on: w.isFullScreen(), was };
   });
-  ipcMain.handle('live:fullscreen', (_e, on) => {
+  ipcMain.handle('live:fullscreen', (_e: any, on: any) => {
     if (!liveWin || liveWin.isDestroyed()) return false;
     liveWin.setFullScreen(on === undefined ? !liveWin.isFullScreen() : !!on);
     return liveWin.isFullScreen();
@@ -1795,7 +1812,7 @@ function registerResumeAndLiveHandlers() {
 // changing settings, and the local network
 function registerSettingsAndNetHandlers() {
   // a setting is written to the settings file in the background (1.61.0): the core does not wait for the disk, the answer comes when the file is written
-  ipcMain.handle('settings:set', async (_e, patch) => {
+  ipcMain.handle('settings:set', async (_e: any, patch: any) => {
     if (patch && ('pluginTiming' in patch || 'timingHw' in patch)) {
       if (!mainWin || _e.sender !== mainWin.webContents || _e.senderFrame !== mainWin.webContents.mainFrame)
         throw Error('Change timing settings in the main app window.');
@@ -1837,15 +1854,15 @@ function registerSettingsAndNetHandlers() {
   ipcMain.handle('net:status', () => netStatus());
   // (2.4.0 review) this process's clock, the one the parallel port and the timing plugin stamp their inputs with: the window measures its offset to it
   ipcMain.handle('clock:now', () => performance.timeOrigin + performance.now());
-  ipcMain.handle('net:pair', e => {
+  ipcMain.handle('net:pair', (e: any) => {
     if (!mainWin || e.sender !== mainWin.webContents) throw Error('Pair a phone from the main app window.');
     return netPairing();
   });
 }
 // the check for a newer release on GitHub (2.4.0: the update check of every SlotForge app, update-check.cjs, as in docs/update-check-handoff.md):
 // once, about 5 seconds after the start; a newer version opens a window with What's new, Skip and Download (into Downloads, checked, never run)
-let updateCheck = null,
-  updateTimer = null;
+let updateCheck: any = null,
+  updateTimer: any = null;
 function startUpdateCheck() {
   {
     const { UpdateCheck } = require('./update-check.cjs');
@@ -1866,7 +1883,7 @@ function startUpdateCheck() {
       appName: 'Timing',
       artifactPrefix: 'SlotForgeTiming',
       userAgent: 'SlotForge-Timing',
-      fetch: (url, init) => require('electron').net.fetch(url, init),
+      fetch: (url: any, init: any) => require('electron').net.fetch(url, init),
       // a development copy, an automated run and SF_NO_UPDATE_CHECK only check when asked
       automatic: app.isPackaged && !automated && !process.env.SF_NO_UPDATE_CHECK && !process.env.SLOTFORGE_NO_UPDATE_CHECK,
       edition: {
@@ -1891,7 +1908,7 @@ function startUpdateCheck() {
       if (!startupClosing) void updateCheck.startupCheck();
     }, 5 * 1000);
     updateTimer.unref?.();
-    ipcMain.handle('update:action', async (e, action, payload) => {
+    ipcMain.handle('update:action', async (e: any, action: any, payload: any) => {
       // only the app's own page in the main window may ask
       if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
         return { error: 'Unknown page.' };
@@ -1915,24 +1932,24 @@ function startUpdateCheck() {
           return { ok: true, value: { opened: true } };
         }
         throw Error('Unknown update action.');
-      } catch (error) {
+      } catch (error: any) {
         return { error: error.message, code: error.code };
       }
     });
     // Save diagnostics: one text file for a bug report (diagnostics.js leaves out passwords, names, pictures and the user's folder name)
-    ipcMain.handle('diagnostics:save', async e => {
+    ipcMain.handle('diagnostics:save', async (e: any) => {
       const when = new Date(),
-        p2 = n => String(n).padStart(2, '0');
+        p2 = (n: any) => String(n).padStart(2, '0');
       const name = `SlotForge-Timing-diagnostics-${when.getFullYear()}${p2(when.getMonth() + 1)}${p2(when.getDate())}-${p2(when.getHours())}${p2(when.getMinutes())}.txt`;
       const choice = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender) || mainWin, {
         defaultPath: path.join(app.getPath('documents'), name),
         filters: [{ name: 'Text', extensions: ['txt'] }]
       });
       if (choice.canceled || !choice.filePath) return { saved: false };
-      const safe = async f => {
+      const safe = async (f: any) => {
         try {
           return await f();
-        } catch (error) {
+        } catch (error: any) {
           return { error: String(error?.message || error) };
         }
       };
@@ -1959,7 +1976,7 @@ function startUpdateCheck() {
         storage: await safe(async () => ({
           backend: sqliteRuntime ? 'sqlite' : 'json',
           file: sqliteRuntime?.file || db.file,
-          usage: sqliteRuntime ? await lifecycle.diagnostics().then(v => v.database) : null
+          usage: sqliteRuntime ? await lifecycle.diagnostics().then((v: any) => v.database) : null
         })),
         timing: await safe(() => {
           const s = lifecycle.settings();
@@ -1982,9 +1999,9 @@ function startUpdateCheck() {
 }
 
 // (2.4.0) "Copying your race history into the car library: 340 of 2,500 races"
-function libraryProgressText(p) {
+function libraryProgressText(p: any) {
   if (!p || typeof p !== 'object' || !Number.isFinite(p.done)) return '';
-  const n = x => Math.round(x).toLocaleString('en-GB'),
+  const n = (x: any) => Math.round(x).toLocaleString('en-GB'),
     of = Number.isFinite(p.total) && p.total > 0 ? ' of ' + n(p.total) : '';
   if (p.phase === 'cars') return `Copying your cars into the car library: ${n(p.done)}${of}`;
   if (p.phase === 'sessions') return `Copying your race history into the car library: ${n(p.done)}${of} races`;
@@ -2010,12 +2027,12 @@ const startupTask = app.whenReady().then(async () => {
         require('./migrate').migrate(app.getPath('appData'), { strict: true });
       const selection = sqliteTestProfile
         ? null
-        : await require('./storage-rollout').startup(profile, { ask: options => dialog.showMessageBox(options) });
+        : await require('./storage-rollout').startup(profile, { ask: (options: any) => dialog.showMessageBox(options) });
       if (sqliteTestProfile || selection) {
         sqliteRuntime = await require('./sqlite-runtime').open(sqliteTestProfile || selection.directory, { profileRoot: profile });
         ({ records, bulk: bulkStorage, lifecycle, resources: resourceStore } = sqliteRuntime);
       } else db = new Database(path.join(profile, 'slotforge-timing.json'));
-    } catch (x) {
+    } catch (x: any) {
       // (a database that cannot be read or kept is not started with an empty one: the next save would destroy it)
       const activation = require('./storage-activation');
       if (!testProfileArgs.length && activation.canCancel(app.getPath('userData'))) {
@@ -2036,7 +2053,7 @@ const startupTask = app.whenReady().then(async () => {
         app.exit(1);
         return;
       }
-      dialog.showErrorBox('SlotForge Timing cannot open its data', String((x && x.message) || x));
+      dialog.showErrorBox('SlotForge Timing cannot open its data', String((x && (x as any).message) || x));
       app.exit(1);
       return;
     }
@@ -2108,8 +2125,8 @@ const shutdown = new Shutdown({
 });
 let quitWaiting = false,
   pluginSafety = Promise.resolve();
-let backupRunner = null; // (2.4.0 review) the automatic backups: closing and a shared-library restore wait for a backup that is being made
-app.on('before-quit', e => {
+let backupRunner: any = null; // (2.4.0 review) the automatic backups: closing and a shared-library restore wait for a backup that is being made
+app.on('before-quit', (e: any) => {
   if (shutdown.ready || !gotLock) return;
   e.preventDefault();
   startupClosing = true;
@@ -2127,7 +2144,7 @@ app.on('before-quit', e => {
       quitWaiting = false;
       app.quit();
     },
-    error => {
+    (error: any) => {
       quitWaiting = false;
       dialog.showErrorBox(
         'SlotForge Timing could not finish closing',

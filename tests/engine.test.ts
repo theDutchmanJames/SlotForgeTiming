@@ -1,35 +1,35 @@
 const { createRace, fmtTime, fuelConfig, fuelUse, penaltyConfig } = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const E = n => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i }));
-const lap = (R, i, times) => times.forEach(t => R.cross(i, t));
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i }));
+const lap = (R: any, i: any, times: any) => times.forEach((t: any) => R.cross(i, t));
 
 // calls from a lane: the yellow flag goes up and the Race Director decides
 {
-  const mk = o => { const r = createRace({ type: 'race', laps: 50, entries: E(3), ...o }); return r; };
+  const mk = (o: any) => { const r = createRace({ type: 'race', laps: 50, entries: E(3), ...o }); return r; };
   const pen = { penalty: penaltyConfig({ dqPoints: 3 }) };
   let r = mk({}); r.start(0);
   const c1 = r.call(1, 1000);
   ok('a call raises the yellow flag and waits for the Race Director', r.flag === 'yellow' && c1 && c1.id === 1 && c1.car === 1 && c1.open === true && r.calls.length === 1 && r.calls[0] === c1);
-  ok('the call is logged', r.events.some(e => e.type === 'call' && e.car === 1 && e.id === 1 && e.t === 1000));
+  ok('the call is logged', r.events.some((e: any) => e.type === 'call' && e.car === 1 && e.id === 1 && e.t === 1000));
   ok('the race carries on under yellow (timing is not stopped)', r.status === 'running');
   ok('a second call from the same lane while it waits is not a second call', r.call(1, 2000) === c1 && r.calls.length === 1);
   ok('...but another lane makes its own call', r.call(2, 2500).id === 2 && r.calls.length === 2 && r.flag === 'yellow');
   r.setFlag('yellow', 3000);
-  ok('the Race Director can lift the yellow flag while calls wait', r.flag === '' && r.calls.every(c => c.open));
+  ok('the Race Director can lift the yellow flag while calls wait', r.flag === '' && r.calls.every((c: any) => c.open));
   r.call(1, 3500);
   ok('a new press puts the yellow flag back, still one call for that lane', r.flag === 'yellow' && r.calls.length === 2);
   ok('a call never switches a yellow flag off', (r.call(0, 4000), r.flag === 'yellow'));
   ok('a call from a car that does not exist is nothing', r.call(7, 4000) === null && r.call(-1, 4000) === null && r.call(undefined, 4000) === null);
-  ok('dismiss closes the call', r.resolveCall(1, 'dismiss', 5000) === true && r.calls[0].open === false && r.calls[0].how === 'dismiss' && r.events.some(e => e.type === 'callend' && e.id === 1 && e.how === 'dismiss'));
+  ok('dismiss closes the call', r.resolveCall(1, 'dismiss', 5000) === true && r.calls[0].open === false && r.calls[0].how === 'dismiss' && r.events.some((e: any) => e.type === 'callend' && e.id === 1 && e.how === 'dismiss'));
   ok('a closed call cannot be settled again', r.resolveCall(1, 'dismiss', 5100) === false && r.resolveCall(99, 'dismiss', 5100) === false);
-  ok('dismiss does not touch the flag or any points', r.flag === 'yellow' && r.cars.every(c => c.points === 0));
+  ok('dismiss does not touch the flag or any points', r.flag === 'yellow' && r.cars.every((c: any) => c.points === 0));
   ok('without a penalty system a penalty point cannot be given: the call keeps waiting', r.resolveCall(2, 'penalty', 5200) === false && r.calls[1].open === true && r.cars[2].points === 0);
   ok('an unknown decision is refused', r.resolveCall(2, 'cancel', 5200) === false && r.resolveCall(2, undefined, 5200) === false && r.calls[1].open === true);
 
   r = mk(pen); r.start(0); r.call(2, 1000);
   ok('with a penalty system a penalty point goes to the car that called', r.resolveCall(1, 'penalty', 2000) === true && r.cars[2].points === 1 && r.cars[0].points === 0 && r.calls[0].open === false && r.calls[0].how === 'penalty');
-  ok('...and is logged as a penalty and as the end of the call', r.events.some(e => e.type === 'penalty' && e.car === 2 && e.delta === 1) && r.events.some(e => e.type === 'callend' && e.how === 'penalty'));
+  ok('...and is logged as a penalty and as the end of the call', r.events.some((e: any) => e.type === 'penalty' && e.car === 2 && e.delta === 1) && r.events.some((e: any) => e.type === 'callend' && e.how === 'penalty'));
   ok('the flag is left to the Race Director', r.flag === 'yellow');
   r.call(2, 3000); r.addPoints(2, 2, 3100); // 3 points = disqualified
   ok('a call from a disqualified car can still be dismissed', r.cars[2].dq && r.calls[1].open && r.resolveCall(2, 'dismiss', 3200) === true && !r.calls[1].open);
@@ -41,13 +41,13 @@ const lap = (R, i, times) => times.forEach(t => R.cross(i, t));
   r = mk({});
   ok('before the start there is no call', r.call(0, 0) === null && r.calls.length === 0 && r.flag === '');
   r = mk({ laps: 1 }); r.start(0); r.call(0, 100); r.call(1, 200); r.resolveCall(2, 'dismiss', 300); r.stop(400); // call 1 is the car 0's, call 2 the car 1's
-  ok('when the race is over nothing waits any more, and no call can be made', r.calls.every(c => !c.open) && r.call(0, 500) === null && r.calls.length === 2 && r.flag === '');
+  ok('when the race is over nothing waits any more, and no call can be made', r.calls.every((c: any) => !c.open) && r.call(0, 500) === null && r.calls.length === 2 && r.flag === '');
   ok('...a call that was settled keeps how it ended', r.calls[0].how === '' && r.calls[1].how === 'dismiss');
 }
 
 // track minimum / maximum lap time
 {
-  const mk = o => { const r = createRace({ type: 'race', laps: 50, minLap: 3000, ...o, entries: E(1) }); r.start(0); return r; };
+  const mk = (o: any) => { const r = createRace({ type: 'race', laps: 50, minLap: 3000, ...o, entries: E(1) }); r.start(0); return r; };
   let r = mk({}); lap(r, 0, [5000, 6500, 11000]); // 6500 is 1.5 s after the last crossing: faulty, ignored
   ok('min lap: a crossing sooner than the minimum is ignored and the lap carries on', r.cars[0].laps.join() === '5000,6000');
   r = mk({ maxLap: 8000 }); lap(r, 0, [5000, 20000, 25000]); // the second lap took 15 s
@@ -60,7 +60,7 @@ const lap = (R, i, times) => times.forEach(t => R.cross(i, t));
   r = mk({}); lap(r, 0, [5000, 40000]);
   ok('no max lap set: every lap counts', r.cars[0].best === 5000 && r.cars[0].bad.join() === 'false,false');
 }
-function R0Good(r) { return r.goodLaps(r.cars[0]).length; }
+function R0Good(r: any) { return r.goodLaps(r.cars[0]).length; }
 
 // the first crossing only starts the timing (the car starts just behind the line)
 {
@@ -79,9 +79,9 @@ function R0Good(r) { return r.goodLaps(r.cars[0]).length; }
   const T = penaltyConfig({ timeRule: 'steps', steps: '10=12, 5=5, 15=30, x=1' });
   ok('steps table: the highest step reached counts (and is not added up)', penaltyMs(T, 4) === 0 && penaltyMs(T, 5) === 5000 && penaltyMs(T, 9) === 5000 && penaltyMs(T, 10) === 12000 && penaltyMs(T, 99) === 30000);
   ok('no penalty system: no time penalties and no points', penaltyMs(penaltyConfig(null), 50) === 0 && penaltyConfig(null).on === false);
-  const mk = o => { const r = createRace({ type: 'race', laps: 3, endRule: 'all', minLap: 100, penalty: P, ...o, entries: E(2) }); r.start(0); return r; };
+  const mk = (o: any) => { const r = createRace({ type: 'race', laps: 3, endRule: 'all', minLap: 100, penalty: P, ...o, entries: E(2) }); r.start(0); return r; };
   let r = mk({});
-  ok('a point is added and logged', r.addPoints(0, 1, 1000) && r.cars[0].points === 1 && r.events.some(e => e.type === 'penalty' && e.car === 0 && e.points === 1));
+  ok('a point is added and logged', r.addPoints(0, 1, 1000) && r.cars[0].points === 1 && r.events.some((e: any) => e.type === 'penalty' && e.car === 0 && e.points === 1));
   r.addPoints(0, -3, 1100); ok('points never go below zero', r.cars[0].points === 0);
   r = mk({}); lap(r, 0, [5000, 10000, 15000]); lap(r, 1, [6000, 12000, 18000]);
   ok('without penalties the first to finish wins', r.standings()[0].index === 0);
@@ -90,7 +90,7 @@ function R0Good(r) { return r.goodLaps(r.cars[0]).length; }
   r = mk({}); r.addPoints(0, 5, 100); lap(r, 0, [5000, 10000]); lap(r, 1, [6000, 12000]);
   ok('the gap includes the penalty while racing', r.standings()[1].index === 0 || r.standings()[0].index === 0);
   r = mk({}); r.addPoints(1, 20, 500);
-  ok('reaching the disqualify limit puts the car out', r.cars[1].dq && r.cars[1].retired && r.cars[1].done && r.standings()[1].gap === 'DQ' && r.events.some(e => e.type === 'disqualified'));
+  ok('reaching the disqualify limit puts the car out', r.cars[1].dq && r.cars[1].retired && r.cars[1].done && r.standings()[1].gap === 'DQ' && r.events.some((e: any) => e.type === 'disqualified'));
   r.addPoints(1, -1, 600); ok('a mistaken point can be taken back: the car is reinstated', !r.cars[1].dq && !r.cars[1].retired && !r.cars[1].done);
   r = mk({ penalty: penaltyConfig(null) }); ok('with no penalty system nothing is added', r.addPoints(0, 1, 100) === false && r.cars[0].points === 0);
   r = mk({}); r.stop(2000); ok('points cannot be given before the race starts', createRace({ type: 'race', laps: 3, penalty: P, entries: E(1) }).addPoints(0, 1, 0) === false);
@@ -103,17 +103,17 @@ function R0Good(r) { return r.goodLaps(r.cars[0]).length; }
     { name: 'Drivethrough', kind: 'drivethrough', cost: 3, extra: 1, unserved: 10 }, { name: 'Stop-and-Go 5', kind: 'stopgo', seconds: 5, cost: 5, extra: 2, unserved: 8 }, { name: '', kind: 'stopgo' }] };
   const P = penaltyConfig(sys);
   ok('penalty types are read (blank names dropped)', P.types.length === 2 && P.types[1].seconds === 5 && P.types[0].kind === 'drivethrough');
-  const mk = o => { const r = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: P, fuel: { pitHold: 2000 }, ...o, entries: E(2) }); r.start(0); return r; };
+  const mk = (o: any) => { const r = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: P, fuel: { pitHold: 2000 }, ...o, entries: E(2) }); r.start(0); return r; };
   let r = mk({});
   ok('a special penalty needs enough points', r.assign(0, 0, 100) === false && r.cars[0].pending.length === 0);
   r.addPoints(0, 4, 200);
-  ok('assigning takes the points off and queues the penalty', r.assign(0, 0, 300) && r.cars[0].points === 1 && r.cars[0].pending.length === 1 && r.events.some(e => e.type === 'assigned'));
+  ok('assigning takes the points off and queues the penalty', r.assign(0, 0, 300) && r.cars[0].points === 1 && r.cars[0].pending.length === 1 && r.events.some((e: any) => e.type === 'assigned'));
   r.block(0, 1000); r.tick(2500); ok('a Drivethrough is not served before the pit hold time', r.cars[0].pending.length === 1);
   r.tick(3100); ok('...and is served once the pit stop starts', r.cars[0].pending.length === 0 && r.cars[0].served.length === 1);
   r.unblock(0, 3500); ok('leaving after serving costs nothing', r.cars[0].points === 1);
   r = mk({}); r.addPoints(0, 6, 200); r.assign(0, 1, 300);
   r.block(0, 1000); r.unblock(0, 3000);
-  ok('leaving a Stop-and-Go early adds the extra points and it stays pending', r.cars[0].pending.length === 1 && r.cars[0].points === 1 + 2 && r.events.some(e => e.type === 'leftearly'));
+  ok('leaving a Stop-and-Go early adds the extra points and it stays pending', r.cars[0].pending.length === 1 && r.cars[0].points === 1 + 2 && r.events.some((e: any) => e.type === 'leftearly'));
   r.block(0, 4000); r.tick(9100); ok('standing still long enough serves the Stop-and-Go', r.cars[0].pending.length === 0);
   r = mk({}); r.addPoints(0, 6, 200); r.assign(0, 1, 300); lap(r, 1, [5000, 10000, 15000, 20000, 25000]); lap(r, 0, [6000, 12000, 18000, 24000, 30000]);
   ok('an unserved penalty is still pending when the race ends', r.status === 'finished' && r.cars[0].pending.length === 1);
@@ -197,7 +197,7 @@ ok('qualifying ends when all cars have crossed after time up', R.status === 'fin
 
 // 1.2.0: the same best lap in practice or qualifying: the car that set it first ranks higher (not the lower lane)
 for (const type of ['qualifying', 'practice']) {
-  const q = () => createRace({ type, duration: 10, entries: E(3) }), order = Q => Q.standings().map(x => x.index).join();
+  const q = () => createRace({ type, duration: 10, entries: E(3) }), order = (Q: any) => Q.standings().map((x: any) => x.index).join();
   let Q = q(); Q.start(0); lap(Q, 1, [5000]); lap(Q, 0, [6000, 11000]); // lane 2 drives 5.000 at 5.000 s, lane 1 drives 5.000 at 11.000 s
   ok(type + ': the same best lap (5.000): the car that set it first is ahead, though it is the higher lane', order(Q) === '1,0,2' && Q.standings()[1].gap === '+0.000');
   Q = q(); Q.start(0); lap(Q, 0, [5000]); lap(Q, 1, [6000, 11000]);
@@ -236,14 +236,14 @@ ok('no flags before the start', (() => { const X = createRace({ type: 'race', la
 ok('time format', fmtTime(5231) === '5.231' && fmtTime(65231) === '1:05.231' && fmtTime(null) === '–');
 // ---- fuel and pit stops ----
 const fcfg = (o: any = {}) => fuelConfig({ fuel: 'on', fuelTank: 3, fuelPerLap: 1, fuelRate: 1, fuelEmpty: 'retire', pitHold: 2, ...o });
-const fr = (o?, laps = 50) => { const r = createRace({ type: 'race', laps, endRule: 'all', minLap: 100, fuel: fcfg(o), entries: E(2) }); r.start(0); return r; };
+const fr = (o?: any, laps = 50) => { const r = createRace({ type: 'race', laps, endRule: 'all', minLap: 100, fuel: fcfg(o), entries: E(2) }); r.start(0); return r; };
 ok('fuel settings: defaults when empty', (c => c.on === false && c.tank === 120 && c.perLap === 1 && c.rate === 10 && c.empty === 'retire' && c.pitHold === 2000)(fuelConfig({})));
 ok('fuel settings: from the setup', (c => c.on && c.tank === 50 && c.perLap === 0.5 && c.rate === 4 && c.empty === 'stop' && c.pitHold === 3000)(fuelConfig({ fuel: 'on', fuelTank: 50, fuelPerLap: 0.5, fuelRate: 4, fuelEmpty: 'stop', pitHold: 3 })));
 R = fr();
 ok('the tank starts full and every lap uses fuel', R.cars[0].fuel === 3 && (R.cross(0, 1000), R.cars[0].fuel === 2) && R.fuelOf(0, 1000) === 2);
 R.cross(0, 2000); R.cross(0, 3000);
 ok('a car with an empty tank cannot complete another lap: it retires', R.cross(0, 4000) === false && R.cars[0].retired && R.cars[0].done && R.cars[0].laps.length === 3 && R.cars[0].outOfFuel);
-ok('...and the events record the fuel warning, empty tank and retirement', R.events.map(e => e.type).join() === 'fuelwarning,outoffuel,retired');
+ok('...and the events record the fuel warning, empty tank and retirement', R.events.map((e: any) => e.type).join() === 'fuelwarning,outoffuel,retired');
 R.cross(1, 1500);
 const st = R.standings();
 ok('retired cars rank behind the others, with gap "Out"', st[0].index === 1 && st[1].index === 0 && st[1].gap === 'Out');
@@ -252,15 +252,15 @@ ok('stop mode: laps no longer count, but the car is not out', RS.cross(0, 4000) 
 let RW = fr({ fuelEmpty: 'warn' }); lap(RW, 0, [1000, 2000, 3000, 4000, 5000]);
 ok('warning mode: laps keep counting with an empty tank', RW.cars[0].laps.length === 5 && RW.cars[0].fuel === 0 && RW.cars[0].outOfFuel && !RW.cars[0].retired);
 const PS = { name: 'P', timeRule: 'every', everyPoints: 5, everySeconds: 5, fuelPoints: 2 };
-const frp = (o, pen = PS) => { const r = createRace({ type: 'race', laps: 50, endRule: 'all', minLap: 100, fuel: fcfg(o), penalty: pen ? penaltyConfig(pen) : undefined, entries: E(2) }); r.start(0); return r; };
+const frp = (o: any, pen: any = PS) => { const r = createRace({ type: 'race', laps: 50, endRule: 'all', minLap: 100, fuel: fcfg(o), penalty: pen ? penaltyConfig(pen) : undefined, entries: E(2) }); r.start(0); return r; };
 ok('fuel penalty: the penalty system reads the points (none by default)', penaltyConfig({ fuelPoints: 3 }).fuelPoints === 3 && penaltyConfig({}).fuelPoints === 0 && penaltyConfig(null).fuelPoints === 0);
 let RP = frp({ fuelEmpty: 'warn' }); lap(RP, 0, [1000, 2000, 3000]);
 ok('fuel penalty: laps with fuel give no points', RP.cars[0].points === 0 && !RP.cars[0].outOfFuel);
 lap(RP, 0, [4000, 5000]);
 ok('fuel penalty: the car carries on, every lap on empty adds the points', RP.cars[0].laps.length === 5 && !RP.cars[0].retired && RP.cars[0].points === 4 && RP.cars[1].points === 0);
-ok('...and the events say so', RP.events.filter(e => e.type === 'penalty').length === 2 && RP.events.some(e => e.type === 'outoffuel'));
+ok('...and the events say so', RP.events.filter((e: any) => e.type === 'penalty').length === 2 && RP.events.some((e: any) => e.type === 'outoffuel'));
 ok('...the points turn into time through the penalty system (4 points = none yet, 5 = 5 s)', RP.penMs(RP.cars[0]) === 0 && (lap(RP, 0, [6000]), RP.cars[0].points === 6 && RP.penMs(RP.cars[0]) === 5000));
-{ const mk = endRule => { const r = createRace({ type: 'race', laps: 4, endRule, minLap: 100, fuel: fcfg({ fuelEmpty: 'warn' }), penalty: penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 1, fuelPoints: 1 }), entries: E(2) }); r.start(0); lap(r, 0, [1000, 2000, 3000, 4000]); return r; };
+{ const mk = (endRule: any) => { const r = createRace({ type: 'race', laps: 4, endRule, minLap: 100, fuel: fcfg({ fuelEmpty: 'warn' }), penalty: penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 1, fuelPoints: 1 }), entries: E(2) }); r.start(0); lap(r, 0, [1000, 2000, 3000, 4000]); return r; };
   const rl = mk('leader'), ra = mk('all');
   ok('a car disqualified by fuel points on its last lap has not finished: no place, and the race does not end as "lead car finished"', rl.cars[0].dq && rl.cars[0].place === 0 && rl.finished === 0 && rl.status === 'running' && ra.cars[0].place === 0 && ra.finished === 0 && rl.cars[0].laps.length === 4); }
 let RN = frp({ fuelEmpty: 'warn' }, null); lap(RN, 0, [1000, 2000, 3000, 4000, 5000]);
@@ -279,7 +279,7 @@ ok('fuel off: nothing changes', R0.cars[0].laps.length === 5 && !R0.cars[0].reti
 R = fr({ fuelEmpty: 'stop' }); lap(R, 0, [1000, 2000, 3000]);
 ok('stopping on the sensor counts as a crossing (here ignored: no fuel)', R.block(0, 5000) === true && R.cars[0].blockAt === 5000 && R.cars[0].laps.length === 3);
 R.tick(6000); ok('no pit stop before the sensor was blocked long enough', R.cars[0].pit === null);
-R.tick(7000); ok('the pit stop starts after the hold time (2 s)', R.cars[0].pit && R.cars[0].pit.start === 7000 && R.events.some(e => e.type === 'pitstart'));
+R.tick(7000); ok('the pit stop starts after the hold time (2 s)', R.cars[0].pit && R.cars[0].pit.start === 7000 && R.events.some((e: any) => e.type === 'pitstart'));
 ok('refuelling runs at the set speed from the start of the stop (1 L/s)', R.fuelOf(0, 8000) === 1 && R.fuelOf(0, 8500) === 1.5);
 ok('...and stops when the tank is full', R.fuelOf(0, 20000) === 3);
 ok('the pit time is live while stopped', (p => p.live && p.ms === 3000)(R.pitTime(0, 8000)));
@@ -318,12 +318,12 @@ ok('pit stops are timed even with fuel off (for drive-through penalties later)',
   ok('...a blank number of points is the standard 1, 0 is no points, a fraction is cut, a damaged value or no setup at all gives nothing', yellowConfig({ yellowTarget: 10, yellowPoints: '' }).points === 1 && yellowConfig({ yellowTarget: 10, yellowPoints: 0 }).points === 0 && yellowConfig({ yellowTarget: 10, yellowPoints: 2.9 }).points === 2 && yellowConfig({ yellowTarget: 'x' }).target === 0 && yellowConfig(undefined).target === 0 && yellowConfig({ yellowTarget: -5 }).target === 0);
   const P = penaltyConfig({ dqPoints: 3 });
   const mk = (o: any = {}) => { const r = createRace({ type: 'race', laps: 50, minLap: 100, penalty: P, yellow: { target: 15000, points: 1 }, entries: E(2), ...o }); r.start(0); return r; };
-  const fast = r => r.events.filter(e => e.type === 'yellowfast');
+  const fast = (r: any) => r.events.filter((e: any) => e.type === 'yellowfast');
   let r = mk(); lap(r, 0, [5000, 10000]); r.setFlag('yellow', 11000); lap(r, 0, [16000]);
   ok('a lap that began before the yellow flag went up is not a lap under yellow (it was partly green): no mark, no point', fast(r).length === 0 && r.cars[0].points === 0 && r.cars[0].yellowFast.length === 0 && r.yellowAt === 11000);
   lap(r, 0, [23000]);
   ok('the next lap (7.000, a full lap under yellow, faster than 15.000) is too fast: it is marked, logged with the lap number, the time and the target, and gets the point', fast(r).length === 1 && fast(r)[0].lap === 4 && fast(r)[0].ms === 7000 && fast(r)[0].target === 15000 && fast(r)[0].points === 1 && fast(r)[0].car === 0 && r.cars[0].yellowFast.join() === '3' && r.cars[0].points === 1);
-  ok('...the event is logged before the penalty (the call comes first), and there is a penalty event with it', (i => i >= 0 && r.events[i + 1].type === 'penalty' && r.events[i + 1].delta === 1)(r.events.findIndex(e => e.type === 'yellowfast')));
+  ok('...the event is logged before the penalty (the call comes first), and there is a penalty event with it', (i => i >= 0 && r.events[i + 1].type === 'penalty' && r.events[i + 1].delta === 1)(r.events.findIndex((e: any) => e.type === 'yellowfast')));
   lap(r, 0, [38000, 54000]);
   ok('15.000 exactly is fast enough, and 16.000 is too: only laps that are faster than the target count', fast(r).length === 1 && r.cars[0].points === 1);
   lap(r, 0, [60000]);
@@ -355,9 +355,9 @@ ok('pit stops are timed even with fuel off (for drive-through penalties later)',
   r = mk({ yellow: undefined }); r.setFlag('yellow', 1000); lap(r, 0, [2000, 4000, 6000]);
   ok('a race made without any yellow setting (an old one) judges nothing', fast(r).length === 0 && r.yellow.target === 0 && r.yellow.points === 0);
   r = mk({ yellow: { target: 15000, points: 0 } }); r.setFlag('yellow', 1000); lap(r, 0, [2000, 4000, 6000]);
-  ok('with 0 points the lap is marked and logged, but no point is given', fast(r).length === 2 && fast(r).every(e => e.points === 0) && r.cars[0].points === 0 && r.cars[0].yellowFast.length === 2 && !r.events.some(e => e.type === 'penalty'));
+  ok('with 0 points the lap is marked and logged, but no point is given', fast(r).length === 2 && fast(r).every((e: any) => e.points === 0) && r.cars[0].points === 0 && r.cars[0].yellowFast.length === 2 && !r.events.some((e: any) => e.type === 'penalty'));
   r = mk({ penalty: undefined }); r.setFlag('yellow', 1000); lap(r, 0, [2000, 4000, 6000]);
-  ok('without a penalty system the lap is marked and logged, and the points cannot be given (the event says 0)', fast(r).length === 2 && fast(r).every(e => e.points === 0) && r.cars[0].points === 0);
+  ok('without a penalty system the lap is marked and logged, and the points cannot be given (the event says 0)', fast(r).length === 2 && fast(r).every((e: any) => e.points === 0) && r.cars[0].points === 0);
   // a lap that is too slow to count, and the disqualify limit
   r = mk({ maxLap: 3000 }); r.setFlag('yellow', 1000); lap(r, 0, [2000, 12000]);
   ok('a lap that is longer than the track\'s longest lap time (10.000 against 3.000: too slow for the records) is still faster than the target and is judged', r.cars[0].bad[1] === true && fast(r).length === 1 && fast(r)[0].ms === 10000);
@@ -381,7 +381,7 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
 
 // gap numbers for the spoken calls (gapInfo): gap to the leader and to the car in front, and full laps behind
 {
-  const mk = o => createRace({ type: 'race', laps: 50, minLap: 1000, entries: E(3), ...o });
+  const mk = (o: any) => createRace({ type: 'race', laps: 50, minLap: 1000, entries: E(3), ...o });
   const r = mk({}); r.start(0);
   lap(r, 0, [4000, 8000, 12000, 16000]); lap(r, 1, [4400, 8800, 13500]); lap(r, 2, [9000, 17000]);
   const g = r.gapInfo();
@@ -395,11 +395,11 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
   const r4 = mk({}); r4.start(0); lap(r4, 0, [4000, 8000]); lap(r4, 1, [5000, 10000]); r4.cars[1].retired = true;
   ok('a retired car has none either', r4.gapInfo()[1] === null);
   const r5 = mk({}); r5.start(0);
-  ok('before any lap everything is empty but the order, and nothing breaks', r5.gapInfo().length === 3 && r5.gapInfo().every(x => x === null || (x.lead === null && x.ahead === null)));
+  ok('before any lap everything is empty but the order, and nothing breaks', r5.gapInfo().length === 3 && r5.gapInfo().every((x: any) => x === null || (x.lead === null && x.ahead === null)));
   const p = createRace({ type: 'practice', minLap: 1000, entries: E(3) }); p.start(0);
   lap(p, 0, [5000, 9000]); lap(p, 1, [5200, 10000]); lap(p, 2, [6000]);
   const gp = p.gapInfo();
-  ok('practice compares best laps (4000 against 4800 and 6000), and nobody is a lap down', gp[0].lead === null && gp[1].lead === 800 && gp[1].ahead === 800 && gp[2].lead === 2000 && gp[2].ahead === 1200 && gp.every(x => x.down === 0));
+  ok('practice compares best laps (4000 against 4800 and 6000), and nobody is a lap down', gp[0].lead === null && gp[1].lead === 800 && gp[1].ahead === 800 && gp[2].lead === 2000 && gp[2].ahead === 1200 && gp.every((x: any) => x.down === 0));
   const q = createRace({ type: 'qualifying', duration: 5, minLap: 1000, entries: E(2) }); q.start(0); lap(q, 0, [5000]);
   ok('a car without a best lap has no gap in qualifying', q.gapInfo()[1] === null || q.gapInfo()[1].lead === null);
 }
@@ -407,20 +407,20 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
 {
   const { buildSchedule, createHeatRace, createRace } = require('../renderer/engine.js');
   let fails2 = 0;
-  const ok2 = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails2++; };
-  const seeded = seed => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  const pairs = sched => { const s = new Set(); sched.forEach(h => { for (let a = 0; a < h.length; a++) for (let b = a + 1; b < h.length; b++) s.add(Math.min(h[a].p, h[b].p) + '-' + Math.max(h[a].p, h[b].p)); }); return s; };
-  const n = (c) => c * (c - 1) / 2;
+  const ok2 = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails2++; };
+  const seeded = (seed: any) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const pairs = (sched: any) => { const s = new Set(); sched.forEach((h: any) => { for (let a = 0; a < h.length; a++) for (let b = a + 1; b < h.length; b++) s.add(Math.min(h[a].p, h[b].p) + '-' + Math.max(h[a].p, h[b].p)); }); return s; };
+  const n = (c: any) => c * (c - 1) / 2;
 
   // round robin, 6 drivers, 2 lanes: everyone meets everyone, exactly 15 heats
   let s = buildSchedule({ count: 6, lanes: 2, plan: 'roundrobin', rnd: seeded(1) });
   ok2('round robin 6 drivers on 2 lanes = 15 heats', s.length === 15);
   ok2('every pair meets', pairs(s).size === n(6));
-  const drives = Array(6).fill(0); s.forEach(h => h.forEach(e => drives[e.p]++));
+  const drives = Array(6).fill(0); s.forEach((h: any) => h.forEach((e: any) => drives[e.p]++));
   ok2('everyone drives 5 heats', drives.every(d => d === 5));
-  ok2('lanes used by each heat are different', s.every(h => new Set(h.map(e => e.lane)).size === h.length));
+  ok2('lanes used by each heat are different', s.every((h: any) => new Set(h.map((e: any) => e.lane)).size === h.length));
   // lane balance: each driver should split their 5 heats across the 2 lanes about evenly
-  const laneUse = Array.from({ length: 6 }, () => [0, 0]); s.forEach(h => h.forEach(e => laneUse[e.p][e.lane]++));
+  const laneUse = Array.from({ length: 6 }, () => [0, 0]); s.forEach((h: any) => h.forEach((e: any) => laneUse[e.p][e.lane]++));
   ok2('lanes shared fairly (3/2 split at worst)', laneUse.every(u => Math.abs(u[0] - u[1]) <= 1));
 
   // more lanes need fewer heats, and still cover every pair
@@ -433,30 +433,30 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
 
   // a track with one lane: nobody meets anybody. This used to loop forever, so it runs in a separate process that is stopped after 5 seconds
   {
-    const run1 = (count, lanes) => require('child_process').spawnSync(process.execPath, ['-e', `const {buildSchedule}=require(${JSON.stringify(require.resolve('../renderer/engine.js'))});console.log(JSON.stringify(buildSchedule({count:${count},lanes:${JSON.stringify(lanes)},plan:'roundrobin'})))`], { timeout: 5000, encoding: 'utf8' });
+    const run1 = (count: any, lanes: any) => require('child_process').spawnSync(process.execPath, ['-e', `const {buildSchedule}=require(${JSON.stringify(require.resolve('../renderer/engine.js'))});console.log(JSON.stringify(buildSchedule({count:${count},lanes:${JSON.stringify(lanes)},plan:'roundrobin'})))`], { timeout: 5000, encoding: 'utf8' });
     const one = run1(4, 1), got = one.status === 0 ? JSON.parse(one.stdout) : [];
-    ok2('round robin on a 1-lane track ends, with one heat per driver', one.status === 0 && got.length === 4 && got.every(h => h.length === 1 && h[0].lane === 0) && new Set(got.map(h => h[0].p)).size === 4);
+    ok2('round robin on a 1-lane track ends, with one heat per driver', one.status === 0 && got.length === 4 && got.every((h: any) => h.length === 1 && h[0].lane === 0) && new Set(got.map((h: any) => h[0].p)).size === 4);
     ok2('a track saved with 0, negative or fractional lanes still gives a schedule', [[3, 0], [3, -2], [3, 'x'], [4, 2.5]].every(([c, l]) => { const r = run1(c, l); return r.status === 0 && JSON.parse(r.stdout).length > 0; }));
     s = buildSchedule({ count: 4, lanes: 2.9, plan: 'manual', heats: 2, rnd: seeded(8) });
-    ok2('fractional lanes are rounded down (2.9 = 2 lanes)', s.length === 2 && s.every(h => h.length === 2 && h.every(e => e.lane < 2)));
+    ok2('fractional lanes are rounded down (2.9 = 2 lanes)', s.length === 2 && s.every((h: any) => h.length === 2 && h.every((e: any) => e.lane < 2)));
   }
 
   // manual: 6 drivers on 2 lanes, 3 heats -> everybody drives exactly once
   s = buildSchedule({ count: 6, lanes: 2, plan: 'manual', heats: 3, rnd: seeded(5) });
-  const once = Array(6).fill(0); s.forEach(h => h.forEach(e => once[e.p]++));
+  const once = Array(6).fill(0); s.forEach((h: any) => h.forEach((e: any) => once[e.p]++));
   ok2('manual: 3 heats on 2 lanes, everyone once', s.length === 3 && once.every(c => c === 1));
   s = buildSchedule({ count: 5, lanes: 2, plan: 'manual', heats: 5, rnd: seeded(6) });
-  const cnt = Array(5).fill(0); s.forEach(h => h.forEach(e => cnt[e.p]++));
-  ok2('manual: heats shared out evenly (max difference 1)', Math.max(...cnt) - Math.min(...cnt) <= 1 && s.every(h => new Set(h.map(e => e.p)).size === 2));
+  const cnt = Array(5).fill(0); s.forEach((h: any) => h.forEach((e: any) => cnt[e.p]++));
+  ok2('manual: heats shared out evenly (max difference 1)', Math.max(...cnt) - Math.min(...cnt) <= 1 && s.every((h: any) => new Set(h.map((e: any) => e.p)).size === 2));
   s = buildSchedule({ count: 3, lanes: 3, plan: 'manual', heats: 3, rnd: seeded(7) });
-  const lu = Array.from({ length: 3 }, () => [0, 0, 0]); s.forEach(h => h.forEach(e => lu[e.p][e.lane]++));
+  const lu = Array.from({ length: 3 }, () => [0, 0, 0]); s.forEach((h: any) => h.forEach((e: any) => lu[e.p][e.lane]++));
   ok2('manual: lanes rotate so each driver uses every lane once', lu.every(u => u.every(x => x === 1)));
 
   // running heats and totalling the result
   const people = ['A', 'B', 'C'].map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x, carName: 'car' + x }));
   const plan = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
   const H = createHeatRace({ participants: people, schedule: plan, resultBy: 'points', points: [10, 8, 6] });
-  const runHeat = (finishOrder) => { // finishOrder: car index that wins; 2 laps each, winner faster
+  const runHeat = (finishOrder: any) => { // finishOrder: car index that wins; 2 laps each, winner faster
     const R = createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() }); R.start(0);
     const [w, l] = finishOrder === 0 ? [0, 1] : [1, 0];
     R.cross(w, 5000); R.cross(w, 10000); R.cross(l, 6000); R.cross(l, 12000);

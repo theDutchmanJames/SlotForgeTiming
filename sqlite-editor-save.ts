@@ -2,12 +2,12 @@
 // Resolve revisions only on the first execution, inside the receipt transaction.
 // A retry is checked against its original request before reaching this function.
 const Records = require('./sqlite-records');
-function apply(s, { scope, operation, args }) {
+function apply(s: any, { scope, operation, args }: any) {
   require('./sqlite-editor-generation').check(s, scope);
   if (!Array.isArray(args)) throw Error('Invalid editor save arguments.');
   const [entity, id, value] = args,
     expectedRevision = ['update', 'remove'].includes(operation) ? s.revision(entity, id) : undefined;
-  const command = (name, input) => Records.commands[name](s, input);
+  const command = (name: any, input: any) => Records.commands[name](s, input);
   switch (operation) {
     case 'add':
       return command('addRecord', { entity, item: id });

@@ -1,10 +1,10 @@
 // A race uses the same crossing, pit, flag and power actions as the other timing interfaces.
 const ParallelRaceLib = (function (root: any) {
-  function bind(o) {
+  function bind(o: any) {
     const L = o.link;
     let closed = false,
-      lease = null,
-      ownedLease = null,
+      lease: any = null,
+      ownedLease: any = null,
       acquiring = false,
       wantPower = o.setup.startPower !== 'off',
       last = '',
@@ -12,12 +12,12 @@ const ParallelRaceLib = (function (root: any) {
       lastPhase = '',
       connectionVersion = 0,
       beep = false,
-      beepTimer = null;
+      beepTimer: any = null;
     const blocked = new Set(),
-      report = x => {
+      report = (x: any) => {
         if (!closed && o.onError) o.onError(x);
       };
-    const carOf = lane => o.cars().findIndex(c => c && c.lane === lane);
+    const carOf = (lane: any) => o.cars().findIndex((c: any) => c && c.lane === lane);
     const enabled = () => !closed && (!o.enabled || o.enabled());
     function clearPits() {
       for (const lane of blocked) {
@@ -56,10 +56,10 @@ const ParallelRaceLib = (function (root: any) {
         red: flag === 'red' || phase === 'paused' || finished,
         buzzer: beep
       };
-      for (let i = 1; i <= 5; i++) wants['start' + i] = phase === 'countdown' && count >= i;
+      for (let i = 1; i <= 5; i++) (wants as any)['start' + i] = phase === 'countdown' && count >= i;
       for (let lane = 0; lane < L.config.lanes; lane++) {
-        const car = o.cars().find(c => c && c.lane === lane);
-        wants['relay' + (lane + 1)] = power && !!car && !car.retired && !car.dq && (!o.laneAllowed || o.laneAllowed(lane));
+        const car = o.cars().find((c: any) => c && c.lane === lane);
+        (wants as any)['relay' + (lane + 1)] = power && !!car && !car.retired && !car.dq && (!o.laneAllowed || o.laneAllowed(lane));
       }
       const key = JSON.stringify(wants);
       if (key === last) return;
@@ -93,7 +93,7 @@ const ParallelRaceLib = (function (root: any) {
         if (version !== connectionVersion && enabled() && L.connected && lease === null) acquire();
       }
     }
-    const off = L.on(e => {
+    const off = L.on((e: any) => {
       if (!enabled() || lease === null) return;
       const phase = o.phase(),
         i = carOf(e.lane);
@@ -137,7 +137,7 @@ const ParallelRaceLib = (function (root: any) {
     acquire();
     return {
       sync,
-      power: on => {
+      power: (on: any) => {
         wantPower = !!on;
         sync();
       },

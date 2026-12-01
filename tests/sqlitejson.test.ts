@@ -13,8 +13,8 @@ const files = () =>
   ROOTS.flatMap(dir =>
     fs
       .readdirSync(dir)
-      .filter(f => /\.c?js$/.test(f))
-      .map(f => path.join(dir, f))
+      .filter((f: any) => /\.c?js$/.test(f))
+      .map((f: any) => path.join(dir, f))
   );
 
 test("no value inside json_object comes straight from a sub-query's json_group_array: it is wrapped in json(...)", () => {

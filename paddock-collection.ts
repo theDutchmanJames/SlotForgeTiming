@@ -1,6 +1,6 @@
 'use strict';
 const M = require('./paddock-collection-store');
-const stopped = p => p.stopped || p.quiescing || p.isRacing?.();
+const stopped = (p: any) => p.stopped || p.quiescing || p.isRacing?.();
 const terminal = new Set<any>(['linked', 'complete', 'excluded', 'attention']);
 module.exports = {
   collectionMigration(o: any = {}) {
@@ -48,14 +48,14 @@ module.exports = {
     const transfers = await this.localTransfers(),
       history = await this.storage.historicalRead({ kind: 'list' });
     let budget = 5;
-    const update = async (i, patch) => {
+    const update = async (i: any, patch: any) => {
       if (Object.entries<any>(patch).every(([k, v]) => i[k] === v)) return;
       await this.storage.collectionChange({ action: 'item', id: i.id, patch });
       Object.assign(i, patch);
     };
     for (const i of Object.values<any>(plan.items).filter(i => i.kind === 'car' && !terminal.has(i.state))) {
       if (stopped(this) || budget <= 0) break;
-      let row = transfers.find(t => t.localId === i.localId && t.databaseId === plan.databaseId);
+      let row = transfers.find((t: any) => t.localId === i.localId && t.databaseId === plan.databaseId);
       try {
         if (!row) {
           budget--;
@@ -78,7 +78,7 @@ module.exports = {
             error: row.error || 'Resolve this car in Share Timing cars, then resume the collection.'
           });
         else await update(i, { state: 'queued', ref: row.id, error: row.error || '' });
-      } catch (e) {
+      } catch (e: any) {
         await update(i, { state: 'attention', error: e.message });
       }
     }
@@ -87,12 +87,12 @@ module.exports = {
     if (Object.values<any>(plan.items).some(i => i.kind === 'car' && ['waiting', 'queued'].includes(i.state))) return;
     for (const i of Object.values<any>(plan.items).filter(i => i.kind === 'session' && !terminal.has(i.state))) {
       if (stopped(this) || budget <= 0) break;
-      let row = history.find(r => r.sessionId === i.localId && r.databaseId === plan.databaseId);
+      let row = history.find((r: any) => r.sessionId === i.localId && r.databaseId === plan.databaseId);
       try {
         if (!row) {
           budget--;
           const p = await this.storage.historicalRead({ kind: 'preview', sessionId: i.localId, migrationId: plan.migrationId });
-          if (p.participants.some(p => p.kind === 'physical' && !p.carId))
+          if (p.participants.some((p: any) => p.kind === 'physical' && !p.carId))
             throw Error(
               'Some historical cars are missing or were not approved. This session stays local; resolve the cars before resuming.'
             );
@@ -108,22 +108,22 @@ module.exports = {
         }
         if (row.state === 'complete')
           await update(i, {
-            state: row.items.every(x => x.status === 'approved') ? 'complete' : 'excluded',
+            state: row.items.every((x: any) => x.status === 'approved') ? 'complete' : 'excluded',
             ref: row.id,
-            error: row.items.every(x => x.status === 'approved')
+            error: row.items.every((x: any) => x.status === 'approved')
               ? ''
               : 'Historical review did not approve this session. Original evidence stays local.'
           });
         else if (row.state === 'blocked')
           await update(i, { state: 'attention', ref: row.id, error: row.error || 'Historical submission requires reconciliation.' });
         else await update(i, { state: 'queued', ref: row.id, error: row.error || '' });
-      } catch (e) {
+      } catch (e: any) {
         await update(i, { state: 'attention', error: e.message });
       }
     }
     this.collectionPending ||=
       Object.values<any>(plan.items).some(i => i.state === 'waiting') ||
-      history.some(r => r.state === 'queued' && r.nextAttempt <= Date.now());
+      history.some((r: any) => r.state === 'queued' && r.nextAttempt <= Date.now());
     if (Object.values<any>(plan.items).every(i => terminal.has(i.state))) await this.storage.collectionChange({ action: 'finish' });
   }
 };

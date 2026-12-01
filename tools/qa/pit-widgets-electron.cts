@@ -1,10 +1,10 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/pit-widgets');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/pit-widgets-'+process.pid));app.disableHardwareAcceleration();
-let done=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  const settle=async()=>{await run('await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));');await wait(100);};
  try{
   win.setMinimumSize(0,0);win.setContentSize(1200,900);win.showInactive();await wait(400);
@@ -28,7 +28,7 @@ app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',as
   }
   await run(`pitLayout.widgets.forEach(w=>w.h=260);pitLive.close();pitLive=LiveCanvas.fullView(pitLayout,4);LiveCanvas.paint(pitLive.nodes,pitState);pitLive.nodes.resize();`);
   const compact=await run(`return pitLive.nodes.map(n=>({fits:Frame.textFits(n.val),hidden:n.val.querySelectorAll('.pcw-row[hidden]').length,more:n.val.querySelector('.pcw-more').hidden}));`);
-  assert(compact.every(n=>n.fits&&n.hidden>0&&!n.more));reports.push({compact});fs.writeFileSync(path.join(out,'compact-600.png'),(await win.webContents.capturePage()).toPNG());
+  assert(compact.every((n: any)=>n.fits&&n.hidden>0&&!n.more));reports.push({compact});fs.writeFileSync(path.join(out,'compact-600.png'),(await win.webContents.capturePage()).toPNG());
   await run(`pitLayout.widgets[0].opt={lanes:'2',showdamage:false};pitLayout.widgets[1].opt={lanes:'0',showfuel:false};pitLive.close();pitLive=LiveCanvas.fullView(pitLayout,4);LiveCanvas.paint(pitLive.nodes,pitState);`);
   const filtered=await run(`return pitLive.nodes.map(n=>n.val.textContent);`);assert(filtered[0].includes('Morgan'));assert(!filtered[0].includes('Alex'));assert(filtered[1].includes('Alex'));assert(!filtered[1].includes('Morgan'));
   await run(`pitFixture.cars[2].fuel=100;LiveCanvas.paint(pitLive.nodes,pitState);`);assert(!(await run('return pitLive.nodes[0].val.textContent;')).includes('Low fuel'));
@@ -37,13 +37,13 @@ app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',as
   await run(`pitLayout.widgets.forEach(w=>{w.w=470;w.h=520;w.valueAlign='right';w.typography={mode:'manual',valueSize:24,titleSize:46,shrink:true};w.opt={};});pitLive.close();pitLive=LiveCanvas.fullView(pitLayout,4);LiveCanvas.paint(pitLive.nodes,pitState);pitLive.nodes.resize();`);
   await settle();
   const manual=await run(`return pitLive.nodes.map(n=>({fits:Frame.textFits(n.val)&&n.val.querySelector('.pcw').getBoundingClientRect().bottom<=n.val.getBoundingClientRect().bottom+1,titleBottom:n.el.querySelector('.lw-title').getBoundingClientRect().bottom,bodyTop:n.val.querySelector('.pcw-meta').getBoundingClientRect().top,align:getComputedStyle(n.val.querySelector('.pcw-message')).textAlign}));`);
-  assert(manual.every(n=>n.fits&&n.bodyTop>n.titleBottom&&n.align==='right'),JSON.stringify(manual));reports.push({manual});
+  assert(manual.every((n: any)=>n.fits&&n.bodyTop>n.titleBottom&&n.align==='right'),JSON.stringify(manual));reports.push({manual});
   fs.writeFileSync(path.join(out,'audit-manual-titles.png'),(await win.webContents.capturePage()).toPNG());
   // Extreme compact frames retain a truthful count instead of overflowing one long row.
   await run(`pitLayout.widgets.forEach(w=>{w.h=125;w.typography={mode:'auto'};w.valueAlign='left';});pitFixture.cars[0].driverName='A driver with a deliberately very long display name';pitLive.close();pitLive=LiveCanvas.fullView(pitLayout,4);LiveCanvas.paint(pitLive.nodes,pitState);pitLive.nodes.resize();`);
   await settle();
   const tiny=await run(`return pitLive.nodes.map(n=>({fits:Frame.textFits(n.val),more:n.val.querySelector('.pcw-more').textContent,status:n.el.dataset.fitStatus}));`);
-  assert(tiny.every(n=>n.fits&&n.status==='fits'),JSON.stringify(tiny));reports.push({tiny});
+  assert(tiny.every((n: any)=>n.fits&&n.status==='fits'),JSON.stringify(tiny));reports.push({tiny});
   fs.writeFileSync(path.join(out,'audit-tiny.png'),(await win.webContents.capturePage()).toPNG());
   // The added integration rows use the actual engine, including serialized viewer data.
   await run(`const resources=Resources.prepare({id:'qa',...Resources.clean({owner:'driver',tyresOn:false,repairsOn:true,repairs:0})},{runId:'qa'});
@@ -51,13 +51,13 @@ app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',as
    pitState={...pitState,eng:pitFixture,now:8000,carByLane:lane=>pitFixture.cars.find(c=>c.lane===lane)};pitLayout.widgets.forEach(w=>{w.h=620;w.opt={maxItems:10};});pitLive.close();pitLive=LiveCanvas.fullView(pitLayout,2);LiveCanvas.paint(pitLive.nodes,pitState);pitLive.nodes.resize();`);
   await settle();
   const systems=await run(`return pitLive.nodes.map(n=>({fits:Frame.textFits(n.val),text:n.val.innerText}));`);
-  assert(systems.every(n=>n.fits));assert(systems[0].text.includes('resources exhausted'));assert(systems[0].text.includes('Driver swap overdue'));reports.push({systems});
+  assert(systems.every((n: any)=>n.fits));assert(systems[0].text.includes('resources exhausted'));assert(systems[0].text.includes('Driver swap overdue'));reports.push({systems});
   fs.writeFileSync(path.join(out,'audit-systems.png'),(await win.webContents.capturePage()).toPNG());
   await run(`pitLive.close();pitLayout.widgets=[{...Widgets.newWidget('textrace',0,20,35),w:960,h:620,showTitle:false,opt:{composition:WidgetCompose.clean({root:{id:'root',kind:'free',children:['needsattention','recentevents'].map((component,i)=>({id:'part'+i,kind:'component',component,options:{lanes:'0',maxItems:4},frame:{x:i*50,y:0,w:48,h:100}}))}})}}];pitLive=LiveCanvas.fullView(pitLayout,2);LiveCanvas.paint(pitLive.nodes,pitState);pitLive.nodes.resize();`);
   await settle();
   const composed=await run(`return [...pitLive.nodes[0].val.querySelectorAll('.wc-standard')].map(el=>({fits:Frame.textFits(el.querySelector('.lw-val')),text:el.innerText}));`);
-  assert.equal(composed.length,2);assert(composed.every(c=>c.fits&&!c.text.includes('Jamie')));reports.push({composed});
+  assert.equal(composed.length,2);assert(composed.every((c: any)=>c.fits&&!c.text.includes('Jamie')));reports.push({composed});
   fs.writeFileSync(path.join(out,'audit-builder-components.png'),(await win.webContents.capturePage()).toPNG());
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify(reports,null,2));console.log('PIT WIDGETS ELECTRON PASS: palette, save/reopen, real editor/live, independent filters, resolved alerts, dark/light/Ocean and 600px sizing.');app.exit(0);
- }catch(e){console.error(e.stack);if(!win.isDestroyed())try{fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());}catch{}app.exit(1);}
+ }catch(e: any){console.error(e.stack);if(!win.isDestroyed())try{fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());}catch{}app.exit(1);}
 }));require('../../main.js');

@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 const { hash, validateProfile } = require('./paddock');
 const ROOT = 'localLibraryTransfers',
   ID = /^[A-Za-z0-9_-]{1,100}$/;
-const validId = value => typeof value === 'string' && ID.test(value);
+const validId = (value: any) => typeof value === 'string' && ID.test(value);
 const FIELDS = [
   'id',
   'name',
@@ -25,21 +25,21 @@ const terminal = new Set<any>(['linked', 'rejected', 'cancelled']);
 // (2.4.0 review) only what the transfer sends (and its class name) counts as a change, with JSON and with SQLite storage alike: racing the car
 // (its laps driven, which move a SQLite record's revision) while Paddock reviews it is not a conflict, and an edit that was changed back leaves
 // the same details, so it is none either. The older hashes still match transfers made with them.
-const carRevision = (a, car) =>
+const carRevision = (a: any, car: any) =>
   hash([
     'transfer-v3',
     Object.fromEntries(FIELDS.filter(k => Object.hasOwn(car, k) && car[k] != null).map(k => [k, car[k]])),
     a.className(car.raceClass)
   ]);
-const v2Revision = (a, car, version = a.revision(car.id)) =>
+const v2Revision = (a: any, car: any, version = a.revision(car.id)) =>
   hash([
     'transfer-v2',
     Object.fromEntries(FIELDS.filter(k => Object.hasOwn(car, k) && car[k] != null).map(k => [k, car[k]])),
     a.className(car.raceClass),
     version
   ]);
-const legacyRevision = (a, car, version = a.revision(car.id)) => hash([car, a.className(car.raceClass), version]);
-function carExport(car) {
+const legacyRevision = (a: any, car: any, version = a.revision(car.id)) => hash([car, a.className(car.raceClass), version]);
+function carExport(car: any) {
   const out: any = {};
   for (const k of FIELDS)
     if (Object.hasOwn(car, k) && car[k] !== null) {
@@ -49,7 +49,7 @@ function carExport(car) {
   out.name = String(out.name || [car.brand, car.manufacturer, car.model].filter(Boolean).join(' ') || 'Unnamed car');
   return out;
 }
-function receipt(value, request, previous, requestHash = hash(request)) {
+function receipt(value: any, request: any, previous: any, requestHash = hash(request)) {
   const cars = request.export.items.slotcars;
   const bad = () => {
     throw Object.assign(Error('Paddock transfer receipt does not match the saved request. No car was linked.'), {
@@ -70,8 +70,8 @@ function receipt(value, request, previous, requestHash = hash(request)) {
   )
     bad();
   const items = new Set<any>();
-  value.cars.forEach((c, i) => {
-    const target = request.targets?.find(t => t.timingCarId === cars[i].id),
+  value.cars.forEach((c: any, i: any) => {
+    const target = request.targets?.find((t: any) => t.timingCarId === cars[i].id),
       old = previous?.cars[i];
     if (
       !c ||
@@ -100,30 +100,30 @@ function receipt(value, request, previous, requestHash = hash(request)) {
       bad();
     items.add(c.itemId);
   });
-  if (value.status !== (value.cars.some(c => c.status === 'pending') ? 'pending' : 'reviewed')) bad();
+  if (value.status !== (value.cars.some((c: any) => c.status === 'pending') ? 'pending' : 'reviewed')) bad();
   return structuredClone(value);
 }
-function local(a, databaseId) {
+function local(a: any, databaseId: any) {
   const c = a.connection();
   if (c?.mode !== 'local' || c.databaseId !== databaseId) throw Error('Select this transfer’s original local Paddock library.');
   return c;
 }
-function entry(a, id) {
+function entry(a: any, id: any) {
   if (!ID.test(id)) throw Error('Invalid transfer ID.');
   const x = a.get(id);
   if (!x) throw Error('Transfer journal not found.');
   local(a, x.request.databaseId);
   return x;
 }
-function summary(x) {
+function summary(x: any) {
   return { ...x.summary };
 }
-function writeSummary(a, x, patch) {
+function writeSummary(a: any, x: any, patch: any) {
   const next = { ...x.summary, ...patch, updatedAt: new Date().toISOString() };
   a.part(x.request.transferId, 'summary', next);
   return next;
 }
-function create(a, { databaseId, selections }) {
+function create(a: any, { databaseId, selections }: any) {
   local(a, databaseId);
   if (
     !Array.isArray(selections) ||
@@ -133,7 +133,7 @@ function create(a, { databaseId, selections }) {
   )
     throw Error('Choose 1–25 distinct Timing cars.');
   const existing = a.list(),
-    active = existing.filter(s => !terminal.has(s.state));
+    active = existing.filter((s: any) => !terminal.has(s.state));
   if (active.length + selections.length > 200) throw Error('Finish pending car reviews before sending more cars.');
   const targets = new Set<any>(),
     created = [];
@@ -141,7 +141,7 @@ function create(a, { databaseId, selections }) {
     if (!choice || typeof choice.localId !== 'string') throw Error('Invalid Timing car selection.');
     const car = a.car(choice.localId);
     if (!car || car.paddock) throw Error('Choose an unlinked local Timing car.');
-    if (existing.some(s => s.localId === car.id && !['cancelled', 'rejected'].includes(s.state)))
+    if (existing.some((s: any) => s.localId === car.id && !['cancelled', 'rejected'].includes(s.state)))
       throw Error('This car already has a transfer. Resume its existing review.');
     if (choice.target) {
       if (!ID.test(choice.target.carId) || !Number.isSafeInteger(choice.target.revision) || choice.target.revision < 0)
@@ -150,7 +150,7 @@ function create(a, { databaseId, selections }) {
         targets.has(choice.target.carId) ||
         a.linked(databaseId, choice.target.carId) ||
         existing.some(
-          s => s.databaseId === databaseId && s.targetId === choice.target.carId && !['cancelled', 'rejected'].includes(s.state)
+          (s: any) => s.databaseId === databaseId && s.targetId === choice.target.carId && !['cancelled', 'rejected'].includes(s.state)
         )
       )
         throw Error('This physical Paddock car already has a link or a pending transfer.');
@@ -204,7 +204,7 @@ function create(a, { databaseId, selections }) {
   for (const x of created) a.put(x.request.transferId, x);
   return created.map(summary);
 }
-function change(a, input) {
+function change(a: any, input: any) {
   if (input.action === 'create') return create(a, input);
   const x = entry(a, input.transferId);
   if (input.action === 'receipt') {
@@ -261,24 +261,24 @@ function change(a, input) {
   }
   throw Error('Unsupported local transfer operation.');
 }
-function sqlAdapter(s) {
+function sqlAdapter(s: any) {
   const { setPath } = require('./sqlite-records'),
     { subtree } = require('./sqlite-paddock-read'),
     C = require('./sqlite-catalogue');
-  const read = (id, parts) => subtree(s, ROOT, id, parts);
+  const read = (id: any, parts: any) => subtree(s, ROOT, id, parts);
   return {
     connection: () => C.read(s, '@meta', 'paddock', ['connection']),
     sourceId: () => C.read(s, '@meta', 'paddock', ['sourceId']),
-    car: id => s.get('slotcars', id, true)?.value,
-    revision: id => s.revision('slotcars', id),
-    className: id => (id ? C.read(s, 'raceclasses', id, ['name']) || '' : ''),
-    linked: (db, id) =>
+    car: (id: any) => s.get('slotcars', id, true)?.value,
+    revision: (id: any) => s.revision('slotcars', id),
+    className: (id: any) => (id ? C.read(s, 'raceclasses', id, ['name']) || '' : ''),
+    linked: (db: any, id: any) =>
       s
         .statement(
           `SELECT a.id FROM fields a JOIN fields b ON a.entity=b.entity AND a.id=b.id WHERE a.entity='slotcars' AND a.path='["paddock","databaseId"]' AND a.json=? AND b.path='["paddock","carId"]' AND b.json=?`
         )
         .get(JSON.stringify(db), JSON.stringify(id)),
-    get: (id, full = false) => {
+    get: (id: any, full = false) => {
       if (!read(id, ['summary'])) return null;
       const x = Object.fromEntries(
         ['recoveryId', 'requestHash', 'localRevision', 'versioned', 'receipt', 'cancelRequested', 'summary'].map(k => [k, read(id, [k])])
@@ -290,22 +290,22 @@ function sqlAdapter(s) {
       s
         .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
         .all(ROOT)
-        .map(({ id }) => C.read(s, ROOT, id, ['summary'])),
-    put: (id, x) => s.insert(ROOT, { id, ...x }),
-    part: (id, key, x) => setPath(s, ROOT, id, [key], x),
-    link: (p, id) =>
+        .map(({ id }: any) => C.read(s, ROOT, id, ['summary'])),
+    put: (id: any, x: any) => s.insert(ROOT, { id, ...x }),
+    part: (id: any, key: any, x: any) => setPath(s, ROOT, id, [key], x),
+    link: (p: any, id: any) =>
       require('./sqlite-paddock').commands.linkPaddockCar(s, { profile: p, localId: id, expectedRevision: s.revision('slotcars', id) })
   };
 }
-function preview(a, id) {
+function preview(a: any, id: any) {
   const x = entry(a, id),
     car = a.car(x.summary.localId);
   if (!car) throw Error('The original Timing car was deleted. Its race history is unchanged.');
   const original = a.get(id, true).request.export.items.slotcars[0];
-  const clean = c => Object.fromEntries(FIELDS.filter(k => k !== 'picture').map(k => [k, c[k] ?? '']));
+  const clean = (c: any) => Object.fromEntries(FIELDS.filter(k => k !== 'picture').map(k => [k, c[k] ?? '']));
   return { original: clean(original), current: clean(car), expected: carRevision(a, car) };
 }
-function sqlRead(s, o) {
+function sqlRead(s: any, o: any) {
   const a = sqlAdapter(s);
   if (o.kind === 'source') return a.sourceId();
   if (o.kind === 'list') return a.list();
@@ -316,7 +316,7 @@ function sqlRead(s, o) {
   }
   throw Error('Invalid transfer read.');
 }
-function sqlCommand(s, input) {
+function sqlCommand(s: any, input: any) {
   return change(sqlAdapter(s), input);
 }
 module.exports = { ROOT, FIELDS, receipt, change, sqlRead, sqlCommand, terminal, carExport, preview };

@@ -1,9 +1,9 @@
 // Shared, data-only timing-plugin contract. DigitalInputs processes sensor levels.
 const TimingPluginLib = (function (root: any) {
-  const ok = (v, m) => {
+  const ok = (v: any, m: any) => {
       if (!v) throw Error(m);
     },
-    object = v => v && typeof v === 'object' && !Array.isArray(v);
+    object = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
   const roles = [
     'master',
     'power',
@@ -14,7 +14,7 @@ const TimingPluginLib = (function (root: any) {
     ...Array.from({ length: 5 }, (_, i) => 'start' + (i + 1)),
     ...Array.from({ length: 8 }, (_, i) => 'relay' + (i + 1))
   ];
-  function descriptor(v) {
+  function descriptor(v: any) {
     ok(
       object(v) && Object.keys(v).every(k => ['api', 'label', 'channels', 'inputs', 'outputs', 'simulation'].includes(k)),
       'Invalid timing contribution.'
@@ -27,12 +27,12 @@ const TimingPluginLib = (function (root: any) {
     ok(
       Array.isArray(v.inputs) &&
         v.inputs.includes('lap') &&
-        v.inputs.every(x => ['lap', 'pit', 'call'].includes(x)) &&
+        v.inputs.every((x: any) => ['lap', 'pit', 'call'].includes(x)) &&
         new Set(v.inputs).size === v.inputs.length,
       'Invalid timing inputs.'
     );
     ok(
-      Array.isArray(v.outputs) && v.outputs.every(x => roles.includes(x)) && new Set(v.outputs).size === v.outputs.length,
+      Array.isArray(v.outputs) && v.outputs.every((x: any) => roles.includes(x)) && new Set(v.outputs).size === v.outputs.length,
       'Invalid timing outputs.'
     );
     ok(typeof v.simulation === 'boolean', 'Declare whether this is a simulated timing interface.');
@@ -59,7 +59,7 @@ const TimingPluginLib = (function (root: any) {
       rearm: v.rearm ?? 0
     };
   }
-  function validateConfig(raw, d) {
+  function validateConfig(raw: any, d: any) {
     ok(object(raw) && Object.keys(raw).every(k => Object.hasOwn(config(), k)), 'Invalid timing configuration.');
     const c = config(raw);
     d = descriptor(d);
@@ -71,29 +71,34 @@ const TimingPluginLib = (function (root: any) {
         (c.pitMode !== 'separate' || d.inputs.includes('pit')),
       'Plugin does not support the chosen sensors.'
     );
-    for (const k of ['pitAsLap', 'trackcall', 'outputsOn']) ok(typeof c[k] === 'boolean', 'Invalid ' + k + ' option.');
+    for (const k of ['pitAsLap', 'trackcall', 'outputsOn']) ok(typeof (c as any)[k] === 'boolean', 'Invalid ' + k + ' option.');
     ok(!c.outputsOn || d.outputs.length > 0, 'This plugin has no outputs.');
     ok(Number.isFinite(c.rearm) && c.rearm >= 0 && c.rearm <= 1000, 'Clear time must be 0–1000 ms.');
     for (const k of ['lapMap', 'pitMap']) {
-      ok(Array.isArray(c[k]) && c[k].length === 8 && c[k].every(n => Number.isInteger(n) && n >= 0 && n < 8), 'Invalid lane mapping.');
+      ok(
+        Array.isArray((c as any)[k]) &&
+          (c as any)[k].length === 8 &&
+          (c as any)[k].every((n: any) => Number.isInteger(n) && n >= 0 && n < 8),
+        'Invalid lane mapping.'
+      );
       if (k === 'lapMap' || c.pitMode === 'separate')
         ok(
-          c[k].slice(0, c.lanes).every(n => n < d.channels) && new Set(c[k].slice(0, c.lanes)).size === c.lanes,
+          (c as any)[k].slice(0, c.lanes).every((n: any) => n < d.channels) && new Set((c as any)[k].slice(0, c.lanes)).size === c.lanes,
           'Assign each lane a unique supported channel.'
         );
     }
     return JSON.parse(JSON.stringify(c));
   }
-  const channelKey = (kind, channel) => kind + ':' + channel;
-  const channels = d =>
-    d.inputs.flatMap(kind => Array.from({ length: kind === 'call' ? 1 : d.channels }, (_, channel) => ({ kind, channel })));
-  const address = (kind, channel) => channelKey(kind, channel);
-  function sensorConfig(c) {
+  const channelKey = (kind: any, channel: any) => kind + ':' + channel;
+  const channels = (d: any) =>
+    d.inputs.flatMap((kind: any) => Array.from({ length: kind === 'call' ? 1 : d.channels }, (_, channel) => ({ kind, channel })));
+  const address = (kind: any, channel: any) => channelKey(kind, channel);
+  function sensorConfig(c: any) {
     return {
       name: 'Plugin interface',
       lanes: c.lanes,
-      lap: c.lapMap.map(n => ({ address: address('lap', n), active: true })),
-      pit: c.pitMap.map(n => ({ address: address('pit', n), active: true })),
+      lap: c.lapMap.map((n: any) => ({ address: address('lap', n), active: true })),
+      pit: c.pitMap.map((n: any) => ({ address: address('pit', n), active: true })),
       call: { address: address('call', 0), active: true },
       pitMode: c.pitMode,
       pitAsLap: c.pitAsLap,
@@ -103,7 +108,7 @@ const TimingPluginLib = (function (root: any) {
       rearm: c.rearm
     };
   }
-  const provenance = i =>
+  const provenance = (i: any) =>
     i
       ? {
           id: i.id,

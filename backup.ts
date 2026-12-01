@@ -3,15 +3,15 @@ const schema = require('./schema');
 const MARK = 'slotforge-timing-backup';
 const OLD_MARKS = ['slot-lap-timer-backup']; // backups made before the app was renamed still restore
 const SAFE_ID = /^[\w-]{1,64}$/; // the ids of custom fields are made by the app (8 hex digits); anything else in a file could add HTML to a screen
-const plain = x => typeof x === 'object' && x !== null && !Array.isArray(x);
+const plain = (x: any) => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 // info: { version } the app version that makes the backup
-function make(data, info: any = {}) {
+function make(data: any, info: any = {}) {
   return { app: MARK, appVersion: info.version || '', date: new Date().toISOString(), data };
 }
 
 // Is this a backup file from this app? On success: a summary with the number of items per kind.
-function check(bundle) {
+function check(bundle: any) {
   if (!bundle || typeof bundle !== 'object' || (bundle.app !== MARK && !OLD_MARKS.includes(bundle.app)))
     return { ok: false, error: 'This is not a backup file from this app. (Items exported with Export are added with Import instead.)' };
   const d = bundle.data;
@@ -38,7 +38,7 @@ function check(bundle) {
   )
     return { ok: false, error: 'The backup file is damaged: the custom fields are not readable.' };
   const counts = {};
-  for (const name of Object.keys(schema)) if (Array.isArray(d[name]) && d[name].length) counts[name] = d[name].length;
+  for (const name of Object.keys(schema)) if (Array.isArray(d[name]) && d[name].length) (counts as any)[name] = d[name].length;
   return {
     ok: true,
     date: bundle.date || '',

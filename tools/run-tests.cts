@@ -33,25 +33,25 @@ const readTimes = () => {
   }
 };
 // the failing checks (wherever they are in the output), then the last lines
-const tail = (text, n) => {
+const tail = (text: any, n: any) => {
   const lines = text.split(/\r?\n/),
-    bad = lines.filter(l => /^\s*(FAIL\b|not ok\b|✖)/.test(l)).slice(0, 30);
+    bad = lines.filter((l: any) => /^\s*(FAIL\b|not ok\b|✖)/.test(l)).slice(0, 30);
   return (bad.length ? 'Failing checks:\n' + bad.join('\n') + '\n--- last lines ---\n' : '') + lines.slice(-n).join('\n');
 };
 
 const args = process.argv.slice(2),
-  opt = { jobs: Math.max(1, Math.min(8, os.cpus().length - 1)), words: [], list: false, verbose: false };
+  opt = { jobs: Math.max(1, Math.min(8, os.cpus().length - 1)), words: [] as string[], list: false, verbose: false };
 for (let i = 0; i < args.length; i++) {
-  const a = args[i];
+  const a: any = args[i];
   if (a === '-j' || a === '--jobs') opt.jobs = Math.max(1, Number(args[++i]) || 1);
   else if (a === '--serial') opt.jobs = 1;
   else if (a === '--list') opt.list = true;
   else if (a === '--verbose') opt.verbose = true;
   else opt.words.push(a.toLowerCase());
 }
-const chosen = suite.filter(([file]) => !opt.words.length || opt.words.some(w => file.toLowerCase().includes(w)));
+const chosen = suite.filter(([file]: any) => !opt.words.length || opt.words.some(w => file.toLowerCase().includes(w)));
 if (opt.list) {
-  chosen.forEach(([f, m]) => console.log(m.padEnd(10), f));
+  chosen.forEach(([f, m]: any) => console.log(m.padEnd(10), f));
   console.log(`${chosen.length} test files`);
   process.exit(0);
 }
@@ -61,9 +61,9 @@ if (!chosen.length) {
 }
 
 // a test file listed by its old name (x.test.js) that became TypeScript (x.test.ts, phase 5 of docs/typescript-plan.md) runs as that file
-const onDisk = file =>
+const onDisk = (file: any) =>
   !require('node:fs').existsSync(path.join(root, 'tests', file)) && /\.c?js$/.test(file) ? file.replace(/js$/, 'ts') : file;
-function run([file, mode]) {
+function run([file, mode]: any) {
   return new Promise(resolve => {
     const started = Date.now(),
       argv = [...(mode === 'node-test' ? ['--test', '--test-reporter=spec'] : []), path.join('tests', onDisk(file))];
@@ -77,7 +77,7 @@ function run([file, mode]) {
       windowsHide: true
     });
     let out = '';
-    const take = d => {
+    const take = (d: any) => {
       out += d;
       if (out.length > 4e6) out = out.slice(-2e6);
     };
@@ -87,18 +87,18 @@ function run([file, mode]) {
       out += `\n[run-tests] stopped after ${TIMEOUT_MS / 60000} minutes`;
       child.kill();
     }, TIMEOUT_MS);
-    child.on('close', code => {
+    child.on('close', (code: any) => {
       clearTimeout(timer);
       resolve({ file, mode, code, out, ms: Date.now() - started });
     });
-    child.on('error', error => {
+    child.on('error', (error: any) => {
       clearTimeout(timer);
       resolve({ file, mode, code: -1, out: String(error), ms: Date.now() - started });
     });
   });
 }
-async function pool(items, jobs, onDone) {
-  const results = [];
+async function pool(items: any, jobs: any, onDone: any) {
+  const results: any[] = [];
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(jobs, items.length) }, async () => {
@@ -115,11 +115,11 @@ async function pool(items, jobs, onDone) {
 (async () => {
   const t0 = Date.now(),
     times = readTimes(),
-    parallel = chosen.filter(([f]) => !SERIAL.has(f)).sort((a, b) => (times[b[0]] || 0) - (times[a[0]] || 0)),
-    serial = chosen.filter(([f]) => SERIAL.has(f));
+    parallel = chosen.filter(([f]: any) => !SERIAL.has(f)).sort((a: any, b: any) => (times[b[0]] || 0) - (times[a[0]] || 0)),
+    serial = chosen.filter(([f]: any) => SERIAL.has(f));
   let done = 0;
   const total = chosen.length;
-  const tick = r => {
+  const tick = (r: any) => {
     done++;
     const mark = r.code === 0 ? 'ok  ' : 'FAIL';
     process.stdout.write(`${mark} ${String(done).padStart(3)}/${total} ${r.file} (${(r.ms / 1000).toFixed(1)} s)\n`);
@@ -138,8 +138,8 @@ async function pool(items, jobs, onDone) {
     /* only an optimisation */
   }
   const failed = results.filter(r => r.code !== 0),
-    unstable = [],
-    broken = [];
+    unstable: any[] = [],
+    broken: any[] = [];
   for (const r of failed) {
     // once more, alone: separates a real failure from one caused by running next to the others
     const again: any = await run([r.file, r.mode]);

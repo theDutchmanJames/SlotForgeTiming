@@ -5,7 +5,7 @@ const test = require('node:test'),
   os = require('os'),
   path = require('path');
 const { createRace, penaltyConfig, createHeatRace } = require('../renderer/engine.js');
-const E = n => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, participant: i }));
+const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, participant: i }));
 
 test('a race by laps ends at its laps, even when the setup also keeps a time', () => {
   const r = createRace({ type: 'race', laps: 3, duration: 1, entries: E(1) });
@@ -39,12 +39,12 @@ test('a disqualified car ranks behind a car that only retired, and takes no heat
   r.cars[2].retired = true;
   r.stop(40000);
   assert.deepEqual(
-    r.standings().map(s => s.index),
+    r.standings().map((s: any) => s.index),
     [0, 2, 1]
   );
   const H = createHeatRace({ participants: E(3), schedule: [E(3).map(e => ({ p: e.participant, lane: e.lane }))], resultBy: 'points', points: [10, 8, 6], lanes: 3 });
   const rows = H.record(r).rows;
-  assert.equal(rows.find(x => x.participant === 2).points, 8);
+  assert.equal(rows.find((x: any) => x.participant === 2).points, 8);
 });
 
 test('a penalty given before a crash can still disqualify the car after the race is restored and resumed', () => {
@@ -60,11 +60,11 @@ test('a penalty given before a crash can still disqualify the car after the race
   b.resume(2000); // (a new app session: its clock starts near zero)
   b.cross(0, 9000);
   assert.equal(b.cars[0].dq, true);
-  assert.ok(!b.cars[0].pending.some(p => p.afterFinish));
+  assert.ok(!b.cars[0].pending.some((p: any) => p.afterFinish));
 });
 
 test('a yellow flag raised during a pause starts when the race goes on', () => {
-  const run = inPause => {
+  const run = (inPause: any) => {
     const r = createRace({ type: 'race', laps: 50, entries: E(1), penalty: penaltyConfig({}), yellow: { target: 8000, points: 1 } });
     r.start(0);
     r.cross(0, 5000);
@@ -80,7 +80,7 @@ test('a yellow flag raised during a pause starts when the race goes on', () => {
 
 test('a car lifted off the pit sensor during a pause does not get the pause as pit time', () => {
   const fuel = { on: true, tank: 100, perLap: 10, rate: 10, empty: 'retire', pitHold: 2000 };
-  const run = inPause => {
+  const run = (inPause: any) => {
     const r = createRace({ type: 'race', laps: 50, entries: E(1), fuel });
     r.start(0);
     r.cross(0, 5000);
@@ -101,16 +101,16 @@ test('an adjustment during the race is logged at the moment it was given', () =>
   r.start(0);
   r.cross(0, 5000);
   assert.equal(r.adjust(0, { ms: 1000 }, 7000), true);
-  assert.equal(r.events.filter(e => e.type === 'adjusted').at(-1).t, 7000);
+  assert.equal(r.events.filter((e: any) => e.type === 'adjusted').at(-1).t, 7000);
 });
 
 test('the Arduino gives a reinstated car its lane power back, and tells a rebooted box everything again', () => {
   const B = require('../renderer/arduinobox.js'),
     AR = require('../renderer/arduinorace.js');
   const link = B.createLink({ now: () => 1000 }),
-    sent = [];
+    sent: any[] = [];
   link.setConnected(true);
-  link.setSender(b => sent.push(String.fromCharCode(...b).trim()));
+  link.setSender((b: any) => sent.push(String.fromCharCode(...b).trim()));
   const cars: any = [{ lane: 0 }, { lane: 1 }, { lane: 2 }];
   const bound = AR.bind({ link, cars: () => cars, crossCar() {}, blockCar() {}, unblockCar() {}, actions: {}, trackcall() {}, phase: () => 'running', lights: () => 0, flag: () => '', setup: {}, keepalive: false });
   cars[1].dq = cars[1].retired = true;
@@ -136,7 +136,7 @@ test('two automatic backups in the same second keep each other', async () => {
     stateFile: path.join(dir, 's', 'state.json'),
     now: () => Date.parse('2026-11-18T10:00:00Z'),
     folderKind: () => true,
-    make: async t => {
+    make: async (t: any) => {
       fs.mkdirSync(t); // (exclusive, as the shared library backup is)
       fs.writeFileSync(path.join(t, 'x'), '1');
     }
@@ -150,10 +150,10 @@ test('two automatic backups in the same second keep each other', async () => {
 });
 
 test('races per week count by the Monday of their own week (daylight saving and Monday midnight)', () => {
-  global.window = global;
+  (global as any).window = global;
   require('../renderer/stats.js');
   const H = require('../renderer/homestats.js');
-  const s = d => ({ sessionType: 'race', date: d.toISOString() });
+  const s = (d: any) => ({ sessionType: 'race', date: d.toISOString() });
   const now = new Date(2026, 10, 4, 12);
   assert.deepEqual(H.racesPerWeek([s(new Date(2026, 10, 2, 0, 0))], now, 3), [0, 0, 1], 'Monday 00:00 is this week');
   assert.deepEqual(H.racesPerWeek([s(new Date(2026, 10, 1, 23, 59))], now, 3), [0, 1, 0], 'Sunday night is last week');

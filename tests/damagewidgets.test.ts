@@ -1,14 +1,14 @@
 // 1.10.0: the Damage and Repair Timer widgets, and the custom text variables {damage}, {damagelevel} and {repairs}.
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js');
-let fails = 0; const ok = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const SEC = 1000;
 const mk = (withDamage = true) => { const R = RE.createRace({ type: 'timed', duration: 600, minLap: 800, penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }),
   damage: withDamage ? Dm.clean({ ...Dm.defaults() }, 0) : undefined,
-  entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex <A>', carId: 'c1' }, { lane: 1, driverId: 'd2', driverName: 'Sam', carId: 'c2' }] }); R.start(0); R.cars.forEach(c => { c.started = true; }); return R; };
-const S = (eng, at) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: l => eng.cars.find(c => c.lane === l) || null, rowOf: c => st.find(r => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
-const C = (eng, at, type, lane, opt) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
-const TXT = (eng, at, lane) => C(eng, at, 'textlane', lane, { text: '{damage}|{damagelevel}|{repairs}' }).html;
-const drive = (R, i, from, to, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+  entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex <A>', carId: 'c1' }, { lane: 1, driverId: 'd2', driverName: 'Sam', carId: 'c2' }] }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
+const S = (eng: any, at: any) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
+const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
+const TXT = (eng: any, at: any, lane: any) => C(eng, at, 'textlane', lane, { text: '{damage}|{damagelevel}|{repairs}' }).html;
+const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 
 // ---- a race without a Damage System ----
 { const R = mk(false);
@@ -70,10 +70,10 @@ const drive = (R, i, from, to, lapMs = 30 * SEC) => { for (let t = from + lapMs;
   ok('...after a repair: no damage and one repair', TXT(R, 18 * SEC, 0) === '0|No damage|1'); }
 
 // ---- in the widget list ----
-{ const d = k => Wd.def(k);
+{ const d = (k: any) => Wd.def(k);
   ok('both are Slotcar widgets, one per lane, with a sample for the layout editor, just before Car Failure and Penalty Points', ['damage', 'repairtimer'].every(k => d(k).group === 'Slotcar' && d(k).perLane && Wd.sampleOf(d(k), 0, { opt: {} }) !== undefined)
-    && Wd.REGISTRY.findIndex(x => x.type === 'damage') + 1 === Wd.REGISTRY.findIndex(x => x.type === 'repairtimer') && Wd.REGISTRY.findIndex(x => x.type === 'repairtimer') + 2 === Wd.REGISTRY.findIndex(x => x.type === 'penalty'));
-  ok('...their settings', d('damage').options.map(o => o.key).join() === 'show,showNone,amberColor,redColor,outColor' && d('repairtimer').options.map(o => o.key).join() === 'show,soonColor,dueColor,standColor');
+    && Wd.REGISTRY.findIndex((x: any) => x.type === 'damage') + 1 === Wd.REGISTRY.findIndex((x: any) => x.type === 'repairtimer') && Wd.REGISTRY.findIndex((x: any) => x.type === 'repairtimer') + 2 === Wd.REGISTRY.findIndex((x: any) => x.type === 'penalty'));
+  ok('...their settings', d('damage').options.map((o: any) => o.key).join() === 'show,showNone,amberColor,redColor,outColor' && d('repairtimer').options.map((o: any) => o.key).join() === 'show,soonColor,dueColor,standColor');
   ok('...the samples show every state', [0, 1, 2, 3].map(l => Wd.sampleOf(d('damage'), l, { opt: {} })).join('|') === 'No damage|Light damage · 3|Heavy damage · 9|Critical damage · 10'); // (2.4.0: the default level at 10 points is Critical damage; this check could not fail before)
-  ok('the custom text variables are listed', !!Wd.TEXT_LANE_VARS && ['damage', 'damagelevel', 'repairs'].every(k => Wd.TEXT_LANE_VARS.some(v => v[0] === k))); }
+  ok('the custom text variables are listed', !!Wd.TEXT_LANE_VARS && ['damage', 'damagelevel', 'repairs'].every(k => Wd.TEXT_LANE_VARS.some((v: any) => v[0] === k))); }
 console.log(fails ? fails + ' DAMAGE WIDGET TESTS FAILED' : 'ALL DAMAGE WIDGET TESTS PASSED'); process.exit(fails ? 1 : 0);

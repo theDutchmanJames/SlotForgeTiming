@@ -8,7 +8,7 @@ const parent=fs.mkdtempSync(path.join(out,'installed-activation-')),root=path.jo
 fs.mkdirSync(root,{recursive:true});fs.mkdirSync(scripts);
 fs.writeFileSync(path.join(out,'installed-activation-latest.json'),JSON.stringify({parent,root,scripts}));
 const {build,Platform}=require('electron-builder');
-function replace(text,before,after){assert(text.includes(before),'Published qualification driver changed: '+before);return text.replace(before,after);}
+function replace(text: any,before: any,after: any){assert(text.includes(before),'Published qualification driver changed: '+before);return text.replace(before,after);}
 async function main(){
  for(const [role,projectDir]of [['paddock',paddock],['timing',timing]]){
   await build({projectDir,targets:Platform.WINDOWS.createTarget('dir'),config:{directories:{output:path.join(root,role)},electronDist:path.join(projectDir,'node_modules/electron/dist'),npmRebuild:false,win:{signAndEditExecutable:false}},publish:'never'});

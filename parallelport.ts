@@ -12,22 +12,22 @@ function createController(options: any = {}) {
   const launch = options.spawn || (() => spawn(helper, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }));
   const notify = options.onEvent || (() => {}),
     platform = options.platform || process.platform;
-  let child = null,
-    config = null,
+  let child: any = null,
+    config: any = null,
     connected = false,
     busy = false,
     offset = 0,
     sequence = 0,
-    heartbeat = null,
+    heartbeat: any = null,
     arm = false,
     race = false,
-    testTimer = null,
+    testTimer: any = null,
     stderr = '',
     lineBuffer = '',
     generation = 0,
-    lastSample = null;
+    lastSample: any = null;
   let wants = {},
-    testPin = null,
+    testPin: any = null,
     error = '',
     request = 0,
     raceLease = 0,
@@ -36,33 +36,33 @@ function createController(options: any = {}) {
     aliveAt = clock();
   const waiters = new Set<any>();
   const state = () => ({ platform, connected, race, armed: arm, testPin, error, config, clockUncertainty: uncertainty, lastSample });
-  let uncertainty = null;
+  let uncertainty: any = null;
   const announce = () => notify({ type: 'state', ...state() });
-  const send = text => {
+  const send = (text: any) => {
     if (!child || child.killed || child.stdin.destroyed || !child.stdin.writable) throw Error('The parallel-port helper is not running.');
     child.stdin.write(text + '\n');
   };
-  const waiting = (type, id?, timeout = 4000) =>
+  const waiting = (type: any, id?: any, timeout = 4000) =>
     new Promise((resolve, reject) => {
-      const entry = { type, id, resolve, reject, timer: null };
+      const entry: any = { type, id, resolve, reject, timer: null };
       entry.timer = setTimeout(() => {
         waiters.delete(entry);
         reject(Error('The parallel-port helper did not answer.'));
       }, timeout);
       waiters.add(entry);
     });
-  function rejectAll(message) {
+  function rejectAll(message: any) {
     for (const w of waiters) {
       clearTimeout(w.timer);
       w.reject(Error(message));
     }
     waiters.clear();
   }
-  async function ask(type, id, command) {
+  async function ask(type: any, id: any, command: any) {
     const reply = waiting(type, id);
     try {
       send(command);
-    } catch (x) {
+    } catch (x: any) {
       rejectAll(x.message);
     }
     return reply;
@@ -75,7 +75,7 @@ function createController(options: any = {}) {
     arm = false;
     testPin = null;
   }
-  function terminate(message) {
+  function terminate(message: any) {
     error = message;
     connected = false;
     leaseActive = false;
@@ -95,7 +95,7 @@ function createController(options: any = {}) {
     }
     announce();
   }
-  function packet(p) {
+  function packet(p: any) {
     if (!p || typeof p.type !== 'string') throw Error('Malformed parallel-port helper response.');
     if (p.type === 'error') {
       terminate(String(p.message || 'Parallel-port helper failed.'));
@@ -141,12 +141,12 @@ function createController(options: any = {}) {
     const hello = waiting('hello');
     try {
       child = launch();
-    } catch (x) {
+    } catch (x: any) {
       rejectAll(x.message);
       await hello;
       return;
     }
-    child.stdout.on('data', bytes => {
+    child.stdout.on('data', (bytes: any) => {
       if (gen !== generation || !child) return;
       lineBuffer += bytes.toString('utf8');
       try {
@@ -157,20 +157,20 @@ function createController(options: any = {}) {
           lineBuffer = lineBuffer.slice(end + 1);
           if (line) packet(JSON.parse(line));
         }
-      } catch (x) {
+      } catch (x: any) {
         terminate(x.message);
       }
     });
-    child.stderr.on('data', bytes => {
+    child.stderr.on('data', (bytes: any) => {
       stderr = (stderr + bytes.toString()).slice(-1500);
     });
-    child.stdin.on('error', x => {
+    child.stdin.on('error', (x: any) => {
       if (gen === generation && child) terminate('Parallel-port helper input failed: ' + x.message);
     });
-    child.once('error', x => {
+    child.once('error', (x: any) => {
       if (gen === generation && child) terminate('Cannot run the Windows parallel-port helper: ' + x.message);
     });
-    child.once('exit', code => {
+    child.once('exit', (code: any) => {
       if (gen === generation && child) terminate(error || 'Parallel-port helper stopped (' + code + '). ' + stderr);
     });
     await hello;
@@ -209,13 +209,13 @@ function createController(options: any = {}) {
     announce();
     return state();
   }
-  async function exclusive(fn) {
+  async function exclusive(fn: any) {
     if (busy) throw Error('A parallel-port connection operation is already in progress.');
     busy = true;
     const operation = cancellation;
     try {
       return await fn();
-    } catch (x) {
+    } catch (x: any) {
       await stop();
       // (2.4.0 review) a Disconnect during the connect is no fault of the port: no error is shown for it
       if (operation === cancellation) {
@@ -227,13 +227,13 @@ function createController(options: any = {}) {
       busy = false;
     }
   }
-  function validate(value, connectionOnly = false) {
+  function validate(value: any, connectionOnly = false) {
     const c = P.config(value),
-      errors = P.validate(c).filter(x => !connectionOnly || x.section === 'connection');
+      errors = P.validate(c).filter((x: any) => !connectionOnly || x.section === 'connection');
     if (errors.length) throw Error(errors[0].text);
     return c;
   }
-  async function check(value) {
+  async function check(value: any) {
     if (race) throw Error('The race owns the parallel port.');
     const c = validate(value, true);
     if (connected && P.addressOf(c) !== P.addressOf(config)) throw Error('Disconnect before checking a different port address.');
@@ -256,7 +256,7 @@ function createController(options: any = {}) {
       };
     });
   }
-  async function open(value) {
+  async function open(value: any) {
     if (connected) throw Error(race ? 'The race owns the parallel port.' : 'Disconnect before opening the parallel port again.');
     const c = validate(value);
     if (race && !isDeepStrictEqual(c, config))
@@ -290,7 +290,7 @@ function createController(options: any = {}) {
         try {
           if (clock() - aliveAt > 3000) throw Error('Main window stopped responding; parallel-port outputs released.');
           send('P');
-        } catch (x) {
+        } catch (x: any) {
           terminate(x.message);
         }
       }, 400);
@@ -305,21 +305,21 @@ function createController(options: any = {}) {
     const out = P.outputBytes(config, wants);
     try {
       send(`O ${out.data} ${out.control}`);
-    } catch (x) {
+    } catch (x: any) {
       terminate(x.message);
       throw x;
     }
   }
-  function outputs(value, lease) {
+  function outputs(value: any, lease: any) {
     if (!race || !leaseActive || lease !== raceLease) throw Error('This race no longer owns the parallel-port outputs.');
-    const roles = P.outputRoles(config.lanes).map(r => r[0]);
+    const roles = P.outputRoles(config.lanes).map((r: any) => r[0]);
     if (!value || typeof value !== 'object' || Object.keys(value).some(k => !roles.includes(k) || typeof value[k] !== 'boolean'))
       throw Error('Invalid parallel-port output request.');
     wants = { ...value };
     write();
     return state();
   }
-  function armTests(on) {
+  function armTests(on: any) {
     if (race) throw Error('Output tests are unavailable during a race.');
     if (on && !connected) throw Error('Connect first.');
     clearTimeout(testTimer);
@@ -330,9 +330,9 @@ function createController(options: any = {}) {
     announce();
     return state();
   }
-  function test(pin, on) {
+  function test(pin: any, on: any) {
     if (!arm || race || !connected || !config.outputsOn) throw Error('Enable output tests while no race is open.');
-    const a = P.assignments(config).find(a => a.kind === 'out' && a.pin === pin);
+    const a = P.assignments(config).find((a: any) => a.kind === 'out' && a.pin === pin);
     if (!a) throw Error('This pin has no assigned output.');
     clearTimeout(testTimer);
     wants = on ? { [a.role]: true } : {};
@@ -346,14 +346,14 @@ function createController(options: any = {}) {
           try {
             write();
             announce();
-          } catch (x) {
+          } catch (x: any) {
             terminate(x.message);
           }
         }
       }, 1500);
     return { ...state(), testPin };
   }
-  function setRace(on, lanes, lease) {
+  function setRace(on: any, lanes: any, lease: any) {
     if (typeof on !== 'boolean') throw Error('Invalid race ownership request.');
     if (!on) {
       if (!race || lease !== raceLease) return state();
@@ -376,7 +376,7 @@ function createController(options: any = {}) {
     wants = {};
     try {
       write();
-    } catch (x) {
+    } catch (x: any) {
       terminate(x.message);
       throw x;
     }

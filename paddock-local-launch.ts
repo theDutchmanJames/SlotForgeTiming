@@ -3,7 +3,7 @@ const fs = require('node:fs/promises'),
   path = require('node:path'),
   { createHash } = require('node:crypto');
 const Discovery = require('./paddock-local-discovery');
-async function plainPath(file, type?) {
+async function plainPath(file: any, type?: any) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) throw Error('Expected an absolute local path.');
   const stat = await fs.lstat(file);
   if ((type === 'file' && !stat.isFile()) || (type === 'directory' && !stat.isDirectory())) throw Error('Invalid registered path.');
@@ -12,7 +12,7 @@ async function plainPath(file, type?) {
     if (p === path.dirname(p)) break;
   }
 }
-async function validate(v, name) {
+async function validate(v: any, name: any) {
   if (
     !v ||
     v.format !== 'slotforge-local-library-launcher' ||
@@ -38,8 +38,9 @@ async function validate(v, name) {
   if (v.args.length === 2) await plainPath(v.args[0]);
   return v;
 }
-const scan = options => Discovery.scan({ ...options, folder: options?.folder || path.join(Discovery.directory(), 'launchers'), validate });
-async function launch(v) {
+const scan = (options: any) =>
+  Discovery.scan({ ...options, folder: options?.folder || path.join(Discovery.directory(), 'launchers'), validate });
+async function launch(v: any) {
   // Revalidate immediately before spawning. Never use a shell or inherit an Electron/Node override.
   await validate(v, v.libraryKey + '.json');
   const env = { ...process.env };

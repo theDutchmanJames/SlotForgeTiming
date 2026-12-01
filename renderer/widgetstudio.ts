@@ -2,7 +2,7 @@
 const WidgetStudio = (() => {
   const C = WidgetCompose,
     E = C.esc,
-    copy = v => JSON.parse(JSON.stringify(v));
+    copy = (v: any) => JSON.parse(JSON.stringify(v));
   const containers = ['row', 'column', 'grid', 'free'];
   // (2.4.0) an icon for every kind of block in the list on the left
   const BLOCK_ICONS = {
@@ -21,14 +21,14 @@ const WidgetStudio = (() => {
     divider: 'lines',
     spacer: 'more'
   };
-  const choice = (attr, list, value) =>
-    `<select ${attr}>${list.map(([v, t]) => `<option value="${E(v)}"${String(v) === String(value) ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>`;
-  const control = (label, body, hint = '') =>
+  const choice = (attr: any, list: any, value: any) =>
+    `<select ${attr}>${list.map(([v, t]: any) => `<option value="${E(v)}"${String(v) === String(value) ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>`;
+  const control = (label: any, body: any, hint = '') =>
     `<label class="ws-control"><span>${label}</span>${body}${hint ? `<small>${hint}</small>` : ''}</label>`;
-  const folder = (name, body, tone, open = true) =>
+  const folder = (name: any, body: any, tone: any, open = true) =>
     `<details class="wc-folder" style="--wc-tint:${tone}"${open ? ' open' : ''}><summary>${name}</summary><div>${body}</div></details>`;
   // Preview races are isolated in memory and never sent to hardware or saved.
-  function previewShared(ed, ui) {
+  function previewShared(ed: any, ui: any) {
     return WidgetPreview.state(
       {},
       {
@@ -42,7 +42,7 @@ const WidgetStudio = (() => {
     );
   }
 
-  function previewComponent(node, ed, ui, d) {
+  function previewComponent(node: any, ed: any, ui: any, d: any) {
     if (ui.scenario === 'missing') return { html: '<span class="wc-label">No data</span>' };
     const s = previewShared(ed, ui),
       w = {
@@ -50,29 +50,30 @@ const WidgetStudio = (() => {
         opt: node.options
       };
     return node.component === 'racechart'
-      ? { html: '', state: s, render: size => Timing.content({ ...w, chartSize: size }, s) }
+      ? { html: '', state: s, render: (size: any) => Timing.content({ ...w, chartSize: size }, s) }
       : Timing.content(w, s);
   }
-  const depthOf = (node, id, level = 0) => (node.id === id ? level : Math.max(-1, ...node.children.map(x => depthOf(x, id, level + 1))));
-  const heightOf = node => 1 + Math.max(0, ...node.children.map(heightOf));
+  const depthOf = (node: any, id: any, level = 0) =>
+    node.id === id ? level : Math.max(-1, ...node.children.map((x: any) => depthOf(x, id, level + 1)));
+  const heightOf = (node: any) => 1 + Math.max(0, ...node.children.map(heightOf));
   // the pictures of the sets that the widget uses: fetched one set at a time when needed, then the composer is drawn again
-  function fullImages(ed) {
+  function fullImages(ed: any) {
     if (!ed || !api.getRecord || typeof EditorData === 'undefined' || !Array.isArray(ed.images)) return;
     ed.imgFull ||= new Set();
     const ids = EditorData.needed({ draft: ed.draft, rowDesigns: ed.rows || [], chartDesigns: ed.charts || [] }).images;
     for (const id of ids) {
-      if (ed.imgFull.has(id) || !ed.images.some(x => x.id === id)) continue;
+      if (ed.imgFull.has(id) || !ed.images.some((x: any) => x.id === id)) continue;
       ed.imgFull.add(id);
       Promise.resolve(api.getRecord('imagesets', id))
         .then(row => {
           if (!row) return;
-          ed.images = ed.images.map(x => (x.id === id ? row : x));
+          ed.images = ed.images.map((x: any) => (x.id === id ? row : x));
           if (wbEd === ed && ed.box && ed.box.isConnected !== false) edit(ed.box);
         })
         .catch(() => ed.imgFull.delete(id));
     }
   }
-  function edit(box) {
+  function edit(box: any) {
     if (wbEd) wbEd.box = box;
     fullImages(wbEd);
     wbEd?.composerUI?.freeDispose?.();
@@ -99,21 +100,21 @@ const WidgetStudio = (() => {
         search: '',
         play: false
       });
-    const selected = C.find(d.composition, ui.selected) || {
+    const selected: any = C.find(d.composition, ui.selected) || {
       node: d.composition.root,
       parent: null
     };
     ui.selected = selected.node.id;
-    ui.multi = (ui.multi || [ui.selected]).filter(id => C.find(d.composition, id));
+    ui.multi = (ui.multi || [ui.selected]).filter((id: any) => C.find(d.composition, id));
     if (!ui.multi.includes(ui.selected)) ui.multi = [ui.selected];
     const n = selected.node,
       meta = C.catalog(scope),
       components = C.components(scope);
     const opts = meta.map(v => [v.key, v.label + (v.unit ? ' (' + v.unit + ')' : '')]);
-    const vselect = (key, attr = 'data-cw="key"') => choice(attr, opts, key);
-    const field = (key, label, type = 'text', hint = '') =>
+    const vselect = (key: any, attr = 'data-cw="key"') => choice(attr, opts, key);
+    const field = (key: any, label: any, type = 'text', hint = '') =>
       control(label, `<input data-cw="${key}" type="${type}" value="${E(n[key] ?? '')}"${type === 'number' ? ' step="any"' : ''}>`, hint);
-    const toggle = (key, label) => control(label, `<input data-cw="${key}" type="checkbox"${n[key] ? ' checked' : ''}>`);
+    const toggle = (key: any, label: any) => control(label, `<input data-cw="${key}" type="checkbox"${n[key] ? ' checked' : ''}>`);
     let content = '';
     if (['value', 'bar', 'ring', 'gauge'].includes(n.kind))
       content =
@@ -146,7 +147,7 @@ const WidgetStudio = (() => {
           'Default icon',
           choice(
             'data-cw="icon"',
-            Object.keys(C.ICONS).map(k => [k, C.ICONS[k] + ' ' + k]),
+            Object.keys(C.ICONS).map(k => [k, (C.ICONS as any)[k] + ' ' + k]),
             n.icon
           )
         ) +
@@ -169,31 +170,31 @@ const WidgetStudio = (() => {
         ) +
         (n.image ? '<button class="btn" data-action="clear-image">Remove picture</button>' : '');
     if (n.kind === 'component') {
-      const def = components.find(x => x.type === n.component);
+      const def = components.find((x: any) => x.type === n.component);
       content = control(
         'Standard widget',
         choice(
           'data-cw="component"',
-          components.map(x => [x.type, x.group + ' · ' + x.label]),
+          components.map((x: any) => [x.type, x.group + ' · ' + x.label]),
           n.component
         )
       );
       content += (def?.options || [])
-        .filter(o => !o.show || o.show(n.options))
-        .filter(o => !o.when || o.when.includes(Widgets.flagStyleOf(n.options)))
-        .map(o => {
+        .filter((o: any) => !o.show || o.show(n.options))
+        .filter((o: any) => !o.when || o.when.includes(Widgets.flagStyleOf(n.options)))
+        .map((o: any) => {
           const value = n.options[o.key] ?? (o.defaultOf ? o.defaultOf(n.options) : o.default);
           if (o.type === 'note') return `<p class="muted">${E(o.label)}</p>`;
           const attr = `data-component-option="${E(o.key)}"`;
           if (o.type === 'checkbox') return control(E(o.label), `<input type="checkbox" ${attr}${value ? ' checked' : ''}>`);
           if (o.type === 'select') return control(E(o.label), choice(attr, o.choices || [], value));
           if (o.type === 'imageset' || o.type === 'team') {
-            const rows = o.type === 'team' ? ed.teams || [] : (ed.images || []).filter(r => r.kind === o.kind);
+            const rows = o.type === 'team' ? ed.teams || [] : (ed.images || []).filter((r: any) => r.kind === o.kind);
             const empty = o.type === 'team' ? 'Team of this lane' : n.component === 'avatar' ? 'Standard avatars' : 'Standard appearance';
             const choices = [
               ['', empty],
               ...(n.component === 'avatar' ? [['none', 'No avatar (initial only)']] : []),
-              ...rows.map(r => [r.id, r.name])
+              ...rows.map((r: any) => [r.id, r.name])
             ];
             if (value && !choices.some(x => x[0] === value)) choices.push([value, 'Missing selection — choose another']);
             return control(E(o.label), choice(attr, choices, value));
@@ -215,7 +216,7 @@ const WidgetStudio = (() => {
               .map(k =>
                 control(
                   k === 'zoom' ? 'Picture zoom' : k === 'x' ? 'Picture horizontal position' : 'Picture vertical position',
-                  `<input type="range" data-component-frame="${E(o.key)}" data-frame-part="${k}" min="${k === 'zoom' ? 1 : -1}" max="${k === 'zoom' ? 4 : 1}" step="0.05" value="${f[k]}">`
+                  `<input type="range" data-component-frame="${E(o.key)}" data-frame-part="${k}" min="${k === 'zoom' ? 1 : -1}" max="${k === 'zoom' ? 4 : 1}" step="0.05" value="${(f as any)[k]}">`
                 )
               )
               .join('');
@@ -228,8 +229,8 @@ const WidgetStudio = (() => {
                 attr,
                 [
                   ['', 'Choose a saved design'],
-                  ...(value && !rows.some(r => r.id === value) ? [[value, 'Missing design — choose another']] : []),
-                  ...rows.map(r => [r.id, r.name])
+                  ...(value && !rows.some((r: any) => r.id === value) ? [[value, 'Missing design — choose another']] : []),
+                  ...rows.map((r: any) => [r.id, r.name])
                 ],
                 value
               )
@@ -277,17 +278,17 @@ const WidgetStudio = (() => {
         )
       ) +
       field('size', 'Text size override (px)', 'number', '0 inherits the shared widget typography.');
-    const structure = [];
-    function tree(x, depth = 0) {
+    const structure: any[] = [];
+    function tree(x: any, depth = 0) {
       structure.push(
         `<button class="wc-tree${ui.multi.includes(x.id) ? ' active' : ''}" draggable="true" data-select="${x.id}" style="padding-left:${12 + depth * 14}px">${x.locked ? '🔒 ' : ''}${E((C.KINDS.find(k => k[0] === x.kind) || [])[1])} <small>${E(x.label || x.text || meta.find(v => v.key === x.key)?.label || '')}</small></button>`
       );
-      x.children.forEach(y => tree(y, depth + 1));
+      x.children.forEach((y: any) => tree(y, depth + 1));
     }
     tree(d.composition.root);
     const ruleHTML = n.rules
       .map(
-        (r, i) =>
+        (r: any, i: any) =>
           `<div class="wc-rule"><div class="row"><strong>Rule ${i + 1}</strong><button class="btn" data-rule-up="${i}"${i === 0 ? ' disabled' : ''}>Move up</button><button class="btn" data-rule-del="${i}">Remove</button></div>${control(
             'Match',
             choice(
@@ -300,7 +301,7 @@ const WidgetStudio = (() => {
             )
           )}${r.conditions
             .map(
-              (c, j) =>
+              (c: any, j: any) =>
                 `<div class="wc-condition">${vselect(c.key, `data-condition="${i}:${j}" data-ckey="key"`)}${choice(
                   `data-condition="${i}:${j}" data-ckey="op"`,
                   [
@@ -324,7 +325,7 @@ const WidgetStudio = (() => {
               : r.action === 'icon'
                 ? choice(
                     `data-rule="${i}" data-rkey="icon"`,
-                    Object.keys(C.ICONS).map(k => [k, C.ICONS[k] + ' ' + k]),
+                    Object.keys(C.ICONS).map(k => [k, (C.ICONS as any)[k] + ' ' + k]),
                     r.icon
                   )
                 : r.action === 'tone'
@@ -375,10 +376,10 @@ const WidgetStudio = (() => {
         ) +
         pbGroup(
           'Start from',
-          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Driver Card'], ['timing', 'Timing Bar'], ['strategy', 'Pit & Strategy'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map(x => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
+          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Driver Card'], ['timing', 'Timing Bar'], ['strategy', 'Pit & Strategy'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map((x: any) => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
         )
     })}
-    <div class="wc-workspace"><aside class="wc-library">${folder('Add a block', `<div class="wc-add wc-tiles">${C.KINDS.map(([k, t]) => `<button class="btn wc-tile" data-add-block="${k}" title="${E(t)}">${typeof Icons !== 'undefined' ? Icons.svg(BLOCK_ICONS[k] || 'square', { size: 16, stroke: 1.8 }) : ''}<span>${t}</span></button>`).join('')}</div>`, '#82aaf6')}${folder('Widget structure', structure.join(''), '#b896ec')}${folder('Available values', `<input id="wc-search" placeholder="Find a value…" aria-label="Find a value" value="${E(ui.search)}"><div id="wc-values"></div>`, '#50be7b', false)}</aside>
+    <div class="wc-workspace"><aside class="wc-library">${folder('Add a block', `<div class="wc-add wc-tiles">${C.KINDS.map(([k, t]) => `<button class="btn wc-tile" data-add-block="${k}" title="${E(t)}">${typeof Icons !== 'undefined' ? Icons.svg((BLOCK_ICONS as any)[k] || 'square', { size: 16, stroke: 1.8 }) : ''}<span>${t}</span></button>`).join('')}</div>`, '#82aaf6')}${folder('Widget structure', structure.join(''), '#b896ec')}${folder('Available values', `<input id="wc-search" placeholder="Find a value…" aria-label="Find a value" value="${E(ui.search)}"><div id="wc-values"></div>`, '#50be7b', false)}</aside>
     <section class="wc-stage"><div class="wc-preview-tools"><strong>Live preview</strong>${choice(
       'id="wc-scenario"',
       [
@@ -424,13 +425,13 @@ const WidgetStudio = (() => {
       )
       .join('')}</div></details></section>
     <aside class="wc-inspector"><h3>${E(C.KINDS.find(x => x[0] === n.kind)?.[1])} settings</h3><div class="row"><button class="btn" data-action="up"${!selected.parent ? ' disabled' : ''}>${freeChild ? 'Backward' : 'Move up'}</button><button class="btn" data-action="down"${!selected.parent ? ' disabled' : ''}>${freeChild ? 'Forward' : 'Move down'}</button><button class="btn" data-action="duplicate"${!selected.parent ? ' disabled' : ''}>Duplicate</button><button class="btn danger" data-action="delete"${!selected.parent ? ' disabled' : ''}>Delete</button></div>${content ? folder('Content', content, '#82aaf6') : ''}${!containers.includes(n.kind) ? folder('Text & alignment', text, '#b896ec') : ''}${folder('Position & size', positionControls, '#de966f', true)}${folder('States & rules', `<p class="muted">First matching rule wins. Otherwise the normal content appears. Hidden blocks remain outlined while editing.</p>${ruleHTML}<button class="btn" id="wc-add-rule">Add rule</button>`, '#e1b65d', false)}</aside></div></div>`;
-    box.querySelectorAll('.wc-folder').forEach(x => {
+    box.querySelectorAll('.wc-folder').forEach((x: any) => {
       const key = x.querySelector('summary')?.textContent;
       if (openFolders.has(key)) x.open = openFolders.get(key);
     });
-    const $ = id => document.getElementById(id),
+    const $ = (id: any) => document.getElementById(id),
       U = draftUndo(ed, 'wc', () => (ed.draft.composition ? edit(box) : renderWidgetBuilder(box))); // (2.4.0 review: Undo of a Simple / Canvas switch draws the simple editor)
-    const message = s => {
+    const message = (s: any) => {
       $('wc-status').textContent = s;
     };
     const changed = (redraw = false, typing = false) => {
@@ -484,8 +485,8 @@ const WidgetStudio = (() => {
         height: d.h + 'px',
         fontSize: '32px'
       });
-      const components = [];
-      target.innerHTML = `<span class="lw-val">${C.sample(d.composition, ui.lane, { scope, components, values: values(), selected: ui.selected, selection: ui.multi, edit: true, component: node => previewComponent(node, ed, ui, d) })}</span>`;
+      const components: any[] = [];
+      target.innerHTML = `<span class="lw-val">${C.sample(d.composition, ui.lane, { scope, components, values: values(), selected: ui.selected, selection: ui.multi, edit: true, component: (node: any) => previewComponent(node, ed, ui, d) })}</span>`;
       WidgetView.fit(
         {
           el: target,
@@ -513,17 +514,19 @@ const WidgetStudio = (() => {
         redrawCanvas,
         () => C.fit(target, w)
       );
-      const hit = C.matched(n, values());
+      const hit: any = C.matched(n, values());
       $('wc-rule-result').textContent = hit
         ? 'Preview: rule ' +
           (n.rules.indexOf(hit) + 1) +
           ' matches → ' +
-          {
-            hide: 'hidden during racing',
-            text: 'replacement text',
-            icon: 'different icon',
-            tone: 'changed emphasis'
-          }[hit.action]
+          (
+            {
+              hide: 'hidden during racing',
+              text: 'replacement text',
+              icon: 'different icon',
+              tone: 'changed emphasis'
+            } as any
+          )[hit.action]
         : 'Preview: normal content (no rule matches).';
       requestAnimationFrame(() => {
         if ($('wc-fit-warning'))
@@ -546,28 +549,28 @@ const WidgetStudio = (() => {
         })
         .join('');
     }
-    $('wc-search').oninput = e => {
+    $('wc-search').oninput = (e: any) => {
       ui.search = e.target.value;
       library();
     };
     library();
     preview();
-    $('wc-snap').onchange = e => {
+    $('wc-snap').onchange = (e: any) => {
       ui.snap = e.target.checked;
     };
-    $('wc-grid').onchange = e => {
+    $('wc-grid').onchange = (e: any) => {
       ui.grid = Number(e.target.value);
     };
-    $('wc-name').oninput = e => {
+    $('wc-name').oninput = (e: any) => {
       d.name = e.target.value;
       changed(false, true);
     };
-    $('wc-scope').onchange = e => {
+    $('wc-scope').onchange = (e: any) => {
       d.type = e.target.value;
       ui.overrides = {};
       changed(true);
     };
-    $('wc-template').onchange = async e => {
+    $('wc-template').onchange = async (e: any) => {
       const template = e.target.value;
       if (!template) return;
       if (
@@ -600,16 +603,16 @@ const WidgetStudio = (() => {
       ui.multi = [ui.selected];
       changed(true);
     };
-    $('wc-theme').onchange = e => {
+    $('wc-theme').onchange = (e: any) => {
       ui.theme = e.target.value;
       preview();
     };
-    $('wc-scenario').onchange = e => {
+    $('wc-scenario').onchange = (e: any) => {
       ui.scenario = e.target.value;
       ui.overrides = {};
       edit(box);
     };
-    $('wc-lane').onchange = e => {
+    $('wc-lane').onchange = (e: any) => {
       ui.lane = Number(e.target.value);
       preview();
     };
@@ -632,29 +635,29 @@ const WidgetStudio = (() => {
     }
     if (ui.timer) clearTimeout(ui.timer);
     if (ui.play) tick();
-    box.ondragstart = e => {
+    box.ondragstart = (e: any) => {
       const node = e.target.closest('[data-select]');
       if (node) e.dataTransfer.setData('text/plain', node.dataset.select);
     };
-    box.ondragover = e => {
+    box.ondragover = (e: any) => {
       if (e.target.closest('[data-select]')) e.preventDefault();
     };
-    box.ondrop = e => {
+    box.ondrop = (e: any) => {
       const target = e.target.closest('[data-select]');
       if (!target) return;
       e.preventDefault();
-      const moving = C.find(d.composition, e.dataTransfer.getData('text/plain')),
+      const moving: any = C.find(d.composition, e.dataTransfer.getData('text/plain')),
         dest = C.find(d.composition, target.dataset.select);
-      if (!moving?.parent || moving.node.locked || !dest || C.find({ root: moving.node }, dest.node.id)) return;
-      const parent = dest.parent || dest.node;
+      if (!moving?.parent || moving.node.locked || !dest || C.find({ root: moving.node }, (dest as any).node.id)) return;
+      const parent = (dest as any).parent || (dest as any).node;
       if (depthOf(d.composition.root, parent.id) + heightOf(moving.node) > 6) return message('Use no more than six nested layout levels.');
-      moving.parent.children = moving.parent.children.filter(x => x !== moving.node);
-      const index = dest.parent ? parent.children.indexOf(dest.node) : parent.children.length;
+      moving.parent.children = moving.parent.children.filter((x: any) => x !== moving.node);
+      const index = (dest as any).parent ? parent.children.indexOf((dest as any).node) : parent.children.length;
       parent.children.splice(index, 0, moving.node);
       ui.selected = moving.node.id;
       changed(true);
     };
-    box.oninput = e => {
+    box.oninput = (e: any) => {
       const el = e.target;
       if (el.dataset.demo) {
         ui.overrides ||= {};
@@ -666,7 +669,7 @@ const WidgetStudio = (() => {
         changed(false, true);
       }
     };
-    box.onchange = async e => {
+    box.onchange = async (e: any) => {
       if (e.target.dataset.freeFrame) {
         if (n.locked) return;
         const k = e.target.dataset.freeFrame,
@@ -696,7 +699,7 @@ const WidgetStudio = (() => {
         changed(['component', 'key'].includes(k));
       }
       if (el.dataset.componentOption) {
-        const option = Widgets.def(n.component).options.find(o => o.key === el.dataset.componentOption);
+        const option = Widgets.def(n.component).options.find((o: any) => o.key === el.dataset.componentOption);
         n.options[el.dataset.componentOption] =
           el.type === 'checkbox'
             ? el.checked
@@ -716,7 +719,7 @@ const WidgetStudio = (() => {
         try {
           n.options[el.dataset.componentImage] = await resizeImage(el.files[0], 1024, true);
           changed(true);
-        } catch (err) {
+        } catch (err: any) {
           message('Could not read picture: ' + err.message);
         }
       }
@@ -734,21 +737,21 @@ const WidgetStudio = (() => {
         try {
           n.image = await resizeImage(el.files[0], 1024, true);
           changed(true);
-        } catch (err) {
+        } catch (err: any) {
           message('Could not read picture: ' + err.message);
         }
       }
     };
-    box.onclick = e => {
+    box.onclick = (e: any) => {
       const select = e.target.closest('[data-select],[data-wc-id]');
       if (select) {
         const id = select.dataset.select || select.dataset.wcId,
-          hit = C.find(d.composition, id);
+          hit: any = C.find(d.composition, id);
         if ((e.shiftKey || e.ctrlKey || e.metaKey) && hit?.parent?.kind === 'free') {
           const old = WidgetFree.selected(d.composition, ui, C),
-            ids = old.parent === hit.parent ? old.nodes.map(n => n.id) : [];
-          ui.multi = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id];
-          ui.selected = ui.multi.at(-1) || hit.parent.id;
+            ids = old.parent === (hit as any).parent ? old.nodes.map((n: any) => n.id) : [];
+          ui.multi = ids.includes(id) ? ids.filter((x: any) => x !== id) : [...ids, id];
+          ui.selected = ui.multi.at(-1) || (hit as any).parent.id;
         } else {
           ui.selected = id;
           ui.multi = [id];
@@ -770,12 +773,12 @@ const WidgetStudio = (() => {
         if (!parent || !nodes.length) return;
         if (action === 'group') {
           if (allNodes(d.composition.root).length >= 80) return message('This widget has reached the 80-block limit.');
-          if (nodes.some(n => n.locked)) return message('Unlock the selected blocks before grouping.');
-          if (nodes.some(n => depthOf(d.composition.root, n.id) + heightOf(n) > 6))
+          if (nodes.some((n: any) => n.locked)) return message('Unlock the selected blocks before grouping.');
+          if (nodes.some((n: any) => depthOf(d.composition.root, n.id) + heightOf(n) > 6))
             return message('Use no more than six nested layout levels.');
           const group = WidgetFree.group(
             parent,
-            nodes.map(n => n.id),
+            nodes.map((n: any) => n.id),
             'group' + Date.now()
           );
           if (!group) return;
@@ -784,14 +787,14 @@ const WidgetStudio = (() => {
         } else if (action === 'ungroup') {
           const kids = WidgetFree.ungroup(parent, n);
           if (!kids) return message('Unlock the group and its children before ungrouping.');
-          ui.multi = kids.map(n => n.id);
+          ui.multi = kids.map((n: any) => n.id);
           ui.selected = ui.multi.at(-1) || parent.id;
         } else if (action === 'lock') {
-          const lock = !nodes.every(n => n.locked);
-          nodes.forEach(n => (n.locked = lock));
+          const lock = !nodes.every((n: any) => n.locked);
+          nodes.forEach((n: any) => (n.locked = lock));
         } else if (['front', 'back'].includes(action)) {
-          if (nodes.some(n => n.locked)) return;
-          const rest = parent.children.filter(n => !nodes.includes(n));
+          if (nodes.some((n: any) => n.locked)) return;
+          const rest = parent.children.filter((n: any) => !nodes.includes(n));
           parent.children = action === 'front' ? [...rest, ...nodes] : [...nodes, ...rest];
         }
         changed(true);
@@ -867,7 +870,7 @@ const WidgetStudio = (() => {
       if (action) {
         if (n.locked && ['delete', 'up', 'down'].includes(action))
           return message('Unlock this block before changing its position or deleting it.');
-        const p = selected.parent,
+        const p: any = selected.parent,
           index = p?.children.indexOf(n);
         if (action === 'clear-image') n.image = '';
         if (p) {
@@ -972,7 +975,7 @@ const WidgetStudio = (() => {
         message('Saved.');
         if (typeof wwAfterSave === 'function') await wwAfterSave({ ...data, id: ed.id }, ed.saved, message); // (2.4.0: the layouts that use it, and Add to a layout)
         ed.saved = { ...data, id: ed.id };
-      } catch (err) {
+      } catch (err: any) {
         message('Could not save: ' + err.message);
       } finally {
         ed.saving = false;
@@ -982,7 +985,7 @@ const WidgetStudio = (() => {
       ed.loaded = true;
       // (2.4.0) the picture sets and teams as light lists (id, name, kind), as the Layout Editor reads them: a full list of every set failed
       // when one set was very large. The pictures of a set are fetched when the widget uses it (fullImages).
-      const light = entity => (typeof EditorData !== 'undefined' ? EditorData.choices(api, entity) : api.list(entity));
+      const light = (entity: any) => (typeof EditorData !== 'undefined' ? EditorData.choices(api, entity) : api.list(entity));
       Promise.all([api.list('chartdesigns'), api.list('rowdesigns'), light('imagesets'), light('teams')])
         .then(async ([charts, rows, images, teams]) => {
           ed.charts = charts;
@@ -990,7 +993,7 @@ const WidgetStudio = (() => {
           ed.images = images;
           if (api.editorRead) {
             const sample = await api.editorRead('sample', 'teams').catch(() => []);
-            teams = teams.map(t => ({ ...t, ...(sample || []).find(x => x.id === t.id) }));
+            teams = teams.map((t: any) => ({ ...t, ...(sample || []).find((x: any) => x.id === t.id) }));
           }
           ed.teams = teams;
           if (wbEd === ed) edit(box);
@@ -998,11 +1001,11 @@ const WidgetStudio = (() => {
         .catch(err => message('Could not load saved designs: ' + err.message));
     }
   }
-  function allNodes(n) {
+  function allNodes(n: any) {
     return [n, ...(n.children || []).flatMap(allNodes)];
   }
-  const allContainers = n => allNodes(n).filter(x => containers.includes(x.kind));
-  function validate(d) {
+  const allContainers = (n: any) => allNodes(n).filter(x => containers.includes(x.kind));
+  function validate(d: any) {
     const scope = d.type === 'textrace' ? 'race' : 'lane',
       keys = new Set(C.catalog(scope).map(x => x.key)),
       errors = [];
@@ -1011,7 +1014,7 @@ const WidgetStudio = (() => {
       if (['bar', 'ring', 'gauge'].includes(n.kind) && C.catalog(scope).find(x => x.key === n.key)?.type !== 'number')
         errors.push('meters require a numeric value');
       if (['bar', 'ring', 'gauge'].includes(n.kind) && n.max <= n.min) errors.push('meter maximum must exceed minimum');
-      if (n.kind === 'component' && !C.components(scope).some(x => x.type === n.component))
+      if (n.kind === 'component' && !C.components(scope).some((x: any) => x.type === n.component))
         errors.push('choose a component available for ' + scope);
       for (const m of n.text.matchAll(/\{(\w+)\}/g)) if (!keys.has(m[1])) errors.push('unknown value ' + m[1]);
       for (const r of n.rules) {

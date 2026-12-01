@@ -4,18 +4,18 @@
 // timing hardware is warned about, captures name the port, and closing does not flood the log.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const DS=require('../renderer/dstiming'),P=require('../renderer/dsprotocol'),E=require('../renderer/engine'),H=require('../renderer/hardware');
-const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const src=(f: any)=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 function packet({lane=1,n=1,ticks=50000,control}: any={}){
   const b=Buffer.alloc(21);b[0]=224;b[1]=n%256;b[2]=21;b[20]=235;b[7]=control===undefined?27:0;b[8]=control||0;b[10]=128>>(lane-1);
-  const bcd=v=>(Math.floor(v/10)<<4)|(v%10);b[11]=bcd(Math.floor(n/100));b[12]=bcd(n%100);
+  const bcd=(v: any)=>(Math.floor(v/10)<<4)|(v%10);b[11]=bcd(Math.floor(n/100));b[12]=bcd(n%100);
   const s=Math.floor(ticks/10000);b[13]=bcd(Math.floor(s/3600));b[14]=bcd(Math.floor(s/60)%60);b[15]=bcd(s%60);b[16]=bcd(Math.floor(ticks%10000/100));b[17]=bcd(ticks%100);
   b[18]=P.checksum(b);return b;
 }
 function rig(){
   let at=0;const r=E.createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});
-  const link=DS.createLink({now:()=>at}),faults=[],ignored=[],notices=[];link.setConnected(true,'ds300');
-  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i,t,held,o)=>r.cross(i,t,o),onFault:m=>{faults.push(m);r.setFlag('red',at);},onIgnored:l=>ignored.push(l),onNotice:m=>notices.push(m)});
-  return {r,faults,ignored,notices,send(t,o){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t){at=t;r.pause(t);b.sync();},resume(t){at=t;r.resume(t);b.sync();}};
+  const link=DS.createLink({now:()=>at}),faults: any[]=[],ignored: any[]=[],notices: any[]=[];link.setConnected(true,'ds300');
+  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: any,t: any,held: any,o: any)=>r.cross(i,t,o),onFault:(m: any)=>{faults.push(m);r.setFlag('red',at);},onIgnored:(l: any)=>ignored.push(l),onNotice:(m: any)=>notices.push(m)});
+  return {r,faults,ignored,notices,send(t: any,o: any){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t: any){at=t;r.pause(t);b.sync();},resume(t: any){at=t;r.resume(t);b.sync();}};
 }
 
 test('crossings while Timing is paused are reported per lane instead of disappearing',()=>{
@@ -77,7 +77,7 @@ test('requests after closing has begun are refused quietly, with the same error 
   assert(require('./source.cjs').has(src('main.js'),'if(appWork.closing)return{__sfAppClosing:true};')&&require('./source.cjs').has(src('main.js'),'return appWork.run(()=>handler(...args));')); // (2.3.1: the same check, with an optional trace of how long a request takes)
   // (audit 2026-11: the write counter that call keeps is lifted with it)
   const pre=src('preload.js'),from=pre.indexOf('const WRITES'),line=pre.slice(from,pre.indexOf('\n};',pre.indexOf('const call = '))+3); // the whole declaration, however many lines
-  const invoke={value:null};const call=new Function('ipcRenderer',line+'\nreturn call;')({invoke:async()=>invoke.value});
-  invoke.value={__sfAppClosing:true};await assert.rejects(call('db:list'),e=>e.code==='APP_CLOSING'&&/Timing is closing/.test(e.message));
+  const invoke: any={value:null};const call=new Function('ipcRenderer',line+'\nreturn call;')({invoke:async()=>invoke.value});
+  invoke.value={__sfAppClosing:true};await assert.rejects(call('db:list'),(e: any)=>e.code==='APP_CLOSING'&&/Timing is closing/.test(e.message));
   invoke.value=[1,2];assert.deepEqual(await call('db:list'),[1,2]);
 });

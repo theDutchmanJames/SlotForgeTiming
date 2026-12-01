@@ -17,15 +17,15 @@ const PictureLib = (function (root: any) {
   const CAPS = { original: 4000, high: 2000 };
   const MAX_KEEP = 12 * 1024 * 1024; // a file bigger than this is always re-saved smaller
   const NOTE = ' How sharp uploaded pictures stay is set in App Settings > General > Pictures.';
-  const levelOf = v => (LEVELS.some(l => l[0] === v) ? v : DEFAULT_LEVEL);
+  const levelOf = (v: any) => (LEVELS.some(l => l[0] === v) ? v : DEFAULT_LEVEL);
   // file: { type, size }; dim: { width, height }; max: the size this place was made for (used by "standard")
   // Gives { keep: true } (save the file as it is) or { keep: false, width, height, mime, quality } (draw it at that size and save it again).
-  function plan(file, dim, level, max) {
+  function plan(file: any, dim: any, level: any, max: any) {
     const lvl = levelOf(level),
       type = String((file && file.type) || '').toLowerCase();
     const w = Math.max(1, Math.round(Number(dim && dim.width) || 1)),
       h = Math.max(1, Math.round(Number(dim && dim.height) || 1));
-    const cap = lvl === 'standard' ? Math.max(16, Math.round(Number(max) || 512)) : CAPS[lvl],
+    const cap = lvl === 'standard' ? Math.max(16, Math.round(Number(max) || 512)) : (CAPS as any)[lvl],
       k = Math.min(1, cap / Math.max(w, h));
     const small = (Number(file && file.size) || 0) <= MAX_KEEP;
     if (lvl !== 'standard' && k === 1 && small) return { keep: true };
@@ -40,7 +40,7 @@ const PictureLib = (function (root: any) {
   }
   // Reads an uploaded file and gives the address (data:...) to keep. file: the chosen File; max: the size the place was made for; level: the quality setting.
   // env is what the page offers, so this can be tried without a page: { url: { create(file), revoke(url) }, newImage(), newCanvas(w, h) (with getContext('2d') and toDataURL(mime, quality)), read(file) -> Promise<string> }
-  function load(file, max, level, env) {
+  function load(file: any, max: any, level: any, env: any) {
     return new Promise((resolve, reject) => {
       const url = env.url.create(file),
         img = env.newImage();

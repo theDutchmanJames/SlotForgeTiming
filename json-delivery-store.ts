@@ -11,7 +11,7 @@ class JsonDeliveryStore {
   declare keys: any;
   declare sequence: any;
   declare tail: any;
-  constructor(db) {
+  constructor(db: any) {
     this.db = db;
     this.keys = new Map<any, any>();
     this.sequence = 0;
@@ -20,15 +20,15 @@ class JsonDeliveryStore {
   entries() {
     return [
       ...this.db.data.sessions
-        .filter(s => s.paddockDelivery && s.paddockDelivery.status !== 'withdrawn')
-        .map(s => ({ d: s.paddockDelivery, row: s })),
-      ...(Records.state(this.db.data).withdrawals || []).map(d => ({ d, row: null }))
+        .filter((s: any) => s.paddockDelivery && s.paddockDelivery.status !== 'withdrawn')
+        .map((s: any) => ({ d: s.paddockDelivery, row: s })),
+      ...(Records.state(this.db.data).withdrawals || []).map((d: any) => ({ d, row: null }))
     ];
   }
-  find(key) {
+  find(key: any) {
     return this.entries().find(x => keyOf(x.d.payload) === key);
   }
-  async outbox(databaseId, { status = 'all', after = 0, limit = 50 } = {}) {
+  async outbox(databaseId: any, { status = 'all', after = 0, limit = 50 } = {}) {
     await this.db.saved();
     const rows = [];
     for (const { d } of this.entries()) {
@@ -52,7 +52,7 @@ class JsonDeliveryStore {
         attempts: d.attempts || 0
       }));
   }
-  deliverySnapshot(key, options: any = {}) {
+  deliverySnapshot(key: any, options: any = {}) {
     const x = this.find(key);
     if (!x) throw Error('Delivery not found.');
     return {
@@ -67,13 +67,13 @@ class JsonDeliveryStore {
       guardBlocked: x.d.guardBlocked || null
     };
   }
-  deliveryPayload(key, token) {
+  deliveryPayload(key: any, token: any) {
     const d = this.find(key)?.d;
     if (!d || d.status !== 'pending' || d.attemptToken !== token || d.leaseUntil <= Date.now())
       throw Error('Delivery attempt expired or was superseded.');
     return structuredClone(d.payload);
   }
-  async patch(x, patch) {
+  async patch(x: any, patch: any) {
     const before = new Map<any, any>(Object.keys(patch).map(k => [k, { present: Object.hasOwn(x.d, k), value: x.d[k] }]));
     Object.assign(x.d, patch);
     if (x.row) this.db.touch(x.row);
@@ -88,12 +88,12 @@ class JsonDeliveryStore {
       throw error;
     }
   }
-  command(command) {
+  command(command: any) {
     const p = this.tail.catch(() => {}).then(() => this.apply(command));
     this.tail = p;
     return p;
   }
-  async apply(c) {
+  async apply(c: any) {
     const x = this.find(c.deliveryKey),
       d = x?.d,
       p = d?.payload;

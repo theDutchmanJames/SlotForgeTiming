@@ -2,9 +2,9 @@ const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=req
 const out=path.resolve(__dirname,'../../../outputs/widget-surface-implementation');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/widget-surface-'+process.pid));
 let done=false;setTimeout(()=>app.exit(2),180000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=s=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
  try{
   await new Promise(r=>setTimeout(r,400));win.setMinimumSize(0,0);win.setContentSize(1200,1000);
   const checks=await run(fs.readFileSync(path.join(__dirname,'widget-surface-probe.js'),'utf8'));
@@ -17,5 +17,5 @@ app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-fin
    console.log(await run(`return JSON.stringify({labels:document.querySelectorAll('.live .lw-lane').length,nodes:surfaceView.nodes.map(n=>({type:n.w.type,error:n.error}))});`));assert(await run(`return !document.querySelector('.live .lw-lane')&&surfaceView.nodes.every(n=>!n.error);`),'live has no editor lane tags or rendering errors');
   }
   console.log('WIDGET SURFACE ELECTRON PASS: '+checks.checks+' checks; actual editor and live at 1200/600px');app.exit(0);
- }catch(e){console.error(e.stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
+ }catch(e: any){console.error(e.stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
 });});require('../../main.js');

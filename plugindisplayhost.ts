@@ -4,15 +4,15 @@ class DisplayHost {
   declare busy: any;
   declare last: any;
   declare runtime: any;
-  constructor(runtime) {
+  constructor(runtime: any) {
     this.runtime = runtime;
     this.busy = false;
     this.last = 0;
   }
   catalog() {
     return this.runtime.store.state.plugins
-      .filter(p => p.current.manifest.display)
-      .map(p => ({
+      .filter((p: any) => p.current.manifest.display)
+      .map((p: any) => ({
         id: p.current.manifest.id,
         name: p.current.manifest.name,
         version: p.current.manifest.version,
@@ -20,7 +20,7 @@ class DisplayHost {
         display: p.current.manifest.display
       }));
   }
-  resolve(r) {
+  resolve(r: any) {
     if (
       !r ||
       !['widgets', 'pages', 'tools'].includes(r.kind) ||
@@ -30,7 +30,7 @@ class DisplayHost {
     if (typeof r.plugin !== 'string' || r.plugin.length > 80 || typeof r.item !== 'string' || r.item.length > 40)
       throw Error('Invalid contribution identity.');
     const p = this.runtime.store.get(r.plugin),
-      d = p.current.manifest.display?.[r.kind].find(x => x.id === r.item);
+      d = p.current.manifest.display?.[r.kind].find((x: any) => x.id === r.item);
     if (!d) throw Error('Plugin contribution is missing.');
     if (
       r.kind === 'widgets' &&
@@ -40,10 +40,12 @@ class DisplayHost {
     const raw = r.settings || {};
     if (typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid contribution inputs.');
     const current =
-      r.kind === 'widgets' ? Object.fromEntries(Object.entries<any>(raw).filter(([key]) => d.settings.some(f => f.id === key))) : raw;
+      r.kind === 'widgets'
+        ? Object.fromEntries(Object.entries<any>(raw).filter(([key]) => d.settings.some((f: any) => f.id === key)))
+        : raw;
     return { ...r, settings: D.inputs(d.settings, current) };
   }
-  async render(snapshot, requests) {
+  async render(snapshot: any, requests: any) {
     if (this.busy || Date.now() - this.last < 200) throw Error('Display refresh is already in progress.');
     if (!Array.isArray(requests) || requests.length > 32) throw Error('Display request limit is 32.');
     const clean = D.cleanSnapshot(snapshot);
@@ -60,8 +62,8 @@ class DisplayHost {
           const c = this.resolve(r);
           if (!groups.has(c.plugin)) groups.set(c.plugin, []);
           groups.get(c.plugin).push(c);
-        } catch (e) {
-          result[r.key] = { error: e.message };
+        } catch (e: any) {
+          (result as any)[r.key] = { error: e.message };
         }
       }
       await Promise.all(
@@ -69,16 +71,16 @@ class DisplayHost {
           try {
             const views = await this.runtime.display(id, { snapshot: clean, requests: items });
             if (!Array.isArray(views) || views.length !== items.length) throw Error('Plugin returned an incomplete display.');
-            items.forEach((r, i) => {
+            items.forEach((r: any, i: any) => {
               try {
-                result[r.key] = { view: D.view(views[i]) };
-              } catch (e) {
-                result[r.key] = { error: e.message };
+                (result as any)[r.key] = { view: D.view(views[i]) };
+              } catch (e: any) {
+                (result as any)[r.key] = { error: e.message };
               }
             });
-          } catch (e) {
-            items.forEach(r => {
-              result[r.key] = { error: e.message };
+          } catch (e: any) {
+            items.forEach((r: any) => {
+              (result as any)[r.key] = { error: e.message };
             });
           }
         })
@@ -92,7 +94,7 @@ class DisplayHost {
       this.busy = false;
     }
   }
-  async tool(request) {
+  async tool(request: any) {
     const r = this.resolve({ ...request, kind: 'tools' });
     if (this.runtime.timing?.uses(r.plugin)) throw Error('Disconnect this timing plugin before running tools.');
     return D.view(await this.runtime.display(r.plugin, { tool: r }));

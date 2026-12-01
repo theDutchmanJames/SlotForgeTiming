@@ -9,7 +9,7 @@ const RC = require('../renderer/racecontrol.js'),
 const { code, has } = require('./source.cjs');
 
 test('the state in words: ready, the lights, green, a track call, caution, red, paused, the break', () => {
-  const s = o => RC.stateOf({ phase: 'running', flag: '', ...o });
+  const s = (o: any) => RC.stateOf({ phase: 'running', flag: '', ...o });
   assert.deepEqual(
     ['ready', 'countdown', 'running', 'paused', 'between'].map(phase => s({ phase }).key),
     ['ready', 'countdown', 'green', 'paused', 'between']
@@ -35,29 +35,29 @@ test('the state in words: ready, the lights, green, a track call, caution, red, 
 });
 
 test('the controls: one main action for the state, the flags outlined (filled while out), Stop as red text, nothing the state cannot do', () => {
-  const ctl = (o, x?) => RC.controlsOf(RC.stateOf({ phase: 'running', flag: '', ...o }), x || {});
-  const acts = c => c.map(b => b.act + (b.cls.includes('primary') ? '!' : '') + (b.disabled ? '-' : '')).join(' ');
+  const ctl = (o: any, x?: any) => RC.controlsOf(RC.stateOf({ phase: 'running', flag: '', ...o }), x || {});
+  const acts = (c: any) => c.map((b: any) => b.act + (b.cls.includes('primary') ? '!' : '') + (b.disabled ? '-' : '')).join(' ');
   assert.equal(acts(ctl({ phase: 'ready' })), 'start! yellow- red- home');
   assert.equal(acts(ctl({})), 'pause yellow red stop');
   assert.equal(acts(ctl({ flag: 'yellow' }, { flag: 'yellow' })), 'pause yellow red stop');
   assert(
     ctl({ flag: 'yellow' }, { flag: 'yellow' })
-      .find(b => b.act === 'yellow')
+      .find((b: any) => b.act === 'yellow')
       .cls.includes(' on'),
     'the yellow is filled while it is out'
   );
   assert.equal(acts(ctl({ phase: 'paused', flag: 'red' })), 'red! yellow- red stop', 'Resume lifts the red flag');
   assert(
     ctl({ phase: 'paused', flag: 'red' })
-      .find(b => b.act === 'red' && !b.cls.includes('primary'))
+      .find((b: any) => b.act === 'red' && !b.cls.includes('primary'))
       .cls.includes(' on')
   );
   assert.equal(acts(ctl({ phase: 'paused' })), 'pause! yellow- red stop');
   assert.equal(acts(ctl({ phase: 'countdown' })), 'start- yellow- red- stop-');
   assert.equal(acts(ctl({ phase: 'between', picking: true }, { picking: true })), 'start!- stop');
-  assert.equal(ctl({}).find(b => b.act === 'stop').cls, 'rc-stop');
+  assert.equal(ctl({}).find((b: any) => b.act === 'stop').cls, 'rc-stop');
   assert.deepEqual(
-    ctl({}).map(b => b.key),
+    ctl({}).map((b: any) => b.key),
     ['Space', 'Y', 'R', 'S'],
     'every control says its key'
   );
@@ -174,9 +174,9 @@ test('the engine: a lap given or taken, the red flag, a note; racing resumes aft
   assert.equal(r.resolveCall(1, 'lapplus', 7000, { note: '  Deslot in the hairpin ', resume: true }), true);
   assert.equal(r.cars[0].adjLaps, 1, 'a lap given');
   assert.equal(r.flag, '', 'the last call settled: the yellow of the call goes in, racing resumes');
-  const end = r.events.find(e => e.type === 'callend');
+  const end = r.events.find((e: any) => e.type === 'callend');
   assert.deepEqual([end.how, end.note], ['lapplus', 'Deslot in the hairpin']);
-  assert(r.events.some(e => e.type === 'raceflag' && e.flag === '' && e.by === 'call'));
+  assert(r.events.some((e: any) => e.type === 'raceflag' && e.flag === '' && e.by === 'call'));
   // two calls: the yellow stays until the last is settled
   r = race();
   r.call(0, 6000);

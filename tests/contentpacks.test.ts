@@ -21,10 +21,10 @@ const update=structuredClone(pack);update.manifest.version='1.1.0';update.manife
 store.rollback('club.test');assert.equal(store.list().packs[0].manifest.version,'1.0.0');
 const reopened=new P.Store(store.file,'1.99.2');assert.equal(reopened.error,'');assert.equal(reopened.list().packs.length,1);reopened.disableAll();assert.equal(reopened.list().packs[0].enabled,false);reopened.remove('club.test');assert.equal(reopened.list().packs.length,0);assert.equal(JSON.stringify(db.data),existing);
 assert(fs.existsSync(store.file+'.bak'));
-const invalid=change=>{const x=structuredClone(pack);change(x);assert.throws(()=>P.validate(x,'1.99.2'));};
-invalid(p=>p.apiVersion=2);invalid(p=>p.manifest.minAppVersion='2.0.0');invalid(p=>p.manifest.maxAppVersion='1.99.1');invalid(p=>p.manifest.id='../../escape');invalid(p=>p.manifest.version='1.0');invalid(p=>p.main='evil.js');invalid(p=>p.items.sessions=[]);
-invalid(p=>p.items.layouts[0].name='<img src=x onerror=alert(1)>');invalid(p=>p.items.layouts[0].bgColor='url(https://example.com)');invalid(p=>p.items.layouts[0].script='run()');invalid(p=>p.items.layouts[0].image='file:///secret.png');invalid(p=>p.items.layouts[0].image='data:image/svg+xml;base64,PHN2Zz4=');invalid(p=>p.items.layouts[0].image='data:image/png;base64,PHN2Zz4=');
-invalid(p=>p.items.layouts[0].widgets[0].type='external-code');invalid(p=>p.items.layouts.push(p.items.layouts[0]));invalid(p=>delete p.items.chartdesigns);invalid(p=>p.themes[0].colors.bg='red;display:none');invalid(p=>p.items.layouts[0].custom={private:1});
+const invalid=(change: any)=>{const x=structuredClone(pack);change(x);assert.throws(()=>P.validate(x,'1.99.2'));};
+invalid((p: any)=>p.apiVersion=2);invalid((p: any)=>p.manifest.minAppVersion='2.0.0');invalid((p: any)=>p.manifest.maxAppVersion='1.99.1');invalid((p: any)=>p.manifest.id='../../escape');invalid((p: any)=>p.manifest.version='1.0');invalid((p: any)=>p.main='evil.js');invalid((p: any)=>p.items.sessions=[]);
+invalid((p: any)=>p.items.layouts[0].name='<img src=x onerror=alert(1)>');invalid((p: any)=>p.items.layouts[0].bgColor='url(https://example.com)');invalid((p: any)=>p.items.layouts[0].script='run()');invalid((p: any)=>p.items.layouts[0].image='file:///secret.png');invalid((p: any)=>p.items.layouts[0].image='data:image/svg+xml;base64,PHN2Zz4=');invalid((p: any)=>p.items.layouts[0].image='data:image/png;base64,PHN2Zz4=');
+invalid((p: any)=>p.items.layouts[0].widgets[0].type='external-code');invalid((p: any)=>p.items.layouts.push(p.items.layouts[0]));invalid((p: any)=>delete p.items.chartdesigns);invalid((p: any)=>p.themes[0].colors.bg='red;display:none');invalid((p: any)=>p.items.layouts[0].custom={private:1});
 const proto=JSON.parse(JSON.stringify(pack).replace('"ratioW":16','"__proto__":{"polluted":true},"ratioW":16'));assert.throws(()=>P.validate(proto),/unsupported property/);assert.equal(({} as any).polluted,undefined);
 const future=new P.Store(path.join(tmp,'future.json'),'1.99.1');assert.throws(()=>future.install(pack),/Update SlotForge/);
 // Disk failures never leave a half-installed in-memory catalogue.
@@ -35,12 +35,12 @@ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAA
 const media={...pack,items:{audiosets:[{id:'sound',...require('../renderer/sound').defaultSet('Club calls')}],imagesets:[{id:'lights',name:'Club lights',kind:'lights',images:{on:png,off:null}}],customwidgets:[{id:'custom',name:'Custom timing',type:'textlane',composition:require('../renderer/widgetcompose').freeTemplate('timing')}]}};
 assert.equal(P.validate(media,'1.99.2').items.customwidgets.length,1);
 const presetDb=new D(path.join(tmp,'presets.json'));
-for(const entity of P.ENTITIES.filter(e=>require('../schema')[e].fields.length)){
+for(const entity of P.ENTITIES.filter((e: any)=>require('../schema')[e].fields.length)){
  const preset=presetDb.add(entity,{name:'Shared '+entity});
  assert.equal(P.create(presetDb.data,{[entity]:[preset.id]},manifest,[],'1.99.2').items[entity].length,1);
 }
-invalid(p=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
-invalid(p=>p.items.fuelrules=[{id:'fuel',name:'Personal track',paceTrack:'some-track'}]);
+invalid((p: any)=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
+invalid((p: any)=>p.items.fuelrules=[{id:'fuel',name:'Personal track',paceTrack:'some-track'}]);
 const backup=P.Store;const recovery=new backup(path.join(tmp,'recover.json'),'1.99.2');recovery.install(pack);recovery.enable('club.test',false);
-fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some(n=>n.startsWith('recover.json.before-recovery-')));
+fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some((n: any)=>n.startsWith('recover.json.before-recovery-')));
 console.log('CONTENT PACKS PASSED: dependencies, editable copies, styles, versioning, rollback, removal, media/code rejection, compatibility, atomic failures and corruption isolation.');

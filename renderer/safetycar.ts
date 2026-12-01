@@ -7,7 +7,7 @@
 // starts (how many flags, when, how long), kept in the snapshot, and engine.js raises and lifts the flags by it. The red flag is not part of it (parked).
 // This file holds the rules and the words and nothing else (no screen, no clock), so they can be tested on their own; engine.js uses it.
 const SafetyCarLib = (function (root: any) {
-  const num = (v, d, lo, hi) => {
+  const num = (v: any, d: any, lo: any, hi: any) => {
     const n = Number(v);
     return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : Math.min(hi, Math.max(lo, n));
   };
@@ -48,9 +48,9 @@ const SafetyCarLib = (function (root: any) {
     free: 20,
     warn: 0
   };
-  const pick = (v, list, d) => (list.some(x => x[0] === v) ? v : d);
+  const pick = (v: any, list: any, d: any) => (list.some((x: any) => x[0] === v) ? v : d);
   // The random flags of a record (null: off). Times in milliseconds: lenMin, lenMax (never below lenMin), gap, warn, free (the minutes of a free practice that has no end). from <= to (typed the other way round, they swap).
-  function cleanRandom(rec) {
+  function cleanRandom(rec: any) {
     if (!rec || typeof rec !== 'object' || rec.rndOn !== 'on') return null;
     const D = RND_DEFAULTS,
       mode = pick(rec.rndMode, RND_MODES, D.mode),
@@ -82,7 +82,7 @@ const SafetyCarLib = (function (root: any) {
     };
   }
   // The same from a config that was cleaned before (possibly sent to another window): the numbers made safe again. null: no random flags.
-  function randomFromConfig(x) {
+  function randomFromConfig(x: any) {
     if (!x || typeof x !== 'object') return null;
     const D = RND_DEFAULTS,
       mode = pick(x.mode, RND_MODES, D.mode),
@@ -112,12 +112,12 @@ const SafetyCarLib = (function (root: any) {
     };
   }
   // Which way the moments are measured: by the laps of the leader (a race by laps or distance), else by the clock (a timed race, a qualifying, or a free practice: its length is rn.free).
-  const unitOf = span => (span && span.laps > 0 ? 'laps' : 'ms');
+  const unitOf = (span: any) => (span && span.laps > 0 ? 'laps' : 'ms');
   // The plan of one race: { unit, plan: [{ at, len }] } sorted by at. at is a place in the race in laps of the leader (4.37: a part of the fifth lap; never before lap 1, never after the last lap but one) or in
   // milliseconds of the race clock; len is how long it lasts (ms; the Race Director may lift it before). span: { laps, ms } the length of the race (0 for none). rand: a function giving a number from 0 up to 1.
   // The count comes first (a chance that the race has any at all, then exactly N, a number from N to M, or N and more with a chance for every one more), the lengths, and then the places: spread at random
   // over the part of the race between the earliest and the latest moment, at least the gap (in a race by laps: a lap) apart. When they do not fit, there are fewer flags.
-  function roll(rn, span, rand) {
+  function roll(rn: any, span: any, rand: any) {
     const unit = unitOf(span),
       none = { unit, plan: [] },
       rnd = typeof rand === 'function' ? rand : Math.random;
@@ -138,8 +138,8 @@ const SafetyCarLib = (function (root: any) {
     const lens = Array.from({ length: n }, () =>
       rn.lenMax > rn.lenMin ? Math.round((rn.lenMin + rnd() * (rn.lenMax - rn.lenMin)) / 100) * 100 : rn.lenMin
     );
-    const width = i => (unit === 'laps' ? 1 : lens[i] + rn.gap),
-      need = k => {
+    const width = (i: any) => (unit === 'laps' ? 1 : lens[i] + rn.gap),
+      need = (k: any) => {
         let w = 0;
         for (let i = 0; i < k - 1; i++) w += width(i);
         return w;
@@ -158,7 +158,7 @@ const SafetyCarLib = (function (root: any) {
     return { unit, plan };
   }
   // the random flags in one line (the race log, the Help): "random yellow flags: 2 to 4, 30 s each (between 10% and 90% of the race)"
-  function randomText(rn) {
+  function randomText(rn: any) {
     if (!rn) return '';
     const count = rn.mode === 'exact' ? `${rn.min}` : rn.mode === 'range' ? `${rn.min} to ${rn.max}` : `at least ${rn.min}`;
     const len =
@@ -171,7 +171,7 @@ const SafetyCarLib = (function (root: any) {
     return `random yellow flags: ${count}${rn.chance < 100 ? ` (${Math.round(rn.chance * 10) / 10}% chance in a race)` : ''}, ${len}${condition ? `; ${condition}` : ''}`;
   }
   // what the race log says about them: the events 'randomflag' { n, of, len (ms, or null: until the Race Director lifts it) }, 'randomend' { n, by: 'time' | 'hand' } and 'randomsoon' { n }
-  function randomEventText(e) {
+  function randomEventText(e: any) {
     if (!e) return '';
     if (e.type === 'randomsoon') return `Random yellow flag ${e.n} is about to come`;
     if (e.type === 'randomend') return `Random yellow flag ${e.n} is over${e.by === 'time' ? ' (the time was up)' : ' (lifted by hand)'}`;
@@ -179,7 +179,7 @@ const SafetyCarLib = (function (root: any) {
   }
 
   // The settings the engine uses, from a record of the database (null: there is no system). target in milliseconds (0 = no limit on the lap time), points a whole number, pit a whole number of percent from 0 to 90.
-  function clean(rec) {
+  function clean(rec: any) {
     if (!rec || typeof rec !== 'object') return null;
     const target = rec.targetOn === 'off' ? 0 : Math.round(num(rec.target, DEFAULTS.target, 0, 3600) * 1000);
     const rnd = cleanRandom(rec);
@@ -191,7 +191,7 @@ const SafetyCarLib = (function (root: any) {
     };
   }
   // The settings of an engine from a config that was cleaned before (clean(), possibly sent to another window): the same numbers, made safe again. null: no system.
-  function fromConfig(x) {
+  function fromConfig(x: any) {
     if (!x || typeof x !== 'object') return null;
     const target = Math.max(0, Math.round(Number(x.target) || 0));
     const rnd = randomFromConfig(x.rnd);
@@ -203,11 +203,11 @@ const SafetyCarLib = (function (root: any) {
     };
   }
   // how long the work in a stop takes, as a part of the usual time (1 = as usual): 50% less is 0.5
-  const factor = sc => (sc && sc.pit > 0 ? Math.round((100 - Math.min(MAX_PIT, sc.pit)) * 100) / 10000 : 1);
-  const secText = ms => `${Math.round(ms / 100) / 10} s`;
-  const pointsText = n => `${n} penalty point${n === 1 ? '' : 's'}`;
+  const factor = (sc: any) => (sc && sc.pit > 0 ? Math.round((100 - Math.min(MAX_PIT, sc.pit)) * 100) / 10000 : 1);
+  const secText = (ms: any) => `${Math.round(ms / 100) / 10} s`;
+  const pointsText = (n: any) => `${n} penalty point${n === 1 ? '' : 's'}`;
   // the rules in one line (the Rules of this race card, the race log): "Safety Car: laps slower than 15 s (1 penalty point for a faster lap), pit work 50% shorter"
-  function rulesText(sc) {
+  function rulesText(sc: any) {
     if (!sc) return '';
     const parts = [];
     if (sc.target > 0)
@@ -216,7 +216,7 @@ const SafetyCarLib = (function (root: any) {
     return 'Safety Car: ' + (parts.length ? parts.join(', ') : 'no rules, only the flag');
   }
   // what the log says about the Safety Car (the events 'safetycar': { out: true | false, laps: the laps the leader had driven })
-  function eventText(e) {
+  function eventText(e: any) {
     if (!e) return '';
     const at = e.laps > 0 ? ` (after lap ${e.laps})` : '';
     return (e.out ? 'Safety Car out' : 'Safety Car in') + at;

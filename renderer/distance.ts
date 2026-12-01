@@ -8,7 +8,7 @@
 type DistSetup = Partial<SF.RaceSetup> | null | undefined;
 type DistTrack = Partial<SF.Track> | null | undefined;
 const DistanceLib = (function (root: any) {
-  const Sp: typeof SpeedLib = typeof module !== 'undefined' ? require('./speed.js') : root.Speed;
+  const Sp: typeof SpeedLib = typeof module !== 'undefined' ? require!('./speed.js') : root.Speed;
   const MODES = ['same', 'laps', 'manual'],
     ROUNDS = ['up', 'nearest'];
   const EPS = 1e-6;
@@ -28,8 +28,9 @@ const DistanceLib = (function (root: any) {
     );
   }
 
-  const modeOf = (s: DistSetup): 'same' | 'laps' | 'manual' => (s && MODES.includes(s.distanceMode) ? s.distanceMode : 'same');
-  const roundOf = (s: DistSetup): 'up' | 'nearest' => (s && ROUNDS.includes(s.distanceRound) ? s.distanceRound : 'up');
+  const modeOf = (s: DistSetup): 'same' | 'laps' | 'manual' =>
+    s && MODES.includes((s as any).distanceMode) ? (s as any).distanceMode : 'same';
+  const roundOf = (s: DistSetup): 'up' | 'nearest' => (s && ROUNDS.includes((s as any).distanceRound) ? (s as any).distanceRound : 'up');
 
   // The length that is meant when it is said "the track": the length of the track (the outside lane), or without one the longest lane.
   function reference(track: DistTrack, lanes: unknown): number {
@@ -61,9 +62,9 @@ const DistanceLib = (function (root: any) {
     const n = Math.max(1, Math.floor(Number(lanes)) || 1),
       mode = modeOf(setup),
       round = roundOf(setup),
-      main = pos(setup.distance),
+      main = pos(setup!.distance),
       ref = reference(track, n);
-    const own = Sp.parseLaneLengths(setup.laneDistances);
+    const own = Sp.parseLaneLengths(setup!.laneDistances);
     const out = Array.from({ length: n }, (_, l) => {
       const length = pos(Sp.laneLength(track || {}, l)),
         asked = mode === 'manual' ? pos(own[l]) || main : main;
@@ -76,7 +77,7 @@ const DistanceLib = (function (root: any) {
         distance: length && laps ? laps * length : 0
       };
     });
-    return { mode, round, distance: main, max: pos(setup.distanceMax), lanes: out };
+    return { mode, round, distance: main, max: pos(setup!.distanceMax), lanes: out };
   }
 
   // Cars compared by distance (1.64.0): a race, a heat or an Endurance Race that is limited by a TIME can rank its cars by the distance they drove (the laps times the length of their lane) instead of by laps.
@@ -85,9 +86,9 @@ const DistanceLib = (function (root: any) {
     const t = s && s.sessionType;
     return (
       t === 'timed' ||
-      (t === 'race' && s.raceBy === 'time') ||
-      (t === 'heats' && s.heatBy === 'time') ||
-      (t === 'endurance' && (s.enduranceBy === 'time' || (s.enduranceBy === 'heats' && s.heatBy === 'time')))
+      (t === 'race' && s!.raceBy === 'time') ||
+      (t === 'heats' && s!.heatBy === 'time') ||
+      (t === 'endurance' && (s!.enduranceBy === 'time' || (s!.enduranceBy === 'heats' && s!.heatBy === 'time')))
     );
   }
   const compareOn = (s: DistSetup): boolean => !!s && s.compareBy === 'distance' && timeLimited(s);
@@ -128,7 +129,7 @@ const DistanceLib = (function (root: any) {
     if (!isOn(setup)) return compareProblem(setup, track, lanes); // (a race by time that is compared by distance needs the lane lengths too)
     const n = Math.max(1, Math.floor(Number(lanes)) || 1),
       mode = modeOf(setup);
-    if (!pos(setup.distance)) return 'This race setup has no distance. Add it in Race Setup.';
+    if (!pos(setup!.distance)) return 'This race setup has no distance. Add it in Race Setup.';
     if (!track) return '';
     if (mode === 'laps')
       return reference(track, n)

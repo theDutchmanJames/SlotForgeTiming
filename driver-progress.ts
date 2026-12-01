@@ -6,20 +6,20 @@
 // A clean lap: a real time, not invalid, not too slow, not after the paid time (tokens), not with a pit stop, not a Time Token lap.
 const PACE = 1.3;
 // (2.4.0 review) the smallest of a list without spreading it: Math.min(...list) stops above about 120 000 laps
-const least = list => list.reduce((m, t) => (t < m ? t : m), Infinity);
-const monthOf = iso => {
+const least = (list: any) => list.reduce((m: any, t: any) => (t < m ? t : m), Infinity);
+const monthOf = (iso: any) => {
   const t = Date.parse(iso || '');
   if (!Number.isFinite(t)) return '';
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-function figures(times) {
+function figures(times: any) {
   const best = least(times),
-    pace = times.filter(t => t <= best * PACE).sort((a, b) => a - b),
+    pace = times.filter((t: any) => t <= best * PACE).sort((a: any, b: any) => a - b),
     n = pace.length,
-    avg = pace.reduce((s, t) => s + t, 0) / n,
+    avg = pace.reduce((s: any, t: any) => s + t, 0) / n,
     median = n % 2 ? pace[n >> 1] : (pace[n / 2 - 1] + pace[n / 2]) / 2,
-    sd = n > 1 ? Math.sqrt(pace.reduce((s, t) => s + (t - avg) ** 2, 0) / (n - 1)) : 0;
+    sd = n > 1 ? Math.sqrt(pace.reduce((s: any, t: any) => s + (t - avg) ** 2, 0) / (n - 1)) : 0;
   return {
     laps: times.length,
     best,
@@ -29,7 +29,7 @@ function figures(times) {
   };
 }
 // laps: [{ trackId, time, date?, sessionId, invalid, tooSlow, late, pit, token }]; o: { dateOf(sessionId) -> iso, trackName(trackId) -> name }
-function progress(laps, o: any = {}) {
+function progress(laps: any, o: any = {}) {
   const tracks = new Map<any, any>(),
     sessions = new Set<any>();
   let first = '',
@@ -76,17 +76,17 @@ function progress(laps, o: any = {}) {
   return { laps: out.reduce((s, t) => s + t.laps, 0), sessions: sessions.size, first, last, tracks: out };
 }
 // ---- the readers of the two storages ----
-function jsonDriver(db, id) {
-  if (!db.data.drivers.some(d => d.id === id)) return null;
-  const dates = new Map<any, any>(db.data.sessions.map(s => [s.id, s.date])),
-    names = new Map<any, any>(db.data.tracks.map(t => [t.id, t.name]));
+function jsonDriver(db: any, id: any) {
+  if (!db.data.drivers.some((d: any) => d.id === id)) return null;
+  const dates = new Map<any, any>(db.data.sessions.map((s: any) => [s.id, s.date])),
+    names = new Map<any, any>(db.data.tracks.map((t: any) => [t.id, t.name]));
   return progress(
-    db.data.laps.filter(l => l && l.driverId === id),
-    { dateOf: sid => dates.get(sid), trackName: tid => names.get(tid) }
+    db.data.laps.filter((l: any) => l && l.driverId === id),
+    { dateOf: (sid: any) => dates.get(sid), trackName: (tid: any) => names.get(tid) }
   );
 }
 // s: the SQLite working session (sqlite-working.js); the lap index history_laps has the driver of every lap, the fields table the lap itself
-function sqliteDriver(s, id) {
+function sqliteDriver(s: any, id: any) {
   return s.transaction(() => {
     if (typeof id !== 'string' || !s.statement("SELECT 1 FROM records WHERE entity='drivers' AND id=?").get(id)) return null;
     const laps = s
@@ -94,15 +94,15 @@ function sqliteDriver(s, id) {
         "SELECT f.json FROM history_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.driverId=? AND h.token=0"
       )
       .all(id)
-      .map(r => JSON.parse(r.json));
+      .map((r: any) => JSON.parse(r.json));
     const H = require('./sqlite-history'),
       dates = new Map<any, any>(),
       names = new Map<any, any>();
-    const dateOf = sid => {
+    const dateOf = (sid: any) => {
       if (!dates.has(sid)) dates.set(sid, (sid && H.selected(s, 'sessions', sid, ['date'])?.date) || '');
       return dates.get(sid);
     };
-    const trackName = tid => {
+    const trackName = (tid: any) => {
       if (!names.has(tid)) names.set(tid, (tid && H.selected(s, 'tracks', tid, ['name'])?.name) || '');
       return names.get(tid);
     };

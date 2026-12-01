@@ -12,7 +12,7 @@ type DamageCar = any;
 /** a level of damage, cleaned */
 type DamageLevel = { name: string; from: number; seconds: number; urgent: boolean; within: number; action: string; ms: number };
 const DamageLib = (function (root: any) {
-  const Fl: typeof FailuresLib = typeof module !== 'undefined' ? require('./failures.js') : root.Failures; // Car Failures (1.43.0): the random failures of a Damage System (failures.js)
+  const Fl: typeof FailuresLib = typeof module !== 'undefined' ? require!('./failures.js') : root.Failures; // Car Failures (1.43.0): the random failures of a Damage System (failures.js)
   const num = (v: unknown, d: number): number =>
     v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
   const ACTIONS = ['repair', 'retire', 'dq'];
@@ -41,7 +41,7 @@ const DamageLib = (function (root: any) {
     const seen = new Set<number>();
     const levels = (Array.isArray(s.levels) ? s.levels : [])
       .map(
-        l =>
+        (l: any) =>
           l && {
             name: String(l.name || '').trim(),
             from: Math.floor(num(l.from, 0)),
@@ -51,13 +51,13 @@ const DamageLib = (function (root: any) {
             action: ACTIONS.includes(l.action) ? l.action : 'repair'
           }
       )
-      .filter(l => l && l.from >= 1)
-      .sort((a, b) => a.from - b.from)
-      .filter(l => (seen.has(l.from) ? false : (seen.add(l.from), true)))
-      .map((l, i) => ({ ...l, name: l.name || 'Level ' + (i + 1), ms: Math.round(l.seconds * 1000) }));
+      .filter((l: any) => l && l.from >= 1)
+      .sort((a: any, b: any) => a.from - b.from)
+      .filter((l: any) => (seen.has(l.from) ? false : (seen.add(l.from), true)))
+      .map((l: any, i: any) => ({ ...l, name: l.name || 'Level ' + (i + 1), ms: Math.round(l.seconds * 1000) }));
     const incidents = (Array.isArray(s.incidents) ? s.incidents : [])
-      .filter(x => x && String(x.name || '').trim() && Math.floor(num(x.points, 0)) >= 1)
-      .map(x => ({ name: String(x.name).trim(), points: Math.floor(num(x.points, 0)) }));
+      .filter((x: any) => x && String(x.name || '').trim() && Math.floor(num(x.points, 0)) >= 1)
+      .map((x: any) => ({ name: String(x.name).trim(), points: Math.floor(num(x.points, 0)) }));
     const failures = Fl.clean({ on: s.failuresOn, list: s.failures, from: s.failFrom, to: s.failTo, max: s.failMax }, levels); // (1.43.0: Car Failures; null when they are off)
     return {
       on: true,
@@ -83,7 +83,7 @@ const DamageLib = (function (root: any) {
   }
   const levelOf = (cfg: { levels: DamageLevel[] } | null | undefined, points: number): DamageLevel | null => {
     const k = levelAt(cfg, points);
-    return k < 0 ? null : cfg.levels[k];
+    return k < 0 ? null : cfg!.levels[k];
   };
 
   // the damage points a hit gives to a car: its factor (1 = as the others; a fragile car has more, 0 = a car that takes no damage) makes it more or less; taking points back is never scaled
@@ -98,8 +98,8 @@ const DamageLib = (function (root: any) {
 
   // The lap by which a car should be in the pits. `due` is what it was (a lap number or null), `laps` is how many laps the car has driven, level is the level it has now reached.
   // A higher level with a deadline of its own can only make it sooner, never later; a level without a deadline leaves it as it was.
-  function dueLap(due: number | null | undefined, laps: number, level: { within?: number } | null | undefined): number | null {
-    const own = level && level.within > 0 ? laps + level.within : null;
+  function dueLap(due: number | null | undefined, laps: number, level: { within?: number } | null | undefined): number | null | undefined {
+    const own = level && level.within! > 0 ? laps + level.within! : null;
     if (own === null) return due;
     return due === null || due === undefined ? own : Math.min(due, own);
   }
@@ -107,7 +107,7 @@ const DamageLib = (function (root: any) {
   // The moment (race clock) a repair is done. The car stands on the sensor from blockAt. With "at the same time" the seconds count from there, with "one after the other" from the moment the other work
   // in the stop (the refuelling, a driver swap) is done, which the engine works out (otherDoneAt).
   const doneAt = (cfg: any, level: { ms?: number } | null | undefined, blockAt: number, otherDoneAt?: number | null): number =>
-    (cfg && cfg.stop === 'add' ? Math.max(blockAt, otherDoneAt ?? blockAt) : blockAt) + (level ? level.ms : 0);
+    (cfg && cfg.stop === 'add' ? Math.max(blockAt, otherDoneAt ?? blockAt) : blockAt) + (level ? level.ms : 0)!;
 
   // ---- words ----
   const secText = (s: number): string => `${Math.round(s * 10) / 10} second${Math.round(s * 10) / 10 === 1 ? '' : 's'}`;
@@ -121,7 +121,7 @@ const DamageLib = (function (root: any) {
     const what =
       l.action === 'repair'
         ? `stand still for at least ${secText(l.seconds)}, which repairs the damage`
-        : `${l.seconds > 0 ? `stand still for at least ${secText(l.seconds)} and ` : ''}the car is ${ACT[l.action]}`;
+        : `${l.seconds > 0 ? `stand still for at least ${secText(l.seconds)} and ` : ''}the car is ${(ACT as any)[l.action]}`;
     return `${l.name} (from ${plural(l.from, 'point')}): pit ${when}${within}; ${what}.`;
   }
   // one line for the Home tab and the Help: the levels in short
@@ -130,7 +130,7 @@ const DamageLib = (function (root: any) {
     return (
       cfg.levels
         .map(
-          l =>
+          (l: any) =>
             `${l.from} = ${l.name} (${l.action === 'repair' ? secText(l.seconds) : l.action === 'retire' ? 'retires the car' : 'disqualifies the car'})`
         )
         .join('; ') + '.'
@@ -152,11 +152,13 @@ const DamageLib = (function (root: any) {
   function noteOf(car: DamageCar, events: any[] | null | undefined, i: number): string {
     if (!car || !(car.dmgTotal > 0 || car.dmgOut)) return '';
     const out = [],
-      fixed = (car.repairs || []).filter(r => !r.out),
-      mine = type => (events || []).filter(e => e.car === i && e.type === type).length;
+      fixed = (car.repairs || []).filter((r: any) => !r.out),
+      mine = (type: any) => (events || []).filter(e => e.car === i && e.type === type).length;
     if (car.dmgTotal > 0) out.push(plural(car.dmgTotal, 'damage point'));
     if (fixed.length)
-      out.push(`${plural(fixed.length, 'repair')} (${secText(Math.round(fixed.reduce((n, r) => n + r.ms, 0) / 100) / 10)} in the pits)`);
+      out.push(
+        `${plural(fixed.length, 'repair')} (${secText(Math.round(fixed.reduce((n: any, r: any) => n + r.ms, 0) / 100) / 10)} in the pits)`
+      );
     if (car.dmg > 0 && !car.dmgOut) out.push(`${plural(car.dmg, 'damage point')} not repaired`);
     const late = mine('damagelate'),
       early = mine('repairearly');
@@ -168,18 +170,18 @@ const DamageLib = (function (root: any) {
   // The damage of a driver in a heat-based race, added up (1.23.0): heats = the rows of the driver in the heats, final = its row in the final (or null), as the heat results give them (damagePoints, repairs, repairMs, damageOut).
   // "9 damage points in 2 heats and the final, 3 repairs (45 seconds in the pits), retired by damage in 1 heat"; '' when the driver had no damage.
   function totalNote(heats: any[] | null | undefined, final: any): string {
-    const has = r => !!r && (r.damagePoints > 0 || !!r.damageOut),
+    const has = (r: any) => !!r && (r.damagePoints > 0 || !!r.damageOut),
       fin = has(final) ? final : null,
       mine = (heats || []).filter(has).concat(fin ? [fin] : []);
     if (!mine.length) return '';
-    const where = list => {
-      const h = list.filter(r => r !== fin).length,
+    const where = (list: any) => {
+      const h = list.filter((r: any) => r !== fin).length,
         f = !!fin && list.includes(fin);
       return [h ? (h === 1 ? 'in 1 heat' : `in ${h} heats`) : '', f ? (h ? 'and the final' : 'in the final') : '']
         .filter(Boolean)
         .join(' ');
     };
-    const sum = k => mine.reduce((n, r) => n + (Number(r[k]) || 0), 0),
+    const sum = (k: any) => mine.reduce((n, r) => n + (Number(r[k]) || 0), 0),
       pts = sum('damagePoints'),
       rep = sum('repairs'),
       ms = sum('repairMs'),
@@ -201,9 +203,9 @@ const DamageLib = (function (root: any) {
     const cfg = eng && eng.damage;
     if (!cfg) return { on: false, info: '', incidents: [], rows: [] };
     const racing = phase === 'running' || phase === 'paused',
-      rows = [];
+      rows: any[] = [];
     (lanes || []).forEach(l => {
-      const i = eng.cars.findIndex(c => c.lane === l);
+      const i = eng.cars.findIndex((c: any) => c.lane === l);
       if (i < 0) return;
       const c = eng.cars[i],
         d = eng.damageOf(i, t);

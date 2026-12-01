@@ -3,13 +3,13 @@
 // o: { eng (the engine, or a function that gives the current one: the race window's, or the one a viewer follows), lanes: [lane numbers (0...)], phase() (the phase of the race screen),
 //      now() (the time of the screen, as performance.now()), send(lane, what, id) (what: 'swap' | 'next'; id: the driver who steps in, or who is next) }
 const EndurancePanel = (() => {
-  function build(box, o) {
+  function build(box: any, o: any) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng);
     box.hidden = false;
     box.innerHTML = `<div class="bophead"><strong>Endurance: driver swaps</strong><span class="muted" data-en="info"></span></div>
       <div class="wrap"><table class="fields entable"><thead><tr><th>Lane</th><th>Team</th><th>At the wheel</th><th>Swap</th><th>Next driver</th><th></th></tr></thead><tbody>${o.lanes
         .map(
-          l => `<tr data-lane="${l}">
+          (l: any) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-en="team"></td><td><span data-en="driver"></span> <span class="muted" data-en="stint"></span></td>
         <td><span class="enchip en-ok" data-en="chip"></span> <span class="muted" data-en="why"></span></td>
         <td><select data-en="next" aria-label="Next driver for lane ${l + 1}" hidden></select><span data-en="nextname"></span></td>
@@ -17,10 +17,10 @@ const EndurancePanel = (() => {
         <tr data-lane2="${l}"><td></td><td colspan="5" class="muted" data-en="totals"></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    const row = l => box.querySelector(`tr[data-lane="${l}"]`),
-      row2 = l => box.querySelector(`tr[data-lane2="${l}"]`);
-    const sel = tr => tr.querySelector('[data-en="next"]');
-    box.onclick = ev => {
+    const row = (l: any) => box.querySelector(`tr[data-lane="${l}"]`),
+      row2 = (l: any) => box.querySelector(`tr[data-lane2="${l}"]`);
+    const sel = (tr: any) => tr.querySelector('[data-en="next"]');
+    box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-en="swap"]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
@@ -29,13 +29,13 @@ const EndurancePanel = (() => {
       const s = sel(tr);
       o.send(Number(tr.dataset.lane), 'swap', s && !s.hidden && s.value ? s.value : undefined);
     };
-    box.onchange = ev => {
+    box.onchange = (ev: any) => {
       const s = ev.target;
       if (!s || !s.dataset || s.dataset.en !== 'next') return;
       const tr = s.closest('tr');
       if (tr && s.value) o.send(Number(tr.dataset.lane), 'next', s.value);
     };
-    const set = (el, text) => {
+    const set = (el: any, text: any) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -44,7 +44,7 @@ const EndurancePanel = (() => {
       if (!v.on) return;
       set(box.querySelector('[data-en="info"]'), v.info);
       const shown = new Set(v.rows.map(r => r.lane));
-      o.lanes.forEach(l => {
+      o.lanes.forEach((l: any) => {
         const tr = row(l),
           t2 = row2(l);
         if (tr) tr.hidden = !shown.has(l);
@@ -54,7 +54,7 @@ const EndurancePanel = (() => {
         const tr = row(r.lane),
           t2 = row2(r.lane);
         if (!tr) return;
-        const q = s => tr.querySelector(`[data-en="${s}"]`);
+        const q = (s: any) => tr.querySelector(`[data-en="${s}"]`);
         set(q('team'), r.team);
         set(q('driver'), r.driver);
         set(q('stint'), r.stint);
@@ -69,13 +69,13 @@ const EndurancePanel = (() => {
           // the Race Director chooses: a list of the drivers, those who can not step in shown with the reason
           nm.hidden = true;
           s.hidden = false;
-          const sig = r.choices.map(c => `${c.id}:${c.ok ? 1 : 0}:${c.why}`).join('|');
+          const sig = r.choices.map((c: any) => `${c.id}:${c.ok ? 1 : 0}:${c.why}`).join('|');
           if (s.dataset.sig !== sig) {
             s.dataset.sig = sig;
             s.innerHTML = r.choices
               .map(
-                c =>
-                  `<option value="${c.id}"${c.ok ? '' : ' disabled'}>${(c.name || '?').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])}${c.ok ? '' : ' (' + c.why + ')'}</option>`
+                (c: any) =>
+                  `<option value="${c.id}"${c.ok ? '' : ' disabled'}>${(c.name || '?').replace(/[&<>"]/g, (ch: any) => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch])}${c.ok ? '' : ' (' + c.why + ')'}</option>`
               )
               .join('');
           }
@@ -93,7 +93,7 @@ const EndurancePanel = (() => {
           set(
             t2.querySelector('[data-en="totals"]'),
             'Driven: ' +
-              r.totals.map(x => `${x.name} ${x.text}${x.now ? ' (now)' : ''}`).join(' · ') +
+              r.totals.map((x: any) => `${x.name} ${x.text}${x.now ? ' (now)' : ''}`).join(' · ') +
               (r.swaps ? ` · ${r.swaps} ${r.swaps === 1 ? 'swap' : 'swaps'}` : '')
           );
       });

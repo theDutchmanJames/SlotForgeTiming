@@ -1,7 +1,7 @@
 // database: the list page of every entity (drivers, cars, tracks, teams, setups and systems)
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 const managerLoads = new WeakMap();
-function mountManager(box, e) {
+function mountManager(box: any, e: any) {
   const prior = managerLoads.get(box);
   if (prior && prior.entity === e && prior.run === subRun) return prior.promise;
   const entry: any = { entity: e };
@@ -14,7 +14,7 @@ function mountManager(box, e) {
         '<p role="alert">' +
         esc(error.message || 'The database could not be loaded.') +
         '</p><button class="btn" data-retry-catalogue>Retry</button>';
-      box.onclick = event => {
+      box.onclick = (event: any) => {
         if (event.target.closest('[data-retry-catalogue]')) mountManager(box, e);
       };
     })
@@ -24,7 +24,7 @@ function mountManager(box, e) {
   managerLoads.set(box, entry);
   return entry.promise;
 }
-async function mountManagerPage(box, e) {
+async function mountManagerPage(box: any, e: any) {
   const run = ++subRun;
   stopCataloguePictures();
   manager = { box, e, act: null }; // (act: what a button of the list does, also for the More menu of a sheet: 2.4.0)
@@ -35,7 +35,7 @@ async function mountManagerPage(box, e) {
   let s = state.schema[e];
   const garage = typeof Garage !== 'undefined' && VIEW_ENTITIES.includes(e); // (2.4.0, "Garage": tracks, drivers, teams and slotcars as cards that say what they are)
   const direct = e === 'slotcars' && api.libraryStatus ? (await api.libraryStatus()).available : false;
-  if (direct && !s.fields.some(f => f.key === 'name'))
+  if (direct && !s.fields.some((f: any) => f.key === 'name'))
     s = { ...s, fields: [{ key: 'name', label: 'Car name', type: 'text' }, ...s.fields] };
   const shared = !direct && e === 'slotcars' && api.paddockStatus ? (await api.paddockStatus()).connection?.mode === 'local' : false;
   if (run !== subRun || box.isConnected === false) return;
@@ -54,7 +54,7 @@ async function mountManagerPage(box, e) {
         slotcarSource = shared ? 'timing-only' : 'local';
         mountManager(box, e);
       },
-      view: async car => {
+      view: async (car: any) => {
         const [custom, classes, tyres] = await Promise.all([
           api.customFields('slotcars'),
           api.list('raceclasses'),
@@ -78,31 +78,31 @@ async function mountManagerPage(box, e) {
     pageNotice = '';
   async function fetchPage() {
     try {
-      return await api.catalogue(e, {
+      return await api.catalogue!(e, {
         search: paging.search,
         limit: garage && e !== 'slotcars' ? 100 : 48,
         cursor: paging.cursors[paging.index]
       });
-    } catch (error) {
+    } catch (error: any) {
       if (run !== subRun) return null;
       if (!/catalogue changed/i.test(error.message) || paging.index === 0) throw error;
       paging.cursors = [null];
       paging.index = 0;
       pageNotice = 'The catalogue changed. Showing the first page.';
-      return api.catalogue(e, { search: paging.search, limit: garage && e !== 'slotcars' ? 100 : 48 });
+      return api.catalogue!(e, { search: paging.search, limit: garage && e !== 'slotcars' ? 100 : 48 });
     }
   }
   const [listed, custom] = await Promise.all([paged ? fetchPage() : api.list(e), s.extra === false ? [] : api.customFields(e)]);
   if (run !== subRun || box.isConnected === false) return;
   if (paged) page = listed;
   const storedItems = paged
-    ? page.items.map(({ record, hasPicture, galleryCount }) => ({
+    ? page.items.map(({ record, hasPicture, galleryCount }: any) => ({
         ...record,
         ...(hasPicture ? { [s.image]: { _cataloguePicture: true, id: record.id } } : {}),
         ...(s.gallery && galleryCount ? { [s.gallery]: { _catalogueGallery: galleryCount } } : {})
       }))
     : listed;
-  const items = paged ? storedItems : databaseOrdered(e, e === 'slotcars' ? storedItems.filter(c => !c.paddock) : storedItems);
+  const items = paged ? storedItems : databaseOrdered(e, e === 'slotcars' ? storedItems.filter((c: any) => !c.paddock) : storedItems);
   if (run !== subRun) return;
   state.custom[e] = custom;
   if (e === 'racesetups') state.rulePlugins = api.pluginRuleCatalog ? await api.pluginRuleCatalog() : [];
@@ -117,7 +117,9 @@ async function mountManagerPage(box, e) {
   const setupKeys =
     e === 'racesetups' || s.used
       ? []
-      : ((state.schema.racesetups && state.schema.racesetups.fields) || []).filter(f => f.type === 'ref' && f.ref === e).map(f => f.key);
+      : ((state.schema.racesetups && state.schema.racesetups.fields) || [])
+          .filter((f: any) => f.type === 'ref' && f.ref === e)
+          .map((f: any) => f.key);
   if (setupKeys.length) state.refs.racesetups = await api.list('racesetups');
   // the figures of the cards: races, wins, best laps and records, from the saved races
   const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => [])), direct) : null;
@@ -125,15 +127,15 @@ async function mountManagerPage(box, e) {
   let detailRequest = 0,
     pagingBusy = false,
     systemSaveBusy = false;
-  const fullItem = async id => {
+  const fullItem = async (id: any) => {
     const request = ++detailRequest,
-      item = paged ? await api.getRecord(e, id) : storedItems.find(c => c.id === id);
+      item = paged ? await api.getRecord!(e, id) : storedItems.find((c: any) => c.id === id);
     if (request !== detailRequest || run !== subRun || box.isConnected === false) return null;
     return item;
   };
-  const viewItem = id => {
+  const viewItem = (id: any) => {
     if (!paged) {
-      const item = storedItems.find(c => c.id === id);
+      const item = storedItems.find((c: any) => c.id === id);
       if (item) openView(e, item);
       return;
     }
@@ -142,7 +144,7 @@ async function mountManagerPage(box, e) {
     });
   };
   const focused =
-    paged && e === 'slotcars' && state.focusCar ? await fullItem(state.focusCar) : storedItems.find(c => c.id === state.focusCar);
+    paged && e === 'slotcars' && state.focusCar ? await fullItem(state.focusCar) : storedItems.find((c: any) => c.id === state.focusCar);
   if (e === 'slotcars' && state.focusCar && focused?.paddock) {
     state.focusCar = null;
     openView(e, focused);
@@ -150,10 +152,10 @@ async function mountManagerPage(box, e) {
   if (e === 'slotcars' && state.focusCar) slotcarSource = 'local';
   if (remoteView()) return mountPaddock();
   const cols = s.list
-    ? s.list.map(k => columnOf(s, k)).map(f => ({ label: fl(f), get: i => columnCell(f, i) }))
+    ? s.list.map((k: any) => columnOf(s, k)).map((f: any) => ({ label: fl(f), get: (i: any) => columnCell(f, i) }))
     : [
-        ...s.fields.map(f => ({ label: fl(f), get: i => cell(f, i[f.key]) })),
-        ...custom.map(f => ({ label: f.label, get: i => esc((i.custom || {})[f.id] ?? '') }))
+        ...s.fields.map((f: any) => ({ label: fl(f), get: (i: any) => cell(f, i[f.key]) })),
+        ...custom.map((f: any) => ({ label: f.label, get: (i: any) => esc((i.custom || {})[f.id] ?? '') }))
       ];
   const viewKey = e === 'racesetups' ? 'setupView' : 'dbView'; // Race Setups remembers its own list / grid choice
   const mode = s.card ? state.settings[viewKey] || (e === 'racesetups' ? 'grid' : 'list') : 'list'; // (1.69.0: the Race Setups page starts as cards)
@@ -161,33 +163,33 @@ async function mountManagerPage(box, e) {
   const viewable = VIEW_ENTITIES.includes(e) && !!s.card && !s.list,
     cardKeys = s.card || [];
   const canView = VIEW_ENTITIES.includes(e); // a row or a card can be clicked to see everything of it (the view card)
-  const customCand = f => ({ key: 'custom:' + f.id, label: f.label, custom: f });
+  const customCand = (f: any) => ({ key: 'custom:' + f.id, label: f.label, custom: f });
   const listCands = !viewable
     ? null
     : [
-        ...s.fields.map(f => ({ key: f.key, label: fl(f), on: !garage, field: f })),
-        ...custom.map(f => ({ ...customCand(f), on: !garage }))
+        ...s.fields.map((f: any) => ({ key: f.key, label: fl(f), on: !garage, field: f })),
+        ...custom.map((f: any) => ({ ...customCand(f), on: !garage }))
       ]; // (a Garage list has its figures; more columns are chosen in View settings)
   const gridCands = !viewable
     ? null
     : [
         ...cardKeys
-          .map(k => s.fields.find(f => f.key === k))
+          .map((k: any) => s.fields.find((f: any) => f.key === k))
           .filter(Boolean)
-          .map(f => ({ key: f.key, label: fl(f), on: !garage, field: f })),
+          .map((f: any) => ({ key: f.key, label: fl(f), on: !garage, field: f })),
         ...s.fields
-          .filter(f => !['image', 'gallery'].includes(f.type) && !(s.title || []).includes(f.key) && !cardKeys.includes(f.key))
-          .map(f => ({ key: f.key, label: fl(f), on: false, field: f })),
-        ...custom.map(f => ({ ...customCand(f), on: false }))
+          .filter((f: any) => !['image', 'gallery'].includes(f.type) && !(s.title || []).includes(f.key) && !cardKeys.includes(f.key))
+          .map((f: any) => ({ key: f.key, label: fl(f), on: false, field: f })),
+        ...custom.map((f: any) => ({ ...customCand(f), on: false }))
       ];
   const modeCands = mode === 'grid' ? gridCands : listCands,
     shownKeys = viewable ? ViewSet.keys(modeCands, viewSaved([e, mode])) : [];
-  const candValue = (c, i) => (c.field ? i[c.field.key] : (i.custom || {})[c.custom.id]);
-  const candHtml = (c, v) => (c.field ? cell(c.field, v) : esc(v ?? ''));
+  const candValue = (c: any, i: any) => (c.field ? i[c.field.key] : (i.custom || {})[c.custom.id]);
+  const candHtml = (c: any, v: any) => (c.field ? cell(c.field, v) : esc(v ?? ''));
   const viewCols =
     !viewable || mode === 'grid'
       ? null
-      : listCands.filter(c => shownKeys.includes(c.key)).map(c => ({ label: c.label, get: i => candHtml(c, candValue(c, i)) }));
+      : listCands!.filter(c => shownKeys.includes(c.key)).map(c => ({ label: c.label, get: (i: any) => candHtml(c, candValue(c, i)) }));
   const viewId = 'mgr:' + e;
   const viewBtn = viewable ? viewButton(viewId) : '';
   const bar =
@@ -209,21 +211,21 @@ async function mountManagerPage(box, e) {
   const toggle = !s.card
     ? ''
     : `<span class="seg" role="group" aria-label="View"><button class="btn${mode === 'list' ? ' on' : ''}" id="vlist" aria-pressed="${mode === 'list'}">${e === 'racesetups' ? 'Table' : 'List'}</button><button class="btn${mode === 'grid' ? ' on' : ''}" id="vgrid" aria-pressed="${mode === 'grid'}">${e === 'racesetups' ? 'Comparison rows' : 'Grid'}</button></span>`;
-  const designButton = i =>
+  const designButton = (i: any) =>
     e === 'tracks' ? `<button class="btn" data-track-design="${esc(i.id)}" title="Track design">Track design</button>` : '';
-  const copyButton = i =>
+  const copyButton = (i: any) =>
     COPY_SETUP_ENTITIES.has(e)
       ? `<button class="btn" type="button" data-copy="${esc(i.id)}" title="Create an independent copy of ${esc(titleOf(e, i))}">Copy</button>`
       : '';
-  const gridHtml = (items, skip?) =>
+  const gridHtml = (items: any, skip?: any) =>
     `<div class="cards">${items
-      .map(i => {
+      .map((i: any) => {
         // the picture: the item's own, or (race setups) the picture of the track it uses; each with its own framing
         let img = s.image && i[s.image],
           frame = s.image && i[s.image + 'Frame'];
         if (s.imageFrom) {
-          const rf = s.fields.find(x => x.key === s.imageFrom),
-            tr = (state.refs[rf.ref] || []).find(x => x.id === i[rf.key]),
+          const rf = s.fields.find((x: any) => x.key === s.imageFrom),
+            tr = (state.refs[rf.ref] || []).find((x: any) => x.id === i[rf.key]),
             re = state.schema[rf.ref];
           img = tr && re.image && tr[re.image];
           frame = tr && re.image && tr[re.image + 'Frame'];
@@ -231,7 +233,7 @@ async function mountManagerPage(box, e) {
         const t = titleOf(e, i);
         const details =
           (viewable
-            ? gridCands
+            ? gridCands!
                 .filter(c => shownKeys.includes(c.key))
                 .map(c => {
                   const v = candValue(c, i);
@@ -240,8 +242,8 @@ async function mountManagerPage(box, e) {
                     : `<div class="gd"><span class="muted">${esc(c.label)}</span> ${candHtml(c, v)}</div>`;
                 })
             : s.card
-                .filter(k => k !== skip)
-                .map(k => {
+                .filter((k: any) => k !== skip)
+                .map((k: any) => {
                   const f = columnOf(s, k),
                     v = f.virtual ? f.virtual.get(i) : i[k];
                   return v === undefined || v === null || v === ''
@@ -256,49 +258,53 @@ async function mountManagerPage(box, e) {
       <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}${typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.setupHtml(i, { compact: true, id: i.id }) : ''}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}${designButton(i).replace('>Track design<', '><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 5 0 1 0 14 0a7 5 0 1 0-14 0"/></svg>Track design<')}${direct ? `<button class="btn danger" data-del="${esc(i.id)}">Archive…</button>` : `<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}</div></article>`;
       })
       .join('')}</div>`;
-  const tableHtml = (items, cols) =>
-    `<div class="wrap"><table class="fields"><tr>${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr>` +
+  const tableHtml = (items: any, cols: any) =>
+    `<div class="wrap"><table class="fields"><tr>${cols.map((c: any) => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr>` +
     items
       .map(
-        i => `<tr${canView ? ` class="clickable" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(titleOf(e, i))}"` : ''}>${cols.map((c, n) => `<td>${c.get(i)}${n === 0 ? rowMark(e, i) : ''}</td>`).join('')}<td class="actions">
+        (
+          i: any
+        ) => `<tr${canView ? ` class="clickable" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(titleOf(e, i))}"` : ''}>${cols.map((c: any, n: any) => `<td>${c.get(i)}${n === 0 ? rowMark(e, i) : ''}</td>`).join('')}<td class="actions">
       <button class="btn" data-edit="${esc(i.id)}">Edit</button> ${copyButton(i)} ${designButton(i)} <button class="btn danger" data-del="${esc(i.id)}">${direct ? 'Archive…' : 'Delete'}</button></td></tr>`
       )
       .join('') +
     '</table></div>';
   // Race setups (1.69.0): a row of kinds to filter on, and each setup as a card that says in words how it ends and who wins (setupwords.js). The folders per session type are gone.
-  const setupRank = i => {
+  const setupRank = (i: any) => {
     const rank = SETUP_START.findIndex(([kind]) => kind === i.sessionType);
     return rank < 0 ? SETUP_START.length : rank;
   };
   const rsShown =
     e !== 'racesetups'
       ? items
-      : items.filter(i => setupFilter === 'all' || i.sessionType === setupFilter).sort((a, b) => setupRank(a) - setupRank(b));
-  const rsCtx = i => ({
-    track: (state.refs.tracks || []).find(t => t.id === i.track) || null,
-    rotation: ((state.refs.rotationsetups || []).find(r => r.id === i.rotation) || {}).name || '',
-    dist: n => Distance.text(n, dUnit())
+      : items
+          .filter((i: any) => setupFilter === 'all' || i.sessionType === setupFilter)
+          .sort((a: any, b: any) => setupRank(a) - setupRank(b));
+  const rsCtx = (i: any) => ({
+    track: (state.refs.tracks || []).find((t: any) => t.id === i.track) || null,
+    rotation: ((state.refs.rotationsetups || []).find((r: any) => r.id === i.rotation) || {}).name || '',
+    dist: (n: any) => Distance.text(n, dUnit())
   });
-  const rsCard = i => {
+  const rsCard = (i: any) => {
     const d = SetupWords.describe(i, rsCtx(i)),
       t = titleOf(e, i);
     const linked =
       typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.ITEMS.filter(x => RaceSystems.configured(i, x)) : [];
     const off = typeof RaceSystems !== 'undefined' ? RaceSystems.clean(i.disabledSystems) : [];
     const enabled = linked.filter(x => !off.includes(x.key)).length;
-    return `<article class="rscard"><div class="rsidentity" data-kind="${esc(i.sessionType)}"><div class="rshead"><span class="rstile">${Icons.svg(SETUP_KIND_ICON[i.sessionType] || 'racesetups', { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(d.kind)}</div><div class="rsname">${esc(t)}</div></div>
+    return `<article class="rscard"><div class="rsidentity" data-kind="${esc(i.sessionType)}"><div class="rshead"><span class="rstile">${Icons.svg((SETUP_KIND_ICON as any)[i.sessionType] || 'racesetups', { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(d.kind)}</div><div class="rsname">${esc(t)}</div></div>
       <span class="rsready${d.ready.ok ? '' : ' off'}" title="${esc(d.ready.text)}">${d.ready.ok ? 'Ready' : 'Not ready'}</span></div>
       <div class="rspills">${d.cardPills.map(p => `<span class="rspill${p.tone ? ' ' + p.tone : ''}">${esc(p.text)}</span>`).join('')}</div>
       <div class="rsfacts"><div class="rslv"><span class="k">Ends</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
       <section class="rslinked" aria-label="Systems for ${esc(t)}"><div class="rslinked-head"><strong>Race Systems</strong><span>${linked.length ? `${enabled} on${linked.length > enabled ? ` · ${linked.length - enabled} off` : ''}` : 'None linked'}</span></div>${linked.length ? RaceSystems.setupHtml(i, { compact: true, overview: true, id: i.id }) : `<p class="rslinked-empty">${i.sessionType === 'tokens' ? 'This session uses Time Tokens instead of Race Systems.' : 'A simple session without extra systems.'}</p>`}</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}${designButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   // (2.4.0) a race system as a card in the grid of the race setups: what it is, its key settings, and which race setups use it
-  const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? SETUP_LOOK[e] : null;
-  const sysCard = i => {
+  const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? (SETUP_LOOK as any)[e] : null;
+  const sysCard = (i: any) => {
     const t = titleOf(e, i),
-      used = s.used ? (state.refs[s.used.entity] || []).filter(r => r && r[s.used.key] === i.id) : [];
+      used = s.used ? (state.refs[s.used.entity] || []).filter((r: any) => r && r[s.used.key] === i.id) : [];
     const facts = (s.card || [])
-      .map(k => {
+      .map((k: any) => {
         const f = columnOf(s, k);
         if (!f) return '';
         const v = f.virtual ? f.virtual.get(i) : i[k];
@@ -313,7 +319,7 @@ async function mountManagerPage(box, e) {
         used.length
           ? `<div class="rspills">${used
               .slice(0, 3)
-              .map(r => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
+              .map((r: any) => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
               .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
           : '<p class="rslinked-empty">Choose it under Rules and systems in a race setup.</p>'
       }</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
@@ -329,7 +335,7 @@ async function mountManagerPage(box, e) {
     <div class="rskinds">${SETUP_START.map(([id, label]) => `<button class="rspill" type="button" data-rskind="${id}">${esc(label)}</button>`).join('')}</div></div>`;
   const rsEmpty = !items.length
     ? 'No race setups yet. Use the button above, or start from a kind below.'
-    : `Nothing under ${SETUP_FILTERS.find(f => f[0] === setupFilter)[1]} yet. Start one below.`;
+    : `Nothing under ${SETUP_FILTERS.find(f => f[0] === setupFilter)![1]} yet. Start one below.`;
   const rsBody =
     e !== 'racesetups'
       ? ''
@@ -340,13 +346,17 @@ async function mountManagerPage(box, e) {
           : `<p class="muted">${esc(rsEmpty)}</p>`) + rsStart;
   // (2.4.0) a Garage list: the figures on top, the Control Strip, the cards or the rows, the empty card
   const gxFilters = garage ? Garage.filters(e, items, gx) : [];
-  const gxFilter = garage ? (gxFilters.some(f => f.id === garageView.filter[e]) ? garageView.filter[e] : gxFilters[0].id) : '';
-  const gxSort = garage ? garageView.sort[e] || 'name' : 'name';
+  const gxFilter = garage
+    ? gxFilters.some((f: any) => f.id === (garageView.filter as any)[e])
+      ? (garageView.filter as any)[e]
+      : gxFilters[0].id
+    : '';
+  const gxSort = garage ? (garageView.sort as any)[e] || 'name' : 'name';
   const gxShown = garage ? Garage.sortItems(e, gxSort, Garage.filterItems(e, gxFilter, items, gx), gx) : [];
   if (garage && !garageView.picked.has(e)) garageView.picked.set(e, new Set());
   const gxPicked = garage ? garageView.picked.get(e) : null;
-  if (gxPicked) for (const id of [...gxPicked]) if (!items.some(i => i.id === id)) gxPicked.delete(id);
-  const gxPicture = i => {
+  if (gxPicked) for (const id of [...gxPicked]) if (!items.some((i: any) => i.id === id)) gxPicked.delete(id);
+  const gxPicture = (i: any) => {
     const img = s.image && i[s.image],
       frame = s.image && i[s.image + 'Frame'];
     return img?._cataloguePicture
@@ -355,7 +365,7 @@ async function mountManagerPage(box, e) {
         ? `<img src="${esc(img)}" alt="" style="transform:${Widgets.frameTransform(frame)}">`
         : '';
   };
-  const gxDetails = i =>
+  const gxDetails = (i: any) =>
     !gridCands
       ? ''
       : gridCands
@@ -376,7 +386,7 @@ async function mountManagerPage(box, e) {
             !(c.field && (c.field.key === 'name' || (s.title || []).includes(c.field.key)))
         )
       : [];
-  const gxMark = i =>
+  const gxMark = (i: any) =>
     e === 'slotcars' && i.paddock
       ? `<span class="badge paddock-source" title="Details managed in SlotForge Paddock">Paddock${i.paddock.archived ? ' · unavailable' : ''}</span>`
       : '';
@@ -385,15 +395,15 @@ async function mountManagerPage(box, e) {
     : !items.length
       ? Garage.emptyHtml(e, { searching: paging.search, plural: s.plural.toLowerCase() })
       : !gxShown.length
-        ? Garage.emptyHtml(e, { filtered: (gxFilters.find(f => f.id === gxFilter) || {}).label, plural: s.plural.toLowerCase() })
+        ? Garage.emptyHtml(e, { filtered: (gxFilters.find((f: any) => f.id === gxFilter) || {}).label, plural: s.plural.toLowerCase() })
         : mode === 'grid'
-          ? `<div class="gx-grid">${gxShown.map(i => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), mark: gxMark(i) })).join('')}</div>`
+          ? `<div class="gx-grid">${gxShown.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), mark: gxMark(i) })).join('')}</div>`
           : `${Garage.bulkHtml(e, gxPicked.size, { direct })}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
               e,
               gxCols,
-              gxShown.length > 0 && gxShown.every(i => gxPicked.has(i.id))
+              gxShown.length > 0 && gxShown.every((i: any) => gxPicked.has(i.id))
             )}${gxShown
-              .map(i =>
+              .map((i: any) =>
                 Garage.rowHtml(e, i, gx, {
                   picture: gxPicture(i),
                   picked: gxPicked.has(i.id),
@@ -410,9 +420,9 @@ async function mountManagerPage(box, e) {
       e,
       label: s.label.toLowerCase(),
       plural: s.plural.toLowerCase(),
-      placeholder: { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a track', teams: 'Find a team' }[
-        e
-      ],
+      placeholder: (
+        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a track', teams: 'Find a team' } as any
+      )[e],
       search: paging.search,
       filters: gxFilters,
       filter: gxFilter,
@@ -454,7 +464,7 @@ async function mountManagerPage(box, e) {
       box.querySelector('.catalogue-controls').insertAdjacentHTML('beforeend', navigation);
       if (items.length) box.insertAdjacentHTML('beforeend', navigation);
     }
-    box.onsubmit = ev => {
+    box.onsubmit = (ev: any) => {
       if (!ev.target.matches('[data-catalogue-search]')) return;
       ev.preventDefault();
       paging.search = ev.target.elements.search.value;
@@ -466,18 +476,18 @@ async function mountManagerPage(box, e) {
   } else box.onsubmit = null;
   const viewChange = !viewable
     ? null
-    : async ev => {
+    : async (ev: any) => {
         // a check box of the View settings bar
         const cb = ev.target;
-        if (await viewToggle(cb, path => (path === e + '/' + mode ? modeCands : null))) {
+        if (await viewToggle(cb, (path: any) => (path === e + '/' + mode ? modeCands : null))) {
           await mountManager(box, e);
           viewFocus(box, cb);
         }
       };
-  box.onchange = async ev => {
+  box.onchange = async (ev: any) => {
     const t = ev.target;
     if (garage && t.matches('[data-gx-sort]')) {
-      garageView.sort[e] = t.value;
+      (garageView.sort as any)[e] = t.value;
       return mountManager(box, e);
     }
     if (garage && t.matches('[data-pick],[data-pick-all]')) {
@@ -489,37 +499,37 @@ async function mountManagerPage(box, e) {
   };
   // ---- (2.4.0) what the menus and the buttons of a Garage list do ----
   const remount = () => (manager?.box === box && manager.e === e && box.isConnected !== false ? mountManager(box, e) : null);
-  const gxTry = async (work, what) => {
+  const gxTry = async (work: any, what: any) => {
     try {
       if ((await work()) !== false) await remount();
-    } catch (err) {
+    } catch (err: any) {
       await Dialog.alert(`Could not ${what}: ${err.message}`);
       await remount();
     }
   };
   // (2.4.0 review) the delete question names what still uses the record: the race setups that choose it, the championships that drive a race setup
-  const usedText = list => {
-    const ids = new Set(list.map(i => i.id)),
+  const usedText = (list: any) => {
+    const ids = new Set(list.map((i: any) => i.id)),
       names =
         e === 'racesetups'
           ? (state.refs.championships || [])
-              .filter(c => (c.rounds || []).some(r => (r.sessions || []).some(x => ids.has(x.setup))))
-              .map(c => String(c.name || '').trim() || '(unnamed)')
+              .filter((c: any) => (c.rounds || []).some((r: any) => (r.sessions || []).some((x: any) => ids.has(x.setup))))
+              .map((c: any) => String(c.name || '').trim() || '(unnamed)')
           : s.used
             ? (state.refs[s.used.entity] || [])
-                .filter(r => r && ids.has(r[s.used.key]))
-                .map(r => String(r.name || '').trim() || '(unnamed)')
+                .filter((r: any) => r && ids.has(r[s.used.key]))
+                .map((r: any) => String(r.name || '').trim() || '(unnamed)')
             : setupKeys.length
               ? (state.refs.racesetups || [])
-                  .filter(r => r && setupKeys.some(k => ids.has(r[k])))
-                  .map(r => String(r.name || '').trim() || '(unnamed)')
+                  .filter((r: any) => r && setupKeys.some((k: any) => ids.has(r[k])))
+                  .map((r: any) => String(r.name || '').trim() || '(unnamed)')
               : [];
     if (!names.length) return '';
     const what =
       e === 'racesetups' ? (names.length === 1 ? 'championship' : 'championships') : names.length === 1 ? 'race setup' : 'race setups';
     return `\n\nStill used by ${names.length} ${what}: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}. ${names.length === 1 ? 'It keeps' : 'They keep'} a link to it that no longer works; choose another one there.`;
   };
-  const gxDelete = async list => {
+  const gxDelete = async (list: any) => {
     // (2.4.0, SlotForgeRestyle.md "Driver Sheet") one driver: what goes, Retire or Merge first, and the name typed for a driver with results
     if (e === 'drivers' && list.length === 1 && typeof DbSheet !== 'undefined' && typeof document !== 'undefined') {
       const it = list[0],
@@ -547,7 +557,7 @@ async function mountManagerPage(box, e) {
   };
   // (2.4.0 review) given: the whole record when the caller has it already (a sheet's More menu): the list may be drawn again meanwhile, and
   // fullItem then answers null
-  const gxAct = async (act, it, given = null) => {
+  const gxAct = async (act: any, it: any, given = null) => {
     if (act === 'edit') {
       if (direct && e === 'slotcars') return PaddockShared.open(libraryEditorApi(), it.id, remount);
       const full = given || (await fullItem(it.id));
@@ -589,7 +599,7 @@ async function mountManagerPage(box, e) {
     if (act === 'merge') return gxTry(async () => garageMerge(it, await referenceList('drivers')), 'merge the drivers');
   };
   manager.act = gxAct;
-  const gxPage = async act => {
+  const gxPage = async (act: any) => {
     if (act === 'extra') return openExtra(e);
     if (act === 'view') {
       if (viewBars.has(viewId)) viewBars.delete(viewId);
@@ -603,14 +613,14 @@ async function mountManagerPage(box, e) {
     }
     if (act === 'import') return gxTry(garageImport, 'read the club list');
   };
-  const gxBulk = async act => {
-    const list = gxShown.filter(i => gxPicked.has(i.id));
+  const gxBulk = async (act: any) => {
+    const list = gxShown.filter((i: any) => gxPicked.has(i.id));
     if (act === 'clear') {
       gxPicked.clear();
       return remount();
     }
     if (!list.length) return;
-    const done = async work => {
+    const done = async (work: any) => {
       const r = await work();
       if (r !== false) gxPicked.clear();
       return r;
@@ -653,20 +663,20 @@ async function mountManagerPage(box, e) {
   };
   box.onkeydown = !canView
     ? null
-    : ev => {
+    : (ev: any) => {
         // Enter or Space on a focused row or card opens it
         const v = ev.target && ev.target.dataset && ev.target.dataset.view;
-        if (v && (ev.key === 'Enter' || ev.key === ' ') && items.some(i => i.id === v)) {
+        if (v && (ev.key === 'Enter' || ev.key === ' ') && items.some((i: any) => i.id === v)) {
           ev.preventDefault();
           viewItem(v);
         }
       };
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     if (garage && ev.target.closest('.gx-cb')) return; // (a tick: see onchange)
     const b = ev.target.closest('button');
     if (garage && b) {
-      const it = items.find(i => i.id === b.dataset.more);
-      if (it) return garageMenu(b, garageCardMenu(e, it, direct), act => gxAct(act, it));
+      const it = items.find((i: any) => i.id === b.dataset.more);
+      if (it) return garageMenu(b, garageCardMenu(e, it, direct), (act: any) => gxAct(act, it));
       if (b.hasAttribute('data-gx-page-more'))
         return garageMenu(
           b,
@@ -679,7 +689,7 @@ async function mountManagerPage(box, e) {
           gxPage
         );
       if (b.dataset.gxFilter) {
-        garageView.filter[e] = b.dataset.gxFilter;
+        (garageView.filter as any)[e] = b.dataset.gxFilter;
         return mountManager(box, e);
       }
       if (b.hasAttribute('data-gx-import')) return gxPage('import');
@@ -690,13 +700,13 @@ async function mountManagerPage(box, e) {
         paging.cursors = [null];
         return mountManager(box, e);
       }
-      const ed = b.dataset.edit && items.find(i => i.id === b.dataset.edit);
+      const ed = b.dataset.edit && items.find((i: any) => i.id === b.dataset.edit);
       if (ed) return gxAct('edit', ed);
     }
     if (!b) {
       // not on a button: a click on a row or a card shows it
       const v = canView && ev.target.closest('[data-view]'),
-        it = v && items.find(i => i.id === v.dataset.view);
+        it = v && items.find((i: any) => i.id === v.dataset.view);
       if (it) await viewItem(it.id);
       return;
     }
@@ -721,7 +731,7 @@ async function mountManagerPage(box, e) {
     }
     if (e === 'racesetups' && b.dataset.systemSetup && typeof RaceSystems !== 'undefined') {
       if (systemSaveBusy || b.disabled) return;
-      const row = items.find(x => x.id === b.dataset.systemSetup);
+      const row = items.find((x: any) => x.id === b.dataset.systemSetup);
       if (!row) return;
       systemSaveBusy = true;
       const switches = [...box.querySelectorAll('[data-system-setup]')].filter(button => !button.disabled);
@@ -733,7 +743,7 @@ async function mountManagerPage(box, e) {
         await api.update(e, row.id, { disabledSystems });
         row.disabledSystems = disabledSystems;
         if (run === subRun && manager?.box === box && manager.e === e && box.isConnected !== false) await mountManager(box, e);
-      } catch (err) {
+      } catch (err: any) {
         Dialog.alert('Could not change race system: ' + err.message);
       } finally {
         systemSaveBusy = false;
@@ -782,14 +792,14 @@ async function mountManagerPage(box, e) {
         if (!source) throw new Error('This setup no longer exists. Reopen the list and try again.');
         await api.add(e, setupCopyData(source, latest));
         if (manager?.box === box && manager.e === e && box.isConnected !== false) await mountManager(box, e);
-      } catch (err) {
+      } catch (err: any) {
         Dialog.alert('Could not copy setup: ' + err.message);
       } finally {
         b.disabled = false;
       }
       return;
     }
-    const it = items.find(i => i.id === (b.dataset.edit || b.dataset.del));
+    const it = items.find((i: any) => i.id === (b.dataset.edit || b.dataset.del));
     if (b.dataset.edit) {
       if (direct) return PaddockShared.open(libraryEditorApi(), it.id, () => mountManager(box, e));
       const full = await fullItem(it.id);

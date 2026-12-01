@@ -3,16 +3,16 @@ const C = require('./sqlite-catalogue'),
   E = require('./editor-read');
 // Reconstruct only the requested top-level field, including its own media.
 // Galleries, Paddock captures and other unrelated fields never enter memory.
-function field(s, e, id, key, media = false) {
+function field(s: any, e: any, id: any, key: any, media = false) {
   if (!media) return C.read(s, e, id, [key]);
   const record = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(e, id);
   if (!record) return undefined;
-  const shape = JSON.parse(record.shape)[1].find(([name]) => name === key)?.[1];
+  const shape = JSON.parse(record.shape)[1].find(([name]: any) => name === key)?.[1];
   if (!shape) return undefined;
-  const build = node =>
+  const build = (node: any) =>
     node[0] === 'field'
       ? JSON.parse(s.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(e, id, node[1]).json)
-      : Object.fromEntries(node[1].map(([name, next]) => [name, build(next)]));
+      : Object.fromEntries(node[1].map(([name, next]: any) => [name, build(next)]));
   let result = build(shape);
   const path = JSON.stringify([key]),
     prefix = path.slice(0, -1) + ',';
@@ -30,30 +30,30 @@ function field(s, e, id, key, media = false) {
   }
   return result;
 }
-function read(s, kind, entity, value) {
+function read(s: any, kind: any, entity: any, value: any) {
   const history = require('./setup-history-read');
   if (history.KINDS.includes(kind)) return history.sqlite(s, kind, entity, value);
   return s.transaction(() =>
     E.read(
       {
-        mediaSummary: (e, id) => require('./media-set-read').sqliteSummary(s, e, id),
+        mediaSummary: (e: any, id: any) => require('./media-set-read').sqliteSummary(s, e, id),
         revision: () => C.revision(s),
-        rows: (e, after, limit) => s.page(e, after, limit),
-        exists: (e, id) => !!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
-        field: (...args) => (field as any)(s, ...args),
-        count: (e, id, key) =>
+        rows: (e: any, after: any, limit: any) => s.page(e, after, limit),
+        exists: (e: any, id: any) => !!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
+        field: (...args: any[]) => (field as any)(s, ...args),
+        count: (e: any, id: any, key: any) =>
           s
             .statement(
               "SELECT CASE WHEN json_type(json)='array' THEN json_array_length(json) ELSE 0 END n FROM fields WHERE entity=? AND id=? AND path=?"
             )
             .get(e, id, JSON.stringify([key]))?.n || 0,
-        has: (e, id, key) =>
+        has: (e: any, id: any, key: any) =>
           !!s
             .statement(
               "SELECT 1 FROM records r,json_each(r.shape,'$[1]') m WHERE r.entity=? AND r.id=? AND json_extract(m.value,'$[0]')=? AND (json_extract(m.value,'$[1][0]')='object' OR EXISTS(SELECT 1 FROM fields f WHERE f.entity=r.entity AND f.id=r.id AND f.path=? AND f.json NOT IN ('null','false','0','\"\"'))) LIMIT 1"
             )
             .get(e, id, key, JSON.stringify([key])),
-        firstPicture: (e, key) =>
+        firstPicture: (e: any, key: any) =>
           s
             .statement(
               "SELECT r.id FROM records r WHERE r.entity=? AND (EXISTS(SELECT 1 FROM assets a WHERE a.entity=r.entity AND a.id=r.id AND a.path=?) OR EXISTS(SELECT 1 FROM fields f WHERE f.entity=r.entity AND f.id=r.id AND f.path=? AND f.json NOT IN ('null','false','0','\"\"'))) ORDER BY r.ordinal LIMIT 1"

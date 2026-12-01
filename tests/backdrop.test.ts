@@ -1,7 +1,7 @@
 // The background picture of a timing page and its filters (renderer/backdrop.js)
 const B = require('../renderer/backdrop.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const PIC = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
 
 // the picture
@@ -16,7 +16,7 @@ ok('rubbish is the default', ['', ' ', 'x', null, NaN, true, {}, []].every(v => 
 ok('a fit is cover, contain or stretch; anything else is cover', ['cover', 'contain', 'stretch'].every(f => B.fit({ bgFit: f }) === f) && ['x', 5, null, 'COVER', 'fill'].every(f => B.fit({ bgFit: f }) === 'cover'));
 
 // the style of the layer
-const css = l => B.css({ bgImage: PIC, ...l });
+const css = (l: any) => B.css({ bgImage: PIC, ...l });
 ok('a picture alone: fills the page, no filter, no push out', css({}) === `background-image:url('${PIC}');background-repeat:no-repeat;background-position:center;background-size:cover`);
 ok('fit contain and stretch', css({ bgFit: 'contain' }).includes('background-size:contain') && css({ bgFit: 'stretch' }).includes('background-size:100% 100%'));
 ok('blur is in cqw (a share of the page width) so it looks the same at any size: 100 is 4cqw', css({ bgBlur: 100 }).includes('filter:blur(4cqw)') && css({ bgBlur: 50 }).includes('filter:blur(2cqw)') && css({ bgBlur: 1 }).includes('filter:blur(0.04cqw)'));

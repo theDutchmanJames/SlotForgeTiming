@@ -5,7 +5,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('fs'),
   path = require('path');
-const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const R = (f: any) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const studio = R('renderer/audiostudio.js'),
   css = R('renderer/styles.css');
 
@@ -31,23 +31,23 @@ test('the card: Plays when, What it says with every line, ▶ and ⋯ (how it pl
 });
 
 test('"Sounds like" only when a line has a race value, and what is wrong when it can not be said', () => {
-  global.window = global;
-  global.esc = s => String(s);
-  global.Sound = { defaultSet: () => ({}) };
-  global.Announcer = {
+  (global as any).window = global;
+  (global as any).esc = (s: any) => String(s);
+  (global as any).Sound = { defaultSet: () => ({}) };
+  (global as any).Announcer = {
     CALLS: [{ id: 'newleader', vars: ['driver'] }],
     SAMPLE: { driver: 'Alex' },
-    fill: (t, s) => t.replace('{driver}', s.driver)
+    fill: (t: any, s: any) => t.replace('{driver}', s.driver)
   };
-  global.AudioCalls = {
-    variablesFor: c => c.vars,
-    inspect: (t, c) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map(x => x.slice(1, -1)).filter(k => !c.vars.includes(k)), missing: [] })
+  (global as any).AudioCalls = {
+    variablesFor: (c: any) => c.vars,
+    inspect: (t: any, c: any) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: any) => x.slice(1, -1)).filter((k: any) => !c.vars.includes(k)), missing: [] })
   };
   const src = studio.slice(0, studio.indexOf('function audioFolder('));
   new Function(src + '\nglobal.__preview = audioPreview;')();
-  const say = line => {
+  const say = (line: any) => {
     const el = { dataset: { messagePreview: 'newleader:0' }, classList: { toggle() {} }, textContent: '', hidden: false };
-    global.__preview({ nodeType: 1, querySelectorAll: () => [el] }, { calls: { newleader: { lines: [line] } } });
+    (global as any).__preview({ nodeType: 1, querySelectorAll: () => [el] }, { calls: { newleader: { lines: [line] } } });
     return el;
   };
   assert.equal(say({ text: '{driver} takes the lead' }).textContent, 'Sounds like: “Alex takes the lead”');

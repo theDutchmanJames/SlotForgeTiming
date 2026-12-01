@@ -5,8 +5,8 @@
 
 // ---- the crossings since the app started, from the interface that counts the laps (every lane: hits, last crossing, last lap) ----
 const HwLive = (() => {
-  let T = null,
-    off = null,
+  let T: any = null,
+    off: any = null,
     key = '',
     timer: any = 0;
   const listeners = new Set<any>();
@@ -24,7 +24,7 @@ const HwLive = (() => {
     off = null;
     if (!T || T.lanes !== n) T = SensorTest.createTally(n);
     if (src && on)
-      off = src.listen((lane, at, measured) => {
+      off = src.listen((lane: any, at: any, measured: any) => {
         SensorTest.hit(T, lane, typeof performance !== 'undefined' ? performance.now() : Date.now(), measured);
         listeners.forEach(f => {
           try {
@@ -45,8 +45,8 @@ const HwLive = (() => {
     start,
     watch,
     tally: () => T,
-    total: () => (T ? T.hits.reduce((a, b) => a + b, 0) : 0),
-    on(f) {
+    total: () => (T ? T.hits.reduce((a: any, b: any) => a + b, 0) : 0),
+    on(f: any) {
       listeners.add(f);
       return () => listeners.delete(f);
     },
@@ -65,7 +65,7 @@ function deskLanes() {
   return { lanes: own > 0 ? Math.min(8, own) : 4, from: '' };
 }
 // the sensor of every lane (for the live cards): the lane map of the interface, inverted
-function deskSensors(id, n) {
+function deskSensors(id: any, n: any) {
   if (typeof Trackmate === 'undefined') return null;
   const key = (HwDesk.deviceOf(id) || {}).map;
   if (!key) return null;
@@ -99,15 +99,15 @@ const DESK_CLOSE = {
 let deskNote = '',
   deskTimer: any = 0;
 // Connect & use: this interface counts the laps from now on, and it connects by itself when it is remembered or plugged in; else its Connection section opens
-async function deskUse(id, box) {
+async function deskUse(id: any, box: any) {
   if ((await setTimingHw(id)) === false) return;
   try {
-    await DESK_CONNECT[id]();
+    await (DESK_CONNECT as any)[id]();
   } catch (x) {
     /* said below */
   }
   await new Promise(r => setTimeout(r, 400));
-  const on = timingConnectedNow()[id];
+  const on = (timingConnectedNow() as any)[id];
   deskNote = on ? '' : 'It counts the laps once it is connected: choose its port under Connection.';
   state.hwSub = id;
   renderHardwareArea(box);
@@ -123,7 +123,7 @@ function deskStanding() {
   return { chosen, connected, remembered };
 }
 // the big card of an interface page, or of the overview
-function deskHero(id) {
+function deskHero(id: any) {
   const ctx = deskStanding(),
     L = deskLanes(),
     d = HwDesk.deviceOf(id);
@@ -144,7 +144,7 @@ function deskHero(id) {
   if (!shown) return '';
   const st = HwDesk.standing(shown.id, ctx),
     counting = ctx.chosen === shown.id,
-    on = !!ctx.connected[shown.id];
+    on = !!(ctx.connected as any)[shown.id];
   const facts = [[L.lanes, L.from ? ` lanes, from ${L.from}` : ' lanes']];
   if (shown.id === 'ds' && state.settings.dsType) facts.push([Hardware.dsTypeName(state.settings.dsType), ' model']);
   const actions: any[] = counting
@@ -158,7 +158,7 @@ function deskHero(id) {
           { id: 'connection', label: 'Choose the port' }
         ]
     : [{ id: 'use', label: 'Connect & use', primary: true, icon: 'bolt' }, ...(on ? [{ id: 'disconnect', label: 'Disconnect' }] : [])];
-  if (HwDesk.deviceOf(shown.id).map && on && id !== 'overview') actions.push({ id: 'order', label: 'Find the lane order', icon: 'swap' });
+  if (HwDesk.deviceOf(shown.id)!.map && on && id !== 'overview') actions.push({ id: 'order', label: 'Find the lane order', icon: 'swap' });
   if (id === 'overview') actions.push({ id: 'none', label: 'Count laps by hand' }); // (no timing hardware: the keys or simulated cars)
   return HwDesk.heroHtml({
     id: shown.id,
@@ -177,7 +177,7 @@ function deskHero(id) {
     actions
   });
 }
-function renderTimingDesk(box) {
+function renderTimingDesk(box: any) {
   if (typeof ptPageDispose === 'function') ptPageDispose();
   if (typeof ppPageDispose === 'function') ppPageDispose();
   clearInterval(deskTimer);
@@ -191,7 +191,7 @@ function renderTimingDesk(box) {
     document.getElementById('hwtabs'),
     [['overview', 'Overview'], ...HwDesk.DEVICES.map(d => [d.id, d.name]), ['forgotten', 'Forgotten devices']],
     state.hwSub,
-    id => {
+    (id: any) => {
       deskNote = '';
       state.hwSub = id;
       renderHardwareArea(box);
@@ -204,7 +204,7 @@ function renderTimingDesk(box) {
         id === 'overview'
           ? ctx.chosen === 'none'
             ? ['warn', 'Nothing counts laps yet']
-            : [ctx.connected[ctx.chosen] ? 'use' : 'warn', `${(HwDesk.deviceOf(ctx.chosen) || {}).name} counts the laps`]
+            : [(ctx.connected as any)[ctx.chosen] ? 'use' : 'warn', `${(HwDesk.deviceOf(ctx.chosen) || {}).name} counts the laps`]
           : id === 'forgotten'
             ? ['off', `${(state.settings.hwIgnored || []).length} set aside`]
             : (s => [s.tone, s.text])(HwDesk.standing(id, ctx));
@@ -218,24 +218,24 @@ function renderTimingDesk(box) {
     body = document.getElementById('hwbox'),
     diag = document.getElementById('hwdiag');
   if (state.hwSub !== 'forgotten') hero.innerHTML = deskHero(state.hwSub);
-  hero.onclick = ev => deskAct(ev.target.closest('[data-hd-act]'), box);
+  hero.onclick = (ev: any) => deskAct(ev.target.closest('[data-hd-act]'), box);
   // the live lanes of what counts the laps: on the overview, and on its own page
   const drawLanes = () => {
     const lanesBox = document.getElementById('hd-lanes');
     if (!lanesBox || !lanesBox.isConnected) return;
     const T = HwLive.tally(),
-      on = ctx.chosen !== 'none' && timingConnectedNow()[ctx.chosen];
+      on = ctx.chosen !== 'none' && (timingConnectedNow() as any)[ctx.chosen];
     const html = on ? HwDesk.laneCardsHtml(T, { now: performance.now(), sensors: deskSensors(ctx.chosen, T ? T.hits.length : 4) }) : '';
     if (lanesBox.innerHTML !== html) lanesBox.innerHTML = html;
   };
-  if (state.hwSub === ctx.chosen && ctx.connected[ctx.chosen]) hero.insertAdjacentHTML('beforeend', '<div id="hd-lanes"></div>');
+  if (state.hwSub === ctx.chosen && (ctx.connected as any)[ctx.chosen]) hero.insertAdjacentHTML('beforeend', '<div id="hd-lanes"></div>');
   // the page follows a connection that changes (a port chosen below, a cable pulled): the big card, the tabs and the lanes are drawn again
   const sigOf = () => JSON.stringify([Hardware.timingChosen(state.settings), timingConnectedNow()]);
   const sig = sigOf();
   deskTimer = setInterval(() => {
     if (!hero.isConnected) return clearInterval(deskTimer);
     if (sigOf() !== sig) {
-      if (timingConnectedNow()[Hardware.timingChosen(state.settings)]) deskNote = '';
+      if ((timingConnectedNow() as any)[Hardware.timingChosen(state.settings)]) deskNote = '';
       clearInterval(deskTimer);
       return renderHardwareArea(box);
     }
@@ -247,11 +247,11 @@ function renderTimingDesk(box) {
     body.innerHTML = `<div id="hd-lanes"></div><div class="hd-h"><h3>Interfaces</h3><span>One counts the laps at a time. Connect &amp; use connects it and puts it in use.</span></div><div class="hd-cards">${HwDesk.DEVICES.map(
       d =>
         HwDesk.cardHtml(d, HwDesk.standing(d.id, ctx), {
-          primary: ctx.chosen === 'none' ? false : d.id !== ctx.chosen && !!ctx.remembered[d.id] && !ctx.connected[ctx.chosen]
+          primary: ctx.chosen === 'none' ? false : d.id !== ctx.chosen && !!ctx.remembered[d.id] && !(ctx.connected as any)[ctx.chosen]
         })
     ).join('')}${HwDesk.soonCard()}</div>`;
     drawLanes();
-    body.onclick = ev => {
+    body.onclick = (ev: any) => {
       const open = ev.target.closest('[data-hd-open]'),
         use = ev.target.closest('[data-hd-use]');
       if (open) {
@@ -264,22 +264,24 @@ function renderTimingDesk(box) {
   }
   if (state.hwSub === 'forgotten') {
     hero.innerHTML = '';
-    body.innerHTML = `<div class="hd-h"><h3>Forgotten devices</h3><span>USB devices you said are not timing hardware. Timing does not ask about them again until you choose Ask again.</span></div>${HwDesk.forgottenHtml(state.settings.hwIgnored, k => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`;
+    body.innerHTML = `<div class="hd-h"><h3>Forgotten devices</h3><span>USB devices you said are not timing hardware. Timing does not ask about them again until you choose Ask again.</span></div>${HwDesk.forgottenHtml(state.settings.hwIgnored, (k: any) => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`;
     body.onclick = async (ev: any) => {
       const b = ev.target.closest('[data-hd-unforget]');
       if (!b) return;
-      state.settings = await api.setSettings({ hwIgnored: (state.settings.hwIgnored || []).filter(k => k !== b.dataset.hdUnforget) });
+      state.settings = await api.setSettings({
+        hwIgnored: (state.settings.hwIgnored || []).filter((k: any) => k !== b.dataset.hdUnforget)
+      });
       renderHardwareArea(box);
     };
     return;
   }
   // an interface page: its own page under the big card, the Diagnostics switch under it
   const dev = HwDesk.deviceOf(state.hwSub);
-  diag.innerHTML = dev.diag.length
+  diag.innerHTML = dev!.diag.length
     ? `<label class="hd-fold"><span class="ico">${HwDesk.ICON.plugin(16)}</span><span><b>Diagnostics</b> · ${
-        dev.id === 'ds'
+        dev!.id === 'ds'
           ? 'making a capture for the developers, checking a saved capture, the raw data'
-          : dev.id === 'trackmate'
+          : dev!.id === 'trackmate'
             ? 'the raw serial data, a HID finder and sending bytes by hand'
             : 'the raw data and the saved logs'
       }. For finding faults with the interface.</span><input type="checkbox" role="switch" data-hd-diag${state.settings.hwDiagnostics ? ' checked' : ''}></label>`
@@ -295,7 +297,7 @@ function renderTimingDesk(box) {
   if (state.hwSub === 'ds') return renderDsSettings(body);
   renderHardwareSettings(body);
 }
-async function deskAct(b, box) {
+async function deskAct(b: any, box: any) {
   if (!b || b.disabled) return;
   const ctx = deskStanding(),
     id = HwDesk.deviceOf(state.hwSub) ? state.hwSub : ctx.chosen,
@@ -329,7 +331,7 @@ async function deskAct(b, box) {
   if (act === 'disconnect') {
     b.disabled = true;
     try {
-      await DESK_CLOSE[id]();
+      await (DESK_CLOSE as any)[id]();
     } finally {
       renderHardwareArea(box);
     }
@@ -338,12 +340,12 @@ async function deskAct(b, box) {
   if (act === 'connect') {
     b.disabled = true;
     try {
-      await DESK_CONNECT[id]();
+      await (DESK_CONNECT as any)[id]();
     } catch (x) {
       /* said below */
     }
     await new Promise(r => setTimeout(r, 400));
-    deskNote = timingConnectedNow()[id] ? '' : 'Not connected yet: choose its port under Connection.';
+    deskNote = (timingConnectedNow() as any)[id] ? '' : 'Not connected yet: choose its port under Connection.';
     return renderHardwareArea(box);
   }
   if (act === 'connection') {
@@ -356,7 +358,7 @@ async function deskAct(b, box) {
   if (act === 'order') return deskOrder(id, box);
 }
 // find the lane order: drive one car over the sensor of each lane, in order; Timing sets which sensor counts for which lane
-function deskOrder(id, box) {
+function deskOrder(id: any, box: any) {
   const dev = HwDesk.deviceOf(id);
   if (!dev || !dev.map) return;
   const n = deskLanes().lanes,
@@ -372,14 +374,14 @@ function deskOrder(id, box) {
     d.querySelector('[data-steps]').innerHTML = HwDesk.orderStepsHtml(W);
     const r = HwDesk.orderResult(W);
     d.querySelector('[data-say]').innerHTML = r.changes.length
-      ? `<div class="hd-say">${r.changes.map(c => esc(HwDesk.changeText(c))).join(' ')} ${r.done ? 'Use this order to swap them.' : ''}</div>`
+      ? `<div class="hd-say">${r.changes.map((c: any) => esc(HwDesk.changeText(c))).join(' ')} ${r.done ? 'Use this order to swap them.' : ''}</div>`
       : W.step
         ? `<div class="hd-say ok">So far every lane is on the sensor it was set to.</div>`
         : '';
     d.querySelector('[data-ok]').disabled = !r.done;
   };
   let lastAt = 0;
-  const off = link.on(e => {
+  const off = link.on((e: any) => {
     if (!e || e.type !== 'hit') return;
     const now = performance.now();
     if (now - lastAt < 250) return; // (one car on one sensor sends more than one crossing)

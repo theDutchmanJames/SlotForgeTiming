@@ -4,19 +4,19 @@
 const H = require('./history-read'),
   C = require('./sqlite-catalogue'),
   S = require('./car-statistics');
-const TRACK = H.TRACK.filter(k => !['name', 'scale'].includes(k));
+const TRACK = H.TRACK.filter((k: any) => !['name', 'scale'].includes(k));
 const LAP_SQL =
   "SELECT f.json,h.ordinal FROM car_stat_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.carId=? AND h.sessionId=? ORDER BY h.ordinal";
-function source(s, entity, id) {
+function source(s: any, entity: any, id: any) {
   const keys = entity === 'tracks' ? TRACK : entity === 'slotcars' ? ['serviceDate'] : ['date'];
   return require('./sqlite-history').selected(s, entity, id, keys);
 }
-function part(s, carId, sessionId) {
+function part(s: any, carId: any, sessionId: any) {
   s.statement('DELETE FROM car_stat_parts WHERE carId=? AND sessionId=?').run(carId, sessionId);
   s.statement('DELETE FROM car_stat_refs WHERE carId=? AND sessionId=?').run(carId, sessionId);
   if (!s.statement('SELECT 1 FROM car_stat_laps WHERE carId=? AND sessionId=? LIMIT 1').get(carId, sessionId)) return;
   const inputs = new Map<any, any>();
-  function get(entity, id) {
+  function get(entity: any, id: any) {
     if (typeof id !== 'string' || !id) return null;
     const key = JSON.stringify([entity, id]);
     if (!inputs.has(key)) inputs.set(key, { entity, id, value: source(s, entity, id) });
@@ -29,14 +29,14 @@ function part(s, carId, sessionId) {
   const value = S.contribution(
     car,
     entries(),
-    id => get('tracks', id),
-    id => get('sessions', id)?.date
+    (id: any) => get('tracks', id),
+    (id: any) => get('sessions', id)?.date
   );
   s.statement('INSERT INTO car_stat_parts VALUES(?,?,?)').run(carId, sessionId, S.encode(value));
   for (const { entity, id, value: input } of inputs.values())
     s.statement('INSERT INTO car_stat_refs VALUES(?,?,?,?,?)').run(carId, sessionId, entity, id, JSON.stringify(input));
 }
-function total(s, id) {
+function total(s: any, id: any) {
   const rows = s.statement('SELECT summary FROM car_stat_parts WHERE carId=? ORDER BY sessionId').iterate(id);
   function* values() {
     for (const row of rows) yield S.decode(row.summary);
@@ -46,12 +46,12 @@ function total(s, id) {
   if (!s.statement('SELECT 1 FROM car_stat_parts WHERE carId=? LIMIT 1').get(id))
     s.statement('DELETE FROM car_stat_totals WHERE carId=?').run(id);
 }
-function stamp(s) {
+function stamp(s: any) {
   s.statement("INSERT INTO info VALUES('carStatisticsSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
-function upgrade(s) {
+function upgrade(s: any) {
   s.transaction(() => {
     const sequence = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
     if (
@@ -84,10 +84,10 @@ function upgrade(s) {
     stamp(s);
   });
 }
-function sync(s) {
+function sync(s: any) {
   const affected = new Map<any, any>(),
     cars = new Set<any>();
-  const add = row => {
+  const add = (row: any) => {
     if (row) {
       affected.set(JSON.stringify([row.carId, row.sessionId]), row);
       cars.add(row.carId);
@@ -111,7 +111,7 @@ function sync(s) {
   for (const row of affected.values()) part(s, row.carId, row.sessionId);
   for (const id of cars) total(s, id);
 }
-function read(s, id) {
+function read(s: any, id: any) {
   return s.transaction(() => {
     if (typeof id !== 'string') return null;
     if (!s.statement("SELECT 1 FROM records WHERE entity='slotcars' AND id=?").get(id)) return null;
@@ -119,7 +119,7 @@ function read(s, id) {
     const wins = s.statement('SELECT count(*) n FROM history_wins WHERE carId=?').get(id).n;
     return S.details(
       row ? S.decode(row.summary) : S.empty(),
-      tid => (typeof tid === 'string' ? C.read(s, 'tracks', tid, ['name']) : ''),
+      (tid: any) => (typeof tid === 'string' ? C.read(s, 'tracks', tid, ['name']) : ''),
       wins
     );
   });

@@ -7,14 +7,14 @@ app.setPath('appData', path.join(out, 'profile-' + process.pid));
 app.disableHardwareAcceleration();
 let done = false;
 const timer = setTimeout(() => app.exit(2), 60000);
-app.on('browser-window-created', (_, win) => {
+app.on('browser-window-created', (_: any, win: any) => {
   win.hide();
-  const errors = [];
-  win.webContents.on('preload-error', (_e, _file, error) => errors.push(error.message));
+  const errors: any[] = [];
+  win.webContents.on('preload-error', (_e: any, _file: any, error: any) => errors.push(error.message));
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return;
     done = true;
-    const run = code => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
+    const run = (code: any) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
     try {
       await new Promise(resolve => setTimeout(resolve, 400));
       const result = await run(`

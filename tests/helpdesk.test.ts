@@ -7,10 +7,10 @@ const test = require('node:test'),
 const Help = require('../renderer/help.js');
 const V = require('../renderer/helpview.js');
 const { code, has } = require('./source.cjs');
-const ids = new Set(Help.folders().map(f => f.id));
+const ids = new Set(Help.folders().map((f: any) => f.id));
 
 test('every page has an article that is there, and the article opens its page', () => {
-  V.PAGE_LIST.forEach(([key, id]) => assert(ids.has(id), key + ': ' + id));
+  V.PAGE_LIST.forEach(([key, id]: any) => assert(ids.has(id), key + ': ' + id));
   assert.equal(V.topicOfPage({ tab: 'setup', setupSub: 'fuel' }), 'fuel');
   assert.equal(V.topicOfPage({ tab: 'database', sub: 'drivers' }), 'garage');
   assert.equal(V.topicOfPage({ tab: 'settings', settingsSub: 'hardware' }), 'hardware');
@@ -24,19 +24,19 @@ test('every page has an article that is there, and the article opens its page', 
     editor = code('renderer/editor.js'),
     basics = code('renderer/database/basics.js');
   // (a type on the list, blanked to spaces in a TypeScript file, may stand between its name and the =: const SETUP_GROUPS       = [)
-  const at = (src, name) => {
+  const at = (src: any, name: any) => {
     const m = new RegExp(name.replace(/[[\]]/g, '\\$&').replace(/\s*=\s*/, '\\s*=\\s*')).exec(src);
     assert.ok(m, name + ' is in the source');
-    return m.index;
+    return m!.index;
   };
-  const subs = (src, name) =>
+  const subs = (src: any, name: any) =>
     [
       ...src
         .slice(at(src, name))
         .split('];')[0]
         .matchAll(/\[\s*'(\w+)',\s*'/g)
     ].map(m => m[1]);
-  const keys = new Set(V.PAGE_LIST.map(x => x[0]));
+  const keys = new Set(V.PAGE_LIST.map((x: any) => x[0]));
   subs(basics, 'const SUBS = [').forEach(s => assert(keys.has('database/' + s), 'database/' + s));
   subs(editor, 'const CUSTOM_TABS = [').forEach(s => assert(keys.has('custom/' + s), 'custom/' + s));
   subs(app, 'const SETTINGS_TABS = [')
@@ -46,8 +46,8 @@ test('every page has an article that is there, and the article opens its page', 
 });
 
 test('the Help home: the first race ticked from the figures, read lately, a tile per group', async () => {
-  const read = [];
-  const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME, recent: () => ['fuel', 'gone', 'find'], read: id => read.push(id) });
+  const read: any[] = [];
+  const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME, recent: () => ['fuel', 'gone', 'find'], read: (id: any) => read.push(id) });
   assert.equal(v.state.topic, 'help-home');
   assert(v.select('home') && v.html().includes('The Home tab'), 'the article of the Home tab is still there');
   v.select('help-home');
@@ -77,16 +77,16 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
   const v = V.create({
     folders: Help.folders,
     WELCOME: Help.WELCOME,
-    settings: q => (/logo/.test(q) ? [{ t: 'Club logo', where: 'Home and club' }] : [])
+    settings: (q: any) => (/logo/.test(q) ? [{ t: 'Club logo', where: 'Home and club' }] : [])
   });
-  const systems = v.groups.find(g => g.id === 'systems');
+  const systems = v.groups.find((g: any) => g.id === 'systems');
   assert.equal(systems.ids[0], 'fuel');
   assert(systems.ids.indexOf('championships') < systems.ids.indexOf('servicestop'), 'a page article before the ones that go deeper');
-  assert(v.groups.find(g => g.id === 'settings').ids.includes('sqlitestorage'), 'the SQLite articles are with the database');
+  assert(v.groups.find((g: any) => g.id === 'settings').ids.includes('sqlitestorage'), 'the SQLite articles are with the database');
   v.select('fuel');
   const h = v.html();
   assert(h.includes(`<summary>Race Systems<span class="help-count">${systems.ids.length}</span></summary>`));
-  assert(h.includes('<small>Next →</small>' + Help.folders().find(f => f.id === systems.ids[1]).title));
+  assert(h.includes('<small>Next →</small>' + Help.folders().find((f: any) => f.id === systems.ids[1]).title));
   v.select('director');
   assert(v.html().includes('data-help-route="director">Open Race Director ↗'), 'every page article opens its page');
   v.state.query = 'club logo';
@@ -95,9 +95,9 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
   assert(s.includes('data-help-setting="0"><strong><mark>Club</mark> <mark>logo</mark></strong><small>Home and club</small>'));
   let went = null;
   const box: any = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
-  v.render(box, { onSetting: e => (went = e) });
+  v.render(box, { onSetting: (e: any) => (went = e) });
   box.onclick({ target: { closest: () => ({ dataset: { helpSetting: '0' }, hasAttribute: () => false }) } });
-  assert.equal(went.t, 'Club logo');
+  assert.equal(went!.t, 'Club logo');
 });
 
 test('the drawer: the page you are on, no page buttons over a form', () => {

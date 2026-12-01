@@ -9,12 +9,12 @@ const { code, has } = require('./source.cjs');
 
 test('the steps: Lanes & sensors, then Commentary, then the test race', () => {
   assert.deepEqual(
-    WZ.STEPS.map(s => s[0]),
+    WZ.STEPS.map((s: any) => s[0]),
     ['welcome', 'track', 'drivers', 'cars', 'hardware', 'sensors', 'audio', 'finish']
   );
   assert.equal(WZ.STEPS[5][1], 'Lanes & sensors');
   assert.deepEqual(
-    WZ.PRESETS.map(p => p[0]),
+    WZ.PRESETS.map((p: any) => p[0]),
     ['Essential', 'Club', 'Broadcast']
   );
 });

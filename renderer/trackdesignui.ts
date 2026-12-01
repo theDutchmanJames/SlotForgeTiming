@@ -3,14 +3,14 @@
   const D = root.TrackDesign,
     I = root.SlotForgeIntegration,
     E = D.esc;
-  async function open(api, initial, onSaved) {
+  async function open(api: any, initial: any, onSaved: any) {
     const tracks = await api.list('tracks'),
       dialog = document.createElement('dialog');
     dialog.className = 'track-design-dialog';
     document.body.append(dialog);
     let target = initial || null,
-      doc = null,
-      mapping = [],
+      doc: any = null,
+      mapping: any[] = [],
       confirmed = false,
       png = '',
       busy = false,
@@ -35,7 +35,7 @@
       readControls.clear();
     }
     let choices = { name: !target, lanes: !target, lengths: !target, picture: !target };
-    const error = text => {
+    const error = (text: any) => {
       const el = dialog.querySelector('[data-design-error]');
       if (el) {
         el.textContent = text;
@@ -43,12 +43,12 @@
       }
     };
     const count = () => (choices.lanes ? doc?.track.laneCount || doc?.track.slotCountsInDrawing[0] || 1 : Number(target?.lanes || 2));
-    function setMapping(previous) {
+    function setMapping(previous: any) {
       const restored = D.restoreMapping(doc, previous, count());
       mapping = restored.laneRoutes;
       confirmed = restored.confirmed;
     }
-    async function loadRaw(raw) {
+    async function loadRaw(raw: any) {
       if (busy) return;
       doc = D.normalize(raw);
       setMapping(target?.trackDesign);
@@ -66,7 +66,7 @@
         box = dialog.querySelector('[data-preview]');
       if (!doc) return;
       dialog.querySelector('.td-warnings').innerHTML = D.importIssues(doc)
-        .map(w => `<li>${E(w.message)}</li>`)
+        .map((w: any) => `<li>${E(w.message)}</li>`)
         .join('');
       try {
         const p = await D.thumbnail(doc);
@@ -83,7 +83,7 @@
             return `<g transform="translate(${q.x} ${q.y})"><path d="M-14 -7L0 0L-14 7" transform="rotate(${q.angle})" fill="none" stroke="${colors[i]}" stroke-width="4"/><circle r="10" fill="${colors[i]}"/><text y="4" text-anchor="middle" fill="#101820" font-size="12" font-weight="bold">${i + 1}</text></g>`;
           })
           .join('')}</svg>`;
-      } catch (e) {
+      } catch (e: any) {
         if (seq !== previewRun || !dialog.isConnected) return;
         box.innerHTML = png
           ? `<img src="${png}" alt="Imported track design"><p class="muted">${E(e.message)}</p>`
@@ -92,8 +92,8 @@
     }
     function sensorGuidance() {
       if (!doc) return;
-      const piece = doc.pieces.find(p => p.id === dialog.querySelector('[data-line]')?.value);
-      const freeform = doc.definitions.find(d => d.id === piece?.definitionId)?.parameters.type === 'freeform';
+      const piece = doc.pieces.find((p: any) => p.id === dialog.querySelector('[data-line]')?.value);
+      const freeform = doc.definitions.find((d: any) => d.id === piece?.definitionId)?.parameters.type === 'freeform';
       dialog.querySelector('[data-position-label]').textContent = freeform
         ? 'Sensor position around the circuit (%)'
         : 'Sensor position along the section (%)';
@@ -103,27 +103,29 @@
     }
     function render() {
       const lanes = doc?.track.lanes || [],
-        defs = new Map<any, any>((doc?.definitions || []).map(d => [d.id, d]));
+        defs = new Map<any, any>((doc?.definitions || []).map((d: any) => [d.id, d]));
       const roads = (doc?.pieces || []).filter(
-        p => !['reference', 'straight-border', 'curve-border'].includes(defs.get(p.definitionId)?.parameters.type)
+        (p: any) => !['reference', 'straight-border', 'curve-border'].includes(defs.get(p.definitionId)?.parameters.type)
       );
-      const options = (a, value) =>
-        a.map(([id, label]) => `<option value="${E(id)}"${String(id) === String(value) ? ' selected' : ''}>${E(label)}</option>`).join('');
-      const check = (key, label) =>
-        `<label class="td-check"><input type="checkbox" data-copy="${key}"${choices[key] ? ' checked' : ''}${!target && ['name', 'lanes'].includes(key) ? ' disabled' : ''}>${label}</label>`;
+      const options = (a: any, value: any) =>
+        a
+          .map(([id, label]: any) => `<option value="${E(id)}"${String(id) === String(value) ? ' selected' : ''}>${E(label)}</option>`)
+          .join('');
+      const check = (key: any, label: any) =>
+        `<label class="td-check"><input type="checkbox" data-copy="${key}"${(choices as any)[key] ? ' checked' : ''}${!target && ['name', 'lanes'].includes(key) ? ' disabled' : ''}>${label}</label>`;
       dialog.innerHTML = `<form class="td-form"><h3>Circuit design</h3><p class="muted td-lead">Import a SlotForge Circuit or older Track Builder drawing, confirm your timing lanes, then use it in Live Track charts. Positions are estimates between sensor crossings: the profile changes the animation, never measured laps or race rules.</p><div class="formgrid grouped td-body">
-      <details class="fgroup" id="td-import" open><summary><strong>Import & destination</strong> <span class="muted">The Circuit file, and the track it is saved to</span></summary><div class="td-fields"><label class="field td-file"><span>Circuit file</span><span class="td-drop"><span class="td-drop-i" aria-hidden="true">${typeof Icons !== 'undefined' ? Icons.svg('pin', { size: 20, stroke: 1.8 }) : ''}</span><span class="td-drop-t"><b>${doc ? 'Choose another Circuit file' : 'Choose a Circuit file, or drop it here'}</b><small>A .slotforge.json export, up to 5 MiB. No separate picture is needed.</small></span><span class="btn td-drop-b" aria-hidden="true">Browse…</span><input type="file" accept=".json,.slotforge.json" data-file></span></label><p class="muted" data-file-status role="status"></p><label class="field">Save design to<select data-target>${options([['', 'Create a new track'], ...tracks.map(t => [t.id, t.name || 'Unnamed track'])], target?.id || '')}</select></label>${target ? `<p>Updating <strong>${E(target.name)}</strong>. Its identity and race records stay linked.</p>` : ''}${
+      <details class="fgroup" id="td-import" open><summary><strong>Import & destination</strong> <span class="muted">The Circuit file, and the track it is saved to</span></summary><div class="td-fields"><label class="field td-file"><span>Circuit file</span><span class="td-drop"><span class="td-drop-i" aria-hidden="true">${typeof Icons !== 'undefined' ? Icons.svg('pin', { size: 20, stroke: 1.8 }) : ''}</span><span class="td-drop-t"><b>${doc ? 'Choose another Circuit file' : 'Choose a Circuit file, or drop it here'}</b><small>A .slotforge.json export, up to 5 MiB. No separate picture is needed.</small></span><span class="btn td-drop-b" aria-hidden="true">Browse…</span><input type="file" accept=".json,.slotforge.json" data-file></span></label><p class="muted" data-file-status role="status"></p><label class="field">Save design to<select data-target>${options([['', 'Create a new track'], ...tracks.map((t: any) => [t.id, t.name || 'Unnamed track'])], target?.id || '')}</select></label>${target ? `<p>Updating <strong>${E(target.name)}</strong>. Its identity and race records stay linked.</p>` : ''}${
         doc
-          ? `<h3>${E(doc.title)}</h3><p>${lanes.length} closed routes · ${doc.pieces.length} ${doc.pieces.length === 1 ? 'section' : 'sections'} · ${(doc.definitions || []).filter(d => d.parameters.type === 'reference').length} reference definitions</p><div class="td-preview" data-preview></div><ul class="td-warnings">${D.importIssues(
+          ? `<h3>${E(doc.title)}</h3><p>${lanes.length} closed routes · ${doc.pieces.length} ${doc.pieces.length === 1 ? 'section' : 'sections'} · ${(doc.definitions || []).filter((d: any) => d.parameters.type === 'reference').length} reference definitions</p><div class="td-preview" data-preview></div><ul class="td-warnings">${D.importIssues(
               doc
             )
-              .map(w => `<li>${E(w.message)}</li>`)
+              .map((w: any) => `<li>${E(w.message)}</li>`)
               .join('')}</ul>`
           : '<p class="muted">Choose an export to see the track and its nominal lane lengths.</p>'
       }</div></details>
       <details class="fgroup" id="td-mapping" open><summary><strong>Lanes & timing line</strong> <span class="muted">Which route is which lane, and where the lap sensor is</span></summary><div class="td-fields">${
         doc
-          ? `${check('lanes', 'Use the design’s lane count')}<div class="td-lanes">${mapping.map((id, i) => `<label class="field">Timing lane ${i + 1}<select data-lane="${i}">${options([['', 'Not mapped'], ...lanes.map(l => [l.id, `${l.label} · ${(l.lengthMm / 1000).toFixed(3)} m nominal`])], id)}</select></label>`).join('')}</div><div class="formgrid"><label class="field">Track section containing the lap sensor<select data-line>${options([['', 'Choose a track section'], ...roads.map(p => [p.id, `${defs.get(p.definitionId).name} · ${p.id}`])], doc.timing.startFinish?.pieceId || '')}</select></label><label class="field"><span data-position-label>Sensor position along the section (%)</span><input type="number" data-fraction min="0" max="100" step="any" value="${(doc.timing.startFinish?.fraction ?? 0.5) * 100}"></label><label class="field">Travel direction<select data-direction>${options(
+          ? `${check('lanes', 'Use the design’s lane count')}<div class="td-lanes">${mapping.map((id, i) => `<label class="field">Timing lane ${i + 1}<select data-lane="${i}">${options([['', 'Not mapped'], ...lanes.map((l: any) => [l.id, `${l.label} · ${(l.lengthMm / 1000).toFixed(3)} m nominal`])], id)}</select></label>`).join('')}</div><div class="formgrid"><label class="field">Track section containing the lap sensor<select data-line>${options([['', 'Choose a track section'], ...roads.map((p: any) => [p.id, `${defs.get(p.definitionId).name} · ${p.id}`])], doc.timing.startFinish?.pieceId || '')}</select></label><label class="field"><span data-position-label>Sensor position along the section (%)</span><input type="number" data-fraction min="0" max="100" step="any" value="${(doc.timing.startFinish?.fraction ?? 0.5) * 100}"></label><label class="field">Travel direction<select data-direction>${options(
               [
                 [1, 'Forward along the route'],
                 [-1, 'Reverse along the route']
@@ -161,7 +163,7 @@
             el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           })
       );
-      dialog.querySelector('[data-file]').onchange = async e => {
+      dialog.querySelector('[data-file]').onchange = async (e: any) => {
         if (busy || reading) return;
         const file = e.target.files[0];
         if (!file) return;
@@ -173,7 +175,7 @@
           const raw = await file.text();
           if (seq !== fileRun || !dialog.isConnected) return;
           await loadRaw(raw);
-        } catch (e) {
+        } catch (e: any) {
           if (seq === fileRun && dialog.isConnected) {
             dialog.querySelector('[data-file]').value = '';
             error(e.message + (doc ? ' The previous design is unchanged.' : ''));
@@ -183,9 +185,9 @@
           unlockRead();
         }
       };
-      dialog.querySelector('[data-target]').onchange = e => {
+      dialog.querySelector('[data-target]').onchange = (e: any) => {
         if (busy || reading) return;
-        target = tracks.find(t => t.id === e.target.value) || null;
+        target = tracks.find((t: any) => t.id === e.target.value) || null;
         choices = { name: !target, lanes: !target, lengths: !target, picture: !target };
         if (doc) setMapping(target?.trackDesign);
         render();
@@ -194,7 +196,7 @@
       dialog.querySelectorAll('[data-copy]').forEach(
         el =>
           (el.onchange = () => {
-            choices[el.dataset.copy] = el.checked;
+            (choices as any)[el.dataset.copy] = el.checked;
             if (el.dataset.copy === 'lanes' && doc) {
               setMapping(null);
               render();
@@ -243,7 +245,7 @@
           })
       );
       if (dialog.querySelector('[data-confirm]'))
-        dialog.querySelector('[data-confirm]').onchange = e => {
+        dialog.querySelector('[data-confirm]').onchange = (e: any) => {
           confirmed = e.target.checked;
         };
       dialog.querySelector('[data-save]').onclick = async () => {
@@ -259,14 +261,14 @@
             copy = { ...choices };
           busy = true;
           controls.forEach(el => (el.disabled = true));
-          const fresh = targetId ? (await api.list('tracks')).find(t => t.id === targetId) : null;
+          const fresh = targetId ? (await api.list('tracks')).find((t: any) => t.id === targetId) : null;
           if (targetId && !fresh) throw Error('The destination track was removed. Choose another destination.');
           const patch = D.patch(fresh, saved, { ...copy, png: copy.picture ? await D.thumbnail(saved.document) : '' });
           if (targetId) await api.update('tracks', targetId, patch);
           else await api.add('tracks', patch);
           dialog.close();
           await onSaved?.();
-        } catch (e) {
+        } catch (e: any) {
           error(e.message);
         } finally {
           busy = false;
@@ -282,7 +284,7 @@
             await api.update('tracks', target.id, { trackDesign: null });
             dialog.close();
             await onSaved?.();
-          } catch (e) {
+          } catch (e: any) {
             error(e.message);
           }
         };
@@ -301,7 +303,7 @@
     if (target?.trackDesign)
       try {
         await loadRaw(target.trackDesign.document);
-      } catch (e) {
+      } catch (e: any) {
         error(e.message);
       }
     return { dialog, loadRaw };

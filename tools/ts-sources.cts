@@ -1,8 +1,9 @@
 'use strict';
 // The tests run on the sources (docs/typescript-plan.md). A file that became TypeScript is x.ts, while the code and the tests still name x.js (the name it
 // has in app/, where the app runs). Loaded first in every test process (tools/run-tests.cts: node --require), this makes a missing x.js in the project
-// mean its x.ts: require() loads the .ts (Node strips the types itself), and reading the file gives its text with the types blanked out (the lines, the
-// columns and the code stay as they were, so a test that reads a renderer file and runs it, or checks a line of it, works as before).
+// mean its x.ts: require() loads the .ts (Node strips the types itself), and reading the file gives the JavaScript it was written as (tools/untyped.cts: the type
+// text taken out; the lines and the code stay as they were, the columns move), so a test that reads a renderer file and runs it, or checks a line of it,
+// works as before.
 // Only for files of the project, never node_modules/, app/ or dist/; a file that exists is never touched.
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -11,7 +12,7 @@ const fs = require('node:fs'),
 
 const root = path.join(__dirname, '..');
 // (on Windows and macOS a path in other capitals is the same file)
-const fold = p => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
+const fold = (p: any) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
 // the projects whose sources the tests run on: this one, and Paddock (some tests load its src/, found as they find it: PADDOCK_SOURCE, or beside this
 // project). Paddock becomes TypeScript too: its x.cjs may be x.cts.
 const ROOTS = [
@@ -25,7 +26,7 @@ const ROOTS = [
   .map(r => path.resolve(r));
 const INSIDE = ROOTS.map(r => fold(r + path.sep)),
   OUTSIDE = ROOTS.flatMap(r => ['node_modules', 'app', 'dist'].map(d => fold(path.join(r, d) + path.sep)));
-const twinOf = file => {
+const twinOf = (file: any) => {
   if (Buffer.isBuffer(file)) file = file.toString();
   if (typeof file !== 'string' && !(file instanceof URL)) return null;
   let abs;
@@ -44,17 +45,18 @@ const twinOf = file => {
 const realExists = fs.existsSync.bind(fs),
   realRead = fs.readFileSync.bind(fs);
 const stripped = new Map();
-const textOf = ts => {
+const textOf = (ts: any) => {
   const st = fs.statSync(ts),
     key = ts + ':' + st.mtimeMs + ':' + st.size;
-  if (!stripped.has(key)) stripped.set(key, require('./quiet-strip.cts')(realRead(ts, 'utf8'), { mode: 'strip' }));
+  // (as the JavaScript it was written as: the types taken out, tools/untyped.cts; a test that reads the code's text sees that text)
+  if (!stripped.has(key)) stripped.set(key, require('./untyped.cts')(realRead(ts, 'utf8')));
   return stripped.get(key);
 };
 
-fs.existsSync = function (file) {
+fs.existsSync = function (file: any) {
   return realExists(file) || !!twinOf(file);
 };
-fs.readFileSync = function (file, options) {
+fs.readFileSync = function (file: any, options: any) {
   const ts = twinOf(file);
   if (!ts) return realRead(file, options);
   const text = textOf(ts),
@@ -63,7 +65,7 @@ fs.readFileSync = function (file, options) {
 };
 // (server.js serves the page's scripts to phones and the second screen with fs.promises.readFile: on the sources, renderer/engine.js is engine.ts)
 const realReadAsync = fs.promises.readFile.bind(fs.promises);
-fs.promises.readFile = async function (file, options) {
+fs.promises.readFile = async function (file: any, options: any) {
   const ts = twinOf(file);
   if (!ts) return realReadAsync(file, options);
   const text = textOf(ts),
@@ -71,10 +73,10 @@ fs.promises.readFile = async function (file, options) {
   return enc ? text : Buffer.from(text, 'utf8');
 };
 const resolve = Module._resolveFilename;
-Module._resolveFilename = function (request, parent, ...rest) {
+Module._resolveFilename = function (request: any, parent: any, ...rest: any[]) {
   try {
     return resolve.call(this, request, parent, ...rest);
-  } catch (e) {
+  } catch (e: any) {
     // (a relative name, or a whole path as some tests give it: require(path.join(root, 'renderer', 'damage.js')))
     if (e.code !== 'MODULE_NOT_FOUND' || !(/^\.\.?[\\/]/.test(request) || path.isAbsolute(request))) throw e;
     const base = parent && parent.filename ? path.dirname(parent.filename) : process.cwd(),
@@ -86,20 +88,20 @@ Module._resolveFilename = function (request, parent, ...rest) {
   }
 };
 // In Electron's main process (the QA scripts run the app on its sources, tools/node-ts.cts --electron): the page loads <script src="speed.js">, which
-// became speed.ts. Every file: request of the default session goes through here; a missing x.js of the project that has an x.ts gets the .ts with its
-// types blanked out, anything else is loaded as Electron would.
+// became speed.ts. Every file: request of the default session goes through here; a missing x.js of the project that has an x.ts gets the .ts as the
+// JavaScript it was written as (tools/untyped.cts), anything else is loaded as Electron would.
 // (Electron's own module is there only once the main script runs: the handler is set up the first time the script requires 'electron', before
 // its own app.whenReady(), so it is in place before a window loads its page)
 if (process.versions.electron && (process as any).type === 'browser') {
   const load = Module._load;
   let done = false;
-  Module._load = function (request, ...rest) {
+  Module._load = function (request: any, ...rest: any[]) {
     const value = load.call(this, request, ...rest);
     if (!done && request === 'electron' && value && value.app && value.protocol) {
       done = true;
       const { app, protocol, net } = value;
       app.whenReady().then(() =>
-        protocol.handle('file', request => {
+        protocol.handle('file', (request: any) => {
           let file = null;
           try {
             file = url.fileURLToPath(request.url.split(/[?#]/)[0]);

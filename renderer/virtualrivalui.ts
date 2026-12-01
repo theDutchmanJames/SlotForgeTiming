@@ -1,7 +1,7 @@
 // Dedicated editor: replay data is copied on explicit source selection, never
 // silently re-read when a saved profile is reopened or a source is deleted.
-let rivalEditor = null;
-async function renderVirtualRivals(box) {
+let rivalEditor: any = null;
+async function renderVirtualRivals(box: any) {
   manager = null;
   const opening = rivalEditor;
   const [profiles, drivers] = await Promise.all([
@@ -9,14 +9,14 @@ async function renderVirtualRivals(box) {
     typeof referenceList === 'function' ? referenceList('drivers') : api.list('drivers')
   ]);
   if (rivalEditor !== opening || box.isConnected === false) return;
-  let sessions = [],
-    laps = [],
-    tracks = [];
-  const readSource = async id => {
+  let sessions: any[] = [],
+    laps: any[] = [],
+    tracks: any[] = [];
+  const readSource = async (id: any) => {
     const detail = await EditorData.setupHistory(api, 'rival-laps', { id });
     return { session: detail.session, laps: detail.items, track: detail.track };
   };
-  const applySource = detail => {
+  const applySource = (detail: any) => {
     laps = detail.laps;
     tracks = detail.track ? [detail.track] : [];
     if (detail.session) sessions = sessions.map(s => (s.id === detail.session.id ? detail.session : s));
@@ -24,13 +24,13 @@ async function renderVirtualRivals(box) {
   if (opening) {
     if (api.editorRead) {
       sessions = (await EditorData.setupHistory(api, 'rival-sources')).items;
-      if (sessions.some(s => s.id === opening.draft.sourceId)) applySource(await readSource(opening.draft.sourceId));
+      if (sessions.some((s: any) => s.id === opening.draft.sourceId)) applySource(await readSource(opening.draft.sourceId));
     } else [sessions, laps, tracks] = await Promise.all(['sessions', 'laps', 'tracks'].map(e => api.list(e as SF.Entity)));
     if (rivalEditor !== opening || box.isConnected === false) return;
   }
   const V = VirtualRival,
-    icon = n => Icons.svg(n, { size: 18 }),
-    used = id => drivers.filter(d => d.driverType === 'virtual' && d.virtualRivalSystem === id);
+    icon = (n: any) => Icons.svg(n, { size: 18 }),
+    used = (id: any) => drivers.filter(d => d.driverType === 'virtual' && d.virtualRivalSystem === id);
   if (!rivalEditor) {
     // (2.4.0) cards, as on the other system pages; the words about it are in the note above (editor.js, SETUP_NOTES)
     box.innerHTML = `<div class="row"><button class="btn primary" data-rival-new>Add virtual rival system</button></div>${
@@ -56,7 +56,7 @@ async function renderVirtualRivals(box) {
         : '<p class="muted">No virtual rival systems yet. Start with a saved race or practice recording.</p>'
     }`;
     box.onchange = box.oninput = null;
-    box.onclick = async e => {
+    box.onclick = async (e: any) => {
       const b = e.target.closest('button');
       if (!b) return;
       try {
@@ -84,7 +84,7 @@ async function renderVirtualRivals(box) {
           await api.remove('virtualrivalsystems', p.id);
           return renderVirtualRivals(box);
         }
-      } catch (x) {
+      } catch (x: any) {
         Dialog.alert('Could not save the Virtual Rival System: ' + x.message);
       }
     };
@@ -92,19 +92,19 @@ async function renderVirtualRivals(box) {
   }
   const ed = rivalEditor,
     d = ed.draft,
-    q = s => box.querySelector(s),
-    opts = (items, id) =>
-      items.map(([v, n]) => `<option value="${esc(v)}"${String(v) === String(id) ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  const input = (key, label, type = 'number', extra = '') =>
+    q = (s: any) => box.querySelector(s),
+    opts = (items: any, id: any) =>
+      items.map(([v, n]: any) => `<option value="${esc(v)}"${String(v) === String(id) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const input = (key: any, label: any, type = 'number', extra = '') =>
     `<label class="field">${esc(label)}<input data-vr="${key}" type="${type}" value="${esc(d[key])}" ${extra}></label>`;
-  const select = (key, label, items) =>
+  const select = (key: any, label: any, items: any) =>
     `<label class="field">${esc(label)}<select data-vr="${key}">${opts(items, d[key])}</select></label>`;
-  const check = (key, label) =>
+  const check = (key: any, label: any) =>
     `<label class="inline"><input type="checkbox" data-vr="${key}"${d[key] ? ' checked' : ''}> ${esc(label)}</label>`;
   const sourceIds = new Set(laps.filter(l => !l.virtualRival && !l.token).map(l => l.sessionId));
-  const sources = api.editorRead ? sessions : sessions.filter(s => sourceIds.has(s.id));
+  const sources = api.editorRead ? sessions : sessions.filter((s: any) => sourceIds.has(s.id));
   const sourceBody = `<div class="fgrid"><label class="field full">Saved session<select id="vr-source"><option value="">Choose a recording…</option>${opts(
-    sources.map(s => [s.id, (s.setupName || 'Session') + ' · ' + (s.date || '').slice(0, 10)]),
+    sources.map((s: any) => [s.id, (s.setupName || 'Session') + ' · ' + (s.date || '').slice(0, 10)]),
     d.sourceId
   )}</select></label><label class="field">Recorded driver<select id="vr-person"></select></label><label class="field" id="vr-heat-field">Heat<select id="vr-heat"></select></label></div><div id="vr-source-card" class="vr-info"></div><p class="muted">The recording is copied into this system. Deleting its original session will not break the replay. Choosing another source replaces the copy.</p>`;
   const sections = [
@@ -183,7 +183,7 @@ async function renderVirtualRivals(box) {
       opts(
         ids.map(id => [
           id,
-          (s.standings || []).find(x => x.driverId === id)?.driverName || drivers.find(x => x.id === id)?.name || 'Recorded driver'
+          (s.standings || []).find((x: any) => x.driverId === id)?.driverName || drivers.find(x => x.id === id)?.name || 'Recorded driver'
         ]),
         d.sourceDriverId
       );
@@ -239,7 +239,7 @@ async function renderVirtualRivals(box) {
     const lo = Math.max(0, low / 1000 - 0.2),
       hi = high / 1000 + 0.2;
     // Bound SVG complexity while retaining each bucket's peaks and troughs.
-    const sampled = [],
+    const sampled: any[] = [],
       bucket = Math.max(1, Math.ceil(a.length / 300));
     for (let i = 0; i < a.length; i += bucket) {
       let min = i,
@@ -250,9 +250,9 @@ async function renderVirtualRivals(box) {
       }
       for (const j of [...new Set([i, min, max, Math.min(a.length - 1, i + bucket - 1)])].sort((x, y) => x - y)) sampled.push(j);
     }
-    const x = i => L + (R - L) * (a.length === 1 ? 0.5 : i / (a.length - 1)),
-      y = n => B - ((n / 1000 - lo) / (hi - lo)) * (B - T),
-      path = f => sampled.map((i, k) => (k ? 'L' : 'M') + x(i) + ',' + y(f(a[i]))).join(' ');
+    const x = (i: any) => L + (R - L) * (a.length === 1 ? 0.5 : i / (a.length - 1)),
+      y = (n: any) => B - ((n / 1000 - lo) / (hi - lo)) * (B - T),
+      path = (f: any) => sampled.map((i, k) => (k ? 'L' : 'M') + x(i) + ',' + y(f(a[i]))).join(' ');
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.innerHTML = `<title>Recorded and replay lap times, seconds</title><text x="${L}" y="14">Lap time · seconds</text>${[0, 1, 2, 3]
       .map(i => {
@@ -261,8 +261,8 @@ async function renderVirtualRivals(box) {
       })
       .join(
         ''
-      )}<path d="${path(p => (p.time * d.speed) / 100)}" class="vr-original"/><path d="${path(p => p.time)}" class="vr-replay"/><text x="${L}" y="175">1</text><text x="${R}" y="175" text-anchor="end">${a.length}</text><text x="${w / 2}" y="197" text-anchor="middle">Replay lap</text>`;
-    svg.onpointermove = e => {
+      )}<path d="${path((p: any) => (p.time * d.speed) / 100)}" class="vr-original"/><path d="${path((p: any) => p.time)}" class="vr-replay"/><text x="${L}" y="175">1</text><text x="${R}" y="175" text-anchor="end">${a.length}</text><text x="${w / 2}" y="197" text-anchor="middle">Replay lap</text>`;
+    svg.onpointermove = (e: any) => {
       const i = Math.min(
           a.length - 1,
           Math.max(0, Math.round(((e.clientX - svg.getBoundingClientRect().left - L) / (R - L)) * (a.length - 1)))
@@ -274,7 +274,7 @@ async function renderVirtualRivals(box) {
   }
   function refresh() {
     const a = V.sequence(d),
-      sorted = a.map(l => l.time).sort((a, b) => a - b),
+      sorted = a.map((l: any) => l.time).sort((a: any, b: any) => a - b),
       n = sorted.length,
       med = n ? (sorted[Math.floor((n - 1) / 2)] + sorted[Math.floor(n / 2)]) / 2 : 0,
       bad = V.issues(d);
@@ -290,7 +290,7 @@ async function renderVirtualRivals(box) {
       ? `${d.sourceName} · ${d.carName || 'Recorded car'} · ${d.trackName} · ${d.recording.length} recorded laps · saved copy`
       : 'No recording selected yet.';
     q('#vr-metrics').innerHTML =
-      `<span>Replay laps<strong>${a.length}</strong></span><span>Median lap<strong>${(med / 1000).toFixed(3)} s</strong></span><span>Sequence duration<strong>${RaceEngine.fmtTime(a.reduce((s, l) => s + l.time, 0))}</strong></span>`;
+      `<span>Replay laps<strong>${a.length}</strong></span><span>Median lap<strong>${(med / 1000).toFixed(3)} s</strong></span><span>Sequence duration<strong>${RaceEngine.fmtTime(a.reduce((s: any, l: any) => s + l.time, 0))}</strong></span>`;
     q('#vr-speed-example').textContent = `Recorded ${((med * d.speed) / 100 / 1000).toFixed(3)} s → Replay ${(med / 1000).toFixed(3)} s`;
     q('#vr-speed-slider').value = d.speed;
     q('#vr-reference').hidden = d.end !== 'reference';
@@ -301,9 +301,9 @@ async function renderVirtualRivals(box) {
         : d.end === 'reference'
           ? `After the sequence, each replay lap takes ${((d.reference * 100) / d.speed).toFixed(3)} seconds.`
           : 'The rival stops when the selected sequence ends. Physical racers continue under their own finish rules.';
-    box.querySelectorAll('[data-vr-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vrMode === d.mode)));
+    box.querySelectorAll('[data-vr-mode]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.vrMode === d.mode)));
     RailForm.sync(
-      id => box.querySelector('#' + id),
+      (id: any) => box.querySelector('#' + id),
       {
         source: { rail: d.sourceName || 'Choose recording', state: d.recording.length ? 'ok' : 'todo' },
         sequence: { rail: a.length + ' eligible laps', state: a.length ? 'ok' : 'todo' },
@@ -320,7 +320,7 @@ async function renderVirtualRivals(box) {
   if (ed.observer) ed.observer.disconnect();
   ed.observer = new ResizeObserver(chart);
   ed.observer.observe(q('#vr-chart'));
-  box.oninput = e => {
+  box.oninput = (e: any) => {
     const k = e.target.dataset.vr;
     if (!k && e.target.id !== 'vr-speed-slider') return;
     const key = k || 'speed',
@@ -343,7 +343,7 @@ async function renderVirtualRivals(box) {
     refresh();
   };
   let sourceRun = 0;
-  box.onchange = async e => {
+  box.onchange = async (e: any) => {
     if (e.target.dataset && e.target.dataset.vr === 'speed') {
       // (2.4.0 review) the speed box is left: what was typed is clamped to 80–120 %
       d.speed = Math.min(120, Math.max(80, Number(e.target.value) || 100));
@@ -369,7 +369,7 @@ async function renderVirtualRivals(box) {
           if (run !== sourceRun || rivalEditor !== ed || box.isConnected === false || q('#vr-source') !== control) return;
           applySource(detail);
           if (id && !detail.session) throw Error('This recording no longer exists. Reopen the editor and choose another recording.');
-        } catch (error) {
+        } catch (error: any) {
           if (run === sourceRun && rivalEditor === ed && box.isConnected !== false && q('#vr-source') === control) {
             q('#vr-error').textContent = error.message;
           }
@@ -390,7 +390,7 @@ async function renderVirtualRivals(box) {
     }
     if (e.target.id === 'vr-heat') loadSource();
   };
-  box.onclick = async e => {
+  box.onclick = async (e: any) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.rail) {
@@ -413,7 +413,7 @@ async function renderVirtualRivals(box) {
       renderVirtualRivals(box);
     }
   };
-  q('#vr-form').onsubmit = async e => {
+  q('#vr-form').onsubmit = async (e: any) => {
     e.preventDefault();
     if (q('#vr-save').disabled) return;
     ed.saving = true;
@@ -425,7 +425,7 @@ async function renderVirtualRivals(box) {
       ed.dirty = false;
       ed.saving = false;
       refresh();
-    } catch (x) {
+    } catch (x: any) {
       ed.saving = false;
       refresh();
       q('#vr-error').textContent = 'Could not save: ' + x.message;

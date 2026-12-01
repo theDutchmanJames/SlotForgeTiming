@@ -4,9 +4,9 @@ const root = path.resolve(__dirname, '../..');
 const out = path.resolve(__dirname, '../../../outputs/code-audit');fs.mkdirSync(out,{recursive:true});
 const data = path.join(root, '.tmp-test/audit-' + process.pid);
 fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
-const wait = ms => new Promise(r => setTimeout(r, ms)); let done = false;
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms)); let done = false;
 setTimeout(() => app.exit(1), 40000).unref();
-app.on('browser-window-created', (_, win) => {
+app.on('browser-window-created', (_: any, win: any) => {
   win.hide(); win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return;
     done = true;
@@ -44,7 +44,7 @@ app.on('browser-window-created', (_, win) => {
         document.getElementById('classic-probe').innerHTML=Widgets.sampleOf(Widgets.def('leaderboard'),0,{...Widgets.newWidget('leaderboard',null),laneColorStyle:'side',previewLayout:layout});
         return [...document.querySelectorAll('[class*="lcstripe"]')].map(el=>{const s=getComputedStyle(el),a=getComputedStyle(el,'::after');return {tag:el.tagName,classes:el.className,left:s.borderLeftWidth,leftColor:s.borderLeftColor,bg:s.backgroundImage,after:a.content,afterBackground:a.backgroundImage,afterLeft:a.borderLeftWidth};});
       })()`);
-      if(!rows.length||rows.some(r=>parseFloat(r.afterLeft)<=0))throw Error('Leaderboard stripe missing');
+      if(!rows.length||rows.some((r: any)=>parseFloat(r.afterLeft)<=0))throw Error('Leaderboard stripe missing');
       await wait(200);fs.writeFileSync(path.join(out,'leaderboard-stripes-repaired.json'),JSON.stringify(rows,null,2));
       fs.writeFileSync(path.join(out,'leaderboard-stripes-repaired.png'),(await win.webContents.capturePage()).toPNG());
       await win.webContents.executeJavaScript(`(async()=>{
@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
         }).join('')+'</div></main>';
       })()`);
       await wait(200);fs.writeFileSync(path.join(out,'median-gauge-repaired.png'),(await win.webContents.capturePage()).toPNG());
-      if(result.live.some(x=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('REPAIRED STRIPES AND GAUGE CAPTURED');app.quit();
+      if(result.live.some((x: any)=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('REPAIRED STRIPES AND GAUGE CAPTURED');app.quit();
     } catch(e) { console.error(e); app.exit(1); }
   });
 });

@@ -2,13 +2,13 @@
 // Called by the single paired-run controller at agreed checkpoints. Does not
 // start apps or send overlapping commands; all effects use normal Timing IPC.
 const assert=require('node:assert/strict');
-module.exports=function checkpoints(control){
- const js=code=>control.js('timing',code);let baseline,stale,latePending;
+module.exports=function checkpoints(control: any){
+ const js=(code: any)=>control.js('timing',code);let baseline: any,stale: any,latePending: any;
  const snapshot=()=>js("const p=await api.historyPage('racing',{});return {tracks:p.tracks.items,personal:p.personal.items};");
  async function inspect(){return js("const c=await api.catalogue('slotcars',{});return {ids:c.items.map(x=>x.record.id),status:await api.libraryStatus(),storage:await api.storageStatus()};");}
  return {
   async baseline(){
-   const view=await inspect();assert.deepEqual([...view.ids].sort(),['car-a','car-b']);baseline=await snapshot();assert(baseline.tracks.length);assert(baseline.tracks.some(x=>x.carId==='car-a'));
+   const view=await inspect();assert.deepEqual([...view.ids].sort(),['car-a','car-b']);baseline=await snapshot();assert(baseline.tracks.length);assert(baseline.tracks.some((x: any)=>x.carId==='car-a'));
    stale=await js("return await api.libraryCar('car-a');");assert.equal(stale.timing.sourceId,'timing-ui','Seed the private Timing source ID before launch');
    const captured=await js("return await api.paddockPrepare(['car-a']);");assert.equal(captured.captures['car-a'].configuration.carId,'car-a');
    assert.equal((await js("return await api.libraryCar('car-b');")).timing.values.serviceInterval,null);

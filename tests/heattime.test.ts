@@ -2,9 +2,9 @@
 // the driver ranks below the finishers (by laps), or the finish time is estimated from the driver's own average lap.
 const E = require('../renderer/engine.js'), H_ = require('../renderer/heats.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const people = n => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const people = (n: any) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 
 // ---- the settings ----
 { const s = E.scoringOf;
@@ -18,14 +18,14 @@ const people = n => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, ca
 }
 
 // ---- the race itself: the time of a car, whether it finished, and the time it would have needed ----
-const car = (i, extra: any = {}) => ({ lane: i, participant: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i, ...extra });
-const race = (laps, n, extra: any = {}) => { const r = E.createRace({ type: 'race', laps, endRule: 'leader', entries: Array.from({ length: n }, (_, i) => car(i)), ...extra }); r.start(0); return r; };
+const car = (i: any, extra: any = {}) => ({ lane: i, participant: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i, ...extra });
+const race = (laps: any, n: any, extra: any = {}) => { const r = E.createRace({ type: 'race', laps, endRule: 'leader', entries: Array.from({ length: n }, (_, i) => car(i)), ...extra }); r.start(0); return r; };
 { const r = race(3, 3);
   [10000, 20000, 30000].forEach(t => r.cross(0, t)); // car 0 finishes: the race ends because the lead car finished
   ok('the lead car finishes its three laps: the race is over', r.status === 'finished' && r.cars[0].done === true && r.endedBy === 'The lead car finished');
   const r2 = race(3, 3);
   [10000, 20000].forEach(t => r2.cross(0, t)); [11000, 22000].forEach(t => r2.cross(1, t)); r2.cross(2, 15000);
-  ok('before the race is over nobody has finished, and the limit is known', r2.lapLimit === 3 && r2.cars.every(c => !r2.finishedLaps(c)));
+  ok('before the race is over nobody has finished, and the limit is known', r2.lapLimit === 3 && r2.cars.every((c: any) => !r2.finishedLaps(c)));
   [30000].forEach(t => r2.cross(0, t));
   ok('a car that drove all its laps has finished; the others have not', r2.finishedLaps(r2.cars[0]) === true && r2.finishedLaps(r2.cars[1]) === false && r2.finishedLaps(r2.cars[2]) === false);
   ok('the time of a car is the time of its last crossing', r2.timeOf(r2.cars[0]) === 30000 && r2.timeOf(r2.cars[1]) === 22000 && r2.timeOf(r2.cars[2]) === 15000);
@@ -45,28 +45,28 @@ const race = (laps, n, extra: any = {}) => { const r = E.createRace({ type: 'rac
 
 // ---- the rows of a heat ----
 // a finished heat, without the real race: { p, laps, fin (finished), time (ms, the race time), estimate (ms or absent), best }
-const fake = rows => ({
-  standings: () => rows.map((r, i) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.time ?? null, best: r.best ?? null, fin: !!r.fin, time: r.time ?? null, estimate: r.estimate ?? null } })),
-  finishedLaps: c => c.fin, timeOf: c => c.time, estimateOf: c => c.estimate
+const fake = (rows: any) => ({
+  standings: () => rows.map((r: any, i: any) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.time ?? null, best: r.best ?? null, fin: !!r.fin, time: r.time ?? null, estimate: r.estimate ?? null } })),
+  finishedLaps: (c: any) => c.fin, timeOf: (c: any) => c.time, estimateOf: (c: any) => c.estimate
 });
-const make = (n, cfg: any = {}, sched?) => E.createHeatRace({ participants: people(n), schedule: sched || [Array.from({ length: n }, (_, i) => ({ p: i, lane: i }))], resultBy: 'time', ...cfg });
+const make = (n: any, cfg: any = {}, sched?: any) => E.createHeatRace({ participants: people(n), schedule: sched || [Array.from({ length: n }, (_, i) => ({ p: i, lane: i }))], resultBy: 'time', ...cfg });
 { const h = make(3, { unfinished: 'below' }), res = h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9000 }, { p: 1, laps: 2, time: 22000, estimate: 33000 }, { p: 2, laps: 0 }]));
-  ok('with "below" a finisher has its time, and a car that did not finish has none (and says it did not finish)', res.rows[0].fin === true && res.rows[0].tm === 30000 && res.rows[1].fin === false && res.rows[1].tm === null && res.rows[2].tm === null && res.rows.every(r => r.est === undefined));
+  ok('with "below" a finisher has its time, and a car that did not finish has none (and says it did not finish)', res.rows[0].fin === true && res.rows[0].tm === 30000 && res.rows[1].fin === false && res.rows[1].tm === null && res.rows[2].tm === null && res.rows.every((r: any) => r.est === undefined));
   const h2 = make(3, { unfinished: 'estimate' }), res2 = h2.record(fake([{ p: 0, laps: 3, fin: true, time: 30000 }, { p: 1, laps: 2, time: 22000, estimate: 33000 }, { p: 2, laps: 0 }]));
   ok('with "estimate" a car that did not finish gets the estimated time, marked as an estimate; a car without one still has none', res2.rows[1].tm === 33000 && res2.rows[1].est === true && res2.rows[1].fin === false && res2.rows[2].tm === null && res2.rows[2].est === undefined && res2.rows[0].est === undefined);
   const h3 = make(2, { resultBy: 'laps' }), res3 = h3.record(fake([{ p: 0, laps: 3, fin: true, time: 30000 }, { p: 1, laps: 2 }]));
-  ok('a result by laps has none of these figures in its rows (the saved results stay as they were)', res3.rows.every(r => r.fin === undefined && r.tm === undefined && r.est === undefined));
+  ok('a result by laps has none of these figures in its rows (the saved results stay as they were)', res3.rows.every((r: any) => r.fin === undefined && r.tm === undefined && r.est === undefined));
   const h4 = make(2, { resultBy: 'time', heatBy: 'time' }), res4 = h4.record(fake([{ p: 0, laps: 3, fin: true, time: 30000 }, { p: 1, laps: 2 }]));
-  ok('heats limited by time count laps, whatever the setup says about the result', res4.rows.every(r => r.tm === undefined) && h4.scoring.byTime === false);
+  ok('heats limited by time count laps, whatever the setup says about the result', res4.rows.every((r: any) => r.tm === undefined) && h4.scoring.byTime === false);
   const bare = { standings: () => [{ pos: 1, car: { participant: 0, laps: [1, 1, 1], total: 30000, best: 1 } }, { pos: 2, car: { participant: 1, laps: [1], total: 9000, best: 1 } }] };
   const h5 = make(2); const r5 = h5.record(bare);
-  ok('a stand-in race that cannot tell who finished has nobody finished, and no times (nothing breaks)', r5.rows.every(r => r.fin === false && r.tm === null));
+  ok('a stand-in race that cannot tell who finished has nobody finished, and no times (nothing breaks)', r5.rows.every((r: any) => r.fin === false && r.tm === null));
 }
 
 // ---- the overall result: the lowest total time wins ----
-const order = h => h.overall().map(o => o.participant).join();
+const order = (h: any) => h.overall().map((o: any) => o.participant).join();
 // two heats of three drivers; D2 did not finish heat 1
-const twoHeats = (cfg, e2: any = {}) => {
+const twoHeats = (cfg: any, e2: any = {}) => {
   const h = make(3, cfg, [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }]]);
   h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9000 }, { p: 1, laps: 3, fin: true, time: 31000, best: 9200 }, { p: 2, laps: 2, time: 22000, estimate: 'estimate' in e2 ? e2.estimate : 29500, best: 9100 }]));
   h.record(fake([{ p: 2, laps: 3, fin: true, time: 28000, best: 9000 }, { p: 0, laps: 3, fin: true, time: 29000, best: 9100 }, { p: 1, laps: 3, fin: true, time: 33000, best: 9300 }]));
@@ -98,13 +98,13 @@ const twoHeats = (cfg, e2: any = {}) => {
   ok('a driver who has not raced yet has no time (null, not zero) and ranks last', order(none) === '0,1,2' && o[2].score === null && o[2].heats === 0 && o[0].incomplete === 0);
 }
 { // equal times: the tie-break decides, as before
-  const mkT = tb => { const h = make(2, { tieBreak: tb }, [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]]); h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9500 }, { p: 1, laps: 3, fin: true, time: 30000, best: 9000 }])); return h; };
+  const mkT = (tb: any) => { const h = make(2, { tieBreak: tb }, [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]]); h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9500 }, { p: 1, laps: 3, fin: true, time: 30000, best: 9000 }])); return h; };
   ok('equal times: the standard puts the driver with the fastest lap first', order(mkT('default')) === '1,0' && order(mkT('bestlap')) === '1,0');
   ok('...and the most wins, when that is chosen (the first of the heat, D0, won the heat)', order(mkT('wins')) === '0,1');
 }
 { // how the heats add up
   const sched = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }]];
-  const mk3 = cfg => { const h = make(2, cfg, sched); h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000 }, { p: 1, laps: 3, fin: true, time: 32000 }])); h.record(fake([{ p: 1, laps: 3, fin: true, time: 31000 }, { p: 0, laps: 3, fin: true, time: 45000 }])); h.record(fake([{ p: 0, laps: 3, fin: true, time: 36000 }])); return h; };
+  const mk3 = (cfg: any) => { const h = make(2, cfg, sched); h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000 }, { p: 1, laps: 3, fin: true, time: 32000 }])); h.record(fake([{ p: 1, laps: 3, fin: true, time: 31000 }, { p: 0, laps: 3, fin: true, time: 45000 }])); h.record(fake([{ p: 0, laps: 3, fin: true, time: 36000 }])); return h; };
   const all = mk3({}), avg = mk3({ countBy: 'average' }), drop = mk3({ dropWorst: 'yes' }), best = mk3({ countBy: 'best', bestHeats: 1 });
   ok('all heats added up: D0 raced three heats (30 + 45 + 36 s = 1:51.000), D1 two (1:03.000); a total of fewer heats is not a faster time, so D0 with more heats that count ranks first', order(all) === '0,1' && all.overall()[0].score === 111000 && all.overall()[1].score === 63000);
   ok('the average per heat is fair: D0 37.000 a heat, D1 31.500; D1 wins by the average', order(avg) === '1,0' && avg.overall()[1].score === 37000 && avg.overall()[0].score === 31500);
@@ -116,7 +116,7 @@ const twoHeats = (cfg, e2: any = {}) => {
 }
 { // finals
   const sch = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }]];
-  const mkF = fm => { const h = make(3, { finals: 'a', finalMode: fm, lanes: 2 }, sch); h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9000 }, { p: 1, laps: 3, fin: true, time: 31000, best: 9100 }, { p: 2, laps: 3, fin: true, time: 40000, best: 9500 }])); return h; };
+  const mkF = (fm: any) => { const h = make(3, { finals: 'a', finalMode: fm, lanes: 2 }, sch); h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9000 }, { p: 1, laps: 3, fin: true, time: 31000, best: 9100 }, { p: 2, laps: 3, fin: true, time: 40000, best: 9500 }])); return h; };
   const added = mkF('added');
   ok('the final A is raced by the two best of the heat result (D0, D1)', added.finalPlan[0].name === 'A' && same(added.finalPlan[0].drivers, [0, 1]));
   added.pick(0); added.pick(1); added.record(fake([{ p: 1, laps: 3, fin: true, time: 25000 }, { p: 0, laps: 3, fin: true, time: 26000 }]));
@@ -135,15 +135,15 @@ const twoHeats = (cfg, e2: any = {}) => {
   ok('the overall result says it is by total race time, and what happens with a heat that was not finished', H_.scoringText(sc, false) === 'Overall result: the lowest total race time wins; a driver who did not finish a heat ranks below the drivers who did, by laps.');
   ok('...or that the time is estimated; the other rules follow', H_.scoringText(est, false) === 'Overall result: the lowest total race time wins; the finish time of a driver who did not finish a heat is estimated from their own average lap; the average per heat.');
   ok('...and a result by laps or points says nothing about it', !/race time/.test(H_.scoringText(E.scoringOf({ countBy: 'average' }), false)) && H_.scoringText(E.scoringOf({}), false) === '');
-  const row = (o?) => ({ score: 125341, counted: 2, heats: 2, incomplete: 0, estimated: 0, ...o });
+  const row = (o?: any) => ({ score: 125341, counted: 2, heats: 2, incomplete: 0, estimated: 0, ...o });
   ok('the result is a time', H_.scoreText(row(), sc) === '2:05.341' && H_.scoreText(row({ score: 59000 }), sc) === '59.000');
   ok('...an estimated time says so, and a heat that was not finished is counted', H_.scoreText(row({ estimated: 1 }), sc) === '2:05.341 (estimated)' && H_.scoreText(row({ incomplete: 2 }), sc) === '2:05.341 (2 not finished)' && H_.scoreText(row({ estimated: 1, incomplete: 1 }), sc) === '2:05.341 (estimated) (1 not finished)');
   ok('...the average is marked, the heats that counted are told, and a driver without a time has a dash', H_.scoreText(row(), est) === '2:05.341 avg' && H_.scoreText(row({ counted: 1 }), sc) === '2:05.341 (1 of 2 heats)' && H_.scoreText(row({ score: null, heats: 0, counted: 0 }), sc) === '–');
   ok('...a final that is added: the heats, the final, and the sum', H_.scoreText({ ...row({ score: 56000 }), heatScore: 30000, finalTime: 26000, finalPos: 2 }, sc, { finalMode: 'added' }) === '30.000 + 26.000 final = 56.000' && H_.scoreText({ ...row({ score: 56000 }), heatScore: 30000, finalTime: 26000, finalPos: 2 }, sc, { finalMode: 'places' }) === '56.000');
   const line = H_.summary({ stats: H_.stats([[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]], 2, 2), setup: { sessionType: 'heats', heatBy: 'time', duration: 5, resultBy: 'time', heatPlan: 'manual' }, names: ['A', 'B'] });
-  ok('Home says that heats limited by time cannot be counted by time, and that laps count instead', line.some(l => /Total race time needs heats that are limited by laps/.test(l)) && line.every(l => !/lowest total race time wins/.test(l)));
+  ok('Home says that heats limited by time cannot be counted by time, and that laps count instead', line.some((l: any) => /Total race time needs heats that are limited by laps/.test(l)) && line.every((l: any) => !/lowest total race time wins/.test(l)));
   const line2 = H_.summary({ stats: H_.stats([[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]], 2, 2), setup: { sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'time', heatPlan: 'manual' }, names: ['A', 'B'] });
-  ok('...and for heats limited by laps it says how the result is counted', line2.some(l => /lowest total race time wins/.test(l)) && line2.every(l => !/needs heats that are limited by laps/.test(l)));
+  ok('...and for heats limited by laps it says how the result is counted', line2.some((l: any) => /lowest total race time wins/.test(l)) && line2.every((l: any) => !/needs heats that are limited by laps/.test(l)));
 }
 
 if (fails) { console.log(fails + ' HEAT TIME TESTS FAILED'); process.exit(1); }

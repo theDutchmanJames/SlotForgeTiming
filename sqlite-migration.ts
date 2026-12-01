@@ -6,7 +6,7 @@ const fs = require('node:fs'),
 const { SqliteStore, FORMAT, hash, object } = require('./sqlite-store');
 // Parsing still requires one V8 string. Never advertise a bound the runtime cannot read.
 const MAX_JSON_BYTES = Math.min(1024 * 1024 * 1024, require('node:buffer').constants.MAX_STRING_LENGTH);
-function hashFile(file) {
+function hashFile(file: any) {
   const fd = fs.openSync(file, 'r'),
     buffer = Buffer.allocUnsafe(65536),
     digest = crypto.createHash('sha256');
@@ -18,7 +18,7 @@ function hashFile(file) {
   }
   return digest.digest('hex');
 }
-function read(file, optional = false) {
+function read(file: any, optional = false) {
   try {
     const stat = fs.statSync(file);
     if (!stat.isFile() || stat.size > MAX_JSON_BYTES)
@@ -30,12 +30,12 @@ function read(file, optional = false) {
     const bytes = fs.readFileSync(file);
     if (bytes.length > MAX_JSON_BYTES) throw Error('Source grew beyond the migration limit.');
     return { file, bytes, digest: hash(bytes) };
-  } catch (error) {
+  } catch (error: any) {
     if (optional && error.code === 'ENOENT') return null;
     throw error;
   }
 }
-function writeNew(file, value) {
+function writeNew(file: any, value: any) {
   const fd = fs.openSync(file, 'wx');
   try {
     fs.writeFileSync(fd, value);
@@ -44,7 +44,7 @@ function writeNew(file, value) {
     fs.closeSync(fd);
   }
 }
-function parse(bytes, name) {
+function parse(bytes: any, name: any) {
   let value;
   try {
     value = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
@@ -52,7 +52,7 @@ function parse(bytes, name) {
     throw Error(`${name} is not valid JSON.`);
   }
   if (!object(value)) throw Error(`${name} must contain an object.`);
-  const finite = v => {
+  const finite = (v: any) => {
     if (typeof v === 'number' && !Number.isFinite(v)) throw Error(`${name} contains an unsupported number.`);
     if (v && typeof v === 'object') for (const x of Object.values(v)) finite(x);
   };
@@ -84,7 +84,7 @@ function migrateCopy(
     ];
     require('./storage-space').check(destination, inputs.reduce((n, [, v]) => n + (v?.bytes.length || 0), 0) * 6, 'JSON conversion');
     for (const [name, input] of inputs) if (input) writeNew(path.join(destination, name), input.bytes);
-    const data = parse(main.bytes, 'Database');
+    const data = parse(main!.bytes, 'Database');
     // (audit 2.2.5) JSON storage reads its race recovery only from race-resume.json; a "raceResume" key in the file (left by a restored backup) is never used
     // there, so it is not converted either: it could only block the conversion or offer to resume a race from an old backup.
     // (a SQLite "legacy" backup that is restored keeps the recovery point it carries: keepEmbeddedResume)
@@ -102,7 +102,7 @@ function migrateCopy(
     const stage = path.join(destination, 'staging.sqlite');
     store = new SqliteStore(stage, { create: true });
     hooks.beforeImport?.(store);
-    store.import(data, count => {
+    store.import(data, (count: any) => {
       hooks.record?.(count);
       if (count % 1000 === 0) progress({ phase: 'import', records: count });
     });
@@ -116,7 +116,7 @@ function migrateCopy(
       let digest = null;
       try {
         digest = hashFile(original);
-      } catch (error) {
+      } catch (error: any) {
         if (input || error.code !== 'ENOENT') throw error;
       }
       if (digest !== (input?.digest || null)) throw Error('Source changed during migration. Use a stable offline copy.');
@@ -162,7 +162,7 @@ function migrateCopy(
     throw error;
   }
 }
-function openCopy(destination) {
+function openCopy(destination: any) {
   const manifest = JSON.parse(fs.readFileSync(path.join(destination, 'manifest.json'), 'utf8'));
   if (manifest.format !== FORMAT || manifest.state !== 'verified-copy') throw Error('Unsupported or incomplete migration bundle.');
   const file = path.join(destination, 'timing.sqlite');

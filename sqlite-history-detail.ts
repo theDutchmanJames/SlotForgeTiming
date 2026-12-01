@@ -5,10 +5,10 @@ const H = require('./history-read'),
   Stats = require('./renderer/stats');
 const KEYS = { tracks: H.TRACK, slotcars: H.CAR, drivers: ['id', 'name'], sessions: ['id', 'setupName'] };
 const FIGURES = ['count', 'avg', 'median', 'spread', 'distance', 'speed', 'scalespeed'];
-const TRACK_INPUTS = H.TRACK.filter(k => !['name', 'deslotTime'].includes(k));
+const TRACK_INPUTS = H.TRACK.filter((k: any) => !['name', 'deslotTime'].includes(k));
 const LAP_SQL =
   "SELECT f.json FROM history_detail_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.sessionId=? AND h.token=? ORDER BY h.heat,h.lap,h.ordinal";
-function ids(laps, saved) {
+function ids(laps: any, saved: any) {
   const result = { tracks: new Set<any>(), slotcars: new Set<any>(), drivers: new Set<any>(), sessions: new Set<any>() };
   for (const l of laps) {
     result.tracks.add(l.trackId);
@@ -20,33 +20,33 @@ function ids(laps, saved) {
   for (const row of saved.standings) result.slotcars.add(row.carId);
   return Object.fromEntries(Object.entries(result).map(([entity, set]) => [entity, [...set].filter(id => typeof id === 'string' && id)]));
 }
-function refs(s, id) {
+function refs(s: any, id: any) {
   const { selected } = require('./sqlite-history'),
     out = {};
   for (const [entity, keys] of Object.entries(KEYS))
-    out[entity] = s
+    (out as any)[entity] = s
       .statement('SELECT recordId FROM history_detail_refs WHERE sessionId=? AND entity=? ORDER BY ordinal')
       .all(id, entity)
-      .map(r => selected(s, entity, r.recordId, keys))
+      .map((r: any) => selected(s, entity, r.recordId, keys))
       .filter(Boolean);
   return out;
 }
-function inputs(s, saved, token) {
+function inputs(s: any, saved: any, token: any) {
   const { selected } = require('./sqlite-history');
   return JSON.stringify([
     token,
     saved.id,
     saved.trackId,
     selected(s, 'tracks', saved.trackId, TRACK_INPUTS),
-    saved.standings.map(row => [row.driverId, row.asTeam, row.teamId, row.carId, selected(s, 'slotcars', row.carId, ['scale'])])
+    saved.standings.map((row: any) => [row.driverId, row.asTeam, row.teamId, row.carId, selected(s, 'slotcars', row.carId, ['scale'])])
   ]);
 }
-function sourceInputs(s, entity, id) {
+function sourceInputs(s: any, entity: any, id: any) {
   return ['tracks', 'slotcars'].includes(entity)
     ? JSON.stringify(require('./sqlite-history').selected(s, entity, id, entity === 'tracks' ? TRACK_INPUTS : ['scale']))
     : null;
 }
-function rebuildSession(s, id, force = true, preserveRefs = false) {
+function rebuildSession(s: any, id: any, force = true, preserveRefs = false) {
   const row = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id);
   const saved = row && require('./sqlite-history').sessionValue(s, id),
     signature = row && inputs(s, saved, row.token);
@@ -57,7 +57,7 @@ function rebuildSession(s, id, force = true, preserveRefs = false) {
   const laps = s
     .statement(LAP_SQL)
     .all(id, row.token)
-    .map(r => JSON.parse(r.json));
+    .map((r: any) => JSON.parse(r.json));
   if (!preserveRefs) {
     const references = ids(laps, saved),
       insert = s.statement('INSERT INTO history_detail_refs VALUES(?,?,?,?,?)');
@@ -65,19 +65,19 @@ function rebuildSession(s, id, force = true, preserveRefs = false) {
       list.forEach((recordId, ordinal) => insert.run(id, entity, recordId, ordinal, sourceInputs(s, entity, recordId)));
   }
   const related: any = refs(s, id),
-    figures = Stats.forSession(saved, laps, related.tracks, related.slotcars).map(f =>
+    figures = Stats.forSession(saved, laps, related.tracks, related.slotcars).map((f: any) =>
       FIGURES.map(k => (Number.isFinite(f[k]) || f[k] === null ? f[k] : String(f[k])))
     );
   // Only numeric lap-derived figures are cached. Saved pit/penalty/tyre metadata
   // is composed on read, preserving undefined properties and current tyre rules.
   s.statement('INSERT INTO history_details VALUES(?,?,?,?)').run(id, laps.length, JSON.stringify(figures), signature);
 }
-function stamp(s) {
+function stamp(s: any) {
   s.statement("INSERT INTO info VALUES('historyDetailSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
-function upgrade(s) {
+function upgrade(s: any) {
   s.transaction(() => {
     const sequence = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
     if (
@@ -112,7 +112,7 @@ function upgrade(s) {
     stamp(s);
   });
 }
-function sync(s) {
+function sync(s: any) {
   const affected = new Set<any>(),
     lapChanges = new Set<any>();
   for (const { entity, id } of s.changed.values()) {
@@ -148,7 +148,7 @@ function sync(s) {
   // old lap histories. Only changed numeric inputs invalidate their figures.
   for (const id of affected) rebuildSession(s, id, lapChanges.has(id));
 }
-function read(s, id, saved, options) {
+function read(s: any, id: any, saved: any, options: any) {
   const summary = s.statement('SELECT total,figures FROM history_details WHERE id=?').get(id);
   if (!summary) throw Error('Session history index is incomplete. Reopen Timing to check storage.');
   const token = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id).token;
@@ -157,13 +157,13 @@ function read(s, id, saved, options) {
     : s.statement(LAP_SQL + ' LIMIT 100 OFFSET ?').all(id, token, options.offset);
   const related: any = refs(s, id),
     numeric = JSON.parse(summary.figures);
-  const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f, i) =>
+  const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f: any, i: any) =>
     Object.assign(
       f,
       Object.fromEntries(FIGURES.map((k, j) => [k, typeof numeric[i][j] === 'string' ? Number(numeric[i][j]) : numeric[i][j]]))
     )
   );
-  return { laps: H.noMedia(rows.map(r => JSON.parse(r.json))), total: summary.total, figures, refs: related };
+  return { laps: H.noMedia(rows.map((r: any) => JSON.parse(r.json))), total: summary.total, figures, refs: related };
 }
 module.exports = { upgrade, sync, stamp, read };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -1,10 +1,10 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const U=require('../paddock-history-upload'),R=require('../paddock-history-read-v1'),H=require('../paddock-history-write');
-const read=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-history-write',n+'.json')));
+const read=(n: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-history-write',n+'.json')));
 test('older host negotiation disables new routes without rewriting saved operations',async()=>{
  const local=require('../paddock-local'),op=read('create'),saved=structuredClone(op);let connection={mode:'local',databaseId:op.databaseId,historyGuard:{version:1,databaseId:op.databaseId,recoveryId:op.recoveryId,reads:true,statistics:true}};
- const client: any={hostRequest:async()=>({id:op.databaseId,localInstanceId:'instance',capabilities:{}}),connection:async()=>({connection,revision:1}),storage:{setConnection:async v=>{connection=v;}}};
+ const client: any={hostRequest:async()=>({id:op.databaseId,localInstanceId:'instance',capabilities:{}}),connection:async()=>({connection,revision:1}),storage:{setConnection:async (v: any)=>{connection=v;}}};
  await local.negotiateHistory.call(client,{databaseId:op.databaseId,instanceId:'instance'});assert.equal(connection.historyGuard,undefined);assert.equal(client.historyCapability,null);assert.deepEqual(op,saved);
 });
 test('shared read fixtures validate and normalize without inventing session statistics',()=>{
@@ -35,11 +35,11 @@ test('shared heads support zero-lap entries without inventing eligible bests',()
  const duplicate=read('head');duplicate.lapCounts.push(duplicate.lapCounts[0]);assert.throws(()=>R.validate(duplicate,{kind:'head',sourceId:p.source.id,sessionId:p.sessionId,token:head.resultToken},head.databaseId));
 });
 function mock(){
- const op=read('create');op.bundle.payload.notes='large'.repeat(70000);let guard={operations:[op]},stored=null,prepared=0,interrupted=false,accepted=false;const calls=[],received=new Set();
- const prepare=async(id,replace)=>{prepared++;const next=U.prepare(guard,id,replace);guard=next.guard;stored=next.upload;return stored;};
+ const op=read('create');op.bundle.payload.notes='large'.repeat(70000);let guard={operations:[op]},stored: any=null,prepared=0,interrupted=false,accepted=false;const calls: any[]=[],received=new Set();
+ const prepare=async(id: any,replace: any)=>{prepared++;const next=U.prepare(guard,id,replace);guard=next.guard;stored=next.upload;return stored;};
  const receipt=()=>({version:1,...Object.fromEntries(['databaseId','recoveryId','operationId','sourceId','sessionId'].map(k=>[k,op[k]])),status:'committed',requestHash:require('../paddock').hash(op),accepted:H.tuple(op.bundle.payload),current:H.tuple(op.bundle.payload),committedAt:new Date().toISOString(),duplicate:false});
  const status=()=>({version:1,...Object.fromEntries(['databaseId','recoveryId','uploadId','byteLength','sha256'].map(k=>[k,stored.manifest[k]])),state:accepted?'committed':'staging',chunkBytes:U.CHUNK,received:[...received],expiresAt:new Date(Date.now()+86400000).toISOString(),receipt:accepted?receipt():null});
- const call=async(route,body,_limit,_recovery,method)=>{calls.push({route,body,method});if(route.startsWith(H.ROOT+'/operations/')){if(accepted)return receipt();throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});}if(route.includes('/chunks/')){assert.equal(method,'PUT');assert(stored,'bytes persisted before network');assert.equal(U.sha(Buffer.from(body.data,'base64')),body.sha256);received.add(body.index);if(!interrupted){interrupted=true;throw Error('Lost chunk reply');}return status();}if(route.endsWith('/commit'))accepted=true;return status();};
+ const call=async(route: any,body: any,_limit: any,_recovery: any,method: any)=>{calls.push({route,body,method});if(route.startsWith(H.ROOT+'/operations/')){if(accepted)return receipt();throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});}if(route.includes('/chunks/')){assert.equal(method,'PUT');assert(stored,'bytes persisted before network');assert.equal(U.sha(Buffer.from(body.data,'base64')),body.sha256);received.add(body.index);if(!interrupted){interrupted=true;throw Error('Lost chunk reply');}return status();}if(route.endsWith('/commit'))accepted=true;return status();};
  return {op,prepare,call,calls,status,get stored(){return stored;},get guard(){return guard;},get prepared(){return prepared;}};
 }
 test('portable upload resumes exact bytes and missing chunks; only commit is acceptance',async()=>{
@@ -63,7 +63,7 @@ test('pause, failed durable preparation, mismatched status and changed recovery 
 test('expired transport checks original receipt first and can recover already accepted history',async()=>{
  const m=mock(),cap=read('capability');let accepted;
  try{await U.send(m.call,m.op,m.prepare,()=>false,cap);}catch{}accepted=await U.send(m.call,m.op,m.prepare,()=>false,cap);
- const r=await U.send(async route=>{if(route.startsWith(H.ROOT+'/operations/'))return accepted;throw Object.assign(Error('expired'),{code:'UPLOAD_EXPIRED'});},m.op,m.prepare,()=>false,cap);
+ const r=await U.send(async (route: any)=>{if(route.startsWith(H.ROOT+'/operations/'))return accepted;throw Object.assign(Error('expired'),{code:'UPLOAD_EXPIRED'});},m.op,m.prepare,()=>false,cap);
  assert.equal(r.operationId,m.op.operationId);assert.equal(m.prepared,3,'no replacement transport for accepted result');
 });
 test('statistics renderer labels central totals, unknown distance, quarantines and escapes car names',()=>{

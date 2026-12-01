@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const Tw=require('../renderer/tyrewear'),Ps=require('../renderer/pushsave'),Engine=require('../renderer/engine');
-const close=(a,b)=>assert(Math.abs(a-b)<.00001,`${a} != ${b}`);
+const close=(a: any,b: any)=>assert(Math.abs(a-b)<.00001,`${a} != ${b}`);
 function race({combine='both',push=true,enabled=true,thermal=false}={}){
  const record={paceWear:'on',paceStrength:'strong',effect:'off',zero:'none',setsMode:'none',tempOn:thermal?'on':'off',tyres:{M:{wear:2}}};
  const tyre=Tw.clean(record,{laneLen:[20],pace:{benchmark:'track',trackTarget:10000,response:{combine,custom:true,strength:3,minimum:.1,maximum:3}}});
@@ -31,7 +31,7 @@ test('Full Save savings multiply the temperature penalty once and still save tyr
 });
 test('schema no longer offers a second pace control',()=>{
  const schema=require('../schema');const s=schema.tyrewearsystems||schema.entities?.tyrewearsystems;
- assert(s);assert(!s.fields.some(f=>['paceWear','paceStrength'].includes(f.key)));assert(!s.groups.some(g=>g.id==='pace'));
+ assert(s);assert(!s.fields.some((f: any)=>['paceWear','paceStrength'].includes(f.key)));assert(!s.groups.some((g: any)=>g.id==='pace'));
 });
 test('new starting-rule metadata cannot claim an obsolete contributor preference',()=>{
  const settings={tyreResponse:{combine:'tyres',custom:true,strength:3}};

@@ -2,7 +2,7 @@
 // night, Your data, This computer), a tile for each with how it stands in a short line, and a dot when it is set (green) or asks for a look (amber); on
 // top a band that says whether race night is ready and what to look at. A tile opens its page. The words are made by tiles(), a pure function (tested).
 const SettingsOverview = (() => {
-  const h = s =>
+  const h = (s: any) =>
     String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -44,11 +44,11 @@ const SettingsOverview = (() => {
     performance: 'Performance',
     updates: 'Updates and help'
   };
-  const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : '');
-  const plural = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+  const cap = (t: any) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+  const plural = (n: any, one: any, more: any) => `${n} ${n === 1 ? one : more}`;
   // what every tile says. S: the settings; x (all may be missing): { hw: { name, id, device }, backups: (api.backupList), library, paddock, plugins,
   // packs, version, lib: { uiScale, depth, speed, dist } (the words of the levels) } -> { page: { line, tone: 'ok' | 'warn' | '', note } }
-  function tiles(S, x: any = {}) {
+  function tiles(S: any, x: any = {}) {
     S = S || {};
     const t: any = {};
     const L = x.lib || {};
@@ -124,13 +124,13 @@ const SettingsOverview = (() => {
     return t;
   }
   // the band on top: ready for race night, and what to look at
-  function band(t) {
+  function band(t: any) {
     const ready = t.hardware.tone === 'ok';
     const look = Object.keys(t).filter(k => t[k].tone === 'warn');
-    return { ready, look: look.map(k => t[k].note || NAME[k]) };
+    return { ready, look: look.map(k => t[k].note || (NAME as any)[k]) };
   }
-  function html(t) {
-    const ico = n => (typeof Icons !== 'undefined' ? Icons.svg(n, { size: 20, stroke: 1.7 }) : '');
+  function html(t: any) {
+    const ico = (n: any) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size: 20, stroke: 1.7 }) : '');
     const b = band(t);
     return `<div class="so"><div class="so-hd"><h2>App Settings</h2><p>Grouped by what you are doing. Every part says how it stands; a dot asks for a look.</p></div>
       <div class="so-band"><span class="so-pill" style="--c:${b.ready ? '#3ecf8e' : '#f2b705'}"><i></i><b>${b.ready ? 'Ready for race night' : 'Not ready for race night'}</b>${b.ready ? ' · the timing hardware is set' : ' · choose the timing hardware'}</span>${
@@ -143,14 +143,14 @@ const SettingsOverview = (() => {
           `<section class="so-grp"><div class="so-gh"><h3>${h(g)}</h3><small>${h(sub)}</small></div><div class="so-tiles">${ids
             .map(id => {
               const x = t[id] || { line: '' };
-              return `<button type="button" class="so-t" data-so-go="${id}"><span class="so-ic">${ico(ICON[id])}</span><b>${h(NAME[id])}</b><small>${h(x.line)}</small>${x.tone ? `<i class="so-dot ${x.tone}" aria-label="${x.tone === 'ok' ? 'Set' : 'Look at it'}"></i>` : ''}${x.tone === 'warn' && x.note ? `<span class="so-note">⚠ ${h(x.note)}</span>` : ''}</button>`;
+              return `<button type="button" class="so-t" data-so-go="${id}"><span class="so-ic">${ico((ICON as any)[id])}</span><b>${h((NAME as any)[id])}</b><small>${h(x.line)}</small>${x.tone ? `<i class="so-dot ${x.tone}" aria-label="${x.tone === 'ok' ? 'Set' : 'Look at it'}"></i>` : ''}${x.tone === 'warn' && x.note ? `<span class="so-note">⚠ ${h(x.note)}</span>` : ''}</button>`;
             })
             .join('')}</div></section>`
       ).join('')}</div>`;
   }
   async function gather() {
     const S = (typeof state !== 'undefined' && state.settings) || {};
-    const safe = async (f, d = null) => {
+    const safe = async (f: any, d = null) => {
       try {
         return await f();
       } catch {
@@ -160,8 +160,8 @@ const SettingsOverview = (() => {
     const id = typeof Hardware !== 'undefined' ? Hardware.timingChosen(S) : '';
     const hwName =
       typeof Hardware !== 'undefined' ? ((Hardware.TIMING.find(x => x[0] === id) || [])[1] || '').replace(/\s*\(.*\)$/, '') : '';
-    const level = (L, v) => (L ? ((L.LEVELS || []).find(x => x[0] === v) || [])[1] || '' : '');
-    const store = api.storageStatus ? await safe(() => api.storageStatus()) : null;
+    const level = (L: any, v: any) => (L ? ((L.LEVELS || []).find((x: any) => x[0] === v) || [])[1] || '' : '');
+    const store = api.storageStatus ? await safe(() => api.storageStatus!()) : null;
     const lib = await safe(() => (api.libraryStatus ? api.libraryStatus() : null));
     const plugins = await safe(() => (api.pluginsList ? api.pluginsList() : null));
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
@@ -184,12 +184,12 @@ const SettingsOverview = (() => {
       }
     };
   }
-  async function render(box): Promise<void> {
+  async function render(box: any): Promise<void> {
     if (!box) return;
     const S = (typeof state !== 'undefined' && state.settings) || {};
     box.innerHTML = html(tiles(S, {}));
     const ticket = ((render as any).n = ((render as any).n || 0) + 1); // (a count kept on the function: the last drawing wins)
-    box.onclick = ev => {
+    box.onclick = (ev: any) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-so-go]') : null;
       if (!b) return;
       state.settingsSub = b.dataset.soGo;

@@ -83,7 +83,7 @@ const BoardOrderLib = (function (root: any) {
           ? String(a.v).localeCompare(String(b.v), undefined, { sensitivity: 'base', numeric: true })
           : a.v === b.v
             ? 0
-            : a.v < b.v
+            : (a.v as any) < (b.v as any)
               ? -1
               : 1;
         if (c) return c * sign;

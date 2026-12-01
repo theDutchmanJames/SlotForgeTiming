@@ -1,9 +1,9 @@
 // Production editor, database and shared canvas. Isolated data; no timing hardware is opened.
 const { app } = require('electron'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const data = path.join(__dirname, '../../.tmp-test/lane-styles-electron-' + process.pid); fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
-const wait = ms => new Promise(r => setTimeout(r, ms)); let done = false;
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms)); let done = false;
 const timeout = setTimeout(() => { console.error('Lane style Electron check timed out'); app.exit(1); }, 30000); timeout.unref();
-app.on('browser-window-created', (_e, win) => {
+app.on('browser-window-created', (_e: any, win: any) => {
   win.hide(); win.on('show', () => win.hide());
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;

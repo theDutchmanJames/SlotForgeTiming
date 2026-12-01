@@ -100,7 +100,7 @@ test('F11: unticking Theme default uses the colour beside it', () => {
 });
 
 test('F12: updating the copies keeps a title the layout gave a copy', () => {
-  const toWidget = r => ({ type: r.type, opt: { text: r.text }, textSize: 30, valueBold: true, valueItalic: false, title: r.name });
+  const toWidget = (r: any) => ({ type: r.type, opt: { text: r.text }, textSize: 30, valueBold: true, valueItalic: false, title: r.name });
   const before = { id: 'a', name: 'Old', type: 'textlane', text: 'x' },
     r = { id: 'a', name: 'New', type: 'textlane', text: 'y' };
   const res = WL.updateCopies(

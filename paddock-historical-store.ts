@@ -3,7 +3,7 @@ const E = require('./paddock-historical-evidence'),
   { randomUUID } = require('node:crypto');
 const ROOT = 'paddockHistoricalImports',
   BASE = '/v1/shared-history/imports';
-function summary(r) {
+function summary(r: any) {
   return {
     id: r.id,
     databaseId: r.request.databaseId,
@@ -21,7 +21,7 @@ function summary(r) {
     nextAttempt: r.nextAttempt || 0,
     items:
       r.receipt?.items ||
-      r.request.items.map(i => ({
+      r.request.items.map((i: any) => ({
         itemId: i.itemId,
         sourceId: i.sourceId,
         sessionId: i.sessionId,
@@ -31,13 +31,13 @@ function summary(r) {
       }))
   };
 }
-function receipt(r, q, requestHash = E.hash(q), bundleHashes) {
+function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes: any) {
   const bad = () => {
     throw Object.assign(Error('Historical Review receipt does not match the frozen submission. Original evidence is retained.'), {
       code: 'RECEIPT_MISMATCH'
     });
   };
-  const tuple = v =>
+  const tuple = (v: any) =>
     v &&
     typeof v === 'object' &&
     !Array.isArray(v) &&
@@ -57,7 +57,7 @@ function receipt(r, q, requestHash = E.hash(q), bundleHashes) {
     r.items.length !== q.items.length
   )
     bad();
-  r.items.forEach((v, n) => {
+  r.items.forEach((v: any, n: any) => {
     const i = q.items[n];
     if (
       !v ||
@@ -85,9 +85,9 @@ function receipt(r, q, requestHash = E.hash(q), bundleHashes) {
   });
   return structuredClone(r);
 }
-function decision(a, row, value) {
+function decision(a: any, row: any, value: any) {
   let hashes = row.bundleHashes;
-  const bad = message => {
+  const bad = (message: any) => {
     throw Object.assign(Error(message), { code: 'RECEIPT_MISMATCH' });
   };
   if (
@@ -97,22 +97,22 @@ function decision(a, row, value) {
       hashes.some(h => typeof h !== 'string' || !/^[a-f0-9]{64}$/.test(h)))
   )
     bad('Saved historical bundle hashes changed. Original evidence was retained.');
-  if (Array.isArray(value?.items) && value.items.some(i => i?.status === 'approved') && !hashes) {
+  if (Array.isArray(value?.items) && value.items.some((i: any) => i?.status === 'approved') && !hashes) {
     // Upgrade old journals lazily, from their original frozen request only.
     const full = a.get(row.id, true);
     if (
       !full?.request ||
       !Array.isArray(full.request.items) ||
-      full.request.items.some(i => i.bundle?.format !== 'history-v1') ||
+      full.request.items.some((i: any) => i.bundle?.format !== 'history-v1') ||
       E.hash(full.request) !== row.requestHash
     )
       bad('Saved historical request changed. Approval cannot be verified.');
-    hashes = full.request.items.map(i => E.hash(i.bundle));
+    hashes = full.request.items.map((i: any) => E.hash(i.bundle));
   }
   const r = receipt(value, row.request, row.requestHash, hashes);
   if (row.receipt) {
     receipt(row.receipt, row.request, row.requestHash, hashes);
-    r.items.forEach((item, n) => {
+    r.items.forEach((item: any, n: any) => {
       const prior = row.receipt.items[n];
       if (prior.status !== 'pending' && (item.status !== prior.status || E.hash(item.accepted) !== E.hash(prior.accepted)))
         throw Object.assign(Error('A completed historical decision changed. The original receipt was retained.'), {
@@ -122,7 +122,7 @@ function decision(a, row, value) {
   }
   return { receipt: r, ...(hashes ? { bundleHashes: hashes } : {}) };
 }
-function read(a, o) {
+function read(a: any, o: any) {
   if (o.kind === 'list') return a.list();
   if (o.kind === 'verifyReceipt') {
     if (!E.id(o.id)) throw Error('Invalid historical submission identity.');
@@ -144,7 +144,7 @@ function read(a, o) {
   }
   throw Error('Invalid historical review read.');
 }
-function change(a, o) {
+function change(a: any, o: any) {
   if (o.action === 'create') {
     const c = a.connection();
     if (
@@ -159,10 +159,10 @@ function change(a, o) {
     const prior = a
       .list()
       .find(
-        r =>
+        (r: any) =>
           r.databaseId === c.databaseId &&
           r.sessionId === o.sessionId &&
-          (r.state !== 'complete' || r.originHash === o.originHash || r.items?.some(i => i.status === 'approved'))
+          (r.state !== 'complete' || r.originHash === o.originHash || r.items?.some((i: any) => i.status === 'approved'))
       );
     if (prior)
       throw Error(
@@ -230,7 +230,7 @@ function change(a, o) {
     const next = {
       ...row,
       ...(r ? { ...verified, checkedAt: new Date().toISOString() } : {}),
-      state: r ? (r.items.some(i => i.status === 'pending') ? 'pending' : 'complete') : o.blocked ? 'blocked' : row.state,
+      state: r ? (r.items.some((i: any) => i.status === 'pending') ? 'pending' : 'complete') : o.blocked ? 'blocked' : row.state,
       error: String(o.error || '').slice(0, 1500),
       code: o.code || '',
       nextAttempt: Date.now() + 60000
@@ -240,16 +240,16 @@ function change(a, o) {
   }
   throw Error('Invalid historical review mutation.');
 }
-function sqlAdapter(s) {
+function sqlAdapter(s: any) {
   const C = require('./sqlite-catalogue');
   return {
-    mappings: id => {
+    mappings: (id: any) => {
       const M = require('./paddock-collection-store');
       return M.mappings(M.sqlAdapter(s), id);
     },
     connection: () => C.read(s, '@meta', 'paddock', ['connection']),
     source: () => C.read(s, '@meta', 'paddock', ['sourceId']),
-    evidence: sessionId => {
+    evidence: (sessionId: any) => {
       if (!E.id(sessionId)) throw Error('Invalid session identity.');
       // Only the selected session and indexed laps are hydrated. No catalogue/media scan.
       const ids = s
@@ -268,15 +268,15 @@ function sqlAdapter(s) {
       if (bytes > 48 * 1024 * 1024) throw Error('The original evidence exceeds the 48 MiB local journal limit.');
       return E.capture(
         s.get('sessions', sessionId, true)?.value,
-        ids.map(r => s.get('laps', r.id, true).value)
+        ids.map((r: any) => s.get('laps', r.id, true).value)
       );
     },
     list: () =>
       s
         .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal DESC')
         .all(ROOT)
-        .map(r => C.read(s, ROOT, r.id, ['summary'])),
-    get: (id, full = false) => {
+        .map((r: any) => C.read(s, ROOT, r.id, ['summary'])),
+    get: (id: any, full = false) => {
       if (full) return s.get(ROOT, id, true)?.value || null;
       if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(ROOT, id)) return null;
       const row: any = {};
@@ -304,7 +304,7 @@ function sqlAdapter(s) {
       row.request = row.identity;
       return row;
     },
-    put: row => {
+    put: (row: any) => {
       if (row.evidence) return s.insert(ROOT, { ...row, summary: summary(row) });
       for (const key of [
         'bundleHashes',

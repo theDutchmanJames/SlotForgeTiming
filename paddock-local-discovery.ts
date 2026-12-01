@@ -16,7 +16,7 @@ function directory(platform = process.platform, env = process.env, home = os.hom
   if (!base || !path.isAbsolute(base)) throw Error('A private user directory is required for the local Paddock library.');
   return path.join(base, platform === 'linux' ? 'slotforge' : 'SlotForge', 'local-libraries', 'v1');
 }
-function descriptor(v) {
+function descriptor(v: any) {
   const keys = ['format', 'version', 'instanceId', 'pid', 'address', 'token', 'databaseId', 'name'];
   if (
     !v ||
@@ -42,7 +42,7 @@ function descriptor(v) {
   if (!u.port || Number(u.port) > 65535 || u.origin !== v.address) throw Error('Invalid local Paddock endpoint.');
   return v;
 }
-async function windowsPermissions(folder, names) {
+async function windowsPermissions(folder: any, names: any) {
   const script = `$ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $folder=$env:SLOTFORGE_CHECK_DIRECTORY
@@ -71,7 +71,7 @@ ConvertTo-Json -InputObject $valid -Compress`;
         maxBuffer: 16384,
         env: { ...process.env, SLOTFORGE_CHECK_DIRECTORY: folder, SLOTFORGE_CHECK_FILES: JSON.stringify(names) }
       },
-      (e, out) => {
+      (e: any, out: any) => {
         const failure = () =>
           reject(Error('Local Paddock discovery permissions could not be verified. Enable Local library access again in Paddock.'));
         if (e) return failure();
@@ -99,15 +99,15 @@ async function scan({
       if (s.isSymbolicLink()) throw Error('Local Paddock discovery cannot use redirected paths.');
       if (p === path.dirname(p)) break;
     }
-  } catch (e) {
+  } catch (e: any) {
     if (e.code === 'ENOENT') return [];
     throw e;
   }
   const stat = await fs.lstat(folder);
-  const privateStat = s => s.uid === uid && (s.mode & 0o077) === 0;
+  const privateStat = (s: any) => s.uid === uid && (s.mode & 0o077) === 0;
   if (!stat.isDirectory() || (platform !== 'win32' && !privateStat(stat)))
     throw Error('Local Paddock discovery is not private to this user.');
-  const names = (await fs.readdir(folder)).filter(n => KEY.test(n)).sort();
+  const names = (await fs.readdir(folder)).filter((n: any) => KEY.test(n)).sort();
   if (names.length > 64) throw Error('Too many local Paddock descriptors.');
   const permitted = platform === 'win32' ? await checkWindows(folder, names) : names;
   const found = [];
@@ -149,8 +149,8 @@ async function scan({
 }
 // (audit 2.2.5) Whether the descriptor of a library found before is still there, unchanged: a plain read of that one file (no PowerShell). The
 // library that was found by a full scan is only asked again while Paddock still offers it in the private folder; otherwise a full scan follows.
-async function still(d, { folder = directory(), platform = process.platform, uid = process.getuid?.() } = {}) {
-  const mine = x => platform === 'win32' || (x.uid === uid && (x.mode & 0o077) === 0);
+async function still(d: any, { folder = directory(), platform = process.platform, uid = process.getuid?.() } = {}) {
+  const mine = (x: any) => platform === 'win32' || (x.uid === uid && (x.mode & 0o077) === 0);
   if (!d || !KEY.test(d.key || '')) return false;
   let handle;
   try {

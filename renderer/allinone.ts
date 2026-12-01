@@ -1,11 +1,12 @@
 // Read-only compositions: shared presentation for editor samples and every timing viewer.
 // Values come from Timing's existing fields and the engine's public views; no race rules live here.
 const AllInOneLib = (function (root: any) {
-  const E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine;
-  const Tw = typeof module !== 'undefined' ? require('./tyrewear.js') : root.TyreWear;
-  const Ps = typeof module !== 'undefined' ? require('./pushsave.js') : root.PushSave;
-  const Sw = typeof module !== 'undefined' ? require('./strategywidgets.js') : root.StrategyWidgets;
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
+  const Tw = typeof module !== 'undefined' ? require!('./tyrewear.js') : root.TyreWear;
+  const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
+  const Sw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const DEFINITIONS: any[] = [
     ['aiolane', 'Lane Card', 340, 175, ['avatar', 'car', 'gap']],
     ['aiotiming', 'Timing Bar', 440, 145, ['last']],
@@ -34,7 +35,7 @@ const AllInOneLib = (function (root: any) {
     total: 'Total time (including penalties)',
     points: 'Championship / heat points'
   };
-  function defaults(preset) {
+  function defaults(preset: any) {
     const compact = preset === 'compact',
       detailed = preset === 'detailed';
     return Object.fromEntries(
@@ -61,7 +62,7 @@ const AllInOneLib = (function (root: any) {
       gapTo: opt.gapTo === 'ahead' ? 'ahead' : 'leader'
     };
   }
-  function options(type) {
+  function options(type: any) {
     const d = DEFINITIONS.find(x => x[0] === type);
     return [
       {
@@ -119,12 +120,12 @@ const AllInOneLib = (function (root: any) {
             }
           ]
         : []),
-      ...d[4].map(key => ({
+      ...d[4].map((key: any) => ({
         key,
-        label: LABELS[key],
+        label: (LABELS as any)[key],
         type: 'checkbox',
         default: defaults('standard')[key],
-        defaultOf: raw => clean(raw)[key]
+        defaultOf: (raw: any) => (clean(raw) as any)[key]
       })),
       {
         key: 'sizeNote',
@@ -134,12 +135,12 @@ const AllInOneLib = (function (root: any) {
       }
     ];
   }
-  function applyPreset(opt, preset) {
+  function applyPreset(opt: any, preset: any) {
     return { ...opt, preset, ...defaults(preset) };
   }
-  const available = (e, k, fallback) => (e.systemEnabled ? e.systemEnabled(k) : !!fallback);
-  const fmt = n => (Number.isFinite(n) ? E.fmtTime(n) : '—');
-  function read(type, c, S, helpers) {
+  const available = (e: any, k: any, fallback: any) => (e.systemEnabled ? e.systemEnabled(k) : !!fallback);
+  const fmt = (n: any) => (Number.isFinite(n) ? E.fmtTime(n) : '—');
+  function read(type: any, c: any, S: any, helpers: any) {
     const e = S.eng,
       t = e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : S.now;
     const m = {
@@ -167,7 +168,7 @@ const AllInOneLib = (function (root: any) {
     m.laps = c.virtual ? c.lapsAll : e.lapsOf ? e.lapsOf(c) : c.laps.length;
     m.best = fmt(c.best);
     const a = E.averageLaps(c);
-    m.average = a.length ? fmt(a.reduce((n, x) => n + x, 0) / a.length) : '—';
+    m.average = a.length ? fmt(a.reduce((n: any, x: any) => n + x, 0) / a.length) : '—';
     m.last = c.laps.length ? fmt(c.laps[c.laps.length - 1]) : '—';
     if (!['aiodriver', 'aiopit', 'aiostrategy'].includes(type)) return m;
     const tw = physical && available(e, 'tyrewear', e.tyrewear) ? Tw.view(e, [c.lane], t).rows[0] : null;
@@ -216,15 +217,15 @@ const AllInOneLib = (function (root: any) {
     }
     return m;
   }
-  const fact = (label, value, primary = false, raw = false) =>
+  const fact = (label: any, value: any, primary = false, raw = false) =>
     `<div class="aio-fact${primary ? ' aio-primary' : ''}"><small>${esc(label)}</small><b>${raw ? value : esc(value ?? '—')}</b></div>`;
-  const line = (label, value, numeric = false) =>
+  const line = (label: any, value: any, numeric = false) =>
     `<div class="aio-line"><span>${esc(label)}</span><strong${numeric ? ' data-wd-numeric' : ''}>${esc(value ?? '—')}</strong></div>`;
-  const meter = p =>
+  const meter = (p: any) =>
     Number.isFinite(p)
       ? `<span class="aio-meter" role="meter" aria-label="Remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p)}"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`
       : '';
-  function html(type, m, raw: any = {}) {
+  function html(type: any, m: any, raw: any = {}) {
     const o: any = clean(raw),
       identity = () =>
         `<div class="aio-identity aio-icon-${o.iconLayout}"><span class="aio-position" aria-label="Position">${esc(m.position || '—')}</span>${o.avatar && o.iconLayout !== 'none' ? `<span class="aio-avatar">${m.avatarHtml || esc((m.name || '?')[0])}</span>` : ''}<div class="aio-who"><strong>${esc(m.name)}</strong>${o.car && m.car ? `<span>${esc(m.car)}</span>` : ''}</div></div>`;
@@ -232,7 +233,7 @@ const AllInOneLib = (function (root: any) {
       `<div class="aio-laprow"><div><small>Laps driven</small><strong>${esc(m.laps)}${m.limit > 0 ? ` <em>/ ${esc(m.limit)}</em>` : ''}</strong></div><span class="aio-status">${esc(m.status)}</span></div>`;
     const timing = () =>
       `<div class="aio-facts">${fact('Current lap', m.current, true, true)}${fact(o.gapTo === 'ahead' ? 'Gap ahead' : 'Gap to leader', o.gapTo === 'ahead' ? m.ahead : m.gap, false, true)}${fact('Best legal lap', m.best)}</div>${o.last ? `<div class="aio-foot">${line('Last lap', m.last)}${line('Average lap', m.average)}</div>` : ''}`;
-    const sys = (label, v, pct, note, kind = '', color = '') =>
+    const sys = (label: any, v: any, pct: any, note: any, kind = '', color = '') =>
       `<div class="aio-system ${kind}"${/^#[0-9a-f]{3,8}$/i.test(color) ? ` style="--aio-meter:${color}"` : ''}><small>${esc(label)}</small><strong>${esc(v)}</strong>${meter(pct)}${note ? `<span>${esc(note)}</span>` : ''}</div>`;
     let body = '';
     if (type === 'aiolane')
@@ -272,7 +273,7 @@ const AllInOneLib = (function (root: any) {
             : `Lane ${m.lane}`;
     return `<div class="aio-box aio-${o.arrangement}" data-aio="${type}"${type === 'aioresults' && m.final && !['Disqualified', 'Retired'].includes(m.status) && m.position >= 1 && m.position <= 3 ? ` data-medal="${['gold', 'silver', 'bronze'][m.position - 1]}"` : ''}><div class="aio-content"><div class="aio-heading"><span>${esc(label)}</span>${type !== 'aiorace' ? `<span>${esc(m.status === 'On track' ? 'Live' : m.status)}</span>` : ''}</div>${body}</div></div>`;
   }
-  function sample(type, lane, opt, avatarHtml = '') {
+  function sample(type: any, lane: any, opt: any, avatarHtml = '') {
     const n = lane % 8;
     return html(
       type,
@@ -322,7 +323,7 @@ const AllInOneLib = (function (root: any) {
   root.document?.fonts?.addEventListener('loadingdone', () => {
     fontEpoch++;
   });
-  function fit(rootEl, w: any = {}, context: any = {}) {
+  function fit(rootEl: any, w: any = {}, context: any = {}) {
     if (!rootEl?.querySelectorAll || !root.Frame) return false;
     const { t = root.Frame.typography(w), scale = 1, valueMin = t.minSize, supportMin = Math.min(11, t.minSize) } = context;
     let ok = true;
@@ -331,8 +332,8 @@ const AllInOneLib = (function (root: any) {
       if (!content) continue;
       const manual = t.mode === 'manual',
         base = manual ? t.valueSize * scale : 36;
-      const apply = factor => {
-        const set = (name, value) => el.style.setProperty('--aio-' + name, value + 'px');
+      const apply = (factor: any) => {
+        const set = (name: any, value: any) => el.style.setProperty('--aio-' + name, value + 'px');
         set('primary', Math.max(valueMin, base * factor));
         set('value', Math.max(valueMin, base * 0.72 * factor));
         set('name', Math.max(valueMin, base * 0.72 * factor));
@@ -377,7 +378,7 @@ const AllInOneLib = (function (root: any) {
           apply(cached.factor);
           if (fits()) continue;
         }
-        const result = root.Frame.fitSize(1, manual ? 100 : 300, p => apply(p / 100), fits);
+        const result = root.Frame.fitSize(1, manual ? 100 : 300, (p: any) => apply(p / 100), fits);
         if (result.fits) fitCache.set(rootEl, { key, factor: result.size / 100 });
         else fitCache.delete(rootEl);
         ok = result.fits && ok;

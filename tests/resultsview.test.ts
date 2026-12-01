@@ -2,10 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-global.Icons = require('../renderer/icons.js');
-global.Avatars = require('../renderer/avatars.js');
-global.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-global.AdjustPad = require('../renderer/adjustpad.js');
+(global as any).Icons = require('../renderer/icons.js');
+(global as any).Avatars = require('../renderer/avatars.js');
+(global as any).esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as any).AdjustPad = require('../renderer/adjustpad.js');
 const Results = require('../renderer/resultsview.js'), Review = require('../renderer/review.js'), Rows = require('../renderer/rows.js'), LiveShare = require('../renderer/liveshare.js');
 
 const entries = ['Alex', 'Sam', 'Kim', 'Lee'].map((driverName, lane) => ({ lane, driverId: 'd' + lane, carId: 'c' + lane, driverName, carName: 'Car ' + driverName }));
@@ -31,7 +31,7 @@ assert.equal(Results.comparisonScale([0, 0]).bar(0).width, 0, 'all-zero results 
 assert.deepEqual(Results.clean(), defaults);
 assert.deepEqual(Results.clean({ summary: ['pit', 'nope'], comparison: 'nope', winner: false }), { summary: ['pit', 'best', 'average', 'consistency'], comparison: 'best', largeField: 'cards', leaderboardDesign: '', after: 'mine', winner: true }, 'the finished classification always keeps its winner visible');
 assert.deepEqual(Results.clean({ summary: ['gap', 'none', 'total', 'heatpoints'], comparison: 'none' }), { summary: ['gap', 'none', 'total', 'heatpoints'], comparison: 'none', largeField: 'cards', leaderboardDesign: '', after: 'mine', winner: true });
-assert(!Results.COMPARE_METRICS.some(([key]) => key === 'gap'), 'a text gap can be a fact but not a misleading bar chart');
+assert(!Results.COMPARE_METRICS.some(([key]: any) => key === 'gap'), 'a text gap can be a fact but not a misleading bar chart');
 assert.equal(Results.value(race, race.cars[0], 'laps'), 2);
 assert.equal(Results.value(race, race.cars[0], 'best'), 5000);
 assert.equal(Results.value(race, race.cars[0], 'total'), 10000);

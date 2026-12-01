@@ -14,13 +14,13 @@ module.exports = {
       if (!live.length) throw e;
       registered = [];
     }
-    const choices = new Map<any, any>(registered.map(x => [x.key, { ...x, registered: true }]));
+    const choices = new Map<any, any>(registered.map((x: any) => [x.key, { ...x, registered: true }]));
     for (const x of live) choices.set(x.key, { ...x, live: true });
     return [...choices.values()];
   },
-  async launchSelected(selection) {
+  async launchSelected(selection: any) {
     const launches = await this.registeredLibraries(),
-      entry = launches.find(x => x.key === selection.localKey && x.databaseId === selection.databaseId);
+      entry = launches.find((x: any) => x.key === selection.localKey && x.databaseId === selection.databaseId);
     if (this.stopped || this.quiescing || this.isRacing?.()) throw Error('Local library startup paused.');
     if (!entry) throw Error('Open Paddock once and enable Local library access to register this library.');
     this.launchAttempts ??= new Set<any>();
@@ -31,13 +31,13 @@ module.exports = {
     do {
       if (this.stopped || this.quiescing || this.isRacing?.()) throw Error('Local library startup paused.');
       const live = await (this.localScan || Discovery.scan)();
-      const d = live.find(x => x.key === selection.localKey);
+      const d = live.find((x: any) => x.key === selection.localKey);
       if (d) {
         if (d.databaseId !== selection.databaseId) throw Error('Paddock now contains a different database. Reconnect deliberately.');
         try {
           await this.ensureLocal(selection);
           return;
-        } catch (e) {
+        } catch (e: any) {
           if (e.code === 'DATABASE_MISMATCH') throw e;
         }
       }
@@ -65,7 +65,7 @@ module.exports = {
         if (this.stopped || this.quiescing || this.isRacing?.()) return;
         await this.connectLocal({ key: chosen.localKey, databaseId: chosen.databaseId });
         await this.catalogue(true, false);
-      } catch (e) {
+      } catch (e: any) {
         this.error = e.message;
       } finally {
         this.sharedStarting = null;

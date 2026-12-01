@@ -6,25 +6,25 @@ const MAX_ROWS = 100000,
 class SqliteCompatibilityReads {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare client: any;
-  constructor(client) {
+  constructor(client: any) {
     this.client = client;
   }
   // (audit 2.2.5) a collection that changed between two pages is read again from the start, a few times
-  async collect(entity, mode) {
+  async collect(entity: any, mode: any) {
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.collectOnce(entity, mode);
-      } catch (error) {
+      } catch (error: any) {
         if (error?.code !== 'CATALOGUE_CHANGED' || attempt >= 4) throw error;
       }
     }
   }
-  async collectOnce(entity, mode) {
+  async collectOnce(entity: any, mode: any) {
     const items = [];
     let cursor = null,
       bytes = 0;
     do {
-      const page = await this.client.compatibilityRead('page', entity, { mode, cursor });
+      const page: any = await this.client.compatibilityRead('page', entity, { mode, cursor });
       bytes += page.bytes;
       if (bytes > MAX_BYTES || items.length + page.items.length > MAX_ROWS)
         throw Error('This collection is too large for a compatibility list. Use a paged or targeted view.');
@@ -33,22 +33,22 @@ class SqliteCompatibilityReads {
     } while (cursor);
     return items;
   }
-  list(entity) {
+  list(entity: any) {
     return this.collect(entity, 'full');
   }
-  choices(entity) {
+  choices(entity: any) {
     return this.collect(entity, 'choices');
   }
-  transferChoices(entity) {
+  transferChoices(entity: any) {
     return this.collect(entity, 'transfer');
   }
-  get(entity, id) {
+  get(entity: any, id: any) {
     return this.client.compatibilityRead('get', entity, id);
   }
-  customFields(entity) {
+  customFields(entity: any) {
     return this.client.compatibilityRead('custom', entity);
   }
-  linkedLaps(entity, id) {
+  linkedLaps(entity: any, id: any) {
     return this.client.compatibilityRead('linked', entity, id);
   }
 }

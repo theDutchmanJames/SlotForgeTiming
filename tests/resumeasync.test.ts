@@ -3,11 +3,11 @@
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const Database = require('../db.js');
 let fails = 0;
-const ok = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const fresh = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-ra-')), 'db.json'));
-const snap = name => ({ v: 1, savedAt: '2026-10-20T10:00:00.000Z', name, race: { setup: { name }, track: { id: 't1' }, rows: [] }, eng: { status: 'running', cars: [] } });
-const onDisk = db => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 'utf8')); } catch { return null; } };
+const snap = (name: any) => ({ v: 1, savedAt: '2026-10-20T10:00:00.000Z', name, race: { setup: { name }, track: { id: 't1' }, rows: [] }, eng: { status: 'running', cars: [] } });
+const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 'utf8')); } catch { return null; } };
 
 (async () => {
   { const db = fresh();
@@ -16,7 +16,7 @@ const onDisk = db => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 
     const p = db.saveResumeAsync(snap('Day race'));
     ok('a save is on its way as soon as it is asked for (the call itself returns a promise)', p instanceof Promise && db.resumePending() === true);
     ok('...and it is written, and answered with true', (await p) === true && onDisk(db).name === 'Day race' && db.resumePending() === false);
-    ok('...no half-written file is left next to it', !fs.existsSync(db.resumeFile() + '.tmp') && fs.readdirSync(path.dirname(db.file)).every(f => !f.endsWith('.tmp')));
+    ok('...no half-written file is left next to it', !fs.existsSync(db.resumeFile() + '.tmp') && fs.readdirSync(path.dirname(db.file)).every((f: any) => !f.endsWith('.tmp')));
     ok('...what the old (waiting) read finds is the same', JSON.stringify(db.getResume()) === JSON.stringify(snap('Day race')));
     const st = db.resumeStats(); ok('the saving is counted, with how long the last and the slowest took', st.writes === 1 && st.lastMs >= 0 && st.maxMs >= st.lastMs && st.failed === 0); }
 
@@ -63,7 +63,7 @@ const onDisk = db => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 
 
   { // a disk that takes a third of a second to flush: the program (this timer) goes on while it waits
     const db = fresh(), realOpen = fs.promises.open;
-    fs.promises.open = async (...a) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
+    fs.promises.open = async (...a: any[]) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
     let last = Date.now(), gap = 0, ticks = 0; const timer = setInterval(() => { const n = Date.now(); gap = Math.max(gap, n - last); last = n; ticks++; }, 10);
     const t0 = Date.now(); await db.saveResumeAsync(snap('slow')); const took = Date.now() - t0; clearInterval(timer); fs.promises.open = realOpen;
     ok('a slow disk: the save takes its time (a third of a second here)', took >= 280 && onDisk(db).name === 'slow');
@@ -72,7 +72,7 @@ const onDisk = db => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 
   { // while the new file is being flushed, the old one is still whole: it is written next to it and put in its place afterwards
     const db = fresh(), realOpen = fs.promises.open;
     await db.saveResumeAsync(snap('before'));
-    fs.promises.open = async (...a) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
+    fs.promises.open = async (...a: any[]) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
     const p = db.saveResumeAsync(snap('after')); await wait(150);
     const mid = onDisk(db), tmpThere = fs.existsSync(db.resumeFile() + '.tmp');
     await p; fs.promises.open = realOpen;
@@ -89,17 +89,17 @@ const onDisk = db => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 
 
   { // closing the program (the real lines of main.js, with a stand-in for the app and the database)
     const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), code = main.slice(main.search(/const shutdown\s*=\s*new Shutdown\(/));
-    const setup = (pending, idle, pluginHost = null, paddock = null) => {
-      const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers = [];
+    const setup = (pending: any, idle: any, pluginHost: any = null, paddock: any = null) => {
+      const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers: any[] = [];
       const {Shutdown,WorkGate}=require('../work-gate');
-      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev, f) => { handlers[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; } });
-      return { calls, timers, fire() { handlers['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
+      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: any, f: any) => { (handlers as any)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: any, ms: any) => { timers.push({ f, ms }); return timers.length; } });
+      return { calls, timers, fire() { (handlers as any)['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
     };
     const a = setup(() => false, () => Promise.resolve()); a.fire(); await wait(5);
     ok('closing with nothing being saved drains immediately and closes the network', a.calls.prevented === 1 && a.calls.quit === 1 && a.calls.closed === 1);
     let release; const b = setup(() => true, () => new Promise(r => { release = r; })); b.fire(); await wait(5);
     ok('closing while a save is on its way waits without a forced timeout', b.calls.prevented === 1 && b.calls.quit === 0 && b.timers.length === 0);
-    release(); await wait(5);
+    release!(); await wait(5);
     ok('...when the save is done the program closes', b.calls.quit === 1);
     b.fire(); await wait(5);
     ok('...and closing again (the program asks again as it closes) is not held back a second time', b.calls.prevented === 1 && b.calls.quit === 1);
@@ -110,12 +110,12 @@ const onDisk = db => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 
     let pluginsStopped; const e = setup(() => false, () => Promise.resolve(), {shutdown:()=>new Promise(r=>{pluginsStopped=r;})}); e.fire(); await wait(5);
     ok('plugin shutdown is awaited even with no pending database writes', e.calls.prevented === 1 && e.calls.quit === 0);
     e.fire(); await wait(5); ok('a second close request cannot bypass plugin shutdown', e.calls.prevented === 2 && e.calls.quit === 0);
-    pluginsStopped(); await wait(5); ok('clean plugin shutdown permits closing', e.calls.quit === 1);
+    pluginsStopped!(); await wait(5); ok('clean plugin shutdown permits closing', e.calls.quit === 1);
     let delivered, diskWaited = false;
     const f = setup(() => false, () => { diskWaited = true; return Promise.resolve(); }, null, {busy:true,idle:()=>new Promise(r=>{delivered=r;})});
     f.fire(); await wait(5);
     ok('an in-flight Paddock delivery delays closing before its acknowledgement is written', f.calls.prevented === 1 && f.calls.quit === 0 && !diskWaited);
-    delivered(); await wait(5);
+    delivered!(); await wait(5);
     ok('closing waits for the delivery and then the database writer', diskWaited && f.calls.quit === 1); }
 
 

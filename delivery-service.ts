@@ -11,7 +11,7 @@ class DeliveryService {
   declare historyCapability: any;
   declare isRacing: any;
   declare isStopped: any;
-  constructor(client, { call, historyCapability = () => null, isRacing = () => false, isStopped = () => false }) {
+  constructor(client: any, { call, historyCapability = () => null, isRacing = () => false, isStopped = () => false }: any) {
     this.client = client;
     this.call = call;
     this.historyCapability = historyCapability;
@@ -22,7 +22,7 @@ class DeliveryService {
   stopped() {
     return this.isRacing() || this.isStopped();
   }
-  async checkReceipt(deliveryKey) {
+  async checkReceipt(deliveryKey: any) {
     if (this.busy || this.stopped()) throw Error('Finish the race or current delivery operation first.');
     this.busy = true;
     try {
@@ -63,9 +63,9 @@ class DeliveryService {
         ...(failure
           ? {
               error:
-                failure.code === 'SESSION_NOT_FOUND'
+                (failure as any).code === 'SESSION_NOT_FOUND'
                   ? 'Paddock no longer has a receipt for this result. Verify the original database before resending.'
-                  : String(failure.message).slice(0, 2000)
+                  : String((failure as any).message).slice(0, 2000)
             }
           : { receipt })
       });
@@ -75,7 +75,7 @@ class DeliveryService {
       this.busy = false;
     }
   }
-  async retry(databaseId) {
+  async retry(databaseId: any) {
     if (this.busy || this.stopped()) throw Error('Finish the race or current delivery operation first.');
     this.busy = true;
     try {
@@ -95,7 +95,7 @@ class DeliveryService {
           ) {
             try {
               await this.client.command({ id: randomUUID(), type: 'retryDelivery', deliveryKey: row.key, expectedHash: row.payloadHash });
-            } catch (error) {
+            } catch (error: any) {
               if (error.code !== 'DELIVERY_NOT_READY') throw error;
             }
           }
@@ -106,7 +106,7 @@ class DeliveryService {
       this.busy = false;
     }
   }
-  async flush(databaseId) {
+  async flush(databaseId: any) {
     if (this.busy || this.stopped()) return { deferred: true, sent: 0 };
     this.busy = true;
     let sent = 0;
@@ -128,7 +128,7 @@ class DeliveryService {
           let attempt;
           try {
             attempt = await this.client.command({ id: randomUUID(), type: 'claimDelivery', deliveryKey: row.key, databaseId });
-          } catch (error) {
+          } catch (error: any) {
             if (error.code === 'DELIVERY_NOT_READY') continue;
             throw error;
           }
@@ -148,7 +148,7 @@ class DeliveryService {
               snapshot.guard || snapshot.guardBlocked
                 ? await require('./paddock-history-write').send(this.call, snapshot, () => this.stopped(), {
                     capability: this.historyCapability(),
-                    prepare: async (operationId, replaceUploadId) =>
+                    prepare: async (operationId: any, replaceUploadId: any) =>
                       this.client.command({
                         id: randomUUID(),
                         type: 'prepareDeliveryUpload',
@@ -169,7 +169,7 @@ class DeliveryService {
               ...(guarded ? { guardReceipt: guarded.guardReceipt, checkError: guarded.checkError } : {})
             });
             if (result.applied) sent++;
-          } catch (error) {
+          } catch (error: any) {
             await this.client.command({
               id: randomUUID(),
               type: 'failDelivery',

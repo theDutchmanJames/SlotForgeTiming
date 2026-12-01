@@ -16,21 +16,21 @@ const CalcBenchLib = (function (root: any) {
     estimates: ['How far can it go?', 'Fuel range, tyre life, gaps and distance: the estimates the race screen shows.'],
     results: ['Who scores what?', 'Which laps count, how races are classified and how heats and championships give points.']
   };
-  const head = id => HEAD[id] || ['Calculations', ''];
+  const head = (id: any) => (HEAD as any)[id] || ['Calculations', ''];
 
   // the race setups that use a saved system: the setup field that points to its kind (from the schema), and its id
-  function usedBy(setups, fields, entity, id) {
-    const keys = (fields || []).filter(f => f.ref === entity).map(f => f.key);
+  function usedBy(setups: any, fields: any, entity: any, id: any) {
+    const keys = (fields || []).filter((f: any) => f.ref === entity).map((f: any) => f.key);
     if (!keys.length || !id) return [];
-    return (setups || []).filter(s => keys.some(k => s && s[k] === id)).map(s => s.name || 'Race setup');
+    return (setups || []).filter((s: any) => keys.some((k: any) => s && s[k] === id)).map((s: any) => s.name || 'Race setup');
   }
-  const usedText = names =>
+  const usedText = (names: any) =>
     !names.length
       ? 'Not used by a race setup yet'
       : `Used by ${names.slice(0, 3).join(' · ')}${names.length > 3 ? ` +${names.length - 3}` : ''}`;
 
   // the formulas of every topic, to find one: [{ topic, title, text }] (from the cards: their title, equation, words and example)
-  function index(topics) {
+  function index(topics: any) {
     const out = [];
     for (const t of topics || [])
       for (const f of t.formulas || [])
@@ -38,26 +38,26 @@ const CalcBenchLib = (function (root: any) {
     return out;
   }
   // the formulas that match the words typed (every word must be in the formula; the title counts double)
-  function find(idx, query) {
+  function find(idx: any, query: any) {
     const words = String(query || '')
       .toLowerCase()
       .split(/[^a-z0-9%]+/i)
       .filter(w => w.length > 1);
     if (!words.length) return [];
     return (idx || [])
-      .map(f => {
+      .map((f: any) => {
         const hay = f.text.toLowerCase(),
           title = f.title.toLowerCase();
         if (!words.every(w => hay.includes(w))) return null;
         return { ...f, score: words.reduce((s, w) => s + (title.includes(w) ? 2 : 1), 0) };
       })
       .filter(Boolean)
-      .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+      .sort((a: any, b: any) => b.score - a.score || a.title.localeCompare(b.title))
       .slice(0, 8);
   }
 
   // the earlier laps as bars, with the benchmark line and the new lap: { bars: [{ s, pct, out }], ref: { s, pct }, lap: { s, pct }, min, max }
-  function lapBars(laps, refSec, lapSec, left = []) {
+  function lapBars(laps: any, refSec: any, lapSec: any, left = []) {
     const all = [...laps, lapSec, refSec].filter(n => Number.isFinite(n) && n > 0);
     if (!all.length) return null;
     const lo = Math.min(...all),
@@ -65,9 +65,9 @@ const CalcBenchLib = (function (root: any) {
       span = Math.max(0.001, hi - lo);
     const min = lo - span * 0.6,
       max = hi + span * 0.15;
-    const pct = s => Math.round(((s - min) / (max - min)) * 1000) / 10;
+    const pct = (s: any) => Math.round(((s - min) / (max - min)) * 1000) / 10;
     return {
-      bars: laps.map((s, i) => ({ s, pct: pct(s), out: !!left[i] })),
+      bars: laps.map((s: any, i: any) => ({ s, pct: pct(s), out: !!left[i] })),
       ref: refSec > 0 ? { s: refSec, pct: pct(refSec) } : null,
       lap: lapSec > 0 ? { s: lapSec, pct: pct(lapSec) } : null,
       min,
@@ -75,7 +75,7 @@ const CalcBenchLib = (function (root: any) {
     };
   }
   // the words of a lap against its benchmark, from the pace difference and the multipliers of Push & Save
-  function verdict(pace, effect) {
+  function verdict(pace: any, effect: any) {
     if (pace === null || pace === undefined || !Number.isFinite(pace)) return { head: 'No benchmark yet', state: 'normal' };
     const fast = pace < 0,
       size = `${Math.abs(pace).toFixed(1)}% ${fast ? 'faster' : pace > 0 ? 'slower' : ''}`.trim();
@@ -85,17 +85,18 @@ const CalcBenchLib = (function (root: any) {
     const word = state === 'push' ? (full ? 'full push' : 'pushing') : state === 'save' ? (full ? 'full save' : 'saving') : 'normal';
     return { head: pace === 0 ? `At the benchmark · ${word}` : `${size} · ${word}`, state };
   }
-  const pctOf = m => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 1000) / 10}%`;
+  const pctOf = (m: any) => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 1000) / 10}%`;
 
   // the formula sheet: every topic and its formulas as one page to print or save (a complete HTML document)
-  function sheetHtml(topics, o: any = {}) {
-    const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  function sheetHtml(topics: any, o: any = {}) {
+    const e = (s: any) =>
+      String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
     const body = (topics || [])
       .map(
-        t =>
+        (t: any) =>
           `<section><h2>${e(t.title)}</h2><p class="q">${e(head(t.id)[0])} ${e(head(t.id)[1])}</p>${(t.formulas || [])
             .map(
-              f =>
+              (f: any) =>
                 `<article><h3>${e(f.title)}</h3><pre>${e(f.equation)}</pre><p>${e(f.text)}</p>${f.worked ? `<p class="ex"><b>Example</b> ${e(f.worked)}</p>` : ''}</article>`
             )
             .join('')}</section>`

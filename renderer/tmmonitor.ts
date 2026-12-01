@@ -3,22 +3,23 @@
 // state of the track power with what a race does with it (read from the race setup). Nothing here records a lap. Pure; hardwareui.js draws it.
 const TmMonitorLib = (function (root: any) {
   'use strict';
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const esc = (s: any) =>
+    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const GAP = 400; // ms without a letter from a sensor: the car has left it, the next letter is a new pass
   const MIN_LAP = 1000; // two passes closer than this are one car bouncing on the sensor
   const KEEP = 12; // lines kept in "What came in"
   const LANE_COLORS = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
-  const secs = ms => (ms / 1000).toFixed(3);
+  const secs = (ms: any) => (ms / 1000).toFixed(3);
   function create() {
     return { sensors: Array.from({ length: 8 }, () => ({ seen: 0, start: 0 })), lanes: {}, call: { count: 0, at: 0, gap: 0 }, log: [] };
   }
-  const say = (st, line) => {
+  const say = (st: any, line: any) => {
     st.log.unshift(line);
     st.log.length = Math.min(st.log.length, KEEP);
   };
   // a letter from a sensor (0-7) at now (ms); o.laneMap: the lane of every sensor; o.lanesOn: the sensors the Trackmate is told about
   // -> 'pass' (a new pass), 'still' (the same car), 'bounce'
-  function hit(st, sensor, now, o: any = {}) {
+  function hit(st: any, sensor: any, now: any, o: any = {}) {
     const s = st.sensors[sensor];
     if (!s) return '';
     const still = s.seen && now - s.seen < GAP;
@@ -48,24 +49,24 @@ const TmMonitorLib = (function (root: any) {
     } else say(st, { at: now, who: 'Lane ' + (lane + 1), lane, what: 'first pass' });
     return 'pass';
   }
-  function call(st, now) {
+  function call(st: any, now: any) {
     st.call.gap = st.call.at ? now - st.call.at : 0;
     st.call.at = now;
     st.call.count++;
     say(st, { at: now, who: 'Trackcall', lane: -2, what: st.call.gap ? `${secs(st.call.gap)} s after the press before` : 'pressed' });
   }
-  const ago = (ms, now) => {
+  const ago = (ms: any, now: any) => {
     if (!ms) return '';
     const s = Math.round((now - ms) / 1000);
     return s < 2 ? 'now' : s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
   };
   // the clock time of an event: o.wall turns a performance.now() into a clock (Date.now() - performance.now() at the start)
-  const clock = (ms, o) => {
+  const clock = (ms: any, o: any) => {
     const d = new Date((o.wall || 0) + ms);
     return d.toLocaleTimeString('en-GB', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
   };
   // o: { lanesOn, open, now, wall, lit: [bool x 9] }
-  function html(st, o: any = {}) {
+  function html(st: any, o: any = {}) {
     const n = Math.max(1, Math.min(8, o.lanesOn || 2)),
       now = o.now || 0;
     if (!o.open)
@@ -80,18 +81,18 @@ const TmMonitorLib = (function (root: any) {
       <div class="tmx-call"><span class="tmx-led${o.lit && o.lit[8] ? ' on' : ''}" data-tmx-led="8" role="img" aria-label="Trackcall"></span><b>Trackcall button</b><span>${c.count ? `${c.count} ${c.count === 1 ? 'press' : 'presses'} · ${ago(c.at, now)}${c.gap ? ` · ${secs(c.gap)} s after the press before` : ''}` : 'Not pressed yet · press it to test'}</span></div>
       <div class="tmx-k">What came in</div>${
         st.log.length
-          ? `<ol class="tmx-log">${st.log.map(e => `<li><span>${esc(clock(e.at, o))}</span><i style="--c:${e.lane >= 0 ? LANE_COLORS[e.lane % 8] : e.lane === -2 ? 'var(--accent-text,var(--accent))' : 'var(--tmx-amber)'}">${esc(e.who)}</i><span>${esc(e.what)}</span></li>`).join('')}</ol>`
+          ? `<ol class="tmx-log">${st.log.map((e: any) => `<li><span>${esc(clock(e.at, o))}</span><i style="--c:${e.lane >= 0 ? LANE_COLORS[e.lane % 8] : e.lane === -2 ? 'var(--accent-text,var(--accent))' : 'var(--tmx-amber)'}">${esc(e.who)}</i><span>${esc(e.what)}</span></li>`).join('')}</ol>`
           : '<p class="tmx-none">Nothing yet.</p>'
       }</div>`;
   }
 
   // ---- the track power ----
   // what a race does with the power, from a race setup (none: the defaults) -> [[when, 'ON' | 'OFF' | 'BUTTON' | '', where]]
-  function rules(setup) {
+  function rules(setup: any) {
     const s = setup || {},
       action = s.trackCallAction || 'yellowred',
       flags = !['power', 'none'].includes(action);
-    const pw = v => (v === 'off' ? 'OFF' : 'ON');
+    const pw = (v: any) => (v === 'off' ? 'OFF' : 'ON');
     return [
       ['While the lights count down', pw(s.startPower), 'Race Setup › Track power when a race starts'],
       ['Lights out, racing', 'ON', ''],

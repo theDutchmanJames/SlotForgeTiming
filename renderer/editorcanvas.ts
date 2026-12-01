@@ -2,10 +2,10 @@
 // and fitting; moving a mounted widget does not change its content or font size.
 const EditorCanvasLib = (function (root: any) {
   'use strict';
-  function latest(fn, request = root.requestAnimationFrame?.bind(root), cancel = root.cancelAnimationFrame?.bind(root)) {
-    let ticket = null,
+  function latest(fn: any, request = root.requestAnimationFrame?.bind(root), cancel = root.cancelAnimationFrame?.bind(root)) {
+    let ticket: any = null,
       pending = false,
-      value;
+      value: any;
     const run = () => {
       ticket = null;
       if (!pending) return;
@@ -15,7 +15,7 @@ const EditorCanvasLib = (function (root: any) {
       fn(v);
     };
     return {
-      push(v) {
+      push(v: any) {
         value = v;
         pending = true;
         if (ticket === null) ticket = request(run);
@@ -33,13 +33,13 @@ const EditorCanvasLib = (function (root: any) {
       }
     };
   }
-  const signature = w => JSON.stringify(Object.fromEntries(Object.entries(w).filter(([k]) => !['x', 'y', 'w', 'h'].includes(k)))); // (follow-up audit: written out in full again; samples could miss an edit)
-  function create({ canvas, layout, html, fit }) {
+  const signature = (w: any) => JSON.stringify(Object.fromEntries(Object.entries(w).filter(([k]) => !['x', 'y', 'w', 'h'].includes(k)))); // (follow-up audit: written out in full again; samples could miss an edit)
+  function create({ canvas, layout, html, fit }: any) {
     const records = new Map();
-    let layoutKey,
-      canvasHeight = null; // (read once per sync or move: reading it after each widget's style change made the browser lay out the page again for every widget)
+    let layoutKey: any,
+      canvasHeight: any = null; // (read once per sync or move: reading it after each widget's style change made the browser lay out the page again for every widget)
     const height = () => (canvasHeight !== null ? canvasHeight : (canvasHeight = canvas.clientHeight));
-    const labelGeometry = (r, w) => {
+    const labelGeometry = (r: any, w: any) => {
       if (!r.badge) return;
       r.badge.style.left = ((w.x + w.w) / root.Widgets.U) * 100 + '%';
       // At the top edge there is no space above the card. Use its lower edge.
@@ -47,7 +47,7 @@ const EditorCanvasLib = (function (root: any) {
       r.badge.style.top = ((below ? w.y + w.h : w.y) / root.Widgets.heightOf(layout)) * 100 + '%';
       r.badge.style.transform = below ? 'translate(-100%, 2px)' : 'translate(-100%, calc(-100% - 2px))';
     };
-    const geometry = (r, w, force = false) => {
+    const geometry = (r: any, w: any, force = false) => {
       const size = force || r.width !== w.w || r.height !== w.h;
       r.el.style.left = (w.x / root.Widgets.U) * 100 + '%';
       r.el.style.top = (w.y / root.Widgets.heightOf(layout)) * 100 + '%';
@@ -66,12 +66,12 @@ const EditorCanvasLib = (function (root: any) {
       labelGeometry(r, w);
       return size;
     };
-    const decorate = (r, w, selected) => {
+    const decorate = (r: any, w: any, selected: any) => {
       const single = selected.length === 1 && selected[0] === w;
       r.el.classList.toggle('sel', selected.includes(w));
       r.el.classList.toggle('tiny', single && (w.w < 60 || w.h < 60));
       if (r.single !== single) {
-        r.el.querySelectorAll(':scope > .h').forEach(n => n.remove());
+        r.el.querySelectorAll(':scope > .h').forEach((n: any) => n.remove());
         if (single)
           r.el.insertAdjacentHTML('beforeend', ['nw', 'ne', 'sw', 'se'].map(c => `<i class="h ${c}" data-h="${c}"></i>`).join(''));
         r.single = single;
@@ -83,7 +83,7 @@ const EditorCanvasLib = (function (root: any) {
       invalidate() {
         layoutKey = undefined;
       },
-      sync(selected, changed) {
+      sync(selected: any, changed: any) {
         canvasHeight = canvas.clientHeight;
         // Layout defaults affect every widget. Pictures stay in their existing
         // background element and do not invalidate widget content.
@@ -98,7 +98,7 @@ const EditorCanvasLib = (function (root: any) {
         const all = key !== layoutKey;
         layoutKey = key;
         const wanted = new Set(layout.widgets),
-          fitting = [],
+          fitting: any[] = [],
           dirty = changed ? new Set(changed) : null;
         for (const [w, r] of records)
           if (!wanted.has(w)) {
@@ -107,7 +107,7 @@ const EditorCanvasLib = (function (root: any) {
             records.delete(w);
           }
         let before = canvas.querySelector(':scope > .lw');
-        layout.widgets.forEach((w, i) => {
+        layout.widgets.forEach((w: any, i: any) => {
           let r = records.get(w);
           const sig = r && dirty && !dirty.has(w) && !all ? r.signature : signature(w);
           if (!r || r.signature !== sig || all) {
@@ -134,7 +134,7 @@ const EditorCanvasLib = (function (root: any) {
         });
         if (fitting.length) fit(fitting);
       },
-      geometry(widgets, selected) {
+      geometry(widgets: any, selected: any) {
         canvasHeight = canvas.clientHeight;
         const fitting = [];
         for (const w of widgets) {

@@ -3,7 +3,7 @@
 // after it was saved, the list as a CSV file. The words and the rows are made by renderer/recordbook.js.
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 const rbView = { q: '', track: '', driver: '', kind: 'all', period: 'all', panel: '', allRecs: false, shown: 60 };
-const rbIcon = (d, s = 14) =>
+const rbIcon = (d: any, s = 14) =>
   `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const RB_ICON = {
   hist: rbIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
@@ -14,7 +14,7 @@ const RB_ICON = {
 };
 // everything the book needs: the sessions, the records (every page), the names. (audit 2026-11) Read once and kept while nothing is written: a filter, a
 // search or Show more used to read every race and every record page again, seconds with a large history.
-let rbCache = null,
+let rbCache: any = null,
   rbReadAt = 0;
 async function rbLoad() {
   const epoch = api.writeEpoch ? api.writeEpoch() : null;
@@ -24,7 +24,7 @@ async function rbLoad() {
   }
   const data = await rbRead();
   rbReadAt = Date.now(); // (review: when it was really read, kept or not)
-  if (epoch !== null && api.writeEpoch() === epoch) rbCache = { epoch, at: Date.now(), data };
+  if (epoch !== null && api.writeEpoch!() === epoch) rbCache = { epoch, at: Date.now(), data };
   return data;
 }
 // (2.5.2) when the book read what it shows (it keeps that for a while, to be quick), as 20:14
@@ -44,21 +44,30 @@ async function rbRead() {
     first = true,
     revision = null;
   while (first || tc || pc) {
-    const page = await api.historyPage('racing', { sessions: null, tracks: first || tc ? tc : null, personal: first || pc ? pc : null });
+    const page = await api.historyPage!('racing', { sessions: null, tracks: first || tc ? tc : null, personal: first || pc ? pc : null });
     revision = page.revision;
     if (first || tc) records.push(...page.tracks.items);
     if (first || pc) personal.push(...page.personal.items);
-    for (const k of Object.keys(refs)) refs[k].push(...(page.refs[k] || []));
+    for (const k of Object.keys(refs)) (refs as any)[k].push(...(page.refs[k] || []));
     tc = page.tracks.next;
     pc = page.personal.next;
     first = false;
     if (records.length + personal.length > 20000) break; // (a page that never ends is not followed for ever)
   }
-  return { sessions: sessions.filter(s => s && s.sessionType !== 'tokens'), tracks, drivers, champs, records, personal, refs, revision };
+  return {
+    sessions: sessions.filter((s: any) => s && s.sessionType !== 'tokens'),
+    tracks,
+    drivers,
+    champs,
+    records,
+    personal,
+    refs,
+    revision
+  };
 }
-const rbName = (list, id) => (list.find(x => x.id === id) || {}).name || '';
-const rbHelmet = drivers => id => {
-  const d = drivers.find(x => x.id === id) || { id };
+const rbName = (list: any, id: any) => (list.find((x: any) => x.id === id) || {}).name || '';
+const rbHelmet = (drivers: any) => (id: any) => {
+  const d = drivers.find((x: any) => x.id === id) || { id };
   return typeof Garage !== 'undefined' ? `<img class="rb-helm" src="avatars/Lane${Garage.helmetOf(d)}.png" alt="">` : '';
 };
 // a window of the book: a picture, a kicker and a title on top, the body, a foot
@@ -72,24 +81,24 @@ function rbWindow({ pic = '', kicker = '', title = '', body = '', foot = '' }) {
   d.showModal();
   return d;
 }
-async function rbSaveCsv(text, name, msgEl?) {
+async function rbSaveCsv(text: any, name: any, msgEl?: any) {
   try {
     const r = await api.shareSave(text, name, 'csv');
     if (msgEl) msgEl.textContent = r.saved ? 'Saved to ' + r.path : 'Not saved.';
-  } catch (x) {
+  } catch (x: any) {
     if (msgEl) msgEl.textContent = 'Could not save: ' + x.message;
     else Dialog.alert('Could not save the list: ' + x.message);
   }
 }
 
-async function renderRecordBook(box, o: any = {}) {
+async function renderRecordBook(box: any, o: any = {}): Promise<any> {
   manager = null;
   const run = ++subRun;
   box.innerHTML = '<p role="status" aria-live="polite">Opening the record book…</p>';
   let data;
   try {
     data = await rbLoad();
-  } catch (error) {
+  } catch (error: any) {
     if (run !== subRun) return;
     box.innerHTML = `<p role="alert">Could not load the results: ${esc(error.message)}</p><button class="btn" data-rb-retry>Try again</button>`;
     box.querySelector('[data-rb-retry]').onclick = () => renderRecordBook(box);
@@ -103,9 +112,9 @@ async function renderRecordBook(box, o: any = {}) {
   }
   const { sessions, tracks, drivers, champs, records, personal } = data,
     helmet = rbHelmet(drivers),
-    nameOfDriver = id => rbName(drivers, id) || rbName(data.refs.drivers, id) || 'Unknown',
-    carOf = id => {
-      const c = data.refs.slotcars.find(x => x.id === id);
+    nameOfDriver = (id: any) => rbName(drivers, id) || rbName(data.refs.drivers, id) || 'Unknown',
+    carOf = (id: any) => {
+      const c = data.refs.slotcars.find((x: any) => x.id === id);
       return c ? titleOf('slotcars', c) : '';
     };
   if (!sessions.length) {
@@ -113,7 +122,7 @@ async function renderRecordBook(box, o: any = {}) {
     return;
   }
   // (2.5.4) a driver's page: back to the book, a race opened from it comes back to it, a personal best taken out reads the book again
-  const openDriver = async id => {
+  const openDriver = async (id: any) => {
     if (!rbDriverView.id || rbDriverView.id !== id) Object.assign(rbDriverView, { id, tab: 'overview', car: null });
     // the cars as the Garage knows them (their colours and numbers for the drawings) and the revision their photos are read with
     const run = ++subRun; // (a second driver clicked while this one opens wins)
@@ -122,8 +131,8 @@ async function renderRecordBook(box, o: any = {}) {
     const garage = await readReferenceSet('slotcars').catch(() => ({ items: [], revision: null }));
     if (run !== subRun) return;
     return rbDriverPage(box, id, {
-      cars: garage.items || [],
-      carRevision: garage.revision || null,
+      cars: garage!.items || [],
+      carRevision: garage!.revision || null,
       sessions,
       personal,
       records,
@@ -133,15 +142,15 @@ async function renderRecordBook(box, o: any = {}) {
       nameOfDriver,
       refs: data.refs,
       back: () => ((rbDriverView.id = null), renderRecordBook(box)),
-      reload: id2 => renderRecordBook(box, { driver: id2 }),
-      openRace: (sid, back) => rbOpenRace(box, sid, back)
+      reload: (id2: any) => renderRecordBook(box, { driver: id2 }),
+      openRace: (sid: any, back: any) => rbOpenRace(box, sid, back)
     });
   };
   if (o.driver) return openDriver(o.driver);
   // the record of every track: the lap that holds it (records), its history from the races
   const recs = records
-    .map(l => {
-      const track = tracks.find(t => t.id === l.trackId) || {
+    .map((l: any) => {
+      const track = tracks.find((t: any) => t.id === l.trackId) || {
         id: l.trackId,
         name: rbName(data.refs.tracks, l.trackId) || '(deleted)',
         lanes: 0
@@ -153,19 +162,19 @@ async function renderRecordBook(box, o: any = {}) {
         carName: carOf(l.carId),
         date: l.date,
         sessionId: l.sessionId,
-        sessionName: (sessions.find(s => s.id === l.sessionId) || {}).setupName || ''
+        sessionName: (sessions.find((s: any) => s.id === l.sessionId) || {}).setupName || ''
       };
       return {
         track,
         lap: l,
-        races: sessions.filter(s => s.trackId === l.trackId).length,
+        races: sessions.filter((s: any) => s.trackId === l.trackId).length,
         history: RecordBook.history(sessions, l.trackId, cur)
       };
     })
-    .sort((a, b) => b.races - a.races);
-  const recHtml = r =>
+    .sort((a: any, b: any) => b.races - a.races);
+  const recHtml = (r: any) =>
     RecordBook.recordCard(r, {
-      trackSvg: n => (typeof Garage !== 'undefined' ? Garage.trackSvg(n) : ''),
+      trackSvg: (n: any) => (typeof Garage !== 'undefined' ? Garage.trackSvg(n) : ''),
       helmet,
       icon: RB_ICON.hist,
       more: RB_ICON.more
@@ -175,26 +184,27 @@ async function renderRecordBook(box, o: any = {}) {
     base = RecordBook.filter(sessions, { ...f, kind: 'all' }),
     list = RecordBook.filter(sessions, f),
     kindChips = RecordBook.kinds(base),
-    champName = c => rbName(champs, c && c.id) || 'Championship';
+    champName = (c: any) => rbName(champs, c && c.id) || 'Championship';
   const groups = RecordBook.months(list.slice(0, f.shown));
   // the driver of the panel: chosen, else the one of the filter, else who raced most lately
   const recent = {};
   for (const s of sessions.slice(-40))
-    for (const x of s.standings || []) if (x.driverId) recent[x.driverId] = (recent[x.driverId] || 0) + 1;
-  const panelId = f.panel || f.driver || Object.keys(recent).sort((a, b) => recent[b] - recent[a])[0] || (drivers[0] || {}).id || '';
+    for (const x of s.standings || []) if (x.driverId) (recent as any)[x.driverId] = ((recent as any)[x.driverId] || 0) + 1;
+  const panelId =
+    f.panel || f.driver || Object.keys(recent).sort((a, b) => (recent as any)[b] - (recent as any)[a])[0] || (drivers[0] || {}).id || '';
   const me = RecordBook.driver(sessions, panelId);
   const myBests = personal
-    .filter(l => l.driverId === panelId)
-    .map(l => ({ l, track: tracks.find(t => t.id === l.trackId), rec: records.find(r => r.trackId === l.trackId) }))
-    .sort((a, b) => String((a.track || {}).name || '').localeCompare(String((b.track || {}).name || '')));
-  const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
-  const raced = drivers.filter(d => sessions.some(s => (s.standings || []).some(x => x.driverId === d.id)));
+    .filter((l: any) => l.driverId === panelId)
+    .map((l: any) => ({ l, track: tracks.find((t: any) => t.id === l.trackId), rec: records.find((r: any) => r.trackId === l.trackId) }))
+    .sort((a: any, b: any) => String((a.track || {}).name || '').localeCompare(String((b.track || {}).name || '')));
+  const opt = (v: any, label: any, cur: any) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+  const raced = drivers.filter((d: any) => sessions.some((s: any) => (s.standings || []).some((x: any) => x.driverId === d.id)));
   const shownRecs = f.allRecs ? recs : recs.slice(0, 4);
   // (2.5.3, SlotForgeRestyle.md "Record Book") the three fastest drivers of a track by their personal best, next to the records: the track of the Track
   // filter, else the track of the first record card. Beside one or two record cards; under three or more (they keep the whole width, as before)
-  const topTrack = (f.track && recs.find(r => r.track.id === f.track)) || shownRecs[0] || null,
+  const topTrack = (f.track && recs.find((r: any) => r.track.id === f.track)) || shownRecs[0] || null,
     tops = topTrack ? RecordBook.topBests(personal, topTrack.track.id, 3) : [],
-    topHtml = (l, k) => {
+    topHtml = (l: any, k: any) => {
       const rec = topTrack.lap,
         isRec = rec && rec.id === l.id,
         gap =
@@ -225,8 +235,8 @@ async function renderRecordBook(box, o: any = {}) {
         : `${recHead}<div class="rb-top">${recsHtml}${tops.length ? `<div class="rb-tops">${topsHead}${topsRow}</div>` : ''}</div>`
   }</section>
 <div class="rb-strip" role="search"><label class="rb-search">${RB_ICON.search}<span class="hs-vh">Find a race</span><input type="search" data-rb-q value="${esc(f.q)}" placeholder="Race or driver" maxlength="100"></label>
-<label class="rb-sel"><span>Track</span><select data-rb-f="track">${opt('', 'All', f.track)}${tracks.map(t => opt(t.id, t.name || 'Track', f.track)).join('')}</select></label>
-<label class="rb-sel"><span>Driver</span><select data-rb-f="driver">${opt('', 'All', f.driver)}${raced.map(d => opt(d.id, d.name || 'Driver', f.driver)).join('')}</select></label>
+<label class="rb-sel"><span>Track</span><select data-rb-f="track">${opt('', 'All', f.track)}${tracks.map((t: any) => opt(t.id, t.name || 'Track', f.track)).join('')}</select></label>
+<label class="rb-sel"><span>Driver</span><select data-rb-f="driver">${opt('', 'All', f.driver)}${raced.map((d: any) => opt(d.id, d.name || 'Driver', f.driver)).join('')}</select></label>
 <div class="rb-chips" role="group" aria-label="Kind">${kindChips.map(k => `<button type="button" class="gx-chip${k.id === f.kind ? ' on' : ''}${k.id === 'champ' ? ' ch' : ''}" data-rb-kind="${k.id}" aria-pressed="${k.id === f.kind}">${esc(k.label)}<small>${k.n}</small></button>`).join('')}</div>
 <label class="rb-sel"><span>Period</span><select data-rb-f="period">${RecordBook.PERIODS.map(([v, l]) => opt(v, l, f.period)).join('')}</select></label>
 <button type="button" class="btn ghost icon gx-more" data-rb-more aria-haspopup="menu" aria-label="More: save the list as CSV" title="More">${RB_ICON.more}</button></div>
@@ -235,7 +245,7 @@ async function renderRecordBook(box, o: any = {}) {
       ? groups
           .map(
             g =>
-              `<div class="rb-month"><b>${esc(g.label)}</b>${g.sessions.length} ${g.sessions.length === 1 ? 'session' : 'sessions'}</div><div class="rb-log">${g.sessions.map(s => RecordBook.rowHtml(s, { helmet, champName })).join('')}</div>`
+              `<div class="rb-month"><b>${esc(g.label)}</b>${g.sessions.length} ${g.sessions.length === 1 ? 'session' : 'sessions'}</div><div class="rb-log">${g.sessions.map((s: any) => RecordBook.rowHtml(s, { helmet, champName })).join('')}</div>`
           )
           .join('') +
         (list.length > f.shown
@@ -245,10 +255,10 @@ async function renderRecordBook(box, o: any = {}) {
   }</div>
 <aside class="rb-side">${
     panelId
-      ? `<div class="rb-box"><div class="hd">${helmet(panelId)}<div><b>${esc(nameOfDriver(panelId))}</b><small>Personal bests</small></div><label class="rb-sel sm"><span class="hs-vh">Driver</span><select data-rb-panel>${raced.map(d => opt(d.id, d.name || 'Driver', panelId)).join('')}</select></label></div>${
+      ? `<div class="rb-box"><div class="hd">${helmet(panelId)}<div><b>${esc(nameOfDriver(panelId))}</b><small>Personal bests</small></div><label class="rb-sel sm"><span class="hs-vh">Driver</span><select data-rb-panel>${raced.map((d: any) => opt(d.id, d.name || 'Driver', panelId)).join('')}</select></label></div>${
           myBests.length
             ? myBests
-                .map(({ l, track, rec }) => {
+                .map(({ l, track, rec }: any) => {
                   const isRec = rec && rec.id === l.id;
                   return `<div class="rb-pb"><span>${esc((track && track.name) || rbName(data.refs.tracks, l.trackId) || 'Track')}</span><b class="${isRec ? 'rec' : ''}">${esc(RecordBook.lap(l.time))}</b><small>${esc(RecordBook.day(l.date))}</small><small class="gap">${isRec ? 'track record' : rec ? '+' + ((l.time - rec.time) / 1000).toFixed(3) + ' to the record' : ''}</small></div>`;
                 })
@@ -259,7 +269,7 @@ async function renderRecordBook(box, o: any = {}) {
   }</aside></div></div>`;
   const redraw = () => renderRecordBook(box);
   let typing = 0;
-  box.oninput = ev => {
+  box.oninput = (ev: any) => {
     if (!ev.target.matches('[data-rb-q]')) return;
     clearTimeout(typing);
     const v = ev.target.value;
@@ -274,10 +284,10 @@ async function renderRecordBook(box, o: any = {}) {
       }
     }, 300);
   };
-  box.onchange = ev => {
+  box.onchange = (ev: any) => {
     const t = ev.target;
     if (t.dataset.rbF !== undefined) {
-      rbView[t.dataset.rbF] = t.value;
+      (rbView as any)[t.dataset.rbF] = t.value;
       rbView.shown = 60;
       return redraw();
     }
@@ -286,11 +296,11 @@ async function renderRecordBook(box, o: any = {}) {
       return redraw();
     }
   };
-  const openRecord = id => {
-    const r = recs.find(x => x.track.id === id);
-    if (r) rbRecordWindow(r, { helmet, redraw, openRace: sid => rbOpenRace(box, sid) });
+  const openRecord = (id: any) => {
+    const r = recs.find((x: any) => x.track.id === id);
+    if (r) rbRecordWindow(r, { helmet, redraw, openRace: (sid: any) => rbOpenRace(box, sid) });
   };
-  box.onkeydown = ev => {
+  box.onkeydown = (ev: any) => {
     const card = ev.target.closest && ev.target.closest('[data-rec]');
     if (card && ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) {
       ev.preventDefault();
@@ -305,7 +315,7 @@ async function renderRecordBook(box, o: any = {}) {
     const t = ev.target;
     const b = t.closest('button');
     if (b && b.dataset.recMore) {
-      const r = recs.find(x => x.track.id === b.dataset.recMore);
+      const r = recs.find((x: any) => x.track.id === b.dataset.recMore);
       if (!r) return;
       return garageMenu(
         b,
@@ -320,7 +330,7 @@ async function renderRecordBook(box, o: any = {}) {
             note: r.lap.readOnly ? 'Recorded by another source' : ''
           }
         ],
-        async act => {
+        async (act: any) => {
           if (act === 'history') openRecord(r.track.id);
           if (act === 'race') rbOpenRace(box, r.lap.sessionId);
           if (act === 'out' && (await rbTakeOut(r.lap.id, 'track'))) redraw();
@@ -357,7 +367,7 @@ async function renderRecordBook(box, o: any = {}) {
   };
 }
 // take a lap out of the track records (kind 'track') or the personal bests ('pb'): the lap stays in its race, the next fastest takes over
-async function rbTakeOut(lapId, kind) {
+async function rbTakeOut(lapId: any, kind: any) {
   const isTrack = kind === 'track';
   if (
     !(await Dialog.confirm(
@@ -368,14 +378,14 @@ async function rbTakeOut(lapId, kind) {
     return false;
   try {
     await api.update('laps', lapId, isTrack ? { noTrackRecord: true } : { noPersonalBest: true });
-  } catch (x) {
+  } catch (x: any) {
     await Dialog.alert('Could not take the lap out of the records: ' + x.message); // (audit 2026-11)
     return false;
   }
   return true;
 }
 // the history of a track record: the record, who holds it, how long it stood, how often it was beaten; each time it was beaten, newest first
-function rbRecordWindow(r, o) {
+function rbRecordWindow(r: any, o: any) {
   const h = r.history.slice().reverse(),
     now = new Date().toISOString();
   const d = rbWindow({
@@ -385,7 +395,7 @@ function rbRecordWindow(r, o) {
     body: `<div class="rb-tiles c4"><div class="rb-tile"><small>The record</small><b class="fl">${esc(RecordBook.lap(h[0].time))}</b></div><div class="rb-tile"><small>Held by</small><b class="nm">${esc(h[0].name || 'Unknown')}</b></div><div class="rb-tile"><small>Stood for</small><b>${h[0].date ? RecordBook.daysBetween(h[0].date, now) + ' d' : '—'}</b></div><div class="rb-tile"><small>Times beaten</small><b>${h.length - 1}</b></div></div>
 <div class="rb-tl">${h
       .map(
-        (x, i) =>
+        (x: any, i: any) =>
           `<button type="button" class="rb-tli${i === 0 ? ' now' : ''}" ${x.sessionId ? `data-open-race="${esc(x.sessionId)}"` : 'disabled'}><span class="t">${esc(RecordBook.lap(x.time))}</span>${o.helmet(x.driverId)}<span class="n"><b>${esc(x.name || 'Unknown')}</b><small>${esc([x.car, x.race].filter(Boolean).join(' · '))}</small></span><span class="dl">${h[i + 1] ? '−' + ((h[i + 1].time - x.time) / 1000).toFixed(3) : 'first'}</span><span class="when">${esc(RecordBook.day(x.date))}${i > 0 && x.date && h[i - 1].date ? `<small>stood ${RecordBook.daysBetween(x.date, h[i - 1].date)} d</small>` : ''}</span></button>`
       )
       .join('')}</div>`,
@@ -406,17 +416,17 @@ function rbRecordWindow(r, o) {
 // (2.5.4, SlotForgeRestyle.md "Driver Page") a driver's results and records, as a page in the book (it was a window): the hero, then Overview (the figures, the
 // form, the highlights, the cars, the tracks, head to head and the last races), Cars, Tracks, Head to head and Every race (filtered by car, saved as CSV)
 const rbDriverView = { id: null, tab: 'overview', car: null };
-function rbDriverPage(box, id, o) {
+function rbDriverPage(box: any, id: any, o: any) {
   ++subRun; // (a race or a list still loading never paints over the page)
   box.onclick = box.onchange = box.oninput = box.onkeydown = null;
-  const driverRec = (o.drivers || []).find(d => d.id === id) || { id },
+  const driverRec = (o.drivers || []).find((d: any) => d.id === id) || { id },
     name = o.nameOfDriver(id),
-    trackOf = (t: any) => (o.tracks || []).find(x => x.id === t) || null,
-    trackName = (t: any, s?) => rbName(o.tracks || [], t) || rbName(o.refs.tracks || [], t) || (s && s.trackName) || 'Track',
-    carRec = c => (o.cars || []).find(x => x.id === c) || (o.refs.slotcars || []).find(x => x.id === c) || null,
-    carName = (c, x?) => (c && carRec(c) ? titleOf('slotcars', carRec(c)) : (x && x.carName) || (c ? 'Deleted car' : 'No car')),
+    trackOf = (t: any) => (o.tracks || []).find((x: any) => x.id === t) || null,
+    trackName = (t: any, s?: any) => rbName(o.tracks || [], t) || rbName(o.refs.tracks || [], t) || (s && s.trackName) || 'Track',
+    carRec = (c: any) => (o.cars || []).find((x: any) => x.id === c) || (o.refs.slotcars || []).find((x: any) => x.id === c) || null,
+    carName = (c: any, x?: any) => (c && carRec(c) ? titleOf('slotcars', carRec(c)) : (x && x.carName) || (c ? 'Deleted car' : 'No car')),
     // the metres of a lap: the length of the lane, else (a race saved before 2.5.4 has no lane) the length of the track
-    lenOf = (t: any, lane) =>
+    lenOf = (t: any, lane: any) =>
       !trackOf(t)
         ? null
         : lane === null
@@ -429,33 +439,33 @@ function rbDriverPage(box, id, o) {
   const p = RecordBook.profile(o.sessions, id, { records: o.records, personal: o.personal, lenOf });
   const dc = typeof Garage !== 'undefined' ? Garage.driverColor(driverRec) : '#3b82f6';
   // the colours of a car: its own looks in the Garage, else its colour, else a grey
-  const carColours = c => {
+  const carColours = (c: any) => {
     const r = carRec(c);
     if (!r || typeof Garage === 'undefined') return ['#8a93a0', '#22262c'];
     const own = typeof GarageLooks !== 'undefined' ? GarageLooks.of(r.id).colors : null;
     return Garage.carColors(r, own || (r.colour ? [r.colour] : undefined));
   };
-  const carDot = c => `<span class="dv-dot" style="background:${esc(carColours(c)[0])}"></span>`,
-    carPic = c => {
+  const carDot = (c: any) => `<span class="dv-dot" style="background:${esc(carColours(c)[0])}"></span>`,
+    carPic = (c: any) => {
       const r = carRec(c);
       return `<span class="dv-pic"${r ? ` data-dp-pic="${esc(c)}"` : ''} style="--cc:${esc(carColours(c)[0])}">${r && typeof Garage !== 'undefined' ? Garage.carSvg(carColours(c), Garage.numberOf(r, titleOf('slotcars', r)), r.id + 'dv') : ''}</span>`;
     };
-  const pos = x =>
+  const pos = (x: any) =>
     x.dq ? 'DQ' : Number(x.pos) >= 1 && Number(x.pos) <= 3 ? `<span class="rb-pos p${esc(x.pos)}">${esc(x.pos)}</span>` : esc(x.pos ?? '—');
-  const pct = v => Math.round(v * 100) + '%',
-    plural = (n, a, b) => `${n} ${n === 1 ? a : b}`,
-    dist = m => {
+  const pct = (v: any) => Math.round(v * 100) + '%',
+    plural = (n: any, a: any, b: any) => `${n} ${n === 1 ? a : b}`,
+    dist = (m: any) => {
       const unit = typeof Speed !== 'undefined' ? Speed.distUnitOf(state.settings) : 'm';
       return unit === 'ft'
         ? `${((m * 3.28084) / 5280).toFixed(m * 3.28084 >= 52800 ? 0 : 1)} miles`
         : `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km`;
     },
-    longDay = d => {
+    longDay = (d: any) => {
       const t = Date.parse(d);
       return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     };
   const bestRow = p.rows.find(r => Number(r.x.best) === p.best);
-  const sec = (title, sub, inner, more = '') =>
+  const sec = (title: any, sub: any, inner: any, more = '') =>
     `<section class="dv-sec"><div class="hd"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}<span class="sp"></span>${more}</div>${inner}</section>`;
 
   const tiles = () => `<div class="rb-tiles dv-tiles">
@@ -467,11 +477,11 @@ function rbDriverPage(box, id, o) {
 <div class="rb-tile"><small>Best lap</small><b class="fl">${esc(RecordBook.lap(p.best) || '—')}</b><em>${bestRow ? esc(trackName(bestRow.s.trackId, bestRow.s)) : '—'}</em></div>
 <div class="rb-tile"><small>Track records</small><b${p.held.length ? ' class="rec"' : ''}>${p.held.length}</b><em>of ${plural(p.trackCount, 'track', 'tracks')}</em></div></div>`;
 
-  const colour = n => (n === 1 ? '#f5c211' : n === 2 ? '#c8ced6' : n === 3 ? '#d08a4c' : 'var(--dc)');
+  const colour = (n: any) => (n === 1 ? '#f5c211' : n === 2 ? '#c8ced6' : n === 3 ? '#d08a4c' : 'var(--dc)');
   const formHtml = () => {
     const line = RecordBook.formLine(
       p.rows
-        .filter(r => ['race', 'timed', 'endurance', 'heats'].includes(r.s.sessionType) && !r.x.dq)
+        .filter((r: any) => ['race', 'timed', 'endurance', 'heats'].includes(r.s.sessionType) && !r.x.dq)
         .slice(0, 30)
         .map(r => Number(r.x.pos))
     );
@@ -480,7 +490,7 @@ function rbDriverPage(box, id, o) {
       : sec('Form', '', '<p class="muted dv-pad">The form shows after two races.</p>');
   };
   const ICO = { flag: 'flag', win: 'star', run: 'bolt', rec: 'timing', car: 'car' };
-  const ico = k => (typeof Icons !== 'undefined' ? Icons.svg(ICO[k], { size: 15, stroke: 1.8 }) : '');
+  const ico = (k: any) => (typeof Icons !== 'undefined' ? Icons.svg((ICO as any)[k], { size: 15, stroke: 1.8 }) : '');
   // the car they won most with (a tie names them all, and no card gets the badge)
   const topCars = p.mostWins ? p.cars.filter(c => c.carId && c.wins === p.mostWins) : [],
     topCar = topCars.length === 1 && p.cars.length > 1 ? topCars[0] : null;
@@ -508,7 +518,7 @@ function rbDriverPage(box, id, o) {
         topCars.length ? ['car', 'Most wins with', topCars.map(c => carName(c.carId)).join(', '), String(p.mostWins)] : null
       ]
         .filter(Boolean)
-        .map(([k, a, b, v]) => `<div><i>${ico(k)}</i><span>${esc(a)}<small>${esc(b)}</small></span><b>${esc(v)}</b></div>`)
+        .map(([k, a, b, v]: any) => `<div><i>${ico(k)}</i><span>${esc(a)}<small>${esc(b)}</small></span><b>${esc(v)}</b></div>`)
         .join('')}</div>`
     );
   const carsHtml = () =>
@@ -550,7 +560,7 @@ ${c.tracks.map((t: any) => `<div class="tr"><span>${esc(trackName(t.trackId))}</
             .join('')}</div>`
         : '<p class="muted dv-pad">No races with other drivers yet.</p>'
     );
-  const racesHtml = n => {
+  const racesHtml = (n: any) => {
     const car = rbDriverView.car,
       list = car === null ? p.rows : p.rows.filter(r => (r.x.carId || '') === car),
       shown = n ? list.slice(0, n) : list,
@@ -564,8 +574,8 @@ ${c.tracks.map((t: any) => `<div class="tr"><span>${esc(trackName(t.trackId))}</
       `${plural(list.length, 'session', 'sessions')}, newest first`,
       `${n ? '' : chips}<div class="rb-tbl${lanes ? '' : ' nolane'}"><div class="rb-tr dv-rc h"><span>Date</span><span>Race</span><span>Track</span><span>Car</span><span>Lane</span><span>Place</span><span>Best</span><span>Laps</span><span>Points</span></div>${shown
         .map(
-          ({ s, x }) =>
-            `<button type="button" class="rb-tr dv-rc" data-open-race="${esc(s.id)}"><span class="m">${esc(longDay(s.date))}</span><span>${esc(s.setupName || RecordBook.KIND[s.sessionType] || 'Race')}</span><span>${esc(trackName(s.trackId, s))}</span><span>${carDot(x.carId)}${esc(carName(x.carId, x))}</span><span class="m">${Number.isInteger(x.lane) ? x.lane + 1 : '—'}</span><span>${pos(x)}</span><span class="m fl">${esc(RecordBook.lap(x.best) || '—')}</span><span class="m">${esc(x.laps ?? '—')}</span><span class="m">${esc(x.points ?? '—')}</span></button>`
+          ({ s, x }: any) =>
+            `<button type="button" class="rb-tr dv-rc" data-open-race="${esc(s.id)}"><span class="m">${esc(longDay(s.date))}</span><span>${esc(s.setupName || (RecordBook.KIND as any)[s.sessionType] || 'Race')}</span><span>${esc(trackName(s.trackId, s))}</span><span>${carDot(x.carId)}${esc(carName(x.carId, x))}</span><span class="m">${Number.isInteger(x.lane) ? x.lane! + 1 : '—'}</span><span>${pos(x)}</span><span class="m fl">${esc(RecordBook.lap(x.best) || '—')}</span><span class="m">${esc(x.laps ?? '—')}</span><span class="m">${esc(x.points ?? '—')}</span></button>`
         )
         .join('')}</div>`,
       n
@@ -608,7 +618,7 @@ ${c.tracks.map((t: any) => `<div class="tr"><span>${esc(trackName(t.trackId))}</
             plural(p.tracks.length, 'track', 'tracks')
           ].join(' · ')
         : 'No races yet'
-    )}</p></div>${(o.drivers || []).some(d => d.id === id) ? '<button type="button" class="btn" data-dp-open>Open in Drivers</button>' : ''}</div>
+    )}</p></div>${(o.drivers || []).some((d: any) => d.id === id) ? '<button type="button" class="btn" data-dp-open>Open in Drivers</button>' : ''}</div>
 <div class="dv-tabs" role="tablist">${TABS.map(([k, l, n]) => `<button type="button" role="tab" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}" data-dp-tab="${k}">${esc(l)}${n !== '' ? `<small>${n}</small>` : ''}</button>`).join('')}</div>
 ${body}</div>`;
     void rbDriverPics(box, o.carRevision);
@@ -660,7 +670,7 @@ ${body}</div>`;
   draw();
 }
 // the photos of the cars on a driver's page, after it is drawn (a car without one keeps its drawing)
-async function rbDriverPics(box, revision) {
+async function rbDriverPics(box: any, revision: any) {
   if (!api.cataloguePicture || !revision) return;
   const els = [...box.querySelectorAll('[data-dp-pic]')],
     ids = [...new Set(els.map(e => e.dataset.dpPic))],
@@ -670,7 +680,7 @@ async function rbDriverPics(box, revision) {
     try {
       pic = await (typeof CatalogueThumbnails === 'undefined'
         ? api.cataloguePicture('slotcars', id, revision)
-        : CatalogueThumbnails.get(JSON.stringify(['slotcars', id, revision]), () => api.cataloguePicture('slotcars', id, revision)));
+        : CatalogueThumbnails.get(JSON.stringify(['slotcars', id, revision]), () => api.cataloguePicture!('slotcars', id, revision)));
     } catch {
       /* a missing picture keeps the drawing */
     }
@@ -683,15 +693,15 @@ async function rbDriverPics(box, revision) {
   }
 }
 // a race opened in place: back to the book, then the race report (lap times 100 at a time)
-async function rbOpenRace(box, id, back?) {
+async function rbOpenRace(box: any, id: any, back?: any): Promise<any> {
   let offset = 0;
   const draw = async () => {
     const run = ++subRun;
     let page, detail;
     try {
-      page = await api.historyPage('racing', {});
+      page = await api.historyPage!('racing', {});
       detail = await api.historySession('racing', id, { offset, revision: page.revision });
-    } catch (error) {
+    } catch (error: any) {
       if (run !== subRun) return;
       box.innerHTML = `<p role="alert">Could not open the race: ${esc(error.message)}</p><button class="btn" data-rb-back>Back</button>`;
       box.querySelector('[data-rb-back]').onclick = () => (back ? back() : renderRecordBook(box));
@@ -704,7 +714,7 @@ async function rbOpenRace(box, id, back?) {
     const inner = box.querySelector('.rb-race');
     box.querySelector('[data-rb-back]').onclick = () => (back ? back() : renderRecordBook(box)); // (2.5.4: a race opened from a driver's page goes back to it)
     const refs = {};
-    for (const k of ['sessions', 'tracks', 'drivers', 'slotcars']) refs[k] = [...(page.refs[k] || []), ...(detail.refs[k] || [])];
+    for (const k of ['sessions', 'tracks', 'drivers', 'slotcars']) (refs as any)[k] = [...(page.refs[k] || []), ...(detail.refs[k] || [])];
     await renderResultsPool(inner, 'racing', {
       sessions: [detail.session],
       laps: detail.laps || [],
@@ -733,7 +743,7 @@ async function rbOpenRace(box, id, back?) {
   return draw();
 }
 // correct a saved result: add time, take laps away or put a car out, with a reason; the new order is shown as it is typed
-async function rbCorrect(sessionId, done) {
+async function rbCorrect(sessionId: any, done: any) {
   const all = await api.list('sessions'),
     s = all.find(x => x.id === sessionId);
   if (!s || !RecordBook.canCorrect(s)) {
@@ -746,7 +756,7 @@ async function rbCorrect(sessionId, done) {
   const edits: any = {};
   const d = rbWindow({
     pic: typeof Garage !== 'undefined' ? Garage.trackSvg(4) : '',
-    kicker: `Correct a result · ${s.setupName || 'Race'} · ${RecordBook.day(s.date)}`,
+    kicker: `Correct a result · ${s.setupName || 'Race'} · ${RecordBook.day((s as any).date)}`,
     title: 'Correct the result',
     body: `<p class="muted rb-lead">Add time, take laps away or put a car out after the race was saved. The order is worked out again; the report says it was corrected, with your reason.</p>
 <div class="rb-tbl rb-cortbl"><div class="rb-cor h"><span>Place</span><span>Driver</span><span>Laps</span><span>Add time (s)</span><span>Take laps</span><span>Out</span><span>New place</span></div>${rows
@@ -760,14 +770,14 @@ ${RecordBook.inChamp(s) ? '<div class="rb-champnote">This race is a round of a c
     foot: `<small>Records and personal bests stay: a correction changes the order, not the laps.</small><span class="sp"></span><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn primary" data-save>Save the correction</button>`
   });
   const preview = () => {
-    const next = RecordBook.correct(s.standings, edits);
+    const next = RecordBook.correct((s as any).standings, edits);
     for (const y of next) {
       const mv = d.querySelector(`[data-mv="${y.wasIndex}"]`),
         row = d.querySelector(`[data-row="${y.wasIndex}"]`);
       const moved = y.pos !== y.wasPos;
-      mv.textContent = !moved ? (y.dq ? 'out' : '—') : y.pos < y.wasPos ? '▲ ' + y.pos : '▼ ' + y.pos;
-      mv.className = 'mv' + (moved ? (y.pos < y.wasPos ? ' up' : ' dn') : '');
-      row.classList.toggle('chg', !!edits[y.wasIndex] || moved);
+      mv.textContent = !moved ? (y.dq ? 'out' : '—') : y.pos! < y.wasPos! ? '▲ ' + y.pos : '▼ ' + y.pos;
+      mv.className = 'mv' + (moved ? (y.pos! < y.wasPos! ? ' up' : ' dn') : '');
+      row.classList.toggle('chg', !!edits[(y as any).wasIndex] || moved);
     }
   };
   d.oninput = d.onchange = ev => {
@@ -783,7 +793,9 @@ ${RecordBook.inChamp(s) ? '<div class="rb-champnote">This race is a round of a c
   d.querySelector('[data-cancel]').onclick = () => d.close();
   d.querySelector('[data-save]').onclick = async () => {
     const why = d.querySelector('[data-why]').value.trim();
-    const changed = Object.entries<any>(edits).some(([i, e]) => e.ms || e.laps || (e.dq !== undefined && !!e.dq !== !!s.standings[i].dq));
+    const changed = Object.entries<any>(edits).some(
+      ([i, e]) => e.ms || e.laps || (e.dq !== undefined && !!e.dq !== !!s.standings![i as any].dq)
+    );
     if (!changed) {
       d.querySelector('[data-err]').textContent = 'Nothing is changed yet.';
       return;
@@ -792,7 +804,7 @@ ${RecordBook.inChamp(s) ? '<div class="rb-champnote">This race is a round of a c
       d.querySelector('[data-err]').textContent = 'Say why, so the report can tell.';
       return;
     }
-    const c = RecordBook.correction(s, edits, why);
+    const c: any = RecordBook.correction(s, edits, why);
     try {
       await api.update('sessions', s.id, {
         standings: c.standings,
@@ -801,7 +813,7 @@ ${RecordBook.inChamp(s) ? '<div class="rb-champnote">This race is a round of a c
       });
       d.close();
       await done();
-    } catch (x) {
+    } catch (x: any) {
       d.querySelector('[data-err]').textContent = 'It could not be saved: ' + x.message;
     }
   };

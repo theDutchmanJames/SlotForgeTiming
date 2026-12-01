@@ -2,9 +2,9 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path');
 const out=path.resolve(__dirname,'../../../outputs/post-review-audit');
 fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/post-review-audit-'+process.pid));app.disableHardwareAcceleration();
-let done=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=s=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1250,950);
   const result: any={};

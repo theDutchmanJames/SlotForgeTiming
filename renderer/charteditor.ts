@@ -1,28 +1,28 @@
 // Separate saved chart designs; Layout Editor only places and links widgets.
-let chartEd = null,
-  chartPreviewTracks = [],
-  chartListObserver = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
+let chartEd: any = null,
+  chartPreviewTracks: any[] = [],
+  chartListObserver: any = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
 async function refreshRaceCharts() {
   if (typeof live !== 'undefined' && live && live.alive && live.reloadCharts) await live.reloadCharts();
 }
-async function renderChartEditor(box) {
+async function renderChartEditor(box: any) {
   manager = null;
   chartPreviewTracks = (await api.list('tracks')).filter(t => t.trackDesign);
   if (chartEd) return renderChartForm(box);
   const designs = await api.list('chartdesigns');
   // (2.4.0) every design is a card with a small version of the chart, drawn from the sample race (at 640 × 360 and scaled to the card)
-  const valueOf = d =>
+  const valueOf = (d: any) =>
     ['track', 'position'].includes(d.style)
       ? 'Recorded / estimated positions'
       : ['box', 'hist', 'heat'].includes(d.style)
         ? 'Eligible lap times'
-        : ChartWidgets.METRICS.find(x => x[0] === d.metric)[1];
+        : ChartWidgets.METRICS.find(x => x[0] === d.metric)![1];
   box.innerHTML = `<div class="row"><button class="btn primary" id="chart-new">New chart design</button></div>${
     designs.length
       ? `<div class="lgrid">${designs
           .map(r => {
             const d = ChartWidgets.clean(r);
-            return `<div class="card lcard"><div class="lsketch lchart" data-chart-preview="${esc(r.id)}"></div><div class="lbody"><h3>${esc(d.name)}</h3><p class="muted">${esc(valueOf(d))}</p><div class="lmeta"><span>${esc(ChartWidgets.STYLES.find(x => x[0] === d.style)[1])}</span></div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-chart-edit="${esc(r.id)}">Edit</button><button class="btn" data-chart-copy="${esc(r.id)}">Duplicate</button><button class="btn danger" data-chart-delete="${esc(r.id)}">Delete</button></div></div>`;
+            return `<div class="card lcard"><div class="lsketch lchart" data-chart-preview="${esc(r.id)}"></div><div class="lbody"><h3>${esc(d.name)}</h3><p class="muted">${esc(valueOf(d))}</p><div class="lmeta"><span>${esc(ChartWidgets.STYLES.find(x => x[0] === d.style)![1])}</span></div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-chart-edit="${esc(r.id)}">Edit</button><button class="btn" data-chart-copy="${esc(r.id)}">Duplicate</button><button class="btn danger" data-chart-delete="${esc(r.id)}">Delete</button></div></div>`;
           })
           .join('')}</div>`
       : '<div class="lempty"><p class="muted">No chart designs yet. Create your first chart above.</p></div>'
@@ -56,7 +56,7 @@ async function renderChartEditor(box) {
         el.innerHTML = '<span class="muted">No preview</span>';
       }
     });
-  box.onclick = async ev => {
+  box.onclick = async (ev: any) => {
     const b = ev.target.closest('button');
     if (!b) return;
     try {
@@ -84,25 +84,25 @@ async function renderChartEditor(box) {
         if (chartEd || box.isConnected === false) return; // (the list was left while the question was open)
       }
       return renderChartEditor(box);
-    } catch (e) {
+    } catch (e: any) {
       box.querySelector('#chart-list-message').textContent = 'Could not save: ' + e.message;
     }
   };
 }
-function renderChartForm(box) {
+function renderChartForm(box: any) {
   box.onclick = null;
   const ed = chartEd,
     d = ed.draft,
     sampleCars = ChartWidgets.sampleState().eng.cars;
-  const options = (key, list) =>
-    list.map(([v, label]) => `<option value="${v}"${String(d[key]) === String(v) ? ' selected' : ''}>${esc(label)}</option>`).join('');
-  const select = (key, label, list) =>
+  const options = (key: any, list: any) =>
+    list.map(([v, label]: any) => `<option value="${v}"${String(d[key]) === String(v) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const select = (key: any, label: any, list: any) =>
     `<label class="field">${label}<select data-chart-field="${key}">${options(key, list)}</select></label>`;
-  const number = (key, label, min, max, step = 1) =>
+  const number = (key: any, label: any, min: any, max: any, step = 1) =>
     `<label class="field">${label}<input type="number" data-chart-field="${key}" min="${min}" max="${max}" step="${step}" value="${d[key]}"></label>`;
-  const toggle = (key, label) =>
+  const toggle = (key: any, label: any) =>
     `<label class="chart-switch">${label}<input type="checkbox" data-chart-field="${key}"${d[key] ? ' checked' : ''}></label>`;
-  const folder = (name, content, open = false) =>
+  const folder = (name: any, content: any, open = false) =>
     `<details${open ? ' open' : ''}><summary>${name}</summary><div class="chart-fields">${content}</div></details>`;
   // (2.4.0) the Pit Board on top: back to the charts, the name and the note, the saved state and Save; the kinds of chart as one quiet choice below
   box.innerHTML = `<div class="chart-editor">${pitBoard({
@@ -120,7 +120,7 @@ function renderChartForm(box) {
         `<span class="seg chart-style-choices" role="group" aria-label="Kind of chart">${ChartWidgets.STYLES.map(([v, label]) => `<button type="button" class="btn${v === d.style ? ' on' : ''}" data-chart-style="${v}" aria-pressed="${v === d.style}">${label}</button>`).join('')}</span>`
       ) +
       `<div class="pb-grp end"><label class="pb-tool pb-toggle" title="See how the chart looks in a narrow widget"><input type="checkbox" id="chart-narrow"${ed.narrow ? ' checked' : ''}>${pbIcon('screen')}<span>Narrow widget</span></label></div>`
-  })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">Sample race · ${sampleCars.length} available lanes · ${Math.max(0, ...sampleCars.map(c => c.laps.length))} completed laps per lane</span></div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
+  })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">Sample race · ${sampleCars.length} available lanes · ${Math.max(0, ...sampleCars.map((c: any) => c.laps.length))} completed laps per lane</span></div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
     'Compare',
     `<div id="chart-metric">${select('metric', 'Value', ChartWidgets.METRICS)}</div>` +
       toggle('virtual', 'Include virtual rivals') +
@@ -221,19 +221,19 @@ function renderChartForm(box) {
     message = box.querySelector('#chart-save-message');
   const paint = () => {
     if (!preview.isConnected) return;
-    preview.style.height = ({ hist: 660, box: 480, heat: 480, track: 500 }[ed.draft.style] || 340) + 'px';
+    preview.style.height = (({ hist: 660, box: 480, heat: 480, track: 500 } as any)[ed.draft.style] || 340) + 'px';
     const track = ed.draft.style === 'track' ? chartPreviewTracks.find(t => t.id === (ed.previewTrack || chartPreviewTracks[0]?.id)) : null;
     const sample = ChartWidgets.sampleState();
     if (track) {
       sample.track = track;
-      sample.eng = { ...sample.eng, cars: sample.eng.cars.filter(c => c.lane < Number(track.lanes)), rivals: [] };
+      sample.eng = { ...sample.eng, cars: sample.eng.cars.filter((c: any) => c.lane < Number(track.lanes)), rivals: [] };
     }
     box.querySelector('#chart-preview-description').textContent =
-      `Sample race · ${sample.eng.cars.length} preview lanes · ${Math.max(0, ...sample.eng.cars.map(c => c.laps.length))} completed laps per lane`;
+      `Sample race · ${sample.eng.cars.length} preview lanes · ${Math.max(0, ...sample.eng.cars.map((c: any) => c.laps.length))} completed laps per lane`;
     preview.innerHTML = ChartWidgets.html(ChartWidgets.model(ed.draft, sample), preview.clientWidth - 24, preview.clientHeight - 24);
   };
   const refresh = () => {
-    const q = id => box.querySelector('#chart-' + id),
+    const q = (id: any) => box.querySelector('#chart-' + id),
       style = ed.draft.style,
       bars = style === 'bars',
       extra = ['track', 'box', 'hist', 'position', 'heat'].includes(style);
@@ -268,13 +268,13 @@ function renderChartForm(box) {
             ? 'Each bar is the latest eligible value. Average and median use the chosen calculation window.'
             : 'Drivers align by completed lap number, not by arrival time.';
     q('words').textContent =
-      `Compare ${ed.draft.drivers === 'one' ? 'lane ' + (Number(ed.draft.lane) + 1) : ed.draft.drivers === 'selected' ? 'selected lanes' : 'all active lanes'} using ${extra ? ChartWidgets.STYLES.find(x => x[0] === style)[1].toLowerCase() : ChartWidgets.METRICS.find(x => x[0] === ed.draft.metric)[1].toLowerCase()}. ${ed.draft.pits ? 'Include' : 'Exclude'} pit laps. Invalid laps never count. This display does not change any race calculations.`;
+      `Compare ${ed.draft.drivers === 'one' ? 'lane ' + (Number(ed.draft.lane) + 1) : ed.draft.drivers === 'selected' ? 'selected lanes' : 'all active lanes'} using ${extra ? ChartWidgets.STYLES.find(x => x[0] === style)![1].toLowerCase() : ChartWidgets.METRICS.find(x => x[0] === ed.draft.metric)![1].toLowerCase()}. ${ed.draft.pits ? 'Include' : 'Exclude'} pit laps. Invalid laps never count. This display does not change any race calculations.`;
     if (style === 'position')
       q('words').textContent =
         'Compare recorded crossing order on the race clock. Every counted crossing contributes to progress, including laps excluded from best-lap records. This is not the penalty-adjusted result.';
     paint();
   };
-  box.oninput = ev => {
+  box.oninput = (ev: any) => {
     const t = ev.target,
       k = t.dataset.chartField;
     if (t.id === 'chart-track-preview') {
@@ -290,14 +290,14 @@ function renderChartForm(box) {
     }
     if (t.dataset.chartLane !== undefined) {
       const i = +t.dataset.chartLane;
-      ed.draft.lanes = t.checked ? [...new Set([...ed.draft.lanes, i])] : ed.draft.lanes.filter(n => n !== i);
+      ed.draft.lanes = t.checked ? [...new Set([...ed.draft.lanes, i])] : ed.draft.lanes.filter((n: any) => n !== i);
     } else if (k) ed.draft[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' || k === 'lane' ? Number(t.value) : t.value;
     else return;
     ed.dirty = true;
     message.textContent = 'Unsaved changes';
     refresh();
   };
-  box.onclick = ev => {
+  box.onclick = (ev: any) => {
     const b = ev.target.closest('[data-chart-style]');
     if (!b) return;
     ed.draft.style = b.dataset.chartStyle;
@@ -352,7 +352,7 @@ function renderChartForm(box) {
       ed.dirty = JSON.stringify(ed.draft) !== token;
       await refreshRaceCharts();
       message.textContent = ed.dirty ? 'New changes still need saving.' : 'Saved. Every widget using this design is updated.';
-    } catch (e) {
+    } catch (e: any) {
       message.textContent = 'Could not save: ' + e.message;
     } finally {
       button.disabled = false;

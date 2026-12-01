@@ -1,9 +1,10 @@
 // Optional presentation tools. Never write to the timing engine or race data.
 const WidgetDesignLib = (function (root: any) {
   const frame = () => root.Frame || (typeof require === 'function' ? require('./frame.js') : null);
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const finite = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
-  const num = (v, min, max, fallback) => (finite(v) ? Math.min(max, Math.max(min, Number(v))) : fallback);
+  const esc = (v: any) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  const finite = (v: any) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+  const num = (v: any, min: any, max: any, fallback: any) => (finite(v) ? Math.min(max, Math.max(min, Number(v))) : fallback);
   const FORMAT_TYPES = new Set([
     'laptime',
     'lastlap',
@@ -50,7 +51,7 @@ const WidgetDesignLib = (function (root: any) {
       clock: raw.clock === true
     };
   }
-  function formatValue(text, raw: any = {}) {
+  function formatValue(text: any, raw: any = {}): any {
     const f = formatOptions(raw);
     const ratio = /^(\d+)\/(\d+)$/.exec(String(text).trim());
     if (ratio) return formatValue(ratio[1], { ...f, clock: false }) + ' / ' + formatValue(ratio[2], { ...f, sign: false, clock: false });
@@ -58,7 +59,7 @@ const WidgetDesignLib = (function (root: any) {
     if (!m) return null;
     const parts = m[2].split(':'),
       isClock = parts.length > 1,
-      originalDigits = (parts.at(-1).split('.')[1] || '').length;
+      originalDigits = (parts.at(-1)!.split('.')[1] || '').length;
     const digits = f.digits < 0 ? Math.min(20, originalDigits) : f.digits;
     let value = parts.reduce((n, p) => n * 60 + Number(p), 0),
       body;
@@ -85,7 +86,7 @@ const WidgetDesignLib = (function (root: any) {
     return unit && f.units === 'below' ? `<span class="wd-value">${reading}</span>` : reading;
   }
   const formatted = new WeakMap();
-  function formatDOM(el, w) {
+  function formatDOM(el: any, w: any) {
     if (!el?.querySelectorAll || !FORMAT_TYPES.has(w.type)) return;
     // Digital clocks own their segment geometry; their original formatting remains explicit.
     if (w.type === 'clock' && w.opt?.style && w.opt.style !== 'classic') return;
@@ -153,7 +154,7 @@ const WidgetDesignLib = (function (root: any) {
     ['accent', 'Accent stripe'],
     ['background', 'Background']
   ];
-  function cleanRules(raw) {
+  function cleanRules(raw: any) {
     return (Array.isArray(raw) ? raw : [])
       .slice(0, 12)
       .filter(r => r && FIELDS.some(f => f[0] === r.field))
@@ -166,25 +167,25 @@ const WidgetDesignLib = (function (root: any) {
         enabled: r.enabled !== false
       }));
   }
-  function evaluate(raw, values: any = {}) {
+  function evaluate(raw: any, values: any = {}) {
     const rules = cleanRules(raw);
     for (let index = 0; index < rules.length; index++) {
       const r = rules[index],
         v = values[r.field],
-        type = FIELDS.find(f => f[0] === r.field)[2];
+        type = FIELDS.find(f => f[0] === r.field)![2];
       if (!r.enabled || v == null) continue;
       let matches = false;
       if (type === 'number' && finite(v) && finite(r.value)) {
         const a = Number(v),
           b = Number(r.value);
-        matches = { lt: a < b, lte: a <= b, eq: a === b, gte: a >= b, gt: a > b }[r.op];
+        matches = ({ lt: a < b, lte: a <= b, eq: a === b, gte: a >= b, gt: a > b } as any)[r.op];
       } else if (type === 'boolean' && ['true', 'false'].includes(r.value)) matches = r.op === 'eq' && v === (r.value === 'true');
       else if (type === 'text') matches = r.op === 'eq' && String(v).toLowerCase() === r.value.toLowerCase();
       if (matches) return { ...r, index };
     }
     return null;
   }
-  function decorate(el, w, out: any = {}, layout: any = {}) {
+  function decorate(el: any, w: any, out: any = {}, layout: any = {}) {
     if (!el?.style || !el.querySelector) return;
     const t = frame().typography(w),
       val = el.querySelector(':scope > .lw-val'),
@@ -238,8 +239,8 @@ const WidgetDesignLib = (function (root: any) {
     'valueBold',
     'valueItalic'
   ];
-  const clone = v => JSON.parse(JSON.stringify(v));
-  function snapshot(w, l) {
+  const clone = (v: any) => JSON.parse(JSON.stringify(v));
+  function snapshot(w: any, l: any) {
     const a = frame().appearance(w, l);
     if (a.radiusPixels === null) {
       const r = frame().cornerPct(w.radius) ?? frame().cornerPct(l?.radius);
@@ -259,7 +260,7 @@ const WidgetDesignLib = (function (root: any) {
         }) || {}
     };
   }
-  function cleanStyle(raw) {
+  function cleanStyle(raw: any) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const out: any = {},
       F = frame();
@@ -280,7 +281,7 @@ const WidgetDesignLib = (function (root: any) {
     for (const k of ['titleBold', 'valueBold', 'valueItalic']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
     return out;
   }
-  function cleanStyles(raw) {
+  function cleanStyles(raw: any) {
     const seen = new Set();
     return (Array.isArray(raw) ? raw : []).slice(0, 50).flatMap(s => {
       if (!s || typeof s.id !== 'string' || !s.id || s.id.length >= 100 || seen.has(s.id)) return [];
@@ -290,7 +291,7 @@ const WidgetDesignLib = (function (root: any) {
       return [{ id: s.id, name: String(s.name || 'Untitled style').slice(0, 80), style }];
     });
   }
-  function applyStyle(w, s, linked = false) {
+  function applyStyle(w: any, s: any, linked = false) {
     const own = w.typography;
     for (const key of STYLE_KEYS) {
       if (Object.hasOwn(s.style, key)) w[key] = clone(s.style[key]);
@@ -303,7 +304,7 @@ const WidgetDesignLib = (function (root: any) {
     if (linked) w.appearanceStyle = s.id;
     else delete w.appearanceStyle;
   }
-  function saveStyle(l, w, name) {
+  function saveStyle(l: any, w: any, name: any) {
     const styles = cleanStyles(l.widgetStyles),
       id = 'style-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     if (styles.length >= 50) return null;
@@ -318,7 +319,7 @@ const WidgetDesignLib = (function (root: any) {
     l.widgetStyles = [...styles, s];
     return s;
   }
-  function updateStyle(l, w, id) {
+  function updateStyle(l: any, w: any, id: any) {
     const styles = cleanStyles(l.widgetStyles),
       s = styles.find(s => s.id === id);
     if (!s) return false;
@@ -327,14 +328,14 @@ const WidgetDesignLib = (function (root: any) {
     for (const widget of l.widgets || []) if (widget.appearanceStyle === id) applyStyle(widget, s, true);
     return true;
   }
-  function deleteStyle(l, id) {
+  function deleteStyle(l: any, id: any) {
     l.widgetStyles = cleanStyles(l.widgetStyles).filter(s => s.id !== id);
     for (const w of l.widgets || []) if (w.appearanceStyle === id) delete w.appearanceStyle;
   }
-  const select = (data, value, choices) =>
-    `<select ${data}>${choices.map(([v, n]) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-  const field = (label, body) => `<label class="ws-control"><span>${label}</span>${body}</label>`;
-  function panels(w, l) {
+  const select = (data: any, value: any, choices: any) =>
+    `<select ${data}>${choices.map(([v, n]: any) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  const field = (label: any, body: any) => `<label class="ws-control"><span>${label}</span>${body}</label>`;
+  function panels(w: any, l: any) {
     const f = formatOptions(w.numberFormat),
       styles = cleanStyles(l?.widgetStyles),
       r = cleanRules(w.designRules);
@@ -378,7 +379,7 @@ const WidgetDesignLib = (function (root: any) {
         r
           .map(
             (rule, i) =>
-              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, FIELDS))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, FIELDS.find(f => f[0] === rule.field)[2] === 'number' ? OPS : [['eq', 'Equals']]))}${field(
+              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, FIELDS))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, FIELDS.find(f => f[0] === rule.field)![2] === 'number' ? OPS : [['eq', 'Equals']]))}${field(
                 'Value',
                 rule.field === 'inpit'
                   ? select(`data-wd-rule="${i}" data-key="value"`, rule.value, [
@@ -414,7 +415,7 @@ const WidgetDesignLib = (function (root: any) {
         `<button class="btn" data-wd-action="rule-add" ${r.length >= 12 ? 'disabled' : ''}>Add appearance rule</button><div class="wd-rule-preview">Rule colour preview · 10.423</div>`
     };
   }
-  function input(w, t) {
+  function input(w: any, t: any) {
     if (t.dataset.wdFormat) {
       w.numberFormat = formatOptions({ ...w.numberFormat, [t.dataset.wdFormat]: t.type === 'checkbox' ? t.checked : t.value });
       return true;
@@ -423,9 +424,9 @@ const WidgetDesignLib = (function (root: any) {
       const rules = cleanRules(w.designRules),
         r = rules[Number(t.dataset.wdRule)];
       if (!r) return false;
-      r[t.dataset.key] = t.type === 'checkbox' ? t.checked : t.value;
+      (r as any)[t.dataset.key] = t.type === 'checkbox' ? t.checked : t.value;
       if (t.dataset.key === 'field') {
-        r.op = FIELDS.find(f => f[0] === r.field)[2] === 'number' ? 'lt' : 'eq';
+        r.op = FIELDS.find(f => f[0] === r.field)![2] === 'number' ? 'lt' : 'eq';
         r.value = r.field === 'inpit' ? 'true' : r.field === 'driverstatus' ? 'Finished' : r.field === 'flag' ? 'Red flag' : '20';
       }
       w.designRules = cleanRules(rules);
@@ -433,7 +434,7 @@ const WidgetDesignLib = (function (root: any) {
     }
     return false;
   }
-  function action(name, sel, l, box, index) {
+  function action(name: any, sel: any, l: any, box: any, index: any) {
     const w = sel[0],
       id = box.querySelector('[data-wd-style]')?.value,
       s = cleanStyles(l.widgetStyles).find(s => s.id === id);
@@ -443,7 +444,7 @@ const WidgetDesignLib = (function (root: any) {
     }
     if (['apply-style', 'link-style', 'update-style', 'delete-style', 'rename-style'].includes(name) && !s)
       return 'Choose a saved style first.';
-    if (name === 'apply-style' || name === 'link-style') sel.forEach(w => applyStyle(w, s, name === 'link-style'));
+    if (name === 'apply-style' || name === 'link-style') sel.forEach((w: any) => applyStyle(w, s, name === 'link-style'));
     if (name === 'rename-style') {
       const name = box.querySelector('[data-wd-name]')?.value?.trim();
       if (!name) return 'Enter a style name first.';
@@ -451,8 +452,8 @@ const WidgetDesignLib = (function (root: any) {
     }
     if (name === 'update-style') updateStyle(l, w, id);
     if (name === 'delete-style') deleteStyle(l, id);
-    if (name === 'detach-style') sel.forEach(w => delete w.appearanceStyle);
-    if (name === 'format-reset') sel.forEach(w => delete w.numberFormat);
+    if (name === 'detach-style') sel.forEach((w: any) => delete w.appearanceStyle);
+    if (name === 'format-reset') sel.forEach((w: any) => delete w.numberFormat);
     if (name.startsWith('rule-'))
       for (const w of sel) {
         const r = cleanRules(w.designRules);

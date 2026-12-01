@@ -1,7 +1,7 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/race-clock-'+process.pid));app.disableHardwareAcceleration();
-const output=path.resolve(__dirname,'../../../outputs/race-clock');fs.mkdirSync(output,{recursive:true});let done=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(1),90000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');try{
+const output=path.resolve(__dirname,'../../../outputs/race-clock');fs.mkdirSync(output,{recursive:true});let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(1),90000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');try{
  await wait(400);win.setMinimumSize(0,0);win.setContentSize(1100,800);
  await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));window.check=(v,m)=>{if(!v)throw Error(m)};
  const w=Widgets.newWidget('clock',null,10,10),layout={name:'Race Clock QA',ratioW:16,ratioH:9,guides:{v:[],h:[]},widgets:[w]};state.tab='custom';state.customSub='layouts';state.editing={id:null,draft:layout,sel:[w],snap:true,dirty:true,drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[],chartDesigns:[]};await render();

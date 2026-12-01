@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-function isolateBootstrap(code){
+function isolateBootstrap(code: any){
  const protocol='app.setAsDefaultProtocolClient=()=>false;app.removeAsDefaultProtocolClient=()=>false;';
  if(!code.includes(protocol)){
   assert(code.includes('app.disableHardwareAcceleration();'),'Unknown packaged bootstrap startup');
@@ -11,7 +11,7 @@ function isolateBootstrap(code){
  if(!code.includes(window+paint))code=code.replace(window,window+paint);
  return code;
 }
-function strictVerification(code){
+function strictVerification(code: any){
  // Both published versions are supported. Timing qualification never permits
  // the exploratory candidate exception, even if --candidate was supplied.
  const candidate=/^\s*else if\((?:allowCandidate&&)?role==='timing'&&file==='sqlite-paddock\.js'\).*;\r?\n/m;

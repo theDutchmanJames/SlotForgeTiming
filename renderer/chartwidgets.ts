@@ -1,6 +1,6 @@
 // Read-only charts over completed laps. No chart option changes race rules.
 const ChartWidgetsLib = (function (root: any) {
-  const X = typeof module !== 'undefined' ? require('./chartextras.js') : root.ChartExtras;
+  const X = typeof module !== 'undefined' ? require!('./chartextras.js') : root.ChartExtras;
   const STYLES = [
     ['trend', 'Lap Trend'],
     ['bars', 'Driver Comparison'],
@@ -18,9 +18,10 @@ const ChartWidgetsLib = (function (root: any) {
     ['median', 'Median lap']
   ];
   const COLORS = ['#35a8cf', '#80b354', '#e7bb31', '#ae8ce6', '#e47766', '#5fcac3', '#e885b9', '#a9b8cb'];
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const num = (v, d, lo, hi) => (v !== '' && v != null && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
-  const choice = (v, choices, fallback) => (choices.includes(v) ? v : fallback);
+  const esc = (s: any) =>
+    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  const num = (v: any, d: any, lo: any, hi: any) => (v !== '' && v != null && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+  const choice = (v: any, choices: any, fallback: any) => (choices.includes(v) ? v : fallback);
   function clean(raw: any = {}) {
     const d: any = raw || {},
       style = choice(
@@ -49,7 +50,7 @@ const ChartWidgetsLib = (function (root: any) {
         style === 'bars' ? 'best' : 'lap'
       ),
       drivers: choice(d.drivers, ['all', 'selected', 'one'], 'all'),
-      lanes: Array.isArray(d.lanes) ? [...new Set(d.lanes.filter(n => Number.isInteger(n) && n >= 0 && n < 8))] : [0, 1, 2, 3],
+      lanes: Array.isArray(d.lanes) ? [...new Set(d.lanes.filter((n: any) => Number.isInteger(n) && n >= 0 && n < 8))] : [0, 1, 2, 3],
       lane: Math.round(num(d.lane, 0, 0, 7)),
       history: choice(String(d.history), ['10', '20', '50', '100', 'all'], '20'),
       aggregate: choice(d.aggregate, ['all', 'rolling'], 'all'),
@@ -71,15 +72,15 @@ const ChartWidgetsLib = (function (root: any) {
       max: num(d.max, style === 'delta' ? 1 : 12, -3600, 3600)
     };
   }
-  const median = a => {
-    const b = a.slice().sort((x, y) => x - y),
+  const median = (a: any) => {
+    const b = a.slice().sort((x: any, y: any) => x - y),
       m = b.length >> 1;
     return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
   };
   function runningMedian() {
-    const low = [],
-      high = [];
-    const push = (a, v, sign) => {
+    const low: any[] = [],
+      high: any[] = [];
+    const push = (a: any, v: any, sign: any) => {
       a.push(v);
       let i = a.length - 1;
       while (i) {
@@ -89,7 +90,7 @@ const ChartWidgetsLib = (function (root: any) {
         i = p;
       }
     };
-    const pop = (a, sign) => {
+    const pop = (a: any, sign: any) => {
       const v = a[0],
         last = a.pop();
       if (a.length) {
@@ -105,7 +106,7 @@ const ChartWidgetsLib = (function (root: any) {
       }
       return v;
     };
-    return v => {
+    return (v: any) => {
       if (!low.length || v <= low[0]) push(low, v, -1);
       else push(high, v, 1);
       if (low.length > high.length + 1) push(high, pop(low, -1), 1);
@@ -113,7 +114,7 @@ const ChartWidgetsLib = (function (root: any) {
       return low.length === high.length ? (low[0] + high[0]) / 2 : low[0];
     };
   }
-  function model(raw, S) {
+  function model(raw: any, S: any) {
     const d = clean(raw),
       cars = [...((S.eng || {}).cars || []), ...(d.virtual ? S.eng?.rivals || [] : [])].filter(
         c => d.drivers === 'all' || (d.drivers === 'one' ? c.lane === d.lane : d.lanes.includes(c.lane))
@@ -141,7 +142,7 @@ const ChartWidgetsLib = (function (root: any) {
         latest = null;
       const nextMedian = runningMedian();
       const points = (c.laps || [])
-        .map((ms, n) => {
+        .map((ms: any, n: any) => {
           const reason = excluded.has(n)
             ? 'Invalid / removed'
             : (c.bad || [])[n]
@@ -158,7 +159,7 @@ const ChartWidgetsLib = (function (root: any) {
           best = Math.min(best, seconds);
           if (d.aggregate === 'rolling') {
             values.push(seconds);
-            if (values.length > d.window) sum -= values.shift();
+            if (values.length > d.window) sum -= values.shift()!;
           }
           const value = X.styles.includes(d.style)
             ? seconds
@@ -198,22 +199,22 @@ const ChartWidgetsLib = (function (root: any) {
       series,
       from: from + 1,
       last,
-      excluded: series.reduce((n, s) => n + s.points.filter(p => p.reason && p.reason !== 'No reference').length, 0)
+      excluded: series.reduce((n, s) => n + s.points.filter((p: any) => p.reason && p.reason !== 'No reference').length, 0)
     };
   }
   // Keep endpoints and local extrema in each screen bucket, including gaps.
   // The raw observations remain available for statistics; only drawing is reduced.
-  function thin(points, pixels) {
+  function thin(points: any, pixels: any) {
     const limit = Math.max(20, Math.floor(pixels));
     if (points.length <= limit * 3) return points;
     const step = Math.ceil(points.length / limit),
-      out = [];
+      out: any[] = [];
     for (let i = 0; i < points.length; i += step) {
       const part = points.slice(i, i + step),
         indices = new Set([0, part.length - 1]);
       let low = -1,
         high = -1;
-      part.forEach((p, j) => {
+      part.forEach((p: any, j: any) => {
         if (p.value === null) {
           indices.add(j);
           if (j) indices.add(j - 1);
@@ -229,13 +230,13 @@ const ChartWidgetsLib = (function (root: any) {
     }
     return out;
   }
-  const fmt = n => n.toFixed(3),
-    delta = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
-  function html(m, width = 480, height = 290) {
+  const fmt = (n: any) => n.toFixed(3),
+    delta = (n: any) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
+  function html(m: any, width = 480, height = 290) {
     const { d, series } = m,
       w = Math.max(0, Math.round(width)),
       h = Math.max(0, Math.round(height));
-    const empty = message => `<div class="race-chart-empty">${esc(message)}</div>`;
+    const empty = (message: any) => `<div class="race-chart-empty">${esc(message)}</div>`;
     if (w < 240 || h < 160) return empty('Enlarge chart to at least 240 × 160 px');
     if (!series.length) return empty('No selected lanes in this race');
     if (X.styles.includes(d.style)) return X.html(m, w, h);
@@ -251,9 +252,9 @@ const ChartWidgetsLib = (function (root: any) {
       plotW = w - left - right;
     if (plotH < 60) return empty('Enlarge chart to give the labels room');
     const values = bars
-      ? series.map(s => s.latest).filter(v => v !== null)
-      : series.flatMap(s => s.points.map(p => p.value).filter(v => v !== null));
-    const references = d.reference === 'none' ? [] : series.map(s => s.reference).filter(v => v !== null);
+      ? series.map((s: any) => s.latest).filter((v: any) => v !== null)
+      : series.flatMap((s: any) => s.points.map((p: any) => p.value).filter((v: any) => v !== null));
+    const references = d.reference === 'none' ? [] : series.map((s: any) => s.reference).filter((v: any) => v !== null);
     if (!values.length)
       return empty(isDelta && references.length === 0 ? 'No reference lap time available' : 'Waiting for eligible completed laps');
     let lo = Infinity,
@@ -280,23 +281,23 @@ const ChartWidgetsLib = (function (root: any) {
       lo = d.min;
       hi = d.max;
     }
-    const x = lap => left + ((lap - m.from) / Math.max(1, m.last - m.from)) * plotW,
-      y = v => top + ((hi - v) / (hi - lo)) * plotH;
+    const x = (lap: any) => left + ((lap - m.from) / Math.max(1, m.last - m.from)) * plotW,
+      y = (v: any) => top + ((hi - v) / (hi - lo)) * plotH;
     let parts = [],
       clipped = 0;
-    const text = (x, y, v, anchor = 'middle', cls = '') =>
+    const text = (x: any, y: any, v: any, anchor = 'middle', cls = '') =>
       `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}">${esc(v)}</text>`;
-    const line = (x1, y1, x2, y2, cls = 'chart-grid', style = '') =>
+    const line = (x1: any, y1: any, x2: any, y2: any, cls = 'chart-grid', style = '') =>
       `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}" ${style}/>`;
     if (bars) {
       [0, 0.5, 1].forEach(k => {
         const px = left + plotW * k;
         parts.push(line(px, top, px, top + plotH), text(px, top + plotH + 18, (hi * k).toFixed(1)));
       });
-      const sorted = series.slice().sort((a, b) => (a.latest ?? Infinity) - (b.latest ?? Infinity)),
+      const sorted = series.slice().sort((a: any, b: any) => (a.latest ?? Infinity) - (b.latest ?? Infinity)),
         rowH = plotH / sorted.length;
       if (rowH < 23) return empty('Enlarge chart for all selected drivers');
-      sorted.forEach((s, i) => {
+      sorted.forEach((s: any, i: any) => {
         const py = top + rowH * (i + 0.5),
           maxLetters = Math.max(6, Math.floor((left - 12) / 7)),
           name = s.name.length > maxLetters ? s.name.slice(0, maxLetters - 1) + '…' : s.name;
@@ -332,7 +333,7 @@ const ChartWidgetsLib = (function (root: any) {
       parts.push(text(left + plotW / 2, svgH - 3, 'Completed lap', 'middle', 'chart-axis'));
       if (isDelta && lo <= 0 && hi >= 0) parts.push(line(left, y(0), w - right, y(0), 'chart-reference'));
       else if (d.reference !== 'none')
-        series.forEach((s, i) => {
+        series.forEach((s: any, i: any) => {
           if (s.reference !== null && s.reference >= lo && s.reference <= hi && (i === 0 || d.reference === 'personal'))
             parts.push(
               line(
@@ -345,13 +346,13 @@ const ChartWidgetsLib = (function (root: any) {
               )
             );
         });
-      series.forEach((s, i) => {
+      series.forEach((s: any, i: any) => {
         let path = '',
           open = false;
-        const lone = s.points.filter(p => p.value !== null).length === 1;
+        const lone = s.points.filter((p: any) => p.value !== null).length === 1;
         // Count all clipped values before thinning, so the note remains accurate.
-        clipped += s.points.filter(p => p.value !== null && (p.value < lo || p.value > hi)).length;
-        thin(s.points, plotW).forEach(p => {
+        clipped += s.points.filter((p: any) => p.value !== null && (p.value < lo || p.value > hi)).length;
+        thin(s.points, plotW).forEach((p: any) => {
           if (p.value === null || p.value < lo || p.value > hi) {
             open = false;
             if (p.value === null && d.excluded && p.reason !== 'No reference')
@@ -372,31 +373,31 @@ const ChartWidgetsLib = (function (root: any) {
         );
       });
     }
-    const missing = d.reference !== 'none' && series.some(s => s.reference === null),
-      refName = { none: 'No reference', track: 'Track target', record: 'Track record', personal: 'Personal best', manual: 'Manual target' }[
-        d.reference
-      ];
+    const missing = d.reference !== 'none' && series.some((s: any) => s.reference === null),
+      refName = (
+        { none: 'No reference', track: 'Track target', record: 'Track record', personal: 'Personal best', manual: 'Manual target' } as any
+      )[d.reference];
     const refText =
       d.reference !== 'none' && d.reference !== 'personal' && references.length ? `${refName} ${fmt(references[0])} s` : refName;
     const note = `${refText}${missing ? ' · reference unavailable for some lanes' : ''}${bars ? ' · axis starts at zero' : `${m.excluded ? ' · ' + m.excluded + ' excluded laps' : ''}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
-    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)[1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : 'LAP TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map(s => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>L${s.lane + 1} · ${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
+    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : 'LAP TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: any) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>L${s.lane + 1} · ${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
   }
   function sampleState() {
-    const P = typeof module !== 'undefined' ? require('./widgetpreview.js') : root.WidgetPreview;
+    const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.state({ type: 'racechart' });
   }
-  const sample = (d, width, height, layout: any = {}) => html(model(d, { ...sampleState(), layout }), width, height);
+  const sample = (d: any, width: any, height: any, layout: any = {}) => html(model(d, { ...sampleState(), layout }), width, height);
   const cache = new WeakMap();
   // (audit 2026-11, speed) the lane routes of a track design, written out once per object and not four times a second (a changed design is a new object)
   const routeKeys = new WeakMap(),
-    routesKey = r => {
+    routesKey = (r: any) => {
       if (!r || typeof r !== 'object') return r;
       let k = routeKeys.get(r);
       if (k === undefined) routeKeys.set(r, (k = JSON.stringify(r)));
       return k;
     };
-  function content(w, S) {
-    const raw = (S.chartDesigns || []).find(d => d.id === w.opt?.chartDesign);
+  function content(w: any, S: any) {
+    const raw = (S.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign);
     if (!raw) return { html: '<div class="race-chart-empty">Choose a saved design from Customization → Chart Editor</div>' };
     // A widget can override appearance without changing shared geometry or its saved chart.
     const appearance = raw.style === 'track' && ['oval', 'design'].includes(w.opt?.trackDrawing) ? w.opt.trackDrawing : 'inherit';
@@ -443,11 +444,11 @@ const ChartWidgetsLib = (function (root: any) {
         old.meta === meta &&
         old.snapshot.length === cars.length &&
         old.snapshot.every(
-          (p, i) =>
+          (p: any, i: any) =>
             p.laps.length === cars[i].laps.length &&
-            p.laps.every((v, n) => v === cars[i].laps[n]) &&
+            p.laps.every((v: any, n: any) => v === cars[i].laps[n]) &&
             p.bad.length === (cars[i].bad || []).length &&
-            p.bad.every((v, n) => v === (cars[i].bad || [])[n])
+            p.bad.every((v: any, n: any) => v === (cars[i].bad || [])[n])
         );
       if (same) {
         current.at = t;
@@ -473,7 +474,7 @@ const ChartWidgetsLib = (function (root: any) {
     if (items.size > 32) items.delete(items.keys().next().value);
     return { html: current.renders.get(sizeKey), ...(raw.style === 'track' ? { chartTrack: current.model } : {}) };
   }
-  const updateTrack = (node, out, S) => out.chartTrack && X.update(node, out.chartTrack, S);
+  const updateTrack = (node: any, out: any, S: any) => out.chartTrack && X.update(node, out.chartTrack, S);
   const api = { updateTrack, STYLES, METRICS, clean, model, html, sample, sampleState, thin, content };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ChartWidgets = api;

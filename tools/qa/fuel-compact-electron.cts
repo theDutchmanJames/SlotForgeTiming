@@ -2,7 +2,7 @@ const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=req
 const out=path.resolve(__dirname,'../../../outputs/fuel-compact');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/fuel-compact-'+process.pid));app.disableHardwareAcceleration();
 let done=false;setTimeout(()=>app.exit(2),60000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
  try{
   win.setMinimumSize(0,0);win.setContentSize(900,720);win.showInactive();
@@ -24,7 +24,7 @@ app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',as
   })()`);
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify(result,null,2));
   fs.writeFileSync(path.join(out,'actual-app.png'),(await win.webContents.capturePage()).toPNG());
-  const failed=result.filter(x=>!x.fits||x.status!=='fits'||!x.inside||x.bar[0]<12||x.bar[1]<6);
+  const failed=result.filter((x: any)=>!x.fits||x.status!=='fits'||!x.inside||x.bar[0]<12||x.bar[1]<6);
   assert.deepEqual(failed,[]);console.log('COMPACT FUEL PASSED:',result.length,'cases; text and bar fit with auto/manual shrinking, warnings and bar-only mode');app.quit();
  }catch(e){console.error(e);app.exit(1);}
 }));require('../../main');

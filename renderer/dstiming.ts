@@ -1,18 +1,18 @@
 // DS timing transport and race adapter. No serial commands or hardware power control.
 const DsTimingLib = (function (root: any) {
   'use strict';
-  const Protocol = typeof module !== 'undefined' ? require('./dsprotocol') : root.DsProtocol;
-  const supported = model => model === 'ds200' || model === 'ds300';
-  const lanes = model => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
+  const Protocol = typeof module !== 'undefined' ? require!('./dsprotocol') : root.DsProtocol;
+  const supported = (model: any) => model === 'ds200' || model === 'ds300';
+  const lanes = (model: any) => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
   function createLink(options: any = {}) {
     const now = options.now || (() => performance.now()),
       events = new Set(),
       statuses = new Set(),
       beforeFeed = new Set();
-    let parser = null;
+    let parser: any = null;
     const link: any = { connected: false, model: '', packets: 0, rejected: 0 };
-    const report = options.onError || (error => console.error('DS observer failed:', error));
-    const notify = (set, value?) => {
+    const report = options.onError || ((error: any) => console.error('DS observer failed:', error));
+    const notify = (set: any, value?: any) => {
       for (const f of set) {
         try {
           f(value);
@@ -25,22 +25,22 @@ const DsTimingLib = (function (root: any) {
         }
       }
     };
-    link.beforeFeed = f => {
+    link.beforeFeed = (f: any) => {
       beforeFeed.add(f);
       return () => beforeFeed.delete(f);
     };
     link.discardPartial = () => {
       if (parser) parser.pending.length = 0;
     };
-    link.on = f => {
+    link.on = (f: any) => {
       events.add(f);
       return () => events.delete(f);
     };
-    link.onStatus = f => {
+    link.onStatus = (f: any) => {
       statuses.add(f);
       return () => statuses.delete(f);
     };
-    link.setConnected = (on, model = link.model) => {
+    link.setConnected = (on: any, model = link.model) => {
       link.model = model;
       link.connected = !!on && supported(model);
       parser = link.connected ? new Protocol.FrameStream(model) : null;
@@ -48,7 +48,7 @@ const DsTimingLib = (function (root: any) {
       link.rejected = 0;
       notify(statuses, link.connected);
     };
-    link.feed = bytes => {
+    link.feed = (bytes: any) => {
       notify(beforeFeed);
       if (!parser) return [];
       const at = now(),
@@ -62,15 +62,15 @@ const DsTimingLib = (function (root: any) {
     };
     return link;
   }
-  function bind(o) {
+  function bind(o: any) {
     const { link } = o,
       model = o.model || link.model,
       seen = new Map(),
-      held = []; // (laps driven while Timing was paused, when the person chose to keep counting them: added on resume, with the box's own lap times)
-    let engine = null,
-      phase = null,
-      previousStart = null,
-      previousStarts = null,
+      held: any[] = []; // (laps driven while Timing was paused, when the person chose to keep counting them: added on resume, with the box's own lap times)
+    let engine: any = null,
+      phase: any = null,
+      previousStart: any = null,
+      previousStarts: any = null,
       stopped = false;
     // A pause, a new heat or a recovered race invalidates the measured interval.
     // The first resumed crossing uses Timing's pause-adjusted clock; subsequent
@@ -97,7 +97,7 @@ const DsTimingLib = (function (root: any) {
     const offBeforeFeed = link.beforeFeed(sync);
     const active = () => ['running', 'countdown'].includes(o.phase());
     // A fault stops a running race; while Timing is already paused (or not racing) it is reported instead of being dropped without a trace.
-    const fault = message => {
+    const fault = (message: any) => {
       for (const v of seen.values()) v.last = null;
       if (active()) o.onFault(message);
       else if (o.onNotice) o.onNotice(message);
@@ -106,7 +106,7 @@ const DsTimingLib = (function (root: any) {
       if (!link.connected || link.model !== model)
         fault('Connection lost or model changed. Check the DS box and reconnect the same model before resuming manually.');
     });
-    const offEvent = link.on(e => {
+    const offEvent = link.on((e: any) => {
       if (stopped || !link.connected || link.model !== model) return;
       sync();
       if (e.kind === 'control') {
@@ -116,7 +116,7 @@ const DsTimingLib = (function (root: any) {
         return; // A DS start or resume never starts Timing.
       }
       if (!['lap', 'first-crossing-marker'].includes(e.kind) || !link.connected || link.model !== model) return;
-      const i = engine.cars.findIndex(c => c.lane === e.lane - 1 && !c.virtualRival),
+      const i = engine.cars.findIndex((c: any) => c.lane === e.lane - 1 && !c.virtualRival),
         c = engine.cars[i];
       if (!c || c.done || (o.laneAllowed && !o.laneAllowed(c.lane))) {
         seen.delete(e.lane);
@@ -175,7 +175,7 @@ const DsTimingLib = (function (root: any) {
         sync();
         let added = 0;
         for (const h of held.splice(0)) {
-          const i = engine.cars.findIndex(c => c.lane === h.lane - 1 && !c.virtualRival),
+          const i = engine.cars.findIndex((c: any) => c.lane === h.lane - 1 && !c.virtualRival),
             c = engine.cars[i];
           if (!c || c.done || (o.laneAllowed && !o.laneAllowed(c.lane))) continue;
           const before = c.laps.length;

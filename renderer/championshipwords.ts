@@ -11,65 +11,67 @@
 //   dropSaid(d, ctx)  -> "Best 4 of 5 rounds count."
 //   (a dot is green = filled in, amber = something needs a look, an open ring = nothing to say yet or nothing changed from the standard; see railform.js)
 const ChampWordsLib = (function (root: any) {
-  const champ = () => (typeof module !== 'undefined' ? require('./championship.js') : root.Champ);
+  const champ = () => (typeof module !== 'undefined' ? require!('./championship.js') : root.Champ);
 
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const T = t => ({ t: String(t) }),
-    B = t => ({ t: String(t), b: true });
-  const entry = (text, state) => ({ rail: text, row: text, state }); // (the note on the rail and the line of a closed section say the same)
+  const plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
+  const T = (t: any) => ({ t: String(t) }),
+    B = (t: any) => ({ t: String(t), b: true });
+  const entry = (text: any, state: any) => ({ rail: text, row: text, state }); // (the note on the rail and the line of a closed section say the same)
   // a list of words in a sentence: "25", "25 and 18", "25, 18 and 15", "25, 18, 15, 12 and 3 more"
-  const joinAnd = (items, max = 4) =>
+  const joinAnd = (items: any, max = 4) =>
     items.length <= 1
       ? items.join('')
       : items.length <= max
         ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
         : `${items.slice(0, max).join(', ')} and ${items.length - max} more`;
-  const pts = v => String(v);
-  const unit = v => (Number(v) === 1 ? 'point' : 'points');
-  const points = v => `${pts(v)} ${unit(v)}`;
+  const pts = (v: any) => String(v);
+  const unit = (v: any) => (Number(v) === 1 ? 'point' : 'points');
+  const points = (v: any) => `${pts(v)} ${unit(v)}`;
 
-  const context = ctx => {
+  const context = (ctx: any) => {
     const c = ctx || {};
     return { setups: c.setups || [], tracks: c.tracks || [], sessions: c.sessions || [], id: c.id, saved: c.saved !== false };
   };
-  const setupOf = (c, id) => c.setups.find(s => s.id === id) || null;
+  const setupOf = (c: any, id: any) => c.setups.find((s: any) => s.id === id) || null;
 
   // the rounds that have a race in them that counts for points (a share above 0): they are what "the best 4 of 5 rounds" counts
-  function raceRounds(d, setups) {
+  function raceRounds(d: any, setups: any) {
     const Champ = champ(),
       list = setups || [];
-    return d.rounds.filter(r => r.sessions.some(s => s.share > 0 && Champ.kindOf(list.find(x => x.id === s.setup)) === 'race')).length;
+    return d.rounds.filter((r: any) =>
+      r.sessions.some((s: any) => s.share > 0 && Champ.kindOf(list.find((x: any) => x.id === s.setup)) === 'race')
+    ).length;
   }
-  function dropParts(d, ctx) {
+  function dropParts(d: any, ctx: any) {
     const n = raceRounds(d, context(ctx).setups);
     if (!d.drops) return [T('Every round counts.')];
     return n
       ? [B(`Best ${Math.max(1, n - d.drops)} of ${n} rounds`), T(' count.')]
       : [T('The best results count (there is no race in the rounds yet).')];
   }
-  const dropSaid = (d, ctx) =>
+  const dropSaid = (d: any, ctx: any) =>
     dropParts(d, ctx)
       .map(p => p.t)
       .join('');
 
   // what the page shows as problems: the same remarks as the list of championships
-  const remarks = (d, ctx) => {
+  const remarks = (d: any, ctx: any) => {
     const c = context(ctx);
     return champ().problems(d, { setups: c.setups, tracks: c.tracks });
   };
   // a round needs a look when it has no session, or one of its sessions can not be raced, or its track is gone (the same checks as championship.js, round by round)
-  function looks(d, ctx) {
+  function looks(d: any, ctx: any) {
     const Champ = champ(),
       c = context(ctx);
     return d.rounds.map(
-      (r, i) =>
+      (r: any, i: any) =>
         !r.sessions.length ||
-        r.sessions.some((_, k) => Champ.sessionProblems(d, i, k, { setups: c.setups, tracks: c.tracks }).length > 0) ||
-        !!(r.track && !c.tracks.some(t => t.id === r.track))
+        r.sessions.some((_: any, k: any) => Champ.sessionProblems(d, i, k, { setups: c.setups, tracks: c.tracks }).length > 0) ||
+        !!(r.track && !c.tracks.some((t: any) => t.id === r.track))
     );
   }
   // the pill of a round: Needs a look wins over where the round stands
-  function roundPill(state, look) {
+  function roundPill(state: any, look: any) {
     if (look) return { text: 'Needs a look', tone: 'warn' };
     return state === 'done'
       ? { text: 'Done', tone: 'done' }
@@ -81,13 +83,13 @@ const ChampWordsLib = (function (root: any) {
   }
 
   // everything the words need to know, in one place
-  function facts(d, ctx) {
+  function facts(d: any, ctx: any) {
     const Champ = champ(),
       c = context(ctx),
       prog = Champ.progress({ ...d, id: c.id }, c.sessions);
-    const sessions = d.rounds.reduce((a, r) => a + r.sessions.length, 0),
-      teams = new Set(d.roster.map(x => x.team).filter(Boolean)).size;
-    const sprint = d.rounds.some(r => r.sessions.some(s => s.share === 50 && Champ.kindOf(setupOf(c, s.setup)) === 'race'));
+    const sessions = d.rounds.reduce((a: any, r: any) => a + r.sessions.length, 0),
+      teams = new Set(d.roster.map((x: any) => x.team).filter(Boolean)).size;
+    const sprint = d.rounds.some((r: any) => r.sessions.some((s: any) => s.share === 50 && Champ.kindOf(setupOf(c, s.setup)) === 'race'));
     return {
       Champ,
       c,
@@ -111,7 +113,7 @@ const ChampWordsLib = (function (root: any) {
   };
   const SPRINT_SAY = { nearest: 'rounded to the nearest', up: 'rounded up', down: 'rounded down', none: 'not rounded' };
 
-  function describe(d, ctx) {
+  function describe(d: any, ctx: any) {
     const f = facts(d, ctx),
       Champ = f.Champ,
       name = String(d.name || '').trim() || 'This championship';
@@ -172,15 +174,15 @@ const ChampWordsLib = (function (root: any) {
     if (d.bonusPole > 0) s.push([T('The pole position gives '), B(pts(d.bonusPole)), T(` more ${unit(d.bonusPole)}.`)]);
     if (d.bonusStart > 0) s.push([T('Starting the race gives every driver '), B(pts(d.bonusStart)), T(` more ${unit(d.bonusStart)}.`)]);
     s.push(dropParts(d, ctx));
-    if (f.sprint) s.push([T('A sprint gives half the points, '), B(SPRINT_SAY[d.sprintRound] || SPRINT_SAY.nearest), T('.')]);
+    if (f.sprint) s.push([T('A sprint gives half the points, '), B((SPRINT_SAY as any)[d.sprintRound] || SPRINT_SAY.nearest), T('.')]);
     // the teams
     if (d.teamMode === 'none') s.push([T('There are '), B('no team standings'), T('.')]);
     else if (d.teamMode === 'all') s.push([T('All the drivers of a team add points to the team.')]);
     else if (d.teamBest !== Champ.RULE_DEFAULTS.teamBest)
       s.push([T('The best '), B(plural(d.teamBest, 'driver', 'drivers')), T(' of a team count.')]);
-    s.push([T(TIE_SAY[d.tie] || TIE_SAY.wins)]);
+    s.push([T((TIE_SAY as any)[d.tie] || TIE_SAY.wins)]);
     if (!d.guestRule) s.push([T('A driver who is not in the roster is '), B('not a guest'), T(': nobody moves up.')]);
-    const say = [];
+    const say: any[] = [];
     s.forEach((parts, i) => {
       if (i) say.push(T(' '));
       parts.forEach(x => say.push(x));
@@ -220,13 +222,13 @@ const ChampWordsLib = (function (root: any) {
   }
 
   // the table of points in a few characters: "25-18-15-12-10-8-6-4-2-1" (a long one is cut off: "30-18-17.56-12-10-8-6-4-...")
-  function tableText(d) {
+  function tableText(d: any) {
     if (d.pointsMode === 'beaten') return 'One point per car beaten';
     const list = d.points.map(pts);
     return list.length <= 10 ? list.join('-') : `${list.slice(0, 8).join('-')}-... (${list.length} places)`;
   }
   // the bonus points in a few words: "Fastest lap +1 · Pole +2 · Start +0.5"
-  function bonusBits(d) {
+  function bonusBits(d: any) {
     const out = [];
     if (d.bonusFast > 0) out.push(`Fastest lap +${pts(d.bonusFast)}`);
     if (d.bonusPole > 0) out.push(`Pole +${pts(d.bonusPole)}`);
@@ -234,7 +236,7 @@ const ChampWordsLib = (function (root: any) {
     return out;
   }
   // what is not the standard in the section of the teams, the ties and the sprint
-  function teamBits(d) {
+  function teamBits(d: any) {
     const D = champ().RULE_DEFAULTS,
       out = [];
     if (d.teamMode === 'all') out.push('All drivers count');
@@ -251,7 +253,7 @@ const ChampWordsLib = (function (root: any) {
     return out;
   }
 
-  function rail(d, ctx) {
+  function rail(d: any, ctx: any) {
     const f = facts(d, ctx),
       bonus = bonusBits(d),
       teams = teamBits(d);

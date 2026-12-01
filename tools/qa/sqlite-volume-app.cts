@@ -12,10 +12,10 @@ if(!process.versions.electron){
  const {app,ipcMain}=require('electron'),out=path.join(dir,'appdata'),profile=path.join(dir,'profile');fs.mkdirSync(out,{recursive:true});
  const link=path.join(out,'slotforge-timing');if(!fs.existsSync(link))fs.symlinkSync(profile,link,process.platform==='win32'?'junction':'dir');assert.equal(fs.realpathSync(link),fs.realpathSync(profile));
  app.setPath('appData',out);app.disableHardwareAcceleration();require('./file-diagnostics.cts')(path.join(dir,'app.log'),()=>app.exit(1));
- const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;const start=Date.now(),timer=setTimeout(()=>app.exit(2),110000);
- app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
+ const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;const start=Date.now(),timer=setTimeout(()=>app.exit(2),110000);
+ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
  try{
-  win.setContentSize(1280,900);await wait(300);const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+  win.setContentSize(1280,900);await wait(300);const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
   const status=await run('return api.storageStatus();');assert.equal(status.backend,'sqlite');
   let fullLists=0;ipcMain.removeHandler('db:list');ipcMain.handle('db:list',()=>{fullLists++;throw Error('Full collection read forbidden in transfer UI');});
   const started=Date.now(),choices=await run('return api.transferChoices();');const bytes=Buffer.byteLength(JSON.stringify(choices));assert(bytes<100000);
@@ -25,6 +25,6 @@ if(!process.versions.electron){
   fs.writeFileSync(path.join(dir,'app-transfer.png'),(await win.webContents.capturePage()).toPNG());
   const report={platform:process.platform,electron:process.versions.electron,choicesBytes:bytes,images:choices.imagesets.length,audio:choices.audiosets.length,sessions:choices.sessions.length,firstChoicesMs,warmChoicesMs,transferMs:Date.now()-started,startupAndCheckMs:Date.now()-start,fullCollectionReads:fullLists,status:'passed'};
   fs.writeFileSync(path.join(dir,'app-result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));clearTimeout(timer);app.exit(0);
- }catch(e){console.error(e.stack||e);app.exit(1);}
+ }catch(e: any){console.error(e.stack||e);app.exit(1);}
  });});require('../../main');
 }

@@ -4,7 +4,8 @@
 // Bop.settingsOf and Tokens.settingsOf read either, and the editors of before (bopui.js, tokenui.js) edit whichever profile is open.
 // Pure part (tested without a screen): KINDS, usedBy, copyOf, nameError. The page uses the app's globals.
 const ProfilesLib = (function (root: any) {
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const esc = (s: any) =>
+    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const BOP_KEYS = [
     'bopMode',
     'bopWho',
@@ -44,28 +45,28 @@ const ProfilesLib = (function (root: any) {
     }
   };
   // the race setups that use a profile (id '' = the Club default): Balance of Power only counts when the setup has it on; Time Tokens only in a Time Token Session
-  function usedBy(kind, setups, id, ids = []) {
-    const K = KINDS[kind],
-      known = new Set(ids);
+  function usedBy(kind: any, setups: any, id: any, ids = []) {
+    const K = (KINDS as any)[kind],
+      known = new Set<any>(ids);
     return (setups || [])
-      .filter(s =>
+      .filter((s: any) =>
         kind === 'bop'
           ? s && s.bop === 'on' && ['race', 'heats', 'endurance'].includes(s.sessionType || 'race')
           : s && s.sessionType === 'tokens'
       )
-      .filter(s => {
-        const own = s[K.field] && known.has(s[K.field]) ? s[K.field] : ''; // (a profile that is gone: the Club default)
+      .filter((s: any) => {
+        const own = s[K.field] && known.has((s as any)[K.field]) ? s[K.field] : ''; // (a profile that is gone: the Club default)
         return own === (id || '');
       })
-      .map(s => s.name || 'Race setup');
+      .map((s: any) => s.name || 'Race setup');
   }
   // the settings of a profile (or of the settings): only its own keys
-  function copyOf(kind, from) {
+  function copyOf(kind: any, from: any) {
     const out = {};
-    for (const k of KINDS[kind].keys) if (from && from[k] !== undefined) out[k] = JSON.parse(JSON.stringify(from[k]));
+    for (const k of (KINDS as any)[kind].keys) if (from && from[k] !== undefined) (out as any)[k] = JSON.parse(JSON.stringify(from[k]));
     return out;
   }
-  function nameError(name, others = []) {
+  function nameError(name: any, others = []) {
     const n = String(name || '').trim();
     if (!n) return 'Give the profile a name.';
     if (n.length > 60) return 'Use 60 letters or fewer.';
@@ -84,27 +85,27 @@ const ProfilesLib = (function (root: any) {
 
   // ---- which profile the editor of a kind is editing: null = the Club default (the settings) ----
   const editing = { bop: null, tokens: null };
-  const source = kind => editing[kind] || (typeof state !== 'undefined' ? state.settings : {});
-  async function save(kind, patch) {
-    const rec = editing[kind];
+  const source = (kind: any) => (editing as any)[kind] || (typeof state !== 'undefined' ? state.settings : {});
+  async function save(kind: any, patch: any) {
+    const rec = (editing as any)[kind];
     if (!rec) {
       state.settings = await api.setSettings(patch);
       return state.settings;
     }
-    await api.update(KINDS[kind].entity, rec.id, patch);
+    await api.update((KINDS as any)[kind].entity, rec.id, patch);
     Object.assign(rec, patch);
     return rec;
   }
-  const eyebrow = (kind, fallback) =>
-    editing[kind] ? `${KINDS[kind].one} · ${editing[kind].name || 'Profile'}` : `Club default · ${fallback}`;
+  const eyebrow = (kind: any, fallback: any) =>
+    (editing as any)[kind] ? `${(KINDS as any)[kind].one} · ${(editing as any)[kind].name || 'Profile'}` : `Club default · ${fallback}`;
 
   // ---- the page: the Club default and the profiles as cards ----
-  async function render(kind, box, note = '') {
-    const K = KINDS[kind];
+  async function render(kind: any, box: any, note = '') {
+    const K = (KINDS as any)[kind];
     const [list, setups] = await Promise.all([api.list(K.entity).catch(() => []), api.list('racesetups').catch(() => [])]);
     if (box.isConnected === false) return;
-    const ids = list.map(r => r.id);
-    const describe = src =>
+    const ids: any = list.map(r => r.id);
+    const describe = (src: any) =>
       kind === 'bop'
         ? Object.values(BopSettings.describe(Bop.settingsOf(src)).rail || {})
         : Object.values(TokenSettings.describe(Tokens.settingsOf(src)).rail || {});
@@ -112,7 +113,7 @@ const ProfilesLib = (function (root: any) {
       kind === 'bop'
         ? ['Who decides', 'How much', 'What changes', 'Suggest and Automatic']
         : ['Time to add', 'Time to take off', 'Warning and colours'];
-    const pills = src => {
+    const pills = (src: any) => {
       if (kind === 'bop') {
         const s = Bop.settingsOf(src);
         return [
@@ -123,8 +124,8 @@ const ProfilesLib = (function (root: any) {
       }
       return TokenSettings.describe(Tokens.settingsOf(src)).pills || [];
     };
-    const ico = n => (typeof Icons !== 'undefined' && Icons.has && Icons.has(n) ? Icons.svg(n, { size: 20, stroke: 1.8 }) : '');
-    const card = (rec, src) => {
+    const ico = (n: any) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(n) ? Icons.svg(n, { size: 20, stroke: 1.8 }) : '');
+    const card = (rec: any, src: any) => {
       const used = usedBy(kind, setups, rec ? rec.id : '', ids),
         rows = describe(src);
       return `<article class="pf-card${rec ? '' : ' pf-def'}" data-pf="${rec ? esc(rec.id) : ''}" style="--pf:${K.tone}"><div class="pf-top"><span class="pf-ic">${ico(K.icon)}</span><div><span class="pf-k">${esc(K.title)}</span><h3>${esc(rec ? rec.name || 'Profile' : 'Club default')}</h3></div>${
@@ -139,7 +140,7 @@ const ProfilesLib = (function (root: any) {
         used.length
           ? `Used by ${used
               .slice(0, 3)
-              .map(n => `<b>${esc(n)}</b>`)
+              .map((n: any) => `<b>${esc(n)}</b>`)
               .join(', ')}${used.length > 3 ? ` +${used.length - 3}` : ''}`
           : rec
             ? 'Not used by a race setup yet'
@@ -157,7 +158,7 @@ const ProfilesLib = (function (root: any) {
     box.innerHTML = `<div class="pf"><div class="pf-bar"><button type="button" class="btn primary" data-pf-new>＋ New ${esc(K.one)}</button><span>${esc(explainer)}</span></div>${note ? `<p class="pf-note" role="status">${esc(note)}</p>` : ''}<div class="pf-grid">${card(null, state.settings)}${list
       .map(r => card(r, r))
       .join('')}</div><div class="pf-ed" hidden></div></div>`;
-    box.onclick = async ev => {
+    box.onclick = async (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button');
       if (!b || !box.contains(b)) return;
       const c = b.closest('[data-pf]'),
@@ -175,7 +176,7 @@ const ProfilesLib = (function (root: any) {
           name,
           ...copyOf(kind, from || (kind === 'bop' ? Bop.standardSettings() : TokenSettings.settings(Tokens.settingsOf({}))))
         });
-        editing[kind] = made;
+        (editing as any)[kind] = made;
         await render(kind, box, `${name} is made. A race setup chooses it under ${kind === 'bop' ? 'Rules and Systems' : 'its session'}.`);
         return open(kind, box);
       }
@@ -200,13 +201,13 @@ const ProfilesLib = (function (root: any) {
         return render(kind, box, `${rec.name} is deleted.`);
       }
       if (b.hasAttribute('data-pf-edit')) {
-        editing[kind] = rec;
+        (editing as any)[kind] = rec;
         return open(kind, box);
       }
     };
   }
   // the editor of before, for the profile that is open, as its window; when it is closed the cards are drawn again
-  async function open(kind, box) {
+  async function open(kind: any, box: any) {
     const host = box.querySelector('.pf-ed');
     if (!host) return;
     host.hidden = false;
@@ -224,7 +225,7 @@ const ProfilesLib = (function (root: any) {
             const form = host.querySelector('.rsform');
             if (!form || (form.hidden && !host.querySelector('.rsform.sy-pop'))) {
               mo.disconnect();
-              editing[kind] = null;
+              (editing as any)[kind] = null;
               if (box.isConnected !== false) render(kind, box);
             }
           });
@@ -235,7 +236,7 @@ const ProfilesLib = (function (root: any) {
     pop();
   }
   // a name, asked in the app's own window: the name, or null
-  function ask(value, others, title) {
+  function ask(value: any, others: any, title: any) {
     return new Promise(resolve => {
       const d = document.createElement('dialog');
       d.className = 'appdlg pf-ask';
@@ -243,7 +244,7 @@ const ProfilesLib = (function (root: any) {
       document.body.appendChild(d);
       const input = d.querySelector('input'),
         err = d.querySelector('.pf-err');
-      const done = v => {
+      const done = (v: any) => {
         d.close();
         d.remove();
         resolve(v);
@@ -255,7 +256,7 @@ const ProfilesLib = (function (root: any) {
       };
       d.querySelector('[data-yes]').onclick = yes;
       d.querySelector('[data-no]').onclick = () => done(null);
-      input.onkeydown = ev => ev.key === 'Enter' && yes();
+      input.onkeydown = (ev: any) => ev.key === 'Enter' && yes();
       d.addEventListener('cancel', ev => {
         ev.preventDefault();
         done(null);

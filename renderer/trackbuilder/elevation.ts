@@ -3,12 +3,12 @@
   else root.TrackElevation = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const finite = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
-  function height(n) {
+  const finite = (n: any, min: any, max: any) => Number.isFinite(n) && n >= min && n <= max;
+  function height(n: any) {
     if (!finite(n, -5000, 5000)) throw Error('Track height must be between -5000 and 5000 mm.');
     return n;
   }
-  function settings(raw, thickness = 10) {
+  function settings(raw: any, thickness = 10) {
     if (raw === undefined) return { version: 1, startMm: 0, endMm: 0, thicknessMm: thickness, clearanceMm: 50 };
     if (
       !raw ||
@@ -23,17 +23,17 @@
       throw Error('Enter a deck thickness of 0.1–500 mm and required clearance of 0–1000 mm.');
     return { version: 1, startMm: raw.startMm, endMm: raw.endMm, thicknessMm: raw.thicknessMm, clearanceMm: raw.clearanceMm };
   }
-  const at = (s, t) => s.startMm + (s.endMm - s.startMm) * t;
-  const active = (pieces, defs) =>
+  const at = (s: any, t: any) => s.startMm + (s.endMm - s.startMm) * t;
+  const active = (pieces: any, defs: any) =>
     pieces.some(
-      p =>
+      (p: any) =>
         p.elevation !== undefined ||
         defs[p.definitionId].parameters.freeform?.elevation !== undefined ||
-        defs[p.definitionId].parameters.freeform?.nodes.some(n => n.heightMm !== undefined)
+        defs[p.definitionId].parameters.freeform?.nodes.some((n: any) => n.heightMm !== undefined)
     );
-  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  function overlap(a, b) {
-    let polygon = a.map(p => p.slice(0, 2));
+  const cross = (a: any, b: any, c: any) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  function overlap(a: any, b: any) {
+    let polygon = a.map((p: any) => p.slice(0, 2));
     const sign = Math.sign(cross(...(b as [any, any, any])));
     if (!sign) return [];
     for (let i = 0; i < 3 && polygon.length; i++) {
@@ -61,22 +61,22 @@
     }
     return Math.abs(area) > 0.02 ? polygon : [];
   }
-  function z(triangle, p) {
+  function z(triangle: any, p: any) {
     const [a, b, c] = triangle,
       den = cross(a, b, c);
     return a[2] + (cross(a, p, c) / den) * (b[2] - a[2]) + (cross(a, b, p) / den) * (c[2] - a[2]);
   }
-  function clearance(a, b, polygon, sa, sb) {
-    const ds = polygon.map(p => z(a, p) - z(b, p)),
+  function clearance(a: any, b: any, polygon: any, sa: any, sb: any) {
+    const ds = polygon.map((p: any) => z(a, p) - z(b, p)),
       lo = Math.min(...ds),
       hi = Math.max(...ds);
     return lo >= 0 ? lo - sa.thicknessMm : hi <= 0 ? -hi - sb.thicknessMm : -Math.max(sa.thicknessMm, sb.thicknessMm);
   }
-  function strips(p, d, F) {
+  function strips(p: any, d: any, F: any) {
     const q = d.parameters,
       s = settings(p.elevation, q.routed?.boardThicknessMm || 10),
-      rows = [];
-    const put = (a, b, t) => rows.push([a, b, t]);
+      rows: any[] = [];
+    const put = (a: any, b: any, t: any) => rows.push([a, b, t]);
     if (q.type === 'freeform') return [];
     if (q.type === 'routed-spline') {
       const outline = d.geometry.sampledOutline,
@@ -101,7 +101,7 @@
     for (let i = 1; i < rows.length; i++) {
       const prev = rows[i - 1],
         next = rows[i],
-        pt = (r, j) => [...F.point(r[j], p), at(s, r[2])],
+        pt = (r: any, j: any) => [...F.point(r[j], p), at(s, r[2])],
         a = pt(prev, 0),
         b = pt(prev, 1),
         c = pt(next, 0),
@@ -115,9 +115,9 @@
     return tris;
   }
   const cache = new Map();
-  function checks(pieces, defs, F) {
+  function checks(pieces: any, defs: any, F: any) {
     if (!active(pieces, defs)) return [];
-    const key = JSON.stringify(pieces.map(p => [p, defs[p.definitionId].parameters]));
+    const key = JSON.stringify(pieces.map((p: any) => [p, defs[p.definitionId].parameters]));
     if (cache.has(key)) return structuredClone(cache.get(key));
     const issues = [],
       pairs = new Map(),
@@ -184,7 +184,7 @@
           ' mm required.'
       });
     }
-    const ports = pieces.flatMap(p => F.ports(p, defs));
+    const ports = pieces.flatMap((p: any) => F.ports(p, defs));
     for (let i = 0; i < ports.length; i++)
       for (let j = 0; j < i; j++) {
         const a = ports[i],
@@ -206,7 +206,7 @@
       }
     if (incomplete)
       issues.push({ code: 'height-budget', message: 'Elevation checks are incomplete: this layout exceeds the overlap-check budget.' });
-    if (pieces.some(p => defs[p.definitionId].parameters.type === 'reference'))
+    if (pieces.some((p: any) => defs[p.definitionId].parameters.type === 'reference'))
       issues.push({
         code: 'height-reference',
         message: 'Reference-piece clearance uses approximate display footprints; verify against the actual pieces.'

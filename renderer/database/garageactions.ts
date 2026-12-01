@@ -5,11 +5,11 @@
 
 // ---- the looks of a car: settings.garage.cars[id] = { colors: ['#rrggbb', …], log: [{ date, note, laps }] } ----
 const GarageLooks = {
-  of(id) {
+  of(id: any) {
     const g = state.settings && state.settings.garage;
     return (g && g.cars && g.cars[id]) || {};
   },
-  async set(id, patch) {
+  async set(id: any, patch: any) {
     const g = (state.settings && state.settings.garage) || {},
       cars = { ...(g.cars || {}) };
     const next = { ...(cars[id] || {}), ...patch };
@@ -19,7 +19,7 @@ const GarageLooks = {
     else delete cars[id];
     state.settings = await api.setSettings({ garage: { ...g, cars } });
   },
-  async log(id, entry) {
+  async log(id: any, entry: any) {
     await GarageLooks.set(id, { log: Garage.logAdd(GarageLooks.of(id).log, { date: new Date().toISOString(), ...entry }) });
   }
 };
@@ -31,7 +31,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const box = document.getElementById(b.dataset.for);
     if (!box) return;
     box.value = b.dataset.swatch;
-    b.parentElement.querySelectorAll('[data-swatch]').forEach(x => {
+    b.parentElement.querySelectorAll('[data-swatch]').forEach((x: any) => {
       x.classList.toggle('on', x === b);
       x.setAttribute('aria-pressed', String(x === b));
     });
@@ -44,7 +44,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const box = document.getElementById(own.dataset.for);
     if (!box) return;
     box.value = own.value;
-    own.parentElement.querySelectorAll('[data-swatch]').forEach(x => {
+    own.parentElement.querySelectorAll('[data-swatch]').forEach((x: any) => {
       x.classList.remove('on');
       x.setAttribute('aria-pressed', 'false');
     });
@@ -60,7 +60,7 @@ function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, r
     d.className = 'appdlg gx-ask';
     d.innerHTML = `<h3>${esc(title)}</h3><div class="appdlg-body">${lead ? `<p>${esc(lead)}</p>` : ''}${body}</div><p class="error" data-err role="alert"></p><div class="row appdlg-buttons"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn ${okDanger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button></div>`;
     document.body.appendChild(d);
-    const done = v => {
+    const done = (v: any) => {
       d.close();
       d.remove();
       resolve(v);
@@ -86,8 +86,8 @@ function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, r
 
 // ---- cars ----
 // a car of the shared library: its record, revision and service counters (the editor's own reading)
-const libraryRead = id => api.libraryCar(id);
-async function librarySaveOne(id, action, delta: any = {}) {
+const libraryRead = (id: any) => api.libraryCar(id);
+async function librarySaveOne(id: any, action: any, delta: any = {}) {
   const loaded = await libraryRead(id),
     { schema, car } = loaded;
   if (!car) throw Error('This car is no longer in the library.');
@@ -103,7 +103,7 @@ async function librarySaveOne(id, action, delta: any = {}) {
   return r;
 }
 // mark a car serviced: the laps since the last service start again at 0, the day is today, one more service; a line in its service log
-async function garageServiced(e, item, direct, note = '') {
+async function garageServiced(e: any, item: any, direct: any, note = '') {
   let before = CarStats.sinceOf(item);
   if (direct) {
     const loaded = await libraryRead(item.id);
@@ -127,17 +127,17 @@ async function garageServiced(e, item, direct, note = '') {
   await GarageLooks.log(item.id, { note, laps: before });
 }
 // a race class for many cars at once (or none)
-async function garageSetClass(e, items, direct) {
+async function garageSetClass(e: any, items: any, direct: any) {
   const classes = state.refs.raceclasses || [];
   const v: any = await garageAsk({
     title: `Race class for ${items.length} ${items.length === 1 ? 'car' : 'cars'}`,
     lead: 'Choose the class these cars race in.',
-    body: `<label class="gx-asklab">Race class<select data-class><option value="">No class</option>${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
+    body: `<label class="gx-asklab">Race class<select data-class><option value="">No class</option>${classes.map((c: any) => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
     ok: 'Set class',
-    read: d => ({ id: d.querySelector('[data-class]').value })
+    read: (d: any) => ({ id: d.querySelector('[data-class]').value })
   });
   if (!v) return false;
-  const name = (classes.find(c => c.id === v.id) || {}).name || '';
+  const name = (classes.find((c: any) => c.id === v.id) || {}).name || '';
   for (const i of items)
     if (direct) await librarySaveOne(i.id, 'patch', name ? { set: { raceClass: name }, clear: [] } : { set: {}, clear: ['raceClass'] });
     else await api.update(e, i.id, { raceClass: v.id });
@@ -158,7 +158,7 @@ const COPY_SKIP = [
   'custom',
   'revision'
 ];
-function carCopy(full) {
+function carCopy(full: any) {
   const out: any = {};
   for (const [k, v] of Object.entries(full || {})) if (!COPY_SKIP.includes(k) && v !== undefined && v !== null) out[k] = v;
   if (full && full.custom) out.custom = { ...full.custom };
@@ -166,18 +166,18 @@ function carCopy(full) {
 }
 
 // ---- drivers ----
-async function garageRetire(items, retired) {
+async function garageRetire(items: any, retired: any) {
   for (const i of items) await api.update('drivers', i.id, { retired: retired ? 'retired' : '' });
 }
 // merge a driver into another: the other keeps the name and gets every race, lap and record of this one; this one is gone
-async function garageMerge(from, all) {
+async function garageMerge(from: any, all: any) {
   if (typeof api.mergeDrivers !== 'function') {
     await Dialog.alert('This version of Timing cannot merge drivers.');
     return false;
   }
-  const others = all.filter(d => d.id !== from.id),
-    alike = Garage.lookAlikes(from, others).map(d => d.id),
-    ordered = [...others.filter(d => alike.includes(d.id)), ...others.filter(d => !alike.includes(d.id))];
+  const others = all.filter((d: any) => d.id !== from.id),
+    alike = Garage.lookAlikes(from, others).map((d: any) => d.id),
+    ordered = [...others.filter((d: any) => alike.includes(d.id)), ...others.filter((d: any) => !alike.includes(d.id))];
   if (!ordered.length) {
     await Dialog.alert('There is no other driver to merge with.');
     return false;
@@ -188,7 +188,7 @@ async function garageMerge(from, all) {
     body: `<label class="gx-asklab">Keep<select data-into>${ordered.map((d, n) => `<option value="${esc(d.id)}">${esc(d.name || 'Unnamed')}${n < alike.length ? ' · looks the same' : ''}</option>`).join('')}</select></label><p class="muted">This can't be undone. Make a backup first if you are unsure (App Settings › Import and Export).</p>`,
     ok: 'Merge drivers',
     okDanger: true,
-    read: d => d.querySelector('[data-into]').value
+    read: (d: any) => d.querySelector('[data-into]').value
   });
   if (!v) return false;
   const r = await api.mergeDrivers(from.id, v);
@@ -253,8 +253,8 @@ async function garageImport() {
 // ---- the page ----
 // what the cards of a list need to know: names, figures from the races, classes, service, the looks of a car
 const garageView = { filter: {}, sort: {}, picked: new Map() };
-function garageContext(e, items, stats, direct) {
-  const map = { slotcars: 'cars', drivers: 'drivers', tracks: 'tracks', teams: 'teams' }[e],
+function garageContext(e: any, items: any, stats: any, direct: any) {
+  const map = ({ slotcars: 'cars', drivers: 'drivers', tracks: 'tracks', teams: 'teams' } as any)[e],
     of = stats[map] || new Map();
   let most = '';
   if (e === 'tracks') {
@@ -270,27 +270,27 @@ function garageContext(e, items, stats, direct) {
   return {
     direct,
     most,
-    title: i => titleOf(e, i),
-    stat: i => of.get(i.id),
-    laps: i => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
-    due: i => e === 'slotcars' && CarStats.status(i).due,
-    archived: i => !!(i.archived || (i.paddock && i.paddock.archived)),
-    className: i => {
+    title: (i: any) => titleOf(e, i),
+    stat: (i: any) => of.get(i.id),
+    laps: (i: any) => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
+    due: (i: any) => e === 'slotcars' && CarStats.status(i).due,
+    archived: (i: any) => !!(i.archived || (i.paddock && i.paddock.archived)),
+    className: (i: any) => {
       if (!i.raceClass) return '';
-      const c = (state.refs.raceclasses || []).find(x => x.id === i.raceClass);
+      const c = (state.refs.raceclasses || []).find((x: any) => x.id === i.raceClass);
       return c
         ? c.name || ''
         : typeof i.raceClass === 'string' && i.raceClass.length < 40 && !/^[0-9a-f-]{20,}$/i.test(i.raceClass)
           ? i.raceClass
           : '';
     },
-    colors: i => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined),
-    dist: n => (typeof Distance !== 'undefined' ? Distance.text(n, dUnit()) : n + ' m')
+    colors: (i: any) => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined),
+    dist: (n: any) => (typeof Distance !== 'undefined' ? Distance.text(n, dUnit()) : n + ' m')
   };
 }
 // a menu that opens under its button; a click on an item calls act(name); a click elsewhere or Escape closes it
 let garageMenuClose = () => {};
-function garageMenu(button, items, act) {
+function garageMenu(button: any, items: any, act: any) {
   garageMenuClose();
   const layer = document.createElement('div');
   layer.className = 'gx-menulayer';
@@ -310,10 +310,10 @@ function garageMenu(button, items, act) {
     document.removeEventListener('keydown', key, true);
     garageMenuClose = () => {};
   };
-  const away = ev => {
+  const away = (ev: any) => {
     if (!menu.contains(ev.target)) close();
   };
-  const key = ev => {
+  const key = (ev: any) => {
     if (ev.key === 'Escape') {
       ev.preventDefault();
       close();
@@ -326,7 +326,7 @@ function garageMenu(button, items, act) {
       (all[(at + (ev.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length] || all[0])?.focus();
     }
   };
-  menu.onclick = ev => {
+  menu.onclick = (ev: any) => {
     const b = ev.target.closest('[data-act]');
     if (!b || b.disabled) return;
     close();
@@ -338,7 +338,7 @@ function garageMenu(button, items, act) {
   menu.querySelector('button:not([disabled])')?.focus();
 }
 // the items of the More menu of a card
-function garageCardMenu(e, i, direct) {
+function garageCardMenu(e: any, i: any, direct: any) {
   if (e === 'slotcars')
     return [
       { act: 'edit', label: 'Edit' },

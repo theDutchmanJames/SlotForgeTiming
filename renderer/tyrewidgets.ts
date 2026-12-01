@@ -3,13 +3,13 @@
 // Leaderboard take cellHtml. Looks: a flat compound icon with a life indicator, your own tyre picture with a ring that empties, a horizontal or vertical bar, or a number.
 // 1.41.0: the Available Tyres widget (setsRowHtml, SETS_OPTIONS): how many sets of every tyre are left in the box of the car (or the team), with a ring on the tyre that is on the car and NEXT on the tyre that goes on at the next stop.
 const TyreWidgetsLib = (function (root: any) {
-  const Wx = typeof module !== 'undefined' ? require('./weather.js') : root.Wx;
-  const Tw = typeof module !== 'undefined' ? require('./tyrewear.js') : root.TyreWear;
-  const Ww = typeof module !== 'undefined' ? require('./weatherwidgets.js') : root.WxW;
-  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const Wx = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx;
+  const Tw = typeof module !== 'undefined' ? require!('./tyrewear.js') : root.TyreWear;
+  const Ww = typeof module !== 'undefined' ? require!('./weatherwidgets.js') : root.WxW;
+  const esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([0-9 ,.%]+\)|hsla?\([0-9 ,.%]+\)|var\(--[a-z-]+\)|[a-z]+)$/i;
-  const cssVal = v => (typeof v === 'string' && COLOR.test(v.trim()) ? v.trim() : '');
-  const clampInt = (v, lo, hi, d) => {
+  const cssVal = (v: any) => (typeof v === 'string' && COLOR.test(v.trim()) ? v.trim() : '');
+  const clampInt = (v: any, lo: any, hi: any, d: any) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
   };
@@ -21,7 +21,7 @@ const TyreWidgetsLib = (function (root: any) {
     ['bar', 'A bar'],
     ['number', 'A number only']
   ];
-  const isBar = o => (o && o.look) === 'bar';
+  const isBar = (o: any) => (o && o.look) === 'bar';
   // Resolve older saved options without rewriting them or changing their geometry.
   const barStyleOf = (o: any = {}) =>
     ['legacy', 'original', 'digital', 'scale'].includes(o.barStyle)
@@ -29,8 +29,8 @@ const TyreWidgetsLib = (function (root: any) {
       : ['showIcon', 'barWarning', 'imageSet'].some(k => Object.hasOwn(o, k))
         ? 'original'
         : 'legacy';
-  const modernBar = o => isBar(o) && barStyleOf(o) !== 'legacy';
-  const hasPicture = o => ['wear', 'ring'].includes((o && o.look) || 'wear');
+  const modernBar = (o: any) => isBar(o) && barStyleOf(o) !== 'legacy';
+  const hasPicture = (o: any) => ['wear', 'ring'].includes((o && o.look) || 'wear');
   const OPTIONS = [
     {
       key: 'imageSet',
@@ -39,7 +39,7 @@ const TyreWidgetsLib = (function (root: any) {
       kind: 'tyres',
       noneLabel: 'None (the tyres are drawn)',
       default: '',
-      show: o => o.look === 'ring' || modernBar(o)
+      show: (o: any) => o.look === 'ring' || modernBar(o)
     },
     { key: 'look', label: 'Show the tyre life as', type: 'select', default: 'wear', rerender: true, choices: LOOKS },
     {
@@ -56,7 +56,7 @@ const TyreWidgetsLib = (function (root: any) {
         ['scale', 'Wear Scale']
       ],
       show: isBar,
-      hintOf: v =>
+      hintOf: (v: any) =>
         v === 'legacy' ? 'Preserves the older bar layout. Choose another style to use the compound icon and low-life warning controls.' : ''
     },
     {
@@ -67,7 +67,7 @@ const TyreWidgetsLib = (function (root: any) {
       min: 8,
       max: 20,
       step: 1,
-      show: o => isBar(o) && o.barStyle === 'digital'
+      show: (o: any) => isBar(o) && o.barStyle === 'digital'
     },
     { key: 'showIcon', label: 'Show the compound icon', type: 'checkbox', default: true, show: modernBar },
     { key: 'barWarning', label: 'Show low-life warning text', type: 'checkbox', default: true, show: modernBar },
@@ -116,20 +116,20 @@ const TyreWidgetsLib = (function (root: any) {
     { key: 'critColor', label: 'Critical colour (at the critical level, 10% to begin with, and at 0%)', type: 'color', default: '#e5484d' }
   ];
   const DEFAULTS = Object.fromEntries(OPTIONS.map(o => [o.key, o.default]));
-  const optOf = (opt, k) => (opt && opt[k] !== undefined ? opt[k] : DEFAULTS[k]);
-  const pictureScale = opt => clampInt(optOf(opt, 'pictureScale'), 20, 80, 55);
-  const look = opt => {
+  const optOf = (opt: any, k: any) => (opt && opt[k] !== undefined ? opt[k] : DEFAULTS[k]);
+  const pictureScale = (opt: any) => clampInt(optOf(opt, 'pictureScale'), 20, 80, 55);
+  const look = (opt: any) => {
     const l = optOf(opt, 'look');
     return l === 'cell' || LOOKS.some(x => x[0] === l) ? l : 'wear';
   }; // ('cell' is the look of the Tyres cell of the grids, not one to choose)
-  const colorOf = (opt, level) =>
+  const colorOf = (opt: any, level: any) =>
     cssVal(optOf(opt, level === 'ok' ? 'okColor' : level === 'warn' ? 'warnColor' : 'critColor')) ||
     DEFAULTS[level === 'ok' ? 'okColor' : level === 'warn' ? 'warnColor' : 'critColor'];
-  const letterOf = code => (code === 'INT' ? 'I' : code);
+  const letterOf = (code: any) => (code === 'INT' ? 'I' : code);
 
   // ---- the pictures ----
   // Flat compound artwork with a separate outer life indicator; the compound markings stay intact.
-  function wearSvg(code, life, cls) {
+  function wearSvg(code: any, life: any, cls: any) {
     const L = Math.max(0, Math.min(100, Number(life) || 0));
     return Ww.tyreSvg(code, cls || 'twpic')
       .replace(' tyres"', ` tyres, ${Math.round(L)}% life"`)
@@ -140,7 +140,7 @@ const TyreWidgetsLib = (function (root: any) {
   }
 
   // a life ring round something: the ring empties clockwise from the top as the life goes down (r=46 and pathLength=100, so the dash is the life in %)
-  function ringSvg(life, color) {
+  function ringSvg(life: any, color: any) {
     const L = Math.max(0, Math.min(100, Number(life) || 0));
     return (
       `<svg class="twring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#343b47" stroke-width="5"/>` +
@@ -151,17 +151,17 @@ const TyreWidgetsLib = (function (root: any) {
     );
   }
   // the tyre picture inside the ring: a picture of your own (picture set) or the drawn tyre
-  const inner = (code, opt) =>
+  const inner = (code: any, opt: any) =>
     opt && opt.tyreImages && opt.tyreImages[code] ? Ww.icon('tyre', code, opt.tyreImages, 0, false) : wearSvg(code, 100, 'twin');
 
   // ---- the words under the picture ----
   // r: a row of TyreWear.view (shown, level, code, tyre, leftText, effect, effectText, fitting, fitLeft)
-  const temperatureText = (r, opt) =>
+  const temperatureText = (r: any, opt: any) =>
     optOf(opt, 'showTemperature') && r.temperature
       ? `Simulated: ${r.temperature.label} · ${Math.round(r.temperature.value)}°C · wear ×${r.temperature.multiplier.toFixed(2)}`
       : '';
-  const temperatureHtml = (r, opt) => esc(temperatureText(r, opt)).replace(' · wear', '<br>wear');
-  function lines(r, opt, withPct) {
+  const temperatureHtml = (r: any, opt: any) => esc(temperatureText(r, opt)).replace(' · wear', '<br>wear');
+  function lines(r: any, opt: any, withPct: any) {
     const out = [],
       st = Tw.stateOf(r),
       colour = colorOf(opt, r.level === 'out' ? 'crit' : r.level);
@@ -178,7 +178,7 @@ const TyreWidgetsLib = (function (root: any) {
   }
 
   // the content of the widget for one row: { html, bg?, color? }
-  function rowHtml(r, opt) {
+  function rowHtml(r: any, opt: any) {
     if (!r) return { html: '–' };
     const lk = look(opt),
       colour = colorOf(opt, r.level === 'out' ? 'crit' : r.level),
@@ -238,8 +238,8 @@ const TyreWidgetsLib = (function (root: any) {
     return { html: `<span class="twbox2" style="--tw-media:${pictureScale(opt)}%">${pic}${lines(r, opt, true)}</span>`, ...out };
   }
 
-  function styledBar(r, opt) {
-    const W = typeof module !== 'undefined' ? require('./widgets') : root.Widgets;
+  function styledBar(r: any, opt: any) {
+    const W = typeof module !== 'undefined' ? require!('./widgets') : root.Widgets;
     const colour = colorOf(opt, r.level === 'out' ? 'crit' : r.level),
       vert = optOf(opt, 'dir') === 'vertical';
     const fitting = r.fitting ? Tw.stateOf(r).text : '',
@@ -285,7 +285,7 @@ const TyreWidgetsLib = (function (root: any) {
   }
 
   // the content for the car of a lane: c is the car of the race, S the race the widgets are drawn from (S.eng), t the clock
-  function content(opt, c, S, t) {
+  function content(opt: any, c: any, S: any, t: any) {
     const eng = S && S.eng;
     if (!eng || !eng.tyrewear || !c) return { html: '–' };
     const v = Tw.view(eng, [c.lane], t);
@@ -295,7 +295,7 @@ const TyreWidgetsLib = (function (root: any) {
   // ---- the made-up values of the layout editor ----
   const SAMPLE_LIFE = [100, 62, 35, 12, 0],
     SAMPLE_TYRES = ['S', 'M', 'H', 'SS', 'S'];
-  function sampleRow(l) {
+  function sampleRow(l: any) {
     const k = l % SAMPLE_LIFE.length,
       life = SAMPLE_LIFE[k],
       code = SAMPLE_TYRES[k],
@@ -320,7 +320,7 @@ const TyreWidgetsLib = (function (root: any) {
       stops: 0
     };
   }
-  const sample = (l, w) => rowHtml(sampleRow(l), (w && w.opt) || {}).html;
+  const sample = (l: any, w: any) => rowHtml(sampleRow(l), (w && w.opt) || {}).html;
 
   // ---- the Available Tyres widget (1.41.0): the sets that are left of every tyre ----
   const SET_LOOKS = [
@@ -329,8 +329,8 @@ const TyreWidgetsLib = (function (root: any) {
     ['list', 'A list'],
     ['number', 'A number only (7 sets left)']
   ];
-  const setLook = o => (o && o.look) || 'tyres';
-  const hasTyres = o => ['tyres', 'dots'].includes(setLook(o));
+  const setLook = (o: any) => (o && o.look) || 'tyres';
+  const hasTyres = (o: any) => ['tyres', 'dots'].includes(setLook(o));
   const SETS_OPTIONS = [
     {
       key: 'imageSet',
@@ -339,7 +339,7 @@ const TyreWidgetsLib = (function (root: any) {
       kind: 'tyres',
       noneLabel: 'None (the tyres are drawn)',
       default: '',
-      show: o => setLook(o) !== 'number'
+      show: (o: any) => setLook(o) !== 'number'
     },
     { key: 'look', label: 'Show the sets as', type: 'select', default: 'tyres', rerender: true, choices: SET_LOOKS },
     { key: 'showRing', label: 'Ring on the tyre that is on the car', type: 'checkbox', default: true, show: hasTyres },
@@ -350,21 +350,21 @@ const TyreWidgetsLib = (function (root: any) {
       default: true,
       show: hasTyres
     },
-    { key: 'dim', label: 'Dim a tyre with no sets left', type: 'checkbox', default: true, show: o => setLook(o) !== 'number' },
+    { key: 'dim', label: 'Dim a tyre with no sets left', type: 'checkbox', default: true, show: (o: any) => setLook(o) !== 'number' },
     {
       key: 'hideNo',
       label: 'Hide the tyres this race does not allow (0 sets)',
       type: 'checkbox',
       default: false,
-      show: o => setLook(o) !== 'number'
+      show: (o: any) => setLook(o) !== 'number'
     },
     { key: 'showTeam', label: 'Show the team name when the sets are shared', type: 'checkbox', default: true }
   ];
   const SETS_DEFAULTS = Object.fromEntries(SETS_OPTIONS.map(o => [o.key, o.default]));
-  const sopt = (opt, k) => (opt && opt[k] !== undefined ? opt[k] : SETS_DEFAULTS[k]);
-  const andList = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || '');
+  const sopt = (opt: any, k: any) => (opt && opt[k] !== undefined ? opt[k] : SETS_DEFAULTS[k]);
+  const andList = (list: any) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || '');
   // r: a row of TyreWear.view with sets (the sets left of every tyre, setsStart: how many there were), own (the tyre it races on), code (the tyre on the car), next ({ code, kind }), setsTotal, setsMode, teamName, teamDrivers
-  function setsRowHtml(r, opt) {
+  function setsRowHtml(r: any, opt: any) {
     if (!r) return { html: '–' };
     if (!r.sets) return { html: '<span class="twavn">No limit on the sets</span>' };
     const lk = SET_LOOKS.some(x => x[0] === setLook(opt)) ? setLook(opt) : 'tyres',
@@ -377,10 +377,10 @@ const TyreWidgetsLib = (function (root: any) {
         ? `<span class="twav-team"><small>Shared by</small><b>${esc(r.teamName)}</b>${r.teamDrivers && r.teamDrivers.length ? `<small>${esc(andList(r.teamDrivers))}</small>` : ''}</span>`
         : '';
     const tyres = (r.catalog || Wx.TYRES).filter(
-        t => !(sopt(opt, 'hideNo') === true && Number(start[t.code]) === 0 && !(r.sets[t.code] > 0))
+        (t: any) => !(sopt(opt, 'hideNo') === true && Number(start[t.code]) === 0 && !(r.sets[t.code] > 0))
       ),
-      zero = t => !(r.sets[t.code] > 0);
-    const pic = t =>
+      zero = (t: any) => !(r.sets[t.code] > 0);
+    const pic = (t: any) =>
       `<span class="twav-c${ring && t.code === r.code && lk !== 'list' ? ' on' : ''}" style="--tc:${t.color}">${Ww.icon('tyre', t.icon || t.code, opt && opt.tyreImages, 0, false)}</span>`;
     let body;
     if (lk === 'number') {
@@ -388,10 +388,10 @@ const TyreWidgetsLib = (function (root: any) {
         cnt = Math.max(0, Number(n) || 0);
       body = `<span class="twav-big"><b>${cnt}</b><span>${cnt === 1 ? 'set' : 'sets'} left</span></span>`;
     } else if (lk === 'list') {
-      body = `<span class="twav-list">${tyres.map(t => `<span class="twav-row${dim && zero(t) ? ' zero' : ''}">${pic(t)}<span class="twav-nm">${esc(t.name)}</span><b>${r.sets[t.code]}</b></span>`).join('')}</span>`;
+      body = `<span class="twav-list">${tyres.map((t: any) => `<span class="twav-row${dim && zero(t) ? ' zero' : ''}">${pic(t)}<span class="twav-nm">${esc(t.name)}</span><b>${r.sets[t.code]}</b></span>`).join('')}</span>`;
     } else {
       body = `<span class="twav-row2">${tyres
-        .map(t => {
+        .map((t: any) => {
           const n = Math.max(0, Number(r.sets[t.code]) || 0),
             tot = Math.max(n, Number(start[t.code]) || 0);
           const under =
@@ -405,13 +405,13 @@ const TyreWidgetsLib = (function (root: any) {
     return { html: `<span class="twav${team ? ' withteam' : ''}">${team}${body}</span>` };
   }
   // the content for the car of a lane: the sets of its box (the box of the team when the sets are shared)
-  function setsContent(opt, c, S, t) {
+  function setsContent(opt: any, c: any, S: any, t: any) {
     const eng = S && S.eng;
     if (!eng || !eng.tyrewear || !c) return { html: '–' };
     return setsRowHtml(Tw.view(eng, [c.lane], t).rows[0], opt);
   }
   // made-up values of the layout editor: a Soft on the car, a Supersoft queued, no Wet sets left
-  function setsSampleRow(l) {
+  function setsSampleRow(l: any) {
     const sets = { H: 2, M: 1, S: 1, SS: 1, INT: 2, W: 0 },
       start = { H: 2, M: 2, S: 2, SS: 1, INT: 2, W: 2 },
       k = l % 2;
@@ -430,16 +430,16 @@ const TyreWidgetsLib = (function (root: any) {
       fitting: null
     };
   }
-  const setsSample = (l, w) => setsRowHtml(setsSampleRow(l), (w && w.opt) || {}).html;
+  const setsSample = (l: any, w: any) => setsRowHtml(setsSampleRow(l), (w && w.opt) || {}).html;
 
   // ---- one cell in a table: the Driver stats grid and the Leaderboard (a small tyre chip, the life, a mini bar; amber and red follow the warning levels) ----
-  function cellHtml(r) {
+  function cellHtml(r: any) {
     if (!r) return '–';
     const col = colorOf(null, r.level === 'out' ? 'crit' : r.level);
     return `<span class="twcell tw-${esc(r.level)}"><span class="twchip2 tyre-flat">${Ww.tyreSvg(r.icon || r.code, '')}</span><b style="color:${col}">${r.shown}%</b><span class="twmini"><i style="width:${Math.max(0, Math.min(100, r.life)).toFixed(1)}%;background:${col}"></i></span></span>`;
   }
   // the text of the cell for a place that wants plain text (a PDF, a text widget): "S 62%", "–" when the race has no tyre wear
-  const cellText = r => (r ? `${letterOf(r.icon || r.code)} ${r.shown}%` : '–');
+  const cellText = (r: any) => (r ? `${letterOf(r.icon || r.code)} ${r.shown}%` : '–');
 
   const api = {
     SETS_OPTIONS,

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),vm=require('node:vm'),fs=require('node:fs');
 test('thumbnail bridge accepts only the main window and rejects interrupted jobs',async()=>{
- const ipcMain=new EventEmitter(),wc=new EventEmitter();wc.mainFrame={};const sent=[];wc.send=(...args)=>sent.push(args);
+ const ipcMain=new EventEmitter(),wc=new EventEmitter();wc.mainFrame={};const sent: any[]=[];wc.send=(...args: any[])=>sent.push(args);
  const win={isDestroyed:()=>false,webContents:wc},event={sender:wc,senderFrame:wc.mainFrame};
  const encode=require('../shared-thumbnail-encoder')({ipcMain,getMain:()=>win});
  await assert.rejects(encode('photo'),/not ready/);
@@ -15,7 +15,7 @@ test('thumbnail bridge accepts only the main window and rejects interrupted jobs
 function manager(){
  const text=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
  const source=text.slice(text.search(/const managerLoads\s*=/),text.indexOf('async function mountManagerPage'));
- const jobs=[],context=vm.createContext({subRun:0,esc:x=>String(x),mountManagerPage:()=>{context.subRun++;return new Promise((resolve,reject)=>jobs.push({resolve,reject}));}});
+ const jobs: any[]=[],context=vm.createContext({subRun:0,esc:(x: any)=>String(x),mountManagerPage:()=>{context.subRun++;return new Promise((resolve,reject)=>jobs.push({resolve,reject}));}});
  vm.runInContext(source,context);return {context,jobs,mount:context.mountManager};
 }
 test('catalogue loading coalesces repeat requests and offers a working retry after failure',async()=>{

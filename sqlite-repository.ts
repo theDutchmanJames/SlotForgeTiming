@@ -3,113 +3,113 @@
 class SqliteRepository {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare client: any;
-  constructor(client) {
+  constructor(client: any) {
     this.client = client;
   }
-  execute(commandId, type, values) {
+  execute(commandId: any, type: any, values: any) {
     if (typeof commandId !== 'string' || !commandId) throw Error('Retain a stable commandId before submitting a write.');
     return this.client.command({ ...values, id: commandId, type });
   }
-  get(entity, id, includeMedia = false) {
+  get(entity: any, id: any, includeMedia = false) {
     return this.client.snapshot(entity, id, includeMedia);
   }
-  homeStatistics(options) {
+  homeStatistics(options: any) {
     return this.client.homeStatistics(options);
   }
-  homeSessions(options) {
+  homeSessions(options: any) {
     return this.client.homeSessions(options);
   }
-  raceSeason(options) {
+  raceSeason(options: any) {
     return this.client.raceSeason(options);
   }
-  raceCharts(ids) {
+  raceCharts(ids: any) {
     return this.client.raceCharts(ids);
   }
-  raceInputs(options) {
+  raceInputs(options: any) {
     return this.client.raceInputs(options);
   }
-  referencePage(entity, options) {
+  referencePage(entity: any, options: any) {
     return this.client.referencePage(entity, options);
   }
-  referenceDetails(entity, ids, revision) {
+  referenceDetails(entity: any, ids: any, revision: any) {
     return this.client.referenceDetails(entity, ids, revision);
   }
-  historyKnown(ids) {
+  historyKnown(ids: any) {
     return this.client.historyKnown(ids);
   }
-  historyPage(pool, options) {
+  historyPage(pool: any, options: any) {
     return this.client.historyPage(pool, options);
   }
-  historySession(pool, id, options) {
+  historySession(pool: any, id: any, options: any) {
     return this.client.historySession(pool, id, options);
   }
-  carStatistics(id) {
+  carStatistics(id: any) {
     return this.client.carStatistics(id);
   }
-  driverProgress(id) {
+  driverProgress(id: any) {
     return this.client.driverProgress(id);
   }
-  catalogue(entity, options) {
+  catalogue(entity: any, options: any) {
     return this.client.catalogue(entity, options);
   }
-  cataloguePicture(entity, id, revision) {
+  cataloguePicture(entity: any, id: any, revision: any) {
     return this.client.cataloguePicture(entity, id, revision);
   }
-  add(entity, item, { commandId }) {
+  add(entity: any, item: any, { commandId }: any) {
     return this.execute(commandId, 'addRecord', { entity, item });
   }
-  update(entity, recordId, patch, { commandId, expectedRevision }) {
+  update(entity: any, recordId: any, patch: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'updateRecord', { entity, recordId, patch, expectedRevision });
   }
-  remove(entity, recordId, { commandId, expectedRevision }) {
+  remove(entity: any, recordId: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'removeRecord', { entity, recordId, expectedRevision });
   }
-  mergeDrivers(fromId, intoId, { commandId, expectedFromRevision, expectedIntoRevision }) {
+  mergeDrivers(fromId: any, intoId: any, { commandId, expectedFromRevision, expectedIntoRevision }: any) {
     return this.execute(commandId, 'mergeDrivers', { fromId, intoId, expectedFromRevision, expectedIntoRevision });
   }
-  resetService(carId, { commandId, expectedRevision }) {
+  resetService(carId: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'resetService', { carId, expectedRevision });
   }
-  settings(patch, { commandId, expectedRevision }) {
+  settings(patch: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'setSettings', { patch, expectedRevision });
   }
-  addCustomField(entity, field, { commandId, expectedRevision }) {
+  addCustomField(entity: any, field: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'addCustomDefinition', { entity, field, expectedRevision });
   }
-  removeCustomField(entity, fieldId, { commandId, expectedRevision }) {
+  removeCustomField(entity: any, fieldId: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'removeCustomDefinition', { entity, fieldId, expectedRevision });
   }
-  setCustomFieldGroup(entity, fieldId, group, { commandId, expectedRevision }) {
+  setCustomFieldGroup(entity: any, fieldId: any, group: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'setCustomGroup', { entity, fieldId, group, expectedRevision });
   }
-  awards(edits, { commandId }) {
+  awards(edits: any, { commandId }: any) {
     return this.execute(commandId, 'setChampionshipAwards', { edits });
   }
-  saveSession(session, laps, { commandId, ...resourceOptions }) {
+  saveSession(session: any, laps: any, { commandId, ...resourceOptions }: any) {
     return this.execute(commandId, 'finalizeSession', { session, laps, ...resourceOptions });
   }
-  beginResources(profileId, context) {
+  beginResources(profileId: any, context: any) {
     return this.client.resourceBegin(profileId, context);
   }
   resources() {
     return this.client.resourceState();
   }
-  checkpoint(snapshot, { commandId, expectedRevision }) {
+  checkpoint(snapshot: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'resourceCheckpoint', { snapshot, expectedRevision });
   }
-  clearResources(runId, { commandId, expectedRevision }) {
+  clearResources(runId: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'resourceClear', { runId, expectedRevision });
   }
-  paddockConnection(connection, { commandId, expectedRevision }) {
+  paddockConnection(connection: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'setPaddockConnection', { connection, expectedRevision });
   }
-  linkPaddock(profile, { commandId, localId, expectedRevision }) {
+  linkPaddock(profile: any, { commandId, localId, expectedRevision }: any) {
     return this.execute(commandId, 'linkPaddockCar', { profile, ...(localId ? { localId, expectedRevision } : {}) });
   }
-  applyPaddockCatalogue(databaseId, cache, updates, { commandId, expectedRevision }) {
+  applyPaddockCatalogue(databaseId: any, cache: any, updates: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'applyPaddockCatalogue', { databaseId, cache, updates, expectedRevision });
   }
-  cacheConfigurations(updates, { commandId }) {
+  cacheConfigurations(updates: any, { commandId }: any) {
     return this.execute(commandId, 'cachePaddockConfigurations', { updates });
   }
 }

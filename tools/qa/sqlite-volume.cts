@@ -8,19 +8,19 @@ const free=fs.statfsSync(root);assert(free.bavail*free.bsize>(large?16:1)*1024**
 const dir=fs.mkdtempSync(path.join(root,'volume-')),profile=path.join(dir,'profile');fs.mkdirSync(profile);
 const source=path.join(profile,'slotforge-timing.json');
 const crcTable=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
-function chunk(name,b){const type=Buffer.from(name),data=Buffer.concat([type,b]);let crc=0xffffffff;for(const v of data)crc=crcTable[(crc^v)&255]^(crc>>>8);const out=Buffer.alloc(b.length+12);out.writeUInt32BE(b.length);data.copy(out,4);out.writeUInt32BE((crc^0xffffffff)>>>0,out.length-4);return out;}
-function png(seed){const w=1024,h=large?2048:128,pixels=Buffer.alloc((w*4+1)*h,seed);for(let y=0;y<h;y++)pixels[y*(w*4+1)]=0;const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=6;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(pixels,{level:0})),chunk('IEND',Buffer.alloc(0))]);}
-function wav(seed){const b=Buffer.alloc(44+(large?8*1024*1024:512*1024),seed);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(22050,24);b.writeUInt32LE(44100,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);return b;}
-const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-const measuredSources=Object.fromEntries(fs.readdirSync(path.resolve(__dirname,'../..')).filter(f=>/^(sqlite-|storage-activation)/.test(f)&&f.endsWith('.js')).map(f=>[f,hash(fs.readFileSync(path.resolve(__dirname,'../..',f)))]));
+function chunk(name: any,b: any){const type=Buffer.from(name),data=Buffer.concat([type,b]);let crc=0xffffffff;for(const v of data)crc=crcTable[(crc^v)&255]^(crc>>>8);const out=Buffer.alloc(b.length+12);out.writeUInt32BE(b.length);data.copy(out,4);out.writeUInt32BE((crc^0xffffffff)>>>0,out.length-4);return out;}
+function png(seed: any){const w=1024,h=large?2048:128,pixels=Buffer.alloc((w*4+1)*h,seed);for(let y=0;y<h;y++)pixels[y*(w*4+1)]=0;const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=6;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(pixels,{level:0})),chunk('IEND',Buffer.alloc(0))]);}
+function wav(seed: any){const b=Buffer.alloc(44+(large?8*1024*1024:512*1024),seed);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(22050,24);b.writeUInt32LE(44100,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);return b;}
+const hash=(b: any)=>crypto.createHash('sha256').update(b).digest('hex');
+const measuredSources=Object.fromEntries(fs.readdirSync(path.resolve(__dirname,'../..')).filter((f: any)=>/^(sqlite-|storage-activation)/.test(f)&&f.endsWith('.js')).map((f: any)=>[f,hash(fs.readFileSync(path.resolve(__dirname,'../..',f)))]));
 const report: any={platform:process.platform,arch:process.arch,node:process.version,sqlite:process.versions.sqlite,large,laps,assetPairs,dir,measuredSources,timings:[],reads:[],peakRss:0,maxMainTimerGapMs:0};
 const save=()=>fs.writeFileSync(path.join(dir,'result.json'),JSON.stringify(report,null,2));
-async function measured(name,fn){const start=performance.now(),value=await fn();report.timings.push({name,ms:performance.now()-start});console.log(name+': '+Math.round(report.timings.at(-1).ms)+' ms');save();return value;}
+async function measured(name: any,fn: any){const start=performance.now(),value=await fn();report.timings.push({name,ms:performance.now()-start});console.log(name+': '+Math.round(report.timings.at(-1).ms)+' ms');save();return value;}
 async function main(){
  fs.writeFileSync(source,JSON.stringify({version:1,settings:{theme:'dark'},drivers:[{id:'d',name:'Volume driver'}],slotcars:[{id:'c',model:'Volume car',lapsDriven:0}],tracks:[{id:'t',name:'Volume circuit',lanes:2,length:20}],sessions:[],laps:[]}));const original=await Activation.digest(source);
  Activation.request(profile);const selected=await measured('production activation',()=>Activation.startup(profile));let client=new Client({timeoutMs:3600000});
  let last=performance.now();const timer=setInterval(()=>{const now=performance.now();report.maxMainTimerGapMs=Math.max(report.maxMainTimerGapMs,now-last);last=now;report.peakRss=Math.max(report.peakRss,process.memoryUsage().rss);},20);
- const assets=[];
+ const assets: any[]=[];
  try{
   await measured('open',()=>client.openWorking(path.join(selected.directory,'working')));
   await measured('finalize lap history',async()=>{const batch=large?50000:10000;for(let start=0;start<laps;start+=batch){const rows=Array.from({length:Math.min(batch,laps-start)},(_,i)=>({carId:'c',driverId:'d',trackId:'t',lane:1,lapNumber:i+1,time:5000+i%1000,valid:true,pit:false,date:'2026-11-03'}));await client.command({id:'race-'+start,type:'finalizeSession',session:{saveKey:'run-'+start,trackId:'t',sessionType:'race',date:'2026-11-03',standings:[]},laps:rows});console.log('laps committed '+(start+rows.length));}});
@@ -37,7 +37,7 @@ async function main(){
   for(const a of [assets[0],assets.at(-1)])assert.equal(hash((await client.asset(a.entity,a.id,['fixtureMedia'])).bytes),a.sha256);
   report.databaseBytes=fs.statSync(path.join(restored,'working.sqlite')).size;
   assert.equal(await Activation.digest(source),original);report.sourceUnchanged=true;report.status='passed';
- }catch(e){report.status='failed';report.error=e.stack;throw e;}finally{clearInterval(timer);await client.close().catch(()=>{});save();}
+ }catch(e: any){report.status='failed';report.error=e.stack;throw e;}finally{clearInterval(timer);await client.close().catch(()=>{});save();}
  console.log('VOLUME PASS '+dir);
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

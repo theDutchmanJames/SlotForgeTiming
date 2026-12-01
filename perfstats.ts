@@ -9,11 +9,11 @@ const STALLS_KEEP = 10,
   MARKS_KEEP = 20; // (the last ten stalls and the last twenty notes are kept and given; 1.61.1: twenty notes, the saves and the lists sent add to them)
 const WATCH_MIN = 20; // a full save of the database, or a list sent to the window, that takes 20 ms or more is written down as a note (1.61.1)
 
-function createCollector(d) {
+function createCollector(d: any) {
   const now = d.now || Date.now,
     setI = d.setInterval || setInterval,
     clearI = d.clearInterval || clearInterval;
-  const st = { timer: null, last: 0, lags: [], all: 0, asked: 0, gpuDevice: null, stalls: [], marks: [] };
+  const st: any = { timer: null, last: 0, lags: [], all: 0, asked: 0, gpuDevice: null, stalls: [], marks: [] };
   const sample = () => {
     const t = now(),
       lag = Math.max(0, t - st.last - STEP);
@@ -41,15 +41,15 @@ function createCollector(d) {
       if (st.timer && st.timer.unref) st.timer.unref();
     }
   };
-  const lagOf = ms => {
+  const lagOf = (ms: any) => {
     const t = now();
     let m = 0;
-    st.lags.forEach(([at, l]) => {
+    st.lags.forEach(([at, l]: any) => {
       if (t - at <= ms && l > m) m = l;
     });
     return m;
   };
-  const text = async p => {
+  const text: any = async (p: any) => {
     try {
       const s = await d.readText(p);
       return typeof s === 'string' ? s : null;
@@ -57,7 +57,7 @@ function createCollector(d) {
       return null;
     }
   };
-  const first = (a, f) => {
+  const first = (a: any, f: any) => {
     for (const x of a) {
       const v = f(x);
       if (v) return v;
@@ -76,7 +76,7 @@ function createCollector(d) {
         })
       ]);
       const devs = (info && Array.isArray(info.gpuDevice) ? info.gpuDevice : []).filter(Boolean),
-        dev = devs.find(x => x.active) || devs[0] || {};
+        dev = devs.find((x: any) => x.active) || devs[0] || {};
       const aux = (info && info.auxAttributes) || {};
       const name =
         [aux.glRenderer, dev.deviceString, dev.driverVendor, dev.driverVersion].filter(x => typeof x === 'string' && x).join(' ') ||
@@ -95,7 +95,7 @@ function createCollector(d) {
     touch();
     const out: any = { at: now() };
     try {
-      out.metrics = (d.app.getAppMetrics() || []).map(m => ({
+      out.metrics = (d.app.getAppMetrics() || []).map((m: any) => ({
         type: m.type,
         pid: m.pid,
         cpu: m.cpu && m.cpu.percentCPUUsage,
@@ -118,7 +118,7 @@ function createCollector(d) {
     }
     const env = d.process.env || {};
     out.session = env.XDG_SESSION_TYPE || (env.WAYLAND_DISPLAY ? 'wayland' : env.DISPLAY ? 'x11' : '');
-    out.switches = (d.process.argv || []).filter(a =>
+    out.switches = (d.process.argv || []).filter((a: any) =>
       /^--(disable-gpu|enable-gpu|ignore-gpu|use-gl|use-angle|ozone|enable-features|disable-features|in-process-gpu|disable-software|force-device-scale|enable-unsafe-webgpu|no-sandbox)/.test(
         a
       )
@@ -149,16 +149,16 @@ function createCollector(d) {
           '/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'
         ].map(text)
       );
-      if (model) out.os.model = model.replace(/\u0000/g, '').trim();
-      const n = s => {
+      if (model) out.os.model = (model as any).replace(/\u0000/g, '').trim();
+      const n = (s: any) => {
         const v = Number(s && s.trim());
         return Number.isFinite(v) && s && s.trim() !== '' ? v : null;
       };
       out.thermal = {
-        tempC: n(temp) === null ? null : n(temp) / 1000,
-        mhz: n(cur) === null ? null : n(cur) / 1000,
-        maxMhz: n(max) === null ? null : n(max) / 1000,
-        governor: gov ? gov.trim() : ''
+        tempC: n(temp) === null ? null : n(temp)! / 1000,
+        mhz: n(cur) === null ? null : n(cur)! / 1000,
+        maxMhz: n(max) === null ? null : n(max)! / 1000,
+        governor: gov ? (gov as any).trim() : ''
       };
     } else out.thermal = {};
     out.versions = {
@@ -185,8 +185,8 @@ function createCollector(d) {
         out.save = {};
       }
     }
-    out.stalls = st.stalls.map(s => ({ at: s.at, ms: s.ms }));
-    out.marks = st.marks.map(x => ({ at: x.at, text: x.text }));
+    out.stalls = st.stalls.map((s: any) => ({ at: s.at, ms: s.ms }));
+    out.marks = st.marks.map((x: any) => ({ at: x.at, text: x.text }));
     try {
       out.windows = d.windows ? d.windows().slice(0, 8) : [];
     } catch {
@@ -195,7 +195,7 @@ function createCollector(d) {
     return out;
   }
   // something the core did that is worth knowing when the figures are read (the Live Race window was opened, and it took so long): it gets the clock time
-  const mark = text => {
+  const mark = (text: any) => {
     if (typeof text !== 'string' || !text) return;
     st.marks.push({ at: now(), text: text.slice(0, 100) });
     while (st.marks.length > MARKS_KEEP) st.marks.shift();
@@ -207,24 +207,24 @@ function createCollector(d) {
 // pictures; the copy to the window is made by Electron after the handler has answered, in the same turn of the core). Each one of WATCH_MIN ms or more becomes a note with the clock time
 // (the moment it was done), which the report prints under 'What happened', next to the stalls. A save tells its own time. For a list the time is taken from the call to the next turn of the
 // core (setImmediate): that is how long the core was busy with it, a little more when something else was waiting. Given: mark(text), the clock in ms, the next turn, how to size a list.
-const sizeWords = n => (!(n >= 0) ? '?' : n < 1e6 ? `${Math.round(n / 100) / 10} KB` : `${Math.round(n / 1e5) / 10} MB`);
-function createWatcher(d) {
+const sizeWords = (n: any) => (!(n >= 0) ? '?' : n < 1e6 ? `${Math.round(n / 100) / 10} KB` : `${Math.round(n / 1e5) / 10} MB`);
+function createWatcher(d: any) {
   const mark = d.mark,
     hr = d.hr || (() => Number(process.hrtime.bigint()) / 1e6),
     soon = d.soon || setImmediate,
     sizeOf = d.sizeOf || (() => NaN),
     min = typeof d.min === 'number' ? d.min : WATCH_MIN;
-  const note = text => {
+  const note = (text: any) => {
     try {
       mark(text);
     } catch {
       /* a note that cannot be made is left out */
     }
   };
-  const whole = n => Math.round(Number(n) || 0);
+  const whole = (n: any) => Math.round(Number(n) || 0);
   return {
     // a full save of the database (Database.onSave tells how long each part took)
-    saved(info) {
+    saved(info: any) {
       try {
         if (!info || !(info.ms >= min)) return;
         // (1.61.2: in the background only the making of the text keeps the core busy; the file is written by the helper threads)
@@ -241,7 +241,7 @@ function createWatcher(d) {
       }
     },
     // a list that is sent to the window: call it in the handler, with the list that is given back
-    sent(name, value) {
+    sent(name: any, value: any) {
       try {
         const t0 = hr(),
           label = String(name).slice(0, 30);

@@ -1,13 +1,13 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const ROOT = '/v1/shared-history',
-  id = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
-  digest = v => require('./paddock').hash(v);
-const fault = (message, code = 'RECEIPT_MISMATCH') => Object.assign(Error(message), { code });
+  id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
+  digest = (v: any) => require('./paddock').hash(v);
+const fault = (message: any, code = 'RECEIPT_MISMATCH') => Object.assign(Error(message), { code });
 const R = require('./paddock-rich-delivery');
-const tuple = p => (R.isRich(p) ? R.tuple(p) : { revision: p.revision, contentHash: digest(p), state: p.state });
-const same = (a, b) => digest(a) === digest(b);
-function validTuple(t) {
+const tuple = (p: any) => (R.isRich(p) ? R.tuple(p) : { revision: p.revision, contentHash: digest(p), state: p.state });
+const same = (a: any, b: any) => digest(a) === digest(b);
+function validTuple(t: any) {
   return (
     t &&
     Number.isSafeInteger(t.revision) &&
@@ -16,7 +16,7 @@ function validTuple(t) {
     ['active', 'withdrawn'].includes(t.state)
   );
 }
-function capability(c) {
+function capability(c: any) {
   return (
     c?.version === 1 &&
     c.features?.guardedWrites === true &&
@@ -28,7 +28,7 @@ function capability(c) {
     c.recovery === ROOT + '/status'
   );
 }
-function context(v, db) {
+function context(v: any, db: any) {
   if (v?.version !== 1 || v.databaseId !== db || !id(v.recoveryId) || !capability(v.capability))
     throw fault('Invalid guarded-history capability or database identity.');
   return {
@@ -43,7 +43,7 @@ function context(v, db) {
 // Called inside the same local transaction as finalisation/correction/deletion.
 // Unacknowledged predecessors travel with the draft, so an offline edit cannot
 // discard an operation that may already have committed on the host.
-function attach(db, d, old) {
+function attach(db: any, d: any, old: any) {
   const c = db.paddock?.connection,
     previous = old?.guard?.operations || [],
     last = previous.at(-1);
@@ -98,7 +98,7 @@ function attach(db, d, old) {
     if (operations.length > 16 || Buffer.byteLength(JSON.stringify(operations)) > 48 * 1024 * 1024)
       throw Error('Too many unconfirmed corrections. Recover earlier deliveries before submitting further changes.');
     d.guard = { version: 1, operations, ...(old?.status !== 'sent' && old?.guard?.uploads ? { uploads: old.guard.uploads } : {}) };
-  } catch (e) {
+  } catch (e: any) {
     d.guard = old?.guard || { version: 1, operations: [] };
     d.guardBlocked = e.message;
     d.status = 'attention';
@@ -106,7 +106,7 @@ function attach(db, d, old) {
     if (old) d.previousPayload = old.payload || old.previousPayload || null;
   }
 }
-function payload(op, source, format) {
+function payload(op: any, source: any, format: any) {
   if (op.bundle?.format === 'history-v1' || format === 'history-v1') return R.fromOperation(op);
   return op.action === 'withdraw'
     ? {
@@ -120,7 +120,7 @@ function payload(op, source, format) {
       }
     : op.bundle?.payload;
 }
-function receipt(r, op, p) {
+function receipt(r: any, op: any, p: any) {
   if (
     !r ||
     r.version !== 1 ||
@@ -136,9 +136,9 @@ function receipt(r, op, p) {
     throw fault('Guarded receipt does not match the immutable saved operation. The local result was retained.');
   return r;
 }
-const lookup = op =>
+const lookup = (op: any) =>
   ROOT + '/operations/' + op.editor.installationId + '/' + op.operationId + '?recoveryId=' + encodeURIComponent(op.recoveryId);
-const legacy = (r, p) => ({
+const legacy = (r: any, p: any) => ({
   ok: true,
   databaseId: p.databaseId,
   sourceId: p.source.id,
@@ -146,11 +146,11 @@ const legacy = (r, p) => ({
   ...r.accepted,
   receivedAt: r.committedAt
 });
-const notice = r =>
+const notice = (r: any) =>
   same(r.accepted, r.current)
     ? ''
     : 'Paddock now has a different accepted revision (or this result was removed). This receipt confirms the original operation only. Compare Race history before making another correction.';
-async function send(call, snapshot, stopped, transport: any = {}) {
+async function send(call: any, snapshot: any, stopped: any, transport: any = {}) {
   if (snapshot.guardBlocked) throw fault(snapshot.guardBlocked, 'HISTORY_REVIEW_REQUIRED');
   const operations = snapshot.guard?.operations;
   if (!operations?.length) throw fault('Missing saved history operation.', 'HISTORY_REVIEW_REQUIRED');
@@ -178,7 +178,7 @@ async function send(call, snapshot, stopped, transport: any = {}) {
     let r;
     try {
       r = await call(lookup(op));
-    } catch (e) {
+    } catch (e: any) {
       if (e.code !== 'OPERATION_NOT_FOUND') throw e;
     }
     if (!r) {
@@ -201,7 +201,7 @@ async function send(call, snapshot, stopped, transport: any = {}) {
         await call('/v1/timing/sessions/' + snapshot.payload.source.id + '/' + snapshot.payload.sessionId),
         snapshot.payload
       );
-    } catch (e) {
+    } catch (e: any) {
       checkError = 'Operation accepted; latest result warnings could not be checked: ' + String(e.message).slice(0, 1000);
     }
   return { receipt: result, guardReceipt: accepted, checkError };

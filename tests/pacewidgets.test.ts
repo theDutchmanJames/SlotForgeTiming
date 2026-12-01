@@ -1,13 +1,13 @@
 // 1.54.0: the Pace meter widget and the Pace cells (pacewidgets.js): the looks, the options, the colours, the words, the sample of the layout editor, and the place in the register of the widgets.
 const Pw = require('../renderer/pacewidgets.js'), Ps = require('../renderer/pushsave.js'), Wd = require('../renderer/widgets.js'), E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const cfg = Ps.clean({});
-const info = (p, o: any = {}) => { const e = Ps.lapEffect(cfg, { lapMs: 10000 * (1 + p / 100), ref: 10000, lapNo: 5 }); return { kind: e.kind, p: e.p, why: e.why, tyres: e.tyres, fuel: e.fuel, ref: 10000, src: 'record', ...o }; };
+const info = (p: any, o: any = {}) => { const e = Ps.lapEffect(cfg, { lapMs: 10000 * (1 + p / 100), ref: 10000, lapNo: 5 }); return { kind: e.kind, p: e.p, why: e.why, tyres: e.tyres, fuel: e.fuel, ref: 10000, src: 'record', ...o }; };
 
-ok('four looks to choose from, the badge first (the cell look is not one to choose)', same(Pw.LOOKS.map(l => l[0]), ['badge', 'gauge', 'bar', 'wear']) && Pw.OPTIONS[0].key === 'look' && Pw.OPTIONS[0].default === 'badge' && Pw.OPTIONS[0].rerender === true && Pw.look({ look: 'cell' }) === 'cell' && Pw.look({ look: 'nonsense' }) === 'badge' && Pw.look({}) === 'badge' && Pw.look(null) === 'badge');
-ok('the options: the gauge size, the percentage, the wear and the reference lap (off to begin with), the three colours', same(Pw.OPTIONS.map(o => o.key), ['look', 'gaugeScale', 'showPct', 'showWear', 'showRef', 'pushColor', 'normalColor', 'saveColor']) && Pw.DEFAULTS.gaugeScale === 55 && Pw.gaugeScale({}) === 55 && Pw.gaugeScale({ gaugeScale: 2 }) === 20 && Pw.gaugeScale({ gaugeScale: 99 }) === 80 && Pw.OPTIONS.find(o => o.key === 'gaugeScale').show({ look: 'gauge' }) && !Pw.OPTIONS.find(o => o.key === 'gaugeScale').show({ look: 'badge' }) && Pw.DEFAULTS.showPct === true && Pw.DEFAULTS.showWear === true && Pw.DEFAULTS.showRef === false && Pw.OPTIONS.every(o => o.label && o.type));
+ok('four looks to choose from, the badge first (the cell look is not one to choose)', same(Pw.LOOKS.map((l: any) => l[0]), ['badge', 'gauge', 'bar', 'wear']) && Pw.OPTIONS[0].key === 'look' && Pw.OPTIONS[0].default === 'badge' && Pw.OPTIONS[0].rerender === true && Pw.look({ look: 'cell' }) === 'cell' && Pw.look({ look: 'nonsense' }) === 'badge' && Pw.look({}) === 'badge' && Pw.look(null) === 'badge');
+ok('the options: the gauge size, the percentage, the wear and the reference lap (off to begin with), the three colours', same(Pw.OPTIONS.map((o: any) => o.key), ['look', 'gaugeScale', 'showPct', 'showWear', 'showRef', 'pushColor', 'normalColor', 'saveColor']) && Pw.DEFAULTS.gaugeScale === 55 && Pw.gaugeScale({}) === 55 && Pw.gaugeScale({ gaugeScale: 2 }) === 20 && Pw.gaugeScale({ gaugeScale: 99 }) === 80 && Pw.OPTIONS.find((o: any) => o.key === 'gaugeScale').show({ look: 'gauge' }) && !Pw.OPTIONS.find((o: any) => o.key === 'gaugeScale').show({ look: 'badge' }) && Pw.DEFAULTS.showPct === true && Pw.DEFAULTS.showWear === true && Pw.DEFAULTS.showRef === false && Pw.OPTIONS.every((o: any) => o.label && o.type));
 
 { const h = Pw.rowHtml(info(0.4), cfg, {}).html;
   ok('the badge: the kind, how far over the best lap, and the wear under it', h.includes('class="pspill psk-push"') && h.includes('<span>PUSH</span>') && h.includes('+0.4%') && h.includes('tyres ×1.35 · fuel ×1.22') && !h.includes('psgauge') && !h.includes('record'));
@@ -15,7 +15,7 @@ ok('the options: the gauge size, the percentage, the wear and the reference lap 
   ok('...a colour that is not a colour is the standard one (nothing can be slipped into the style)', Pw.rowHtml(info(0.4), cfg, { pushColor: 'red;background:url(x)' }).html.includes('background:#ff6b6f') && !Pw.rowHtml(info(0.4), cfg, { pushColor: 'red;background:url(x)' }).html.includes('url('));
   ok('...the percentage, the wear and the reference lap can be switched', !Pw.rowHtml(info(0.4), cfg, { showPct: false }).html.includes('+0.4%') && !Pw.rowHtml(info(0.4), cfg, { showWear: false }).html.includes('×1.35') && Pw.rowHtml(info(0.4), cfg, { showRef: true }).html.includes('10.000 s, record') && Pw.rowHtml(info(0.4, { ref: 0, src: '' }), cfg, { showRef: true }).html.includes('no reference lap yet') && Pw.rowHtml(info(0.4, { src: 'race' }), cfg, { showRef: true }).html.includes('10.000 s, this race')); }
 { const g = Pw.rowHtml(info(0.4), cfg, { look: 'gauge' }).html, b = Pw.rowHtml(info(0.4), cfg, { look: 'bar' }).html, w = Pw.rowHtml(info(0.4), cfg, { look: 'wear' }).html, c = Pw.rowHtml(info(0.4), cfg, { look: 'cell' }).html;
-  const needleX = p => Number(/class="psneedle" d="M80 78L([\d.]+)/.exec(Pw.rowHtml(info(p), cfg, { look: 'gauge' }).html)[1]);
+  const needleX = (p: any) => Number(/class="psneedle" d="M80 78L([\d.]+)/.exec(Pw.rowHtml(info(p), cfg, { look: 'gauge' }).html)![1]);
   ok('the gauge: three pace zones, ticks and a needle that follows the actual pace, with a stable status row', g.includes('psbox-gauge') && g.includes('--ps-media:55%') && Pw.rowHtml(info(0.4), cfg, { look: 'gauge', gaugeScale: 35 }).html.includes('--ps-media:35%') && g.includes('<svg class="psgauge" viewBox="0 0 160 88"') && (g.match(/class="psarc"/g) || []).length === 3 && g.includes('class="pstic"') && g.includes('class="psneedle"') && needleX(.4) < needleX(3) && needleX(3) < needleX(9) && g.includes('PUSH') && g.includes('+0.4%') && Pw.rowHtml(info(3), cfg, { look: 'gauge' }).html.includes('<span>NORMAL</span>'));
   ok('the bar: a strip with the three zones and a marker at the pace', b.includes('class="psbar"') && b.includes('linear-gradient') && b.includes('class="psmark"') && /left:[\d.]+%/.test(b) && b.includes('PUSH'));
   ok('the wear look: the numbers of the tyres and the fuel only (and only for what the system changes)', w.includes('pswear') && w.includes('Tyres') && w.includes('×1.35') && w.includes('Fuel') && w.includes('×1.22') && !w.includes('PUSH')
@@ -33,15 +33,15 @@ ok('the sample of the layout editor: a different pace for every lane, from the m
 // a real engine
 { const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, driverName: 'D' + i, tyre: 'S', psRec: 10000 }));
   const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries, fuel: { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 }, tyrewear: T.clean({}), pushsave: cfg });
-  r.start(0); r.cars.forEach(c => { c.started = true; }); let t = 0; [10000, 10000, 10040].forEach(ms => { t += ms; r.cross(0, t); });
+  r.start(0); r.cars.forEach((c: any) => { c.started = true; }); let t = 0; [10000, 10000, 10040].forEach(ms => { t += ms; r.cross(0, t); });
   const h = Pw.content({ look: 'badge', showRef: true }, r.cars[0], { eng: r }).html;
   ok('the widget of a car in a race: the pace of its last lap, the wear and the reference lap', h.includes('PUSH') && h.includes('+0.4%') && h.includes('tyres ×1.35') && h.includes('10.000 s, record'));
   ok('...a car that has not driven is NORMAL', Pw.content({}, r.cars[1], { eng: r }).html.includes('NORMAL')); }
 
 // the register of the widgets
-{ const d = Wd.def('pace'), tyres = Wd.REGISTRY.filter(x => x.group === 'Tyres').map(x => x.type);
+{ const d = Wd.def('pace'), tyres = Wd.REGISTRY.filter((x: any) => x.group === 'Tyres').map((x: any) => x.type);
   ok('Push & Save is a widget of every lane, in the folder Push & Save of the Add widget list, with its options and its sample', d && d.label === 'Push & Save' && d.group === 'Push & Save' && d.perLane === true && same(d.options, Pw.OPTIONS) && typeof d.sample === 'function' && same(tyres, ['tyre', 'tyrelife', 'tyresets']));
   ok('...the layout preview uses the production pace renderer', d.sample(0, { opt: {} }) === require('../renderer/widgetpreview').content({type:'pace',lane:0,opt:{}}).html);
-  ok('the Leaderboard has a Pace column: a classic option, off to begin with, and the cell that was made is shown as it is', Wd.def('leaderboard').options.find(o => o.key === 'colPace').classic === true && Wd.leaderHtml([{ pos: 1, name: 'A', pace: '<b>P</b>' }], { colPace: true }).includes('<td class="lb-pace"><b>P</b></td>') && Wd.leaderHtml([{ pos: 1, name: 'A' }], { colPace: true }).includes('<td class="lb-pace">–</td>')); }
+  ok('the Leaderboard has a Pace column: a classic option, off to begin with, and the cell that was made is shown as it is', Wd.def('leaderboard').options.find((o: any) => o.key === 'colPace').classic === true && Wd.leaderHtml([{ pos: 1, name: 'A', pace: '<b>P</b>' }], { colPace: true }).includes('<td class="lb-pace"><b>P</b></td>') && Wd.leaderHtml([{ pos: 1, name: 'A' }], { colPace: true }).includes('<td class="lb-pace">–</td>')); }
 
 if (fails) { console.log(`\n${fails} PACE WIDGET TESTS FAILED`); process.exit(1); } else console.log('\nPACE WIDGET TESTS PASSED');

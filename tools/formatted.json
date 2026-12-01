@@ -393,6 +393,7 @@
     "renderer/findindex.ts",
     "renderer/layoutcheck.ts",
     "renderer/mainclock.ts",
-    "renderer/tmmonitor.ts"
+    "renderer/tmmonitor.ts",
+    "tools/untyped.cts"
   ]
 }

@@ -25,13 +25,13 @@ const TRIGGERS = {
  END;`
 };
 const SCHEMA = TABLES + VIEW + Object.values(TRIGGERS).join('\n');
-function ensureInterface(s) {
+function ensureInterface(s: any) {
   s.transaction(() => {
     const objects = new Map<any, any>(
       s
         .statement('SELECT name,type FROM sqlite_master')
         .all()
-        .map(r => [r.name, r.type])
+        .map((r: any) => [r.name, r.type])
     );
     for (const name of ['media_blobs', 'asset_refs'])
       if (objects.get(name) !== 'table')
@@ -51,7 +51,7 @@ function ensureInterface(s) {
     s.checkpoint?.('media-interface-repaired');
   });
 }
-function upgrade(s) {
+function upgrade(s: any) {
   const version = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
   if (version === '6') {
     ensureInterface(s);
@@ -89,7 +89,7 @@ function upgrade(s) {
 }
 // Only the refresh journal expires. Receipts, result identities and deliveries do not.
 const KEEP_CHANGES = 10000;
-function prune(s) {
+function prune(s: any) {
   const high = s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n,
     cutoff = high - KEEP_CHANGES;
   if (cutoff <= 0) return;

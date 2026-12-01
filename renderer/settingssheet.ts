@@ -4,8 +4,8 @@
 // The pages keep drawing their own controls; this moves them into rows. A control keeps its id and its handlers; a row keeps the class "field"
 // and the hint keeps the class "hint", so code that looks for control.closest('.field').querySelector('.hint') still finds them.
 const SettingsSheet = (() => {
-  const isEl = n => n && n.nodeType === 1;
-  const txt = e =>
+  const isEl = (n: any) => n && n.nodeType === 1;
+  const txt = (e: any) =>
     String((e && e.textContent) || '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -18,39 +18,39 @@ const SettingsSheet = (() => {
   // (what is already part of a sheet, or never becomes one)
   const DONE = '.ss-sheet,.ss-gh,.ss-block,.ss-note,.ss-nest,.ss-fold,.ss-row,.ss-skip,.sr-tabsource,script,template,dialog,style';
   // true when a box has children that are not yet a sheet (a page that draws itself again later)
-  const fresh = box => !!box && [...box.children].some(c => !c.matches(DONE) || (c.matches('.ss-nest') && fresh(c)));
-  const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
+  const fresh = (box: any) => !!box && [...box.children].some((c): any => !c.matches(DONE) || (c.matches('.ss-nest') && fresh(c)));
+  const cap = (s: any) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   // the name of a setting and the words in brackets after it: "Interface size (the text…)" -> ["Interface size", "The text…"]
-  const split = t => {
+  const split = (t: any) => {
     const m = /^(.*?)\s*\((.+)\)\s*$/.exec(t);
     return m && m[1].length > 1 ? [m[1], cap(m[2])] : [t, ''];
   };
   // the text of a label without the text of the controls in it
-  function labelText(label, skip?) {
+  function labelText(label: any, skip?: any) {
     let s = '';
-    label.childNodes.forEach(n => {
+    label.childNodes.forEach((n: any) => {
       if (n === skip) return;
       if (n.nodeType === 3) s += n.textContent;
       else if (isEl(n) && !n.matches(CONTROL + ',output,button,.hint,small,img,.optimg') && !n.querySelector(CONTROL)) s += n.textContent;
     });
     return s.replace(/\s+/g, ' ').trim().replace(/:$/, '');
   }
-  const el = (tag, cls, html?) => {
+  const el = (tag: any, cls: any, html?: any) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
     if (html !== undefined) e.innerHTML = html;
     return e;
   };
   // ---- the control kit ----
-  const fire = (c, ...types) => types.forEach(t => c.dispatchEvent(new Event(t, { bubbles: true })));
+  const fire = (c: any, ...types: any[]) => types.forEach(t => c.dispatchEvent(new Event(t, { bubbles: true })));
   // a list of a few short options becomes a segmented choice that sets the list (the list stays, out of sight)
-  function segmented(select) {
+  function segmented(select: any) {
     const opts = [...select.options];
     if (select.multiple || opts.length < 2 || opts.length > 5 || opts.reduce((n, o) => n + txt(o).length, 0) > 64) return null;
     const seg = el('span', 'ss-seg');
     seg.setAttribute('role', 'group');
     const draw = () =>
-      seg.querySelectorAll('button').forEach(b => {
+      seg.querySelectorAll('button').forEach((b: any) => {
         const on = b.dataset.v === select.value;
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', String(on));
@@ -76,13 +76,13 @@ const SettingsSheet = (() => {
     return seg;
   }
   // a number (or what was a slider) gets − and + beside it; a slider becomes a number
-  function stepper(input, unit = '') {
+  function stepper(input: any, unit = '') {
     if (input.type === 'range') {
       input.type = 'number';
       input.classList.add('ss-wasrange');
     }
     const box = el('span', 'ss-step');
-    const step = d => {
+    const step = (d: any) => {
       if (input.disabled) return;
       try {
         d > 0 ? input.stepUp() : input.stepDown();
@@ -108,7 +108,7 @@ const SettingsSheet = (() => {
     return box;
   }
   // one control, made to fit the kit; returns what goes into the right half
-  function kit(c, unit?) {
+  function kit(c: any, unit?: any) {
     if (c.matches('select')) return segmented(c) || (c.classList.add('ss-select'), c);
     if (c.matches('input[type=number],input[type=range]')) return stepper(c, unit);
     if (c.matches('input[type=checkbox]')) return (c.classList.add('ss-switch'), c);
@@ -123,33 +123,33 @@ const SettingsSheet = (() => {
     const t = el('div', 'ss-t');
     if (title) t.append(el('b', '', esc(title)));
     if (desc) t.append(el('span', 'ss-desc', esc(desc)));
-    (hint ? [].concat(hint) : []).forEach(h => {
+    (hint ? [].concat(hint) : []).forEach((h: any) => {
       h.classList.add('hint', 'ss-hint');
       t.append(h);
     });
     const c = el('div', 'ss-ctl');
-    ctl.filter(Boolean).forEach(n => c.append(n));
+    ctl.filter(Boolean).forEach((n: any) => c.append(n));
     r.append(t, c);
     if (!c.childNodes.length) r.classList.add('ss-noctl');
     // (2.4.0) the label of the page is gone: the name of the row names its controls for a screen reader
     const name = title && t.querySelector(':scope > b');
     if (name && typeof c.querySelectorAll === 'function') {
       name.id = name.id || 'ss-n' + ++rowIds;
-      c.querySelectorAll('input,select,textarea,.ss-seg').forEach(x => {
+      c.querySelectorAll('input,select,textarea,.ss-seg').forEach((x: any) => {
         if (typeof x.hasAttribute === 'function' && !x.hasAttribute('aria-label') && !x.hasAttribute('aria-labelledby'))
           x.setAttribute('aria-labelledby', name.id);
       });
     }
     return r;
   }
-  const unitOf = out => {
+  const unitOf = (out: any) => {
     const m = /%|°|s\b|px/.exec(txt(out));
     return m ? m[0] : '';
   };
-  const isHint = n =>
+  const isHint = (n: any) =>
     isEl(n) && (n.matches('.hint,span.muted,small.muted,p.muted,p.hint') || (n.matches('p') && !n.querySelector(CONTROL + ',button')));
   // a label with its control in it, or for= its control: one row
-  function labelRow(label, scope) {
+  function labelRow(label: any, scope: any) {
     const ctl = label.control || (label.htmlFor && scope.querySelector('#' + CSS.escape(label.htmlFor))) || label.querySelector(CONTROL);
     if (!ctl) return null;
     const isBox = ctl.matches('input[type=checkbox]') && label.contains(ctl);
@@ -169,14 +169,14 @@ const SettingsSheet = (() => {
     return r;
   }
   // ---- turn a container's children into groups of rows; what is too special for a row stays as it is, as a block ----
-  function convert(box) {
+  function convert(box: any) {
     if (!isEl(box) || box.closest('.ss-block-raw')) return;
-    let sheet = null,
-      last = null;
+    let sheet: any = null,
+      last: any = null;
     const flush = () => {
       sheet = null;
     };
-    const into = (r, at) => {
+    const into = (r: any, at: any) => {
       if (!sheet) {
         sheet = el('div', 'ss-sheet');
         at.before(sheet);
@@ -263,7 +263,7 @@ const SettingsSheet = (() => {
     box.dataset.ss = '1';
   }
   // the rows a child makes, or null when it is not a plain setting
-  function rowsOf(n) {
+  function rowsOf(n: any) {
     if (!isEl(n) || n.closest('.ss-row') || n.matches(RAW) || (n.parentElement && n.parentElement.closest(RAW_IN))) return null;
     if (n.matches('.ss-row')) return [n];
     // a button on its own: a row of one action
@@ -305,7 +305,7 @@ const SettingsSheet = (() => {
         return [r];
       }
       // a field with more: its own small group, the label as its heading
-      const rows = [];
+      const rows: any[] = [];
       if (label && !label.querySelector(CONTROL) && !label.control) {
         const [title, desc] = split(labelText(label));
         const head = row({ title, desc, cls: 'ss-headrow' });
@@ -363,7 +363,7 @@ const SettingsSheet = (() => {
         return [r];
       }
       if (!labels.length) return null;
-      const rows = [];
+      const rows: any[] = [];
       const lead = n.querySelector(':scope > strong, :scope > b');
       if (lead && !lead.querySelector('*')) {
         const head = row({ title: txt(lead), cls: 'ss-headrow' });
@@ -393,9 +393,9 @@ const SettingsSheet = (() => {
     return null;
   }
   // a hint longer than one line folds; a small "More" opens it
-  function folds(root) {
+  function folds(root: any) {
     if (!isEl(root)) return;
-    root.querySelectorAll('.ss-hint:not([data-fold])').forEach(h => {
+    root.querySelectorAll('.ss-hint:not([data-fold])').forEach((h: any) => {
       if (!h.offsetParent && !h.closest('.ss-t').offsetParent) return; // (out of sight: measured when it is shown)
       h.dataset.fold = '1';
       // (under a description of its own the hint waits behind More; alone it shows one line, and More when there is more)
@@ -411,11 +411,11 @@ const SettingsSheet = (() => {
     });
   }
   // a dependent setting: the rows after a switch that need it, until the next switch (only where a page marks them, see dependents())
-  function dependents(root) {
+  function dependents(root: any) {
     if (!isEl(root)) return;
-    root.querySelectorAll('.ss-row.ss-switchrow input.ss-switch').forEach(sw => {
+    root.querySelectorAll('.ss-row.ss-switchrow input.ss-switch').forEach((sw: any) => {
       const r = sw.closest('.ss-row');
-      const next = [];
+      const next: any[] = [];
       for (let s = r.nextElementSibling; s && s.classList.contains('ss-sub'); s = s.nextElementSibling) next.push(s);
       if (!next.length) return;
       const sync = () => next.forEach(x => x.classList.toggle('ss-off', !sw.checked));

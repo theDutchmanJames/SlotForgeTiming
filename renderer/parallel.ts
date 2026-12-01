@@ -33,17 +33,18 @@ const ParallelPortLib = (function (root: any) {
     rearm: 0,
     calibration: null
   });
-  const clone = x => JSON.parse(JSON.stringify(x));
-  function config(value) {
+  const clone = (x: any) => JSON.parse(JSON.stringify(x));
+  function config(value: any) {
     const d = defaults(),
       v = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    for (const k of Object.keys(d)) if (Object.prototype.hasOwnProperty.call(v, k)) d[k] = clone(v[k] === undefined ? d[k] : v[k]);
+    for (const k of Object.keys(d))
+      if (Object.prototype.hasOwnProperty.call(v, k)) (d as any)[k] = clone(v[k] === undefined ? (d as any)[k] : v[k]);
     return d;
   }
-  const addressOf = c =>
-    ({ lpt1: 0x378, lpt2: 0x278, lpt3: 0x3bc })[c.port] ??
+  const addressOf = (c: any) =>
+    (({ lpt1: 0x378, lpt2: 0x278, lpt3: 0x3bc }) as any)[c.port] ??
     (/^(?:0x)?[0-9a-f]{1,4}$/i.test(String(c.address).trim()) ? parseInt(String(c.address).trim().replace(/^0x/i, ''), 16) : NaN);
-  function outputRoles(lanes) {
+  function outputRoles(lanes: any) {
     return [
       ['none', 'Unused'],
       ['master', 'Master track power'],
@@ -56,15 +57,15 @@ const ParallelPortLib = (function (root: any) {
       ['buzzer', 'Buzzer']
     ];
   }
-  function assignments(c) {
+  function assignments(c: any) {
     const out = [],
       lanes = Number.isInteger(c.lanes) ? Math.max(0, Math.min(8, c.lanes)) : 0;
     if (Array.isArray(c.map))
-      c.map.slice(0, lanes).forEach((pin, lane) => {
+      c.map.slice(0, lanes).forEach((pin: any, lane: any) => {
         if (pin) out.push({ pin, kind: 'lap', lane, label: 'Lane ' + (lane + 1) + ' sensor', section: 'sensors' });
       });
     if (c.pitMode === 'separate' && Array.isArray(c.pitPins))
-      c.pitPins.slice(0, lanes).forEach((pin, lane) => {
+      c.pitPins.slice(0, lanes).forEach((pin: any, lane: any) => {
         if (pin) out.push({ pin, kind: 'pit', lane, label: 'Lane ' + (lane + 1) + ' pit', section: 'pits' });
       });
     if (c.trackcall && c.callPin) out.push({ pin: c.callPin, kind: 'call', label: 'Track-call button', section: 'pits' });
@@ -75,9 +76,9 @@ const ParallelPortLib = (function (root: any) {
       });
     return out;
   }
-  function validate(c) {
-    const errors = [],
-      add = (text, section, pin?) => errors.push({ text, section, pin });
+  function validate(c: any) {
+    const errors: any[] = [],
+      add = (text: any, section: any, pin?: any) => errors.push({ text, section, pin });
     if (!c || typeof c !== 'object') return [{ text: 'The parallel-port settings are missing.', section: 'connection' }];
     if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 40)
       add('Give this connection a name of up to 40 characters.', 'connection');
@@ -138,23 +139,23 @@ const ParallelPortLib = (function (root: any) {
       if (a.kind !== 'out' && CONTROL.includes(a.pin) && !c.controlInputs)
         add(`${a.label}: pin ${a.pin} needs control-pin inputs enabled and checked with your hardware.`, a.section, a.pin);
       if (a.kind === 'out') {
-        if (roles.has(a.role)) add(a.label + ' is assigned to more than one output.', 'outputs', a.pin);
-        roles.add(a.role);
+        if (roles.has((a as any).role)) add(a.label + ' is assigned to more than one output.', 'outputs', a.pin);
+        roles.add((a as any).role);
       }
     }
     if (Array.isArray(c.map))
-      c.map.slice(0, c.lanes).forEach((pin, i) => {
+      c.map.slice(0, c.lanes).forEach((pin: any, i: any) => {
         if (!pin) add('Choose a sensor pin for lane ' + (i + 1) + '.', 'sensors');
       });
     if (c.pitMode === 'separate' && Array.isArray(c.pitPins))
-      c.pitPins.slice(0, c.lanes).forEach((pin, i) => {
+      c.pitPins.slice(0, c.lanes).forEach((pin: any, i: any) => {
         if (!pin) add('Choose a pit sensor pin for lane ' + (i + 1) + ', or choose another pit mode.', 'pits');
       });
     if (c.trackcall && !c.callPin) add('Choose a pin for the track-call button.', 'pits');
     return errors;
   }
   // Actual voltage levels: pin 11 and control pins 1, 14, 17 are inverted by the PC registers.
-  function decode(status, control) {
+  function decode(status: any, control: any) {
     const out = {};
     for (const [pin, bit] of [
       [15, 3],
@@ -163,13 +164,13 @@ const ParallelPortLib = (function (root: any) {
       [10, 6],
       [11, 7]
     ])
-      out[pin] = !!((status ^ 0x80) & (1 << bit));
+      (out as any)[pin] = !!((status ^ 0x80) & (1 << bit));
     CONTROL.forEach((pin, i) => {
-      out[pin] = !!((control ^ 0x0b) & (1 << i));
+      (out as any)[pin] = !!((control ^ 0x0b) & (1 << i));
     });
     return out;
   }
-  function wiring(c) {
+  function wiring(c: any) {
     let dataMask = 0,
       controlMask = 0,
       dataOff = 0,
@@ -196,14 +197,14 @@ const ParallelPortLib = (function (root: any) {
     if (dataMask) controlMask |= 0x20;
     return { dataMask, controlMask, dataOff, controlOff };
   }
-  function outputBytes(c, wants: any = {}) {
+  function outputBytes(c: any, wants: any = {}) {
     const w = wiring(c);
     let data = w.dataOff,
       control = w.controlOff;
     for (const a of assignments(c).filter(x => x.kind === 'out')) {
       const isData = DATA.includes(a.pin),
         bit = 1 << (isData ? a.pin - 2 : CONTROL.indexOf(a.pin));
-      if (wants[a.role] === true) {
+      if (wants[(a as any).role] === true) {
         if (isData) data ^= bit;
         else control ^= bit;
       }
@@ -213,7 +214,7 @@ const ParallelPortLib = (function (root: any) {
   function createLink(o: any = {}) {
     const listeners = new Set<any>(),
       statuses = new Set<any>(),
-      emit = e =>
+      emit = (e: any) =>
         listeners.forEach(f => {
           try {
             f(e);
@@ -239,40 +240,40 @@ const ParallelPortLib = (function (root: any) {
       config: c
     };
     const status = () => statuses.forEach(f => f(L.connected));
-    L.on = f => {
+    L.on = (f: any) => {
       listeners.add(f);
       return () => listeners.delete(f);
     };
     const observations = new Set<any>();
-    L.onSensor = f => {
+    L.onSensor = (f: any) => {
       observations.add(f);
       return () => observations.delete(f);
     };
     L.sensorLevels = () =>
       assignments(c)
         .filter(a => a.kind === 'lap' || a.kind === 'pit')
-        .map(a => ({ lane: a.lane, kind: a.kind, on: sensors.has(a.pin) ? sensors.get(a.pin).observed : null }));
-    L.onStatus = f => {
+        .map(a => ({ lane: (a as any).lane, kind: a.kind, on: sensors.has(a.pin) ? sensors.get(a.pin).observed : null }));
+    L.onStatus = (f: any) => {
       statuses.add(f);
       return () => statuses.delete(f);
     };
-    let inputsFor = null,
-      inputs = [];
-    L.configure = v => {
+    let inputsFor: any = null,
+      inputs: any[] = [];
+    L.configure = (v: any) => {
       c = config(v);
       L.config = c;
       sensors.clear();
       lastAt = -Infinity;
       L.pins = {};
     };
-    L.setHold = ms => {
+    L.setHold = (ms: any) => {
       holdMs = Number.isFinite(ms) ? Math.max(0, ms) : 2000;
     };
-    L.setPower = on => {
+    L.setPower = (on: any) => {
       L.power = !!on;
       status();
     };
-    L.setConnected = on => {
+    L.setConnected = (on: any) => {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
@@ -294,13 +295,13 @@ const ParallelPortLib = (function (root: any) {
       for (const a of assignments(c)) {
         const st = sensors.get(a.pin);
         if (!st) continue;
-        if (keep.has(a.lane) && st.raw && st.blocked) continue;
+        if (keep.has((a as any).lane) && st.raw && st.blocked) continue;
         st.armed = !st.raw;
         st.accepted = false;
         st.blocked = false;
       }
     };
-    L.feed = sample => {
+    L.feed = (sample: any) => {
       if (
         !L.connected ||
         !sample ||
@@ -331,7 +332,7 @@ const ParallelPortLib = (function (root: any) {
         const signal = a.kind === 'lap' ? c.signal[a.lane] : a.kind === 'pit' ? c.pitSignal[a.lane] : c.callSignal,
           active = L.pins[a.pin] === (signal === 'high');
         let st = sensors.get(a.pin);
-        const presence = (on, when) => {
+        const presence = (on: any, when: any) => {
           st.observed = on;
           observations.forEach(f => {
             try {
@@ -346,7 +347,7 @@ const ParallelPortLib = (function (root: any) {
           sensors.set(a.pin, st);
           presence(active, at);
         }
-        const accept = endAt => {
+        const accept = (endAt: any) => {
           if (st.raw && !st.observed && endAt - st.start >= c.filter) presence(true, st.start + c.filter);
           if (st.raw && st.armed && !st.accepted && endAt - st.start >= c.filter) {
             st.accepted = true;

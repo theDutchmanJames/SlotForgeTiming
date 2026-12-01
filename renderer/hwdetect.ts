@@ -5,8 +5,8 @@
 // Only USB devices can be told apart (a COM port of the computer itself has no USB numbers), and the app never writes to a device it was not told about.
 // Pure part: describe() and decide(), tested without a screen. The rest listens to navigator.serial and keeps the offers for Home.
 const HwDetectLib = (function (root: any) {
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const hex4 = n => Number(n).toString(16).padStart(4, '0').toUpperCase();
+  const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const hex4 = (n: any) => Number(n).toString(16).padStart(4, '0').toUpperCase();
   const VENDORS = {
     0x2341: ['Arduino board', 'arduino', 'Probably the SlotForge box.'],
     0x2a03: ['Arduino board', 'arduino', 'Probably the SlotForge box.'],
@@ -18,24 +18,24 @@ const HwDetectLib = (function (root: any) {
   const NAMES = { trackmate: 'Trackmate Interface', arduino: 'Arduino Sketch', ds: 'DS Electronics' };
   const SHORT = { trackmate: 'Trackmate', arduino: 'Arduino (SlotForge sketch)', ds: 'DS-200 / DS-300' }; // (the answers to "what is it?")
   const KEYS = { trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice' };
-  const idOf = info => (info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '');
-  function describe(info) {
-    const v = VENDORS[info && info.usbVendorId];
+  const idOf = (info: any) => (info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '');
+  function describe(info: any) {
+    const v = (VENDORS as any)[info && info.usbVendorId];
     return { name: (v ? v[0] : 'USB serial device') + ' (' + idOf(info) + ')', likely: v ? v[1] : null, hint: v ? v[2] : '' };
   }
-  const same = (d, info) => !!d && d.vid === info.usbVendorId && d.pid === info.usbProductId;
+  const same = (d: any, info: any) => !!d && d.vid === info.usbVendorId && d.pid === info.usbProductId;
   // which interface remembers this device (the one in use first)
-  function rememberedFor(settings, info, chosen) {
-    if (same(settings[KEYS[chosen]], info)) return chosen;
-    return Object.keys(KEYS).find(k => same(settings[KEYS[k]], info)) || null;
+  function rememberedFor(settings: any, info: any, chosen: any) {
+    if (same(settings[(KEYS as any)[chosen]], info)) return chosen;
+    return Object.keys(KEYS).find(k => same(settings[(KEYS as any)[k]], info)) || null;
   }
   // settings; info (the port's USB numbers); ctx: { chosen (the timing hardware in use), open (it is connected now), racing }
   // -> { action: 'connect' | 'switch' | 'ask' | 'none', hw }
-  function decide(settings, info, ctx: any = {}) {
+  function decide(settings: any, info: any, ctx: any = {}) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
     const known = rememberedFor(settings, info, ctx.chosen);
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
-    const auto = { trackmate: settings.tmAuto, arduino: settings.abAuto }[known] !== false;
+    const auto = ({ trackmate: settings.tmAuto, arduino: settings.abAuto } as any)[known] !== false;
     // (audit 2026-11) ctx.faulted: the race lost exactly this device: plugging it back in connects it again (the restart stays manual)
     if (known && known === ctx.chosen)
       return ctx.open || (ctx.racing && !ctx.faulted) || !auto ? { action: 'none' } : { action: 'connect', hw: known };
@@ -45,7 +45,7 @@ const HwDetectLib = (function (root: any) {
   }
 
   // ---- the offers that Home shows: [{ key, port, info, action, hw }] ----
-  const offers = [];
+  const offers: any[] = [];
   let ctxOf = () => ({}),
     onChange: any = () => {},
     connect: any = async () => false;
@@ -56,7 +56,7 @@ const HwDetectLib = (function (root: any) {
       /* the page is redrawn later */
     }
   };
-  async function consider(port) {
+  async function consider(port: any) {
     const info = port && port.getInfo ? port.getInfo() : {},
       c: any = ctxOf(),
       d = decide(c.settings || {}, info, c);
@@ -74,16 +74,16 @@ const HwDetectLib = (function (root: any) {
     return d;
   }
   // the app's own glue: o = { context() -> { settings, chosen, open, racing }, connect(hw, port, info), changed(offers) }
-  async function start(o) {
+  async function start(o: any) {
     ctxOf = o.context;
     onChange = o.changed || onChange;
     connect = o.connect || connect;
     const serial = typeof navigator !== 'undefined' && (navigator as any).serial; // (Web Serial: not in the DOM types yet)
     if (!serial) return;
-    serial.addEventListener('connect', ev => {
+    serial.addEventListener('connect', (ev: any) => {
       consider(ev.target || ev.port).catch(() => {});
     });
-    serial.addEventListener('disconnect', ev => {
+    serial.addEventListener('disconnect', (ev: any) => {
       const key = idOf((ev.target || ev.port)?.getInfo?.() || {}),
         i = offers.findIndex(x => x.key === key);
       if (i >= 0) {
@@ -93,7 +93,7 @@ const HwDetectLib = (function (root: any) {
     });
     for (const p of await serial.getPorts().catch(() => [])) await consider(p).catch(() => {});
   }
-  const drop = key => {
+  const drop = (key: any) => {
     const i = offers.findIndex(x => x.key === key);
     if (i >= 0) offers.splice(i, 1);
     changed();
@@ -108,9 +108,9 @@ const HwDetectLib = (function (root: any) {
     ds: 'A DS lap counter on a serial cable'
   };
   const CARD_NAME = { trackmate: 'Trackmate', arduino: 'Arduino box', ds: 'DS Electronics' };
-  const nameOfHw = id => CARD_NAME[id] || NAMES[id] || id;
+  const nameOfHw = (id: any) => (CARD_NAME as any)[id] || (NAMES as any)[id] || id;
   // why the card asks, in words: { kicker, chips }
-  function reason(o, ctx: any = {}) {
+  function reason(o: any, ctx: any = {}) {
     const d = describe(o.info),
       chips = [];
     if (o.action === 'switch') {
@@ -128,8 +128,8 @@ const HwDetectLib = (function (root: any) {
     return { kicker: 'Plugged in · new to Timing', chips };
   }
   // a failed connect in plain words
-  function failText(hw, error) {
-    const e = String(error || ''),
+  function failText(hw: any, error: any) {
+    const e: any = String(error || ''),
       an = /^[AEIOU]/i.test(nameOfHw(hw)) ? 'an' : 'a';
     if (/in use|busy|access|denied|already open|failed to open/i.test(e))
       return 'The port is in use by another program (often a second copy of Timing, or the Arduino IDE). Close it, or unplug the cable and plug it in again.';
@@ -137,10 +137,10 @@ const HwDetectLib = (function (root: any) {
       return `It did not answer as ${an} ${nameOfHw(hw)}. Is it switched on, and is it really ${an} ${nameOfHw(hw)}?`;
     return `The port did not open as ${an} ${nameOfHw(hw)}. Unplug the cable and plug it in again, or choose what it is once more.`;
   }
-  function homeHtml(list, ctx: any = {}) {
-    const chip = t => `<span>${esc(t)}</span>`;
+  function homeHtml(list: any, ctx: any = {}) {
+    const chip = (t: any) => `<span>${esc(t)}</span>`;
     return list
-      .map(o => {
+      .map((o: any) => {
         const { name } = describe(o.info),
           r = reason(o, ctx);
         if (o.action === 'aside')
@@ -149,15 +149,15 @@ const HwDetectLib = (function (root: any) {
           return `<section class="card hm-detect dx dx-fail" data-detect="${esc(o.key)}"><span class="dx-ic" aria-hidden="true">!</span><div><span class="dx-k">${esc(nameOfHw(o.hw))} · USB ${esc(idOf(o.info))}</span><h3>Could not connect the ${esc(nameOfHw(o.hw))}</h3><p>${esc(failText(o.hw, o.error))}</p>
             <div class="dx-foot"><button type="button" class="btn primary sm" data-detect-use="${esc(o.hw)}">Try again</button><button type="button" class="btn sm" data-detect-other>It is something else</button><span class="dx-sp"></span><button type="button" class="btn sm ghost" data-detect-page="${esc(o.hw)}">Open its page</button><button type="button" class="btn sm ghost" data-detect-later>Not now</button></div></div></section>`;
         if (o.action === 'switch')
-          return `<section class="card hm-detect dx dx-switch" data-detect="${esc(o.key)}"><span class="dx-ic" aria-hidden="true">⇄</span><div><span class="dx-k">${esc(r.kicker)}</span><h3>The ${esc(nameOfHw(o.hw))} is here</h3><div class="dx-why">${r.chips.map(chip).join('')}</div><p>${esc(NAMES[o.hw])} is plugged in. Its laps only count when it is the timing hardware in use.</p>
-            <div class="dx-foot"><button type="button" class="btn primary sm" data-detect-use="${esc(o.hw)}">Use ${esc(NAMES[o.hw])} for races</button><button type="button" class="btn sm" data-detect-later>${ctx.chosen && ctx.chosen !== 'none' && ctx.chosen !== o.hw ? `Keep the ${esc(nameOfHw(ctx.chosen))}` : 'Not now'}</button></div></div></section>`;
+          return `<section class="card hm-detect dx dx-switch" data-detect="${esc(o.key)}"><span class="dx-ic" aria-hidden="true">⇄</span><div><span class="dx-k">${esc(r.kicker)}</span><h3>The ${esc(nameOfHw(o.hw))} is here</h3><div class="dx-why">${r.chips.map(chip).join('')}</div><p>${esc((NAMES as any)[o.hw])} is plugged in. Its laps only count when it is the timing hardware in use.</p>
+            <div class="dx-foot"><button type="button" class="btn primary sm" data-detect-use="${esc(o.hw)}">Use ${esc((NAMES as any)[o.hw])} for races</button><button type="button" class="btn sm" data-detect-later>${ctx.chosen && ctx.chosen !== 'none' && ctx.chosen !== o.hw ? `Keep the ${esc(nameOfHw(ctx.chosen))}` : 'Not now'}</button></div></div></section>`;
         const order = o.hw ? [o.hw, ...Object.keys(NAMES).filter(k => k !== o.hw)] : Object.keys(NAMES);
         const ds = o.ds === 'ds200' ? 'ds200' : 'ds300';
         return `<section class="card hm-detect dx dx-ask" data-detect="${esc(o.key)}"><span class="dx-ic" aria-hidden="true">USB</span><div><span class="dx-k">${esc(r.kicker)}</span><h3>What is this device?</h3><div class="dx-why">${r.chips.map(chip).join('')}</div><p>A USB device was plugged in: ${esc(name)}. Timing asks because it has not seen it before. Choose what it is: Timing connects it and counts the laps with it from now on.</p>
           <div class="dx-opts">${order
             .map(
               k =>
-                `<div class="dx-opt${k === o.hw ? ' dx-like' : ''}"><button type="button" class="dx-pick" data-detect-use="${k}">${k === o.hw ? '<em>Likely</em>' : ''}<b>${esc(SHORT[k])}</b><small>${esc(SUB[k])}</small></button>${
+                `<div class="dx-opt${k === o.hw ? ' dx-like' : ''}"><button type="button" class="dx-pick" data-detect-use="${k}">${k === o.hw ? '<em>Likely</em>' : ''}<b>${esc((SHORT as any)[k])}</b><small>${esc((SUB as any)[k])}</small></button>${
                   k === 'ds'
                     ? `<span class="dx-seg" role="group" aria-label="DS model"><button type="button" class="${ds === 'ds300' ? 'on' : ''}" data-detect-ds="ds300" aria-pressed="${ds === 'ds300'}">DS-300</button><button type="button" class="${ds === 'ds200' ? 'on' : ''}" data-detect-ds="ds200" aria-pressed="${ds === 'ds200'}">DS-200</button></span>`
                     : ''
@@ -169,7 +169,7 @@ const HwDetectLib = (function (root: any) {
       .join('');
   }
   // o: { use(hw, offer, { ds }) -> { ok, error } | undefined, ignore(offer), unignore(offer), open(hw), forgotten(), context() -> ctx, confirmIgnore(offer) -> bool }
-  function mountHome(el, o) {
+  function mountHome(el: any, o: any) {
     if (!el) return;
     const ctx = () => (typeof o.context === 'function' ? o.context() : {});
     const draw = () => {
@@ -177,12 +177,12 @@ const HwDetectLib = (function (root: any) {
       el.hidden = !offers.length;
     };
     draw();
-    const put = (offer, patch) => {
+    const put = (offer: any, patch: any) => {
       const i = offers.findIndex(x => x.key === offer.key);
       if (i >= 0) offers[i] = { ...offers[i], ...patch };
       draw();
     };
-    el.onclick = async ev => {
+    el.onclick = async (ev: any) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null,
         card = b && b.closest('[data-detect]');
       if (!card) return;
@@ -196,7 +196,7 @@ const HwDetectLib = (function (root: any) {
         try {
           res = await o.use(hw, offer, { ds: offer.ds === 'ds200' ? 'ds200' : 'ds300' });
         } catch (e) {
-          res = { ok: false, error: e && e.message ? e.message : String(e) };
+          res = { ok: false, error: e && (e as any).message ? (e as any).message : String(e) };
         }
         if (res && res.ok === false) return put(offer, { action: 'failed', hw, error: res.error || '' });
         return drop(offer.key);

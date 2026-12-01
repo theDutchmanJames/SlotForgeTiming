@@ -4,10 +4,10 @@ const Timing=require('../renderer/timing');
 const drivers=[{id:'h',name:'Human'},{id:'v',name:'Rival',driverType:'virtual',virtualRivalSystem:'p'}];
 const profiles=[{id:'p',name:'Replay',trackId:'t',recording:[{lap:1,time:8000}],end:'repeat',mode:'competitor'},{id:'q',name:'Other',trackId:'t',recording:[{lap:1,time:9000}]}];
 const human={driverId:'h',driverName:'Human',carId:'car'},rival={driverId:'v',virtualRival:true};
-const selection=rows=>V.gridEntries(rows,drivers,profiles,'t');
+const selection=(rows: any)=>V.gridEntries(rows,drivers,profiles,'t');
 const specs=selection([human,rival]).entries;
 const config=(lane=1,extra={})=>({type:'race',laps:10,endRule:'all',entries:[{...human,lane:1-lane},{...rival,lane}],virtualRivals:specs,...extra});
-let checks=0;const test=(name,fn)=>{fn();checks++;console.log('ok '+name);};
+let checks=0;const test=(name: any,fn: any)=>{fn();checks++;console.log('ok '+name);};
 test('lane selections use linked defaults or per-row replay overrides, never need a car',()=>{
  assert.equal(specs.length,1);assert(specs[0].grid);assert.equal(specs[0].profileId,'p');
  assert.equal(selection([{...rival,rivalProfileId:'q'}]).entries[0].profileId,'q');
@@ -21,7 +21,7 @@ test('lane selections use linked defaults or per-row replay overrides, never nee
 for(const lane of [0,1])test('replay in lane '+(lane+1)+' preserves physical indices and shared display identity',()=>{
  const r=E.createRace(config(lane));r.start(100);r.tick(8100);
  assert.equal(r.cars.length,1);assert.equal(r.cars[0].lane,1-lane);assert.equal(r.rivals[0].lane,lane);
- assert.equal(r.cars.findIndex(c=>c.lane===lane),-1,'hardware lookup cannot find a virtual car');
+ assert.equal(r.cars.findIndex((c: any)=>c.lane===lane),-1,'hardware lookup cannot find a virtual car');
  assert.deepEqual(r.rivals[0].laps,[8000]);r.cross(0,9100);assert.deepEqual(r.cars[0].laps,[9000]);
  const ctx={eng:r,now:9100,phase:'running',track:{id:'t'},setup:{sessionType:'race'},layout:{laneColors:[]},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map()};
  const S=Live.makeShared(ctx);assert.equal(S.carByLane(lane),r.rivals[0]);
@@ -46,20 +46,20 @@ test('heats rotate virtual display lanes, omit inactive rivals and exclude them 
  for(let i=0;i<3;i++){
    const r=E.createRace(config(1,{entries:h.entries(),laps:1}));
    assert.equal(r.rivals.length,i<2?1:0);if(i<2)assert.equal(r.rivals[0].lane,1-i);
-   r.start(100);r.cars.forEach((c,k)=>r.cross(k,10100+k*1000));h.record(r);
+   r.start(100);r.cars.forEach((c: any,k: any)=>r.cross(k,10100+k*1000));h.record(r);
  }
- assert.deepEqual(h.overall().map(x=>x.driverId).sort(),['h','h2']);
- assert(h.overall().every(x=>x.points>0));
- assert(h.entries().every(x=>x.driverId!=='v'),'finals have human qualifiers only');
+ assert.deepEqual(h.overall().map((x: any)=>x.driverId).sort(),['h','h2']);
+ assert(h.overall().every((x: any)=>x.points>0));
+ assert(h.entries().every((x: any)=>x.driverId!=='v'),'finals have human qualifiers only');
 });
 test('old separate replay configurations retain their negative lane and do not displace humans',()=>{
- const r=E.createRace(config(1,{entries:[{...human,lane:0}],virtualRivals:specs.map(({grid,...e})=>e)}));
+ const r=E.createRace(config(1,{entries:[{...human,lane:0}],virtualRivals:specs.map(({grid,...e}: any)=>e)}));
  assert.equal(r.cars.length,1);assert.equal(r.rivals[0].lane,-1);
 });
 test('championship totals exclude virtual participants without renumbering human participants',()=>{
  const Season=require('../renderer/season'),Champ=require('../renderer/championship');
  const c=Champ.clean({id:'ch',name:'Club',roster:[],rounds:[]},true);
  const result=Season.now(c,[],{id:'ch',roundId:'r',kind:'race'},[rival,human],null);
- assert.deepEqual(result.order.map(x=>x[0]),[1]);assert.deepEqual(result.pts.map(x=>x[0]),[1]);
+ assert.deepEqual(result.order.map((x: any)=>x[0]),[1]);assert.deepEqual(result.pts.map((x: any)=>x[0]),[1]);
 });
 console.log(checks+' VIRTUAL LANE TESTS PASSED');

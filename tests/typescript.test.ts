@@ -7,8 +7,8 @@ const test = require('node:test'),
   path = require('node:path'),
   { spawnSync } = require('node:child_process');
 const root = path.join(__dirname, '..'),
-  read = rel => fs.readFileSync(path.join(root, rel), 'utf8'),
-  json = rel => JSON.parse(read(rel));
+  read = (rel: any) => fs.readFileSync(path.join(root, rel), 'utf8'),
+  json = (rel: any) => JSON.parse(read(rel));
 const B = require('../tools/build.cts');
 
 test('npm run typecheck: the main process, the renderer and the picture worker pass tsc', () => {
@@ -44,7 +44,7 @@ test('stripping: the types become spaces, so every line and column stays; TypeSc
   const js = B.strip(ts, 'speed.ts');
   assert.equal(js.length, ts.length);
   assert.deepEqual(
-    js.split('\n').map(l => l.length),
+    js.split('\n').map((l: any) => l.length),
     ts.split('\n').map(l => l.length)
   );
   assert.match(js, /^function lap\(ms\s+, o\s+\)\s+\{$/m);
@@ -86,7 +86,7 @@ test('the build: app/ holds what the installer packs (package.json build.files),
   assert.ok(!names.some(n => /\.d\.(c|m)?ts$/.test(n)), 'types only: not in the app');
   // every file pattern of the installer has its files in app/ (electron-builder reads them there: build.directories.app)
   const pkg = json('package.json');
-  for (const p of pkg.build.files.filter(p => !p.startsWith('!'))) {
+  for (const p of pkg.build.files.filter((p: any) => !p.startsWith('!'))) {
     const hit =
       p === '*.js'
         ? names.some(n => !n.includes('/') && n.endsWith('.js'))
@@ -135,7 +135,8 @@ test('the tests run on the sources: a missing x.js of the project means x.ts, fo
       encoding: 'utf8'
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), '6.574 const lap = (ms        )         => (ms / 1000).toFixed(3); true');
+    // (read as text, the file is the JavaScript it was written as: the types taken out, tools/untyped.cts; require() runs it as Node strips it)
+    assert.equal(r.stdout.trim(), '6.574 const lap = (ms) => (ms / 1000).toFixed(3); true');
     const T = require('../tools/ts-sources.cts');
     assert.equal(T.twinOf(path.join(dir, 'real.js')), null, 'a file that exists is itself');
     assert.equal(T.twinOf(path.join(root, 'node_modules', 'x', 'speed.js')), null, 'never in node_modules');
@@ -177,7 +178,7 @@ test('(review) the build only ever removes from app/: a link in app/ is removed 
     assert.ok(fs.existsSync(path.join(tmp, 'app', 'renderer', 'race.js')));
     assert.equal(
       fs.readFileSync(path.join(tmp, 'app', 'update-check.cjs'), 'utf8'),
-      'const u' + ' '.repeat(9) + '= 1;\nmodule.exports = u;\n',
+      'const u' + ' '.repeat(9) + '= 1;\nmodule.exports = u;\n', // (blanked by the build: every column stays)
       'a listed file that became TypeScript is its twin'
     );
     assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'app', 'package.json'), 'utf8')).build);
@@ -237,14 +238,14 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
     'types/renderer/api-generated.d.ts is out of date: node tools/types-from-preload.cts'
   );
   assert.ok(list.length > 150);
-  const names = new Set(list.map(m => m.name)),
+  const names = new Set(list.map((m: any) => m.name)),
     typed = [...read('types/renderer/api.d.ts').matchAll(/^\s+\| '(\w+)'/gm)].map(m => m[1]);
   assert.ok(
     typed.length >= 10 && typed.every(n => names.has(n)),
     'every method api.d.ts types by hand is in preload.js: ' + typed.filter(n => !names.has(n))
   );
   assert.deepEqual(
-    list.find(m => m.name === 'update'),
+    list.find((m: any) => m.name === 'update'),
     {
       name: 'update',
       params: [
@@ -288,11 +289,11 @@ test('(phase 1) window.api: made from preload.js and up to date; the typed metho
 test('(phase 1) the car library types sit beside index.cjs (index.d.cts), match what it gives, and stay out of its MANIFEST until Paddock adopts them', () => {
   const dts = read('vendor/slotforge-library/index.d.cts'),
     js = read('vendor/slotforge-library/index.cjs');
-  const methods = JSON.parse(/Object\.fromEntries\((\[[^\]]+\])/.exec(js)[1].replace(/'/g, '"'));
+  const methods = JSON.parse(/Object\.fromEntries\((\[[^\]]+\])/.exec(js)![1].replace(/'/g, '"'));
   const all = [...methods, 'thumbnail', 'car', 'bootstrapInfo', 'close'];
   for (const m of all) assert.match(dts, new RegExp('\n  ' + m + '[:(]'), 'Handle.' + m);
   // (review) and the other way: nothing in Handle that index.cjs no longer gives (a new library from Paddock is checked by this test)
-  const declared = [.../export interface Handle \{([\s\S]*?)\n\}/.exec(dts)[1].matchAll(/\n  (\w+)[:(]/g)].map(m => m[1]);
+  const declared = [.../export interface Handle \{([\s\S]*?)\n\}/.exec(dts)![1].matchAll(/\n  (\w+)[:(]/g)].map(m => m[1]);
   assert.deepEqual(
     declared.filter(m => !all.includes(m)),
     [],
@@ -304,7 +305,7 @@ test('(phase 1) the car library types sit beside index.cjs (index.d.cts), match 
   assert.match(dts, /export declare const version: string;/);
   assert.ok(!/export default|export =/.test(dts), 'named exports, as the CommonJS object has them');
   const manifest = json('vendor/slotforge-library/MANIFEST.json');
-  assert.ok(!manifest.files.some(f => f.path.endsWith('.d.cts')), 'not in the MANIFEST: Paddock adds it when it adopts the file');
+  assert.ok(!manifest.files.some((f: any) => f.path.endsWith('.d.cts')), 'not in the MANIFEST: Paddock adds it when it adopts the file');
   assert.ok(!B.plan().has('vendor/slotforge-library/index.d.cts'), 'types only: not in the app');
 });
 
@@ -411,7 +412,7 @@ test('(phase 2, engine batch) the hook also serves fs.promises.readFile (server.
       encoding: 'utf8'
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout.trim()), 'var pageNumber         = 7;\n');
+    assert.equal(JSON.parse(r.stdout.trim()), 'var pageNumber = 7;\n'); // (the JavaScript as written: tools/untyped.cts)
     const hook = read('tools/ts-sources.cts');
     assert.ok(
       hook.includes("path.resolve(root, '..', 'Paddock')") && hook.includes('process.env.PADDOCK_SOURCE'),
@@ -437,5 +438,41 @@ test('(phase 4) each page global the types cannot follow yet (types/renderer/pen
       !read(file).includes('declare var ' + name + ': typeof'),
       file + ' types ' + name + ' itself now: its line in pending.d.ts goes'
     );
+  }
+});
+
+test('(phase 6) tools/untyped.cts: a converted file read as text is the JavaScript as written, and always the same code as the build makes', () => {
+  const untyped = require('../tools/untyped.cts'),
+    strip = require('../tools/quiet-strip.cts'),
+    espree = require('espree');
+  const cases = [
+    ['list.filter((d: any) => d.x);', 'list.filter(d => d.x);'],
+    ['function f(d: any, e?: any) {}', 'function f(d, e) {}'],
+    ['(x as any).y = 1;', 'x.y = 1;'],
+    ['a!.b;', 'a.b;'],
+    ['const s = new Set<any>();', 'const s = new Set();'],
+    ['const h = async (c: any) => c;', 'const h = async c => c;'],
+    ['async () => { await api.list(e as SF.Entity).catch(f); };', 'async () => { await api.list(e).catch(f); };'],
+    ["x = ({ s: 'S' } as any)[k];", "x = { s: 'S' }[k];"],
+    // (where the language needs the parentheses, they stay: an arrow's body, a statement after if, a call's own)
+    ["const g = (id: any) => ({ t: 'T' } as any)[id];", "const g = id => ({ t: 'T' })[id];"],
+    ['if (a) ({ a: 1 } as any)[k];', 'if (a) ({ a: 1 })[k];'],
+    ['f({ a: 1 } as any).a;', 'f({ a: 1 }).a;'],
+    ['f([1, 2] as any[]).length;', 'f([1, 2]).length;']
+  ];
+  const tree = (s: string) =>
+    JSON.stringify(espree.parse(s, { ecmaVersion: 'latest', sourceType: 'script' }), (k, v) =>
+      k === 'start' || k === 'end' || k === 'range' || k === 'loc' ? undefined : v
+    );
+  for (const [ts, js] of cases) {
+    assert.equal(untyped(ts), js, ts);
+    assert.equal(tree(untyped(ts)), tree(strip(ts, { mode: 'strip' })), ts + ': the same code as the build');
+  }
+  // every converted file of the renderer: the same code as the build makes, and every line where it was
+  for (const f of fs.readdirSync(path.join(root, 'renderer')).filter((n: string) => n.endsWith('.ts') && !n.endsWith('.d.ts'))) {
+    const ts = read('renderer/' + f),
+      u = untyped(ts);
+    assert.equal(tree(u), tree(strip(ts, { mode: 'strip' })), f);
+    assert.equal(u.split('\n').length, ts.split('\n').length, f + ': the lines stay');
   }
 });

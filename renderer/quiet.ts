@@ -9,24 +9,24 @@ const QuietLib = (function (root: any) {
   // Does this write leave the element as it is? (false when in doubt: the write is then done as always)
   const SAME = {
     // textContent: an element with one text node that already has this text, or an empty element that gets ''
-    textContent(el, v) {
+    textContent(el: any, v: any) {
       if (!el || el.nodeType !== 1) return false;
       const s = v === null || v === undefined ? '' : String(v),
         first = el.firstChild;
       if (s === '') return !first;
       return first !== null && first === el.lastChild && first.nodeType === 3 && first.data === s;
     },
-    hidden: (el, v) => typeof v === 'boolean' && el.hidden === v, // (hidden also takes 'until-found': only a real true or false is compared)
-    disabled: (el, v) => el.disabled === !!v,
-    title: (el, v) => el.title === String(v),
-    className: (el, v) => typeof el.className === 'string' && el.className === String(v)
+    hidden: (el: any, v: any) => typeof v === 'boolean' && el.hidden === v, // (hidden also takes 'until-found': only a real true or false is compared)
+    disabled: (el: any, v: any) => el.disabled === !!v,
+    title: (el: any, v: any) => el.title === String(v),
+    className: (el: any, v: any) => typeof el.className === 'string' && el.className === String(v)
   };
-  const wrapSetter = (proto, prop) => {
+  const wrapSetter = (proto: any, prop: any) => {
     const d: any = proto && Object.getOwnPropertyDescriptor(proto, prop);
     if (!d || typeof d.set !== 'function' || typeof d.get !== 'function' || d.set.__quiet) return false;
-    const set = function (v) {
+    const set = function (this: any, v: any) {
       try {
-        if (SAME[prop](this, v)) {
+        if ((SAME as any)[prop](this, v)) {
           counts.skipped++;
           return;
         }
@@ -40,7 +40,7 @@ const QuietLib = (function (root: any) {
     return true;
   };
   // win: the window (or, in a test, an object with the same classes). Says how many of the ways of writing it could put the check on.
-  function install(win) {
+  function install(win: any) {
     let n = 0;
     if (!win) return n;
     try {
@@ -55,7 +55,7 @@ const QuietLib = (function (root: any) {
       const E = win.Element && win.Element.prototype;
       if (E && typeof E.setAttribute === 'function' && !E.setAttribute.__quiet) {
         const orig = E.setAttribute,
-          f = function (name, value) {
+          f = function (this: any, name: any, value: any) {
             try {
               if (this.getAttribute(name) === String(value)) {
                 counts.skipped++;
@@ -73,7 +73,7 @@ const QuietLib = (function (root: any) {
       const S = win.CSSStyleDeclaration && win.CSSStyleDeclaration.prototype;
       if (S && typeof S.setProperty === 'function' && !S.setProperty.__quiet) {
         const orig = S.setProperty,
-          f = function (name, value, priority) {
+          f = function (this: any, name: any, value: any, priority: any) {
             try {
               if (
                 value !== null &&

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const W=require('../renderer/widgets'),T=require('../renderer/timing'),E=require('../renderer/engine'),Share=require('../renderer/liveshare');
-let groups=0;const test=(name,fn)=>{fn();groups++;console.log('ok '+name);};
-const draw=(level,opt={})=>W.fuelHtml(level,100,{mode:'both',...opt});
+let groups=0;const test=(name: any,fn: any)=>{fn();groups++;console.log('ok '+name);};
+const draw=(level: any,opt={})=>W.fuelHtml(level,100,{mode:'both',...opt});
 test('saved fuel widgets retain Original; unknown styles fall back safely',()=>{
  assert.equal(draw(72),draw(72,{barStyle:'original'}));assert.equal(draw(72),draw(72,{barStyle:'unknown'}));
  assert.match(draw(72),/class="ftxt">72 L/);assert(!draw(20).includes('LOW FUEL'));
@@ -37,7 +37,7 @@ test('quantity colours, warning visibility, values and invalid input behave in e
  assert.match(draw(150,{barStyle:'digital'}),/--amount:100%/);assert.match(draw(-1,{barStyle:'scale'}),/--amount:0%/);
 });
 test('only relevant editor options appear; samples use the shared renderer',()=>{
- const ops=Object.fromEntries(W.def('fuel').options.map(o=>[o.key,o]));
+ const ops=Object.fromEntries(W.def('fuel').options.map((o: any)=>[o.key,o]));
  assert.equal(ops.barStyle.default,'original');assert.equal(ops.barStyle.choices.length,4,'Original, Digital, Scale and the Fuel Strip (2.4.0)');
  assert(!ops.barStyle.show({mode:'number'}));assert(!ops.segments.show({barStyle:'scale'}));assert(ops.segments.show({barStyle:'digital'}));
  assert(!ops.barValues.show({mode:'bar'}));

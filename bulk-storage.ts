@@ -9,28 +9,28 @@ const fs = require('node:fs'),
 class JsonBulkStorage {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare db: any;
-  constructor(db) {
+  constructor(db: any) {
     this.db = db;
   }
-  assertExportTarget(file) {
-    const normalized = x => (process.platform === 'win32' ? path.resolve(x).toLowerCase() : path.resolve(x));
+  assertExportTarget(file: any) {
+    const normalized = (x: any) => (process.platform === 'win32' ? path.resolve(x).toLowerCase() : path.resolve(x));
     if ([this.db.file, this.db.settingsPath, this.db.resumeFile()].some(x => normalized(x) === normalized(file)))
       throw Error('Choose a separate export file, not an active database or recovery file.');
   }
-  collect(picks, deps = true, info: any = {}) {
+  collect(picks: any, deps = true, info: any = {}) {
     return Transfer.collect(this.db.data, picks, deps, info);
   }
-  createPack(picks, manifest, themes, version) {
+  createPack(picks: any, manifest: any, themes: any, version: any) {
     return require('./contentpacks').create(this.db.data, picks, manifest, themes, version);
   }
-  dependencies(picks) {
+  dependencies(picks: any) {
     return Transfer.dependencies(this.db.data, picks);
   }
-  async importItems(bundle) {
+  async importItems(bundle: any) {
     await this.db.fileIdle();
     return Transfer.apply(this.db, bundle);
   }
-  async backup(file, info: any = {}) {
+  async backup(file: any, info: any = {}) {
     this.assertExportTarget(file);
     await this.db.writesIdle();
     Database.writeChunksSync(file, this.backupChunks(info));
@@ -55,7 +55,7 @@ class JsonBulkStorage {
     }
     return file;
   }
-  async restore(bundle) {
+  async restore(bundle: any) {
     const c = Backup.check(bundle);
     if (!c.ok) throw Error(c.error);
     await this.db.sw.whenIdle();
@@ -65,28 +65,28 @@ class JsonBulkStorage {
 class SqliteBulkStorage {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare client: any;
-  constructor(client) {
+  constructor(client: any) {
     this.client = client;
   }
-  collect(picks, deps = true, info: any = {}) {
+  collect(picks: any, deps = true, info: any = {}) {
     return this.client.bulkCollect(picks, deps, info);
   }
-  dependencies(picks) {
+  dependencies(picks: any) {
     return this.client.bulkDependencies(picks);
   }
-  async createPack(picks, manifest, themes, version) {
+  async createPack(picks: any, manifest: any, themes: any, version: any) {
     const Packs = require('./contentpacks');
     if (!picks || Object.keys(picks).some(e => !Packs.ENTITIES.includes(e))) throw Error('Unsupported content type.');
     const bundle = await this.collect(picks, true);
     return Packs.validate({ format: Packs.FORMAT, apiVersion: 1, manifest, items: bundle.items, themes: themes || [] }, version);
   }
-  importItems(bundle, { commandId }) {
+  importItems(bundle: any, { commandId }: any) {
     return this.client.command({ id: commandId, type: 'importItems', bundle });
   }
-  backup(destination, info: any = {}) {
+  backup(destination: any, info: any = {}) {
     return this.client.backupSnapshot(destination, info);
   }
-  restore(source, destination) {
+  restore(source: any, destination: any) {
     return this.client.restoreSnapshot(source, destination);
   }
 }

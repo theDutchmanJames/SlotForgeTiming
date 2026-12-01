@@ -30,17 +30,17 @@ const MAX_NOTE = 280;
 // The defaults are SlotForge Circuit's; another app passes its own (see the constructor).
 const PREFIX = 'SlotForgeCircuit';
 
-function fault(message, code?) {
+function fault(message: any, code?: any) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
 /** "1.6.0" or "v1.6.0" → [1, 6, 0]; anything else → null. */
-function parse(version) {
+function parse(version: any) {
   const m = SEMVER.exec(String(version || '').trim());
   return m ? m.slice(1).map(Number) : null;
 }
 
-function compare(a, b) {
+function compare(a: any, b: any) {
   const x = parse(a),
     y = parse(b);
   if (!x || !y) return 0;
@@ -49,7 +49,7 @@ function compare(a, b) {
 }
 
 /** "https://github.com/owner/repo" (package.json homepage, optionally .git or #readme) → "owner/repo". */
-function repository(homepage) {
+function repository(homepage: any) {
   const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?(?:#.*)?$/.exec(
     String(homepage || '')
   );
@@ -57,16 +57,16 @@ function repository(homepage) {
   return `${m[1]}/${m[2]}`;
 }
 
-function pageUrl(repo, tag) {
+function pageUrl(repo: any, tag: any) {
   return `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
-function fileUrl(repo, tag, name) {
+function fileUrl(repo: any, tag: any, name: any) {
   return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 }
 
 /** Markdown of one line → plain text: links keep their words, marks and code ticks go. */
-function plain(line) {
+function plain(line: any) {
   return line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]*>/g, '')
@@ -80,7 +80,7 @@ function plain(line) {
  * heading called What's new (any level) up to the next heading. A line "- **Title:** text"
  * becomes { title, text }; other lines { text }.
  */
-function whatsNew(body) {
+function whatsNew(body: any) {
   const lines = String(body || '')
     .slice(0, MAX_BYTES)
     .split(/\r?\n/);
@@ -106,9 +106,9 @@ function whatsNew(body) {
 }
 
 /** Keeps only well-formed, short notes (also for notes read back from the settings file). */
-function clean(notes) {
+function clean(notes: any) {
   if (!Array.isArray(notes)) return [];
-  const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+  const cut = (s: any, n: any) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
   return notes
     .filter(n => n && typeof n.text === 'string' && (n.title === undefined || typeof n.title === 'string'))
     .map(n => ({
@@ -120,7 +120,7 @@ function clean(notes) {
 }
 
 /** The release's downloads for this version: a safe name, a size and (when GitHub has one) a SHA-256. */
-function assets(list, version, prefix = PREFIX) {
+function assets(list: any, version: any, prefix = PREFIX) {
   if (!Array.isArray(list)) return [];
   const named = new RegExp(`^${prefix}-${version.replace(/\./g, '\\.')}-[A-Za-z0-9_-]+\\.[A-Za-z0-9.]+$`);
   return list
@@ -132,7 +132,7 @@ function assets(list, version, prefix = PREFIX) {
 }
 
 /** Validates GitHub's "latest release" answer and keeps only what the app shows. */
-function release(json, prefix = PREFIX) {
+function release(json: any, prefix = PREFIX) {
   if (!json || typeof json !== 'object') throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
   if (json.draft || json.prerelease) throw fault('GitHub sent an unpublished release.', 'BAD_RESPONSE');
   const tag = String(json.tag_name || '');
@@ -167,20 +167,20 @@ const KIND_LABEL = {
   appimage: 'Linux · AppImage',
   deb: 'Linux · .deb package',
 };
-function fileFor(latest, edition: any = {}, prefix = PREFIX) {
+function fileFor(latest: any, edition: any = {}, prefix = PREFIX) {
   if (!latest) return null;
   const arch = edition.arch || 'x64';
-  const kind = kindOf(edition);
-  const wanted = {
+  const kind: any = kindOf(edition);
+  const wanted: any = ({
     setup: [`Setup-${arch}.exe`],
     portable: [`Portable-${arch}.exe`],
     mac: ['mac-universal.dmg', `mac-${arch}.dmg`],
     appimage: [`linux-${arch === 'x64' ? 'x86_64' : arch}.AppImage`],
     deb: [`linux-${arch === 'x64' ? 'amd64' : arch}.deb`],
-  }[kind];
+  } as any)[kind];
   if (!wanted) return null;
   for (const end of wanted) {
-    const found = latest.assets.find(a => a.name === `${prefix}-${latest.version}-${end}`);
+    const found = latest.assets.find((a: any) => a.name === `${prefix}-${latest.version}-${end}`);
     if (found) return found;
   }
   return null;
@@ -222,7 +222,7 @@ class UpdateCheck {
    * @param {() => void} [o.onChange]
    * @param {() => number} [o.now]
    */
-  constructor(o) {
+  constructor(o: any) {
     this.file = path.join(o.profile, FILE);
     this.current = o.current;
     this.app = o.appName || 'Circuit';
@@ -230,7 +230,7 @@ class UpdateCheck {
     this.agent = `${o.userAgent || 'SlotForge-Circuit'}/${o.current}`;
     try {
       this.repo = repository(o.homepage);
-    } catch (e) {
+    } catch (e: any) {
       this.repo = null; // Never stop the app from opening over this; Settings explains it.
       this.unavailable = e.message;
     }
@@ -270,7 +270,7 @@ class UpdateCheck {
         );
         latest.notes = clean(saved.latest.notes);
         latest.assets = assets(
-          (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map(a => ({
+          (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map((a: any) => ({
             ...a,
             digest: a?.sha256 ? `sha256:${a.sha256}` : undefined,
           })),
@@ -301,13 +301,13 @@ class UpdateCheck {
     const { enabled, lastCheck, latest, skipped, lastError } = this.state;
     const newer = !!latest && compare(latest.version, this.current) > 0;
     const file = newer ? fileFor(latest, this.edition, this.prefix) : null;
-    const kind = kindOf(this.edition);
+    const kind: any = kindOf(this.edition);
     return {
       enabled,
       automatic: this.automatic && !!this.repo,
       current: this.current,
       kind,
-      kindLabel: KIND_LABEL[kind] || null,
+      kindLabel: (KIND_LABEL as any)[kind] || null,
       latest: newer ? { version: latest.version, publishedAt: latest.publishedAt, notes: latest.notes, file } : null,
       upToDate: !!latest && !newer,
       // The pop-up: only once the file for this copy is attached to the release (the macOS and
@@ -385,7 +385,7 @@ class UpdateCheck {
         throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
       }
       found = release(json, this.prefix);
-    } catch (e) {
+    } catch (e: any) {
       this.state.lastError = e.message;
       try {
         this.persist();
@@ -411,7 +411,7 @@ class UpdateCheck {
     return this.status();
   }
 
-  setEnabled(enabled) {
+  setEnabled(enabled: any) {
     if (typeof enabled !== 'boolean') throw fault(`Choose whether ${this.app} checks for new versions.`);
     this.state.enabled = enabled;
     this.persist();
@@ -420,7 +420,7 @@ class UpdateCheck {
   }
 
   /** Skip: no pop-up for this version; the next newer version shows it again. */
-  skip(version) {
+  skip(version: any) {
     if (!this.state.latest || version !== this.state.latest.version)
       throw fault('This version is no longer the latest.');
     this.state.skipped = version;
@@ -435,7 +435,7 @@ class UpdateCheck {
     return pageUrl(this.repo, this.state.latest.tag);
   }
 
-  setDownload(next) {
+  setDownload(next: any) {
     this.download = next;
     this.onChange();
   }
@@ -455,14 +455,14 @@ class UpdateCheck {
     const part = target + '.part';
     const controller = new AbortController();
     this.downloadController = controller;
-    let stall = null;
+    let stall: any = null;
     const watch = () => {
       clearTimeout(stall);
       stall = setTimeout(() => controller.abort(), STALL_MS);
     };
     this.setDownload({
       state: 'downloading',
-      version: s.latest.version,
+      version: s.latest!.version,
       name: file.name,
       received: 0,
       total: file.size,
@@ -513,9 +513,9 @@ class UpdateCheck {
       if (file.sha256 && hash.digest('hex') !== file.sha256)
         throw fault('The downloaded file does not match the release. It was removed; try again.', 'BAD_FILE');
       fs.renameSync(part, target);
-      this.setDownload({ state: 'done', version: s.latest.version, name: file.name, file: target, total: file.size });
+      this.setDownload({ state: 'done', version: s.latest!.version, name: file.name, file: target, total: file.size });
       return this.status();
-    } catch (e) {
+    } catch (e: any) {
       const cancelled = controller.signal.aborted && this.download.cancelled;
       const message = cancelled
         ? 'Download cancelled.'

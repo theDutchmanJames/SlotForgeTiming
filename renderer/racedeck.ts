@@ -17,25 +17,25 @@ const RaceDeckLib = (function (root: any) {
     ['resources', 'Resources']
   ];
   let lastTab = ''; // (the tab that was open stays open for the next race of this app session)
-  const el = (tag, cls?, text?) => {
+  const el = (tag: any, cls?: any, text?: any) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text !== undefined) e.textContent = text;
     return e;
   };
-  const set = (e, v) => {
+  const set = (e: any, v: any) => {
     if (e && e.textContent !== v) e.textContent = v;
   };
-  const show = (e, on) => {
+  const show = (e: any, on: any) => {
     if (e && e.hidden === !!on) e.hidden = !on;
   };
-  const pctOf = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
-  const lapsText = n => `${n} ${n === 1 ? 'lap' : 'laps'}`;
+  const pctOf = (a: any, b: any) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
+  const lapsText = (n: any) => `${n} ${n === 1 ? 'lap' : 'laps'}`;
 
-  function mount(host, o) {
+  function mount(host: any, o: any) {
     if (typeof document === 'undefined' || typeof Element === 'undefined' || !(host instanceof Element)) return null;
     const dirPage = o.page === 'director', // (the Race Director page of Live Race: the same desk, its own buttons; every click there goes through the page)
-      q = s => host.querySelector(s),
+      q = (s: any) => host.querySelector(s),
       folders = q(dirPage ? '#lv-dir' : '.rt-folders'),
       lc = q(dirPage ? '#dir-cards' : '#lcpanel');
     if (!folders || !lc) return null;
@@ -72,7 +72,7 @@ const RaceDeckLib = (function (root: any) {
       } else tools.prepend(clock);
       tools.classList.add('rd-strip');
     }
-    const clockText = ms => {
+    const clockText = (ms: any) => {
       const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000)),
         h = Math.floor(s / 3600),
         m = Math.floor((s % 3600) / 60),
@@ -81,7 +81,7 @@ const RaceDeckLib = (function (root: any) {
     };
 
     // ---- the race column ----
-    const box = (cls, title) => {
+    const box = (cls: any, title: any) => {
       const b = el('section', 'rd-box ' + cls),
         h = el('div', 'rd-bh');
       h.appendChild(el('b', null, title));
@@ -98,7 +98,7 @@ const RaceDeckLib = (function (root: any) {
       side.wxSlot = el('div', 'rd-wxslot');
       side.wx.b.append(side.wxNow, side.wxInfo, side.wxSlot);
       // (the Dry / Cloudy / Wet / Clearing buttons are the lane cards' own; out of their box, a click is passed on to the same action)
-      side.wx.b.addEventListener('click', ev => {
+      side.wx.b.addEventListener('click', (ev: any) => {
         const b = ev.target.closest && ev.target.closest('[data-lc-wx]');
         if (!b || b.disabled) return;
         o.weather(b.dataset.lcWx);
@@ -138,7 +138,7 @@ const RaceDeckLib = (function (root: any) {
     bar.setAttribute('aria-label', 'Race details');
     tabs.append(bar, panes);
     deck.after(tabs);
-    const tabList = [];
+    const tabList: any[] = [];
     TABS.forEach(([id, label]) => {
       const f: any = q(`[data-dirf="${id}"]`);
       if (!f) return;
@@ -157,7 +157,7 @@ const RaceDeckLib = (function (root: any) {
       panes.appendChild(f);
       tabList.push({ id, b, f });
     });
-    const pick = id => {
+    const pick = (id: any) => {
       tabList.forEach(t => {
         const on = t.id === id;
         t.b.setAttribute('aria-selected', String(on));
@@ -166,12 +166,12 @@ const RaceDeckLib = (function (root: any) {
       });
       if (id) lastTab = id;
     };
-    bar.addEventListener('click', ev => {
+    bar.addEventListener('click', (ev: any) => {
       const b = ev.target.closest('[data-rd-tab]');
       if (b) pick(b.dataset.rdTab);
     });
     bar.addEventListener('pointerdown', () => bar.classList.remove('rd-kbd'));
-    bar.addEventListener('keydown', ev => {
+    bar.addEventListener('keydown', (ev: any) => {
       bar.classList.add('rd-kbd');
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
       const on = tabList.filter(t => !t.b.hidden),
@@ -185,7 +185,7 @@ const RaceDeckLib = (function (root: any) {
     // the tyre button of a lane card opens the Tyre Change folder: here that is the Tyres tab
     lc.addEventListener(
       'click',
-      ev => {
+      (ev: any) => {
         if (ev.target.closest && ev.target.closest('[data-lc-tyre]') && tabList.some(t => t.id === 'tyre')) pick('tyre');
       },
       true
@@ -193,11 +193,11 @@ const RaceDeckLib = (function (root: any) {
 
     // ---- the lanes ----
     const facts = new Map();
-    const factsOf = lane => {
+    const factsOf = (lane: any) => {
       if (facts.has(lane)) return facts.get(lane);
       const e = getE(),
         f: any = { box: el('div', 'rd-facts') };
-      const row = (key, label) => {
+      const row = (key: any, label: any) => {
         const r = el('div', 'rd-fr rd-fr-' + key),
           v = el('div', 'rd-v');
         r.append(el('i', null, label), v);
@@ -213,7 +213,7 @@ const RaceDeckLib = (function (root: any) {
         f.tyText = el('span', 'rd-num');
         f.next = el('select', 'rd-next');
         f.next.setAttribute('aria-label', `Tyre for the next stop of lane ${lane + 1}`);
-        ['', ...Wx.TYRES.map(t => t.code)].forEach(c => {
+        ['', ...Wx.TYRES.map((t: any) => t.code)].forEach(c => {
           const op: any = el('option', null, c ? Wx.tyreName(c) : 'Same');
           op.value = c;
           f.next.appendChild(op);
@@ -247,7 +247,7 @@ const RaceDeckLib = (function (root: any) {
 
     // (Race Director page) the Call button of a lane, in its card
     const callRows = new Map();
-    const callRow = lane => {
+    const callRow = (lane: any) => {
       if (!dirPage) return null;
       if (callRows.has(lane)) return callRows.get(lane);
       const b = q(`[data-cmd="call"][data-lane="${lane}"]`);
@@ -269,7 +269,7 @@ const RaceDeckLib = (function (root: any) {
       const trk = o.trkCards ? o.trkCards() : [];
       for (const lane of lanes) {
         const card = usable ? lc.querySelector(`.lc-card[data-lc-lane="${lane}"]`) : null,
-          tc = trk.find(x => x.lane === lane);
+          tc = trk.find((x: any) => x.lane === lane);
         if (!card) {
           if (tc && grid && tc.card.parentNode !== grid) grid.appendChild(tc.card);
           continue;
@@ -287,7 +287,7 @@ const RaceDeckLib = (function (root: any) {
         const anchor = top || head;
         if (f.box.previousSibling !== anchor) anchor.after(f.box);
       }
-      if (usable) lanes.forEach(l => drawFacts(e, t, l));
+      if (usable) lanes.forEach((l: any) => drawFacts(e, t, l));
       drawSide(e, t);
       // the tabs: one for every folder that has something to show
       let open = '';
@@ -300,8 +300,8 @@ const RaceDeckLib = (function (root: any) {
       if (!open && vis.length) pick((vis.find(x => x.id === lastTab) || vis[0]).id);
     }
 
-    function drawFacts(e, t, lane) {
-      const i = e.cars.findIndex(c => c.lane === lane),
+    function drawFacts(e: any, t: any, lane: any) {
+      const i = e.cars.findIndex((c: any) => c.lane === lane),
         f = facts.get(lane);
       if (!f || i < 0) return;
       const c = e.cars[i];
@@ -362,7 +362,7 @@ const RaceDeckLib = (function (root: any) {
       }
     }
 
-    function drawSide(e, t) {
+    function drawSide(e: any, t: any) {
       if (side.wx) {
         const v = Wx.view(e, o.phase(), t, lanes),
           on = v.on && (!e.systemEnabled || e.systemEnabled('weather'));
@@ -373,15 +373,15 @@ const RaceDeckLib = (function (root: any) {
         if (seg && seg.parentNode !== side.wxSlot) side.wxSlot.appendChild(seg);
       }
       if (side.rule) {
-        const rows = (TyreWear.view(e, lanes, t).rows || []).filter(r => r.mand);
+        const rows = (TyreWear.view(e, lanes, t).rows || []).filter((r: any) => r.mand);
         show(side.rule.b, rows.length > 0);
         if (rows.length) {
           set(side.ruleText, (rows[0].mand.rule || '').replace(/^Mandatory:\s*/, ''));
-          const key = rows.map(r => r.lane + ':' + TyreWear.mandStateText(r.mand)).join('|');
+          const key = rows.map((r: any) => r.lane + ':' + TyreWear.mandStateText(r.mand)).join('|');
           if (side.ruleRows.dataset.k !== key) {
             side.ruleRows.dataset.k = key;
             side.ruleRows.textContent = '';
-            rows.forEach(r => {
+            rows.forEach((r: any) => {
               const d = el('div', 'rd-rulerow'),
                 n = el('span', 'rd-ln', String(r.lane + 1)),
                 st = TyreWear.mandStateText(r.mand);

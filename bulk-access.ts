@@ -1,11 +1,11 @@
 'use strict';
 // Serialise reviewed imports/restores and restrict destructive bulk actions to the main window.
-module.exports = function createBulkAccess({ ipcMain, getMain, isRacing }) {
+module.exports = function createBulkAccess({ ipcMain, getMain, isRacing }: any) {
   let busy = false;
   const idle = () => {
     if (isRacing()) throw Error('Finish the race and finalise its results before importing or restoring data.');
   };
-  function handle(name, fn) {
+  function handle(name: any, fn: any) {
     const mutation = [
       'transfer:open',
       'transfer:apply',
@@ -16,7 +16,7 @@ module.exports = function createBulkAccess({ ipcMain, getMain, isRacing }) {
       'library:restore',
       'backups:pick'
     ].includes(name);
-    ipcMain.handle(name, async (event, ...args) => {
+    ipcMain.handle(name, async (event: any, ...args: any[]) => {
       const win = getMain();
       if (
         !win ||

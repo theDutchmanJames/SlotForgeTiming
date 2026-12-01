@@ -24,21 +24,21 @@ test("a pit event carries the chosen lane, and the race blocks that lane's car",
   assert.equal(L.pitMap[0], 2);
   const events = [];
   let listener = null;
-  const link = { on: f => ((listener = f), () => {}), send: () => {} };
-  const blocked = [];
+  const link = { on: (f: any) => ((listener = f), () => {}), send: () => {} };
+  const blocked: any[] = [];
   const b = AR.bind({
     link,
     setup: {},
     cars: () => [{ lane: 0 }, { lane: 1 }, { lane: 2 }],
     phase: () => 'running',
     flag: () => 'green',
-    blockCar: i => blocked.push(i),
+    blockCar: (i: any) => blocked.push(i),
     unblockCar: () => {},
     crossCar: () => {}
   });
-  listener({ type: 'pit', pit: 0, lane: 2, in: true });
+  listener!({ type: 'pit', pit: 0, lane: 2, in: true });
   assert.deepEqual(blocked, [2], 'pit sensor 1, chosen for lane 3, puts the car of lane 3 in the pits');
-  listener({ type: 'pit', pit: 1, in: true });
+  listener!({ type: 'pit', pit: 1, in: true });
   assert.deepEqual(blocked, [2, 1], 'an event without a lane falls back to sensor n = lane n');
   events.length = 0;
   if (b && typeof b.off === 'function') b.off();

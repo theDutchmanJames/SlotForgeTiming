@@ -1,22 +1,22 @@
-let multiEditor = null;
-async function renderMultiClass(box) {
+let multiEditor: any = null;
+async function renderMultiClass(box: any) {
   manager = null;
   const [profiles, defs, setups, cars, allDrivers] = await Promise.all(
     ['multiclasssystems', 'raceclasses', 'racesetups', 'slotcars', 'drivers'].map(e => api.list(e as SF.Entity))
   );
   const drivers = allDrivers.filter(d => d.driverType !== 'virtual');
   const M = MultiClass,
-    icon = n => Icons.svg(n, { size: 18 });
-  async function removeClass(id) {
-    const c = (multiEditor?.defs || defs).find(c => c.id === id);
+    icon = (n: any) => Icons.svg(n, { size: 18 });
+  async function removeClass(id: any) {
+    const c = (multiEditor?.defs || defs).find((c: any) => c.id === id);
     if (!c) return false;
     if (c.fresh) return Dialog.confirm(`Remove the unsaved class "${c.name}"?`, { ok: 'Remove', danger: true });
     const [cars, drivers, teams, systems] = await Promise.all(
       ['slotcars', 'drivers', 'teams', 'multiclasssystems'].map(e => api.list(e as SF.Entity))
     );
-    const count = rows => rows.filter(r => r.raceClass === id).length;
+    const count = (rows: any) => rows.filter((r: any) => r.raceClass === id).length;
     const linked = systems.filter(
-      (p: any) => (p.classes || []).some(c => c.id === id) || (p.driverClasses || []).some(a => a.classId === id)
+      (p: any) => (p.classes || []).some((c: any) => c.id === id) || (p.driverClasses || []).some((a: any) => a.classId === id)
     );
     if (
       !(await Dialog.confirm(
@@ -28,7 +28,7 @@ async function renderMultiClass(box) {
     await api.remove('raceclasses', id);
     return true;
   }
-  const deleteButton = c =>
+  const deleteButton = (c: any) =>
     `<button class="btn danger mc-remove-class" type="button" data-mc-class-delete="${esc(c.id)}" aria-label="Delete Race Class ${esc(c.name)}">Delete class</button>`;
   if (!multiEditor) {
     // (2.4.0) cards, as on the other system pages; the words about it are in the note above (editor.js, SETUP_NOTES)
@@ -42,7 +42,10 @@ async function renderMultiClass(box) {
                 eyebrow: 'Multi-class system',
                 name: p.name,
                 facts: [
-                  ['Classes', (p.classes || []).map(c => defs.find(d => d.id === c.id)?.name || 'Missing class').join(', ') || 'None yet'],
+                  [
+                    'Classes',
+                    (p.classes || []).map((c: any) => defs.find(d => d.id === c.id)?.name || 'Missing class').join(', ') || 'None yet'
+                  ],
                   ['Heats', p.heats === 'separate' ? 'Separate classes' : 'Mixed classes'],
                   ['Drivers', String((p.driverClasses || []).length)]
                 ],
@@ -55,7 +58,7 @@ async function renderMultiClass(box) {
     }`;
     box.innerHTML += `<details class="mc-info"><summary>Race Class labels · ${defs.length}</summary><p class="muted">All database labels, including labels no longer used by a car. Deleting a label also removes its current assignments; saved race results keep their classes.</p>${defs.map(c => `<div class="mc-label-row"><span><b>${esc(c.name)}</b> · ${cars.filter(car => car.raceClass === c.id).length} slotcars</span>${deleteButton(c)}</div>`).join('') || '<p>No Race Class labels yet. Create them in Database → Slotcars.</p>'}</details>`;
     box.oninput = box.onchange = null;
-    box.onclick = async e => {
+    box.onclick = async (e: any) => {
       const b = e.target.closest('button');
       if (!b) return;
       try {
@@ -92,21 +95,22 @@ async function renderMultiClass(box) {
           await api.remove('multiclasssystems', p.id);
           return renderMultiClass(box);
         }
-      } catch (x) {
+      } catch (x: any) {
         Dialog.alert('Could not save: ' + x.message);
       }
     };
     return;
   }
   multiEditor.defs = defs
-    .map(c => multiEditor.defs.find(old => old.id === c.id && old.changed) || c)
-    .concat(multiEditor.defs.filter(c => c.fresh));
+    .map(c => multiEditor.defs.find((old: any) => old.id === c.id && old.changed) || c)
+    .concat(multiEditor.defs.filter((c: any) => c.fresh));
   const ed = multiEditor,
     d = ed.draft,
-    q = s => box.querySelector(s),
-    options = (pairs, v) =>
-      pairs.map(([id, name]) => `<option value="${esc(id)}"${id === v ? ' selected' : ''}>${esc(name)}</option>`).join('');
-  const select = (key, label, pairs) => `<label class="field">${label}<select data-mc="${key}">${options(pairs, d[key])}</select></label>`;
+    q = (s: any) => box.querySelector(s),
+    options = (pairs: any, v: any) =>
+      pairs.map(([id, name]: any) => `<option value="${esc(id)}"${id === v ? ' selected' : ''}>${esc(name)}</option>`).join('');
+  const select = (key: any, label: any, pairs: any) =>
+    `<label class="field">${label}<select data-mc="${key}">${options(pairs, d[key])}</select></label>`;
   const sections = [
     {
       id: 'classes',
@@ -185,8 +189,8 @@ async function renderMultiClass(box) {
     q('#mc-classes').innerHTML =
       ed.defs
         .map(
-          c =>
-            `<div class="mc-class-edit" style="--mc:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#63b9db'}"><input type="checkbox" aria-label="Include ${esc(c.name)}" data-include="${esc(c.id)}"${d.classes.some(x => x.id === c.id) ? ' checked' : ''}>${d.assignment !== 'roster' ? `<input aria-label="Class name" data-class="${esc(c.id)}" data-field="name" value="${esc(c.name)}" maxlength="60">` : `<div><b>${esc(c.name)}</b><small class="muted">${cars.filter(car => car.raceClass === c.id).length} slotcar${cars.filter(car => car.raceClass === c.id).length === 1 ? '' : 's'}</small></div>`}<input type="color" aria-label="Class colour" data-class="${esc(c.id)}" data-field="color" value="${esc(c.color || '#63b9db')}"><select aria-label="Class icon" data-class="${esc(c.id)}" data-field="icon">${options(
+          (c: any) =>
+            `<div class="mc-class-edit" style="--mc:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#63b9db'}"><input type="checkbox" aria-label="Include ${esc(c.name)}" data-include="${esc(c.id)}"${d.classes.some((x: any) => x.id === c.id) ? ' checked' : ''}>${d.assignment !== 'roster' ? `<input aria-label="Class name" data-class="${esc(c.id)}" data-field="name" value="${esc(c.name)}" maxlength="60">` : `<div><b>${esc(c.name)}</b><small class="muted">${cars.filter(car => car.raceClass === c.id).length} slotcar${cars.filter(car => car.raceClass === c.id).length === 1 ? '' : 's'}</small></div>`}<input type="color" aria-label="Class colour" data-class="${esc(c.id)}" data-field="color" value="${esc(c.color || '#63b9db')}"><select aria-label="Class icon" data-class="${esc(c.id)}" data-field="icon">${options(
               [
                 ['car', 'Car'],
                 ['driver', 'Driver'],
@@ -202,8 +206,8 @@ async function renderMultiClass(box) {
     driverRows();
     q('#mc-points').innerHTML = d.classes
       .map(
-        c =>
-          `<label class="field">${esc(ed.defs.find(x => x.id === c.id)?.name || 'Missing class')} · points from 1st place<input data-points="${esc(c.id)}" value="${c.points.join(', ')}" placeholder="Use existing points table"><small>Comma-separated points, e.g. 25, 18, 15, 12</small></label>`
+        (c: any) =>
+          `<label class="field">${esc(ed.defs.find((x: any) => x.id === c.id)?.name || 'Missing class')} · points from 1st place<input data-points="${esc(c.id)}" value="${c.points.join(', ')}" placeholder="Use existing points table"><small>Comma-separated points, e.g. 25, 18, 15, 12</small></label>`
       )
       .join('');
   }
@@ -214,7 +218,7 @@ async function renderMultiClass(box) {
             .map(
               driver =>
                 `<label class="field mc-driver-row"><span>${esc(driver.name || 'Unnamed driver')}</span><select data-driver-class="${esc(driver.id)}" aria-label="Race Class for ${esc(driver.name)}"><option value="">No default class</option>${options(
-                  d.classes.map(c => [c.id, ed.defs.find(x => x.id === c.id)?.name || 'Missing class']),
+                  d.classes.map((c: any) => [c.id, ed.defs.find((x: any) => x.id === c.id)?.name || 'Missing class']),
                   M.driverClass(d, driver.id)
                 )}</select></label>`
             )
@@ -227,13 +231,14 @@ async function renderMultiClass(box) {
     if (d.classes.length > 24) errors.push('Choose at most 24 classes per system.');
     if (!d.classes.length) errors.push('Select at least one class.');
     if (d.assignment === 'roster') {
-      if (d.classes.some(c => !cars.some(car => car.raceClass === c.id))) errors.push('Every selected class needs a labelled slotcar.');
+      if (d.classes.some((c: any) => !cars.some(car => car.raceClass === c.id)))
+        errors.push('Every selected class needs a labelled slotcar.');
       // (2.4.0: the class of every entry is chosen on Home for the race; the driver defaults here are optional)
     }
-    if (d.classes.some(c => !ed.defs.find(x => x.id === c.id)?.name.trim())) errors.push('Each included class needs a name.');
-    const names = d.classes.map(c =>
+    if (d.classes.some((c: any) => !ed.defs.find((x: any) => x.id === c.id)?.name.trim())) errors.push('Each included class needs a name.');
+    const names = d.classes.map((c: any) =>
       ed.defs
-        .find(x => x.id === c.id)
+        .find((x: any) => x.id === c.id)
         ?.name.trim()
         .toLowerCase()
     );
@@ -247,15 +252,15 @@ async function renderMultiClass(box) {
     q('#rspills').innerHTML =
       `<span class="rspill">${d.classes.length} classes</span><span class="rspill">${d.heats === 'mixed' ? 'Mixed heats' : 'Separate heats'}</span>`;
     q('#mc-plain').textContent =
-      `Race ${d.classes.map(c => ed.defs.find(x => x.id === c.id)?.name || 'Unnamed').join(', ') || 'your selected classes'} with ${d.heats === 'mixed' ? 'everyone sharing the track' : 'separate heats for each class'}. Award ${d.pointsMode === 'both' ? 'overall and class points separately' : d.pointsMode + ' points'}.`;
+      `Race ${d.classes.map((c: any) => ed.defs.find((x: any) => x.id === c.id)?.name || 'Unnamed').join(', ') || 'your selected classes'} with ${d.heats === 'mixed' ? 'everyone sharing the track' : 'separate heats for each class'}. Award ${d.pointsMode === 'both' ? 'overall and class points separately' : d.pointsMode + ' points'}.`;
     RailForm.sync(
-      id => box.querySelector('#' + id),
+      (id: any) => box.querySelector('#' + id),
       {
         classes: { rail: d.classes.length + ' classes', state: d.classes.length ? 'ok' : 'todo' },
         assignments: {
           rail:
             d.assignment === 'roster'
-              ? d.driverClasses.filter(a => d.classes.some(c => c.id === a.classId)).length + ' drivers'
+              ? d.driverClasses.filter((a: any) => d.classes.some((c: any) => c.id === a.classId)).length + ' drivers'
               : 'Legacy ' + d.assignment,
           state: d.assignment !== 'roster' || d.driverClasses.length ? 'ok' : 'todo'
         },
@@ -269,7 +274,7 @@ async function renderMultiClass(box) {
   }
   rows();
   refresh();
-  box.oninput = e => {
+  box.oninput = (e: any) => {
     const t = e.target;
     if (t.dataset.mc) {
       d[t.dataset.mc] = t.type === 'checkbox' ? t.checked : t.value;
@@ -277,7 +282,7 @@ async function renderMultiClass(box) {
       refresh();
     }
     if (t.dataset.class) {
-      const c = ed.defs.find(x => x.id === t.dataset.class);
+      const c = ed.defs.find((x: any) => x.id === t.dataset.class);
       c[t.dataset.field] = t.value;
       c.changed = true;
       ed.dirty = true;
@@ -285,18 +290,18 @@ async function renderMultiClass(box) {
       refresh();
     }
     if (t.dataset.points) {
-      const parts = t.value.split(',').filter(x => x.trim());
-      t.dataset.invalid = parts.some(x => !Number.isFinite(Number(x)) || Number(x) < 0 || Number(x) > 1000) ? 'yes' : '';
+      const parts = t.value.split(',').filter((x: any) => x.trim());
+      t.dataset.invalid = parts.some((x: any) => !Number.isFinite(Number(x)) || Number(x) < 0 || Number(x) > 1000) ? 'yes' : '';
       ed.badPoints = !!box.querySelector('[data-invalid="yes"]');
-      d.classes.find(x => x.id === t.dataset.points).points = M.table(t.value);
+      d.classes.find((x: any) => x.id === t.dataset.points).points = M.table(t.value);
       ed.dirty = true;
       refresh();
     }
   };
-  box.onchange = e => {
+  box.onchange = (e: any) => {
     if (e.target.dataset.driverClass) {
       const id = e.target.dataset.driverClass;
-      d.driverClasses = d.driverClasses.filter(a => a.driverId !== id);
+      d.driverClasses = d.driverClasses.filter((a: any) => a.driverId !== id);
       if (e.target.value) d.driverClasses.push({ driverId: id, classId: e.target.value });
       ed.dirty = true;
       refresh();
@@ -304,15 +309,15 @@ async function renderMultiClass(box) {
     }
     if (e.target.dataset.include) {
       const id = e.target.dataset.include;
-      d.classes = d.classes.filter(c => c.id !== id);
+      d.classes = d.classes.filter((c: any) => c.id !== id);
       if (e.target.checked) d.classes.push({ id, points: [] });
-      d.driverClasses = d.driverClasses.filter(a => d.classes.some(c => c.id === a.classId));
+      d.driverClasses = d.driverClasses.filter((a: any) => d.classes.some((c: any) => c.id === a.classId));
       ed.dirty = true;
       rows();
       refresh();
     }
   };
-  box.onclick = async e => {
+  box.onclick = async (e: any) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.mcClassDelete) {
@@ -321,13 +326,13 @@ async function renderMultiClass(box) {
         const id = b.dataset.mcClassDelete;
         if (await removeClass(id)) {
           if (multiEditor !== ed) return; // (the editor was left while the question was open: the class is gone from the database, the list shows it)
-          ed.defs = ed.defs.filter(c => c.id !== id);
-          d.classes = d.classes.filter(c => c.id !== id);
-          d.driverClasses = d.driverClasses.filter(a => a.classId !== id);
+          ed.defs = ed.defs.filter((c: any) => c.id !== id);
+          d.classes = d.classes.filter((c: any) => c.id !== id);
+          d.driverClasses = d.driverClasses.filter((a: any) => a.classId !== id);
           ed.dirty = true;
           await renderMultiClass(box);
         }
-      } catch (x) {
+      } catch (x: any) {
         Dialog.alert('Could not delete class: ' + x.message);
       } finally {
         b.disabled = false;
@@ -371,37 +376,37 @@ async function renderMultiClass(box) {
       renderMultiClass(box);
     }
   };
-  q('#mc-form').onsubmit = async e => {
+  q('#mc-form').onsubmit = async (e: any) => {
     e.preventDefault();
     if (q('#mc-save').disabled) return;
     ed.saving = true;
     q('#mc-form').inert = true;
     refresh();
     try {
-      for (const c of ed.defs.filter(c => c.changed)) {
+      for (const c of ed.defs.filter((c: any) => c.changed)) {
         const record = { name: c.name.trim(), color: c.color, icon: c.icon };
         if (c.fresh) {
           const saved = await api.add('raceclasses', record),
             old = c.id;
           c.id = saved.id;
           c.fresh = false;
-          d.classes.forEach(k => {
+          d.classes.forEach((k: any) => {
             if (k.id === old) k.id = c.id;
           });
-          d.driverClasses.forEach(a => {
+          d.driverClasses.forEach((a: any) => {
             if (a.classId === old) a.classId = c.id; // (2.4.0 review) the driver defaults follow the class to its saved id
           });
         } else await api.update('raceclasses', c.id, record);
         c.changed = false;
       }
-      const data = M.clean({ ...d, classes: d.classes.map(c => ({ ...c, ...ed.defs.find(x => x.id === c.id) })) });
+      const data = M.clean({ ...d, classes: d.classes.map((c: any) => ({ ...c, ...ed.defs.find((x: any) => x.id === c.id) })) });
       if (ed.id) await api.update('multiclasssystems', ed.id, data);
       else ed.id = (await api.add('multiclasssystems', data)).id;
       ed.draft = data;
       ed.saving = false;
       ed.dirty = false;
       renderMultiClass(box);
-    } catch (x) {
+    } catch (x: any) {
       ed.saving = false;
       q('#mc-form').inert = false;
       rows();

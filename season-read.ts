@@ -1,7 +1,7 @@
 'use strict';
 const Season = require('./renderer/season'),
   H = require('./history-read');
-function options(o) {
+function options(o: any) {
   if (
     !o ||
     !o.tag ||
@@ -10,7 +10,7 @@ function options(o) {
     !Array.isArray(o.people) ||
     o.people.length > 4096 ||
     o.people.some(
-      p =>
+      (p: any) =>
         !p ||
         ['driverId', 'teamId'].some(k => p[k] !== undefined && typeof p[k] !== 'string') ||
         ['asTeam', 'virtualRival'].some(k => p[k] !== undefined && typeof p[k] !== 'boolean')
@@ -19,42 +19,42 @@ function options(o) {
     throw Error('Invalid championship race request.');
   return o;
 }
-function read(source, value) {
+function read(source: any, value: any) {
   const o = options(value),
     own = Season.of(source.championship(o.tag.id), o.tag);
   if (!own) return null;
   const sessions = [...source.sessions(o.tag.id)],
     tracks = new Map<any, any>();
   source.prepare?.(Season.counted(own.c, sessions, own.tag), o.people);
-  const track = id => {
+  const track = (id: any) => {
     if (!tracks.has(id)) tracks.set(id, source.track(id));
     return tracks.get(id);
   };
   return { ...own, sessions, past: Season.pastFrom(own.c, sessions, own.tag, o.people, source.laps, track) };
 }
-function jsonSource(db) {
+function jsonSource(db: any) {
   const buckets = new Map<any, any>();
   return {
-    prepare(sessions, people) {
-      const ids = new Set<any>(sessions.map(s => s.id)),
-        drivers = new Set<any>(people.filter(p => !p.asTeam && !p.virtualRival).map(p => p.driverId)),
-        teams = new Set<any>(people.filter(p => p.asTeam && !p.virtualRival).map(p => p.teamId));
+    prepare(sessions: any, people: any) {
+      const ids = new Set<any>(sessions.map((s: any) => s.id)),
+        drivers = new Set<any>(people.filter((p: any) => !p.asTeam && !p.virtualRival).map((p: any) => p.driverId)),
+        teams = new Set<any>(people.filter((p: any) => p.asTeam && !p.virtualRival).map((p: any) => p.teamId));
       for (const l of db.data.laps)
         if (l && ids.has(l.sessionId) && (drivers.has(l.driverId) || teams.has(l.teamId))) {
           if (!buckets.has(l.sessionId)) buckets.set(l.sessionId, []);
           buckets.get(l.sessionId).push(l);
         }
     },
-    championship: id => db.data.championships.find(c => c.id === id),
-    *sessions(id) {
+    championship: (id: any) => db.data.championships.find((c: any) => c.id === id),
+    *sessions(id: any) {
       for (const s of db.data.sessions) if (s.champ?.id === id) yield H.sessionValue(s);
     },
-    *laps(id, p) {
+    *laps(id: any, p: any) {
       for (const l of buckets.get(id) || []) if (p.asTeam ? l.teamId === p.teamId : l.driverId === p.driverId) yield l;
     },
-    track: id =>
+    track: (id: any) =>
       H.pick(
-        db.data.tracks.find(t => t.id === id),
+        db.data.tracks.find((t: any) => t.id === id),
         H.TRACK
       )
   };

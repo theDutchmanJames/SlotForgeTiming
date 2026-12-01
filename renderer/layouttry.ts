@@ -2,8 +2,8 @@
 // (WidgetPreview.play) at a moment (the lights, racing, yellow, red, a pit stop, finished) with 2 to 8 cars, at 1x or 4x; nothing is saved by it. Also the
 // race setups that use the layout (a chip in the editor, a line on the cards), the widgets with words they do not know, and Delete that says what changes.
 const LayoutTry = (() => {
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const ico = (n, size = 14) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
+  const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]);
+  const ico = (n: any, size = 14) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
   const MOMENTS = [
     ['lights', 'Lights'],
     ['racing', 'Racing'],
@@ -14,32 +14,32 @@ const LayoutTry = (() => {
   ];
   const STILL = new Set(['red', 'finished']); // (the race stands still: the clock does not go on)
   // the lanes a layout shows: one more than its highest lane widget, 2 to 8
-  const lanesOf = d => {
-    const per = (d.widgets || []).filter(w => typeof Widgets !== 'undefined' && Widgets.def(w.type)?.perLane);
-    return Math.max(2, Math.min(8, per.length ? Math.max(...per.map(w => (Number(w.lane) || 0) + 1)) : 4));
+  const lanesOf = (d: any) => {
+    const per = (d.widgets || []).filter((w: any) => typeof Widgets !== 'undefined' && Widgets.def(w.type)?.perLane);
+    return Math.max(2, Math.min(8, per.length ? Math.max(...per.map((w: any) => (Number(w.lane) || 0) + 1)) : 4));
   };
   // ---- the sample race ----
-  function start(ed, o: any = {}) {
+  function start(ed: any, o: any = {}) {
     ed.play = { t: 0, moment: 'lights', lanes: lanesOf(ed.draft), speed: 1, running: true, ...(ed.play || {}), ...o };
     if (o.fresh) Object.assign(ed.play, { t: 0, moment: 'lights', running: true });
     compute(ed);
   }
-  function compute(ed) {
+  function compute(ed: any) {
     if (!ed.play || typeof WidgetPreview === 'undefined' || !WidgetPreview.play) return;
     const r = WidgetPreview.play({ lanes: ed.play.lanes, t: ed.play.t, moment: ed.play.moment });
     Object.assign(ed.play, { shared: r.shared, lap: r.lap, clock: r.clock });
   }
   // the shared state the widgets of the canvas read (null: the still sample of before)
-  const shared = ed => (ed && ed.play ? ed.play.shared || null : null);
+  const shared = (ed: any) => (ed && ed.play ? ed.play.shared || null : null);
   // a widget of a lane the sample race does not have is shown faded, as the race leaves it out
-  const off = (ed, w) =>
+  const off = (ed: any, w: any) =>
     !!(ed && ed.play && typeof Widgets !== 'undefined' && Widgets.def(w.type)?.perLane && (Number(w.lane) || 0) >= ed.play.lanes);
-  function barHtml(ed) {
+  function barHtml(ed: any) {
     const p = ed.play;
     if (!p)
       return `<button type="button" class="lt-play" data-lt="start">${ico('lights')}<span>Try it</span></button><span class="lt-hint">Play a sample race on the canvas: the lights, laps, a yellow flag, a pit stop, the finish. Nothing is saved.</span>`;
-    const seg = (key, list, on) =>
-      `<span class="lt-seg" role="group">${list.map(([v, t]) => `<button type="button" data-lt-${key}="${v}" aria-pressed="${String(v) === String(on)}"${String(v) === String(on) ? ' class="on"' : ''}>${esc(t)}</button>`).join('')}</span>`;
+    const seg = (key: any, list: any, on: any) =>
+      `<span class="lt-seg" role="group">${list.map(([v, t]: any) => `<button type="button" data-lt-${key}="${v}" aria-pressed="${String(v) === String(on)}"${String(v) === String(on) ? ' class="on"' : ''}>${esc(t)}</button>`).join('')}</span>`;
     return `<button type="button" class="lt-play${p.running ? ' on' : ''}" data-lt="${p.running ? 'pause' : 'resume'}">${p.running ? '❚❚ Pause' : '▶ Play'}</button><span class="lt-k">Sample race · ${p.lanes} cars</span><span class="lt-clock" aria-live="off">${p.moment === 'lights' ? 'LIGHTS' : 'LAP ' + esc(p.lap)} · ${esc(p.clock)}</span><span class="lt-sep"></span>${seg('moment', MOMENTS, p.moment)}<span class="lt-sep"></span><span class="lt-k">Lanes</span>${seg(
       'lanes',
       [2, 4, 6, 8].map(n => [n, n]),
@@ -55,16 +55,16 @@ const LayoutTry = (() => {
   }
   // (2.4.0) the numbers of a widget changed, nothing else (most frames of the sample race): the new numbers are written into the widget as it stands, so the
   // sizes its last fit set are kept and it is not measured again. -> false when anything else changed (then it is drawn and fitted afresh)
-  const shapeOf = h => h.replace(/\d/g, '0');
-  const nodesOf = root => {
+  const shapeOf = (h: any) => h.replace(/\d/g, '0');
+  const nodesOf = (root: any) => {
     const out = [],
       walk = root.ownerDocument.createTreeWalker(root, 5); // (elements and text)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n);
     return out;
   };
-  function patchDigits(val, last, html) {
+  function patchDigits(val: any, last: any, html: any) {
     if (typeof last !== 'string' || last.length !== html.length || shapeOf(last) !== shapeOf(html)) return false;
-    const parse = h => {
+    const parse = (h: any) => {
       const t = val.ownerDocument.createElement('template');
       t.innerHTML = h;
       return nodesOf(t.content);
@@ -81,16 +81,16 @@ const LayoutTry = (() => {
     return true;
   }
   // a plain text whose last fit holds for any digits (a font with equal-width digits, as on the race screen) needs no new fit; the others are fitted again
-  const fitHolds = (val, w) =>
+  const fitHolds = (val: any, w: any) =>
     !(typeof WidgetView !== 'undefined' && WidgetView.kind?.(w) === 'text') ||
     (val._sfDigitsFit != null && typeof Frame !== 'undefined' && val._sfDigitsFit === Frame.fontEpoch?.());
   // a frame of the race: only the widgets whose content changed are painted, and only those whose shape or colour changed are fitted again
-  function paintFrame(ed) {
+  function paintFrame(ed: any) {
     const canvas = document.getElementById('canvas');
     if (!canvas || typeof previewOf !== 'function') return 0;
-    const changed = [],
+    const changed: any[] = [],
       ctx = typeof editorPreviewContext === 'function' ? editorPreviewContext(ed) : null;
-    canvas.querySelectorAll('.lw[data-i]').forEach(el => {
+    canvas.querySelectorAll('.lw[data-i]').forEach((el: any) => {
       const w = ed.draft.widgets[Number(el.dataset.i)],
         val = el.querySelector(':scope > .lw-val'),
         def = w && Widgets.def(w.type);
@@ -114,7 +114,7 @@ const LayoutTry = (() => {
     return changed.length;
   }
   // the bar and its timer; refresh() draws the canvas again
-  function mount({ ed, refresh, select }) {
+  function mount({ ed, refresh, select }: any) {
     ed.ltSelect = select; // (a widget named in a warning: a click selects it)
     const bar = document.getElementById('e-try');
     if (!bar) return;
@@ -128,7 +128,7 @@ const LayoutTry = (() => {
       refresh();
     };
     paint();
-    bar.onclick = ev => {
+    bar.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button');
       if (!b) return;
       const d = b.dataset;
@@ -169,22 +169,22 @@ const LayoutTry = (() => {
   }
 
   // ---- the widgets with words they do not know ----
-  function warnHtml(ed) {
+  function warnHtml(ed: any) {
     if (typeof LayoutCheck === 'undefined') return '';
     const sel = ed.sel || [],
-      list = LayoutCheck.problems(ed.draft).filter(p => !sel.length || sel.includes(ed.draft.widgets[p.index]));
+      list = LayoutCheck.problems(ed.draft).filter((p: any) => !sel.length || sel.includes(ed.draft.widgets[p.index]));
     if (!list.length) return '';
     const n = list.length;
     return `<b>⚠ ${sel.length ? 'This widget shows' : n === 1 ? '1 widget shows' : n + ' widgets show'} a word it does not know</b>${list
       .map(
-        p =>
+        (p: any) =>
           `<p>${sel.length ? '' : `<button type="button" class="lt-pick" data-lt-pick="${p.index}">“${esc(p.title)}”${p.lane ? ` (lane ${p.lane})` : ''}</button>: `}${p.words
-            .map(x => esc(LayoutCheck.advice(x, ed.draft.widgets[p.index].type)).replace(/\{(\w+)\}/g, '<code>{$1}</code>'))
+            .map((x: any) => esc(LayoutCheck.advice(x, ed.draft.widgets[p.index].type)).replace(/\{(\w+)\}/g, '<code>{$1}</code>'))
             .join(' ')}</p>`
       )
       .join('')}`;
   }
-  function refreshWarn(ed, side) {
+  function refreshWarn(ed: any, side: any) {
     if (!side) return;
     let el = side.querySelector('#lt-warn');
     const html = warnHtml(ed);
@@ -194,7 +194,7 @@ const LayoutTry = (() => {
       el.id = 'lt-warn';
       el.className = 'lt-warn';
       el.setAttribute('role', 'status');
-      el.onclick = ev => {
+      el.onclick = (ev: any) => {
         const b = ev.target.closest && ev.target.closest('[data-lt-pick]');
         if (b && ed.ltSelect) ed.ltSelect(Number(b.dataset.ltPick));
       };
@@ -202,28 +202,28 @@ const LayoutTry = (() => {
     }
     if (el.innerHTML !== html) el.innerHTML = html;
   }
-  const bad = w => typeof LayoutCheck !== 'undefined' && LayoutCheck.unknownWords(w).length > 0;
+  const bad = (w: any) => typeof LayoutCheck !== 'undefined' && LayoutCheck.unknownWords(w).length > 0;
 
   // ---- the race setups that use a layout ----
-  let setupsP = null,
+  let setupsP: any = null,
     setupsAt = 0;
-  function setups(fresh?) {
+  function setups(fresh?: any) {
     if (!fresh && setupsP && Date.now() - setupsAt < 5000) return setupsP;
     setupsAt = Date.now();
     setupsP = Promise.resolve(api.list ? api.list('racesetups') : []).catch(() => []);
     return setupsP;
   }
   const SCREEN = { main: 'main screen', second: 'second display' };
-  function usedLine(list) {
+  function usedLine(list: any) {
     if (!list.length) return '<span class="lt-none">Not used by a race setup yet</span>';
-    const names = [...new Set(list.map(u => u.id))].length;
+    const names = [...new Set(list.map((u: any) => u.id))].length;
     return `${ico('setup')}<b>Used by ${names} race ${names === 1 ? 'setup' : 'setups'}</b>${list
       .slice(0, 4)
-      .map(u => `<span class="lt-pill">${esc(u.name)} · ${SCREEN[u.screen]}</span>`)
+      .map((u: any) => `<span class="lt-pill">${esc(u.name)} · ${(SCREEN as any)[u.screen]}</span>`)
       .join('')}${list.length > 4 ? `<span class="lt-pill">+${list.length - 4}</span>` : ''}`;
   }
   // the chip in the editor: the race setups, each opens its form
-  async function chip(ed, host) {
+  async function chip(ed: any, host: any) {
     if (!host || !ed.id) return;
     const list = LayoutCheck.usedBy(await setups(), ed.id);
     if (state.editing !== ed) return;
@@ -235,17 +235,17 @@ const LayoutTry = (() => {
         list.length
           ? list
               .map(
-                u => `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${SCREEN[u.screen]}</small></button>`
+                u => `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${(SCREEN as any)[u.screen]}</small></button>`
               )
               .join('')
           : '<p>No race setup uses this layout. Choose it in a race setup, under Timing Page/Race Screen.</p>'
       }</div></details>`
     );
-    host.querySelector('.lt-used').onclick = async ev => {
+    host.querySelector('.lt-used').onclick = async (ev: any) => {
       const b = ev.target.closest && ev.target.closest('[data-lt-setup]');
       if (!b) return;
       if (typeof MainBar !== 'undefined' && MainBar.leave && !(await MainBar.leave())) return;
-      const rec = (await setups(true)).find(s => s.id === b.dataset.ltSetup);
+      const rec = (await setups(true)).find((s: any) => s.id === b.dataset.ltSetup);
       state.editing = null;
       state.tab = 'setup';
       state.setupSub = 'setups';
@@ -254,37 +254,37 @@ const LayoutTry = (() => {
     };
   }
   // the cards of the list: who uses each layout
-  async function cards(box, layouts) {
+  async function cards(box: any, layouts: any) {
     const all = await setups(true);
-    layouts.forEach(l => {
+    layouts.forEach((l: any) => {
       const el = box.querySelector(`[data-lt-used="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(l.id) : l.id}"]`);
       if (el) el.innerHTML = usedLine(LayoutCheck.usedBy(all, l.id));
     });
   }
 
   // (2.4.0) the chart designs and picture sets: the layouts and leaderboard rows that use each, filled in under its card
-  async function uses(box) {
+  async function uses(box: any) {
     if (!box || !box.querySelectorAll || typeof LayoutCheck === 'undefined') return;
     const els = [...box.querySelectorAll('[data-lt-uses]')];
     if (!els.length) return;
-    const read = e => Promise.resolve(api.list ? api.list(e) : []).catch(() => []);
+    const read = (e: any) => Promise.resolve(api.list ? api.list(e) : []).catch(() => []);
     const lists = await Promise.all([read('layouts'), read('rowdesigns')]);
     els.forEach(el => {
       if (el.isConnected !== false) el.innerHTML = LayoutCheck.usesLine(LayoutCheck.layoutsUsing(el.dataset.ltUses, lists));
     });
   }
   // ---- Delete: the race setups that use it, and what they use instead -> { instead } or null ----
-  async function askDelete(l, layouts) {
+  async function askDelete(l: any, layouts: any) {
     const all = await setups(true),
       used = LayoutCheck.usedBy(all, l.id);
     return new Promise(resolve => {
       const d = document.createElement('dialog');
       d.className = 'appdlg lt-del';
-      const others = layouts.filter(x => x.id !== l.id);
+      const others = layouts.filter((x: any) => x.id !== l.id);
       d.innerHTML = `<h3>Delete “${esc(l.name)}”?</h3><div class="appdlg-body">${
         used.length
-          ? `<p>These race setups use it. Choose what they show instead.</p><ul class="lt-dellist">${used.map(u => `<li><b>${esc(u.name)}</b><small>${SCREEN[u.screen]}</small></li>`).join('')}</ul>
-        <label class="lt-instead">They use instead<select data-lt-instead><option value="">The default layout</option>${others.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>${used.some(u => u.screen === 'second') ? '<small class="lt-note">With the default layout, a second display shows the same as the main screen.</small>' : ''}`
+          ? `<p>These race setups use it. Choose what they show instead.</p><ul class="lt-dellist">${used.map(u => `<li><b>${esc(u.name)}</b><small>${(SCREEN as any)[u.screen]}</small></li>`).join('')}</ul>
+        <label class="lt-instead">They use instead<select data-lt-instead><option value="">The default layout</option>${others.map((x: any) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>${used.some(u => u.screen === 'second') ? '<small class="lt-note">With the default layout, a second display shows the same as the main screen.</small>' : ''}`
           : '<p>No race setup uses it.</p>'
       }<p class="muted">This can't be undone.${used.length ? ' A backup is made first.' : ''}</p></div><div class="row appdlg-buttons"><button type="button" class="btn" data-lt-no>Keep it</button><button type="button" class="btn danger" data-lt-yes>${used.length ? 'Delete and use the default layout' : 'Delete'}</button></div>`;
       document.body.append(d);
@@ -292,10 +292,10 @@ const LayoutTry = (() => {
         yes = d.querySelector('[data-lt-yes]');
       if (sel)
         sel.onchange = () => {
-          const o = others.find(x => x.id === sel.value);
+          const o = others.find((x: any) => x.id === sel.value);
           yes.textContent = o ? `Delete and use “${o.name}”` : 'Delete and use the default layout';
         };
-      const done = v => {
+      const done = (v: any) => {
         d.close();
         d.remove();
         resolve(v);
@@ -311,7 +311,7 @@ const LayoutTry = (() => {
     });
   }
   // deletes the layout after asking; the race setups that use it are changed first (a backup before) -> true when it was deleted
-  async function remove(l, layouts) {
+  async function remove(l: any, layouts: any) {
     const a: any = await askDelete(l, layouts);
     if (!a) return false;
     const plan = LayoutCheck.deletePlan(a.setups, l.id, a.instead);

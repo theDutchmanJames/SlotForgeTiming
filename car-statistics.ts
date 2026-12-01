@@ -11,11 +11,11 @@ const empty = () => ({
   deslots: 0,
   tracks: []
 });
-function contribution(car, entries, trackOf, dateOf) {
-  const out = empty(),
+function contribution(car: any, entries: any, trackOf: any, dateOf: any) {
+  const out: any = empty(),
     tracks = new Map<any, any>(),
     sessions = new Set<any>();
-  function distance(target, l, track) {
+  function distance(target: any, l: any, track: any) {
     target.laps++;
     const len = Stats.lapLength(track, l);
     if (len > 0) target.distance = (target.distance || 0) + len;
@@ -53,7 +53,7 @@ function contribution(car, entries, trackOf, dateOf) {
   out.tracks = [...tracks.values()];
   return out;
 }
-function merge(parts) {
+function merge(parts: any) {
   const out: any = empty(),
     tracks = new Map<any, any>(),
     sessions = new Set<any>();
@@ -81,12 +81,18 @@ function merge(parts) {
   out.tracks = [...tracks.values()].sort((a, b) => a.first - b.first);
   return out;
 }
-function details(value, nameOf, wins) {
+function details(value: any, nameOf: any, wins: any) {
   const rows = value.tracks
-    .map(r => ({ trackId: r.trackId, name: nameOf(r.trackId) || '', laps: r.laps, best: r.best, avg: r.count ? r.total / r.count : null }))
-    .sort((a, b) => b.laps - a.laps || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const fast = rows.reduce((a, b) => (!a || b.best < a.best ? b : a), null);
-  const mileage = v => ({ laps: v.laps, distance: v.laps ? v.distance : 0 });
+    .map((r: any) => ({
+      trackId: r.trackId,
+      name: nameOf(r.trackId) || '',
+      laps: r.laps,
+      best: r.best,
+      avg: r.count ? r.total / r.count : null
+    }))
+    .sort((a: any, b: any) => b.laps - a.laps || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const fast = rows.reduce((a: any, b: any) => (!a || b.best < a.best ? b : a), null);
+  const mileage = (v: any) => ({ laps: v.laps, distance: v.laps ? v.distance : 0 });
   return {
     mileage: mileage(value.mileage),
     mileageSince: mileage(value.since),
@@ -100,8 +106,9 @@ function details(value, nameOf, wins) {
 }
 // Older JSON imports can contain the string "Infinity" as a lap time.
 // Preserve its existing best-lap behavior through the derived JSON cache.
-const encode = value => JSON.stringify(value, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? { nonfinite: String(v) } : v));
-const decode = value =>
+const encode = (value: any) =>
+  JSON.stringify(value, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? { nonfinite: String(v) } : v));
+const decode = (value: any) =>
   JSON.parse(value, (_k, v) => (v && typeof v === 'object' && Object.keys(v).length === 1 && v.nonfinite ? Number(v.nonfinite) : v));
 module.exports = { empty, contribution, merge, details, encode, decode };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

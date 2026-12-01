@@ -58,29 +58,29 @@ const ChampLib = (function (root: any) {
   const SHARES = [100, 50, 0];
   const KINDS = ['practice', 'qualifying', 'race'],
     KIND_LABEL = { practice: 'Practice', qualifying: 'Qualifying', race: 'Race' };
-  const int = (v, d, lo, hi) => {
+  const int = (v: any, d: any, lo: any, hi: any) => {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
   };
-  const str = (v, max) =>
+  const str = (v: any, max: any) =>
     typeof v === 'string'
       ? v
           .replace(/[\r\n\t]+/g, ' ')
           .trim()
           .slice(0, max)
       : '';
-  const id = v => (typeof v === 'string' && v.length <= 80 ? v : '');
-  const num = (v, d, lo, hi) => {
+  const id = (v: any) => (typeof v === 'string' && v.length <= 80 ? v : '');
+  const num = (v: any, d: any, lo: any, hi: any) => {
     const n = typeof v === 'string' && !v.trim() ? NaN : Number(v);
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n * 100) / 100)) : d;
   }; // (a number with at most two decimals, kept between lo and hi)
-  const oneOf = (v, list, d) => (list.includes(v) ? v : d);
-  const clone = x => JSON.parse(JSON.stringify(x));
+  const oneOf = (v: any, list: any, d: any) => (list.includes(v) ? v : d);
+  const clone = (x: any) => JSON.parse(JSON.stringify(x));
   let counter = 0;
-  const newId = p => p + Date.now().toString(36) + (++counter).toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  const newId = (p: any) => p + Date.now().toString(36) + (++counter).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
   // The kind of a session from its race setup: a race, a timed race, heats and an Endurance Race are races; a Time Token Session (or anything else) is none of them.
-  function kindOf(setup) {
+  function kindOf(setup: any) {
     const t = setup && (setup.ofType || setup.sessionType);
     return t === 'practice'
       ? 'practice'
@@ -90,9 +90,9 @@ const ChampLib = (function (root: any) {
           ? 'race'
           : '';
   }
-  const shareOf = v => (SHARES.includes(Number(v)) ? Number(v) : 100);
+  const shareOf = (v: any) => (SHARES.includes(Number(v)) ? Number(v) : 100);
 
-  const cleanSession = s => ({
+  const cleanSession = (s: any) => ({
     id: id(s && s.id) || newId('s'),
     setup: id(s && s.setup),
     share: shareOf(s && s.share),
@@ -100,8 +100,8 @@ const ChampLib = (function (root: any) {
   });
   // ---- (2.4.0, SlotForgeRestyle.md "Season Calendar") the date of a round: a real date (YYYY-MM-DD) ----
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const two = n => String(n).padStart(2, '0');
-  const isoOf = (y, m, d) => {
+  const two = (n: any) => String(n).padStart(2, '0');
+  const isoOf = (y: any, m: any, d: any) => {
     const t = new Date(Date.UTC(y, m - 1, d));
     return y >= 1900 && y <= 2200 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
       ? `${y}-${two(m)}-${two(d)}`
@@ -109,7 +109,7 @@ const ChampLib = (function (root: any) {
   };
   // a date as it was typed before ("Thu 5 Nov 2026", "5/11/2026", "Nov 5, 2026") or kept ("2026-11-05") -> "2026-11-05"; '' when it can not be read
   // safely (no year: "Sat 3 Oct", or words that are not a date)
-  function dateOf(v) {
+  function dateOf(v: any) {
     const t = String(v === undefined || v === null ? '' : v)
       .trim()
       .toLowerCase();
@@ -124,20 +124,20 @@ const ChampLib = (function (root: any) {
       day = nums.find(n => n <= 31);
     return year && day ? isoOf(year, MONTHS.indexOf(words[mon].slice(0, 3)) + 1, day) : '';
   }
-  const dateParts = v => {
+  const dateParts = (v: any) => {
     const iso = dateOf(v);
     return iso ? new Date(iso + 'T12:00:00') : null;
   };
   // a round date in words: "Thu 5 Nov 2026" (o.short: "Thu 5 Nov"); a date that could not be read stays as it was typed
   // (2.4.0 review, speed) the two formatters are made once, not on every date drawn
   const DATE_FMT = {};
-  function dateText(v, o: any = {}) {
+  function dateText(v: any, o: any = {}) {
     const d = dateParts(v);
     if (!d) return String(v || '');
     const k = o.short ? 'short' : 'long';
     const f =
-      DATE_FMT[k] ||
-      (DATE_FMT[k] = new Intl.DateTimeFormat('en-GB', {
+      (DATE_FMT as any)[k] ||
+      ((DATE_FMT as any)[k] = new Intl.DateTimeFormat('en-GB', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -145,8 +145,8 @@ const ChampLib = (function (root: any) {
       }));
     return f.format(d).replace(/,/g, '');
   }
-  const keepDate = v => dateOf(v) || str(v, LIMITS.date);
-  const cleanRound = r => ({
+  const keepDate = (v: any) => dateOf(v) || str(v, LIMITS.date);
+  const cleanRound = (r: any) => ({
     id: id(r && r.id) || newId('r'),
     name: str(r && r.name, LIMITS.roundName),
     track: id(r && r.track),
@@ -154,10 +154,10 @@ const ChampLib = (function (root: any) {
     sessions: (r && Array.isArray(r.sessions) ? r.sessions : []).slice(0, LIMITS.sessions).map(cleanSession)
   });
   // Any record (from the file, a mistake, an import) made into one that holds together: limits kept, every id there and unique, a driver once in the roster.
-  function clean(rec, keepId?) {
+  function clean(rec: any, keepId?: any) {
     const r = rec && typeof rec === 'object' ? rec : {},
       seen = new Set(),
-      unique = (x, p) => {
+      unique = (x: any, p: any) => {
         while (!x.id || seen.has(x.id)) x.id = newId(p);
         seen.add(x.id);
         return x;
@@ -165,20 +165,22 @@ const ChampLib = (function (root: any) {
     const rounds = (Array.isArray(r.rounds) ? r.rounds : [])
       .slice(0, LIMITS.rounds)
       .map(cleanRound)
-      .map(x => {
+      .map((x: any) => {
         unique(x, 'r');
-        x.sessions.forEach(s => unique(s, 's'));
+        x.sessions.forEach((s: any) => unique(s, 's'));
         return x;
       });
     const taken = new Set(),
-      roster = [];
-    (Array.isArray(r.roster) ? r.roster : []).forEach(x => {
+      roster: any[] = [];
+    (Array.isArray(r.roster) ? r.roster : []).forEach((x: any) => {
       const d = id(x && x.driver);
       if (!d || taken.has(d) || roster.length >= LIMITS.roster) return;
       taken.add(d);
       roster.push({ driver: d, team: id(x.team), from: int(x.from, 1, 1, LIMITS.rounds) });
     });
-    const table = (Array.isArray(r.points) ? r.points : DEFAULT_POINTS).slice(0, LIMITS.places).map(v => num(v, 0, 0, LIMITS.points));
+    const table = (Array.isArray(r.points) ? r.points : DEFAULT_POINTS)
+      .slice(0, LIMITS.places)
+      .map((v: any) => num(v, 0, 0, LIMITS.points));
     const out: Record<string, any> = {
       name: str(r.name, LIMITS.name),
       rounds,
@@ -202,7 +204,7 @@ const ChampLib = (function (root: any) {
     // (2.4.0) the adjustments of a driver of the roster, with a reason (none: the record has no list, as before)
     const adj = (Array.isArray(r.adjustments) ? r.adjustments : [])
       .map(cleanAdj)
-      .filter(a => a.driver && taken.has(a.driver) && a.points && a.reason.trim())
+      .filter((a: any) => a.driver && taken.has(a.driver) && a.points && a.reason.trim())
       .slice(-LIMITS.adjustments);
     if (adj.length) out.adjustments = adj;
     if (keepId && typeof r.id === 'string') out.id = r.id;
@@ -210,42 +212,42 @@ const ChampLib = (function (root: any) {
   }
   const blank = () => clean({ name: 'New championship', rounds: [{ name: '', sessions: [] }], roster: [] });
 
-  const roundLabel = (c, i) => {
+  const roundLabel = (c: any, i: any) => {
     const r = c.rounds[i];
     return r ? (r.name ? `Round ${i + 1} · ${r.name}` : `Round ${i + 1}`) : '';
   };
-  const describe = c => {
+  const describe = (c: any) => {
     const n = c.rounds.length,
-      s = c.rounds.reduce((a, r) => a + r.sessions.length, 0),
+      s = c.rounds.reduce((a: any, r: any) => a + r.sessions.length, 0),
       d = c.roster.length,
-      many = (k, one, more) => `${k} ${k === 1 ? one : more}`;
+      many = (k: any, one: any, more: any) => `${k} ${k === 1 ? one : more}`;
     return `${many(n, 'round', 'rounds')} · ${many(s, 'session', 'sessions')} · ${many(d, 'driver', 'drivers')}`;
   };
 
   // ---- changes to the rounds and the sessions ----
-  const copySessions = list => list.map(s => ({ id: newId('s'), setup: s.setup, share: s.share }));
+  const copySessions = (list: any) => list.map((s: any) => ({ id: newId('s'), setup: s.setup, share: s.share }));
   // a new round: it begins with the sessions of the round before it (the same race setups), the way a championship usually goes
-  function addRound(c) {
+  function addRound(c: any) {
     if (c.rounds.length >= LIMITS.rounds) return { error: `A championship holds at most ${LIMITS.rounds} rounds.` };
     const out = clone(c),
       last = out.rounds[out.rounds.length - 1];
     out.rounds.push({ id: newId('r'), name: '', track: '', date: '', sessions: last ? copySessions(last.sessions) : [] });
     return { rec: out };
   }
-  function removeRound(c, i) {
+  function removeRound(c: any, i: any) {
     if (!c.rounds[i]) return { error: 'There is no such round.' };
     const out = clone(c);
     out.rounds.splice(i, 1);
     return { rec: out };
   }
-  function moveRound(c, i, by) {
+  function moveRound(c: any, i: any, by: any) {
     const j = i + by;
     if (!c.rounds[i] || j < 0 || j >= c.rounds.length) return { error: 'It can not move further.' };
     const out = clone(c);
     [out.rounds[i], out.rounds[j]] = [out.rounds[j], out.rounds[i]];
     return { rec: out };
   }
-  function setRound(c, i, patch) {
+  function setRound(c: any, i: any, patch: any) {
     if (!c.rounds[i]) return { error: 'There is no such round.' };
     const out = clone(c),
       r = out.rounds[i];
@@ -256,10 +258,10 @@ const ChampLib = (function (root: any) {
   }
   // (2.4.0) the rounds without a date get one: one step (a week, two weeks, a month) after the round before it; a round with no dated round before
   // it gets the first date, and the next ones follow it
-  function fillDates(c, from, every) {
+  function fillDates(c: any, from: any, every: any) {
     const start = dateOf(from);
     if (!start) return { error: 'Choose the date of the first round.' };
-    const step = iso => {
+    const step = (iso: any) => {
       const [y, m, d] = iso.split('-').map(Number);
       const t =
         every === 'month'
@@ -270,7 +272,7 @@ const ChampLib = (function (root: any) {
     const out = clone(c);
     let last = '',
       filled = 0;
-    out.rounds.forEach(r => {
+    out.rounds.forEach((r: any) => {
       const own = dateOf(r.date);
       if (own) return void (last = own);
       r.date = last ? step(last) : start;
@@ -280,13 +282,13 @@ const ChampLib = (function (root: any) {
     return filled ? { rec: out, filled } : { error: 'Every round has a date already.' };
   }
   // (2.4.0) the season as a calendar file (iCalendar): a whole-day event for every round with a date, with its track and sessions
-  function calendar(c, ctx: any = {}) {
-    const esc = t =>
+  function calendar(c: any, ctx: any = {}) {
+    const esc = (t: any) =>
       String(t || '')
         .replace(/([\\;,])/g, '\\$1')
         .replace(/\r?\n/g, '\\n');
-    const day = iso => iso.replace(/-/g, '');
-    const next = iso => {
+    const day = (iso: any) => iso.replace(/-/g, '');
+    const next = (iso: any) => {
       const [y, m, d] = iso.split('-').map(Number),
         t = new Date(Date.UTC(y, m - 1, d + 1));
       return `${t.getUTCFullYear()}${two(t.getUTCMonth() + 1)}${two(t.getUTCDate())}`;
@@ -303,13 +305,13 @@ const ChampLib = (function (root: any) {
       `X-WR-CALNAME:${esc(c.name || 'Championship')}`
     ];
     let n = 0;
-    c.rounds.forEach((r, i) => {
+    c.rounds.forEach((r: any, i: any) => {
       const iso = dateOf(r.date);
       if (!iso) return;
       n++;
-      const track = (ctx.tracks || []).find(t => t.id === r.track);
+      const track = (ctx.tracks || []).find((t: any) => t.id === r.track);
       const sessions = r.sessions
-        .map(x => ((ctx.setups || []).find(su => su.id === x.setup) || {}).name)
+        .map((x: any) => ((ctx.setups || []).find((su: any) => su.id === x.setup) || {}).name)
         .filter(Boolean)
         .join(', ');
       lines.push(
@@ -329,7 +331,7 @@ const ChampLib = (function (root: any) {
   }
 
   // ---- (2.4.0, SlotForgeRestyle.md "Season Calendar") adjustments: points given or taken by hand (a penalty, a correction), with the reason ----
-  const cleanAdj = a => ({
+  const cleanAdj = (a: any) => ({
     id: id(a && a.id) || newId('a'),
     driver: id(a && a.driver),
     points: Math.round(num(a && a.points, 0, -LIMITS.points, LIMITS.points) * 100) / 100,
@@ -337,24 +339,24 @@ const ChampLib = (function (root: any) {
     round: id(a && a.round),
     date: str(a && a.date, LIMITS.date)
   });
-  function addAdjustment(c, a) {
+  function addAdjustment(c: any, a: any) {
     const x = cleanAdj({ ...a, id: '' });
-    if (!x.driver || !c.roster.some(r => r.driver === x.driver)) return { error: 'Choose a driver of the roster.' };
+    if (!x.driver || !c.roster.some((r: any) => r.driver === x.driver)) return { error: 'Choose a driver of the roster.' };
     if (!x.points) return { error: 'Give or take at least one point.' };
     if (!x.reason.trim()) return { error: 'Say why: the reason shows in the standings.' };
-    if (x.round && !c.rounds.some(r => r.id === x.round)) x.round = '';
+    if (x.round && !c.rounds.some((r: any) => r.id === x.round)) x.round = '';
     const out = clone(c);
     out.adjustments = [...(out.adjustments || []), x].slice(-LIMITS.adjustments);
     return { rec: out, id: x.id };
   }
-  function removeAdjustment(c, aid) {
-    if (!(c.adjustments || []).some(a => a.id === aid)) return { error: 'There is no such adjustment.' };
+  function removeAdjustment(c: any, aid: any) {
+    if (!(c.adjustments || []).some((a: any) => a.id === aid)) return { error: 'There is no such adjustment.' };
     const out = clone(c);
-    out.adjustments = out.adjustments.filter(a => a.id !== aid);
+    out.adjustments = out.adjustments.filter((a: any) => a.id !== aid);
     if (!out.adjustments.length) delete out.adjustments;
     return { rec: out };
   }
-  function addSession(c, i, setup) {
+  function addSession(c: any, i: any, setup: any) {
     const r = c.rounds[i];
     if (!r) return { error: 'There is no such round.' };
     if (r.sessions.length >= LIMITS.sessions) return { error: `A round holds at most ${LIMITS.sessions} sessions.` };
@@ -362,13 +364,13 @@ const ChampLib = (function (root: any) {
     out.rounds[i].sessions.push({ id: newId('s'), setup: id(setup), share: 100 });
     return { rec: out };
   }
-  function removeSession(c, i, k) {
+  function removeSession(c: any, i: any, k: any) {
     if (!c.rounds[i] || !c.rounds[i].sessions[k]) return { error: 'There is no such session.' };
     const out = clone(c);
     out.rounds[i].sessions.splice(k, 1);
     return { rec: out };
   }
-  function moveSession(c, i, k, by) {
+  function moveSession(c: any, i: any, k: any, by: any) {
     const r = c.rounds[i],
       j = k + by;
     if (!r || !r.sessions[k] || j < 0 || j >= r.sessions.length) return { error: 'It can not move further.' };
@@ -377,7 +379,7 @@ const ChampLib = (function (root: any) {
     [s[k], s[j]] = [s[j], s[k]];
     return { rec: out };
   }
-  function setSession(c, i, k, patch) {
+  function setSession(c: any, i: any, k: any, patch: any) {
     if (!c.rounds[i] || !c.rounds[i].sessions[k]) return { error: 'There is no such session.' };
     const out = clone(c),
       s = out.rounds[i].sessions[k];
@@ -389,35 +391,35 @@ const ChampLib = (function (root: any) {
     return { rec: out };
   }
   // the sessions of round 1 (the same race setups and shares) for every other round; what was driven before is not touched: the tags of driven sessions keep their own ids
-  function copyFirstToAll(c) {
+  function copyFirstToAll(c: any) {
     const first = c.rounds[0];
     if (!first || c.rounds.length < 2) return { error: 'There is no other round to copy to.' };
     const out = clone(c);
-    out.rounds.forEach((r, i) => {
+    out.rounds.forEach((r: any, i: any) => {
       if (i) r.sessions = copySessions(first.sessions);
     });
     return { rec: out };
   }
 
   // ---- the roster ----
-  function addDriver(c, driver, team) {
+  function addDriver(c: any, driver: any, team: any) {
     const d = id(driver);
     if (!d) return { error: 'Choose a driver.' };
-    if (c.roster.some(x => x.driver === d)) return { error: 'That driver is in the roster already.' };
+    if (c.roster.some((x: any) => x.driver === d)) return { error: 'That driver is in the roster already.' };
     if (c.roster.length >= LIMITS.roster) return { error: `A roster holds at most ${LIMITS.roster} drivers.` };
     const out = clone(c);
     out.roster.push({ driver: d, team: id(team), from: 1 });
     return { rec: out };
   }
   // all the drivers of a team that are not in the roster yet (the team record has .drivers: [ids]; only drivers that exist are added)
-  function addTeam(c, team, drivers) {
+  function addTeam(c: any, team: any, drivers: any) {
     const t = team && team.id ? team : null;
     if (!t) return { error: 'Choose a team.' };
-    const have = new Set(c.roster.map(x => x.driver)),
-      known = new Set((drivers || []).map(d => d.id)),
+    const have = new Set(c.roster.map((x: any) => x.driver)),
+      known = new Set((drivers || []).map((d: any) => d.id)),
       out = clone(c);
     let n = 0;
-    (Array.isArray(t.drivers) ? t.drivers : []).forEach(d => {
+    (Array.isArray(t.drivers) ? t.drivers : []).forEach((d: any) => {
       if (!known.has(d) || have.has(d) || out.roster.length >= LIMITS.roster) return;
       have.add(d);
       out.roster.push({ driver: d, team: t.id, from: 1 });
@@ -425,45 +427,45 @@ const ChampLib = (function (root: any) {
     });
     return n ? { rec: out, added: n } : { error: 'Every driver of that team is in the roster already, or the team has no drivers.' };
   }
-  function removeDriver(c, driver) {
-    if (!c.roster.some(x => x.driver === driver)) return { error: 'That driver is not in the roster.' };
+  function removeDriver(c: any, driver: any) {
+    if (!c.roster.some((x: any) => x.driver === driver)) return { error: 'That driver is not in the roster.' };
     const out = clone(c);
-    out.roster = out.roster.filter(x => x.driver !== driver);
+    out.roster = out.roster.filter((x: any) => x.driver !== driver);
     return { rec: out };
   }
-  function setRoster(c, driver, patch) {
-    if (!c.roster.some(x => x.driver === driver)) return { error: 'That driver is not in the roster.' };
+  function setRoster(c: any, driver: any, patch: any) {
+    if (!c.roster.some((x: any) => x.driver === driver)) return { error: 'That driver is not in the roster.' };
     const out = clone(c),
-      x = out.roster.find(y => y.driver === driver);
+      x = out.roster.find((y: any) => y.driver === driver);
     if (patch.team !== undefined) x.team = id(patch.team);
     if (patch.from !== undefined) x.from = int(patch.from, 1, 1, LIMITS.rounds);
     return { rec: out };
   }
   // the team a driver is in (the first team that lists the driver), to start the roster row with
-  const teamOfDriver = (teams, driver) => {
-    const t = (teams || []).find(x => Array.isArray(x.drivers) && x.drivers.includes(driver));
+  const teamOfDriver = (teams: any, driver: any) => {
+    const t = (teams || []).find((x: any) => Array.isArray(x.drivers) && x.drivers.includes(driver));
     return t ? t.id : '';
   };
   // The drivers of the roster that race in a round (round number, from 1): the ones who have joined by then. And the other drivers, who would drive as guests.
-  function rosterFirst(drivers, c, round) {
+  function rosterFirst(drivers: any, c: any, round: any) {
     const list = Array.isArray(drivers) ? drivers : [],
-      inRound = (c.roster || []).filter(x => x.from <= (round || 1)).map(x => x.driver);
-    const roster = inRound.map(d => list.find(x => x.id === d)).filter(Boolean),
-      ids = new Set(roster.map(x => x.id));
+      inRound = (c.roster || []).filter((x: any) => x.from <= (round || 1)).map((x: any) => x.driver);
+    const roster = inRound.map((d: any) => list.find(x => x.id === d)).filter(Boolean),
+      ids = new Set(roster.map((x: any) => x.id));
     return { roster, others: list.filter(x => !ids.has(x.id)) };
   }
 
   // ---- the rules of the points ----
   // which ready-made table the rules are: 'f1', 'ten', 'beaten', or 'own' (any other numbers)
-  function presetOf(c) {
+  function presetOf(c: any) {
     if (c.pointsMode === 'beaten') return 'beaten';
     const p = PRESETS.find(
-      x => x.mode === 'table' && c.pointsRest === 0 && x.points.length === c.points.length && x.points.every((v, i) => v === c.points[i])
+      x => x.mode === 'table' && c.pointsRest === 0 && x.points!.length === c.points.length && x.points!.every((v, i) => v === c.points[i])
     );
     return p ? p.id : 'own';
   }
   // a ready-made table ('own' keeps the numbers that are there and makes them the ones in use)
-  function applyPreset(c, pid) {
+  function applyPreset(c: any, pid: any) {
     const out = clone(c);
     if (pid === 'own') {
       out.pointsMode = 'table';
@@ -473,12 +475,12 @@ const ChampLib = (function (root: any) {
     if (!p) return { error: 'There is no such table.' };
     out.pointsMode = p.mode;
     if (p.mode === 'table') {
-      out.points = p.points.slice();
+      out.points = p.points!.slice();
       out.pointsRest = 0;
     }
     return { rec: out };
   }
-  function setPlace(c, i, value) {
+  function setPlace(c: any, i: any, value: any) {
     if (!(i >= 0 && i < c.points.length)) return { error: 'There is no such place.' };
     const n = Number(typeof value === 'string' && !value.trim() ? NaN : value);
     if (!Number.isFinite(n)) return { error: 'Please type a number of points.' };
@@ -486,13 +488,13 @@ const ChampLib = (function (root: any) {
     out.points[i] = num(n, 0, 0, LIMITS.points);
     return { rec: out };
   }
-  function addPlace(c) {
+  function addPlace(c: any) {
     if (c.points.length >= LIMITS.places) return { error: `The table has at most ${LIMITS.places} places.` };
     const out = clone(c);
     out.points.push(0);
     return { rec: out };
   }
-  function removePlace(c) {
+  function removePlace(c: any) {
     if (c.points.length <= 1) return { error: 'The table keeps at least one place.' };
     const out = clone(c);
     out.points.pop();
@@ -523,18 +525,18 @@ const ChampLib = (function (root: any) {
     teamRace: TEAM_RACES
   };
   // one rule at a time (a number that is not a number is refused, a number out of range is kept in range); the result is cleaned like every record
-  function setRule(c, key, value) {
+  function setRule(c: any, key: any, value: any) {
     if (!RULE_KEYS.includes(key)) return { error: 'There is no such rule.' };
     if (RULE_NUMBERS.includes(key) && !Number.isFinite(Number(typeof value === 'string' && !value.trim() ? NaN : value)))
       return { error: 'Please type a number.' };
-    if (RULE_CHOICES[key] && !RULE_CHOICES[key].includes(value)) return { error: 'Choose one of the options.' };
+    if ((RULE_CHOICES as any)[key] && !(RULE_CHOICES as any)[key].includes(value)) return { error: 'Choose one of the options.' };
     return { rec: clean({ ...c, [key]: value }, true) };
   }
 
   // ---- what was driven, and what comes next ----
-  const keyOf = (roundId, sessionId) => roundId + ':' + sessionId;
+  const keyOf = (roundId: any, sessionId: any) => roundId + ':' + sessionId;
   // The saved sessions of this championship, by round and session: { key -> the latest saved session }. A session that was driven again is the latest one.
-  function driven(c, sessions) {
+  function driven(c: any, sessions: any) {
     const out = new Map();
     (Array.isArray(sessions) ? sessions : []).forEach(s => {
       const t = s && s.champ;
@@ -546,17 +548,17 @@ const ChampLib = (function (root: any) {
     return out;
   }
   // The state of every round and the next session: { rounds: [{ state: 'done' | 'next' | 'todo' | 'empty', driven, total }], next: { round, session } | null, driven, total, complete }
-  function progress(c, sessions) {
+  function progress(c: any, sessions: any) {
     const done = driven(c, sessions);
-    const skipped = (r, s) => !!s.skipped && !done.has(keyOf(r.id, s.id));
-    const rounds = c.rounds.map(r => ({
+    const skipped = (r: any, s: any) => !!s.skipped && !done.has(keyOf(r.id, s.id));
+    const rounds = c.rounds.map((r: any) => ({
       state: '',
-      driven: r.sessions.filter(s => done.has(keyOf(r.id, s.id))).length,
+      driven: r.sessions.filter((s: any) => done.has(keyOf(r.id, s.id))).length,
       total: r.sessions.length,
-      ...(r.sessions.some(s => skipped(r, s)) ? { skipped: r.sessions.filter(s => skipped(r, s)).length } : {})
+      ...(r.sessions.some((s: any) => skipped(r, s)) ? { skipped: r.sessions.filter((s: any) => skipped(r, s)).length } : {})
     }));
-    let next = null;
-    c.rounds.forEach((r, i) => {
+    let next: any = null;
+    c.rounds.forEach((r: any, i: any) => {
       const p = rounds[i];
       if (!p.total) {
         p.state = 'empty';
@@ -568,12 +570,12 @@ const ChampLib = (function (root: any) {
       }
       if (!next) {
         p.state = 'next';
-        next = { round: i, session: r.sessions.findIndex(s => !s.skipped && !done.has(keyOf(r.id, s.id))) };
+        next = { round: i, session: r.sessions.findIndex((s: any) => !s.skipped && !done.has(keyOf(r.id, s.id))) };
       } else p.state = 'todo';
     });
-    const total = rounds.reduce((a, p) => a + p.total, 0),
-      n = rounds.reduce((a, p) => a + p.driven, 0);
-    const skippedCount = rounds.reduce((a, p) => a + (p.skipped || 0), 0);
+    const total = rounds.reduce((a: any, p: any) => a + p.total, 0),
+      n = rounds.reduce((a: any, p: any) => a + p.driven, 0);
+    const skippedCount = rounds.reduce((a: any, p: any) => a + (p.skipped || 0), 0);
     return {
       rounds,
       next,
@@ -584,10 +586,10 @@ const ChampLib = (function (root: any) {
       ...(skippedCount ? { skipped: skippedCount } : {})
     };
   }
-  function skipSession(c, ri, si, ctx, skip = true) {
+  function skipSession(c: any, ri: any, si: any, ctx: any, skip = true) {
     const r = c.rounds[ri],
       s = r && r.sessions[si],
-      kind = s && kindOf((ctx.setups || []).find(x => x.id === s.setup));
+      kind = s && kindOf((ctx.setups || []).find((x: any) => x.id === s.setup));
     if (!s || !['practice', 'qualifying'].includes(kind)) return { error: 'Only practice or qualifying can be skipped.' };
     if (driven(c, ctx.sessions || []).has(keyOf(r.id, s.id))) return { error: 'This session has already been driven.' };
     const out = clone(c);
@@ -598,17 +600,17 @@ const ChampLib = (function (root: any) {
 
   // ---- loading a session on Home, and the tag it carries ----
   // The track of a session: the track of its round, else the track of its race setup (a track that was deleted is none).
-  const trackFor = (round, setup, tracks) => {
-    const has = t => t && (tracks || []).some(x => x.id === t);
+  const trackFor = (round: any, setup: any, tracks: any) => {
+    const has = (t: any) => t && (tracks || []).some((x: any) => x.id === t);
     return has(round && round.track) ? round.track : has(setup && setup.track) ? setup.track : '';
   };
   // what stops a session from being raced: [] when it can be loaded
-  function sessionProblems(c, ri, si, ctx) {
+  function sessionProblems(c: any, ri: any, si: any, ctx: any) {
     const r = c.rounds[ri],
       s = r && r.sessions[si],
       out = [];
     if (!s) return ['There is no such session.'];
-    const setup = (ctx.setups || []).find(x => x.id === s.setup),
+    const setup = (ctx.setups || []).find((x: any) => x.id === s.setup),
       who = `Round ${ri + 1}, session ${si + 1}`;
     if (!s.setup) out.push(`${who} has no race setup. Choose one in Race Setup > Championships.`);
     else if (!setup) out.push(`${who}: its race setup was deleted. Choose another in Race Setup > Championships.`);
@@ -620,23 +622,23 @@ const ChampLib = (function (root: any) {
     return out;
   }
   // all the problems of a championship, for the list: { level, text }
-  function problems(c, ctx) {
+  function problems(c: any, ctx: any) {
     const out = [];
     if (!c.rounds.length) out.push('It has no rounds yet.');
-    c.rounds.forEach((r, i) => {
+    c.rounds.forEach((r: any, i: any) => {
       if (!r.sessions.length) out.push(`Round ${i + 1} has no sessions.`);
-      r.sessions.forEach((s, k) => sessionProblems(c, i, k, ctx).forEach(t => out.push(t)));
-      if (r.track && !(ctx.tracks || []).some(t => t.id === r.track))
+      r.sessions.forEach((s: any, k: any) => sessionProblems(c, i, k, ctx).forEach(t => out.push(t)));
+      if (r.track && !(ctx.tracks || []).some((t: any) => t.id === r.track))
         out.push(`Round ${i + 1}: its track was deleted, so the track of the race setup is used.`);
     });
     return out;
   }
   // The tag of a session: what is saved with it, and shown on Home, on the race screen and in the results. The setup is where to load it from.
-  function tagOf(c, ri, si, ctx) {
+  function tagOf(c: any, ri: any, si: any, ctx: any) {
     const r = c.rounds[ri],
       s = r && r.sessions[si];
     if (!s) return null;
-    const setup = ((ctx && ctx.setups) || []).find(x => x.id === s.setup),
+    const setup = ((ctx && ctx.setups) || []).find((x: any) => x.id === s.setup),
       kind = kindOf(setup);
     if (!kind) return null;
     return {
@@ -652,32 +654,32 @@ const ChampLib = (function (root: any) {
     };
   }
   // "Club Cup 2026 · Round 6 · Qualifying" (a sprint says its share: "Race at 50%")
-  const roundKindText = t =>
+  const roundKindText = (t: any) =>
     t
-      ? `Round ${t.round} · ${KIND_LABEL[t.kind] || ''}${t.kind === 'race' && t.share !== 100 ? (t.share ? ` at ${t.share}%` : ' (no points)') : ''}`
+      ? `Round ${t.round} · ${(KIND_LABEL as any)[t.kind] || ''}${t.kind === 'race' && t.share !== 100 ? (t.share ? ` at ${t.share}%` : ' (no points)') : ''}`
       : '';
-  const tagText = t => (t ? `${t.name || 'Championship'} · ${roundKindText(t)}` : '');
+  const tagText = (t: any) => (t ? `${t.name || 'Championship'} · ${roundKindText(t)}` : '');
   // what became of the points of a race (1.56.0): "points awarded", "not awarded yet" or "not counted"; nothing for a practice, a qualifying or a race that counts for nothing
-  const awardText = t =>
+  const awardText = (t: any) =>
     !t || t.kind !== 'race' || t.share === 0 ? '' : t.off ? 'not counted' : t.awarded ? 'points awarded' : 'not awarded yet';
   // Where a tag is now in the championship: { ri, si } while the round and the session are still there, else null. (rounds and sessions are found by id, so moving them does not lose a tag)
-  function find(c, tag) {
+  function find(c: any, tag: any) {
     if (!c || !tag || tag.id !== c.id) return null;
-    const ri = c.rounds.findIndex(r => r.id === tag.roundId);
+    const ri = c.rounds.findIndex((r: any) => r.id === tag.roundId);
     if (ri < 0) return null;
-    const si = c.rounds[ri].sessions.findIndex(s => s.id === tag.sessionId);
+    const si = c.rounds[ri].sessions.findIndex((s: any) => s.id === tag.sessionId);
     return si < 0 ? null : { ri, si };
   }
   // the tag that is on Home (settings.champTag = { champId, roundId, sessionId, setupId }) against the championships and the race setup that is chosen:
   // gives { c, ri, si, tag, setup, track } while it holds (the race setup is still the one of the session), else null: a normal race
-  function active(raw, champs, setups, tracks, setupId) {
+  function active(raw: any, champs: any, setups: any, tracks: any, setupId: any) {
     if (!raw || typeof raw !== 'object' || raw.setupId !== setupId) return null;
-    const c = (champs || []).find(x => x.id === raw.champId),
+    const c = (champs || []).find((x: any) => x.id === raw.champId),
       at = c && find(c, { id: c.id, roundId: raw.roundId, sessionId: raw.sessionId });
     if (!at) return null;
     const s = c.rounds[at.ri].sessions[at.si];
     if (s.setup !== setupId) return null;
-    const setup = (setups || []).find(x => x.id === setupId),
+    const setup = (setups || []).find((x: any) => x.id === setupId),
       tag = tagOf(c, at.ri, at.si, { setups });
     if (!tag) return null;
     return { c, ri: at.ri, si: at.si, tag, setup, track: trackFor(c.rounds[at.ri], setup, tracks) };

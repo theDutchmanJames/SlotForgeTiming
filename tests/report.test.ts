@@ -1,11 +1,11 @@
 process.env.TZ = 'Europe/Amsterdam'; // (the page shows the local time of the club: the tests are the same on every computer)
 const { sessionHtml, fileName, lapGroups, rulesHtml, CREDIT } = require('../renderer/report.js');
 let fails = 0;
-const ok = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const st = [{ pos: 1, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'NSR Ford GT40', laps: 3, best: 5000, total: 16000 },
             { pos: 2, driverId: 'd2', carId: 'c2', driverName: 'Sam <b>', carName: 'Slot.it Porsche', laps: 2, best: 5600, total: 12000 }];
 const session = { id: 's1', setupName: 'Friday "Sprint"', sessionType: 'race', trackName: 'Living room', date: '2026-10-11T18:30:00Z', endedBy: 'Every car finished', standings: st };
-const lap = (d, c, n, time, heat?) => ({ driverId: d, carId: c, lapNumber: n, time, heat });
+const lap = (d: any, c: any, n: any, time: any, heat?: any) => ({ driverId: d, carId: c, lapNumber: n, time, heat });
 const laps = [lap('d1', 'c1', 1, 5200), lap('d1', 'c1', 2, 5000), lap('d1', 'c1', 3, 5800), lap('d2', 'c2', 1, 6400), lap('d2', 'c2', 2, 5600)];
 let h = sessionHtml({ session, laps });
 ok('page 1 has the title, session type, track and date', h.includes('Friday &quot;Sprint&quot;') && h.includes('Race &middot; Living room') && h.includes('11 October 2026'));
@@ -62,7 +62,7 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   ok('...or the most laps: the laps and the total time', hl2.includes('9 laps · 3.087') && hl2.includes('8 laps · 3.026') && hl2.includes('the most laps wins; with the same laps the lowest total time wins'));
 }
 { // 0.96.0: a heat race with finals
-  const fin = mode => ({ ...hs, finals: { finals: 'ab', finalMode: mode },
+  const fin = (mode: any) => ({ ...hs, finals: { finals: 'ab', finalMode: mode },
     standings: [{ ...hs.standings[0], finalName: 'A', finalPos: 1, ...(mode === 'added' ? { score: 28, counted: 2, heats: 2, heatScore: 18, finalPoints: 10, finalLaps: 4 } : {}) }, { ...hs.standings[1], finalName: 'B', finalPos: 2 }],
     ...(mode === 'added' ? { scoring: { countBy: 'total', bestHeats: 2, dropWorst: false, fastestBonus: 0, tieBreak: 'default' } } : {}),
     heatResults: [{ heat: 1, rows: [{ pos: 1, driverName: 'Alex', laps: 2, points: 10 }] }, { heat: 2, final: 'B', rows: [{ pos: 1, driverName: 'Sam', laps: 2, points: 10 }] }, { heat: 3, final: 'A', rows: [{ pos: 1, driverName: 'Alex', laps: 2, points: 10 }] }] });
@@ -70,7 +70,7 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   let hf = sessionHtml({ session: fin('places'), laps: fl });
   ok('finals: a Final column ("Final A: 1st", "Final B: 2nd") and a line that says how they counted', hf.includes('<th>Final</th>') && hf.includes('<td>Final A: 1st</td>') && hf.includes('<td>Final B: 2nd</td>') && hf.includes('The finals decide the final places.'));
   ok('...the heats and finals are named in the summary and for the laps', hf.includes('<h2>Heats and finals</h2>') && hf.includes('<b>Heat 1</b>') && hf.includes('<b>Final B</b>') && hf.includes('<b>Final A</b>') && hf.includes('<h2>Final A</h2>') && hf.includes('<h2>Final B</h2>') && hf.includes('<h2>Heat 1</h2>') && !hf.includes('<h2>Heat 3</h2>'));
-  ok('...the laps of the final are in a group of their own, with the right lap times', lapGroups(fin('places'), fl).map(g => g.heat + (g.final || '')).join() === '1,2B,3A');
+  ok('...the laps of the final are in a group of their own, with the right lap times', lapGroups(fin('places'), fl).map((g: any) => g.heat + (g.final || '')).join() === '1,2B,3A');
   hf = sessionHtml({ session: fin('added'), laps: fl });
   ok('...with the final added, the Result column shows the sum, and the line says so', hf.includes('<td>18 + 10 final = 28</td>') && hf.includes('What a driver scores in a final is added to the heat result.'));
   const nofin = sessionHtml({ session: hs, laps: hl });
@@ -97,12 +97,12 @@ ok('heats counted the standard way (a result of before): no Result column, no li
   ok('numbers in a session from an imported file cannot add anything to the report page', !html.includes('<img') && html.includes('&lt;img')); }
 { const h = rulesHtml({ title: 'Club <Rules>', html: '<h2>Safety</h2><ul><li><b>No</b> pushing</li></ul><script>x()</script><font color="#ff0000" size="5">Red</font>' });
   ok('the rules page has the title and the formatting', h.includes('<title>Club &lt;Rules&gt;</title>') && h.includes('<h2>Safety</h2>') && h.includes('<li><b>No</b> pushing</li>') && h.includes('size="5"'));
-  ok('the printed rules have no credit at all (it is only on the screen)', !h.includes('credit') && !h.includes('theDutchmanJames') && !h.includes('Claude') && !h.includes('special thanks') && CREDIT.every(l => !h.includes(l.slice(0, 20))));
+  ok('the printed rules have no credit at all (it is only on the screen)', !h.includes('credit') && !h.includes('theDutchmanJames') && !h.includes('Claude') && !h.includes('special thanks') && CREDIT.every((l: any) => !h.includes(l.slice(0, 20))));
   ok('unsafe things in the rules never reach the printed page', !h.includes('<script'));
   ok('the credit text on the screen is exactly as asked', CREDIT.join('\n') === ["This App has been made by theDutchmanJames, Codex & Claude.","Special thanks to Bjorn and Joanne and the members of:","@SlotForum.com: Kevan, Roguejackal, Jivko, Dangermouse,","Slotranger, Angelsoft, DeanJ, pfuetze, beardy56 and many more!"].join('\n')); }
 // ---- 1.2.0: the winner's cup ----
-{ const cups = html => (html.match(/<svg class="trophy"/g) || []).length;
-  const row = html => html.split('<tbody>')[1].split('</tr>')[0];
+{ const cups = (html: any) => (html.match(/<svg class="trophy"/g) || []).length;
+  const row = (html: any) => html.split('<tbody>')[1].split('</tr>')[0];
   const h0 = sessionHtml({ session, laps });
   ok('a race: the cup is in front of the winner\'s name in the table, once', cups(h0) === 1 && /<td>1<\/td><td><svg class="trophy"[^]*?<\/svg> Alex<\/td>/.test(row(h0)) && !h0.includes('</svg> Sam'));
   ok('practice and qualifying have no winner: no cup', ['practice', 'qualifying'].every(t => cups(sessionHtml({ session: { ...session, sessionType: t }, laps })) === 0));
@@ -139,7 +139,7 @@ ok('heats counted the standard way (a result of before): no Result column, no li
 { const tracks = [{ id: 't1', length: 10, lanes: 2, laneModifier: 'none', scale: '1:32' }];
   const s2 = { ...session, trackId: 't1', standings: [{ ...st[0], pits: 1, pitTime: 4000, penaltyPoints: 2 }, st[1]] };
   const l2: any[] = laps.map(l => ({ ...l, trackId: 't1', lane: 1 })); l2[2] = { ...l2[2], pit: true }; // (the third lap of Alex, 5.800, is the one with the pit stop)
-  const th = h => (h.match(/<table[^>]*>.*?<\/tr>/s) || [''])[0].match(/<th>(.*?)<\/th>/g).map(x => x.replace(/<\/?th>/g, ''));
+  const th = (h: any) => (h.match(/<table[^>]*>.*?<\/tr>/s) || [''])[0].match(/<th>(.*?)<\/th>/g).map((x: any) => x.replace(/<\/?th>/g, ''));
   let h2 = sessionHtml({ session: s2, laps: l2, tracks, cars: [] });
   ok('the table has the figures that are on until turned off: average lap, consistency, average speed, pit stops, pit time, penalty points', th(h2).join() === 'Pos,Driver,Car,Laps,Best lap,Total time,Average lap,Consistency,Average speed,Pit stops,Pit time,Penalty points');
   ok('...with the numbers (the pit lap is left out of the average: 5.200 and 5.000 make 5.100; 20 m in 10.2 s is 7.1 km/h)', h2.includes('<td>5.100</td>') && h2.includes('7.1 km/h') && h2.includes('<td>4.000</td>') && h2.includes('<td>2</td>'));

@@ -12,13 +12,13 @@ const definitions = {
   // (2.4.0 review) lookups of one field over a collection (a Paddock link, a session's track); without json, so lap records are not copied
   field_path: 'ON fields(entity,path)'
 };
-function ensure(s) {
+function ensure(s: any) {
   s.transaction(() => {
     const names = new Set<any>(
       s
         .statement("SELECT name FROM sqlite_master WHERE type='index'")
         .all()
-        .map(r => r.name)
+        .map((r: any) => r.name)
     );
     for (const [name, definition] of Object.entries(definitions))
       if (!names.has(name)) s.db.exec('CREATE INDEX ' + name + ' ' + definition);

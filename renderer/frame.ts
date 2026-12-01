@@ -9,11 +9,11 @@
 // Pure functions that make CSS text, so they can be tested without a screen. The colours are mixed by the browser (color-mix),
 // which means a background that is a theme colour (var(--panel)) works too.
 const FrameLib = (function (root: any) {
-  const safe = v => {
+  const safe = (v: any) => {
     const t = String(v ?? '').trim();
     return /^[#\w\s.,%()/-]{1,60}$/.test(t) && !/url|expression|import|@/i.test(t) ? t : '';
   };
-  const number = (v, lo, hi, fallback, step) => {
+  const number = (v: any, lo: any, hi: any, fallback: any, step: any) => {
     const n = typeof v === 'string' && !v.trim() ? NaN : Number(v);
     if (!((typeof v === 'number' || typeof v === 'string') && Number.isFinite(n))) return fallback;
     return Math.round(Math.min(hi, Math.max(lo, n)) / step) * step;
@@ -21,42 +21,43 @@ const FrameLib = (function (root: any) {
 
   const MODES = ['', 'shade', 'custom', 'off']; // '' = the theme's own border
   const DEFAULT_SHADE = 37.5; // a quarter white: halfway between the middle (50) and white (0)
-  const mode = w => (MODES.includes(w.borderMode) ? w.borderMode : '');
+  const mode = (w: any) => (MODES.includes(w.borderMode) ? w.borderMode : '');
   // a colour of your own: '#rgb' or '#rrggbb' (kept as '#rrggbb'); anything else is the start colour, a quiet grey that shows on a dark and on a light page
   const COLOR_START = '#8f98a3',
     PAGE_UNITS = 1000;
-  const hex = v => {
+  const hex = (v: any) => {
     const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v ?? '').trim());
     if (!m) return '';
     const h = m[1].toLowerCase();
     return '#' + (h.length === 3 ? [...h].map(c => c + c).join('') : h);
   };
-  const colorOf = w => hex(w.borderColor) || COLOR_START;
+  const colorOf = (w: any) => hex(w.borderColor) || COLOR_START;
   // the thickness in layout units, 0 to 40 in half steps; null = nothing set (the standard thin line)
-  const widthOf = w => number(w.borderWidth, 0, 40, null, 0.5);
-  const shade = w => number(w.borderShade, 0, 100, DEFAULT_SHADE, 0.5);
+  const widthOf = (w: any) => number(w.borderWidth, 0, 40, null, 0.5);
+  const shade = (w: any) => number(w.borderShade, 0, 100, DEFAULT_SHADE, 0.5);
   // Transparency: the widget's own setting if it has one (also 0, which is solid), otherwise the layout's (widgetTransparency), otherwise solid.
-  const ownTransparency = w => number(w.transparency, 0, 100, null, 1); // null = follows the layout
-  const layoutTransparency = l => number(l && l.widgetTransparency, 0, 100, 0, 1);
-  const transparency = (w, layout) => {
+  const ownTransparency = (w: any) => number(w.transparency, 0, 100, null, 1); // null = follows the layout
+  const layoutTransparency = (l: any) => number(l && l.widgetTransparency, 0, 100, 0, 1);
+  const transparency = (w: any, layout: any) => {
     const o = ownTransparency(w);
     return o !== null ? o : layoutTransparency(layout);
   };
 
-  const pct = n => String(Math.round(n * 10) / 10);
+  const pct = (n: any) => String(Math.round(n * 10) / 10);
   // the border colour that goes with a background: white (0) ... the background (50) ... black (100)
-  const shadeOf = (bg, s) => (s === 50 ? bg : `color-mix(in srgb, ${s < 50 ? 'white' : 'black'} ${pct(Math.abs(50 - s) * 2)}%, ${bg})`);
-  const fade = (c, t) => (t ? `color-mix(in srgb, ${c} ${100 - t}%, transparent)` : c);
+  const shadeOf = (bg: any, s: any) =>
+    s === 50 ? bg : `color-mix(in srgb, ${s < 50 ? 'white' : 'black'} ${pct(Math.abs(50 - s) * 2)}%, ${bg})`;
+  const fade = (c: any, t: any) => (t ? `color-mix(in srgb, ${c} ${100 - t}%, transparent)` : c);
 
   // What to set on a widget: { background, borderColor, backgroundClip }. An empty text leaves the style sheet in charge,
   // so a widget that never used these settings looks exactly as before.
   // bg: the colour of the background; classic: the colour of the theme's border.
   // U: the width of the page in layout units (1000), which the thickness of the border is a share of (in cqw, like the corners)
-  const widthCss = (w, U) => {
+  const widthCss = (w: any, U: any) => {
     const t = widthOf(w);
     return t === null ? '' : `${Math.round((t / (U > 0 ? U : PAGE_UNITS)) * 100000) / 1000}cqw`;
   }; // (three decimals: a half unit on a page of 1000 is 0.05cqw)
-  const style = (bgColor, w, classic, layout, U) => {
+  const style = (bgColor: any, w: any, classic: any, layout: any, U: any) => {
     if (modern(w, layout)) return modernStyle(bgColor, w, classic, layout, U);
     const bg = safe(bgColor) || 'var(--panel)',
       m = mode(w),
@@ -69,12 +70,12 @@ const FrameLib = (function (root: any) {
         : fade(m === 'shade' ? shadeOf(bg, shade(w)) : m === 'custom' ? colorOf(w) : safe(classic) || 'var(--line)', t);
     return { background: fade(bg, t), borderColor: line, backgroundClip: 'padding-box', borderWidth: bw };
   };
-  const css = (bgColor, w, classic, layout, U?) => {
+  const css = (bgColor: any, w: any, classic: any, layout: any, U?: any) => {
     const s = style(bgColor, w, classic, layout, U);
     return `background:${s.background}${s.borderColor ? `;border-color:${s.borderColor};background-clip:${s.backgroundClip}` : ''}${s.borderWidth ? `;border-width:${s.borderWidth}` : ''}`;
   };
   // How solid a widget is, 0 to 1 (the depth of the page, see styles.css, fades with the background so a see-through widget stays flat)
-  const solidity = (w, layout) =>
+  const solidity = (w: any, layout: any) =>
     modern(w, layout)
       ? appearance(w, layout).fill === 'none'
         ? 0
@@ -91,10 +92,11 @@ const FrameLib = (function (root: any) {
     ['side', 'Left Stripe'],
     ['right', 'Right Stripe']
   ];
-  const ownLaneStyle = w => ([...LANE_STYLES.map(x => x[0]), 'none'].includes(w && w.laneColorStyle) ? w.laneColorStyle : '');
-  const layoutLaneStyle = layout => (LANE_STYLES.some(x => x[0] === (layout && layout.laneColorStyle)) ? layout.laneColorStyle : 'full');
-  const laneStyle = (w, layout) => ownLaneStyle(w) || layoutLaneStyle(layout);
-  const laneStripe = (w, layout, color, U = PAGE_UNITS) => {
+  const ownLaneStyle = (w: any) => ([...LANE_STYLES.map(x => x[0]), 'none'].includes(w && w.laneColorStyle) ? w.laneColorStyle : '');
+  const layoutLaneStyle = (layout: any) =>
+    LANE_STYLES.some(x => x[0] === (layout && layout.laneColorStyle)) ? layout.laneColorStyle : 'full';
+  const laneStyle = (w: any, layout: any) => ownLaneStyle(w) || layoutLaneStyle(layout);
+  const laneStripe = (w: any, layout: any, color: any, U = PAGE_UNITS) => {
     if (modern(w, layout)) {
       const a = appearance(w, layout),
         c = sourceColour(a.accent, a.accentColor, a.accentShade, w, layout);
@@ -116,17 +118,17 @@ const FrameLib = (function (root: any) {
 
   // Rounded corners: how round, from 0 (square) to 50 (fully round: a circle on a square widget, a pill on a long one), as a percent of the widget's
   // shorter side, so it looks the same at any size. A widget's own setting wins over the layout's. null = nothing set (the style sheet's own corners).
-  const cornerPct = v => number(v, 0, 50, null, 0.5);
-  const corner = (w, layout, U) => {
+  const cornerPct = (v: any) => number(v, 0, 50, null, 0.5);
+  const corner = (w: any, layout: any, U: any) => {
     if (modern(w, layout) && appearance(w, layout).radiusPixels !== null)
-      return `${(appearance(w, layout).radiusPixels / (U || 1000)) * 100}cqw`;
+      return `${(appearance(w, layout).radiusPixels! / (U || 1000)) * 100}cqw`;
     const own = cornerPct(w.radius),
       pct = own !== null ? own : cornerPct(layout && layout.radius);
     return pct === null || !(U > 0) ? '' : `${Math.round(((pct * Math.min(w.w, w.h)) / U) * 100) / 100}cqw`;
   };
 
   // what a layout keeps of the frame settings
-  const pickLayout = l => ({
+  const pickLayout = (l: any) => ({
     ...(l?.widgetStyles
       ? {
           widgetStyles:
@@ -182,20 +184,21 @@ const FrameLib = (function (root: any) {
     accentOpacity: [0, 100, 1],
     padding: [0, 60, 1]
   };
-  function cleanAppearance(raw) {
+  function cleanAppearance(raw: any) {
     const a = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {},
       out = {};
-    for (const [k, choices] of Object.entries(APP_CHOICES)) if (choices.includes(String(a[k]))) out[k] = String(a[k]);
+    for (const [k, choices] of Object.entries(APP_CHOICES)) if (choices.includes(String(a[k]))) (out as any)[k] = String(a[k]);
     for (const [k, [lo, hi, step]] of Object.entries(APP_NUMBERS)) {
       const v = number(a[k], lo, hi, null, step);
-      if (v !== null) out[k] = v;
+      if (v !== null) (out as any)[k] = v;
     }
     for (const k of ['baseColor', 'gradientColor', 'borderColor', 'accentColor', 'lapColor', 'lapPbColor', 'lapRecordColor'])
-      if (hex(a[k])) out[k] = hex(a[k]);
-    for (const k of ['separatePadding', 'highlights', 'lapEnabled', 'lapKeepRecords']) if (typeof a[k] === 'boolean') out[k] = a[k];
+      if (hex(a[k])) (out as any)[k] = hex(a[k]);
+    for (const k of ['separatePadding', 'highlights', 'lapEnabled', 'lapKeepRecords'])
+      if (typeof a[k] === 'boolean') (out as any)[k] = a[k];
     return out;
   }
-  const modern = (w, l) =>
+  const modern = (w: any, l: any) =>
     !!(
       Object.keys(cleanAppearance(l?.widgetAppearance)).some(k => !k.startsWith('lap')) ||
       Object.keys(cleanAppearance(w?.appearance)).some(k => !k.startsWith('lap'))
@@ -254,21 +257,21 @@ const FrameLib = (function (root: any) {
   }
   // Retain a saved strength as opacity until the user changes the new control.
   // The base source remains independent; never blend a custom base into the theme.
-  function gradientDefaults(raw) {
+  function gradientDefaults(raw: any) {
     const a: any = cleanAppearance(raw);
     return a.strength && !Object.hasOwn(a, 'gradientOpacity')
-      ? { gradientOpacity: { subtle: 20, medium: 36, strong: 52 }[a.strength] }
+      ? { gradientOpacity: ({ subtle: 20, medium: 36, strong: 52 } as any)[a.strength] }
       : {};
   }
-  function laneColour(w, l?) {
+  function laneColour(w: any, l?: any) {
     return Number.isInteger(w?.lane) && w.lane >= 0 && w.lane < 8 ? hex(l?.laneColors?.[w.lane]?.bg) || PALETTE[w.lane] : '';
   }
-  function baseColour(w, l) {
+  function baseColour(w: any, l: any) {
     const a = appearance(w, l);
     return a.source === 'custom' ? a.baseColor : a.source === 'lane' ? laneColour(w, l) || 'var(--panel)' : 'var(--panel)';
   }
-  const tint = (c, s) => (s === 0 ? c : `color-mix(in srgb, ${s > 0 ? 'white' : 'black'} ${Math.abs(s)}%, ${c})`);
-  function sourceColour(mode, c, shade, w, l) {
+  const tint = (c: any, s: any) => (s === 0 ? c : `color-mix(in srgb, ${s > 0 ? 'white' : 'black'} ${Math.abs(s)}%, ${c})`);
+  function sourceColour(mode: any, c: any, shade: any, w: any, l: any) {
     return mode === 'none'
       ? ''
       : mode === 'custom'
@@ -279,7 +282,7 @@ const FrameLib = (function (root: any) {
             ? 'var(--line)'
             : tint(baseColour(w, l), shade);
   }
-  function modernStyle(eventBg, w, classic, l, U) {
+  function modernStyle(eventBg: any, w: any, classic: any, l: any, U: any) {
     const a = appearance(w, l),
       base = baseColour(w, l),
       event = a.highlights && a.highlightTarget === 'background' && safe(eventBg) && safe(eventBg) !== base ? safe(eventBg) : '',
@@ -347,8 +350,8 @@ const FrameLib = (function (root: any) {
     out.outline = number(raw.outline, 0, 3, 0, 0.25);
     return out;
   }
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const mixHex = (a, b, f) =>
+  const rgb = (h: any) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mixHex = (a: any, b: any, f: any) =>
     '#' +
     rgb(a)
       .map((v, i) =>
@@ -357,15 +360,15 @@ const FrameLib = (function (root: any) {
           .padStart(2, '0')
       )
       .join('');
-  const luminance = h =>
+  const luminance = (h: any) =>
     rgb(h)
       .map(v => {
         v /= 255;
         return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
       })
       .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
-  let paletteCache = null,
+  const contrast = (a: any, b: any) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  let paletteCache: any = null,
     paletteKey = '';
   const themeKey = () => {
     const el = root.document?.documentElement;
@@ -388,7 +391,7 @@ const FrameLib = (function (root: any) {
     }
     return paletteCache;
   }
-  function surfaceSamples(w, l, eventBg?) {
+  function surfaceSamples(w: any, l: any, eventBg?: any) {
     const p = palette();
     if (!p) return null;
     const a = appearance(w, l),
@@ -403,7 +406,7 @@ const FrameLib = (function (root: any) {
     const opacity = a.fill === 'none' && !event ? 0 : a.surfaceOpacity / 100;
     return Array.from({ length: 9 }, (_, i) => mixHex(mixHex(ends[0], ends[1], i / 8), p.bg, opacity));
   }
-  function inkFor(w, l, eventBg) {
+  function inkFor(w: any, l: any, eventBg: any) {
     const p = palette(),
       points = surfaceSamples(w, l, eventBg);
     if (!p || !points) return '';
@@ -412,7 +415,7 @@ const FrameLib = (function (root: any) {
     )[0];
   }
   const stateInkCache = new Map();
-  function stateInk(w, l, colour) {
+  function stateInk(w: any, l: any, colour: any) {
     const p = palette(),
       seed = hex(colour);
     if (!seed || !p) return safe(colour);
@@ -430,7 +433,7 @@ const FrameLib = (function (root: any) {
       ]);
     if (stateInkCache.has(key)) return stateInkCache.get(key);
     const points = surfaceSamples(w, l),
-      score = c => Math.min(...points.map(bg => contrast(c, bg)));
+      score = (c: any) => Math.min(...points!.map(bg => contrast(c, bg)));
     let best = seed,
       bestScore = score(seed);
     // Preserve the hue, using the smallest light/dark adjustment that reads well.
@@ -452,7 +455,7 @@ const FrameLib = (function (root: any) {
     stateInkCache.set(key, best);
     return best;
   }
-  function stateText(w, l, out: any = {}) {
+  function stateText(w: any, l: any, out: any = {}) {
     const a = appearance(w, l);
     if (!a.highlights || a.highlightTarget === 'background') return '';
     // Background + contrast text is the renderer's event signal. A plain lane
@@ -461,7 +464,7 @@ const FrameLib = (function (root: any) {
     return colour ? stateInk(w, l, colour) : '';
   }
   // Applied to both editor and live DOM. No timing state is changed.
-  function present(el, w, l, out: any = {}, refit) {
+  function present(el: any, w: any, l: any, out: any = {}, refit: any) {
     if (!el?.style?.setProperty || !el.style.removeProperty || !el.classList) return;
     root.WidgetFonts?.apply(el, w, l, refit);
     const enhanced = modern(w, l),
@@ -515,7 +518,7 @@ const FrameLib = (function (root: any) {
       hadSplit = el.dataset.wdPadding !== undefined;
     el.toggleAttribute('data-wd-padding', split);
     for (const side of ['Top', 'Right', 'Bottom', 'Left'])
-      el.style.setProperty('--wd-pad-' + side.toLowerCase(), a['padding' + side] * scale + 'px');
+      el.style.setProperty('--wd-pad-' + side.toLowerCase(), (a as any)['padding' + side] * scale + 'px');
     // Every adapter shares these bounds, including media, charts and clocks
     // whose SVG fitting does not pass through Frame.fit's text search.
     const content = el.querySelector(':scope > .lw-val');
@@ -567,7 +570,7 @@ const FrameLib = (function (root: any) {
 
   // Bounded search works for both a very large manual size and a tiny frame.
   // Always leave the tested lower bound applied; never rely on a CSS transform.
-  function fitSize(min, max, apply, fits) {
+  function fitSize(min: any, max: any, apply: any, fits: any) {
     min = Math.max(1, min);
     max = Math.max(min, max);
     apply(min);
@@ -588,10 +591,10 @@ const FrameLib = (function (root: any) {
   }
   // Range bounds catch centred overflow that scrollWidth alone misses. Keep this
   // shared by the editor, live canvases, row cells and Builder text components.
-  function textFits(node, box = node, vertical = true) {
+  function textFits(node: any, box = node, vertical = true) {
     const b = box.getBoundingClientRect(),
       s = root.getComputedStyle(box),
-      p = k => parseFloat(s[k]) || 0;
+      p = (k: any) => parseFloat(s[k]) || 0;
     const left = b.left + p('paddingLeft'),
       right = b.right - p('paddingRight'),
       top = b.top + p('paddingTop'),
@@ -608,7 +611,7 @@ const FrameLib = (function (root: any) {
     }
     return true;
   }
-  function fitText(node, { min = 11, max = 200, box = node, shrink = true, vertical = true } = {}) {
+  function fitText(node: any, { min = 11, max = 200, box = node, shrink = true, vertical = true } = {}) {
     if (!shrink) {
       node.style.fontSize = max + 'px';
       return textFits(node, box, vertical);
@@ -616,13 +619,13 @@ const FrameLib = (function (root: any) {
     return fitSize(
       min,
       max,
-      n => {
+      (n: any) => {
         node.style.fontSize = n + 'px';
       },
       () => textFits(node, box, vertical)
     ).fits;
   }
-  function fitTitle(el, w: any = {}) {
+  function fitTitle(el: any, w: any = {}) {
     const title = el?.querySelector?.(':scope > .lw-title');
     // Title is a bounded independent top row, including left-aligned titles.
     if (title) {
@@ -653,7 +656,7 @@ const FrameLib = (function (root: any) {
   // (2.5.4) a value under a title sits on the middle line of the widget, not in the middle of the room under the title (it sat lower by half the
   // title's height): once its size is fitted, the room at the bottom grows to match the title's, as far as the text still clears the title.
   // A value that needs the room stays where it was. Only a value centred from top to bottom (the standard) moves.
-  function centreUnderTitle(el, v) {
+  function centreUnderTitle(el: any, v: any) {
     if (!v.dataset.underTitle || !root.getComputedStyle || !v.firstChild) return;
     const cs = root.getComputedStyle(v);
     if (cs.display === 'flex' ? cs.alignItems !== 'center' : cs.alignContent !== 'center') return;
@@ -687,8 +690,8 @@ const FrameLib = (function (root: any) {
     if (want > bottom + 0.5) v.style.bottom = Math.floor(want) + 'px';
   }
   // how far the letters of a value reach above and below their baseline, and the font's own ascent and descent (for where the baseline sits in the line)
-  let inkCanvas = null;
-  function inkOf(v, cs) {
+  let inkCanvas: any = null;
+  function inkOf(v: any, cs: any) {
     try {
       inkCanvas = inkCanvas || v.ownerDocument.createElement('canvas');
       const c = inkCanvas.getContext('2d');
@@ -713,7 +716,7 @@ const FrameLib = (function (root: any) {
   root.document?.fonts?.addEventListener('loadingdone', () => {
     fontEpoch++;
   });
-  function fit(el, w: any = {}) {
+  function fit(el: any, w: any = {}) {
     if (!el?.querySelector || !root.getComputedStyle || !el.getBoundingClientRect) return false;
     const v = el.querySelector(':scope > .lw-val');
     if (v) v._sfDigitsFit = null; // (set again below when this fit holds while only digits change)
@@ -801,7 +804,7 @@ const FrameLib = (function (root: any) {
           ok = fitSize(
             Math.min(max, t.minSize / 0.8),
             max,
-            size => {
+            (size: any) => {
               v.style.fontSize = size + 'px';
             },
             fits
@@ -838,8 +841,8 @@ const FrameLib = (function (root: any) {
           n.style.height = size + 'px';
         });
         stock.style.gap = '5px';
-        stock.querySelectorAll('.twav-row2,.twav-row').forEach(n => (n.style.gap = '5px'));
-        stock.querySelectorAll('.twav-team,.twav-next').forEach(n => (n.style.fontSize = '11px'));
+        stock.querySelectorAll('.twav-row2,.twav-row').forEach((n: any) => (n.style.gap = '5px'));
+        stock.querySelectorAll('.twav-team,.twav-next').forEach((n: any) => (n.style.fontSize = '11px'));
         if (t.mode === 'auto') initial = Math.min(initial, 28, Math.max(t.minSize, v.clientWidth / (icons.length + 2)));
       }
       const min = list
@@ -891,7 +894,7 @@ const FrameLib = (function (root: any) {
             ok = fitSize(
               min,
               initial,
-              size => {
+              (size: any) => {
                 v.style.fontSize = size + 'px';
               },
               fits
@@ -908,7 +911,7 @@ const FrameLib = (function (root: any) {
             ok = fitSize(
               min,
               initial,
-              size => {
+              (size: any) => {
                 v.style.fontSize = size + 'px';
               },
               fits
@@ -982,7 +985,7 @@ const FrameLib = (function (root: any) {
         fitSize(
           1,
           100,
-          p =>
+          (p: any) =>
             targets.forEach((n, i) => {
               const min = n.matches('.psp,.twpct,.twvalue,.psw>b,.fnum,.fg-value') ? valueMin : supportMin;
               n.style.fontSize = Math.max(min, (sizes[i] * p) / 100) + 'px';

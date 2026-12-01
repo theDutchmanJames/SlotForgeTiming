@@ -1,14 +1,14 @@
 // Balance of Power settings (board 11, 1.79.0) and the lane controls shared by the race screens.
 // Stored keys, cleaning and race rules come from bop.js.
 const BopSettings = (() => {
-  const rules = () => (typeof module !== 'undefined' && module.exports ? require('./bop.js') : Bop);
-  const join = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
-  function describe(value) {
+  const rules = () => (typeof module !== 'undefined' && module.exports ? require!('./bop.js') : Bop);
+  const join = (a: any) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  function describe(value: any) {
     const R = rules(),
       s = R.clean(value),
-      mode = { manual: 'Manual', suggest: 'Suggest', auto: 'Automatic' }[s.mode];
+      mode = ({ manual: 'Manual', suggest: 'Suggest', auto: 'Automatic' } as any)[s.mode];
     const effects = [s.use && 'Fuel use', s.rate && 'Refuelling', s.tank && 'Tank size'].filter(Boolean);
-    const lines = helped =>
+    const lines = (helped: any) =>
       [
         s.use && `uses ${s.percent}% ${helped ? 'less' : 'more'} fuel per lap`,
         s.rate && `refuels ${s.percent}% ${helped ? 'faster' : 'slower'}`,
@@ -47,8 +47,8 @@ const BopSettings = (() => {
           ? 'The pace is corrected for the length of the lanes when their lengths are available.'
           : 'The pace is not corrected for the length of the lanes.'
       );
-    const changed = keys => (keys.some(k => s[k] !== R.DEFAULTS[k]) ? 'ok' : 'plain');
-    const entry = (t, state) => ({ rail: t, row: t, state });
+    const changed = (keys: any) => (keys.some((k: any) => s[k] !== R.DEFAULTS[k]) ? 'ok' : 'plain');
+    const entry = (t: any, state: any) => ({ rail: t, row: t, state });
     return {
       say: say.join(' '),
       effects,
@@ -89,7 +89,7 @@ const BopSettings = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = { BopSettings };
 
-async function renderBopSettings(box, page?) {
+async function renderBopSettings(box: any, page?: any) {
   page = page || {
     open: new Set([
       'who',
@@ -108,10 +108,11 @@ async function renderBopSettings(box, page?) {
     (typeof state.setupSub !== 'string' || state.setupSub === 'bop');
   const S = Bop.settingsOf(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings),
     K = Bop.KEYS,
-    el = id => document.getElementById(id);
-  const I = (name, size = 18) => Icons.svg(name, { size, stroke: 1.8 });
-  const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  const n3 = x => String(Math.round(x * 1000) / 1000);
+    el = (id: any) => document.getElementById(id);
+  const I = (name: any, size = 18) => Icons.svg(name, { size, stroke: 1.8 });
+  const opts = (list: any, v: any) =>
+    list.map(([k, t]: any) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const n3 = (x: any) => String(Math.round(x * 1000) / 1000);
   const choices = {
     mode: [
       ['manual', 'Manual', 'The Race Director presses Hinder or Help for a lane.'],
@@ -137,12 +138,12 @@ async function renderBopSettings(box, page?) {
     ]
   };
   const lists = { mode: Bop.MODES, who: Bop.WHO, grade: Bop.GRADE, scale: Bop.SCALE, measure: Bop.MEASURE };
-  const cards = (key, label) =>
-    `<div class="field full"><span class="fu-q" id="bop-q-${key}">${esc(label)}</span><div class="fu-cards fu-c${choices[key].length}" role="group" aria-labelledby="bop-q-${key}">${choices[key].map(([v, title, line]) => `<button type="button" id="bop-pick-${key}-${v}" class="fu-card${S[key] === v ? ' on' : ''}" data-bop-pick="${key}" data-val="${v}" aria-pressed="${S[key] === v}"><span class="fu-ct"><b>${esc(title)}</b></span>${line ? `<span class="fu-cd">${esc(line)}</span>` : ''}<span class="fu-ck" aria-hidden="true">${I('check', 14)}</span></button>`).join('')}</div><select id="bop-${key}" hidden tabindex="-1" aria-hidden="true">${opts(lists[key], S[key])}</select></div>`;
-  const check = (key, label, hint, icon?) =>
-    `<div class="field full bop-effect${S[key] ? ' on' : ''}"><button type="button" id="bop-toggle-${key}" class="fu-sw${S[key] ? ' on' : ''}" role="switch" aria-checked="${S[key]}" aria-labelledby="bop-q-${key}" aria-describedby="bop-h-${key}" data-bop-toggle="${key}"><span class="fu-tg" aria-hidden="true"></span><span class="fu-swt"><b id="bop-q-${key}">${icon ? I(icon) : ''}${esc(label)}</b><span class="hint muted" id="bop-h-${key}">${esc(hint)}</span></span></button><input type="checkbox" id="bop-${key}"${S[key] ? ' checked' : ''} hidden tabindex="-1" aria-hidden="true"></div>`;
-  const numberField = (key, id, label, min, max, step, unit) =>
-    `<div class="field"><label for="bop-${id}">${esc(label)}</label><span class="inunit"><input id="bop-${id}" type="number" min="${min}" max="${max}" step="${step}" value="${n3(S[key])}"><span>${esc(unit)}</span></span></div>`;
+  const cards = (key: any, label: any) =>
+    `<div class="field full"><span class="fu-q" id="bop-q-${key}">${esc(label)}</span><div class="fu-cards fu-c${(choices as any)[key].length}" role="group" aria-labelledby="bop-q-${key}">${(choices as any)[key].map(([v, title, line]: any) => `<button type="button" id="bop-pick-${key}-${v}" class="fu-card${(S as any)[key] === v ? ' on' : ''}" data-bop-pick="${key}" data-val="${v}" aria-pressed="${(S as any)[key] === v}"><span class="fu-ct"><b>${esc(title)}</b></span>${line ? `<span class="fu-cd">${esc(line)}</span>` : ''}<span class="fu-ck" aria-hidden="true">${I('check', 14)}</span></button>`).join('')}</div><select id="bop-${key}" hidden tabindex="-1" aria-hidden="true">${opts((lists as any)[key], (S as any)[key])}</select></div>`;
+  const check = (key: any, label: any, hint: any, icon?: any) =>
+    `<div class="field full bop-effect${(S as any)[key] ? ' on' : ''}"><button type="button" id="bop-toggle-${key}" class="fu-sw${(S as any)[key] ? ' on' : ''}" role="switch" aria-checked="${(S as any)[key]}" aria-labelledby="bop-q-${key}" aria-describedby="bop-h-${key}" data-bop-toggle="${key}"><span class="fu-tg" aria-hidden="true"></span><span class="fu-swt"><b id="bop-q-${key}">${icon ? I(icon) : ''}${esc(label)}</b><span class="hint muted" id="bop-h-${key}">${esc(hint)}</span></span></button><input type="checkbox" id="bop-${key}"${(S as any)[key] ? ' checked' : ''} hidden tabindex="-1" aria-hidden="true"></div>`;
+  const numberField = (key: any, id: any, label: any, min: any, max: any, step: any, unit: any) =>
+    `<div class="field"><label for="bop-${id}">${esc(label)}</label><span class="inunit"><input id="bop-${id}" type="number" min="${min}" max="${max}" step="${step}" value="${n3((S as any)[key])}"><span>${esc(unit)}</span></span></div>`;
   const bodies = {
     who: RailForm.grid(
       cards('mode', 'Mode') +
@@ -206,7 +207,7 @@ async function renderBopSettings(box, page?) {
       icon: 'bolt'
     }
   ];
-  const sayHtml = w =>
+  const sayHtml = (w: any) =>
     `<span class="rsic rssayic">${I('say', 20)}</span><div class="rssaytext"><span class="rseye">In plain words</span><p>${esc(w.say)}</p></div>`;
   box.innerHTML = RailForm.shell({
     page: true,
@@ -214,7 +215,7 @@ async function renderBopSettings(box, page?) {
     formId: 'bop-form',
     eyebrow: typeof Profiles !== 'undefined' ? Profiles.eyebrow('bop', 'every race without a profile') : 'Settings for every race',
     cls: 'setupform ss-bop',
-    icon: n => I(n, 20),
+    icon: (n: any) => I(n, 20),
     tile: I('balance', 26),
     name: '<h3 class="bop-title">Balance of Power</h3>',
     caption: 'Balance of Power',
@@ -222,10 +223,10 @@ async function renderBopSettings(box, page?) {
     usedHtml:
       '<div class="rsused"><span class="rsrl">To use it</span><span class="muted">Turn Balance of Power on in a race setup (Race Setups &gt; Rules and systems &gt; Balance of Power). It needs a Fuel System, because it works through the fuel rules.</span></div>',
     say: sayHtml(BopSettings.describe(S)),
-    sections: sections.map(x => ({ ...x, domId: 'bop-section-' + x.id, open: page.open.has(x.id), body: bodies[x.id] })),
+    sections: sections.map(x => ({ ...x, domId: 'bop-section-' + x.id, open: page.open.has(x.id), body: (bodies as any)[x.id] })),
     foot: `<span class="muted rsdef">Every change is kept as you make it.</span><span id="bop-msg" role="status"></span><button class="btn" type="button" id="bop-reset">${I('undo')} Back to the standard settings</button>`
   });
-  const frame = s => {
+  const frame = (s: any) => {
     const w = BopSettings.describe(s);
     el('rspills').innerHTML = w.pills.map((p, i) => `<span class="rspill${i ? '' : ' hi'}">${esc(p)}</span>`).join('');
     el('rssay').innerHTML = sayHtml(w);
@@ -243,19 +244,19 @@ async function renderBopSettings(box, page?) {
       ['helped', w.helped]
     ]
       .map(
-        ([kind, lines]: [string, string[]]) =>
-          `<div class="bop-car ${kind}"><b>${I(kind === 'hindered' ? 'down' : 'up')} A ${kind} car, at ${s.percent}%</b>${lines.length ? `<ul>${lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>No fuel rules change.</p>'}</div>`
+        ([kind, lines]: any) =>
+          `<div class="bop-car ${kind}"><b>${I(kind === 'hindered' ? 'down' : 'up')} A ${kind} car, at ${s.percent}%</b>${lines.length ? `<ul>${lines.map((t: any) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>No fuel rules change.</p>'}</div>`
       )
       .join('');
   };
   frame(S);
-  const status = (text, failed = false) => {
+  const status = (text: any, failed = false) => {
     const e = el('rsready');
     e.className = 'rsready' + (failed ? '' : ' ok');
     e.textContent = text;
   };
   status('Saved as you change it');
-  const save = patch => {
+  const save = (patch: any) => {
     const id = document.activeElement && document.activeElement.id;
     const y = typeof window !== 'undefined' && typeof window.scrollY === 'number' ? window.scrollY : null;
     status('Saving...');
@@ -269,7 +270,7 @@ async function renderBopSettings(box, page?) {
         if (y !== null && window.scrollTo) window.scrollTo(0, y);
         const again = id && el(id);
         if (again && again.focus) again.focus({ preventScroll: true });
-      } catch (x) {
+      } catch (x: any) {
         if (active()) {
           status('Could not save', true);
           el('bop-msg').textContent = 'Could not save: ' + (x.message || x);
@@ -279,24 +280,24 @@ async function renderBopSettings(box, page?) {
     page.tail = job;
     return job;
   };
-  const cleaned = (key, short, v) =>
-    Bop.settingsOf({ ...(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings), [key]: v })[short];
-  const select = (id, key) => {
-    el(id).onchange = ev => save({ [key]: ev.target.value });
+  const cleaned = (key: any, short: any, v: any) =>
+    (Bop.settingsOf({ ...(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings), [key]: v }) as any)[short];
+  const select = (id: any, key: any) => {
+    el(id).onchange = (ev: any) => save({ [key]: ev.target.value });
   };
-  const number = (id, key, short) => {
-    el(id).onchange = ev => save({ [key]: cleaned(key, short, ev.target.value) });
+  const number = (id: any, key: any, short: any) => {
+    el(id).onchange = (ev: any) => save({ [key]: cleaned(key, short, ev.target.value) });
   };
-  ['mode', 'who', 'grade', 'scale', 'measure'].forEach(k => select('bop-' + k, K[k]));
-  el('bop-percent').oninput = ev => frame({ ...S, percent: cleaned(K.percent, 'percent', ev.target.value) });
-  el('bop-percent').onchange = ev => save({ [K.percent]: cleaned(K.percent, 'percent', ev.target.value) });
+  ['mode', 'who', 'grade', 'scale', 'measure'].forEach(k => select('bop-' + k, (K as any)[k]));
+  el('bop-percent').oninput = (ev: any) => frame({ ...S, percent: cleaned(K.percent, 'percent', ev.target.value) });
+  el('bop-percent').onchange = (ev: any) => save({ [K.percent]: cleaned(K.percent, 'percent', ev.target.value) });
   if (S.scale === 'scaled') number('bop-full', K.full, 'full');
   ['use', 'rate', 'tank', 'lanes'].forEach(k => {
-    el('bop-' + k).onchange = ev => save({ [K[k]]: !!ev.target.checked });
+    el('bop-' + k).onchange = (ev: any) => save({ [(K as any)[k]]: !!ev.target.checked });
   });
   number('bop-window', K.window, 'window');
   number('bop-minlaps', K.minLaps, 'minLaps');
-  el('bop-apply').onchange = ev => {
+  el('bop-apply').onchange = (ev: any) => {
     const apply = cleaned(K.apply, 'apply', ev.target.value),
       now = Bop.settingsOf(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings),
       follows = Math.abs(now.remove - now.apply / 2) < 1e-9;
@@ -307,14 +308,17 @@ async function renderBopSettings(box, page?) {
     await save(Bop.standardSettings());
     if (active() && el('rsready').textContent !== 'Could not save') el('bop-msg').textContent = 'Back to the standard settings.';
   };
-  box.onclick = ev => {
+  box.onclick = (ev: any) => {
     const b = ev.target.closest && ev.target.closest('button');
     if (!b) return;
     const ds = b.dataset || {};
-    if (ds.bopPick && choices[ds.bopPick] && choices[ds.bopPick].some(x => x[0] === ds.val)) return save({ [K[ds.bopPick]]: ds.val });
+    if (ds.bopPick && (choices as any)[ds.bopPick] && (choices as any)[ds.bopPick].some((x: any) => x[0] === ds.val))
+      return save({ [(K as any)[ds.bopPick]]: ds.val });
     if (['use', 'rate', 'tank', 'lanes'].includes(ds.bopToggle))
       return save({
-        [K[ds.bopToggle]]: !Bop.settingsOf(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings)[ds.bopToggle]
+        [(K as any)[ds.bopToggle]]: !(Bop.settingsOf(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings) as any)[
+          ds.bopToggle
+        ]
       });
     if (ds.rail && sections.some(x => x.id === ds.rail)) {
       page.rail = ds.rail;
@@ -353,26 +357,26 @@ async function renderBopSettings(box, page?) {
 // Built once; update() only changes what changed, so a button never moves under a finger.
 const BopPanel = (() => {
   const BUTTONS = ['hinder', 'help', 'off', 'auto', 'accept'];
-  function build(box, o) {
+  function build(box: any, o: any) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng);
     box.hidden = false;
     box.innerHTML = `<div class="bophead"><strong>Balance of Power</strong><span class="muted" data-bop="info"></span></div>
       <div class="wrap"><table class="fields boptable"><thead><tr><th>Lane</th><th>Driver</th><th>Now</th><th>Proposed</th><th>Set</th></tr></thead><tbody>${o.lanes
         .map(
-          l => `<tr data-lane="${l}">
+          (l: any) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-bop="who"></td><td><span class="bopchip" data-bop="now">BoP off</span> <span class="muted" data-bop="held"></span></td><td data-bop="to"></td>
         <td><div class="tkbtns">${BUTTONS.map(b => `<button class="btn" type="button" data-bop="${b}" aria-label="${b[0].toUpperCase() + b.slice(1)} lane ${l + 1}">${b[0].toUpperCase() + b.slice(1)}</button>`).join('')}</div></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    const row = l => box.querySelector(`tr[data-lane="${l}"]`);
-    box.onclick = ev => {
+    const row = (l: any) => box.querySelector(`tr[data-lane="${l}"]`);
+    box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-bop]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       const tr = b.closest('tr');
       if (tr) o.send(Number(tr.dataset.lane), b.dataset.bop);
     };
-    const set = (el, text) => {
+    const set = (el: any, text: any) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -385,7 +389,7 @@ const BopPanel = (() => {
         if (!tr) return;
         tr.hidden = !r.show;
         if (!r.show) return;
-        const q = s => tr.querySelector(`[data-bop="${s}"]`);
+        const q = (s: any) => tr.querySelector(`[data-bop="${s}"]`);
         set(q('who'), r.who);
         set(q('to'), r.to);
         set(q('held'), r.held ? 'held' : '');
@@ -394,7 +398,7 @@ const BopPanel = (() => {
         const cls = 'bopchip bop-' + r.kind;
         if (chip.className !== cls) chip.className = cls;
         BUTTONS.forEach(b => {
-          const x = r[b],
+          const x = (r as any)[b],
             bt = q(b);
           if (!bt) return;
           bt.hidden = x.show === false;

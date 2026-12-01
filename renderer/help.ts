@@ -1461,16 +1461,16 @@ const Help = (() => {
   // (2.4.0, "Help Desk") what you read lately and the settings that match a search come from the app (HelpDesk, SettingsIndex) when it runs
   const desk = () => (typeof HelpDesk !== 'undefined' ? HelpDesk : null);
   const view = () =>
-    (guide ||= (typeof module !== 'undefined' ? require('./helpview.js') : HelpView).create({
+    (guide ||= (typeof module !== 'undefined' ? require!('./helpview.js') : HelpView).create({
       folders,
       WELCOME,
       tones: SYSTEM_TONE,
-      recent: () => (desk() ? desk().recent() : []),
-      read: id => desk() && desk().read(id),
-      settings: q => (desk() ? desk().settings(q) : [])
+      recent: () => (desk() ? desk()!.recent() : []),
+      read: (id: any) => desk() && desk()!.read(id),
+      settings: (q: any) => (desk() ? desk()!.settings(q) : [])
     }));
   const html = () => view().html();
-  const render = (box, options) => view().render(box, options);
+  const render = (box: any, options: any) => view().render(box, options);
   return { html, render, folders, SECTIONS, WELCOME, view, tones: SYSTEM_TONE };
 })();
 if (typeof module !== 'undefined') module.exports = Help;

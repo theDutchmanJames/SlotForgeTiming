@@ -1,6 +1,6 @@
 // Audio catalogue extensions and read-only observations. Race rules remain in the engine.
 const AudioCallsLib = (function (root: any) {
-  const numeric = (v, fallback, lo, hi) =>
+  const numeric = (v: any, fallback: any, lo: any, hi: any) =>
     v === '' || v == null || !Number.isFinite(Number(v)) ? fallback : Math.max(lo, Math.min(hi, Number(v)));
   const SETTINGS = {
     fuelLow: [25, 1, 99],
@@ -14,7 +14,8 @@ const AudioCallsLib = (function (root: any) {
     spokenDecimals: [2, 2, 3],
     queueAge: [12, 0, 120]
   };
-  const cleanSettings = s => Object.fromEntries(Object.entries(SETTINGS).map(([k, [d, lo, hi]]) => [k, numeric(s && s[k], d, lo, hi)]));
+  const cleanSettings = (s: any) =>
+    Object.fromEntries(Object.entries(SETTINGS).map(([k, [d, lo, hi]]) => [k, numeric(s && s[k], d, lo, hi)]));
   const definitions = [
     [
       'resourceblocked',
@@ -381,14 +382,14 @@ const AudioCallsLib = (function (root: any) {
     'pointstotal'
   ];
   const tokenVars = ['driver', 'name', 'nickname', 'callsign', 'team', 'car', 'best', 'lane'];
-  const variablesFor = c => [
+  const variablesFor = (c: any) => [
     ...new Set([
       ...(c?.vars || []),
       ...GLOBAL,
       ...(c?.vars?.includes('driver') ? (c.group === 'Time tokens' || c.tokens ? tokenVars : DRIVER) : [])
     ])
   ];
-  const inspect = (text, c, vars) => {
+  const inspect = (text: any, c: any, vars: any) => {
     const keys = [...new Set([...String(text || '').matchAll(/\{(\w+)\}/g)].map(m => m[1]))],
       allowed = variablesFor(c);
     return {
@@ -398,15 +399,16 @@ const AudioCallsLib = (function (root: any) {
       )
     };
   };
-  const category = c =>
+  const category = (c: any) =>
     ['pitin', 'pitout', 'refuelled'].includes(c.id)
       ? 'Pits & Service Stop'
       : c.id === 'lanecall'
         ? 'Race control'
-        : GROUPS[c.group] || c.group || c.section;
-  const title = c => TITLES[c.id] || (c.id.startsWith('countdown') ? 'Start light ' + (6 - Number(c.id.slice(-1))) : c.label);
-  function extend(calls, vars, sample) {
-    calls.find(c => c.id === 'penalty').vars.push('pointsadded', 'pointstotal', 'penaltytime', 'penaltylaps', 'reason');
+        : (GROUPS as any)[c.group] || c.group || c.section;
+  const title = (c: any) =>
+    (TITLES as any)[c.id] || (c.id.startsWith('countdown') ? 'Start light ' + (6 - Number(c.id.slice(-1))) : c.label);
+  function extend(calls: any, vars: any, sample: any) {
+    calls.find((c: any) => c.id === 'penalty').vars.push('pointsadded', 'pointstotal', 'penaltytime', 'penaltylaps', 'reason');
     definitions.forEach(([id, group, label, v, text]) =>
       calls.push({ id, group, label, vars: v, lines: [text], defaultOn: false, added: true })
     );
@@ -415,9 +417,9 @@ const AudioCallsLib = (function (root: any) {
       sample[k] = value;
     });
   }
-  const on = (s, id) => !!(s?.calls?.[id] && s.calls[id].on !== false);
-  const number = n => (Number.isFinite(n) ? Math.round(n * 10) / 10 : '');
-  function raceValues(e, o: any = {}, ctx: any = {}) {
+  const on = (s: any, id: any) => !!(s?.calls?.[id] && s.calls[id].on !== false);
+  const number = (n: any) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : '');
+  function raceValues(e: any, o: any = {}, ctx: any = {}) {
     const at = Number.isFinite(ctx.now) ? ctx.now : (e.endAt ?? e.pausedAt ?? e.t0),
       spent = at != null && e.elapsed ? e.elapsed(at) : null;
     return {
@@ -429,27 +431,28 @@ const AudioCallsLib = (function (root: any) {
       remaining: span(e.cfg?.duration > 0 ? Math.max(0, e.cfg.duration * 60000 - (spent || 0)) : null)
     };
   }
-  const span = ms => (!Number.isFinite(ms) || ms < 0 ? '' : ms === 0 ? '0 seconds' : root.Announcer.speakSpan(ms) || 'less than a second');
-  function driverValues(e, c, o: any = {}, ctx: any = {}) {
+  const span = (ms: any) =>
+    !Number.isFinite(ms) || ms < 0 ? '' : ms === 0 ? '0 seconds' : root.Announcer.speakSpan(ms) || 'less than a second';
+  function driverValues(e: any, c: any, o: any = {}, ctx: any = {}) {
     const A = root.Announcer,
-      E = typeof module !== 'undefined' ? require('./engine.js') : root.RaceEngine,
+      E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine,
       i = e.cars.indexOf(c),
       at = ctx.now ?? e.endAt ?? e.pausedAt ?? e.t0 ?? 0;
     const rows = ctx.audioRows || (e.standings ? e.standings() : []),
-      pos = rows.findIndex(r => r.car === c),
+      pos = rows.findIndex((r: any) => r.car === c),
       g = (ctx.audioGaps || (e.gapInfo ? e.gapInfo() : []))[i] || {},
       next = rows[pos + 1]?.car,
       nextGap = next ? (ctx.audioGaps || e.gapInfo())[e.cars.indexOf(next)] : null;
     const laps = E.averageLaps(c),
-      sorted = laps.slice().sort((a, b) => a - b),
+      sorted = laps.slice().sort((a: any, b: any) => a - b),
       mid = Math.floor(sorted.length / 2),
-      time = ms => (Number.isFinite(ms) ? A.speakTime(ms, o.spokenDecimals) : '');
-    const active = k => !e.systemOn || e.systemOn(k),
+      time = (ms: any) => (Number.isFinite(ms) ? A.speakTime(ms, o.spokenDecimals) : '');
+    const active = (k: any) => !e.systemOn || e.systemOn(k),
       fuel = active('fuel') && e.fuel?.on ? (e.fuelOf ? e.fuelOf(i, at) : c.fuel) : null,
       tank = e.tankOf ? e.tankOf(i) : e.fuel?.tank;
     const samples = (c.fuelSamples || [])
       .filter(
-        x =>
+        (x: any) =>
           x &&
           x.used > 0 &&
           x.lap < c.laps.length &&
@@ -459,19 +462,19 @@ const AudioCallsLib = (function (root: any) {
           !c.pitLaps?.includes(x.lap)
       )
       .slice(-Math.round(numeric(o.fuelSamples, 5, 3, 20)));
-    const range = samples.length >= 3 && fuel != null ? fuel / (samples.reduce((n, x) => n + x.used, 0) / samples.length) : null,
+    const range = samples.length >= 3 && fuel != null ? fuel / (samples.reduce((n: any, x: any) => n + x.used, 0) / samples.length) : null,
       ps = active('pushsave') && e.psInfo ? e.psInfo(c) : null;
     const hold = e.pitHoldOf ? e.pitHoldOf(i, at) : null,
-      pen = (c.pending || []).reduce((n, p) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0),
+      pen = (c.pending || []).reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0),
       total = e.pitControl && c.pitHold ? e.pitControl.seconds * 1000 + (c.pitHold.extraMs || 0) : null;
     const limit = e.limitOf ? e.limitOf(c) : o.lapLimit,
       done = e.lapsOf ? e.lapsOf(c) : c.laps.length,
       tyres = active('tyrewear') && e.tyrewear,
-      W = typeof module !== 'undefined' ? require('./tyrewear.js') : root.TyreWear;
+      W = typeof module !== 'undefined' ? require!('./tyrewear.js') : root.TyreWear;
     const tl = tyres ? W.left(e.tyrewear, c.tyre, e.wxState || 'dry', c.twLife, e.tyrewear.laneLen?.[c.lane] || 0) : null;
     const sets = e.twOf ? e.twOf(i, at)?.sets : null;
-    const cr = e.classStandings?.().find(x => x.car === c),
-      M = typeof module !== 'undefined' ? require('./multiclass.js') : root.MultiClass;
+    const cr = e.classStandings?.().find((x: any) => x.car === c),
+      M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
     return {
       classname: cr?.className || '',
       classposition: cr?.classPos ?? '',
@@ -482,7 +485,7 @@ const AudioCallsLib = (function (root: any) {
       lapsremaining: limit > 0 ? Math.max(0, limit - done) : '',
       validlaps: laps.length,
       lastlap: time(c.laps.at(-1)),
-      averagelap: time(laps.length ? laps.reduce((a, b) => a + b, 0) / laps.length : null),
+      averagelap: time(laps.length ? laps.reduce((a: any, b: any) => a + b, 0) / laps.length : null),
       medianlap: time(sorted.length ? (sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2) : null),
       benchmark: time(ps?.ref > 0 ? ps.ref : null),
       gapleader: pos === 0 ? 'leader' : Number.isFinite(g.lead) ? A.speakGap(g.lead) : '',
@@ -492,7 +495,7 @@ const AudioCallsLib = (function (root: any) {
       tyrelife: tyres ? number(c.twLife) : '',
       tyrelaps: number(tl?.laps),
       tyresets: sets?.[c.tyre] ?? '',
-      pace: ps ? { push: 'Push', save: 'Save', normal: 'Normal' }[ps.kind] || 'Normal' : '',
+      pace: ps ? ({ push: 'Push', save: 'Save', normal: 'Normal' } as any)[ps.kind] || 'Normal' : '',
       pacedelta: number(ps?.p),
       fuelmultiplier: ps?.fuel ?? '',
       tyremultiplier: ps?.tyres ?? '',
@@ -506,22 +509,22 @@ const AudioCallsLib = (function (root: any) {
   }
   function monitor(options: any = {}) {
     const cfg: any = { ...options, ...cleanSettings(options) },
-      enabled = id => on(options, id) || (options.ambient || []).includes(id);
-    let cursor = null,
-      phase = null,
-      hardware = null,
-      classification = null;
+      enabled = (id: any) => on(options, id) || (options.ambient || []).includes(id);
+    let cursor: any = null,
+      phase: any = null,
+      hardware: any = null,
+      classification: any = null;
     if (!definitions.some(([id]) => enabled(id))) return () => {};
     const memory = new Map();
-    return function (e, ctx, ev, who) {
+    return function (e: any, ctx: any, ev: any, who: any) {
       const live = ['running', 'paused'].includes(ctx.phase),
         running = ctx.phase === 'running',
         review = ctx.phase === 'review';
-      const emit = (id, v) => {
+      const emit = (id: any, v: any) => {
         if (enabled(id)) ev(id, v);
       };
       if (running && e.multiclass?.announcements && e.classStandings) {
-        for (const x of e.classStandings().filter(x => x.classPos === 1 && x.car.laps.length)) {
+        for (const x of e.classStandings().filter((x: any) => x.classPos === 1 && x.car.laps.length)) {
           const key = 'class:' + x.raceClass,
             old = memory.get(key),
             id = x.car.asTeam ? x.car.teamId : x.car.driverId || x.car.lane;
@@ -548,16 +551,18 @@ const AudioCallsLib = (function (root: any) {
         if (x.type === 'systemtoggle') {
           emit('systemchanged', {
             system:
-              {
-                fuel: 'Fuel System',
-                penalty: 'Penalty System',
-                safetycar: 'Safety Car System',
-                tyrewear: 'Tyre Wear System',
-                weather: 'Weather System',
-                pushsave: 'Push and Save System',
-                damage: 'Damage System',
-                bop: 'Balance of Power'
-              }[x.system] || x.system,
+              (
+                {
+                  fuel: 'Fuel System',
+                  penalty: 'Penalty System',
+                  safetycar: 'Safety Car System',
+                  tyrewear: 'Tyre Wear System',
+                  weather: 'Weather System',
+                  pushsave: 'Push and Save System',
+                  damage: 'Damage System',
+                  bop: 'Balance of Power'
+                } as any
+              )[x.system] || x.system,
             enabled: x.enabled ? 'on' : 'off'
           });
           continue;
@@ -573,7 +578,7 @@ const AudioCallsLib = (function (root: any) {
             ...v(),
             resourcejob: x.job === 'damage' ? 'Damage repair' : x.job === 'failure' ? 'Failure repair' : 'Tyre change',
             resource: (x.missing || [])
-              .map(k =>
+              .map((k: any) =>
                 k === 'repair' ? 'repair credits' : k === 'component' ? 'replacement components' : tyreName(e, k.slice(5)) + ' tyre sets'
               )
               .join(' and '),
@@ -599,8 +604,8 @@ const AudioCallsLib = (function (root: any) {
                   : 'No additional penalty'
           });
         if (x.type === 'penalty' && x.delta > 0) {
-          const pending = c.pending?.filter(p => p.ladderTier) || [],
-            stop = pending.reduce((n, p) => n + (p.seconds || 0), 0);
+          const pending = c.pending?.filter((p: any) => p.ladderTier) || [],
+            stop = pending.reduce((n: any, p: any) => n + (p.seconds || 0), 0);
           emit('penaltyconsequence', {
             ...v(),
             pointsadded: x.delta,
@@ -622,7 +627,7 @@ const AudioCallsLib = (function (root: any) {
       if (enabled('resultcorrected')) {
         const sign = e
           .standings()
-          .map(r => [
+          .map((r: any) => [
             r.car.driverId,
             r.pos,
             r.car.dq,
@@ -635,7 +640,7 @@ const AudioCallsLib = (function (root: any) {
         if (review && classification !== null && key !== classification) emit('resultcorrected', {});
         classification = key;
       }
-      e.cars.forEach((c, i) => {
+      e.cars.forEach((c: any, i: any) => {
         let m = memory.get(c);
         if (!m) {
           m = {
@@ -662,12 +667,12 @@ const AudioCallsLib = (function (root: any) {
           invalid.forEach(n => {
             if (!m.invalid.has(n)) emit('lapinvalid', { ...v(), lap: n + 1 });
           });
-          m.invalid.forEach(n => {
+          m.invalid.forEach((n: any) => {
             if (!invalid.has(n)) emit('laprestored', { ...v(), lap: n + 1 });
           });
         }
         m.invalid = invalid;
-        const automatic = (c.pending || []).filter(p => p.ladderTier).reduce((n, p) => n + (p.seconds || 0), 0);
+        const automatic = (c.pending || []).filter((p: any) => p.ladderTier).reduce((n: any, p: any) => n + (p.seconds || 0), 0);
         if (live && m.automatic > 0 && automatic > m.automatic) emit('penaltyupgrade', { ...v(), requiredstop: span(automatic * 1000) });
         m.automatic = automatic;
         if (c.done && !c.retired && !c.dq && c.laps.length > m.laps) {
@@ -754,7 +759,7 @@ const AudioCallsLib = (function (root: any) {
               if (k !== m.saidPace && m.paceCount >= cfg.paceLaps) {
                 emit(k === 'push' ? 'pushstate' : k === 'save' ? 'savestate' : 'normalstate', {
                   ...stats,
-                  pace: { push: 'Push', save: 'Save', normal: 'Normal' }[k]
+                  pace: ({ push: 'Push', save: 'Save', normal: 'Normal' } as any)[k]
                 });
                 m.saidPace = k;
               }
@@ -789,19 +794,19 @@ const AudioCallsLib = (function (root: any) {
       });
     };
   }
-  const tyreName = (e, code) => {
-    const W = typeof module !== 'undefined' ? require('./weather.js') : root.Wx;
+  const tyreName = (e: any, code: any) => {
+    const W = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx;
     return W.withTyres(e.cfg?.tyrewear?.tyres).tyreName(code);
   };
-  function resultCalls(session, options: any = {}) {
-    const rivals = typeof module !== 'undefined' ? require('./virtualrival.js') : root.VirtualRival;
+  function resultCalls(session: any, options: any = {}) {
+    const rivals = typeof module !== 'undefined' ? require!('./virtualrival.js') : root.VirtualRival;
     const rows = rivals ? rivals.savedStandings(session) : session.standings || [],
-      winner = rows.find(r => r.pos === 1 && !r.dq && !r.retired),
+      winner = rows.find((r: any) => r.pos === 1 && !r.dq && !r.retired),
       out: any[] = [{ call: 'resultsfinal', vars: {} }];
     if (session.multiclass?.announcements)
       (session.classStandings || [])
-        .filter(r => r.classPos === 1 && !r.dq && !r.retired && r.laps > 0)
-        .forEach(r =>
+        .filter((r: any) => r.classPos === 1 && !r.dq && !r.retired && r.laps > 0)
+        .forEach((r: any) =>
           out.push({
             call: 'classwinner',
             vars: { driver: r.driverName || r.teamName, classname: r.className, classposition: 1, classpoints: r.classPoints ?? '' },
@@ -825,14 +830,14 @@ const AudioCallsLib = (function (root: any) {
       });
     return out;
   }
-  function champCalls(view) {
+  function champCalls(view: any) {
     if (view.state !== 'race' || !view.awarded) return [];
-    const out = [],
+    const out: any[] = [],
       seen = new Set(),
-      rows = (view.rows || []).flatMap(r => (r.kind === 'team' ? [r, ...(r.members || [])] : [r]));
+      rows = (view.rows || []).flatMap((r: any) => (r.kind === 'team' ? [r, ...(r.members || [])] : [r]));
     rows
-      .filter(r => !r.guest && r.total != null && !r.noPoints && !r.short)
-      .forEach(r => {
+      .filter((r: any) => !r.guest && r.total != null && !r.noPoints && !r.short)
+      .forEach((r: any) => {
         const key = (r.kind === 'team' ? 't:' : 'd:') + (r.driverId || r.teamId || r.name);
         if (seen.has(key)) return;
         seen.add(key);
@@ -851,9 +856,9 @@ const AudioCallsLib = (function (root: any) {
       });
     const after = view.after?.drivers || [],
       before = view.before?.drivers || [],
-      leaders = after.filter(r => r.pos === 1),
-      prior = before.filter(r => r.pos === 1).map(r => r.id);
-    leaders.forEach(r => {
+      leaders = after.filter((r: any) => r.pos === 1),
+      prior = before.filter((r: any) => r.pos === 1).map((r: any) => r.id);
+    leaders.forEach((r: any) => {
       const vars = { driver: r.name, name: r.name, championshippoints: r.total, championshipposition: 'first' };
       if (!prior.includes(r.id)) out.push({ call: 'champleader', vars, facts: { driverId: r.id, place: 1 } });
       if (view.decided === view.total && view.total > 0) out.push({ call: 'champwinner', vars, facts: { driverId: r.id, place: 1 } });

@@ -1,14 +1,14 @@
 // Timing hardware connection (used by the Trackmate and the DS Electronics page): it connects to a USB device and shows exactly what the device sends,
 // so the data format can be worked out. Works with a COM port (Web Serial) or a USB HID device (WebHID); Electron provides both.
 const HardwareLib = (function (root: any) {
-  const hex = bytes => Array.from<any, string>(bytes, b => b.toString(16).padStart(2, '0')).join(' ');
-  const ascii = bytes => Array.from<any, string>(bytes, b => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
-  const hex4 = n => (n === undefined || n === null ? '----' : Number(n).toString(16).padStart(4, '0').toUpperCase());
+  const hex = (bytes: any) => Array.from<any, string>(bytes, b => b.toString(16).padStart(2, '0')).join(' ');
+  const ascii = (bytes: any) => Array.from<any, string>(bytes, b => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
+  const hex4 = (n: any) => (n === undefined || n === null ? '----' : Number(n).toString(16).padStart(4, '0').toUpperCase());
   // one line of the log: seconds since the connection, direction, byte count, hex and text
-  const line = (ms, dir, bytes, note?) =>
+  const line = (ms: any, dir: any, bytes: any, note?: any) =>
     `${(ms / 1000).toFixed(3).padStart(9)}  ${dir}  ${String(bytes.length).padStart(3)} B  ${hex(bytes)}${note ? '  ' + note : ''}  |${ascii(bytes)}|`;
   // "A5 0d 10" or "a50d10" or "0xA5, 0x0D" -> bytes; null when it is not hex
-  function parseHex(text) {
+  function parseHex(text: any) {
     const t = String(text || '')
       .replace(/0x/gi, ' ')
       .replace(/[,;]/g, ' ')
@@ -19,24 +19,24 @@ const HardwareLib = (function (root: any) {
     if (!parts.every(p => /^[0-9a-f]{1,2}$/i.test(p))) return null;
     return Uint8Array.from(parts.map(p => parseInt(p, 16)));
   }
-  const describe = (kind, info) =>
+  const describe = (kind: any, info: any) =>
     kind === 'serial'
       ? `${info && info.portName ? String(info.portName).slice(0, 80) : 'COM port'}${info && info.usbVendorId !== undefined ? ` (USB ${hex4(info.usbVendorId)}:${hex4(info.usbProductId)})` : ''}`
       : `USB HID ${info && info.productName ? info.productName + ' ' : ''}(${hex4(info && info.vendorId)}:${hex4(info && info.productId)})`;
   // ---- what is known of the Trackmate serial protocol (9600 baud, 8N1; every command ends with a line feed) ----
   // From the device: A..H = a car is over the sensor of lane 1..8 (repeated while it is there), W = the Trackcall button, digits + CR = a time, LF = a tick.
   // To the device: A<n> number of lanes, C<0|1> sensors normally open/closed, D<n> debounce, I0, then S = start; R / E = track power on / off.
-  const cmd = text => Uint8Array.from(Array.from(text + '\n', c => c.charCodeAt(0)));
-  function trackmateInit({ lanes, closed, debounce }) {
+  const cmd = (text: any) => Uint8Array.from(Array.from(text + '\n', c => c.charCodeAt(0)));
+  function trackmateInit({ lanes, closed, debounce }: any) {
     const n = Math.max(1, Math.min(8, Math.round(Number(lanes)) || 2)),
       d = Math.max(0, Math.min(9, Math.round(Number(debounce)) || 0));
     return [cmd('A' + n), cmd('C' + (closed ? 1 : 0)), cmd('D' + d), cmd('I0'), cmd('S')];
   }
   // relayClosed: the relay is wired "normally closed" (R = power on); otherwise normally open (E = power on)
-  const trackmatePower = (on, relayClosed) => cmd(relayClosed ? (on ? 'R' : 'E') : on ? 'E' : 'R');
+  const trackmatePower = (on: any, relayClosed: any) => cmd(relayClosed ? (on ? 'R' : 'E') : on ? 'E' : 'R');
   // a short explanation of received bytes for the log
-  function trackmateNote(bytes) {
-    const out = [];
+  function trackmateNote(bytes: any) {
+    const out: any[] = [];
     Array.from<any>(bytes).forEach(b => {
       if (b >= 65 && b <= 72) out.push(`lane ${b - 64} sensor`);
       else if (b === 87) out.push('Trackcall button');
@@ -51,7 +51,7 @@ const HardwareLib = (function (root: any) {
   // (audit 2.2.5) What came before a CR, as clock ticks. A tick is "digits LF". When a CR got lost on the way, two ticks arrive as one ("200 LF 200 LF CR"):
   // each counts, so the clock stays right. Anything that cannot be a clock step (no digits, more than 4 digits, over 5 s) is not a tick: counting it would
   // jump the clock and make every sensor that is covered let go at once (a car on the pit sensor would leave and count a lap).
-  function ticksOf(cur) {
+  function ticksOf(cur: any) {
     const parts = [];
     let digits = [],
       raw = []; // (raw: the bytes as they came, for the monitor)
@@ -67,17 +67,17 @@ const HardwareLib = (function (root: any) {
     }
     if (digits.length) parts.push({ digits, raw });
     else if (parts.length) parts[parts.length - 1].raw.push(...raw);
-    const text = p => String.fromCharCode(...p.digits);
+    const text = (p: any) => String.fromCharCode(...p.digits);
     if (!parts.length || !parts.every(p => /^\d{1,4}$/.test(text(p)) && Number(text(p)) <= 5000))
       return [{ type: 'other', raw: cur.concat(13) }];
     parts[parts.length - 1].raw.push(13);
     return parts.map(p => ({ type: 'tick', ms: Number(text(p)), raw: p.raw }));
   }
   function trackmateParser() {
-    let cur = [];
+    let cur: any[] = [];
     return {
-      feed(bytes) {
-        const out = [];
+      feed(bytes: any) {
+        const out: any[] = [];
         Array.from<any>(bytes).forEach(b => {
           if (b >= 65 && b <= 72) out.push({ type: 'lane', lane: b - 64, raw: [b] });
           else if (b === 87) out.push({ type: 'call', raw: [b] });
@@ -107,7 +107,7 @@ const HardwareLib = (function (root: any) {
     ['ds300rc', 'DS-300 RC'],
     ['ds0045', 'DS-0045']
   ];
-  const dsTypeName = id => (DS_TYPES.find(t => t[0] === id) || ['', ''])[1];
+  const dsTypeName = (id: any) => (DS_TYPES.find(t => t[0] === id) || ['', ''])[1];
   const BAUDS = [300, 1200, 2400, 4800, 9600, 19200, 38400, 56000, 57600, 115200];
   // Reference suggestions, not autodetection or proof of hardware compatibility.
   // PC Lap Counter's DS documentation specifies 4800 for DS-030 and 4800/56000
@@ -115,7 +115,7 @@ const HardwareLib = (function (root: any) {
   // https://www.pclapcounter.be/body_ds_racing_ds-030_ds-300_ds-200.html
   // DS-0045 hints come only from installed PCLC_MSCOMM_DS045.ocx strings;
   // do not promote them to an automatic preset or a verified decoder.
-  const dsGuidance = type => {
+  const dsGuidance = (type: any) => {
     if (type === 'ds030') return { baud: 4800, text: 'PC Lap Counter documents 4800 baud for DS-030. Match your unit when capturing.' };
     // TicTacSlot 5.08.0008 Help, Configuración Inicial: usual speeds are
     // DS300 56000, other DS counters 4800. PCLC documents exceptions.
@@ -141,7 +141,7 @@ const HardwareLib = (function (root: any) {
   };
   // Offline integrity check for our own text captures. Serial reads are chunks, not packets.
   // Preserve every byte, including zeroes; never interpret these as race events.
-  function dsInspectCapture(text) {
+  function dsInspectCapture(text: any) {
     if (typeof text !== 'string' || text.length > 8 * 1024 * 1024) throw Error('Choose a SlotForge capture smaller than 8 MB.');
     const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/);
     if (!/^SlotForge Timing(?: [\d.]+)? - DS Electronics capture$/.test(rows[0]))
@@ -173,7 +173,7 @@ const HardwareLib = (function (root: any) {
   // The serial settings of a connection. Anything that is not one of the usual choices becomes 9600 baud, 8 data bits, no parity, 1 stop bit, and DTR and RTS are on unless switched off.
   const serialConfig: (o?: any) => any = o => {
     o = o || {};
-    const pick = (v, list, d) => (list.includes(v) ? v : d);
+    const pick = (v: any, list: any, d: any) => (list.includes(v) ? v : d);
     return {
       baud: pick(Number(o.baud), BAUDS, 9600),
       data: pick(Number(o.data), [7, 8], 8),
@@ -183,11 +183,11 @@ const HardwareLib = (function (root: any) {
       rts: o.rts !== false
     };
   };
-  const two = n => String(n).padStart(2, '0');
-  const stamp = d =>
+  const two = (n: any) => String(n).padStart(2, '0');
+  const stamp = (d: any) =>
     `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
   // the top of a saved capture: what it was made with, so the person reading it needs to be told nothing else
-  const dsHeader = o => {
+  const dsHeader = (o: any) => {
     o = o || {};
     return [
       `SlotForge Timing${o.version ? ' ' + o.version : ''} - DS Electronics capture`,
@@ -199,11 +199,11 @@ const HardwareLib = (function (root: any) {
     ].join('\r\n');
   };
   // the version of this app, from the user agent of the window (Electron puts the name and version of the app in it); '' when it is not there
-  const appVersion = ua => {
+  const appVersion = (ua: any) => {
     const m = /slotforge[-\s]?timing\/(\d+\.\d+\.\d+)/i.exec(String(ua || ''));
     return m ? m[1] : '';
   };
-  const dsCapture = (o, lines) => {
+  const dsCapture = (o: any, lines: any) => {
     const c = o?.cfg && serialConfig(o.cfg);
     return (
       dsHeader(o) +
@@ -215,7 +215,7 @@ const HardwareLib = (function (root: any) {
       '\r\n'
     );
   };
-  const dsFileName = id => `ds-electronics-${DS_TYPES.some(t => t[0] === id) ? id : 'unit'}-log.txt`;
+  const dsFileName = (id: any) => `ds-electronics-${DS_TYPES.some(t => t[0] === id) ? id : 'unit'}-log.txt`;
 
   // ---- which timing hardware the app uses: one at a time ----
   // The setting timingHw is the choice. Before anything was chosen it follows what was set up: before the Arduino Sketch existed the only hardware was the Trackmate, so that stays the answer,
@@ -228,7 +228,7 @@ const HardwareLib = (function (root: any) {
     ['ds', 'DS Electronics (DS-200 / DS-300)'],
     ['plugin', 'Plugin interface']
   ];
-  const timingChosen = s => {
+  const timingChosen = (s: any) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
     if (s.timingHw === 'phidget') return 'none';

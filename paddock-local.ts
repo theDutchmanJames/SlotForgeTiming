@@ -4,13 +4,13 @@ const Discovery = require('./paddock-local-discovery');
 const automaticStates = new Set<any>(['queued', 'pending', 'approved', 'unavailable']);
 // (2.4.0 review) the errors after which the local credential and descriptor are no longer valid
 const credentialCodes = ['UNAUTHENTICATED', 'INSTANCE_CHANGED', 'DATABASE_MISMATCH', 'LOCAL_UNAVAILABLE'];
-function safeError(e) {
+function safeError(e: any) {
   return ['UNAUTHENTICATED', 'INSTANCE_CHANGED'].includes(e.code)
     ? 'Paddock restarted or changed its local credential. Timing will rediscover the selected library.'
     : e.message;
 }
 module.exports = {
-  async negotiateHistory(d) {
+  async negotiateHistory(d: any) {
     const H = require('./paddock-history-write'),
       status = await this.hostRequest(
         d.address,
@@ -49,9 +49,9 @@ module.exports = {
   },
   async discoverLocal() {
     const entries = await this.localChoices();
-    return entries.map(d => ({ key: d.key, databaseId: d.databaseId, name: d.name }));
+    return entries.map((d: any) => ({ key: d.key, databaseId: d.databaseId, name: d.name }));
   },
-  async ensureLocal(connection) {
+  async ensureLocal(connection: any) {
     if (connection?.mode !== 'local' || connection.automatic === false) throw Error('Reconnect the local Paddock library first.');
     // (audit 2.2.5) The library found last time is asked first, while its descriptor file is still there unchanged: the whole discovery folder is
     // read again (on Windows with a PowerShell check of its permissions) only when that library is gone or no longer answers, not at every poll.
@@ -69,7 +69,7 @@ module.exports = {
       }
     if (!d) {
       const entries = await (this.localScan || Discovery.scan)();
-      d = entries.find(x => x.key === connection.localKey);
+      d = entries.find((x: any) => x.key === connection.localKey);
       if (!d)
         throw Object.assign(
           Error('Local library unavailable. Keep Paddock running and enable Local library access in its Connections page.'),
@@ -110,7 +110,7 @@ module.exports = {
     await this.negotiateHistory(d);
     return status;
   },
-  connectLocal(input) {
+  connectLocal(input: any) {
     return this.exclusive(async () => {
       if (!Discovery.KEY.test(input.key) || typeof input.databaseId !== 'string') throw Error('Select a discovered local Paddock library.');
       const before = await this.connection(),
@@ -122,7 +122,7 @@ module.exports = {
         let status;
         try {
           status = await this.ensureLocal(selection);
-        } catch (e) {
+        } catch (e: any) {
           if (!['LOCAL_UNAVAILABLE', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(e.code)) throw e;
           await this.launchSelected(selection);
           status = await this.ensureLocal(selection);
@@ -156,7 +156,7 @@ module.exports = {
       }
     });
   },
-  async localCall(connection, route, body, limit, recoveryId, method) {
+  async localCall(connection: any, route: any, body: any, limit: any, recoveryId: any, method: any) {
     if (this.isRacing?.()) throw Error('Local Paddock updates are paused during racing.');
     if (connection.automatic === false) throw Error('Reconnect the local Paddock library first.');
     if (!this.localDescriptor || this.localDescriptor.databaseId !== connection.databaseId) await this.ensureLocal(connection);
@@ -174,7 +174,7 @@ module.exports = {
         'scalable-v1',
         method
       );
-    } catch (e) {
+    } catch (e: any) {
       if (['UNAUTHENTICATED', 'INSTANCE_CHANGED'].includes(e.code)) {
         this.localDescriptor = null;
         this.code = '';
@@ -204,7 +204,7 @@ module.exports = {
           try {
             await this.browseScalable(status);
             if (cursor === this.localEventCursor) this.localDirty = false;
-          } catch (e) {
+          } catch (e: any) {
             if (credentialCodes.includes(e.code) || e.code === 'PADDOCK_STOPPED') throw e;
             this.catalogueError = safeError(e);
           }
@@ -216,7 +216,7 @@ module.exports = {
         await this.syncCollectionMigration?.();
       });
       this.schedule(0);
-    } catch (e) {
+    } catch (e: any) {
       this.connected = false;
       this.error = safeError(e);
       // (2.4.0 review) only a changed credential or library identity forgets the connection; a race starting during the tick, a
@@ -240,7 +240,7 @@ module.exports = {
     this.localStream?.destroy();
     this.localStream = null;
   },
-  openLocalEvents(status) {
+  openLocalEvents(status: any) {
     if (this.localStream || status.capabilities?.scalable?.events !== '/v1/scalable/events' || !this.localDescriptor) return;
     const d = this.localDescriptor;
     const req = http.get(
@@ -254,7 +254,7 @@ module.exports = {
           Accept: 'text/event-stream'
         }
       },
-      res => {
+      (res: any) => {
         if (res.statusCode !== 200 || !String(res.headers['content-type']).startsWith('text/event-stream')) {
           res.resume();
           req.destroy();
@@ -262,7 +262,7 @@ module.exports = {
         }
         let pending = '';
         res.setEncoding('utf8');
-        res.on('data', chunk => {
+        res.on('data', (chunk: any) => {
           pending += chunk;
           if (Buffer.byteLength(pending) > 32768) {
             req.destroy();
@@ -305,9 +305,9 @@ module.exports = {
   },
   async localTransfers() {
     const entries = await this.storage.localRead({ kind: 'list' });
-    return entries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return entries.sort((a: any, b: any) => b.updatedAt.localeCompare(a.updatedAt));
   },
-  createLocalTransfers(selections) {
+  createLocalTransfers(selections: any) {
     return this.exclusive(async () => {
       const c = (await this.connection()).connection;
       if (c?.mode !== 'local') throw Error('Connect to a local Paddock library first.');
@@ -318,12 +318,12 @@ module.exports = {
       return this.localTransfers();
     });
   },
-  async syncLocalTransfers(manual = false, id) {
+  async syncLocalTransfers(manual = false, id: any) {
     const c = (await this.connection()).connection;
     if (c?.mode !== 'local' || c.automatic === false) return;
     const list = (await this.localTransfers())
-      .filter(s => s.databaseId === c.databaseId && (id ? s.id === id : automaticStates.has(s.state)))
-      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+      .filter((s: any) => s.databaseId === c.databaseId && (id ? s.id === id : automaticStates.has(s.state)))
+      .sort((a: any, b: any) => a.updatedAt.localeCompare(b.updatedAt))
       .slice(0, 25);
     for (const summary of list) {
       if (this.stopped || this.quiescing || this.isRacing?.()) break;
@@ -338,7 +338,7 @@ module.exports = {
         let r;
         try {
           r = await this.call(route, undefined, 262144);
-        } catch (e) {
+        } catch (e: any) {
           if (e.code !== 'IMPORT_NOT_FOUND') throw e;
           if (x.receipt)
             throw Object.assign(
@@ -351,10 +351,10 @@ module.exports = {
           r = await this.call('/v1/local-library/imports', full.request, 262144);
         }
         require('./paddock-local-transfers').receipt(r, x.request, x.receipt, x.requestHash);
-        if (x.cancelRequested && r.cars.some(v => v.status === 'pending'))
+        if (x.cancelRequested && r.cars.some((v: any) => v.status === 'pending'))
           r = await this.call(
             route + '/cancel',
-            { version: 1, itemIds: r.cars.filter(v => v.status === 'pending').map(v => v.itemId) },
+            { version: 1, itemIds: r.cars.filter((v: any) => v.status === 'pending').map((v: any) => v.itemId) },
             262144
           );
         await this.storage.localChange({ action: 'receipt', transferId: summary.id, receipt: r });
@@ -365,7 +365,7 @@ module.exports = {
             await this.storage.localChange({ action: 'apply', transferId: summary.id, profile });
           }
         }
-      } catch (e) {
+      } catch (e: any) {
         // (2.4.0 review) an approved car that is already linked elsewhere (LINK_CONFLICT, or the SQLite link's message) needs the
         // user: it was retried at every tick without saying so
         const attention =
@@ -386,23 +386,23 @@ module.exports = {
       }
     }
   },
-  refreshLocalTransfer(id) {
+  refreshLocalTransfer(id: any) {
     return this.exclusive(async () => {
       await this.syncLocalTransfers(true, id);
       return this.localTransfers();
     });
   },
-  cancelLocalTransfer(id) {
+  cancelLocalTransfer(id: any) {
     return this.exclusive(async () => {
       await this.storage.localChange({ action: 'cancel', transferId: id });
       await this.syncLocalTransfers(true, id);
       return this.localTransfers();
     });
   },
-  previewLocalTransfer(id) {
+  previewLocalTransfer(id: any) {
     return this.storage.localRead({ kind: 'preview', id });
   },
-  findLocalOrigin(id) {
+  findLocalOrigin(id: any) {
     return this.exclusive(async () => {
       const x = await this.storage.localRead({ kind: 'get', id });
       if (!x) throw Error('Choose a saved transfer.');
@@ -411,7 +411,7 @@ module.exports = {
         undefined,
         262144
       );
-      const car = Array.isArray(r?.cars) && r.cars.find(c => c.timingCarId === x.summary.localId);
+      const car = Array.isArray(r?.cars) && r.cars.find((c: any) => c.timingCarId === x.summary.localId);
       if (
         r?.version !== 1 ||
         r.databaseId !== x.request.databaseId ||
@@ -427,7 +427,7 @@ module.exports = {
       return { transferId: r.transferId, carId: car.paddockCarId, status: car.status };
     });
   },
-  acceptLocalTransfer(id, expected) {
+  acceptLocalTransfer(id: any, expected: any) {
     return this.exclusive(async () => {
       await this.storage.localChange({ action: 'acceptChanged', transferId: id, expected });
       await this.syncLocalTransfers(true, id);

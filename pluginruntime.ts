@@ -23,8 +23,8 @@ class Runtime {
   declare timing: any;
   declare workers: any;
   constructor(
-    store,
-    launch,
+    store: any,
+    launch: any,
     { disabled = false, canStart = () => true, startMs = 10000, heartbeatMs = 4000, commandMs = 5000, stopMs = 1000 } = {}
   ) {
     Object.assign(this, { store, launch, disabled, canStart, startMs, heartbeatMs, commandMs, stopMs });
@@ -40,7 +40,7 @@ class Runtime {
         noLinks(this.marker);
         this.recovery = fs.existsSync(this.marker);
         fs.writeFileSync(this.marker, JSON.stringify({ started: new Date().toISOString() }));
-      } catch (e) {
+      } catch (e: any) {
         this.error = 'Plugin recovery marker unavailable: ' + e.message;
       }
   }
@@ -55,7 +55,7 @@ class Runtime {
       }
     }
   }
-  state(id) {
+  state(id: any) {
     const w = this.workers.get(id);
     return w
       ? { state: w.phase, message: w.message, logs: w.logs.slice(), commandPending: !!w.pending }
@@ -66,7 +66,7 @@ class Runtime {
       error: this.error,
       safeMode: this.disabled,
       recovery: this.recovery,
-      plugins: this.store.state.plugins.map(r => ({
+      plugins: this.store.state.plugins.map((r: any) => ({
         ...P.clone(r.current),
         previousVersion: r.previous?.manifest.version || '',
         enabled: r.enabled,
@@ -74,11 +74,11 @@ class Runtime {
       }))
     };
   }
-  log(w, text) {
+  log(w: any, text: any) {
     w.logs.push(String(text).slice(0, 2000));
     if (w.logs.length > 40) w.logs.shift();
   }
-  async start(id, { recovery = false } = {}) {
+  async start(id: any, { recovery = false } = {}) {
     P.ok(!this.closing && !this.disabled && !this.error, this.error || 'Plugins are off for this session.');
     P.ok(!this.workers.has(id), 'Plugin is already active or stopping.');
     P.ok(this.canStart() || (recovery && this.timing?.canRecover(id)), 'Finish the race before starting plugins.');
@@ -116,10 +116,10 @@ class Runtime {
       w.readyResolve = resolve;
       w.readyReject = reject;
     });
-    const send = msg => {
+    const send = (msg: any) => {
       try {
         child.postMessage(msg);
-      } catch (e) {
+      } catch (e: any) {
         this.fault(id, w, e.message);
       }
     };
@@ -128,8 +128,8 @@ class Runtime {
       if (w.stopping) this.kill(w);
       else send({ type: 'init', ...init });
     });
-    child.on('error', e => this.fault(id, w, 'Plugin process error: ' + String(e?.message || e).slice(0, 500)));
-    child.once('exit', code => {
+    child.on('error', (e: any) => this.fault(id, w, 'Plugin process error: ' + String(e?.message || e).slice(0, 500)));
+    child.once('exit', (code: any) => {
       if (this.workers.get(id) !== w) return;
       this.timing?.lost(id, 'Plugin process exited.');
       this.clearDisplay(w, 'Plugin stopped.');
@@ -154,7 +154,7 @@ class Runtime {
       this.workers.delete(id);
       w.exitResolve();
     });
-    const budget = bytes => {
+    const budget = (bytes: any) => {
       const now = Date.now();
       if (now - w.window >= 1000) {
         w.window = now;
@@ -169,10 +169,10 @@ class Runtime {
       return !w.stopping;
     };
     for (const stream of [child.stdout, child.stderr])
-      stream?.on('data', data => {
+      stream?.on('data', (data: any) => {
         if (budget(data.length)) this.log(w, data.toString());
       });
-    child.on('message', m => {
+    child.on('message', (m: any) => {
       if (this.workers.get(id) !== w || !budget(0) || !m || typeof m !== 'object') return;
       if (m.type === 'timing-input' || m.type === 'timing-lost') {
         this.timing?.receive(id, m);
@@ -211,7 +211,7 @@ class Runtime {
           try {
             size = JSON.stringify(m.result).length;
           } catch {}
-          if (!(size <= 128000)) p.reject(Error('Display response is too large.'));
+          if (!(size! <= 128000)) p.reject(Error('Display response is too large.'));
           else p.resolve(m.result);
         }
         return;
@@ -233,22 +233,22 @@ class Runtime {
     );
     return ready;
   }
-  persistOff(id, w) {
+  persistOff(id: any, w: any) {
     try {
       this.store.enable(id, false);
-    } catch (e) {
+    } catch (e: any) {
       w.message += ' Could not save disabled state: ' + e.message;
       this.error = w.message;
     }
   }
-  kill(w) {
+  kill(w: any) {
     try {
       w.child.kill();
-    } catch (e) {
+    } catch (e: any) {
       this.log(w, 'Could not terminate plugin: ' + e.message);
     }
   }
-  fault(id, w, message) {
+  fault(id: any, w: any, message: any) {
     if (w.stopping || this.workers.get(id) !== w) return;
     w.phase = 'failed';
     w.message = message;
@@ -263,13 +263,13 @@ class Runtime {
     w.pending = null;
     this.kill(w);
   }
-  async stop(id, { disable = true } = {}) {
+  async stop(id: any, { disable = true } = {}) {
     await this.timing?.disconnectFor(id);
     let saveError;
     if (disable)
       try {
         this.store.enable(id, false);
-      } catch (e) {
+      } catch (e: any) {
         saveError = e;
         this.error = 'Could not save disabled plugin state: ' + e.message;
       }
@@ -299,12 +299,12 @@ class Runtime {
     }
     if (saveError) throw saveError;
   }
-  command(id, command) {
+  command(id: any, command: any) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the plugin first.');
     P.ok(!w.pending, 'A plugin command is already running.');
     P.ok(
-      this.store.get(id).current.manifest.commands.some(c => c.id === command),
+      this.store.get(id).current.manifest.commands.some((c: any) => c.id === command),
       'Unknown plugin command.'
     );
     return new Promise((resolve, reject) => {
@@ -313,7 +313,7 @@ class Runtime {
       w.send({ type: 'command', command, request });
     });
   }
-  hardware(id, operation, payload: any = {}, timeout = 5000) {
+  hardware(id: any, operation: any, payload: any = {}, timeout = 5000) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the timing plugin first.');
     P.ok(!w.pending, 'A plugin operation is already running.');
@@ -329,11 +329,11 @@ class Runtime {
       w.send({ type: 'hardware', operation, payload, request });
     });
   }
-  hardwarePulse(id, connection, generation) {
+  hardwarePulse(id: any, connection: any, generation: any) {
     const w = this.workers.get(id);
     if (w?.phase === 'running' && !w.stopping) w.send({ type: 'hardware-pulse', connection, generation });
   }
-  prepareRule(id) {
+  prepareRule(id: any) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the selected rule plugin in App Settings → Plugins first.');
     P.ok(!w.pending, 'The rule plugin is busy.');
@@ -349,14 +349,14 @@ class Runtime {
       w.send({ type: 'rule-prepare', request });
     });
   }
-  clearDisplay(w, message) {
+  clearDisplay(w: any, message: any) {
     if (w.displayPending) {
       clearTimeout(w.displayPending.timer);
       w.displayPending.reject(Error(message));
       w.displayPending = null;
     }
   }
-  display(id, payload) {
+  display(id: any, payload: any) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Plugin is not running. Start it in App Settings → Plugins.');
     P.ok(!w.displayPending, 'Plugin display is still busy.');
@@ -379,7 +379,7 @@ class Runtime {
     let saveError;
     try {
       this.store.disableAll();
-    } catch (e) {
+    } catch (e: any) {
       saveError = e;
       this.error = 'Could not save disabled plugin states: ' + e.message;
     }

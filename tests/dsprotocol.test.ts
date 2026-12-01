@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { checksum, decodeFrame, FrameStream } = require('../renderer/dsprotocol.js');
 // Reconstructed examples, NOT serial captures or hardware certification.
-const hex = s => Buffer.from(s.replaceAll(' ', ''), 'hex');
+const hex = (s: any) => Buffer.from(s.replaceAll(' ', ''), 'hex');
 const lap = hex('e0 01 15 03 00 00 00 1b a7 a8 80 00 02 00 00 10 50 00 33 ce eb');
 const reaction = hex('e0 00 15 00 00 00 00 1b a7 a8 80 00 01 00 aa ab aa aa 77 ce eb');
 const minute = hex('e0 02 15 03 00 00 00 1b a7 a8 01 00 12 00 01 23 45 67 35 ce eb');
@@ -15,7 +15,7 @@ test('serial bytes from another JavaScript realm are accepted, unrelated views r
  assert.equal(new FrameStream('ds300').push(bytes)[0].timeTicks,105000);
  assert.throws(()=>new FrameStream('ds300').push(new Uint16Array(21)),/Expected bytes/);
 });
-function altered(index, value, input = lap) {
+function altered(index: any, value: any, input = lap) {
   const bytes = Buffer.from(input);
   bytes[index] = value;
   bytes[18] = checksum(bytes);

@@ -10,16 +10,16 @@ const DepthLib = (function (root: any) {
   ];
   const DEFAULT = 35;
   // the level of a saved value: one of the levels above, anything else (also nothing saved yet) is the standard. 0 is a real choice: flat.
-  const levelOf = v => {
+  const levelOf = (v: any) => {
     if (typeof v !== 'number' && typeof v !== 'string') return DEFAULT;
     if (typeof v === 'string' && !v.trim()) return DEFAULT;
     const n = Number(v);
     return LEVELS.some(l => l[0] === n) ? n : DEFAULT;
   };
-  const factorOf = v => levelOf(v) / 100; // (what the style sheet gets: 0 is flat, 0.35 the standard)
+  const factorOf = (v: any) => levelOf(v) / 100; // (what the style sheet gets: 0 is flat, 0.35 the standard)
   // 1.60.3: the changing text of every widget on the race screens goes on a layer of its own (styles.css, "Widgets on their own layers"): on, unless it was switched off
   // (App Settings > General > Performance). Only an explicit false switches it off, so an older database and a phone that knows nothing of it get the new look.
-  const layersOn = s => !(s && typeof s === 'object' && s.widgetLayers === false);
+  const layersOn = (s: any) => !(s && typeof s === 'object' && s.widgetLayers === false);
   const api = { LEVELS, DEFAULT, levelOf, factorOf, layersOn };
   root.Depth = api;
   if (typeof module !== 'undefined') module.exports = api;

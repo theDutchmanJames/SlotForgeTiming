@@ -4,10 +4,10 @@ const out=path.resolve(__dirname,'../../../outputs/track-builder-integration');f
 const data=path.resolve(__dirname,'../../.tmp-test/track-design-'+process.pid);fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const fixture=fs.readFileSync(path.resolve(__dirname,'../../tests/fixtures/trackbuilder/01-two-lane.slotforge.json'),'utf8');
 const reference=fs.readFileSync(path.resolve(__dirname,'../../tests/fixtures/trackbuilder/16-reference.slotforge.json'),'utf8');
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),180000).unref();
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),180000).unref();
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),shot=async name=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
   try{
     win.setMinimumSize(0,0);win.setContentSize(1280,1000);await wait(350);
     await run(`window.qaErrors=[];window.ck=(v,m)=>{if(!v)throw Error(m);};addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));state.tab='database';state.sub='tracks';await render();ck(document.querySelector('#track-import'),'Import action exists');window.ed=await TrackDesignUI.open(api,null,()=>mountManager(document.getElementById('subview'),'tracks'));await ed.loadRaw(${fixture});ck(ed.dialog.querySelector('[data-preview] svg'),'Track SVG preview');`);

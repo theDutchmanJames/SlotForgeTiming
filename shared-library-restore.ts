@@ -7,15 +7,15 @@ const fs = require('node:fs'),
   A = require('./storage-activation'),
   B = require('./shared-library-backup');
 const FORMAT = 'slotforge-shared-library-restore',
-  marker = profile => path.join(profile, 'shared-library-restore.json');
-function read(profile) {
+  marker = (profile: any) => path.join(profile, 'shared-library-restore.json');
+function read(profile: any) {
   let value;
   try {
     const file = marker(profile),
       s = fs.lstatSync(file);
     if (!s.isFile() || s.isSymbolicLink() || s.size > 65536) throw Error('Invalid restore journal.');
     value = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (e) {
+  } catch (e: any) {
     if (e.code === 'ENOENT') return null;
     throw e;
   }
@@ -36,7 +36,7 @@ function read(profile) {
     throw Error('Restore input was redirected. Nothing was restored.');
   return value;
 }
-async function prepare({ client, profile, directory, backend, privateBackup, beforePublish = () => {} }) {
+async function prepare({ client, profile, directory, backend, privateBackup, beforePublish = () => {} }: any) {
   const existing = read(profile);
   if (existing && !['complete', 'held'].includes(existing.phase))
     throw Error('Finish or explicitly hold the previous shared-library restore before preparing another.');
@@ -46,7 +46,7 @@ async function prepare({ client, profile, directory, backend, privateBackup, bef
     folder = path.join(root, 'shared-library-restores', id);
   await fs.promises.mkdir(folder, { recursive: true });
   if (fs.realpathSync(folder) !== folder) throw Error('Restore staging directory was redirected.');
-  const file = manifest.files.find(f => f.path === 'library.sfpbackup'),
+  const file = manifest.files.find((f: any) => f.path === 'library.sfpbackup'),
     source = path.join(folder, 'source.sfpbackup');
   await fs.promises.copyFile(path.join(directory, 'library.sfpbackup'), source, fs.constants.COPYFILE_EXCL);
   if ((await A.digest(source)) !== file.sha256) throw Error('The selected backup changed. Nothing was scheduled.');
@@ -75,7 +75,7 @@ async function prepare({ client, profile, directory, backend, privateBackup, bef
   A.publish(marker(root), journal);
   return journal;
 }
-async function run(client, profile) {
+async function run(client: any, profile: any) {
   const j = read(profile);
   if (!j || ['complete', 'held'].includes(j.phase)) return null;
   if (j.sourceId !== client.installationId) throw Error('This restore belongs to another Timing installation.');
@@ -95,7 +95,7 @@ async function run(client, profile) {
   A.publish(marker(profile), { ...j, phase: 'restored', result });
   return result;
 }
-async function complete(client, profile) {
+async function complete(client: any, profile: any) {
   const j = read(profile);
   if (!j || j.phase === 'complete') return;
   if (j.phase !== 'restored') throw Error('The restore has not been acknowledged.');
@@ -106,7 +106,7 @@ async function complete(client, profile) {
   // makes both result and car senders quarantine them instead of recreating data.
   A.publish(marker(profile), { ...j, phase: 'complete', completedAt: new Date().toISOString() });
 }
-function hold(profile, error) {
+function hold(profile: any, error: any) {
   const j = read(profile);
   if (!j || j.phase === 'complete') throw Error('No incomplete restore to hold.');
   const held = {

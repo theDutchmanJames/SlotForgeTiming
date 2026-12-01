@@ -1,7 +1,7 @@
 // Only add missing assets. Never silently replace an already downloaded binary.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const {names,digest,assetName,validate}=require('./desktop-artifacts.cts');
-module.exports=async function({github,context,core}){
+module.exports=async function({github,context,core}: any){
   const version=require('../../package.json').version,tag=process.env.RELEASE_TAG;
   assert(tag,'A release tag is required');validate(version,tag);
   const commit=cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -13,7 +13,7 @@ module.exports=async function({github,context,core}){
   for(const [folder,platform] of [['windows','win32'],['linux','linux'],['mac','darwin']]){
     const dir=path.join('native-downloads','desktop-'+folder),manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
     assert.equal(manifest.commit,commit);assert.equal(manifest.version,version);assert.equal(manifest.platform,platform);
-    assert.deepEqual(manifest.assets.map(a=>a.name),names(version,platform).map(assetName));
+    assert.deepEqual(manifest.assets.map((a: any)=>a.name),names(version,platform).map(assetName));
     for(const a of manifest.assets){
       const file=path.join(dir,a.name),bytes=fs.readFileSync(file);assert.equal(bytes.length,a.size);assert.equal(digest(bytes),a.sha256);
       packages.push({...a,file});
@@ -21,7 +21,7 @@ module.exports=async function({github,context,core}){
   }
   const published=[],kept=[];
   for(const a of packages){
-    let remote=existing.find(x=>x.name===a.name);
+    let remote=existing.find((x: any)=>x.name===a.name);
     if(remote){core.info('Keeping existing release download: '+a.name);if(remote.digest!=='sha256:'+a.sha256)kept.push(a.name);} // (not the same bytes as this build)
     else{
       remote=(await github.rest.repos.uploadReleaseAsset({...context.repo,release_id:release.id,name:a.name,data:fs.readFileSync(a.file)})).data;
@@ -32,7 +32,7 @@ module.exports=async function({github,context,core}){
   }
   // Use server digests, including any previously published Windows packages.
   const sums=Buffer.from(published.map(a=>`${a.digest.slice(7)}  ${a.name}`).join('\n')+'\n');
-  const name='SHA256SUMS-desktop.txt',prior=existing.find(a=>a.name===name);
+  const name='SHA256SUMS-desktop.txt',prior=existing.find((a: any)=>a.name===name);
   if(prior)assert.equal(prior.digest,'sha256:'+digest(sums),'Existing desktop checksums differ; inspect the release manually');
   else{
     const uploaded=(await github.rest.repos.uploadReleaseAsset({...context.repo,release_id:release.id,name,data:sums})).data;

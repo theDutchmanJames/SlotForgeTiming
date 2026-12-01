@@ -61,16 +61,16 @@ const AdjustPadLib = (function (root: any) {
       unit: ['championship point', 'championship points']
     }
   ];
-  const LN = typeof module !== 'undefined' ? require('./listnum.js') : root.ListNum; // (a decimal comma: 0,5 is half a second)
+  const LN = typeof module !== 'undefined' ? require!('./listnum.js') : root.ListNum; // (a decimal comma: 0,5 is half a second)
   const MAXV = 6,
     TOP = 100000,
     NEUTRAL = '#3a3f47';
-  const byId = id => GROUPS.find(g => g.id === id) || null;
-  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const fmt = v => String(Math.round(Number(v) * 1000) / 1000);
+  const byId = (id: any) => GROUPS.find(g => g.id === id) || null;
+  const esc = (s: any) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fmt = (v: any) => String(Math.round(Number(v) * 1000) / 1000);
 
   // One amount made usable: a positive number with the decimals of the group (whole groups: a whole number, at least 1). Anything else is null.
-  function amount(g, v) {
+  function amount(g: any, v: any) {
     const x = typeof v === 'string' && v.trim() !== '' ? Number(v.trim()) : v;
     if (typeof x !== 'number' || !Number.isFinite(x) || x <= 0 || x > TOP) return null;
     const f = Math.pow(10, g.places),
@@ -78,89 +78,91 @@ const AdjustPadLib = (function (root: any) {
     return n > 0 ? n : null;
   }
   // The text of a list ("1, 2, 5" - separated by commas, semicolons or spaces; a dot or a comma for decimals: "0.5" or "0,5") into numbers.
-  const parse = text => LN.numbers(text);
+  const parse = (text: any) => LN.numbers(text);
   // Any list (from the settings, a field, a mistake) made into a good one: positive numbers, no doubles, smallest first, at most six. Nothing usable gives the standard list.
-  function clean(id, list) {
+  function clean(id: any, list: any) {
     const g = byId(id);
     if (!g) return [];
     const items = typeof list === 'string' ? parse(list) : Array.isArray(list) ? list : [];
-    const out = [...new Set<number>(items.map(v => amount(g, v)).filter(v => v !== null))].sort((a, b) => a - b).slice(0, MAXV);
+    const out = [...new Set<number>(items.map((v: any) => amount(g, v)).filter((v: any) => v !== null))]
+      .sort((a, b) => a - b)
+      .slice(0, MAXV);
     return out.length ? out : g.defaults.slice();
   }
-  const valuesOf = (s, id) => {
+  const valuesOf = (s: any, id: any) => {
     const g = byId(id);
     return g ? clean(id, s && s[g.key]) : [];
   };
-  const listText = list => list.map(fmt).join(', ');
+  const listText = (list: any) => list.map(fmt).join(', ');
   // ---- values per race setup (legacy reader) ----
   // Kept as a small pure helper for older backups and tools. The race UI no
   // longer calls it with a setup: 1.86.0 deliberately uses the App Settings
   // pad values for every race.
-  const ownOf = (setup, id) => {
+  const ownOf = (setup: any, id: any) => {
     const g = byId(id),
       t = g && setup ? setup[g.key] : null;
     if (!g || t === null || t === undefined) return null;
     const items = typeof t === 'string' ? parse(t) : Array.isArray(t) ? t : [];
-    return items.some(v => amount(g, v) !== null) ? clean(id, items) : null;
+    return items.some((v: any) => amount(g, v) !== null) ? clean(id, items) : null;
   };
-  const hasOwn = setup => GROUPS.some(g => ownOf(setup, g.id) !== null);
-  function forSetup(settings, setup) {
+  const hasOwn = (setup: any) => GROUPS.some(g => ownOf(setup, g.id) !== null);
+  function forSetup(settings: any, setup: any) {
     if (!hasOwn(setup)) return settings;
     const own = {};
     GROUPS.forEach(g => {
       const l = ownOf(setup, g.id);
-      if (l) own[g.key] = l;
+      if (l) (own as any)[g.key] = l;
     });
     return { ...(settings || {}), ...own };
   }
-  const layoutOf = s => (s && s.padLayout === 'v' ? 'v' : 'h');
-  const signature = s => JSON.stringify([layoutOf(s), GROUPS.map(g => valuesOf(s, g.id))]); // changes when the layout or a list changes: then a page redraws its pads
+  const layoutOf = (s: any) => (s && s.padLayout === 'v' ? 'v' : 'h');
+  const signature = (s: any) => JSON.stringify([layoutOf(s), GROUPS.map(g => valuesOf(s, g.id))]); // changes when the layout or a list changes: then a page redraws its pads
 
   // ---- colours: the plus button has the colour of the group; the minus button is the same colour, darker and less coloured (mixed with a dark grey) ----
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const hex = a =>
+  const rgb = (h: any) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const hex = (a: any) =>
     '#' +
     a
-      .map(v =>
+      .map((v: any) =>
         Math.max(0, Math.min(255, Math.round(v)))
           .toString(16)
           .padStart(2, '0')
       )
       .join('');
-  const lin = v => {
+  const lin = (v: any) => {
     const s = v / 255;
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   };
-  const lum = h => {
+  const lum = (h: any) => {
     const [r, g, b] = rgb(h).map(lin);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const contrast = (a, b) => {
+  const contrast = (a: any, b: any) => {
     const x = lum(a),
       y = lum(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
-  const mix = (a, b, t) => hex(rgb(a).map((v, k) => v * (1 - t) + rgb(b)[k] * t));
-  const minusOf = h => mix(h, NEUTRAL, 0.42);
-  const textOn = h => (contrast(h, '#111418') >= contrast(h, '#ffffff') ? '#111418' : '#ffffff'); // (dark letters on a light button, white ones on a dark button: whichever reads better)
-  function look(id) {
+  const mix = (a: any, b: any, t: any) => hex(rgb(a).map((v, k) => v * (1 - t) + rgb(b)[k] * t));
+  const minusOf = (h: any) => mix(h, NEUTRAL, 0.42);
+  const textOn = (h: any) => (contrast(h, '#111418') >= contrast(h, '#ffffff') ? '#111418' : '#ffffff'); // (dark letters on a light button, white ones on a dark button: whichever reads better)
+  function look(id: any) {
     const g = byId(id);
     if (!g) return null;
     const minus = minusOf(g.color);
     return { plus: g.color, plusText: textOn(g.color), minus, minusText: textOn(minus) };
   }
-  const styleOf = id => {
+  const styleOf = (id: any) => {
     const l = look(id);
     return l ? `--pc:${l.plus};--pt:${l.plusText};--mc:${l.minus};--mt:${l.minusText}` : '';
   };
 
   // ---- words ----
-  const unitText = (id, n) => {
+  const unitText = (id: any, n: any) => {
     const g = byId(id);
     return g ? `${fmt(n)}${g.unit[0] === 's' ? ' s' : ' ' + g.unit[Math.abs(n) === 1 ? 0 : 1]}` : fmt(n);
   };
   // "+10 s to Sam", "−1 lap from Sam": the line under the pads, and what Undo takes back
-  function describe(id, n, who) {
+  function describe(id: any, n: any, who: any) {
     if (!byId(id) || !Number.isFinite(n) || n === 0) return '';
     return `${n < 0 ? '−' : '+'}${unitText(id, Math.abs(n))} ${n < 0 ? 'from' : 'to'} ${who}`;
   }
@@ -168,7 +170,7 @@ const AdjustPadLib = (function (root: any) {
   // ---- one pad ----
   // o: { group, values (default: the standard list), layout 'h' or 'v', attrs (more attributes for every button, e.g. the car), who (for the screen reader), disabled, hidden }
   // Horizontal: three rows - the plus buttons, the values, the minus buttons - one column per value. Vertical: one row per value, [+] value [−]. The last column or row is a field for any other amount.
-  function html(o) {
+  function html(o: any) {
     const g = byId(o && o.group);
     if (!g) return '';
     const vals = o.values && o.values.length ? o.values : g.defaults,
@@ -177,10 +179,10 @@ const AdjustPadLib = (function (root: any) {
       dis = o.disabled ? ' disabled' : '';
     const who = o.who ? ` for ${esc(o.who)}` : '';
     const cols = [...vals, null];
-    const btn = (sign, v) =>
+    const btn = (sign: any, v: any) =>
       `<button type="button" class="pad-btn ${sign > 0 ? 'pad-plus' : 'pad-minus'}" data-pad-do="${g.id}" data-sign="${sign}"${v === null ? ' data-other="1"' : ` data-v="${v}"`}${extra}${dis}` +
       ` aria-label="${sign > 0 ? 'Add' : 'Deduct'} ${v === null ? 'the other amount' : unitText(g.id, v)}${who}" title="${sign > 0 ? 'Add' : 'Deduct'} ${v === null ? 'the amount typed here' : unitText(g.id, v)}">${sign > 0 ? '+' : '−'}</button>`;
-    const val = v =>
+    const val = (v: any) =>
       v === null
         ? `<input type="number" class="pad-other" data-pad-other="${g.id}" min="0" step="${g.whole ? 1 : 'any'}" placeholder="other" aria-label="Other amount of ${esc(g.title.toLowerCase())}"${dis}>`
         : `<span class="pad-val">${fmt(v)}${g.unit[0] === 's' ? ' s' : ''}</span>`;
@@ -194,7 +196,7 @@ const AdjustPadLib = (function (root: any) {
     );
   }
   // The pads of the groups that are asked for, in the order of the groups (o.groups: the ids; the lists and the layout come from the settings).
-  const padsHtml = (settings, o: any = {}) =>
+  const padsHtml = (settings: any, o: any = {}) =>
     GROUPS.filter(g => !o.groups || o.groups.includes(g.id))
       .map(g =>
         html({
@@ -211,7 +213,7 @@ const AdjustPadLib = (function (root: any) {
 
   // A click on a button of a pad: { group, amount } with the sign in the amount (a minus is a negative number), or null when there is nothing to do
   // (the field for another amount is empty, zero, negative or text). scope: where to look for that field (default: the pad of the button).
-  function read(btn, scope?) {
+  function read(btn: any, scope?: any) {
     if (!btn || !btn.dataset || !btn.dataset.padDo) return null;
     const g = byId(btn.dataset.padDo);
     if (!g) return null;
@@ -231,12 +233,12 @@ const AdjustPadLib = (function (root: any) {
   // The race window does the work, so the page only learns later what really changed (a deduction cannot take penalty points below zero): settle() looks at the numbers it is given
   // and fixes the amount of each entry to what really happened; an entry that changed nothing within `wait` ms is dropped. Undo gives the pad command that takes the last one back.
   function history(limit = 30, wait = 2500) {
-    let list = [],
+    let list: any[] = [],
       undone = '';
-    const near = (a, b) => Math.abs(a - b) < 0.0005;
+    const near = (a: any, b: any) => Math.abs(a - b) < 0.0005;
     return {
       // x: { lane, group, amount, text, before, at }; when the last press of this pad has not been seen yet, this one starts where that one was meant to end
-      push(x) {
+      push(x: any) {
         const prev = list
           .slice()
           .reverse()
@@ -253,7 +255,7 @@ const AdjustPadLib = (function (root: any) {
         if (list.length > limit) list.shift();
         undone = '';
       },
-      settle(valueOf, now) {
+      settle(valueOf: any, now: any) {
         list = list.filter((e, at, all) => {
           if (e.settled) return true;
           const v = valueOf(e.lane, e.group);

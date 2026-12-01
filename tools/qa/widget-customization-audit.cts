@@ -2,10 +2,10 @@
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path');
 const out=path.resolve(__dirname,'../../../outputs/widget-customization-audit');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/customization-audit-'+process.pid));app.disableHardwareAcceleration();
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
+app.on('browser-window-created',(_: any,win: any)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  try{
   win.setContentSize(1200,850);win.showInactive();await wait(350);
   const result=await run(`
@@ -49,6 +49,6 @@ app.on('browser-window-created',(_,win)=>win.webContents.on('did-finish-load',as
    window.auditNodes=nodes;return audit;
   `);
   await wait(150);fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify(result,null,2));fs.writeFileSync(path.join(out,'widgets.png'),(await win.webContents.capturePage()).toPNG());
-  console.log(JSON.stringify(result,null,2));app.exit(result.every(r=>r.ok)?0:1);
+  console.log(JSON.stringify(result,null,2));app.exit(result.every((r: any)=>r.ok)?0:1);
  }catch(e){console.error(e);app.exit(1);}
 }));require('../../main');

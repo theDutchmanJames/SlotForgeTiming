@@ -7,13 +7,13 @@ const asar=path.join(root,'dist',relative);assert(fs.existsSync(asar),'Packaged 
 assert.equal(require(path.join(asar,'package.json')).version,require('../../package.json').version);
 // The shared library also stays inside this disposable profile on every OS.
 const engine=require(path.join(asar,'vendor/slotforge-library/index.cjs')),open=engine.open;
-engine.open=options=>open({...options,sharedRoot:path.join(isolated,'shared-library')});
+engine.open=(options: any)=>open({...options,sharedRoot:path.join(isolated,'shared-library')});
 require('./qa-completion.cts').preventRelaunch(app);
 let done=false;setTimeout(()=>app.exit(2),60000).unref();
-app.on('browser-window-created',(_,win)=>{
-  win.hide();win.webContents.setBackgroundThrottling(false);const errors=[];
-  win.webContents.on('did-fail-load',(_,code,text)=>errors.push({code,text}));
-  win.webContents.on('render-process-gone',(_,info)=>errors.push(info));
+app.on('browser-window-created',(_: any,win: any)=>{
+  win.hide();win.webContents.setBackgroundThrottling(false);const errors: any[]=[];
+  win.webContents.on('did-fail-load',(_: any,code: any,text: any)=>errors.push({code,text}));
+  win.webContents.on('render-process-gone',(_: any,info: any)=>errors.push(info));
   win.webContents.on('did-finish-load',async()=>{
     if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
     try{

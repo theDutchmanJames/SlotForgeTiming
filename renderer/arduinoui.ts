@@ -31,13 +31,13 @@ function abMayConfigure() {
   abMsg('Finish or leave the race before changing the box or testing outputs.');
   return false;
 }
-async function abDiagnostic(bytes, note) {
+async function abDiagnostic(bytes: any, note: any) {
   return abMayConfigure() ? abSend(bytes, note) : false;
 }
-function abLockControls(box) {
+function abLockControls(box: any) {
   const locked = abLocked();
   if (locked) abCancelTests();
-  box.querySelectorAll('[data-ab-config]').forEach(el => {
+  box.querySelectorAll('[data-ab-config]').forEach((el: any) => {
     el.disabled = locked || el.dataset.abUnavailable === 'true';
   });
   const connection = box.querySelector('#ab-conn');
@@ -50,7 +50,7 @@ async function abTestLights() {
   const token = ++abTestRun,
     writer = ab.writer;
   const current = () => token === abTestRun && writer === ab.writer && ab.open && !abLocked();
-  const send = async (bytes, note?) => current() && (await abDiagnostic(bytes, note));
+  const send = async (bytes: any, note?: any) => current() && (await abDiagnostic(bytes, note));
   for (const c of ['1', '2', '3', '4', '5']) {
     if (!(await send(ArduinoBox.C.lights(c), 'lights ' + c))) return;
     if (!(await send(ArduinoBox.C.beep(1)))) return;
@@ -69,17 +69,17 @@ const abSettings = () => {
   return { auto: s.abAuto !== false, device: s.abDevice || null, virtual: s.abVirtual === true, laneMap: ArduinoBox.laneMap(s.abLaneMap) };
 };
 const AB_LED_HOLD = 1000;
-const abLog = (dir, bytes, note) => {
+const abLog = (dir: any, bytes: any, note: any) => {
   ab.lines.push(Hardware.line(performance.now() - (ab.t0 || 0), dir, bytes, note));
   if (ab.lines.length > 3000) ab.lines.splice(0, 500);
   abShow();
 };
-const abNote = text => {
+const abNote = (text: any) => {
   ab.lines.push('          ' + text);
   abShow();
 };
 // (audit 2026-11) drawn at most every 100 ms: every line used to join all 3000 lines and lay the page out again
-let abShowT = null;
+let abShowT: any = null;
 const abShow = () => {
   if (abShowT) return;
   abShowT = setTimeout(() => {
@@ -91,7 +91,7 @@ const abShow = () => {
     }
   }, 100);
 };
-const abMsg = t => {
+const abMsg = (t: any) => {
   const m = document.getElementById('ab-msg');
   if (m) m.textContent = t;
 };
@@ -104,8 +104,8 @@ const abConnected = () => !!(ab.open && ArduinoBox.link.connected); // (the test
 // The app has no "page closed" hook, so a watcher looks every half second whether the page is still there and switches the stream accordingly.
 const abShown = () => !!document.getElementById('ab-log');
 let abStreamOn = false,
-  abWatch = null;
-async function abStream(on) {
+  abWatch: any = null;
+async function abStream(on: any) {
   if (!ab.open || on === abStreamOn) return;
   abStreamOn = on;
   await abSend(ArduinoBox.C.readings(on), on ? 'readings on (page shown)' : 'readings off');
@@ -126,33 +126,33 @@ function abWatchPage() {
 }
 const abLeds = () => {
   const on = ArduinoBox.ledsOn(ab.lit, performance.now(), AB_LED_HOLD);
-  on.forEach((v, i) => {
+  on.forEach((v: any, i: any) => {
     const el = document.getElementById('ab-led-' + i);
     if (el) el.classList.toggle('on', v);
   });
 };
-const abLed = i => {
+const abLed = (i: any) => {
   ab.lit[i] = performance.now();
   abLeds();
   clearTimeout(ab.ledTimers[i]);
   ab.ledTimers[i] = setTimeout(abLeds, AB_LED_HOLD + 30);
 };
 
-async function abSend(bytes, note?) {
+async function abSend(bytes: any, note?: any) {
   if (!ab.open || !ab.writer) return false;
   try {
     await ab.writer.write(bytes);
     if (ab.hide === false || note) abLog('->', bytes, note || '');
     return true;
-  } catch (x) {
+  } catch (x: any) {
     abMsg('Could not send: ' + x.message);
     return false;
   }
 }
 // bytes from the port -> whole messages for the monitor, and race events through ArduinoBox.link
-function abReceive(bytes) {
+function abReceive(bytes: any) {
   const L = ArduinoBox.link;
-  L.feed(bytes).forEach(m => {
+  L.feed(bytes).forEach((m: any) => {
     if (m.type === 'lane') {
       abLed(m.lane - 1);
       if (ab.hide !== false) return;
@@ -200,7 +200,7 @@ async function abOpenNow() {
       /* not every port can */
     }
     ab.writer = ab.dev.writable ? ab.dev.writable.getWriter() : null;
-    L.setSender(b => {
+    L.setSender((b: any) => {
       ab.writer.write(b).catch(() => {});
     });
     L.setConnected(true);
@@ -214,7 +214,7 @@ async function abOpenNow() {
             if (done) break;
             if (ab.open && ab.gen === gen && value && value.length) abReceive(value); // (2.4.0 review: bytes read after Disconnect are not race events)
           }
-        } catch (x) {
+        } catch (x: any) {
           ab.lines.push(`${((performance.now() - ab.t0) / 1000).toFixed(3).padStart(9)}  ERROR  ${x.message}`);
           abShow();
         } finally {
@@ -265,7 +265,7 @@ async function abOpenNow() {
     }, ArduinoBox.KEEPALIVE_MS);
     abRedraw();
     return true;
-  } catch (x) {
+  } catch (x: any) {
     ab.open = false;
     L.setConnected(false);
     abMsg('Could not connect: ' + x.message + ' (is another program using this port?)');
@@ -308,7 +308,7 @@ async function abClose() {
   abNote('-- disconnected --');
 }
 // (2.3.0) a port that was found by itself (hwdetect.js): connected as the SlotForge box. -> connected?
-async function abUsePort(port) {
+async function abUsePort(port: any) {
   if (!port || ab.open) return false;
   ab.dev = port;
   ab.info = port.getInfo ? port.getInfo() : {};
@@ -333,7 +333,7 @@ async function abAutoConnect(force = false) {
     }
     if (!t.device || typeof navigator === 'undefined' || !navigator.serial) return false;
     const ports = await navigator.serial.getPorts();
-    const port = ports.find(p => {
+    const port = ports.find((p: any) => {
       const i = p.getInfo ? p.getInfo() : {};
       return i.usbVendorId === t.device.vid && i.usbProductId === t.device.pid;
     });
@@ -371,7 +371,7 @@ function abPinsRefresh() {
       bar = document.getElementById('ab-bar-' + i),
       txt = document.getElementById('ab-raw-' + i);
     if (!bar) continue;
-    const pct = v => Math.max(0, Math.min(100, Math.round(((v || 0) / 1023) * 100)));
+    const pct = (v: any) => Math.max(0, Math.min(100, Math.round(((v || 0) / 1023) * 100)));
     bar.querySelector('.ab-fill').style.width = raw === undefined ? '0%' : pct(raw) + '%';
     bar.querySelector('.ab-arm').style.left = pct(p.arm) + '%';
     bar.querySelector('.ab-trig').style.left = pct(p.trig) + '%';
@@ -391,8 +391,8 @@ function abDrawPick() {
     el.onclick = null;
     return;
   }
-  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${p.list.length ? p.list.map((d, i) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
-  el.onclick = ev => {
+  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${p.list.length ? p.list.map((d: any, i: any) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
+  el.onclick = (ev: any) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
     const i = Number(b.dataset.pick),
@@ -402,7 +402,7 @@ function abDrawPick() {
     if (q) q.res(i >= 0 && q.list[i] ? q.list[i].portId || q.list[i].deviceId : '');
   };
 }
-const abChoose = list =>
+const abChoose = (list: any) =>
   new Promise(res => {
     if (ab.pick) ab.pick.res(''); // (an older question is dropped)
     if (!document.getElementById('ab-pick')) {
@@ -412,15 +412,15 @@ const abChoose = list =>
     ab.pick = { list, res };
     abDrawPick();
   });
-function renderArduinoSettings(box) {
+function renderArduinoSettings(box: any) {
   const t = abSettings(),
     can = typeof navigator !== 'undefined' && !!navigator.serial,
     L = ArduinoBox.link,
     v = L.version,
     n = (v && v.pins) || 8,
     opt = L.options;
-  const sel = (id, list, cur, attrs = '') =>
-    `<select${id ? ` id="${id}"` : ''} ${attrs}>${list.map(([val, label]) => `<option value="${val}"${String(cur) === String(val) ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
+  const sel = (id: any, list: any, cur: any, attrs = '') =>
+    `<select${id ? ` id="${id}"` : ''} ${attrs}>${list.map(([val, label]: any) => `<option value="${val}"${String(cur) === String(val) ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
   const pinRows = Array.from({ length: n }, (_, i) => {
     const p = L.pins[i] || { role: 'N', index: 0, kind: 0, arm: 0, trig: 0 },
       idx =
@@ -521,8 +521,8 @@ function renderArduinoSettings(box) {
       'afterbegin',
       '<p class="ab-lock" role="status" data-ab-lock hidden>The race owns this interface. Finish or leave the race to change its configuration or test outputs. Power off remains available.</p>'
     );
-  const $ = id => document.getElementById(id),
-    save = patch =>
+  const $ = (id: any) => document.getElementById(id),
+    save = (patch: any) =>
       api.setSettings(patch).then(s => {
         state.settings = s;
       }),
@@ -531,7 +531,7 @@ function renderArduinoSettings(box) {
   abPinsRefresh();
   abLeds();
   if (api.onHwChoose)
-    api.onHwChoose(async (_kind, list) => {
+    api.onHwChoose(async (_kind: any, list: any) => {
       api.hwChosen(await abChoose(list));
     }); // (the last page drawn answers the main process)
   abDrawPick();
@@ -547,7 +547,7 @@ function renderArduinoSettings(box) {
       if (ab.info.usbVendorId !== undefined)
         await save({ abDevice: { vid: ab.info.usbVendorId, pid: ab.info.usbProductId }, abVirtual: false });
       renderArduinoSettings(box);
-    } catch (x) {
+    } catch (x: any) {
       abMsg(x.name === 'NotFoundError' ? 'No box chosen.' : 'Could not find a box: ' + x.message);
     }
   };
@@ -558,8 +558,8 @@ function renderArduinoSettings(box) {
     } else await abOpen();
     renderArduinoSettings(box);
   };
-  $('ab-auto').onchange = e => save({ abAuto: e.target.checked });
-  $('ab-virtual').onchange = async e => {
+  $('ab-auto').onchange = (e: any) => save({ abAuto: e.target.checked });
+  $('ab-virtual').onchange = async (e: any) => {
     await save({ abVirtual: e.target.checked });
     if (e.target.checked && state.settings.timingHw !== 'arduino') await setTimingHw('arduino');
     /* (ticking the virtual box means the Arduino Sketch is the one in use: saved as the choice, also when nothing was chosen yet and the tick alone already made it the one in use, so the list above and the note follow) */ if (
@@ -575,7 +575,7 @@ function renderArduinoSettings(box) {
   };
   $('ab-download').onclick = abDownloadSketch;
   $('ab-calib').onclick = () => abDiagnostic(C.calibrate(), 'calibrate');
-  async function setOptionFromControl(el, key, value) {
+  async function setOptionFromControl(el: any, key: any, value: any) {
     if (el.type === 'number' && (el.value === '' || !el.reportValidity())) {
       abMsg('Enter a whole number within the shown limits.');
       return;
@@ -589,14 +589,14 @@ function renderArduinoSettings(box) {
     }
     if (await abDiagnostic(C.option(key, value), key)) await abSend(C.list());
   }
-  $('ab-blackout').onchange = e => setOptionFromControl(e.target, 'blackout', e.target.value);
-  box.onchange = async ev => {
+  $('ab-blackout').onchange = (e: any) => setOptionFromControl(e.target, 'blackout', e.target.value);
+  box.onchange = async (ev: any) => {
     // pins, thresholds, the lane map
     const el = ev.target;
     if (!el || !el.dataset) return;
     const d = el.dataset;
     if (!['pinrole', 'pinindex', 'pinkind', 'arm', 'trig', 'sensor'].some(k => d[k] !== undefined) || !abMayConfigure()) return;
-    const pinOf = i => L.pins[i] || { role: 'N', index: 0, kind: 0 };
+    const pinOf = (i: any) => L.pins[i] || { role: 'N', index: 0, kind: 0 };
     if (d.pinrole !== undefined || d.pinindex !== undefined || d.pinkind !== undefined) {
       const i = Number(d.pinrole ?? d.pinindex ?? d.pinkind),
         p = { ...pinOf(i) };
@@ -631,20 +631,20 @@ function renderArduinoSettings(box) {
       renderArduinoSettings(box);
     }
   };
-  const optChange = (id, key, read) => {
+  const optChange = (id: any, key: any, read: any) => {
     const el = $(id);
-    if (el) el.onchange = e => setOptionFromControl(e.target, key, read(e.target));
+    if (el) el.onchange = (e: any) => setOptionFromControl(e.target, key, read(e.target));
   };
-  optChange('ab-lights', 'lights', e => e.value);
-  optChange('ab-pixels', 'pixels', e => e.value);
-  optChange('ab-bright', 'bright', e => e.value);
-  optChange('ab-lanepix', 'lanepix', e => (e.checked ? 1 : 0));
-  optChange('ab-relaync', 'relaync', e => e.value);
-  optChange('ab-lanerelays', 'lanerelays', e => e.value);
-  optChange('ab-lanerelaysnc', 'lanerelaysnc', e => e.value);
-  optChange('ab-safeoff', 'safeoff', e => e.value);
-  optChange('ab-buzzer', 'buzzer', e => (e.checked ? 1 : 0));
-  optChange('ab-ladder', 'ladder', e => (e.checked ? 1 : 0));
+  optChange('ab-lights', 'lights', (e: any) => e.value);
+  optChange('ab-pixels', 'pixels', (e: any) => e.value);
+  optChange('ab-bright', 'bright', (e: any) => e.value);
+  optChange('ab-lanepix', 'lanepix', (e: any) => (e.checked ? 1 : 0));
+  optChange('ab-relaync', 'relaync', (e: any) => e.value);
+  optChange('ab-lanerelays', 'lanerelays', (e: any) => e.value);
+  optChange('ab-lanerelaysnc', 'lanerelaysnc', (e: any) => e.value);
+  optChange('ab-safeoff', 'safeoff', (e: any) => e.value);
+  optChange('ab-buzzer', 'buzzer', (e: any) => (e.checked ? 1 : 0));
+  optChange('ab-ladder', 'ladder', (e: any) => (e.checked ? 1 : 0));
   $('ab-lighttest').onclick = abTestLights;
   $('ab-pon').onclick = async () => {
     if (await abDiagnostic(C.mainPower(true), 'power on')) L.setPower(true);
@@ -657,7 +657,7 @@ function renderArduinoSettings(box) {
   };
   $('ab-beep').onclick = () => abDiagnostic(C.beep(2), 'beep');
   $('ab-save').onclick = () => abDiagnostic(C.save(), 'save to the box');
-  $('ab-hide').onchange = e => {
+  $('ab-hide').onchange = (e: any) => {
     ab.hide = e.target.checked;
   };
   $('ab-clear').onclick = () => {
@@ -668,7 +668,7 @@ function renderArduinoSettings(box) {
     try {
       await navigator.clipboard.writeText(ab.lines.join('\n'));
       abMsg('Copied.');
-    } catch (x) {
+    } catch (x: any) {
       abMsg('Could not copy: ' + x.message);
     }
   };
@@ -684,13 +684,13 @@ function renderArduinoSettings(box) {
   // page surviving a race transition must not bypass race ownership.
   const config =
     '#ab-find,#ab-auto,#ab-virtual,#ab-calib,#ab-blackout,[data-pinrole],[data-pinindex],[data-pinkind],[data-arm],[data-trig],[data-sensor],#ab-lights,#ab-pixels,#ab-bright,#ab-lanepix,#ab-relaync,#ab-lanerelays,#ab-lanerelaysnc,#ab-safeoff,#ab-buzzer,#ab-ladder,#ab-lighttest,#ab-pon,#ab-beep,#ab-save';
-  box.querySelectorAll(config).forEach(el => {
+  box.querySelectorAll(config).forEach((el: any) => {
     el.dataset.abConfig = '';
     el.dataset.abUnavailable = String(el.disabled);
     for (const event of ['onclick', 'onchange'])
       if (el[event]) {
         const handler = el[event];
-        el[event] = function (e) {
+        el[event] = function (e: any) {
           if (abMayConfigure()) return handler.call(this, e);
         };
       }

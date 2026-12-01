@@ -1,10 +1,10 @@
 const crypto = require('node:crypto'),
   { performance } = require('node:perf_hooks');
 const C = require('./renderer/timingplugin');
-const ok = (v, m) => {
+const ok = (v: any, m: any) => {
     if (!v) throw Error(m);
   },
-  clone = v => JSON.parse(JSON.stringify(v));
+  clone = (v: any) => JSON.parse(JSON.stringify(v));
 class TimingHost {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare accepting: any;
@@ -33,7 +33,7 @@ class TimingHost {
   declare values: any;
   declare watch: any;
   constructor(
-    runtime,
+    runtime: any,
     { emit = () => {}, selected = () => false, isRacing = () => false, clock = () => performance.timeOrigin + performance.now() } = {}
   ) {
     Object.assign(this, { runtime, emit, selected, isRacing, clock });
@@ -65,8 +65,8 @@ class TimingHost {
   }
   entries() {
     return this.runtime.store.state.plugins
-      .filter(r => r.current.manifest.timing)
-      .map(r => ({
+      .filter((r: any) => r.current.manifest.timing)
+      .map((r: any) => ({
         id: r.current.manifest.id,
         name: r.current.manifest.name,
         version: r.current.manifest.version,
@@ -96,20 +96,20 @@ class TimingHost {
   notify() {
     this.emit(this.state());
   }
-  enqueue(fn) {
+  enqueue(fn: any) {
     if (this.queued >= 16) return Promise.reject(Error('Timing operation queue is full.'));
     this.queued++;
     const result = this.tail.then(fn, fn);
     this.tail = result.catch(() => {}).finally(() => this.queued--);
     return result;
   }
-  async rpc(operation, payload: any = {}) {
+  async rpc(operation: any, payload: any = {}) {
     ok(this.identity, 'Choose a timing plugin.');
     return this.runtime.hardware(this.identity.id, operation, { connection: this.connection, generation: this.generation, ...payload });
   }
-  canRecover(id) {
+  canRecover(id: any) {
     const r = this.reservation,
-      e = this.entries().find(e => e.id === id);
+      e = this.entries().find((e: any) => e.id === id);
     return !!(
       r &&
       r.identity.id === id &&
@@ -119,22 +119,22 @@ class TimingHost {
       this.selected()
     );
   }
-  uses(id) {
+  uses(id: any) {
     return this.identity?.id === id && (this.connected || !!this.connection || !!this.reservation);
   }
-  validate(raw) {
-    const e = this.entries().find(e => e.id === raw?.id);
+  validate(raw: any) {
+    const e = this.entries().find((e: any) => e.id === raw?.id);
     ok(e, 'Install a plugin with a timing contribution first.');
     return C.validateConfig(raw, e.timing);
   }
-  snapshot(result) {
+  snapshot(result: any) {
     ok(Array.isArray(result?.inputs) && Number.isFinite(result.at), 'Timing driver must return a sensor snapshot.');
     const wanted = C.channels(this.descriptor),
       keys = new Set<any>();
     for (const e of result.inputs) {
       ok(
         e &&
-          wanted.some(x => x.kind === e.kind && x.channel === e.channel) &&
+          wanted.some((x: any) => x.kind === e.kind && x.channel === e.channel) &&
           typeof e.on === 'boolean' &&
           !keys.has(C.channelKey(e.kind, e.channel)),
         'Invalid sensor snapshot.'
@@ -159,7 +159,7 @@ class TimingHost {
     }
     this.notify();
   }
-  convertTime(at) {
+  convertTime(at: any) {
     const now = this.clock(),
       converted = at + this.offset;
     ok(
@@ -168,12 +168,12 @@ class TimingHost {
     );
     return Math.min(now, converted);
   }
-  connect(raw) {
+  connect(raw: any) {
     return this.enqueue(async () => {
       ok(this.selected(), 'Choose Plugin interface as the timing hardware first.');
       ok(!this.connected && !this.connection, 'Disconnect the current plugin interface first.');
       const c = this.validate(raw),
-        entry = this.entries().find(e => e.id === c.id);
+        entry = this.entries().find((e: any) => e.id === c.id);
       const identity = {
         id: entry.id,
         name: entry.name,
@@ -214,14 +214,14 @@ class TimingHost {
         await this.writeOff();
         this.snapshot(result);
         return this.state();
-      } catch (e) {
+      } catch (e: any) {
         this.fail(e.message);
         throw e;
       }
     });
   }
   async writeOff() {
-    const values = Object.fromEntries(this.descriptor.outputs.map(k => [k, false]));
+    const values = Object.fromEntries(this.descriptor.outputs.map((k: any) => [k, false]));
     const result = await this.rpc('outputs', { values });
     ok(result?.ack === true, 'Outputs were not acknowledged.');
     this.values = values;
@@ -238,7 +238,7 @@ class TimingHost {
     if (id && this.runtime.state(id).state === 'running')
       try {
         await this.runtime.hardware(id, 'disconnect', {});
-      } catch (e) {
+      } catch (e: any) {
         this.error = 'Disconnect failed: ' + e.message;
         this.notify();
       }
@@ -246,11 +246,11 @@ class TimingHost {
   disconnect() {
     return this.enqueue(() => this.closeIO());
   }
-  disconnectFor(id) {
+  disconnectFor(id: any) {
     if (!this.uses(id)) return Promise.resolve();
     return this.disconnect();
   }
-  lost(id, reason) {
+  lost(id: any, reason: any) {
     if (this.identity?.id !== id || !this.connection) return;
     this.accepting = false;
     this.connected = false;
@@ -261,12 +261,12 @@ class TimingHost {
     this.error = reason;
     this.notify();
   }
-  fail(reason) {
+  fail(reason: any) {
     const id = this.identity?.id;
     this.lost(id, reason);
     this.enqueue(() => this.closeIO()).catch(() => {});
   }
-  receive(id, e) {
+  receive(id: any, e: any) {
     if (id !== this.identity?.id || !this.connection || e.connection !== this.connection || e.generation !== this.generation) {
       this.rejected++;
       return;
@@ -280,7 +280,7 @@ class TimingHost {
       e.sequence < 1 ||
       !Number.isFinite(e.at) ||
       typeof e.on !== 'boolean' ||
-      !C.channels(this.descriptor).some(x => x.kind === e.kind && x.channel === e.channel)
+      !C.channels(this.descriptor).some((x: any) => x.kind === e.kind && x.channel === e.channel)
     ) {
       this.fail('Invalid timing sensor message.');
       return;
@@ -297,7 +297,7 @@ class TimingHost {
     try {
       ok(e.sequence === this.sequence + 1, 'Timing sensor sequence gap. Reconnect before continuing the race.');
       ok(
-        C.channels(this.descriptor).some(x => x.kind === e.kind && x.channel === e.channel) && typeof e.on === 'boolean',
+        C.channels(this.descriptor).some((x: any) => x.kind === e.kind && x.channel === e.channel) && typeof e.on === 'boolean',
         'Invalid timing sensor message.'
       );
       const at = this.convertTime(e.at);
@@ -313,7 +313,7 @@ class TimingHost {
         on: e.on,
         at
       });
-    } catch (x) {
+    } catch (x: any) {
       this.fail(x.message);
     }
   }
@@ -324,7 +324,7 @@ class TimingHost {
     }
     return this.state();
   }
-  race(on, lanes, previous) {
+  race(on: any, lanes: any, previous: any) {
     return this.enqueue(async () => {
       ok(typeof on === 'boolean', 'Invalid race state.');
       if (!on) {
@@ -338,7 +338,7 @@ class TimingHost {
             this.sequence = 0;
             this.generation = crypto.randomUUID();
             this.snapshot(await this.rpc('arm', { active: false, lanes: 0 }));
-          } catch (e) {
+          } catch (e: any) {
             this.fail(e.message);
           }
         this.notify();
@@ -358,14 +358,14 @@ class TimingHost {
         this.reservation = next;
         this.snapshot(await this.rpc('arm', { active: true, lanes }));
         return { lease: next.lease };
-      } catch (e) {
+      } catch (e: any) {
         this.reservation = old;
         this.fail(e.message);
         throw e;
       }
     });
   }
-  outputs(wants, lease) {
+  outputs(wants: any, lease: any) {
     return this.enqueue(async () => {
       ok(
         this.connected && this.reservation && lease === this.reservation.lease && this.selected(),
@@ -378,25 +378,26 @@ class TimingHost {
           Object.entries<any>(wants).every(([k, v]) => C.roles.includes(k) && typeof v === 'boolean'),
         'Invalid race outputs.'
       );
-      const values = Object.fromEntries(this.descriptor.outputs.map(k => [k, this.config.outputsOn && wants[k] === true]));
+      const values = Object.fromEntries(this.descriptor.outputs.map((k: any) => [k, this.config.outputsOn && wants[k] === true]));
       try {
         const r = await this.rpc('outputs', { values });
         ok(r?.ack === true, 'Outputs were not acknowledged.');
         this.values = values;
         return { ack: true, values };
-      } catch (e) {
+      } catch (e: any) {
         this.fail(e.message);
         throw e;
       }
     });
   }
-  simulate(event) {
+  simulate(event: any) {
     return this.enqueue(async () => {
       ok(this.connected && this.descriptor.simulation, 'Simulation controls require a connected simulated interface.');
       ok(
         event &&
           (['disconnect'].includes(event.kind) ||
-            (C.channels(this.descriptor).some(x => x.kind === event.kind && x.channel === event.channel) && typeof event.on === 'boolean')),
+            (C.channels(this.descriptor).some((x: any) => x.kind === event.kind && x.channel === event.channel) &&
+              typeof event.on === 'boolean')),
         'Invalid simulated input.'
       );
       return this.rpc('simulate', { event: { kind: event.kind, channel: event.channel, on: event.on } });

@@ -46,7 +46,7 @@ test('F1: a championship saved from the editor keeps the adjustments and the ski
   };
   const out = champKeepSaved(draft, saved);
   assert.deepEqual(
-    [...out.adjustments.map(a => a.id)], // (an array of the other context, made one of this)
+    [...out.adjustments.map((a: any) => a.id)], // (an array of the other context, made one of this)
     ['a2'],
     'the adjustments as they are stored now'
   );
@@ -141,7 +141,7 @@ test('F13: a number of heats that is not a whole number in range is said', () =>
   const ro = code('renderer/rotationui.js');
   assert(has(ro, "if (gen.plan === 'manual' && !whole(gen.heats, Rot.LIMITS.maxHeats))"));
   assert(has(ro, "if (gen.plan === 'perdriver' && !whole(gen.each, 50))"));
-  const whole = (v, hi) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= hi && String(v).trim() !== '';
+  const whole = (v: any, hi: any) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= hi && String(v).trim() !== '';
   assert.deepEqual(
     ['-3', '0', '', 'abc', '2.5', '999', '4', 4].map(v => whole(v, 200)),
     [false, false, false, false, false, false, true, true]
@@ -159,7 +159,7 @@ test('F15: the championship, rotation and audio editors say when a save failed',
 });
 
 test('F16: a second attach lets go of the drag of the first (its timer stops)', () => {
-  global.RotDrag = undefined;
+  (global as any).RotDrag = undefined;
   const src = fs.readFileSync(path.join(root, 'renderer/rotationdrag.js'), 'utf8');
   const timers = new Set();
   const ctx = vm.createContext({
@@ -168,7 +168,7 @@ test('F16: a second attach lets go of the drag of the first (its timer stops)', 
       timers.add(id);
       return id;
     },
-    clearInterval: id => timers.delete(id),
+    clearInterval: (id: any) => timers.delete(id),
     setTimeout,
     Math
   });

@@ -1,9 +1,9 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const dir=path.resolve(__dirname,'../../.tmp-test/charts-'+process.pid),out=path.resolve(__dirname,'../../../outputs/chart-editor');fs.mkdirSync(dir,{recursive:true});fs.mkdirSync(out,{recursive:true});app.setPath('appData',dir);app.disableHardwareAcceleration();
-let done=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));const timeout=setTimeout(()=>{console.error('Chart QA timed out');app.exit(1);},55000);
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));const timeout=setTimeout(()=>{console.error('Chart QA timed out');app.exit(1);},55000);
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=s=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+ const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
  try{
   await wait(700);win.setMinimumSize(0,0);win.setContentSize(1200,1000);win.showInactive();
   await run(`window.chartErrors=[];window.addEventListener('error',e=>chartErrors.push(e.message));state.tab='custom';state.customSub='charts';await render();document.querySelector('#chart-new').click();window.field=(k,value)=>{const e=document.querySelector('[data-chart-field="'+k+'"]');if(e.type==='checkbox')e.checked=value;else e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));};field('name','Evening lap trends');field('metric','median');field('aggregate','rolling');field('window',5);document.querySelector('#chart-save').click();`);

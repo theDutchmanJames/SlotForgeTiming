@@ -6,7 +6,7 @@
 // a finished stint is handed over (takeClosed) to be saved with its laps. Laps driven after the time was up are kept but marked "late".
 const TokensLib = (function (root: any) {
   const MIN = 60000;
-  const LN = typeof module !== 'undefined' ? require('./listnum.js') : root.ListNum; // (a decimal comma: 0,5 minutes)
+  const LN = typeof module !== 'undefined' ? require!('./listnum.js') : root.ListNum; // (a decimal comma: 0,5 minutes)
   const DEFAULTS = {
     increments: [1, 5, 10, 15, 30, 60],
     decrements: [1, 5, 10],
@@ -14,17 +14,17 @@ const TokensLib = (function (root: any) {
     warnColor: '#ffb300',
     outColor: '#d62828'
   };
-  const hex = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v).toLowerCase() : d);
-  const clean = (v, d, lo, hi) => {
+  const hex = (v: any, d: any) => (/^#[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v).toLowerCase() : d);
+  const clean = (v: any, d: any, lo: any, hi: any) => {
     const n = v === '' || v === null || v === undefined ? NaN : Number(v);
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
   };
 
   // "5, 10, 15, 30, 60" -> minutes. Anything that is not a number above zero is dropped; at most 8; nothing usable gives the default buttons.
-  const minutesIn = text => {
+  const minutesIn = (text: any) => {
     const seen = new Set(),
-      list = [];
-    (Array.isArray(text) ? text : LN.items(text)).forEach(x => {
+      list: any[] = [];
+    (Array.isArray(text) ? text : LN.items(text)).forEach((x: any) => {
       const n = Number(String(x).replace(',', '.'));
       if (String(x).trim() !== '' && Number.isFinite(n) && n > 0 && n <= 1440 && !seen.has(n)) {
         seen.add(n);
@@ -33,16 +33,16 @@ const TokensLib = (function (root: any) {
     });
     return list.slice(0, 8);
   };
-  function parseIncrements(text) {
+  function parseIncrements(text: any) {
     const list = minutesIn(text);
     return list.length ? list : DEFAULTS.increments.slice();
   }
   // the buttons that take time off: nothing set gives the standard ones, an empty field means no such buttons at all
-  function parseDecrements(text) {
+  function parseDecrements(text: any) {
     return text === undefined || text === null ? DEFAULTS.decrements.slice() : minutesIn(text);
   }
   // the settings page's values (the free-form settings of the app) with their defaults
-  function settingsOf(s) {
+  function settingsOf(s: any) {
     s = s || {};
     return {
       increments: parseIncrements(s.tokenIncrements),
@@ -53,25 +53,25 @@ const TokensLib = (function (root: any) {
     };
   }
   // black or white text for a background colour (the same rule the timing widgets use)
-  const onColor = h => {
+  const onColor = (h: any) => {
     const n = parseInt(String(h).slice(1), 16) || 0;
     return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#000' : '#fff';
   };
-  const incLabel = m => '+' + (Number.isInteger(m) ? m : String(m).replace('.', ',')) + ' min';
-  const decLabel = m => '\u2212' + (Number.isInteger(m) ? m : String(m).replace('.', ',')) + ' min'; // (a real minus sign)
+  const incLabel = (m: any) => '+' + (Number.isInteger(m) ? m : String(m).replace('.', ',')) + ' min';
+  const decLabel = (m: any) => '\u2212' + (Number.isInteger(m) ? m : String(m).replace('.', ',')) + ' min'; // (a real minus sign)
 
   // the time left as it is shown: 05:00, 59:59, 1:05:00 (whole seconds, rounded up so a clock never shows 00:00 while time is left)
-  function clockText(ms) {
-    const s = Math.max(0, Math.ceil((ms - 1e-6) / 1000)),
-      p2 = n => String(n).padStart(2, '0');
+  function clockText(ms: any) {
+    const s: any = Math.max(0, Math.ceil((ms - 1e-6) / 1000)),
+      p2 = (n: any) => String(n).padStart(2, '0');
     return s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}` : `${p2(Math.floor(s / 60))}:${p2(s % 60)}`;
   }
-  const stateAt = (endT, T, warnMs) =>
+  const stateAt = (endT: any, T: any, warnMs: any) =>
     endT === null || endT === undefined ? 'idle' : endT - T <= 1e-6 ? 'out' : endT - T <= warnMs ? 'warning' : 'running';
 
   // What a screen needs to draw the clocks: ends[lane] is the race-clock time at which that lane's time runs out (null: nothing bought).
   // It is small, it only changes when someone buys time, and it travels with the live data to the other screens and phones.
-  function view(snap) {
+  function view(snap: any) {
     const S = snap || { ends: [] },
       warnMs = Number(S.warnMs) || 0;
     return {
@@ -80,37 +80,37 @@ const TokensLib = (function (root: any) {
       warnColor: hex(S.warnColor, DEFAULTS.warnColor),
       outColor: hex(S.outColor, DEFAULTS.outColor),
       lanes: (S.ends || []).length,
-      endOf: lane => ((S.ends || [])[lane] === undefined ? null : S.ends[lane]),
-      stateOf: (lane, T) => stateAt((S.ends || [])[lane], T, warnMs),
-      left: (lane, T) => {
+      endOf: (lane: any) => ((S.ends || [])[lane] === undefined ? null : S.ends[lane]),
+      stateOf: (lane: any, T: any) => stateAt((S.ends || [])[lane], T, warnMs),
+      left: (lane: any, T: any) => {
         const e = (S.ends || [])[lane];
         return e === null || e === undefined ? 0 : Math.max(0, e - T);
       },
       // can Undo take something back on this lane (the same rule as create().canUndo)
-      canUndo: (lane, T) => {
+      canUndo: (lane: any, T: any) => {
         const k = (S.lastOp || [])[lane];
         return !!k && (k === 'end' || stateAt((S.ends || [])[lane], T, warnMs) !== 'out');
       },
       // was this lap of the stint on the lane driven after the time was up (it can't be made valid again)
-      lateAt: (lane, n) => ((S.lates || [])[lane] || []).includes(n)
+      lateAt: (lane: any, n: any) => ((S.lates || [])[lane] || []).includes(n)
     };
   }
 
   // cfg: { lanes, warnSeconds, warnColor, outColor, increments }
-  function create(cfg) {
+  function create(cfg: any) {
     cfg = cfg || {};
     const set = settingsOf({ tokenWarnSeconds: cfg.warnSeconds, tokenWarnColor: cfg.warnColor, tokenOutColor: cfg.outColor });
     const warnMs = set.warnSeconds * 1000,
       count = Math.max(0, Math.floor(Number(cfg.lanes)) || 0);
     let seq = 0,
-      closed = [];
-    const lanes = Array.from({ length: count }, () => ({ who: null, stint: null }));
-    const bestOf = s => {
-      const g = s.laps.filter(l => !l.late && !l.bad && !l.invalid && !l.removed).map(l => l.t);
+      closed: any[] = [];
+    const lanes = Array.from({ length: count }, (): any => ({ who: null, stint: null }));
+    const bestOf = (s: any) => {
+      const g = s.laps.filter((l: any) => !l.late && !l.bad && !l.invalid && !l.removed).map((l: any) => l.t);
       return g.length ? Math.min(...g) : null;
     };
     // correcting a lap (the Race Director): mark it invalid (or valid again), or take it out - of the records only (it stays in the stint) or of the stint too (one lap fewer)
-    const fixLaps = (laps, n, op) => {
+    const fixLaps = (laps: any, n: any, op: any) => {
       if (!(n >= 0 && n < laps.length) || !op) return false;
       // (a lap that was driven after the time was up stays invalid)
       if (op.invalid !== undefined) {
@@ -129,35 +129,35 @@ const TokensLib = (function (root: any) {
       }
       return false;
     };
-    const copy = x => JSON.parse(JSON.stringify(x));
-    const lane = n => lanes[n];
+    const copy = (x: any) => JSON.parse(JSON.stringify(x));
+    const lane = (n: any) => lanes[n];
 
-    const stateOf = (n, T) => (lane(n) && lane(n).stint ? stateAt(lane(n).stint.endT, T, warnMs) : 'idle');
-    const left = (n, T) => (lane(n) && lane(n).stint ? Math.max(0, lane(n).stint.endT - T) : 0);
+    const stateOf = (n: any, T: any) => (lane(n) && lane(n).stint ? stateAt(lane(n).stint!.endT, T, warnMs) : 'idle');
+    const left = (n: any, T: any) => (lane(n) && lane(n).stint ? Math.max(0, lane(n).stint!.endT - T) : 0);
 
     // a finished stint goes to the list of stints to save
-    function close(n, T, why) {
+    function close(n: any, T: any, why: any) {
       const ln = lane(n),
         s = ln.stint;
       if (!s) return null;
       const rec = {
-        id: s.id,
+        id: (s as any).id,
         lane: n,
-        who: copy(s.who),
-        startAt: s.startAt,
-        bought: s.bought,
-        carried: s.carried,
-        left: Math.max(0, s.endT - T),
+        who: copy((s as any).who),
+        startAt: (s as any).startAt,
+        bought: (s as any).bought,
+        carried: (s as any).carried,
+        left: Math.max(0, (s as any).endT - T),
         closedBy: why,
-        laps: copy(s.laps),
+        laps: copy((s as any).laps),
         best: bestOf(s)
       };
       closed.push(rec);
       ln.stint = null;
       return rec;
     }
-    function begin(n, ms, T, at, carried?) {
-      const ln = lane(n);
+    function begin(n: any, ms: any, T: any, at: any, carried?: any) {
+      const ln: any = lane(n);
       ln.stint = {
         id: ++seq,
         who: copy(ln.who || { driverId: '', driverName: 'Guest' }),
@@ -168,7 +168,7 @@ const TokensLib = (function (root: any) {
         ops: [],
         laps: []
       };
-      if (!carried) ln.stint.ops.push({ k: 'add', ms });
+      if (!carried) ln.stint!.ops.push({ k: 'add', ms });
       return ln.stint;
     }
 
@@ -180,14 +180,14 @@ const TokensLib = (function (root: any) {
       stateOf,
       left,
       // the driver (and car) of a lane: { driverId, driverName, carId, carName }; used by the next stint, or change it with setWho
-      whoOf: n => (lane(n) && lane(n).who ? copy(lane(n).who) : null),
-      stintOf: n => (lane(n) && lane(n).stint ? copy(lane(n).stint) : null),
-      assign(n, who) {
+      whoOf: (n: any) => (lane(n) && lane(n).who ? copy(lane(n).who) : null),
+      stintOf: (n: any) => (lane(n) && lane(n).stint ? copy(lane(n).stint) : null),
+      assign(n: any, who: any) {
         if (lane(n)) lane(n).who = copy(who);
       },
       // buy time: adds to a lane that is running (the same stint goes on), starts a stint on a lane that is idle, and starts a new stint (from now) on a lane that is out.
       // Returns { ok, started, ended } - started: a new stint began (the car starts again), ended: the stint of the earlier driver was finished.
-      add(n, ms, T, at) {
+      add(n: any, ms: any, T: any, at: any) {
         ms = Number(ms);
         if (!lane(n) || !Number.isFinite(ms) || !(ms > 0)) return { ok: false };
         const ln = lane(n),
@@ -197,72 +197,72 @@ const TokensLib = (function (root: any) {
           begin(n, ms, T, at);
           return { ok: true, started: true, ended };
         }
-        ln.stint.endT += ms;
-        ln.stint.bought += ms;
-        ln.stint.ops.push({ k: 'add', ms });
+        ln.stint!.endT += ms;
+        ln.stint!.bought += ms;
+        ln.stint!.ops.push({ k: 'add', ms });
         return { ok: true, started: false, ended: null };
       },
       // take back the last thing done to this lane's time: the last time added (not once the time is up) or "End time now"
-      canUndo(n, T) {
+      canUndo(n: any, T: any) {
         const s = lane(n) && lane(n).stint,
-          op = s && s.ops[s.ops.length - 1];
-        return !!op && (op.k === 'end' || (op.k === 'sub' && op.zero) || stateOf(n, T) !== 'out');
+          op = s && (s as any).ops[(s as any).ops.length - 1];
+        return !!op && ((op as any).k === 'end' || ((op as any).k === 'sub' && (op as any).zero) || stateOf(n, T) !== 'out');
       },
-      undo(n, T) {
+      undo(n: any, T: any) {
         if (!api.canUndo(n, T)) return false;
         const s = lane(n).stint,
-          op = s.ops.pop();
+          op = s!.ops.pop();
         if (op.k === 'end') {
-          s.endT = op.was;
+          s!.endT = op.was;
           return true;
         }
         if (op.k === 'sub') {
-          s.endT = op.was;
-          s.bought += op.ms;
+          s!.endT = op.was;
+          s!.bought += op.ms;
           return true;
         }
-        s.endT -= op.ms;
-        s.bought -= op.ms;
-        if (!s.ops.length && !s.carried) {
+        s!.endT -= op.ms;
+        s!.bought -= op.ms;
+        if (!s!.ops.length && !s!.carried) {
           // the time that started this stint is taken back: nothing is left of it
-          if (!s.laps.length) lane(n).stint = null;
-          else s.endT = Math.min(s.endT, T);
+          if (!s!.laps.length) lane(n).stint = null;
+          else s!.endT = Math.min(s!.endT, T);
         }
         return true;
       },
       // take time off a lane that is on (a mistake, a refund). Never more than what is left: the lane is then out at once. Returns { ok, taken, out }.
       // The time bought goes down by what was taken, and Undo gives it back.
-      reduce(n, ms, T) {
+      reduce(n: any, ms: any, T: any) {
         ms = Number(ms);
         if (!lane(n) || !Number.isFinite(ms) || !(ms > 0)) return { ok: false };
         const st = stateOf(n, T);
         if (st === 'idle' || st === 'out') return { ok: false };
         const s = lane(n).stint,
-          was = s.endT,
-          taken = Math.min(ms, Math.max(0, s.endT - T)),
-          zero = taken >= s.endT - T - 1e-6;
-        s.endT -= taken;
-        s.bought = Math.max(0, s.bought - taken);
-        s.ops.push({ k: 'sub', ms: taken, was, zero });
+          was = s!.endT,
+          taken = Math.min(ms, Math.max(0, s!.endT - T)),
+          zero = taken >= s!.endT - T - 1e-6;
+        s!.endT -= taken;
+        s!.bought = Math.max(0, s!.bought - taken);
+        s!.ops.push({ k: 'sub', ms: taken, was, zero });
         return { ok: true, taken, out: zero };
       },
       // the time is over now (the lane turns red)
-      endNow(n, T) {
+      endNow(n: any, T: any) {
         const st = stateOf(n, T);
         if (st === 'idle' || st === 'out') return false;
         const s = lane(n).stint;
-        s.ops.push({ k: 'end', was: s.endT });
-        s.endT = T;
+        s!.ops.push({ k: 'end', was: s!.endT });
+        s!.endT = T;
         return true;
       },
       // finish the lane's stint: it becomes idle again (neutral)
-      clear(n, T) {
+      clear(n: any, T: any) {
         return !!close(n, T, 'cleared');
       },
       // another driver on this lane. Time that is left goes with the lane to the new driver (a new stint); a lane that is out becomes idle.
       // Returns { changed, started, ended }.
-      setWho(n, who, T, at) {
-        const ln = lane(n);
+      setWho(n: any, who: any, T: any, at: any) {
+        const ln: any = lane(n);
         if (!ln) return { changed: false };
         const same =
           ln.who &&
@@ -285,19 +285,19 @@ const TokensLib = (function (root: any) {
         return { changed: true, started: false, ended };
       },
       // a car crossed the line on this lane: null when the lane has no time (the crossing is ignored); otherwise { late } - late: after the time was up
-      lap(n, ms, T, bad) {
+      lap(n: any, ms: any, T: any, bad: any) {
         const s = lane(n) && lane(n).stint;
         if (!s) return null;
         const late = stateOf(n, T) === 'out';
-        s.laps.push({ t: ms, late, bad: !!bad });
+        (s as any).laps.push({ t: ms, late, bad: !!bad });
         return { late };
       },
       // corrections of laps: of the stint that is running on a lane, or of a stint that is finished and waits to be saved. n: the lap (from 0). Return true when something changed.
-      fixLap(n, lapNo, op) {
+      fixLap(n: any, lapNo: any, op: any) {
         const s = lane(n) && lane(n).stint;
-        return !!s && fixLaps(s.laps, lapNo, op);
+        return !!s && fixLaps((s as any).laps, lapNo, op);
       },
-      fixClosed(id, lapNo, op) {
+      fixClosed(id: any, lapNo: any, op: any) {
         const rec = closed.find(x => x.id === id);
         if (!rec || !fixLaps(rec.laps, lapNo, op)) return false;
         rec.best = bestOf(rec);
@@ -315,7 +315,7 @@ const TokensLib = (function (root: any) {
       discardClosed() {
         closed = [];
       },
-      closeAll(T) {
+      closeAll(T: any) {
         lanes.forEach((_, n) => close(n, T, 'session'));
       },
       hasPending: () => closed.length > 0,
@@ -324,7 +324,7 @@ const TokensLib = (function (root: any) {
         closed = [];
         return c;
       },
-      putBack(list) {
+      putBack(list: any) {
         closed = list.concat(closed);
       }, // saving did not work: they are offered again
       view: () => view(api.snapshot()),
@@ -332,37 +332,37 @@ const TokensLib = (function (root: any) {
         warnMs,
         warnColor: set.warnColor,
         outColor: set.outColor,
-        ends: lanes.map(l => (l.stint ? l.stint.endT : null)),
-        lastOp: lanes.map(l => {
+        ends: lanes.map((l: any) => (l.stint ? l.stint.endT : null)),
+        lastOp: lanes.map((l: any) => {
           const op = l.stint && l.stint.ops.length ? l.stint.ops[l.stint.ops.length - 1] : null;
           return op ? (op.k === 'sub' && op.zero ? 'end' : op.k) : null;
         }),
-        lates: lanes.map(l => (l.stint ? l.stint.laps.map((x, n) => (x.late ? n : -1)).filter(n => n >= 0) : []))
+        lates: lanes.map((l: any) => (l.stint ? l.stint.laps.map((x: any, n: any) => (x.late ? n : -1)).filter((n: any) => n >= 0) : []))
       }), // (which laps of the running stints were driven after the time was up: they stay invalid)
       // for keeping across a restart: the time left instead of the clock time (the clock of the next session starts again at zero)
-      serialise(T) {
+      serialise(T: any) {
         return {
           v: 1,
           seq,
           closed: copy(closed),
-          lanes: lanes.map(l => ({
+          lanes: lanes.map((l: any) => ({
             who: l.who ? copy(l.who) : null,
             stint: l.stint
               ? {
                   ...copy(l.stint),
                   endT: undefined,
                   left: Math.max(0, l.stint.endT - T),
-                  ops: l.stint.ops.map(o => (o.was === undefined ? { ...o } : { ...o, was: undefined, wasLeft: o.was - T }))
+                  ops: l.stint.ops.map((o: any) => (o.was === undefined ? { ...o } : { ...o, was: undefined, wasLeft: o.was - T }))
                 }
               : null
           }))
         }; // (what Undo goes back to is kept relative too: the clock of the next session starts again at zero)
       },
-      restore(data, T) {
+      restore(data: any, T: any) {
         if (!data || data.v !== 1 || !Array.isArray(data.lanes)) return false;
         seq = Math.max(seq, Number(data.seq) || 0);
         closed = Array.isArray(data.closed) ? copy(data.closed) : [];
-        data.lanes.forEach((l, n) => {
+        data.lanes.forEach((l: any, n: any) => {
           if (!lane(n)) return;
           lane(n).who = l && l.who ? copy(l.who) : null;
           if (l && l.stint) {
@@ -370,7 +370,7 @@ const TokensLib = (function (root: any) {
             s.endT = T + (Number(s.left) || 0);
             delete s.left;
             s.laps = Array.isArray(s.laps) ? s.laps : [];
-            s.ops = (Array.isArray(s.ops) ? s.ops : []).map(o => {
+            s.ops = (Array.isArray(s.ops) ? s.ops : []).map((o: any) => {
               if (o.wasLeft === undefined) return o;
               const x = { ...o, was: T + o.wasLeft };
               delete x.wasLeft;

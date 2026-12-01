@@ -2,20 +2,22 @@
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 // The view card of a slotcar, a track or a driver (click its row or card): everything that is filled in, to look at, with nothing to change here.
 // The main picture is on top, then the details, then (slotcars) the other pictures as small ones to click. A click on a picture shows it large; a click on that, or Escape, closes it.
-function openView(e, item) {
+function openView(e: any, item: any) {
   const s = state.schema[e];
-  const getv = k =>
+  const getv = (k: any) =>
     e === 'tracks' && k === 'laneModifier'
       ? Speed.modifier(item)
       : e === 'slotcars' && k === 'servicesDone'
         ? CarStats.servicesOf(item)
         : item[k]; // (a track saved before the lane length modifier shows what it always did)
-  const filled = v => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
+  const filled = (v: any) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
   const named = (s.title || []).length === 1; // (a name is the title of the card already; brand, manufacturer and model are three facts, so they stay in the list)
   const rows = [
     ...s.fields
-      .filter(f => !['image', 'gallery'].includes(f.type) && !(named && s.title.includes(f.key)) && isShown(f, getv) && filled(getv(f.key)))
-      .map(f => ({
+      .filter(
+        (f: any) => !['image', 'gallery'].includes(f.type) && !(named && s.title.includes(f.key)) && isShown(f, getv) && filled(getv(f.key))
+      )
+      .map((f: any) => ({
         label: fl(f),
         html: f.type === 'longtext' ? esc(getv(f.key)).replace(/\n/g, '<br>') : cell(f, getv(f.key)),
         wide: f.type === 'longtext',
@@ -32,8 +34,8 @@ function openView(e, item) {
       ? [{ label: 'Progress', html: '<div id="vc_progress">Calculating…</div>', wide: true, sec: 'progress' }]
       : []), // (2.3.0: faster and steadier over time, per track and month)
     ...(state.custom[e] || [])
-      .filter(f => filled((item.custom || {})[f.id]))
-      .map(f => ({ label: f.label, html: esc(item.custom[f.id]), sec: 'details' }))
+      .filter((f: any) => filled((item.custom || {})[f.id]))
+      .map((f: any) => ({ label: f.label, html: esc(item.custom[f.id]), sec: 'details' }))
   ];
   // (2.4.0, SlotForgeRestyle.md "Record Card") the parts of the card: the figures as tiles first, then the service with its meter, the tracks, the details, the progress of a driver last
   const SECS = [
@@ -48,15 +50,15 @@ function openView(e, item) {
       svcSt && svcSt.interval
         ? `<div class="vcmeter${svcSt.due ? ' due' : ''}" role="img" aria-label="${esc(svcSt.since + ' of ' + svcSt.interval + ' laps since the last service')}"><i style="--p:${Math.min(100, Math.round((svcSt.since / svcSt.interval) * 100))}%"></i><span>${esc(svcSt.since.toLocaleString('en-US'))} / ${esc(svcSt.interval.toLocaleString('en-US'))} laps</span></div>`
         : '';
-  const rowHtml = r => `<div${r.wide ? ' class="wide"' : ''}><dt>${esc(r.label)}</dt><dd>${r.html}</dd></div>`;
+  const rowHtml = (r: any) => `<div${r.wide ? ' class="wide"' : ''}><dt>${esc(r.label)}</dt><dd>${r.html}</dd></div>`;
   const sections = SECS.map(([k, title]) => {
     const mine = rows.filter(r => (r.sec || 'details') === k);
     if (!mine.length) return '';
     return `<section class="vcsec vcsec-${k}">${title ? `<h4 class="vcsechead">${esc(title)}</h4>` : ''}${k === 'service' ? meter : ''}<dl class="vcfields${k === 'stats' ? ' vcstats' : ''}">${mine.map(rowHtml).join('')}</dl></section>`;
   }).join('');
-  const kind = { slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' }[e] || '';
+  const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' } as any)[e] || '';
   // (2.4.0, "Garage") without a photo: the car drawn in its livery, the driver's helmet, the track with its lanes
-  const noPictureDrawn = (e, i, t) =>
+  const noPictureDrawn = (e: any, i: any, t: any) =>
     typeof Garage === 'undefined'
       ? `<span class="ph" style="background:${hue(t)}">${esc((t.trim()[0] || '?').toUpperCase())}</span>`
       : `<span class="ph vcdrawn">${
@@ -86,22 +88,22 @@ function openView(e, item) {
     <div class="vchead-t">${kind ? `<span class="vckind">${kind}</span>` : ''}<h3 class="vctitle">${esc(t)}</h3>${svcSt && svcSt.due ? '<span class="svc-due">Service due</span>' : ''}</div></div>
     ${e === 'slotcars' && typeof PaddockSpecs !== 'undefined' ? PaddockSpecs.html(item) : ''}
     ${rows.length ? sections : '<p class="muted">Nothing more is filled in.</p>'}
-    ${gal.length ? `<h4 class="vcgaltitle">${gal.length === 1 ? 'Another picture' : gal.length + ' more pictures'}</h4><div class="vcgal">${gal.map((src, i) => `<button type="button" class="vcthumb" data-big="${i + (main ? 1 : 0)}" aria-label="Show picture ${i + 1} large"><img class="galthumb" src="${esc(src)}" alt="Picture ${i + 1}"></button>`).join('')}</div>` : ''}
+    ${gal.length ? `<h4 class="vcgaltitle">${gal.length === 1 ? 'Another picture' : gal.length + ' more pictures'}</h4><div class="vcgal">${gal.map((src: any, i: any) => `<button type="button" class="vcthumb" data-big="${i + (main ? 1 : 0)}" aria-label="Show picture ${i + 1} large"><img class="galthumb" src="${esc(src)}" alt="Picture ${i + 1}"></button>`).join('')}</div>` : ''}
     <div class="row"><button class="btn" type="button" id="vcclose">Close</button><button class="btn primary" type="button" id="vcedit">${e === 'slotcars' && item.paddock ? 'Edit Timing settings' : 'Edit'}</button></div>
     <div class="vcbig" id="vcbig" hidden role="dialog" aria-label="Large picture"><img id="vcbigimg" alt=""><p>Click the picture or press Escape to close it</p></div></div>`;
   let large = false; // is a picture shown large at the moment? (it covers the card, so any click while it is shown is a click on it)
   if (e === 'slotcars' && typeof PaddockSpecs !== 'undefined') PaddockSpecs.mount(dlg.querySelector('.paddock-specs'), item);
-  const showLarge = on => {
+  const showLarge = (on: any) => {
     large = on;
     byId('vcbig').hidden = !on;
   };
-  dlg.oncancel = ev => {
+  dlg.oncancel = (ev: any) => {
     if (large) {
       ev.preventDefault();
       showLarge(false);
     }
   }; // (Escape closes the large picture first, then the card)
-  dlg.onclick = ev => {
+  dlg.onclick = (ev: any) => {
     if (large) return showLarge(false);
     const b = ev.target.closest('button');
     if (!b) return;
@@ -126,7 +128,7 @@ function openView(e, item) {
         if (!current()) return;
         const t = carStatTexts(d);
         CAR_STATS.forEach(f => {
-          byId('vc' + f.key).textContent = t[f.key];
+          byId('vc' + f.key).textContent = (t as any)[f.key];
         });
         if (d.fastest && d.fastest.trackName)
           byId('vc_fastest').innerHTML = `${esc(Stats.fmtMs(d.fastest.time))}<small> on ${esc(d.fastest.trackName)}</small>`;

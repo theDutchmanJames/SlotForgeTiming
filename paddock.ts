@@ -39,7 +39,7 @@ const TERMINAL_CODES = new Set<any>([
 const COPY_FIELDS = ['brand', 'manufacturer', 'model', 'scale', 'motor', 'gearing', 'tyres', 'weight', 'picture', 'raceClass'];
 // A planned purchase needs a deliberate correction/purchase, never a timer retry.
 TERMINAL_CODES.add('CAR_WISHLIST');
-function validateProfile(p) {
+function validateProfile(p: any) {
   if (
     !p ||
     p.integrationVersion !== 1 ||
@@ -57,12 +57,12 @@ function validateProfile(p) {
   if (p.car.picture && !/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=\r\n]+$/.test(p.car.picture))
     throw Error('Unsupported Paddock picture.');
 }
-function profilePatch(profile, classes) {
+function profilePatch(profile: any, classes: any) {
   const c = profile.car,
     t = profile.configuration.technical || {};
   let raceClass = '';
   if (c.raceClass?.trim()) {
-    let cl = classes.find(x => x.name.trim().toLocaleLowerCase() === c.raceClass.trim().toLocaleLowerCase());
+    let cl = classes.find((x: any) => x.name.trim().toLocaleLowerCase() === c.raceClass.trim().toLocaleLowerCase());
     if (!cl) {
       cl = { id: crypto.randomUUID(), name: c.raceClass.trim(), color: '#8295a6', custom: {} };
       classes.push(cl);
@@ -91,7 +91,7 @@ function profilePatch(profile, classes) {
     }
   };
 }
-function checkedReceipt(r, p) {
+function checkedReceipt(r: any, p: any) {
   if (
     !r?.ok ||
     r.databaseId !== p.databaseId ||
@@ -103,7 +103,9 @@ function checkedReceipt(r, p) {
     (r.warnings !== undefined &&
       (!Array.isArray(r.warnings) ||
         r.warnings.length > 512 ||
-        r.warnings.some(w => !w || typeof w.code !== 'string' || w.code.length > 100 || typeof w.carId !== 'string' || !ID.test(w.carId))))
+        r.warnings.some(
+          (w: any) => !w || typeof w.code !== 'string' || w.code.length > 100 || typeof w.carId !== 'string' || !ID.test(w.carId)
+        )))
   )
     throw Object.assign(
       Error('Paddock receipt does not match this result. Check the original database and result revision; no local result was replaced.'),
@@ -111,26 +113,26 @@ function checkedReceipt(r, p) {
     );
   return r;
 }
-function receiptWarnings(d) {
+function receiptWarnings(d: any) {
   return d.status === 'sent' && Array.isArray(d.receipt?.warnings)
     ? d.receipt.warnings
         .slice(0, 512)
-        .filter(w => w && typeof w === 'object')
-        .map(w => ({
+        .filter((w: any) => w && typeof w === 'object')
+        .map((w: any) => ({
           code: String(w.code || '').slice(0, 100),
           carId: String(w.carId || '').slice(0, 100),
-          carName: d.payload?.participants?.find(p => p.carId === w.carId)?.displayName || w.carId
+          carName: d.payload?.participants?.find((p: any) => p.carId === w.carId)?.displayName || w.carId
         }))
     : [];
 }
-function credential(value) {
+function credential(value: any) {
   if (typeof value !== 'string' || value.length < 4 || value.length > 128 || !/^[\x20-\x7e]+$/.test(value) || value !== value.trim())
     throw Error(
       'Enter the Dealership password from Paddock: 4–128 English letters, numbers, spaces or symbols, with no spaces at either end.'
     );
   return value; // Opaque and case-sensitive, including repeated internal spaces.
 }
-function retryDelay(value, now = Date.now()) {
+function retryDelay(value: any, now = Date.now()) {
   const raw = String(value ?? '').trim(),
     seconds = /^\d+$/.test(raw) ? Number(raw) : NaN;
   const ms = Number.isFinite(seconds)
@@ -140,21 +142,21 @@ function retryDelay(value, now = Date.now()) {
       : NaN;
   return Number.isFinite(ms) ? Math.min(86400000, Math.max(1000, ms)) : 60000;
 }
-const hostKey = base => {
+const hostKey = (base: any) => {
   const host = new URL(address(base)).hostname;
   return host === 'localhost' ? '127.0.0.1' : host;
 };
-const listenerKey = base => {
+const listenerKey = (base: any) => {
   const u = new URL(address(base));
   if (u.hostname === 'localhost') u.hostname = '127.0.0.1';
   return u.origin;
 };
-function privateIP(ip) {
+function privateIP(ip: any) {
   if (net.isIP(ip) !== 4) return false;
   const [a, b] = ip.split('.').map(Number);
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
-function address(input) {
+function address(input: any) {
   const u = new URL(String(input).includes('://') ? input : 'http://' + input);
   if (
     u.protocol !== 'http:' ||
@@ -169,7 +171,18 @@ function address(input) {
   if (!u.port) throw Error('Include the port displayed by Paddock.');
   return u.origin;
 }
-function request(base, route, code, databaseId, body, limit = 16 * 1024 * 1024, instanceId, recoveryId, extension = 'scalable-v1', method) {
+function request(
+  base: any,
+  route: any,
+  code: any,
+  databaseId: any,
+  body: any,
+  limit = 16 * 1024 * 1024,
+  instanceId: any,
+  recoveryId: any,
+  extension = 'scalable-v1',
+  method: any
+) {
   return new Promise((resolve, reject) => {
     const raw = body === undefined ? null : JSON.stringify(body);
     if (raw && Buffer.byteLength(raw) > 8 * 1024 * 1024)
@@ -190,14 +203,14 @@ function request(base, route, code, databaseId, body, limit = 16 * 1024 * 1024, 
           ...(raw ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(raw) } : {})
         }
       },
-      res => {
+      (res: any) => {
         if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
           res.destroy();
           return reject(Error('Compressed Paddock responses are unsupported.'));
         }
         let size = 0;
-        const chunks = [];
-        res.on('data', chunk => {
+        const chunks: any[] = [];
+        res.on('data', (chunk: any) => {
           size += chunk.length;
           if (size > limit) res.destroy(Error('Paddock response is too large.'));
           else chunks.push(chunk);
@@ -262,14 +275,14 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
       timers = new Set<any>();
     let done = false,
       sent = 0;
-    const later = (fn, ms) => {
+    const later = (fn: any, ms: any) => {
       const timer = setTimeout(() => {
         timers.delete(timer);
         fn();
       }, ms);
       timers.add(timer);
     };
-    const close = socket => {
+    const close = (socket: any) => {
       sockets.delete(socket);
       try {
         socket.close();
@@ -297,7 +310,7 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
         continue;
       }
       socket.on('error', () => close(socket));
-      socket.on('message', (raw, remote) => {
+      socket.on('message', (raw: any, remote: any) => {
         try {
           if (done || raw.length > 2048 || !privateIP(remote.address)) return;
           const v = JSON.parse(raw);
@@ -323,7 +336,7 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
       try {
         socket.bind(0, nic.address, () => {
           if (done || !sockets.has(socket)) return;
-          const destinations = [];
+          const destinations: any[] = [];
           try {
             socket.setMulticastTTL(1);
             socket.setMulticastInterface(nic.address);
@@ -333,11 +346,11 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
           // Use only the adapter's own subnet, never probe ranges of host addresses.
           if (!nic.internal && net.isIP(nic.netmask) === 4) {
             const mask = nic.netmask.split('.').map(Number),
-              bits = mask.map(n => n.toString(2).padStart(8, '0')).join('');
+              bits = mask.map((n: any) => n.toString(2).padStart(8, '0')).join('');
             if (/^1+0{2,}$/.test(bits)) {
               const broadcast = nic.address
                 .split('.')
-                .map((n, i) => Number(n) | (~mask[i] & 255))
+                .map((n: any, i: any) => Number(n) | (~mask[i] & 255))
                 .join('.');
               if (privateIP(broadcast))
                 try {
@@ -350,11 +363,11 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
             close(socket);
             return;
           }
-          const sendRound = round => {
+          const sendRound = (round: any) => {
             if (done || !sockets.has(socket)) return;
             for (const destination of destinations)
               try {
-                socket.send(packet, 47778, destination, e => {
+                socket.send(packet, 47778, destination, (e: any) => {
                   if (!done && !e) sent++;
                 });
               } catch {}
@@ -401,7 +414,7 @@ class Paddock {
   declare timer: any;
   declare wishlistDatabaseId: any;
   declare wishlistFiltering: any;
-  constructor(db, { storage, deliveryStore }: any = {}) {
+  constructor(db: any, { storage, deliveryStore }: any = {}) {
     this.storage = storage || new (require('./paddock-storage').JsonPaddockStorage)(db);
     this.code = '';
     this.connected = false;
@@ -414,7 +427,7 @@ class Paddock {
     this.migrationCooldowns = new Map<any, any>();
     this.deliveryStore = deliveryStore || new (require('./json-delivery-store'))(db);
     this.delivery = new (require('./delivery-service'))(this.deliveryStore, {
-      call: (...args) => (this.call as any)(...args),
+      call: (...args: any[]) => (this.call as any)(...args),
       historyCapability: () => this.historyCapability,
       isRacing: () => !!this.isRacing?.(),
       isStopped: () => this.stopped || this.quiescing || !this.code
@@ -436,11 +449,22 @@ class Paddock {
       .map(([host, until]) => ({ host, until, code: 'AUTH_RATE_LIMITED' }))
       .concat([...this.migrationCooldowns].map(([base, until]) => ({ host: hostKey(base), address: base, until, code: 'HOST_MIGRATING' })));
   }
-  retryAt(base) {
+  retryAt(base: any) {
     this.cooldownsNow();
     return base ? Math.max(this.cooldowns.get(hostKey(base)) || 0, this.migrationCooldowns.get(listenerKey(base)) || 0) : 0;
   }
-  async hostRequest(base, route, code, databaseId?, body?, limit?, instanceId?, recoveryId?, extension?, method?) {
+  async hostRequest(
+    base: any,
+    route: any,
+    code: any,
+    databaseId?: any,
+    body?: any,
+    limit?: any,
+    instanceId?: any,
+    recoveryId?: any,
+    extension?: any,
+    method?: any
+  ) {
     const until = this.retryAt(base);
     if (until) {
       const reason = this.migrationCooldowns.get(listenerKey(base)) === until ? 'HOST_MIGRATING' : 'AUTH_RATE_LIMITED';
@@ -457,7 +481,7 @@ class Paddock {
     }
     try {
       return await request(base, route, code, databaseId, body, limit, instanceId, recoveryId, extension, method);
-    } catch (e) {
+    } catch (e: any) {
       if (e.httpStatus === 429 || (e.httpStatus === 503 && e.code === 'HOST_MIGRATING')) {
         // Authentication limits apply to the host; migration only stops its old listener.
         // A separate trusted local service on the same computer remains usable.
@@ -479,7 +503,7 @@ class Paddock {
       throw e;
     }
   }
-  async exclusive(task) {
+  async exclusive(task: any) {
     if (this.busy) throw Error('Wait for the current Paddock operation.');
     this.busy = true;
     try {
@@ -501,18 +525,18 @@ class Paddock {
       cooldowns: this.cooldownsNow()
     };
   }
-  checkReceipt(sessionId) {
+  checkReceipt(sessionId: any) {
     return this.exclusive(async () => {
       if (this.isRacing?.()) throw Error('Finish the race before checking Paddock results.');
       const state = await this.storage.summary(),
         c = state.connection,
-        d = state.deliveries.find(d => d.status === 'sent' && d.sessionId === sessionId && d.databaseId === c?.databaseId);
+        d = state.deliveries.find((d: any) => d.status === 'sent' && d.sessionId === sessionId && d.databaseId === c?.databaseId);
       if (!d || !ID.test(sessionId)) throw Error('Choose a delivered result from the connected Paddock database.');
       await this.delivery.checkReceipt(d.key);
       return this.status();
     });
   }
-  async connect(input) {
+  async connect(input: any) {
     if (input?.mode === 'local') return this.connectLocal(input);
     if ((await this.connection()).connection?.mode === 'local')
       throw Error('Forget the local library before choosing a network connection.');
@@ -562,7 +586,7 @@ class Paddock {
       await this.hostRequest(c.address, '/v1/status', this.code);
       this.connected = true;
       this.error = '';
-    } catch (e) {
+    } catch (e: any) {
       this.connected = false;
       this.error = e.message;
       if (['UNAUTHENTICATED', 'DATABASE_MISMATCH'].includes(e.code)) this.code = '';
@@ -589,7 +613,7 @@ class Paddock {
       return this.status();
     });
   }
-  async call(route, body?, limit?, recoveryId?, method?) {
+  async call(route: any, body?: any, limit?: any, recoveryId?: any, method?: any) {
     this.active();
     const { connection: c } = await this.connection();
     if (c?.mode === 'local') return this.localCall(c, route, body, limit, recoveryId, method);
@@ -597,7 +621,7 @@ class Paddock {
       throw Error('Connect with the current Paddock Dealership password first (or a Timing credential on a legacy host).');
     return this.hostRequest(c.address, route, this.code, c.databaseId, body, limit);
   }
-  negotiate(status) {
+  negotiate(status: any) {
     if (status.capabilities?.wishlist === 1) this.wishlistDatabaseId = status.id;
     this.wishlistFiltering =
       this.wishlistDatabaseId === status.id ||
@@ -605,7 +629,7 @@ class Paddock {
     const supported = status.capabilities?.scalable?.version === 1 && status.capabilities.scalable.root === '/v1/scalable';
     if (!supported) this.scalable = null;
     else if (this.scalable?.databaseId !== status.id)
-      this.scalable = new (require('./paddock-scalable').Scalable)(async (...args) => {
+      this.scalable = new (require('./paddock-scalable').Scalable)(async (...args: any[]) => {
         if (this.isRacing?.()) throw Error('Paddock refresh paused during racing.');
         if ((await this.connection()).connection?.databaseId !== status.id)
           throw Object.assign(Error('Paddock database identity changed.'), { code: 'DATABASE_MISMATCH' });
@@ -625,7 +649,7 @@ class Paddock {
         try {
           await this.browseScalable(s);
           return (await this.catalogueView(false)).cars;
-        } catch (e) {
+        } catch (e: any) {
           if (!['STORAGE_REQUIRED', 'NOT_FOUND', 'HTTP_404'].includes(e.code)) throw e;
           this.scalable = null;
         }
@@ -638,16 +662,16 @@ class Paddock {
       cache = await this.storage.cache(),
       same = !!c && cache?.databaseId === c.databaseId;
     const linked = c ? await this.storage.cars({ databaseId: c.databaseId }) : [],
-      links = new Map<any, any>(linked.map(x => [x.value.paddock.carId, x])),
-      pictures = new Map<any, any>(this.catalog.map(x => [x.id, x.picture]));
+      links = new Map<any, any>(linked.map((x: any) => [x.value.paddock.carId, x])),
+      pictures = new Map<any, any>(this.catalog.map((x: any) => [x.id, x.picture]));
     const needsMembershipRefresh = this.wishlistFiltering && (!same || cache.wishlistFiltering !== 1);
     const rows = needsMembershipRefresh
       ? []
       : same
         ? cache.cars
         : linked
-            .filter(x => !x.value.paddock.archived)
-            .map(({ value: x, raceClassName }) => ({
+            .filter((x: any) => !x.value.paddock.archived)
+            .map(({ value: x, raceClassName }: any) => ({
               id: x.paddock.carId,
               name: x.paddock.name || x.model || 'Unnamed car',
               maker: x.brand || '',
@@ -655,7 +679,7 @@ class Paddock {
               raceClass: raceClassName
             }));
     if (this.images) {
-      const ids = new Set<any>(rows.map(row => row.id));
+      const ids = new Set<any>(rows.map((row: any) => row.id));
       for (const id of this.images.keys()) if (!ids.has(id)) this.images.delete(id);
     }
     const cars = [];
@@ -721,7 +745,7 @@ class Paddock {
       nextCheckAt: this.nextCatalogueCheck || 0
     };
   }
-  catalogueImage(id, picture, databaseId) {
+  catalogueImage(id: any, picture: any, databaseId: any) {
     this.images ??= new Map<any, any>();
     const old = this.images.get(id);
     if (old?.source === picture && old.databaseId === databaseId) return old;
@@ -735,7 +759,7 @@ class Paddock {
     this.images.set(id, image);
     return image;
   }
-  async picture(id, key) {
+  async picture(id: any, key: any) {
     const { connection } = await this.connection(),
       image = this.images?.get(id);
     if (!image || image.databaseId !== connection?.databaseId || image.key !== key) return '';
@@ -749,7 +773,7 @@ class Paddock {
       try {
         const value = await this.scalable.picture(image.media);
         return !this.stopped && this.images?.get(id)?.key === key && this.lastConnection?.databaseId === image.databaseId ? value : '';
-      } catch (e) {
+      } catch (e: any) {
         this.catalogueError = e.message;
         if (['MEDIA_CHANGED', 'CAR_NOT_FOUND'].includes(e.code)) this.nextCatalogueCheck = 0;
         return '';
@@ -793,7 +817,7 @@ class Paddock {
         if (this.scalable) {
           try {
             await this.browseScalable(s);
-          } catch (e) {
+          } catch (e: any) {
             if (!['STORAGE_REQUIRED', 'NOT_FOUND', 'HTTP_404'].includes(e.code)) throw e;
             this.scalable = null;
             await this.browseNow();
@@ -804,7 +828,7 @@ class Paddock {
         this.catalogueError = '';
         this.catalogueFailures = 0;
         this.nextCatalogueCheck = Date.now() + 30000;
-      } catch (e) {
+      } catch (e: any) {
         this.connected = false;
         this.catalogueError = e.message;
         if (['UNAUTHENTICATED', 'DATABASE_MISMATCH'].includes(e.code)) this.code = '';
@@ -817,7 +841,7 @@ class Paddock {
       return this.catalogueView(includePictures);
     });
   }
-  async browseScalable(status) {
+  async browseScalable(status: any) {
     const connection = await this.connection(),
       databaseId = connection.connection.databaseId,
       cache = await this.storage.cache(),
@@ -833,7 +857,7 @@ class Paddock {
       const delta = await api.changes(cache.scalableCursor);
       if (!delta.reset) {
         if (!delta.entries.size && delta.cursor === cache.scalableCursor) return;
-        const map = new Map<any, any>(cache.cars.map(c => [c.id, c]));
+        const map = new Map<any, any>(cache.cars.map((c: any) => [c.id, c]));
         affected = new Set<any>(delta.entries.keys());
         for (const [id, operation] of delta.entries) {
           if (operation === 'remove') {
@@ -844,7 +868,7 @@ class Paddock {
             const p = await api.profile(id);
             profiles.set(id, p);
             map.set(id, require('./paddock-scalable').car({ ...p.car, revision: p.configuration.carRevision, media: p.media }));
-          } catch (e) {
+          } catch (e: any) {
             if (['CAR_NOT_FOUND', 'CAR_WISHLIST'].includes(e.code)) map.delete(id);
             else throw e;
           }
@@ -857,13 +881,13 @@ class Paddock {
       const listing = await api.listing();
       rows = listing.cars;
       cursor = listing.cursor;
-      affected = new Set<any>([...rows.map(c => c.id), ...linked.map(c => c.value.paddock.carId)]);
+      affected = new Set<any>([...rows.map((c: any) => c.id), ...linked.map((c: any) => c.value.paddock.carId)]);
     }
-    const byId = new Map<any, any>(rows.map(c => [c.id, c])),
+    const byId = new Map<any, any>(rows.map((c: any) => [c.id, c])),
       updates = [];
     for (const row of linked) {
       const id = row.value.paddock.carId;
-      if (!affected.has(id)) continue;
+      if (!affected!.has(id)) continue;
       const remote = byId.get(id);
       if (!remote || remote.archived) {
         if (!row.value.paddock.archived) updates.push({ recordId: row.value.id, expectedRevision: row.revision, archived: true });
@@ -873,7 +897,7 @@ class Paddock {
       if (!p) {
         try {
           p = await api.profile(id);
-        } catch (e) {
+        } catch (e: any) {
           if (!['CAR_NOT_FOUND', 'CAR_WISHLIST'].includes(e.code)) throw e;
           byId.delete(id);
           updates.push({ recordId: row.value.id, expectedRevision: row.revision, archived: true });
@@ -911,7 +935,7 @@ class Paddock {
     this.active();
     this.catalog = [];
   }
-  async browseNow(attempt = 0) {
+  async browseNow(attempt = 0): Promise<any> {
     const connection = await this.connection(),
       c = connection.connection;
     if (!c) throw Error('Connect to Paddock first.');
@@ -930,7 +954,7 @@ class Paddock {
           undefined,
           32 * 1024 * 1024
         );
-      } catch (e) {
+      } catch (e: any) {
         if (e.httpStatus === 409 && attempt < 1) return this.browseNow(attempt + 1);
         throw e;
       }
@@ -996,14 +1020,14 @@ class Paddock {
     this.nextCatalogueCheck = Date.now() + 30000;
     return (await this.catalogueView(false)).cars;
   }
-  async profile(carId, includePicture = true) {
+  async profile(carId: any, includePicture = true) {
     if (!ID.test(carId)) throw Error('Invalid car ID.');
     let p;
     if (this.scalable) {
       try {
         p = await this.scalable.profile(carId);
         if (includePicture) p.car.picture = await this.scalable.picture(p.media);
-      } catch (e) {
+      } catch (e: any) {
         if (!['STORAGE_REQUIRED', 'NOT_FOUND', 'HTTP_404'].includes(e.code)) throw e;
         this.scalable = null;
       }
@@ -1023,7 +1047,7 @@ class Paddock {
       throw Error('Unsupported Paddock picture.');
     return p;
   }
-  link(carId, localId) {
+  link(carId: any, localId: any) {
     return this.exclusive(async () => {
       if (localId && (await this.connection()).connection?.mode === 'local') {
         const row = (await this.storage.cars({ ids: [localId] }))[0];
@@ -1032,15 +1056,17 @@ class Paddock {
       return this.linkNow(carId, localId);
     });
   }
-  async linkNow(carId, localId) {
+  async linkNow(carId: any, localId: any) {
     const { connection } = await this.connection();
     if (!connection?.timing) throw Error('This Paddock host needs the Timing v1 update before cars can be linked.');
     const rows = await this.storage.cars({ databaseId: connection.databaseId, carId }),
-      existing = rows.find(x => x.value.paddock.carId === carId);
+      existing = rows.find((x: any) => x.value.paddock.carId === carId);
     if (connection.mode === 'local' && !existing && !localId) {
       const transfers = await this.storage.localRead({ kind: 'list' });
       if (
-        transfers.some(t => t.databaseId === connection.databaseId && t.targetId === carId && !['rejected', 'cancelled'].includes(t.state))
+        transfers.some(
+          (t: any) => t.databaseId === connection.databaseId && t.targetId === carId && !['rejected', 'cancelled'].includes(t.state)
+        )
       )
         throw Error(
           'This car has an existing Timing transfer. Complete its review under Share existing Timing cars to preserve the original car and history.'
@@ -1064,21 +1090,21 @@ class Paddock {
     for (const { value: c, revision } of linked) {
       try {
         await this.linkNow(c.paddock.carId, c.id);
-      } catch (e) {
+      } catch (e: any) {
         if (['CAR_NOT_FOUND', 'CAR_ARCHIVED', 'CAR_WISHLIST'].includes(e.code)) await this.storage.archive(c.id, revision);
         else throw e;
       }
     }
     return this.status();
   }
-  prepare(ids) {
+  prepare(ids: any) {
     return this.exclusive(() => this.prepareNow(ids));
   }
-  async prepareNow(ids) {
+  async prepareNow(ids: any) {
     if (!Array.isArray(ids) || ids.length > 32 || ids.some(id => typeof id !== 'string')) throw Error('Choose the cars for this race.');
     const rows = await this.storage.cars({ ids: [...new Set<any>(ids)], details: true }),
       connection = (await this.connection()).connection;
-    const selected = ids.filter(id => rows.some(c => c.value.id === id && c.value.paddock));
+    const selected = ids.filter(id => rows.some((c: any) => c.value.id === id && c.value.paddock));
     if (new Set<any>(selected).size !== selected.length)
       throw Error('A physical Paddock car can only be assigned to one entry in this race.');
     const captures = {},
@@ -1086,7 +1112,7 @@ class Paddock {
       updates = [];
     let offline = false;
     for (const localId of new Set<any>(ids)) {
-      const row = rows.find(c => c.value.id === localId),
+      const row = rows.find((c: any) => c.value.id === localId),
         c = row?.value;
       if (!c?.paddock) continue;
       if (c.paddock.archived) throw Error(c.paddock.name + ' is no longer available in Paddock.');
@@ -1108,7 +1134,7 @@ class Paddock {
           configuration = p.configuration;
           fresh = true;
           updates.push({ recordId: c.id, expectedRevision: row.revision, profile: p });
-        } catch (e) {
+        } catch (e: any) {
           if (['CAR_NOT_FOUND', 'CAR_WISHLIST', 'CAR_CLASS_CHANGED', 'DATABASE_MISMATCH', 'PADDOCK_STOPPED'].includes(e.code)) {
             if (e.code === 'DATABASE_MISMATCH') {
               this.code = '';
@@ -1133,7 +1159,7 @@ class Paddock {
           'Refresh the Dealership catalogue before racing with this older cached car. Its collection membership has not been verified.'
         );
       if (!fresh) warnings.push(c.paddock.name + ': using cached configuration from ' + configuration.capturedAt);
-      captures[localId] = { name: c.paddock.name, configuration };
+      (captures as any)[localId] = { name: c.paddock.name, configuration };
     }
     if (new Set<any>(Object.values<any>(captures).map(c => c.configuration.databaseId)).size > 1)
       throw Error('Choose linked cars from one Paddock database for this race.');
@@ -1143,7 +1169,8 @@ class Paddock {
     if (
       current.length !== rows.length ||
       rows.some(
-        row => !current.some(c => c.value.id === row.value.id && c.revision === row.revision && c.raceClassName === row.raceClassName)
+        (row: any) =>
+          !current.some((c: any) => c.value.id === row.value.id && c.revision === row.revision && c.raceClassName === row.raceClassName)
       )
     )
       throw Error('Selected cars changed during capture. Check the selection and try again.');
@@ -1175,7 +1202,7 @@ class Paddock {
           this.error = '';
         }
       }
-    } catch (e) {
+    } catch (e: any) {
       this.connected = false;
       this.error = e.message;
       retry = Math.max(60000, e.retryAfterMs || 0);
@@ -1213,16 +1240,16 @@ class Paddock {
   }
 }
 // (2.4.0 review) as paddock-value-hash.js: undefined keys are left out, undefined in a list is null, a date is its ISO text
-function canonical(v) {
+function canonical(v: any): any {
   return Array.isArray(v)
-    ? '[' + v.map(x => (x === undefined ? 'null' : canonical(x))).join(',') + ']'
+    ? '[' + v.map((x): any => (x === undefined ? 'null' : canonical(x))).join(',') + ']'
     : v instanceof Date
       ? JSON.stringify(v)
       : v && typeof v === 'object'
         ? '{' +
           Object.keys(v)
             .sort()
-            .flatMap(k => {
+            .flatMap((k): any => {
               const x = v[k]; // (read once: a value can be a getter)
               return x === undefined ? [] : [JSON.stringify(k) + ':' + canonical(x)];
             })
@@ -1230,7 +1257,7 @@ function canonical(v) {
           '}'
         : JSON.stringify(v);
 }
-const hash = v => crypto.createHash('sha256').update(canonical(v)).digest('hex');
+const hash = (v: any) => crypto.createHash('sha256').update(canonical(v)).digest('hex');
 module.exports = {
   Paddock,
   privateIP,

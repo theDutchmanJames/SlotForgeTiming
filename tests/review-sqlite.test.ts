@@ -14,7 +14,7 @@ const Database = require('../db'),
   Catalogue = require('../sqlite-catalogue');
 const { migrateCopy } = require('../sqlite-migration'),
   { forkCopy, WorkingStore } = require('../sqlite-working');
-async function fixture(t, mutate: any = () => {}) {
+async function fixture(t: any, mutate: any = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-sqlite-')),
     db = new Database(path.join(dir, 'source.json'));
   (mutate as any)(db.data);
@@ -22,7 +22,7 @@ async function fixture(t, mutate: any = () => {}) {
   await db.writesIdle?.();
   migrateCopy({ source: db.file, destination: path.join(dir, 'copy') });
   forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
-  const stores = [];
+  const stores: any[] = [];
   const open = (dirName = 'work') => {
     const s = new WorkingStore(path.join(dir, dirName));
     stores.push(s);
@@ -36,24 +36,24 @@ async function fixture(t, mutate: any = () => {}) {
 }
 let n = 0;
 const id = () => 'review-' + ++n + '-' + Math.random();
-const resume = s =>
+const resume = (s: any) =>
   s.command({
     id: id(),
     type: 'setRaceResume',
     snapshot: { v: 1, race: { name: 'x' }, eng: { v: 1 } },
     expectedRevision: s.revision('@meta', 'raceResume')
   });
-const names = (s, e) =>
+const names = (s: any, e: any) =>
   s
     .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
     .all(e)
-    .map(r => s.get(e, r.id).value.name);
+    .map((r: any) => s.get(e, r.id).value.name);
 
-test('S1: a shared-library private import marks a clash with a local name, as JSON storage does', async t => {
-  const f = await fixture(t, d => (d.drivers = [{ id: 'local', name: 'Ann', custom: {} }]));
+test('S1: a shared-library private import marks a clash with a local name, as JSON storage does', async (t: any) => {
+  const f = await fixture(t, (d: any) => (d.drivers = [{ id: 'local', name: 'Ann', custom: {} }]));
   const s = f.open(),
     facade = { customFields: {} };
-  for (const k of Object.keys(schema)) ((facade[k] = []), (facade.customFields[k] = []));
+  for (const k of Object.keys(schema)) (((facade as any)[k] = []), ((facade.customFields as any)[k] = []));
   Transfer.apply(
     { data: facade, saveNow() {} },
     { format: Transfer.FORMAT, fileVersion: 1, items: { drivers: [{ id: 'D9', name: 'Ann' }] } }
@@ -66,7 +66,7 @@ test('S1: a shared-library private import marks a clash with a local name, as JS
   assert.deepEqual(names(s, 'drivers'), ['Ann', 'Ann (imported)']);
 });
 
-test('S2: reference, history and Paddock car revisions survive unrelated writes and go stale on their own', async t => {
+test('S2: reference, history and Paddock car revisions survive unrelated writes and go stale on their own', async (t: any) => {
   const f = await fixture(t, (d: any) => {
     d.tracks = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} }));
     d.drivers = Array.from({ length: 3 }, (_, i) => ({ id: 'd' + i, name: 'Driver ' + i, custom: {} }));
@@ -103,7 +103,7 @@ test('S2: reference, history and Paddock car revisions survive unrelated writes 
   assert.throws(() => s.referencePage('drivers', { cursor: page.next, limit: 1 }), { code: 'CATALOGUE_CHANGED' });
 });
 
-test('S3: after a native restore an old revision is stale, even once the journal numbers come back', async t => {
+test('S3: after a native restore an old revision is stale, even once the journal numbers come back', async (t: any) => {
   const f = await fixture(t);
   const s = f.open();
   for (let i = 0; i < 3; i++) s.command({ id: id(), type: 'addRecord', entity: 'drivers', item: { name: 'D' + i } });
@@ -121,7 +121,7 @@ test('S3: after a native restore an old revision is stale, even once the journal
   assert.equal(Catalogue.unchangedSince(r, ['drivers'], now.replace(/:\d+$/, ':' + (Number(now.split(':').pop()) + 5))), false);
 });
 
-test('S4: a request waiting behind another is timed from when the worker begins it', async t => {
+test('S4: a request waiting behind another is timed from when the worker begins it', async (t: any) => {
   const client = new Client({ timeoutMs: 60000 });
   t.after(() => client.close().catch(() => {}));
   const first = client.get('drivers', 'a'),
@@ -137,7 +137,7 @@ test('S4: a request waiting behind another is timed from when the worker begins 
   await assert.rejects(timed.page('drivers'), /timed out/);
 });
 
-test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async t => {
+test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async (t: any) => {
   const f = await fixture(t, (d: any) => {
     d.tracks = [
       { id: 'a', name: 'A' },
@@ -157,7 +157,7 @@ test('S5: Home orders tracks by their first lap of any kind, as JSON storage doe
   assert.deepEqual([...result.trackOrder.keys()], ['a', 'b']);
 });
 
-test('S6: a new record of a collection joins its collection root; the field lookup index exists', async t => {
+test('S6: a new record of a collection joins its collection root; the field lookup index exists', async (t: any) => {
   const f = await fixture(t);
   const s = f.open();
   s.transaction(() => {
@@ -165,12 +165,12 @@ test('S6: a new record of a collection joins its collection root; the field look
     s.replace('fuelrules', 'new-rule', { id: 'new-rule', name: 'Rule' });
   });
   const roots = s.statement('SELECT key,kind FROM roots').all();
-  assert.ok(!roots.some(r => r.key === 'new-rule'));
-  assert.ok(roots.some(r => r.key === 'fuelrules' && r.kind === 'collection'));
+  assert.ok(!roots.some((r: any) => r.key === 'new-rule'));
+  assert.ok(roots.some((r: any) => r.key === 'fuelrules' && r.kind === 'collection'));
   const out = path.join(f.dir, 'export.json');
   s.exportLegacy(out, {});
   assert.deepEqual(
-    JSON.parse(fs.readFileSync(out, 'utf8')).data.fuelrules.map(r => r.id),
+    JSON.parse(fs.readFileSync(out, 'utf8')).data.fuelrules.map((r: any) => r.id),
     ['new-rule']
   );
   assert.ok(s.statement("SELECT 1 FROM sqlite_master WHERE type='index' AND name='field_path'").get());

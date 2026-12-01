@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict');
 const F=require('../renderer/frame'),V=require('../renderer/virtualrival'),E=require('../renderer/engine');
-let size,calls=0;
-let result=F.fitSize(14,200,n=>{size=n;calls++;},()=>size<=61.45);
-assert(result.fits&&size<=61.45&&size>=61.2);assert(calls<=16);
-result=F.fitSize(14,200,n=>size=n,()=>size<10);
+let size: any,calls=0;
+let result=F.fitSize(14,200,(n: any)=>{size=n;calls++;},()=>size<=61.45);
+assert(result.fits&&size!<=61.45&&size!>=61.2);assert(calls<=16);
+result=F.fitSize(14,200,(n: any)=>size=n,()=>size<10);
 assert.equal(result.fits,false);assert.equal(size,14);
-result=F.fitSize(14,512,n=>size=n,()=>size<=400);
-assert(result.fits&&size>399&&size<=400);
+result=F.fitSize(14,512,(n: any)=>size=n,()=>size<=400);
+assert(result.fits&&size!>399&&size!<=400);
 const profiles=[{id:'p',name:'Default',trackId:'t',recording:[{lap:1,time:8000}]},{id:'q',name:'Alternative',trackId:'t',recording:[{lap:1,time:9000}]},{id:'wrong',trackId:'other',recording:[{lap:1,time:9000}]}];
 const drivers=[{id:'v',driverType:'virtual',name:'Ghost',virtualRivalSystem:'p'}];
 assert.deepEqual(V.selection('v'),{driverId:'v',profileId:''});

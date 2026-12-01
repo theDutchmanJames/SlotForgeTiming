@@ -2,28 +2,28 @@
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const backend=process.env.SF_SETUP_HISTORY_BACKEND||'json',out=path.resolve(__dirname,'../../../outputs/setup-history-review',backend);fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-setup-history-ui-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
-const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;engine.open=o=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
-require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(title,message)=>{console.error(title,message);app.exit(1);};
+const profile=path.join(isolated,'slotforge-timing');fs.mkdirSync(profile);const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;engine.open=(o: any)=>open({...o,sharedRoot:path.join(isolated,'shared'),legacyProfiles:[profile]});
+require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(title: any,message: any)=>{console.error(title,message);app.exit(1);};
 const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));require('../../tests/fixtures/setup-history.cjs')(db,{unrelated:12,lapCount:1200});
 // The unit fixture deliberately mixes one token lap into a racing session to
 // test legacy replay semantics. Shared-history adoption correctly rejects that
 // inconsistent evidence for writes; native award checks use normal race data.
-db.data.laps=db.data.laps.filter(l=>l.id!=='mixed-token');db.saveNow();const original=fs.readFileSync(db.file),savedReplay=structuredClone(db.data.virtualrivalsystems[0]);
+db.data.laps=db.data.laps.filter((l: any)=>l.id!=='mixed-token');db.saveNow();const original=fs.readFileSync(db.file),savedReplay=structuredClone(db.data.virtualrivalsystems[0]);
 if(backend==='sqlite'){const generation=require('node:crypto').randomUUID(),copy=path.join(profile,'sqlite',generation);fs.mkdirSync(path.dirname(copy),{recursive:true});require('../../sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../../sqlite-working').forkCopy(copy,path.join(copy,'working'));fs.writeFileSync(path.join(profile,'storage-backend.json'),JSON.stringify({format:'slotforge-storage-selection',version:1,backend:'sqlite',generation}));}
 fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-let guarded=false,delayed=false;const reads=[];
+let guarded=false,delayed=false;const reads: any[]=[];
 for(const Repo of [require('../../data-repository'),require('../../sqlite-app-repository')]){
  const list=Repo.prototype.list,editorRead=Repo.prototype.editorRead;
- Repo.prototype.list=function(entity){if(guarded&&['sessions','laps','tracks','drivers','teams'].includes(entity))throw Error('Unexpected full collection: '+entity);return list.call(this,entity);};
- Repo.prototype.editorRead=function(kind,entity,value){if(guarded)reads.push({kind,id:value?.id});return delayed&&kind==='rival-laps'?new Promise(resolve=>setTimeout(()=>resolve(editorRead.call(this,kind,entity,value)),140)):editorRead.call(this,kind,entity,value);};
+ Repo.prototype.list=function(entity: any){if(guarded&&['sessions','laps','tracks','drivers','teams'].includes(entity))throw Error('Unexpected full collection: '+entity);return list.call(this,entity);};
+ Repo.prototype.editorRead=function(kind: any,entity: any,value: any){if(guarded)reads.push({kind,id:value?.id});return delayed&&kind==='rival-laps'?new Promise(resolve=>setTimeout(()=>resolve(editorRead.call(this,kind,entity,value)),140)):editorRead.call(this,kind,entity,value);};
 }
-const source=file=>require('node:child_process').execFileSync('git',['show','v2.2.3:renderer/'+file],{cwd:path.resolve(__dirname,'../..'),encoding:'utf8'});
+const source=(file: any)=>require('node:child_process').execFileSync('git',['show','v2.2.3:renderer/'+file],{cwd:path.resolve(__dirname,'../..'),encoding:'utf8'});
 const oldRival=source('virtualrivalui.js'),oldChamp=source('championshipui.js');
 let done=false,startupReady=false;require('electron').ipcMain.on('startup:ready',()=>{startupReady=true;});
-const wait=ms=>new Promise(r=>setTimeout(r,ms)),timeout=setTimeout(()=>app.exit(2),110000);
-app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timeout=setTimeout(()=>app.exit(2),110000);
+app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=code=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),until=async c=>{for(let i=0;i<180;i++){if(await run('return '+c))return;await wait(40);}throw Error('Timeout: '+c);},shot=async name=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),until=async (c: any)=>{for(let i=0;i<180;i++){if(await run('return '+c))return;await wait(40);}throw Error('Timeout: '+c);},shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{
   for(let i=0;i<200&&!startupReady;i++)await wait(50);assert(startupReady,'Initial render must finish before navigating');
   await until('!!state.schema.slotcars');win.setContentSize(1400,1000);assert.equal(await run('return (await api.storageStatus()).backend'),backend);
@@ -61,4 +61,4 @@ app.on('browser-window-created',(_,win)=>{win.hide();win.webContents.setBackgrou
   assert.deepEqual(await run('return qaErrors'),[]);if(backend==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);
   fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,backend,isolated,checks:['no broad history/reference reads','Rival list has zero history reads','list HTML parity','saved replay preserved until explicit capture','selected source and save','stale asynchronous source selection','championship list HTML parity','standings parity','Award replaces rerun; Undo persists','dark/light screenshots','original JSON retained in SQLite mode']},null,2));clearTimeout(timeout);require('./qa-completion.cts').complete();app.exit(0);
  }catch(error){console.error(error);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timeout);app.exit(1);}
-});});db.writesIdle().then(()=>require('../../main')).catch(e=>{console.error(e);app.exit(1);});
+});});db.writesIdle().then(()=>require('../../main')).catch((e: any)=>{console.error(e);app.exit(1);});

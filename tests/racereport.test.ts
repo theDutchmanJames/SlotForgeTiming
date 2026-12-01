@@ -9,7 +9,7 @@ const RR = require('../renderer/racereport.js'),
 // a race of 3 drivers, 30 laps, the lanes rotated every 10 laps; Chris has an off on lap 12 and a pit stop on lap 20, Bjorn an invalid lap
 function race() {
   const names = ['Anna', 'Bjorn', 'Chris'],
-    laps = [];
+    laps: any[] = [];
   names.forEach((n, d) => {
     for (let k = 1; k <= 30; k++) {
       let time = 5000 + d * 60 + ((k * 37) % 120) - (k > 20 ? 40 : 0);
@@ -23,7 +23,7 @@ function race() {
       laps.push(lap);
     }
   });
-  const total = id => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0);
+  const total = (id: any) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0);
   const standings = names
     .map((n, d) => ({ driverId: 'd' + d, driverName: n, carName: 'Car ' + n, lane: d + 1, laps: 30, total: total('d' + d), best: Math.min(...laps.filter(l => l.driverId === 'd' + d && !l.invalid && !l.pit).map(l => l.time)) }))
     .sort((a, b) => a.total - b.total)
@@ -38,11 +38,11 @@ test('the figures of a driver: the laps in order, an off (slower than 1.6 times 
   assert.equal(list.length, 30);
   assert.equal(list[11].off, true, 'lap 12 is an off');
   assert.equal(list[19].pit, true, 'lap 20 is a pit stop');
-  assert.equal(list.filter(l => l.off).length, 1);
+  assert.equal(list.filter((l: any) => l.off).length, 1);
   const bjorn = RR.driverLaps(session, session.standings.find(x => x.driverName === 'Bjorn'), laps).list;
   assert.equal(bjorn[4].bad, true, 'an invalid lap does not count');
   const lanes = RR.lanesOf(list);
-  assert.deepEqual(lanes.map(g => [g.lane, g.laps]), [[1, 10], [2, 10], [3, 10]], 'ten laps on every lane');
+  assert.deepEqual(lanes.map((g: any) => [g.lane, g.laps]), [[1, 10], [2, 10], [3, 10]], 'ten laps on every lane');
   const th = RR.thirds(list);
   assert.ok(th && th.gain > 0, 'faster at the end (the last ten laps are 40 ms quicker)');
 });

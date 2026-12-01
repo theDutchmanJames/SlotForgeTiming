@@ -4,7 +4,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CatalogueThumbnails = { ...api.create(), create: api.create };
 })(globalThis, () => {
-  async function resize(source) {
+  async function resize(source: any) {
     if (
       typeof createImageBitmap !== 'function' ||
       typeof OffscreenCanvas !== 'function' ||
@@ -17,7 +17,7 @@
       const ratio = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
       if (ratio === 1) return source;
       const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * ratio)), Math.max(1, Math.round(bitmap.height * ratio)));
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const blob = await canvas.convertToBlob({ type: 'image/png' });
       const result: any = await new Promise((resolve, reject) => {
         const r = new FileReader();
@@ -36,7 +36,7 @@
     const cache = new Map(),
       pending = new Map();
     let bytes = 0;
-    async function get(key, load) {
+    async function get(key: any, load: any) {
       if (cache.has(key)) {
         const v = cache.get(key);
         cache.delete(key);

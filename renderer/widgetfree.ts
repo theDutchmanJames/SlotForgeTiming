@@ -1,27 +1,27 @@
 // Geometry uses percentages of a parent canvas; editing never changes race data.
 const WidgetFreeLib = (function (root: any) {
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const number = (v, d) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Number(v) : d);
-  const round = v => Math.round(v * 10000) / 10000;
+  const clamp = (v: any, a: any, b: any) => Math.max(a, Math.min(b, v));
+  const number = (v: any, d: any) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Number(v) : d);
+  const round = (v: any) => Math.round(v * 10000) / 10000;
   function rect(raw: any = {}) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const w = clamp(number(raw.w, 45), 1, 100),
       h = clamp(number(raw.h, 25), 1, 100);
     return { x: round(clamp(number(raw.x, 5), 0, 100 - w)), y: round(clamp(number(raw.y, 5), 0, 100 - h)), w: round(w), h: round(h) };
   }
-  function bounds(nodes) {
-    const a = nodes.map(n => rect(n.frame || n)),
-      x = Math.min(...a.map(r => r.x)),
-      y = Math.min(...a.map(r => r.y));
-    return { x, y, w: Math.max(...a.map(r => r.x + r.w)) - x, h: Math.max(...a.map(r => r.y + r.h)) - y };
+  function bounds(nodes: any) {
+    const a = nodes.map((n: any) => rect(n.frame || n)),
+      x = Math.min(...a.map((r: any) => r.x)),
+      y = Math.min(...a.map((r: any) => r.y));
+    return { x, y, w: Math.max(...a.map((r: any) => r.x + r.w)) - x, h: Math.max(...a.map((r: any) => r.y + r.h)) - y };
   }
-  function move(frames, dx, dy) {
+  function move(frames: any, dx: any, dy: any) {
     const b = bounds(frames);
     dx = clamp(dx, -b.x, 100 - b.x - b.w);
     dy = clamp(dy, -b.y, 100 - b.y - b.h);
-    return frames.map(r => ({ ...r, x: round(r.x + dx), y: round(r.y + dy) }));
+    return frames.map((r: any) => ({ ...r, x: round(r.x + dx), y: round(r.y + dy) }));
   }
-  function resize(r, handle, dx, dy, minW = 1, minH = 1) {
+  function resize(r: any, handle: any, dx: any, dy: any, minW = 1, minH = 1) {
     let l = r.x,
       t = r.y,
       right = r.x + r.w,
@@ -32,7 +32,7 @@ const WidgetFreeLib = (function (root: any) {
     if (handle.includes('s')) bottom = clamp(bottom + dy, t + minH, 100);
     return { x: round(l), y: round(t), w: round(right - l), h: round(bottom - t) };
   }
-  function snap(r, others, grid = 2, tx = 1, ty = 1, handle = '') {
+  function snap(r: any, others: any, grid = 2, tx = 1, ty = 1, handle = '') {
     const out = { ...r },
       guides = {};
     for (const [axis, size, tol] of [
@@ -43,7 +43,7 @@ const WidgetFreeLib = (function (root: any) {
         end = axis === 'x' ? 'e' : 's';
       if (handle && !handle.includes(start) && !handle.includes(end)) continue;
       const factors = handle ? [handle.includes(start) ? 0 : 1] : [0, 0.5, 1],
-        targets = [0, 50, 100, ...others.flatMap(o => [o[axis], o[axis] + o[size] / 2, o[axis] + o[size]])];
+        targets = [0, 50, 100, ...others.flatMap((o: any) => [o[axis], o[axis] + o[size] / 2, o[axis] + o[size]])];
       let best = null;
       for (const f of factors)
         for (const t of targets) {
@@ -62,21 +62,21 @@ const WidgetFreeLib = (function (root: any) {
           out[size] -= delta;
         } else out[size] += delta;
       } else out[axis] += delta;
-      if (best) guides[axis] = best.target;
+      if (best) (guides as any)[axis] = best.target;
     }
     return { frame: rect(out), guides };
   }
-  function group(parent, ids, id) {
-    const nodes = parent.children.filter(n => ids.includes(n.id));
-    if (nodes.length < 2 || nodes.some(n => n.locked)) return null;
+  function group(parent: any, ids: any, id: any) {
+    const nodes = parent.children.filter((n: any) => ids.includes(n.id));
+    if (nodes.length < 2 || nodes.some((n: any) => n.locked)) return null;
     const b = bounds(nodes),
-      index = Math.max(...nodes.map(n => parent.children.indexOf(n)));
+      index = Math.max(...nodes.map((n: any) => parent.children.indexOf(n)));
     const g = {
       id,
       kind: 'free',
       label: 'Group',
       frame: b,
-      children: nodes.map(n => ({
+      children: nodes.map((n: any) => ({
         ...n,
         frame: {
           x: ((n.frame.x - b.x) / b.w) * 100,
@@ -87,14 +87,14 @@ const WidgetFreeLib = (function (root: any) {
       }))
     };
     parent.children.splice(index + 1, 0, g);
-    parent.children = parent.children.filter(n => !ids.includes(n.id));
+    parent.children = parent.children.filter((n: any) => !ids.includes(n.id));
     return g;
   }
-  function ungroup(parent, node) {
-    if (node.kind !== 'free' || node.locked || node.children.some(n => n.locked)) return false;
+  function ungroup(parent: any, node: any) {
+    if (node.kind !== 'free' || node.locked || node.children.some((n: any) => n.locked)) return false;
     const b = node.frame,
       k = parent.children.indexOf(node);
-    const kids = node.children.map(n => ({
+    const kids = node.children.map((n: any) => ({
       ...n,
       frame: rect({
         x: b.x + (n.frame.x / 100) * b.w,
@@ -106,8 +106,8 @@ const WidgetFreeLib = (function (root: any) {
     parent.children.splice(k, 1, ...kids);
     return kids;
   }
-  function align(nodes, how) {
-    if (!nodes.length || nodes.some(n => n.locked)) return;
+  function align(nodes: any, how: any) {
+    if (!nodes.length || nodes.some((n: any) => n.locked)) return;
     const b = nodes.length === 1 ? { x: 0, y: 0, w: 100, h: 100 } : bounds(nodes);
     for (const n of nodes) {
       const r = n.frame;
@@ -120,19 +120,19 @@ const WidgetFreeLib = (function (root: any) {
       n.frame = rect(r);
     }
   }
-  function selected(doc, ui, C) {
+  function selected(doc: any, ui: any, C: any) {
     const hit = C.find(doc, ui.selected);
     if (!hit?.parent || hit.parent.kind !== 'free') return { nodes: [], parent: null };
     const ids = ui.multi?.includes(ui.selected) ? ui.multi : [ui.selected];
-    return { parent: hit.parent, nodes: hit.parent.children.filter(n => ids.includes(n.id)) };
+    return { parent: hit.parent, nodes: hit.parent.children.filter((n: any) => ids.includes(n.id)) };
   }
-  function attach(target, doc, ui, C, onChange, onSelect, fit) {
-    let drag = null,
+  function attach(target: any, doc: any, ui: any, C: any, onChange: any, onSelect: any, fit: any) {
+    let drag: any = null,
       raf = 0,
-      pending = null;
+      pending: any = null;
     target.tabIndex = 0;
     target.setAttribute('aria-label', 'Widget canvas. Drag elements, resize with handles, or use arrow keys.');
-    const element = id => target.querySelector(`[data-wc-id="${id}"]`);
+    const element = (id: any) => target.querySelector(`[data-wc-id="${id}"]`);
     const layer = document.createElement('div');
     layer.className = 'wc-selection-layer';
     target.appendChild(layer);
@@ -164,7 +164,7 @@ const WidgetFreeLib = (function (root: any) {
         layer.appendChild(box);
       }
       if (parent) {
-        const r = element(parent.id)?.getBoundingClientRect();
+        const r = element((parent as any).id)?.getBoundingClientRect();
         if (r)
           for (const [axis, value] of Object.entries<any>(guides)) {
             const guide = document.createElement('div');
@@ -179,8 +179,8 @@ const WidgetFreeLib = (function (root: any) {
           }
       }
     }
-    function setFrames(frames) {
-      drag.nodes.forEach((n, i) => {
+    function setFrames(frames: any) {
+      drag.nodes.forEach((n: any, i: any) => {
         n.frame = frames[i];
         const el = element(n.id);
         if (el) for (const k of ['x', 'y', 'w', 'h']) el.style.setProperty('--wc-' + k, n.frame[k] + '%');
@@ -245,11 +245,11 @@ const WidgetFreeLib = (function (root: any) {
       try {
         target.releasePointerCapture(old.pointer);
       } catch {}
-      const changed = !cancel && old.nodes.some((n, i) => JSON.stringify(n.frame) !== JSON.stringify(old.frames[i]));
+      const changed = !cancel && old.nodes.some((n: any, i: any) => JSON.stringify(n.frame) !== JSON.stringify(old.frames[i]));
       if (changed) onChange();
       else onSelect();
     }
-    target.onpointerdown = e => {
+    target.onpointerdown = (e: any) => {
       if (e.button !== 0 || drag) return;
       const handle = e.target.closest('[data-wc-handle]');
       let el = handle ? element(handle.dataset.wcOwner) : e.target.closest('[data-wc-id]');
@@ -270,8 +270,8 @@ const WidgetFreeLib = (function (root: any) {
       target.focus({ preventScroll: true });
       const same = selected(doc, ui, C);
       if ((e.shiftKey || e.ctrlKey || e.metaKey) && !handle) {
-        const ids = same.parent === hit.parent ? same.nodes.map(n => n.id) : [];
-        ui.multi = ids.includes(hit.node.id) ? ids.filter(id => id !== hit.node.id) : [...ids, hit.node.id];
+        const ids = same.parent === hit.parent ? same.nodes.map((n: any) => n.id) : [];
+        ui.multi = ids.includes(hit.node.id) ? ids.filter((id: any) => id !== hit.node.id) : [...ids, hit.node.id];
         ui.selected = ui.multi.at(-1) || hit.parent.id;
         decorate();
         onSelect();
@@ -281,7 +281,7 @@ const WidgetFreeLib = (function (root: any) {
       ui.selected = hit.node.id;
       const sel = selected(doc, ui, C);
       decorate();
-      if (sel.nodes.some(n => n.locked)) {
+      if (sel.nodes.some((n: any) => n.locked)) {
         onSelect();
         return;
       }
@@ -290,8 +290,8 @@ const WidgetFreeLib = (function (root: any) {
       drag = {
         nodes: sel.nodes,
         parent: hit.parent,
-        frames: sel.nodes.map(n => ({ ...n.frame })),
-        others: hit.parent.children.filter(n => !sel.nodes.includes(n)).map(n => n.frame),
+        frames: sel.nodes.map((n: any) => ({ ...n.frame })),
+        others: hit.parent.children.filter((n: any) => !sel.nodes.includes(n)).map((n: any) => n.frame),
         handle: handle?.dataset.wcHandle || '',
         x: e.clientX,
         y: e.clientY,
@@ -301,12 +301,12 @@ const WidgetFreeLib = (function (root: any) {
       ui.dragging = true;
       target.setPointerCapture(e.pointerId);
     };
-    target.onpointermove = e => {
+    target.onpointermove = (e: any) => {
       if (!drag || e.pointerId !== drag.pointer) return;
       pending = { x: e.clientX, y: e.clientY, alt: e.altKey };
       if (!raf) raf = requestAnimationFrame(apply);
     };
-    target.onpointerup = e => {
+    target.onpointerup = (e: any) => {
       if (drag && e.pointerId === drag.pointer) {
         e.preventDefault();
         e.stopPropagation();
@@ -318,10 +318,10 @@ const WidgetFreeLib = (function (root: any) {
       if (drag) end(true);
     };
     // A completed drag must not bubble a second selection click into the editor.
-    target.onclick = e => {
+    target.onclick = (e: any) => {
       if (e.target.closest('[data-wc-handle]') || e.target.closest('.wc-free > .wc-block')) e.stopPropagation();
     };
-    target.onkeydown = e => {
+    target.onkeydown = (e: any) => {
       if (e.target !== target) return;
       if (e.key === 'Escape' && drag) {
         e.preventDefault();
@@ -329,19 +329,19 @@ const WidgetFreeLib = (function (root: any) {
         return;
       }
       const { nodes, parent } = selected(doc, ui, C);
-      if (!nodes.length || nodes.some(n => n.locked) || drag) return;
+      if (!nodes.length || nodes.some((n: any) => n.locked) || drag) return;
       const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-      if (arrows[e.key]) {
+      if ((arrows as any)[e.key]) {
         e.preventDefault();
         const r = element(parent.id).getBoundingClientRect(),
           step = e.shiftKey ? 10 : 1,
-          [x, y] = arrows[e.key],
+          [x, y] = (arrows as any)[e.key],
           frames = move(
-            nodes.map(n => n.frame),
+            nodes.map((n: any) => n.frame),
             (x * step * 100) / r.width,
             (y * step * 100) / r.height
           );
-        nodes.forEach((n, i) => (n.frame = frames[i]));
+        nodes.forEach((n: any, i: any) => (n.frame = frames[i]));
         onChange();
       }
     };
