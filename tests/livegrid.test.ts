@@ -16,9 +16,11 @@ interface GridBoard {
 interface GridCell {
   c: number;
   r: number;
-  index: number;
+  /** (a board's corner) the board and its place in the boards */
   board?: GridBoard;
-  empty?: boolean;
+  index?: number;
+  /** (an empty cell) */
+  empty?: true;
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const spots = (g: { boards: GridBoard[] }) => g.boards.map((b) => `${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');

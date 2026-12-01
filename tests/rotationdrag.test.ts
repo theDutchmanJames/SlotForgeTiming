@@ -20,10 +20,8 @@ interface DragTestEl {
 }
 /** The ghost that follows the pointer during a drag (the stand-in document's createElement). */
 interface DragTestGhost { className: string; textContent: string; style: { props: Record<string, string>; setProperty(k: string, v: string): void; left?: string; top?: string }; removed: boolean; remove(): void }
-/** A heat of a rotation (rotation.js clean). */
-interface DragTestHeat { label: string; locked: boolean; places: { p: number; lane: number }[] }
 /** A rotation in its proper form, as far as these tests read it (rotation.js clean). */
-interface DragTestRec { heats: DragTestHeat[] }
+interface DragTestRec { heats: SF.RotationTestHeat[] }
 /** One end of a drop as RotDrag hands it to the page: a participant, a place, a heat or the row of participants. */
 interface DragTestSpot { kind: string; p?: number; heat?: number; lane?: number }
 /** What a stand-in pointer event changes from the default one (ev below). */
@@ -61,7 +59,7 @@ const err = (r: { error?: string } | null) => (r && r.error) || '';
   say('...a swap that would put somebody in a heat twice is refused in words', err(RotDrag.plan(d, { kind: 'cell', heat: 0, lane: 0 }, { kind: 'cell', heat: 2, lane: 0 })) === 'That would put a participant in the same heat twice.');
   say('a place back onto the participants: the place is emptied', grid(RotDrag.plan(d, { kind: 'cell', heat: 0, lane: 1 }, { kind: 'tray' }).rec)[0] === '0@0 2@2');
   say('...an empty place onto the participants: nothing to do', RotDrag.plan(d, { kind: 'cell', heat: 1, lane: 2 }, { kind: 'tray' }) === null);
-  say('a heat onto another heat: it moves there', RotDrag.plan(d, { kind: 'heat', heat: 0 }, { kind: 'heat', heat: 2 }).rec.heats.map((h: DragTestHeat) => h.label).join('') === 'BCA' && RotDrag.plan(d, { kind: 'heat', heat: 2 }, { kind: 'heat', heat: 0 }).rec.heats.map((h: DragTestHeat) => h.label).join('') === 'CAB');
+  say('a heat onto another heat: it moves there', RotDrag.plan(d, { kind: 'heat', heat: 0 }, { kind: 'heat', heat: 2 }).rec.heats.map((h: SF.RotationTestHeat) => h.label).join('') === 'BCA' && RotDrag.plan(d, { kind: 'heat', heat: 2 }, { kind: 'heat', heat: 0 }).rec.heats.map((h: SF.RotationTestHeat) => h.label).join('') === 'CAB');
   say('...onto itself: nothing changes', RotDrag.plan(d, { kind: 'heat', heat: 1 }, { kind: 'heat', heat: 1 }) === null);
   say('what makes no sense does nothing: a participant onto the participants or a heat, a heat onto a place, nothing, or onto nothing', [[{ kind: 'chip', p: 1 }, { kind: 'tray' }], [{ kind: 'chip', p: 1 }, { kind: 'heat', heat: 0 }], [{ kind: 'heat', heat: 0 }, { kind: 'cell', heat: 1, lane: 0 }], [{ kind: 'heat', heat: 0 }, { kind: 'tray' }], [null, { kind: 'tray' }], [{ kind: 'chip', p: 1 }, null]].every(([a, b]) => RotDrag.plan(d, a, b) === null));
   const lk = rec(); lk.heats[1].locked = true;

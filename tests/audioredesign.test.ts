@@ -5,7 +5,7 @@ const entries=[{lane:0,driverId:'a',driverName:'Alex',nickname:'Ace',tyre:'S'},{
 const race=(cfg={})=>{const r=E.createRace({type:'race',laps:100,entries,...cfg});r.start(0);r.cars.forEach((c: SF.Car)=>c.started=true);return r;};
 const opts=(...ids: string[])=>({calls:Object.fromEntries(ids.map(id=>[id,{on:true}]))});
 const watch=(r: SF.Race,o: object)=>{const a: SF.AnnouncerTestHandle=A.create(o);a.observe(r,{phase:'running',now:0});return (t: number,phase='running',extra={})=>a.observe(r,{phase,now:t,...extra});};
-const has=(es: SF.AnnouncerTestOut[],id: string)=>es.filter((e)=>e.call===id);
+const has=(es: SF.ObservedCall[],id: string)=>es.filter((e)=>e.call===id);
 test('new calls are unique, documented and quiet in new and old audio sets',()=>{
  assert.equal(C.definitions.length,42);assert.equal(new Set(A.CALLS.map((c: SF.AnnouncerTestCall)=>c.id)).size,A.CALLS.length);
  C.definitions.forEach(([id]: [string, ...unknown[]])=>{assert.equal(S.defaultSet().calls[id].on,false);assert.equal(S.choose({calls:{}},id,A.SAMPLE),null);});
@@ -76,7 +76,7 @@ test('one tyre fitting produces one ambient effect while the car remains in the 
  r.cross(0,10000);w(10000);r.twQueue(0,'H',11000);w(11000);r.block(0,12000);r.tick(20000);const es=w(20000);
  assert.ok(r.cars[0].pit);assert.equal(has(es,'tyrenew').length,1);assert.equal(has(es,'tyrechange').length,0);
  const d=S.defaultSet(),before=S.state.amb.log.length;d.calls.ambtyres={on:true,lines:[{file:'data:audio/wav;base64,AA'}]};S.state.ambBackend={play:()=>({stop(){},volume(){}})};
- es.forEach((e: SF.AnnouncerTestOut)=>S.ambientFor(d,e.call,e.vars,e.facts));assert.equal(S.state.amb.log.slice(before).filter((x: { id: string })=>x.id==='ambtyres').length,1);
+ es.forEach((e: SF.ObservedCall)=>S.ambientFor(d,e.call,e.vars,e.facts));assert.equal(S.state.amb.log.slice(before).filter((x: { id: string })=>x.id==='ambtyres').length,1);
  assert.match(S.choose(d,'tyrenew',has(es,'tyrenew')[0].vars,()=>0).text,/fitted/);
 });
 test('penalty escalation replaces the unserved tier and suppresses duplicate generic calls',()=>{

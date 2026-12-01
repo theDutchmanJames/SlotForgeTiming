@@ -1,14 +1,8 @@
 // App Settings > Help: the welcome text, the folders, and a check that everything the text names exists in the app.
 /** A folder of the Help (Help.folders()). */
 interface HelpTestFolder { id: string; title: string; note: string; body: string }
-/** A field of a kind of record in schema.js, with the parts these checks read. */
-interface HelpTestSchemaField extends SF.SchemaFieldDef { label: string; group?: string; hint?: string }
-/** A group of a form in schema.js. */
-interface HelpTestSchemaGroup { id: string; title: string }
-/** A section of the rail of a form in schema.js. */
-interface HelpTestRailSection { title: string; optional?: boolean }
-/** An audio call (announcer.js CALLS). */
-interface HelpTestCall { id: string; group: string }
+/** A field of a kind of record in schema.js: every field there has a label. */
+interface HelpTestSchemaField extends SF.SchemaFieldDef { label: string }
 /** A background sound (announcer.js AMBIENT). */
 interface HelpTestAmbientSound { id: string; section: string }
 const fs = require('fs'),
@@ -316,7 +310,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     );
     say(
       '...and the race setup folder it points to, and the 3 seconds and the lap rule are the real ones',
-      f('arduino').includes(schema.racesetups.groups.find((g: HelpTestSchemaGroup) => g.id === 'box').title) &&
+      f('arduino').includes(schema.racesetups.groups.find((g: SF.SchemaGroupDef) => g.id === 'box').title) &&
         /3 seconds/.test(f('arduino')) &&
         /KEEPALIVE_TIMEOUT_MS\s+3000/.test(read('firmware/SlotForgeBox/settings.h')) &&
         /BLACKOUT[^\n]*300/i.test(read('firmware/SlotForgeBox/settings.h')) &&
@@ -545,8 +539,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         f('finalDuration').label.startsWith('Duration of a final') &&
         read('renderer/race.js').includes('Pick the rest at random') &&
         read('renderer/race.js').includes('Clear choices') &&
-        !!require('../renderer/announcer.js').CALLS.find((c: HelpTestCall) => c.id === 'nextfinal') &&
-        !!require('../renderer/announcer.js').CALLS.find((c: HelpTestCall) => c.id === 'finalend')
+        !!require('../renderer/announcer.js').CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'nextfinal') &&
+        !!require('../renderer/announcer.js').CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'finalend')
     );
   }
   {
@@ -764,7 +758,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say(
     '...the names it uses are real: the group and fields of the track form, the choice in the review, and the button',
-    schema.tracks.groups.some((g: HelpTestSchemaGroup) => g.title === 'Sectors') &&
+    schema.tracks.groups.some((g: SF.SchemaGroupDef) => g.title === 'Sectors') &&
       track.some((x: HelpTestSchemaField) => x.label === 'Number of sectors') &&
       track.some((x: HelpTestSchemaField) => /^Names of the sectors/.test(x.label)) &&
       review.includes('Last seen in') &&
@@ -867,7 +861,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       schemaText.includes('The race is over after') &&
       f('endurance').includes('Driver swaps') &&
       JSON.stringify(schema.racesetups.groups).includes('Driver swaps') &&
-      A.CALLS.some((c: HelpTestCall) => c.group === 'Endurance') &&
+      A.CALLS.some((c: SF.AnnouncerTestCall) => c.group === 'Endurance') &&
       helpHas('Endurance & driver swaps')
   );
   say(
@@ -934,14 +928,14 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     schema.racesetups.fields.some((x: HelpTestSchemaField) => x.key === 'damageSystem' && x.label === 'Damage System') &&
       fieldText('tracks').includes('Deslot time (seconds)') &&
       schema.tracks.fields.some((x: HelpTestSchemaField) => x.key === 'deslotTime' && x.group === 'laps') &&
-      schema.tracks.groups.some((g: HelpTestSchemaGroup) => g.id === 'laps' && g.title === 'Lap timing') &&
+      schema.tracks.groups.some((g: SF.SchemaGroupDef) => g.id === 'laps' && g.title === 'Lap timing') &&
       fieldText('slotcars').includes('Damage factor') &&
       read('renderer/editor.js').includes("['damage', 'Damage Systems',")
   );
   say(
     'Damage widgets, audio and the setup selector match the Help',
     ['Damage', 'Repair Timer'].every(l => W.REGISTRY.some((d: SF.WidgetKind) => d.label === l)) &&
-      A.CALLS.some((c: HelpTestCall) => c.group === 'Damage') &&
+      A.CALLS.some((c: SF.AnnouncerTestCall) => c.group === 'Damage') &&
       f('setups').includes('Damage Systems')
   ); // (1.71.0: the groups of the form are sections now)
   say('...the audio help names the Damage folder', helpHas('Damage & failures') && D.defaults().levels[0].name === 'Light damage');
@@ -972,7 +966,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     );
     say(
       'Help names every Race Setup rail section',
-      schema.racesetups.rail.every((r: HelpTestRailSection) => sw.includes(r.title))
+      schema.racesetups.rail.every((r: SF.SchemaRailDef) => sw.includes(r.title))
     );
     say(
       'Help names the setup overview and its plain-language explanation (2.4.0: This race in one line)',
@@ -990,8 +984,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     );
     say(
       '...it names the sections of the rail by their title in the order of the form (the other titles are the groups they hold), and does not talk about Open all and Close all for the form any more',
-      rail.every((r: HelpTestRailSection) => sw2.includes(r.title)) &&
-        rail.map((r: HelpTestRailSection) => sw2.indexOf(r.title, sw2.indexOf('Click a row'))).every((x: number, i: number, a: number[]) => i === 0 || x > a[i - 1]) &&
+      rail.every((r: SF.SchemaRailDef) => sw2.includes(r.title)) &&
+        rail.map((r: SF.SchemaRailDef) => sw2.indexOf(r.title, sw2.indexOf('Click a row'))).every((x: number, i: number, a: number[]) => i === 0 || x > a[i - 1]) &&
         !/Open all/.test(sw2)
     );
   }
@@ -1190,7 +1184,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say(
     'the current Race Setup has no retired Adjust Pads group',
-    !schema.racesetups.groups.some((g: HelpTestSchemaGroup) => g.id === 'pads') && !schema.racesetups.fields.some((f: HelpTestSchemaField) => f.group === 'pads')
+    !schema.racesetups.groups.some((g: SF.SchemaGroupDef) => g.id === 'pads') && !schema.racesetups.fields.some((f: HelpTestSchemaField) => f.group === 'pads')
   );
 }
 
@@ -1421,7 +1415,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       ['Earliest moment of a failure', 'Latest moment of a failure', 'Failures for a car in a race, at most'].every(l =>
         schema.damagesystems.fields.some((f: HelpTestSchemaField) => f.label.startsWith(l))
       ) &&
-      schema.damagesystems.groups.some((g: HelpTestSchemaGroup) => g.title === 'Car Failures') &&
+      schema.damagesystems.groups.some((g: SF.SchemaGroupDef) => g.title === 'Car Failures') &&
       schema.slotcars.fields.some((f: HelpTestSchemaField) => f.key === 'failureFactor' && f.label.startsWith('Failure factor')) &&
       read('renderer/database.js').includes('Add the standard failures') &&
       W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Car Failure' && d.group === 'Slotcar') &&
@@ -1441,7 +1435,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       read('renderer/damageui.js').includes('At random') &&
       read('renderer/race.js').includes("folderHtml('failures', 'Car Failures'") &&
       read('renderer/liveview.js').includes("folder('failures', 'Car Failures'") &&
-      A2.CALLS.some((c: HelpTestCall) => c.group === 'Car Failures')
+      A2.CALLS.some((c: SF.AnnouncerTestCall) => c.group === 'Car Failures')
   );
   say(
     '...the Damage System folder points to nothing that is gone and is still short',
@@ -1707,12 +1701,12 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     '...it names every section of the three forms as they are in the rail (by title), and says which ones are under Only if you need it',
     rails('penaltysystems')
       .concat(rails('damagesystems'), rails('weathersystems'), rails('tyrewearsystems'))
-      .every((r: HelpTestRailSection) => helpHas(r.title)) &&
+      .every((r: SF.SchemaRailDef) => helpHas(r.title)) &&
       g.includes('Only if you need it') &&
       rails('damagesystems')
         .concat(rails('weathersystems'), rails('tyrewearsystems'))
-        .filter((r: HelpTestRailSection) => r.optional)
-        .every((r: HelpTestRailSection) => helpHas(r.title))
+        .filter((r: SF.SchemaRailDef) => r.optional)
+        .every((r: SF.SchemaRailDef) => helpHas(r.title))
   );
   say(
     '...and the words of the form: In plain words, Ready to use, Give it a name, Used by, the dots, the colours, and that the systems stay separate and nothing stored changes',
@@ -1755,12 +1749,12 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     '...it names every section of the three forms as they are in the rail (by title), and says which ones are under Only if you need it',
     rails('safetycarsystems')
       .concat(rails('pushsavesystems'), rails('fuelrules'))
-      .every((r: HelpTestRailSection) => helpHas(r.title)) &&
+      .every((r: SF.SchemaRailDef) => helpHas(r.title)) &&
       g.includes('Only if you need it') &&
       rails('safetycarsystems')
         .concat(rails('pushsavesystems'), rails('fuelrules'))
-        .filter((r: HelpTestRailSection) => r.optional)
-        .every((r: HelpTestRailSection) => helpHas(r.title))
+        .filter((r: SF.SchemaRailDef) => r.optional)
+        .every((r: SF.SchemaRailDef) => helpHas(r.title))
   );
   say(
     '...and the colours, the bars, that the systems stay separate and nothing stored changes, and the pace that cannot be saved',

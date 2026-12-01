@@ -72,6 +72,9 @@ declare namespace SF {
     showIf?: Record<string, unknown[]>[];
     /** a reference's empty choice ('No weather', ...) */
     blank?: string;
+    /** a number's lowest and highest value */
+    min?: number;
+    max?: number;
   }
   /** A SchemaFieldDef of a pick-list as the tests read it: its options are [value, label, the line under a card] (only the scale's are numbers). */
   interface SchemaPickFieldDef extends SchemaFieldDef {
@@ -104,6 +107,8 @@ declare namespace SF {
     /** the question under its title */
     ask: string;
     groups: string[];
+    /** the name of its icon (renderer/icons.ts) */
+    icon?: string;
     open?: boolean;
     /** it shows a live note */
     live?: boolean;

@@ -7,10 +7,6 @@ let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** What PushSave.lapEffect() says of a lap: what it does to the tyres and the fuel, and its kind. */
 interface PsTestLapEffect { tyres: number; fuel: number; kind: string }
-/** A field of a form in schema.js, with the parts these checks read. */
-interface PsTestSchemaField { key: string; type?: string; group?: string; hint?: string; min?: number; max?: number; default?: unknown; showIf?: Record<string, unknown[]>[] }
-/** A group of a form in schema.js. */
-interface PsTestSchemaGroup { id: string; title: string; note?: string }
 /** What race() is told besides the record: the cars, the laps, the record lap of every driver, the fuel rules (false: none), no Tyre Wear (false), and more of the race config. */
 interface PsTestRaceOptions { laps?: number; cars?: number; rec?: number[]; fuel?: Record<string, unknown> | false; tyres?: false; cfg?: Record<string, unknown> }
 /** A race engine as lit() reads it: the litres in the tank of a car at a moment. */
@@ -88,21 +84,21 @@ ok('why a lap wears as usual, and where the reference lap comes from', Ps.whyTex
   && Ps.sourceText('record') === 'record' && Ps.sourceText('race') === 'this race' && Ps.sourceText('') === '');
 
 // ---- the record (the form) and the field of the race setup ----
-{ const sys = S.pushsavesystems, f = (k: string) => sys.fields.find((x: PsTestSchemaField) => x.key === k), setup = (k: string) => S.racesetups.fields.find((x: PsTestSchemaField) => x.key === k), g = sys.groups.map((x: PsTestSchemaGroup) => x.id);
-  const shown = (fld: PsTestSchemaField, rec: Record<string, unknown>) => !fld.showIf || fld.showIf.some(c => Object.entries<unknown[]>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
+{ const sys = S.pushsavesystems, f = (k: string) => sys.fields.find((x: SF.SchemaFieldDef) => x.key === k), setup = (k: string) => S.racesetups.fields.find((x: SF.SchemaFieldDef) => x.key === k), g = sys.groups.map((x: SF.SchemaGroupDef) => x.id);
+  const shown = (fld: SF.SchemaFieldDef, rec: Record<string, unknown>) => !fld.showIf || fld.showIf.some(c => Object.entries<unknown[]>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
   ok('the push and save systems are a table of the database, with a name and cards that show the two paces', sys && sys.label === 'Push and save system' && sys.plural === 'Push and save systems' && same(sys.title, ['name']) && same(sys.list, ['name', 'pushAt', 'saveAt']) && same(sys.card, ['pushAt', 'saveAt']) && sys.extra === false && sys.linked === false);
-  ok('...the form has four folders: Basics, Pace, Wear and Which laps count', same(g, ['basics', 'pace', 'wear', 'laps']) && sys.groups.every((x: PsTestSchemaGroup) => x.title && x.note));
+  ok('...the form has four folders: Basics, Pace, Wear and Which laps count', same(g, ['basics', 'pace', 'wear', 'laps']) && sys.groups.every((x: SF.SchemaGroupDef) => x.title && x.note));
   ok('...the ready-made systems are buttons in the Basics folder (a field that is not kept), the paces are in Pace and the four wear numbers in Wear, with the standard numbers as starting values',
     f('presets').group === 'basics' && f('presets').type === 'pspresets' && f('normal').group === 'pace' && f('normal').default === 3 && f('saveAt').group === 'pace' && f('saveAt').default === 8 && ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].every(k => f(k).group === 'wear' && f(k).type === 'number' && f(k).default === Ps.DEFAULTS[k])
     && f('from').group === 'laps' && f('from').default === 3 && f('slow').group === 'laps' && f('slow').default === 150 && f('yellowSave').group === 'laps' && f('yellowSave').default === 'on');
   ok('...the limits of the form are those of the rules (so the form never keeps a number the rules would change)', f('normal').min === 0 && f('normal').max === 50 && f('saveAt').min === 0.1 && f('saveAt').max === 100 && f('tyreExtra').max === 500 && f('tyreSave').max === 90 && f('fuelExtra').max === 500 && f('fuelSave').max === 90 && f('from').min === 1 && f('from').max === 100 && f('slow').min === 101 && f('slow').max === 1000);
   ok('...the extra and saving numbers are shown all the time (1.76.0: as in the design, a switch that is off does not hide its numbers; the words say that they are not used)', ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].every(k => shown(f(k), {}) && shown(f(k), { tyres: 'on', fuel: 'on' }) && shown(f(k), { tyres: 'off', fuel: 'off' })));
   ok('...the hints say what the paces mean, that the tyres need a Tyre wear system, and that fuel variation belongs here', /best lap/.test(f('normal').hint) && /full Save/.test(f('saveAt').hint) && /Tyre wear system/.test(f('tyreExtra').hint) && /Fuel System/.test(f('fuelExtra').hint));
-  ok('every setting of the form is one of the rules that clean() reads (no setting without a rule)', same(sys.fields.filter((x: PsTestSchemaField) => x.type !== 'pstimeline').map((x: PsTestSchemaField) => x.key), ['name', 'presets', 'tyres', 'fuel', 'mode', 'previewTrack', 'pushAt', 'saveAt', 'normal', 'tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave', 'from', 'slow', 'yellowSave']) && sys.fields.filter((x: PsTestSchemaField) => x.type === 'pstimeline').length === 1 && f('paceLine').group === 'pace');
+  ok('every setting of the form is one of the rules that clean() reads (no setting without a rule)', same(sys.fields.filter((x: SF.SchemaFieldDef) => x.type !== 'pstimeline').map((x: SF.SchemaFieldDef) => x.key), ['name', 'presets', 'tyres', 'fuel', 'mode', 'previewTrack', 'pushAt', 'saveAt', 'normal', 'tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave', 'from', 'slow', 'yellowSave']) && sys.fields.filter((x: SF.SchemaFieldDef) => x.type === 'pstimeline').length === 1 && f('paceLine').group === 'pace');
   ok('a race setup has a Push and save system field in the rules, a choice of the systems, "No push and save" to begin with, for the sessions that race', setup('pushSave') && setup('pushSave').group === 'rules' && setup('pushSave').type === 'ref' && setup('pushSave').ref === 'pushsavesystems' && setup('pushSave').blank === 'No push and save'
     && same(setup('pushSave').showIf, setup('safetyCar').showIf));
-  ok('the setup links Push & Save to the selected benchmark and places Balance of Power last', S.racesetups.fields.findIndex((x: PsTestSchemaField) => x.key === 'pushSave') < S.racesetups.fields.findIndex((x: PsTestSchemaField) => x.key === 'bop') && /selected benchmark/.test(setup('pushSave').hint) && /Race Setup > Push and Save Systems/.test(setup('pushSave').hint));
-  ok('...and the Fuel System pace-reference hint says that Push & Save uses it', /Push & Save/.test(S.fuelrules.fields.find((x: PsTestSchemaField) => x.key === 'paceSource').hint)); }
+  ok('the setup links Push & Save to the selected benchmark and places Balance of Power last', S.racesetups.fields.findIndex((x: SF.SchemaFieldDef) => x.key === 'pushSave') < S.racesetups.fields.findIndex((x: SF.SchemaFieldDef) => x.key === 'bop') && /selected benchmark/.test(setup('pushSave').hint) && /Race Setup > Push and Save Systems/.test(setup('pushSave').hint));
+  ok('...and the Fuel System pace-reference hint says that Push & Save uses it', /Push & Save/.test(S.fuelrules.fields.find((x: SF.SchemaFieldDef) => x.key === 'paceSource').hint)); }
 
 // ---- the race engine ----
 const fuel = (x: Record<string, unknown> = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });

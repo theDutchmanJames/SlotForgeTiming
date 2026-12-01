@@ -5,8 +5,6 @@ const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.
 
 /** The plain words of a system (systemwords describe), the part the test reads. */
 interface SrTestWords { say: { t: string }[] }
-/** A group of fields of a kind of record in schema.js. */
-interface SrTestGroup { id: string; title: string }
 /** The Service Stop rule a test race gets (the pitControl of createRace). */
 interface SrTestPitControl { mode: string; seconds: number; waitReturn?: boolean }
 let fails = 0;
@@ -20,7 +18,7 @@ const rec = { name: 'Club Safety Car', safetyTrack: 'club', targetOn: 'on', targ
 
 ok('the redesigned form has the reference Track, global-rule toggles and Random Flag conditions', () => {
   const f = (k: string) => S.safetycarsystems.fields.find((x: SF.SchemaFieldDef) => x.key === k);
-  assert.equal(S.safetycarsystems.groups.find((x: SrTestGroup) => x.id === 'random').title, 'Random Flags');
+  assert.equal(S.safetycarsystems.groups.find((x: SF.SchemaGroupDef) => x.id === 'random').title, 'Random Flags');
   assert.equal(f('safetyTrack').ref, 'tracks');
   assert.deepEqual(f('targetOn').options.map((x: string[]) => x[0]), ['off', 'on']);
   assert.deepEqual(f('pointsOn').options.map((x: string[]) => x[0]), ['off', 'on']);

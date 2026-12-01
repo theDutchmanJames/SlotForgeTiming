@@ -16,8 +16,6 @@ interface HeatListRow { pos: number; name: string; lane: number; laps: number; p
 interface HeatListEntry { n: number; name: string; final: string; state: string; label: string; rows: HeatListRow[]; drivers: HeatListDriver[]; winner: { p: number; name: string } | null }
 /** A heat of heats.js listOf that is raced: it has a winner. */
 interface HeatListRacedEntry extends HeatListEntry { winner: { p: number; name: string } }
-/** A call of announcer.js CALLS, the part read here. */
-interface HeatListAnnouncerCall { id: string }
 const people = (n: number) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim', 'Lee', 'Max'][i] || 'D' + i, nickname: 'N' + i, callsign: 'C' + i }));
 const fake = (rows: HeatListFakeRow[]) => ({ standings: () => rows.map((r, i: number) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.time ?? null, best: r.best ?? null, fin: !!r.fin, time: r.time ?? null, estimate: null } })), finishedLaps: (c: HeatListFakeCar) => c.fin, timeOf: (c: HeatListFakeCar) => c.time, estimateOf: (c: HeatListFakeCar) => c.estimate });
 const sched3 = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }, { p: 1, lane: 2 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }, { p: 0, lane: 2 }]];
@@ -144,7 +142,7 @@ const P = people(3);
 }
 
 // ---- the announcer ----
-{ const call = Ann.CALLS.find((c: HeatListAnnouncerCall) => c.id === 'lineup');
+{ const call = Ann.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'lineup');
   ok('there is a line-up call, off in a new set, that has the heat and the line-up as variables', call && call.defaultOn === false && call.vars.includes('lineup') && call.vars.includes('heat') && call.lines.every((l: string) => l.includes('{lineup}')));
   const mk = (over: Record<string, unknown> = {}) => Ann.create({ trackName: 'Living room', ...over });
   const eng = E.createRace({ type: 'race', laps: 3, entries: [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 's', driverName: 'Sam' }] });

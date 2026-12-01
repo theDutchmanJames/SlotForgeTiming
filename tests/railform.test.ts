@@ -1,16 +1,6 @@
 // The frame of the Race Setup form with a rail (1.71.0, renderer/railform.js): the header, the rail with a note and a dot for every section, the sections that fold, the box Used by and the bar with Cancel and Save.
 // Pure functions that make HTML and draw the notes and the dots, so they are tested here without a screen. The settings in the sections are not part of it: the form passes them in as HTML.
 const R = require('../renderer/railform.js'), Icons = require('../renderer/icons.js'), schema = require('../schema.js');
-/** a section of the rail of the Race Setup form, as schema.js racesetups.rail lists it */
-interface RailSection {
-  id: string;
-  title: string;
-  ask: string;
-  icon: string;
-  groups: string[];
-  optional?: boolean;
-  open?: boolean;
-}
 let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const icon = (n: string) => '<svg data-icon="' + n + '"></svg>';
 const IDS = 'session,heats,length,endurance,start,rules,screens,advanced'.split(',');
@@ -76,12 +66,12 @@ ok('a form that has no rail (or only some of the elements, or nothing at all) is
 // ---- the rail of the schema and the pictures ----
 { const rail = schema.racesetups.rail, gids = schema.racesetups.groups.map((g: { id: string }) => g.id);
   // (2.4.0, Setup Sheet) The race, Heats, Start and flags, Driver swaps, Race systems, Screen and sound; Pits and service and Timing hardware only if you need them
-  ok('the schema has eight sections, in form order, each with a title, question, icon and groups; Pits and service and Timing hardware are optional', rail.map((r: RailSection) => r.id).join() === 'race,heats,start,endurance,rules,screens,service,advanced' && rail.every((r: RailSection) => r.title && r.ask && r.icon && Icons.PATHS[r.icon] && Array.isArray(r.groups) && r.groups.length) && rail.filter((r: RailSection) => r.optional).map((r: RailSection) => r.id).join() === 'service,advanced' && rail.filter((r: RailSection) => r.open).map((r: RailSection) => r.id).join() === 'race,heats,start'
-    && rail.map((r: RailSection) => r.title).join() === 'The race,Heats,Start and flags,Driver swaps,Race systems,Screen and sound,Pits and service,Timing hardware');
-  ok('...all thirteen groups belong to exactly one section, so every setting is drawn once', gids.length === 13 && rail.flatMap((r: RailSection) => r.groups).sort().join() === gids.slice().sort().join() && schema.racesetups.fields.every((f: { group: string }) => gids.includes(f.group)));
-  ok('...Advanced holds Trackmate and the SlotForge box, in that order; The race holds the session and its length, Heats the heats and their scoring, Start and flags the lights, the start and the Track Call', rail.find((r: RailSection) => r.id === 'advanced').groups.join() === 'trackmate,box' && !rail.find((r: RailSection) => r.id === 'race').groups.includes('yellow')
-    && rail.find((r: RailSection) => r.id === 'race').groups.join() === 'session,length' && rail.find((r: RailSection) => r.id === 'heats').groups.join() === 'heats,scoring' && rail.find((r: RailSection) => r.id === 'start').groups.join() === 'lights,start,call');
-  ok('...every question of a section ends with a question mark (2.4.0: a section may also say what it holds, as a line), and no two sections have the same title', rail.every((r: RailSection) => /[.?]$/.test(r.ask) || !/^(What|Who|When|Which|How|Can|Is|Do|Does)\b/.test(r.ask)) && new Set(rail.map((r: RailSection) => r.title)).size === rail.length); }
+  ok('the schema has eight sections, in form order, each with a title, question, icon and groups; Pits and service and Timing hardware are optional', rail.map((r: SF.SchemaRailDef) => r.id).join() === 'race,heats,start,endurance,rules,screens,service,advanced' && rail.every((r: SF.SchemaRailDef) => r.title && r.ask && r.icon && Icons.PATHS[r.icon] && Array.isArray(r.groups) && r.groups.length) && rail.filter((r: SF.SchemaRailDef) => r.optional).map((r: SF.SchemaRailDef) => r.id).join() === 'service,advanced' && rail.filter((r: SF.SchemaRailDef) => r.open).map((r: SF.SchemaRailDef) => r.id).join() === 'race,heats,start'
+    && rail.map((r: SF.SchemaRailDef) => r.title).join() === 'The race,Heats,Start and flags,Driver swaps,Race systems,Screen and sound,Pits and service,Timing hardware');
+  ok('...all thirteen groups belong to exactly one section, so every setting is drawn once', gids.length === 13 && rail.flatMap((r: SF.SchemaRailDef) => r.groups).sort().join() === gids.slice().sort().join() && schema.racesetups.fields.every((f: { group: string }) => gids.includes(f.group)));
+  ok('...Advanced holds Trackmate and the SlotForge box, in that order; The race holds the session and its length, Heats the heats and their scoring, Start and flags the lights, the start and the Track Call', rail.find((r: SF.SchemaRailDef) => r.id === 'advanced').groups.join() === 'trackmate,box' && !rail.find((r: SF.SchemaRailDef) => r.id === 'race').groups.includes('yellow')
+    && rail.find((r: SF.SchemaRailDef) => r.id === 'race').groups.join() === 'session,length' && rail.find((r: SF.SchemaRailDef) => r.id === 'heats').groups.join() === 'heats,scoring' && rail.find((r: SF.SchemaRailDef) => r.id === 'start').groups.join() === 'lights,start,call');
+  ok('...every question of a section ends with a question mark (2.4.0: a section may also say what it holds, as a line), and no two sections have the same title', rail.every((r: SF.SchemaRailDef) => /[.?]$/.test(r.ask) || !/^(What|Who|When|Which|How|Can|Is|Do|Does)\b/.test(r.ask)) && new Set(rail.map((r: SF.SchemaRailDef) => r.title)).size === rail.length); }
 
 // ---- 1.73.0: the forms of the penalty and damage systems ----
 { const sys = R.shell({ ...base, eyebrow: 'Edit penalty system', cls: 'setupform ss-pen', navLabel: 'The sections of this penalty system', caption: 'This system', save: 'Save penalty system', used: ['Club race 10 laps'], usedIcon: 'racesetups', usedNone: 'x',

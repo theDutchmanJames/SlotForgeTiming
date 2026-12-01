@@ -8,8 +8,6 @@ const test = require('node:test'),
 const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 /** A line of a call of the audio set as the test hands it to audioPreview: its words, how it plays, its sound file. */
 interface CueCardTestLine { text: string; mode?: string; file?: string }
-/** A call of the announcer stand-in below: its id and the race values it knows. */
-interface CueCardTestCall { id: string; vars: string[] }
 /** What the part of audiostudio.js run here leaves on the page: audioPreview, given a stand-in page and an audio set. */
 interface CueCardTestGlobals {
   __preview: (root: unknown, set: { calls: Record<string, { lines: CueCardTestLine[] }> }) => void;
@@ -48,8 +46,8 @@ test('"Sounds like" only when a line has a race value, and what is wrong when it
     fill: (t: string, s: { driver: string }) => t.replace('{driver}', s.driver)
   };
   (global as Record<string, unknown>).AudioCalls = {
-    variablesFor: (c: CueCardTestCall) => c.vars,
-    inspect: (t: string, c: CueCardTestCall) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: string) => x.slice(1, -1)).filter((k: string) => !c.vars.includes(k)), missing: [] })
+    variablesFor: (c: SF.AnnouncerTestCall) => c.vars,
+    inspect: (t: string, c: SF.AnnouncerTestCall) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: string) => x.slice(1, -1)).filter((k: string) => !c.vars.includes(k)), missing: [] })
   };
   const src = studio.slice(0, studio.indexOf('function audioFolder('));
   new Function(src + '\nglobal.__preview = audioPreview;')();

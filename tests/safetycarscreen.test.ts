@@ -8,11 +8,6 @@ process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e 
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } });
 const els: Record<string, unknown> = {};
-/** a widget of the race screen (live.nodes): the widget and the element it draws into */
-interface LiveNode {
-  w: { type: string };
-  val: { innerHTML: string; textContent: string };
-}
 const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()], // any: test fake (the page's document: the app and the tests add members to what it gives)
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, Record<string, unknown>[]> = {
@@ -21,7 +16,7 @@ const store: Record<string, Record<string, unknown>[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved = [], added: any[] = [], updated = []; // any: sandbox value (the records the app added, read back by position without checks)
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: Record<string, ((m: unknown) => void)[]> = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live state as the app shares it, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
+const sent: SF.ScreenTestSent<any, any> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the static part as the app shares it, parsed JSON); any: wire data (the merged state, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const plain = (d: Record<string, unknown>) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
@@ -43,7 +38,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: () => boolean, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: string) => run<{ key(e: object): void }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run<string>('live.phase');
-const node = (type: string) => run<LiveNode[]>('live.nodes').find((n) => n.w.type === type)!;
+const node = (type: string) => run<SF.ScreenTestLiveNode[]>('live.nodes').find((n) => n.w.type === type)!;
 const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: object, track: unknown, r: unknown, extra: object = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };
 (async () => {

@@ -11,8 +11,6 @@ interface DistSwapStint { m: number; m1?: number }
 interface DistSwapLook { dist: number; left: number; state: string; over: number; stints: DistSwapStint[]; totals: DistSwapDriver[] }
 /** The race engine of engine.js as this test drives it, with rec: the looks run() below keeps by time. */
 interface DistSwapRace { rec?: Record<number, DistSwapLook>; cross(i: number, t: number): unknown; tick(t: number): void; enLook(i: number, t: number): DistSwapLook }
-/** A field of the race setup form (schema.js racesetups) as this test reads it: its key, options and when it shows. */
-interface DistSwapField { key: string; options?: string[][]; showIf?: Record<string, string[]>[] }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha' }, { id: 'b', name: 'Sam', nickname: 'Sammy' }, { id: 'c', name: 'Kim' }];
@@ -218,9 +216,9 @@ ok('...its settings start as: show it when the swap is due, the word SWAP, the n
 ok('...its sample shows the word and the drivers, follows the settings', (() => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'swapsignal'); return d.sample(0, { opt: {} }) === '<span class="swsig"><b>SWAP</b><small>James → Bjornie</small></span>' && d.sample(1, { opt: { text: 'BOX', names: false } }) === '<span class="swsig"><b>BOX</b></span>'; })());
 
 // ---- the setup fields ----
-const raceSchema = schema.racesetups, field = (k: string) => raceSchema.fields.find((f: DistSwapField) => f.key === k);
-const shown = (f: DistSwapField, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<string[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
-const keys = (vals: Record<string, string>) => raceSchema.fields.filter((f: DistSwapField) => shown(f, vals)).map((f: DistSwapField) => f.key);
+const raceSchema = schema.racesetups, field = (k: string) => raceSchema.fields.find((f: SF.SchemaPickFieldDef) => f.key === k);
+const shown = (f: SF.SchemaPickFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
+const keys = (vals: Record<string, string>) => raceSchema.fields.filter((f: SF.SchemaPickFieldDef) => shown(f, vals)).map((f: SF.SchemaPickFieldDef) => f.key);
 {
   const dist = keys({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'every' }), time = keys({ sessionType: 'endurance', swapUnit: 'minutes', swapMode: 'every' }), none = keys({ sessionType: 'endurance', swapMode: 'every' });
   ok('the swap rules have a choice of Distance (metres or feet)', field('swapUnit').options.map((o: string[]) => o[0]).join() === 'minutes,laps,distance' && field('swapWhere').options.map((o: string[]) => o[0]).join() === 'line,anywhere' && field('swapWhere').default === 'line');

@@ -3,8 +3,6 @@
 const B = require('../renderer/bop.js'), E = require('../renderer/engine.js');
 /** What race() below is told besides Balance of Power: how many cars, the fuel settings and more of the race's setup. */
 interface BopTestRaceOpts { cars?: number; fuel?: Record<string, unknown>; cfg?: Record<string, unknown> }
-/** A call of the announcer as announcer.js CALLS lists it (the parts read here). */
-interface BopTestCallDef { id: string; group: string; lines: string[]; defaultOn?: boolean }
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -254,7 +252,7 @@ ok('what a percentage does, in words: hindered, helped, only what is switched on
   r.bopSet(0, -30, 200); ev = say({}); ok('a change of the strength in the same direction says nothing', names(ev) === '');
   r.bopSet(0, 25, 300); ev = say({}); ok('...but from hindered to helped it is said again, now as helped', names(ev) === 'bopon' && ev[0].vars.effect === 'helped' && ev[0].vars.bop === 25);
   r.bopSet(0, 0, 400); ev = say({}); ok('taking it off says "bopoff"', names(ev) === 'bopoff' && ev[0].vars.driver === 'D0');
-  ok('the calls exist in a folder of their own, with the sentences of the idea, and are on in a new audio set (a race without Balance of Power never says them)', (() => { const on = A.CALLS.find((c: BopTestCallDef) => c.id === 'bopon'), off = A.CALLS.find((c: BopTestCallDef) => c.id === 'bopoff'); require('../renderer/sound.js');
+  ok('the calls exist in a folder of their own, with the sentences of the idea, and are on in a new audio set (a race without Balance of Power never says them)', (() => { const on = A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'bopon'), off = A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'bopoff'); require('../renderer/sound.js');
     return on.group === 'Balance of Power' && off.group === 'Balance of Power' && on.lines[0] === 'Balance of Power for {driver}' && off.lines[0] === 'Balance of Power for {driver} removed!' && on.defaultOn !== false && off.defaultOn !== false; })());
   ok('...and the sentence is filled in', A.fill('Balance of Power for {driver} removed!', { driver: 'Alex' }) === 'Balance of Power for Alex removed!' && A.fill('{bop} percent {effect}', A.SAMPLE) === '20 percent hindered');
   ok('the half-tank and low-fuel calls use the size of the tank of the car (a hindered car with a smaller tank is half empty sooner)', (() => { const q = race({ tank: true }, { fuel: { tank: 100, perLap: 2 } }), a2 = A.create({}); q.bopSet(0, -50, 0); a2.observe(q, { phase: 'running', now: 0 }); const go = clock(q); const seen = []; for (let n = 0; n < 12; n++) { go(0, 10000); seen.push(...a2.observe(q, { phase: 'running', now: 1000 * n }).map((x: SF.ObservedCall) => x.call + ':' + x.vars.driver)); } return seen.includes('fuelhalf:D0'); })()); }

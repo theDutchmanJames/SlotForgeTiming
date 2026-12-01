@@ -11,20 +11,12 @@ process.on('unhandledRejection', (e: unknown) => {
   process.exit(1);
 });
 /** a stand-in for a page element (mk): what the app set on it; any other member reads as a function that gives another stand-in */
-interface FakeEl {
-  innerHTML: string;
-  textContent: string;
-  style: {};
-  dataset: {};
-  hidden: boolean;
-  value: string;
-  checked: boolean;
+interface FakeEl extends SF.ScreenTestElement {
+  /** (mk() starts with it) */
   disabled: boolean;
+  /** (set by the test: whether the element is on the page) */
   isConnected?: boolean;
   parentElement: { classList?: { toggle(): void }; getClientRects?: () => object[] };
-  classList: { add(): void; remove(): void; toggle(): void };
-  onclick(e?: object): unknown;
-  onchange(e?: object): unknown;
 }
 const mk = (): FakeEl =>
   new Proxy(
@@ -38,7 +30,7 @@ const mk = (): FakeEl =>
       disabled: false,
       parentElement: { classList: { toggle() {} } },
       classList: { add() {}, remove() {}, toggle() {} }
-    } as FakeEl,
+    },
     {
       get: (t, k) => (k in t ? (t as unknown as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()),
       set: (t, k, v) => {
@@ -113,12 +105,12 @@ const store: Record<string, Record<string, unknown>[]> = {
 const saved = [],
   added = [],
   updated = [];
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, // any: wire data (the live state as the app shares it, parsed JSON)
-  cbs: Record<string, ((m: unknown) => void)[]> = { stat: [], dyn: [], cmd: [] },
+const sent: SF.ScreenTestSent<any, any> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, // any: wire data (the static part as the app shares it, parsed JSON); any: wire data (the merged state, parsed JSON)
+  cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] },
   cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: any = { // any: test fake (the app interface: a test adds and takes away members, and every call is wrapped below)
+const api: SF.X5FakeApi = { // the app interface: a test adds and takes away members, and every call is wrapped below
   liveStatic: (s: unknown) => {
     sent.stat = JSON.parse(JSON.stringify(structuredClone(s)));
     sent.dyn = null;

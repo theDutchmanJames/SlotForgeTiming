@@ -5,23 +5,12 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 const { Dom } = require('./minidom.js');
 let fails = 0;
 /** An element of the small page (tests/minidom.ts El), as the test reads it: what it looks for is there (a missing one fails the check where it is read). */
-interface LaneCardsTestEl {
-  textContent: string;
-  hidden: boolean;
-  disabled: boolean;
-  checked: boolean;
-  focused: boolean;
-  visible: boolean;
-  value: string;
-  innerHTML: string;
-  dataset: Record<string, string>;
+interface LaneCardsTestEl extends Omit<SF.MiniDomEl, 'children' | 'querySelector' | 'querySelectorAll'> {
   children: LaneCardsTestEl[];
-  getAttribute(k: string): string | null;
   querySelector(sel: string): LaneCardsTestEl;
   querySelectorAll(sel: string): LaneCardsTestEl[];
-  focus(): void;
   /** the click handler the cards put on their part of the page (unless they are told not to bind) */
-  onclick(e: unknown): void;
+  onclick?(e: unknown): void;
   [field: string]: unknown;
 }
 /** The small page (tests/minidom.ts Dom): the element that has the focus, the listeners of the document, and elements made outside the cards. */
@@ -39,8 +28,8 @@ interface LaneCardsTestRow {
   pads: Record<string, LaneCardsTestPad>;
   pen: { off: boolean; items: { name: string; cost: number; off: boolean }[] };
   bop: { hinder: unknown; help: unknown } | null;
-  dmg: { give: boolean };
-  fail: { give: boolean };
+  dmg: { give: boolean } | null;
+  fail: { give: boolean } | null;
 }
 /** What the lane cards show (LaneCards view(), worked out from the race). */
 interface LaneCardsTestView {
@@ -194,7 +183,7 @@ const chipTexts = (w: LaneCardsTestWorld, lane: number) => w.card(lane).querySel
   say('...the chip of light damage is amber (Minor damage), so the card is amber', v.rows[0].chips.some(c => /damage/i.test(c.t) && c.k === 'amber') && v.rows[0].kind === 'amber');
   w.phase = 'paused'; v = w.cards.view(); say('paused is racing too: the pads work', v.racing === true && v.rows[0].pads.time.plusOff === false);
   w.phase = 'ready'; v = w.cards.view();
-  say('before the start nothing works: every pad, the penalties, damage and failure are off', v.racing === false && v.rows.every(r => Object.values(r.pads).every(p => p.plusOff && p.minusOff) && r.pen.off && r.pen.items.every(x => x.off) && !r.dmg.give && !r.fail.give));
+  say('before the start nothing works: every pad, the penalties, damage and failure are off', v.racing === false && v.rows.every(r => Object.values(r.pads).every(p => p.plusOff && p.minusOff) && r.pen.off && r.pen.items.every(x => x.off) && !r.dmg!.give && !r.fail!.give));
   w.phase = 'finished'; v = w.cards.view(); say('...and after the finish', v.racing === false && v.rows[0].pads.laps.plusOff === true);
 
   // DQ: a car over the limit of the system
@@ -403,7 +392,7 @@ const chipTexts = (w: LaneCardsTestWorld, lane: number) => w.card(lane).querySel
   // bind: false (the Race Director page routes the clicks itself)
   w = world({ bind: false });
   say('bind: false takes no clicks of its own (the page gives them to click())', !w.box.onclick); w.click(w.plus(0, 'laps')); say('...click() works all the same', w.car(0).adjLaps === 1);
-  w = world(); say('by default the cards take the clicks of their part of the page', typeof w.box.onclick === 'function'); w.box.onclick({ target: w.plus(1, 'laps') }); say('...a click that arrives there is a press', w.car(1).adjLaps === 1);
+  w = world(); say('by default the cards take the clicks of their part of the page', typeof w.box.onclick === 'function'); w.box.onclick!({ target: w.plus(1, 'laps') }); say('...a click that arrives there is a press', w.car(1).adjLaps === 1);
 
   // the listeners of the page
   const dl = new Dom(), dbox = dl.root();
