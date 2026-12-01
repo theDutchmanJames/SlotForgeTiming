@@ -2,7 +2,7 @@
 
 // the Custom theme's colours go on the page itself; every other theme comes from styles.css
 function applyTheme() {
-  const root: any = document.documentElement,
+  const root: any = document.documentElement, // any: the page's root element (theme fields are written into its dataset, and the theme is read back as a word)
     t = state.settings.theme,
     custom = t === 'custom',
     c = Theme.customOf(state.settings);
@@ -41,17 +41,21 @@ function applyLayers() {
 // the colours of a ready-made theme, read from its tile on this screen (the tile carries that theme), so styles.css stays the only place they are written down
 function themePalette(key: string) {
   const cs = getComputedStyle(document.querySelector(`[data-pick="${key}"]`));
-  return Object.fromEntries(Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || (Theme.DEFAULT as any)[k]]));
+  return Object.fromEntries(
+    Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || (Theme.DEFAULT as Record<string, string>)[k]])
+  );
 }
-const customVars = (c: any) => Theme.COLORS.map(([k]) => `--${k}:${c[k]}`).join(';') + `;--on-accent:${Theme.onAccent(c.accent)}`; // c holds checked colours only
+const customVars = (c: Record<string, string>) =>
+  Theme.COLORS.map(([k]) => `--${k}:${c[k]}`).join(';') + `;--on-accent:${Theme.onAccent(c.accent)}`; // c holds checked colours only
 
 function renderThemeSettings(box: any) {
+  // any: the settings box (its click handler is compared with itself after a question)
   const current = state.settings.theme,
     colors = Theme.customOf(state.settings);
   const tile = ([
     k,
     name
-  ]: any) => `<button type="button" class="themetile" data-theme="${k}" data-pick="${k}" aria-pressed="${current === k}"${k === 'custom' ? ` style="${customVars(colors)}"` : ''}>
+  ]: string[]) => `<button type="button" class="themetile" data-theme="${k}" data-pick="${k}" aria-pressed="${current === k}"${k === 'custom' ? ` style="${customVars(colors)}"` : ''}>
       <span class="themesw" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${current === k ? '✓ ' : ''}${esc(name)}</span></button>`;
   box.innerHTML = `<section data-settings-group="themes"><h3>Choose a theme</h3><p class="muted">Choose how the app looks. The theme is used on this computer and on tablets and phones that follow the race. Choose <em>Custom</em> to use your own colours, which you set below.</p>
     <div class="themegrid" role="group" aria-label="Theme">${Theme.THEMES.map(tile).join('')}</div>
@@ -64,12 +68,12 @@ function renderThemeSettings(box: any) {
       .join('')}</select><button type="button" class="btn" id="th-copy">Copy its colours</button></div></section>`;
   if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'theme');
   const $ = (id: string) => document.getElementById(id);
-  const save = async (patch: any) => {
+  const save = async (patch: Partial<SF.Settings>) => {
     state.settings = await api.setSettings(patch);
     applyTheme();
     renderThemeSettings(box);
   };
-  const onBoxClick = (box.onclick = async (ev: any) => {
+  const onBoxClick = (box.onclick = async (ev: MouseEvent & { target: Element }) => {
     const b = ev.target.closest('[data-pick]');
     if (b) {
       // the first time Custom is chosen it starts from the theme you were looking at
@@ -90,7 +94,7 @@ function renderThemeSettings(box: any) {
       return save({ theme: 'custom', customColors: themePalette(from) });
     }
   });
-  box.oninput = (ev: any) => {
+  box.oninput = (ev: Event & { target: HTMLInputElement }) => {
     // while a colour is being chosen: show it straight away, save when the choice is made
     const k = ev.target.dataset && ev.target.dataset.color;
     if (!k) return;
@@ -100,7 +104,7 @@ function renderThemeSettings(box: any) {
     box.querySelector('[data-pick="custom"]').style.cssText = customVars(colors);
     $('th-warn').textContent = Theme.problems(colors).join(' ');
   };
-  box.onchange = (ev: any) => {
+  box.onchange = (ev: Event & { target: HTMLInputElement }) => {
     if (ev.target.dataset && ev.target.dataset.color) save({ theme: 'custom', customColors: { ...colors } });
   };
 }

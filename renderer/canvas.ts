@@ -6,6 +6,7 @@ const LiveCanvas = (() => {
   const lap = () => (typeof LapHighlights !== 'undefined' ? LapHighlights : require!('./laphighlights.js'));
   const view = () => (typeof WidgetView !== 'undefined' ? WidgetView : require!('./widgetview.js'));
   function fail(n: any, error: any) {
+    // any: a mounted widget node (WidgetView.mount) that keeps its own drawing state; any: a thrown error (its message is read)
     if (n.disposed) return;
     const message = String(error?.message || error);
     if (n.error !== message) console.error('A widget could not be drawn (' + n.w?.type + '):', error);
@@ -14,7 +15,8 @@ const LiveCanvas = (() => {
     n.el.classList?.add('widget-error');
     if (n.el.setAttribute) n.el.setAttribute('data-widget-error', 'Widget unavailable — retrying');
   }
-  function protect(n: any, fn: any) {
+  function protect(n: any, fn: () => void) {
+    // any: a mounted widget node
     if (n.disposed || (n.error && clock() < n.retryAt)) return;
     try {
       fn();
@@ -27,9 +29,11 @@ const LiveCanvas = (() => {
     }
   }
   function fitValue(n: any, out = n?.out || {}, tm?: any) {
-    view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? (r: any) => tm.note(n.w.type, r) : undefined });
+    // any: a mounted widget node; any: the paint timer (its optional note is called later, in a closure)
+    view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? (r: any) => tm.note(n.w.type, r) : undefined }); // any: what the fit reports, passed on to the timer
   }
   function schedule(n: any) {
+    // any: a mounted widget node
     if (n.disposed || n.raf != null || typeof requestAnimationFrame === 'undefined') return;
     n.raf = requestAnimationFrame(() => {
       n.raf = null;
@@ -42,6 +46,7 @@ const LiveCanvas = (() => {
     });
   }
   function dispose(nodes: any) {
+    // any: the mounted nodes of a canvas (an array that also keeps disposed, update ...)
     if (!nodes || nodes.disposed) return;
     nodes.disposed = true;
     for (const n of nodes) {
@@ -53,8 +58,9 @@ const LiveCanvas = (() => {
     }
   }
   function build(canvas: any, layout: any, lanes: number, o: any = {}) {
+    // any: the canvas element (it keeps its mounted nodes); any: the layout, as WidgetView.mount takes it; any: the options passed on to WidgetView.mount
     dispose(mounted.get(canvas));
-    const nodes: any[] = [];
+    const nodes: any[] = []; // any: mounted widget nodes (WidgetView.mount)
     mounted.set(canvas, nodes);
     canvas.innerHTML = '';
     canvas.style.aspectRatio = `${layout.ratioW} / ${layout.ratioH}`;
@@ -74,7 +80,7 @@ const LiveCanvas = (() => {
       }
     }
     Object.defineProperties(nodes, {
-      update: { value: (S: any, tm: any) => paint(nodes, S, tm) },
+      update: { value: (S: any, tm: SF.PaintTimer | null | undefined) => paint(nodes, S, tm) }, // any: the live race state (Timing's frame, untyped)
       resize: { value: () => nodes.forEach(n => schedule(n)) },
       dispose: { value: () => dispose(nodes) }
     });
@@ -83,7 +89,8 @@ const LiveCanvas = (() => {
   }
   // (audit 2026-11, speed) drawNode writes; what it returns measures and fits. paint() writes every widget first and fits them all after, so the
   // page is laid out once for the fitting, not once per widget. The theme is read once per paint.
-  function drawNode(n: any, S: any, tm: any, theme: string | null | undefined) {
+  function drawNode(n: any, S: any, tm: SF.PaintTimer | null | undefined, theme: string | null | undefined) {
+    // any: a mounted widget node; any: the live race state (Timing's frame, untyped)
     const t0 = tm ? tm.now() : 0,
       L = n.last;
     const inputKey = n.w.designRules?.length ? null : Timing.contentKey?.(n.w, S);
@@ -130,7 +137,13 @@ const LiveCanvas = (() => {
       if (tm) tm.add(n.w.type, t1 - t0, t2 - t1, tm.now() - t3);
     };
   }
-  function finishNode(n: any, S: any, tm: any, { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }: any) {
+  function finishNode(
+    n: any,
+    S: any,
+    tm: SF.PaintTimer | null | undefined,
+    { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }: any
+  ) {
+    // any: a mounted widget node; any: the live race state; any: what drawNode worked out (Timing.content's output and the last drawing)
     // Colours/control state do not rebuild SVG, images or compound child nodes.
     // (2.4.0 review, speed) a running lap timer: only digits changed in plain text whose font has equal-width digits, so the last fit still holds
     // and the forced layouts of a new fit are skipped. A resize or a font that loaded still fits again.
@@ -155,12 +168,14 @@ const LiveCanvas = (() => {
     n.inputKey = inputKey;
     n.themeKey = themeKey;
   }
-  function paint(nodes: any, S: any, tm?: any) {
+  function paint(nodes: any, S: any, tm?: SF.PaintTimer | null) {
+    // any: the mounted nodes of a canvas; any: the live race state (Timing's frame, untyped)
     if (!nodes || nodes.disposed) return;
     const frame = Timing.beginFrame ? Timing.beginFrame(S) : S,
       theme = Frame.themeKey?.() || '',
-      fits: any[] = [];
+      fits: [unknown, () => void][] = [];
     nodes.forEach((n: any) =>
+      // any: a mounted widget node
       protect(n, () => {
         const fit = drawNode(n, frame, tm, theme);
         if (fit) fits.push([n, fit]);
@@ -171,7 +186,7 @@ const LiveCanvas = (() => {
   // The fullscreen view: only the widgets of the layout, as large as the window allows, without the buttons (the race is run with the keys).
   // A small bar with a way out appears when the pointer moves (or the screen is touched) and goes away again after a moment. Esc closes the view.
   // o.onClose runs once, when the view is closed (by the button, Esc or close()). Returns { nodes, root, close }: paint the nodes like those of build().
-  function fullView(layout: SF.WidgetLayout, lanes: number, o: any = {}) {
+  function fullView(layout: SF.WidgetLayout, lanes: number, o: { onClose?: () => void } = {}) {
     const root = document.createElement('div'),
       canvas = document.createElement('div'),
       bar = document.createElement('div'),
@@ -188,19 +203,23 @@ const LiveCanvas = (() => {
     root.appendChild(canvas);
     root.appendChild(bar);
     document.body.appendChild(root);
-    const view: any = { nodes: build(canvas, Widgets.withoutControls(layout, lanes).layout, lanes, { maxH: 0 }), root, close };
+    const view: { nodes: ReturnType<typeof build>; root: HTMLElement; close: () => void; relayout?: (l: SF.WidgetLayout) => void } = {
+      nodes: build(canvas, Widgets.withoutControls(layout, lanes).layout, lanes, { maxH: 0 }),
+      root,
+      close
+    };
     // (2.5.2) the same page with another layout, without leaving full screen (Solo: the followed lane changed)
-    view.relayout = (l: any) => {
+    view.relayout = (l: SF.WidgetLayout) => {
       if (!closed) view.nodes = build(canvas, Widgets.withoutControls(l, lanes).layout, lanes, { maxH: 0 });
     };
-    let timer: any = null,
+    let timer: any = null, // any: a timer id, cleared while it is still null
       closed = false;
     const show = () => {
       root.classList.add('show');
       clearTimeout(timer);
       timer = setTimeout(() => root.classList.remove('show'), 2500);
     };
-    const onKey = (ev: any) => {
+    const onKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') close();
     };
     function close() {

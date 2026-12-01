@@ -2,6 +2,7 @@
 // the championship points, the penalty or damage points, the fuel left... "Order by" says which value, "Best first" or "Worst first" says which end is on top. Pure: it knows the
 // list of values and how to put rows in order, but not where a value comes from (timing.js gives it, orderValue), so it can be tested without a race.
 const BoardOrderLib = (function (root: any) {
+  // any: the page's window or Node's globalThis
   // best: which end of the numbers is the best one ('low' = the smallest, a fast lap; 'high' = the biggest, many laps). text: the values are words (A to Z).
   // top: what stands on top with "Best first" (for the hint in the settings). note: one more sentence for the hint.
   type BoardKey = { key: string; label: string; best?: 'low' | 'high'; text?: boolean; top: string; note?: string };
@@ -83,7 +84,7 @@ const BoardOrderLib = (function (root: any) {
           ? String(a.v).localeCompare(String(b.v), undefined, { sensitivity: 'base', numeric: true })
           : a.v === b.v
             ? 0
-            : (a.v as any) < (b.v as any)
+            : (a.v as number) < (b.v as number)
               ? -1
               : 1;
         if (c) return c * sign;

@@ -7,10 +7,12 @@
 //      send(group, lane, amount) (the adjustment), refresh() (draw the whole page again; default: update), raceKey() (changes with the race or heat: the lane and Undo start again),
 //      memory ({ lane, hist, key }: kept by the page when it builds the panel again), id (prefix of the ids, default 'adj'), find(id) (default: document.getElementById), title, bind (default true: take the clicks) }
 const AdjustPanel = (() => {
-  const esc = (x: string) => String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
+  const esc = (x: string) =>
+    String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[ch]);
   // the number a pad changes, for the car on a lane (in the unit of the pad: points, seconds, laps)
   const valueOf = (eng: any, lane: number, group: string) => {
-    const c = eng.cars.find((x: any) => x.lane === lane);
+    // any: the race of the Race tab, or the one the Race Director page rebuilds (the number this gives is read loosely by lanecards.ts)
+    const c = eng.cars.find((x: SF.Car) => x.lane === lane);
     return !c
       ? null
       : group === 'points'
@@ -24,6 +26,7 @@ const AdjustPanel = (() => {
               : c.adjPoints || 0;
   };
   function build(box: any, o: any) {
+    // any: the panel's box; any: its options, read by name (see above)
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       pre = o.id || 'adj',
       find = o.find || ((id: string) => document.getElementById(id));
@@ -47,10 +50,11 @@ const AdjustPanel = (() => {
       sig = AdjustPad.signature(s);
     }
     function press(pb: any) {
+      // any: a pad's button, read by AdjustPad.read
       if (pb.disabled || mem.lane === null) return;
       const r = AdjustPad.read(pb),
         eng = getE(),
-        car = eng.cars.find((c: any) => c.lane === mem.lane);
+        car = eng.cars.find((c: SF.Car) => c.lane === mem.lane);
       if (!r || !car) return;
       hist.push({
         lane: mem.lane,
@@ -75,6 +79,7 @@ const AdjustPanel = (() => {
     }
     // a click somewhere in the panel (t: the element that was clicked)
     function click(t: any) {
+      // any: the element that was clicked (an event's target)
       if (!t || !t.closest) return;
       const pick = t.closest('[data-adj-lane]');
       if (pick) {
@@ -112,14 +117,14 @@ const AdjustPanel = (() => {
         hist.clear();
       }
       if (mem.lane !== null && !lanes.includes(mem.lane)) mem.lane = null;
-      const car = mem.lane === null ? null : eng.cars.find((c: any) => c.lane === mem.lane),
+      const car = mem.lane === null ? null : eng.cars.find((c: SF.Car) => c.lane === mem.lane),
         canAdj = eng.type === 'race' || eng.type === 'timed';
       const dv = o.damage && o.damage() ? Damage.view(eng, lanes, o.now(), phase) : null,
         drow = dv && dv.on && car ? dv.rows.find(r => r.lane === car.lane) : null; // (what the damage panel allows for this lane)
       const champ = !!(o.champ && o.champ());
-      box.querySelectorAll('[data-adj-lane]').forEach((b: any) => {
+      box.querySelectorAll('[data-adj-lane]').forEach((b: HTMLButtonElement) => {
         const l = Number(b.dataset.adjLane),
-          c = eng.cars.find((x: any) => x.lane === l),
+          c = eng.cars.find((x: SF.Car) => x.lane === l),
           sm = b.querySelector ? b.querySelector('small') : null;
         b.setAttribute('aria-pressed', String(l === mem.lane));
         b.disabled = !on;
@@ -131,14 +136,14 @@ const AdjustPanel = (() => {
         : car
           ? `Lane ${car.lane + 1} · ${car.driverName}`
           : 'Choose a lane. The pads act on that lane.';
-      box.querySelectorAll('.pad').forEach((p: any) => {
+      box.querySelectorAll('.pad').forEach((p: HTMLElement) => {
         const id = p.dataset.pad;
         p.hidden =
           (id === 'points' && !pen) ||
           (id === 'damage' && !(dv && dv.on)) ||
           (id !== 'points' && id !== 'damage' && !canAdj) ||
           (id === 'champ' && !champ);
-        p.querySelectorAll('button,input').forEach((el: any) => {
+        p.querySelectorAll('button,input').forEach((el: HTMLInputElement | HTMLButtonElement) => {
           const minus = !!el.dataset && el.dataset.sign === '-1';
           el.disabled =
             !on ||
@@ -148,16 +153,16 @@ const AdjustPanel = (() => {
         });
       });
       hist.settle((l: number, g: string) => valueOf(eng, l, g), when());
-      box.querySelectorAll('[data-adj-undo]').forEach((b: any) => {
+      box.querySelectorAll('[data-adj-undo]').forEach((b: HTMLButtonElement) => {
         b.disabled = !on || !hist.canUndo();
       });
       find(`${pre}-last`).textContent = hist.line();
       box
         .querySelectorAll('[data-adj-layout]')
-        .forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.adjLayout === AdjustPad.layoutOf(S()))));
+        .forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.adjLayout === AdjustPad.layoutOf(S()))));
     }
     draw();
-    if (o.bind !== false) box.onclick = (ev: any) => click(ev.target);
+    if (o.bind !== false) box.onclick = (ev: MouseEvent) => click(ev.target);
     return { update, click, usable, draw, memory: mem };
   }
   return { build, valueOf };

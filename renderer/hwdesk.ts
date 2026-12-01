@@ -3,9 +3,13 @@
 // over each lane, and the devices that were set aside as "not timing hardware" (Forgotten devices).
 // Pure: it makes text and numbers only, so it can be tested without a screen. renderer/app.js (renderHardwareArea) draws it and wires the buttons.
 const HwDeskLib = (function (root: any) {
+  // any: the page's window or Node's globalThis
   'use strict';
   const esc = (v: string | number | null | undefined) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const LANES = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
   const LETTERS = 'ABCDEFGH';
   const ic = (d: string, s = 18) =>
@@ -38,7 +42,16 @@ const HwDeskLib = (function (root: any) {
   const deviceOf = (id: string) => DEVICES.find(d => d.id === id) || null;
   // how an interface stands: { tone: 'use' | 'warn' | 'ready' | 'off', text }
   // ctx: { chosen, connected: { id: bool }, remembered: { id: text }, plugins (a plugin with timing is installed) }
-  function standing(id: any, ctx: any = {}) {
+  function standing(
+    id: string,
+    ctx: {
+      connected?: Record<string, boolean>;
+      chosen?: string;
+      remembered?: Record<string, string>;
+      port?: Record<string, string>;
+      plugins?: boolean;
+    } = {}
+  ) {
     const on = !!(ctx.connected && ctx.connected[id]),
       mine = ctx.chosen === id,
       kept = ctx.remembered && ctx.remembered[id];
@@ -53,9 +66,9 @@ const HwDeskLib = (function (root: any) {
   }
   // an interface as a card: its picture, name, what it is, how it stands, Set up and Connect & use (Connect & use is the main button only when nothing counts laps
   // or the card is the one to finish setting up)
-  function cardHtml(d: any, st: any, o: any = {}) {
+  function cardHtml(d: (typeof DEVICES)[number], st: ReturnType<typeof standing>, o: { primary?: boolean } = {}) {
     const inUse = st.tone === 'use' || st.tone === 'warn';
-    return `<article class="hd-card${st.tone === 'use' ? ' use' : ''}" data-hd-card="${esc(d.id)}"><span class="ico">${(ICON as any)[d.id](24)}</span><div><b>${esc(d.name)}</b><small>${esc(d.sub)}</small><div class="st"><i class="hd-dot ${st.tone}" aria-hidden="true"></i>${esc(st.text)}</div></div><div class="ft"><button type="button" class="btn sm" data-hd-open="${esc(d.id)}">Set up</button>${
+    return `<article class="hd-card${st.tone === 'use' ? ' use' : ''}" data-hd-card="${esc(d.id)}"><span class="ico">${(ICON as Record<string, (d: number) => string>)[d.id](24)}</span><div><b>${esc(d.name)}</b><small>${esc(d.sub)}</small><div class="st"><i class="hd-dot ${st.tone}" aria-hidden="true"></i>${esc(st.text)}</div></div><div class="ft"><button type="button" class="btn sm" data-hd-open="${esc(d.id)}">Set up</button>${
       inUse && st.tone === 'use'
         ? ''
         : `<button type="button" class="btn sm${o.primary ? ' primary' : ''}" data-hd-use="${esc(d.id)}">${inUse ? 'Connect' : 'Connect &amp; use'}</button>`
@@ -65,21 +78,22 @@ const HwDeskLib = (function (root: any) {
     `<article class="hd-card soon" aria-disabled="true"><span class="ico">${ICON.oxigen(24)}</span><div><b>oXigen Digital</b><small>Digital racing</small><div class="st"><i class="hd-dot off" aria-hidden="true"></i>Coming later</div></div><div class="ft"><span class="muted">Not yet supported</span></div></article>`;
   // the big card on top: what counts the laps (or nothing), how it stands, a few facts, and its buttons
   // o: { id ('none' or an interface), name, kicker, tone, state, facts: [[value, word]], actions: [{ id, label, primary, icon }] }
-  function heroHtml(o: any) {
-    return `<section class="hd-hero ${o.tone === 'use' ? 'ok' : o.tone === 'warn' || o.tone === 'none' ? 'warn' : ''}" aria-label="${esc(o.name)}"><span class="hd-dev">${((ICON as any)[o.id] || ICON.none)(46)}</span><div class="hd-id"><span class="hd-k">${esc(o.kicker)}</span><h1>${esc(o.name)}</h1><span class="hd-state ${o.tone === 'use' ? 'ok' : o.tone === 'ready' ? 'ready' : o.tone === 'off' ? 'off' : 'warn'}" role="status"><i aria-hidden="true"></i>${esc(o.state)}</span>${
+  function heroHtml(o: SF.HwHero) {
+    return `<section class="hd-hero ${o.tone === 'use' ? 'ok' : o.tone === 'warn' || o.tone === 'none' ? 'warn' : ''}" aria-label="${esc(o.name)}"><span class="hd-dev">${((ICON as Record<string, (d: number) => string>)[o.id] || ICON.none)(46)}</span><div class="hd-id"><span class="hd-k">${esc(o.kicker)}</span><h1>${esc(o.name)}</h1><span class="hd-state ${o.tone === 'use' ? 'ok' : o.tone === 'ready' ? 'ready' : o.tone === 'off' ? 'off' : 'warn'}" role="status"><i aria-hidden="true"></i>${esc(o.state)}</span>${
       o.facts && o.facts.length
-        ? `<div class="hd-facts">${o.facts.map(([v, w]: any) => `<span>${v !== '' && v !== undefined ? `<b>${esc(v)}</b>` : ''}${esc(w)}</span>`).join('')}</div>`
+        ? `<div class="hd-facts">${o.facts.map(([v, w]: (string | number | undefined)[]) => `<span>${v !== '' && v !== undefined ? `<b>${esc(v)}</b>` : ''}${esc(w)}</span>`).join('')}</div>`
         : ''
     }${o.note ? `<p class="hd-note">${esc(o.note)}</p>` : ''}</div><div class="hd-acts">${(o.actions || [])
       .map(
-        (a: any) =>
-          `<button type="button" class="btn${a.primary ? ' primary' : ''}" data-hd-act="${esc(a.id)}"${a.disabled ? ' disabled' : ''}>${a.icon && (ICON as any)[a.icon] ? (ICON as any)[a.icon](15) : ''}${esc(a.label)}</button>`
+        (a: { id: string; label: string; primary?: boolean; disabled?: boolean; icon?: string }) =>
+          `<button type="button" class="btn${a.primary ? ' primary' : ''}" data-hd-act="${esc(a.id)}"${a.disabled ? ' disabled' : ''}>${a.icon && (ICON as Record<string, (d: number) => string>)[a.icon] ? (ICON as Record<string, (d: number) => string>)[a.icon](15) : ''}${esc(a.label)}</button>`
       )
       .join('')}</div></section>`;
   }
   // a live card per lane: its light, the last lap, how long ago, which sensor, how many crossings
   // T: a tally of SensorTest ({ hits, last, lap }), sensors: the letter of each lane, now: the clock
   function laneCardsHtml(T: any, o: any = {}) {
+    // any: the lane tester (its per-lane lists are read by index after a null check, which TypeScript cannot follow); any: { lanes, now, sensors, waiting } from hwdeskview.ts (sensors read by index)
     const n = T ? T.hits.length : o.lanes || 4,
       now = o.now || 0;
     const ago = (t: number | null | undefined) => {
@@ -96,24 +110,24 @@ const HwDeskLib = (function (root: any) {
   }
 
   // ---- finding the lane order: drive one car over the sensor of each lane, in order ----
-  function orderStart(lanes: number, map: unknown) {
+  function orderStart(lanes: number, map: unknown): SF.LaneOrderWizard {
     const n = Math.max(1, Math.min(8, Math.floor(Number(lanes)) || 1));
     return { lanes: n, step: 0, sensors: [], old: Array.isArray(map) ? map.slice() : Array.from({ length: 8 }, (_, i) => i) };
   }
   // a sensor was crossed: it belongs to the lane of this step (a sensor that is already taken, or a step past the end, is not counted)
-  function orderHit(W: any, sensor: number) {
+  function orderHit(W: SF.LaneOrderWizard, sensor: number) {
     if (!Number.isInteger(sensor) || sensor < 0 || sensor > 7 || W.step >= W.lanes || W.sensors.includes(sensor)) return false;
     W.sensors[W.step] = sensor;
     W.step++;
     return true;
   }
   // do a lane again: that lane and the ones after it
-  function orderRedo(W: any, lane: number) {
+  function orderRedo(W: SF.LaneOrderWizard, lane: number) {
     W.sensors = W.sensors.slice(0, lane);
     W.step = Math.min(lane, W.sensors.length);
   }
   // the map that this gives (item n is the lane of sensor n, as Trackmate.laneMap keeps it), and what changes: [{ lane, sensor, was (the sensor it had) }]
-  function orderResult(W: any) {
+  function orderResult(W: SF.LaneOrderWizard) {
     const map = W.old.slice(0, 8);
     while (map.length < 8) map.push(map.length);
     const next = map.slice(),
@@ -131,12 +145,13 @@ const HwDeskLib = (function (root: any) {
     const sensorOf = (m: number[], lane: number) => m.indexOf(lane);
     const changes = W.sensors
       .map((sensor: number, lane: number) => ({ lane, sensor, was: sensorOf(map, lane) }))
-      .filter((c: any) => c.sensor !== c.was);
+      .filter((c: { sensor: number; was: number }) => c.sensor !== c.was);
     return { map: next, changes, done: W.step >= W.lanes };
   }
-  const changeText = (c: any) => `Lane ${c.lane + 1} is sensor ${LETTERS[c.sensor]}. It was set to sensor ${LETTERS[c.was]}.`;
+  const changeText = (c: { lane: number; sensor: number; was: number }) =>
+    `Lane ${c.lane + 1} is sensor ${LETTERS[c.sensor]}. It was set to sensor ${LETTERS[c.was]}.`;
   // the steps of the window: done (with its sensor), now, next
-  function orderStepsHtml(W: any) {
+  function orderStepsHtml(W: SF.LaneOrderWizard) {
     return `<div class="hd-steps">${Array.from({ length: W.lanes }, (_, i) => {
       const done = i < W.step;
       return `<div class="hd-step${done ? ' done' : i === W.step ? ' now' : ''}" style="--c:${LANES[i]}"><div class="big">${done ? '✓' : i + 1}</div><b>Lane ${i + 1}</b><small>${done ? 'sensor ' + LETTERS[W.sensors[i]] : i === W.step ? 'drive over it now…' : 'next'}</small>${done ? `<button type="button" class="btn sm ghost" data-hd-redo="${i}">Redo</button>` : ''}</div>`;
@@ -145,7 +160,7 @@ const HwDeskLib = (function (root: any) {
 
   // ---- devices set aside as "not timing hardware" ----
   // keys like "2341:0043" (USB vendor:product); names: the USB names known for them
-  function forgottenHtml(keys: any, nameOf: any = () => '') {
+  function forgottenHtml(keys: unknown, nameOf: (key: string) => string = () => '') {
     const list = (Array.isArray(keys) ? keys : []).filter(Boolean);
     if (!list.length)
       return `<div class="gx-empty small"><div><h3>No forgotten devices</h3><p>When a USB device is plugged in, Timing asks if it is timing hardware. A device you answer "Not timing hardware" for is listed here, so you can change your mind.</p></div></div>`;

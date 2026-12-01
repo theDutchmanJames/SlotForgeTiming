@@ -15,6 +15,7 @@
 // Race setup fields (optional): boxPit 'sensor' | 'button' | 'both' (what starts a pit stop; default both), boxLanePower 'off' | 'retired' (cut a lane's power when its car
 // retires or is disqualified; default retired), boxBeeps true (countdown beeps and GO; default true), boxLaneLights true (status pixels in the lane colours; default false).
 const ArduinoRaceLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: its modules are read by name
   const B = typeof module !== 'undefined' ? require!('./arduinobox.js') : root.ArduinoBox;
   const DEFAULTS = { boxPit: 'both', boxLanePower: 'retired', boxBeeps: true, boxLaneLights: false };
   const C = B.C;
@@ -28,19 +29,19 @@ const ArduinoRaceLib = (function (root: any) {
     return 'S'; // finished, review
   }
 
-  function bind(o: any) {
+  function bind(o: SF.ArduinoRaceOptions) {
     const L = o.link,
       setup = { ...DEFAULTS, ...(o.setup || {}) },
       pitBySensor = setup.boxPit !== 'button';
     const carOf = (lane: number) => {
       const cars = o.cars() || [];
-      return cars.findIndex((c: any) => c && c.lane === lane);
+      return cars.findIndex((c: SF.Car | null | undefined) => c && c.lane === lane);
     };
-    let lastLights: any = null,
+    let lastLights: string | null = null,
       lastCount = -1,
       lanePowerOff = new Set(),
       autoOff = new Set(), // (the lanes cut because their car retired or was disqualified: a car that is reinstated gets its power back)
-      keep: any = null;
+      keep: any = null; // any: the keep-alive timer (stalled() hands it on as a truth value)
     const sync = () => {
       const phase = o.phase(),
         lights = o.lights ? o.lights() : 0,
@@ -58,7 +59,7 @@ const ArduinoRaceLib = (function (root: any) {
       }
       lastCount = phase === 'countdown' ? lights | 0 : -1;
       if (setup.boxLanePower === 'retired')
-        (o.cars() || []).forEach((c: any) => {
+        (o.cars() || []).forEach((c: SF.Car | null | undefined) => {
           if (!c) return;
           if ((c.retired || c.dq) && !lanePowerOff.has(c.lane)) {
             lanePowerOff.add(c.lane);
@@ -75,6 +76,7 @@ const ArduinoRaceLib = (function (root: any) {
       return sent;
     };
     const off = L.on((e: any) => {
+      // any: an event of the box's link (its fields depend on its type)
       if (e.type === 'hit') {
         const phase = o.phase();
         if (phase === 'countdown') {
@@ -139,16 +141,16 @@ const ArduinoRaceLib = (function (root: any) {
         L.send(C.mainPower(wantPower));
         L.setPower(wantPower);
       },
-      lanePower: (lane: any, on: any) => {
+      lanePower: (lane: number, on: boolean) => {
         L.send(C.lanePower(lane, !!on));
         autoOff.delete(lane); // (the Race Director decides this lane now)
         if (on) lanePowerOff.delete(lane);
         else lanePowerOff.add(lane);
       },
-      laneLight: (lane: any, hex: any) => {
+      laneLight: (lane: number, hex: string) => {
         if (setup.boxLaneLights) L.send(C.lanePixel(lane, hex));
       },
-      beep: (n: any) => L.send(C.beep(n)),
+      beep: (n: number) => L.send(C.beep(n)),
       off: () => {
         off();
         if (keep) clearInterval(keep);

@@ -4,12 +4,16 @@
 // the standings with a column per heat) and Event over (the last heat or final is done). Pure: it works out the figures and builds HTML; race.js
 // gives it what it knows and wires the buttons (data-ro="...").
 // (TypeScript, phase 2) the options race.js passes (laneColor, photo, tv, event, ...) are read by name: typed when race.js is converted
-type ROOptions = Record<string, any>;
+type ROOptions = Record<string, any>; // any: the options race.ts passes (laneColor, photo, tv, event, ...), read by name
 const RaceOverLib = (function (root: any) {
-  const E: any = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine; // (the race engine: typed when engine.js is converted)
-  const RR: any = typeof module !== 'undefined' ? require!('./racereport.js') : root.RaceReport;
+  // any: the page's window or Node's globalThis: its modules are read by name
+  const E: typeof RaceEngine = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine; // (the race engine: typed when engine.js is converted)
+  const RR: any = typeof module !== 'undefined' ? require!('./racereport.js') : root.RaceReport; // any: the race report module (RaceReport's own typing makes figures' rows untyped wire data)
   const esc = (s: unknown): string =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const t = (ms: number): string => (Number.isFinite(ms) && ms > 0 ? E.fmtTime(ms) : '–');
   const s3 = (ms: number): string => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–');
   const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : 0);
@@ -49,7 +53,9 @@ const RaceOverLib = (function (root: any) {
     const moments = [];
     let changes = 0;
     if (S) {
-      const names = F.per.map((p: any) => (p.x.asTeam && p.x.teamName) || p.x.driverName),
+      const names = F.per.map(
+          (p: { x: { asTeam?: boolean; teamName?: string; driverName?: string } }) => (p.x.asTeam && p.x.teamName) || p.x.driverName
+        ),
         leaderAt = (k: number) => S.pos.findIndex((a: number[]) => a[k] === 1);
       let lead = leaderAt(0),
         lastChange = 0;
@@ -122,6 +128,7 @@ const RaceOverLib = (function (root: any) {
     `<section class="ro-card${cls ? ' ' + cls : ''}"><div class="ro-ch"><h3>${esc(title)}</h3>${note ? `<small>${note}</small>` : ''}</div>${body}</section>`;
   // the classification as a timing tower: the place in gold, silver or bronze, the lane stripe and helmet, laps, time, the gap, the best lap (purple: the fastest of all)
   function tower(rows: any[], o: ROOptions = {}): string {
+    // any: rows of figures (their avatar and laps are read loosely)
     const fast = o.fastest ? o.fastest.time : null;
     const head = `<div class="ro-row hd" aria-hidden="true"><span>Pos</span><span></span><span></span><span>Driver</span><span class="r">Laps</span><span class="r">Time</span><span class="r">Gap</span><span class="r">Best</span></div>`;
     return `<div class="ro-tower" role="table" aria-label="Classification">${head}${rows
@@ -134,7 +141,7 @@ const RaceOverLib = (function (root: any) {
       .join('')}</div>`;
   }
   // the race story: the place of every driver after every lap, in lane colours, and the moments under it
-  function storyCard(f: any, o: ROOptions = {}): string {
+  function storyCard(f: ReturnType<typeof figures>, o: ROOptions = {}): string {
     const S = f.story;
     if (!S) return '';
     const W = 520,
@@ -154,7 +161,8 @@ const RaceOverLib = (function (root: any) {
     for (let k = 0; k < S.K; k++)
       if (k === 0 || (k + 1) % step === 0) svg += `<text class="ro-xl" x="${x(k).toFixed(1)}" y="${H - 4}">${k + 1}</text>`;
     const colours = f.per.map(
-      (_p: any, i: number) => colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
+      (_p: unknown, i: number) =>
+        colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
     );
     for (let i = S.pos.length - 1; i >= 0; i--) {
       const pts = S.pos[i].map((r: number, k: number) => (r ? `${x(k).toFixed(1)},${y(r).toFixed(1)}` : '')).filter(Boolean);
@@ -162,15 +170,17 @@ const RaceOverLib = (function (root: any) {
         svg += `<polyline class="ro-ln${i === 0 ? ' win' : ''}" points="${pts.join(' ')}" style="stroke:${esc(colours[i])}"/>`;
     }
     svg += '</svg>';
-    const names = f.per.map((p: any) => (p.x.asTeam && p.x.teamName) || p.x.driverName);
+    const names = f.per.map(
+      (p: { x: { asTeam?: boolean; teamName?: string; driverName?: string } }) => (p.x.asTeam && p.x.teamName) || p.x.driverName
+    );
     const legend = `<div class="ro-legend">${names.map((nm: string, i: number) => `<span style="--c:${esc(colours[i])}">${esc(nm)}</span>`).join('')}</div>`;
     const moments = f.moments.length
-      ? `<ul class="ro-mom">${f.moments.map((m: any) => `<li class="${esc(m.kind || '')}"><span class="lap">Lap ${esc(m.lap)}</span><i style="--c:${esc(colours[m.who] || 'var(--muted)')}"></i><span>${esc(m.text)}</span></li>`).join('')}</ul>`
+      ? `<ul class="ro-mom">${f.moments.map((m: { lap: number; who: number; text: string; kind?: string }) => `<li class="${esc(m.kind || '')}"><span class="lap">Lap ${esc(m.lap)}</span><i style="--c:${esc(colours[m.who] || 'var(--muted)')}"></i><span>${esc(m.text)}</span></li>`).join('')}</ul>`
       : '';
     return card('Race story', 'place on every lap', svg + legend + moments, 'ro-story');
   }
   // the highlights of a race, as chips: the fastest lap (purple), a new track record (gold), lead changes, laps
-  function raceChips(f: any): string {
+  function raceChips(f: ReturnType<typeof figures>): string {
     return (
       (f.fastest ? chip('Fastest lap', `${esc(s3(f.fastest.time))} · ${esc(f.fastest.name)}`, 'fl') : '') +
       (f.record ? chip('Track record', `${esc(s3(f.record.now))} · ${f.record.before ? 'new' : 'first'}`, 'rec') : '') +
@@ -180,6 +190,7 @@ const RaceOverLib = (function (root: any) {
   }
   // what the winner did, in one line: car, lane, laps and time, the margin
   function winLine(f: any): string {
+    // any: figures (the winner's lane and laps are read loosely)
     const w = f.winner;
     if (!w) return '';
     const second = f.rows[1];
@@ -202,15 +213,17 @@ const RaceOverLib = (function (root: any) {
   // the title fight of a championship after this race, as big as the race: the rounds, the first three, the standings with this race's points
   // view: ChampPts.awardView; o.awarded (the points are in the standings), o.next ({ label, track, date, sessions, lanes }) for the band under it
   function champCard(view: any, o: ROOptions = {}): string {
+    // any: ChampPts.awardView (untyped)
     if (!view || view.state !== 'race' || !view.after) return '';
     const after = view.after.drivers || [],
-      gain = new Map<string, any>((view.rows || []).filter((x: any) => !x.guest).map((x: any) => [x.driverId, x])),
+      gain = new Map<string, any>((view.rows || []).filter((x: any) => !x.guest).map((x: any) => [x.driverId, x])), // any: a row of that view; any: the same; any: the same
       top = after.length ? after[0].total : 0;
     const cols = view.after.cols || [],
       at = view.round - 1,
       rounds = view.total || cols.length;
     const track = `<ul class="ro-trk ch" aria-label="The rounds">${Array.from({ length: rounds }, (_, i) => `<li class="${i <= at ? 'done' : i === at + 1 ? 'next' : 'later'}"><b>R${i + 1}</b></li>`).join('')}</ul>`;
     const mv = (d: any) => {
+      // any: a driver of that view
       const g = gain.get(d.id),
         was = g && g.posBefore,
         diff = was ? was - d.pos : 0;
@@ -221,23 +234,26 @@ const RaceOverLib = (function (root: any) {
           : '<span class="ro-mv eq">–</span>';
     };
     const plus = (d: any) => {
+      // any: a driver of that view
       const g = gain.get(d.id);
       return g && g.change ? `<span class="ro-plus">+${esc(num(g.change))}</span>` : '<span class="ro-plus none">0</span>';
     };
-    const gapOf = (d: any) => (d.pos === 1 ? 'Leader' : `−${num(top - d.total)}`);
+    const gapOf = (d: any) => (d.pos === 1 ? 'Leader' : `−${num(top - d.total)}`); // any: a driver of that view
     const pod = after
       .slice(0, 3)
       .map(
         (d: any) =>
+          // any: a driver of that view
           `<div class="ro-pc p${esc(d.pos)}"><div class="t"><i>${esc(d.pos)}</i><b>${esc(d.name)}</b></div><div class="v">${esc(num(d.total))} <small>pts</small></div><div class="d">${mv(d)} <span>${esc(gapOf(d))}</span> ${plus(d)}</div></div>`
       )
       .join('');
     // (a big roster: everyone with points (at least three rows); the drivers without a point are one line)
-    const shown = after.filter((d: any, i: number) => i < 3 || (gain.get(d.id) && gain.get(d.id).change) || Number(d.total) > 0),
+    const shown = after.filter((d: any, i: number) => i < 3 || (gain.get(d.id) && gain.get(d.id).change) || Number(d.total) > 0), // any: a driver of that view
       zero = after.length - shown.length;
     const table = `<table class="ro-st"><thead><tr><th>Pos</th><th>Driver</th><th class="c">Move</th><th class="r">This race</th><th class="r">Total</th></tr></thead><tbody>${shown
       .map(
         (d: any) =>
+          // any: a driver of that view
           `<tr><td><span class="ro-pos sm p${esc(d.pos)}">${esc(d.pos)}</span></td><td><b>${esc(d.name)}</b> <small class="ro-mut">${esc(d.pos === 1 ? '' : gapOf(d))}</small></td><td class="c">${mv(d)}</td><td class="r">${plus(d)}</td><td class="ro-pts" style="--w:${top > 0 ? Math.round((100 * d.total) / top) : 0}%">${esc(num(d.total))}<i></i></td></tr>`
       )
       .join(
@@ -257,6 +273,7 @@ const RaceOverLib = (function (root: any) {
     );
   }
   function nextRound(next: any, name: string): string {
+    // any: the next round (race.ts roChamp), whose sessions may be missing
     if (!next)
       return `<section class="ro-next done"><div><div class="ro-k">${esc(name)}</div><h3 class="ro-nh">The season is complete</h3><p class="ro-sub">Every round is driven. The final standings are in Database › Results › Championships.</p></div></section>`;
     return `<section class="ro-next"><div><div class="ro-k">Next in ${esc(name)}</div><h3 class="ro-nh">${esc(next.label)}${next.track ? ' · ' + esc(next.track) : ''}</h3><p class="ro-sub">${[next.date, next.lanes ? plural(next.lanes, 'lane', 'lanes') : ''].filter(Boolean).map(esc).join(' · ')}</p>${
@@ -270,13 +287,14 @@ const RaceOverLib = (function (root: any) {
   // winner's lap at its place, the gap in time and, with the length of its lane, in metres (the gap at the car's own speed on its best lap). A car more
   // than a lap away, a lap or more down, or out of the race is a dimmed line without a car. o.photo: { lens: [metres per lane], unit: 'm' | 'ft' }.
   function photoFinish(f: any, o: ROOptions = {}): string {
+    // any: figures (the times of its rows may be null: Number.isFinite checks them)
     const p = o.photo,
       rows = f.rows || [],
       w = rows[0];
     if (!p || rows.length < 2 || !w || !Number.isFinite(w.total) || w.out) return '';
     const lens = (Array.isArray(p.lens) ? p.lens : []).map(Number),
       anyLen = lens.find((x: number) => x > 0) || null,
-      lenOf = (x: any): number | null => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen);
+      lenOf = (x: any): number | null => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen); // any: a row of figures
     const ft = p.unit === 'ft',
       dist = (m: number) =>
         ft
@@ -288,10 +306,11 @@ const RaceOverLib = (function (root: any) {
             : m.toFixed(1) + ' m';
     // every row: its gap in ms (the same laps only, the time on the track: penalties and corrections are not where the car was), the metres, and whether
     // it is on the strip (within a lap of the line). When a penalty or correction put a car behind that was on the track ahead, there is no photo.
-    const raw = (x: any) => (Number.isFinite(x.raw) ? x.raw : x.total),
+    const raw = (x: any) => (Number.isFinite(x.raw) ? x.raw : x.total), // any: a row of figures
       wr = raw(w);
-    if (rows.some((x: any) => x !== w && !x.out && x.laps === w.laps && Number.isFinite(raw(x)) && raw(x) < wr)) return '';
+    if (rows.some((x: any) => x !== w && !x.out && x.laps === w.laps && Number.isFinite(raw(x)) && raw(x) < wr)) return ''; // any: a row of figures
     const at = rows.map((x: any, i: number) => {
+      // any: a row of figures
       if (i === 0) return { x, gap: 0, m: 0, on: true };
       if (x.out || x.laps !== w.laps || !Number.isFinite(raw(x))) return { x, on: false };
       const gap = raw(x) - wr,
@@ -300,10 +319,11 @@ const RaceOverLib = (function (root: any) {
         within = x.best ? gap <= x.best : false;
       return { x, gap, m, on: within, laps: x.best ? gap / x.best : null };
     });
-    const metric = (a: any) => (anyLen ? a.m : a.gap),
-      shown = at.filter((a: any) => a.on),
-      far = Math.max(anyLen ? 1.5 : 300, ...shown.map((a: any) => Number(metric(a)) || 0));
+    const metric = (a: any) => (anyLen ? a.m : a.gap), // any: a car on the strip
+      shown = at.filter((a: any) => a.on), // any: a car on the strip
+      far = Math.max(anyLen ? 1.5 : 300, ...shown.map((a: any) => Number(metric(a)) || 0)); // any: a car on the strip
     const line = (a: any) => {
+      // any: a car on the strip
       const x = a.x,
         c = colorOf(o, x.lane),
         has = a.m !== null && a.m !== undefined,
@@ -324,7 +344,7 @@ const RaceOverLib = (function (root: any) {
         ...new Set<number>(
           rows
             .map(lenOf)
-            .filter((x: any) => x > 0)
+            .filter((x: any) => x > 0) // any: a lap length or null
             .map((x: number) => Math.round(x * 100) / 100)
         )
       ],
@@ -334,7 +354,7 @@ const RaceOverLib = (function (root: any) {
           ? dist(used[0]) + ' lap'
           : `lanes ${dist(Math.min(...used))} to ${dist(Math.max(...used))}`;
     // the line under the strip: the first car behind the winner on the strip; a dead heat; or nobody within a lap
-    const next = at.slice(1).find((a: any) => a.on);
+    const next = at.slice(1).find((a: any) => a.on); // any: a car on the strip
     const say = !next
       ? `No other car was within a lap of ${w.name} at the line.`
       : next.gap === 0
@@ -361,7 +381,7 @@ const RaceOverLib = (function (root: any) {
       ch && leadsNow
         ? chip(
             ch.name,
-            `P${(ch.view.after.drivers || []).findIndex((d: any) => d.name === w.name) + 1 || '–'} · ${num(((ch.view.after.drivers || []).find((d: any) => d.name === w.name) || {}).total || 0)} pts`,
+            `P${(ch.view.after.drivers || []).findIndex((d: any) => d.name === w.name) + 1 || '–'} · ${num(((ch.view.after.drivers || []).find((d: any) => d.name === w.name) || {}).total || 0)} pts`, // any: a driver of the championship view; any: the same
             'ch'
           )
         : '';
@@ -402,7 +422,7 @@ const RaceOverLib = (function (root: any) {
     return `<div class="ro-screen">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', bar: actionsBar({ ...o, again: o.again }, btn('home', 'Back to Home', true)), saved: o.saved })}</div>`;
   }
   // the heats as a strip: done (with the winner), next, later
-  function heatTrack(list: any[]): string {
+  function heatTrack(list: SF.HeatBoardEntry[]): string {
     return `<section class="ro-card ro-heats"><ul class="ro-trk" aria-label="The heats">${list
       .map(
         h =>
@@ -413,6 +433,7 @@ const RaceOverLib = (function (root: any) {
   // the standings of an event of heats: a column per heat (the best score of every heat lit), the final, this heat's points, the total with a bar
   // rows: [{ pos, name, lane, heats: [pts|null per heat], final, add, move, total }]; o.byPoints, o.heatNames, o.showAdd, o.showMove
   function heatStandings(rows: any[], o: ROOptions = {}) {
+    // any: the standings rows race.ts builds (roHeatRows; read by name)
     const names = o.heatNames || [],
       tops = names.map((_: string, k: number) =>
         rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && r.heats[k] > m ? r.heats[k] : m), -Infinity)
@@ -439,14 +460,16 @@ const RaceOverLib = (function (root: any) {
   }
   // the result of one heat (or a final) as a result board: the winner in a gold lower third, the others with the gap and the points
   function heatResult(h: any, o: ROOptions = {}): string {
+    // any: a heat as the result board wants it (its lanes may be null)
     const rows = h.rows || [];
     if (!rows.length) return '';
     const w = rows[0],
       wc = colorOf(o, w.lane);
-    const pts = (r: any) => (o.byPoints && Number.isFinite(r.points) ? `<span class="ro-plus">+${esc(num(r.points))}</span>` : '');
+    const pts = (r: { points?: number }) =>
+      o.byPoints && Number.isFinite(r.points) ? `<span class="ro-plus">+${esc(num(r.points))}</span>` : '';
     return `<div class="ro-wb"><div class="w"${wc ? ` style="--c:${esc(wc)}"` : ''}>${pictureOf(w, w.lane) ? `<img src="${esc(pictureOf(w, w.lane))}" alt="">` : '<span></span>'}<div><b>${esc(w.name)}</b><small>${esc([w.car, Number.isInteger(w.lane) ? 'lane ' + (w.lane + 1) : '', w.laps !== undefined ? plural(w.laps, 'lap', 'laps') : ''].filter(Boolean).join(' · '))}</small></div>${pts(w)}</div>${rows
       .slice(1)
-      .map((r: any) => {
+      .map((r: { pos: number; name: string; lane: number | null; gap?: string; points?: number }) => {
         const c = colorOf(o, r.lane);
         return `<div class="o"${c ? ` style="--c:${esc(c)}"` : ''}><span class="p">${esc(r.pos)}</span><span class="ro-dot"></span><span>${esc(r.name)}</span><span class="ro-gap">${esc(r.gap || '')}</span>${pts(r)}</div>`;
       })
@@ -455,20 +478,26 @@ const RaceOverLib = (function (root: any) {
   // (2.4.0, SlotForgeRestyle.md "Finalize Review") what the review changed in a race before it was saved, under its result: ck = { reruns, changes: [{ kind, name, text, from, to }] }
   const ord = (n: number | null | undefined): string =>
     Number.isInteger(n) ? n + (n! % 100 >= 11 && n! % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n! % 10] || 'th') : 'DQ';
-  function checkedHtml(ck: any): string {
+  function checkedHtml(ck: {
+    reruns?: number;
+    changes?: { name: string; text: string; from: number | null; to: number | null }[];
+  }): string {
     const list = (ck && ck.changes) || [];
     if (!list.length && !(ck && ck.reruns)) return '';
     const n = list.length;
     return `<div class="ro-checked"><span class="k">Result checked${n ? ` · ${n} ${n === 1 ? 'change' : 'changes'}` : ''}</span><ul>${ck.reruns ? `<li>Run again ${ck.reruns === 1 ? 'once' : ck.reruns + ' times'}: only the run that was finalized counts</li>` : ''}${list
-      .map((c: any) => `<li><b>${esc(c.name)}</b> · ${esc(c.text)}${c.from !== c.to ? ` <em>${ord(c.from)} → ${ord(c.to)}</em>` : ''}</li>`)
+      .map(
+        (c: { name: string; text: string; from: number | null; to: number | null }) =>
+          `<li><b>${esc(c.name)}</b> · ${esc(c.text)}${c.from !== c.to ? ` <em>${ord(c.from)} → ${ord(c.to)}</em>` : ''}</li>`
+      )
       .join('')}</ul></div>`;
   }
   // the runs of a race that were set aside with Run again (the break before it is run again)
-  function asideHtml(a: any): string {
+  function asideHtml(a: { name?: string; runs?: { result: string; changes: number }[] }): string {
     const runs = (a && a.runs) || [];
     return `<div class="ro-aside">${runs
       .map(
-        (r: any, i: number) =>
+        (r: { result: string; changes: number }, i: number) =>
           `<p>${runs.length > 1 ? `Run ${i + 1}` : 'The first run'} is set aside: <s>${esc(r.result)}</s>${r.changes ? ` <small>(with ${r.changes} ${r.changes === 1 ? 'change' : 'changes'} made in its review)</small>` : ''}</p>`
       )
       .join('')}<p>When ${esc(
@@ -484,6 +513,7 @@ const RaceOverLib = (function (root: any) {
     const tiles = nx.drivers.length
       ? `<div class="ro-lu" aria-label="The line-up of ${esc(nx.name)}">${nx.drivers
           .map((d: any, i: number) => {
+            // any: a driver of the line-up (its lane may be null)
             // (a final before the lanes are chosen: no lane yet, so a helmet in grey)
             const c = colorOf(o, d.lane),
               noLane = !Number.isInteger(d.lane),
@@ -503,9 +533,9 @@ const RaceOverLib = (function (root: any) {
   }
 
   // (the second screen) the line along the bottom: a small kicker, what comes next in Barlow, and the name of the app on the right
-  function tvFoot(f: any): string {
+  function tvFoot(f: { kicker?: string; items?: { cls?: string; text: string }[]; note?: string } | null | undefined): string {
     if (!f) return '';
-    return `<div class="ro-tvfoot"><span class="k">${esc(f.kicker || '')}</span>${(f.items || []).map((x: any) => `<b class="${esc(x.cls || '')}">${esc(x.text)}</b>`).join('')}${f.note ? `<span class="n">${esc(f.note)}</span>` : ''}<span class="r">SlotForge Timing</span></div>`;
+    return `<div class="ro-tvfoot"><span class="k">${esc(f.kicker || '')}</span>${(f.items || []).map((x: { cls?: string; text: string }) => `<b class="${esc(x.cls || '')}">${esc(x.text)}</b>`).join('')}${f.note ? `<span class="n">${esc(f.note)}</span>` : ''}<span class="r">SlotForge Timing</span></div>`;
   }
   // the screens for the second screen (the Live Race window): the same, without the buttons, on one 16:9 screen (.ro-tv), the line along the bottom
   const tvHtml = (kind: string, o: ROOptions): string =>

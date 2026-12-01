@@ -1,6 +1,6 @@
 // Customization > Widget Builder: make compositions or simple text/image widgets, save them, and add them from the Layout Editor's "My widgets" list.
 // A widget is copied into the layout when you add it, so changing it here later does not touch layouts that already use it.
-let wbEd: any = null; // { id, draft, dirty }
+let wbEd: any = null; // any: the widget being edited: { id, draft, dirty } (the draft is read and written by dynamic keys)
 
 const wbKinds = [
   ['textlane', 'Text, per lane (one for each car)'],
@@ -8,7 +8,7 @@ const wbKinds = [
   ['imagelane', 'Image, per lane'],
   ['imagerace', 'Image, race']
 ];
-const wbIsImage = (t: any) => t === 'imagelane' || t === 'imagerace';
+const wbIsImage = (t: unknown) => t === 'imagelane' || t === 'imagerace';
 const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
 const wbNew = () => ({
   name: '',
@@ -23,6 +23,7 @@ const wbNew = () => ({
 
 // a saved widget -> a widget for a layout (position is set by the editor)
 function wbToWidget(r: any, lane: number) {
+  // any: a saved widget (its fields are not in the schema of customwidgets)
   const g = Widgets.newWidget(r.type, lane, 20, 20);
   g.opt = wbIsImage(r.type) ? { image: r.image || '', fit: r.fit || 'contain', rules: clone(r.rules || []) } : { text: r.text };
   g.w = Number(r.w) || g.w;
@@ -37,6 +38,7 @@ function wbToWidget(r: any, lane: number) {
 }
 
 async function renderWidgetBuilder(box: any) {
+  // any: the editor's box: it keeps its own _wb fields
   if (typeof wwWatch === 'function') wwWatch(box); // (2.4.0: the Simple / Canvas switch, widgetworkshop.js)
   if (wbEd?.draft?.composition && typeof WidgetStudio !== 'undefined') {
     const r = WidgetStudio.edit(box);
@@ -64,14 +66,14 @@ async function renderWidgetBuilder(box: any) {
                   ? 'Composed · whole race'
                   : 'Composed · per lane'
                 : (wbKinds.find(k => k[0] === r.type) || [0, ''])[1] +
-                  (wbIsImage(r.type) ? ' · ' + ((r.rules || []) as any[]).length + ' rule(s)' : '');
+                  (wbIsImage(r.type) ? ' · ' + ((r.rules || []) as unknown[]).length + ' rule(s)' : '');
             return `<div class="card lcard"><div class="lsketch lwidget wc-saved-preview">${Widgets.sampleOf(Widgets.def(r.type), 0, w)}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc(label)}</p></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
           })
           .join('') +
         '</div>'
       : '<div class="lempty"><p class="muted">No widgets yet. Combine a driver identity, timing values and system indicators: start with a canvas widget, then make it your own.</p></div>');
 
-  box.onclick = async (ev: any) => {
+  box.onclick = async (ev: MouseEvent & { target: Element }) => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'new-composer' && typeof WidgetStudio !== 'undefined') {
@@ -146,8 +148,9 @@ const WB_VAR_GROUPS = [
 ];
 const wbGroupOf = (key: string) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
 // Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace, the fuel going down); returns how to put it back
-function wbPlayRace(st: any, k: any) {
-  const back: any[] = [],
+function wbPlayRace(st: any, k: number) {
+  // any: the sample race of the preview (Widgets' sample state, untyped)
+  const back: any[] = [], // any: a car of the sample race, and what it had before
     now = st.now;
   for (let l = 0; l < 8; l++) {
     const c = st.carByLane?.(l);
@@ -178,9 +181,10 @@ let wbVarCat = 'all',
   wbPrevLane = 0,
   wbPlay = 0, // (2.4.0: when Play a race started; 0 = the fixed samples)
   wbPlayTimer = 0,
-  wbPrevRO: any = null; // (2.4.0 review: the ResizeObserver of the preview)
+  wbPrevRO: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the preview)
 const WB_STAGE = { w: 1000, h: 562.5 };
 function renderWidgetBuilderEditor(box: any) {
+  // any: the editor's box: it keeps its own _wb fields
   box.onclick = box.onchange = box.oninput = null;
   const d = wbEd.draft,
     img = wbIsImage(d.type),
@@ -256,12 +260,15 @@ function renderWidgetBuilderEditor(box: any) {
     <div id="wb-rules">${
       d.rules
         .map(
-          (r: any, i: number) => `<div class="row wb-rule" data-rule="${i}"><span class="wb-if">If</span>${varSel(r.var, `data-rv="${i}"`)}
+          (
+            r: SF.WidgetImageRule,
+            i: number
+          ) => `<div class="row wb-rule" data-rule="${i}"><span class="wb-if">If</span>${varSel(r.var, `data-rv="${i}"`)}
       <select data-ro="${i}" aria-label="Comparison">${Widgets.IMG_OPS.map(o => `<option value="${esc(o[0])}"${o[0] === (r.op || '=') ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
       <input type="text" data-rval="${i}" value="${esc(r.value)}" placeholder="value" aria-label="Value"><span class="wb-if">show</span><span class="wb-rulepic">${pic(r.image, `data-pic="${i}"`, 'no picture')}</span>
       <button class="btn danger sm" type="button" data-rdel="${i}">Remove rule</button></div>${(r.and || [])
         .map(
-          (c: any, k: any) =>
+          (c: { var: string; op?: string; value: string }, k: number) =>
             `<div class="row wb-rule wb-and" data-rule-and="${i}:${k}"><span class="wb-if">and</span>${varSel(c.var, `data-av="${i}:${k}"`)}<select data-ao="${i}:${k}" aria-label="Comparison">${Widgets.IMG_OPS.map(o => `<option value="${esc(o[0])}"${o[0] === (c.op || '=') ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select><input type="text" data-aval="${i}:${k}" value="${esc(c.value ?? '')}" placeholder="value" aria-label="Value"><button class="btn ghost sm" type="button" data-adel="${i}:${k}">Remove</button></div>`
         )
         .join('')}<div class="row wb-andadd"><button class="btn ghost sm" type="button" data-aadd="${i}">+ and…</button></div>`
@@ -271,7 +278,7 @@ function renderWidgetBuilderEditor(box: any) {
     <div class="row"><button class="btn ghost" type="button" id="wb-addrule">Add a rule</button></div></div></section>`;
   const kinds = `<fieldset id="wb-type" class="wb-kinds"><legend>What is it?</legend><div class="wb-kgrid">${wbKinds
     .map(([k]) => {
-      const [icon, title, sub] = (WB_KIND_CARDS as any)[k];
+      const [icon, title, sub] = (WB_KIND_CARDS as Record<string, string[]>)[k];
       return `<label class="wb-kind${k === d.type ? ' on' : ''}"><input type="radio" name="wb-kind" value="${k}"${k === d.type ? ' checked' : ''}><span class="wb-kico">${typeof Icons !== 'undefined' ? Icons.svg(icon, { size: 16, stroke: 1.8 }) : ''}</span><b>${esc(title)}</b><small>${esc(sub)}</small></label>`;
     })
     .join('')}</div></fieldset>`;
@@ -323,7 +330,7 @@ function renderWidgetBuilderEditor(box: any) {
     }, 500);
   if (!box._wbLane && box.addEventListener) {
     box._wbLane = true; // (the box stays while the editor is drawn again: one listener, which calls the latest preview)
-    box.addEventListener('click', (ev: any) => {
+    box.addEventListener('click', (ev: MouseEvent & { target: Element }) => {
       const play = ev.target.closest?.('[data-wbplay]');
       if (play && wbEd && !wbEd.draft.composition) {
         wbPlay = wbPlay ? 0 : Date.now();
@@ -332,7 +339,7 @@ function renderWidgetBuilderEditor(box: any) {
       const l = ev.target.closest?.('[data-wblane]');
       if (!l || !box._wbShow) return;
       wbPrevLane = Number(l.dataset.wblane) || 0;
-      box.querySelectorAll('[data-wblane]').forEach((x: any) => {
+      box.querySelectorAll('[data-wblane]').forEach((x: HTMLElement) => {
         x.classList.toggle('on', x === l);
         x.setAttribute('aria-pressed', String(x === l));
       });
@@ -344,7 +351,7 @@ function renderWidgetBuilderEditor(box: any) {
     const q = String(find?.value || '')
       .trim()
       .toLowerCase();
-    box.querySelectorAll('.wbv').forEach((x: any) => {
+    box.querySelectorAll('.wbv').forEach((x: HTMLElement) => {
       const inCat = wbVarCat === 'all' || x.dataset.cat === wbVarCat,
         hit =
           !q ||
@@ -363,16 +370,16 @@ function renderWidgetBuilderEditor(box: any) {
   const U = draftUndo(wbEd, 'wb', () => (wbEd.draft.composition ? renderWidgetBuilder(box) : renderWidgetBuilderEditor(box))), // (2.4.0 review: Undo of a Simple / Canvas switch draws the canvas editor)
     mark = U.mark,
     step = U.step;
-  const set = (k: string, v: any, typing?: boolean) => {
+  const set = (k: string, v: unknown, typing?: boolean) => {
     d[k] = v;
     (typing ? mark : step)();
     show();
   };
-  $('wb-name').oninput = (e: any) => {
+  $('wb-name').oninput = (e: Event & { target: HTMLInputElement }) => {
     d.name = e.target.value;
     mark();
   };
-  $('wb-type').onchange = (e: any) => {
+  $('wb-type').onchange = (e: Event & { target: HTMLInputElement }) => {
     const was = d.type;
     if (!e.target.value || e.target.value === was) return;
     d.type = e.target.value;
@@ -380,24 +387,24 @@ function renderWidgetBuilderEditor(box: any) {
       d.text = d.type === 'textrace' ? Widgets.TEXT_RACE_DEFAULT : Widgets.TEXT_LANE_DEFAULT;
     if (wbIsImage(d.type)) {
       const ok = wbVars(d.type).map(v => v[0]);
-      d.rules = (d.rules || []).filter((r: any) => ok.includes(r.var));
+      d.rules = (d.rules || []).filter((r: SF.WidgetImageRule) => ok.includes(r.var));
     } // rules that use a variable the new kind does not have are dropped
     if (!d.text) d.text = d.type === 'textrace' ? Widgets.TEXT_RACE_DEFAULT : Widgets.TEXT_LANE_DEFAULT;
     step();
     renderWidgetBuilderEditor(box);
   };
-  $('wb-w').onchange = (e: any) => set('w', Number(e.target.value));
-  $('wb-h').onchange = (e: any) => set('h', Number(e.target.value));
+  $('wb-w').onchange = (e: Event & { target: HTMLInputElement }) => set('w', Number(e.target.value));
+  $('wb-h').onchange = (e: Event & { target: HTMLInputElement }) => set('h', Number(e.target.value));
   if (!img) {
-    $('wb-text').oninput = (e: any) => set('text', e.target.value, true);
-    $('wb-size').onchange = (e: any) => set('textSize', Number(e.target.value));
-    $('wb-bold').onchange = (e: any) => set('valueBold', !!e.target.checked);
-    $('wb-italic').onchange = (e: any) => set('valueItalic', !!e.target.checked);
-    box.querySelector('.wbvars').onclick = (ev: any) => {
+    $('wb-text').oninput = (e: Event & { target: HTMLInputElement }) => set('text', e.target.value, true);
+    $('wb-size').onchange = (e: Event & { target: HTMLInputElement }) => set('textSize', Number(e.target.value));
+    $('wb-bold').onchange = (e: Event & { target: HTMLInputElement }) => set('valueBold', !!e.target.checked);
+    $('wb-italic').onchange = (e: Event & { target: HTMLInputElement }) => set('valueItalic', !!e.target.checked);
+    box.querySelector('.wbvars').onclick = (ev: MouseEvent & { target: Element }) => {
       const c = ev.target.closest('[data-wbcat]');
       if (c) {
         wbVarCat = c.dataset.wbcat;
-        box.querySelectorAll('[data-wbcat]').forEach((x: any) => x.classList.toggle('on', x === c));
+        box.querySelectorAll('[data-wbcat]').forEach((x: HTMLElement) => x.classList.toggle('on', x === c));
         if (find) find.value = '';
         return filterVars();
       }
@@ -417,20 +424,20 @@ function renderWidgetBuilderEditor(box: any) {
       set('text', t.value);
     };
   } else {
-    $('wb-fit').onchange = (e: any) => set('fit', e.target.value);
+    $('wb-fit').onchange = (e: Event & { target: HTMLInputElement }) => set('fit', e.target.value);
     $('wb-addrule').onclick = () => {
       d.rules.push({ var: vars[0][0], op: '=', value: '', image: '' });
       step();
       renderWidgetBuilderEditor(box);
     };
-    box.onchange = async (ev: any) => {
+    box.onchange = async (ev: Event & { target: HTMLInputElement }) => {
       const t = ev.target,
         ds = t.dataset || {};
       if (ds.rv !== undefined) return set('rules', ((d.rules[Number(ds.rv)].var = t.value), d.rules));
       if (ds.ro !== undefined) return set('rules', ((d.rules[Number(ds.ro)].op = t.value), d.rules));
       if (ds.rval !== undefined) return set('rules', ((d.rules[Number(ds.rval)].value = t.value), d.rules));
       // (2.4.0) the "and" conditions of a rule
-      const andOf = (key: any) => {
+      const andOf = (key: string) => {
         const [i, k] = key.split(':').map(Number);
         return d.rules[i].and[k];
       };
@@ -445,11 +452,12 @@ function renderWidgetBuilderEditor(box: any) {
           step();
           renderWidgetBuilderEditor(box);
         } catch (x: any) {
+          // any: a thrown error (its message is read)
           msg(x.message || 'Could not read that picture.');
         }
       }
     };
-    box.oninput = (ev: any) => {
+    box.oninput = (ev: Event & { target: HTMLInputElement }) => {
       const ds = (ev.target && ev.target.dataset) || {};
       if (ds.rval !== undefined) {
         d.rules[Number(ds.rval)].value = ev.target.value;
@@ -463,7 +471,7 @@ function renderWidgetBuilderEditor(box: any) {
         show();
       }
     };
-    box.onclick = (ev: any) => {
+    box.onclick = (ev: MouseEvent & { target: Element }) => {
       const b = ev.target.closest('button');
       if (!b) return;
       const ds = b.dataset || {};

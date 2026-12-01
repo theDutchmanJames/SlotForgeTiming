@@ -1,5 +1,6 @@
 // Shared presentation only: saved font references never contain local font files.
 const WidgetFontsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: read by name (document, fonts, FontFace ...)
   'use strict';
   const FAMILIES = {
     theme: { label: 'Original / theme', family: '"Segoe UI", system-ui, sans-serif', weights: [400, 700] },
@@ -19,11 +20,11 @@ const WidgetFontsLib = (function (root: any) {
     bindings = new WeakMap(),
     settled = new Set();
   const loadKey = (id: string, weight: number, italic?: boolean) => id + ':' + weight + ':' + !!italic;
-  const ready = (id: string, weight: number, italic: any) =>
+  const ready = (id: string, weight: number, italic?: boolean) =>
     id === 'theme' || !root.document?.fonts || settled.has(loadKey(id, weight, italic));
   const notifications = new Map();
-  let notificationFrame: any = null;
-  function notify(el: any, binding: any) {
+  let notificationFrame: number | null = null;
+  function notify(el: HTMLElement, binding: { key: string; refit?: () => void }) {
     notifications.set(el, binding);
     if (notificationFrame !== null) return;
     notificationFrame = root.requestAnimationFrame(() => {
@@ -39,28 +40,36 @@ const WidgetFontsLib = (function (root: any) {
     });
   }
   const esc = (v: string) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const quote = (v: string) => '"' + String(v).replace(/[\\"]/g, '\\$&') + '"';
   const valid = (id?: string) =>
     typeof id === 'string' && (Object.hasOwn(FAMILIES, id) || /^local:[^\x00-\x1f\x7f"'<>;{}\\]{1,120}$/.test(id));
   function clean(raw: any) {
-    const out = {};
+    // any: saved font choices, checked here
+    const out: Record<string, string | number> = {};
     for (const role of roles) {
       const id = raw?.[role];
-      if (valid(id) || (role === 'support' && id === 'same')) (out as any)[role] = id;
+      if (valid(id) || (role === 'support' && id === 'same')) (out as Record<string, string | number>)[role] = id;
       const w = Number(raw?.[role + 'Weight']);
-      if (Number.isInteger(w) && w >= 100 && w <= 900 && w % 100 === 0) (out as any)[role + 'Weight'] = w;
+      if (Number.isInteger(w) && w >= 100 && w <= 900 && w % 100 === 0) (out as Record<string, string | number>)[role + 'Weight'] = w;
     }
     return out;
   }
-  const enabled = (w: any, l: any) => Object.keys(clean(w?.fonts)).length + Object.keys(clean(l?.widgetFonts)).length > 0;
+  const enabled = (w: SF.WidgetFontOwner | null | undefined, l: SF.WidgetFontLayout | null | undefined) =>
+    Object.keys(clean(w?.fonts)).length + Object.keys(clean(l?.widgetFonts)).length > 0;
   const family = (id: string) =>
-    (FAMILIES as any)[id]?.family || (valid(id) ? quote(id.slice(6)) + ', "SF Inter", sans-serif' : FAMILIES.theme.family);
-  const weights = (id: string) => (FAMILIES as any)[id]?.weights || local.get(id)?.weights || [100, 200, 300, 400, 500, 600, 700, 800, 900];
-  function resolve(w: any = {}, l: any = {}) {
+    (FAMILIES as Record<string, { family: string; weights: number[] }>)[id]?.family ||
+    (valid(id) ? quote(id.slice(6)) + ', "SF Inter", sans-serif' : FAMILIES.theme.family);
+  const weights = (id: string) =>
+    (FAMILIES as Record<string, { family: string; weights: number[] }>)[id]?.weights ||
+    local.get(id)?.weights || [100, 200, 300, 400, 500, 600, 700, 800, 900];
+  function resolve(w: SF.WidgetFontOwner = {}, l: SF.WidgetFontLayout = {}) {
     const own = clean(w.fonts),
       base = clean(l.widgetFonts),
-      r: any = { ...base, ...own };
+      r: any = { ...base, ...own }; // any: per role a font id and a weight, rewritten as they resolve
     for (const role of roles) {
       let id = r[role] || (role === 'support' ? 'same' : 'theme');
       if (id === 'same') id = r.value || 'theme';
@@ -80,7 +89,7 @@ const WidgetFontsLib = (function (root: any) {
   const status = (id: string) => (id?.startsWith('local:') ? states.get(id) || 'Checking this device…' : '');
   function updateStatus() {
     if (!root.document) return;
-    root.document.querySelectorAll('[data-wf-status]').forEach((e: any) => (e.textContent = status(e.dataset.wfStatus)));
+    root.document.querySelectorAll('[data-wf-status]').forEach((e: HTMLElement) => (e.textContent = status(e.dataset.wfStatus!)));
   }
   function load(id: string, weight = 400, italic = false) {
     if (!root.document?.fonts || id === 'theme') return Promise.resolve();
@@ -109,18 +118,18 @@ const WidgetFontsLib = (function (root: any) {
     loads.set(key, p);
     return p;
   }
-  function declarations(w: any, l: any) {
+  function declarations(w: SF.WidgetFontOwner, l: SF.WidgetFontLayout) {
     if (!enabled(w, l)) return '';
     const r = resolve(w, l);
     return roles
       .map(role => `--wf-${role}-font:${family(r[role])}${r[role + 'Weight'] ? ';--wf-' + role + '-weight:' + r[role + 'Weight'] : ''}`)
       .join(';');
   }
-  function configured(w: any, l: any) {
-    const raw: any = { ...clean(l?.widgetFonts), ...clean(w?.fonts) };
+  function configured(w: SF.WidgetFontOwner, l: SF.WidgetFontLayout) {
+    const raw: Record<string, string | number> = { ...clean(l?.widgetFonts), ...clean(w?.fonts) };
     return { title: !!raw.title, value: !!raw.value, support: raw.support && raw.support !== 'same' ? true : !!raw.value };
   }
-  function attributes(w: any, l: any, header = false) {
+  function attributes(w: SF.WidgetFontOwner, l: SF.WidgetFontLayout, header = false) {
     if (!enabled(w, l)) return '';
     const flags = configured(w, l),
       r = resolve(w, l);
@@ -128,13 +137,15 @@ const WidgetFontsLib = (function (root: any) {
       ' data-wf' +
       roles
         .map(
-          role => ((flags as any)[role] ? ' data-wf-' + role + '-font' : '') + (r[role + 'Weight'] ? ' data-wf-' + role + '-weight' : '')
+          role =>
+            ((flags as Record<string, boolean>)[role] ? ' data-wf-' + role + '-font' : '') +
+            (r[role + 'Weight'] ? ' data-wf-' + role + '-weight' : '')
         )
         .join('') +
       (header ? ' data-wf-header' : '')
     );
   }
-  function apply(el: any, w: any, l: any, refit?: any) {
+  function apply(el: HTMLElement, w: SF.WidgetFontOwner, l: SF.WidgetFontLayout, refit?: () => void) {
     if (!el?.style) return;
     const on = enabled(w, l),
       r = resolve(w, l),
@@ -147,7 +158,7 @@ const WidgetFontsLib = (function (root: any) {
     }
     el.toggleAttribute('data-wf', on);
     for (const role of roles) {
-      el.toggleAttribute('data-wf-' + role + '-font', on && (flags as any)[role]);
+      el.toggleAttribute('data-wf-' + role + '-font', on && (flags as Record<string, boolean>)[role]);
       el.toggleAttribute('data-wf-' + role + '-weight', on && !!r[role + 'Weight']);
       for (const [suffix, value] of [
         ['font', family(r[role])],
@@ -164,21 +175,21 @@ const WidgetFontsLib = (function (root: any) {
     }
     const binding = { key, refit: refit || prior?.refit };
     bindings.set(el, binding);
-    const requests = roles.map((role): any[] => [
+    const requests = roles.map((role): [string, number, boolean | undefined] => [
       r[role],
       r[role + 'Weight'] || (role === 'title' ? (w.titleBold ? 700 : 400) : w.valueBold === false ? 400 : 700),
       role === 'title' ? w.titleItalic : w.valueItalic
     ]);
     // The caller fits synchronously after applying these styles. A cached,
     // already-loaded font needs no second fit merely because a node is new.
-    if (requests.every(args => ready(...(args as [any, any, any])))) return;
-    Promise.all(requests.map(args => load(...(args as [any, any, any])))).then(() => {
+    if (requests.every(args => ready(...(args as [string, number, boolean | undefined])))) return;
+    Promise.all(requests.map(args => load(...(args as [string, number, boolean | undefined])))).then(() => {
       if (!el.isConnected || bindings.get(el) !== binding) return;
       notify(el, binding);
     });
   }
   // Used by leaderboard HTML, which is also rendered without a live canvas.
-  function rowStyle(w: any, l: any, header = false) {
+  function rowStyle(w: SF.WidgetFontOwner, l: SF.WidgetFontLayout, header = false) {
     if (!enabled(w, l)) return '';
     const r = resolve(w, l),
       role = header ? 'title' : 'value';
@@ -188,7 +199,7 @@ const WidgetFontsLib = (function (root: any) {
   async function scan() {
     if (typeof root.queryLocalFonts !== 'function')
       throw Error('Installed-font browsing is unavailable here. Use the desktop app, or choose a bundled font.');
-    let timeout: any;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const fonts = await Promise.race([
       root.queryLocalFonts(),
       new Promise((_, reject) => {
@@ -222,19 +233,21 @@ const WidgetFontsLib = (function (root: any) {
                       ? 100
                       : 400;
       if (!entry.weights.includes(weight)) entry.weights.push(weight);
-      entry.weights.sort((a: any, b: any) => a - b);
+      entry.weights.sort((a: number, b: number) => a - b);
       local.set(id, entry);
     }
     return local.size;
   }
-  function panel(w: any, l: any, selection = [w], defaults = false) {
+  function panel(w: SF.WidgetFontOwner, l: SF.WidgetFontLayout, selection = [w], defaults = false) {
     const own = clean(w.fonts),
       resolved = resolve(w, l);
     if (enabled(w, l)) roles.forEach(role => load(resolved[role], resolved[role + 'Weight'] || 400));
     const controls = roles
       .map(role => {
-        const mixed = selection.some(x => (clean(x.fonts) as any)[role] !== (own as any)[role]);
-        const selected = (own as any)[role] || '';
+        const mixed = selection.some(
+          x => (clean(x.fonts) as Record<string, string | number>)[role] !== (own as Record<string, string | number>)[role]
+        );
+        const selected = (own as Record<string, string>)[role] || '';
         const opts = [
           ['', defaults ? 'Original / default' : 'Follow layout'],
           ...(role === 'support' ? [['same', 'Same as value']] : []),
@@ -242,7 +255,7 @@ const WidgetFontsLib = (function (root: any) {
           ...Array.from(local, ([id, f]) => [id, f.label]).sort((a, b) => a[1].localeCompare(b[1]))
         ];
         if (selected.startsWith('local:') && !local.has(selected)) opts.push([selected, selected.slice(6) + ' (saved font)']);
-        const option = ([id, label]: any) =>
+        const option = ([id, label]: string[]) =>
           `<option value="${esc(id)}"${!mixed && selected === id ? ' selected' : ''}>${esc(label)}</option>`;
         const installed = opts.filter(([id]) => id.startsWith('local:'));
         const menu =
@@ -261,13 +274,15 @@ const WidgetFontsLib = (function (root: any) {
             : '');
         const name = { title: 'Title', value: 'Value', support: 'Supporting text' }[role];
         const weightKey = role + 'Weight',
-          weightMixed = selection.some(x => (clean(x.fonts) as any)[weightKey] !== (own as any)[weightKey]);
-        return `<label class="ws-control"><span>${name} font</span><select data-ws="fonts" data-key="${role}" aria-label="${name} font">${mixed ? '<option selected disabled value="">Different values</option>' : ''}${menu}</select></label><label class="ws-control"><span>${name} weight</span><select data-ws="fonts" data-key="${weightKey}">${weightMixed ? '<option selected disabled value="">Different values</option>' : ''}<option value=""${!weightMixed && !(own as any)[weightKey] ? ' selected' : ''}>${resolved[role] === 'highvis' ? 'Black (900)' : 'Follow layout / original'}</option>${weights(
+          weightMixed = selection.some(
+            x => (clean(x.fonts) as Record<string, string | number>)[weightKey] !== (own as Record<string, string | number>)[weightKey]
+          );
+        return `<label class="ws-control"><span>${name} font</span><select data-ws="fonts" data-key="${role}" aria-label="${name} font">${mixed ? '<option selected disabled value="">Different values</option>' : ''}${menu}</select></label><label class="ws-control"><span>${name} weight</span><select data-ws="fonts" data-key="${weightKey}">${weightMixed ? '<option selected disabled value="">Different values</option>' : ''}<option value=""${!weightMixed && !(own as Record<string, string | number>)[weightKey] ? ' selected' : ''}>${resolved[role] === 'highvis' ? 'Black (900)' : 'Follow layout / original'}</option>${weights(
           resolved[role]
         )
           .map(
             (n: number) =>
-              `<option value="${n}"${!weightMixed && (own as any)[weightKey] === n ? ' selected' : ''}>${({ 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra bold', 900: 'Black' } as any)[n] || 'Light'} (${n})</option>`
+              `<option value="${n}"${!weightMixed && (own as Record<string, string | number>)[weightKey] === n ? ' selected' : ''}>${({ 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra bold', 900: 'Black' } as Record<number, string>)[n] || 'Light'} (${n})</option>`
           )
           .join(
             ''
@@ -276,15 +291,15 @@ const WidgetFontsLib = (function (root: any) {
       .join('');
     return `<section class="ws-section" data-ws-group="fonts"><h4>Fonts</h4><div class="ws-fields">${controls}</div><div class="wf-preview" style="${esc(declarations(w, l))}" data-wf><small>BEST LAP · James</small><strong>01:23.456</strong><span>Tyres 75% · +0.250</span></div><div class="row"><button type="button" class="btn" data-ws-action="font-scan">Browse installed fonts</button><button type="button" class="btn" data-ws-action="font-highvis">High Visibility fonts</button><button type="button" class="btn" data-ws-action="font-reset">Use ${defaults ? 'original' : 'layout'} fonts</button></div><p class="muted hint">Bundled fonts work offline on every display. Installed fonts stay on this computer; other devices use Inter if missing. Fonts change lettering, not widget size. Text sizing and Shrink to fit still apply. Digital clock segments and icon artwork keep their design.</p></section>`;
   }
-  function change(w: any, key: string, value: string | number) {
+  function change(w: SF.WidgetFontOwner, key: string, value: string | number) {
     const next = clean(w.fonts);
-    if (value === '') delete (next as any)[key];
-    else (next as any)[key] = value;
-    if (roles.includes(key)) delete (next as any)[key + 'Weight'];
+    if (value === '') delete (next as Record<string, string | number>)[key];
+    else (next as Record<string, string | number>)[key] = value;
+    if (roles.includes(key)) delete (next as Record<string, string | number>)[key + 'Weight'];
     w.fonts = clean(next);
     if (!Object.keys(w.fonts).length) delete w.fonts;
   }
-  function highVisibility(w: any) {
+  function highVisibility(w: SF.WidgetFontOwner) {
     w.fonts = { title: 'highvis', value: 'highvis', support: 'inter', supportWeight: 700 };
   }
   const api = {

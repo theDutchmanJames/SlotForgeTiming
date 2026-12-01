@@ -10,6 +10,7 @@
 //   `{unit}` (1.74.0) as the unit of a sentence, or as the `suffix` of a number: the word that the form has chosen, laps or minutes (syncUnits writes it again when that choice changes)
 // The text of a switch is the label of the setting. A card has a line under its name: the third part of its option ([value, name, line]).
 const FormUILib = (function (root: any) {
+  // any: the page's window or Node's globalThis: ListNum is read by name
   const esc = (s: string | number | null | undefined) =>
     String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -20,19 +21,20 @@ const FormUILib = (function (root: any) {
   const MAX_BOXES = 12; // the boxes of a list of numbers: how many positions a person can add (a list that has more is shown whole)
 
   // the setting itself, hidden: the form reads it as it reads any select
-  const hiddenSelect = (f: any, v: string) =>
+  const hiddenSelect = (f: SF.FormUISetting, v: string) =>
     `<select id="f-${esc(f.id)}" hidden tabindex="-1" aria-hidden="true">${f.options.map((o: string[]) => `<option value="${esc(o[0])}"${o[0] === v ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   // the options that are offered as buttons: all of them, or the ones the setting lists (a stored value that is not offered stays in the hidden select)
   const offered = (f: any) =>
+    // any: a setting (its offered options are found with find, which TypeScript cannot narrow)
     Array.isArray(f.offer) ? f.offer.map((k: string) => f.options.find((o: string[]) => o[0] === k)).filter(Boolean) : f.options;
-  const hint = (f: any, text?: string) => (text ? `<span class="muted hint" id="hn-${esc(f.id)}">${esc(text)}</span>` : '');
-  const wrap = (f: any, cls: string, inner: string) =>
+  const hint = (f: SF.FormUISetting, text?: string) => (text ? `<span class="muted hint" id="hn-${esc(f.id)}">${esc(text)}</span>` : '');
+  const wrap = (f: SF.FormUISetting, cls: string, inner: string) =>
     `<div class="field${f.full || cls.includes('full') ? ' full' : ''} fu ${cls}" data-key="${esc(f.id)}">${inner}</div>`;
-  const question = (f: any, label: string) =>
+  const question = (f: SF.FormUISetting, label: string | undefined) =>
     `<span class="fu-q" id="ql-${esc(f.id)}">${esc(label)}${f.optional && f.optionalMark !== false ? ' <span class="muted">(optional)</span>' : ''}</span>`;
 
   // a row of buttons, one of them chosen
-  function seg(f: any, v: string, ctx: any) {
+  function seg(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext) {
     return wrap(
       f,
       'fu-segfield',
@@ -47,7 +49,7 @@ const FormUILib = (function (root: any) {
     );
   }
   // cards: a name and a line, one of them chosen
-  function cards(f: any, v: string, ctx: any) {
+  function cards(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext) {
     const icon = (k: string) => (ctx.icon && f.icons && f.icons[k] ? `<span class="fu-ci">${ctx.icon(f.icons[k])}</span>` : '');
     return wrap(
       f,
@@ -63,8 +65,8 @@ const FormUILib = (function (root: any) {
     );
   }
   // a switch: On stores `on`, Off stores the other option
-  const offOf = (f: any) => (f.options.find((o: string[]) => o[0] !== f.on) || [''])[0];
-  function switchField(f: any, v: string, ctx: any) {
+  const offOf = (f: SF.FormUISetting) => (f.options.find((o: string[]) => o[0] !== f.on) || [''])[0];
+  function switchField(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext) {
     const on = v === f.on;
     return wrap(
       f,
@@ -88,7 +90,7 @@ const FormUILib = (function (root: any) {
       )
       .join('');
   // a list of numbers in boxes: the list is kept in the hidden text field, as it always was ("10, 8, 6, 5")
-  function boxes(f: any, v: string, ctx: any) {
+  function boxes(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext) {
     const list = listOf(v);
     return wrap(
       f,
@@ -102,9 +104,9 @@ const FormUILib = (function (root: any) {
   // the picker of a race setup: what kind of session, one race or heats, and do the teams swap drivers. p: { kinds, formats, swaps: [title, line] } (setupwords.js); now: the answers now
   // (2.4.0, Setup Sheet) six kinds: Heats and Endurance are kinds of their own (a race in heats, a race with driver swaps); the switch for a team
   // that swaps drivers is only there for heats. What is stored stays the same (sessionType, enduranceBy).
-  const cardOf = (now: any) =>
+  const cardOf = (now: SF.SetupParts) =>
     now.kind !== 'race' ? now.kind : now.swaps && now.format !== 'heats' ? 'endurance' : now.format === 'heats' ? 'heats' : 'race';
-  function kind(f: any, v: string, ctx: any) {
+  function kind(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext & Required<Pick<SF.FormUIContext, 'picker' | 'parts'>>) {
     const p = ctx.picker,
       now = ctx.parts,
       at = cardOf(now),
@@ -124,12 +126,12 @@ const FormUILib = (function (root: any) {
   // The unit of a number can follow another setting (1.74.0): "{unit}" as the unit of a sentence, or as the `suffix` of a number, is the word that the form has chosen (laps or minutes); the form
   // writes it again when that choice changes (syncUnits). ctx.unitWord: the word now.
   const UNIT = '{unit}';
-  const unitSpan = (unit: string, ctx: any) =>
+  const unitSpan = (unit: string, ctx: SF.FormUIContext | null | undefined) =>
     unit === UNIT ? `<span data-unitword="1">${esc((ctx && ctx.unitWord) || 'laps')}</span>` : `<span>${esc(unit)}</span>`;
-  function sentence(f: any, v: number | undefined, ctx: any) {
+  function sentence(f: SF.FormUISetting, v: number | undefined, ctx: SF.FormUIContext) {
     const p = ctx.partner,
       w = Array.isArray(f.sentence) ? f.sentence : ['', '', '', ''];
-    const box = (g: any, val: number | undefined, unit: string) =>
+    const box = (g: { id: string; min?: number | string; label?: string }, val: number | undefined, unit: string) =>
       `<span class="inunit"><input id="f-${esc(g.id)}" type="number" step="any"${g.min !== undefined ? ` min="${esc(g.min)}"` : ''} value="${esc(val)}" aria-label="${esc(g.label)}">${unitSpan(unit, ctx)}</span>`;
     return wrap(
       f,
@@ -144,48 +146,50 @@ const FormUILib = (function (root: any) {
   const has = (ui: string) => Object.prototype.hasOwnProperty.call(CONTROLS, ui);
   // the whole field: f the setting (with id), v its value, ctx { label, hint, icon(name) -> svg text, picker, parts }
   // a select that has no value (a setting from before the setting existed) holds its first option, as the form always did: the buttons show that one
-  const norm = (f: any, v?: string | number) =>
+  const norm = (f: SF.FormUISetting, v?: string | number) =>
     Array.isArray(f.options) && !f.options.some((o: string[]) => o[0] === v) ? f.options[0][0] : v;
-  const field = (f: any, v: any, ctx: any) => (CONTROLS as any)[f.ui](f, f.ui === 'boxes' ? v : norm(f, v), ctx || {});
+  const field = (f: SF.FormUISetting, v: string | number | undefined, ctx: SF.FormUIContext | null | undefined) =>
+    (CONTROLS as any)[f.ui](f, f.ui === 'boxes' ? v : norm(f, v), ctx || {}); // any: dynamic key (the control the setting names)
 
   // ---- after a change: the buttons show the value that the form holds ----
-  const setOn = (b: any, on: boolean, attr?: string) => {
+  const setOn = (b: Element, on: boolean, attr?: string) => {
     b.classList.toggle('on', on);
     b.setAttribute(attr || 'aria-pressed', String(on));
   }; // (a button that is pressed, or a switch that is checked)
   // a seg, cards or a switch of the setting `key`, now holding `v`
-  function sync(rootEl: any, f: any, v: string) {
+  function sync(rootEl: ParentNode | null | undefined, f: SF.FormUISetting, v: string) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
     if (f.ui === 'switch') {
       Array.from(rootEl.querySelectorAll(`[data-pick="${f.id}"]`)).forEach(b => setOn(b, v === f.on, 'aria-checked'));
       return;
     }
     if (f.ui === 'seg' || f.ui === 'cards')
-      Array.from<any>(rootEl.querySelectorAll(`[data-pick="${f.id}"]`)).forEach(b => setOn(b, (b.dataset || {}).val === v));
+      Array.from<HTMLElement>(rootEl.querySelectorAll(`[data-pick="${f.id}"]`)).forEach(b => setOn(b, (b.dataset || {}).val === v));
   }
   // the words of the units, written again after the choice changed: words = { unit: 'laps' | 'minutes', temp: '°C' | '°F', speed: 'km/h' | 'mph' }
-  function syncUnits(rootEl: any, words: any) {
+  function syncUnits(rootEl: ParentNode | null | undefined, words: Record<string, string | undefined> | null | undefined) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function' || !words) return;
-    Array.from<any>(rootEl.querySelectorAll('[data-unitword]')).forEach(el => {
+    Array.from<HTMLElement>(rootEl.querySelectorAll('[data-unitword]')).forEach(el => {
       if (words.unit !== undefined) el.textContent = words.unit;
     });
     Array.from<any>(rootEl.querySelectorAll('[data-condunit]')).forEach(el => {
+      // any: an element of the form (its unit word is read by a dynamic key)
       const w = words[(el.dataset || {}).condunit];
       if (w !== undefined) el.textContent = w;
     });
   }
   // the picker: now = { kind, format, swaps }
-  function syncKind(rootEl: any, byId: any, now: any) {
+  function syncKind(rootEl: ParentNode | null | undefined, byId: (id: string) => HTMLElement | null, now: SF.SetupParts) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
-    Array.from<any>(rootEl.querySelectorAll('[data-kind]')).forEach(b => setOn(b, (b.dataset || {}).kind === cardOf(now)));
-    Array.from<any>(rootEl.querySelectorAll('[data-format]')).forEach(b => setOn(b, (b.dataset || {}).format === now.format));
+    Array.from<HTMLElement>(rootEl.querySelectorAll('[data-kind]')).forEach(b => setOn(b, (b.dataset || {}).kind === cardOf(now)));
+    Array.from<HTMLElement>(rootEl.querySelectorAll('[data-format]')).forEach(b => setOn(b, (b.dataset || {}).format === now.format));
     Array.from(rootEl.querySelectorAll('[data-swaps]')).forEach(b => setOn(b, !!now.swaps, 'aria-checked'));
     const race = byId('fu-race');
     if (race) race.hidden = cardOf(now) !== 'heats';
   }
   // the boxes of a list: the numbers of a list as text, the list as text again, the boxes drawn again after a place is added or taken away
   const joinList = (list: string[]) => list.join(', ');
-  const addPlace = (list: any) => {
+  const addPlace = (list: string[]) => {
     const last = Number(String(list[list.length - 1] === undefined ? '' : list[list.length - 1]).replace(',', '.'));
     return [...list, String(Number.isFinite(last) && last > 0 ? Math.max(0, last - 1) : 0)];
   };

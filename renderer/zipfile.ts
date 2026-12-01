@@ -1,6 +1,7 @@
 // A small zip writer (files stored, not compressed) so the app can hand out the Arduino sketch as one .zip without a library or the main process.
 // make([{ name, text }]) -> Uint8Array of a zip file that every unzipper opens. Names use '/' for folders ("SlotForgeBox/SlotForgeBox.ino").
 const ZipFileLib = (function (root: any) {
+  // any: the page's window or Node's globalThis
   const CRC = (() => {
     const t = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -22,19 +23,19 @@ const ZipFileLib = (function (root: any) {
   // MS-DOS date and time of now (the zip format's time stamps)
   const dosTime = (d: Date) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
   const dosDate = (d: Date) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
-  function make(files: any, when = new Date()) {
-    const parts: any[] = [],
-      central: any[] = [];
+  function make(files: { name: string; text?: string; bytes?: Uint8Array }[], when = new Date()) {
+    const parts: Uint8Array[] = [],
+      central: Uint8Array[] = [];
     let offset = 0;
     const w16 = (a: number[], v: number) => a.push(v & 0xff, (v >>> 8) & 0xff),
-      w32 = (a: any, v: number) => a.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
-    files.forEach((f: any) => {
+      w32 = (a: number[], v: number) => a.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
+    files.forEach((f: { name: string; text?: string; bytes?: Uint8Array }) => {
       const name = utf8(f.name),
         data = f.bytes || utf8(f.text || ''),
         crc = crc32(data),
         t = dosTime(when),
         d = dosDate(when);
-      const local: any[] = [];
+      const local: number[] = [];
       w32(local, 0x04034b50);
       w16(local, 20);
       w16(local, 0x0800);
@@ -47,7 +48,7 @@ const ZipFileLib = (function (root: any) {
       w16(local, name.length);
       w16(local, 0);
       parts.push(Uint8Array.from(local), name, data);
-      const c: any[] = [];
+      const c: number[] = [];
       w32(c, 0x02014b50);
       w16(c, 20);
       w16(c, 20);
@@ -69,7 +70,7 @@ const ZipFileLib = (function (root: any) {
       offset += local.length + name.length + data.length;
     });
     const cdSize = central.reduce((n, a) => n + a.length, 0),
-      end: any[] = [];
+      end: number[] = [];
     w32(end, 0x06054b50);
     w16(end, 0);
     w16(end, 0);

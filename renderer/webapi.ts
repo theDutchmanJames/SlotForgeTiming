@@ -8,11 +8,11 @@
     if (!r.ok) throw new Error(r.statusText);
     return r.json();
   };
-  const postJson = async (u: string, data: any) => {
+  const postJson = async (u: string, data: unknown) => {
     const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const e: any = new Error(j.error || r.statusText);
+      const e: Error & { code?: string } = new Error(j.error || r.statusText);
       e.code = j.error;
       throw e;
     }
@@ -29,6 +29,7 @@
     return null;
   };
   const local: (v?: any) => any = v => {
+    // any: what to store, or nothing; any: this device's own settings (parsed JSON)
     try {
       if (v === undefined) return JSON.parse(localStorage.getItem('slt-viewer') || '{}');
       localStorage.setItem('slt-viewer', JSON.stringify(v));
@@ -43,15 +44,15 @@
   let pairError = '';
   let token = store('slt-token'),
     base = {};
-  const lists = { static: new Set<any>(), push: new Set<any>() },
+  const lists = { static: new Set<(data: unknown) => void>(), push: new Set<(data: unknown) => void>() },
     no = () => Promise.reject(new Error('This device can only follow the race.'));
-  let es: any = null,
+  let es: EventSource | null = null,
     everOpened = false,
-    retryT: any = null,
+    retryT: ReturnType<typeof setTimeout> | null = null,
     retryMs = 2000;
   // (audit 2026-11) whether the live stream is up, for a "Reconnecting" sign: { connected, since }
   const link = { connected: false, since: Date.now() },
-    linkLists = new Set<any>();
+    linkLists = new Set<(link: { connected: boolean; since: number }) => void>();
   const setLink = (on: boolean) => {
     if (link.connected === on) return;
     link.connected = on;
@@ -90,7 +91,7 @@
       retryT = setTimeout(stream, retryMs);
       retryMs = Math.min(30000, retryMs * 2);
     });
-    es.addEventListener('static', (e: any) => {
+    es.addEventListener('static', (e: MessageEvent) => {
       lastEventAt = Date.now();
       try {
         const s = JSON.parse(e.data);
@@ -99,7 +100,7 @@
         /* bad message */
       }
     });
-    es.addEventListener('push', (e: any) => {
+    es.addEventListener('push', (e: MessageEvent) => {
       lastEventAt = Date.now();
       try {
         const d = JSON.parse(e.data);
@@ -110,7 +111,7 @@
     });
   };
   let lastEventAt = 0;
-  const reconnectNow: (force?: any) => any = force => {
+  const reconnectNow: (force?: boolean) => boolean = force => {
     if (!force && link.connected && es && es.readyState === 1) return false;
     if (retryT) clearTimeout(retryT);
     retryT = null;
@@ -143,7 +144,7 @@
       return { ...base, ...local() };
     }, // what this device chose itself (leaderboard options...) stays on this device
     // (a null takes the setting out of this device's own, so the computer's shows again: the Driver stats page uses it to go back to the layout of the computer)
-    setSettings: async (patch: any) => {
+    setSettings: async (patch: Record<string, unknown>) => {
       const next = { ...local(), ...patch };
       Object.keys(next).forEach(k => {
         if (next[k] === null) delete next[k];
@@ -153,17 +154,17 @@
     },
     ownSettings: () => local(), // what this device chose itself (the Driver stats page tells a layout of its own from the computer's)
     list: (e: string) => getJson('/api/list/' + encodeURIComponent(e)),
-    customFields: (e: any) => getJson('/api/custom/' + encodeURIComponent(e)),
+    customFields: (e: string) => getJson('/api/custom/' + encodeURIComponent(e)),
     linkedLaps: async () => 0,
     dbPath: async () => '',
     perfStats: async () => null, // (a browser on another device has no link to the core of the app)
     liveGet: () => getJson('/api/live'),
-    onLiveStatic: (f: any) => {
+    onLiveStatic: (f: (data: unknown) => void) => {
       lists.static.add(f);
       stream();
       return () => lists.static.delete(f);
     },
-    onLive: (f: any) => {
+    onLive: (f: (data: unknown) => void) => {
       lists.push.add(f);
       stream();
       return () => lists.push.delete(f);
@@ -171,12 +172,12 @@
     liveLink: () => ({ ...link }),
     // (2.5.2) reconnect now: a tap on the Reconnecting pill, or a phone that wakes up or gets its wifi back (no waiting for the next try)
     liveReconnect: () => reconnectNow(true),
-    onLiveLink: (f: any) => {
+    onLiveLink: (f: (link: { connected: boolean; since: number }) => void) => {
       linkLists.add(f);
       return () => linkLists.delete(f);
     },
     liveOpen: async () => ({ second: false }),
-    liveFullscreen: async (on: any) => {
+    liveFullscreen: async (on?: boolean) => {
       try {
         const d = document,
           want = on === undefined ? !d.fullscreenElement : !!on;
@@ -199,11 +200,12 @@
       token = r.token;
       store('slt-token', token);
     },
-    liveCommand: async (cmd: any) => {
+    liveCommand: async (cmd: unknown) => {
       try {
         await postJson('/api/command', { token, cmd });
         return true; // (2.5.2: it reached the timing computer; the race answers in its live messages)
       } catch (e: any) {
+        // any: a rejected request: an error with its code
         if (e.code === 'login') {
           token = null;
           store('slt-token', null);
@@ -225,7 +227,7 @@
     removeCustomField: no,
     setCustomFieldGroup: no,
     exportPdf: async () => ({ saved: false })
-  } as any; // (the phone's smaller api: SF.Api describes the computer's, where every method is there)
+  } as any; // any: the phone's smaller api (SF.Api describes the computer's, where every method is there)
   const paired = !pairCode
     ? Promise.resolve(false)
     : postJson('/api/pair', { code: pairCode }).then(
