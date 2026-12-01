@@ -3,10 +3,18 @@
 // what is ready) and Sharing (the network, the shared library, the backup). Red: must be put right (for the race: Start stays off); amber: good to
 // know; green: ready; grey: off. Pure: Home gives it what it knows (landing.js), the main menu draws it (mainbar.js).
 const RaceCheckLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): RaceCheck is set on it
   const esc = (s: string | null | undefined) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const RANK = { bad: 3, warn: 2, ok: 1, off: 0 };
-  const worst = (items: any) => items.reduce((w: string, x: any) => ((RANK as any)[x.level] > (RANK as any)[w] ? x.level : w), 'off'); // (only things that are off: grey)
+  const worst = (items: { level: string }[]) =>
+    items.reduce(
+      (w: string, x: { level: string }) => ((RANK as Record<string, number>)[x.level] > (RANK as Record<string, number>)[w] ? x.level : w),
+      'off'
+    ); // (only things that are off: grey)
   const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
   // what to do about a problem of the race, from its words: the button and where it goes (Home has the row, the plan, the setup)
@@ -22,9 +30,9 @@ const RaceCheckLib = (function (root: any) {
   }
 
   // o = { hasSetup, setupName, issues: [text], raceOn, entries (filled rows), lanes, trackName, systems: [names], layoutName, audioName, chips: HomeStats.chips }
-  function build(o: any = {}) {
+  function build(o: SF.RaceCheckInput = {}) {
     const chips = o.chips || [],
-      chip = (k: string) => chips.find((c: any) => c.key === k);
+      chip = (k: string) => chips.find((c: SF.RaceCheckChip) => c.key === k);
     // ---- the next race ----
     const race = [];
     if (o.raceOn)
@@ -91,7 +99,7 @@ const RaceCheckLib = (function (root: any) {
         );
     }
     // (what must be fixed first, then what is good to know, then what is ready)
-    race.sort((a, b) => (RANK as any)[b.level] - (RANK as any)[a.level]);
+    race.sort((a, b) => (RANK as Record<string, number>)[b.level] - (RANK as Record<string, number>)[a.level]);
     // ---- the timing hardware ----
     const tm = chip('tm'),
       timing = [];
@@ -141,7 +149,7 @@ const RaceCheckLib = (function (root: any) {
       });
     if (bk) sharing.push({ level: 'warn', title: bk.text, sub: 'Make a backup now, or see why', fix: { go: 'backup', label: 'Backups' } });
     const count = chip('count');
-    const sections: any[] = [
+    const sections: SF.RaceCheckSection[] = [
       { key: 'race', title: o.raceOn ? 'This race' : o.setupName ? 'Next race · ' + o.setupName : 'Next race', items: race },
       { key: 'timing', title: 'Timing', items: timing },
       { key: 'sharing', title: 'Sharing', items: sharing }
@@ -177,30 +185,31 @@ const RaceCheckLib = (function (root: any) {
   const COLOR = { bad: '#e5484d', warn: '#f2b705', ok: '#3ecf8e', off: '#5b6270' };
   const NAMES = { timing: 'Timing', race: 'Next race', sharing: 'Sharing' };
   // the button of the main menu: three lights in the order Timing, Next race, Sharing
-  function lightsHtml(c: any, open: boolean) {
+  function lightsHtml(c: { lights: Record<string, string> }, open: boolean) {
     const say = (k: string) =>
-      `${(NAMES as any)[k]}: ${({ bad: 'needs you', warn: 'good to know', ok: 'ready', off: 'off' } as any)[c.lights[k]]}`;
+      `${(NAMES as Record<string, string>)[k]}: ${({ bad: 'needs you', warn: 'good to know', ok: 'ready', off: 'off' } as Record<string, string>)[c.lights[k]]}`;
     return `<button type="button" class="mb-st" id="mb-st" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}" title="${esc(['timing', 'race', 'sharing'].map(say).join(' · '))}" aria-label="Status: ${esc(['timing', 'race', 'sharing'].map(say).join(', '))}">${[
       'timing',
       'race',
       'sharing'
     ]
-      .map(k => `<i class="${esc(c.lights[k])}" style="--c:${(COLOR as any)[c.lights[k]]}" aria-hidden="true"></i>`)
+      .map(k => `<i class="${esc(c.lights[k])}" style="--c:${(COLOR as Record<string, string>)[c.lights[k]]}" aria-hidden="true"></i>`)
       .join('')}<b aria-hidden="true">▾</b></button>`;
   }
   const mark = { ok: '✓', bad: '!', warn: 'i', off: '–' };
   // the drop-down: a section per light, what is in it, a button to put it right; along the bottom what is in the database
-  function panelHtml(c: any, o: any = {}) {
+  function panelHtml(c: { sections: any[]; foot?: string }, o: { live?: string } = {}) {
+    // any: the sections of build(), looked up by key (the types would keep the ones that are not found)
     const order = ['race', 'timing', 'sharing'];
     return `${order
-      .map(k => c.sections.find((s: any) => s.key === k))
+      .map(k => c.sections.find((s: SF.RaceCheckSection) => s.key === k))
       .filter(s => s && s.items.length)
       .map(
         s =>
-          `<section class="mbs-sec" data-sec="${esc(s.key)}"><div class="mbs-h" style="--c:${(COLOR as any)[s.level]}"><i aria-hidden="true"></i><b>${esc(s.title)}</b>${s.note ? `<small>${esc(s.note)}</small>` : ''}</div><ul>${s.items
+          `<section class="mbs-sec" data-sec="${esc(s.key)}"><div class="mbs-h" style="--c:${(COLOR as Record<string, string>)[s.level]}"><i aria-hidden="true"></i><b>${esc(s.title)}</b>${s.note ? `<small>${esc(s.note)}</small>` : ''}</div><ul>${s.items
             .map(
-              (x: any) =>
-                `<li class="${esc(x.level)}"><i aria-hidden="true">${(mark as any)[x.level]}</i><span>${esc(x.title)}${x.sub && x.sub !== x.title ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.fix ? `<button type="button" class="btn" data-st-go="${esc(x.fix.go)}">${esc(x.fix.label)}</button>` : '<span></span>'}</li>`
+              (x: SF.RaceCheckItem) =>
+                `<li class="${esc(x.level)}"><i aria-hidden="true">${(mark as Record<string, string>)[x.level]}</i><span>${esc(x.title)}${x.sub && x.sub !== x.title ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.fix ? `<button type="button" class="btn" data-st-go="${esc(x.fix.go)}">${esc(x.fix.label)}</button>` : '<span></span>'}</li>`
             )
             .join('')}</ul></section>`
       )

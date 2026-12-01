@@ -5,6 +5,7 @@
 // "stint". A stint ends when the lane is cleared, when the driver changes, when new time is bought for a lane that is out, or when the session ends;
 // a finished stint is handed over (takeClosed) to be saved with its laps. Laps driven after the time was up are kept but marked "late".
 const TokensLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): ListNum is read from it and Tokens is set on it
   const MIN = 60000;
   const LN = typeof module !== 'undefined' ? require!('./listnum.js') : root.ListNum; // (a decimal comma: 0,5 minutes)
   const DEFAULTS = {
@@ -23,7 +24,7 @@ const TokensLib = (function (root: any) {
   // "5, 10, 15, 30, 60" -> minutes. Anything that is not a number above zero is dropped; at most 8; nothing usable gives the default buttons.
   const minutesIn = (text?: unknown) => {
     const seen = new Set(),
-      list: any[] = [];
+      list: any[] = []; // any: minutes (numbers); the settings page (tokenui.ts) adds to the list it gets back without a check
     (Array.isArray(text) ? text : LN.items(text)).forEach((x: string) => {
       const n = Number(String(x).replace(',', '.'));
       if (String(x).trim() !== '' && Number.isFinite(n) && n > 0 && n <= 1440 && !seen.has(n)) {
@@ -42,7 +43,7 @@ const TokensLib = (function (root: any) {
     return text === undefined || text === null ? DEFAULTS.decrements.slice() : minutesIn(text);
   }
   // the settings page's values (the free-form settings of the app) with their defaults
-  function settingsOf(s: any) {
+  function settingsOf(s: Partial<SF.Settings> | null | undefined) {
     s = s || {};
     return {
       increments: parseIncrements(s.tokenIncrements),
@@ -71,7 +72,7 @@ const TokensLib = (function (root: any) {
 
   // What a screen needs to draw the clocks: ends[lane] is the race-clock time at which that lane's time runs out (null: nothing bought).
   // It is small, it only changes when someone buys time, and it travels with the live data to the other screens and phones.
-  function view(snap: any) {
+  function view(snap: (Partial<SF.TokenSnapshot> & { ends: (number | null)[] }) | null | undefined) {
     const S = snap || { ends: [] },
       warnMs = Number(S.warnMs) || 0;
     return {
@@ -97,20 +98,20 @@ const TokensLib = (function (root: any) {
   }
 
   // cfg: { lanes, warnSeconds, warnColor, outColor, increments }
-  function create(cfg: any) {
+  function create(cfg: SF.TokenConfig | null | undefined) {
     cfg = cfg || {};
     const set = settingsOf({ tokenWarnSeconds: cfg.warnSeconds, tokenWarnColor: cfg.warnColor, tokenOutColor: cfg.outColor });
     const warnMs = set.warnSeconds * 1000,
       count = Math.max(0, Math.floor(Number(cfg.lanes)) || 0);
     let seq = 0,
-      closed: any[] = [];
-    const lanes = Array.from({ length: count }, (): any => ({ who: null, stint: null }));
-    const bestOf = (s: any) => {
-      const g = s.laps.filter((l: any) => !l.late && !l.bad && !l.invalid && !l.removed).map((l: any) => l.t);
+      closed: SF.TokenClosedStint[] = [];
+    const lanes = Array.from({ length: count }, (): SF.TokenLane => ({ who: null, stint: null }));
+    const bestOf = (s: { laps: SF.TokenLap[] }) => {
+      const g = s.laps.filter((l: SF.TokenLap) => !l.late && !l.bad && !l.invalid && !l.removed).map((l: SF.TokenLap) => l.t);
       return g.length ? Math.min(...g) : null;
     };
     // correcting a lap (the Race Director): mark it invalid (or valid again), or take it out - of the records only (it stays in the stint) or of the stint too (one lap fewer)
-    const fixLaps = (laps: any, n: number, op: any) => {
+    const fixLaps = (laps: SF.TokenLap[], n: number, op: SF.TokenLapFix | null | undefined) => {
       if (!(n >= 0 && n < laps.length) || !op) return false;
       // (a lap that was driven after the time was up stays invalid)
       if (op.invalid !== undefined) {
@@ -129,7 +130,7 @@ const TokensLib = (function (root: any) {
       }
       return false;
     };
-    const copy = (x: any) => JSON.parse(JSON.stringify(x));
+    const copy = (x: unknown) => JSON.parse(JSON.stringify(x));
     const lane = (n: number) => lanes[n];
 
     const stateOf = (n: number, T: number) => (lane(n) && lane(n).stint ? stateAt(lane(n).stint!.endT, T, warnMs) : 'idle');
@@ -141,15 +142,15 @@ const TokensLib = (function (root: any) {
         s = ln.stint;
       if (!s) return null;
       const rec = {
-        id: (s as any).id,
+        id: s.id,
         lane: n,
-        who: copy((s as any).who),
-        startAt: (s as any).startAt,
-        bought: (s as any).bought,
-        carried: (s as any).carried,
-        left: Math.max(0, (s as any).endT - T),
+        who: copy(s.who),
+        startAt: s.startAt,
+        bought: s.bought,
+        carried: s.carried,
+        left: Math.max(0, s.endT - T),
         closedBy: why,
-        laps: copy((s as any).laps),
+        laps: copy(s.laps),
         best: bestOf(s)
       };
       closed.push(rec);
@@ -157,7 +158,7 @@ const TokensLib = (function (root: any) {
       return rec;
     }
     function begin(n: number, ms: number, T: number, at?: string | null, carried?: number | null) {
-      const ln: any = lane(n);
+      const ln = lane(n);
       ln.stint = {
         id: ++seq,
         who: copy(ln.who || { driverId: '', driverName: 'Guest' }),
@@ -182,7 +183,7 @@ const TokensLib = (function (root: any) {
       // the driver (and car) of a lane: { driverId, driverName, carId, carName }; used by the next stint, or change it with setWho
       whoOf: (n: number) => (lane(n) && lane(n).who ? copy(lane(n).who) : null),
       stintOf: (n: number) => (lane(n) && lane(n).stint ? copy(lane(n).stint) : null),
-      assign(n: number, who: any) {
+      assign(n: number, who: SF.TokenWho | null) {
         if (lane(n)) lane(n).who = copy(who);
       },
       // buy time: adds to a lane that is running (the same stint goes on), starts a stint on a lane that is idle, and starts a new stint (from now) on a lane that is out.
@@ -205,13 +206,13 @@ const TokensLib = (function (root: any) {
       // take back the last thing done to this lane's time: the last time added (not once the time is up) or "End time now"
       canUndo(n: number, T: number) {
         const s = lane(n) && lane(n).stint,
-          op = s && (s as any).ops[(s as any).ops.length - 1];
-        return !!op && ((op as any).k === 'end' || ((op as any).k === 'sub' && (op as any).zero) || stateOf(n, T) !== 'out');
+          op = s && s.ops[s.ops.length - 1];
+        return !!op && (op.k === 'end' || (op.k === 'sub' && op.zero) || stateOf(n, T) !== 'out');
       },
       undo(n: number, T: number) {
         if (!api.canUndo(n, T)) return false;
         const s = lane(n).stint,
-          op = s!.ops.pop();
+          op = s!.ops.pop()!;
         if (op.k === 'end') {
           s!.endT = op.was;
           return true;
@@ -261,8 +262,8 @@ const TokensLib = (function (root: any) {
       },
       // another driver on this lane. Time that is left goes with the lane to the new driver (a new stint); a lane that is out becomes idle.
       // Returns { changed, started, ended }.
-      setWho(n: number, who: any, T: number, at?: string) {
-        const ln: any = lane(n);
+      setWho(n: number, who: SF.TokenWho | null, T: number, at?: string) {
+        const ln = lane(n);
         if (!ln) return { changed: false };
         const same =
           ln.who &&
@@ -289,15 +290,15 @@ const TokensLib = (function (root: any) {
         const s = lane(n) && lane(n).stint;
         if (!s) return null;
         const late = stateOf(n, T) === 'out';
-        (s as any).laps.push({ t: ms, late, bad: !!bad });
+        s.laps.push({ t: ms, late, bad: !!bad });
         return { late };
       },
       // corrections of laps: of the stint that is running on a lane, or of a stint that is finished and waits to be saved. n: the lap (from 0). Return true when something changed.
-      fixLap(n: number, lapNo: number, op: any) {
+      fixLap(n: number, lapNo: number, op: SF.TokenLapFix | null | undefined) {
         const s = lane(n) && lane(n).stint;
-        return !!s && fixLaps((s as any).laps, lapNo, op);
+        return !!s && fixLaps(s.laps, lapNo, op);
       },
-      fixClosed(id: number, lapNo: number, op: any) {
+      fixClosed(id: number, lapNo: number, op: SF.TokenLapFix | null | undefined) {
         const rec = closed.find(x => x.id === id);
         if (!rec || !fixLaps(rec.laps, lapNo, op)) return false;
         rec.best = bestOf(rec);
@@ -324,7 +325,7 @@ const TokensLib = (function (root: any) {
         closed = [];
         return c;
       },
-      putBack(list: any) {
+      putBack(list: SF.TokenClosedStint[]) {
         closed = list.concat(closed);
       }, // saving did not work: they are offered again
       view: () => view(api.snapshot()),
@@ -332,13 +333,13 @@ const TokensLib = (function (root: any) {
         warnMs,
         warnColor: set.warnColor,
         outColor: set.outColor,
-        ends: lanes.map((l: any) => (l.stint ? l.stint.endT : null)),
-        lastOp: lanes.map((l: any) => {
+        ends: lanes.map((l: SF.TokenLane) => (l.stint ? l.stint.endT : null)),
+        lastOp: lanes.map((l: SF.TokenLane) => {
           const op = l.stint && l.stint.ops.length ? l.stint.ops[l.stint.ops.length - 1] : null;
           return op ? (op.k === 'sub' && op.zero ? 'end' : op.k) : null;
         }),
-        lates: lanes.map((l: any) =>
-          l.stint ? l.stint.laps.map((x: any, n: number) => (x.late ? n : -1)).filter((n: number) => n >= 0) : []
+        lates: lanes.map((l: SF.TokenLane) =>
+          l.stint ? l.stint.laps.map((x: SF.TokenLap, n: number) => (x.late ? n : -1)).filter((n: number) => n >= 0) : []
         )
       }), // (which laps of the running stints were driven after the time was up: they stay invalid)
       // for keeping across a restart: the time left instead of the clock time (the clock of the next session starts again at zero)
@@ -347,24 +348,25 @@ const TokensLib = (function (root: any) {
           v: 1,
           seq,
           closed: copy(closed),
-          lanes: lanes.map((l: any) => ({
+          lanes: lanes.map((l: SF.TokenLane) => ({
             who: l.who ? copy(l.who) : null,
             stint: l.stint
               ? {
                   ...copy(l.stint),
                   endT: undefined,
                   left: Math.max(0, l.stint.endT - T),
-                  ops: l.stint.ops.map((o: any) => (o.was === undefined ? { ...o } : { ...o, was: undefined, wasLeft: o.was - T }))
+                  ops: l.stint.ops.map((o: SF.TokenOp) => (o.was === undefined ? { ...o } : { ...o, was: undefined, wasLeft: o.was - T }))
                 }
               : null
           }))
         }; // (what Undo goes back to is kept relative too: the clock of the next session starts again at zero)
       },
       restore(data: any, T: number) {
+        // any: parsed JSON (a session kept across a restart), checked below
         if (!data || data.v !== 1 || !Array.isArray(data.lanes)) return false;
         seq = Math.max(seq, Number(data.seq) || 0);
         closed = Array.isArray(data.closed) ? copy(data.closed) : [];
-        data.lanes.forEach((l: any, n: number) => {
+        data.lanes.forEach((l: { who?: SF.TokenWho | null; stint?: unknown } | null, n: number) => {
           if (!lane(n)) return;
           lane(n).who = l && l.who ? copy(l.who) : null;
           if (l && l.stint) {
@@ -372,7 +374,7 @@ const TokensLib = (function (root: any) {
             s.endT = T + (Number(s.left) || 0);
             delete s.left;
             s.laps = Array.isArray(s.laps) ? s.laps : [];
-            s.ops = (Array.isArray(s.ops) ? s.ops : []).map((o: any) => {
+            s.ops = (Array.isArray(s.ops) ? s.ops : []).map((o: { wasLeft?: number }) => {
               if (o.wasLeft === undefined) return o;
               const x = { ...o, was: T + o.wasLeft };
               delete x.wasLeft;

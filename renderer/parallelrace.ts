@@ -1,10 +1,11 @@
 // A race uses the same crossing, pit, flag and power actions as the other timing interfaces.
 const ParallelRaceLib = (function (root: any) {
-  function bind(o: any) {
+  // any: the page's global object (window, or globalThis in Node): ParallelRace is set on it
+  function bind(o: SF.ParallelRaceOptions) {
     const L = o.link;
     let closed = false,
-      lease: any = null,
-      ownedLease: any = null,
+      lease: unknown = null,
+      ownedLease: unknown = null,
       acquiring = false,
       wantPower = o.setup.startPower !== 'off',
       last = '',
@@ -12,12 +13,12 @@ const ParallelRaceLib = (function (root: any) {
       lastPhase = '',
       connectionVersion = 0,
       beep = false,
-      beepTimer: any = null;
-    const blocked = new Set(),
-      report = (x: any) => {
+      beepTimer: any = null; // any: a timer (null before the first one), given to clearTimeout as it is
+    const blocked = new Set<number | undefined>(),
+      report = (x: unknown) => {
         if (!closed && o.onError) o.onError(x);
       };
-    const carOf = (lane: any) => o.cars().findIndex((c: any) => c && c.lane === lane);
+    const carOf = (lane: number | undefined) => o.cars().findIndex((c: SF.Car | null) => c && c.lane === lane);
     const enabled = () => !closed && (!o.enabled || o.enabled());
     function clearPits() {
       for (const lane of blocked) {
@@ -56,10 +57,11 @@ const ParallelRaceLib = (function (root: any) {
         red: flag === 'red' || phase === 'paused' || finished,
         buzzer: beep
       };
-      for (let i = 1; i <= 5; i++) (wants as any)['start' + i] = phase === 'countdown' && count >= i;
+      for (let i = 1; i <= 5; i++) (wants as Record<string, boolean>)['start' + i] = phase === 'countdown' && count >= i;
       for (let lane = 0; lane < L.config.lanes; lane++) {
-        const car = o.cars().find((c: any) => c && c.lane === lane);
-        (wants as any)['relay' + (lane + 1)] = power && !!car && !car.retired && !car.dq && (!o.laneAllowed || o.laneAllowed(lane));
+        const car = o.cars().find((c: SF.Car | null) => c && c.lane === lane);
+        (wants as Record<string, boolean>)['relay' + (lane + 1)] =
+          power && !!car && !car.retired && !car.dq && (!o.laneAllowed || o.laneAllowed(lane));
       }
       const key = JSON.stringify(wants);
       if (key === last) return;
@@ -93,7 +95,7 @@ const ParallelRaceLib = (function (root: any) {
         if (version !== connectionVersion && enabled() && L.connected && lease === null) acquire();
       }
     }
-    const off = L.on((e: any) => {
+    const off = L.on((e: SF.ParallelEvent) => {
       if (!enabled() || lease === null) return;
       const phase = o.phase(),
         i = carOf(e.lane);

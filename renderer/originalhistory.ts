@@ -1,11 +1,15 @@
 (function (root: any) {
+  // any: the global object (globalThis): OriginalHistory is set on it
   'use strict';
-  const esc = (v: any) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  function lapsHtml(rows: any) {
+  const esc = (v: unknown) =>
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  function lapsHtml(rows: SF.LapFields[]) {
     return `<div class="wrap"><table class="fields"><thead><tr><th>Lap</th><th>Lane</th><th>Saved time (s)</th><th>Saved flags</th></tr></thead><tbody>${rows
       .map(
-        (l: any) =>
+        (l: SF.LapFields) =>
           `<tr><td>${esc(l.lapNumber ?? 'Unknown')}</td><td>${esc(l.lane ?? 'Unknown')}</td><td>${Number.isFinite(l.time) ? (l.time / 1000).toFixed(3) : 'Unknown'}</td><td>${
             ['invalid', 'late', 'pit', 'noPersonalBest', 'noTrackRecord']
               .filter(k => l[k])
@@ -15,9 +19,9 @@
       )
       .join('')}</tbody></table></div>`;
   }
-  async function mount(box: any, api: any) {
+  async function mount(box: HTMLElement, api: SF.Api) {
     let offset = 0,
-      token: any,
+      token: unknown,
       serial = 0,
       state = 'active';
     async function load(reset = false) {
@@ -77,11 +81,13 @@
                   target.querySelector('[data-before]').onclick = () => laps(Math.max(0, at - 100));
                   target.querySelector('[data-after]').onclick = () => laps(p.nextOffset);
                 } catch (e: any) {
+                  // any: a caught error, its message read
                   if (request === lapRequest && target.isConnected) target.textContent = e.message + ' Refresh originals to reload.';
                 }
               }
               await laps();
             } catch (e: any) {
+              // any: a caught error, its message read
               if (content.isConnected) {
                 opened = false;
                 content.textContent = e.message + ' Refresh originals to reload.';
@@ -90,6 +96,7 @@
           };
         }
       } catch (e: any) {
+        // any: a caught error, its message read
         if (generation === serial && box.isConnected) {
           box.innerHTML = `<p role="alert">${esc(e.message)}</p><button class="btn">Refresh originals</button>`;
           box.querySelector('button').onclick = () => load(true);

@@ -1,5 +1,6 @@
 // Read-only widget compositions. No scripts, race commands, or nested custom widgets.
 const WidgetComposeLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): Widgets, WidgetFree, WidgetView and Frame are read from it
   const esc = (v: string | null | undefined) =>
     String(v ?? '').replace(
       /[&<>"']/g,
@@ -11,7 +12,7 @@ const WidgetComposeLib = (function (root: any) {
             '>': '&gt;',
             '"': '&quot;',
             "'": '&#39;'
-          }) as any
+          }) as Record<string, string>
         )[c]
     );
   const num = (v: number | undefined, d: number, min: number, max: number) =>
@@ -132,7 +133,7 @@ const WidgetComposeLib = (function (root: any) {
         label,
         group: group(key),
         type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-        unit: (NUMERIC as any)[key] || ''
+        unit: (NUMERIC as Record<string, string>)[key] || ''
       })),
       ...(scope === 'lane'
         ? EXTRA.map(([key, label, group, type, unit, sample]) => ({
@@ -146,14 +147,16 @@ const WidgetComposeLib = (function (root: any) {
         : [])
     ];
   }
-  const clone = (v: any) => JSON.parse(JSON.stringify(v));
-  const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
-  const array = (v: any) => (Array.isArray(v) ? v : []);
+  const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
+  const object = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const array = (v: unknown) => (Array.isArray(v) ? v : []);
   function clean(raw: any = {}) {
+    // any: parsed JSON (a composition as saved), checked below
     raw = object(raw) ? raw : {};
     let count = 0;
     const ids = new Set();
-    function walk(n: any, depth: number): any {
+    function walk(n: any, depth: number): SF.ComposeBlock | null {
+      // any: parsed JSON (a block of the composition), checked here
       if (!object(n) || depth > 6 || count >= 80) return null;
       count++;
       let id = String(n.id || 'b' + count)
@@ -192,6 +195,7 @@ const WidgetComposeLib = (function (root: any) {
               .filter(object)
               .slice(0, 12)
               .map((r: any) => ({
+                // any: parsed JSON (a rule of a block), checked here
                 match: r.match === 'any' ? 'any' : 'all',
                 conditions: array(r.conditions)
                   .filter(object)
@@ -209,7 +213,7 @@ const WidgetComposeLib = (function (root: any) {
           : [],
         children: ['row', 'column', 'grid', 'free'].includes(kind)
           ? array(n.children)
-              .map((x): any => walk(x, depth + 1))
+              .map((x): any => walk(x, depth + 1)) // any: a block, or null for one that is left out (filter(Boolean) takes those out, which the types do not see)
               .filter(Boolean)
           : []
       };
@@ -224,7 +228,7 @@ const WidgetComposeLib = (function (root: any) {
               children: [{ kind: 'value', key: 'name', label: 'Driver' }]
             },
         0
-      )
+      )!
     };
   }
   function components(scope?: string) {
@@ -240,6 +244,7 @@ const WidgetComposeLib = (function (root: any) {
       .replace(/&gt;/g, '>')
       .replace(/&amp;/g, '&');
   function test(c: any, values: any) {
+    // any: a condition, its value compared as the reading's kind needs; the readings of a lane (numbers, text or yes and no), compared as they are
     const reading = values[c.key],
       a = typeof reading === 'number' && !Number.isFinite(reading) ? null : reading;
     if (c.op === 'missing') return a == null;
@@ -265,27 +270,36 @@ const WidgetComposeLib = (function (root: any) {
         return false;
     }
   }
-  function matched(n: any, values: any) {
+  function matched(n: SF.ComposeBlock, values: any) {
+    // any: the readings of a lane (numbers, text or yes and no), compared as they are
     return n.rules.find(
-      (r: any) =>
+      (r: SF.ComposeRule) =>
         r.conditions.length &&
-        (r.match === 'any' ? r.conditions.some((c: any) => test(c, values)) : r.conditions.every((c: any) => test(c, values)))
+        (r.match === 'any'
+          ? r.conditions.some((c: SF.ComposeCondition) => test(c, values))
+          : r.conditions.every((c: SF.ComposeCondition) => test(c, values)))
     );
   }
-  function format(key: string, v: string | number | null | undefined, n: any = {}, meta: any) {
+  function format(
+    key: string,
+    v: string | number | null | undefined,
+    n: { decimals?: number | null; unit?: boolean } = {},
+    meta: ReturnType<typeof catalog> | null | undefined
+  ) {
     if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '—';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (typeof v !== 'number') return String(v);
-    const def = meta?.find((x: any) => x.key === key),
+    const def = meta?.find(x => x.key === key),
       unit = def?.unit || '',
       digits = n.decimals ?? (unit === 's' ? 3 : unit === '×' ? 2 : unit === 'L' ? 1 : 0);
     return v.toFixed(digits) + (n.unit === false || !unit ? '' : unit === '%' ? '%' : ' ' + unit);
   }
-  function render(raw: any, values: any = {}, o: any = {}) {
+  function render(raw: unknown, values: any = {}, o: SF.ComposeRenderOptions = {}) {
+    // any: the readings of a lane (numbers, text or yes and no), shown as they are
     const doc = clean(raw),
       meta = catalog(o.scope),
-      fmt = (k: string, n: any) => format(k, values[k], n, meta);
-    function draw(n: any) {
+      fmt = (k: string, n: SF.ComposeBlock) => format(k, values[k], n, meta);
+    function draw(n: SF.ComposeBlock) {
       const rule = matched(n, values);
       if (rule?.action === 'hide' && !o.edit) return '';
       const tone = rule?.action === 'tone' ? rule.tone : 'normal',
@@ -297,7 +311,7 @@ const WidgetComposeLib = (function (root: any) {
       else if (n.kind === 'text')
         body = `<span class="wc-text">${esc(rule?.action === 'text' ? rule.text : n.text).replace(/\{(\w+)\}/g, (_, k) => esc(fmt(k, n)))}</span>`;
       else if (n.kind === 'icon')
-        body = `<span class="wc-icon" aria-label="${esc(n.label || n.icon)}">${(ICONS as any)[rule?.action === 'icon' ? rule.icon : n.icon]}</span>${label}${(rule?.action === 'text' ? rule.text : n.text) ? `<span class="wc-text">${esc(rule?.action === 'text' ? rule.text : n.text)}</span>` : ''}`;
+        body = `<span class="wc-icon" aria-label="${esc(n.label || n.icon)}">${(ICONS as Record<string, string>)[rule?.action === 'icon' ? rule.icon : n.icon]}</span>${label}${(rule?.action === 'text' ? rule.text : n.text) ? `<span class="wc-text">${esc(rule?.action === 'text' ? rule.text : n.text)}</span>` : ''}`;
       else if (n.kind === 'image')
         body = n.image
           ? `<img src="${esc(n.image)}" alt="${esc(n.label)}" style="object-fit:${n.fit}">`
@@ -336,7 +350,7 @@ const WidgetComposeLib = (function (root: any) {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.values(scope, scenario, lane);
   }
-  function sample(raw: any, lane = 0, o: any = {}) {
+  function sample(raw: unknown, lane = 0, o: SF.ComposeRenderOptions = {}) {
     const W = widgets(),
       scope = o.scope || 'lane';
     return render(raw, o.values || sampleValues(scope, o.scenario, lane), {
@@ -344,7 +358,7 @@ const WidgetComposeLib = (function (root: any) {
       scope,
       component:
         o.component ||
-        ((n: any) => {
+        ((n: SF.ComposeBlock) => {
           const w = { ...W.newWidget(n.component, lane, 0, 0), opt: n.options };
           return W.sampleOf(W.def(w.type), lane, { ...w, previewScenario: o.scenario });
         })
@@ -352,7 +366,7 @@ const WidgetComposeLib = (function (root: any) {
   }
   function template(kind = 'lane') {
     let id = 0;
-    const b = (kind: string, p: any = {}) => ({ id: 'b' + ++id, kind, ...p });
+    const b = (kind: string, p: Record<string, unknown> = {}) => ({ id: 'b' + ++id, kind, ...p });
     const val = (key: string, label: string, role = 'value') => b('value', { key, label, role });
     let children;
     if (kind === 'timing')
@@ -396,7 +410,7 @@ const WidgetComposeLib = (function (root: any) {
     return clean({ root: b('column', { children }) });
   }
   function freeTemplate(kind = 'lane') {
-    const value = (id: string, key: string, label: string, frame: any, role = 'value') => ({
+    const value = (id: string, key: string, label: string, frame: { x: number; y: number; w: number; h: number }, role = 'value') => ({
       id,
       kind: 'value',
       key,
@@ -437,20 +451,20 @@ const WidgetComposeLib = (function (root: any) {
                 ];
     return clean({ root: { id: 'canvas', kind: 'free', frame: full, children } });
   }
-  function find(doc: any, id: any) {
+  function find(doc: { root: SF.ComposeBlock }, id: string) {
     let hit;
-    function walk(n: any, parent: any) {
+    function walk(n: SF.ComposeBlock, parent: SF.ComposeBlock | null) {
       if (n.id === id) hit = { node: n, parent };
-      n.children?.forEach((x: any) => walk(x, n));
+      n.children?.forEach((x: SF.ComposeBlock) => walk(x, n));
     }
     walk(doc.root, null);
     return hit;
   }
-  function fit(el: any, w: any = {}) {
+  function fit(el: Element | null | undefined, w: Partial<SF.Widget> = {}) {
     const r = el?.querySelector?.('.wc-root');
     if (!r || !root.getComputedStyle) return;
-    const frame = el.closest?.('.lw') || el;
-    r.querySelectorAll('.wc-standard').forEach((x: any) => {
+    const frame = el!.closest?.('.lw') || el;
+    r.querySelectorAll('.wc-standard').forEach((x: HTMLElement) => {
       const v = x.querySelector('.lw-val');
       if (v) v.style.position = 'absolute';
       root.WidgetView?.fitCell(x, w);
@@ -487,7 +501,7 @@ const WidgetComposeLib = (function (root: any) {
             F.fitSize(
               min,
               max,
-              (size: any) => {
+              (size: number) => {
                 n.style.fontSize = size + 'px';
               },
               () => F.textFits(block, block) && block.scrollWidth <= block.clientWidth + 1 && block.scrollHeight <= block.clientHeight + 1

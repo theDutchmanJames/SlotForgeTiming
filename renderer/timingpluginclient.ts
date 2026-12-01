@@ -1,6 +1,6 @@
 // Only the main window subscribes. Capture timestamps are converted from the
 // host's synchronized monotonic epoch into this renderer's performance clock.
-const pt: any = {
+const pt: SF.PluginTimingClient = {
   initialized: false,
   backend: {},
   listeners: new Set(),
@@ -10,7 +10,7 @@ const pt: any = {
   eventVersion: 0,
   inputs: new Map()
 };
-const ptNotify = () => pt.listeners.forEach((f: any) => f());
+const ptNotify = () => pt.listeners.forEach((f: () => void) => f());
 function ptInit() {
   if (pt.initialized || !api.onPluginTiming) return;
   pt.initialized = true;
@@ -28,6 +28,7 @@ function ptInit() {
     });
   if (typeof MainClock !== 'undefined') MainClock.sync(api); // (2.4.0 review: the offset to the main process's clock, measured once)
   api.onPluginTiming((e: any) => {
+    // any: wire data (a plugin-timing event from main: state, snapshot or sample)
     pt.eventVersion++;
     if (e.type === 'state' || e.type === 'snapshot') {
       pt.backend = e;
@@ -61,8 +62,8 @@ function ptInit() {
       });
     }
   });
-  pt.link.on((e: any) => {
-    pt.logs.push(`${(e.at / 1000).toFixed(3)} s · ${e.type === 'call' ? 'Track call' : 'Lane ' + (e.lane + 1) + ' · ' + e.type}`);
+  pt.link.on((e: { at: number; type: string; lane?: number }) => {
+    pt.logs.push(`${(e.at / 1000).toFixed(3)} s · ${e.type === 'call' ? 'Track call' : 'Lane ' + (e.lane! + 1) + ' · ' + e.type}`);
     if (pt.logs.length > 80) pt.logs.shift();
     ptNotify();
   });

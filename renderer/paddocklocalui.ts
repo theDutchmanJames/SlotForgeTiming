@@ -1,12 +1,22 @@
 (function (root: any) {
+  // any: the global object (globalThis): PaddockCollection is read from it and PaddockLocalUI is set on it
   'use strict';
-  const esc = (v: any) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  function mount(api: any, dialog: any, run: any, state: any, loadCatalogue: any) {
+  const esc = (v: unknown) =>
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  function mount(
+    api: any, // any: window.api: its generated typing wants the id of paddockTransferRefresh, which this page leaves out to check them all
+    dialog: HTMLElement,
+    run: (f: () => unknown) => unknown,
+    state: () => SF.PaddockLocalState,
+    loadCatalogue: (force?: boolean) => unknown
+  ) {
     const section = dialog.querySelector('#paddock-connection'),
-      q = (s: any) => dialog.querySelector(s);
-    let hosts: any[] = [],
-      transfers: any[] = [];
+      q = (s: string) => dialog.querySelector(s);
+    let hosts: { name: string; databaseId: string; key: string }[] = [],
+      transfers: SF.PaddockTransfer[] = [];
     const advanced = document.createElement('details');
     advanced.id = 'paddock-advanced';
     advanced.className = 'paddock-advanced';
@@ -48,9 +58,9 @@
         selected = new Set([...select.selectedOptions].map(o => o.value));
       select.innerHTML =
         locals
-          .filter((c: any) => !c.paddock && !transfers.some(t => t.localId === c.id && !['rejected', 'cancelled'].includes(t.state)))
+          .filter((c: SF.Slotcar) => !c.paddock && !transfers.some(t => t.localId === c.id && !['rejected', 'cancelled'].includes(t.state)))
           .map(
-            (c: any) =>
+            (c: SF.Slotcar) =>
               `<option value="${esc(c.id)}" ${selected.has(c.id) ? 'selected' : ''}>${esc([c.brand, c.manufacturer, c.model].filter(Boolean).join(' ') || 'Unnamed car')}</option>`
           )
           .join('') || '<option disabled>No unlinked local cars</option>';
@@ -63,13 +73,13 @@
         '<option value="">Create new cars for review</option>' +
         catalog
           .filter(
-            (c: any) =>
+            (c: SF.PaddockCatalogCar) =>
               !c.archived &&
               Number.isSafeInteger(c.revision) &&
-              !locals.some((l: any) => l.paddock?.databaseId === status.connection?.databaseId && l.paddock.carId === c.id)
+              !locals.some((l: any) => l.paddock?.databaseId === status.connection?.databaseId && l.paddock.carId === c.id) // any: a car whose link is read after an optional check the types cannot follow
           )
           .map(
-            (c: any) =>
+            (c: SF.PaddockCatalogCar) =>
               `<option value="${esc(c.id)}">Link to ${esc(c.name)} · ${esc(c.maker || '')} · ${esc(c.raceClass || 'No class')}</option>`
           )
           .join('');
@@ -91,7 +101,7 @@
           .slice(0, 200)
           .map(
             t =>
-              `<article class="paddock-delivery"><b>${esc(t.name)}</b><span>${esc((labels as any)[t.state] || t.state)}</span><small>${t.action === 'link' ? 'Link existing physical car' : 'Create a new Paddock car'}</small>${t.error ? `<p role="status">${esc(t.error)}</p>` : ''}<div class="row">${t.databaseId === status.connection?.databaseId ? `<button class="btn" data-transfer-check="${esc(t.id)}">Check / retry</button>${!['linked', 'rejected', 'cancelled'].includes(t.state) ? `<button class="btn" data-transfer-cancel="${esc(t.id)}">Cancel pending review</button>` : ''}${t.state === 'attention' ? `<button class="btn" data-transfer-origin="${esc(t.id)}">Find original review</button>` : ''}${t.state === 'conflict' ? `<button class="btn" data-transfer-review="${esc(t.id)}">Review changed car</button>` : ''}` : '<span>Reconnect the original Paddock library to manage this transfer.</span>'}</div></article>`
+              `<article class="paddock-delivery"><b>${esc(t.name)}</b><span>${esc((labels as Record<string, string>)[t.state] || t.state)}</span><small>${t.action === 'link' ? 'Link existing physical car' : 'Create a new Paddock car'}</small>${t.error ? `<p role="status">${esc(t.error)}</p>` : ''}<div class="row">${t.databaseId === status.connection?.databaseId ? `<button class="btn" data-transfer-check="${esc(t.id)}">Check / retry</button>${!['linked', 'rejected', 'cancelled'].includes(t.state) ? `<button class="btn" data-transfer-cancel="${esc(t.id)}">Cancel pending review</button>` : ''}${t.state === 'attention' ? `<button class="btn" data-transfer-origin="${esc(t.id)}">Find original review</button>` : ''}${t.state === 'conflict' ? `<button class="btn" data-transfer-review="${esc(t.id)}">Review changed car</button>` : ''}` : '<span>Reconnect the original Paddock library to manage this transfer.</span>'}</div></article>`
           )
           .join('') || '<p class="muted">No transfers yet. Nothing is moved or deleted automatically.</p>';
       if (transfers.length > 200)
@@ -112,7 +122,7 @@
           '<option value="">' +
           (hosts.length ? 'Choose a collection' : 'No collection found') +
           '</option>' +
-          hosts.map((h: any, i) => `<option value="${i}">${esc(h.name)} · ${esc(h.databaseId)}</option>`).join('');
+          hosts.map((h, i) => `<option value="${i}">${esc(h.name)} · ${esc(h.databaseId)}</option>`).join('');
         if (hosts.length === 1) q('[data-local-host]').value = '0';
       });
     q('[data-local-connect]').onclick = () =>
@@ -136,7 +146,7 @@
     };
     q('[data-transfer-create]').onclick = async () => {
       const ids = [...q('[data-transfer-cars]').selectedOptions].map(o => o.value),
-        target = state().catalog.find((c: any) => c.id === q('[data-transfer-target]').value);
+        target = state().catalog.find((c: SF.PaddockCatalogCar) => c.id === q('[data-transfer-target]').value);
       if (!ids.length) {
         await Dialog.alert('Choose at least one local Timing car.');
         return;
@@ -152,7 +162,7 @@
       )
         return;
       // (the connection may have changed while asking: the cars and the target belong to the one that was shown)
-      if (state().status.connection?.mode !== 'local' || state().status.connection.databaseId !== databaseId) return;
+      if (state().status.connection?.mode !== 'local' || state().status.connection!.databaseId !== databaseId) return;
       run(() =>
         api.paddockTransferCreate(
           ids.map(localId => ({ localId, ...(target ? { target: { carId: target.id, revision: target.revision } } : {}) }))
@@ -161,7 +171,7 @@
     };
     q('[data-local-start]').onclick = () => run(() => api.paddockLocalStart());
     q('[data-transfer-refresh]').onclick = () => run(() => api.paddockTransferRefresh());
-    q('[data-transfer-list]').onclick = async (e: any) => {
+    q('[data-transfer-list]').onclick = async (e: MouseEvent & { target: Element }) => {
       const origin = e.target.closest('[data-transfer-origin]');
       if (origin)
         run(async () => {

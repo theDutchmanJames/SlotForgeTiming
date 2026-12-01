@@ -5,6 +5,7 @@
 // A message is plain text; a blank line starts a new paragraph. One dialog at a time: a second one waits for the first.
 // Without a real page (node tests with a stand-in document) the browser's confirm()/alert() are used, so a test's stand-ins still answer.
 const DialogLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): its own confirm and alert are used when there is no page to draw on
   let queue: Promise<unknown> = Promise.resolve();
   const real = () =>
     typeof document !== 'undefined' &&
@@ -26,7 +27,7 @@ const DialogLib = (function (root: any) {
     return box;
   }
   // kind: 'confirm' (two buttons, resolves true/false) or 'alert' (one button, resolves undefined)
-  function show(kind: string, message: string, o: any = {}) {
+  function show(kind: string, message: string, o: SF.DialogOptions = {}) {
     if (!real()) {
       // (no page to draw on: the browser's own, or a test's stand-in)
       if (kind === 'confirm') return Promise.resolve(typeof root.confirm === 'function' ? !!root.confirm(message) : true);
@@ -59,7 +60,7 @@ const DialogLib = (function (root: any) {
           row.append(cancelBtn, okBtn);
         } else row.append(okBtn);
         d.append(title, body, row);
-        const before: any = document.activeElement;
+        const before = document.activeElement as HTMLElement | null;
         let done = false;
         const finish = (answer: boolean) => {
           if (done) return;
@@ -85,8 +86,8 @@ const DialogLib = (function (root: any) {
   }
   // (2.5.2) a question with a few answers as Choice Rows (o.choices: [{ value, label, note, ok }], the first is picked to begin with); the value of the
   // one picked, or null for Cancel. Without a page to draw on: the browser's own yes/no for the first answer.
-  function choose(message: any, o: any = {}) {
-    const list = Array.isArray(o.choices) ? o.choices.filter((c: any) => c && c.label) : [];
+  function choose(message: string, o: SF.DialogChooseOptions = {}) {
+    const list = Array.isArray(o.choices) ? o.choices.filter((c: SF.DialogChoice) => c && c.label) : [];
     if (!list.length) return Promise.resolve(null);
     if (!real())
       return Promise.resolve(typeof root.confirm === 'function' && !root.confirm(message + ' ' + list[0].label) ? null : list[0].value);
@@ -108,7 +109,7 @@ const DialogLib = (function (root: any) {
         const okBtn = document.createElement('button');
         okBtn.type = 'button';
         okBtn.className = 'btn ' + (o.danger ? 'danger' : 'primary');
-        const buttons = list.map((c: any, i: any) => {
+        const buttons = list.map((c: SF.DialogChoice, i: number) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'appdlg-choice';
@@ -126,9 +127,9 @@ const DialogLib = (function (root: any) {
           b.ondblclick = () => finish(c.value);
           return b;
         });
-        const pick = (i: any) => {
+        const pick = (i: number) => {
           picked = i;
-          buttons.forEach((b: any, k: any) => {
+          buttons.forEach((b: HTMLButtonElement, k: number) => {
             b.classList.toggle('on', k === i);
             b.setAttribute('aria-checked', String(k === i));
             b.tabIndex = k === i ? 0 : -1; // (a radio group is one Tab stop; the arrows move inside it)
@@ -145,9 +146,9 @@ const DialogLib = (function (root: any) {
         cancelBtn.textContent = o.cancel || 'Cancel';
         row.append(cancelBtn, okBtn);
         d.append(title, body, row);
-        const before: any = document.activeElement;
+        const before = document.activeElement as HTMLElement | null;
         let done = false;
-        const finish = (answer: any) => {
+        const finish = (answer: unknown) => {
           if (done) return;
           done = true;
           d.close();
@@ -172,7 +173,7 @@ const DialogLib = (function (root: any) {
             } else if (ev.key === 'Enter') {
               ev.preventDefault();
               if (ev.repeat) return; // (a held Enter, from the key that opened the question, is not an answer)
-              const at = buttons.indexOf(document.activeElement);
+              const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
               finish(list[at >= 0 ? at : picked].value); // (the choice that has the focus)
             }
           });
@@ -187,8 +188,8 @@ const DialogLib = (function (root: any) {
   }
   const api = {
     choose,
-    confirm: (message: string, options: any) => show('confirm', message, options),
-    alert: (message: string, options?: any) => show('alert', message, options),
+    confirm: (message: string, options?: SF.DialogOptions) => show('confirm', message, options),
+    alert: (message: string, options?: SF.DialogOptions) => show('alert', message, options),
     // how many are open or waiting (tests, and the unsaved-changes check before closing)
     get open() {
       return typeof document !== 'undefined' && document.querySelectorAll ? document.querySelectorAll('dialog.appdlg[open]').length : 0;

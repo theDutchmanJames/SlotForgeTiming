@@ -6,6 +6,7 @@
 // the shortest and longest stint, the totals of a driver). The functions that look at the stint take the distance the car has driven (m, metres) as their last argument; only a count in distance uses it.
 // (TypeScript, phase 2) the race engine, its state and the roster are typed when engine.js and race.js are converted: until then these functions take them untyped
 const EnduranceLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): RaceLimit, Distance and Speed are read from it and Endurance is set on it
   const RaceLimit = typeof module !== 'undefined' ? require!('./racelimit.js') : root.RaceLimit; // (what limits a race)
   const num = (v: string | number | null | undefined, d: number) =>
     v === '' || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
@@ -18,7 +19,7 @@ const EnduranceLib = (function (root: any) {
   // any number above zero, with a point or a comma for the decimals ("12.5").
   // The moments are sorted and each is there once; anything that is not a number above zero is left out.
   function parseMoments(text: string | null | undefined, unit: string) {
-    const out: any[] = [];
+    const out: number[] = [];
     String(text ?? '')
       .split(/[;,\s]+/)
       .filter(Boolean)
@@ -38,6 +39,7 @@ const EnduranceLib = (function (root: any) {
 
   // The rules of a race setup (the fields of the Endurance folder). Gives null for a race setup that is not an Endurance Race.
   function clean(s: any) {
+    // any: a race setup: its Endurance fields are read by name
     if (!s || s.sessionType !== 'endurance') return null;
     // 1.35.1: counted in distance, the lengths come from the fields of their own (swapEveryDist, ... in metres); where says whether a swap is due at the next crossing of the line ('line') or at the distance itself, anywhere ('anywhere')
     const unit = s.swapUnit === 'laps' ? 'laps' : s.swapUnit === 'distance' ? 'distance' : 'minutes',
@@ -72,6 +74,7 @@ const EnduranceLib = (function (root: any) {
   // The race setup as the race screen works with it: an Endurance Race is raced as the kind of race it is made of (a race by laps, a timed race or heats),
   // with the rules of the swaps in setup.endurance; setup.ofType keeps what it really is. Any other setup is given back as it is.
   function effective(setup: any) {
+    // any: a race setup, given back as the race screen works with it (with its Endurance rules)
     if (setup && setup.sessionType === 'race' && setup.raceBy === 'time') return RaceLimit.effective(setup); // (1.62.0: a Race limited by a time is raced as a Timed race)
     if (!setup || setup.sessionType !== 'endurance') return RaceLimit.scoring(setup); // (1.65.0: heats limited by a time have their own scoring choice)
     const by =
@@ -86,11 +89,11 @@ const EnduranceLib = (function (root: any) {
     }); // (raceBy: a long race by distance is a race by distance)
   }
 
-  const cur = (st: any) => st.stints[st.stints.length - 1];
-  const isOpen = (s: any) => s.ms1 === undefined; // (a stint that has not ended: the one at the wheel; after the end of the race every stint is closed)
+  const cur = (st: { stints: SF.EnduranceStint[] }) => st.stints[st.stints.length - 1];
+  const isOpen = (s: SF.EnduranceStint) => s.ms1 === undefined; // (a stint that has not ended: the one at the wheel; after the end of the race every stint is closed)
   // the state of a car at the start of the race: the driver who starts (the first of the roster when the given one is not in it)
-  function newCar(_cfg: SF.EnduranceSettings, roster: any, startId?: string) {
-    const ids = (roster || []).map((r: any) => r.id),
+  function newCar(_cfg: SF.EnduranceSettings, roster: SF.RosterDriver[] | null | undefined, startId?: string) {
+    const ids: (string | undefined)[] = (roster || []).map((r: SF.RosterDriver) => r.id),
       d = ids.includes(startId) ? startId : ids[0] || '';
     return {
       d,
@@ -109,7 +112,7 @@ const EnduranceLib = (function (root: any) {
   const unitMs = (cfg: SF.EnduranceSettings, ms: number, laps: number, m?: number) =>
     cfg.unit === 'laps' ? laps : cfg.unit === 'distance' ? m || 0 : ms / 60000;
   // what a driver has driven in the stints that are over, and in the one that goes on
-  const driven = (st: any, id: string, el: number, laps: number, m?: number) => {
+  const driven = (st: SF.EnduranceState, id: string, el: number, laps: number, m?: number) => {
     const t = st.tot[id] || { ms: 0, laps: 0, m: 0 },
       s = cur(st);
     return s.d === id && isOpen(s)
@@ -121,7 +124,7 @@ const EnduranceLib = (function (root: any) {
   //   state: 'ok' | 'soon' (due within the warning) | 'due' (the swap has to be made) | 'overdue' (not made within the grace time)
   //   left: how much of the unit is left until the swap is due (negative when it is overdue; null when nothing makes a swap due, in a free swap without a longest stint)
   //   why: what makes the swap due ('interval', 'moment', 'max' or 'total'); allowed: the shortest stint is over, so a swap is fine; over: seconds since the swap was due
-  function look(cfg: SF.EnduranceSettings, st: any, el: number, laps: number, m?: number) {
+  function look(cfg: SF.EnduranceSettings, st: SF.EnduranceState, el: number, laps: number, m?: number) {
     const s = cur(st),
       ms = el - s.ms0,
       nl = laps - s.l0,
@@ -139,7 +142,7 @@ const EnduranceLib = (function (root: any) {
     const due = !!st.due || (!!first && first.left <= EPS);
     // the moment it became due: exactly, when the unit is time (the swap was due before this look); for laps it is now
     const dueMs = st.due ? st.due.ms : due ? (cfg.unit === 'minutes' && first ? el + first.left * 60000 : el) : null;
-    const over = due ? Math.max(0, (el - dueMs) / 1000) : 0,
+    const over = due ? Math.max(0, (el - dueMs!) / 1000) : 0,
       overdue = due && over >= cfg.grace - EPS;
     const left = st.due ? (first ? first.left : 0) : first ? first.left : null;
     const soon = !due && first !== null && first.left <= cfg.warn + EPS;
@@ -165,7 +168,7 @@ const EnduranceLib = (function (root: any) {
   // The look at a moment of the race, and what changed since the last one (the state is changed): { look, events }.
   //   events: { type: 'soon' } once per stint, { type: 'due', why } when the swap has to be made, { type: 'late', n, total } for every penalty that is owed (n new ones, total so far)
   // st.lost says that laps are not counted any more (the swap is overdue and the setup stops counting).
-  function step(cfg: SF.EnduranceSettings, st: any, el: number, laps: number, m?: number) {
+  function step(cfg: SF.EnduranceSettings, st: SF.EnduranceState, el: number, laps: number, m?: number) {
     let l = look(cfg, st, el, laps, m);
     const events = [];
     if (l.soon && !st.warned) {
@@ -173,7 +176,7 @@ const EnduranceLib = (function (root: any) {
       events.push({ type: 'soon' });
     }
     if (l.due && !st.due) {
-      st.due = { ms: l.dueMs, laps, why: l.why };
+      st.due = { ms: l.dueMs!, laps, why: l.why };
       events.push({ type: 'due', why: l.why });
       l = look(cfg, st, el, laps, m);
     }
@@ -189,10 +192,18 @@ const EnduranceLib = (function (root: any) {
   }
 
   // Who may step in next: every driver of the roster, and whether he can. busy: ids of drivers who are at the wheel of another car in this race.
-  function choices(cfg: SF.EnduranceSettings, st: any, roster: any, busy: any, el: number, laps: number, m?: number) {
+  function choices(
+    cfg: SF.EnduranceSettings,
+    st: SF.EnduranceState,
+    roster: SF.RosterDriver[] | null | undefined,
+    busy: Set<string> | string[] | null | undefined,
+    el: number,
+    laps: number,
+    m?: number
+  ) {
     const at = cur(st).d,
       b = busy instanceof Set ? busy : new Set(busy || []);
-    return (roster || []).map((r: any) => {
+    return (roster || []).map((r: SF.RosterDriver) => {
       if (r.id === at) return { id: r.id, ok: false, why: 'is at the wheel' };
       if (b.has(r.id)) return { id: r.id, ok: false, why: 'drives for another team now' };
       const dr = cfg.totalMax > 0 ? driven(st, r.id, el, laps, m) : null;
@@ -203,18 +214,27 @@ const EnduranceLib = (function (root: any) {
   }
   // The driver who steps in: in turn (the next in the roster who can), or by lot among those who can. When nobody can (everybody else is at the longest total), a driver who is free
   // steps in anyway; '' when there is nobody (a team with one driver, or the others are driving for other teams).
-  function suggest(cfg: SF.EnduranceSettings, st: any, roster: any, busy: any, el: number, laps: number, rnd: any, m?: number) {
+  function suggest(
+    cfg: SF.EnduranceSettings,
+    st: SF.EnduranceState,
+    roster: SF.RosterDriver[] | null | undefined,
+    busy: Set<string> | string[] | null | undefined,
+    el: number,
+    laps: number,
+    rnd: (() => number) | null | undefined,
+    m?: number
+  ) {
     const list = roster || [],
       at = cur(st).d,
       k = choices(cfg, st, list, busy, el, laps, m),
-      ok = k.filter((x: any) => x.ok).map((x: any) => x.id);
-    const free = k.filter((x: any) => x.why !== 'is at the wheel' && x.why !== 'drives for another team now').map((x: any) => x.id);
+      ok = k.filter(x => x.ok).map(x => x.id);
+    const free = k.filter(x => x.why !== 'is at the wheel' && x.why !== 'drives for another team now').map(x => x.id);
     const pool = ok.length ? ok : free;
     if (!pool.length) return '';
     if (cfg.next === 'random') return pool[Math.min(pool.length - 1, Math.floor((rnd || Math.random)() * pool.length))];
     const from = Math.max(
       0,
-      list.findIndex((r: any) => r.id === at)
+      list.findIndex((r: SF.RosterDriver) => r.id === at)
     );
     for (let n = 1; n < list.length; n++) {
       const id = list[(from + n) % list.length].id;
@@ -225,21 +245,21 @@ const EnduranceLib = (function (root: any) {
 
   // The swap is made: the stint ends, the next driver starts. o: { el, laps, m (the distance driven, metres), to (the driver who steps in; else the one that was picked, else the suggestion), by ('sensor' | 'button'), busy, rnd, roster }
   // Gives { ok, from, to, early (before the shortest stint), over (the driver who steps in is past the longest total), stintMs, stintLaps, stintM, due (the swap was due) } or { ok: false, error }.
-  function swap(cfg: SF.EnduranceSettings, st: any, o: any) {
+  function swap(cfg: SF.EnduranceSettings, st: SF.EnduranceState, o: SF.EnduranceSwapInput) {
     const roster = o.roster || [],
       s = cur(st),
       at = s.d,
       l = look(cfg, st, o.el, o.laps, o.m);
     const k = choices(cfg, st, roster, o.busy, o.el, o.laps, o.m);
     let to = o.to || (st.picked || cfg.next === 'random' ? st.nextId : '') || '',
-      c = k.find((x: any) => x.id === to); // (in turn, the driver is worked out now: who is free may have changed since he was planned)
+      c = k.find(x => x.id === to); // (in turn, the driver is worked out now: who is free may have changed since he was planned)
     if (!c || to === at || c.why === 'drives for another team now') {
       // nobody was named, or the one who was meant cannot: the driver in turn (or by lot) who can
       to = suggest(cfg, st, roster, o.busy, o.el, o.laps, o.rnd, o.m);
-      c = k.find((x: any) => x.id === to);
+      c = k.find(x => x.id === to);
       if (!to) return { ok: false, error: 'nobody to step in' };
     }
-    const over = c.why === 'has driven the longest total';
+    const over = c!.why === 'has driven the longest total';
     const m1 = o.m || 0,
       stintM = Math.max(0, m1 - (s.m0 || 0));
     s.ms1 = o.el;
@@ -263,7 +283,7 @@ const EnduranceLib = (function (root: any) {
   }
 
   // The race is over: the stint at the wheel ends with it (what the driver drove is then in his total, and the stints no longer go on).
-  function close(_cfg: SF.EnduranceSettings, st: any, el: number, laps: number, m?: number) {
+  function close(_cfg: SF.EnduranceSettings, st: SF.EnduranceState, el: number, laps: number, m?: number) {
     const s = cur(st);
     if (!isOpen(s)) return false;
     s.ms1 = el;
@@ -276,17 +296,32 @@ const EnduranceLib = (function (root: any) {
   }
 
   // The Race Director picks the driver who steps in next (only a driver of the roster who is not at the wheel). Gives true when it was taken.
-  function pick(_cfg: SF.EnduranceSettings, st: any, roster: any, id: string, busy: any) {
-    if (!(roster || []).some((r: any) => r.id === id) || id === cur(st).d) return false;
+  function pick(
+    _cfg: SF.EnduranceSettings,
+    st: SF.EnduranceState,
+    roster: SF.RosterDriver[] | null | undefined,
+    id: string,
+    busy: Set<string> | string[] | null | undefined
+  ) {
+    if (!(roster || []).some((r: SF.RosterDriver) => r.id === id) || id === cur(st).d) return false;
     if ((busy instanceof Set ? busy : new Set(busy || [])).has(id)) return false;
     st.nextId = id;
     st.picked = true;
     return true;
   }
   // Keeps the driver who is next up to date: in turn, a pick of the Race Director stays while it is possible; by lot the driver is drawn once the swap is due.
-  function plan(cfg: SF.EnduranceSettings, st: any, roster: any, busy: any, el: number, laps: number, rnd: any, m?: number) {
+  function plan(
+    cfg: SF.EnduranceSettings,
+    st: SF.EnduranceState,
+    roster: SF.RosterDriver[] | null | undefined,
+    busy: Set<string> | string[] | null | undefined,
+    el: number,
+    laps: number,
+    rnd: (() => number) | null | undefined,
+    m?: number
+  ) {
     const k = choices(cfg, st, roster, busy, el, laps, m),
-      good = (id: string) => !!id && (k.find((x: any) => x.id === id) || {}).ok === true;
+      good = (id: string) => !!id && (k.find(x => x.id === id) || {}).ok === true;
     if (st.picked && good(st.nextId)) return st.nextId; // (the Race Director picked a driver, and he can step in)
     st.picked = false;
     if (cfg.next === 'random') {
@@ -300,11 +335,11 @@ const EnduranceLib = (function (root: any) {
   }
 
   // The stints so far, the one that goes on included (it has no end yet): [{ d, ms0, l0, m0, ms1, l1, m1, ms, laps, m, by, now }] (m: the metres driven in the stint; 0 when the race has no lane lengths)
-  function stints(st: any, el: number, laps: number, m?: number) {
-    return st.stints.map((s: any, n: number) => {
+  function stints(st: { stints: SF.EnduranceStint[] }, el: number, laps: number, m?: number) {
+    return st.stints.map((s: SF.EnduranceStint, n: number) => {
       const last = n === st.stints.length - 1 && isOpen(s),
-        ms1 = last ? el : s.ms1,
-        l1 = last ? laps : s.l1,
+        ms1 = last ? el : s.ms1!,
+        l1 = last ? laps : s.l1!,
         m1 = last ? m || 0 : s.m1 || 0;
       return {
         d: s.d,
@@ -323,9 +358,9 @@ const EnduranceLib = (function (root: any) {
     });
   }
   // What every driver has driven in all: [{ id, ms, laps, m, now }] in the order of the roster (a driver who is not in it, but did drive, after them)
-  function totals(st: any, roster: any, el: number, laps: number, m?: number) {
-    const ids = (roster || []).map((r: any) => r.id);
-    st.stints.forEach((s: any) => {
+  function totals(st: SF.EnduranceState, roster: SF.RosterDriver[] | null | undefined, el: number, laps: number, m?: number) {
+    const ids = (roster || []).map((r: SF.RosterDriver) => r.id);
+    st.stints.forEach((s: SF.EnduranceStint) => {
       if (!ids.includes(s.d)) ids.push(s.d);
     });
     return ids.map((id: string) => {
@@ -334,33 +369,40 @@ const EnduranceLib = (function (root: any) {
     });
   }
   // The driver at the wheel for lap n (counted from 0): the laps that were driven before a swap belong to the driver who left.
-  function driverAtLap(st: any, n: number) {
+  function driverAtLap(st: { stints: SF.EnduranceStint[] }, n: number) {
     for (let i = st.stints.length - 1; i > 0; i--) if (n >= st.stints[i].l0) return st.stints[i].d;
     return st.stints[0].d;
   }
   // Remove a reviewed lap from the count/distance coordinates, preserving actual swap times.
-  function removeLap(st: any, n: number, length = 0) {
+  function removeLap(st: SF.EnduranceState, n: number, length = 0) {
     const lap = (x: number) => (x > n ? x - 1 : x);
     const meters = (x: number) => (length > 0 ? x - Math.min(length, Math.max(0, x - n * length)) : x);
     st.tot = {};
-    st.stints.forEach((s: any) => {
+    st.stints.forEach((s: SF.EnduranceStint) => {
       s.l0 = lap(s.l0);
       s.m0 = meters(s.m0 || 0);
       if (s.l1 !== undefined) s.l1 = lap(s.l1);
       if (s.m1 !== undefined) s.m1 = meters(s.m1);
       if (!isOpen(s)) {
         const t = st.tot[s.d] || (st.tot[s.d] = { ms: 0, laps: 0, m: 0 });
-        t.ms += Math.max(0, s.ms1 - s.ms0);
-        t.laps += Math.max(0, s.l1 - s.l0);
+        t.ms += Math.max(0, s.ms1! - s.ms0);
+        t.laps += Math.max(0, s.l1! - s.l0);
         t.m += Math.max(0, (s.m1 || 0) - s.m0);
       }
     });
     if (st.due) st.due.laps = lap(st.due.laps);
   }
   // Drivers of the roster who have driven less than the shortest total at the end of the race: [{ id, ms, laps }]. A driver who did not drive at all counts too.
-  function short(cfg: SF.EnduranceSettings, st: any, roster: any, el: number, laps: number, m?: number) {
+  function short(
+    cfg: SF.EnduranceSettings,
+    st: SF.EnduranceState,
+    roster: SF.RosterDriver[] | null | undefined,
+    el: number,
+    laps: number,
+    m?: number
+  ) {
     return totals(st, roster, el, laps, m).filter(
-      (x: any) => (roster || []).some((r: any) => r.id === x.id) && unitMs(cfg, x.ms, x.laps, x.m) + EPS < cfg.totalMin
+      x => (roster || []).some((r: SF.RosterDriver) => r.id === x.id) && unitMs(cfg, x.ms, x.laps, x.m) + EPS < cfg.totalMin
     );
   }
 
@@ -368,7 +410,7 @@ const EnduranceLib = (function (root: any) {
   const Dst = () => (typeof module !== 'undefined' ? require!('./distance.js') : root.Distance),
     Spd = () => (typeof module !== 'undefined' ? require!('./speed.js') : root.Speed);
   // a distance (metres) as the setup counts it, in metres or feet as App Settings say (cfg.disp): "50 m", "7.5 m", "164 ft"; one decimal only for a number under 100 that is not a whole one in that unit
-  const distText = (cfg: any, v: number) => {
+  const distText = (cfg: { disp?: string } | null | undefined, v: number) => {
     const ft = cfg && cfg.disp === 'ft',
       x = ft ? v / Spd().M_PER_FT : v,
       whole = Math.abs(x - Math.round(x)) < 0.05;
@@ -391,13 +433,13 @@ const EnduranceLib = (function (root: any) {
           ? `${Math.max(0, Math.ceil(left - EPS))} ${Math.max(0, Math.ceil(left - EPS)) === 1 ? 'lap' : 'laps'}`
           : clock(Math.max(0, left) * 60000);
   // how long the setup counts, spoken: "30 minutes", "1 lap"
-  const spanText = (cfg: any, n: number) => {
+  const spanText = (cfg: { unit: string; disp?: string }, n: number) => {
     if (cfg.unit === 'distance') return distText(cfg, n);
     const v = Math.round(n * 100) / 100;
     return cfg.unit === 'laps' ? `${v} ${v === 1 ? 'lap' : 'laps'}` : `${v} ${v === 1 ? 'minute' : 'minutes'}`;
   };
   // the rules of a setup in a few words, for under the title of the race: "a swap every 30 minutes", "swaps at 30 minutes, 90 minutes", "a swap when the team chooses (stints of 10 to 40 minutes)"
-  function rulesText(cfg: any) {
+  function rulesText(cfg: SF.EnduranceSettings | null | undefined) {
     if (!cfg || !cfg.on) return '';
     const sp = (n: number) => spanText(cfg, n),
       bound = (lo: number, hi: number) =>
@@ -414,7 +456,10 @@ const EnduranceLib = (function (root: any) {
     return 'a swap when the team chooses' + bound(cfg.stintMin, cfg.stintMax) + where;
   }
   // The progress of the stint of one car, in words, for a screen: { kind: 'ok'|'soon'|'due'|'overdue', text } (look: what Endurance.look gave, or the engine's enLook)
-  function chipOf(cfg: SF.EnduranceSettings, l: any) {
+  function chipOf(
+    cfg: SF.EnduranceSettings,
+    l: { state: string; over: number; lost?: boolean; left: number | null | undefined; allowed: boolean; meas: number }
+  ) {
     if (l.state === 'overdue')
       return { kind: 'overdue', text: `SWAP NOW: ${Math.round(l.over)} s late${l.lost ? ', laps not counted' : ''}` };
     if (l.state === 'due') return { kind: 'due', text: 'SWAP NOW' };
@@ -430,23 +475,24 @@ const EnduranceLib = (function (root: any) {
     const t = spanText(cfg, n);
     if (cfg.unit !== 'distance') return t;
     const q = /^([\d.]+) (m|ft|km|mi)$/.exec(t);
-    return q ? `${q[1]} ${(WORD as any)[q[2]][Number(q[1]) === 1 ? 0 : 1]}` : t;
+    return q ? `${q[1]} ${(WORD as Record<string, string[]>)[q[2]][Number(q[1]) === 1 ? 0 : 1]}` : t;
   };
   const spentText = (cfg: SF.EnduranceSettings, ms: number, laps: number, m: number) =>
     cfg.unit === 'laps' ? `${laps} ${laps === 1 ? 'lap' : 'laps'}` : cfg.unit === 'distance' ? distText(cfg, m || 0) : clock(ms);
 
   // What the swap panel shows (the race screen and the Race Director page): one row per car that swaps. eng: a race engine (the real one, or the copy a viewer follows), t: the time of the screen, phase: the phase of the race screen.
   function view(eng: any, lanes: number[], t: number, phase: string) {
+    // any: a race engine (the real one, or the copy a viewer follows): its enLook is read as it is
     const cfg = eng && eng.endurance;
     if (!cfg) return { on: false, info: '', rows: [] };
     const racing = phase === 'running' || phase === 'paused',
-      rows: any[] = [];
-    eng.cars.forEach((c: any, i: number) => {
+      rows: SF.EnduranceViewRow[] = [];
+    eng.cars.forEach((c: SF.Car, i: number) => {
       if (!c.en || (lanes && !lanes.includes(c.lane))) return;
       const l = eng.enLook(i, t);
       if (!l) return;
       const nameOf = (id: string) => {
-          const r = (c.roster || []).find((x: any) => x.id === id);
+          const r = (c.roster || []).find((x: SF.RosterDriver) => x.id === id);
           return r ? r.name || '' : '';
         },
         chip = chipOf(cfg, l);
@@ -465,8 +511,13 @@ const EnduranceLib = (function (root: any) {
         standing: l.standLeft === null || l.standLeft === undefined ? null : Math.ceil(l.standLeft / 1000),
         swaps: l.swaps || 0,
         lost: !!l.lost,
-        choices: (l.choices || []).map((x: any) => ({ id: x.id, name: nameOf(x.id), ok: x.ok, why: x.why })),
-        totals: (l.totals || []).map((x: any) => ({
+        choices: (l.choices || []).map((x: { id: string; ok: boolean; why: string }) => ({
+          id: x.id,
+          name: nameOf(x.id),
+          ok: x.ok,
+          why: x.why
+        })),
+        totals: (l.totals || []).map((x: { id: string; ms: number; laps: number; m: number; now: boolean }) => ({
           id: x.id,
           name: nameOf(x.id) || '?',
           text: spentText(cfg, x.ms, x.laps, x.m),
@@ -484,7 +535,7 @@ const EnduranceLib = (function (root: any) {
     max: 'the longest stint is over',
     total: 'the longest total of the driver is reached'
   };
-  const whyText = (why: string) => (WHY as any)[why] || '';
+  const whyText = (why: string) => (WHY as Record<string, string>)[why] || '';
 
   const api = {
     clean,
