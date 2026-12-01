@@ -33,7 +33,7 @@ const ReportLib = (function (root: any) {
     return heatNumbers
       .map(h => {
         const mine = laps.filter((l: SF.LapFields) => (l.heat || 0) === h);
-        // (read without the "|| []" that sessionHtml's rows use: a session without standings would throw here)
+        // (standings is always there: both callers, race.ts roPrint and database/results.ts, hand over a session whose standings are [] when it has none)
         const cols = session
           .standings!.filter((s: SF.Standing) => ST.ownLaps(s, mine).length)
           .map((s: SF.Standing) => ({
@@ -112,7 +112,7 @@ const ReportLib = (function (root: any) {
         ? ''
         : `<table${cols.length > 8 ? ' class="wide"' : ''}><thead><tr>${cols.map((c: { label: string }) => `<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>` +
           session
-            .standings! // (unchecked here too, as in lapGroups)
+            .standings! // (always there: see lapGroups)
             .map(
               (x: SF.Standing, i: number) =>
                 `<tr${RR && Math.round(Number(x.lane)) > 0 ? ` style="--c:${RR.laneColor(x.lane)}"` : ''}>${cols.map((c: { key: string }) => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`

@@ -327,7 +327,7 @@ const DeltaLib = (function (root: any) {
   // in hundredths of the text size; the standard is a line for the outlined look and none for the filled one. Bold is on until it is switched off; italic is off until it is switched on.
   const scaleOf = (opt: SF.DeltaOptions | null | undefined) => {
     const n = Number(opt && opt.badgeScale);
-    // (a possible bug, kept as it is: with opt null, n is Number(null) = 0, which is finite, so opt.badgeScale below throws)
+    // (opt is never null here: its one caller, timing.ts widgetContent, passes Widgets.resolveOpt's object, which is {} for a widget without options)
     return Number.isFinite(n) && opt!.badgeScale !== '' ? Math.max(30, Math.min(200, Math.round(n))) : 100;
   };
   const outlineDefault = (opt: SF.DeltaOptions | null | undefined) => (styleOf(opt) === 'outlined' ? 14 : 0);

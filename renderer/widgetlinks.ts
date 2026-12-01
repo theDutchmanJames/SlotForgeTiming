@@ -59,7 +59,7 @@ const WidgetLinksLib = (function (root: any) {
     widgets: unknown,
     r: SF.SavedWidget,
     toWidget: SF.SavedWidgetToWidget,
-    o: { perLane?: boolean; lanes?: any; width?: number; height?: number } = {} // any: a lane count (widgetworkshop.ts gives Widgets.LANES, the lane colours)
+    o: { perLane?: boolean; lanes?: number; width?: number; height?: number } = {} // (lanes: the lane count; widgetworkshop.ts gives Widgets.LANES, 8)
   ) {
     const list = Array.isArray(widgets) ? widgets : [],
       mine = list.filter(w => isCopy(w, r, toWidget)),
