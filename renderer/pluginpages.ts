@@ -1,20 +1,20 @@
-async function renderPluginPages(box: any) {
+async function renderPluginPages(box: HTMLElement) {
   const D = PluginDisplay,
     C = PluginDisplayClient;
   await C.refresh();
   if (!box.isConnected) return;
   const entries = C.catalog().flatMap(p => [
-    ...p.display.pages.map((d: any) => ({ p, d, kind: 'pages' })),
-    ...p.display.tools.map((d: any) => ({ p, d, kind: 'tools' }))
+    ...p.display.pages.map((d: SF.PluginDisplayView) => ({ p, d, kind: 'pages' })),
+    ...p.display.tools.map((d: SF.PluginDisplayView) => ({ p, d, kind: 'tools' }))
   ]);
   let selected = entries[0],
-    values: any = {},
-    result: any = null,
+    values: Record<string, unknown> = {},
+    result: { view?: unknown; error?: string } | null = null,
     pending = false,
     revision = 0;
   const readFields = () =>
     Object.fromEntries(
-      (selected?.d.settings || []).map((f: any) => {
+      (selected?.d.settings || []).map((f: SF.PluginDisplaySetting) => {
         const el = box.querySelector(`[data-plugin-setting="${f.id}"]`);
         return [
           f.id,
@@ -43,7 +43,7 @@ async function renderPluginPages(box: any) {
           )
           .join(
             ''
-          )}</nav><section class="card pd-panel">${`<div class="pd-phead"><div class="pd-ptitle"><span class="pd-kind">${selected.kind === 'tools' ? 'Tool' : 'Page'}</span><h3>${D.esc(selected.d.label)}</h3><p>${D.esc(selected.d.description)}</p></div><p class="muted pd-runtime" data-page-runtime data-state="${D.esc(selected.p.state)}">${D.esc(selected.p.name)} · ${D.esc(selected.p.state)}${S().preview ? ' · Sample race data' : ''}</p></div>${selected.d.settings.length || selected.kind === 'tools' ? `<div class="pd-sec pd-inputs">${selected.d.settings.length ? '<h4 class="pd-k">Inputs</h4>' : ''}<div class="formgrid">${selected.d.settings.map((f: any) => PluginsPage.field(f, values[f.id] ?? f.default, false)).join('')}</div><div class="row">${selected.kind === 'pages' && selected.d.settings.length ? '<button class="btn" data-refresh>Apply inputs</button>' : ''}${selected.kind === 'tools' ? '<button class="btn primary" data-run>Run tool</button>' : ''}</div></div>` : ''}<p data-page-message role="status"></p><div class="pd-sec pd-out"><h4 class="pd-k">${selected.kind === 'tools' ? 'Result' : 'Live'}</h4><div class="pd-page-output" aria-live="polite"></div></div>`}</section></div>`
+          )}</nav><section class="card pd-panel">${`<div class="pd-phead"><div class="pd-ptitle"><span class="pd-kind">${selected.kind === 'tools' ? 'Tool' : 'Page'}</span><h3>${D.esc(selected.d.label)}</h3><p>${D.esc(selected.d.description)}</p></div><p class="muted pd-runtime" data-page-runtime data-state="${D.esc(selected.p.state)}">${D.esc(selected.p.name)} · ${D.esc(selected.p.state)}${S().preview ? ' · Sample race data' : ''}</p></div>${selected.d.settings!.length || selected.kind === 'tools' ? `<div class="pd-sec pd-inputs">${selected.d.settings!.length ? '<h4 class="pd-k">Inputs</h4>' : ''}<div class="formgrid">${selected.d.settings!.map((f: SF.PluginDisplaySetting) => PluginsPage.field(f, values[f.id] ?? f.default, false)).join('')}</div><div class="row">${selected.kind === 'pages' && selected.d.settings!.length ? '<button class="btn" data-refresh>Apply inputs</button>' : ''}${selected.kind === 'tools' ? '<button class="btn primary" data-run>Run tool</button>' : ''}</div></div>` : ''}<p data-page-message role="status"></p><div class="pd-sec pd-out"><h4 class="pd-k">${selected.kind === 'tools' ? 'Result' : 'Live'}</h4><div class="pd-page-output" aria-live="polite"></div></div>`}</section></div>`
       : `<div class="plugin-pages lempty pd-empty"><span class="pd-emptyico">${typeof Icons !== 'undefined' ? Icons.svg('layers', { size: 26, stroke: 1.6 }) : ''}</span><h3>No plugin pages installed</h3><p class="muted">Install a code plugin that contributes pages or tools under App Settings → Plugins. They show up here.</p><button type="button" class="btn primary" data-open-plugins>Open App Settings › Plugins</button></div>`;
     result = null;
     revision++;
@@ -88,8 +88,8 @@ async function renderPluginPages(box: any) {
     }
     if (el.innerHTML !== html) el.innerHTML = html;
   }
-  box.onclick = async (ev: any) => {
-    const b = ev.target.closest('button');
+  box.onclick = async (ev: MouseEvent) => {
+    const b = (ev.target as Element).closest('button');
     if (!b || b.disabled) return;
     if (b.hasAttribute('data-open-plugins')) {
       state.tab = 'settings';
@@ -127,9 +127,9 @@ async function renderPluginPages(box: any) {
         if (selected !== active || revision !== version || !box.isConnected) return;
         result = { view: output };
         msg.textContent = 'Tool completed.';
-      } catch (e: any) {
+      } catch (e: unknown) {
         if (selected !== active || revision !== version || !box.isConnected) return;
-        result = { error: String(e.message || e) };
+        result = { error: String((e as Error).message || e) };
         msg.textContent = 'Tool did not complete.';
       } finally {
         pending = false;

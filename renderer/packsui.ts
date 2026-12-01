@@ -1,25 +1,28 @@
 // Content-only library. Imported copies are independent, editable app content.
 const ContentPacksPage = (() => {
-  let pending: any = null,
+  let pending: SF.ContentPackView | null = null,
     message = '',
     working = false,
     createDraft = { id: '', name: '', author: '', version: '1.0.0', license: '', description: '' },
-    chosen: any = {},
+    chosen: Record<string, string[]> = {},
     themeOn = false;
-  const h = (v: any) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  async function render(box: any) {
+  const h = (v: unknown) =>
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  async function render(box: HTMLElement) {
     box.onclick = box.oninput = box.onchange = null;
-    const model = await api.packsList!(),
+    const model: SF.ContentPackModel = await api.packsList!(),
       locked = model.raceLocked || !!model.error,
       dis = locked ? ' disabled' : '';
-    const counts = (p: any) =>
+    const counts = (p: SF.ContentPackView) =>
       Object.entries(p.counts)
         .filter(([, n]) => n)
         .map(([e, n]) => `${n} ${model.choices[e]?.label || e}`)
         .concat(p.themes.length ? [`${p.themes.length} theme${p.themes.length === 1 ? '' : 's'}`] : [])
         .join(' · ');
-    const manifest = (p: any) =>
+    const manifest = (p: SF.ContentPackView) =>
       `<p class="muted">${h(p.manifest.author)} · Version ${h(p.manifest.version)} · ${h(p.manifest.license)}</p><p>${h(p.manifest.description)}</p><p class="muted">${h(counts(p))}</p>`;
     const fields = [
       ['id', 'Pack ID', 'club.race-night'],
@@ -33,12 +36,12 @@ const ContentPacksPage = (() => {
    <div class="pack-grid">${
      model.packs
        .map(
-         (p: any) =>
+         (p: SF.ContentPackView) =>
            `<article class="pack-card" data-pack="${h(p.manifest.id)}"><div class="pack-heading"><h3>${h(p.manifest.name)}</h3><span class="pill">${p.enabled ? 'Enabled' : 'Disabled'}</span></div>${manifest(p)}${p.compatibility ? `<p class="error">${h(p.compatibility)}</p>` : ''}<div class="row"><button class="btn" data-pack-action="enable" data-enabled="${!p.enabled}"${dis}>${p.enabled ? 'Disable' : 'Enable'}</button>${Object.values(p.counts).some(Boolean) ? `<button class="btn primary" data-pack-action="copy"${locked || !p.enabled || p.compatibility ? ' disabled' : ''}>Add to my content</button>` : ''}<button class="btn" data-pack-action="export"${dis}>Export pack</button></div>${p.themes
              .map(
-               (t: any) =>
+               (t: SF.ContentPackTheme) =>
                  `<div class="pack-theme"><span class="pack-swatches" aria-hidden="true">${Object.values(t.colors)
-                   .map((c: any) => `<i style="background:${c}"></i>`)
+                   .map((c: string) => `<i style="background:${c}"></i>`)
                    .join(
                      ''
                    )}</span><span>${h(t.name)}</span><button class="btn" data-pack-action="theme" data-theme-id="${h(t.id)}"${locked || !p.enabled || p.compatibility ? ' disabled' : ''}>Apply theme</button></div>${t.warnings.length ? `<p class="muted">${h(t.warnings.join(' '))}</p>` : ''}`
@@ -51,49 +54,49 @@ const ContentPacksPage = (() => {
      '<div class="pack-empty">No content packs installed yet. Choose a pack below, or create one from your own content.</div>'
    }</div></section>
    <section data-settings-group="install"><h3>Install or update</h3><p>Choose a <b>.slotforge-pack</b> file. Review its author, version and content before installation. Installing does not change your current theme or race setup. Updates use the same Pack ID and a higher version.</p><button class="btn primary" id="pack-open"${dis}>Choose content pack…</button>${pending ? `<article class="pack-card pack-review"><h3>Review: ${h(pending.manifest.name)}</h3>${manifest(pending)}${pending.previousVersion ? `<p>Updates version ${h(pending.previousVersion)}. Previous author: ${h(pending.previousAuthor)}. One previous version is retained for rollback.</p>` : ''}<p>Content API 1 · Embedded media only · No scripts or network access</p><div class="row"><button class="btn primary" id="pack-install"${dis}>${pending.previousVersion ? 'Update' : 'Install'} pack</button><button class="btn" id="pack-cancel">Cancel</button></div></article>` : ''}</section>
-   <section data-settings-group="create"><h3>Create and share</h3><p>Package existing content without changing it. Linked layouts, charts, images and audio dependencies are included automatically. Personal drivers, cars, tracks and race history are not included; remove those links before sharing. Packs cannot contain code, HTML, CSS, SVG or external media URLs.</p><div class="pack-fields">${fields.map(([k, label, placeholder]) => `<label>${label}<input data-pack-meta="${k}" value="${h((createDraft as any)[k])}" placeholder="${placeholder}" maxlength="${k === 'license' ? 200 : 100}"${dis}></label>`).join('')}<label>Description<textarea data-pack-meta="description" maxlength="1200"${dis}>${h(createDraft.description)}</textarea></label></div><p class="muted">Choose a stable Pack ID, such as club.race-night. Increase the pack version for updates. Only share content you have permission to distribute.</p><label><input id="pack-theme-on" type="checkbox" ${themeOn ? 'checked' : ''}${dis}> Include the current app colour palette</label><div class="pack-picks">${Object.entries(
+   <section data-settings-group="create"><h3>Create and share</h3><p>Package existing content without changing it. Linked layouts, charts, images and audio dependencies are included automatically. Personal drivers, cars, tracks and race history are not included; remove those links before sharing. Packs cannot contain code, HTML, CSS, SVG or external media URLs.</p><div class="pack-fields">${fields.map(([k, label, placeholder]) => `<label>${label}<input data-pack-meta="${k}" value="${h((createDraft as Record<string, string>)[k])}" placeholder="${placeholder}" maxlength="${k === 'license' ? 200 : 100}"${dis}></label>`).join('')}<label>Description<textarea data-pack-meta="description" maxlength="1200"${dis}>${h(createDraft.description)}</textarea></label></div><p class="muted">Choose a stable Pack ID, such as club.race-night. Increase the pack version for updates. Only share content you have permission to distribute.</p><label><input id="pack-theme-on" type="checkbox" ${themeOn ? 'checked' : ''}${dis}> Include the current app colour palette</label><div class="pack-picks">${Object.entries(
      model.choices
    )
      .map(
-       ([entity, c]: [string, any]) =>
-         `<details><summary>${h(c.label)} <span class="muted">(${c.items.length})</span></summary>${c.items.map((r: any) => `<label><input type="checkbox" data-pack-pick="${entity}" data-item="${h(r.id)}" ${chosen[entity]?.includes(r.id) ? 'checked' : ''}${dis}> ${h(r.name)}</label>`).join('') || '<p class="muted">No saved items.</p>'}</details>`
+       ([entity, c]: [string, SF.ContentPackChoice]) =>
+         `<details><summary>${h(c.label)} <span class="muted">(${c.items.length})</span></summary>${c.items.map((r: { id: string; name: string }) => `<label><input type="checkbox" data-pack-pick="${entity}" data-item="${h(r.id)}" ${chosen[entity]?.includes(r.id) ? 'checked' : ''}${dis}> ${h(r.name)}</label>`).join('') || '<p class="muted">No saved items.</p>'}</details>`
      )
      .join('')}</div><button class="btn primary" id="pack-create"${dis}>Export content pack…</button></section>
    <section data-settings-group="recovery"><h3>Compatibility and recovery</h3><p>Content API ${model.apiVersion} · SlotForge ${h(model.appVersion)}. Packs declare compatible app versions. These content packs share existing content. Executable plugins are managed separately under Plugins. They can provide timing interfaces, widgets, pages, tools and race rules. Installing a content pack does not install or activate code plugins. Updates are installed manually; nothing downloads or updates in the background.</p><p>The pack library is separate from your database. Export packs to back them up or move them to another computer. A database backup includes copies you have added, but not the installed pack library. The library keeps a previous-file safety copy beside its data file.</p><button class="btn" id="pack-disable-all"${dis}>Disable all packs</button> ${model.canRecover ? `<button class="btn" id="pack-recover"${model.raceLocked ? ' disabled' : ''}>Restore library backup</button>` : ''}<p class="muted">This disables library use. It does not undo applied themes or remove copied content. Themes can be changed under App Theme; copied content can be edited or deleted in its normal editor.</p></section>`;
     AppSettingsPage.enhance(box, 'contentpacks');
-    async function perform(fn: any) {
+    async function perform(fn: () => Promise<string | undefined>) {
       if (working) return;
       working = true;
       box.setAttribute('aria-busy', 'true');
-      box.querySelectorAll('button').forEach((b: any) => (b.disabled = true));
+      box.querySelectorAll('button').forEach((b: HTMLButtonElement) => (b.disabled = true));
       try {
         message = (await fn()) || 'Done.';
-      } catch (e: any) {
-        message = e.message || String(e);
+      } catch (e: unknown) {
+        message = (e as Error).message || String(e);
       } finally {
         working = false;
         box.removeAttribute('aria-busy');
         if (box.isConnected) await render(box);
       }
     }
-    box.oninput = (e: any) => {
-      const k = e.target.dataset.packMeta;
-      if (k) (createDraft as any)[k] = e.target.value;
+    box.oninput = (e: Event) => {
+      const k = (e.target as HTMLInputElement | HTMLTextAreaElement).dataset.packMeta;
+      if (k) (createDraft as Record<string, string>)[k] = (e.target as HTMLInputElement | HTMLTextAreaElement).value;
     };
-    box.onchange = (e: any) => {
-      const t = e.target;
+    box.onchange = (e: Event) => {
+      const t = e.target as HTMLInputElement;
       if (t.id === 'pack-theme-on') themeOn = t.checked;
       const key = t.dataset.packPick;
       if (key) {
-        const set = new Set(chosen[key] || []);
-        t.checked ? set.add(t.dataset.item) : set.delete(t.dataset.item);
+        const set = new Set<string>(chosen[key] || []);
+        t.checked ? set.add(t.dataset.item!) : set.delete(t.dataset.item!);
         chosen[key] = [...set];
       }
     };
     // (after a question the page may have been left or redrawn, which replaces the button: then nothing is done)
-    const still = (b: any) => b.isConnected && !b.disabled && !working;
-    box.onclick = async (e: any) => {
-      const b = e.target.closest('button');
+    const still = (b: HTMLButtonElement) => b.isConnected && !b.disabled && !working;
+    box.onclick = async (e: MouseEvent) => {
+      const b = (e.target as Element).closest('button');
       if (!b || b.disabled) return;
       const id = b.closest('[data-pack]')?.dataset.pack,
         a = b.dataset.packAction;
@@ -139,7 +142,7 @@ const ContentPacksPage = (() => {
         return perform(async () => {
           const cs = getComputedStyle(document.documentElement),
             colors = Object.fromEntries(
-              Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || (Theme.DEFAULT as any)[k]])
+              Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || (Theme.DEFAULT as Record<string, string>)[k]])
             );
           const result = await api.packsCreate(
             chosen,
@@ -148,7 +151,7 @@ const ContentPacksPage = (() => {
           );
           return result.saved ? 'Saved ' + result.file : 'Export cancelled.';
         });
-      const ask: any =
+      const ask: [string, SF.DialogOptions] | null =
         a === 'remove'
           ? [
               'Remove this pack from the library? Content you already copied and themes you applied will remain.',
@@ -159,7 +162,7 @@ const ContentPacksPage = (() => {
             : a === 'theme'
               ? ['Apply these colours as your Custom app theme? You can change them under App Theme.', { ok: 'Apply theme', danger: true }]
               : null;
-      if (ask && (!(await Dialog.confirm(...(ask as [any, any]))) || !still(b))) return;
+      if (ask && (!(await Dialog.confirm(...ask)) || !still(b))) return;
       if (a)
         return perform(async () => {
           if (a === 'enable') await api.packsEnable(id, b.dataset.enabled === 'true');
@@ -197,13 +200,13 @@ const ContentPacksPage = (() => {
 // only chooses the workflow; it does not migrate, delete or import anything.
 const TransferViews = (() => {
   let current = 'items';
-  const select = (mode: any) => {
+  const select = (mode: string | undefined) => {
     current = mode === 'packs' ? 'packs' : 'items';
   };
-  async function render(box: any) {
+  async function render(box: HTMLElement) {
     return current === 'packs' ? ContentPacksPage.render(box) : renderTransferSettings(box);
   }
-  function attach(box: any, mode: string) {
+  function attach(box: HTMLElement | null | undefined, mode: string) {
     if (!box || box.nodeType !== 1) return;
     select(mode);
     box.querySelector(':scope > .transfer-views')?.remove();
@@ -215,18 +218,18 @@ const TransferViews = (() => {
     nav.innerHTML = `<button class="btn" data-transfer-view="items" aria-pressed="${mode === 'items'}"><strong>Items and database backups</strong><small>Share selected items, import copies or restore a backup</small></button><button class="btn" data-transfer-view="packs" aria-pressed="${mode === 'packs'}"><strong>Content Packs</strong><small>Share named collections with versions and a reusable library</small></button>`;
     nav.querySelectorAll('button').forEach(
       b =>
-        (b.onclick = async (e: any) => {
+        (b.onclick = async (e: MouseEvent) => {
           e.stopPropagation();
           if (current === b.dataset.transferView) return;
           nav.querySelectorAll('button').forEach(x => (x.disabled = true));
           select(b.dataset.transferView);
           try {
             await render(box);
-          } catch (err: any) {
+          } catch (err: unknown) {
             if (box.isConnected) {
               const p = document.createElement('p');
               p.setAttribute('role', 'alert');
-              p.textContent = err.message;
+              p.textContent = (err as Error).message;
               box.append(p);
               nav.querySelectorAll('button').forEach(x => (x.disabled = false));
             }

@@ -1,7 +1,10 @@
 // Presentation controls only. Racing data, lane bindings and widget options are never copied.
 const WidgetSettings = (() => {
   const esc = (v: string | number) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const labels = {
     solid: 'Solid',
     gradient: 'Gradient',
@@ -77,7 +80,8 @@ const WidgetSettings = (() => {
     advanced: 'sliders',
     status: 'flag'
   };
-  const folderHeading = (name: any, label: any) => icon((folderIcons as any)[name] || 'sliders') + `<span>${esc(label)}</span>`;
+  const folderHeading = (name: string, label: string) =>
+    icon((folderIcons as Record<string, string>)[name] || 'sliders') + `<span>${esc(label)}</span>`;
   function section(name: string, label: string, body: string, iconName = 'sliders', footer = '') {
     return body.trim()
       ? `<section class="ws-section" data-ws-group="${name}" aria-label="${esc(label)}"><h4>${icon(iconName)}<span>${esc(label)}</span></h4><div class="ws-fields">${body}</div>${footer}</section>`
@@ -85,19 +89,25 @@ const WidgetSettings = (() => {
   }
   // Removing a group only clears its new overrides. Original widget fields and
   // layout defaults stay intact, as do every other appearance group and content.
-  function resetGroup(w: any, name: string) {
+  function resetGroup(w: SF.FrameWidget, name: string) {
     if (name === 'lap-highlights' && w.opt) {
       delete w.opt.pbColor;
       delete w.opt.recordColor;
     }
     if (!Object.hasOwn(resetKeys, name) || !w.appearance) return;
     const next = { ...w.appearance };
-    for (const key of (resetKeys as any)[name]) delete next[key];
+    for (const key of (resetKeys as Record<string, string[]>)[name]) delete (next as Record<string, unknown>)[key];
     if (Object.keys(next).length) w.appearance = next;
     else delete w.appearance;
   }
-  function panel(w: any, layout: any, selection = [w], { defaults = false } = {}) {
-    const design: any = typeof WidgetDesign !== 'undefined' ? WidgetDesign.panels(w, layout) : {};
+  function panel(
+    w: any, // any: a widget, or the editor's draft of a layout's defaults (editor.ts), which WidgetDesign.panels reads as a widget
+    layout: Partial<SF.WidgetLayout> & SF.WidgetFontLayout,
+    selection = [w],
+    { defaults = false } = {}
+  ) {
+    const design: { format?: string; styles?: string; rules?: string } =
+      typeof WidgetDesign !== 'undefined' ? WidgetDesign.panels(w, layout) : {};
     const a = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout),
       t = Frame.typography(w);
     const composite = /^aio/.test(w.type),
@@ -113,17 +123,17 @@ const WidgetSettings = (() => {
       if (choices)
         field = `<select ${data}>${mixed ? '<option value="" disabled selected>Different values</option>' : ''}${choices
           .map((item: string | string[]) => {
-            const [value, name] = Array.isArray(item) ? item : [item, (labels as any)[item] || item];
+            const [value, name] = Array.isArray(item) ? item : [item, (labels as Record<string, string>)[item] || item];
             return `<option value="${esc(value)}"${!mixed && String(value) === String(v) ? ' selected' : ''}>${esc(name)}</option>`;
           })
           .join('')}</select>`;
       else if (typeof v === 'boolean') field = `<input type="checkbox" ${data} ${v ? 'checked' : ''}>`;
       else if (key.endsWith('Color')) field = `<input type="color" ${data} value="${esc(v)}">`;
       else if (['lapIntensity', 'lapDuration'].includes(key)) {
-        const [min, max, step] = (Frame.APP_NUMBERS as any)[key];
+        const [min, max, step] = (Frame.APP_NUMBERS as Record<string, number[]>)[key];
         field = `<output>${v}${key === 'lapDuration' ? ' ms' : '%'}</output><input type="range" ${data} min="${min}" max="${max}" step="${step}" value="${v}">`;
       } else {
-        const [min, max, step = 1] = ((scope === 'appearance' ? Frame.APP_NUMBERS : Frame.TYPE_NUMBERS) as any)[key];
+        const [min, max, step = 1] = ((scope === 'appearance' ? Frame.APP_NUMBERS : Frame.TYPE_NUMBERS) as Record<string, number[]>)[key];
         field = `<input type="number" ${data} min="${min}" max="${max}" step="${step}" value="${mixed || v == null ? '' : esc(v)}" placeholder="${mixed ? 'Different values' : 'Original'}">`;
       }
       const compact =
@@ -149,7 +159,7 @@ const WidgetSettings = (() => {
       ty = (k: string, label: string, choices?: string[] | string[][] | null, hint?: string) =>
         control('typography', k, label, choices, hint);
     const colours = (key: string, label: string) =>
-      ap(key, label, (Frame.APP_CHOICES as any)[key]) +
+      ap(key, label, (Frame.APP_CHOICES as Record<string, string[]>)[key]) +
       (a[key] === 'custom'
         ? ap(key + 'Color', 'Custom colour')
         : a[key] === 'shade'
@@ -157,7 +167,7 @@ const WidgetSettings = (() => {
           : '') +
       (a[key] !== 'none' ? ap(key + 'Width', 'Thickness (layout units)') : '');
     const reset = (name: string) =>
-      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as any)[name].some((k: string) => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Lap Highlights' : name}</button>`;
+      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as Record<string, string[]>)[name].some((k: string) => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Lap Highlights' : name}</button>`;
     const background =
       ap('fill', 'Fill style', Frame.APP_CHOICES.fill) +
       (a.fill !== 'none'
@@ -349,11 +359,11 @@ const WidgetSettings = (() => {
         )
     };
   }
-  function change(w: any, scope: string, key: string, value: string | number) {
+  function change(w: SF.FrameWidget & SF.WidgetFontOwner, scope: string, key: string, value: string | number) {
     if (scope === 'fonts' && typeof WidgetFonts !== 'undefined') {
       WidgetFonts.change(w, key, value);
     } else if (scope === 'appearance') {
-      const next = { ...w.appearance };
+      const next: Record<string, unknown> = { ...w.appearance };
       if (value === '') delete next[key];
       else next[key] = value;
       w.appearance = Frame.cleanAppearance(next);
@@ -369,9 +379,9 @@ const WidgetSettings = (() => {
     }
   }
   // Whitelist legacy fields as well so copying an original widget is useful.
-  let clipboard: any = null;
-  function copy(w: any, layout: any) {
-    const a: any = Frame.appearance(w, layout);
+  let clipboard: { appearance: SF.WidgetAppearance } | null = null;
+  function copy(w: SF.SizedFrameWidget, layout: SF.FrameLayout) {
+    const a: SF.WidgetAppearance = Frame.appearance(w, layout);
     if (a.radiusPixels === null) {
       const r = Frame.cornerPct(w.radius) ?? Frame.cornerPct(layout?.radius);
       if (r !== null) a.radiusPixels = (r * Math.min(w.w, w.h)) / 100;
@@ -379,7 +389,7 @@ const WidgetSettings = (() => {
     clipboard = { appearance: Frame.cleanAppearance(a) };
     return true;
   }
-  function paste(w: any) {
+  function paste(w: SF.FrameWidget) {
     if (!clipboard) return false;
     w.appearance = JSON.parse(JSON.stringify(clipboard.appearance));
     return true;

@@ -1,25 +1,33 @@
 // (2.4.0, SlotForgeRestyle.md "Sensor Bench") the Trackmate page's Live monitor and Track power: the passes of every sensor (a car over a sensor sends
 // letters for as long as it is there: one pass), the time between two passes of a lane, the best, the Trackcall button, a list of what came in; and the
 // state of the track power with what a race does with it (read from the race setup). Nothing here records a lap. Pure; hardwareui.js draws it.
-const TmMonitorLib = (function (root: any) {
+const TmMonitorLib = (function (root: typeof globalThis) {
   'use strict';
   const esc = (s: string | null | undefined) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const GAP = 400; // ms without a letter from a sensor: the car has left it, the next letter is a new pass
   const MIN_LAP = 1000; // two passes closer than this are one car bouncing on the sensor
   const KEEP = 12; // lines kept in "What came in"
   const LANE_COLORS = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
   const secs = (ms: number) => (ms / 1000).toFixed(3);
-  function create() {
+  function create(): SF.TmMonitorState {
     return { sensors: Array.from({ length: 8 }, () => ({ seen: 0, start: 0 })), lanes: {}, call: { count: 0, at: 0, gap: 0 }, log: [] };
   }
-  const say = (st: any, line: any) => {
+  const say = (st: SF.TmMonitorState, line: SF.TmMonitorLine) => {
     st.log.unshift(line);
     st.log.length = Math.min(st.log.length, KEEP);
   };
   // a letter from a sensor (0-7) at now (ms); o.laneMap: the lane of every sensor; o.lanesOn: the sensors the Trackmate is told about
   // -> 'pass' (a new pass), 'still' (the same car), 'bounce'
-  function hit(st: any, sensor: number, now: number, o: any = {}) {
+  function hit(
+    st: any, // any: the monitor (SF.TmMonitorState), which hardwareui.ts keeps as unknown (SF.TrackmateState.mon)
+    sensor: number,
+    now: number,
+    o: { laneMap?: ArrayLike<number> | null; lanesOn?: number } = {}
+  ) {
     const s = st.sensors[sensor];
     if (!s) return '';
     const still = s.seen && now - s.seen < GAP;
@@ -49,30 +57,36 @@ const TmMonitorLib = (function (root: any) {
     } else say(st, { at: now, who: 'Lane ' + (lane + 1), lane, what: 'first pass' });
     return 'pass';
   }
-  function call(st: any, now: number) {
+  function call(
+    st: any, // any: the monitor, as hit() takes it
+    now: number
+  ) {
     st.call.gap = st.call.at ? now - st.call.at : 0;
     st.call.at = now;
     st.call.count++;
     say(st, { at: now, who: 'Trackcall', lane: -2, what: st.call.gap ? `${secs(st.call.gap)} s after the press before` : 'pressed' });
   }
-  const ago = (ms: number, now: number) => {
+  const ago = (ms: number | undefined, now: number) => {
     if (!ms) return '';
     const s = Math.round((now - ms) / 1000);
     return s < 2 ? 'now' : s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
   };
   // the clock time of an event: o.wall turns a performance.now() into a clock (Date.now() - performance.now() at the start)
-  const clock = (ms: number, o: any) => {
+  const clock = (ms: number, o: { wall?: number }) => {
     const d = new Date((o.wall || 0) + ms);
     return d.toLocaleTimeString('en-GB', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
   };
   // o: { lanesOn, open, now, wall, lit: [bool x 9] }
-  function html(st: any, o: any = {}) {
+  function html(
+    st: any, // any: the monitor, as hit() takes it
+    o: { lanesOn?: number; open?: boolean; now?: number; wall?: number; lit?: ArrayLike<unknown> | null } = {}
+  ) {
     const n = Math.max(1, Math.min(8, o.lanesOn || 2)),
       now = o.now || 0;
     if (!o.open)
       return `<div class="tmx-mon"><div class="tmx-top"><b class="tmx-wait">● Not connected</b><span>Connect the Trackmate (or the virtual one) to watch its sensors here.</span></div></div>`;
     const lanes = Array.from({ length: n }, (_, i) => {
-      const L = st.lanes[i] || { passes: 0 };
+      const L: Partial<SF.TmMonitorLane> & { passes: number } = st.lanes[i] || { passes: 0 };
       return `<div class="tmx-lane" style="--c:${LANE_COLORS[i]}"><span class="tmx-led${o.lit && o.lit[i] ? ' on' : ''}" data-tmx-led="${i}" role="img" aria-label="Lane ${i + 1}: ${o.lit && o.lit[i] ? 'a car is over the sensor' : 'clear'}"></span><h4>Lane ${i + 1}</h4><div class="tmx-t"><b>${L.lap ? secs(L.lap) : '–'}</b><span>last lap${L.best ? ` · best <em>${secs(L.best)}</em>` : ''}</span></div><small>${L.passes ? `${L.passes} ${L.passes === 1 ? 'pass' : 'passes'} · ${ago(L.at, now)}` : 'Pass a car over its sensor'}</small></div>`;
     }).join('');
     const c = st.call;
@@ -81,14 +95,14 @@ const TmMonitorLib = (function (root: any) {
       <div class="tmx-call"><span class="tmx-led${o.lit && o.lit[8] ? ' on' : ''}" data-tmx-led="8" role="img" aria-label="Trackcall"></span><b>Trackcall button</b><span>${c.count ? `${c.count} ${c.count === 1 ? 'press' : 'presses'} · ${ago(c.at, now)}${c.gap ? ` · ${secs(c.gap)} s after the press before` : ''}` : 'Not pressed yet · press it to test'}</span></div>
       <div class="tmx-k">What came in</div>${
         st.log.length
-          ? `<ol class="tmx-log">${st.log.map((e: any) => `<li><span>${esc(clock(e.at, o))}</span><i style="--c:${e.lane >= 0 ? LANE_COLORS[e.lane % 8] : e.lane === -2 ? 'var(--accent-text,var(--accent))' : 'var(--tmx-amber)'}">${esc(e.who)}</i><span>${esc(e.what)}</span></li>`).join('')}</ol>`
+          ? `<ol class="tmx-log">${st.log.map((e: SF.TmMonitorLine) => `<li><span>${esc(clock(e.at, o))}</span><i style="--c:${e.lane >= 0 ? LANE_COLORS[e.lane % 8] : e.lane === -2 ? 'var(--accent-text,var(--accent))' : 'var(--tmx-amber)'}">${esc(e.who)}</i><span>${esc(e.what)}</span></li>`).join('')}</ol>`
           : '<p class="tmx-none">Nothing yet.</p>'
       }</div>`;
   }
 
   // ---- the track power ----
   // what a race does with the power, from a race setup (none: the defaults) -> [[when, 'ON' | 'OFF' | 'BUTTON' | '', where]]
-  function rules(setup: any) {
+  function rules(setup: Partial<SF.RaceSetup> | null | undefined) {
     const s = setup || {},
       action = s.trackCallAction || 'yellowred',
       flags = !['power', 'none'].includes(action);
@@ -111,7 +125,16 @@ const TmMonitorLib = (function (root: any) {
     ];
   }
   // o: { power: true | false | null, at (ms or 0), relayNC, open, setupName, setup }
-  function powerHtml(o: any = {}) {
+  function powerHtml(
+    o: {
+      power?: boolean | null;
+      at?: string;
+      relayNC?: boolean;
+      open?: boolean;
+      setupName?: string;
+      setup?: Partial<SF.RaceSetup> | null;
+    } = {}
+  ) {
     const on = o.power === true,
       off = o.power === false,
       known = on || off;
