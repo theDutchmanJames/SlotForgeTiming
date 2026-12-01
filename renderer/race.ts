@@ -615,7 +615,7 @@ async function renderRace() {
         setup: r.setup,
         rows:
           SwapSeats.on(r.setup) && Array.isArray(r.laneCars)
-            ? r.rows.concat(r.laneCars.filter(Boolean).map((carId: any) => ({ carId })))
+            ? (r.rows as Partial<SF.RaceEntry>[]).concat(r.laneCars.filter(Boolean).map((carId: any) => ({ carId })))
             : r.rows, // (Swap Seats: the cars of the lanes are read too)
         trackId: r.track.id,
         championship: !!r.champ,
@@ -1075,7 +1075,7 @@ async function renderRace() {
     eng = mk(seated(heat.entries()));
   } else if (tokenSession)
     eng = mk(
-      Array.from({ length: lanes }, (_, i: any) => ({
+      Array.from({ length: lanes }, (_, i) => ({
         lane: i,
         ...(people[i] || {
           driverId: '',
@@ -1578,7 +1578,7 @@ async function renderRace() {
   // the race that is racing, or the next one while the race waits between two races. final: 'A' or 'B' when that race is a final (and also after the last final, when it is over);
   // total: the number of races with the finals; picking: the lanes of the final are not all chosen; breakLeft: the seconds of the break that are left
   const finalAt = () => {
-    const i: any = Math.min(heat.idx, heat.total - 1);
+    const i = Math.min(heat.idx, heat.total - 1);
     return i >= heat.count ? heat.raceName(i).slice(6) : '';
   };
   // the heat list for the other screens, made again only when a heat is finished or the lanes of a final change
@@ -3126,7 +3126,7 @@ async function renderRace() {
   function rcInit() {
     const bar = ui('rcbar');
     if (!bar || typeof RaceControl === 'undefined') return;
-    bar.innerHTML = RaceControl.shell(`${setup.name || ''} · ${limitFull} · ${r.track.name}`);
+    bar.innerHTML = RaceControl.shell(`${setup.name || ''} · ${limitFull} · ${r!.track.name}`);
     const menu = bar.querySelector('[data-rc-menu]'),
       tools = host.querySelector('#raceactive .rt-tools');
     if (menu && tools) menu.appendChild(tools);
@@ -3442,7 +3442,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       totals = new Map(heat.overall().map((o: any) => [o.participant, byPts ? o.points : o.laps]));
     roPark();
     const bo: any = {
-      kicker: `Break · ${done.length} of ${list.length} done · ${setup.name} · ${r.track.name}`,
+      kicker: `Break · ${done.length} of ${list.length} done · ${setup.name} · ${r!.track.name}`,
       next: nx && {
         name: nx.name,
         line: `${limit}${nx.final ? ' · decides the places' : ''}`,
@@ -3594,7 +3594,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     }
     const opts = {
       f: o.f,
-      kicker: `${heats ? 'Event over' : 'Chequered flag'} · ${setup.name} · ${r.track.name} · ${new Date(o.session.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}`,
+      kicker: `${heats ? 'Event over' : 'Chequered flag'} · ${setup.name} · ${r!.track.name} · ${new Date(o.session.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}`,
       note: limit,
       champ,
       again: true,
@@ -3674,12 +3674,12 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     live.ro = {
       session: s,
       laps: laps.length,
-      f: RaceOver.figures(s, laps, { recordBefore: Number.isFinite(base.track) ? base.track : Infinity, trackName: r.track.name }),
+      f: RaceOver.figures(s, laps, { recordBefore: Number.isFinite(base.track) ? base.track : Infinity, trackName: r!.track.name }),
       champ: null
     };
     roOver();
     roShow('over');
-    if (r.champ && typeof champData === 'function') {
+    if (r!.champ && typeof champData === 'function') {
       try {
         live.ro.champ = await roChamp(savedId, true);
       } catch (x: any) {
@@ -4003,10 +4003,10 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       audioSetId: setup.audioSet || '',
       setupName: setup.name,
       sessionType: setup.ofType || setup.sessionType,
-      trackId: r.track.id,
-      trackName: r.track.name,
+      trackId: r!.track.id,
+      trackName: r!.track.name,
       date,
-      ...(r.champ ? { champ: r.champ } : {}),
+      ...(r!.champ ? { champ: r!.champ } : {}),
       endedBy: heats ? '' : eng.endedBy,
       ...(Distance.compareOn(setup) ? { compareBy: 'distance' } : {}),
       ...(!heats && eng.resumes ? { resumed: eng.resumes } : {}),
@@ -4111,8 +4111,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       const cleared = await clearCheckpoint();
       ui('msg').textContent =
         (cleared ? '' : 'The race is saved, but its recovery data could not be removed: Home may offer it again; choose Delete there. ') + // (audit 2026-11: not hidden)
-        `Saved ${laps.length} laps.${r.champ ? ' It is part of ' + (r.champ.name || 'the championship') + '.' : ''} See Database > Results and Records.`;
-      if (r.champ && state.settings && state.settings.champTag) {
+        `Saved ${laps.length} laps.${r!.champ ? ' It is part of ' + (r!.champ.name || 'the championship') + '.' : ''} See Database > Results and Records.`;
+      if (r!.champ && state.settings && state.settings.champTag) {
         try {
           state.settings = await api.setSettings({ champTag: null });
         } catch (x) {
@@ -4156,8 +4156,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         session: {
           setupName: setup.name || 'Race',
           sessionType: setup.ofType || setup.sessionType,
-          trackId: r.track.id,
-          trackName: r.track.name,
+          trackId: r!.track.id,
+          trackName: r!.track.name,
           date,
           endedBy: 'rescued',
           note: `Saved to a file during the event, when it could not be saved for recovery: the overall result after ${heat.results.length} heat${heat.results.length === 1 ? '' : 's'}, not checked${racing ? ', and the laps of the heat that was racing' : ''}.`,
@@ -4192,8 +4192,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       session: {
         setupName: (setup.name || 'Race') + (heats ? ' · ' + heat.raceName(heat.idx) : ''),
         sessionType: setup.ofType || setup.sessionType,
-        trackId: r.track.id,
-        trackName: r.track.name,
+        trackId: r!.track.id,
+        trackName: r!.track.name,
         date,
         endedBy: 'rescued',
         note: 'Saved to a file during the race, when it could not be saved for recovery: the standings at that moment, not checked.',
@@ -4281,7 +4281,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
             'prerace',
             {
               ...audioCommon(),
-              track: (r.track && r.track.name) || '',
+              track: (r!.track && r!.track.name) || '',
               heat: heats && !heat.isFinal() ? heat.idx + 1 : '',
               heats: heats && !heat.isFinal() ? heat.count : '',
               final: heats && heat.isFinal() ? heat.raceName(heat.idx).slice(6) : ''
@@ -5752,7 +5752,7 @@ Undo puts it back while the race runs.`,
           savedAt: new Date().toISOString(),
           name: setup.name,
           kind: (SESSION_LABEL as any)[setup.solo ? 'solo' : setup.ofType || setup.sessionType] || '',
-          trackName: r.track.name,
+          trackName: r!.track.name,
           wxSeed,
           wxHeat: wxLast,
           elapsed: waiting ? 0 : eng.elapsed(t),
@@ -5767,14 +5767,14 @@ Undo puts it back while the race runs.`,
             resources: resourceState,
             multiclass: mc,
             virtualRivals: rivalEntries,
-            setup: lean(r.setup),
-            track: lean(r.track),
-            rows: r.rows,
-            ...(laneCars ? { laneCars: r.laneCars } : {}),
+            setup: lean(r!.setup),
+            track: lean(r!.track),
+            rows: r!.rows,
+            ...(laneCars ? { laneCars: r!.laneCars } : {}),
             ...(solo ? { soloLane: live.soloLane } : {}),
-            ...(r.champ ? { champ: r.champ } : {}),
+            ...(r!.champ ? { champ: r!.champ } : {}),
             ...(byTeam ? { byTeam: true } : {}),
-            ...(heats ? { schedule: heat.schedule, ...(r.labels ? { labels: r.labels } : {}) } : {})
+            ...(heats ? { schedule: heat.schedule, ...(r!.labels ? { labels: r!.labels } : {}) } : {})
           },
           eng: waiting || finalizedHeats ? null : eng.snapshot(t)
         })

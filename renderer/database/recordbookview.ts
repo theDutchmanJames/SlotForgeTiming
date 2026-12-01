@@ -55,7 +55,7 @@ async function rbRead() {
     if (records.length + personal.length > 20000) break; // (a page that never ends is not followed for ever)
   }
   return {
-    sessions: sessions.filter((s: any) => s && s.sessionType !== 'tokens'),
+    sessions: sessions.filter(s => s && s.sessionType !== 'tokens'),
     tracks,
     drivers,
     champs,
@@ -245,7 +245,7 @@ async function renderRecordBook(box: any, o: any = {}): Promise<any> {
       ? groups
           .map(
             g =>
-              `<div class="rb-month"><b>${esc(g.label)}</b>${g.sessions.length} ${g.sessions.length === 1 ? 'session' : 'sessions'}</div><div class="rb-log">${g.sessions.map((s: any) => RecordBook.rowHtml(s, { helmet, champName })).join('')}</div>`
+              `<div class="rb-month"><b>${esc(g.label)}</b>${g.sessions.length} ${g.sessions.length === 1 ? 'session' : 'sessions'}</div><div class="rb-log">${g.sessions.map(s => RecordBook.rowHtml(s, { helmet, champName })).join('')}</div>`
           )
           .join('') +
         (list.length > f.shown

@@ -112,7 +112,7 @@
           '<option value="">' +
           (hosts.length ? 'Choose a collection' : 'No collection found') +
           '</option>' +
-          hosts.map((h: any, i: any) => `<option value="${i}">${esc(h.name)} · ${esc(h.databaseId)}</option>`).join('');
+          hosts.map((h: any, i) => `<option value="${i}">${esc(h.name)} · ${esc(h.databaseId)}</option>`).join('');
         if (hosts.length === 1) q('[data-local-host]').value = '0';
       });
     q('[data-local-connect]').onclick = () =>

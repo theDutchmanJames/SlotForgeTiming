@@ -41,7 +41,7 @@ const PictureLib = (function (root: any) {
   // Reads an uploaded file and gives the address (data:...) to keep. file: the chosen File; max: the size the place was made for; level: the quality setting.
   // env is what the page offers, so this can be tried without a page: { url: { create(file), revoke(url) }, newImage(), newCanvas(w, h) (with getContext('2d') and toDataURL(mime, quality)), read(file) -> Promise<string> }
   function load(file: any, max: any, level: any, env: any) {
-    return new Promise((resolve, reject) => {
+    return new Promise<string>((resolve, reject) => {
       const url = env.url.create(file),
         img = env.newImage();
       img.onload = () => {

@@ -70,7 +70,7 @@ const CarStatsLib = (function (root: any) {
     return m.length ? { laps: m[0].laps, distance: m[0].distance } : { laps: 0, distance: 0 };
   };
   const mileage = (laps: SF.LapFields[] | null | undefined, tracks: SF.Track[] | null | undefined, carId?: string) =>
-    mileageOf(carId ? (laps || []).filter((l: any) => l && l.carId === carId) : [], tracks);
+    mileageOf(carId ? (laps || []).filter(l => l && l.carId === carId) : [], tracks);
   // Everything the Statistics folder works out from the database for one car (1.33.0). laps, sessions and tracks are the lists of the database.
   // A Time Token Session is a pool of its own (laps with a token flag; its session is no race, so it has no winner) and never counts, as on the Home cards.
   // -> { mileage: { laps, distance }, mileageSince (the same since the last service; all of it for a car that was never serviced), lastDriven (an ISO date, or ''), sessions, wins, deslots,

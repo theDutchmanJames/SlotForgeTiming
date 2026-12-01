@@ -197,7 +197,7 @@ ok('qualifying ends when all cars have crossed after time up', R.status === 'fin
 
 // 1.2.0: the same best lap in practice or qualifying: the car that set it first ranks higher (not the lower lane)
 for (const type of ['qualifying', 'practice']) {
-  const q = () => createRace({ type, duration: 10, entries: E(3) }), order = (Q: SF.Race) => Q.standings().map((x: any) => x.index).join();
+  const q = () => createRace({ type, duration: 10, entries: E(3) }), order = (Q: SF.Race) => Q.standings().map((x) => x.index).join();
   let Q = q(); Q.start(0); lap(Q, 1, [5000]); lap(Q, 0, [6000, 11000]); // lane 2 drives 5.000 at 5.000 s, lane 1 drives 5.000 at 11.000 s
   ok(type + ': the same best lap (5.000): the car that set it first is ahead, though it is the higher lane', order(Q) === '1,0,2' && Q.standings()[1].gap === '+0.000');
   Q = q(); Q.start(0); lap(Q, 0, [5000]); lap(Q, 1, [6000, 11000]);

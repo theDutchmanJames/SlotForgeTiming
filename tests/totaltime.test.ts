@@ -79,7 +79,7 @@ ok('a heat race that has not raced yet has nothing', heatRace().spentBy().length
 // ---- the widget ----
 const mkS = (eng: SF.Race, over: any = {}) => {
   const st = eng.standings();
-  return { eng, now: 100000 + 20000, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c),
+  return { eng, now: 100000 + 20000, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r) => r.car === c),
     flashOf: () => null, personalBest: () => Infinity, ...over };
 };
 const heatInfo = (h: any, more: any = {}) => ({ idx: h.idx, count: h.count, by: 'laps', list: [], ...(h.results.length ? { before: h.spentBy() } : {}), ...more });

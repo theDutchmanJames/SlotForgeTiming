@@ -76,7 +76,7 @@ function renderThemeSettings(box: any) {
       const k = b.dataset.pick;
       return save(
         k === 'custom' && !state.settings.customColors
-          ? { theme: k, customColors: themePalette(Theme.THEMES.some(t => t[0] === current && t[0] !== 'custom') ? current : 'dark') }
+          ? { theme: k, customColors: themePalette(Theme.THEMES.some(t => t[0] === current && t[0] !== 'custom') ? current! : 'dark') }
           : { theme: k }
       );
     }

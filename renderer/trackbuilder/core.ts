@@ -10,7 +10,7 @@
     wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
   const uid = () => globalThis.crypto?.randomUUID?.() || 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   function point(p: number[], t: any) {
-    const a: any = rad(t.angle),
+    const a = rad(t.angle),
       y = p[1] * (t.flip ? -1 : 1);
     return [t.x + p[0] * Math.cos(a) - y * Math.sin(a), t.y + p[0] * Math.sin(a) + y * Math.cos(a)];
   }
@@ -347,7 +347,7 @@
     else {
       const n = Math.min(128, Math.max(2, Math.ceil(l.lengthMm / 12)));
       list = Array.from({ length: n + 1 }, (_, i) => {
-        const a: any = rad(s.startAngleDeg + (s.sweepDeg * i) / n);
+        const a = rad(s.startAngleDeg + (s.sweepDeg * i) / n);
         return {
           p: [s.center[0] + s.radiusMm * Math.cos(a), s.center[1] + s.radiusMm * Math.sin(a)],
           d: (l.lengthMm * i) / n,

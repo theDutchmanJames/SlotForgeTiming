@@ -6,7 +6,7 @@ let passed = 0;
 const test = (name: string, fn: any) => { fn(); passed++; console.log('ok   ' + name); };
 const entries = [{ lane: 0, driverName: 'James', driverId: 'a' }, { lane: 1, driverName: 'Bjornie', driverId: 'b' }];
 const race = (extra: any = {}) => { const e = E.createRace({ type: 'race', laps: 100, minLap: 100, entries, ...extra }); e.start(0); return e; };
-const state = (eng: SF.Race, now: number) => ({ eng, now, phase: eng.status, setup: { sessionType: eng.cfg.type }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l), standings: () => eng.standings(), rowOf: (c: SF.Car) => eng.standings().find((r: any) => r.car === c) });
+const state = (eng: SF.Race, now: number) => ({ eng, now, phase: eng.status, setup: { sessionType: eng.cfg.type }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l), standings: () => eng.standings(), rowOf: (c: SF.Car) => eng.standings().find((r) => r.car === c) });
 const read = (e: SF.Race, type: string, now: number, lane = 0, opt: any = {}) => St.read(type, e.cars[lane], state(e, now), opt);
 const fuel = { on: true, tank: 100, perLap: 2, rate: 2, pitHold: 2000, empty: 'warn' };
 const held = (mode = 'manual', extra: any = {}) => race({ fuel, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra });

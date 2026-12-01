@@ -129,7 +129,7 @@ const HwDetectLib = (function (root: any) {
   }
   // a failed connect in plain words
   function failText(hw: any, error: any) {
-    const e: any = String(error || ''),
+    const e = String(error || ''),
       an = /^[AEIOU]/i.test(nameOfHw(hw)) ? 'an' : 'a';
     if (/in use|busy|access|denied|already open|failed to open/i.test(e))
       return 'The port is in use by another program (often a second copy of Timing, or the Arduino IDE). Close it, or unplug the cable and plug it in again.';

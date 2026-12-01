@@ -173,7 +173,7 @@ const TimingLib = (function (root: any) {
     return c && c.en && S.eng.endurance && S.eng.enLook && i >= 0 ? S.eng.enLook(i, t) : null;
   };
   const rosterName = (c: SF.Car, id: string, how?: string) => {
-    const r = (c.roster || []).find((x: any) => x.id === id);
+    const r = (c.roster || []).find(x => x.id === id);
     return r ? (how === 'nickname' ? r.nickname || r.name : how === 'callsign' ? r.callsign || r.name : r.name) || '' : '';
   };
   function swapVars(S: any, c: SF.Car, t: number) {

@@ -24,7 +24,7 @@ const TokenSettings = (() => {
   function describe(s: any) {
     const R = rules(),
       d = R.settingsOf({});
-    const count: any = (n: number, name: string) => `${n} ${name} button${n === 1 ? '' : 's'}`;
+    const count = (n: number, name: string) => `${n} ${name} button${n === 1 ? '' : 's'}`;
     const range = (a: any) =>
       a.length
         ? `${a.length} button${a.length === 1 ? '' : 's'} · ${Math.min(...a)}${a.length > 1 ? ' to ' + Math.max(...a) : ''} min`

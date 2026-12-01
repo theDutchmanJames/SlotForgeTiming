@@ -29,7 +29,7 @@ const maxLapError = (hits: any, truthUs: any) => { const n = Math.min(hits.lengt
 {
   const s = new Scen(); track(s, 8); s.adc(0, 4, 1023); connect(s); s.rx(3.1e6, '?\n'); keepAlive(s, 3.2e6, 40e6);
   const periods = [5.0e6, 5.5e6, 6.1e6, 6.7e6], truth: any = [[], [], [], []], dur = [30e3, 35e3, 40e3, 45e3];
-  for (let L = 0; L < 4; L++) for (let n = 0; n < 6; n++) { const t: any = 4.0e6 + L * 0.37e6 + n * periods[L] + n * n * 13e3; truth[L].push(t); s.pass(t, L, dur[L]); }
+  for (let L = 0; L < 4; L++) for (let n = 0; n < 6; n++) { const t = 4.0e6 + L * 0.37e6 + n * periods[L] + n * n * 13e3; truth[L].push(t); s.pass(t, L, dur[L]); }
   s.end(40e6); const { events } = throughLink(runBox(nano, s));
   for (let L = 0; L < 4; L++) { const h = hitsOf(events, L); ok(`four lanes: lane ${L + 1} counts all 6 laps, lap times within 10 ms of the truth (with 12 ms of USB jitter)`, h.length === 6 && maxLapError(h, truth[L]) <= 10, `${h.length} laps, worst error ${maxLapError(h, truth[L]).toFixed(1)} ms`); }
   const v = events.find((e: any) => e.type === 'version'); ok('the box answers V with its version, board and pin count', !!v && /^\d+\.\d+\.\d+$/.test(v.version) && v.board === 'nano' && v.pins === 8, v && `${v.version} ${v.board} ${v.pins}`);
@@ -54,7 +54,7 @@ const maxLapError = (hits: any, truthUs: any) => { const n = Math.min(hits.lengt
 for (const [board, exe, nLanes, label] of [['nano', nano, 4, 'Nano with 8 sensors'], ['mega', mega, 8, 'Mega with 16 sensors']]) {
   const s = new Scen(); track(s, board === 'mega' ? 16 : 8); connect(s); const t0 = roles(s, board, 3.2e6); s.rx(t0, '?\n').rx(t0 + 0.12e6, 'Z1\n'); keepAlive(s, 5.0e6, 62e6);
   const truth: any = Array.from({ length: nLanes }, () => []);
-  for (let L = 0; L < nLanes; L++) for (let n = 0; n < 9; n++) { const at: any = 8.0e6 + L * 0.31e6 + n * (5.0e6 + L * 0.2e6) + ((n * 7919 + L * 104729) % 1000) * 100; truth[L].push(at); s.pass(at, L, 12e3); }
+  for (let L = 0; L < nLanes; L++) for (let n = 0; n < 9; n++) { const at = 8.0e6 + L * 0.31e6 + n * (5.0e6 + L * 0.2e6) + ((n * 7919 + L * 104729) % 1000) * 100; truth[L].push(at); s.pass(at, L, 12e3); }
   s.end(62e6); const { events } = throughLink(runBox(exe, s), { jitterMs: 1 }); let found = 0, err = 0;
   truth.forEach((tl: any, L: any) => { const h = hitsOf(events, L); found += h.length; err = Math.max(err, maxLapError(h, tl)); });
   ok(`readings stream on, ${label}: every 12 ms pass is counted (${nLanes * 9} of ${nLanes * 9}), lap times within 10 ms`, found === nLanes * 9 && err <= 10, `${found} found, worst error ${err.toFixed(1)} ms, ${events.filter((e: any) => e.type === 'reading').length} readings`);

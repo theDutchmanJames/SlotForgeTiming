@@ -471,8 +471,7 @@ declare namespace SF {
     words?: boolean;
     /** a timing plugin's view (plugin widgets) */
     pluginView?: string;
-    /** (a plugin's own options, plugin_<name>, and what some kinds keep: a text, a chart design, a composition) */
-    [key: string]: unknown;
+    [key: string]: any; // untyped: an option read by its spec's key (its type is the spec's), a plugin's own plugin_<name>, and what some kinds keep (a text, a chart design, a composition)
   }
   /** the look of a widget's box as it is stored (frame.ts cleanAppearance keeps only the keys that are set; Frame.appearance fills in the rest) */
   interface WidgetAppearance {
@@ -613,6 +612,8 @@ declare namespace SF {
     id?: string;
     note?: string;
     kind?: string;
+    /** a row design: how its class view looks (a mode name) */
+    classView?: string;
     radius?: number | '';
     bgImage?: string;
     bgFit?: string;
@@ -628,6 +629,9 @@ declare namespace SF {
     bgBrightness?: number;
     bgSaturation?: number;
     laneColors?: { bg?: string; text?: string }[];
-    guides?: unknown;
+    /** the editor's guide lines (vertical and horizontal) */
+    guides?: { v: number[]; h: number[] };
+    /** a row design: the class it is for */
+    classId?: string;
   }
 }

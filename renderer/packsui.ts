@@ -7,7 +7,7 @@ const ContentPacksPage = (() => {
     chosen: any = {},
     themeOn = false;
   const h = (v: any) =>
-    String(v ?? '').replace(/[&<>"']/g, (c: any) => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   async function render(box: any) {
     box.onclick = box.oninput = box.onchange = null;
     const model = await api.packsList!(),

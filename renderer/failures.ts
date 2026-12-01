@@ -35,7 +35,7 @@ const FailuresLib = (function (root: any) {
     { name: 'Engine Failure, Box to Retire', level: 'Critical damage', chance: 2, seconds: 0 }
   ];
   const DEFAULTS = { on: false, from: 10, to: 90, max: 1 };
-  const defaults = () => ({ ...DEFAULTS, list: DEFAULT_FAILURES.map((f: any) => ({ ...f })) });
+  const defaults = () => ({ ...DEFAULTS, list: DEFAULT_FAILURES.map(f => ({ ...f })) });
 
   // The failures of a Damage System record, as the engine wants them. raw: { on, list: [{ name, level, chance, seconds }], from, to, max }; levels: the cleaned levels of the same system
   // (damage.js clean). Gives null when the failures are switched off or there are none. A failure whose level cannot be found (renamed or removed) keeps the rules it borrowed when the system was last
@@ -100,7 +100,7 @@ const FailuresLib = (function (root: any) {
     const laps = Math.floor(num(o && o.laps, 0)),
       ms = Math.floor(num(o && o.ms, 0));
     if (laps === 1 || (laps < 1 && ms < 1)) return [];
-    const f: any = factorOf(factor),
+    const f = factorOf(factor),
       hits: number[] = [];
     cfg.list.forEach((x, k) => {
       const p = Math.min(100, x.chance * f);

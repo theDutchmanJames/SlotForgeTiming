@@ -25,7 +25,7 @@ async function setup(t: import('node:test').TestContext,kind: string){const dir=
 for(const kind of ['json','sqlite']){
  test(kind+': wishlist capability forces a full legacy-cache refresh without a revision bump, then normal deltas resume',async (t: import('node:test').TestContext)=>{
   const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'),pinned=await client.prepare([linked.id]);
-  const old=await client.storage.cache(),call=r.call;let purchased: any=false,fail=true;
+  const old=await client.storage.cache(),call=r.call;let purchased=false,fail=true;
   r.call=async (route: string)=>{const v=await call(route);if(route==='/v1/status')return {...v,capabilities:{...v.capabilities,wishlist:1}};if(route==='/v1/scalable/cars'){if(fail)throw Error('interrupted membership refresh');return {...v,cars:purchased?v.cars:[]};}return v;};
   let v=await client.catalogue(true,false);assert.match(v.error,/interrupted/);assert.equal(v.cars.length,0);assert.deepEqual(await client.storage.cache(),old);assert.equal((await client.connection()).connection.wishlistFiltering,1);
   const restarted=new Paddock(null,{storage:client.storage,deliveryStore:client.deliveryStore});

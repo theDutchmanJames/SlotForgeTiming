@@ -184,7 +184,7 @@ const psCurveData = (get: any) => {
   const push = Math.min(50, psCurveNumber(get('pushAt'), PushSave.DEFAULTS.pushAt)),
     save = psCurveNumber(get('saveAt'), PushSave.DEFAULTS.saveAt),
     tr = (state.refs.tracks || []).find((x: any) => x.id === get('previewTrack')),
-    target = Number(tr && tr.targetLap) > 0 ? Number(tr.targetLap) * 1000 : 0;
+    target = Number(tr && tr.targetLap) > 0 ? Number(tr!.targetLap) * 1000 : 0;
   const time = (pct: number) => (target ? `${((target * (1 + pct / 100)) / 1000).toFixed(3)} s` : `${pct < 0 ? '' : '+'}${pct}%`);
   return { push, save, target, time };
 };

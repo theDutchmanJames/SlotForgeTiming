@@ -101,7 +101,7 @@ const Review = (() => {
       wins = (x: any) =>
         Stats.isWinner({ sessionType: eng.type }, { pos: x.pos, dq: x.car.dq, retired: x.car.retired, laps: eng.lapsOf(x.car) }); // (the winner of the race or heat: practice and qualifying have none)
     const rows = st
-      .map((x: any) => {
+      .map(x => {
         const c = x.car,
           i = x.index,
           pen = eng.penMs(c),
@@ -427,7 +427,7 @@ const Review = (() => {
   function lapDeskHtml(eng: SF.Race, o: any = {}) {
     const color = o.color || (() => 'var(--muted)'),
       pick = [...ui.open].filter(k => eng.cars[k]).pop();
-    const st = eng.standings ? eng.standings() : eng.cars.map((car: any, index: any) => ({ car, index }));
+    const st = eng.standings ? eng.standings() : eng.cars.map((car, index) => ({ car, index }));
     const rows = st
       .map((x: any) => {
         const c = x.car,
@@ -799,7 +799,7 @@ const Review = (() => {
   // the place of every car (null: disqualified)
   const placesOf = (eng: SF.Race) => {
     const m = new Map();
-    (eng.standings ? eng.standings() : []).forEach((x: any) => m.set(x.index, x.car.dq ? null : x.pos));
+    (eng.standings ? eng.standings() : []).forEach(x => m.set(x.index, x.car.dq ? null : x.pos));
     return m;
   };
   // One correction on the engine that is also written in the list of changes (log): what it is, the place before and after, how to undo it.

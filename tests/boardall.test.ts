@@ -42,7 +42,7 @@ const q3 = heat3();
 const NOW = 100000 + 9000;
 const heatInfo = (more: any = {}) => ({ idx: H.idx, count: H.count, by: 'laps', order: orderOf(H, q3), ovBy: 'laps', list: [], before: H.spentBy(), ...more });
 const mkS = (eng: SF.Race, over: any = {}) => { const st = eng.standings(); return { eng, now: NOW, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: heatInfo(), roster, prior: priorOf(H), standings: () => st, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null,
-  rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), distUnit: 'm', champ: { on: false, list: [], done: new Map() }, ...over }; };
+  rowOf: (c: SF.Car) => st.find((r) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), distUnit: 'm', champ: { on: false, list: [], done: new Map() }, ...over }; };
 const strip = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const show = (S: any, type: string, driver: string, opt?: any) => { const O = T.overallState(S), c = O.standings().find((x: any) => x.car.driverName === driver).car; return T.content({ type, lane: c.lane, opt: opt || {} }, O).html; };
 

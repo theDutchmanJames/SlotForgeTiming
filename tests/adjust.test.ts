@@ -12,7 +12,7 @@ const names = ['A', 'B', 'C'];
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: names[i], carName: 'car' + names[i] }));
 // a race of 2 laps in which A is faster: A finishes at 10 s, B at 12 s
 const race = (o: any = {}) => { const r = createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(o.cars || 2), ...o }); r.start(0); r.cross(0, 5000); r.cross(0, 10000); r.cross(1, 6000); r.cross(1, 12000); return r; };
-const order = (r: SF.Race) => r.standings().map((x: any) => x.index).join('');
+const order = (r: SF.Race) => r.standings().map((x) => x.index).join('');
 
 // ---- the text ----
 ok('the text says laps, then time, then points, with a real minus sign', S.adjustedText({ adjLaps: -1, adjMs: 5000, adjPoints: 3 }) === '−1 lap, +5 s, +3 pts');

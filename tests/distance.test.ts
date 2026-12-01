@@ -162,7 +162,7 @@ const drive = (e: SF.Race, ms: number[], upTo: number) => { for (let n = 1; n <=
 // ---- the widgets ----
 const trackM = { length: 10.5, lanes: 3, laneModifier: 'measured', laneLengths: '10, 10.25, 10.5' };
 const mkS = (eng: SF.Race, now: number, over: any = {}) => { const st = eng.standings(); return { eng, now, phase: 'running', lights: 0, setup: { sessionType: 'race', raceBy: 'distance', distance: 52 }, heat: null, track: trackM, distUnit: 'm',
-  carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
+  carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
 const W = (eng: SF.Race, now: number, type: string, lane: number, opt?: any, over?: any) => Tm.content({ type, lane, opt: opt || {} }, mkS(eng, now, over));
 {
   const e = mk({ distance: 52 }); e.cross(0, 5000); e.cross(0, 10000); e.cross(0, 15000);

@@ -13,8 +13,8 @@ const TABS = [
 ]; // 'onair': the tab looks like a Live on Air sign (a red light and red letters, always, it does not follow the race)
 // The line picture to the left of each main tab (icons.js). The Live Race tab has none: it has its own look. The tabs inside a screen have none either.
 const TAB_ICONS = { home: 'home', database: 'database', setup: 'setup', custom: 'custom', settings: 'settings', rules: 'rules' };
-// (TypeScript: the page state, read and filled by every screen: any until phase 6 types it)
-const state: any = {
+// (the page state, read and filled by every screen: SF.AppState, types/renderer/state.d.ts)
+const state: SF.AppState = {
   tab: 'home',
   sub: 'tracks',
   schema: {},
@@ -252,7 +252,7 @@ function settingsSearchBind() {
     list.innerHTML = hits.length
       ? hits
           .map(
-            (h: any, i: any) =>
+            (h: any, i) =>
               `<li role="option" id="settings-hit-${i}" data-hit="${i}" aria-selected="${i === at}"><b>${esc(h.t)}</b><small>${esc(h.where)}</small></li>`
           )
           .join('')

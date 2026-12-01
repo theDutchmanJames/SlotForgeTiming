@@ -278,7 +278,7 @@ const WidgetsLib = (function (root: any) {
     const cross = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
     const clip = (subject: number[][]) => {
       // Sutherland-Hodgman: the part of a polygon inside the (convex, counter-clockwise) circle
-      let out: any = subject;
+      let out = subject;
       for (let i = 0; i < circle.length && out.length; i++) {
         const a = circle[i],
           b = circle[(i + 1) % circle.length],
@@ -318,7 +318,7 @@ const WidgetsLib = (function (root: any) {
     return { CX, CY, R, dark };
   })();
   const ledHtml = (state: string) => {
-    const g: any = ledGeometry,
+    const g = ledGeometry,
       chequered = isChequered(state),
       colour = fillOf(state);
     return svg(
@@ -945,14 +945,14 @@ const WidgetsLib = (function (root: any) {
     y: Math.max(-1, Math.min(1, Number(f && f.y) || 0))
   });
   const frameTransform = (f: any) => {
-    const g: any = frameOf(f),
+    const g = frameOf(f),
       k = ((g.zoom - 1) / 2) * 100,
       r = (v: number) => Math.round(v * 100) / 100;
     return `translate(${r(g.x * k)}%, ${r(g.y * k)}%) scale(${r(g.zoom)})`;
   };
   // dx, dy: how far the pointer moved, as a fraction of the frame's width / height
   const panFrame = (f: any, dx: number, dy: number) => {
-    const g: any = frameOf(f),
+    const g = frameOf(f),
       k = (g.zoom - 1) / 2;
     return k <= 0 ? g : frameOf({ zoom: g.zoom, x: g.x + dx / k, y: g.y + dy / k });
   };
@@ -1860,7 +1860,7 @@ const WidgetsLib = (function (root: any) {
   // Returns the new { x, y, w, h } for each widget in the list, in the same order.
   function tidy(list: any, W: number, H: number) {
     const edge = (v: number, max: number) => {
-      const g: any = clamp(Math.round(v / GRID) * GRID, 0, max);
+      const g = clamp(Math.round(v / GRID) * GRID, 0, max);
       return Math.abs(max - v) < Math.abs(g - v) ? max : g;
     };
     return list.map((w: any) => {

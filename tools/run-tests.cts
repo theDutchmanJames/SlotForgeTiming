@@ -42,7 +42,7 @@ const tail = (text: any, n: any) => {
 const args = process.argv.slice(2),
   opt = { jobs: Math.max(1, Math.min(8, os.cpus().length - 1)), words: [] as string[], list: false, verbose: false };
 for (let i = 0; i < args.length; i++) {
-  const a: any = args[i];
+  const a = args[i];
   if (a === '-j' || a === '--jobs') opt.jobs = Math.max(1, Number(args[++i]) || 1);
   else if (a === '--serial') opt.jobs = 1;
   else if (a === '--list') opt.list = true;

@@ -12,7 +12,7 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
 const NAMES = ['Alex', 'Sam', 'Kim', 'Lee', 'Max'];
 const entries = (n = 5) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: NAMES[i], carName: 'car' + i }));
 const SEC = { count: 4, names: ['Start', 'Hairpin', '', 'Back'] };
-const order = (r: SF.Race) => r.standings().map((x: any) => r.cars[x.index].driverName).join();
+const order = (r: SF.Race) => r.standings().map((x) => r.cars[x.index].driverName).join();
 const feed = (r: SF.Race, plan: number[][]) => { const ev: any[] = []; plan.forEach(([i, n, base]: any) => { for (let k = 1; k <= n; k++) ev.push([k * base, i]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([t, i]) => r.cross(i, t)); };
 // 5 laps, the race ends when the lead car finishes: Alex 5 laps; Kim, Lee and Sam 4 laps (Kim crossed first, then Lee, then Sam); Max 3 laps
 const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps: 5, endRule: 'leader', entries: entries(), sectors: SEC, ...over }); r.start(0); feed(r, [[0, 5, 10000], [2, 4, 10100], [3, 4, 10200], [1, 4, 10300], [4, 3, 10400]]); return r; };

@@ -61,7 +61,7 @@ const StrategyWidgetsLib = (function (root: any) {
   const timeAt = (e: SF.Race, t: number) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
   const out = (c: SF.Car) => (c.dq ? model('DQ', 'Driver disqualified', 'bad') : c.retired ? model('OUT', 'Driver retired') : null);
   const pendingMs = (c: SF.Car) =>
-    (c.pending || []).reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
+    (c.pending || []).reduce((n: number, p) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
   function read(type: string, c: any, S: any, opt: any = {}) {
     const e = S.eng,
       i = e.cars.indexOf(c),
@@ -75,7 +75,7 @@ const StrategyWidgetsLib = (function (root: any) {
       const h = e.pitHoldOf(i, t);
       if (!h || !c.pitHold) return model('—', c.blockAt != null ? 'Waiting for pit entry' : 'Not in pits');
       const total = ph.seconds * 1000 + (c.pitHold.extraMs || 0);
-      const progress: any = total > 0 ? Math.max(0, Math.min(1, 1 - h.remaining / total)) : 0;
+      const progress = total > 0 ? Math.max(0, Math.min(1, 1 - h.remaining / total)) : 0;
       const extra = c.pitHold.extraMs > 0 ? ` · +${c.pitHold.extraMs / 1000} s penalty` : '';
       if (e.status !== 'running') return model('PAUSED', `${clock(h.remaining)} remaining`, 'warn', progress);
       if (h.randomHold) return model('HOLD', 'Pit exit held by Random Flag', 'warn', progress);

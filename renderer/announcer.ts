@@ -1185,7 +1185,7 @@ const AnnouncerLib = (function (root: any) {
 
     // a driver of the roster of a team (Endurance Race), spoken as the set says
     const rosterWho = (c: SF.Car, id: string) => {
-      const r = (c.roster || []).find((x: any) => x.id === id);
+      const r = (c.roster || []).find(x => x.id === id);
       if (!r) return { name: '', nickname: '', callsign: '', spoken: '' };
       const name = r.name || '',
         nick = r.nickname || name,

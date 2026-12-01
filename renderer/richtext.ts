@@ -106,7 +106,7 @@ const RichTextLib = (function (root: any) {
     return out.join('');
   }
   // the plain text of formatted rules (for an empty check)
-  const text = (html: string) =>
+  const text = (html?: string | null) =>
     String(clean(html))
       .replace(/<[^>]*>/g, '')
       .replace(/&nbsp;/g, ' ')

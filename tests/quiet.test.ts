@@ -135,7 +135,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
 
 // ---- a widget whose text changes is not given the same colours again ----
 { const LiveCanvas = require(R + 'renderer/canvas.js');
-  let out: any = { html: '1', color: '', bg: '' }, styleCalls = 0, solid = 0;
+  let out = { html: '1', color: '', bg: '' }, styleCalls = 0, solid = 0;
   (globalThis as any).Timing = { content: () => out };
   (globalThis as any).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(){}, style: () => { styleCalls++; return { background: 'x' }; }, solidity: () => { solid++; return 1; } };

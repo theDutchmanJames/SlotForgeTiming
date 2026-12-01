@@ -157,7 +157,7 @@ const CRIT = { failures: [F1(100, 0, 'Critical damage', 'Engine Failure, Box to 
   ok('...a failure is not a repair of damage: the repairs of the car are untouched', R.cars[0].repairs.length === 0 && R.cars[0].repairMs === 0 && types(R, 'repaired').length === 0);
   R.tick(110 * SEC); R.unblock(0, 111 * SEC);
   ok('leaving after it costs nothing, and it is cleared once for a stop', types(R, 'failurerepaired').length === 1 && types(R, 'failureearly').length === 0 && R.cars[0].points === 0); }
-function Sx(eng: SF.Race, at: number) { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 10 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; }
+function Sx(eng: SF.Race, at: number) { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 10 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; }
 { const R = started(); drive(R, 0, 0, 90 * SEC); R.block(0, 100 * SEC); R.tick(102 * SEC);
   R.pause(104 * SEC);
   ok('a pause in a stop: the countdown waits (as the one of the damage does)', R.failureOf(0, 120 * SEC).standLeft === null && R.cars[0].fail !== null);

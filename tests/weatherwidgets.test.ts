@@ -9,7 +9,7 @@ const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, d
 const REC = { startAt: 3, rainFor: 3, cloudyFor: 1, clearingFor: 2 }; // cloudy@2 wet@3 clearing@6 dry@8
 const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2), weather: rec === null ? undefined : W.clean(rec, 1) }); r.start(0); return r; };
 const at = (r: SF.Race, i: number, t: number) => r.cross(i, t), pit = (r: SF.Race, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
-const S = (eng: SF.Race, over: any = {}) => ({ eng, now: 20000, phase: 'running', setup: { sessionType: 'race', laps: 60 }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x: any) => x.car === c), flashOf: () => null, personalBest: () => Infinity, ...over });
+const S = (eng: SF.Race, over: any = {}) => ({ eng, now: 20000, phase: 'running', setup: { sessionType: 'race', laps: 60 }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x) => x.car === c), flashOf: () => null, personalBest: () => Infinity, ...over });
 const wd = (type: string, lane: number | null, opt: any) => ({ type, lane, opt });
 const C = (eng: SF.Race, type: string, lane: number | null, opt?: any, over?: any) => T.content(wd(type, lane, opt), S(eng, over));
 const count = (h: string, re: RegExp) => (h.match(re) || []).length;

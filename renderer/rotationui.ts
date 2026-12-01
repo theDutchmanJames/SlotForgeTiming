@@ -98,7 +98,7 @@ async function renderRotations(box: any) {
       rotEd = { id: null, draft: Rot.blank(8, 4, 'New rotation'), dirty: true, hold: null, gen: null, msg: '' };
       return renderRotations(box);
     }
-    const r = list.find((x: any) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del));
+    const r = list.find(x => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del));
     if (!r) return;
     if (b.dataset.edit) {
       rotEd = { id: r.id, draft: Rot.clean(r, true), dirty: false, hold: null, gen: null, msg: '' };

@@ -42,7 +42,7 @@ ok('...a race by a distance keeps its own sentences', /no distance/.test(Ds.prob
 const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', carName: 'car' }));
 const cmp = (lens: number[]) => ({ by: 'distance', lanes: lens.map((length: number, lane: number) => ({ lane, length })) });
 const mk = (over: any = {}, entries = people) => { const e = E.createRace({ type: 'timed', duration: 1, endRule: 'all', entries, ...over }); e.start(0); return e; };
-const names = (e: SF.Race) => e.standings().map((r: any) => r.car.driverName).join();
+const names = (e: SF.Race) => e.standings().map((r) => r.car.driverName).join();
 // laps a car drives: 5 s a lap for Alex (lane 1, 10 m), 4 s for Sam (lane 2, 12 m), 6 s for Kim (lane 3, 8 m); the minute is over at 60 s
 const driveTo = (e: SF.Race, per: number[], upTo: number) => { per.forEach((ms: number, i: number) => { for (let t = ms; t <= upTo; t += ms) e.cross(i, t); }); };
 { const lap = mk(), dis = mk({ compare: cmp([10, 12, 8]) });

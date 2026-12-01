@@ -14,7 +14,7 @@ const RecordBookLib = (function (root: any) {
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const lap = (ms: unknown): string => {
     if (!(Number(ms) > 0)) return '';
-    const s: any = Number(ms) / 1000;
+    const s = Number(ms) / 1000;
     return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
   };
   const DAY = 864e5;
@@ -45,7 +45,7 @@ const RecordBookLib = (function (root: any) {
   // (faster than the record of now) is left out; the record of now (from the laps) ends the list.
   function history(sessions: SF.Session[] | null | undefined, trackId: string, current: any) {
     const list = (Array.isArray(sessions) ? sessions : [])
-      .filter((s: any) => s && s.trackId === trackId && s.sessionType !== 'tokens')
+      .filter(s => s && s.trackId === trackId && s.sessionType !== 'tokens')
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
     const floor = current && Number(current.time) > 0 ? Number(current.time) : 0;
     const out = [];
@@ -106,9 +106,9 @@ const RecordBookLib = (function (root: any) {
   const KINDS: [string, string, (s: SF.Session) => boolean][] = [
     ['all', 'All', () => true],
     ['race', 'Races', (s: any) => ['race', 'timed', 'endurance'].includes(s.sessionType)],
-    ['heats', 'Heats', (s: any) => s.sessionType === 'heats'],
-    ['practice', 'Practice', (s: any) => s.sessionType === 'practice'],
-    ['qualifying', 'Qualifying', (s: any) => s.sessionType === 'qualifying'],
+    ['heats', 'Heats', s => s.sessionType === 'heats'],
+    ['practice', 'Practice', s => s.sessionType === 'practice'],
+    ['qualifying', 'Qualifying', s => s.sessionType === 'qualifying'],
     ['champ', 'Championship', inChamp]
   ];
   const fold = (t: unknown): string =>
@@ -134,14 +134,13 @@ const RecordBookLib = (function (root: any) {
             : -Infinity;
     const kind = (KINDS.find(k => k[0] === f.kind) || KINDS[0])[2];
     return (Array.isArray(sessions) ? sessions : [])
-      .filter((s: any) => s && s.sessionType !== 'tokens')
-      .filter((s: any) => !f.track || s.trackId === f.track)
-      .filter((s: any) => !f.driver || (s.standings || []).some((x: SF.Standing) => x && x.driverId === f.driver))
+      .filter(s => s && s.sessionType !== 'tokens')
+      .filter(s => !f.track || s.trackId === f.track)
+      .filter(s => !f.driver || (s.standings || []).some((x: SF.Standing) => x && x.driverId === f.driver))
       .filter((s: any) => (Date.parse(s.date) || 0) >= from)
       .filter(kind)
       .filter(
-        (s: any) =>
-          !q || fold([s.setupName, s.trackName, ...(s.standings || []).map((x: SF.Standing) => x && x.driverName)].join(' ')).includes(q)
+        s => !q || fold([s.setupName, s.trackName, ...(s.standings || []).map((x: SF.Standing) => x && x.driverName)].join(' ')).includes(q)
       )
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }

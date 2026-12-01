@@ -5,7 +5,7 @@ const min = (m: number) => m * 60000;
 const roster = [{ id: 'd1', name: 'Alex <A>', nickname: 'Speedy', callsign: 'ALX' }, { id: 'd2', name: 'Sam', nickname: '', callsign: 'SAM' }, { id: 'd3', name: 'Kim' }];
 const mk = (over?: any) => { const e = createRace({ type: 'timed', duration: 600, endRule: 'all', endurance: En.clean({ sessionType: 'endurance', swapEvery: 30, swapWarn: 1, swapGrace: 30, ...over }),
   entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex <A>', nickname: 'Speedy', callsign: 'ALX', carId: 'c1', teamId: 'T1', teamName: 'Red', roster }, { lane: 1, driverId: 'd9', driverName: 'Lee', nickname: 'L', callsign: 'LEE', carId: 'c2' }] }); e.start(0); return e; };
-const S = (eng: SF.Race, at: number) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
+const S = (eng: SF.Race, at: number) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
 const C = (eng: SF.Race, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
 
 { const e = mk();

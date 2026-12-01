@@ -48,7 +48,7 @@ const WidgetFontsLib = (function (root: any) {
     for (const role of roles) {
       const id = raw?.[role];
       if (valid(id) || (role === 'support' && id === 'same')) (out as any)[role] = id;
-      const w: any = Number(raw?.[role + 'Weight']);
+      const w = Number(raw?.[role + 'Weight']);
       if (Number.isInteger(w) && w >= 100 && w <= 900 && w % 100 === 0) (out as any)[role + 'Weight'] = w;
     }
     return out;

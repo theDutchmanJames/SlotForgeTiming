@@ -51,8 +51,8 @@ const SoloLib = (function (root: any) {
       .map((c: SF.Car) => {
         const gone = new Set(c.removed || []),
           bad = new Set([...(c.invalid || []), ...(c.pitLaps || [])]);
-        const kept = (c.laps || []).map((t: number, n: number) => ({ t, n })).filter((x: any) => !gone.has(x.n));
-        const good = kept.filter((x: any) => !(c.bad || [])[x.n] && !bad.has(x.n) && Number.isFinite(x.t) && x.t > 0).map((x: any) => x.t);
+        const kept = (c.laps || []).map((t: number, n: number) => ({ t, n })).filter(x => !gone.has(x.n));
+        const good = kept.filter(x => !(c.bad || [])[x.n] && !bad.has(x.n) && Number.isFinite(x.t) && x.t > 0).map(x => x.t);
         allLaps += kept.length;
         allTimes.push(...good);
         return {

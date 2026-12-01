@@ -68,10 +68,10 @@ declare namespace SF {
     shareSave(text: string, name: string, kind: 'html' | 'csv' | 'txt' | 'ics'): Promise<{ saved: boolean; path?: string }>;
     /** counts the writes of this window: a page that read data keeps it while this number is the same (not on a phone) */
     writeEpoch?(): number;
-    /** the settings of the app (a later phase gives them their own type) */
-    getSettings(): Promise<Record<string, unknown>>;
+    /** the settings of the app (SF.Settings, types/shared/settings.d.ts) */
+    getSettings(): Promise<Settings>;
     /** changes some settings; gives all of them */
-    setSettings(patch: Record<string, unknown>): Promise<Record<string, unknown>>;
+    setSettings(patch: Partial<Settings>): Promise<Settings>;
   }
 }
 /** window.api (preload.js), or on a phone the one of renderer/webapi.js */

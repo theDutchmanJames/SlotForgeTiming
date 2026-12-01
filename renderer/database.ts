@@ -345,7 +345,7 @@ function openForm(e: any, item?: any, preset?: any) {
     const el = byId('f-system-switches');
     if (!el) return;
     const draft = { disabledSystems: getValue('disabledSystems') };
-    RaceSystems.ITEMS.forEach((x: any) => {
+    RaceSystems.ITEMS.forEach(x => {
       (draft as any)[x.setup] = getValue(x.setup);
     });
     el.innerHTML = RaceSystems.setupHtml(draft);
@@ -353,7 +353,7 @@ function openForm(e: any, item?: any, preset?: any) {
     // switches under them is then empty and hidden; Balance of Power is a switch itself)
     if (!el.querySelectorAll || typeof el.appendChild !== 'function' || !dlg.querySelector) return;
     [...el.querySelectorAll('[data-system-key]')].forEach(b => {
-      const item = RaceSystems.ITEMS.find((x: any) => x.key === b.dataset.systemKey),
+      const item = RaceSystems.ITEMS.find(x => x.key === b.dataset.systemKey),
         row = item ? dlg.querySelector(`.field[data-key="${item.setup}"]`) : null;
       // (a system that is hidden on this computer, or not chosen, has nothing to switch: its switch goes)
       if (!row || row.hidden || (row.closest && row.closest('[hidden]'))) {
@@ -1085,7 +1085,7 @@ function openForm(e: any, item?: any, preset?: any) {
       return;
     }
     if (d.cfstd) {
-      Failures.DEFAULT_FAILURES.forEach((x: any) => {
+      Failures.DEFAULT_FAILURES.forEach(x => {
         if (
           !cfails.some(
             (y: any) =>

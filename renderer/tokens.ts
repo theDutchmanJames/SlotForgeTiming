@@ -62,7 +62,7 @@ const TokensLib = (function (root: any) {
 
   // the time left as it is shown: 05:00, 59:59, 1:05:00 (whole seconds, rounded up so a clock never shows 00:00 while time is left)
   function clockText(ms: number) {
-    const s: any = Math.max(0, Math.ceil((ms - 1e-6) / 1000)),
+    const s = Math.max(0, Math.ceil((ms - 1e-6) / 1000)),
       p2 = (n: number) => String(n).padStart(2, '0');
     return s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}` : `${p2(Math.floor(s / 60))}:${p2(s % 60)}`;
   }

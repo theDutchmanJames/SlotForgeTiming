@@ -16,7 +16,7 @@
     const driverAt = (c: SF.Car, n: number) => {
       const stint = (c.en?.stints || []).findLast((s: any) => n >= s.l0),
         driverId = stint?.d || c.driverId || 'guest';
-      return { driverId, driverName: (c.roster || []).find((d: any) => d.id === driverId)?.name || c.driverName || 'Guest' };
+      return { driverId, driverName: (c.roster || []).find(d => d.id === driverId)?.name || c.driverName || 'Guest' };
     };
     const start = engine.start,
       cross = engine.cross;
@@ -95,7 +95,7 @@
           driverId: h.crossings[String(c.lane)]?.[n]?.driverId || driverAtLap?.(c, n) || c.driverId || 'guest',
           driverName:
             h.crossings[String(c.lane)]?.[n]?.driverName ||
-            (c.roster || []).find((d: any) => d.id === (driverAtLap?.(c, n) || c.driverId))?.name ||
+            (c.roster || []).find(d => d.id === (driverAtLap?.(c, n) || c.driverId))?.name ||
             c.driverName ||
             'Guest',
           removed: c.removed.includes(n),

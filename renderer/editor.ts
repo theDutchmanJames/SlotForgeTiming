@@ -1509,9 +1509,9 @@ function widgetHtml(w: any, sel: boolean, single: boolean, d: any) {
 }
 
 // is the picture set with this id one that exists (and fits the widget)? does the widget carry pictures of its own?
-const setIn = (id: string, def: SF.WidgetKind) =>
+const setIn = (id: string | undefined, def: SF.WidgetKind) =>
   !!id &&
-  (state.editing.imageSets || []).some(
+  (state.editing!.imageSets || []).some(
     (r: any) =>
       r.id === id &&
       ((def.type === 'fuel' && r.kind === 'fuel') ||
@@ -1577,7 +1577,7 @@ function foldSideHints(root: any) {
   });
 }
 function sideHtml() {
-  const sel = state.editing.sel;
+  const sel = state.editing!.sel;
   // The settings are grouped like folders (Title, Text, Background and border, the widget's own options); they start closed, and a folder stays as you left it
   const opened = state.sideOpen || (state.sideOpen = new Set()); // (1.29.1: the folders start closed; the ones you open stay open for the next widget)
   const group = (name: string, label: string, inner: string) =>
@@ -1594,7 +1594,7 @@ function sideHtml() {
   const single = sel.length === 1,
     w0 = sel[0],
     defs = sel.map((w: SF.Widget) => Widgets.def(w.type)),
-    row = state.editing.draft.kind === 'row';
+    row = state.editing!.draft.kind === 'row';
   const common = (get: any) => {
     const v = get(w0);
     return sel.every((w: SF.Widget) => get(w) === v) ? v : undefined;
@@ -1626,7 +1626,7 @@ function sideHtml() {
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
               !(
                 o.liveTrackOnly &&
-                !sel.every((w: any) => (state.editing.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign)?.style === 'track')
+                !sel.every((w: any) => (state.editing!.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign)?.style === 'track')
               ) &&
               !(o.classic && (w0.opt || {}).design) &&
               !(o.rowsOnly && !(w0.opt || {}).design) &&
@@ -1643,19 +1643,19 @@ function sideHtml() {
               id = `o-${o.key}`;
             if (o.type === 'imageset')
               return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (plain round lights)' : d0.type === 'avatar' ? 'Standard avatars (built in)' : o.noneLabel || 'None'}</option>${d0.type === 'avatar' ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
-                state.editing.imageSets || []
+                state.editing!.imageSets || []
               )
                 .filter((r: any) => r.kind === o.kind)
                 .map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`)
                 .join(
                   ''
-                )}</select>${d0.type === 'avatar' || (state.editing.imageSets || []).some((r: any) => r.kind === o.kind) ? '' : '<p class="muted">No sets yet. Make one under Customization > Picture sets.</p>'}${!setIn(v, d0) && sameType && ownPictures(w0) ? '<button class="btn" type="button" data-saveset="1">Save this widget\'s pictures as a set</button>' : ''}</div>`;
+                )}</select>${d0.type === 'avatar' || (state.editing!.imageSets || []).some((r: any) => r.kind === o.kind) ? '' : '<p class="muted">No sets yet. Make one under Customization > Picture sets.</p>'}${!setIn(v, d0) && sameType && ownPictures(w0) ? '<button class="btn" type="button" data-saveset="1">Save this widget\'s pictures as a set</button>' : ''}</div>`;
             if (o.type === 'team')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing.teams || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing!.teams || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
             if (o.type === 'chartdesign')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing.chartDesigns || []).some((r: any) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing.chartDesigns || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing.chartDesigns || []).find((c: any) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing.previewTracks || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === state.editing.previewTrackId ? ' selected' : ''}>${esc(t.name)}${t.hasTrackDesign || t.trackDesign ? '' : ' · no imported design'}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: any) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing!.chartDesigns || []).find((c: any) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing!.previewTracks || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === state.editing!.previewTrackId ? ' selected' : ''}>${esc(t.name)}${t.hasTrackDesign || t.trackDesign ? '' : ' · no imported design'}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
             if (o.type === 'rowdesign')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing.rowDesigns || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing!.rowDesigns || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
             if (o.type === 'checkbox')
               return `<div class="field"><label class="inline"><input id="${id}" type="checkbox" data-opt="${o.key}" ${v ? 'checked' : ''}> ${esc(o.label)}</label></div>`;
             if (o.type === 'range')
@@ -1677,9 +1677,9 @@ function sideHtml() {
               const car = o.from === 'car',
                 team = o.from === 'team',
                 pk = car || team ? 'picture' : 'avatar',
-                pic = ((car ? state.editing.cars || [] : team ? state.editing.teams || [] : state.editing.drivers || []).find(
+                pic = ((car ? state.editing!.cars || [] : team ? state.editing!.teams || [] : state.editing!.drivers || []).find(
                   (x: any) => x[pk]
-                ) || {})[pk],
+                ) || {})[pk] as string | undefined, // (a picture or an avatar: a data URL)
                 f = Widgets.frameOf(common((w: SF.Widget) => (w.opt || {})[o.key]) ?? null);
               return `<div class="field frame" data-frame="${o.key}"><label>${esc(o.label)}</label>${pic ? '' : `<p class="muted">Add ${car ? 'a slotcar' : team ? 'a team' : 'a driver'} with a picture to see a preview. The setting still applies.</p>`}${frameInner(pic, f, `${w0.w} / ${w0.h}`, false)}</div>`;
             }
@@ -1714,7 +1714,7 @@ function sideHtml() {
     bshade = common((w: SF.Widget) => Frame.shade(w)),
     bcolor = common((w: SF.Widget) => Frame.colorOf(w)),
     bwidth = common((w: SF.Widget) => Frame.widthOf(w) ?? ''),
-    trans = common((w: SF.Widget) => Frame.transparency(w, state.editing.draft)),
+    trans = common((w: SF.Widget) => Frame.transparency(w, state.editing!.draft)),
     followsLayout = common((w: SF.Widget) => Frame.ownTransparency(w) === null);
   const alignSelect = (id: string, label: string, v: string | undefined) =>
     `<div class="field"><label for="${id}">${label}</label><select id="${id}">${v === undefined ? '<option value="" selected>(different)</option>' : ''}${Widgets.ALIGNS.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
@@ -1756,7 +1756,7 @@ function sideHtml() {
   const ownLaneStyle = common((w: SF.Widget) => Frame.ownLaneStyle(w));
   const laneStyleBox =
     !row && defs.some((d: SF.WidgetKind) => d.perLane || d.type === 'leaderboard')
-      ? `<div class="field"><label for="s-lanestyle">Lane colour style</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing.draft))![1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
+      ? `<div class="field"><label for="s-lanestyle">Lane colour style</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing!.draft))![1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
       : '';
   const frameBox =
     laneStyleBox +
@@ -1796,7 +1796,7 @@ function sideHtml() {
         `<div class="field"><label class="inline"><input type="checkbox" id="s-transfollow" ${followsLayout ? 'checked' : ''}> Same as the layout (Background button in the top bar)</label></div>` +
         `<div class="field"><label for="s-radius">Rounded corners</label><input id="s-radius" type="number" min="0" max="50" step="0.5" value="${esc(rad === undefined ? '' : rad)}" placeholder="${rad === undefined ? 'different' : 'as the layout'}"><span class="muted hint">Empty follows the layout. 0 is square, 50 is fully round (on a square widget, a circle).</span></div>`);
   // Arrange (1.47.0): line up, spread out, one size, mirror. Several widgets line up with the box that holds them; one widget with the page.
-  const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing.draft, sel) : null;
+  const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing!.draft, sel) : null;
   const clockStyleBox =
     sameType && d0.type === 'clock'
       ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background.</p></div>`
@@ -1855,18 +1855,21 @@ function sideHtml() {
         ? group(
             'place',
             'Place in the row',
-            `<div class="field"><label>0 to ${Widgets.U} across, 0 to ${Widgets.heightOf(state.editing.draft)} down</label><div class="inline geo">${[
+            `<div class="field"><label>0 to ${Widgets.U} across, 0 to ${Widgets.heightOf(state.editing!.draft)} down</label><div class="inline geo">${[
               ['x', 'Left'],
               ['y', 'Top'],
               ['w', 'Width'],
               ['h', 'Height']
             ]
-              .map(([k, t]) => `<label>${t} <input type="number" data-geo="${k}" value="${Math.round(w0[k])}" style="width:5em"></label>`)
+              .map(
+                ([k, t]) =>
+                  `<label>${t} <input type="number" data-geo="${k}" value="${Math.round(w0[k as 'x' | 'y' | 'w' | 'h']!)}" style="width:5em"></label>`
+              )
               .join(' ')}</div></div>`
           )
         : ''
     }
-    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
@@ -2392,7 +2395,7 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
         });
         g.hidden = !any;
         if (q) g.open = any;
-        else g.open = state.palOpen.has(g.dataset.pal);
+        else g.open = state.palOpen!.has(g.dataset.pal);
       });
     };
 }
@@ -2413,8 +2416,8 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
       (ev: any) => {
         const d = ev.target;
         if (d && d.dataset && d.dataset.pal) {
-          if (d.open) state.palOpen.add(d.dataset.pal);
-          else state.palOpen.delete(d.dataset.pal);
+          if (d.open) state.palOpen!.add(d.dataset.pal);
+          else state.palOpen!.delete(d.dataset.pal);
         }
       },
       true
@@ -2862,8 +2865,8 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
       (ev: any) => {
         const g = ev.target;
         if (g && g.dataset && g.dataset.side) {
-          if (g.open) state.sideOpen.add(g.dataset.side);
-          else state.sideOpen.delete(g.dataset.side);
+          if (g.open) state.sideOpen!.add(g.dataset.side);
+          else state.sideOpen!.delete(g.dataset.side);
           if (g.open) foldSideHints(g); // (the hints of a folder are measured when it opens)
           fitPanels();
         }
@@ -3407,7 +3410,7 @@ function pbWatch(root: any, dirty: any) {
 }
 function renderEditor() {
   state.editing?.cancelGesture?.();
-  const ed = state.editing,
+  const ed = state.editing!, // (renderEditor runs only while a layout is open: renderCustom and goBack check)
     d = ed.draft,
     paintVersion = (ed.paintVersion = (ed.paintVersion || 0) + 1);
   if (!widgetEditorResizeWired && window.addEventListener) {
@@ -3445,7 +3448,7 @@ function renderEditor() {
   state.palOpen = state.palOpen || new Set();
   // (2.4.0, SlotForgeRestyle.md "Editor Panels") a folder: its name in Barlow, how many widgets it holds, a chevron; the widgets as quiet rows with a + on hover
   const folder = (name: string, buttons: string) =>
-    `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;
+    `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen!.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;
   const palette = () =>
     groups
       .map(g =>

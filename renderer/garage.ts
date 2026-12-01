@@ -67,7 +67,7 @@ const GarageLib = (function (root: any) {
     return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" class="gx-tracksvg"><rect x="24" y="18" width="${w - 48}" height="${h - 36}" rx="${(h - 36) / 2}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="${n * gap + 10}"/>${Array.from(
       { length: n },
       (_, k) => {
-        const o: any = (k - (n - 1) / 2) * gap;
+        const o = (k - (n - 1) / 2) * gap;
         return `<rect x="${24 - o}" y="${18 - o}" width="${w - 48 + 2 * o}" height="${h - 36 + 2 * o}" rx="${(h - 36) / 2 + o}" fill="none" stroke="${LANES[k]}" stroke-width="1.8"/>`;
       }
     ).join(
