@@ -556,28 +556,28 @@ const WidgetStudio = (() => {
         })
         .join('');
     }
-    $('wc-search').oninput = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-search').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.search = e.target.value;
       library();
     };
     library();
     preview();
-    $('wc-snap').onchange = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-snap').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.snap = e.target.checked;
     };
-    $('wc-grid').onchange = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-grid').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.grid = Number(e.target.value);
     };
-    $('wc-name').oninput = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-name').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
       d.name = e.target.value;
       changed(false, true);
     };
-    $('wc-scope').onchange = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-scope').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       d.type = e.target.value;
       ui.overrides = {};
       changed(true);
     };
-    $('wc-template').onchange = async (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-template').onchange = async (e: SF.DomEventOn<HTMLInputElement>) => {
       const template = e.target.value;
       if (!template) return;
       if (
@@ -610,16 +610,16 @@ const WidgetStudio = (() => {
       ui.multi = [ui.selected];
       changed(true);
     };
-    $('wc-theme').onchange = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-theme').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.theme = e.target.value;
       preview();
     };
-    $('wc-scenario').onchange = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-scenario').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.scenario = e.target.value;
       ui.overrides = {};
       edit(box);
     };
-    $('wc-lane').onchange = (e: SF.EventAt<HTMLInputElement>) => {
+    $('wc-lane').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.lane = Number(e.target.value);
       preview();
     };

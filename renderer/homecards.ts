@@ -454,9 +454,10 @@ const HomeCardsLib = (function (root: any) {
     }
     const rich = o('bars') || o('pics'),
       pics = o('pics') && list.some(r => PIC.test(String(r.picture || '')));
-    const status = (r: NonNullable<SF.HomeCardData['service']>[number]) => (r.due ? 'Service due' : `${lapsText(r.left)} to go`);
+    // (CarStats.dueList lists only cars with a service interval: left is a number for each of them)
+    const status = (r: NonNullable<SF.HomeCardData['service']>[number]) => (r.due ? 'Service due' : `${lapsText(r.left!)} to go`);
     const short = (r: NonNullable<SF.HomeCardData['service']>[number]) =>
-      r.due ? (r.over > 0 ? `${lapsText(r.over)} over` : 'due now') : `${lapsText(r.left)} to go`;
+      r.due ? (r.over > 0 ? `${lapsText(r.over)} over` : 'due now') : `${lapsText(r.left!)} to go`;
     const rows = list
       .map(r => {
         const cls = r.due ? 'due' : 'soon',

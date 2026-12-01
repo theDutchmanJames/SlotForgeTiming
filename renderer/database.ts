@@ -904,7 +904,7 @@ function openForm(e: string, item?: any, preset?: any) {
       frames[k] = f;
     }
   );
-  const onClick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  const onClick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const wxh = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-wxhcell]') : null;
     if (wxh && wxh.dataset && wxh.dataset.wxhstate && wxh.dataset.wxhclass) {
       wxhFocus = { state: wxh.dataset.wxhstate, cls: wxh.dataset.wxhclass };
@@ -1236,7 +1236,7 @@ function openForm(e: string, item?: any, preset?: any) {
     }
   };
   let classSaving = false;
-  dlg.onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  dlg.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const button = ev.target.closest('[data-class-create]');
     if (button?.dataset?.classCreate) {
       if (classSaving) return;
@@ -1798,7 +1798,7 @@ async function openExtra(e: string) {
      ${grouped ? `<div class="field"><label for="xg">Group in the form</label><select id="xg">${groupChoices(e, '')}</select><span class="muted hint">Where the field appears. You can change it later in the list above.</span></div>` : ''}
      <p class="error" id="err" role="alert"></p>
      <div class="row"><button class="btn primary" id="xadd">Add field</button><button class="btn" id="xclose">Close</button></div></div>`;
-  dlg.onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  dlg.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     const t = ev.target;
     if (t.id === 'xt') byId('xow').hidden = t.value !== 'list';
     if (t.dataset && t.dataset.grp) {
@@ -1814,7 +1814,7 @@ async function openExtra(e: string) {
       }
     }
   };
-  dlg.onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  dlg.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'xclose') return dlg.close();

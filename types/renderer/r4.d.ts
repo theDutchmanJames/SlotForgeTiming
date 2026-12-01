@@ -282,7 +282,8 @@ declare namespace SF {
     /** the pictures of the picture sets the Weather and Tyres Available cards use */
     images?: { weather?: unknown; conditions?: unknown; tyres?: unknown };
     mileage?: { carId: string; name: string; picture?: string; laps: number; distance?: number | null }[];
-    service?: { carId: string; name: string; picture?: string; interval: number; since: number; left: number; over: number; due: boolean }[];
+    /** (homestats.ts service: a car of the grid may have no id yet; left is null when it has no interval) */
+    service?: { carId?: string; name: string; picture?: string; interval: number; since: number; left: number | null; over: number; due: boolean }[];
     serviceTotal?: number;
     serviceSet?: number;
     lanes?: { lane: number; time: number; text: string; laps: number }[];
@@ -305,10 +306,10 @@ declare namespace SF {
     } | null;
     heats?: {
       rows: {
-        best?: number;
+        best?: number | null;
         bestText?: string;
         dq?: boolean;
-        pos?: number;
+        pos?: number | null;
         driverId?: string;
         name: string;
         car?: string;

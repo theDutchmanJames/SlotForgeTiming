@@ -121,7 +121,7 @@ declare namespace SF {
     at: number;
     now: number;
     left: number;
-    tonight: boolean;
+    tonight?: boolean;
   }
 }
 // The Record Book (recordbook.ts)

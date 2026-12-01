@@ -2280,7 +2280,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   });
   if (pictureCards.length && api.cataloguePicture) {
     const ids = [
-        ...new Set(pictureCards.flatMap(c => (c.data[c.key as 'mileage' | 'service'] || []).map((r: { carId: string }) => r.carId)))
+        ...new Set(pictureCards.flatMap(c => (c.data[c.key as 'mileage' | 'service'] || []).map((r: { carId?: string }) => r.carId)))
       ],
       pictures = new Map();
     let next = 0;
@@ -2290,7 +2290,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         while (current() && next < ids.length) {
           const id = ids[next++];
           try {
-            pictures.set(id, await api.cataloguePicture!('slotcars', id, referenceRevision('slotcars')));
+            // (the cars come from the catalogue: each has an id)
+            pictures.set(id, await api.cataloguePicture!('slotcars', id!, referenceRevision('slotcars')));
           } catch {
             /* A missing/stale optional picture must not block Home. */
           }
