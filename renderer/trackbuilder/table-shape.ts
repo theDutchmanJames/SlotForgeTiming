@@ -1,9 +1,11 @@
-(function (root: any, factory: any) {
+(function (root: any, factory: () => unknown) {
+  // any: the page's global object, given TableShape
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.TableShape = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   function shape(raw: any, l: number, w: number) {
+    // any: imported file (a table shape), checked below
     if (raw === undefined) return undefined;
     if (
       !raw ||
@@ -24,7 +26,7 @@
       throw Error('The cut-out and both remaining table legs must be at least 10 mm wide.');
     return { type: 'l', corner: raw.corner, cutoutLengthMm: raw.cutoutLengthMm, cutoutWidthMm: raw.cutoutWidthMm };
   }
-  function polygon(g: any) {
+  function polygon(g: SF.TableGuide) {
     const l = g.lengthMm,
       w = g.widthMm,
       s = shape(g.shape, l, w);
@@ -49,13 +51,13 @@
     }
     return points.map(([x, y]) => [x + g.x, y + g.y]);
   }
-  const path = (g: any) =>
+  const path = (g: SF.TableGuide) =>
     'M ' +
     polygon(g)
       .map(p => p.join(' '))
       .join(' L ') +
     ' Z';
-  function contains(g: any, p: any, tol = 1e-7) {
+  function contains(g: SF.TableGuide, p: number[], tol = 1e-7) {
     const x = p[0] - g.x,
       y = p[1] - g.y;
     if (x < -tol || y < -tol || x > g.lengthMm + tol || y > g.widthMm + tol) return false;
@@ -65,19 +67,19 @@
       yy = s.corner.startsWith('bottom') ? g.widthMm - y : y;
     return !(xx < s.cutoutLengthMm - tol && yy < s.cutoutWidthMm - tol);
   }
-  function distanceSegment(p: any, a: any, b: any) {
+  function distanceSegment(p: number[], a: number[], b: number[]) {
     const dx = b[0] - a[0],
       dy = b[1] - a[1],
       t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
   }
-  function clearance(g: any, p: any) {
+  function clearance(g: SF.TableGuide, p: number[]) {
     const poly = polygon(g),
       d = Math.min(...poly.map((a, i) => distanceSegment(p, a, poly[(i + 1) % poly.length])));
     return contains(g, p) ? d : -d;
   }
-  function fits(g: any, points: any, closed = false, margin = 0) {
-    if (points.some((p: any) => clearance(g, p) < margin - 0.1)) return false;
+  function fits(g: SF.TableGuide, points: number[][], closed = false, margin = 0) {
+    if (points.some(p => clearance(g, p) < margin - 0.1)) return false;
     const poly = polygon(g);
     for (let i = 1; i < points.length + (closed ? 1 : 0); i++) {
       const a = points[i - 1],
@@ -91,14 +93,14 @@
       cuts.sort((a, b) => a - b);
       for (let j = 1; j < cuts.length; j++) {
         const t = (cuts[j - 1] + cuts[j]) / 2,
-          p = a.map((v: any, k: any) => v + (b[k] - v) * t);
+          p = a.map((v, k) => v + (b[k] - v) * t);
         if (!contains(g, p, 0.1)) return false;
       }
       if (margin) for (const v of poly) if (distanceSegment(v, a, b) < margin - 0.1) return false;
     }
     return true;
   }
-  function resized(g: any, l: any, w: any) {
+  function resized(g: SF.TableGuide, l: number, w: number) {
     if (g.shape) {
       l = Math.max(20, l);
       w = Math.max(20, w);
@@ -118,7 +120,7 @@
         : {})
     };
   }
-  const description = (g: any) =>
+  const description = (g: SF.TableGuide) =>
     g.shape
       ? 'L-shaped table · ' +
         g.lengthMm +

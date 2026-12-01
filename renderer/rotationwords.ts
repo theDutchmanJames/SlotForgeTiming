@@ -8,6 +8,7 @@
 //   ctx (may be left out): { plan: the plan that "Start from a plan" has chosen ('manual' | 'perdriver' | 'roundrobin' | 'rotation'), heats: the number of heats of the plan, each: heats for everybody }
 //   (a dot is green = filled in, amber = something needs a look, an open ring = nothing to say yet; see railform.js)
 const RotWordsLib = (function (root: any) {
+  // any: the page's global object (window), given RotWords below
   const rot = () => (typeof module !== 'undefined' ? require!('./rotation.js') : root.Rot);
 
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -24,12 +25,12 @@ const RotWordsLib = (function (root: any) {
   const PLAN_NAME = { manual: 'Shuffled', perdriver: 'Same number each', roundrobin: 'Round robin', rotation: 'Lane rotation' };
 
   // everything the words need to know, in one place
-  function facts(d: any) {
+  function facts(d: SF.RotationRec) {
     const R = rot(),
       heats = d.heats,
-      full = heats.filter((h: any) => h.places.length);
+      full = heats.filter(h => h.places.length);
     const per = R.perParticipant(d),
-      counts = per.map((x: any) => x.heats),
+      counts = per.map((x: { heats: number }) => x.heats),
       remarks = R.check(d);
     const teams = R.isTeams(d),
       n = d.participants,
@@ -39,7 +40,10 @@ const RotWordsLib = (function (root: any) {
     ).length;
     const min = counts.length ? Math.min(...counts) : 0,
       max = counts.length ? Math.max(...counts) : 0;
-    const spread = per.reduce((m: number, x: any) => (x.heats ? Math.max(m, Math.max(...x.lanes) - Math.min(...x.lanes)) : m), 0);
+    const spread = per.reduce(
+      (m: number, x: { heats: number; lanes: number[] }) => (x.heats ? Math.max(m, Math.max(...x.lanes) - Math.min(...x.lanes)) : m),
+      0
+    );
     return {
       R,
       d,
@@ -49,23 +53,23 @@ const RotWordsLib = (function (root: any) {
       who: teams ? 'teams' : 'drivers',
       heats,
       full: full.length,
-      cars: full.reduce((m: number, h: any) => Math.max(m, h.places.length), 0),
-      empty: heats.map((h: any, i: number) => (h.places.length ? 0 : i + 1)).filter(Boolean),
-      locked: heats.map((h: any, i: number) => (h.locked ? i + 1 : 0)).filter(Boolean),
-      idle: per.map((x: any, p: number) => (x.heats ? '' : R.shortOf(d, p))).filter(Boolean),
+      cars: full.reduce((m: number, h) => Math.max(m, h.places.length), 0),
+      empty: heats.map((h, i: number) => (h.places.length ? 0 : i + 1)).filter(Boolean),
+      locked: heats.map((h, i: number) => (h.locked ? i + 1 : 0)).filter(Boolean),
+      idle: per.map((x: { heats: number }, p: number) => (x.heats ? '' : R.shortOf(d, p))).filter(Boolean),
       min,
       max,
       spread,
       named,
       remarks,
-      warns: remarks.filter((r: any) => r.level === 'warn'),
+      warns: remarks.filter((r: { level: string }) => r.level === 'warn'),
       groups: Array.isArray(d.groups) ? d.groups : []
     };
   }
   const heatWord = (list: number[], one: string, many: string) =>
     list.length === 1 ? `${one} ${list[0]}` : `${many} ${joinAnd(list.map(String), 8)}`;
 
-  function describe(d: any) {
+  function describe(d: SF.RotationRec) {
     const f = facts(d),
       { R } = f,
       pills = [
@@ -122,7 +126,7 @@ const RotWordsLib = (function (root: any) {
         ]);
     }
     if (f.groups.length) {
-      const one = (g: any, k: number) =>
+      const one = (g: SF.RotationGroup, k: number) =>
         `${String(g.name || '').trim() || 'Group ' + (k + 1)} (${g.members.length ? joinAnd(g.members.map((p: number) => R.shortOf(d, p))) : 'nobody yet'})`;
       s.push(
         f.groups.length === 1
@@ -130,7 +134,7 @@ const RotWordsLib = (function (root: any) {
           : [T('Groups '), B(joinAnd(f.groups.map(one), 8)), T(' can be put in a heat in one go.')]
       );
     }
-    const say: any[] = [];
+    const say: { t: string; b?: boolean }[] = [];
     s.forEach((parts, i) => {
       if (i) say.push(T(' '));
       parts.forEach(x => say.push(x));
@@ -146,12 +150,12 @@ const RotWordsLib = (function (root: any) {
     return { pills, say, ready };
   }
 
-  function rail(d: any, ctx: any) {
+  function rail(d: SF.RotationRec, ctx: { plan?: string; heats?: unknown; each?: unknown } | null | undefined) {
     const f = facts(d),
       c = ctx || {},
-      has = (k: string) => f.warns.some((w: any) => w.kind === k);
-    const plan = (PLAN_NAME as any)[c.plan] || PLAN_NAME.manual,
-      count = (k: string) => Math.floor(Number(c[k])) || 0;
+      has = (k: string) => f.warns.some((w: { kind: string }) => w.kind === k);
+    const plan = (PLAN_NAME as Record<string, string>)[c.plan as string] || PLAN_NAME.manual,
+      count = (k: string) => Math.floor(Number((c as Record<string, unknown>)[k])) || 0;
     const planNote =
       c.plan === 'perdriver'
         ? count('each') > 0

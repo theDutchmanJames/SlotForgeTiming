@@ -7,10 +7,12 @@ const PushSavePanel = (() => {
   const SHOWN = 10; // laps in the lap by lap list
   const fixed1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
   // the line above the table: the rules of the system
-  const rulesLine = (cfg: any) => `Push and Save: ${PS!.rulesText(cfg)}${cfg.from > 1 ? `. The pace counts from lap ${cfg.from}` : ''}.`;
+  const rulesLine = (cfg: SF.PushSaveSettings) =>
+    `Push and Save: ${PS!.rulesText(cfg)}${cfg.from > 1 ? `. The pace counts from lap ${cfg.from}` : ''}.`;
   const lapsText = (n: number) => `${n} lap${n === 1 ? '' : 's'}`;
   // the words of one row of the table, for car c of engine e (settings cfg): { who, kind, pill, pct, last, ref, tmult, fmult, tnow, fnow, tlaps }
-  function rowTexts(e: any, c: any, cfg: any) {
+  function rowTexts(e: any, c: SF.Car, cfg: SF.PushSaveSettings) {
+    // any: the engine (its psInfo gives the reference and the usual wear as numbers; SF.PushSaveInfo calls them unknown)
     const v = e.psInfo(c),
       has = v.p !== null && v.p !== undefined,
       kind = has ? v.kind : 'normal';
@@ -31,7 +33,7 @@ const PushSavePanel = (() => {
     };
   }
   // the rows of the lap by lap list of one car: its last laps, newest last
-  function lapsHtml(car: SF.Car, cfg: any) {
+  function lapsHtml(car: SF.Car, cfg: SF.PushSaveSettings) {
     const n = car.laps.length,
       from = Math.max(0, n - SHOWN),
       rows = [];
@@ -45,7 +47,7 @@ const PushSavePanel = (() => {
     }
     return rows.join('') || '<tr><td colspan="6"><small class="pssub">No laps yet.</small></td></tr>';
   }
-  function build(box: any, o: any) {
+  function build(box: HTMLElement, o: { eng: SF.RaceScreenEngine | (() => SF.RaceScreenEngine); lanes: number[]; phase?(): string }) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng);
     box.hidden = false;
     box.innerHTML = `<div class="psrules" data-ps="rules"></div>
@@ -59,7 +61,7 @@ const PushSavePanel = (() => {
       <div class="psbylap"><label class="inline">Lap by lap for <select data-ps-lane aria-label="Lane for the lap by lap list">${o.lanes.map((l: number) => `<option value="${l}">Lane ${l + 1}</option>`).join('')}</select></label>
         <div class="wrap"><table class="fields boptable pslaps"><thead><tr><th>Lap</th><th>Time</th><th>Over the reference</th><th>Pace</th><th>Tyres</th><th>Fuel</th></tr></thead><tbody data-ps="laps"></tbody></table></div></div>
       <p class="muted hint">PUSH: faster than normal pace, tyres and fuel wear more. NORMAL: the usual wear. SAVE: slower than normal pace, they last longer. A Fuel System with a Track or Manual reference supplies it here; otherwise the driver's track record, then their best lap in this race, is used. Lap times and grip are never changed.</p>`;
-    const set = (el: any, text: string) => {
+    const set = (el: { textContent: string | null } | null | undefined, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -67,14 +69,14 @@ const PushSavePanel = (() => {
         cfg = e && e.pushSave ? e.pushSave : null;
       box.hidden = !cfg;
       if (box.hidden) return;
-      set(box.querySelector('[data-ps="rules"]'), rulesLine(cfg));
+      set(box.querySelector('[data-ps="rules"]'), rulesLine(cfg!));
       o.lanes.forEach((l: number) => {
         const tr = box.querySelector(`tr[data-lane="${l}"]`),
           c = e.cars.find((x: SF.Car) => x.lane === l);
         if (!tr || !c) return;
         const q = (s: string) => tr.querySelector(`[data-ps="${s}"]`),
-          t = rowTexts(e, c, cfg);
-        ['who', 'pct', 'last', 'ref', 'tmult', 'fmult', 'tnow', 'fnow', 'tlaps'].forEach(k => set(q(k), (t as any)[k]));
+          t = rowTexts(e, c, cfg!);
+        ['who', 'pct', 'last', 'ref', 'tmult', 'fmult', 'tnow', 'fnow', 'tlaps'].forEach(k => set(q(k), (t as Record<string, string>)[k]));
         const pill = q('pill');
         set(pill, t.pill);
         if (pill && pill.dataset && pill.dataset.k !== t.kind) {
@@ -86,7 +88,7 @@ const PushSavePanel = (() => {
         car = e.cars.find((x: SF.Car) => x.lane === Number(sel && sel.value)),
         body = box.querySelector('[data-ps="laps"]');
       if (body && car) {
-        const html = lapsHtml(car, cfg);
+        const html = lapsHtml(car, cfg!);
         if (body.dataset && body.dataset.sig !== html) {
           body.dataset.sig = html;
           body.innerHTML = html;
