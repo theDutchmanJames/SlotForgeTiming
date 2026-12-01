@@ -3,11 +3,17 @@
 const http = require('http'), net = require('net'), path = require('path'), os = require('os');
 const { createServer, localHost, cleanCommand } = require('../server.js');
 let fails = 0;
-const ok = (name: string, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+/** what the server answered to a POST (call below): the status, the JSON of the answer (an empty object when it was not JSON), and Retry-After */
+interface HttpReply {
+  code: number | undefined;
+  json: { error?: string; token?: string };
+  retry: string | string[] | undefined;
+}
+const ok = (name: string, cond: unknown) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..'), wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const make = (extra?: any) => { const cmds: any[] = []; const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({ netPassword: '1234' }), list: () => [], customFields: () => [], getLive: () => ({}), onCommand: (c: any) => cmds.push(c), failDelay: 0, ...extra }); return { srv, cmds }; };
-const call = (port: number, url: string, data: any, headers: any = { 'Content-Type': 'application/json' }): Promise<any> => new Promise((resolve, reject) => {
-  const req = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers, agent: false }, (res: import('node:http').IncomingMessage) => { const parts: any[] = []; res.on('data', (c: Buffer) => parts.push(c)); res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString()); } catch { /* not json */ } resolve({ code: res.statusCode, json: j || {}, retry: res.headers['retry-after'] }); }); });
+const make = (extra?: object) => { const cmds: unknown[] = []; const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({ netPassword: '1234' }), list: () => [], customFields: () => [], getLive: () => ({}), onCommand: (c: unknown) => cmds.push(c), failDelay: 0, ...extra }); return { srv, cmds }; };
+const call = (port: number, url: string, data: unknown, headers: Record<string, string> = { 'Content-Type': 'application/json' }): Promise<HttpReply> => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers, agent: false }, (res: import('node:http').IncomingMessage) => { const parts: Buffer[] = []; res.on('data', (c: Buffer) => parts.push(c)); res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString()); } catch { /* not json */ } resolve({ code: res.statusCode, json: j || {}, retry: res.headers['retry-after'] }); }); });
   req.on('error', reject); req.end(typeof data === 'string' ? data : JSON.stringify(data));
 });
 
@@ -19,7 +25,7 @@ const call = (port: number, url: string, data: any, headers: any = { 'Content-Ty
   ok('...this computer\'s own name behind a home router (.fritz.box, .localdomain, .home, .internal) is answered, other names there are not', [me + '.fritz.box', me.toUpperCase() + '.FRITZ.BOX:8787', me + '.localdomain', me + '.home', me + '.internal'].every(localHost) && !['evil.fritz.box', 'x.' + me + '.fritz.box', 'fritz.box', 'other.localdomain'].some(localHost));
 
   // ---- 4. commands: review checked strictly, unknown fields stripped ----
-  const rv = (c: any) => cleanCommand({ type: 'review', ...c });
+  const rv = (c: object) => cleanCommand({ type: 'review', ...c });
   ok('known review corrections pass with only their own fields', JSON.stringify(rv({ op: 'dq', car: 2, sid: undefined, on: false, recalc: false, evil: 1 })) === '{"type":"review","op":"dq","car":2}'
     && JSON.stringify(rv({ op: 'invalid', car: 0, lap: 3, on: true, recalc: false })) === '{"type":"review","op":"invalid","car":0,"lap":3,"on":true}'
     && rv({ op: 'finalize' }) && rv({ op: 'addtime', car: 1, ms: 5000 }) && rv({ op: 'adjust', car: 1, ms: -3000 }) && rv({ op: 'adjust', car: 1, points: 1.5 }) && rv({ op: 'sector', car: 1, sector: null }) && rv({ op: 'sectormove', car: 1, dir: -1 }) && rv({ op: 'tkremove', sid: 4, lap: 0, recalc: true }) && rv({ op: 'forgive', car: 0, k: 1 }));
@@ -35,13 +41,13 @@ const call = (port: number, url: string, data: any, headers: any = { 'Content-Ty
   {
     const { srv } = make({ failDelay: 100, lockMs: 400, lockMaxMs: 400 }), port = await srv.listen(0, '127.0.0.1');
     let t = Date.now(); const five = await Promise.all([...Array(5)].map((_, i) => call(port, '/api/auth', { password: String(i) })));
-    ok('wrong passwords sent together are tried one at a time', five.every((r: any) => r.code === 401) && Date.now() - t >= 480);
-    let r: any = await call(port, '/api/auth', { password: '1234' });
-    ok('...after five wrong ones this device must wait, even with the right password', r.code === 429 && Number(r.retry) >= 1 && /Try again/.test(r.json.error));
+    ok('wrong passwords sent together are tried one at a time', five.every((r: HttpReply) => r.code === 401) && Date.now() - t >= 480);
+    let r: HttpReply = await call(port, '/api/auth', { password: '1234' });
+    ok('...after five wrong ones this device must wait, even with the right password', r.code === 429 && Number(r.retry) >= 1 && /Try again/.test(r.json.error!));
     await wait(450); r = await call(port, '/api/auth', { password: '1234' });
     ok('...and the right password works once the wait is over', r.code === 200 && typeof r.json.token === 'string');
     t = Date.now(); const burst = await Promise.all([...Array(40)].map((_, i) => call(port, '/api/auth', { password: 'g' + i })));
-    ok('a burst of 40 guesses gets only 5 tries: the rest wait or are turned away', burst.filter((x: any) => x.code === 401).length === 5 && burst.filter((x: any) => x.code === 429).length === 35 && !burst.some((x: any) => x.code === 200));
+    ok('a burst of 40 guesses gets only 5 tries: the rest wait or are turned away', burst.filter((x: HttpReply) => x.code === 401).length === 5 && burst.filter((x: HttpReply) => x.code === 429).length === 35 && !burst.some((x: HttpReply) => x.code === 200));
     await srv.close();
     // the lockout grows: 2 s, 4 s ... (capped)
     const s2 = make({ lockMs: 50, lockMaxMs: 10000 }), p2 = await s2.srv.listen(0, '127.0.0.1');
@@ -57,7 +63,7 @@ const call = (port: number, url: string, data: any, headers: any = { 'Content-Ty
   // ---- 3. JSON only, from the same page ----
   {
     const { srv, cmds } = make(), port = await srv.listen(0, '127.0.0.1');
-    let r: any = await call(port, '/api/auth', JSON.stringify({ password: '1234' }), { 'Content-Type': 'text/plain' });
+    let r: HttpReply | string = await call(port, '/api/auth', JSON.stringify({ password: '1234' }), { 'Content-Type': 'text/plain' });
     ok('a login sent as text/plain (a cross-site form or fetch without a preflight) is refused', r.code === 415 && !r.json.token);
     r = await call(port, '/api/auth', JSON.stringify({ password: '1234' }), {}); ok('...and so is one without a Content-Type', r.code === 415);
     const token = (await call(port, '/api/auth', { password: '1234' })).json.token;
@@ -70,7 +76,7 @@ const call = (port: number, url: string, data: any, headers: any = { 'Content-Ty
     r = await call(port, '/api/command', { token, cmd: { type: 'review', op: 'addtime', car: 0, ms: 1e15 } }); ok('...and a wrong one is refused', r.code === 400 && cmds.length === 2);
     r = await call(port, '/api/command', '{"token":"' + token + '","cmd":{"type":"review","op":"__proto__","car":0}}'); ok('...also a prototype name', r.code === 400 && cmds.length === 2);
     // the Host guard over a real connection
-    const raw = (text: string) => new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: any[] = []; s.on('data', (d: Buffer) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
+    const raw = (text: string) => new Promise<string>(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: Buffer[] = []; s.on('data', (d: Buffer) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
     r = await raw(`GET /api/live HTTP/1.1\r\nHost: ${me}.attacker.com:${port}\r\nConnection: close\r\n\r\n`); ok('a page reached by a public name that starts with this computer\'s name is refused', r.startsWith('HTTP/1.1 421'));
     r = await raw(`GET /api/live HTTP/1.1\r\nHost: ${me}.local:${port}\r\nConnection: close\r\n\r\n`); ok('...the .local name of this computer is answered', r.startsWith('HTTP/1.1 200'));
     await srv.close();
@@ -80,12 +86,12 @@ const call = (port: number, url: string, data: any, headers: any = { 'Content-Ty
   {
     const { srv, cmds } = make({ tokenMs: 200 }), port = await srv.listen(0, '127.0.0.1');
     const token = (await call(port, '/api/auth', { password: '1234' })).json.token;
-    let r: any = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('a fresh token works', r.code === 200);
+    let r: HttpReply = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('a fresh token works', r.code === 200);
     await wait(260); r = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('...and has expired after its lifetime', r.code === 401 && cmds.length === 1);
     await srv.close();
     const b = make(), p2 = await b.srv.listen(0, '127.0.0.1'), many = [];
     for (let i = 0; i < 33; i++) many.push((await call(p2, '/api/auth', { password: '1234' })).json.token);
-    r = await call(p2, '/api/command', { token: many[0], cmd: { type: 'start' } }); const last: any = await call(p2, '/api/command', { token: many[32], cmd: { type: 'start' } });
+    r = await call(p2, '/api/command', { token: many[0], cmd: { type: 'start' } }); const last: HttpReply = await call(p2, '/api/command', { token: many[32], cmd: { type: 'start' } });
     ok('at most 32 tokens are kept: the oldest is dropped', r.code === 401 && last.code === 200);
     await b.srv.close();
   }
@@ -93,7 +99,7 @@ const call = (port: number, url: string, data: any, headers: any = { 'Content-Ty
   // ---- 5. live updates: a full server refuses, a device has at most 8 ----
   {
     const { srv } = make({ limitLoopback: true }), port = await srv.listen(0, '127.0.0.1');
-    const socks = [], heads: any[] = [], closed = new Set();
+    const socks = [], heads: string[] = [], closed = new Set();
     for (let i = 0; i < 9; i++) { const s = net.connect(port, '127.0.0.1', () => s.write('GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')); s.on('error', () => {}); s.on('data', (d: Buffer) => { heads[i] = heads[i] || d.toString(); }); s.on('close', () => closed.add(i)); socks.push(s); await wait(10); }
     await wait(150);
     ok('one device follows with at most 8 connections; the 9th is refused and nobody is pushed off', srv.clientCount() === 8 && heads[8].startsWith('HTTP/1.1 503') && heads.slice(0, 8).every(h => h.startsWith('HTTP/1.1 200')) && closed.size === 0);

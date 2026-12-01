@@ -13,7 +13,13 @@ const full = (k: string) => k.replace(/^HKLM/, 'HKEY_LOCAL_MACHINE');
   ok('...a voice is listed once, also when its attributes (a deeper key) are listed too', V.tokensOf(`${full(K1)}\\A\r\n${full(K1)}\\A\\Attributes\r\n${full(K1)}\\B`, K1).join() === 'A,B'); }
 
 // ---- the two lists and the Windows Runtime voices, asked from Windows ----
-const stub = (answers: any) => { const calls: any[] = []; const exec = (file: string, args: string[], o: any, cb: any) => { calls.push({ file, args, o }); const r = answers(file, args); r.error ? cb(r.error, '') : cb(null, r.out); }; return { exec, calls }; };
+/** the options voicereport.ts gives the program it runs (execFile): a time limit, no window, text */
+interface ExecTestOptions {
+  timeout: number;
+  windowsHide?: boolean;
+  encoding?: string;
+}
+const stub = (answers: (file: string, args: string[]) => { out?: string; error?: object }) => { const calls: { file: string; args: string[]; o: ExecTestOptions }[] = []; const exec = (file: string, args: string[], o: ExecTestOptions, cb: (err: object | null, out?: string) => void) => { calls.push({ file, args, o }); const r = answers(file, args); r.error ? cb(r.error, '') : cb(null, r.out); }; return { exec, calls }; };
 (async () => {
   { const s = stub((file: string, args: string[]) => file === 'reg' ? { out: `${full(args[1])}\\MSTTS_V110_enUS_DavidM\r\n${args[1] === K1 ? full(args[1]) + '\\MSTTS_V110_enUS_AndrewM\r\n' : ''}` } : { out: 'Microsoft David Mobile | en-US | HKEY_X\\David\r\nMicrosoft Andrew (HD) | en-US | HKEY_X\\Andrew\r\n' });
     const r = await V.collect({ platform: 'win32', release: '10.0.26220', exec: s.exec });
@@ -24,11 +30,11 @@ const stub = (answers: any) => { const calls: any[] = []; const exec = (file: st
     ok('...it only reads: no command that adds, changes, removes, installs or downloads (reg add/delete/import/copy, Set-, Remove-, New-, Install, Invoke-, Start-)', !/\b(add|delete|import|copy|save|restore|load|unload)\b/i.test(s.calls[0].args.join(' ') + ' ' + s.calls[1].args.join(' ')) && !/\b(Set|Remove|New|Install|Invoke|Start|Add|Out-File|Export|Import)-/i.test(cmd) && !/https?:|curl|wget|WebClient/i.test(all) && cmd.includes('AllVoices') && cmd.includes('NonInteractive'));
     ok('...the PowerShell command is the static text of this file (nothing from outside is put in it)', s.calls[2].args[s.calls[2].args.length - 1] === V.PS && /^\[Console\]::OutputEncoding/.test(V.PS)); }
   { const r = await V.collect({ platform: 'win32', exec: stub((file: string, _args: string[]) => file === 'reg' ? { out: '' } : { out: '\r\n' }).exec });
-    ok('a list that is empty says (none)', r.parts.every((p: any) => p.lines.join() === '(none)')); }
+    ok('a list that is empty says (none)', r.parts.every((p: { lines: string[] }) => p.lines.join() === '(none)')); }
   { const r = await V.collect({ platform: 'win32', exec: stub((file: string, args: string[]) => file === 'reg' && args[1] === K2 ? { error: { message: 'ERROR: The system was unable to find the specified registry key or value.\nmore', killed: false } } : file === 'powershell.exe' ? { error: { killed: true, message: 'timed out' } } : { out: `${full(K1)}\\A` }).exec });
     ok('a command that fails is told in words, and the others go on (a missing list, a PowerShell that takes too long)', r.parts[0].lines.join() === 'A' && r.parts[1].lines.join() === '(could not be read: ERROR: The system was unable to find the specified registry key or value.)' && r.parts[2].lines.join() === '(could not be read: it took too long)'); }
   { const r = await V.collect({ platform: 'win32', exec: () => { throw new Error('spawn failed'); } });
-    ok('a command that cannot even start is told in words too', r.parts.every((p: any) => p.lines[0] === '(could not be read: spawn failed)')); }
+    ok('a command that cannot even start is told in words too', r.parts.every((p: { lines: string[] }) => p.lines[0] === '(could not be read: spawn failed)')); }
   { const s = stub(() => ({ out: '' })), r = await V.collect({ platform: 'linux', release: '6.1.0', exec: s.exec });
     ok('on a computer that is not Windows nothing is asked, and the report says which computer it is', r.windows === false && r.os === 'linux 6.1.0' && r.parts.length === 0 && s.calls.length === 0); }
   { const r = await V.collect();

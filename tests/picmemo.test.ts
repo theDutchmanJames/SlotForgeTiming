@@ -6,7 +6,7 @@ const PM = require(R + 'renderer/picmemo.js');
 const Wd = require(R + 'renderer/widgets.js');
 const WW = require(R + 'renderer/weatherwidgets.js');
 let fails = 0;
-const say: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const pic = (n: number, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
 
 // ---- the helper ----
@@ -27,7 +27,7 @@ const pic = (n: number, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
   const s3 = PM.site(); for (let i = 0; i < PM.MAX_ENTRIES + 5; i++) PM.once(s3, [pic(3000, String.fromCharCode(65 + (i % 26))) + i], () => 'y'.repeat(3000));
   say('only a number of pictures are kept, the newest', s3.list.length === PM.MAX_ENTRIES);
   const s4 = PM.site(); const hugeBuilder = () => 'z'.repeat(1e6); for (let i = 0; i < 20; i++) PM.once(s4, [pic(3000) + i], hugeBuilder);
-  say('the text kept is counted: it stays within the limit (here 16 entries of one million characters)', s4.chars === s4.list.reduce((t: number, e: any) => t + e.size, 0) && s4.chars <= PM.MAX_CHARS);
+  say('the text kept is counted: it stays within the limit (here 16 entries of one million characters)', s4.chars === s4.list.reduce((t: number, e: { size: number }) => t + e.size, 0) && s4.chars <= PM.MAX_CHARS);
   const s5 = PM.site(); const seventy = () => 'q'.repeat(70e6); PM.once(s5, [pic(3000) + 'a'], seventy); PM.once(s5, [pic(3000) + 'b'], seventy);
   say('when the text kept gets over the limit the oldest is let go, and the count is right after that', s5.list.length === 1 && s5.chars === 70e6 && s5.list[0].deps[0].endsWith('b'));
   { const s7 = PM.site(); let k7 = 0; const m7 = () => ++k7; const bg = pic(3000);
@@ -106,7 +106,7 @@ const big = pic(6000), frame = { zoom: 1.5 };
 
 // ---- 1.60.6: a big picture as a short link ----
 const fs = require('fs');
-const keepURL = { c: URL.createObjectURL, r: URL.revokeObjectURL }, made: any[] = [], gone: any[] = [];
+const keepURL = { c: URL.createObjectURL, r: URL.revokeObjectURL }, made: Blob[] = [], gone: string[] = [];
 URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; URL.revokeObjectURL = u => { gone.push(u); };
 const b64 = (n: number, k = 7) => Buffer.from(Array.from({ length: n }, (_, i) => (i * k + 3) & 255)).toString('base64');
 const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base64,' + b64(3001, 11), big3 = 'data:image/png;base64,' + b64(3002, 13);
@@ -190,7 +190,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 // ---- 1.60.8: the other picture widgets use the links too, and the pictures of the start lights are made ready before the race ----
 { PM.setLinks(true); PM.clearLinks(); made.length = 0; gone.length = 0;
   const A = 'data:image/png;base64,' + b64(7000, 3), B = 'data:image/jpeg;base64,' + b64(7001, 5), C = 'data:image/png;base64,' + b64(7002, 7), D = 'data:image/png;base64,' + b64(7003, 9);
-  Object.values<any>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
+  Object.values<{ list: unknown[]; chars: number }>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
   const live = (h: string) => /src="blob:test\/\d+"/.test(h) && !h.includes('base64') && h.length < 1500;
   const av = Wd.avatarHtml(A, { frame: {} }), car = Wd.avatarHtml(B, { frame: { zoom: 1.5 }, avatarMirror: true }), logo = Wd.imageHtml(C, 'cover'), logo2 = Wd.imageHtml(C), fl = Wd.flagImgHtml(D, 'Green flag', true);
   say('a driver avatar, a slotcar picture, an image or logo and a race flag picture are written with a short link, not with the picture', live(av) && live(car) && live(logo) && live(fl));
@@ -205,7 +205,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   say('a small picture and a picture with an address stay as they were', Wd.avatarHtml(small, {}).includes('src="' + small + '"') && Wd.imageHtml('x.png').includes('src="x.png"') && Wd.flagImgHtml(small, '', false).includes(small) && WW.icon('tyre', 'S', { S: small }, 0, false).includes(small));
   // a link that is let go must not stay in a text that was made with it
   PM.clearLinks(); made.length = 0; gone.length = 0; PM.MAX_LINKS = 2;
-  const urlOf = (h: any) => h.match(/blob:test\/\d+/)[0], alive = (h: any) => !gone.includes(urlOf(h));
+  const urlOf = (h: string) => h.match(/blob:test\/\d+/)![0], alive = (h: string) => !gone.includes(urlOf(h));
   const t0 = Wd.avatarHtml(A, {}), url0 = urlOf(t0), tB0 = Wd.avatarHtml(B, {}); Wd.avatarHtml(C, {});
   say('only two links are kept here: the oldest (A) was let go, and its file released', gone.length === 1 && gone[0] === url0 && PM.linkStats().count === 2);
   const t0b = Wd.avatarHtml(A, {});
@@ -228,7 +228,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
     PM.clearLinks(); PM.once(gs, [big], bt);
     say('...and when they change again it is made again, the old one is replaced (not kept next to it) and its size is taken off', nb === 2 && gs.list.length === 1 && gs.chars === 500, JSON.stringify([nb, gs.list.length, gs.chars]));
   }
-  PM.setLinks(true); PM.clearLinks(); Object.values<any>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
+  PM.setLinks(true); PM.clearLinks(); Object.values<{ list: unknown[]; chars: number }>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
 }
 { // the pictures of the start lights, in the order they are needed
   const P = (n: number) => 'data:image/png;base64,' + b64(6100 + n, 50 + n), off = P(0), on = P(1), off2 = P(2), on3 = P(3), green = P(4);
@@ -237,7 +237,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   say('a lights set: the countdown pictures first (each light off, then on, as the countdown shows them), then the rest of the set, each picture once', JSON.stringify(l) === JSON.stringify([off, on, off2, on, on3, green].filter((x, i, a) => a.indexOf(x) === i)), JSON.stringify(l.map((x: string) => [off, on, off2, on3, green].indexOf(x))));
   say('...anything that is not a picture text (a number, an empty cell) is left out; nothing gives nothing', !l.includes(5) && !l.includes('') && Wd.lightSetPictures(null).length === 0 && Wd.lightSetPictures({}).length === 0 && Wd.lightSetPictures(undefined).length === 0);
   const sets = [{ id: 's1', kind: 'lights', images: im }, { id: 's2', kind: 'lights', images: { on: P(9), off: P(8) } }, { id: 'f1', kind: 'flag', images: { green: P(7) } }];
-  const W = (type: string, opt?: any) => ({ type, lane: null, opt: opt || {} });
+  const W = (type: string, opt?: object) => ({ type, lane: null, opt: opt || {} });
   const lay = { widgets: [W('clock'), W('lights', { imageSet: 's1' }), W('lights', { imageSet: 's1' }), W('lights', { imageSet: 's2' }), W('lights'), W('lights', { imageSet: 'nope' }), W('flag', { imageSet: 'f1' }), null] };
   const all = Wd.lightPictures(lay, sets);
   say('the pictures of all the lights widgets of a layout: each set once, the first widget first; other widgets, a widget without a set and an unknown set add nothing', all.length === 7 && all[0] === off && all[4] === green && all[5] === P(8) && all[6] === P(9), String(all.length));
@@ -251,7 +251,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   say('...no layout, no sets, no widgets: nothing', Wd.lightPictures(null, sets).length === 0 && Wd.lightPictures({}, null).length === 0 && Wd.lightPictures({ widgets: [] }, sets).length === 0);
   PM.setLinks(false); const offN = Wd.prepareLights(lay, sets);
   say('with the links off nothing is made ready (prepareLights gives 0)', offN === 0);
-  const keepST = global.setTimeout, queued = []; (global as any).setTimeout = (f: any) => { queued.push(f); return 0; };
+  const keepST = global.setTimeout, queued = []; (global as Record<string, unknown>).setTimeout = (f: () => void) => { queued.push(f); return 0; };
   PM.setLinks(true); PM.clearLinks(); const n = Wd.prepareLights(lay, sets);
   say('with the links on the pictures are queued (not made at once), and prepareLights says how many', n === all.length && queued.length === 1 && PM.linkStats().ready.waiting === n && PM.linkStats().count === 0, JSON.stringify([n, all.length, queued.length]));
   global.setTimeout = keepST; PM.setLinks(false); queued.length = 0;
@@ -266,9 +266,9 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 }
 // the queue, one picture at a time
 async function ready160() {
-  const keepST = global.setTimeout, keepImage = (global as any).Image, queued: any[] = [], images: any[] = [], decodes = [];
-  (global as any).setTimeout = (f: any) => { queued.push(f); return queued.length; };
-  (global as any).Image = class { declare _s: any; set src(v) { this._s = v; images.push(v); } get src() { return this._s; } decode() { decodes.push(this._s); return Promise.resolve(); } };
+  const keepST = global.setTimeout, keepImage = (global as Record<string, unknown>).Image, queued: (() => void)[] = [], images: string[] = [], decodes = [];
+  (global as Record<string, unknown>).setTimeout = (f: () => void) => { queued.push(f); return queued.length; };
+  (global as Record<string, unknown>).Image = class { declare _s: string; set src(v) { this._s = v; images.push(v); } get src() { return this._s; } decode() { decodes.push(this._s); return Promise.resolve(); } };
   const keepC = URL.createObjectURL, keepR = URL.revokeObjectURL; made.length = 0; gone.length = 0;
   URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; URL.revokeObjectURL = u => { gone.push(u); };
   const pics = Array.from({ length: 6 }, (_, i) => 'data:image/png;base64,' + b64(8000 + i, 61 + i)), step = () => { const f = queued.shift(); if (f) f(); return !!f; }, drain = () => { let n = 0; while (step()) n++; return n; };
@@ -331,32 +331,32 @@ async function ready160() {
   PM.clearLinks(); made.length = 0; queued.length = 0; const ms0 = PM.linkStats().ready.ms;
   PM.prepare(pics.slice(0, 2)); drain();
   const ms1 = PM.linkStats().ready.ms;
-  if (keepPerf) Object.defineProperty(global, 'performance', keepPerf); else delete (global as any).performance;
+  if (keepPerf) Object.defineProperty(global, 'performance', keepPerf); else delete (global as Record<string, unknown>).performance;
   say('the time spent making the pictures ready is added up (two pictures of 5 ms each: 10 ms)', ms1 - ms0 === 10, JSON.stringify([ms0, ms1]));
   // something that is not a list queues nothing and fails nowhere
   PM.clearLinks(); made.length = 0; queued.length = 0;
-  let threwP = false, oddN: any = -1; try { oddN = [null, undefined, 5, 'x', {}, { length: 1, 0: pics[0] }].reduce((t, x) => t + PM.prepare(x), 0); } catch (e) { threwP = true; }
+  let threwP = false, oddN: unknown = -1; try { oddN = [null, undefined, 5, 'x', {}, { length: 1, 0: pics[0] }].reduce((t, x) => t + PM.prepare(x), 0); } catch (e) { threwP = true; }
   say('something that is not a list (nothing, a number, a text, an object) queues nothing and does not fail', !threwP && oddN === 0 && PM.linkStats().ready.waiting === 0 && queued.length === 0);
   PM.clearLinks(); made.length = 0; queued.length = 0;
   // things that go wrong are not allowed to stop anything
   PM.clearLinks(); made.length = 0; queued.length = 0;
-  (global as any).Image = class { set src(_v: string) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
+  (global as Record<string, unknown>).Image = class { set src(_v: string) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
   PM.prepare(pics.slice(0, 2)); drain();
   say('a window that cannot make an image to warm up with does not stop the links', made.length === 2 && PM.linkStats().count === 2);
   PM.clearLinks(); made.length = 0;
-  (global as any).Image = class { set src(_v: string) {} decode() { return Promise.reject(new Error('cannot decode')); } };
+  (global as Record<string, unknown>).Image = class { set src(_v: string) {} decode() { return Promise.reject(new Error('cannot decode')); } };
   PM.prepare(pics.slice(0, 2)); drain(); await new Promise(r => setImmediate(r));
   say('...nor does a picture that cannot be decoded (the rejection is not left unhandled)', made.length === 2);
-  PM.clearLinks(); made.length = 0; (global as any).Image = undefined;
+  PM.clearLinks(); made.length = 0; (global as Record<string, unknown>).Image = undefined;
   PM.prepare(pics.slice(0, 2)); drain();
   say('...nor does a window with no Image at all', made.length === 2 && PM.linkStats().count === 2);
   PM.clearLinks(); made.length = 0; URL.createObjectURL = () => { throw new Error('no blobs'); };
-  images.length = 0; (global as any).Image = class { set src(v: any) { images.push(v); } };
+  images.length = 0; (global as Record<string, unknown>).Image = class { set src(v: string) { images.push(v); } };
   PM.prepare(pics.slice(0, 2)); drain();
   say('...nor does a window that cannot make files (the pictures stay as they are, nothing is warmed up with the picture text)', images.length === 0 && PM.linkStats().ready.waiting === 0);
-  PM.setLinks(false); PM.clearLinks(); global.setTimeout = keepST; (global as any).Image = keepImage; URL.createObjectURL = keepC; URL.revokeObjectURL = keepR;
+  PM.setLinks(false); PM.clearLinks(); global.setTimeout = keepST; (global as Record<string, unknown>).Image = keepImage; URL.createObjectURL = keepC; URL.revokeObjectURL = keepR;
   // without a timer the queue still runs (at once)
-  PM.setLinks(true); URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; made.length = 0; (global as any).setTimeout = undefined;
+  PM.setLinks(true); URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; made.length = 0; (global as Record<string, unknown>).setTimeout = undefined;
   PM.prepare(pics.slice(0, 2));
   say('a window without setTimeout makes them at once', made.length === 2);
   global.setTimeout = keepST; PM.setLinks(false); PM.clearLinks(); URL.createObjectURL = keepC;

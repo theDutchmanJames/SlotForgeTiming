@@ -21,7 +21,7 @@ test('selected SQLite exports match JSON dependencies, media and privacy exactly
  const {store,db}=await fixture(t),picks={sessions:['s'],audiosets:['a'],imagesets:['i']},info={date:'fixed'};
  assert.deepEqual(Bulk.collect(store,picks,true,info),Transfer.collect(db.data,picks,true,info));
  assert.deepEqual(Bulk.dependencies(store,picks),Transfer.dependencies(db.data,picks));
- const calls: any[]=[],get=store.get.bind(store);store.get=(e: string,id: string,...rest: any[])=>{calls.push([e,id]);return get(e,id,...rest);};
+ const calls: [string, string][]=[],get=store.get.bind(store);store.get=(e: string,id: string,...rest: unknown[])=>{calls.push([e,id]);return get(e,id,...rest);};
  assert.equal(Bulk.collect(store,{drivers:['d']}).items.drivers[0].name,'Driver');assert(!calls.some(([e])=>['laps','imagesets','audiosets','slotcars'].includes(e)));
 });
 test('import remaps links and custom fields, strips Paddock, survives reopen and retries once',async (t: import('node:test').TestContext)=>{
@@ -77,7 +77,7 @@ test('JSON safety backup includes sidecar settings; write failure prevents a mis
  const saved=db.file;db.file=path.join(saved,'missing','db.json');try{await assert.rejects(bulk.safetyCopy());}finally{db.file=saved;}
 });
 test('duplicate imported identities are rejected before any mutation; unusual legacy IDs remap safely',async (t: import('node:test').TestContext)=>{
- const {store}=await fixture(t),bundle: any={format:Transfer.FORMAT,fileVersion:1,items:{drivers:[{id:'same',name:'A'},{id:'same',name:'B'}]}};
+ const {store}=await fixture(t),bundle: { format: unknown; fileVersion: number; items: Record<string, object[]> }={format:Transfer.FORMAT,fileVersion:1,items:{drivers:[{id:'same',name:'A'},{id:'same',name:'B'}]}};
  assert.equal(Transfer.check(bundle).ok,false);assert.throws(()=>store.command({id:'duplicate',type:'importItems',bundle}),/duplicate/);assert.equal(store.receipt('duplicate'),null);
  bundle.items.drivers=[{id:'__proto__',name:'Old identity'}];bundle.items.sessions=[{id:'old-session',standings:[{driverId:'__proto__'}]}];store.command({id:'unusual',type:'importItems',bundle});
  const result=store.statement("SELECT id FROM records WHERE entity='sessions' AND id!='s'").get();assert.equal(store.get('drivers',store.get('sessions',result.id).value.standings[0].driverId).value.name,'Old identity');
@@ -102,13 +102,13 @@ test('JSON exports cannot overwrite the active database, settings or race recove
  const {db}=await fixture(t),bulk=new JsonBulkStorage(db);for(const target of [db.file,db.settingsPath,db.resumeFile()])await assert.rejects(bulk.backup(target),/separate export/);
 });
 test('bulk IPC enforces window ownership, race guards and one mutation at a time',async()=>{
- const handlers={},sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false};let racing=false,release;
- const access=require('../bulk-access')({ipcMain:{handle:(n: string,f: any)=>(handlers as any)[n]=f},getMain:()=>win,isRacing:()=>racing}),event={sender,senderFrame:sender.mainFrame};
+ const handlers: Record<string, (e: object) => Promise<unknown>>={},sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false};let racing=false,release;
+ const access=require('../bulk-access')({ipcMain:{handle:(n: string,f: (e: object) => Promise<unknown>)=>handlers[n]=f},getMain:()=>win,isRacing:()=>racing}),event={sender,senderFrame:sender.mainFrame};
  access.handle('transfer:apply',async()=>{await new Promise(r=>release=r);access.idle();return true;});
- await assert.rejects((handlers as any)['transfer:apply']({sender:{}}),/main app/);await assert.rejects((handlers as any)['transfer:apply']({sender,senderFrame:{}}),/main app/);
- racing=true;await assert.rejects((handlers as any)['transfer:apply'](event),/Finish/);racing=false;
- const pending=(handlers as any)['transfer:apply'](event);await assert.rejects((handlers as any)['transfer:apply'](event),/in progress/);racing=true;release!();await assert.rejects(pending,/Finish/);racing=false;
- const next=(handlers as any)['transfer:apply'](event);release!();assert.equal(await next,true);
+ await assert.rejects(handlers['transfer:apply']({sender:{}}),/main app/);await assert.rejects(handlers['transfer:apply']({sender,senderFrame:{}}),/main app/);
+ racing=true;await assert.rejects(handlers['transfer:apply'](event),/Finish/);racing=false;
+ const pending=handlers['transfer:apply'](event);await assert.rejects(handlers['transfer:apply'](event),/in progress/);racing=true;release!();await assert.rejects(pending,/Finish/);racing=false;
+ const next=handlers['transfer:apply'](event);release!();assert.equal(await next,true);
 });
 for(const operation of ['snapshot','exportLegacy'])test('terminating a '+operation+' worker cannot publish a partial backup',async (t: import('node:test').TestContext)=>{
  const {store,dir,work}=await fixture(t);store.close();const destination=path.join(dir,operation==='snapshot'?'cancelled':'cancelled.json');

@@ -1,5 +1,7 @@
 const assert=require('assert/strict');
 const F=global.Frame=require('../renderer/frame'),W=require('../renderer/widgetsettings');
+/** a widget of these tests that a paste (widgetsettings.ts paste) gives the look of the copied one */
+type PastedWidget = { type: string; lane: number; opt: object; typography?: { mode?: string; valueSize?: number }; appearance?: SF.WidgetAppearance };
 const w={type:'aiolane',lane:0,w:300,h:200,radius:10,opt:{avatar:true},x:5,y:10},layout={laneColors:[{bg:'#336699'}]};
 assert.deepEqual(F.style('#abc',{},'var(--line)'),{background:'#abc',borderColor:'',backgroundClip:'',borderWidth:''});
 for(const [angle] of W.directions){const widget={...w,appearance:{fill:'gradient',angle,source:'lane',accent:'lane',edge:'right'}};assert.match(F.style(F.baseColour(widget,layout),widget,'',layout).background,new RegExp('linear-gradient\\('+angle+'deg'));assert.equal(F.laneStripe(widget,layout).cls,' lcstripe-right');}
@@ -11,9 +13,9 @@ assert.equal(F.laneStripe({...sample,lane:null},{}).cls,'');
 assert.equal(F.appearance({...sample,appearance:{angle:90}},{widgetAppearance:{angle:270,fill:'gradient'}}).angle,90);
 assert.equal(F.appearance(w,{widgetAppearance:{angle:270,fill:'gradient'}}).angle,270);
 assert.equal(F.pickLayout({widgetAppearance:{angle:80}}).widgetAppearance.angle,80);
-W.copy(sample,layout);const target: any={...w,lane:3,type:'pace',opt:{foo:2},typography:{mode:'manual'}};const old=JSON.stringify({lane:target.lane,type:target.type,opt:target.opt,typography:target.typography});W.paste(target);assert.equal(old,JSON.stringify({lane:target.lane,type:target.type,opt:target.opt,typography:target.typography}));assert.equal(target.appearance.radiusPixels,20);
-W.change(target,'appearance','angle',123);assert.equal(target.appearance.angle,123);W.change(target,'appearance','angle','');assert.equal(target.appearance.angle,undefined);
-W.change(target,'typography','mode','manual');W.change(target,'typography','valueSize',5000);assert.equal(target.typography.valueSize,200);
+W.copy(sample,layout);const target: PastedWidget={...w,lane:3,type:'pace',opt:{foo:2},typography:{mode:'manual'}};const old=JSON.stringify({lane:target.lane,type:target.type,opt:target.opt,typography:target.typography});W.paste(target);assert.equal(old,JSON.stringify({lane:target.lane,type:target.type,opt:target.opt,typography:target.typography}));assert.equal(target.appearance!.radiusPixels,20);
+W.change(target,'appearance','angle',123);assert.equal(target.appearance!.angle,123);W.change(target,'appearance','angle','');assert.equal(target.appearance!.angle,undefined);
+W.change(target,'typography','mode','manual');W.change(target,'typography','valueSize',5000);assert.equal(target.typography!.valueSize,200);
 assert.equal(F.typography({typography:{shrink:false}}).shrink,false);
 const original=JSON.stringify(sample);W.panel(sample,layout);assert.equal(JSON.stringify(sample),original,'reading controls never migrates a widget');
 assert.deepEqual(JSON.parse(JSON.stringify(target)),target,'settings round-trip as plain JSON');
@@ -41,5 +43,5 @@ assert.equal(F.stateText(stateW,{}, {bg:'#336699'}),'','plain lane swatch is not
 assert.equal(F.stateText({...stateW,appearance:{...stateW.appearance,highlights:false}},{},event),'');
 assert.equal(F.stateText({...stateW,type:'clock'},{},{color:'var(--clock-red)'}),'var(--clock-red)');
 assert.equal(F.stateText({...stateW,type:'clock',opt:{flagColour:false}},{},{color:'var(--clock-red)'}),'');
-W.copy(stateW,{});const copied: any={...w};W.paste(copied);assert.equal(copied.appearance.highlightTarget,'text');W.resetGroup(copied,'background');assert.equal(copied.appearance.highlightTarget,'text','group reset preserves race-state target');
+W.copy(stateW,{});const copied: PastedWidget={...w};W.paste(copied);assert.equal(copied.appearance!.highlightTarget,'text');W.resetGroup(copied,'background');assert.equal(copied.appearance!.highlightTarget,'text','group reset preserves race-state target');
 console.log('WIDGET SETTINGS PASSED: legacy, directions, sanitization, inheritance, status colours, lane fallback, copy isolation and round-trip');

@@ -11,7 +11,7 @@ const fixture = require('./support/shared-library-merge-fixture');
 const E = '../vendor/slotforge-library/engine/src/';
 const L = require(E + 'query-lap-values.cjs');
 
-function exact(db: any) {
+function exact(db: import('node:sqlite').DatabaseSync) {
   const direct = db
     .prepare(
       `SELECT key,participant,position,${L.columns.map((c: string) => `json_extract(json,'${L.values[c]}') ${c}`).join(',')} FROM query_laps ORDER BY 1,2,3`
@@ -69,7 +69,7 @@ test('the values of a lap follow every save, change and removal of the lap, also
 });
 
 test('an existing car library gets the lap values when it opens, and its statistics stay the same', async (t: import('node:test').TestContext) => {
-  const seed = (d: any) => {
+  const seed = (d: SF.DatabaseFile) => {
     d.drivers = [{ id: 'd', name: 'Driver' }];
     d.tracks = [{ id: 't', name: 'Track', length: 20, lanes: 2 }];
     d.sessions = Array.from({ length: 3 }, (_, i) => ({
@@ -99,7 +99,7 @@ test('an existing car library gets the lap values when it opens, and its statist
   const car = client.canonicalId('old-car'),
     file = (await client.status()).file;
   const reads = async () => {
-    const strip = (v: any) => JSON.parse(JSON.stringify(v, (k, x) => (k === 'token' ? undefined : x)));
+    const strip = (v: unknown) => JSON.parse(JSON.stringify(v, (k, x) => (k === 'token' ? undefined : x)));
     return strip([
       await client.handle.timingRead({ kind: 'home', weekStart: '2026-09-28T00:00:00.000Z' }),
       await client.handle.timingRead({ kind: 'carStatistics', carId: car }),

@@ -3,13 +3,13 @@
 // a lap back in the records, and what the race screen still finds on the page.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-(global as any).window = global;
-(global as any).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as Record<string, unknown>).window = global;
+(global as Record<string, unknown>).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-(global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };
-(global as any).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
-global.Distance = { sectorLabel: (_s: any, k: any) => 'S' + k };
+(global as Record<string, unknown>).Icons = { trophy: () => '<svg class="trophy"></svg>' };
+(global as Record<string, unknown>).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
+global.Distance = { sectorLabel: (_s: unknown, k: number) => 'S' + k };
 const Review = require('../renderer/review.js');
 
 // a race of 3 cars, 40 laps each: car 1 has a crossing missed (a lap of about two), car 2 one counted twice (a very short lap)
@@ -77,16 +77,16 @@ test('several laps at once, the filter and a bar of the chart go through the sam
   const r = race(),
     sent = [];
   let draws = 0;
-  const root: any = {};
+  const root: any = {}; // any: test fake (the element of the review: Review.bind puts its handlers on it)
   Review.bind(
     root,
-    (c: any) => {
+    (c: unknown) => {
       sent.push(c);
       Review.apply(r, c);
     },
     () => draws++
   );
-  const click = (dataset: any) => root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => null }) } });
+  const click = (dataset: Record<string, string>) => root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => null }) } });
   await click({ rv: 'laps', excl: '1', car: '1' });
   assert.deepEqual([...Review.ui.open], [1]);
   await click({ rv: 'laps', excl: '1', car: '2' });
@@ -110,7 +110,7 @@ test('several laps at once, the filter and a bar of the chart go through the sam
 
 test('the page keeps where the lap list was scrolled to', () => {
   const list = { dataset: { rxScroll: '2' }, scrollTop: 480 };
-  let after: any = null;
+  let after: { dataset: { rxScroll: string }; scrollTop: number } | null = null;
   const root = {
     innerHTML: '',
     querySelectorAll: () => (after ? [after] : [list]),
@@ -133,13 +133,13 @@ test('during the race (Race Director page): the drivers with their little chart,
   let h = Review.lapDeskHtml(r, {});
   assert.equal((h.match(/class="rx-pickrow/g) || []).length, 3);
   assert.ok(h.includes('Review laps') && h.includes('Bjorn') && !h.includes('class="rx"'));
-  const root: any = {};
+  const root: any = {}; // any: test fake (the element of the review: Review.bind puts its handlers on it)
   Review.bind(
     root,
     () => {},
     () => {}
   );
-  const click = (dataset: any, inNav?: boolean) =>
+  const click = (dataset: Record<string, string>, inNav?: boolean) =>
     root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => (inNav ? {} : null) }) } });
   await click({ rv: 'laps', excl: '1', car: '1' });
   h = Review.lapDeskHtml(r, {});

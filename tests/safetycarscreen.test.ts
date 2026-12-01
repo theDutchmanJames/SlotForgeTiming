@@ -4,46 +4,51 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
-process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack || e.message); process.exit(1); });
+process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
-const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
-const store: any = {
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } });
+const els: Record<string, unknown> = {};
+/** a widget of the race screen (live.nodes): the widget and the element it draws into */
+interface LiveNode {
+  w: { type: string };
+  val: { innerHTML: string; textContent: string };
+}
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()], // any: test fake (the page's document: the app and the tests add members to what it gives)
+  getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const store: Record<string, Record<string, unknown>[]> = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
-const saved = [], added: any[] = [], updated = [];
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const saved = [], added: any[] = [], updated = []; // any: sandbox value (the records the app added, read back by position without checks)
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: Record<string, ((m: unknown) => void)[]> = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live state as the app shares it, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
-const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
-  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
+const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const plain = (d: Record<string, unknown>) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
+const api = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: (m: unknown) => void) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: (m: unknown) => void) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (m: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: object) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: string, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  saveSession: async (s: unknown, l: unknown) => { saved.push([s, l]); }, add: async (e: string, rec: unknown) => { added.push([e, rec]); return {}; }, update: async (e: string, id: string, rec: unknown) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
-const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
+const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && (x as Error).stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
-for (const k of Object.keys(api)) { const f = (api as any)[k]; if (typeof f === 'function') (api as any)[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
+for (const k of Object.keys(api)) { const f = (api as Record<string, unknown>)[k]; if (typeof f === 'function') (api as Record<string, unknown>)[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
-const say: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run('live.phase');
-const node = (type: string) => run('live.nodes').find((n: any) => n.w.type === type);
-const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };
+const until = async (cond: () => boolean, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
+const key = (k: string) => run<{ key(e: object): void }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const phase = () => run<string>('live.phase');
+const node = (type: string) => run<LiveNode[]>('live.nodes').find((n) => n.w.type === type)!;
+const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const openRace = async (setup: object, track: unknown, r: unknown, extra: object = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };
 (async () => {
   await wait(50); run('state.autoFinalize = true'); ctx.__sent = sent;
-  const eng = () => run('live.engine()'), flagText = () => node('textrace').val.innerHTML, SC = () => vm.runInContext('SafetyCar', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+  const eng = () => run<SF.Race>('live.engine()'), flagText = () => node('textrace').val.innerHTML, SC = () => vm.runInContext('SafetyCar', ctx), same_ = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const rec = { id: 'sc1', name: 'GP', target: 15, points: 2, pitPercent: 50 };
   store.safetycarsystems = [rec];
   store.penaltysystems = [{ id: 'p1', name: 'Points', timeRule: 'every', everyPoints: 5, everySeconds: 5 }];
@@ -58,18 +63,18 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   const tabs = E('setuptabs').innerHTML;
   say('Safety Car Systems stays openly accessible between Damage and Weather', tabs.indexOf('<span class="sslabel">Race systems</span>') < tabs.indexOf('data-id="safetycar"') && tabs.indexOf('data-id="safetycar"') < tabs.indexOf('<span class="sslabel">Events</span>') && tabs.indexOf('data-id="damage"') < tabs.indexOf('data-id="safetycar"') && tabs.indexOf('data-id="safetycar"') < tabs.indexOf('data-id="weather"') && /data-id="safetycar"/.test(tabs));
   say('...it is the open one now, in its own colour (the class of the chip is ss-sc)', /class="sstab ss-sc" role="tab" aria-selected="true" data-id="safetycar"/.test(tabs));
-  say('...it is not in the Database tab', !run('state.schema').safetycarsystems.database && !(run("typeof DB_TABS !== 'undefined' ? JSON.stringify(DB_TABS) : ''") || '').includes('safetycar'));
+  say('...it is not in the Database tab', !run<Record<string, { database?: boolean }>>('state.schema').safetycarsystems.database && !(run<string>("typeof DB_TABS !== 'undefined' ? JSON.stringify(DB_TABS) : ''") || '').includes('safetycar'));
   say('...with a note that says what a safety car system is, and that a race setup chooses one', E('setupnote').innerHTML.includes('A safety car system is the Safety Car that comes out with the yellow flag') && E('setupnote').innerHTML.includes('Choose one in a race setup (Rules and Systems)') && E('setupnote').innerHTML.includes('yellow Track Call'));
   say('...the sets are listed and kept like the other rule sets (the page lists the sets of that kind)', E('setupmgr').innerHTML.includes('GP') && run('state.schema.safetycarsystems.plural') === 'Safety car systems');
 
   // ---------- the fields ----------
-  { const F = run('state.schema.racesetups.fields'), isShown = run('isShown'), f = F.find((x: any) => x.key === 'safetyCar'), by = (k: string) => F.find((x: any) => x.key === k), shown = (fld: any, o: any) => isShown(fld, (k: string) => o[k]);
+  { const F = run<any[]>('state.schema.racesetups.fields'), isShown = run<(fld: unknown, get: (k: string) => unknown) => boolean>('isShown'), f = F.find((x) => x.key === 'safetyCar'), by = (k: string) => F.find((x) => x.key === k), shown = (fld: unknown, o: Record<string, unknown>) => isShown(fld, (k: string) => o[k]); // any: sandbox value (the fields of schema.js: each kind of field has its own keys, read here without checks)
     say('a race setup has a Safety car system field in the rules: a choice of the systems, "No safety car" to begin with', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'safetycarsystems' && f.blank === 'No safety car' && f.hint.includes('It replaces the Yellow flag settings'));
     say('...it is asked for every kind of racing and not for a Time Token Session', ['race', 'heats', 'endurance', 'practice', 'qualifying'].every(t => shown(f, { sessionType: t })) && !shown(f, { sessionType: 'tokens' }));
-    const keys = F.map((x: any) => x.key);
+    const keys = F.map((x) => x.key);
     say('the Safety Car selector precedes Tyre Wear, while the pit sensor is in Pits and service (2.4.0)', keys.indexOf('safetyCar') + 1 === keys.indexOf('tyreWear') && by('pitHold').group === 'service');
     say('the retired Yellow flag fields are absent; the Track Call group (in Start and flags) owns the Track Call', !by('yellowTarget') && !by('yellowPoints') && by('trackCallAction').group === 'call');
-    say('Safety Car stays in Race systems; there is no retired Yellow flag group', run('state.schema.racesetups.groups').some((g: any) => g.id === 'rules' && g.title === 'Race systems') && !run('state.schema.racesetups.groups').some((g: any) => g.id === 'yellow')); }
+    say('Safety Car stays in Race systems; there is no retired Yellow flag group', run<{ id: string; title: string }[]>('state.schema.racesetups.groups').some((g) => g.id === 'rules' && g.title === 'Race systems') && !run<{ id: string; title: string }[]>('state.schema.racesetups.groups').some((g) => g.id === 'yellow')); }
 
   // ---------- the form ----------
   run("openForm('safetycarsystems', null)"); await wait(30);
@@ -85,7 +90,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
 
   // ---------- the Home tab: the Rules of this race card ----------
   { store.racesetups = [{ ...setupSc, track: 't1' }];
-    const g = JSON.parse(run('JSON.stringify(HomeGrid.gridOf({}))')); g.rows = 5; g.boards.push({ c: 1, r: 4, w: 2, h: 2, opt: { card: 'rules' } });
+    const g = JSON.parse(run<string>('JSON.stringify(HomeGrid.gridOf({}))')); g.rows = 5; g.boards.push({ c: 1, r: 4, w: 2, h: 2, opt: { card: 'rules' } });
     run('state.settings.homeGrid = ' + JSON.stringify(g)); run("state.tab = 'home'"); await run('render()'); await wait(150);
     const card = E('hmc-rules').innerHTML;
     say('the Rules of this race card names the safety car system of the setup, as the last tile (2.4.0: a race brief)', card.replace(/<span class="hm-bic">.*?<\/svg><\/span>/g, '').replace(/ style="[^"]*"/g, '').includes('<span class="muted">Tyre wear</span><strong>Off</strong></div><div class="hm-kv hm-bi"><span class="muted">Safety car</span><strong>GP</strong></div></div></section>'));
@@ -104,22 +109,22 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     const off = { ...setupSc, safetyCar: '', yellowTarget: 5, yellowPoints: 3 }; await openRace(off, store.tracks[0], rows(1, 2)); await wait(30);
     say('a race setup with no safety car system has none: nothing in the engine, retired Yellow flag settings are ignored, the button says Yellow flag', eng().safetyCar === null && eng().yellow.target === 0 && eng().yellow.points === 0 && (node('yellow').val.innerHTML + node('yellow').val.textContent).includes('Yellow flag') && !(node('yellow').val.innerHTML + node('yellow').val.textContent).includes('Safety Car'));
     for (const t of ['practice', 'qualifying', 'timed', 'heats']) { await openRace({ ...setupSc, sessionType: t, duration: 5, heats: 2 }, store.tracks[0], rows(1, 2)); await wait(20);
-      say(`...a ${t} has the safety car system when the setup says so`, eng() && eng().safetyCar !== null && eng().safetyCar.target === 15000); }
+      say(`...a ${t} has the safety car system when the setup says so`, eng() && eng().safetyCar !== null && eng().safetyCar!.target === 15000); }
     const gone = { ...setupSc, safetyCar: 'sc-deleted' }; await openRace(gone, store.tracks[0], rows(1, 2)); await wait(30);
     say('...a race setup whose system is gone has none', eng().safetyCar === null);
     const tok = { ...setupSc, sessionType: 'tokens' }; await openRace(tok, store.tracks[0], rows(1, 2)); await wait(30);
     say('...a Time Token Session never has it', eng().safetyCar === null); }
 
   // ---------- a race: the flag, the laps, the pit stop, the log ----------
-  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: string, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  const spoken: string[] = []; ctx.Sound.state.backend = { speak: (t: string, _o: unknown, done: () => void) => { spoken.push(t); done(); }, file: (_u: string, _o: unknown, done: () => void) => { spoken.push('file'); done(); }, stop: () => {} };
   store.audiosets = [{ id: 'AUS', name: 'Safety', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: Object.fromEntries(Object.entries({ yellowflag: 'MARK flag', yellowtarget: 'MARK target {target}', yellowfast: 'MARK fast {driver} {time} {target}', penalty: 'MARK pen {driver} {points}' }).map(([id, t]) => [id, { on: true, lines: [{ text: t, file: '' }] }])) }];
   ctx.Sound.stop(); run('state.rand = () => 0'); spoken.length = 0;
   const raceSc = { ...setupSc, audioSet: 'AUS' };
   await openRace(raceSc, store.tracks[0], rows(1, 2)); await wait(50);
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
-  say('the green flag: the flag text says Racing, the widget says the flag, nothing about the Safety Car yet', flagText().includes('Flag: Racing') && eng().scOut() === false && eng().events.every((e: any) => e.type !== 'safetycar'));
+  say('the green flag: the flag text says Racing, the widget says the flag, nothing about the Safety Car yet', flagText().includes('Flag: Racing') && eng().scOut() === false && eng().events.every((e: SF.RaceEvent) => e.type !== 'safetycar'));
   key('y'); await wait(150);
-  say('Y: the Safety Car is out: the flag text, the flag widget and the button say Safety Car (not Yellow flag), the log has the line', eng().scOut() === true && eng().flag === 'yellow' && flagText().includes('Flag: Safety Car') && node('flag').val.innerHTML.includes('SAFETY CAR') && !node('flag').val.innerHTML.includes('YELLOW FLAG') && node('yellow').val.innerHTML.includes('Safety Car') && eng().events.filter((e: SF.RaceEvent) => e.type === 'safetycar').length === 1 && eng().events.find((e: SF.RaceEvent) => e.type === 'safetycar').out === true);
+  say('Y: the Safety Car is out: the flag text, the flag widget and the button say Safety Car (not Yellow flag), the log has the line', eng().scOut() === true && eng().flag === 'yellow' && flagText().includes('Flag: Safety Car') && node('flag').val.innerHTML.includes('SAFETY CAR') && !node('flag').val.innerHTML.includes('YELLOW FLAG') && node('yellow').val.innerHTML.includes('Safety Car') && eng().events.filter((e: SF.RaceEvent) => e.type === 'safetycar').length === 1 && eng().events.find((e: SF.RaceEvent) => e.type === 'safetycar')!.out === true);
   say('...the audio says the yellow flag and then the limit of the system, as it does for the target of a race setup', spoken.filter(t => t.startsWith('MARK')).join() === 'MARK flag,MARK target 15 seconds', spoken.join());
   spoken.length = 0; key('1'); await wait(150);
   say('a lap that began before the Safety Car came out is not called out', spoken.filter(t => t.startsWith('MARK')).length === 0 && eng().cars[0].points === 0);
@@ -127,10 +132,10 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   say('the next lap, a full lap behind the Safety Car and much faster than 15 seconds, is called out, and has the 2 points of the system after it', /^MARK fast Alex \d+\.\d\d 15 seconds$/.test(spoken.filter(t => t.startsWith('MARK'))[0] || '') && spoken.filter(t => t.startsWith('MARK'))[1] === 'MARK pen Alex 2' && eng().cars[0].points === 2 && eng().cars[0].yellowFast.join() === '1', spoken.join(' | '));
   E('lapsbtn').onclick({}); E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: 'laps', car: '0' } }) } });
   say('the lap review marks that lap as faster than the Safety Car limit (and not as faster than the yellow flag target)', E('lapreview').innerHTML.split('class="rx-row').slice(1).filter((x: string) => x.includes('rx-tag-flag">Faster than the Safety Car')).length === 1 && !E('lapreview').innerHTML.includes('Faster than the yellow target'));
-  { const yb = { disabled: true, attrs: {}, setAttribute(k: string, v: string) { (this.attrs as any)[k] = v; }, textContent: '' };
-    const host = document.createElement('div'); await run('LiveView.mount')(host, {}); run('LiveView.go')('director'); await wait(150);
-    E('lv-body').querySelectorAll = (sel: string) => (sel === '[data-cmd="yellow"]' ? [yb] : []); cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); await wait(100);
-    say('the Race Director page names the flag button Safety Car, and it is pressed while the Safety Car is out', yb.textContent === 'Safety Car' && (yb.attrs as any)['aria-pressed'] === 'true' && yb.disabled === false);
+  { const yb = { disabled: true, attrs: {} as Record<string, string>, setAttribute(k: string, v: string) { this.attrs[k] = v; }, textContent: '' };
+    const host = document.createElement('div'); await run<(host: unknown, o: object) => Promise<void>>('LiveView.mount')(host, {}); run<(page: string) => void>('LiveView.go')('director'); await wait(150);
+    E('lv-body').querySelectorAll = (sel: string) => (sel === '[data-cmd="yellow"]' ? [yb] : []); cbs.dyn.forEach((f) => f(plain(sent.dyn))); await wait(100);
+    say('the Race Director page names the flag button Safety Car, and it is pressed while the Safety Car is out', yb.textContent === 'Safety Car' && yb.attrs['aria-pressed'] === 'true' && yb.disabled === false);
     }
   await wait(300);
   say('what is shared with the other windows: the system (so a phone and the Race Director page name it too), and with the flag up the Safety Car is out for them', !!sent.stat!.cfg.safetycar && sent.stat!.cfg.safetycar.pit === 50 && sent.dyn && sent.dyn.flag === 'yellow');

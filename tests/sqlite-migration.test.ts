@@ -6,13 +6,13 @@ const { SqliteStore, hash } = require('../sqlite-store');
 const { migrateCopy, openCopy } = require('../sqlite-migration');
 const Client = require('../sqlite-client');
 const Database = require('../db');
-function setup(t: import('node:test').TestContext, data: any) {
+function setup(t: import('node:test').TestContext, data: unknown) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-sqlite-copy-'));
-  const clients: any[] = [];
+  const clients: { close(): Promise<unknown> }[] = [];
   t.after(async () => { for (const client of clients) await client.close().catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); });
   const source = path.join(dir, 'copy.json'), destination = path.join(dir, 'converted');
   fs.writeFileSync(source, JSON.stringify(data));
-  return { dir, source, destination, client(options: any) { const c = new Client(options); clients.push(c); return c; } };
+  return { dir, source, destination, client(options?: unknown) { const c = new Client(options); clients.push(c); return c; } };
 }
 const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBkcAAAAASUVORK5CYII=';
 function sample() {
@@ -29,11 +29,11 @@ function sample() {
     resourceLedger: { v: 1, accounts: { c: { balance: 4 } } }, future: { list: [null, false, ''], unknown: 'preserve' }
   }));
 }
-function migrate(f: any, hooks?: any) { return migrateCopy(f, () => {}, hooks); }
+function migrate(f: { source: string; destination: string }, hooks?: object) { return migrateCopy(f, () => {}, hooks); }
 
 test('copy conversion preserves ordered records, media, custom fields, settings and original bytes', (t: import('node:test').TestContext) => {
   const data = sample(), f = setup(t, data), before = fs.readFileSync(f.source);
-  const settings: any = Buffer.from('{ "theme": "light", "unknown": 7 }');
+  const settings: any = Buffer.from('{ "theme": "light", "unknown": 7 }'); // any: a Buffer, which JSON.parse below reads as its text (its typings only take a string)
   fs.writeFileSync(path.join(f.dir, 'copy.settings.json'), settings);
   fs.writeFileSync(path.join(f.dir, 'race-resume.json'), '{"race":{"phase":"paused"}}');
   const result = migrate(f);
@@ -54,7 +54,7 @@ test('copy conversion preserves ordered records, media, custom fields, settings 
     assert.deepEqual(db.field('drivers', 'd', ['custom', 'club']), { present: true, value: 'SlotForge' });
     assert.deepEqual(db.field('drivers', 'd', ['custom', 'nil']), { present: true, value: null });
     assert.deepEqual(db.field('drivers', 'd', ['custom', 'missing']), { present: false });
-    assert.deepEqual(db.sessionLaps('s').map((x: any) => x.id), ['l']);
+    assert.deepEqual(db.sessionLaps('s').map((x: { id: string }) => x.id), ['l']);
     assert.equal(db.get('drivers', 'absent'), null);
     assert.throws(() => db.page('drivers', -1, 201), /Invalid/);
     assert.throws(() => db.page('constructor'), /Invalid/);
@@ -64,7 +64,7 @@ test('copy conversion preserves ordered records, media, custom fields, settings 
 test('unusual media spelling, arrays, empty objects and special keys round-trip exactly', (t: import('node:test').TestContext) => {
   const data = JSON.parse('{"version":1,"drivers":[{"id":"d","__proto__":{"safe":true},"custom":{},"picture":"data:image/png;base64,YQ==\\r\\n","gallery":[{"data":"data:image/png;base64,Yg=="}],"other":"data:image/png;charset=utf-8;base64,YQ=="}],"empty":{}}');
   const f = setup(t, data); migrate(f); const db = openCopy(f.destination);
-  try { assert.equal(db.verify(data).assets, 2); assert.equal(JSON.stringify(db.get('drivers', 'd', true).value), JSON.stringify(data.drivers[0])); assert.equal(({} as any).safe, undefined); }
+  try { assert.equal(db.verify(data).assets, 2); assert.equal(JSON.stringify(db.get('drivers', 'd', true).value), JSON.stringify(data.drivers[0])); assert.equal(({} as Record<string, unknown>).safe, undefined); }
   finally { db.close(); }
 });
 
@@ -75,7 +75,7 @@ test('already-normalized legacy database remains compatible with production view
   try {
     db.verify(legacy.data);
     for (const entity of ['drivers', 'slotcars', 'tracks', 'sessions', 'laps', 'layouts'])
-      assert.deepEqual(db.page(entity).map((r: any) => db.get(entity, r.id, true).value), legacy.list(entity));
+      assert.deepEqual(db.page(entity).map((r: { id: string }) => db.get(entity, r.id, true).value), legacy.list(entity));
     assert.equal(JSON.stringify(legacy.data), before);
   } finally { db.close(); }
 });
@@ -123,13 +123,13 @@ test('import exception rolls back all records and does not publish', (t: import(
 
 test('SQLite disk-full failure rolls back import and retains recovery copies', (t: import('node:test').TestContext) => {
   const data = sample(); data.drivers[0].notes = 'large'.repeat(20000); const f = setup(t, data);
-  assert.throws(() => migrate(f, { beforeImport(store: any) { const pages = store.db.prepare('PRAGMA page_count').get().page_count; store.db.exec(`PRAGMA max_page_count=${pages}`); } }), /full/i);
+  assert.throws(() => migrate(f, { beforeImport(store: any) { const pages = store.db.prepare('PRAGMA page_count').get().page_count; store.db.exec(`PRAGMA max_page_count=${pages}`); } }), /full/i); // any: the store of sqlite-working.js (required untyped): its database answers PRAGMA page_count
   assert(fs.existsSync(path.join(f.destination, 'source.json'))); assert(!fs.existsSync(path.join(f.destination, 'manifest.json')));
 });
 
 test('verification catches altered fields and media before publication', (t: import('node:test').TestContext) => {
   for (const sql of ["UPDATE fields SET json='123' WHERE entity='drivers'", "UPDATE assets SET digest='wrong'", `INSERT INTO fields VALUES('drivers','d','["extra"]','1')`]) {
-    const f = setup(t, sample()); assert.throws(() => migrate(f, { afterImport(store: any) { store.db.exec(sql); } }), /verification|mismatch|Unexpected stored fields/i);
+    const f = setup(t, sample()); assert.throws(() => migrate(f, { afterImport(store: { db: import('node:sqlite').DatabaseSync }) { store.db.exec(sql); } }), /verification|mismatch|Unexpected stored fields/i);
     assert(!fs.existsSync(path.join(f.destination, 'manifest.json')));
   }
 });
@@ -190,7 +190,7 @@ test('an altered published copy is rejected before any records are exposed', (t:
 });
 
 test('persistent worker migrates, serializes operations, returns bounded reads and closes idempotently', async (t: import('node:test').TestContext) => {
-  const f = setup(t, sample()), progress: any[] = [], client = f.client({ onProgress: (p: any) => progress.push(p.phase) });
+  const f = setup(t, sample()), progress: string[] = [], client = f.client({ onProgress: (p: { phase: string }) => progress.push(p.phase) });
   t.after(() => client.close().catch(() => {}));
   const migration = client.migrate(f.source, f.destination), opened = client.open(f.destination);
   await migration; await opened;
@@ -218,8 +218,8 @@ test('worker errors, cancellation, timeout and uncloneable messages settle pendi
 
 test('worker termination during import cannot publish a partial database', async (t: import('node:test').TestContext) => {
   const data = sample(); data.laps = Array.from({ length: 15000 }, (_, i) => ({ id: 'lap-' + i, sessionId: 's', time: i }));
-  const f = setup(t, data); let cancelled: any;
-  const client = f.client({ onProgress: (p: any) => { if (p.records >= 1000 && !cancelled) cancelled = client.cancel(); } });
+  const f = setup(t, data); let cancelled: unknown;
+  const client = f.client({ onProgress: (p: { records: number }) => { if (p.records >= 1000 && !cancelled) cancelled = client.cancel(); } });
   t.after(() => client.close().catch(() => {}));
   await assert.rejects(client.migrate(f.source, f.destination), /cancelled|exited/);
   await cancelled;
@@ -234,7 +234,7 @@ test('graceful shutdown drains accepted migration even when the observer throws'
 });
 
 test('one rejected conversion does not poison the worker queue', async (t: import('node:test').TestContext) => {
-  const f: any = setup(t, sample()), client = f.client();
+  const f = setup(t, sample()), client = f.client();
   fs.mkdirSync(f.destination); await assert.rejects(client.migrate(f.source, f.destination), /EEXIST/);
   const fresh = path.join(f.dir, 'fresh'); await client.migrate(f.source, fresh); await client.open(fresh);
   assert.equal((await client.get('drivers', 'd')).value.name, 'James');

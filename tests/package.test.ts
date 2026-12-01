@@ -4,12 +4,12 @@ const { has } = require('./source.cjs');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const patterns = (pkg.build && pkg.build.files) || [];
-const covered = (rel: any) => patterns.some((p: any) => p === rel || (p === '*.js' && !rel.includes('/') && rel.endsWith('.js')) || (p.endsWith('/**') && rel.startsWith(p.slice(0, -2))));
+const covered = (rel: string) => patterns.some((p: string) => p === rel || (p === '*.js' && !rel.includes('/') && rel.endsWith('.js')) || (p.endsWith('/**') && rel.startsWith(p.slice(0, -2))));
 // every local file the main process loads, followed from main.js
 const seen = new Set(), queue = ['main.js'], missing = [];
 while (queue.length) {
   const rel = queue.shift(); if (seen.has(rel)) continue; seen.add(rel);
-  if (!covered(rel)) missing.push(rel);
+  if (!covered(rel!)) missing.push(rel);
   const text = fs.readFileSync(path.join(root, rel), 'utf8');
   for (const m of text.matchAll(/require\('(\.[^']+)'\)/g)) {
     let f = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])); if (!/\.\w+$/.test(f)) f += '.js';
@@ -25,7 +25,7 @@ ok('every local stylesheet exists and is packaged, including shared tab styling'
 const scripts = [...html.matchAll(/src="([^"]+)"/g)].map(m => m[1]).filter(s => !/^https?:|^node_modules/.test(s));
 ok('every script of the page exists and is in the installer', scripts.length > 10 && scripts.every(s => fs.existsSync(path.join(root, 'renderer', s)) && covered('renderer/' + s)));
 ok('the compiled Parallel Port helper and its source are packaged, and the executable is unpacked from ASAR', ['native/parallel/SlotForgeParallel.exe', 'native/parallel/SlotForgeParallel.cs', 'native/parallel/NOTICE-InpOut.txt', 'renderer/parallel.css'].every(f => fs.existsSync(path.join(root, f)) && covered(f)) && pkg.build.asarUnpack.includes('native/parallel/*.exe'));
-const targets = ((pkg.build.win || {}).target || []).map((t: any) => (typeof t === 'string' ? t : t.target));
+const targets = ((pkg.build.win || {}).target || []).map((t: string | { target: string }) => (typeof t === 'string' ? t : t.target));
 ok('the Windows build makes an installer and a portable program', targets.includes('nsis') && targets.includes('portable') && /Setup/.test((pkg.build.nsis || {}).artifactName || '') && /Portable/.test((pkg.build.portable || {}).artifactName || ''));
 const mainText = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 { // the screens ask the main program through the preload script: every channel it calls has a handler in main.js, and every handler is called by something
@@ -43,7 +43,7 @@ const batQuick = fs.existsSync(path.join(root, 'build-windows-quick.bat')) ? fs.
 ok('build-windows-quick.bat exists, uses Windows line endings and only starts build-windows.bat with quick', /\r\n/.test(batQuick) && !/(?<!\r)\n/.test(batQuick) && batQuick.split('\r\n').filter((l: string) => l.trim() && !/^(@echo off|rem )/i.test(l)).length === 1 && /^call "%~dp0build-windows\.bat" quick$/m.test(batQuick.replace(/\r/g, '')) && !/\bnpm\b.*\b(test|install)\b/.test(batQuick.replace(/^rem .*$/gim, '')));
 ok('build-windows.bat has the quick way: it skips the check of the app (npm test), and the building blocks when all three are already here', /if \/i "%~1"=="quick"/.test(bat) && /if \/i "%~1"=="\/quick"/.test(bat) && /if \/i "%~1"=="--quick"/.test(bat) && /if not "%QUICK%"=="1" goto getblocks/.test(bat) && ['electron', 'electron-builder', 'flag-icons'].every(b => bat.includes('if not exist "node_modules\\' + b + '\\package.json" goto getblocks')) && /if "%QUICK%"=="1" goto skipcheck/.test(bat));
 { // the order of the steps in build-windows.bat, followed like the command prompt does: which commands run in a normal build, and in a quick one with and without the blocks
-  const lines = bat.split('\r\n'), labels = {}; lines.forEach((l: string, i: number) => { const m = /^:(\w+)/.exec(l); if (m) (labels as any)[m[1]] = i; });
+  const lines = bat.split('\r\n'), labels: Record<string, number> = {}; lines.forEach((l: string, i: number) => { const m = /^:(\w+)/.exec(l); if (m) labels[m[1]] = i; });
   const walk = (quick: boolean, haveBlocks: boolean) => {
     const ran = [], exists = (f: string) => haveBlocks && /^node_modules\\(electron|electron-builder|flag-icons)\\package\.json$/.test(f); let i = 0, guard = 0, depth = 0;
     while (i < lines.length && guard++ < 500) {
@@ -53,10 +53,10 @@ ok('build-windows.bat has the quick way: it skips the check of the app (npm test
       if (/\($/.test(l) && /^(if|where)/.test(l)) { depth++; continue; } // a block of the "node was not found" check: not walked
       if (depth) continue;
       let m;
-      if ((m = /^if "%QUICK%"=="1" goto (\w+)$/.exec(l))) { if (quick) i = (labels as any)[m[1]]; continue; }
-      if ((m = /^if not "%QUICK%"=="1" goto (\w+)$/.exec(l))) { if (!quick) i = (labels as any)[m[1]]; continue; }
-      if ((m = /^if not exist "([^"]+)" goto (\w+)$/.exec(l))) { if (!exists(m[1])) i = (labels as any)[m[2]]; continue; }
-      if ((m = /^goto (\w+)$/.exec(l))) { if (m[1] === 'failed') { ran.push('failed'); break; } i = (labels as any)[m[1]]; continue; }
+      if ((m = /^if "%QUICK%"=="1" goto (\w+)$/.exec(l))) { if (quick) i = labels[m[1]]; continue; }
+      if ((m = /^if not "%QUICK%"=="1" goto (\w+)$/.exec(l))) { if (!quick) i = labels[m[1]]; continue; }
+      if ((m = /^if not exist "([^"]+)" goto (\w+)$/.exec(l))) { if (!exists(m[1])) i = labels[m[2]]; continue; }
+      if ((m = /^goto (\w+)$/.exec(l))) { if (m[1] === 'failed') { ran.push('failed'); break; } i = labels[m[1]]; continue; }
       if ((m = /^if "%QUICK%"=="1" echo\s+(.*)$/.exec(l))) { if (quick) ran.push('say ' + m[1]); continue; }
       if ((m = /^echo\s+(Quick:.*)$/.exec(l))) { ran.push('say ' + m[1]); continue; }
       if ((m = /^call (npm .*)$/.exec(l))) { ran.push(m[1]); continue; }
@@ -88,7 +88,7 @@ ok('the app icon exists as a square picture of at least 256 pixels', (() => { co
     return { w, h, alpha: (x: number, y: number) => out[y * stride + x * 4 + 3], colour: (x: number, y: number) => [...out.subarray(y * stride + x * 4, y * stride + x * 4 + 3)] };
   };
   // Check the rounded tile at every resolution, allowing for antialiased edges.
-  const roundedTile = (pic: any) => {
+  const roundedTile = (pic: ReturnType<typeof decode>) => {
     if (!pic || pic.w !== pic.h) return false;
     const n = pic.w, radius = n * 55 / 256, inner = n * 65 / 256;
     const margin = Math.max(2, n * 0.02), step = Math.max(1, Math.floor(n / 64)); let inside = 0;
@@ -124,11 +124,11 @@ ok('the new name is used everywhere and the old exports still import', pkg.build
   ok('...and the resync request makes the race window start again from everything (reset, then send)', /onLiveResync\(\(\) => \{[^}]*live\.sender\.reset\(\)/.test(raceText));
   { // the handler of main.js itself, run against stand-ins: the whole state is put together, passed on as it came, and a message that does not fit is answered with a request
     const m = mainText.match(/ipcMain\.on\(\s*'live:push',\s*safe\('live:push', \(e, d\) => \{[\s\S]*?\n\s*\}\)\s*\);/), LS = require(path.join(root, 'renderer', 'liveshare.js')), RE = require(path.join(root, 'renderer', 'engine.js'));
-    const live: any = { stat: null, dyn: null }, relayed: any[] = [], broadcast: any[] = [], handlers: any = {}, asked: any[] = [], net = { server: { broadcast: (a: any, b: any) => broadcast.push([a, b]) } };
-    if (m) new Function('ipcMain', 'live', 'LiveShare', 'relay', 'net', 'safe', m[0])({ on: (n: any, f: any) => { handlers[n] = f; } }, live, LS, (...a: any[]) => relayed.push(a), net, (_name: any, f: any) => f); // (safe: main.js wraps the handlers so that an exception is logged and not shown as a dialog)
+    const live: any = { stat: null, dyn: null }, relayed: any[] = [], broadcast: any[] = [], handlers: Record<string, (e: unknown, d: unknown) => void> = {}, asked: unknown[] = [], net = { server: { broadcast: (a: unknown, b: unknown) => broadcast.push([a, b]) } }; // any: wire data (the state main.js keeps, as it put it together); any: wire data (what it relays); any: wire data (what it broadcasts)
+    if (m) new Function('ipcMain', 'live', 'LiveShare', 'relay', 'net', 'safe', m[0])({ on: (n: string, f: (e: unknown, d: unknown) => void) => { handlers[n] = f; } }, live, LS, (...a: unknown[]) => relayed.push(a), net, (_name: string, f: unknown) => f); // (safe: main.js wraps the handlers so that an exception is logged and not shown as a dialog)
     const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i })), r = RE.createRace({ type: 'practice', entries, minLap: 800 }); r.start(0);
     const S = LS.sender(), cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
-    const e = { sender: { send: (c: any) => asked.push(c) } }, push = (t: number) => { const msg = S.pack(cx(t), t); if (msg) handlers['live:push'](e, JSON.parse(JSON.stringify(msg))); return msg; };
+    const e = { sender: { send: (c: unknown) => asked.push(c) } }, push = (t: number) => { const msg = S.pack(cx(t), t); if (msg) handlers['live:push'](e, JSON.parse(JSON.stringify(msg))); return msg; };
     r.cross(0, 6000); r.cross(1, 6100); push(6200); r.cross(0, 12000); push(12100); r.cross(0, 18000); r.cross(1, 18200); push(18300);
     ok('main.js (its own handler, run here) keeps the whole state: the laps of all the messages, as a whole list', !!m && !!live.dyn && live.dyn.cars[0].laps.length === 3 && live.dyn.cars[1].laps.length === 2 && live.dyn.seq === 3 && asked.length === 0);
     ok('...and passes every message on as it came (windows and phones put them together themselves)', relayed.length === 3 && relayed.every(x => x[0] === 'live:push' && x[2] === e.sender) && relayed[1][1].cars[0].laps.from === 1 && broadcast.length === 3 && broadcast[2][0] === 'push' && broadcast[2][1].seq === 3);

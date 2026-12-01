@@ -14,11 +14,11 @@ const css = fs.readFileSync(path.join(R, 'styles.css'), 'utf8');
 
 // ---- contrast (WCAG AA: 4.5:1 for normal text) ----
 function themes() {
-  const out = {},
+  const out: Record<string, Record<string, string>> = {},
     re = /^\[data-theme="([a-z]+)"\]\{([^}]*)\}/gm;
   let m;
   while ((m = re.exec(css)))
-    (out as any)[m[1]] = Object.fromEntries(
+    out[m[1]] = Object.fromEntries(
       m[2]
         .split(';')
         .filter(Boolean)
@@ -35,7 +35,7 @@ test('every ready-made theme has readable text: normal, quiet, in the accent col
       .filter((t: string) => t !== 'custom')
       .sort()
   );
-  for (const [name, c] of Object.entries<any>(all)) {
+  for (const [name, c] of Object.entries<Record<string, string>>(all)) {
     const text = c['accent-text'] || c.accent,
       fill = c['accent-fill'] || c.accent;
     const pairs = [
@@ -70,8 +70,8 @@ test('the settings search finds a setting by a few words in any order, with its 
   assert.equal(SI.search('timing hard')[0].k, 'page');
   assert.deepEqual(SI.search('  '), []);
   assert.deepEqual(SI.search('xyzzy'), []);
-  assert(SI.search('backup').some((e: any) => e.t === 'Your backups')); // (2.4.0, Backup Vault: one Backups section);
-  assert(SI.search('pair').some((e: any) => e.t === 'Pair a phone'));
+  assert(SI.search('backup').some((e: SF.SettingsIndexEntry) => e.t === 'Your backups')); // (2.4.0, Backup Vault: one Backups section);
+  assert(SI.search('pair').some((e: SF.SettingsIndexEntry) => e.t === 'Pair a phone'));
   assert(SI.search('e', 99).length <= 99);
 });
 test('every word of the settings search is still on its page (a renamed setting is noticed: refresh the index with tools/settings-index)', () => {
@@ -89,14 +89,14 @@ test('every word of the settings search is still on its page (a renamed setting 
     'Edit all tyre wear system rules',
     'Create tyre wear system'
   ]); // (put together from the name of the system while the page runs)
-  const missing = SI.ENTRIES.filter((e: any) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
-    (e: any) => e.t
+  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
+    (e: SF.SettingsIndexEntry) => e.t
   );
   assert.deepEqual(missing, []);
 });
 
 // ---- pairing a phone by QR code ----
-function serve(settings: any) {
+function serve(settings: unknown) {
   const s = createServer({
     getSettings: () => settings,
     schema: {},
@@ -111,7 +111,7 @@ function serve(settings: any) {
   });
   return s.listen(0, '127.0.0.1').then((port: number) => ({ s, port }));
 }
-const post = (port: number, p: string, data: any): Promise<any> =>
+const post = (port: number, p: string, data: unknown): Promise<{ code: number | undefined; body: any }> => // any: wire data (the JSON of the answer)
   new Promise((resolve, reject) => {
     const body = JSON.stringify(data);
     const req = http.request(
@@ -144,10 +144,10 @@ test('a pairing code logs one device in, once; a wrong or used one is refused; n
     const p = s.pairing();
     assert.match(p.code, /^[0-9a-f]{32}$/);
     assert(Date.parse(p.expiresAt) > Date.now());
-    const ok: any = await post(port, '/api/pair', { code: p.code });
+    const ok = await post(port, '/api/pair', { code: p.code });
     assert.equal(ok.code, 200);
     assert.match(ok.body.token, /^[0-9a-f]{48}$/);
-    const cmd: any = await post(port, '/api/command', { token: ok.body.token, cmd: { type: 'nonsense' } });
+    const cmd = await post(port, '/api/command', { token: ok.body.token, cmd: { type: 'nonsense' } });
     assert.equal(cmd.code, 400, 'the token is a login: the command itself is what is refused');
     assert.equal((await post(port, '/api/pair', { code: p.code })).code, 401, 'once');
     assert.equal((await post(port, '/api/pair', { code: 'f'.repeat(32) })).code, 401);
@@ -190,7 +190,7 @@ test('hidden Race Setup systems leave the strip and the race setup form, unless 
     'resourceSystem'
   ])
     assert(src.includes(`: '${k}'`), k);
-  const schemaKeys = require('../schema.js').racesetups.fields.map((f: any) => f.key);
+  const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
     if (/System|Rules|safetyCar|tyreWear|weather|pushSave|bop|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));

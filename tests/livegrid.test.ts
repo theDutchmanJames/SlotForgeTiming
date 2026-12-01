@@ -4,9 +4,25 @@ const G = require('../renderer/livegrid.js');
 const Rows = require('../renderer/rows.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const spots = (g: any) => g.boards.map((b: any) => `${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');
-const board = (c: number, r: number, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt });
+/** a board of a live grid (livegrid.ts clean): its corner cell, its size in cells and its settings */
+interface GridBoard {
+  c: number;
+  r: number;
+  w: number;
+  h: number;
+  opt: Record<string, unknown>;
+}
+/** a cell of a live grid as livegrid.ts cells gives it: a board at its corner, or an empty cell */
+interface GridCell {
+  c: number;
+  r: number;
+  index: number;
+  board?: GridBoard;
+  empty?: boolean;
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const spots = (g: { boards: GridBoard[] }) => g.boards.map((b) => `${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');
+const board = (c: number, r: number, w = 1, h = 1, opt: Record<string, unknown> = {}) => ({ c, r, w, h, opt });
 
 // ---- a grid that holds together ----
 ok('nothing at all is a grid of one cell without a board', same(G.clean(null), { cols: 1, rows: 1, boards: [] }) && same(G.clean('x'), { cols: 1, rows: 1, boards: [] }));
@@ -16,7 +32,7 @@ ok('...the limits are 6 and 4', G.MAXC === 6 && G.MAXR === 4);
   ok('the boards are kept in reading order, row by row', spots(g) === '1.1:1x1 2.1:1x1 2.2:1x1 3.2:1x1'); }
 ok('a board whose corner is outside the grid is dropped; a board that sticks out is cut back', spots(G.clean({ cols: 2, rows: 2, boards: [board(3, 1), board(1, 3), board(0, 1), board(1, 1, 5, 5)] })) === '1.1:2x2');
 ok('two boards on the same cell: the first stays, the later one is dropped', spots(G.clean({ cols: 3, rows: 1, boards: [board(1, 1, 2, 1), board(2, 1), board(3, 1)] })) === '1.1:2x1 3.1:1x1');
-ok('what is not a board is ignored, a missing or odd settings object becomes an empty one', same(G.clean({ cols: 2, rows: 1, boards: [null, 5, 'x', { c: 1, r: 1, opt: [1] }, { c: 2, r: 1, opt: { design: 'D' } }] }).boards.map((b: any) => b.opt), [{}, { design: 'D' }]));
+ok('what is not a board is ignored, a missing or odd settings object becomes an empty one', same(G.clean({ cols: 2, rows: 1, boards: [null, 5, 'x', { c: 1, r: 1, opt: [1] }, { c: 2, r: 1, opt: { design: 'D' } }] }).boards.map((b: GridBoard) => b.opt), [{}, { design: 'D' }]));
 { const src = { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, { design: 'A' })] }, g = G.clean(src); g.boards[0].opt.design = 'B';
   ok('cleaning gives a copy: the settings it came from are not changed', src.boards[0].opt.design === 'A'); }
 
@@ -30,15 +46,15 @@ ok('a saved grid that is not a grid (a number, a list) is not used: the old boar
 
 // ---- what is where ----
 const four = G.clean({ cols: 4, rows: 1, boards: [board(1, 1), board(2, 1), board(3, 1), board(4, 1)] });
-ok('4 boards side by side: each cell has its board', four.boards.length === 4 && G.cells(four).every((x: any, i: number) => x.board && x.index === i && x.c === i + 1 && x.r === 1));
+ok('4 boards side by side: each cell has its board', four.boards.length === 4 && G.cells(four).every((x: GridCell, i: number) => x.board && x.index === i && x.c === i + 1 && x.r === 1));
 { const g = G.clean({ cols: 3, rows: 2, boards: [board(1, 1, 2, 2), board(3, 1)] }), cs = G.cells(g);
-  ok('a board that covers more cells is drawn once, at its corner; the cells it covers are not drawn on their own', cs.length === 3 && same(cs.map((x: any) => (x.board ? 'B' + x.index : 'e') + x.c + '.' + x.r), ['B01.1', 'B13.1', 'e3.2']));
+  ok('a board that covers more cells is drawn once, at its corner; the cells it covers are not drawn on their own', cs.length === 3 && same(cs.map((x: GridCell) => (x.board ? 'B' + x.index : 'e') + x.c + '.' + x.r), ['B01.1', 'B13.1', 'e3.2']));
   ok('...a cell without a board is empty', cs[2].empty === true && !cs[2].board);
   ok('...boardAt finds the board that covers a cell, from any of its cells', G.boardAt(g, 2, 2) === g.boards[0] && G.boardAt(g, 1, 2) === g.boards[0] && G.boardAt(g, 3, 2) === null && G.boardAt(g, 3, 1) === g.boards[1]); }
 ok('the size and the place in words', G.sizeText({ cols: 4, rows: 1 }) === '4 columns × 1 row' && G.sizeText({ cols: 1, rows: 2 }) === '1 column × 2 rows' && G.where(board(2, 3)) === 'column 2, row 3');
 
 // ---- changes ----
-ok('a bigger grid keeps the boards and adds empty cells', spots(G.resize(four, 4, 2)) === spots(four) && G.cells(G.resize(four, 4, 2)).filter((x: any) => x.empty).length === 4);
+ok('a bigger grid keeps the boards and adds empty cells', spots(G.resize(four, 4, 2)) === spots(four) && G.cells(G.resize(four, 4, 2)).filter((x: GridCell) => x.empty).length === 4);
 ok('a smaller grid drops the boards outside it', spots(G.resize(four, 2, 1)) === '1.1:1x1 2.1:1x1');
 { const g = G.resize(G.clean({ cols: 3, rows: 2, boards: [board(1, 1, 3, 2)] }), 2, 1);
   ok('...and cuts a board that is bigger than the new grid back to fit', spots(g) === '1.1:2x1'); }
@@ -62,7 +78,7 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
 
 // ---- the places a leaderboard shows (rows.js) ----
 { const list = [1, 2, 3, 4, 5, 6, 7, 8].map(pos => ({ pos }));
-  const pos = (o: any) => Rows.range(list, o).map((x: any) => x.pos).join();
+  const pos = (o: object) => Rows.range(list, o).map((x: { pos: number }) => x.pos).join();
   ok('no places chosen: everybody', Rows.range(list, undefined) === list && Rows.range(list, {}) === list && Rows.range(list, { from: 1, to: 0 }) === list && Rows.range(list, { from: '', to: '' }) === list);
   ok('places 5 to 8, or 1 to 4', pos({ from: 5, to: 8 }) === '5,6,7,8' && pos({ from: 1, to: 4 }) === '1,2,3,4');
   ok('...from a place to the last, or to a place from the first', pos({ from: 6 }) === '6,7,8' && pos({ to: 3 }) === '1,2,3');

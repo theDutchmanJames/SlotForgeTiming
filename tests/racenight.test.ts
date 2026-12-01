@@ -1,4 +1,34 @@
 'use strict';
+/** a frame the DS decoder read (DS FrameStream push): a lane's marker or a lap with its count and time */
+interface DsFrame {
+  lane: number;
+  kind: string;
+  counter: number;
+  timeTicks: number;
+}
+/** an entry of a heat in the race journal (paddockJournal heats entries): its car, its lane and its laps */
+interface DsJournalEntry {
+  carId: string;
+  lane: number;
+  laps: DsJournalLap[];
+}
+/** a lap of the race journal: the time, when it arrived, and whether the box measured it */
+interface DsJournalLap {
+  time: number;
+  at: number;
+  measured?: boolean;
+}
+/** a participant of the race Paddock is sent (paddock-rich-mapper.js measured bundle) */
+interface RichParticipant {
+  laps: RichLap[];
+}
+/** a lap of a participant Paddock is sent */
+interface RichLap {
+  number: number;
+  lane: number;
+  durationMs: number;
+  endedAtMs: number;
+}
 // Phase 2 (race night, 2.3.0): the sensor test, the virtual DS box, the DS choice of what a pause does with laps that are driven during it,
 // timing hardware that is found when it is plugged in, and the setup guide of a fresh install.
 const { test } = require('node:test'),
@@ -42,11 +72,11 @@ test('a lap time the hardware measured itself (DS) is used as it is', () => {
 
 test('every timing interface reports a crossing in the same shape: lane from 0', () => {
   const link = () => {
-    const fs = new Set<any>();
-    return { connected: true, on: (f: any) => (fs.add(f), () => fs.delete(f)), emit: (e: any) => fs.forEach(f => f(e)), count: () => fs.size };
+    const fs = new Set<(e: unknown) => void>();
+    return { connected: true, on: (f: (e: unknown) => void) => (fs.add(f), () => fs.delete(f)), emit: (e: unknown) => fs.forEach(f => f(e)), count: () => fs.size };
   };
   const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, ArduinoBox: { link: link() }, DsTiming: { link: link() } };
-  const seen: any[] = [];
+  const seen: (string | number)[][] = [];
   const offT = ST.source('trackmate', { tmLaneMap: [1, 0] }, g).listen((lane: number, at: number) => seen.push(['tm', lane, at]));
   g.Trackmate.link.emit({ type: 'hit', lane: 0, at: 10 });
   g.Trackmate.link.emit({ type: 'block', lane: 0, at: 11 }); // (not a crossing)
@@ -70,7 +100,7 @@ test('the virtual DS box sends frames the DS decoder accepts: a marker per lane,
   for (const model of ['ds200', 'ds300']) {
     const sim = DsSim.createSim({ model, lanes: model === 'ds200' ? 2 : 6, random: () => 0.5 }),
       fs = new P.FrameStream(model),
-      ev: any[] = [];
+      ev: DsFrame[] = [];
     sim.onData((b: Uint8Array) => ev.push(...fs.push(b)));
     sim.start(0);
     for (let t = 0; t <= 40000; t += 20) sim.tick(t);
@@ -99,15 +129,15 @@ function rig(counts: boolean) {
   let at = 0;
   const r = E.createRace({ type: 'race', laps: 30, entries: [{ lane: 0 }, { lane: 1 }] });
   const link = DS.createLink({ now: () => at }),
-    ignored: any[] = [],
-    held: any[] = [];
+    ignored: number[] = [],
+    held: number[] = [];
   link.setConnected(true, 'ds300');
   const b = DS.bind({
     link,
     engine: () => r,
     phase: () => r.status,
     lanes: 2,
-    crossCar: (i: number, t: number | null | undefined, _held: boolean, o: any) => r.cross(i, t === undefined ? at : t, o),
+    crossCar: (i: number, t: number | null | undefined, _held: boolean, o: unknown) => r.cross(i, t === undefined ? at : t, o),
     onFault: () => {},
     onIgnored: (l: number) => ignored.push(l),
     pauseCounts: () => counts,
@@ -230,10 +260,10 @@ test('the test race is a 3-lap race on the track, with every other setting as a 
   assert.equal(r.laps, 3);
   assert.equal(r.track, 't1');
   const withDefault = SCHEMA.racesetups.fields.filter(
-    (f: any) => f.key && f.default !== undefined && !['name', 'sessionType', 'raceBy', 'laps', 'track'].includes(f.key)
+    (f: { key: string; default?: unknown }) => f.key && f.default !== undefined && !['name', 'sessionType', 'raceBy', 'laps', 'track'].includes(f.key)
   );
   assert(withDefault.length > 10);
-  withDefault.forEach((f: any) => assert.deepEqual(r[f.key], f.default, f.key));
+  withDefault.forEach((f: { key: string; default?: unknown }) => assert.deepEqual(r[f.key], f.default, f.key));
 });
 
 test('the guide puts the drivers on their lanes in order, with their cars, and never adds a name twice', () => {
@@ -248,23 +278,23 @@ test('the guide puts the drivers on their lanes in order, with their cars, and n
 // ---- DS lap times that do not fit Timing's arrival moments (2.3.1) ----
 const Mapper = require('../paddock-rich-mapper.js'),
   { s: dsBase, L: dsRows } = require('./fixtures/rich-mapper-rounding/keyboard-race.json');
-const dsDb = Object.values<any>(dsBase.paddockJournal.captures)[0].configuration.databaseId;
-function dsRace(edit: any) {
+const dsDb = Object.values<{ configuration: { databaseId: string } }>(dsBase.paddockJournal.captures)[0].configuration.databaseId;
+function dsRace(edit: (e: DsJournalEntry, row: (n: number) => SF.LapFields) => void) {
   const s = structuredClone(dsBase),
     rows = structuredClone(dsRows),
     e = s.paddockJournal.heats[0].entries[0];
-  e.laps.forEach((l: any) => (l.measured = true));
+  e.laps.forEach((l: DsJournalLap) => (l.measured = true));
   edit(e, (n: number) => rows.find((r: SF.LapFields) => r.carId === e.carId && r.lapNumber === n));
   return { s, rows };
 }
 test('DS: a measured lap a little longer than the gap between two arrivals is accepted, with its time untouched and a note', () => {
-  const { s, rows } = dsRace((e: any, row: any) => {
+  const { s, rows } = dsRace((e, row) => {
     e.laps[3].time += 25; // (the serial line delivered the crossing 25 ms early, relative to the one before)
     row(4).time = e.laps[3].time;
   });
   const { bundle } = Mapper.measured(s, rows, dsDb),
-    p = bundle.race.participants.find((x: any) => x.laps.some((l: any) => l.number === 4));
-  assert.equal(p.laps.find((l: any) => l.number === 4).durationMs, s.paddockJournal.heats[0].entries[0].laps[3].time, 'the measured time is kept');
+    p = bundle.race.participants.find((x: RichParticipant) => x.laps.some((l) => l.number === 4));
+  assert.equal(p.laps.find((l: RichLap) => l.number === 4).durationMs, s.paddockJournal.heats[0].entries[0].laps[3].time, 'the measured time is kept');
   let prior = null;
   for (const l of p.laps) {
     if (prior !== null) assert(l.endedAtMs - l.durationMs >= prior);
@@ -273,25 +303,25 @@ test('DS: a measured lap a little longer than the gap between two arrivals is ac
   assert(/moved forward to fit the lap times measured/.test(bundle.context.notes), 'the race says so');
 });
 test('DS: laps kept during a pause, all added at the resume, are accepted in order', () => {
-  const { s, rows } = dsRace((e: any) => {
+  const { s, rows } = dsRace((e) => {
     const at = e.laps[5].at;
     e.laps[3].at = at;
     e.laps[4].at = at; // (laps 4, 5 and 6 arrive together when the race resumes)
   });
   const { bundle } = Mapper.measured(s, rows, dsDb),
-    laps = bundle.race.participants.flatMap((p: any) => p.laps).filter((l: any) => l.lane === s.paddockJournal.heats[0].entries[0].lane);
+    laps = bundle.race.participants.flatMap((p: RichParticipant) => p.laps).filter((l: RichLap) => l.lane === s.paddockJournal.heats[0].entries[0].lane);
   assert.deepEqual(
-    laps.map((l: any) => l.number),
-    [...laps.map((l: any) => l.number)].sort((a, b) => a - b)
+    laps.map((l: RichLap) => l.number),
+    [...laps.map((l: RichLap) => l.number)].sort((a, b) => a - b)
   );
   const duration = Date.parse(bundle.race.endedAt) - Date.parse(bundle.race.startedAt);
   assert(
-    laps.every((l: any) => l.endedAtMs <= duration),
+    laps.every((l: RichLap) => l.endedAtMs <= duration),
     'the session still covers its last crossing'
   );
 });
 test('DS: a mismatch of more than 15 minutes is no clock difference and stays refused; Timing-timed laps keep the 1 ms rule', () => {
-  const { s, rows } = dsRace((e: any, row: any) => {
+  const { s, rows } = dsRace((e, row) => {
     e.laps[3].time += 16 * 60e3;
     row(4).time = e.laps[3].time;
   });
@@ -323,7 +353,7 @@ test('a journal from before the marks (a DS race of then) is accepted, with the 
     const s = structuredClone(dsBase),
       rows = structuredClone(dsRows),
       e = s.paddockJournal.heats[0].entries[0];
-    e.laps.forEach((l: any) => delete l.measured); // (no lap says the box measured it)
+    e.laps.forEach((l: DsJournalLap) => delete l.measured); // (no lap says the box measured it)
     e.laps[3].time += 25;
     rows.find((r: SF.LapFields) => r.carId === e.carId && r.lapNumber === 4).time = e.laps[3].time;
     return { s, rows };
@@ -344,22 +374,22 @@ test('a new race journal carries the marks; a journal that has heats already is 
   const PR = require('../renderer/paddockrace.js'),
     E = require('../renderer/engine.js');
   const mk = () => E.createRace({ type: 'race', laps: 10, entries: [{ lane: 0, carId: 'c', driverId: 'd' }] });
-  const fresh: any = { heats: [] };
+  const fresh: { heats: unknown[]; marks?: number } = { heats: [] };
   PR.attach(
     mk(),
     fresh,
     1,
     () => 0,
-    (t: any) => t
+    (t: number) => t
   );
   assert.equal(fresh.marks, 1);
-  const older: any = { heats: [{ id: 1, name: 'Heat 1', startedAt: 0, endedAt: null, entries: [], crossings: {} }] };
+  const older: { heats: unknown[]; marks?: number } = { heats: [{ id: 1, name: 'Heat 1', startedAt: 0, endedAt: null, entries: [], crossings: {} }] };
   PR.attach(
     mk(),
     older,
     1,
     () => 0,
-    (t: any) => t
+    (t: number) => t
   );
   assert.equal(older.marks, undefined, 'a race resumed after the update keeps what its journal could say');
 });

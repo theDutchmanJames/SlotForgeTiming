@@ -9,7 +9,15 @@ const Client = require('../sqlite-client'), Repository = require('../sqlite-repo
 const Paddock = require('../paddock');
 const image = 'data:image/png;base64,YWJjZA==';
 const profile = () => JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
-function data(): any {
+/** what a delivery of a result to Paddock carries, as ack reads it (sqlite-delivery.js deliveryPayload) */
+interface DeliveryTestPayload {
+  databaseId: string;
+  source: { id: string };
+  sessionId: string;
+  revision: number;
+  state: string;
+}
+function data(): any { // any: the legacy database file as JSON: the tests add records of every kind to it
   return {version:1,settings:{theme:'dark',unknown:{keep:true}},drivers:[{id:'d',name:'Driver',picture:image,custom:{club:'A'}}],tracks:[{id:'t',name:'Track'}],
     slotcars:[{id:'c',model:'Car',picture:image,lapsDriven:0,lapsSinceService:0,custom:{club:'A'}}],sessions:[],laps:[],raceclasses:[],
     customFields:{drivers:[{id:'club',type:'text',label:'Club'}],slotcars:[{id:'club',type:'text',label:'Club'}]},
@@ -17,10 +25,10 @@ function data(): any {
 }
 function fixture(t: import('node:test').TestContext,source = data()) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-sqlite-adapter-')), copy=path.join(dir,'copy'),work=path.join(dir,'work'),file=path.join(dir,'source.json');
-  const stores: any[]=[],clients: any[]=[];
+  const stores: { close(): void }[]=[],clients: { close(): Promise<unknown> }[]=[];
   t.after(async()=>{for(const c of clients)await c.close().catch(()=>{});for(const s of stores)s.close();fs.rmSync(dir,{recursive:true,force:true});});
   fs.writeFileSync(file,JSON.stringify(source));migrateCopy({source:file,destination:copy});forkCopy(copy,work);
-  return {dir,copy,work,file,store(options?: any){const s=new WorkingStore(work,options);stores.push(s);return s;},client(){const c=new Client();clients.push(c);return c;}};
+  return {dir,copy,work,file,store(options?: unknown){const s=new WorkingStore(work,options);stores.push(s);return s;},client(){const c=new Client();clients.push(c);return c;}};
 }
 function final(id='save') {
   const p=profile();
@@ -28,9 +36,10 @@ function final(id='save') {
     paddockJournal:{captures:{c:{name:p.car.name,configuration:p.configuration}},lanes:[20],heats:[{id:'1',name:'Heat',startedAt:100000,endedAt:120000,entries:[{carId:'c',driverId:'d',driverName:'Driver',lane:1,laps:[{number:1,time:10000,at:110000,driverId:'d',valid:true,pit:false}]}]}]}},
     laps:[{carId:'c',driverId:'d',trackId:'t',lane:1,lapNumber:1,time:10000,valid:true}]};
 }
-function ack(p: any) {return {ok:true,databaseId:p.databaseId,sourceId:p.source.id,sessionId:p.sessionId,revision:p.revision,state:p.state,contentHash:Paddock.hash(p),receivedAt:'2026-11-03T12:00:00.000Z'};}
-function claim(s: any,id='claim') {const row=s.outbox(profile().databaseId,{status:'pending'}).at(-1);return s.command({id,type:'claimDelivery',deliveryKey:row.key,databaseId:row.databaseId});}
-function all(s: any,table: string) {return s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(table).map((r: any)=>s.get(table,r.id,true).value);}
+function ack(p: DeliveryTestPayload) {return {ok:true,databaseId:p.databaseId,sourceId:p.source.id,sessionId:p.sessionId,revision:p.revision,state:p.state,contentHash:Paddock.hash(p),receivedAt:'2026-11-03T12:00:00.000Z'};}
+function claim(s: any, // any: a WorkingStore of sqlite-working.js (required untyped)
+id='claim') {const row=s.outbox(profile().databaseId,{status:'pending'}).at(-1);return s.command({id,type:'claimDelivery',deliveryKey:row.key,databaseId:row.databaseId});}
+function all(s: any,table: string) {return s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(table).map((r: { id: string })=>s.get(table,r.id,true).value);} // any: a WorkingStore of sqlite-working.js (required untyped)
 
 test('all editable schema collections support add, patch, delete and durable retry', (t: import('node:test').TestContext)=>{
   const s=fixture(t).store();
@@ -54,14 +63,14 @@ test('small patches do not read or rewrite unrelated media; scalar versions cann
 });
 
 test('explicit media replacement and unknown nested properties survive reopen', (t: import('node:test').TestContext)=>{
-  const f: any=fixture(t),s=f.store();
+  const f=fixture(t),s=f.store();
   const second='data:image/png;base64,YWJjZGU=';
   s.command({id:'photo',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:0,patch:{picture:second,gallery:[{src:image,extra:{flag:true}}]}});s.close();
   const row=f.store().get('drivers','d',true).value;assert.equal(row.picture,second);assert.equal(row.gallery[0].src,image);assert.equal(row.gallery[0].extra.flag,true);
 });
 
 test('linked cars protect catalogue fields and source identity while local maintenance remains editable', (t: import('node:test').TestContext)=>{
-  const source: any=data();source.slotcars[0].paddock={databaseId:'host',carId:'remote'};const s=fixture(t,source).store();
+  const source: any=data();source.slotcars[0].paddock={databaseId:'host',carId:'remote'};const s=fixture(t,source).store(); // any: the legacy database as JSON (see data)
   s.command({id:'edit',type:'updateRecord',entity:'slotcars',recordId:'c',expectedRevision:0,patch:{model:'Forged',paddock:null,lapsSinceService:9}});
   const car=s.get('slotcars','c').value;assert.equal(car.model,'Car');assert.equal(car.paddock.carId,'remote');assert.equal(car.lapsSinceService,9);
 });
@@ -90,18 +99,18 @@ test('service reset, settings and championship awards are versioned and transact
 
 for(const type of ['drivers','slotcars','tracks','laps','raceclasses','resourcesystems','multiclasssystems','virtualrivalsystems','layouts','fuelrules']) {
   test('cascade parity with JSON for '+type,async (t: import('node:test').TestContext)=>{
-    const source: any=data();source.raceclasses=[{id:'class',name:'GT3'}];source.slotcars[0].raceClass='class';source.drivers[0].raceClass='class';source.drivers[0].virtualRivalSystem='vr';
+    const source: any=data();source.raceclasses=[{id:'class',name:'GT3'}];source.slotcars[0].raceClass='class';source.drivers[0].raceClass='class';source.drivers[0].virtualRivalSystem='vr'; // any: the legacy database as JSON (see data)
     source.teams=[{id:'team',drivers:['d'],raceClass:'class'}];source.resourcesystems=[{id:'resource'}];source.multiclasssystems=[{id:'multi',classes:[{id:'class'}],driverClasses:[{driverId:'d',classId:'class'}]}];source.virtualrivalsystems=[{id:'vr'}];source.layouts=[{id:'layout'}];source.fuelrules=[{id:'fuel',paceTrack:'t',paceSource:'track'}];
     source.racesetups=[{id:'setup',track:'t',resourceSystem:'resource',multiClass:'multi',layout:'layout',layout2:'layout',fuelRules:'fuel'}];source.championships=[{id:'champ',rounds:[{track:'t',picture:image}],roster:[{driver:'d',team:'team'}]}];
-    const f: any=fixture(t,source),legacy=new Database(path.join(f.dir,'legacy.json'));legacy.replaceAll(source);const sql=f.store();
-    const command: any=final();const sid=sql.command(command).sessionId, oldId=await legacy.saveSessionAsync(command.session,command.laps);
+    const f=fixture(t,source),legacy=new Database(path.join(f.dir,'legacy.json'));legacy.replaceAll(source);const sql=f.store();
+    const command=final();const sid=sql.command(command).sessionId, oldId=await legacy.saveSessionAsync(command.session,command.laps);
     const lap=sql.sessionLaps(sid)[0].id;
     const ids={drivers:'d',slotcars:'c',tracks:'t',laps:lap,raceclasses:'class',resourcesystems:'resource',multiclasssystems:'multi',virtualrivalsystems:'vr',layouts:'layout',fuelrules:'fuel'};
-    sql.command({id:'remove',type:'removeRecord',entity:type,recordId:(ids as any)[type],expectedRevision:type==='laps'?1:type==='slotcars'?1:0});
-    legacy.remove(type,type==='laps'?legacy.data.laps[0].id:(ids as any)[type]);await legacy.saved();
+    sql.command({id:'remove',type:'removeRecord',entity:type,recordId:(ids as Record<string, string>)[type],expectedRevision:type==='laps'?1:type==='slotcars'?1:0});
+    legacy.remove(type,type==='laps'?legacy.data.laps[0].id:(ids as Record<string, string>)[type]);await legacy.saved();
     for(const entity of ['racesetups','teams','championships','multiclasssystems']) {
       const actual=all(sql,entity),expected=legacy.data[entity];
-      for(const row of actual) {const other=expected.find((r: any)=>r.id===row.id);for(const key of Object.keys(row))assert.deepEqual(row[key],other?.[key],entity+'/'+key);}
+      for(const row of actual) {const other=expected.find((r: Record<string, unknown>)=>r.id===row.id);for(const key of Object.keys(row))assert.deepEqual(row[key],other?.[key],entity+'/'+key);}
       assert.equal(actual.length,expected.length,entity);
     }
     if(type!=='slotcars'){for(const key of ['lapsDriven','lapsSinceService'])assert.equal(sql.field('slotcars','c',[key]).value,legacy.data.slotcars[0][key]);}
@@ -119,9 +128,9 @@ test('cascade failure rolls back deleted records, counters, references, withdraw
 });
 
 test('claims, exact acknowledgements and receipt checks persist after reopen', (t: import('node:test').TestContext)=>{
-  const f: any=fixture(t),s=f.store(),{sessionId}=s.command(final()),attempt=claim(s),payload=s.deliveryPayload(attempt.deliveryKey,attempt.attemptToken);
+  const f=fixture(t),s=f.store(),{sessionId}=s.command(final()),attempt=claim(s),payload=s.deliveryPayload(attempt.deliveryKey,attempt.attemptToken);
   assert.throws(()=>s.command({id:'wrong',type:'acknowledgeDelivery',...attempt,receipt:{...ack(payload),contentHash:'wrong'}}),/does not match/);
-  const command: any={id:'ack',type:'acknowledgeDelivery',deliveryKey:attempt.deliveryKey,attemptToken:attempt.attemptToken,receipt:ack(payload)};
+  const command={id:'ack',type:'acknowledgeDelivery',deliveryKey:attempt.deliveryKey,attemptToken:attempt.attemptToken,receipt:ack(payload)};
   assert.equal(s.command(command).applied,true);assert.deepEqual(s.command(command),{applied:true,superseded:false});s.close();
   const reopened=f.store();assert.equal(reopened.outbox(payload.databaseId)[0].status,'sent');assert.equal(reopened.get('sessions',sessionId).value.paddockDelivery.receipt.contentHash,Paddock.hash(payload));
   reopened.command({id:'check-missing',type:'recordDeliveryCheck',deliveryKey:attempt.deliveryKey,expectedHash:Paddock.hash(payload),error:'No receipt on host'});
@@ -169,7 +178,7 @@ test('outbox pages are bounded and do not include lap payloads or receipts',(t: 
 test('worker adapters execute saves and authenticated-transport acknowledgements end to end',async (t: import('node:test').TestContext)=>{
   const f=fixture(t),client=f.client();await client.openWorking(f.work);const repo=new Repository(client);
   const c=final();const result=await repo.saveSession(c.session,c.laps,{commandId:c.id});
-  const sent=[];const deliver=new Delivery(client,{call:async(route: string,payload: any)=>{
+  const sent=[];const deliver=new Delivery(client,{call:async(route: string,payload: DeliveryTestPayload)=>{
     if(route==='/v1/status')return {id:profile().databaseId,permissions:{timingResults:true}};
     sent.push(payload);return ack(payload);
   }});
@@ -182,7 +191,7 @@ test('worker adapters execute saves and authenticated-transport acknowledgements
 
 test('delivery transport respects race holds and rejects a different host before upload',async (t: import('node:test').TestContext)=>{
   const f=fixture(t),client=f.client();await client.openWorking(f.work);await client.command(final());let racing=true,uploads=0;
-  const d=new Delivery(client,{isRacing:()=>racing,call:async (route: string): Promise<any>=>{if(route==='/v1/status')return {id:'other',permissions:{timingResults:true}};uploads++;}});
+  const d=new Delivery(client,{isRacing:()=>racing,call:async (route: string): Promise<any>=>{if(route==='/v1/status')return {id:'other',permissions:{timingResults:true}};uploads++;}}); // any: the answer of Paddock to the call (a status for /v1/status, nothing for an upload): any, so the upload may end without a return
   assert.equal((await d.flush(profile().databaseId)).deferred,true);racing=false;await assert.rejects(d.flush(profile().databaseId),/identity changed/);assert.equal(uploads,0);
 });
 
@@ -215,14 +224,14 @@ test('connection writes never persist passwords and retain source and pending de
 });
 
 test('working schema upgrades atomically from format 1 without touching recovery copies',(t: import('node:test').TestContext)=>{
-  const f: any=fixture(t),file=path.join(f.work,'working.sqlite');const db=new DatabaseSync(file);
+  const f=fixture(t),file=path.join(f.work,'working.sqlite');const db=new DatabaseSync(file);
   assert.equal(db.prepare("SELECT value FROM info WHERE key='workingFormat'").get().value,'1');db.close();
   const s=f.store();assert.equal(s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value,'6');
   const copy=openCopy(f.copy);try{assert.equal(copy.statement("SELECT value FROM info WHERE key='workingFormat'").get(),undefined);}finally{copy.close();}
 });
 
 test('failed result conversion stays visible but cannot be claimed or retried without review',(t: import('node:test').TestContext)=>{
-  const s=fixture(t).store(),command=final();delete (command.session.paddockJournal.heats[0].entries[0].laps[0] as any).at;
+  const s=fixture(t).store(),command=final();delete (command.session.paddockJournal.heats[0].entries[0].laps[0] as { at?: unknown }).at;
   s.command(command);const rows=s.outbox(profile().databaseId);assert.equal(rows.length,1);assert.equal(rows[0].status,'attention');assert.equal(rows[0].state,'blocked');
   assert.throws(()=>s.command({id:'retry',type:'retryDelivery',deliveryKey:rows[0].key,expectedHash:rows[0].payloadHash}),/needs review/);
   assert.equal(s.outbox(profile().databaseId,{status:'pending'}).length,0);
@@ -234,7 +243,7 @@ test('simultaneous first opens serialize the working-schema upgrade',async (t: i
 });
 
 test('custom-definition deletion tolerates legacy null custom containers',(t: import('node:test').TestContext)=>{
-  const source: any=data();source.drivers[0].custom=null;const s=fixture(t,source).store();
+  const source: any=data();source.drivers[0].custom=null;const s=fixture(t,source).store(); // any: the legacy database as JSON (see data)
   s.command({id:'remove',type:'removeCustomDefinition',entity:'drivers',fieldId:'club',expectedRevision:0});
   assert.equal(s.get('drivers','d').value.custom,null);assert.equal(s.get('drivers','d',true).value.picture,image);
 });
@@ -247,7 +256,7 @@ test('track deletion removes all laps of deleted sessions even in inconsistent o
 });
 
 test('recovery adapters retain resource balances and reject stale checkpoints',async (t: import('node:test').TestContext)=>{
-  const source: any=data();source.resourcesystems=[{id:'p',name:'Supply',owner:'car',scope:'event',tyres:{M:3}}];
+  const source: any=data();source.resourcesystems=[{id:'p',name:'Supply',owner:'car',scope:'event',tyres:{M:3}}]; // any: the legacy database as JSON (see data)
   const f=fixture(t,source),c=f.client();await c.openWorking(f.work);const r=new Repository(c),R=require('../renderer/resources');
   const begin=await r.beginResources('p',{runId:'run'});R.spend(begin.state,{carId:'c'},0,{'tyre:M':1},'Start');
   const snapshot={v:1,race:{resources:begin.state},eng:{v:1}};
@@ -271,8 +280,8 @@ test('loopback HTTP lost acknowledgement retries the identical result without du
     });
   });server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>server.close(resolve)));
   const base='http://127.0.0.1:'+server.address().port;
-  const client={outbox:(...args: any[])=>s.outbox(...args),command:(c: any)=>s.command(c),deliveryPayload:(...args: any[])=>s.deliveryPayload(...args),deliverySnapshot:(k: string)=>s.deliverySnapshot(k)};
-  const d=new Delivery(client,{call:(route: string,payload: any)=>Paddock.request(base,route,'test-password',profile().databaseId,payload)});
+  const client={outbox:(...args: unknown[])=>s.outbox(...args),command:(c: unknown)=>s.command(c),deliveryPayload:(...args: unknown[])=>s.deliveryPayload(...args),deliverySnapshot:(k: string)=>s.deliverySnapshot(k)};
+  const d=new Delivery(client,{call:(route: string,payload: unknown)=>Paddock.request(base,route,'test-password',profile().databaseId,payload)});
   await assert.rejects(d.flush(profile().databaseId));assert.equal(accepted.size,1);assert.equal(s.outbox(profile().databaseId)[0].status,'pending');
   now+=60001;assert.deepEqual(await d.flush(profile().databaseId),{sent:1,verified:true});assert.equal(posts,2);assert.equal(accepted.size,1);
   const key=s.outbox(profile().databaseId)[0].key;assert.equal((await d.checkReceipt(key)).applied,true);
@@ -282,19 +291,19 @@ test('a receipt check in flight cannot update a corrected session',async (t: imp
   const f=fixture(t),c=f.client();await c.openWorking(f.work);const {sessionId}=await c.command(final());
   const row=(await c.outbox(profile().databaseId))[0],a=await c.command({id:'claim',type:'claimDelivery',deliveryKey:row.key,databaseId:row.databaseId}),p=await c.deliveryPayload(row.key,a.attemptToken);
   await c.command({id:'ack',type:'acknowledgeDelivery',deliveryKey:row.key,attemptToken:a.attemptToken,receipt:ack(p)});
-  let release;const gate=new Promise(r=>release=r);let entered: any;const ready=new Promise(r=>entered=r);
+  let release;const gate=new Promise(r=>release=r);let entered: (value?: unknown) => void;const ready=new Promise(r=>entered=r);
   const d=new Delivery(c,{call:async()=>{entered();await gate;return ack(p);}});const checking=d.checkReceipt(row.key);await ready;
   await c.command({id:'correct',type:'setRecordEligibility',sessionId,expectedRevision:2,edits:[{lapId:(await c.sessionLaps(sessionId))[0].id,flags:{noTrackRecord:true}}]});release!();
   assert.equal((await checking).stale,true);const current=(await c.outbox(profile().databaseId))[0];assert.equal(current.revision,2);assert.equal(current.status,'pending');
 });
 
 test('malformed working format 2 fails closed before accepting writes',(t: import('node:test').TestContext)=>{
-  const f: any=fixture(t),s=f.store();s.close();const db=new DatabaseSync(path.join(f.work,'working.sqlite'));db.exec('DROP TABLE delivery_outbox');db.close();
-  assert.throws(()=>f.store(),(error: any)=>error.code==='STORAGE_STRUCTURE_INVALID'&&error.message.includes('delivery_outbox'));
+  const f=fixture(t),s=f.store();s.close();const db=new DatabaseSync(path.join(f.work,'working.sqlite'));db.exec('DROP TABLE delivery_outbox');db.close();
+  assert.throws(()=>f.store(),(error: NodeJS.ErrnoException)=>error.code==='STORAGE_STRUCTURE_INVALID'&&error.message.includes('delivery_outbox'));
 });
 
 test('bulk history deletion writes counters once per car rather than once per lap',(t: import('node:test').TestContext)=>{
-  const s=fixture(t).store(),command: any=final();command.laps=Array.from({length:500},(_,i)=>({carId:'c',driverId:'d',trackId:'t',time:10000,lapNumber:i+1}));s.command(command);
+  const s=fixture(t).store(),command: any=final();command.laps=Array.from({length:500},(_,i)=>({carId:'c',driverId:'d',trackId:'t',time:10000,lapNumber:i+1}));s.command(command); // any: the command of final(), given 500 laps of another shape
   s.db.exec(`CREATE TEMP TABLE counter_writes(n INTEGER); INSERT INTO counter_writes VALUES(0);
     CREATE TEMP TRIGGER count_counters AFTER UPDATE ON fields WHEN NEW.entity='slotcars' AND NEW.path IN ('["lapsDriven"]','["lapsSinceService"]') BEGIN UPDATE counter_writes SET n=n+1; END;`);
   s.command({id:'delete-driver',type:'removeRecord',entity:'drivers',recordId:'d',expectedRevision:0});
