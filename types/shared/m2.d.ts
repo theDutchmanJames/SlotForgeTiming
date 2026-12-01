@@ -74,7 +74,7 @@ declare namespace SF {
 
   /** the Paddock storage: the JSON database's (paddock-storage.ts JsonPaddockStorage) or the SQLite store's (SqlitePaddockStorage, through
    * the worker); paddock.ts, its method files and the shared library client use it. Its reads and changes are routed by kind and action. */
-  interface PaddockStorage { // any: wire data (each reply is the JSON storage's own value, or the same value as the SQLite worker's reply; read by field where it is used)
+  interface PaddockStorage { // any: one interface for two stores whose replies are not typed: the JSON storage returns its own in-process values, the SQLite store the worker's replies (wire data); read by field where it is used
     connection(): any;
     cache(): any;
     cars(options?: PaddockCarsQuery): any;
@@ -102,7 +102,7 @@ declare namespace SF {
   }
   /** the delivery outbox of the results sent to Paddock: json-delivery-store.ts JsonDeliveryStore, or the SQLite worker's client (sqlite-outbox.ts
    * behind it); delivery-service.ts and shared-library-delivery.ts send from it */
-  interface PaddockDeliveryStore { // any: wire data (each reply is the outbox's rows, a delivery or a command's result: the JSON store's own value, or the same as the SQLite worker's reply)
+  interface PaddockDeliveryStore { // any: one interface for two stores whose replies are not typed (the outbox's rows, a delivery or a command's result): the JSON store returns its own in-process values, the SQLite client the worker's replies (wire data)
     outbox(databaseId: unknown, options?: { status?: string; after?: number; limit?: number }): Promise<any>;
     deliverySnapshot(key: string, options?: { engineOriginals?: boolean }): any;
     deliveryPayload(key: string, token: string): any;

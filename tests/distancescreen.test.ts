@@ -41,8 +41,6 @@ interface DistTestCar extends SF.Car { en: SF.EnduranceCar; driverName: string }
 interface DistTestRace extends SF.Race {
   cars: DistTestCar[];
   distance: DistTestDistance | null;
-  /** comparing by distance (null: by laps) */
-  compare: { by: string; lanes: { length: number }[] } | null;
   adjust(i: number, a: unknown, t?: number): boolean;
   enLook(i: number, t: number): { stintM: number; dist: number; state: string };
 }

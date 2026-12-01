@@ -1,13 +1,8 @@
 // Runs whole races through the live timing page against a stand-in for the app window.
 // A message of the live share as the stand-in link passed it on (JSON) is wire data: each kind (static part, changing part, a command) has its own fields.
 /** What the race window shared through the api stand-in: the messages as they were sent, and the whole state they make (merge). */
-interface LiveTestSent {
-  stat: any; // any: wire data (the static part, read deep by the checks)
-  dyn: any; // any: wire data (the whole changing state, read deep by the checks)
+interface LiveTestSent extends SF.ScreenTestSent<any, any, any> { // any: wire data (the static part, read deep by the checks); any: wire data (the whole changing state, read deep by the checks); any: wire data (the messages as they were sent)
   last: any; // any: wire data (the last message as it was sent)
-  log: any[]; // any: wire data (the messages as they were sent)
-  n: number;
-  gaps: number;
   /** a static part came: the next message is the first of it */
   fresh: boolean;
   /** the first message after each static part */

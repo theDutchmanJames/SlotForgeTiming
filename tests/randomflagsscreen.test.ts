@@ -79,7 +79,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   const setupRf = { ...setupSc, id: 's-rf', safetyCar: 'sc2', audioSet: 'AUS' }, of = (ty: string) => eng().events.filter((e: SF.RaceEvent) => e.type === ty), textNow = () => node('textrace').val.innerHTML;
   store.racesetups = [setupRf];
   await openRace(setupRf, store.tracks[0], rows(1, 2)); await wait(50);
-  say('a race whose system has random flags gets the settings in the engine (seconds in milliseconds), and no plan before the start', eng().randomFlags && eng().randomFlags.min === 1 && eng().randomFlags.lenMin === 5000 && eng().randomFlags.warn === 60000 && eng().cfg.safetycar.rnd.gap === 5000 && eng().rndInfo() === null);
+  say('a race whose system has random flags gets the settings in the engine (seconds in milliseconds), and no plan before the start', eng().randomFlags && eng().randomFlags!.min === 1 && eng().randomFlags!.lenMin === 5000 && eng().randomFlags!.warn === 60000 && eng().cfg.safetycar.rnd.gap === 5000 && eng().rndInfo() === null);
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
   say('...the plan is drawn when the race starts (here, with the rolls of the test, one flag after 2 laps of the leader, 5 seconds)', same_(eng().rndInfo()!.plan, [{ at: 2, len: 5000 }]) && eng().rndInfo()!.unit === 'laps');
   say('...the flag widget says Racing, nothing is said, nothing is in the log', textNow().includes('Flag: Racing') && !flagHtml().includes('SOON') && eng().rndSoon === false && eng().events.every((e: SF.RaceEvent) => !/^random/.test(e.type)) && spoken.filter(t => t.startsWith('MARK')).length === 0);

@@ -339,18 +339,6 @@ declare namespace SF {
 }
 // The calls of the announcer that watch the race (audiocalls.ts)
 declare namespace SF {
-  /** a call of the announcer (announcer.ts CALLS, and the ones audiocalls.ts extend adds): its words, and the values they may use */
-  interface AnnouncerCall {
-    id: string;
-    group: string;
-    label?: string;
-    section?: string;
-    vars?: string[];
-    lines?: string[];
-    tokens?: boolean;
-    defaultOn?: boolean;
-    added?: boolean;
-  }
   /** the settings of the calls of an audio set, as the race passes them (audiocalls.ts monitor, driverValues) */
   interface AudioCallOptions {
     raceName?: string;

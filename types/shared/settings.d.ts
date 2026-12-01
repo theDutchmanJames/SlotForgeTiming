@@ -76,7 +76,7 @@ declare namespace SF {
     // (dsSerial: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** whether the DS clock counts on while the race is paused (dsui.ts) */
     dsPause?: 'count' | 'stop';
-    parallelPort?: ParallelPortSetting;
+    // (parallelPort: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** the USB devices the user said are not timing hardware (app.ts, hwdetect.ts idOf) */
     hwIgnored?: string[];
     hwDiagnostics?: boolean;
@@ -112,12 +112,12 @@ declare namespace SF {
     // saving
     autoBackup?: AutoBackupSetting;
     backgroundSave?: boolean;
-    [setting: string]: any; // any: dynamic key (the settings pages read and write their fields by a computed name: generalpage.ts, hwdetect.ts KEYS, ...)
+    [setting: string]: any; // any: dynamic key (read by a computed name: the remembered devices in hwdetect.ts rememberedFor and app.ts reconnectTiming, hwLastUsed and hwNoteUsed; the lane maps in hwdeskview.ts deskSensors and deskOrder. unknown would need a cast at each, and at every setting read by name that is not listed above)
   }
   /** a race setup's heats edited by hand (landing.ts: settings.heatEdits) and the plan key they were made for */
   interface HeatEditSetting {
     key: string;
-    schedule: HeatPlace[][];
+    schedule: HeatSlot[][];
   }
   /** a Time Token Session that was not ended (race.ts: settings.tokenSessions; sqlite-finalization.ts drops the stints already saved) */
   interface TokenSessionSetting {
@@ -133,11 +133,6 @@ declare namespace SF {
     data: unknown;
     /** the session had ended and its stints waited for the review */
     review: boolean;
-  }
-  /** the parallel port timing (parallelui.ts saves what parallel.ts config makes; main.ts checks it with parallelport.ts validate): only its lanes are read by name outside parallel.ts */
-  interface ParallelPortSetting {
-    lanes?: number;
-    [field: string]: unknown;
   }
   /** the first-start guide on its way (setupwizard.ts keep): read field by field by setupwizard.ts progressOf */
   interface SetupGuideSetting {
