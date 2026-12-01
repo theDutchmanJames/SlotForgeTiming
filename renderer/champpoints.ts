@@ -71,13 +71,13 @@ const ChampPtsLib = (function (root: any) {
 
   const outOf = (r: SF.ChampResultRow) => !!(r.dq || r.retired || r.damageOut || r.failureOut);
   // the rows of a session that are drivers, in the order of the result
-  const driverRows = (s: SF.ChampSession | null) =>
+  const driverRows = (s: SF.ChampSavedSession | null) =>
     (s && Array.isArray(s.standings) ? s.standings : [])
       .filter((r: SF.ChampResultRow) => r && r.driverId && !r.asTeam)
       .slice()
       .sort((a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0));
   // 1.57.0: every row of a session that can score (a driver, or a team that raced as a team), in the order of the result
-  const entrantsOf = (s: SF.ChampSession) =>
+  const entrantsOf = (s: SF.ChampSavedSession) =>
     (s && Array.isArray(s.standings) ? s.standings : [])
       .filter((r: SF.ChampResultRow) => r && (r.asTeam || r.driverId))
       .slice()
@@ -89,13 +89,13 @@ const ChampPtsLib = (function (root: any) {
   // The qualifying session of a round that was driven (the last one, when there are more): the saved session, or null.
   function qualifyingOf(
     c: SF.ChampRules,
-    sessions: SF.ChampSession[],
+    sessions: SF.ChampSavedSession[],
     ri: number,
-    driven?: Map<string, SF.ChampSession>
-  ): SF.ChampSession | null {
+    driven?: Map<string, SF.ChampSavedSession>
+  ): SF.ChampSavedSession | null {
     const r = c.rounds[ri];
     if (!r) return null;
-    const done: Map<string, SF.ChampSession> = driven || C.driven(c, sessions);
+    const done: Map<string, SF.ChampSavedSession> = driven || C.driven(c, sessions);
     for (let k = r.sessions.length - 1; k >= 0; k--) {
       const d = done.get(C.keyOf(r.id, r.sessions[k].id));
       if (d && d.champ && d.champ.kind === 'qualifying') return d;
@@ -113,7 +113,7 @@ const ChampPtsLib = (function (root: any) {
   // contrib: Map(driverId -> { pts, fast, places }) = what the Drivers standings get from this race (a driver can be in more than one row: the heats of a race of teams)
   // or { ok: false, reason: 'notfound' | 'practice' | 'qualifying' | 'noshare' | 'none' }.
   // `qual` is the saved qualifying session of the round, or null.
-  function sessionResult(c: SF.ChampRules, s: SF.ChampSession, qual: SF.ChampSession | null): SF.ChampRaceResult | SF.ChampNoResult {
+  function sessionResult(c: SF.ChampRules, s: SF.ChampSavedSession, qual: SF.ChampSavedSession | null): SF.ChampRaceResult | SF.ChampNoResult {
     if (s?.multiclass?.pointsMode === 'class' && !s.classScope) return { ok: false, reason: 'noshare' };
     if (s?.classScope) {
       if (s.multiclass?.pointsMode === 'overall') return { ok: false, reason: 'noshare' };
@@ -285,8 +285,8 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // the results the championship has in it: the awarded sessions, one for every session of a round (the latest, when a session was driven more than once and awarded more than once)
-  function awardedOf(c: SF.ChampRules, sessions: SF.ChampSession[]) {
-    const out = new Map<string, SF.ChampSession>();
+  function awardedOf(c: SF.ChampRules, sessions: SF.ChampSavedSession[]) {
+    const out = new Map<string, SF.ChampSavedSession>();
     (Array.isArray(sessions) ? sessions : []).forEach(s => {
       const t = s && s.champ;
       if (!t || t.id !== c.id || !t.awarded || t.off || !C.find(c, t)) return;
@@ -325,8 +325,8 @@ const ChampPtsLib = (function (root: any) {
   // The standings of a championship, from its saved sessions. ctx (all optional): drivers, teams (the lists from the database, for the names), setups (to know which rounds have a race).
   // { cols: [{ ri, label, decided }], drivers: [row], teams: [row] | null, board: [round], decided, last, dropNote, results }
   // a driver row: { id, name, team, teamName, from, pos, cells: [{ state: 'open' | 'na' | 'score', pts, dropped, fast }], total, behind, wins, places, qplaces }
-  function standings(c: any, sessions: SF.ChampSession[], ctx?: SF.ChampContext): any; // any: championshipui.ts passes a championship it has not checked; any: it reads the standings unchecked
-  function standings(c: SF.ChampRules, sessions: SF.ChampSession[], ctx?: SF.ChampContext): SF.ChampStandings {
+  function standings(c: any, sessions: SF.ChampSavedSession[], ctx?: SF.ChampContext): any; // any: championshipui.ts passes a championship it has not checked; any: it reads the standings unchecked
+  function standings(c: SF.ChampRules, sessions: SF.ChampSavedSession[], ctx?: SF.ChampContext): SF.ChampStandings {
     ctx = ctx || {};
     if (ctx.classId) {
       const M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
@@ -334,12 +334,12 @@ const ChampPtsLib = (function (root: any) {
       const result: SF.ChampStandings = standings(c, scoped, { ...ctx, classId: '' });
       const ids = new Set(
           scoped
-            .flatMap((s: SF.ChampSession) => s.standings || [])
+            .flatMap((s: SF.ChampSavedSession) => s.standings || [])
             .flatMap((r: SF.ChampResultRow) => [r.driverId, ...(r.drivers || r.stints || []).map((x: { driverId?: string }) => x.driverId)])
         ),
         teams = new Set(
           scoped
-            .flatMap((s: SF.ChampSession) => s.standings || [])
+            .flatMap((s: SF.ChampSavedSession) => s.standings || [])
             .map((r: SF.ChampResultRow) => r.teamId)
             .filter(Boolean)
         );
@@ -613,11 +613,11 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // the sessions with one session marked as awarded or not; a session of the same round and session that is awarded is replaced when the new one is awarded
-  function marked(_c: SF.ChampRules, sessions: SF.ChampSession[], s: SF.ChampSession, on: boolean) {
+  function marked(_c: SF.ChampRules, sessions: SF.ChampSavedSession[], s: SF.ChampSavedSession, on: boolean) {
     const t = s.champ,
-      same = (x: SF.ChampSession) =>
+      same = (x: SF.ChampSavedSession) =>
         x.champ && x.champ.id === t!.id && x.champ.roundId === t!.roundId && x.champ.sessionId === t!.sessionId;
-    const flag = (x: SF.ChampSession, v: boolean): SF.ChampSession => {
+    const flag = (x: SF.ChampSavedSession, v: boolean): SF.ChampSavedSession => {
       const g = { ...x.champ } as SF.ChampTag;
       delete g.off;
       if (v) g.awarded = g.awarded || 'now';
@@ -634,7 +634,7 @@ const ChampPtsLib = (function (root: any) {
   // For a race: { rows, guests, fastest, pole, awarded, share, lead, after (the standings after), notes }, every row with the points of this race, the round and the total now.
   // A row is a driver or (1.57.0) a team that raced as a team: the team has the drivers who drove for it in `members`, each with his own points, round, total and place in the Drivers standings;
   // the figures of the team itself (round, total, place) are those of the Teams standings.
-  function awardView(c: SF.ChampRules, s: SF.ChampSession, sessions: SF.ChampSession[], ctx?: SF.ChampContext) {
+  function awardView(c: SF.ChampRules, s: SF.ChampSavedSession, sessions: SF.ChampSavedSession[], ctx?: SF.ChampContext) {
     ctx = ctx || {};
     if (ctx.classId) {
       const M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
@@ -768,7 +768,7 @@ const ChampPtsLib = (function (root: any) {
   // The changes to the saved sessions that an action makes: [{ id, champ }], each the whole new tag of a session (a session is written with api.update('sessions', id, { champ })).
   // 'award' marks the session as awarded (and takes the mark off a session of the same round and session that was awarded before: it is replaced), 'undo' takes the mark off,
   // 'off' takes the session out of the championship ("do not count this race"), 'on' brings it back (not awarded).
-  function awardPatches(sessions: SF.ChampSession[], s: SF.ChampSession, mode: string, now: string) {
+  function awardPatches(sessions: SF.ChampSavedSession[], s: SF.ChampSavedSession, mode: string, now: string) {
     const t = s && s.champ;
     if (!t) return [];
     const strip = (g: SF.ChampTag, ...keys: string[]) => {
@@ -776,7 +776,7 @@ const ChampPtsLib = (function (root: any) {
       keys.forEach(k => delete o[k]);
       return o;
     };
-    const same = (x: SF.ChampSession) =>
+    const same = (x: SF.ChampSavedSession) =>
       x && x.id !== s.id && x.champ && x.champ.id === t.id && x.champ.roundId === t.roundId && x.champ.sessionId === t.sessionId;
     if (mode === 'award')
       return [
@@ -791,9 +791,9 @@ const ChampPtsLib = (function (root: any) {
     return [];
   }
   // the races that were driven for the championship and are not awarded (they are not in the standings yet): the latest of every session of a round
-  function pendingOf(c: any, sessions: SF.ChampSession[]): SF.ChampSession[]; // any: championshipui.ts passes a championship it has not checked
-  function pendingOf(c: SF.ChampRules, sessions: SF.ChampSession[]) {
-    return [...C.driven(c, sessions).values()].filter((s: SF.ChampSession) => {
+  function pendingOf(c: any, sessions: SF.ChampSavedSession[]): SF.ChampSavedSession[]; // any: championshipui.ts passes a championship it has not checked
+  function pendingOf(c: SF.ChampRules, sessions: SF.ChampSavedSession[]) {
+    return [...C.driven(c, sessions).values()].filter((s: SF.ChampSavedSession) => {
       const t = s.champ!,
         at: { ri: number; si: number } | null = C.find(c, t);
       return t.kind === 'race' && !t.awarded && at && c.rounds[at.ri].sessions[at.si].share > 0;

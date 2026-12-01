@@ -208,7 +208,8 @@ declare namespace SF {
   }
   /** the tag a session of a championship carries (championship.ts tagOf; champpoints.ts adds off and awarded) */
   interface ChampTag {
-    id?: string;
+    /** the championship (a saved one: tagOf copies its id) */
+    id: string;
     name?: string;
     round: number;
     roundId: string;
@@ -218,7 +219,10 @@ declare namespace SF {
     kind: string;
     share: number;
     off?: boolean;
-    awarded?: unknown;
+    /** when its points were given (an ISO date) */
+    awarded?: string;
+    /** (read by computed key in champpoints.ts) */
+    [extra: string]: unknown;
   }
   /** the championship session chosen on Home (settings.champTag, championship.ts active) */
   interface ChampHomeTag {

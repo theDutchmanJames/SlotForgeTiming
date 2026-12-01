@@ -383,7 +383,7 @@ const AudioCallsLib = (function (root: any) {
     'pointstotal'
   ];
   const tokenVars = ['driver', 'name', 'nickname', 'callsign', 'team', 'car', 'best', 'lane'];
-  const variablesFor = (c: SF.AudioCall | null | undefined) => [
+  const variablesFor = (c: SF.AnnouncerCall | null | undefined) => [
     ...new Set([
       ...(c?.vars || []),
       ...GLOBAL,
@@ -392,7 +392,7 @@ const AudioCallsLib = (function (root: any) {
   ];
   const inspect = (
     text: string | null | undefined,
-    c: SF.AudioCall | null | undefined,
+    c: SF.AnnouncerCall | null | undefined,
     vars: Record<string, unknown> | null | undefined
   ) => {
     const keys = [...new Set([...String(text || '').matchAll(/\{(\w+)\}/g)].map(m => m[1]))],
@@ -404,15 +404,15 @@ const AudioCallsLib = (function (root: any) {
       )
     };
   };
-  const category = (c: SF.AudioCall) =>
+  const category = (c: SF.AnnouncerCall) =>
     ['pitin', 'pitout', 'refuelled'].includes(c.id)
       ? 'Pits & Service Stop'
       : c.id === 'lanecall'
         ? 'Race control'
         : (GROUPS as Record<string, string>)[c.group] || c.group || c.section!;
-  const title = (c: SF.AudioCall) =>
+  const title = (c: SF.AnnouncerCall) =>
     (TITLES as Record<string, string>)[c.id] || (c.id.startsWith('countdown') ? 'Start light ' + (6 - Number(c.id.slice(-1))) : c.label);
-  function extend(calls: SF.AudioCall[], vars: Record<string, unknown>, sample: Record<string, unknown>) {
+  function extend(calls: SF.AnnouncerCall[], vars: Record<string, unknown>, sample: Record<string, unknown>) {
     calls.find(c => c.id === 'penalty')!.vars!.push('pointsadded', 'pointstotal', 'penaltytime', 'penaltylaps', 'reason');
     definitions.forEach(([id, group, label, v, text]) =>
       calls.push({ id, group, label, vars: v, lines: [text], defaultOn: false, added: true })

@@ -43,15 +43,7 @@ declare namespace SF {
     sprintRound: string;
     teamRace: string;
     teamMin: number;
-    adjustments?: ChampAdjustment[];
-  }
-  /** a round of a championship (championship.ts cleanRound) */
-  interface ChampRound {
-    id: string;
-    name: string;
-    track: string;
-    date: string;
-    sessions: ChampRoundSession[];
+    adjustments?: ChampAdjustmentInput[];
   }
   /** a session of a round: the race setup and the share of the points it gives (championship.ts cleanSession) */
   interface ChampRoundSession {
@@ -60,32 +52,13 @@ declare namespace SF {
     share: number;
     skipped?: boolean;
   }
-  /** a driver of a championship's roster, from the round he joins (championship.ts clean) */
-  interface ChampRosterEntry {
-    driver: string;
-    team: string;
-    from: number;
-  }
   /** points given or taken by hand, with the reason (championship.ts cleanAdj) */
-  interface ChampAdjustment {
+  interface ChampAdjustmentInput {
     id?: string;
     driver: string;
     points: number;
     reason: string;
     round?: string;
-  }
-  /** the championship tag of a saved session (championship.ts tagOf: session.champ) */
-  interface ChampTag {
-    id: string;
-    roundId?: string;
-    sessionId?: string;
-    kind?: string;
-    round?: number;
-    name?: string;
-    share?: number;
-    awarded?: string;
-    off?: boolean;
-    [extra: string]: unknown;
   }
   /** a row of a saved session's standings as the championship points read it (race.ts saves the team's drivers and who set the best lap) */
   interface ChampResultRow extends Standing {
@@ -97,7 +70,7 @@ declare namespace SF {
     stints?: { driverId?: string }[];
   }
   /** a saved session as the championship points read it */
-  interface ChampSession extends Session {
+  interface ChampSavedSession extends Session {
     standings?: ChampResultRow[];
     champ?: ChampTag;
     multiclass?: { pointsMode?: string; classes?: { id: string; points?: number[] }[] };
@@ -228,7 +201,7 @@ declare namespace SF {
     races: number;
   }
   /** an adjustment with the driver's name and the round's label (champpoints.ts standings) */
-  interface ChampAdjustmentView extends ChampAdjustment {
+  interface ChampAdjustmentView extends ChampAdjustmentInput {
     name: string;
     roundLabel: string;
   }
@@ -245,7 +218,7 @@ declare namespace SF {
     dropNote: string;
     adjustments: ChampAdjustmentView[];
     results: ChampRaceResult[][];
-    awarded: Map<string, ChampSession>;
+    awarded: Map<string, ChampSavedSession>;
   }
   /** what the standings get from the caller: the lists for the names, the race setups, and a racing class to score alone (champpoints.ts standings) */
   interface ChampContext {
@@ -404,7 +377,7 @@ declare namespace SF {
 // The calls of the announcer that watch the race (audiocalls.ts)
 declare namespace SF {
   /** a call of the announcer (announcer.ts CALLS, and the ones audiocalls.ts extend adds): its words, and the values they may use */
-  interface AudioCall {
+  interface AnnouncerCall {
     id: string;
     group: string;
     label?: string;
@@ -462,7 +435,7 @@ declare namespace SF {
     settings?: Settings;
     color?: (lane: number) => string;
     /** the heat being finalized, in a heat race */
-    heat?: { name: string; final?: unknown; total?: number; done?: number; rerun?: number; next?: string } | null;
+    heat?: { name: string; final?: unknown; total?: number; done?: number; rerun?: number; next?: string | null } | null;
     changes?: ReviewChangeKept[];
     local?: boolean;
     canRerun?: boolean;
@@ -824,7 +797,7 @@ declare namespace SF {
     phase: string;
     flag?: string;
     restarting?: boolean;
-    calls?: { lane: number; name: string; at?: string }[];
+    calls?: { lane: number; name?: string; at?: string }[];
     lapLine?: string;
     picking?: boolean;
   }
@@ -847,8 +820,8 @@ declare namespace SF {
     lane: number;
     color?: string;
     laps?: number | string;
-    last?: number;
-    best?: number;
+    last?: number | null;
+    best?: number | null;
     gap?: string;
     chips?: { text: string; kind?: string }[];
   }
