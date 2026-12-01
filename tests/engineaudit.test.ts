@@ -2,7 +2,7 @@
 // penalty stops that a finished car can no longer serve, the tyre temperature after a crash restore, and the saved result time.
 const assert = require('assert/strict');
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), Temp = require('../renderer/tyretemperature.js');
-let groups = 0; const test = (n: string, f: any) => { f(); groups++; console.log('ok   ' + n); };
+let groups = 0; const test = (n: string, f: () => void) => { f(); groups++; console.log('ok   ' + n); };
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));
 
 test('timed race: a crossing stamped before time-up is not the finish, even when the timer tick was read first', () => {
@@ -27,30 +27,30 @@ test('"lead car finished": a car that took the flag first but lost two laps does
   r.assign(0, 0, 1000);
   for (let k = 1; k <= 5; k++) { r.cross(0, k * 5000); if (k < 5) r.cross(1, k * 5000 + 100); }
   assert.equal(r.cars[0].done, true); assert.equal(r.status, 'running'); // (car 1 has 4 scoring laps, car 0 has 3: car 1 leads and has not finished)
-  assert.deepEqual(r.standings().map((x: any) => x.index), [1, 0]);
-  r.cross(1, 25100); assert.equal(r.status, 'finished'); assert.deepEqual(r.standings().map((x: any) => x.index), [1, 0]);
+  assert.deepEqual(r.standings().map((x: SF.RaceStanding) => x.index), [1, 0]);
+  r.cross(1, 25100); assert.equal(r.status, 'finished'); assert.deepEqual(r.standings().map((x: SF.RaceStanding) => x.index), [1, 0]);
 });
 test('...the same race with "all cars finish" gives the same order, and a race without penalties ends as before', () => {
   const r = E.createRace({ type: 'race', laps: 5, endRule: 'all', entries: entries(2), penalty: lapPen }); r.start(0); r.assign(0, 0, 1000);
   for (let k = 1; k <= 5; k++) { r.cross(0, k * 5000); r.cross(1, k * 5000 + 100); }
-  assert.deepEqual(r.standings().map((x: any) => x.index), [1, 0]);
+  assert.deepEqual(r.standings().map((x: SF.RaceStanding) => x.index), [1, 0]);
   const plain = E.createRace({ type: 'race', laps: 3, endRule: 'leader', entries: entries(2) }); plain.start(0);
   for (let k = 1; k <= 3; k++) { plain.cross(0, k * 5000); if (k < 3) plain.cross(1, k * 5000 + 100); }
-  assert.equal(plain.status, 'finished'); assert.deepEqual(plain.standings().map((x: any) => x.index), [0, 1]);
+  assert.equal(plain.status, 'finished'); assert.deepEqual(plain.standings().map((x: SF.RaceStanding) => x.index), [0, 1]);
 });
 test('a finished car ranks ahead of a running car with the same scoring laps, and behind one with more', () => {
   const r = E.createRace({ type: 'race', laps: 3, endRule: 'all', entries: entries(3), penalty: lapPen }); r.start(0);
   r.assign(0, 0, 500);
   for (let k = 1; k <= 3; k++) { r.cross(0, k * 5000); r.cross(1, k * 5000 + 100); if (k < 3) r.cross(2, k * 5000 + 200); }
   // car 0: 3 raw, 1 scoring, done; car 1: 3, done; car 2: 2 laps, running
-  assert.deepEqual(r.standings().map((x: any) => x.index), [1, 2, 0]);
+  assert.deepEqual(r.standings().map((x: SF.RaceStanding) => x.index), [1, 2, 0]);
 });
 
 test('gaps compare the laps that count: a car that lost laps to penalties is shown behind, not level', () => {
   const r = E.createRace({ type: 'race', laps: 50, endRule: 'all', entries: entries(2), penalty: lapPen }); r.start(0);
   for (let k = 1; k <= 4; k++) { r.cross(0, k * 5000); r.cross(1, k * 5000 + 100); }
   r.assign(1, 0, 20500); // car 1 loses two laps
-  const st = r.standings(), row = st.find((x: any) => x.index === 1);
+  const st = r.standings(), row = st.find((x: SF.RaceStanding) => x.index === 1);
   assert.equal(st[0].index, 0); assert.equal(row.gap, '+' + E.fmtTime(10100)); // (car 1 has 2 scoring laps after 20.1 s; car 0 had 2 laps after 10 s)
   const g = r.gapInfo()[1]; assert.equal(g.lead, 10100); assert.equal(g.down, 2);
 });

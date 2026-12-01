@@ -2,24 +2,32 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fixture=require('./support/shared-library-merge-fixture');
 const source='../vendor/slotforge-library/engine/src/';
-async function merged(f: any,{includeHistory=true}={}){
+/** a car's inclusion in a merge (the merge host's mergeInclusions): late ones are races saved after the merge */
+interface MergeInclusion {
+ id: string;
+ late?: boolean;
+ status: string;
+ revision: number;
+}
+async function merged(f: any, // any: the merge fixture (tests/support/shared-library-merge-fixture.ts: its client is the SharedLibraryClient, a required class)
+{includeHistory=true}={}){
  const {client}=f,s=await client.status(),sourceId=client.installationId,old=client.canonicalId('old-car');
  const main=await client.handle.adoptCar({...s,sourceId,operationId:'main-adoption',originalId:'main-original',data:{name:'Main'},rawOriginal:{damageFactor:2,failureFactor:1,tyreCompound:'M'}});
  const host=require(source+'car-merge-storage.cjs').openHost(s.file);let n=0;
- function envelope(action: string,payload: any){return {databaseId:s.databaseId,recoveryId:s.recoveryId,sourceId:'reviewer',operationId:'merge-fixture-'+ ++n,action,payload};}
+ function envelope(action: string,payload: unknown){return {databaseId:s.databaseId,recoveryId:s.recoveryId,sourceId:'reviewer',operationId:'merge-fixture-'+ ++n,action,payload};}
  let p=host.command(envelope('create',{mainCarId:main.carId,retiredCarId:old})).result;
- assert.equal((await client.catalogue({})).total,2);assert.equal(host.read().mergeProposals.find((x: any)=>x.id===p.id).status,'pending');
+ assert.equal((await client.catalogue({})).total,2);assert.equal(host.read().mergeProposals.find((x: {id: string})=>x.id===p.id).status,'pending');
  const choices=structuredClone(p.choices);for(const key of Object.keys(choices.history))choices.history[key]=includeHistory;choices.settings[JSON.stringify([sourceId,'damageFactor'])]=JSON.stringify(['incoming',require(source+'car-merge-settings.cjs').states(host.read(),old,sourceId)[0].key]);
  p=host.command(envelope('save',{id:p.id,expectedRevision:p.revision,choices})).result;
  const request=envelope('approve',{id:p.id,expectedRevision:p.revision}),approved=host.command(request),again=host.command(request);
  assert.equal(again.duplicate,true);assert.deepEqual(again.result,approved.result);
- const saved=host.read().mergeProposals.find((x: any)=>x.id===p.id);assert.equal(require(source+'portable-backup.cjs').verify(saved.backup.path).digest,saved.backup.digest);assert.equal(host.read().schema,11);
- await client.merges.refresh();return {main:main.carId,old,host,command:(action: string,payload: any)=>host.command(envelope(action,payload)).result};
+ const saved=host.read().mergeProposals.find((x: {id: string})=>x.id===p.id);assert.equal(require(source+'portable-backup.cjs').verify(saved.backup.path).digest,saved.backup.digest);assert.equal(host.read().schema,11);
+ await client.merges.refresh();return {main:main.carId,old,host,command:(action: string,payload: unknown)=>host.command(envelope(action,payload)).result};
 }
 for(const backend of ['json','sqlite']){
  test(backend+': published legacy optional fixtures preserve each original and reject undocumented representations',async (t: import('node:test').TestContext)=>{
   const {client}=await fixture(t,backend),cases=require('../vendor/slotforge-library/merge-contract/fixtures/legacy-optionals.json');let index=0;
-  for(const item of [...cases.cases,...cases.rejectedOriginalRepresentations.map((original: any)=>({original,reject:true}))]){
+  for(const item of [...cases.cases,...cases.rejectedOriginalRepresentations.map((original: unknown)=>({original,reject:true}))]){
    const originalId='legacy-case-'+index++,s=await client.status();await client.handle.adoptCar({...s,sourceId:client.installationId,operationId:originalId,originalId,data:{name:originalId},rawOriginal:item.original});await client.merges.refresh();
    const before=await client.original(originalId);if(item.reject)await assert.rejects(client.currentSettings(originalId),{code:'INVALID_FIELD'});else{const b=await client.currentSettings(originalId);assert.deepEqual(b.fields,item.fields);assert.deepEqual(b.effective,item.effective);assert.deepEqual((await client.editor(originalId)).timing.values,item.fields);}
    assert.deepEqual(await client.original(originalId),before);
@@ -38,25 +46,25 @@ for(const backend of ['json','sqlite']){
   const f=await fixture(t,backend),{client,worker,db}=f,repo=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),outbox=worker||new(require('../json-delivery-store'))(db);
   const pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),captured=await client.prepare(['old-car']);t.after(()=>pump.close());
   e.session.paddockJournal.captures={'old-car':captured.captures['old-car']};e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
-  e.session.paddockJournal.heats.forEach((h: any)=>h.entries.forEach((x: any)=>x.carId='old-car'));e.session.standings.forEach((x: any)=>x.carId='old-car');e.laps.forEach((x: any)=>x.carId='old-car');
+  e.session.paddockJournal.heats.forEach((h: {entries: SF.PaddockJournalEntry[]})=>h.entries.forEach((x: SF.PaddockJournalEntry)=>x.carId='old-car'));e.session.standings.forEach((x: SF.Standing)=>x.carId='old-car');e.laps.forEach((x: SF.Lap)=>x.carId='old-car');
   const sid=await repo.saveSession(e.session,e.laps),pending=(await outbox.outbox(captured.sharedLibrary.databaseId,{status:'pending'}))[0],snap=await outbox.deliverySnapshot(pending.key,{engineOriginals:true}),originalOperations=structuredClone(snap.guard.operations),ids=await merged(f);
-  let writes=0;const write=client.handle.historyWrite;client.handle.historyWrite=async (input: any)=>{writes++;await write(input);throw Error('late reply lost');};
+  let writes=0;const write=client.handle.historyWrite;client.handle.historyWrite=async (input: unknown)=>{writes++;await write(input);throw Error('late reply lost');};
   await assert.rejects(pump.flush(),/late reply lost/);client.handle.historyWrite=write;
-  const intake=ids.host.read().mergeInclusions.filter((i: any)=>i.late);assert(intake.length>0);assert(intake.every((i: any)=>i.status==='pending'));const intakeIds=intake.map((i: any)=>i.id);
+  const intake=ids.host.read().mergeInclusions.filter((i: MergeInclusion)=>i.late);assert(intake.length>0);assert(intake.every((i: MergeInclusion)=>i.status==='pending'));const intakeIds=intake.map((i: MergeInclusion)=>i.id);
   await outbox.command({id:require('node:crypto').randomUUID(),type:'retryDelivery',deliveryKey:pending.key,expectedHash:pending.payloadHash});assert.equal((await pump.flush()).sent,1);assert.equal(writes,1);assert.equal((await pump.flush()).sent,0);
-  assert.deepEqual(ids.host.read().mergeInclusions.filter((i: any)=>i.late).map((i: any)=>i.id),intakeIds);
+  assert.deepEqual(ids.host.read().mergeInclusions.filter((i: MergeInclusion)=>i.late).map((i: MergeInclusion)=>i.id),intakeIds);
   assert.deepEqual((await outbox.deliverySnapshot(pending.key,{engineOriginals:true})).guard.operations,originalOperations);
-  const rows=await client.contributions({sourceId:client.installationId,sessionId:sid});assert(rows.rows.length);assert(rows.rows.every((r: any)=>r.originalCarId===ids.old&&r.canonicalCarId===ids.main&&r.status==='pending'));
-  const sessions=await client.handle.historyRead({kind:'sessions'});assert.equal(sessions.entries.filter((r: any)=>r.sessionId===sid).length,1);assert.equal((await client.handle.timingRead({kind:'carStatistics',carId:ids.main})).summary.recordedLaps,0);
+  const rows=await client.contributions({sourceId:client.installationId,sessionId:sid});assert(rows.rows.length);assert(rows.rows.every((r: {originalCarId: string;canonicalCarId: string;status: string})=>r.originalCarId===ids.old&&r.canonicalCarId===ids.main&&r.status==='pending'));
+  const sessions=await client.handle.historyRead({kind:'sessions'});assert.equal(sessions.entries.filter((r: {sessionId: string})=>r.sessionId===sid).length,1);assert.equal((await client.handle.timingRead({kind:'carStatistics',carId:ids.main})).summary.recordedLaps,0);
   const reread=await repo.get('sessions',sid);assert.equal(reread.paddockJournal.captures['old-car'].configuration.carId,ids.old);
   // Correction/withdrawal use the same source/session, never recapture main.
   const lap=(await repo.list('laps')).find((l: SF.Lap)=>l.sessionId===sid);await repo.update('laps',lap.id,{noTrackRecord:true});assert.equal((await pump.flush()).sent,1);
-  const corrected=ids.host.read().mergeInclusions.filter((i: any)=>i.late);assert(corrected.some((i: any)=>i.revision>intake.find((x: any)=>x.id===i.id).revision));
+  const corrected=ids.host.read().mergeInclusions.filter((i: MergeInclusion)=>i.late);assert(corrected.some((i: MergeInclusion)=>i.revision>intake.find((x: MergeInclusion)=>x.id===i.id).revision));
   const records=require('../shared-library-records').wrap(repo,client),globalBefore=await records.historyPage('racing');
   for(const i of corrected)assert.equal(ids.command('includeHistory',{id:i.id,expectedRevision:i.revision,include:true}).status,'included');
   assert((await client.handle.timingRead({kind:'carStatistics',carId:ids.main})).summary.recordedLaps>0);
   const globalAfter=await records.historyPage('racing');
-  await repo.removeSession(sid);assert.equal((await pump.flush()).sent,1);assert.equal((await client.handle.historyRead({kind:'sessions',state:'withdrawn'})).entries.find((r: any)=>r.sessionId===sid).accepted.state,'withdrawn');
+  await repo.removeSession(sid);assert.equal((await pump.flush()).sent,1);assert.equal((await client.handle.historyRead({kind:'sessions',state:'withdrawn'})).entries.find((r: {sessionId: string;accepted: {state: string}})=>r.sessionId===sid).accepted.state,'withdrawn');
   assert.equal((await client.handle.timingRead({kind:'carStatistics',carId:ids.main})).summary.recordedLaps,0);
   assert.deepEqual(globalAfter.tracks.items,globalBefore.tracks.items);assert.deepEqual(globalAfter.personal.items,globalBefore.personal.items);
  });
@@ -76,7 +84,7 @@ for(const backend of ['json','sqlite']){
   const b=await client.currentSettings('main-original'),current=await client.status(),saved=await client.stateSave('timingSettingsWrite',{databaseId:current.databaseId,recoveryId:current.recoveryId,carId:b.carId,action:'patch',expectedRevision:b.revision,expectedBindingToken:b.bindingToken,set:{failureFactor:0}});assert.equal(saved.state,'committed');
  });
  test(backend+': legacy blank optional settings project to clears without altering originals or relaxing new writes',async (t: import('node:test').TestContext)=>{
-  const {client}=await fixture(t,backend,(d: any)=>Object.assign(d.slotcars[0],{serviceInterval:'',damageFactor:'',failureFactor:''}));
+  const {client}=await fixture(t,backend,(d: SF.TestDbData)=>Object.assign(d.slotcars[0],{serviceInterval:'',damageFactor:'',failureFactor:''}));
   const before=await client.original('old-car');assert.equal(before.value.serviceInterval,'');
   const binding=await client.currentSettings('old-car');assert.deepEqual(binding.fields,{serviceInterval:null,damageFactor:null,failureFactor:null});assert.deepEqual(binding.effective,{tyreCompound:'M',damageFactor:1,failureFactor:1,serviceInterval:null});
   const editor=await client.editor('old-car');assert.equal(editor.timing.values.serviceInterval,null);assert.equal((await client.catalogue({})).total,1);
@@ -84,7 +92,7 @@ for(const backend of ['json','sqlite']){
   assert.deepEqual(await client.original('old-car'),before);
  });
  test(backend+': excluded old history remains in normal global Results and records',async (t: import('node:test').TestContext)=>{
-  const f=await fixture(t,backend,(d: any)=>{d.drivers=[{id:'driver',name:'James'}];d.tracks=[{id:'track',name:'Club',length:25}];d.sessions=[{id:'race',sessionType:'race',setupName:'Old race',trackId:'track',trackName:'Club',date:'2026-11-01T12:00:00.000Z',standings:[{carId:'old-car',driverId:'driver',driverName:'James',carName:'Historic',laps:1,total:6000,best:6000,pos:1}]}];d.laps=[{id:'lap',sessionId:'race',trackId:'track',carId:'old-car',driverId:'driver',lane:1,lapNumber:1,time:6000,date:'2026-11-01T12:00:00.000Z'}];});
+  const f=await fixture(t,backend,(d: SF.TestDbData)=>{d.drivers=[{id:'driver',name:'James'}];d.tracks=[{id:'track',name:'Club',length:25}];d.sessions=[{id:'race',sessionType:'race',setupName:'Old race',trackId:'track',trackName:'Club',date:'2026-11-01T12:00:00.000Z',standings:[{carId:'old-car',driverId:'driver',driverName:'James',carName:'Historic',laps:1,total:6000,best:6000,pos:1}]}];d.laps=[{id:'lap',sessionId:'race',trackId:'track',carId:'old-car',driverId:'driver',lane:1,lapNumber:1,time:6000,date:'2026-11-01T12:00:00.000Z'}];});
   const {client,worker,db}=f,base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client),before=await records.historyPage('racing');
   const ids=await merged(f,{includeHistory:false}),page=await records.historyPage('racing');assert.deepEqual(page.tracks.items,before.tracks.items);assert.deepEqual(page.personal.items,before.personal.items);assert.equal(page.sessions.items.length,1);
   const detail=await records.historySession('racing','race',{revision:page.revision});assert.equal(detail.laps[0].carId,'old-car');assert.equal(detail.session.standings[0].total,6000);
@@ -110,7 +118,7 @@ for(const backend of ['json','sqlite']){
   const patch=require('../renderer/paddockshared').timingChanges(editor.timing,{damageFactor:'',failureFactor:'0'});
   assert.deepEqual(patch.set,{damageFactor:null,failureFactor:0});
   const input={databaseId:editor.schema.databaseId,recoveryId:editor.schema.recoveryId,action:'patch',carId:main,expectedRevision:editor.car.revision,set:{name:'Renamed'},clear:[],timingSettings:patch};
-  const write=client.handle.carWrite;client.handle.carWrite=async (r: any)=>{await write(r);throw Error('lost acknowledgement');};
+  const write=client.handle.carWrite;client.handle.carWrite=async (r: unknown)=>{await write(r);throw Error('lost acknowledgement');};
   const queued=await client.save(input);assert.equal(queued.state,'pending');const frozen=(await storage.sharedRead({kind:'get',id:queued.id})).request;
   client.handle.carWrite=write;const saved=await client.retry(queued.id);assert.equal(saved.state,'committed');assert.deepEqual((await storage.sharedRead({kind:'get',id:queued.id})).request,frozen);
   assert.equal((await client.currentSettings(main)).effective.damageFactor,1);assert.equal((await client.currentSettings(main)).effective.failureFactor,0);
@@ -133,7 +141,7 @@ for(const backend of ['json','sqlite']){
   await assert.rejects(client.prepare(['old-car']),{code:'QUERY_CHANGED'});
  });
  test(backend+': pre-merge successful receipts recover unchanged; changed recovery blocks uncertain settings',async (t: import('node:test').TestContext)=>{
-  const f=await fixture(t,backend),{client,storage}=f,s=await client.status(),car=await client.car('old-car'),write=client.handle.carWrite;client.handle.carWrite=async (input: any)=>{await write(input);throw Error('lost acknowledgement');};
+  const f=await fixture(t,backend),{client,storage}=f,s=await client.status(),car=await client.car('old-car'),write=client.handle.carWrite;client.handle.carWrite=async (input: unknown)=>{await write(input);throw Error('lost acknowledgement');};
   const pending=await client.save({databaseId:s.databaseId,recoveryId:s.recoveryId,carId:car.id,action:'patch',expectedRevision:car.revision,set:{name:'Saved before merge'}});assert.equal(pending.state,'pending');client.handle.carWrite=write;
   const frozen=(await storage.sharedRead({kind:'get',id:pending.id})).request;await merged(f);const saved=await client.retry(pending.id);assert.equal(saved.state,'committed');assert.equal(saved.receipt.car.id,car.id);assert.deepEqual((await storage.sharedRead({kind:'get',id:pending.id})).request,frozen);
   const b=await client.currentSettings('main-original'),method=client.handle.timingSettingsWrite;client.handle.timingSettingsWrite=async()=>{throw Error('uncertain');};
@@ -143,7 +151,7 @@ for(const backend of ['json','sqlite']){
 }
 test('mapping refresh never publishes partial or cyclic mappings',async()=>{
  const {MergeView}=require('../shared-library-merges'),status={databaseId:'db',recoveryId:'epoch',revision:1};let calls=0;
- const client: any={status:async()=>status,loadAliases:async()=>{},handle:{mergeMappings:async()=>{calls++;return {databaseId:'db',recoveryId:'epoch',mergeRevision:1,rows:[{id:'m',retiredCarId:'old',mainCarId:'new',revision:1}],nextCursor:'repeat'};}}};
+ const client: {status: () => Promise<unknown>;loadAliases: () => Promise<void>;handle: {mergeMappings: () => Promise<unknown>}}={status:async()=>status,loadAliases:async()=>{},handle:{mergeMappings:async()=>{calls++;return {databaseId:'db',recoveryId:'epoch',mergeRevision:1,rows:[{id:'m',retiredCarId:'old',mainCarId:'new',revision:1}],nextCursor:'repeat'};}}};
  const view=new MergeView(client);view.edges.set('original','kept');await assert.rejects(view.refresh(),{code:'INVALID_QUERY'});assert.equal(view.edges.get('original'),'kept');assert.equal(calls,2);
  client.handle.mergeMappings=async()=>({databaseId:'db',recoveryId:'epoch',mergeRevision:1,rows:[{id:'m',retiredCarId:'old',mainCarId:'old',revision:1}],nextCursor:null});await assert.rejects(view.refresh(),{code:'MERGE_LINEAGE_CONFLICT'});
 });

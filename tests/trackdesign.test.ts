@@ -1,15 +1,15 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os');
 const D=require('../renderer/trackdesign'),I=require('../renderer/trackbuilder/integration'),C=require('../renderer/chartwidgets'),X=require('../renderer/chartextras'),DB=require('../db'),T=require('../transfer'),Share=require('../renderer/liveshare');
 const dir=path.join(__dirname,'fixtures/trackbuilder'),read=(n: string)=>JSON.parse(fs.readFileSync(path.join(dir,n),'utf8'));
-let checks=0;const test=(name: string,fn: any)=>{fn();console.log('ok '+name);checks++;};
-const doc=D.normalize(read('01-two-lane.slotforge.json')),ids=doc.track.lanes.map((l: any)=>l.id),saved=D.configure(doc,ids,true);
+let checks=0;const test=(name: string,fn: () => void)=>{fn();console.log('ok '+name);checks++;};
+const doc=D.normalize(read('01-two-lane.slotforge.json')),ids=doc.track.lanes.map((l: {id: string})=>l.id),saved=D.configure(doc,ids,true);
 test('all supplied drawings regenerate; invalid dimensions fail; open circuits remain static',()=>{
   for(const file of fs.readdirSync(dir).filter((f: string)=>f.endsWith(".slotforge.json"))){
     if(file.startsWith('11-')){assert.throws(()=>D.normalize(read(file)));continue;}
     const d=D.normalize(read(file));assert.equal(d.units,'mm');assert(!d.preparedGeometry);
     if(['08','09','14'].some(p=>file.startsWith(p)))assert.equal(d.compatibility.liveTracker,'unavailable');
     if(file.startsWith('03'))assert.equal(d.track.laneCount,8);
-    if(file.startsWith('16'))assert(d.definitions.some((d: any)=>d.parameters.type==='reference'));
+    if(file.startsWith('16'))assert(d.definitions.some((d: {parameters:{type: string}})=>d.parameters.type==='reference'));
   }
 });
 test('derived caches, unknown units, contracts and oversized inputs cannot change routes',()=>{
@@ -28,18 +28,18 @@ test('lane mapping is unique, explicit, and invalidated after topology or lane c
   const latched={...doc,timing:{...doc.timing,requiresLaneRemap:true}};assert(!D.runtime(D.configure(latched,ids,true),2).error);
 });
 test('reference artwork cannot be a timing line or contribute to lap lengths',()=>{
-  const ref=D.normalize(read('16-reference.slotforge.json')),def=ref.definitions.find((d: any)=>d.parameters.type==='reference'),piece=ref.pieces.find((p: any)=>p.definitionId===def.id);
+  const ref=D.normalize(read('16-reference.slotforge.json')),def=ref.definitions.find((d: {parameters:{type: string}})=>d.parameters.type==='reference'),piece=ref.pieces.find((p: {definitionId: string})=>p.definitionId===def.id);
   const bad=I.prepare(ref,{...I.readState(ref),startFinish:{pieceId:piece.id,fraction:.5}},false);
-  assert.throws(()=>D.configure(bad,ref.track.lanes.map((l: any)=>l.id),true),/timing line/);
-  const without={...ref,pieces:ref.pieces.filter((p: any)=>p.id!==piece.id)};
+  assert.throws(()=>D.configure(bad,ref.track.lanes.map((l: {id: string})=>l.id),true),/timing line/);
+  const without={...ref,pieces:ref.pieces.filter((p: {id: string})=>p.id!==piece.id)};
   assert.deepEqual(D.normalize(without).track,ref.track);
 });
 test('embedded PNG headers have a bounded combined decode budget',()=>{
-  const raw=read('16-reference.slotforge.json'),ref=raw.definitions.find((d: any)=>d.parameters.type==='reference');
+  const raw=read('16-reference.slotforge.json'),ref=raw.definitions.find((d: {parameters:{type: string}})=>d.parameters.type==='reference');
   const png=(w: number,h: number)=>{const b=Buffer.alloc(24);Buffer.from([137,80,78,71,13,10,26,10]).copy(b);b.write('IHDR',12);b.writeUInt32BE(w,16);b.writeUInt32BE(h,20);return 'data:image/png;base64,'+b.toString('base64');};
-  ref.referenceImage=png(5000,1);assert(!D.normalize(raw).definitions.find((d: any)=>d.id===ref.id).referenceImage);
+  ref.referenceImage=png(5000,1);assert(!D.normalize(raw).definitions.find((d: {id: string})=>d.id===ref.id).referenceImage);
   ref.referenceImage=png(2048,4096);for(let n=0;n<5;n++)raw.definitions.push({...ref,id:'extra-'+n});
-  assert.equal(D.normalize(raw).definitions.filter((d: any)=>d.referenceImage).length,4);
+  assert.equal(D.normalize(raw).definitions.filter((d: {referenceImage?: string})=>d.referenceImage).length,4);
 });
 test('patch preserves measured lengths and record identity by default; nominal copy follows mapping',()=>{
   const old={id:'track',name:'Measured',lanes:2,length:22,laneLengths:'21,22',laneModifier:'measured',picture:'old',targetLap:8,minLap:2};
@@ -57,7 +57,7 @@ test('profile uses cumulative travel time, wraps at the timing line, and reverse
   assert.equal(D.runtime(saved,2),rt,'one cached geometry/profile per saved object');
 });
 test('chart uses mapped routes, defaults old designs to coloured lanes, and safely falls back',()=>{
-  const car: any={lane:0,driverName:'Test',laps:[10000],bad:[],started:true,total:10000,last:0},S={track:{lanes:2,trackDesign:saved},eng:{cars:[car],rivals:[],status:'running',lapElapsed:()=>5000},now:5000};
+  const car: {lane: number;driverName: string;laps: number[];bad: boolean[];started: boolean;total: number;last: number;pitHold?: boolean}={lane:0,driverName:'Test',laps:[10000],bad:[],started:true,total:10000,last:0},S={track:{lanes:2,trackDesign:saved},eng:{cars:[car],rivals:[],status:'running',lapElapsed:()=>5000},now:5000};
   assert.equal(C.clean({style:'track'}).trackDrawing,'oval');
   const m=C.model({style:'track',trackDrawing:'design'},S);assert(m.design);assert.match(C.html(m,600,400),/Circuit/);assert(!C.html(m,600,400).includes('NaN'));
   assert(!C.model({style:'track',trackDrawing:'design'},{...S,track:{lanes:2}}).design);
@@ -74,7 +74,7 @@ test('appearance changes artwork only: coloured lanes follow the same imported r
   sameWorldPositions(a,b);
   // Reversed lane mapping determines the coloured route, rather than array order.
   const rt=D.runtime(D.configure(doc,[ids[1],ids[0]],true),2),svg=D.drawing(rt,640,400,[{lane:0,color:'#ff1234'}]);
-  assert(svg.includes(rt.plans.find((p: any)=>p.route.id===ids[1]).path));assert(!svg.includes(rt.plans.find((p: any)=>p.route.id===ids[0]).path));assert.match(svg,/#ff1234/);
+  assert(svg.includes(rt.plans.find((p: {route:{id: string}})=>p.route.id===ids[1]).path));assert(!svg.includes(rt.plans.find((p: {route:{id: string}})=>p.route.id===ids[0]).path));assert.match(svg,/#ff1234/);
   const fallback=C.model({style:'track'}, {...S,track:{lanes:2}});assert(!fallback.design);assert.match(C.html(fallback,640,400),/START \/ FINISH/);
 });
 test('per-widget appearance overrides are isolated, cached, inherited and previewed without mutating charts',()=>{
@@ -122,13 +122,13 @@ test('paused and crossings-only trackers repaint after SVG replacement, resize o
   const marker={setAttribute:(k: string,v: string)=>{if(k==='transform'){transform=v;calls++;}},querySelector:(sel: string)=>sel==='title'?{textContent:''}:null};
   const node={el:{isConnected:true,getBoundingClientRect:()=>({top:0,left:0,bottom:300,right:640})},val:{querySelector:(sel: string)=>sel==='svg'?svg:sel.startsWith('[data-track-marker')?marker:null}};
   try{
-    (globalThis as any).document={hidden:false};(globalThis as any).innerHeight=1000;(globalThis as any).innerWidth=1400;(globalThis as any).matchMedia=()=>({matches:reduced});
+    (globalThis as {document?: unknown}).document={hidden:false};(globalThis as {innerHeight?: number}).innerHeight=1000;(globalThis as {innerWidth?: number}).innerWidth=1400;(globalThis as {matchMedia?: unknown}).matchMedia=()=>({matches:reduced});
     const S={track:{lanes:2,trackDesign:saved},eng:{cars:[{lane:0,laps:[10000],last:0,bad:[]}],rivals:[],status:'paused',lapElapsed:()=>5000},now:5000};
     const m=C.model({style:'track'},S);X.update(node,m,S);const initial=transform;assert.equal(calls,1);X.update(node,m,S);assert.equal(calls,1,'unchanged paused frame does no extra work');
     svg={getAttribute:()=>viewBox};X.update(node,m,S);assert.equal(calls,2);assert.equal(transform,initial,'new SVG receives paused car position');
     viewBox='0 0 420 250';X.update(node,m,S);assert.equal(calls,3);assert.notEqual(transform,initial);
     reduced=true;X.update(node,m,S);assert.equal(calls,4);const line=transform;reduced=false;X.update(node,m,S);assert.equal(calls,5);assert.notEqual(transform,line);
-  }finally{names.forEach((k,i)=>{if(prior[i])Object.defineProperty(globalThis,k,prior[i]);else delete (globalThis as any)[k];});}
+  }finally{names.forEach((k,i)=>{if(prior[i])Object.defineProperty(globalThis,k,prior[i]);else delete (globalThis as Record<string, unknown>)[k];});}
 });
 test('save/reopen, transfer, correction and unlink keep track and lap identity intact',()=>{
   const folder=fs.mkdtempSync(path.join(os.tmpdir(),'sft-track-design-')),file=path.join(folder,'db.json'),db=new DB(file);
@@ -160,8 +160,8 @@ test('remote viewer renders the same design and estimated poses as the paused ma
 });
 console.log(checks+' Track Builder integration groups passed');
 
-function worldPositions(html: any){
-  const frame=html.match(/<g transform="translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)">/).slice(1).map(Number);
+function worldPositions(html: string){
+  const frame=html.match(/<g transform="translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)">/)!.slice(1).map(Number);
   return [...html.matchAll(/data-track-marker="\d+" transform="translate\(([-\d.e]+) ([-\d.e]+)\)/g)].map(m=>[(Number(m[1])-frame[0])/frame[2],(Number(m[2])-frame[1])/frame[2]]);
 }
 function sameWorldPositions(a: string,b: string){const x=worldPositions(a),y=worldPositions(b);assert.equal(x.length,y.length);x.forEach((p,i)=>assert(Math.hypot(p[0]-y[i][0],p[1]-y[i][1])<1e-5));}

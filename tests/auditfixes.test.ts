@@ -49,13 +49,13 @@ test('Resume asks the timing hardware about the lanes of the race that was inter
 });
 
 test('the Arduino pit sensor works on the lane chosen for it in Lane Check, for the stop and for the hold', () => {
-  (global as any).window = undefined;
+  (global as { window?: unknown }).window = undefined;
   const P = require('../renderer/pitsensors.js');
-  const seen: any[] = [];
-  const listeners: any[] = [];
-  const link = { connected: true, pitCovered: [true, false], pitMap: [1, 0], on: (f: any) => (listeners.push(f), () => {}) };
+  const seen: [number, boolean][] = [];
+  const listeners: ((m: Record<string, unknown>) => void)[] = [];
+  const link = { connected: true, pitCovered: [true, false], pitMap: [1, 0], on: (f: (m: Record<string, unknown>) => void) => (listeners.push(f), () => {}) };
   const eng = { cars: [{ lane: 0 }, { lane: 1 }], pitSensor: (i: number, on: boolean) => seen.push([i, on]) };
-  const ps = (P.bind || ((globalThis as any).PitSensors && (globalThis as any).PitSensors.bind))({
+  const ps = (P.bind || ((globalThis as { PitSensors?: { bind: unknown } }).PitSensors && (globalThis as { PitSensors?: { bind: unknown } }).PitSensors!.bind))({
     link,
     hardware: 'arduino',
     eng: () => eng,
@@ -201,7 +201,7 @@ test('Home and Race Setup: hidden values not used, lane cars kept, wording, plan
   assert(has(L, 'The rotation setup of this race setup was deleted'));
   assert(has(L, "kind: heats ? (byTeam ? 'teams' : seats ? 'seats' : 'heats') : solo ? 'solo' : '',"));
   const RC = require('../renderer/racecheck.js');
-  const titles = (o: any) => RC.build(o).sections.find((x: any) => x.key === 'race').items.map((x: any) => x.title);
+  const titles = (o: unknown) => RC.build(o).sections.find((x: { key: string }) => x.key === 'race').items.map((x: { title: string }) => x.title);
   assert(titles({ hasSetup: true, entries: 8, lanes: 4, kind: 'heats' }).includes('8 participants with a car'));
   assert(titles({ hasSetup: true, stale: true, entries: 2, lanes: 2 }).includes('Open Home to check the next race again'));
   assert(
@@ -248,7 +248,7 @@ test('Live screens and phones: the race-over screen once, commands for the right
     const sv = S.createServer({ getSettings: () => settings, schema: {}, getLive: () => ({}), list: async () => [], customFields: async () => [], onCommand: async () => {}, root: path.join(__dirname, '..', 'renderer'), appRoot: path.join(__dirname, '..'), failDelay: 1, lockMs: 1, tokenMs: 400, tokens });
     return sv.listen(0, '127.0.0.1').then((port: number) => ({ sv, port }));
   };
-  const req = (port: number, method: string, p: string, data?: any): Promise<any> =>
+  const req = (port: number, method: string, p: string, data?: unknown): Promise<{ code: number | undefined; body: any }> => // any: wire data
     new Promise((resolve, reject) => {
       const body = data ? JSON.stringify(data) : '';
       const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: '127.0.0.1:' + port, Origin: 'http://127.0.0.1:' + port } }, (res: import('node:http').IncomingMessage) => {
@@ -374,7 +374,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   h.cross(0, 5000);
   h.retire(1, 6000);
   h.cross(0, 9000);
-  assert.equal(H.record(h).rows.find((x: any) => x.participant === 1).dnf, true);
+  assert.equal(H.record(h).rows.find((x: { participant: number }) => x.participant === 1).dnf, true);
   // the server passes the new fields on, checked
   const S = require('../server.js');
   assert.equal(S.cleanCommand({ type: 'stop', how: 'heat' }).how, 'heat');
@@ -403,7 +403,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
     items: { sessions: [{ id: 'rescued-1', rescueKey: 'run-1', setupName: 'Club night', standings: [{ driverId: 'd1' }] }], laps: [{ id: 'l1', sessionId: 'rescued-1', driverId: 'd1' }] },
     keep: { drivers: { d1: 'd1' } }
   };
-  const mk = (sessions: any) => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter((e: string) => e !== 'sessions' && e !== 'laps').map((e: string) => [e, []])) }, saveNow() {} });
+  const mk = (sessions: (SF.Session & { standings: SF.Standing[] })[]) => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter((e: string) => e !== 'sessions' && e !== 'laps').map((e: string) => [e, []])) }, saveNow() {} });
   const here = mk([{ id: 's9', saveKey: 'run-1', standings: [] }]);
   T.apply(here, bundle);
   assert.equal(here.data.sessions.length, 1, 'saved here after all: not added twice');

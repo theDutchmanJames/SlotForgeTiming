@@ -58,12 +58,20 @@ test('a car is drawn in its livery with its number; a driver gets a helmet in th
   assert.ok(G.helmetOf({ id: 'any' }) >= 1 && G.helmetOf({ id: 'any' }) <= 8);
 });
 
-const ctx = (o: any = {}) => ({
-  title: (i: any) => i.name,
+/** a card of the Garage lists (a car, a driver or a track) as the figures of ctx read it */
+interface GarageItem {
+  id: string;
+  name?: string;
+  lapsDriven?: number;
+  due?: boolean;
+  archived?: boolean;
+}
+const ctx = (o: Record<string, unknown> = {}) => ({
+  title: (i: GarageItem) => i.name,
   stat: () => null,
-  laps: (i: any) => i.lapsDriven || 0,
-  due: (i: any) => !!i.due,
-  archived: (i: any) => !!i.archived,
+  laps: (i: GarageItem) => i.lapsDriven || 0,
+  due: (i: GarageItem) => !!i.due,
+  archived: (i: GarageItem) => !!i.archived,
   className: () => '',
   colors: () => undefined,
   dist: (n: number) => n + ' m',
@@ -79,7 +87,7 @@ test('the filters with their counts, and the sorts', () => {
   ];
   const f = G.filters('slotcars', cars, ctx());
   assert.deepEqual(
-    f.map((x: any) => [x.id, x.n]),
+    f.map((x: { id: string; n: number }) => [x.id, x.n]),
     [
       ['all', 4],
       ['ready', 2],
@@ -89,7 +97,7 @@ test('the filters with their counts, and the sorts', () => {
     ]
   );
   assert.deepEqual(
-    G.filterItems('slotcars', 'ready', cars, ctx()).map((i: any) => i.id),
+    G.filterItems('slotcars', 'ready', cars, ctx()).map((i: { id: string }) => i.id),
     ['a', 'b']
   );
   const drivers = [
@@ -98,7 +106,7 @@ test('the filters with their counts, and the sorts', () => {
     { id: '3', name: 'C', driverType: 'virtual' }
   ];
   assert.deepEqual(
-    G.filters('drivers', drivers, ctx()).map((x: any) => [x.id, x.n]),
+    G.filters('drivers', drivers, ctx()).map((x: { id: string; n: number }) => [x.id, x.n]),
     [
       ['racing', 1],
       ['virtual', 1],
@@ -112,18 +120,18 @@ test('the filters with their counts, and the sorts', () => {
     { id: 'z', lanes: 4 }
   ];
   assert.deepEqual(
-    G.filters('tracks', tracks, ctx()).map((x: any) => x.label),
+    G.filters('tracks', tracks, ctx()).map((x: { label: string }) => x.label),
     ['All', '2 lanes', '4 lanes']
   );
   assert.equal(G.filterItems('tracks', 'lanes4', tracks, ctx()).length, 2);
   const st = { a: { wins: 1, best: 5000 }, b: { wins: 3, best: 4800 }, c: { wins: 0 } };
-  const c2 = ctx({ stat: (i: any) => (st as any)[i.id] });
+  const c2 = ctx({ stat: (i: GarageItem) => (st as Record<string, { wins: number; best?: number }>)[i.id] });
   assert.deepEqual(
-    G.sortItems('slotcars', 'best', cars.slice(0, 3), c2).map((i: any) => i.id),
+    G.sortItems('slotcars', 'best', cars.slice(0, 3), c2).map((i: { id: string }) => i.id),
     ['b', 'a', 'c']
   );
   assert.deepEqual(
-    G.sortItems('drivers', 'wins', [{ id: 'a' }, { id: 'c' }, { id: 'b' }], c2).map((i: any) => i.id),
+    G.sortItems('drivers', 'wins', [{ id: 'a' }, { id: 'c' }, { id: 'b' }], c2).map((i: { id: string }) => i.id),
     ['b', 'a', 'c']
   );
   assert.equal(G.sortItems('drivers', 'name', drivers, c2), drivers, 'name keeps the order of the database');
@@ -208,12 +216,12 @@ test('a club list from a CSV file: columns by name, the same name skipped, calls
     { name: 'Bjorn', callsign: 'BJO', flag: 'NO' }
   ]);
   assert.deepEqual(
-    r.skipped.map((s: any) => s.why),
+    r.skipped.map((s: { why: string }) => s.why),
     ['twice in the file', 'already in the database']
   );
   const plain = G.roster('Chris Hale,Hammer\nDana Ruiz\n');
   assert.deepEqual(
-    plain.drivers.map((d: any) => d.name),
+    plain.drivers.map((d: { name: string }) => d.name),
     ['Chris Hale', 'Dana Ruiz'],
     'no header: name, nickname, callsign, country'
   );
@@ -227,12 +235,12 @@ test('a club list from a CSV file: columns by name, the same name skipped, calls
       { id: '1', name: 'Anna A.' },
       { id: '2', name: 'Anna' },
       { id: '3', name: 'Bob' }
-    ]).map((d: any) => d.id),
+    ]).map((d: { id: string }) => d.id),
     ['2']
   );
   const log = G.logAdd([{ date: '2026-10-02', note: 'old' }], { date: '2026-11-19', note: 'New braids', laps: 164 });
   assert.deepEqual(
-    log.map((x: any) => x.note),
+    log.map((x: { note: string }) => x.note),
     ['New braids', 'old']
   );
 });
@@ -259,10 +267,10 @@ test('the page: Garage lists in the manager, the menus, retire and merge; the Bu
   assert(has(code('renderer/landing.js'), "allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired)"));
   const S = require('../schema.js');
   assert.deepEqual(
-    S.slotcars.rail.map((r: any) => r.id),
+    S.slotcars.rail.map((r: { id: string }) => r.id),
     ['basics', 'technical', 'pictures', 'stats']
   );
-  assert(['color', 'retired'].every(k => S.drivers.fields.some((f: any) => f.key === k)));
-  assert(['number', 'availability', 'colour'].every(k => S.slotcars.fields.some((f: any) => f.key === k)));
+  assert(['color', 'retired'].every(k => S.drivers.fields.some((f: SF.SchemaFieldDef) => f.key === k)));
+  assert(['number', 'availability', 'colour'].every(k => S.slotcars.fields.some((f: SF.SchemaFieldDef) => f.key === k)));
   assert(has(code('renderer/database.js'), 'track.picture'), 'a track photo shows on its card in the race setup');
 });

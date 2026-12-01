@@ -24,8 +24,8 @@ test("a pit event carries the chosen lane, and the race blocks that lane's car",
   assert.equal(L.pitMap[0], 2);
   const events = [];
   let listener = null;
-  const link = { on: (f: any) => ((listener = f), () => {}), send: () => {} };
-  const blocked: any[] = [];
+  const link = { on: (f: (e: Record<string, unknown>) => void) => ((listener = f), () => {}), send: () => {} };
+  const blocked: number[] = [];
   const b = AR.bind({
     link,
     setup: {},

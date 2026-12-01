@@ -5,6 +5,13 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 const ST = require('../renderer/sensortest.js');
 const { code, has } = require('./source.cjs');
+/** one check of the Lane Check list (steps() in renderer/sensortest.ts) */
+interface LaneCheckStep {
+  id: string;
+  label: string;
+  done: boolean;
+  note: string;
+}
 
 test('in order: lane 1 first; another lane lighting is a swap to suggest, not a crossing', () => {
   const T = ST.createTally(4, { order: true });
@@ -48,7 +55,7 @@ test('the checks: lanes, then the pit lane, the Track call button and the track 
   const T = ST.createTally(2, { order: true });
   const caps = { pit: true, call: true, power: true };
   assert.deepEqual(
-    ST.steps(T, caps).map((s: any) => [s.id, s.done, s.note]),
+    ST.steps(T, caps).map((s: LaneCheckStep) => [s.id, s.done, s.note]),
     [
       ['lanes', false, '0 of 2'],
       ['pit', false, '0 of 2'],
@@ -65,9 +72,9 @@ test('the checks: lanes, then the pit lane, the Track call button and the track 
   ST.powerSet(T, false);
   assert.equal(ST.steps(T, caps)[3].done, false, 'off, not on again yet');
   ST.powerSet(T, true);
-  assert(ST.steps(T, caps).every((s: any) => s.done));
+  assert(ST.steps(T, caps).every((s: LaneCheckStep) => s.done));
   assert.deepEqual(
-    ST.steps(T, {}).map((s: any) => s.id),
+    ST.steps(T, {}).map((s: LaneCheckStep) => s.id),
     ['lanes'],
     'hardware without them: only the lanes'
   );
@@ -75,17 +82,17 @@ test('the checks: lanes, then the pit lane, the Track call button and the track 
 
 test('the source says what the hardware has: pit sensors, the call button, power and the lane map', () => {
   const link = () => {
-    const subs = new Set<any>();
+    const subs = new Set<(e: unknown) => void>();
     return {
       connected: true,
       power: null,
-      on: (f: any) => (subs.add(f), () => subs.delete(f)),
+      on: (f: (e: unknown) => void) => (subs.add(f), () => subs.delete(f)),
       onStatus: () => () => {},
-      emit: (e: any) => subs.forEach(f => f(e))
+      emit: (e: unknown) => subs.forEach(f => f(e))
     };
   };
   const tm = link(),
-    ab: any = link();
+    ab: ReturnType<typeof link> & { map?: number[] } = link();
   ab.map = [1, 0, 2, 3];
   const g = {
     Trackmate: {
@@ -95,14 +102,14 @@ test('the source says what the hardware has: pit sensors, the call button, power
       swapLane: () => []
     },
     tmPower: async () => true,
-    ArduinoBox: { link: ab, C: { mainPower: (on: any) => [on ? 1 : 0] } },
+    ArduinoBox: { link: ab, C: { mainPower: (on: boolean) => [on ? 1 : 0] } },
     abSend: async () => true
   };
   const t = ST.source('trackmate', { tmLaneMap: [1, 0] }, g);
   assert.equal(t.map.key, 'tmLaneMap');
   assert(t.power && t.pits && t.calls);
-  const got: any[] = [];
-  t.listen((lane: number, _at: number, _ms: any, sensor: number) => got.push(['hit', lane, sensor]));
+  const got: (string | number)[][] = [];
+  t.listen((lane: number, _at: number, _ms: number | undefined, sensor: number) => got.push(['hit', lane, sensor]));
   t.pits((lane: number) => got.push(['pit', lane]));
   t.calls(() => got.push(['call']));
   tm.emit({ type: 'hit', lane: 0, at: 1 });
@@ -111,7 +118,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   assert.deepEqual(got, [['hit', 1, 0], ['pit', 1], ['call']], 'the Trackmate: its sensor, mapped to the lane');
   const a = ST.source('arduino', {}, g);
   assert.equal(a.map.key, 'abLaneMap');
-  const pits: any[] = [];
+  const pits: number[] = [];
   a.pits((l: number) => pits.push(l));
   ab.emit({ type: 'pit', pit: 0, lane: 1, in: true });
   ab.emit({ type: 'pit', pit: 0, lane: 1, in: false });

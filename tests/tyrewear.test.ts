@@ -3,7 +3,7 @@
 const T = require('../renderer/tyrewear.js'); require('../renderer/weather.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 
 // ---- the defaults ----

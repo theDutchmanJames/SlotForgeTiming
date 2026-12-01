@@ -1,9 +1,13 @@
 'use strict';
+/** the options startup-feedback.ts gives its window (the parts these tests read) */
+interface FakeWindowOptions { webPreferences: { preload?: string; nodeIntegration?: boolean; sandbox?: boolean } }
+/** the stand-in window's webContents: an event emitter that keeps the window-open handler */
+interface FakeWebContents { emit(event: string, ...args: unknown[]): boolean; setWindowOpenHandler?: (fn: () => unknown) => unknown }
 const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),fs=require('node:fs'),path=require('node:path');
 function fixture(load=()=>Promise.resolve()){
- let win: any,quits=0;
- class Window extends EventEmitter{ declare file: any; declare destroyed: any; declare emit: any; declare shows: any; declare webContents: any; declare open: any; declare options: any;
-  constructor(options: any){super();win=this;this.options=options;this.webContents=new EventEmitter();this.webContents.setWindowOpenHandler=(fn: any)=>this.open=fn;this.shows=0;}
+ let win: Window | undefined,quits=0;
+ class Window extends EventEmitter{ declare file: string; declare destroyed?: boolean; declare emit: (event: string, ...args: unknown[]) => boolean; declare shows: number; declare webContents: FakeWebContents; declare open: () => unknown; declare options: FakeWindowOptions;
+  constructor(options: FakeWindowOptions){super();win=this;this.options=options;this.webContents=new EventEmitter();this.webContents.setWindowOpenHandler=(fn: () => unknown)=>this.open=fn;this.shows=0;}
   loadFile(file: string){this.file=file;return load();}show(){this.shows++;}isVisible(){return this.shows>0;}setTitle(title: string){this.title=title;}isDestroyed(){return !!this.destroyed;}destroy(){this.destroyed=true;this.emit('closed');}
  }
  const feedback=require('../startup-feedback').create({BrowserWindow:Window,quit:()=>quits++});

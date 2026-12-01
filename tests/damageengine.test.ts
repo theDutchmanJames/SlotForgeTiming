@@ -3,17 +3,19 @@
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;
-const entry = (lane: number, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
-const rec = (over: any) => ({ ...Dm.defaults(), ...over });
-const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: 600, laps: o.laps || 0, minLap: 800,
+const entry = (lane: number, over?: Record<string, unknown>) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
+const rec = (over: Record<string, unknown>) => ({ ...Dm.defaults(), ...over });
+/** what a test asks of its race (mk and started below) */
+interface DamageRaceOptions { type?: string; laps?: number; penalty?: boolean; dq?: number; damage?: null; rec?: Record<string, unknown>; deslot?: number; fuel?: unknown; entries?: ReturnType<typeof entry>[] }
+const mk = (o: DamageRaceOptions = {}) => RE.createRace({ type: o.type || 'timed', duration: 600, laps: o.laps || 0, minLap: 800,
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5, dqPoints: o.dq || '' }),
   damage: o.damage === null ? undefined : Dm.clean(rec(o.rec || {}), o.deslot === undefined ? 0 : o.deslot), fuel: o.fuel, entries: o.entries || [entry(0), entry(1)] });
-const types = (R: SF.Race, ty: string, car?: any) => R.events.filter((e: SF.RaceEvent) => e.type === ty && (car === undefined || e.car === car));
+const types = (R: SF.Race, ty: string, car?: number) => R.events.filter((e: SF.RaceEvent) => e.type === ty && (car === undefined || e.car === car));
 // the car drives laps of 'lapMs' from 'from' until 'to'
 const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
-const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
+const started = (o?: DamageRaceOptions) => { const R = mk(o); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
 
 // ---- which races have damage ----
 { ok('a race without a Damage System has none: no rules, no damage points', mk({ damage: null }).damage === null);
@@ -224,13 +226,13 @@ const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: S
   const heat = () => { const R = RE.createRace({ type: 'race', laps: 2, endRule: 'all', minLap: 800, damage: Dm.clean(rec({}), 0), entries: H.entries() }); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
   const R1 = heat(); R1.addDamage(0, 3, 5 * SEC); R1.block(0, 10 * SEC); R1.tick(25 * SEC); R1.unblock(0, 26 * SEC); R1.addDamage(0, 2, 40 * SEC);
   R1.cross(0, 50 * SEC); R1.cross(0, 80 * SEC); R1.cross(1, 30 * SEC); R1.cross(1, 60 * SEC);
-  const a = H.record(R1).rows, a0 = a.find((x: any) => x.participant === 0), a1 = a.find((x: any) => x.participant === 1);
+  const a = H.record(R1).rows, a0 = a.find((x: SF.HeatResultRow) => x.participant === 0), a1 = a.find((x: SF.HeatResultRow) => x.participant === 1);
   ok('the row of a heat says what the damage did to the car: the note and the figures', a0.damageNote === '5 damage points, 1 repair (10 seconds in the pits), 2 damage points not repaired' && a0.damagePoints === 5 && a0.repairs === 1 && a0.repairMs === 10 * SEC && !('damageOut' in a0));
   ok('...a car without damage has nothing', !('damageNote' in a1) && !('damagePoints' in a1) && !('repairs' in a1) && !('repairMs' in a1));
   const R2 = heat(); R2.addDamage(0, 10, 5 * SEC); R2.block(0, 10 * SEC); R2.tick(14 * SEC); R2.cross(1, 30 * SEC); R2.cross(1, 60 * SEC);
-  const b0 = H.record(R2).rows.find((x: any) => x.participant === 0);
+  const b0 = H.record(R2).rows.find((x: SF.HeatResultRow) => x.participant === 0);
   ok('...a car that damage put out says so (every heat starts without damage: the 5 points of heat 1 are not in heat 2)', b0.damageNote === '10 damage points, retired by damage' && b0.damagePoints === 10 && b0.repairs === 0 && b0.damageOut === 'retire');
-  const ov = H.overall(), o0 = ov.find((x: any) => x.participant === 0), o1 = ov.find((x: any) => x.participant === 1);
+  const ov = H.overall(), o0 = ov.find((x: { participant: number }) => x.participant === 0), o1 = ov.find((x: { participant: number }) => x.participant === 1);
   ok('the overall result adds the damage of the heats up: points, repairs, time in the pits, and in how many heats the car was put out', o0.damageNote === '15 damage points in 2 heats, 1 repair (10 seconds in the pits), retired by damage in 1 heat' && o0.damagePoints === 15 && o0.repairs === 1 && o0.repairMs === 10 * SEC);
   ok('...a driver without damage has nothing in the overall result', !('damageNote' in o1) && !('damagePoints' in o1)); }
 ok('a stand-in race (no Damage System) gives rows with no damage note, and an overall result without one', (() => { const people = [0].map(_i => ({ driverId: 'd', carId: 'c', driverName: 'D', carName: 'car' })); const H = RE.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }]], resultBy: 'laps', points: [] }); const r = H.record({ standings: () => [{ pos: 1, car: { participant: 0, laps: [1], total: 1, best: 1 } }] }).rows[0]; return !('damageNote' in r) && !('damageNote' in H.overall()[0]); })());

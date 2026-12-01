@@ -2,10 +2,10 @@
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
 const E = require('../renderer/engine'), Ps = require('../renderer/pushsave'), Tw = require('../renderer/tyrewear'), Pw = require('../renderer/pacewidgets');
 const Results = require('../renderer/resultsview'), Review = require('../renderer/review'), DB = require('../db');
-global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as any).Icons=require('../renderer/icons');
-(global as any).esc=(s: string | null | undefined)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as any)[c]);
+global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as { Icons?: unknown }).Icons=require('../renderer/icons');
+(global as { esc?: unknown }).esc=(s: string | null | undefined)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string, string>)[c]);
 let groups = 0;
-const test = (name: string, fn: any) => { fn(); groups++; console.log('ok ' + name); };
+const test = (name: string, fn: () => void) => { fn(); groups++; console.log('ok ' + name); };
 const config = () => ({ type: 'race', laps: 100, entries: [{ lane: 0, driverName: 'Alex', tyre: 'S' }],
   fuel: { on: true, tank: 100, perLap: 1, rate: 5 }, tyrewear: Tw.clean({ paceWear: 'on', effect: 'off' }), pushsave: Ps.clean(Ps.defaults()) });
 const make = () => { const r = E.createRace(config()); r.start(0); r.cars[0].started = true; return r; };
@@ -52,7 +52,7 @@ test('lifespan survives cleaning and database roundtrip', () => {
     for(const unit of ['lap','distance']) for(const life of [unit==='distance'?100:60,600,800,1000]){
       const wear=Tw.wearForLife(unit,'m',life), tyres=Tw.cleanTyres({S:{wear}});
       const saved=db.add('tyrewearsystems',{name:'Life '+life,unit,tyres});
-      const reopened=new DB(db.file).list('tyrewearsystems').find((x: any)=>x.id===saved.id);
+      const reopened=new DB(db.file).list('tyrewearsystems').find((x: { id: string })=>x.id===saved.id);
       const actual=Tw.lifeForWear(unit,'m',Tw.clean(reopened).tyres.S.wear);
       assert(Math.abs(actual-life)/life<.00001,`${unit} ${life} became ${actual}`);
     }
