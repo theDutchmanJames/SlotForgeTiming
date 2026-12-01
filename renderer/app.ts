@@ -42,7 +42,7 @@ const titleOf = (entity: string, item: any) =>
 // restarting the complete read if a concurrent edit invalidates a cursor.
 const REFERENCE_ENTITIES = new Set(['tracks', 'drivers', 'slotcars', 'teams', 'layouts', 'audiosets', 'imagesets']);
 async function readReferenceSet(entity: string): Promise<any> {
-  // any: the records as main sends them (a projection per kind), each screen reads its own kind
+  // any: SF.HomeReferenceGroup, but the end after the loop (its third attempt throws) is reachable to the types: declared, it would need a throw after the loop
   if (!api.referencePage || !REFERENCE_ENTITIES.has(entity)) return { items: await api.list(entity as SF.Entity), revision: null };
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -58,14 +58,17 @@ async function readReferenceSet(entity: string): Promise<any> {
         scope = page.scope;
       } while (cursor);
       return { items, revision, ...(scope ? { scope } : {}) };
-    } catch (error: any) {
-      // any: a caught error
-      if (attempt === 2 || !(error.code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test(error.message))) throw error;
+    } catch (error: unknown) {
+      if (
+        attempt === 2 ||
+        !((error as Error & { code?: string }).code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test((error as Error).message))
+      )
+        throw error;
     }
   }
 }
 const referenceList = async (entity: string) => (await readReferenceSet(entity))!.items;
-async function readReferenceGroups(entities: string[]) {
+async function readReferenceGroups(entities: string[]): Promise<SF.HomeReferenceGroup[]> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const groups = await Promise.all(entities.map(readReferenceSet));
     const scopes = new Map();
@@ -293,7 +296,7 @@ function settingsSearchBind() {
       list.hidden = true;
     }
   };
-  list.onmousedown = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  list.onmousedown = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const li = ev.target.closest('[data-hit]');
     if (!li) return;
     ev.preventDefault(); // (the field keeps the focus until the page opens)
@@ -492,9 +495,8 @@ async function reconnectTiming(id: string) {
         return x !== cur && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
       });
     if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
-  } catch (x: any) {
-    // any: a caught error
-    return { ok: false, why: `${(TIMING_NAMES as Record<string, string>)[id] || id} could not be opened: ${x.message || x}` };
+  } catch (x: unknown) {
+    return { ok: false, why: `${(TIMING_NAMES as Record<string, string>)[id] || id} could not be opened: ${(x as Error).message || x}` };
   }
   return {
     ok: false,
@@ -674,9 +676,8 @@ function settingsStorageBind() {
       try {
         const result = await api.activateSqlite();
         $('storagemsg').textContent = result.restarting ? 'Restarting to convert a verified copy…' : 'Conversion cancelled.';
-      } catch (e: any) {
-        // any: a caught error
-        $('storagemsg').textContent = e.message;
+      } catch (e: unknown) {
+        $('storagemsg').textContent = (e as Error).message;
       } finally {
         button.disabled = false;
       }
@@ -839,65 +840,63 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       try {
         const r = await api.diagnosticsSave();
         $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
-      } catch (error: any) {
-        // any: a caught error
-        $('diagmsg').textContent = 'Could not save the diagnostics: ' + error.message;
+      } catch (error: unknown) {
+        $('diagmsg').textContent = 'Could not save the diagnostics: ' + (error as Error).message;
       } finally {
         $('diagsave').disabled = false;
       }
     };
-  $('uiscale').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+  $('uiscale').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ uiScale: UiScale.levelOf(ev.target.value) });
     applyUiScale();
     renderSettings();
   };
-  $('depthlevel').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+  $('depthlevel').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ depth: Depth.levelOf(ev.target.value) });
     applyDepth();
     renderSettings();
   };
-  $('speedunit').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+  $('speedunit').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ speedUnit: Speed.unitOf({ speedUnit: ev.target.value }) });
     renderSettings();
   };
-  $('pdfmode').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+  $('pdfmode').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pdfMode: ev.target.value === 'mono' ? 'mono' : 'colour' });
     renderSettings();
   };
-  $('distunit').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+  $('distunit').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ distanceUnit: Speed.distUnitOf({ distanceUnit: ev.target.value }) });
     renderSettings();
   };
-  $('bgsave').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('bgsave').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     state.settings = await api.setSettings({ backgroundSave: !!ev.target.checked });
   }; // (1.61.2: the core reads it from the settings at once)
-  $('layerswitch').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('layerswitch').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     state.settings = await api.setSettings({ widgetLayers: !!ev.target.checked });
     applyLayers();
   }; // (the page is not drawn again: the style sheet does the rest)
-  $('perfswitch').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('perfswitch').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     state.settings = await api.setSettings({ perfLine: !!ev.target.checked });
   }; // (the page is not drawn again: the report goes on)
   if (typeof PerfUI !== 'undefined') PerfUI.panel({ out: $('perfout'), copy: $('perfcopy'), msg: $('perfmsg') });
-  $('picq').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+  $('picq').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pictureQuality: Picture.levelOf(ev.target.value) });
     renderSettings();
   };
-  $('appname').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('appname').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     state.settings = await api.setSettings({ appName: ev.target.value.trim() });
     applyName();
   };
-  $('welcome').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('welcome').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     state.settings = await api.setSettings({ welcome: ev.target.value.trim() });
   };
-  $('hdrfile').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('hdrfile').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     const f = ev.target.files && ev.target.files[0];
     if (!f) return;
     try {
       state.settings = await api.setSettings({ homeHeader: await resizeImage(f, 1600), homeHeaderPos: { x: 50, y: 50 } });
-    } catch (x: any) {
-      // any: a caught error
-      Dialog.alert(x.message);
+    } catch (x: unknown) {
+      Dialog.alert((x as Error).message);
     }
     renderSettings();
   };
@@ -906,15 +905,14 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       state.settings = await api.setSettings({ homeHeader: '' });
       renderSettings();
     };
-  $('logofile').onchange = async (ev: SF.EventAt<HTMLInputElement>) => {
+  $('logofile').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     // shrunk, and transparency is kept
     const f = ev.target.files && ev.target.files[0];
     if (!f) return;
     try {
       state.settings = await api.setSettings({ clubLogo: await resizeImage(f, 600, true), homeLogoPos: { x: 50, y: 50 } });
-    } catch (x: any) {
-      // any: a caught error
-      Dialog.alert(x.message);
+    } catch (x: unknown) {
+      Dialog.alert((x as Error).message);
     }
     renderSettings();
   };
@@ -924,7 +922,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       renderSettings();
     };
   if (hasLogo)
-    $('logoside').onchange = async (ev: SF.EventAt<HTMLSelectElement>) => {
+    $('logoside').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
       state.settings = await api.setSettings({ homeLogoSide: ev.target.value });
       renderSettings();
     };
@@ -1097,9 +1095,8 @@ async function renderSharedLibraryResults(box: HTMLElement, note = '') {
   let view;
   try {
     view = await api.libraryResults!();
-  } catch (error: any) {
-    // any: a caught error
-    box.innerHTML = `<p class="err">Could not read the shared race results: ${esc(error.message)}</p>`;
+  } catch (error: unknown) {
+    box.innerHTML = `<p class="err">Could not read the shared race results: ${esc((error as Error).message)}</p>`;
     return;
   }
   if (!box.isConnected && box.isConnected !== undefined) return;
@@ -1131,9 +1128,8 @@ async function renderSharedLibraryResults(box: HTMLElement, note = '') {
         : r?.deferred
           ? conv + still + 'Results are sent after the race.'
           : conv + still + `Sent ${r?.sent || 0} of ${r?.offered || 0} result${r?.offered === 1 ? '' : 's'} offered again.`;
-    } catch (error: any) {
-      // any: a caught error
-      msg = 'Retry failed: ' + error.message;
+    } catch (error: unknown) {
+      msg = 'Retry failed: ' + (error as Error).message;
     }
     await renderSharedLibraryResults(box, msg);
   };
@@ -1151,9 +1147,8 @@ async function renderSharedLibraryResults(box: HTMLElement, note = '') {
       try {
         await api.libraryResultsRemove!(x.dataset.libraryRemove);
         msg = 'Removed from the list. The race stays in Timing.';
-      } catch (error: any) {
-        // any: a caught error
-        msg = 'Could not remove it: ' + error.message;
+      } catch (error: unknown) {
+        msg = 'Could not remove it: ' + (error as Error).message;
       }
       await renderSharedLibraryResults(box, msg);
     };
@@ -1207,7 +1202,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
       <p id="net-msg" class="muted" role="status"></p>
       <p class="muted">The first time, Windows may ask whether the app can use the network: allow it on private networks.</p>`;
   };
-  document.getElementById('net-info').onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  document.getElementById('net-info').onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     // print-ready QR code
     const b = ev.target.closest('[data-qrpdf]');
     if (!b) return;
@@ -1223,9 +1218,8 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
         'QR code live race.pdf'
       );
       msg.textContent = res && res.saved ? 'Saved: ' + res.path : 'Not saved.';
-    } catch (x: any) {
-      // any: a caught error
-      msg.textContent = 'Could not make the PDF: ' + x.message;
+    } catch (x: unknown) {
+      msg.textContent = 'Could not make the PDF: ' + (x as Error).message;
     }
   };
   const setNet = async (patch: Partial<SF.Settings>) => {
@@ -1233,7 +1227,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
     await netInfo();
   };
   bindNetAccess(netInfo);
-  document.getElementById('net-on').onchange = (ev: SF.EventAt<HTMLInputElement>) => setNet({ netOn: ev.target.checked });
+  document.getElementById('net-on').onchange = (ev: SF.DomEventOn<HTMLInputElement>) => setNet({ netOn: ev.target.checked });
   document.getElementById('net-port').onchange = (ev: any) => {
     // any: the input of the port, whose value is set to a number below (the DOM makes it text)
     const n = Math.round(Number(ev.target.value));
@@ -1279,12 +1273,11 @@ function bindNetAccess(after?: () => Promise<unknown>) {
         el.innerHTML = '';
       };
       document.getElementById('net-pairnew').onclick = () => document.getElementById('net-pairbtn').click();
-    } catch (e: any) {
-      // any: a caught error
-      el.innerHTML = `<p class="error" role="alert">Could not make a QR code: ${esc(e.message)}</p>`;
+    } catch (e: unknown) {
+      el.innerHTML = `<p class="error" role="alert">Could not make a QR code: ${esc((e as Error).message)}</p>`;
     }
   };
-  document.getElementById('net-pass').onchange = (ev: SF.EventAt<HTMLInputElement>) => setNet({ netPassword: ev.target.value });
+  document.getElementById('net-pass').onchange = (ev: SF.DomEventOn<HTMLInputElement>) => setNet({ netPassword: ev.target.value });
 }
 
 // Racing Rules: one text for the whole app (a club's code of conduct, for example) with a little formatting, saved as you type.
@@ -1396,14 +1389,14 @@ async function renderRules() {
     }
     exec(b.dataset.cmd);
   };
-  document.getElementById('rte-size').onchange = (ev: SF.EventAt<HTMLSelectElement>) => {
+  document.getElementById('rte-size').onchange = (ev: SF.DomEventOn<HTMLSelectElement>) => {
     if (ev.target.value) exec('fontSize', ev.target.value);
     ev.target.value = '';
   };
-  document.getElementById('rte-color').onchange = (ev: SF.EventAt<HTMLInputElement>) => exec('foreColor', ev.target.value);
+  document.getElementById('rte-color').onchange = (ev: SF.DomEventOn<HTMLInputElement>) => exec('foreColor', ev.target.value);
   // (2.4.0) a highlight behind the text, and the style of a paragraph (normal text, heading, subheading, quote)
-  document.getElementById('rte-mark').onchange = (ev: SF.EventAt<HTMLInputElement>) => exec('hiliteColor', ev.target.value);
-  document.getElementById('rte-block').onchange = (ev: SF.EventAt<HTMLSelectElement>) => {
+  document.getElementById('rte-mark').onchange = (ev: SF.DomEventOn<HTMLInputElement>) => exec('hiliteColor', ev.target.value);
+  document.getElementById('rte-block').onchange = (ev: SF.DomEventOn<HTMLSelectElement>) => {
     if (ev.target.value) exec('formatBlock', ev.target.value);
     ev.target.value = '';
   };
@@ -1421,9 +1414,8 @@ async function renderRules() {
         'Racing Rules.pdf'
       );
       msg.textContent = res.saved ? 'Saved to ' + res.path : 'Export cancelled.';
-    } catch (x: any) {
-      // any: a caught error
-      msg.textContent = 'Could not make the PDF: ' + x.message;
+    } catch (x: unknown) {
+      msg.textContent = 'Could not make the PDF: ' + (x as Error).message;
     }
   };
 }
@@ -1495,7 +1487,7 @@ function screenFailed(e: any) {
   view.onchange = null;
   view.innerHTML = `<section class="card" id="screenerror" role="alert"><h3>This screen could not be opened</h3><p>${esc(e && e.message ? e.message : e)}</p>
     <p class="muted">Nothing was lost: what was saved is still in the database. Go back to Home to carry on.</p><div class="row"><button class="btn primary" id="errhome">Back to Home</button></div></section>`;
-  view.onclick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  view.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = ev.target && ev.target.closest ? ev.target.closest('#errhome') : null;
     if (b) {
       state.tab = 'home';
@@ -1512,7 +1504,7 @@ function bootFailed(e?: Error) {
     view.onchange = null;
     view.innerHTML = `<section class="card" id="bootfailed" role="alert"><h3>This window could not be opened</h3><p>${esc(e && e.message ? e.message : e)}</p>
       <p class="muted">Nothing was lost: what was saved is still in the database.</p><div class="row"><button class="btn primary" id="bootagain">Try again</button></div></section>`;
-    view.onclick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+    view.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('#bootagain') : null;
       if (b) location.reload();
     };

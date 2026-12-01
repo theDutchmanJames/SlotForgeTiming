@@ -244,7 +244,7 @@ const WidgetComposeLib = (function (root: any) {
       .replace(/&gt;/g, '>')
       .replace(/&amp;/g, '&');
   function test(c: any, values: any) {
-    // any: a condition, its value compared as the reading's kind needs; the readings of a lane (numbers, text or yes and no), compared as they are
+    // any: a condition: its value becomes a number, yes or no, or text as the reading needs, and is compared with <; any: the readings of a lane, compared as they are
     const reading = values[c.key],
       a = typeof reading === 'number' && !Number.isFinite(reading) ? null : reading;
     if (c.op === 'missing') return a == null;

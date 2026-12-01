@@ -4,7 +4,7 @@
     module.exports = factory(require!('./geometry.cjs'), require!('./routed-spline.js'), require!('./table-shape.js'));
   else root.RoutedTracks = factory(root.Geometry, root.RoutedSpline, root.TableShape);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (G: any, S: any, T: any) {
-  // any: the geometry modules (geometry.cjs, routed-spline.js, table-shape.js), given untyped by the wrapper
+  // any: geometry.cjs, given untyped by the wrapper; any: routed-spline.js, the same; any: table-shape.js, the same
   'use strict';
   const ID = 'slotforge.routed',
     FAMILY = 'slotforge.routed.v1';

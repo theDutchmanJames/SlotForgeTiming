@@ -80,25 +80,23 @@
                     lapsHtml(p.rows);
                   target.querySelector('[data-before]').onclick = () => laps(Math.max(0, at - 100));
                   target.querySelector('[data-after]').onclick = () => laps(p.nextOffset);
-                } catch (e: any) {
-                  // any: a caught error, its message read
-                  if (request === lapRequest && target.isConnected) target.textContent = e.message + ' Refresh originals to reload.';
+                } catch (e: unknown) {
+                  if (request === lapRequest && target.isConnected)
+                    target.textContent = (e as Error).message + ' Refresh originals to reload.';
                 }
               }
               await laps();
-            } catch (e: any) {
-              // any: a caught error, its message read
+            } catch (e: unknown) {
               if (content.isConnected) {
                 opened = false;
-                content.textContent = e.message + ' Refresh originals to reload.';
+                content.textContent = (e as Error).message + ' Refresh originals to reload.';
               }
             }
           };
         }
-      } catch (e: any) {
-        // any: a caught error, its message read
+      } catch (e: unknown) {
         if (generation === serial && box.isConnected) {
-          box.innerHTML = `<p role="alert">${esc(e.message)}</p><button class="btn">Refresh originals</button>`;
+          box.innerHTML = `<p role="alert">${esc((e as Error).message)}</p><button class="btn">Refresh originals</button>`;
           box.querySelector('button').onclick = () => load(true);
         }
       }

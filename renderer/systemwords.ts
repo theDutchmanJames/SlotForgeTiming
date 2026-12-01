@@ -1577,9 +1577,11 @@ const SystemWordsLib = (function (root: any) {
   };
   const has = (entity: string) => Object.prototype.hasOwnProperty.call(ENTITIES, entity);
   const describe = (entity: string, v: SF.SystemFormValues, ctx: SF.SystemWordsContext) =>
-    has(entity) ? (ENTITIES as any)[entity][0](v || {}, ctx || {}) : { pills: [], say: [], ready: READY.name, notes: {}, strip: null }; // any: dynamic key; the callers read the words of every kind of system unchecked
+    has(entity)
+      ? (ENTITIES as Record<string, SF.SystemWordsOf[]>)[entity][0](v || {}, ctx || {})
+      : { pills: [], say: [], ready: READY.name, notes: {}, strip: null };
   const rail = (entity: string, v: SF.SystemFormValues, ctx: SF.SystemWordsContext) =>
-    has(entity) ? (ENTITIES as any)[entity][1](v || {}, ctx || {}) : {}; // any: dynamic key; the callers read the words of every kind of system unchecked
+    has(entity) ? (ENTITIES as Record<string, SF.SystemWordsOf[]>)[entity][1](v || {}, ctx || {}) : {};
 
   const api = { has, describe, rail, typesOf, levelsOf, incidentsOf, failuresOf };
   root.SystemWords = api;

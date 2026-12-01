@@ -62,7 +62,7 @@ async function renderVirtualRivals(box: any) {
         : '<p class="muted">No virtual rival systems yet. Start with a saved race or practice recording.</p>'
     }`;
     box.onchange = box.oninput = null;
-    box.onclick = async (e: SF.EventAt<HTMLElement, MouseEvent>) => {
+    box.onclick = async (e: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = e.target.closest('button');
       if (!b) return;
       try {
@@ -90,9 +90,8 @@ async function renderVirtualRivals(box: any) {
           await api.remove('virtualrivalsystems', p.id);
           return renderVirtualRivals(box);
         }
-      } catch (x: any) {
-        // any: a caught error
-        Dialog.alert('Could not save the Virtual Rival System: ' + x.message);
+      } catch (x: unknown) {
+        Dialog.alert('Could not save the Virtual Rival System: ' + (x as Error).message);
       }
     };
     return;
@@ -190,7 +189,7 @@ async function renderVirtualRivals(box: any) {
       opts(
         ids.map(id => [
           id,
-          (s!.standings || []).find(x => x.driverId === id)?.driverName ||
+          (s!.standings || []).find(x => x.driverId === id)?.driverName || // (s is found here: the ids come from its laps)
             drivers.find((x: SF.Driver) => x.id === id)?.name ||
             'Recorded driver'
         ]),
@@ -329,7 +328,7 @@ async function renderVirtualRivals(box: any) {
   if (ed.observer) ed.observer.disconnect();
   ed.observer = new ResizeObserver(chart);
   ed.observer.observe(q('#vr-chart'));
-  box.oninput = (e: SF.EventAt<HTMLInputElement>) => {
+  box.oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
     const k = e.target.dataset.vr;
     if (!k && e.target.id !== 'vr-speed-slider') return;
     const key = k || 'speed',
@@ -379,10 +378,9 @@ async function renderVirtualRivals(box: any) {
           if (run !== sourceRun || rivalEditor !== ed || box.isConnected === false || q('#vr-source') !== control) return;
           applySource(detail);
           if (id && !detail.session) throw Error('This recording no longer exists. Reopen the editor and choose another recording.');
-        } catch (error: any) {
-          // any: a caught error
+        } catch (error: unknown) {
           if (run === sourceRun && rivalEditor === ed && box.isConnected !== false && q('#vr-source') === control) {
-            q('#vr-error').textContent = error.message;
+            q('#vr-error').textContent = (error as Error).message;
           }
           return;
         }
@@ -401,7 +399,7 @@ async function renderVirtualRivals(box: any) {
     }
     if (e.target.id === 'vr-heat') loadSource();
   };
-  box.onclick = async (e: SF.EventAt<HTMLElement, MouseEvent>) => {
+  box.onclick = async (e: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.rail) {
@@ -436,11 +434,10 @@ async function renderVirtualRivals(box: any) {
       ed.dirty = false;
       ed.saving = false;
       refresh();
-    } catch (x: any) {
-      // any: a caught error
+    } catch (x: unknown) {
       ed.saving = false;
       refresh();
-      q('#vr-error').textContent = 'Could not save: ' + x.message;
+      q('#vr-error').textContent = 'Could not save: ' + (x as Error).message;
     }
   };
 }

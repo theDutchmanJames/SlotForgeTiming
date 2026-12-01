@@ -1,10 +1,16 @@
 // Home / landing page: pick a race setup, assign drivers and cars to its lanes, start the race.
 // taken (2.5.2): id -> where it is used already ("on lane 2"): shown grey, and it cannot be picked a second time
-const optionsOf = (entity: string, list: SF.Slotcar[], chosen?: string, blank = '(choose)', taken: Map<unknown, unknown> | null = null) =>
+const optionsOf = (
+  entity: string,
+  list: SF.HomeOptionRecord[],
+  chosen?: string,
+  blank = '(choose)',
+  taken: Map<unknown, unknown> | null = null
+) =>
   `<option value="">${esc(blank)}</option>` +
   list
-    .filter((i: SF.Slotcar) => entity !== 'slotcars' || !i.paddock?.archived || i.id === chosen)
-    .map((i: SF.Slotcar) => {
+    .filter((i: SF.HomeOptionRecord) => entity !== 'slotcars' || !i.paddock?.archived || i.id === chosen)
+    .map((i: SF.HomeOptionRecord) => {
       const used = taken && i.id !== chosen ? taken.get(i.id) : '';
       return `<option value="${esc(i.id)}"${i.id === chosen ? ' selected' : ''}${(entity === 'slotcars' && i.paddock?.archived) || used ? ' disabled' : ''}>${esc(titleOf(entity, i))}${entity === 'slotcars' && i.paddock && !i._sameComputerLibrary ? (i.paddock.archived ? ' · unavailable' : ' · Paddock') : ''}${used ? ' · ' + esc(used) : ''}</option>`;
     })
@@ -317,7 +323,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
           x.trackId === track.id &&
           (!ch || (x.champ && x.champ.id === ch.c.id && x.champ.roundId === ch.tag.roundId && !x.champ.off))
       )
-      .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]; // any: sessions, their dates compared as they are (a missing one too)
+      .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]; // any: a session, its date (perhaps missing) compared as it is; any: the other session, the same
     const w = q && q.standings && q.standings[0];
     const cleared = (saved.qualCleared || {})[track.id] === (q && q.id); // the Race Director cleared this one; a newer qualifying brings the winner back
     if (w && !cleared && drivers.some((d: SF.Driver) => d.id === w.driverId)) qual = { id: q.id, driverId: w.driverId, name: w.driverName };
@@ -556,7 +562,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
             x.standings &&
             x.standings.length
         )
-        .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]; // any: sessions, their dates compared as they are (a missing one too)
+        .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]; // any: a session, its date (perhaps missing) compared as it is; any: the other session, the same
       if (!q) notes.push('There is no qualifying on this track yet, so the drivers are shuffled.');
       else {
         ranks = rows.map((r: SF.HomeLaneRow) => {
@@ -805,9 +811,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     if (!champShown) return null;
     const c = champShown,
       p = Champ.progress(c, sessions),
-      order = c.rounds.flatMap((r: SF.ChampionshipRound, ri: number) =>
-        r.sessions.map((x: SF.ChampionshipSession, si: number) => ({ ri, si, r, s: x }))
-      ),
+      order = c.rounds.flatMap((r: SF.ChampRound, ri: number) => r.sessions.map((x: SF.ChampSession, si: number) => ({ ri, si, r, s: x }))),
       open = (x: SF.ChampionshipPick) => !x.s.skipped && !p.done.has(Champ.keyOf(x.r.id, x.s.id)),
       next = p.next ? order.find((x: SF.ChampionshipPick) => x.ri === p.next!.round && x.si === p.next!.session) : null,
       again = !!(ch && ch.c.id === c.id && saved.champTag && saved.champTag.again), // (a session that was picked by hand, to drive it again)
@@ -852,7 +856,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     ? ''
     : (() => {
         const { c, p, now, after, next, again, bad, lastSkipped } = champNow;
-        const stand = ChampPts.standings(c, sessions, {
+        const stand: SF.ChampStandings = ChampPts.standings(c, sessions, {
             drivers: drivers.map((x: SF.Driver) => ({ id: x.id, name: titleOf('drivers', x) })),
             teams: teams.map((x: SF.Team) => ({ id: x.id, name: titleOf('teams', x) })),
             setups
@@ -865,10 +869,10 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         const empty = !c.rounds.length || !p.total;
         const nowKind = now ? sessionText(now).kind : '';
         const picks = c.rounds
-          .map((q: SF.ChampionshipRound, i: number) =>
+          .map((q: SF.ChampRound, i: number) =>
             q.sessions.length
               ? `<optgroup label="${esc(Champ.roundLabel(c, i))}">${q.sessions
-                  .map((x: SF.ChampionshipSession, k: number) => {
+                  .map((x: SF.ChampSession, k: number) => {
                     const st = setups.find((y: SF.RaceSetup) => y.id === x.setup),
                       kind = Champ.kindOf(st);
                     return `<option value="${i}:${k}">${p.done.has(Champ.keyOf(q.id, x.id)) ? '✓ ' : x.skipped ? 'Skipped · ' : ''}${esc(kind ? Champ.KIND_LABEL[kind] : '?')}: ${esc(st ? st.name || '(unnamed)' : '(no race setup)')}</option>`;
@@ -1261,9 +1265,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         ...(canLoad ? { lastSetupId: next!.setup } : {})
       });
       state.champMsg = skip ? 'Session skipped. No result or points were created.' : 'Skip undone.';
-    } catch (e: any) {
-      // any: a caught error, its message read
-      state.champMsg = 'Could not save the skip: ' + e.message;
+    } catch (e: unknown) {
+      state.champMsg = 'Could not save the skip: ' + (e as Error).message;
     }
     renderHome();
   };
@@ -1398,9 +1401,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       if (v.startsWith('shared:')) {
         try {
           v = (await api.paddockLink(v.slice(7))).id;
-        } catch (error: any) {
-          // any: a caught error, its message read
-          Dialog.alert(error.message);
+        } catch (error: unknown) {
+          Dialog.alert((error as Error).message);
           ev.target.value = laneCarIds[l] || '';
           return;
         }
@@ -1431,9 +1433,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
             throw Error('This car no longer matches the driver’s race class.');
           rows[i].carId = car.id;
           await persist();
-        } catch (error: any) {
-          // any: a caught error, its message read
-          Dialog.alert(error.message);
+        } catch (error: unknown) {
+          Dialog.alert((error as Error).message);
           ev.target.value = r.carId || '';
         } finally {
           sharedSelecting = false;
@@ -1949,12 +1950,11 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     wants = (key: string) => others.some((b: SF.HomeGridBoard) => HG.cardOf(b) === key);
   const pictureCards: SF.HomePictureCard[] = [];
   const cardsHtml = (laps: SF.Lap[], lists: any, summary: any) => {
-    // any: the lists the cards need, by kind, and the championship card's data; wire data (api.homeStatistics)
+    // any: the lists the cards need, by kind (and the championship card's data); any: wire data (api.homeStatistics)
     const now = new Date(),
       last = summary ? summary.last : HomeStats.lastRace({ sessions, laps, driverName: dn }),
       out = new Map();
-    const d: any = {
-      // any: the data of the cards, a field per card (HomeCards.html reads them)
+    const d: SF.HomeCardData = {
       fmtDate: dateText,
       fmtShort: shortDate,
       fmtDist: (m: number) => Stats.fmtDist(m, Speed.distUnitOf(state.settings)),
@@ -2075,7 +2075,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
           tyreWear: nameIn(lists.tyrewearsystems, setup && setup.tyreWear),
           tyreWearHere:
             ((lists.tyrewearsystems || []).find((x: any) => setup && x.id === setup.tyreWear) || {})[setup && setup.sessionType] === 'on' // any: a Tyre Wear System, read by the kind of the session
-        });
+        }) as [string, string][]; // (homestats.ts, set r7, gives the rules as any[][] until it is typed)
       }
       // (2.4.0) the new cards: worked out here when there is no summary of the main process
       const gridIds = byTeam
@@ -2087,8 +2087,10 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       if (!summary || !Object.hasOwn(summary.cards, key)) {
         if (key === 'glance') d.glanceWeeks = HomeStats.racesPerWeek(sessions, now, 12);
         else if (key === 'lanes') d.lanes = track ? HomeStats.laneBalance({ laps, trackId: track.id }) : [];
-        else if (key === 'form') d.form = HomeStats.gridForm({ sessions, driverIds: gridIds, count: 10, driverName: dn });
-        else if (key === 'h2h') d.h2h = HomeStats.headToHead({ sessions, driverIds: gridIds, driverName: dn });
+        else if (key === 'form')
+          d.form = HomeStats.gridForm({ sessions, driverIds: gridIds, count: 10, driverName: dn }) as SF.HomeCardData['form'];
+        // (form, h2h: homestats.ts, set r7, gives the drivers' ids as unknown until it is typed)
+        else if (key === 'h2h') d.h2h = HomeStats.headToHead({ sessions, driverIds: gridIds, driverName: dn }) as SF.HomeCardData['h2h'];
         else if (key === 'milestones') d.milestones = HomeStats.milestones({ sessions, driverIds: gridIds, driverName: dn, cars: [] });
         else if (key === 'heats') d.heats = HomeStats.heatStandings({ sessions, count: n('count'), driverName: dn });
       }
@@ -2116,11 +2118,11 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       // the lanes of the grid: the colour of every driver, in lane order (the cards of the grid draw them)
       d.laneOf = {};
       rows.forEach((r: SF.HomeLaneRow, i: number) => {
-        if (!r.absent && r.driverId && !(r.driverId in d.laneOf)) d.laneOf[r.driverId] = { lane: i + 1, color: laneHue(i) };
+        if (!r.absent && r.driverId && !(r.driverId in d.laneOf!)) d.laneOf![r.driverId] = { lane: i + 1, color: laneHue(i) };
       });
       d.laneColor = (i: number) => laneHue(i);
       d.avatarOf = (id: string) =>
-        homeAvatarCache.get(id) || (d.laneOf[id] && typeof Avatars !== 'undefined' ? Avatars.forLane(null, d.laneOf[id].lane - 1) : ''); // (2.5.3: the picture of a driver, as in the lanes: their own, else the helmet of their lane)
+        homeAvatarCache.get(id) || (d.laneOf![id] && typeof Avatars !== 'undefined' ? Avatars.forLane(null, d.laneOf![id].lane - 1) : ''); // (2.5.3: the picture of a driver, as in the lanes: their own, else the helmet of their lane)
       d.now = now;
       if (referenceRevision('slotcars') && ['mileage', 'service'].includes(key) && HG.optionOf(b, 'pics'))
         pictureCards.push({ key, data: { ...d }, board: b });
@@ -2277,7 +2279,9 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     if (el) el.innerHTML = html;
   });
   if (pictureCards.length && api.cataloguePicture) {
-    const ids = [...new Set(pictureCards.flatMap(c => (c.data[c.key] || []).map((r: { carId: string }) => r.carId)))],
+    const ids = [
+        ...new Set(pictureCards.flatMap(c => (c.data[c.key as 'mileage' | 'service'] || []).map((r: { carId: string }) => r.carId)))
+      ],
       pictures = new Map();
     let next = 0;
     const current = () => run === homeRun && draw === homeDraw && state.tab === 'home';
@@ -2295,7 +2299,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     );
     if (!current()) return;
     for (const c of pictureCards) {
-      for (const row of c.data[c.key] || []) row.picture = pictures.get(row.carId) || '';
+      for (const row of c.data[c.key as 'mileage' | 'service'] || []) row.picture = pictures.get(row.carId) || '';
       const el = document.getElementById('hmc-' + c.key);
       if (el) el.innerHTML = HomeCards.html(c.key, c.data, c.board);
     }

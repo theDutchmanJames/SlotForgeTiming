@@ -44,9 +44,8 @@ async function renderPluginTimingSettings(box: HTMLElement) {
     try {
       TimingPlugin.validateConfig(s, entry().timing);
       return '';
-    } catch (e: any) {
-      // any: a caught error, its message read
-      return e.message;
+    } catch (e: unknown) {
+      return (e as Error).message;
     }
   }
   function editors() {
@@ -137,14 +136,13 @@ async function renderPluginTimingSettings(box: HTMLElement) {
     q('[data-message]').textContent =
       notice || pt.backend.error || invalid || (dirty() ? 'Unsaved changes. Save before connecting.' : 'Settings saved.');
   }
-  root.addEventListener('change', (e: any) => {
-    // any: a DOM event, its target read as a field of the form
+  root.addEventListener('change', (e: SF.DomEventOn<SF.FormControl>) => {
     if (locked() || pt.link.connected || busy) return;
     const el = e.target,
       k = el.dataset.setting;
     if (k) {
       (s as Record<string, unknown>)[k] =
-        el.type === 'checkbox' ? el.checked : ['lanes', 'rearm'].includes(k) ? Number(el.value) : el.value;
+        el.type === 'checkbox' ? (el as HTMLInputElement).checked : ['lanes', 'rearm'].includes(k) ? Number(el.value) : el.value;
       if (k === 'id') {
         const d = entry()?.timing;
         s = TimingPlugin.config({ id: s.id, lanes: Math.min(s.lanes, d?.channels || 8) });
@@ -152,13 +150,12 @@ async function renderPluginTimingSettings(box: HTMLElement) {
       notice = '';
       editors();
     } else if (el.dataset.mapping) {
-      s[el.dataset.mapping as 'lapMap' | 'pitMap'][+el.dataset.index] = Number(el.value);
+      s[el.dataset.mapping as 'lapMap' | 'pitMap'][+el.dataset.index!] = Number(el.value);
       notice = '';
       status();
     }
   });
-  root.addEventListener('click', async (e: any) => {
-    // any: a DOM event, its target read as an element of the form
+  root.addEventListener('click', async (e: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = e.target.closest('button');
     if (!b || b.disabled || busy) return;
     if (b.dataset.go) {
@@ -205,9 +202,8 @@ async function renderPluginTimingSettings(box: HTMLElement) {
         const on = pt.inputs.get(TimingPlugin.channelKey(b.dataset.simKind, +b.dataset.channel)) !== true;
         await api.pluginTimingSimulate({ kind: b.dataset.simKind, channel: +b.dataset.channel, on });
       } else if (b.hasAttribute('data-sim-disconnect')) await api.pluginTimingSimulate({ kind: 'disconnect' });
-    } catch (e: any) {
-      // any: a caught error, its message read
-      notice = e.message;
+    } catch (e: unknown) {
+      notice = (e as Error).message;
     } finally {
       busy = false;
       status();
