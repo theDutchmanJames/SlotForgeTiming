@@ -4,6 +4,7 @@ const path = require('node:path');
 // One persistent worker; synchronous SQLite work stays off the main event loop.
 class SqliteClient {
   // (TypeScript: the fields the methods set, type-only; typed later)
+  declare cancelled: Error | null;
   declare closing: Promise<unknown> | null;
   declare opened: { operation: string; args: unknown[] } | null;
   declare failure: unknown;
@@ -21,6 +22,7 @@ class SqliteClient {
     this.pending = new Map<number, SF.SqliteJob>();
     this.sequence = 0;
     this.closing = null;
+    this.cancelled = null; // (a cancel while a revive is between workers: the revive starts none)
     this.failure = null;
     this.opened = null; // (audit 2026-11: the database the worker has open, so a new worker can open it again after a crash or a timeout)
     this.reviving = null;
@@ -71,9 +73,15 @@ class SqliteClient {
         const old = this.worker;
         this.worker = null;
         try {
-          await old!.terminate();
+          if (old) await old.terminate(); // (none after a revive cancelled between workers)
         } catch {
           /* it may be gone already */
+        }
+        const cancelled = this.cancelled;
+        this.cancelled = null;
+        if (cancelled) {
+          this.failure = cancelled;
+          throw cancelled;
         }
         this.failure = null;
         this.spawn();
@@ -295,7 +303,7 @@ class SqliteClient {
     if (!this.closing)
       this.closing = this.request('close').then(
         async (value: unknown) => {
-          await this.worker!.terminate(); // (null while a revive is between workers: a latent fault, kept as it is)
+          await this.worker!.terminate(); // (set: close waits for a revive, and none starts while it is closing)
           return value;
         },
         (error: Error) => {
@@ -306,12 +314,13 @@ class SqliteClient {
     return this.closing;
   }
   cancel() {
-    this.fail(
-      Error(
-        'SQLite worker cancelled; its outcome is uncertain. Reopen and check the command receipt or migration manifest before retrying.'
-      )
+    const error = Error(
+      'SQLite worker cancelled; its outcome is uncertain. Reopen and check the command receipt or migration manifest before retrying.'
     );
-    return this.worker!.terminate(); // (null while a revive is between workers: a latent fault, kept as it is)
+    this.fail(error);
+    if (this.worker) return this.worker.terminate();
+    if (this.reviving) this.cancelled = error; // (a revive is between workers: it stops there instead of starting one)
+    return Promise.resolve(0);
   }
 }
 module.exports = SqliteClient;
