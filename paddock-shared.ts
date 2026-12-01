@@ -110,11 +110,11 @@ module.exports = {
         throw Error('This library was restored or changed. Reopen the car before saving. Your draft has not been sent.');
       if (!['create', 'patch', 'archive', 'restore'].includes(input.action)) throw Error('Invalid car action.');
       const outstanding = (await this.sharedOperations()).find(
-        (x: any) =>
-          // any: a saved car operation (paddock-shared-store.ts summary; its module.exports is not typed)
+        (x: SF.SharedSaveRow) =>
           x.request.databaseId === schema.databaseId &&
           (x.state === 'pending' ||
-            (x.state === 'blocked' && ['RECOVERY_CHANGED', 'RECEIPT_MISMATCH', 'OPERATION_CONFLICT'].includes(x.code))) &&
+            (x.state === 'blocked' &&
+              (['RECOVERY_CHANGED', 'RECEIPT_MISMATCH', 'OPERATION_CONFLICT'] as (string | undefined)[]).includes(x.code))) &&
           (input.action === 'create' ? x.request.action === 'create' : x.request.carId === input.carId)
       );
       if (outstanding)

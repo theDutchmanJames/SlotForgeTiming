@@ -50,4 +50,5 @@ function check(bundle: any) {
 }
 
 module.exports = { make, check, MARK };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+type BackupModule = { make: typeof make; check: typeof check; MARK: typeof MARK }; // (the module as main.ts requires it)
+export type { BackupModule }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the type is exported for main.ts)

@@ -2,8 +2,10 @@
 const Compose = require('./renderer/widgetcompose');
 // Follow the same explicit references consumed by Widgets.resolveOpt, Timing
 // and ChartWidgets. Inline pictures/compositions stay in their owning document.
-function read(source: any, layouts: { widgets?: unknown[] }[] | null | undefined) {
-  // any: a storage reader (db.ts's Database or the SQLite store; untyped there)
+function read(
+  source: { get(entity: string, id: string): { widgets?: unknown[]; [field: string]: unknown } | null | undefined }, // (a storage reader: race-read.ts jsonSource, or sqlite-dashboard.ts source)
+  layouts: { widgets?: unknown[] }[] | null | undefined
+) {
   const ids: Record<string, Set<string>> = {
       rowdesigns: new Set<string>(),
       chartdesigns: new Set<string>(),
@@ -25,7 +27,7 @@ function read(source: any, layouts: { widgets?: unknown[] }[] | null | undefined
     if (['teamname', 'teampicture'].includes(w.type)) add('teams', o.team);
     if (['textlane', 'textrace'].includes(w.type) && o.composition) {
       const visit = (n: any) => {
-        // any: a node of a composition (renderer/widgetcompose.ts clean's result; its module.exports is not typed)
+        // any: a node of a composition (renderer/widgetcompose.ts clean's result: a page script outside the main project, so its types cannot be imported here)
         if (!n) return;
         if (n.kind === 'component') widget({ type: n.component, opt: n.options }, depth + 1);
         for (const c of n.children || []) visit(c);
@@ -52,8 +54,7 @@ function read(source: any, layouts: { widgets?: unknown[] }[] | null | undefined
     chartIds: [...ids.chartdesigns]
   };
 }
-function charts(source: any, ids: unknown) {
-  // any: a storage reader (db.ts's Database or the SQLite store; untyped there)
+function charts(source: { get(entity: string, id: string): unknown }, ids: unknown) {
   if (!Array.isArray(ids) || ids.length > 4096 || ids.some(id => typeof id !== 'string' || !id)) throw Error('Invalid chart selection.');
   return [...new Set<string>(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
 }

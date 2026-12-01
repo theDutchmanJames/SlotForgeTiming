@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Explicit compatibility reads for editors that still need complete collections.
 // Pages are consistent across revisions; callers never receive a truncated list.
 const schema = require('./schema');
@@ -10,13 +11,13 @@ const PAGE_ROWS = 64,
 function entity(value: unknown) {
   if (typeof value !== 'string' || !Object.hasOwn(schema, value)) throw Error('Unknown item type.');
 }
-function identity(value: unknown) {
+function identity(value: unknown): asserts value is string {
   if (typeof value !== 'string') throw Error('Invalid record identity.');
 }
 // (audit 2.2.5) Is a cursor of this collection still good? Only changes to this collection make it stale: a race saves its recovery point every
 // few seconds, and a list that needs more than one page must still be read during a race. The journal says which collections a change touched.
-function page(store: any, table: string, options: any = {}) {
-  // any: the working store (sqlite-working.ts, a required class); any: untrusted IPC payload (a page request: its cursor and mode, checked here)
+function page(store: WorkingStore, table: string, options: any = {}) {
+  // any: untrusted IPC payload (a page request: its cursor and mode, checked here)
   entity(table);
   const { cursor = null, mode = 'full' } = options;
   if (!['full', 'choices', 'cars', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
@@ -76,7 +77,7 @@ function page(store: any, table: string, options: any = {}) {
               }
             : mode === 'choices'
               ? { id: row.id, name: Catalogue.read(store, table, row.id, ['name']) || 'Untitled' }
-              : store.get(table, row.id, true).value;
+              : store.get(table, row.id, true)!.value;
       const size = Buffer.byteLength(JSON.stringify(value)) + 1;
       if (size > MAX_RECORD_BYTES) throw Error('This item is too large for a compatibility list. Open it through a targeted view.');
       if (items.length && bytes + size > PAGE_BYTES) break;
@@ -88,8 +89,7 @@ function page(store: any, table: string, options: any = {}) {
     return { items, bytes, revision, next: more ? { entity: table, mode, ordinal: last.ordinal, revision } : null };
   });
 }
-function read(store: any, kind: string, table: string, value: unknown) {
-  // any: the working store (sqlite-working.ts, a required class)
+function read(store: WorkingStore, kind: string, table: string, value: unknown) {
   entity(table);
   if (kind === 'page') return page(store, table, value);
   if (kind === 'get') {

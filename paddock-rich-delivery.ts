@@ -21,8 +21,8 @@ function tuple(p: any) {
   // any: wire data (a delivery's payload, read by name)
   return { revision: p.revision, contentHash: hash(p.state === 'active' ? p.bundle : metadata(p)), state: p.state };
 }
-function select(db: any, old: any) {
-  // any: db.ts's data or a backend's stand-in (untyped there); any: the stored delivery before it, read by name
+function select(db: Partial<SF.DatabaseFile>, old: any) {
+  // any: the stored delivery before it, read by name
   const previous = old?.payload || old?.previousPayload;
   if (previous) return isRich(previous); // Never migrate a delivered/uncertain identity.
   if (old) return false;

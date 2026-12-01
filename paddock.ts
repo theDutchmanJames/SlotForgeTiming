@@ -1,4 +1,7 @@
 // Trusted LAN client. Network work runs in main, never in the lap timing path.
+import type { DeliveryService } from './delivery-service.ts';
+import type { Scalable } from './paddock-scalable.ts';
+import type { deliverySummary } from './paddock-storage.ts';
 const http = require('node:http'),
   net = require('node:net'),
   dgram = require('node:dgram'),
@@ -118,7 +121,7 @@ function checkedReceipt(
     );
   return r;
 }
-function receiptWarnings(d: SF.PaddockClientDelivery) {
+function receiptWarnings(d: SF.PaddockStoredDelivery) {
   return d.status === 'sent' && Array.isArray(d.receipt?.warnings)
     ? d.receipt.warnings
         .slice(0, 512)
@@ -405,10 +408,14 @@ class Paddock {
   declare connectLocal: (input: unknown) => Promise<unknown>; // (paddock-local.ts)
   declare connected: boolean;
   declare cooldowns: Map<string, number>;
-  declare delivery: any; // any: a DeliveryService (delivery-service.ts), whose type cannot be imported (the file sets module.exports, it has no export)
-  declare deliveryStore: any; // any: one of two stores with the same methods (json-delivery-store.ts or the SQLite outbox), no shared interface yet
+  declare delivery: DeliveryService;
+  declare deliveryStore: SF.PaddockDeliveryStore;
   declare error: string;
-  declare historyCapability: unknown; // (paddock-local.ts: what Paddock's status says of its shared history)
+  declare ensureLocal: (connection: SF.PaddockClientConnection | null | undefined) => Promise<any>; // any: wire data (the local library's status; paddock-local.ts)
+  declare historyCapability: { features?: Record<string, unknown>; [field: string]: unknown } | null | undefined; // (paddock-local.ts: what Paddock's status says of its shared history, read by field)
+  declare historySyncError: string | undefined; // (paddock-history-sync.ts)
+  declare historySyncPending: boolean | undefined; // (paddock-history-sync.ts)
+  declare localEventCursor: unknown; // (paddock-local.ts: where the local library's events continue)
   declare imageSequence: number | undefined;
   declare images: Map<string, SF.PaddockClientImage> | undefined;
   declare isRacing: (() => boolean) | undefined; // (main.ts)
@@ -427,10 +434,11 @@ class Paddock {
   declare migrationCooldowns: Map<string, number>;
   declare nextCatalogueCheck: number | undefined;
   declare quiescing: boolean | undefined;
-  declare scalable: any; // any: a Scalable (paddock-scalable.ts), whose type cannot be imported (the file sets module.exports, it has no export)
+  declare scalable: Scalable | null;
+  declare sendHistoricalReview: (id: string) => Promise<unknown>; // (paddock-historical-review.ts)
   declare sharedStarting: Promise<unknown> | null | undefined; // (paddock-shared-startup.ts)
   declare stopped: boolean;
-  declare storage: any; // any: one of two storages with the same methods (paddock-storage.ts or sqlite-paddock.ts), no shared interface yet
+  declare storage: SF.PaddockStorage;
   declare timer: any; // any: a timer or null, given to clearTimeout (whose Node type takes no null)
   declare wishlistDatabaseId: string | undefined;
   declare wishlistFiltering: boolean | undefined;
@@ -554,7 +562,7 @@ class Paddock {
       const state = await this.storage.summary(),
         c = state.connection,
         d = state.deliveries.find(
-          (d: SF.PaddockClientDelivery) => d.status === 'sent' && d.sessionId === sessionId && d.databaseId === c?.databaseId
+          (d: ReturnType<typeof deliverySummary>) => d.status === 'sent' && d.sessionId === sessionId && d.databaseId === c?.databaseId
         );
       if (!d || !ID.test(sessionId)) throw Error('Choose a delivered result from the connected Paddock database.');
       await this.delivery.checkReceipt(d.key);
@@ -876,7 +884,7 @@ class Paddock {
     const connection = await this.connection(),
       databaseId = connection.connection.databaseId,
       cache = await this.storage.cache(),
-      api = this.scalable;
+      api = this.scalable!; // (the callers check it first; were it cleared during the awaits above, the reads below would throw)
     if (status.id !== databaseId || !Number.isSafeInteger(status.revision) || status.revision < 0)
       throw Error('Invalid Paddock database status.');
     const linked = await this.storage.cars({ databaseId }),
@@ -1333,4 +1341,4 @@ Object.assign(Paddock.prototype, require('./paddock-historical-review').methods)
 Object.assign(Paddock.prototype, require('./paddock-history').methods, require('./paddock-history-sync').methods);
 
 Object.assign(Paddock.prototype, require('./paddock-collection'));
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { Paddock, receiptWarnings }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require it)

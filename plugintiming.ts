@@ -9,10 +9,10 @@ class TimingHost {
   // (TypeScript: the fields the methods set, type-only)
   declare accepting: boolean;
   declare clock: () => number;
-  declare config: any; // any: renderer/timingplugin.ts validateConfig's result (its module.exports is not typed)
+  declare config: any; // any: renderer/timingplugin.ts validateConfig's result (a page script outside the main project, so its types cannot be imported here)
   declare connected: boolean;
   declare connection: string | null;
-  declare descriptor: any; // any: renderer/timingplugin.ts descriptor's result (its module.exports is not typed)
+  declare descriptor: any; // any: renderer/timingplugin.ts descriptor's result (a page script outside the main project, so its types cannot be imported here)
   declare emit: (message: object) => void;
   declare error: string;
   declare generation: string | null;
@@ -25,7 +25,7 @@ class TimingHost {
   declare queued: number;
   declare rejected: number;
   declare reservation: { lease: string; lanes: number; identity: { id: string; digest: string; settings: unknown } } | null;
-  declare runtime: any; // any: pluginruntime.ts's runtime (its module.exports is not typed)
+  declare runtime: any; // any: the plugin runtime (pluginruntime.ts Runtime): typed, its reads give unknown values (the plugins' replies, a manifest's fields) that this file uses by field
   declare selected: () => boolean;
   declare sequence: number;
   declare tail: Promise<unknown>;
@@ -33,7 +33,7 @@ class TimingHost {
   declare values: Record<string, boolean>;
   declare watch: ReturnType<typeof setInterval>;
   constructor(
-    runtime: any, // any: pluginruntime.ts's runtime (its module.exports is not typed)
+    runtime: any, // any: the plugin runtime (pluginruntime.ts Runtime): typed, its reads give unknown values (the plugins' replies, a manifest's fields) that this file uses by field
     { emit = () => {}, selected = () => false, isRacing = () => false, clock = () => performance.timeOrigin + performance.now() } = {}
   ) {
     Object.assign(this, { runtime, emit, selected, isRacing, clock });
@@ -65,9 +65,8 @@ class TimingHost {
   }
   entries() {
     return this.runtime.store.state.plugins
-      .filter((r: any) => r.current.manifest.timing) // any: pluginstore.ts's record of a plugin (its module.exports is not typed)
-      .map((r: any) => ({
-        // any: pluginstore.ts's record of a plugin (its module.exports is not typed)
+      .filter((r: SF.PluginStoreRecord) => r.current.manifest.timing)
+      .map((r: SF.PluginStoreRecord) => ({
         id: r.current.manifest.id,
         name: r.current.manifest.name,
         version: r.current.manifest.version,
@@ -422,4 +421,4 @@ class TimingHost {
   }
 }
 module.exports = { TimingHost };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { TimingHost }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

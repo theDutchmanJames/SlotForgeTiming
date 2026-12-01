@@ -255,7 +255,7 @@ function refsOf(entity: string, row: any) {
 
 // picks: { entity: [ids] }. withDeps: also take what the picked items use. Sessions always take theirs and their laps.
 function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps = true, info: SF.TransferInfo = {}) {
-  // any: db.ts's data or a storage reader (sqlite-bulk.ts reader; untyped there)
+  // any: db.ts's data (SF.DatabaseFile) or a storage reader (sqlite-bulk.ts reader), told apart by whether it has findRecord, a check that does not narrow a union of the two
   // Storage readers can resolve only the selected records, without loading the catalogue.
   const find = (e: string, id: string) =>
     typeof data.findRecord === 'function' ? data.findRecord(e, id) : (data[e] || []).find((r: { id: string }) => r.id === id);
@@ -336,7 +336,7 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
 // What the picked items use (transitively), apart from the picked items themselves: { entity: [{ id, required }] }. Laps are not listed (they belong to their session).
 // required: a picked session cannot do without it.
 function dependencies(data: any, picks: SF.TransferPicks | null | undefined) {
-  // any: db.ts's data or a storage reader (sqlite-bulk.ts reader; untyped there)
+  // any: forwarded unchanged to collect (db.ts's data or a storage reader)
   const all = collect(data, picks, true).items,
     forced = collect(data, { sessions: (picks && picks.sessions) || [] }, false).items,
     out: Record<string, { id: string; required: boolean }[]> = {};
@@ -386,8 +386,10 @@ function check(bundle: any) {
 
 // Adds everything in the bundle to the database as new copies (new ids; links between the copies are kept; a clash of names gets "(imported)").
 // All or nothing: a damaged file that fails halfway leaves the database as it was.
-function apply(db: any, bundle: any) {
-  // any: db.ts's Database or sqlite-bulk.ts's stand-in for it (untyped there); any: imported file, checked by check()
+function apply(
+  db: { data: SF.DatabaseFile; touch?: (row: unknown) => void; saveNow?: () => void; save?: () => void }, // (db.ts's Database, or sqlite-bulk.ts's stand-in: its data and saveNow)
+  bundle: any // any: imported file, checked by check()
+) {
   const c = check(bundle);
   if (!c.ok) throw new Error(c.error);
   const d = db.data,
@@ -402,7 +404,7 @@ function apply(db: any, bundle: any) {
     const keep = bundle.keep && bundle.keep[e];
     if (keep && typeof keep === 'object') Object.keys(keep).forEach(k => typeof keep[k] === 'string' && keep[k] && (map[e][k] = keep[k]));
   });
-  const hadFields = Object.entries<any>(d.customFields).map(([e, list]) => [e, list.length]); // any: db.ts's data (untyped there)
+  const hadFields = Object.entries<SF.DbCustomField[]>(d.customFields).map(([e, list]): [string, number] => [e, list.length]);
   const rollback = () => {
     ORDER.forEach(e => {
       d[e].length = had[e];
@@ -510,7 +512,7 @@ function apply(db: any, bundle: any) {
     /* the counters are a convenience: the import itself stands */
   }
   try {
-    (db.saveNow || db.save).call(db);
+    (db.saveNow || db.save)!.call(db); // (the Database has save, the stand-in saveNow)
   } catch (x) {
     for (const [car, since, driven] of counted.reverse()) {
       car.lapsSinceService = since;
@@ -613,4 +615,16 @@ function plan(
 }
 
 module.exports = { FORMAT, ORDER, collect, dependencies, check, apply, titleOf, refsOf, matches, plan };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+type TransferModule = {
+  FORMAT: typeof FORMAT;
+  ORDER: typeof ORDER;
+  collect: typeof collect;
+  dependencies: typeof dependencies;
+  check: typeof check;
+  apply: typeof apply;
+  titleOf: typeof titleOf;
+  refsOf: typeof refsOf;
+  matches: typeof matches;
+  plan: typeof plan;
+}; // (the module as main.ts requires it)
+export type { TransferModule }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the type is exported for main.ts)

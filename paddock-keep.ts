@@ -1,4 +1,5 @@
 'use strict';
+import type { Paddock } from './paddock.ts';
 // (2.4.0, SlotForgeRestyle.md "Paddock Pit Lane") the Dealership password remembered on this computer, and reconnecting by itself.
 // The password is kept encrypted by Windows (Electron safeStorage: only this Windows user on this computer can read it), next to the database id of
 // the Paddock it belongs to. Without encryption nothing is written: the password then stays in memory only, as before.
@@ -65,11 +66,7 @@ class PaddockKeep {
 }
 
 // one try to connect again with the remembered password: { tried, ok, how ('saved' | 'found'), reason }
-async function reconnect(
-  paddock: any, // any: the Paddock (paddock.ts, a required class)
-  keep: PaddockKeep,
-  discover: () => Promise<{ id: string; address: string }[]>
-) {
+async function reconnect(paddock: Paddock, keep: PaddockKeep, discover: () => Promise<{ id: string; address: string }[]>) {
   const s = await paddock.status();
   const c = s.connection;
   if (!c || c.mode === 'local') return { tried: false, reason: 'no-dealership' };
@@ -115,4 +112,4 @@ async function reconnect(
 }
 
 module.exports = { PaddockKeep, reconnect };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { PaddockKeep }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

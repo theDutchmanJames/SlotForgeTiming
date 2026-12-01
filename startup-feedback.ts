@@ -88,4 +88,4 @@ function create({ BrowserWindow, quit }: { BrowserWindow: typeof import('electro
   };
 }
 module.exports = { create };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { create }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

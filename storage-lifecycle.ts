@@ -204,4 +204,4 @@ class StorageLifecycle {
   }
 }
 module.exports = { StorageLifecycle, JsonLifecycleBackend, SqliteLifecycleBackend, validResume };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { StorageLifecycle }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

@@ -1,4 +1,5 @@
 'use strict';
+import type { SharedLibraryClient } from './shared-library-client.ts';
 // Normal Timing read shapes backed by the common catalogue. Local IDs are
 // aliases, never another editable copy of canonical car specifications.
 const C = require('./catalogue-read');
@@ -71,7 +72,7 @@ function projection(
 }
 function wrap(
   base: any, // any: the storage repository it wraps (data-repository.ts or the SQLite one; their module.exports are not typed)
-  client: any, // any: shared-library-client.ts's client (its module.exports is not typed)
+  client: SharedLibraryClient,
   options: { cacheFile?: string } = {}
 ) {
   const Fields = require('./shared-library-fields'),
@@ -328,7 +329,7 @@ function wrap(
       try {
         const token = decode(revision);
         await client.catalogue({ limit: 1, token });
-        const picture = await client.handle.thumbnail({ carId: client.canonicalId(id), token });
+        const picture = await client.handle.thumbnail({ carId: client.canonicalId(id as string), token });
         await client.catalogue({ limit: 1, token });
         return picture || null;
       } catch (e: unknown) {

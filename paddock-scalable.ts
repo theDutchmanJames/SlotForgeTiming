@@ -36,7 +36,7 @@ function car(c: any) {
     revision: c.revision,
     ...Object.fromEntries(['name', 'maker', 'marque', 'model', 'scale', 'raceClass', 'availability', 'archived'].map(k => [k, c[k]])),
     media: media(c.media, c.id)
-  };
+  } as SF.PaddockClientPublicCar & { revision: number; media: SF.PaddockMediaRef | null }; // (the fields checked above)
 }
 class Scalable {
   // (TypeScript: the fields the methods set, type-only)
@@ -100,7 +100,7 @@ class Scalable {
     }
     throw Error('Paddock catalogue exceeds the supported page count.');
   }
-  async changes(applied: string) {
+  async changes(applied: string): Promise<{ reset: true } | { reset?: undefined; entries: Map<string, string>; cursor: string }> {
     check(cursor(applied));
     const entries = new Map<string, string>();
     let next = applied;
@@ -211,4 +211,4 @@ class Scalable {
   }
 }
 module.exports = { Scalable, car, media, ROOT, MAX };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { Scalable }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

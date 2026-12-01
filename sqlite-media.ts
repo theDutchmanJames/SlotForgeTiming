@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 const crypto = require('node:crypto');
 // Keep the legacy seven-column SQL interface for all readers and write adapters.
 // MIME and exact noncanonical data-URI spelling belong to each reference.
@@ -25,8 +26,7 @@ const TRIGGERS = {
  END;`
 };
 const SCHEMA = TABLES + VIEW + Object.values(TRIGGERS).join('\n');
-function ensureInterface(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function ensureInterface(s: WorkingStore) {
   s.transaction(() => {
     const objects = new Map<string, string>(
       s
@@ -43,17 +43,16 @@ function ensureInterface(s: any) {
     s.statement('SELECT entity,id,path,mime,digest,original FROM asset_refs LIMIT 0').all();
     if (objects.has('assets') && objects.get('assets') !== 'view')
       throw Error('Invalid shared media interface. Restore a verified backup.');
-    if (!objects.has('assets')) s.db.exec(VIEW);
+    if (!objects.has('assets')) s.db!.exec(VIEW);
     for (const [name, sql] of Object.entries(TRIGGERS)) {
       if (objects.has(name) && objects.get(name) !== 'trigger') throw Error('Invalid media trigger: ' + name);
-      if (!objects.has(name)) s.db.exec(sql);
+      if (!objects.has(name)) s.db!.exec(sql);
     }
     s.statement('SELECT entity,id,path,mime,bytes,digest,original FROM assets LIMIT 0').all();
     s.checkpoint?.('media-interface-repaired');
   });
 }
-function upgrade(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function upgrade(s: WorkingStore) {
   const version = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
   if (version === '6') {
     ensureInterface(s);
@@ -68,21 +67,21 @@ function upgrade(s: any) {
     const lockedVersion = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
     if (lockedVersion === '6') return;
     if (lockedVersion !== '5') throw Error('Unsupported shared media format.');
-    s.db.exec('ALTER TABLE assets RENAME TO legacy_assets');
-    s.db.exec(SCHEMA);
-    const insert = s.db.prepare('INSERT INTO assets VALUES(?,?,?,?,?,?,?)');
-    for (const a of s.db.prepare('SELECT * FROM legacy_assets').iterate()) {
+    s.db!.exec('ALTER TABLE assets RENAME TO legacy_assets');
+    s.db!.exec(SCHEMA);
+    const insert = s.db!.prepare('INSERT INTO assets VALUES(?,?,?,?,?,?,?)');
+    for (const a of s.db!.prepare('SELECT * FROM legacy_assets').iterate()) {
       if (crypto.createHash('sha256').update(a.bytes).digest('hex') !== a.digest)
         throw Error('Media checksum failed during shared storage upgrade.');
       if (a.original !== null) {
-        const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(a.original);
+        const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(a.original as string);
         if (!m || m[1] !== a.mime || crypto.createHash('sha256').update(Buffer.from(m[2], 'base64')).digest('hex') !== a.digest)
           throw Error('Original media checksum failed during shared storage upgrade.');
       }
       insert.run(a.entity, a.id, a.path, a.mime, a.bytes, a.digest, a.original);
     }
     s.checkpoint?.('media-copied');
-    s.db.exec('DROP TABLE legacy_assets');
+    s.db!.exec('DROP TABLE legacy_assets');
     s.statement("UPDATE info SET value='6' WHERE key='workingFormat'").run();
     s.checkpoint?.('media-upgraded');
   });
@@ -91,8 +90,7 @@ function upgrade(s: any) {
 }
 // Only the refresh journal expires. Receipts, result identities and deliveries do not.
 const KEEP_CHANGES = 10000;
-function prune(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function prune(s: WorkingStore) {
   const high = s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n,
     cutoff = high - KEEP_CHANGES;
   if (cutoff <= 0) return;

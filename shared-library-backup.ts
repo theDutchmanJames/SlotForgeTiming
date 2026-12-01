@@ -1,4 +1,5 @@
 'use strict';
+import type { SharedLibraryClient } from './shared-library-client.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
@@ -29,7 +30,7 @@ async function create({
   backend,
   profile
 }: {
-  client: any; // any: the shared library client (a required class)
+  client: SharedLibraryClient;
   destination: string;
   privateBackup: (target: string) => unknown;
   version?: string;

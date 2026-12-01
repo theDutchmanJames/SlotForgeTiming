@@ -294,6 +294,8 @@ class Database {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare bg: boolean;
   declare catalogueEpoch: number | undefined;
+  /** the identity of the catalogue's revisions, made by catalogue-read.ts on its first read */
+  declare catalogueIdentity: string | undefined;
   declare data: SF.DatabaseFile;
   declare file: string;
   declare fsave: SF.DbFileSave;
@@ -1233,4 +1235,4 @@ Database.approxSize = approxSize;
 Database.settingsFileOf = settingsFileOf;
 Database.slicesOf = slicesOf; // (the backups, exports and PDFs that main.js writes are written the same way)
 module.exports = Database;
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { Database }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

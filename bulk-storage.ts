@@ -1,4 +1,6 @@
 'use strict';
+import type { SqliteClient } from './sqlite-client.ts';
+import type { Database as JsonDatabase } from './db.ts';
 const Transfer = require('./transfer'),
   Backup = require('./backup'),
   Database = require('./db');
@@ -8,9 +10,8 @@ const fs = require('node:fs'),
 // Production remains JSON. This boundary also serves content-pack copies.
 class JsonBulkStorage {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any; // any: the JSON database (db.ts, a required class)
-  constructor(db: any) {
-    // any: the JSON database (db.ts, a required class)
+  declare db: JsonDatabase;
+  constructor(db: JsonDatabase) {
     this.db = db;
   }
   assertExportTarget(file: string) {
@@ -66,9 +67,8 @@ class JsonBulkStorage {
 }
 class SqliteBulkStorage {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any; // any: a SqliteClient of sqlite-client.ts (a required class)
-  constructor(client: any) {
-    // any: a SqliteClient of sqlite-client.ts (a required class)
+  declare client: SqliteClient;
+  constructor(client: SqliteClient) {
     this.client = client;
   }
   collect(picks: unknown, deps = true, info: unknown = {}) {
@@ -80,7 +80,7 @@ class SqliteBulkStorage {
   async createPack(picks: Record<string, unknown> | null | undefined, manifest: unknown, themes: unknown, version: string) {
     const Packs = require('./contentpacks');
     if (!picks || Object.keys(picks).some(e => !Packs.ENTITIES.includes(e))) throw Error('Unsupported content type.');
-    const bundle = await this.collect(picks, true);
+    const bundle = (await this.collect(picks, true)) as { items: unknown };
     return Packs.validate({ format: Packs.FORMAT, apiVersion: 1, manifest, items: bundle.items, themes: themes || [] }, version);
   }
   importItems(bundle: unknown, { commandId }: SF.SqliteWriteOptions) {

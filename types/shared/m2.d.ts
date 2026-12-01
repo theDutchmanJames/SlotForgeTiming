@@ -3,7 +3,16 @@
 declare namespace SF {
   /** a result sent, or to be sent, to Paddock, as it is stored on its session (session.paddockDelivery; paddock.ts makes it, paddock-storage.ts sums it up) */
   interface PaddockStoredDelivery {
-    payload?: { format?: string; sessionId?: string; name?: string; revision?: unknown; databaseId?: string; [field: string]: unknown };
+    payload?: {
+      format?: string;
+      sessionId?: string;
+      name?: string;
+      revision?: unknown;
+      databaseId?: string;
+      /** the cars of the result (paddockrecords.ts build) */
+      participants?: { carId?: string; displayName?: string }[];
+      [field: string]: unknown;
+    };
     sessionId?: string;
     name?: string;
     status?: string;
@@ -16,9 +25,8 @@ declare namespace SF {
     [field: string]: unknown;
   }
 
-  /** the JSON database (db.ts Database) as the Paddock storage uses it (paddock-storage.ts JsonPaddockStorage) */
-  interface PaddockJsonDb {
-    data: any; // any: db.ts's data, every table of the JSON file (untyped in db.ts)
+  /** the JSON database (db.ts Database) as the Paddock storage uses it (paddock-storage.ts JsonPaddockStorage): its data, and how a change is saved */
+  interface PaddockJsonDb extends JsonDatabaseHandle {
     touch(row: unknown): void;
     commit(): Promise<unknown> | null;
     saved(): Promise<unknown>;
@@ -64,14 +72,45 @@ declare namespace SF {
     roster?: { driver?: string; team?: string; [field: string]: unknown }[];
   }
 
-  /** the stored connection to a local Paddock library (paddock-local.ts connectLocal saves it; the Paddock storage keeps it) */
-  interface PaddockLocalConnection {
-    mode?: string;
-    localKey?: string;
-    databaseId?: string;
-    /** false when the user must reconnect by hand */
-    automatic?: boolean;
-    [field: string]: unknown;
+  /** the Paddock storage: the JSON database's (paddock-storage.ts JsonPaddockStorage) or the SQLite store's (SqlitePaddockStorage, through
+   * the worker); paddock.ts, its method files and the shared library client use it. Its reads and changes are routed by kind and action. */
+  // any: each reply is the JSON storage's own value, or the same value as the SQLite worker's reply (read by field where it is used)
+  interface PaddockStorage {
+    connection(): any;
+    cache(): any;
+    cars(options?: PaddockCarsQuery): any;
+    picture(id: string, key: string | undefined): any;
+    summary(): any;
+    setConnection(connection: unknown, revision: unknown): any;
+    setSharedLibraryGuard(guard: unknown): any;
+    link(profile: unknown, localId: string | undefined, revision?: unknown): any;
+    catalogue(databaseId: string, cache: unknown, updates: unknown, revision: unknown): any;
+    archive(id: unknown, revision: unknown): any;
+    capture(updates: unknown): any;
+    collectionRead(options: unknown): any;
+    collectionChange(input: unknown): any;
+    historicalRead(options: unknown): any;
+    historicalChange(input: unknown): any;
+    historySyncRead(options: unknown): any;
+    historySyncChange(input: unknown): any;
+    historyMatches(rows: unknown, databaseId: string): any;
+    historyCacheGet(id: string): any;
+    historyCachePut(row: unknown): any;
+    sharedRead(options: unknown): any;
+    sharedChange(input: unknown): any;
+    localRead(options: unknown): any;
+    localChange(input: unknown): any;
+  }
+  /** the delivery outbox of the results sent to Paddock: json-delivery-store.ts JsonDeliveryStore, or the SQLite worker's client (sqlite-outbox.ts
+   * behind it); delivery-service.ts and shared-library-delivery.ts send from it */
+  // any: each reply is the outbox's rows, a delivery or a command's result (the JSON store's own value, or the same as the SQLite worker's reply)
+  interface PaddockDeliveryStore {
+    outbox(databaseId: unknown, options?: { status?: string; after?: number; limit?: number }): Promise<any>;
+    deliverySnapshot(key: string, options?: { engineOriginals?: boolean }): any;
+    deliveryPayload(key: string, token: string): any;
+    command(command: unknown): Promise<any>;
+    /** the JSON store's last write (the SQLite client has none) */
+    tail?: Promise<unknown>;
   }
 
   /** a car's photo on a Paddock host, after paddock-scalable.ts media() checked it: where to download it and what it must be */
@@ -181,8 +220,9 @@ declare namespace SF {
     readyResolve: (value?: unknown) => void;
     readyReject: (reason: Error) => void;
     send: (message: unknown) => void;
-    startTimer: ReturnType<typeof setTimeout>;
-    watch: ReturnType<typeof setInterval>;
+    /** set once the record is kept (pluginruntime.ts start): the start's time limit, and the heartbeat watch */
+    startTimer?: ReturnType<typeof setTimeout>;
+    watch?: ReturnType<typeof setInterval>;
     killTimer?: ReturnType<typeof setTimeout>;
     pending?: PluginRequest | null;
     displayPending?: PluginRequest | null;

@@ -653,7 +653,7 @@ function createServer(o: SF.NetServerOptions) {
   }
   return {
     listen: (port: number, host = '0.0.0.0') =>
-      new Promise((resolve, reject) => {
+      new Promise<number>((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, host, () => {
           server.removeListener('error', reject);
@@ -706,4 +706,4 @@ module.exports = {
   failureCommand,
   padCommand
 };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { createServer }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

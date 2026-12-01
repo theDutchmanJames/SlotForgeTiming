@@ -138,7 +138,7 @@ const PerfUI: any = (() => {
     }
     return { heapMB, dom };
   };
-  const note = (snap: unknown, main: unknown) => {
+  const note = (snap: SF.PerfSnapshot, main: unknown) => {
     try {
       if (mon().due()) mon().sample(snap, main, extras());
     } catch (x) {
@@ -249,7 +249,7 @@ const PerfUI: any = (() => {
       busy = false,
       gone = false,
       last = '';
-    const make = (r: unknown, main: unknown) =>
+    const make = (r: SF.PerfSnapshot, main: unknown) =>
       Perf.report(r, main, {
         when: new Date().toLocaleString(),
         screen: typeof window !== 'undefined' ? { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio } : null,

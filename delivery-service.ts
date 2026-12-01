@@ -7,12 +7,12 @@ class DeliveryService {
   // (TypeScript: the fields the methods set, type-only)
   declare busy: boolean;
   declare call: (path: string, body?: unknown) => Promise<any>; // any: wire data (Paddock's reply, checked by the readers)
-  declare client: any; // any: the delivery store (the SQLite worker's client, or json-delivery-store.ts; their module.exports are not typed)
+  declare client: SF.PaddockDeliveryStore;
   declare historyCapability: () => unknown;
   declare isRacing: () => boolean;
   declare isStopped: () => boolean;
   constructor(
-    client: any, // any: the delivery store (the SQLite worker's client, or json-delivery-store.ts; their module.exports are not typed)
+    client: SF.PaddockDeliveryStore,
     {
       call,
       historyCapability = () => null,
@@ -204,4 +204,4 @@ class DeliveryService {
   }
 }
 module.exports = DeliveryService;
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { DeliveryService }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

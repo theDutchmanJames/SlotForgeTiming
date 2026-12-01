@@ -1,9 +1,10 @@
 'use strict';
+import type { SharedLibraryClient } from './shared-library-client.ts';
 const T = require('./transfer');
 function wrap(
-  bulk: any, // any: the JSON or SQLite bulk storage (bulk-storage.ts, a required class)
-  records: any, // any: the repository (a required class)
-  client: any, // any: the shared library client (a required class)
+  bulk: any, // any: bulk-storage.ts JsonBulkStorage or SqliteBulkStorage, used by method name: the two classes share no type, and the SQLite one answers with the worker's unknown replies
+  records: any, // any: one of the repositories used by method name (data-repository.ts or sqlite-app-repository.ts), which share no class or interface
+  client: SharedLibraryClient,
   profile: string
 ) {
   async function collect(picks: Record<string, unknown> | null | undefined, deps = true, info: unknown = {}) {

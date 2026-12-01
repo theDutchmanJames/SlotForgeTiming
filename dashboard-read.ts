@@ -1,4 +1,5 @@
 'use strict';
+import type { Database } from './db.ts';
 const Home = require('./renderer/homestats'),
   Stats = require('./renderer/stats'),
   H = require('./history-read');
@@ -273,8 +274,7 @@ function records(laps: SF.Lap[], trackId: string, token: boolean) {
 // (2.4.0 review, speed) the pass over every lap is kept for the next Home visit while nothing was saved (the catalogue revision changes on every commit)
 // and the same track, cards, last race, week and year are asked for: 150-250 ms of the main process for a big database, on every visit to Home
 const summaryCache = new WeakMap();
-function jsonSource(db: any) {
-  // any: the JSON database (db.ts, a required class)
+function jsonSource(db: Database) {
   const src: {
     meta(e: string): unknown;
     sessions(): unknown;

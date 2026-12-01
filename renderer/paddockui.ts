@@ -361,7 +361,7 @@
     return { dialog, stop, refresh, isBusy: () => busy };
   }
   async function open(
-    api: any, // any: window.api, handed to mount (see there)
+    api: SF.Api, // (window.api, handed to mount)
     onSaved?: () => unknown
   ) {
     const dialog = document.createElement('dialog');

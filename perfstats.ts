@@ -261,4 +261,4 @@ function createWatcher(d: SF.PerfWatcherDeps) {
 }
 
 module.exports = { createCollector, createWatcher, sizeWords, STEP, KEEP, IDLE_STOP, STALL_MIN, STALLS_KEEP, MARKS_KEEP, WATCH_MIN };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { createCollector, createWatcher }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Rebuildable session projections. Authoritative laps and saved results are unchanged.
 // Calculate full-race figures on writes, never by reading every lap on each page.
 const H = require('./history-read'),
@@ -25,8 +26,7 @@ function ids(laps: SF.Lap[], saved: SF.Session & { standings: SF.Standing[] }) {
   for (const row of saved.standings) result.slotcars.add(row.carId);
   return Object.fromEntries(Object.entries(result).map(([entity, set]) => [entity, [...set].filter(id => typeof id === 'string' && id)]));
 }
-function refs(s: any, id: string) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function refs(s: WorkingStore, id: string) {
   const { selected } = require('./sqlite-history'),
     out: Record<string, unknown[]> = {};
   for (const [entity, keys] of Object.entries(KEYS))
@@ -37,8 +37,7 @@ function refs(s: any, id: string) {
       .filter(Boolean);
   return out;
 }
-function inputs(s: any, saved: SF.Session & { standings: SF.Standing[] }, token: number) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function inputs(s: WorkingStore, saved: SF.Session & { standings: SF.Standing[] }, token: number) {
   const { selected } = require('./sqlite-history');
   return JSON.stringify([
     token,
@@ -54,14 +53,12 @@ function inputs(s: any, saved: SF.Session & { standings: SF.Standing[] }, token:
     ])
   ]);
 }
-function sourceInputs(s: any, entity: string, id: string) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function sourceInputs(s: WorkingStore, entity: string, id: string) {
   return ['tracks', 'slotcars'].includes(entity)
     ? JSON.stringify(require('./sqlite-history').selected(s, entity, id, entity === 'tracks' ? TRACK_INPUTS : ['scale']))
     : null;
 }
-function rebuildSession(s: any, id: string, force = true, preserveRefs = false) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function rebuildSession(s: WorkingStore, id: string, force = true, preserveRefs = false) {
   const row = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id);
   const saved = row && require('./sqlite-history').sessionValue(s, id),
     signature = row && inputs(s, saved, row.token);
@@ -87,14 +84,12 @@ function rebuildSession(s: any, id: string, force = true, preserveRefs = false) 
   // is composed on read, preserving undefined properties and current tyre rules.
   s.statement('INSERT INTO history_details VALUES(?,?,?,?)').run(id, laps.length, JSON.stringify(figures), signature);
 }
-function stamp(s: any) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function stamp(s: WorkingStore) {
   s.statement("INSERT INTO info VALUES('historyDetailSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
-function upgrade(s: any) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function upgrade(s: WorkingStore) {
   s.transaction(() => {
     const sequence = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
     if (
@@ -103,7 +98,7 @@ function upgrade(s: any) {
       require('./sqlite-derived').tables(s, ['history_detail_laps', 'history_detail_refs']) &&
       !require('./sqlite-derived').tables(s, ['history_details'])
     ) {
-      s.db.exec('CREATE TABLE history_details(id TEXT PRIMARY KEY,total INTEGER NOT NULL,figures TEXT NOT NULL,inputs TEXT NOT NULL)');
+      s.db!.exec('CREATE TABLE history_details(id TEXT PRIMARY KEY,total INTEGER NOT NULL,figures TEXT NOT NULL,inputs TEXT NOT NULL)');
       for (const { id } of s.statement('SELECT id FROM history_sessions').iterate()) rebuildSession(s, id, true, true);
       s.checkpoint('history-details-repaired');
     }
@@ -112,12 +107,12 @@ function upgrade(s: any) {
       s.statement("SELECT value FROM info WHERE key='historyDetailSequence'").get()?.value === sequence &&
       require('./sqlite-derived').tables(s, ['history_details', 'history_detail_laps', 'history_detail_refs'])
     ) {
-      s.db.exec(
+      s.db!.exec(
         'CREATE INDEX IF NOT EXISTS history_detail_order ON history_detail_laps(sessionId,token,heat,lap,ordinal); CREATE INDEX IF NOT EXISTS history_detail_dependency ON history_detail_refs(entity,recordId,sessionId);'
       );
       return;
     }
-    s.db.exec(`DROP TABLE IF EXISTS history_details; DROP TABLE IF EXISTS history_detail_laps; DROP TABLE IF EXISTS history_detail_refs;
+    s.db!.exec(`DROP TABLE IF EXISTS history_details; DROP TABLE IF EXISTS history_detail_laps; DROP TABLE IF EXISTS history_detail_refs;
  CREATE TABLE history_details(id TEXT PRIMARY KEY,total INTEGER NOT NULL,figures TEXT NOT NULL,inputs TEXT NOT NULL);
  CREATE TABLE history_detail_laps(id TEXT PRIMARY KEY,sessionId TEXT,token INTEGER NOT NULL,heat REAL NOT NULL,lap REAL NOT NULL,ordinal INTEGER NOT NULL);
  CREATE INDEX history_detail_order ON history_detail_laps(sessionId,token,heat,lap,ordinal);
@@ -129,8 +124,7 @@ function upgrade(s: any) {
     stamp(s);
   });
 }
-function sync(s: any) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function sync(s: WorkingStore) {
   const affected = new Set<string>(),
     lapChanges = new Set<string>();
   for (const { entity, id } of s.changed.values()) {
@@ -166,8 +160,7 @@ function sync(s: any) {
   // old lap histories. Only changed numeric inputs invalidate their figures.
   for (const id of affected) rebuildSession(s, id, lapChanges.has(id));
 }
-function read(s: any, id: string, saved: unknown, options: { exportAll?: boolean; offset?: number }) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function read(s: WorkingStore, id: string, saved: unknown, options: { exportAll?: boolean; offset?: number }) {
   const summary = s.statement('SELECT total,figures FROM history_details WHERE id=?').get(id);
   if (!summary) throw Error('Session history index is incomplete. Reopen Timing to check storage.');
   const token = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id).token;

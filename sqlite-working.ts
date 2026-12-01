@@ -1,10 +1,15 @@
 'use strict';
 // Working generations, selected explicitly after verified conversion or restore.
+import type { SqliteStore as SqliteStoreClass, object as objectOf, hash as hashOf } from './sqlite-store.ts';
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
-const { SqliteStore, object, hash } = require('./sqlite-store');
+const {
+  SqliteStore,
+  object,
+  hash
+}: { SqliteStore: typeof SqliteStoreClass; object: typeof objectOf; hash: typeof hashOf } = require('./sqlite-store');
 const { openCopy } = require('./sqlite-migration');
 const CarStats = require('./renderer/carstats');
 const PaddockRecords = require('./paddockrecords');
@@ -138,6 +143,12 @@ function canonical(value: any, depth = 0): string {
 }
 
 class WorkingStore extends SqliteStore {
+  // (TypeScript: the fields the constructor and the commands set, type-only)
+  declare checkpoint: (stage: string) => void;
+  declare clock: () => number;
+  declare changed: Map<string, { entity: string; id: string }>;
+  /** the last storage report of sqlite-lifecycle.ts diagnostics, kept for a minute */
+  declare lifecycleStats?: { at: number; value: unknown };
   constructor(
     directory: string,
     { checkpoint = () => {}, clock = Date.now }: { checkpoint?: (stage: string) => void; clock?: () => number } = {}
@@ -270,7 +281,7 @@ class WorkingStore extends SqliteStore {
   resourceState() {
     return this.transaction(() => ({ ledger: this.ledger(), revision: this.revision('@meta', 'resourceLedger') }));
   }
-  resourceBegin(profileId: unknown, context: unknown) {
+  resourceBegin(profileId: string, context: unknown) {
     return this.transaction(() => {
       const ledger = this.ledger();
       if (ledger.checkpoint) throw Error('Resume or discard the unfinished resource race first.');
@@ -553,7 +564,7 @@ class WorkingStore extends SqliteStore {
           lap.carId,
           exists
             ? Object.fromEntries(
-                ['lapsDriven', 'lapsSinceService', 'serviceDate'].map(k => [k, this.field('slotcars', lap.carId, [k]).value])
+                ['lapsDriven', 'lapsSinceService', 'serviceDate'].map(k => [k, this.field('slotcars', lap.carId!, [k]).value])
               )
             : null
         );
@@ -590,8 +601,7 @@ class WorkingStore extends SqliteStore {
         : undefined
     };
   }
-  savePaddock(state: any, before?: string) {
-    // any: paddockrecords.ts's state (its module.exports is not typed)
+  savePaddock(state: Partial<SF.DatabaseFile>, before?: string) {
     if (JSON.stringify(state.paddock) === before) return;
     if (!this.statement("SELECT 1 FROM records WHERE entity='@meta' AND id='paddock'").get())
       this.replace('@meta', 'paddock', state.paddock);
@@ -694,7 +704,7 @@ class WorkingStore extends SqliteStore {
       "SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? ORDER BY r.ordinal"
     )
       .all(id)
-      .map((r: { id: string }) => this.get('laps', r.id, true).value);
+      .map((r: { id: string }) => this.get('laps', r.id, true)!.value);
   }
   lapEligibility({ lapId, expectedRevision, flags }: any) {
     // any: untrusted command, checked field by field below
@@ -705,7 +715,7 @@ class WorkingStore extends SqliteStore {
       Object.keys(flags).some(k => !['noTrackRecord', 'noPersonalBest'].includes(k) || typeof flags[k] !== 'boolean')
     )
       throw Error('Only record eligibility flags can be corrected here.');
-    const lap = this.get('laps', lapId, true).value;
+    const lap = this.get('laps', lapId, true)!.value;
     if (lap.sessionId && this.get('sessions', lap.sessionId))
       return this.eligibility({
         sessionId: lap.sessionId,
@@ -737,7 +747,7 @@ class WorkingStore extends SqliteStore {
       Object.assign(row, edit.flags);
       this.replace('laps', row.id, row);
     }
-    const s = this.get('sessions', sessionId, true).value;
+    const s = this.get('sessions', sessionId, true)!.value;
     const state = { ...this.paddockState(), laps: rows };
     const before = JSON.stringify(state.paddock);
     PaddockRecords.revise(state, s);
@@ -767,7 +777,7 @@ class WorkingStore extends SqliteStore {
     // any: untrusted command, checked field by field below
     identity(sessionId);
     this.expect('sessions', sessionId, expectedRevision);
-    const session = this.get('sessions', sessionId, true).value,
+    const session = this.get('sessions', sessionId, true)!.value,
       rows = this.lapsFor(sessionId);
     const state = this.paddockState();
     const before = JSON.stringify(state.paddock);
@@ -780,4 +790,4 @@ class WorkingStore extends SqliteStore {
   }
 }
 module.exports = { WorkingStore, forkCopy };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { WorkingStore, forkCopy }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require it)

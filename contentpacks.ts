@@ -273,7 +273,7 @@ function summary(pack: ReturnType<typeof validate>) {
   };
 }
 function create(
-  data: any, // any: db.ts's data or a storage reader (untyped there)
+  data: any, // any: forwarded unchanged to transfer.ts collect (db.ts's data or a storage reader)
   picks: any, // any: untrusted IPC payload, checked below
   manifest: unknown,
   themes: unknown,
@@ -419,7 +419,7 @@ class Store {
     return validate(r.pack, this.appVersion);
   }
   copy(db: any, id: string) {
-    // any: db.ts's Database or a stand-in (untyped there)
+    // any: forwarded unchanged to transfer.ts apply (db.ts's Database or a stand-in)
     const p = this.available(id);
     assert(
       Object.values<unknown[]>(p.items).some(a => a.length),
@@ -435,4 +435,4 @@ class Store {
   }
 }
 module.exports = { FORMAT, API, MAX_BYTES, ENTITIES, validate, summary, create, Store, compare };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { validate }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

@@ -255,4 +255,4 @@ function dismiss(s: any) {
   };
 }
 module.exports = { prepare, revise, withdraw, context, generation, HELD, failed, neverShared, reconvert, dismiss };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { context }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

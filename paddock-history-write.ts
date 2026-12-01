@@ -46,8 +46,8 @@ function context(v: any, db: string) {
 // Called inside the same local transaction as finalisation/correction/deletion.
 // Unacknowledged predecessors travel with the draft, so an offline edit cannot
 // discard an operation that may already have committed on the host.
-function attach(db: any, d: any, old: any) {
-  // any: db.ts's data or a backend's stand-in (untyped there); any: a stored delivery, changed here; any: the stored delivery before it, read by name
+function attach(db: Partial<SF.DatabaseFile>, d: any, old: any) {
+  // any: a stored delivery, changed here; any: the stored delivery before it, read by name
   const c = db.paddock?.connection,
     previous = old?.guard?.operations || [],
     last = previous.at(-1);

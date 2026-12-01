@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 const crypto = require('node:crypto');
 const schema = require('./schema');
 const { encode, object } = require('./sqlite-store');
@@ -14,19 +15,16 @@ function entity(name: string, history = false) {
 function revision(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid expected revision.');
 }
-function expectMeta(s: any, id: string, expected: number) {
-  // any: the working store (sqlite-working.ts, a required class)
+function expectMeta(s: WorkingStore, id: string, expected: number) {
   revision(expected);
   if (s.revision('@meta', id) !== expected) throw Error('Metadata revision conflict. Reload before saving.');
 }
-function ensureMeta(s: any, id: string) {
-  // any: the working store (sqlite-working.ts, a required class)
+function ensureMeta(s: WorkingStore, id: string) {
   if (!s.get('@meta', id)) s.replace('@meta', id, {});
 }
 
 // Replace just one subtree, including its media. Other BLOBs are never read or rewritten.
-function setPath(s: any, table: string, id: string, parts: string[], value: unknown, remove = false) {
-  // any: the working store (sqlite-working.ts, a required class)
+function setPath(s: WorkingStore, table: string, id: string, parts: string[], value: unknown, remove = false) {
   const row = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(table, id);
   if (!row || !parts.length || parts.some((p: unknown) => typeof p !== 'string')) throw Error('Invalid record field path.');
   const shape = JSON.parse(row.shape);
@@ -87,8 +85,7 @@ function setPath(s: any, table: string, id: string, parts: string[], value: unkn
   s.statement('UPDATE records SET shape=? WHERE entity=? AND id=?').run(JSON.stringify(shape), table, id);
   s.touch(table, id);
 }
-function patchRecord(s: any, table: string, id: string, patch: Record<string, unknown>) {
-  // any: the working store (sqlite-working.ts, a required class)
+function patchRecord(s: WorkingStore, table: string, id: string, patch: Record<string, unknown>) {
   for (const [key, value] of Object.entries(patch)) if (key !== 'id') setPath(s, table, id, [key], value);
 }
 function trackPatch(table: string, patch: Record<string, unknown>) {
@@ -96,8 +93,8 @@ function trackPatch(table: string, patch: Record<string, unknown>) {
     ? { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) }
     : patch;
 }
-function addRecord(s: any, { entity: table, item }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function addRecord(s: WorkingStore, { entity: table, item }: any) {
+  // any: command payload (checked here)
   entity(table);
   if (!object(item)) throw Error('Invalid record.');
   item = trackPatch(table, { ...item });
@@ -106,8 +103,8 @@ function addRecord(s: any, { entity: table, item }: any) {
   s.insert(table, row);
   return { recordId: row.id, revision: s.revision(table, row.id) };
 }
-function updateRecord(s: any, { entity: table, recordId, patch, expectedRevision }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function updateRecord(s: WorkingStore, { entity: table, recordId, patch, expectedRevision }: any) {
+  // any: command payload (checked here)
   entity(table);
   s.expect(table, recordId, expectedRevision);
   if (!object(patch)) throw Error('Invalid record patch.');
@@ -115,13 +112,12 @@ function updateRecord(s: any, { entity: table, recordId, patch, expectedRevision
   delete patch.id;
   if (table === 'slotcars') {
     delete patch.paddock;
-    if (s.get(table, recordId).value.paddock) for (const key of COPY_FIELDS) delete patch[key];
+    if (s.get(table, recordId)!.value.paddock) for (const key of COPY_FIELDS) delete patch[key];
   }
   patchRecord(s, table, recordId, patch);
   return { recordId, revision: s.revision(table, recordId) };
 }
-function resetService(s: any, { carId, expectedRevision }: { carId: string; expectedRevision: number }) {
-  // any: the working store (sqlite-working.ts, a required class)
+function resetService(s: WorkingStore, { carId, expectedRevision }: { carId: string; expectedRevision: number }) {
   s.expect('slotcars', carId, expectedRevision);
   const car = Object.fromEntries(['servicesDone', 'serviceDate'].map(k => [k, s.field('slotcars', carId, [k]).value]));
   patchRecord(s, 'slotcars', carId, {
@@ -131,8 +127,8 @@ function resetService(s: any, { carId, expectedRevision }: { carId: string; expe
   });
   return { recordId: carId, revision: s.revision('slotcars', carId) };
 }
-function setSettings(s: any, { patch, expectedRevision }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function setSettings(s: WorkingStore, { patch, expectedRevision }: any) {
+  // any: command payload (checked here)
   expectMeta(s, 'settings', expectedRevision);
   if (!object(patch)) throw Error('Invalid settings patch.');
   if (Object.hasOwn(patch, 'tokenSessions'))
@@ -141,16 +137,15 @@ function setSettings(s: any, { patch, expectedRevision }: any) {
   for (const [key, value] of Object.entries(patch)) setPath(s, '@meta', 'settings', [key], value);
   return { revision: s.revision('@meta', 'settings') };
 }
-function definitions(s: any, table: string) {
-  // any: the working store (sqlite-working.ts, a required class)
+function definitions(s: WorkingStore, table: string) {
   entity(table);
   return s.field('@meta', 'customFields', [table]).value || [];
 }
 function group(table: string, value: unknown) {
   return typeof value === 'string' && schema[table].groups?.some((g: { id: string }) => g.id === value) ? value : '';
 }
-function addCustomDefinition(s: any, { entity: table, field, expectedRevision }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function addCustomDefinition(s: WorkingStore, { entity: table, field, expectedRevision }: any) {
+  // any: command payload (checked here)
   entity(table);
   expectMeta(s, 'customFields', expectedRevision);
   if (
@@ -180,7 +175,7 @@ function addCustomDefinition(s: any, { entity: table, field, expectedRevision }:
   return { field: saved, revision: s.revision('@meta', 'customFields') };
 }
 function setCustomGroup(
-  s: any, // any: the working store (sqlite-working.ts, a required class)
+  s: WorkingStore,
   {
     entity: table,
     fieldId,
@@ -197,7 +192,7 @@ function setCustomGroup(
   return { field, revision: s.revision('@meta', 'customFields') };
 }
 function removeCustomDefinition(
-  s: any, // any: the working store (sqlite-working.ts, a required class)
+  s: WorkingStore,
   { entity: table, fieldId, expectedRevision }: { entity: string; fieldId: string; expectedRevision: number }
 ) {
   expectMeta(s, 'customFields', expectedRevision);
@@ -214,15 +209,15 @@ function removeCustomDefinition(
     setPath(s, table, row.id, ['custom', fieldId], null, true);
   return { revision: s.revision('@meta', 'customFields') };
 }
-function setChampionshipAwards(s: any, { edits }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function setChampionshipAwards(s: WorkingStore, { edits }: any) {
+  // any: command payload (checked here)
   if (!Array.isArray(edits) || !edits.length || edits.length > 10000 || new Set<unknown>(edits.map(e => e.sessionId)).size !== edits.length)
     throw Error('Invalid championship award batch.');
   for (const edit of edits) {
     s.expect('sessions', edit.sessionId, edit.expectedRevision);
     if (!object(edit.champ)) throw Error('Invalid championship award.');
     setPath(s, 'sessions', edit.sessionId, ['champ'], edit.champ);
-    const session = s.get('sessions', edit.sessionId, true).value;
+    const session = s.get('sessions', edit.sessionId, true)!.value;
     if (session.paddockDelivery?.transport === 'engine') {
       require('./paddockrecords').revise({ ...s.paddockState(), laps: s.lapsFor(session.id) }, session);
       s.replace('sessions', session.id, session);
@@ -232,10 +227,10 @@ function setChampionshipAwards(s: any, { edits }: any) {
 }
 
 // (2.4.0, "Record Book") a saved result corrected: the same entries in a new order with time or laps adjusted or a car out, and the line that says why
-function correctResult(s: any, { sessionId, standings, correction, expectedRevision }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function correctResult(s: WorkingStore, { sessionId, standings, correction, expectedRevision }: any) {
+  // any: command payload (checked here)
   s.expect('sessions', sessionId, expectedRevision);
-  const session = s.get('sessions', sessionId, true).value;
+  const session = s.get('sessions', sessionId, true)!.value;
   const before = Array.isArray(session.standings) ? session.standings : [];
   const key = (r: SF.Standing | null | undefined) => JSON.stringify([r && r.driverId, r && r.carId, r && r.teamId]);
   if (
@@ -255,7 +250,7 @@ function correctResult(s: any, { sessionId, standings, correction, expectedRevis
 }
 
 function removeRecord(
-  s: any, // any: the working store (sqlite-working.ts, a required class)
+  s: WorkingStore,
   { entity: table, recordId, expectedRevision }: { entity: string; recordId: string; expectedRevision: number }
 ) {
   entity(table, true);
@@ -270,7 +265,7 @@ function removeRecord(
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep)).value);
+      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep))!.value);
     before.set(dep, structuredClone(data[dep]));
   }
   const lapKey = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId', laps: 'id' } as Record<string, string | undefined>)[table];
@@ -283,7 +278,7 @@ function removeRecord(
     data.laps = s
       .statement(`SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE ${where} ORDER BY r.ordinal`)
       .all(...args)
-      .map((r: { id: string }) => s.get('laps', r.id, true).value);
+      .map((r: { id: string }) => s.get('laps', r.id, true)!.value);
   }
   const state = s.paddockState();
   data.paddock = state.paddock;
@@ -316,8 +311,8 @@ function removeRecord(
 }
 // (2.4) One driver merged into another, with the rules of the JSON database (record-cascades.merge). A relabelled lap is put again at its
 // own place (replace keeps lap_index and the derived tables right); the cars stay the same, so their lap counters do not change.
-function mergeDrivers(s: any, { fromId, intoId, expectedFromRevision, expectedIntoRevision }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, expectedIntoRevision }: any) {
+  // any: command payload (checked here)
   if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw Error('Choose two drivers to merge.');
   if (fromId === intoId) throw Error('A driver cannot be merged into itself.');
   if (!s.get('drivers', fromId)) throw Error('The driver to merge was not found.');
@@ -331,13 +326,13 @@ function mergeDrivers(s: any, { fromId, intoId, expectedFromRevision, expectedIn
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep)).value);
+      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep))!.value);
     before.set(dep, structuredClone(data[dep]));
   }
   data.laps = s
     .statement("SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.driverId=? ORDER BY r.ordinal")
     .all(fromId)
-    .map((r: { id: string }) => s.get('laps', r.id, true).value);
+    .map((r: { id: string }) => s.get('laps', r.id, true)!.value);
   const state = s.paddockState();
   data.paddock = state.paddock;
   const paddockBefore = JSON.stringify(data.paddock);

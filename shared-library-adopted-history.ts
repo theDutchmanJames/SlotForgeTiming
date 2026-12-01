@@ -1,4 +1,5 @@
 'use strict';
+import type { SharedLibraryClient } from './shared-library-client.ts';
 const hash = require('./paddock-value-hash');
 function evidence(session: Record<string, unknown>, laps: SF.Lap[]) {
   const s = structuredClone(session);
@@ -30,7 +31,7 @@ function attach(session: any, laps: SF.Lap[], input: any) {
 }
 async function prepare(
   base: any, // any: the Timing store (a required repository)
-  client: any, // any: the shared library client (a required class)
+  client: SharedLibraryClient,
   id: string
 ) {
   const session = await base.get('sessions', id);

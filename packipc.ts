@@ -1,3 +1,4 @@
+import type { validate as validatePack } from './contentpacks.ts';
 // A narrow, main-window-only bridge for inert content packs.
 const fs = require('node:fs'),
   path = require('node:path');
@@ -44,7 +45,7 @@ function register({
   packFile ||= db.file.replace(/\.json$/, '') + '.packs.json';
   waitStorage ||= () => db.fileIdle();
   const store = new Packs.Store(packFile, appVersion);
-  let pending: any = null, // any: the pack under review (contentpacks.ts validate, untyped there)
+  let pending: ReturnType<typeof validatePack> | null = null, // (the pack under review)
     busy = false;
   const owner = (e: import('electron').IpcMainInvokeEvent) => {
     const win = getMain();
@@ -101,7 +102,7 @@ function register({
         throw Error('This is not a readable JSON content pack.');
       }
       pending = Packs.validate(raw, appVersion);
-      const existing = store.state.packs.find((p: { pack: { manifest: { id: string } } }) => p.pack.manifest.id === pending.manifest.id);
+      const existing = store.state.packs.find((p: { pack: { manifest: { id: string } } }) => p.pack.manifest.id === pending!.manifest.id); // (just set)
       return {
         ...Packs.summary(pending),
         file: path.basename(file),

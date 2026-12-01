@@ -1,4 +1,5 @@
 'use strict';
+import type { Database } from './db.ts';
 // Shared, media-free list contract. Full records are fetched only for viewing/editing.
 const schema = require('./schema');
 const { randomUUID } = require('node:crypto');
@@ -69,8 +70,7 @@ function jsonRead(row: any, parts: string[]) {
   for (const part of parts) value = value?.[part];
   return value;
 }
-function jsonPage(db: any, entity: string, value: unknown) {
-  // any: db.ts's Database (its module.exports is not typed)
+function jsonPage(db: Database, entity: string, value: unknown) {
   const o = options(entity, value),
     revision = jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw stale();
@@ -104,15 +104,13 @@ function jsonPage(db: any, entity: string, value: unknown) {
     next: remaining.length > o.limit ? { entity, query: o.query, revision, key: last.key, id: last.row.id } : null
   };
 }
-function jsonPicture(db: any, entity: string, id: string, revision: string) {
-  // any: db.ts's Database (its module.exports is not typed)
+function jsonPicture(db: Database, entity: string, id: string, revision: string) {
   check(entity);
   if (jsonRevision(db) !== revision) throw stale();
   const row = db.list(entity).find((r: { id: string }) => r.id === id);
   return row?.[schema[entity].image] || null;
 }
-function jsonRevision(db: any) {
-  // any: db.ts's Database (its module.exports is not typed)
+function jsonRevision(db: Database) {
   db.catalogueIdentity ||= randomUUID();
   return db.catalogueIdentity + ':' + String(db.catalogueEpoch || 0);
 }

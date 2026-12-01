@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Local orchestration only. Existing transfer/import journals own wire identities.
 const { hash } = require('./paddock'),
   { randomUUID } = require('node:crypto');
@@ -198,8 +199,7 @@ function mappings(a: any, migrationId: string) {
     }
   return out;
 }
-function sqlAdapter(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function sqlAdapter(s: WorkingStore) {
   const C = require('./sqlite-catalogue'),
     read = (e: string, id: string, k: string) => C.read(s, e, id, [k]),
     ids = (e: string) => s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(e);
@@ -211,7 +211,7 @@ function sqlAdapter(s: any) {
       paddock: { databaseId: C.read(s, 'slotcars', id, ['paddock', 'databaseId']), carId: C.read(s, 'slotcars', id, ['paddock', 'carId']) }
     }),
     get: (id: string) => s.get(ROOT, id, true)?.value || null,
-    put: (row: SF.CollectionMigrationPlan) => s.insert(ROOT, row),
+    put: (row: SF.CollectionMigrationPlan) => s.insert(ROOT, row as SF.CollectionMigrationPlan & SF.RecordBase),
     patch: (id: string, parts: string[], value: unknown) => require('./sqlite-records').setPath(s, ROOT, id, parts, value),
     counts: () => ({
       cars: s.statement("SELECT COUNT(*) n FROM records WHERE entity='slotcars'").get().n,

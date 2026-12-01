@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Disposable Home projections. Original lap records remain the authority.
 // Kept in the same transaction as domain writes; older writers are detected on reopen.
 const C = require('./sqlite-catalogue'),
@@ -8,8 +9,7 @@ const text = (v?: unknown) => (typeof v === 'string' ? v : '');
 const date = (v: any) =>
   // any: a stored date (or none), parsed as it is
   Number.isFinite(Date.parse(v)) ? Date.parse(v) : null;
-function lap(s: any, id: string, row: { ordinal: number; json: string } | undefined) {
-  // any: the working store (sqlite-working.ts, a required class)
+function lap(s: WorkingStore, id: string, row: { ordinal: number; json: string } | undefined) {
   if (!row) return;
   const l = JSON.parse(row.json),
     time = Number(l.time);
@@ -29,8 +29,7 @@ function lap(s: any, id: string, row: { ordinal: number; json: string } | undefi
     l.date ? 0 : 1
   );
 }
-function adjust(s: any, row: { trackId: string; carId: string; lane: number; ordinal: number }, delta: number) {
-  // any: the working store (sqlite-working.ts, a required class)
+function adjust(s: WorkingStore, row: { trackId: string; carId: string; lane: number; ordinal: number }, delta: number) {
   const key = [row.trackId, row.carId, row.lane];
   if (delta > 0)
     s.statement(
@@ -49,8 +48,7 @@ function adjust(s: any, row: { trackId: string; carId: string; lane: number; ord
     }
   }
 }
-function index(s: any, entity: string, id: string) {
-  // any: the working store (sqlite-working.ts, a required class)
+function index(s: WorkingStore, entity: string, id: string) {
   if (entity === 'sessions') {
     s.statement('DELETE FROM home_dates WHERE id=?').run(id);
     if (s.statement("SELECT 1 FROM records WHERE entity='sessions' AND id=?").get(id))
@@ -69,14 +67,12 @@ function index(s: any, entity: string, id: string) {
     if (added) adjust(s, added, 1);
   }
 }
-function stamp(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function stamp(s: WorkingStore) {
   s.statement("INSERT INTO info VALUES('homeIndexSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
-function upgrade(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function upgrade(s: WorkingStore) {
   s.transaction(() => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const revision = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
@@ -86,17 +82,17 @@ function upgrade(s: any) {
       s.statement("SELECT value FROM info WHERE key='homeIndexSequence'").get()?.value === revision;
     if (current && require('./sqlite-derived').tables(s, ['home_laps', 'home_dates'])) {
       if (!require('./sqlite-derived').tables(s, ['home_totals'])) {
-        s.db.exec(
+        s.db!.exec(
           'CREATE TABLE home_totals(trackId TEXT NOT NULL,carId TEXT NOT NULL,lane REAL NOT NULL,n INTEGER NOT NULL,first INTEGER NOT NULL,PRIMARY KEY(trackId,carId,lane)); INSERT INTO home_totals SELECT trackId,carId,lane,COUNT(*),MIN(ordinal) FROM home_laps GROUP BY trackId,carId,lane;'
         );
         s.checkpoint('home-totals-repaired');
       }
-      s.db.exec(
+      s.db!.exec(
         'CREATE INDEX IF NOT EXISTS home_last ON home_laps(sessionId,time,ordinal); CREATE INDEX IF NOT EXISTS home_group ON home_laps(trackId,carId,lane,ordinal); CREATE INDEX IF NOT EXISTS home_week ON home_laps(trackId,driverId,time,ordinal); CREATE INDEX IF NOT EXISTS home_date ON home_laps(ownDate);'
       );
       return;
     }
-    s.db.exec(`DROP TABLE IF EXISTS home_totals; DROP TABLE IF EXISTS home_laps; DROP TABLE IF EXISTS home_dates;
+    s.db!.exec(`DROP TABLE IF EXISTS home_totals; DROP TABLE IF EXISTS home_laps; DROP TABLE IF EXISTS home_dates;
  CREATE TABLE home_dates(id TEXT PRIMARY KEY,ms REAL);
  CREATE TABLE home_laps(id TEXT PRIMARY KEY,ordinal INTEGER NOT NULL,trackId TEXT NOT NULL,driverId TEXT NOT NULL,carId TEXT NOT NULL,sessionId TEXT NOT NULL,time REAL NOT NULL,lane REAL NOT NULL,ownDate REAL,fallback INTEGER NOT NULL);`);
     for (const { id } of s.statement("SELECT id FROM records WHERE entity='sessions'").iterate()) index(s, 'sessions', id);
@@ -106,7 +102,7 @@ function upgrade(s: any) {
       )
       .iterate())
       lap(s, row.id, row);
-    s.db.exec(`
+    s.db!.exec(`
  CREATE INDEX home_last ON home_laps(sessionId,time,ordinal);
  CREATE INDEX home_group ON home_laps(trackId,carId,lane,ordinal);
  CREATE TABLE home_totals(trackId TEXT NOT NULL,carId TEXT NOT NULL,lane REAL NOT NULL,n INTEGER NOT NULL,first INTEGER NOT NULL,PRIMARY KEY(trackId,carId,lane));
@@ -118,13 +114,12 @@ function upgrade(s: any) {
     stamp(s);
   });
 }
-function sync(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function sync(s: WorkingStore) {
   for (const { entity, id } of s.changed.values())
     if (entity === 'sessions' || (entity === 'laps' && require('./sqlite-lap-effects').changed(s, id, 'home'))) index(s, entity, id);
 }
 function summary(
-  s: any, // any: the working store (sqlite-working.ts, a required class)
+  s: WorkingStore,
   o: SF.HomeStatisticsRequest,
   { last, cars, tracks, now }: { last: { id: string } | null; cars: Map<string, string>; tracks: Map<string, SF.Track>; now: Date }
 ) {

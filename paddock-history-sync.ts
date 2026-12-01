@@ -1,4 +1,5 @@
 'use strict';
+import type { Paddock } from './paddock.ts';
 const { randomUUID } = require('node:crypto'),
   H = require('./paddock-history');
 const ROOT = '/v1/scalable',
@@ -44,18 +45,13 @@ const pageRoute = (a: { protocol?: string; sourceId: string; sessionId: string; 
 module.exports = {
   changes,
   methods: {
-    async historySyncState(
-      this: any // any: the Paddock client (paddock.ts), whose type cannot be imported (the file sets module.exports, it has no export)
-    ) {
+    async historySyncState(this: Paddock) {
       const c = (await this.connection()).connection;
       return c?.mode === 'local' ? this.storage.historySyncRead({ kind: 'state', databaseId: c.databaseId }) : null;
     },
     // Caller holds the existing Paddock exclusive gate. Four HTTP requests per
     // turn, with each staged page checkpointed; no unbounded startup lap download.
-    async syncHistory(
-      this: any, // any: the Paddock client (paddock.ts), whose type cannot be imported (the file sets module.exports, it has no export)
-      { budget = 4 } = {}
-    ) {
+    async syncHistory(this: Paddock, { budget = 4 } = {}) {
       budget = Math.max(1, Math.min(4, Number.isInteger(budget) ? budget : 4));
       this.historySyncPending = false;
       const c = (await this.connection()).connection;

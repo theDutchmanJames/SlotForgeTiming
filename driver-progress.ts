@@ -1,4 +1,6 @@
 'use strict';
+import type { Database } from './db.ts';
+import type { WorkingStore } from './sqlite-working.ts';
 // Driver progress (2.3.0): how a driver gets faster and steadier over time, per track and per month, from the laps of the races driven on this computer.
 // Pure: it is given the laps of one driver (JSON storage reads them from its list, SQLite from its lap index) and works out the figures.
 //   best: the fastest clean lap of the month; average and median: of the clean laps that are no slower than 130% of that best (a crash or a deslot
@@ -79,8 +81,7 @@ function progress(
   return { laps: out.reduce((s, t) => s + t.laps, 0), sessions: sessions.size, first, last, tracks: out };
 }
 // ---- the readers of the two storages ----
-function jsonDriver(db: any, id: string) {
-  // any: the JSON database (db.ts, a required class)
+function jsonDriver(db: Database, id: string) {
   if (!db.data.drivers.some((d: SF.Driver) => d.id === id)) return null;
   const dates = new Map<string | undefined, string | undefined>(db.data.sessions.map((s: SF.Session) => [s.id, s.date])),
     names = new Map<string, string | undefined>(db.data.tracks.map((t: SF.Track) => [t.id, t.name]));
@@ -90,8 +91,7 @@ function jsonDriver(db: any, id: string) {
   );
 }
 // s: the SQLite working session (sqlite-working.js); the lap index history_laps has the driver of every lap, the fields table the lap itself
-function sqliteDriver(s: any, id: unknown) {
-  // any: the working store (sqlite-working.ts, a required class)
+function sqliteDriver(s: WorkingStore, id: unknown) {
   return s.transaction(() => {
     if (typeof id !== 'string' || !s.statement("SELECT 1 FROM records WHERE entity='drivers' AND id=?").get(id)) return null;
     const laps = s

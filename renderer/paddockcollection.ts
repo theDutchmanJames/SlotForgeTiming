@@ -95,14 +95,14 @@
     await refresh();
   }
   function init(
-    api: any // any: window.api, as open() takes it
+    api: SF.Api // (window.api)
   ) {
     if (!api.paddockCollectionMigration) return;
     let banner: HTMLElement | null | undefined;
     async function check() {
       try {
         if (document.hidden) return;
-        const s: any = await api.paddockCollectionMigration({ action: 'status' }); // any: wire data: counts may be missing, and are compared as they come
+        const s: any = await api.paddockCollectionMigration!({ action: 'status' }); // any: wire data: counts may be missing, and are compared as they come (the method was checked when init began)
         const show =
           s.available &&
           (s.plan

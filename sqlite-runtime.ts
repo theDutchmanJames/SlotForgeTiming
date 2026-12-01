@@ -82,4 +82,5 @@ async function open(directory: string, { profileRoot = directory } = {}) {
   }
 }
 module.exports = { FORMAT, validateProfile, open };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+type SqliteRuntime = Awaited<ReturnType<typeof open>>; // (what open gives main.ts: the client, the repositories and the Paddock maker)
+export type { SqliteRuntime }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the type is exported for main.ts)

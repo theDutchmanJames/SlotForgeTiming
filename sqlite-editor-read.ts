@@ -1,10 +1,10 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 const C = require('./sqlite-catalogue'),
   E = require('./editor-read');
 // Reconstruct only the requested top-level field, including its own media.
 // Galleries, Paddock captures and other unrelated fields never enter memory.
-function field(s: any, e: string, id: string, key: string, media = false) {
-  // any: the working store (sqlite-working.ts, a required class)
+function field(s: WorkingStore, e: string, id: string, key: string, media = false) {
   if (!media) return C.read(s, e, id, [key]);
   const record = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(e, id);
   if (!record) return undefined;
@@ -32,8 +32,7 @@ function field(s: any, e: string, id: string, key: string, media = false) {
   }
   return result;
 }
-function read(s: any, kind: string, entity: string, value: unknown) {
-  // any: the working store (sqlite-working.ts, a required class)
+function read(s: WorkingStore, kind: string, entity: string, value: unknown) {
   const history = require('./setup-history-read');
   if (history.KINDS.includes(kind)) return history.sqlite(s, kind, entity, value);
   return s.transaction(() =>
