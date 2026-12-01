@@ -216,6 +216,14 @@ test('worker errors, cancellation, timeout and uncloneable messages settle pendi
   await assert.rejects(timed.page('drivers'), /timed out/); assert.equal(timed.pending.size, 0);
 });
 
+test('cancelling while a new worker is starting after a crash stops it there, without starting another', async (t: import('node:test').TestContext) => {
+  const client = new Client(); t.after(() => client.close().catch(() => {}));
+  await client.worker.terminate(); await new Promise(r => setTimeout(r, 50)); assert(client.failure, 'the crash is seen');
+  const asked = client.page('drivers'); assert.equal(client.worker, null, 'between the old worker and the new one');
+  await client.cancel(); await assert.rejects(asked);
+  assert.equal(client.worker, null, 'no worker started after the cancel');
+});
+
 test('worker termination during import cannot publish a partial database', async (t: import('node:test').TestContext) => {
   const data = sample(); data.laps = Array.from({ length: 15000 }, (_, i) => ({ id: 'lap-' + i, sessionId: 's', time: i }));
   const f = setup(t, data); let cancelled: unknown;
