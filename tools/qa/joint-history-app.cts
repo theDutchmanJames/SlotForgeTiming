@@ -50,7 +50,7 @@ if(role==='paddock'){
  }
  // Only the approval gate's disposable in-memory copy is enabled here.
  const threads=require('node:worker_threads'),Worker=threads.Worker;
- threads.Worker=class extends Worker{constructor(file: any,options: any){super(path.resolve(String(file))===path.join(source,'src/domain-worker.cjs')?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
+ threads.Worker=class extends Worker{constructor(file: any,options: any){super(['src/domain-worker.cjs','src/domain-worker.cts'].map(n=>path.join(source,n)).includes(path.resolve(String(file)))?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
  require(path.join(source,'src/main.cjs'));
 }else{
  const actual=path.join(appData,'slotforge-timing');fs.mkdirSync(actual,{recursive:true});

@@ -7,7 +7,7 @@ const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||p
 // Isolated test-only owner worker. Never edits Paddock's shipped gate.
 require(path.join(source,'tests/support/historical-approval-preload.cjs'));
 const threads=require('node:worker_threads'),Worker=threads.Worker;
-threads.Worker=class extends Worker{constructor(file: any,options: any){super(path.resolve(String(file))===path.join(source,'src/domain-worker.cjs')?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
+threads.Worker=class extends Worker{constructor(file: any,options: any){super(['src/domain-worker.cjs','src/domain-worker.cts'].map(n=>path.join(source,n)).includes(path.resolve(String(file)))?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
 const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));
 const pprofile=path.join(isolated,'paddock');fs.mkdirSync(pprofile);const store=new Store(path.join(pprofile,'database.json'));store.persist(store.data);
 const fixture=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(); require(path.join(source,'src/timing-integration.cjs'));store.replace(fixture.store.snapshot());
