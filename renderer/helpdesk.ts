@@ -189,8 +189,8 @@ const HelpDesk = (() => {
     });
   }
   if (typeof document !== 'undefined') {
-    document.addEventListener('click', (ev: any) => { // any: a click anywhere: its target is read loosely (closest)
-      const t = ev.target && ev.target.closest ? ev.target.closest('.sn-toggle') : null;
+    document.addEventListener('click', (ev: MouseEvent) => {
+      const t = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('.sn-toggle') : null;
       if (!t) return;
       const n = t.closest('.sn'),
         open = n.classList.toggle('sn-open');
@@ -199,8 +199,8 @@ const HelpDesk = (() => {
       t.textContent = open ? 'Less ▴' : 'More ▾';
       t.setAttribute('aria-expanded', String(open));
     });
-    document.addEventListener('click', (ev: any) => { // any: a click anywhere: its target is read loosely (closest)
-      const b = ev.target && ev.target.closest ? ev.target.closest('[data-hlp-open]') : null;
+    document.addEventListener('click', (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-hlp-open]') : null;
       if (!b) return;
       ev.preventDefault();
       ev.stopPropagation();

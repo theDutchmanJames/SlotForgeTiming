@@ -292,9 +292,8 @@ function renderParallelSettings(box: HTMLElement) {
     sync();
     try {
       await fn();
-    } catch (x: any) {
-      // any: a thrown error (its message is read)
-      message(x.message);
+    } catch (x: unknown) {
+      message((x as Error).message);
     } finally {
       working = false;
       if (!disposed) sync();
@@ -334,8 +333,7 @@ function renderParallelSettings(box: HTMLElement) {
     s.preset = 'custom';
     changed(true);
   }
-  root.onchange = (event: any) => {
-    // any: a change event; its target is read as a field (its data by name)
+  root.onchange = (event: SF.DomEventOn<SF.FormControl>) => {
     const el = event.target;
     if (el.matches('[data-pin-select]')) {
       selectedPin = +el.value;
@@ -343,14 +341,19 @@ function renderParallelSettings(box: HTMLElement) {
       return;
     }
     if (el.matches('[data-keep-log]')) {
-      pp.detailed = el.checked;
+      pp.detailed = (el as HTMLInputElement).checked;
       sync();
       return;
     }
     if (locked() || working) return;
     if (el.matches('[data-setting]')) {
-      const key = el.dataset.setting;
-      s[key] = el.type === 'checkbox' ? el.checked : ['lanes', 'poll', 'filter', 'rearm'].includes(key) ? Number(el.value) : el.value;
+      const key = el.dataset.setting!;
+      s[key] =
+        el.type === 'checkbox'
+          ? (el as HTMLInputElement).checked
+          : ['lanes', 'poll', 'filter', 'rearm'].includes(key)
+            ? Number(el.value)
+            : el.value;
       if (key === 'lanes') {
         if (s.preset !== 'custom') s.map = (s.preset === 'rc' ? P.RC : P.SLOTTRAK).slice();
         for (const pin of Object.keys(s.outputs))
@@ -362,23 +365,23 @@ function renderParallelSettings(box: HTMLElement) {
       if (s.preset !== 'custom') s.map = (s.preset === 'rc' ? P.RC : P.SLOTTRAK).slice();
       changed(true);
     } else if (el.matches('[data-lane-pin]')) {
-      s.map[+el.dataset.lanePin] = +el.value;
+      s.map[+el.dataset.lanePin!] = +el.value;
       s.preset = 'custom';
       changed();
     } else if (el.matches('[data-pit-pin]')) {
-      s.pitPins[+el.dataset.pitPin] = +el.value;
+      s.pitPins[+el.dataset.pitPin!] = +el.value;
       changed();
     } else if (el.matches('[data-signal]')) {
-      (el.dataset.signal === 'lap' ? s.signal : s.pitSignal)[+el.dataset.index] = el.value;
+      (el.dataset.signal === 'lap' ? s.signal : s.pitSignal)[+el.dataset.index!] = el.value;
       changed();
     } else if (el.matches('[data-trackcall-pin]')) {
       s.callPin = +el.value;
       changed();
     } else if (el.matches('[data-output]')) {
-      s.outputs[el.dataset.output] = el.value;
+      s.outputs[el.dataset.output!] = el.value;
       changed();
     } else if (el.matches('[data-output-signal]')) {
-      s.outputSignal[el.dataset.outputSignal] = el.value;
+      s.outputSignal[el.dataset.outputSignal!] = el.value;
       changed();
     } else if (el.matches('[data-pin-role]')) assignPin(selectedPin, el.value);
   };

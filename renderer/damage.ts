@@ -176,15 +176,13 @@ const DamageLib = (function (root: any) {
   }
   // The damage of a driver in a heat-based race, added up (1.23.0): heats = the rows of the driver in the heats, final = its row in the final (or null), as the heat results give them (damagePoints, repairs, repairMs, damageOut).
   // "9 damage points in 2 heats and the final, 3 repairs (45 seconds in the pits), retired by damage in 1 heat"; '' when the driver had no damage.
-  function totalNote(heats: any[] | null | undefined, final: any): string {
-    // any: a driver's rows of the heats and the final (heats.ts results), read loosely: a row without damage has none of these fields
-    const has = (r: any) => !!r && (r.damagePoints > 0 || !!r.damageOut), // any: one of them
+  function totalNote(heats: SF.DamageHeatRow[] | null | undefined, final: SF.DamageHeatRow | null | undefined): string {
+    const has = (r: SF.DamageHeatRow | null | undefined) => !!r && ((r.damagePoints as number) > 0 || !!r.damageOut), // (no points: undefined > 0 is false)
       fin = has(final) ? final : null,
       mine = (heats || []).filter(has).concat(fin ? [fin] : []);
     if (!mine.length) return '';
-    const where = (list: any) => {
-      // any: some of them
-      const h = list.filter((r: any) => r !== fin).length, // any: one of them
+    const where = (list: SF.DamageHeatRow[]) => {
+      const h = list.filter((r: SF.DamageHeatRow) => r !== fin).length,
         f = !!fin && list.includes(fin);
       return [h ? (h === 1 ? 'in 1 heat' : `in ${h} heats`) : '', f ? (h ? 'and the final' : 'in the final') : '']
         .filter(Boolean)

@@ -180,10 +180,9 @@ async function renderTokenSettings(box: HTMLElement & { tokenPage?: unknown }) {
           el('tk-msg').textContent = '';
           el('tk-retry').hidden = true;
         }
-      } catch (x: any) {
-        // any: a thrown error
+      } catch (x: unknown) {
         if (active()) {
-          el('tk-msg').textContent = 'Could not save: ' + (x.message || x);
+          el('tk-msg').textContent = 'Could not save: ' + ((x as Error).message || x);
           el('tk-retry').hidden = false;
         }
       } finally {
@@ -271,9 +270,8 @@ async function renderTokenSettings(box: HTMLElement & { tokenPage?: unknown }) {
     if ((await save()) && active()) el('tk-msg').textContent = 'Back to the standard settings.';
   };
   el('tk-retry').onclick = save;
-  box.onclick = (ev: any) => {
-    // any: a click on the page: its target is read loosely (closest, dataset)
-    const b = ev.target.closest && ev.target.closest('button');
+  box.onclick = (ev: MouseEvent) => {
+    const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button');
     if (!b) return;
     const d = b.dataset || {};
     if (d.rail && sections.some(s => s.id === d.rail)) {
@@ -351,9 +349,8 @@ const TokenPanel = (() => {
         )
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
-    box.onclick = (ev: any) => {
-      // any: a click in the panel: its target is read loosely (closest, dataset)
-      const b = ev.target.closest && ev.target.closest('button[data-tk]');
+    box.onclick = (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button[data-tk]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       const tr = b.closest('tr'),
@@ -376,9 +373,8 @@ const TokenPanel = (() => {
       if (k === 'end') return o.ops.end(lane);
       if (k === 'clear') return o.ops.clear(lane);
     };
-    box.onchange = (ev: any) => {
-      // any: a change in the panel: its target is read loosely (dataset, closest)
-      const s = ev.target;
+    box.onchange = (ev: Event) => {
+      const s = ev.target as SF.FormControl;
       if (s && s.dataset && s.dataset.tk === 'who') {
         const tr = s.closest('tr');
         o.ops.who(Number(tr.dataset.lane), s.value);

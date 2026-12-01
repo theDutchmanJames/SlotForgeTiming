@@ -17,9 +17,15 @@
           cursor = page.next;
         } while (cursor);
         return items;
-      } catch (error: any) {
-        // any: a thrown error
-        if (attempt === 2 || !(error.code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test(error.message))) throw error;
+      } catch (error: unknown) {
+        if (
+          attempt === 2 ||
+          !(
+            (error as Error & { code?: string }).code === 'CATALOGUE_CHANGED' ||
+            /catalogue changed/i.test((error as Error & { code?: string }).message)
+          )
+        )
+          throw error;
       }
     }
   }
@@ -123,9 +129,15 @@
           cursor = page.next;
         } while (cursor);
         return { ...first, items, next: null };
-      } catch (error: any) {
-        // any: a thrown error
-        if (attempt === 2 || !(error.code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test(error.message))) throw error;
+      } catch (error: unknown) {
+        if (
+          attempt === 2 ||
+          !(
+            (error as Error & { code?: string }).code === 'CATALOGUE_CHANGED' ||
+            /catalogue changed/i.test((error as Error & { code?: string }).message)
+          )
+        )
+          throw error;
       }
     }
   }

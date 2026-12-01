@@ -93,14 +93,16 @@ const MultiClassLib = (function (root: any) {
       announcements: raw.announcements !== false
     };
   }
-  function freeze(profile: unknown, definitions: any) {
-    // any: the class records (raceclasses): a missing colour fails the test below
+  function freeze(profile: unknown, definitions: SF.RaceClass[]) {
     if (!profile) return null;
     const p = clean(profile);
     p.classes = p.classes
       .map((c: SF.MultiClassProfileClass) => {
         const d = definitions.find((x: { id: string }) => x.id === c.id);
-        return d ? { ...c, name: text(d.name), color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : c.color, icon: d.icon || 'car' } : null;
+        // (a class record without a colour tests false below, and keeps the system's colour)
+        return d
+          ? { ...c, name: text(d.name), color: /^#[0-9a-f]{6}$/i.test(d.color as string) ? d.color : c.color, icon: d.icon || 'car' }
+          : null;
       })
       .filter(Boolean);
     return p;

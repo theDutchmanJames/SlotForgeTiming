@@ -17,9 +17,8 @@ const WeatherPanel = (() => {
         <td><strong>${l + 1}</strong></td><td data-wx="who"></td><td><span class="tyrechip" data-wx="tyre"></span></td><td data-wx="todo"></td><td data-wx="hinder"></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    box.onclick = (ev: any) => {
-      // any: a click in the panel: its target is read loosely (closest)
-      const b = ev.target.closest && ev.target.closest('button[data-wx]');
+    box.onclick = (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button[data-wx]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       o.send(b.dataset.wx);
@@ -28,19 +27,19 @@ const WeatherPanel = (() => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
-      const v = Wx.view(getE(), o.phase(), o.now ? o.now() : 0, o.lanes);
+      const v: ReturnType<typeof WxLib.view> = Wx.view(getE(), o.phase(), o.now ? o.now() : 0, o.lanes);
       box.hidden = !v.on;
       if (!v.on) return;
       set(box.querySelector('[data-wx="info"]'), v.info);
       if (buttons)
-        v.buttons.forEach((b: ReturnType<typeof Wx.view>['buttons'][number]) => {
+        v.buttons.forEach((b: ReturnType<typeof WxLib.view>['buttons'][number]) => {
           const bt = box.querySelector(`button[data-wx="${b.state}"]`);
           if (!bt) return;
           bt.disabled = b.disabled;
           const pressed = b.on ? 'true' : 'false';
           if (bt.getAttribute && bt.getAttribute('aria-pressed') !== pressed && bt.setAttribute) bt.setAttribute('aria-pressed', pressed);
         });
-      v.rows.forEach((r: ReturnType<typeof Wx.view>['rows'][number]) => {
+      v.rows.forEach((r: ReturnType<typeof WxLib.view>['rows'][number]) => {
         const tr = box.querySelector(`tr[data-lane="${r.lane}"]`);
         if (!tr) return;
         const q = (s: string) => tr.querySelector(`[data-wx="${s}"]`);

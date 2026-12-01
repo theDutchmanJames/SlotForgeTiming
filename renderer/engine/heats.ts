@@ -175,7 +175,7 @@ const RaceEngineHeatsLib = (function (root: any) {
     const lanes = Math.max(
       1,
       Math.floor(Number(cfg.lanes)) ||
-        schedule.reduce((m: number, h: SF.HeatSeat[]) => h.reduce((n: number, e: SF.HeatSeat) => Math.max(n, e.lane + 1), m), 1)
+        schedule.reduce((m: number, h: SF.HeatSlot[]) => h.reduce((n: number, e: SF.HeatSlot) => Math.max(n, e.lane + 1), m), 1)
     );
     const sizes = finalSizes(participants.filter((p: SF.RaceEntry) => !p.virtualRival).length, lanes, fin.finals),
       names = sizes.length === 2 ? ['B', 'A'] : sizes.length === 1 ? ['A'] : [],
@@ -253,8 +253,8 @@ const RaceEngineHeatsLib = (function (root: any) {
       if (H.idx < H.count || H.idx >= H.total || !H.finalPlan) return null;
       const f = H.finalPlan[H.idx - H.count],
         picks = H.picks[f.name] || [],
-        taken = picks.map((x: SF.HeatSeat) => x.lane);
-      const left = f.drivers.filter((p: number) => !picks.some((x: SF.HeatSeat) => x.p === p));
+        taken = picks.map((x: SF.HeatSlot) => x.lane);
+      const left = f.drivers.filter((p: number) => !picks.some((x: SF.HeatSlot) => x.p === p));
       return {
         name: f.name,
         drivers: f.drivers,
@@ -279,7 +279,7 @@ const RaceEngineHeatsLib = (function (root: any) {
       if (!Number.isInteger(lane) || lane < 0 || lane >= lanes) return { error: 'That lane does not exist.' };
       if (!f.free.includes(lane)) return { error: 'That lane is taken.' };
       const list = (H.picks[f.name] = f.picks.concat([{ p: f.next, lane }])),
-        rest = f.drivers.filter((p: number) => !list.some((x: SF.HeatSeat) => x.p === p));
+        rest = f.drivers.filter((p: number) => !list.some((x: SF.HeatSlot) => x.p === p));
       if (rest.length === 1 && f.free.length === 2) list.push({ p: rest[0], lane: f.free.find((l: number) => l !== lane) });
       return { ok: true };
     };
@@ -293,7 +293,7 @@ const RaceEngineHeatsLib = (function (root: any) {
         [free[i], free[j]] = [free[j], free[i]];
       }
       H.picks[f.name] = f.picks.concat(
-        f.drivers.filter((p: number) => !f.picks.some((x: SF.HeatSeat) => x.p === p)).map((p: number, n: number) => ({ p, lane: free[n] }))
+        f.drivers.filter((p: number) => !f.picks.some((x: SF.HeatSlot) => x.p === p)).map((p: number, n: number) => ({ p, lane: free[n] }))
       );
       return true;
     };
@@ -303,15 +303,15 @@ const RaceEngineHeatsLib = (function (root: any) {
     };
     H.entries = () => {
       const f = H.finalNow();
-      if (!f) return schedule[H.idx].map(({ p, lane }: SF.HeatSeat) => ({ lane, participant: p, ...participants[p] }));
+      if (!f) return schedule[H.idx].map(({ p, lane }: SF.HeatSlot) => ({ lane, participant: p, ...participants[p] }));
       // (lanes not chosen yet are given out in the order of the heat result, only to show a full grid: the race does not start before every driver has chosen)
       const free = f.free.slice(),
         all = f.picks.concat(
-          f.drivers.filter((p: number) => !f.picks.some((x: SF.HeatSeat) => x.p === p)).map((p: number) => ({ p, lane: free.shift() }))
+          f.drivers.filter((p: number) => !f.picks.some((x: SF.HeatSlot) => x.p === p)).map((p: number) => ({ p, lane: free.shift() }))
         );
       return all
-        .sort((a: SF.HeatSeat, b: SF.HeatSeat) => a.lane - b.lane)
-        .map(({ p, lane }: SF.HeatSeat) => ({ lane, participant: p, ...participants[p] }));
+        .sort((a: SF.HeatSlot, b: SF.HeatSlot) => a.lane - b.lane)
+        .map(({ p, lane }: SF.HeatSlot) => ({ lane, participant: p, ...participants[p] }));
     };
     const build = (race: any) => {
       // any: an engine race, or a stand-in of a test (its methods are checked before use)
@@ -467,11 +467,11 @@ const RaceEngineHeatsLib = (function (root: any) {
       // the better heat first: more of what the result counts, then more of the other measure, then the lower total time, then the earlier heat (of two equal heats the later one is the worse)
       // (by total race time the better heat is the faster one: a heat that was not finished ranks after the finished ones, by laps, or by its estimated time when the setup estimates)
       const missing = (h: { tm?: number | null }) => h.tm === null || h.tm === undefined;
-      const betterTime = (a: any, b: any) =>
-        // any: a heat's row (from build, or a saved race's JSON): its figures may be null or missing; any: ditto
+      const betterTime = (a: SF.HeatTallyRow, b: SF.HeatTallyRow) =>
+        // (a.tm - b.tm is reached only when both have a time, or both finished: the !s hold)
         (sc.unfinished === 'estimate'
-          ? (missing(a) as unknown as number) - (missing(b) as unknown as number) || (missing(a) ? 0 : a.tm - b.tm)
-          : (!a.fin as unknown as number) - (!b.fin as unknown as number) || (a.fin ? a.tm - b.tm : 0)) ||
+          ? (missing(a) as unknown as number) - (missing(b) as unknown as number) || (missing(a) ? 0 : a.tm! - b.tm!)
+          : (!a.fin as unknown as number) - (!b.fin as unknown as number) || (a.fin ? a.tm! - b.tm! : 0)) ||
         b.laps - a.laps ||
         a.heat - b.heat;
       // 1.65.0, heats limited by a time (lapsFirst): the most laps, or the furthest distance when the cars are compared by distance (every heat holds its metres), then the lowest total time. Without the metres of every heat the laps count.
@@ -481,13 +481,12 @@ const RaceEngineHeatsLib = (function (root: any) {
           sc.byDistance &&
           rs.length > 0 &&
           rs.every((hr: { rows: { dist?: number }[] }) => hr.rows.every((r: { dist?: number }) => Number.isFinite(r.dist))),
-        msr = (h: { dist: number; laps: number }) => (useDist ? h.dist : h.laps);
+        msr = (h: { dist?: number; laps: number }) => (useDist ? h.dist! : h.laps); // (useDist: every heat holds its metres)
       const better = byTime
         ? betterTime
         : lf
-          ? (a: any, b: any) => msr(b) - msr(a) || (a.total ?? Infinity) - (b.total ?? Infinity) || a.heat - b.heat // any: a heat's row (see betterTime); any: ditto
-          : (a: any, b: any) =>
-              // any: a heat's row (see betterTime); any: ditto
+          ? (a: SF.HeatTallyRow, b: SF.HeatTallyRow) => msr(b) - msr(a) || (a.total ?? Infinity) - (b.total ?? Infinity) || a.heat - b.heat
+          : (a: SF.HeatTallyRow, b: SF.HeatTallyRow) =>
               (byPoints ? b.points - a.points || b.laps - a.laps : b.laps - a.laps || b.points - a.points) ||
               (a.total ?? Infinity) - (b.total ?? Infinity) ||
               a.heat - b.heat;
@@ -495,8 +494,7 @@ const RaceEngineHeatsLib = (function (root: any) {
         .map((p: SF.RaceEntry, i: number) => {
           // A DQ heat remains a zero/worst result for dropping and averages, but
           // cannot contribute laps, times, records, adjustments or bonuses.
-          const exclude = (h: any) =>
-            // any: a heat's row (see betterTime)
+          const exclude = (h: SF.HeatTallyRow | null) =>
             h?.dq
               ? {
                   ...h,
@@ -516,7 +514,7 @@ const RaceEngineHeatsLib = (function (root: any) {
               : h;
           const raw = heatsOf[i],
             hs = raw.map(exclude),
-            ranked = hs.slice().sort((a: any, b: any) => Number(!!a.dq) - Number(!!b.dq) || better(a, b)), // any: a heat's row (see betterTime); any: ditto
+            ranked = hs.slice().sort((a: SF.HeatTallyRow, b: SF.HeatTallyRow) => Number(!!a.dq) - Number(!!b.dq) || better(a, b)),
             f = exclude(finalOf[i]);
           const attempts = raw.concat(finalOf[i] ? [finalOf[i]] : []),
             disqualified = (!added && !!finalOf[i]?.dq) || (attempts.length > 0 && attempts.every((h: { dq?: boolean }) => h.dq));
@@ -537,7 +535,7 @@ const RaceEngineHeatsLib = (function (root: any) {
           const timed = counted.filter((h: { tm?: number | null }) => !missing(h)),
             notFin = counted.length - timed.length,
             heatTime = timed.length ? sum(timed, 'tm') / (sc.countBy === 'average' ? timed.length : 1) : null;
-          const finalMs = f && !missing(f) ? f.tm : null,
+          const finalMs = f && !missing(f) ? f.tm! : null,
             addFinal = added && f,
             timeScore =
               heatTime === null && !(addFinal && finalMs !== null) ? null : (heatTime || 0) + (addFinal && finalMs !== null ? finalMs : 0);
@@ -618,7 +616,7 @@ const RaceEngineHeatsLib = (function (root: any) {
           };
         })
         .filter((p: { virtualRival?: unknown }) => !p.virtualRival);
-      const desc = (k: string) => (a: Record<string, number>, b: Record<string, number>) => b[k] - a[k],
+      const desc = (k: string) => (a: SF.HeatOverallTally, b: SF.HeatOverallTally) => (b[k] as number) - (a[k] as number), // (k: one of the row's numbers)
         bestAsc = (a: { best: number | null }, b: { best: number | null }) => (a.best ?? 1e12) - (b.best ?? 1e12),
         timeAsc = (a: { time: number }, b: { time: number }) => (a.time === b.time ? 0 : a.time - b.time);
       const main = byPoints ? 'scorePoints' : lf ? 'scoreM' : 'scoreLaps',
@@ -628,15 +626,15 @@ const RaceEngineHeatsLib = (function (root: any) {
       //  first when the laps are added up, so an extra heat is an advantage and not a handicap; 'average' compares the time per heat and is fair. With the same number of heats for everyone nothing changes.)
       const done = (a: { incomplete?: number; timeScore?: number | null }) => a.incomplete === 0 && a.timeScore !== null,
         moreHeats = (a: { counted: number }, b: { counted: number }) => (sc.countBy === 'average' ? 0 : b.counted - a.counted);
-      const byTimeScore = (a: any, b: any) =>
-        // any: a row of the overall result (built above from the heats' rows, read loosely); any: ditto
+      const byTimeScore = (a: SF.HeatOverallTally, b: SF.HeatOverallTally) =>
+        // (done(a) holds a.timeScore !== null: the !s hold)
         (done(a) && done(b)
-          ? moreHeats(a, b) || a.timeScore - b.timeScore
+          ? moreHeats(a, b) || a.timeScore! - b.timeScore!
           : done(a) !== done(b)
             ? done(a)
               ? -1
               : 1
-            : b.scoreLaps - a.scoreLaps || a.incomplete - b.incomplete || a.time - b.time) || 0;
+            : b.scoreLaps - a.scoreLaps || a.incomplete! - b.incomplete! || a.time - b.time) || 0;
       const chain = [
         byTime ? byTimeScore : desc(main),
         ...(lf ? [timeAsc] : []),
@@ -646,14 +644,12 @@ const RaceEngineHeatsLib = (function (root: any) {
             bestlap: [bestAsc, other],
             wins: [desc('wins'), other, bestAsc],
             time: [timeAsc, other, bestAsc]
-          } as Record<string, ((a: any, b: any) => number)[]>
-        ) // any: a row of the overall result (see byTimeScore); any: ditto
-        [sc.tieBreak]
+          } as Record<string, ((a: SF.HeatOverallTally, b: SF.HeatOverallTally) => number)[]>
+        )[sc.tieBreak]
       ];
       // the A final drivers are placed above the B final drivers, and these above everybody else. In a final that is driven, 'places' puts its drivers in the order of that final.
       const tier = (a: { finalName: string | null }) => (a.finalName === 'A' ? 0 : a.finalName === 'B' ? 1 : 2);
-      acc.sort((a: any, b: any) => {
-        // any: a row of the overall result (see byTimeScore); any: ditto
+      acc.sort((a: SF.HeatOverallTally, b: SF.HeatOverallTally) => {
         if (!!a.dq !== !!b.dq) return a.dq ? 1 : -1;
         const t = tier(a) - tier(b);
         if (t) return t;
@@ -664,8 +660,7 @@ const RaceEngineHeatsLib = (function (root: any) {
         }
         return a.participant - b.participant;
       });
-      return acc.map(({ time, ...a }: any, i: number) => ({
-        // any: a row of the overall result (see byTimeScore)
+      return acc.map(({ time, ...a }: SF.HeatOverallTally, i: number) => ({
         ...a,
         pos: i + 1,
         score: byTime ? a.timeScore : byPoints ? a.scorePoints : lf ? a.scoreM : a.scoreLaps

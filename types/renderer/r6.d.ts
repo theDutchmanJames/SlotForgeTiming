@@ -26,13 +26,6 @@ declare namespace SF {
     off?: string;
     pick?: (i: number, lit: boolean) => string;
   }
-  /** a picture set as a widget reads it (widgets.ts resolveOpt: a record of the picture sets) */
-  interface WidgetPictureSet {
-    id: string;
-    kind?: string;
-    steps?: number;
-    images?: any; // any: a list by step (fuel) or a map by slot key (the other kinds), read by key
-  }
   /** a row of the classic Leaderboard (timing.ts, widgets.ts leaderHtml): the cells as text, already formatted, and the row's colours */
   interface LeaderboardRow {
     flag?: string;
@@ -282,21 +275,12 @@ declare namespace SF {
     minimum?: number;
     maximum?: number;
     /** a text field's longest length (changes compares every text with it) */
-    maxLength: number;
+    maxLength?: number;
   }
-  /** a timing setting of a shared-library car (paddock:shared-car timing.fields): a choice or a number, with its limits */
-  interface SharedTimingField {
-    key: string;
-    label: string;
-    type: string;
-    default?: unknown;
-    optional?: boolean;
-    options: [unknown, string][];
-    min: number;
-    max?: number;
-    step: number;
-    hint?: string;
-  }
+  /** a timing setting of a shared-library car (paddock:shared-car timing.fields: the schema.ts fields tyreCompound, damageFactor,
+   * failureFactor and serviceInterval): a choice with its [value, label] options, or a number with its limits (step may be 'any') */
+  type SharedTimingField = DbField &
+    ({ type: 'select'; options: string[][] } | { type: 'number'; min: number; max?: number; step: number | 'any' });
   /** the timing settings of a shared-library car (paddock:shared-car timing): the fields, their values, and the revision (or the binding) a change is checked against */
   interface SharedTimingSettings {
     fields: SharedTimingField[];
@@ -362,7 +346,7 @@ declare namespace SF {
     open: boolean;
     lines: string[];
     t0: number;
-    keep: any; // any: a timer, or null (cleared with clearInterval, whose DOM type takes no null)
+    keep: ReturnType<typeof setInterval> | null;
     hide: boolean;
     gen: number;
     pins: Record<string, unknown>;
@@ -540,5 +524,14 @@ declare namespace SF {
     scaleLabels?: string[];
     reserve?: boolean;
     placement?: string;
+  }
+  /** a driver's row of a heat or the final, as the damage is added up from it (damage.ts totalNote; the heat results, engine/heats.ts
+   * build): a row without damage has none of these fields; damageOut is 'dq' or 'retired' */
+  interface DamageHeatRow {
+    damagePoints?: number;
+    damageOut?: string;
+    repairs?: number;
+    repairMs?: number;
+    [field: string]: unknown;
   }
 }

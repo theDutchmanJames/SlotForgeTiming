@@ -152,8 +152,7 @@ const MainBar = (() => {
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-label', 'Status: the next race, the timing and the sharing');
       document.body.appendChild(box);
-      box.onclick = (ev: any) => {
-        // any: a click in the drop-down: its target is read loosely (closest)
+      box.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         ev.stopPropagation();
         const b = ev.target.closest && ev.target.closest('[data-st-go]');
         if (b) statusGo(b.dataset.stGo);
@@ -202,9 +201,12 @@ const MainBar = (() => {
   }
   // (a click elsewhere, or Escape, closes the drop-down)
   if (typeof document !== 'undefined' && document.addEventListener) {
-    document.addEventListener('click', (ev: any) => {
-      // any: a click anywhere: its target is read loosely (closest)
-      if (statusOpen && !(ev.target && ev.target.closest && ev.target.closest('#mb-status,#mb-st'))) toggleStatus(false);
+    document.addEventListener('click', (ev: MouseEvent) => {
+      if (
+        statusOpen &&
+        !((ev.target as HTMLElement) && (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('#mb-status,#mb-st'))
+      )
+        toggleStatus(false);
     });
     document.addEventListener('keydown', ev => {
       if (statusOpen && ev.key === 'Escape') toggleStatus(false);
@@ -258,8 +260,7 @@ const MainBar = (() => {
       el.className = 'mb-strip';
       el.setAttribute('aria-label', 'The race that is running'); // (2.4.0: no live region: its clock changes all the time)
       header.after(el);
-      el.onclick = async (ev: any) => {
-        // any: a click in the strip: its target is read loosely (closest)
+      el.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         if (ev.target.closest('[data-back]') && (await leave())) {
           state.tab = 'race';
           render();
@@ -742,9 +743,8 @@ const MainBar = (() => {
               ? 'Could not make the backup: ' + r.error
               : 'Backed up. It is in App Settings, Backups.';
         if (!(r && (r.skipped || r.ok === false))) lastBackup = 'last backup just now';
-      } catch (e: any) {
-        // any: a thrown error
-        msg = 'Could not make the backup: ' + e.message;
+      } catch (e: unknown) {
+        msg = 'Could not make the backup: ' + (e as Error).message;
       }
       if (box && !box.hidden) {
         index = index.map(x => (x.key === 'do:backup' ? FI()!.prep({ ...x, sub: lastBackup }) : x));
@@ -791,8 +791,7 @@ const MainBar = (() => {
             update();
           }
         };
-        box.onclick = (ev: any) => {
-          // any: a click in the Find window: its target is read loosely (closest)
+        box.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
           if (ev.target!.closest('[data-close]')) return close();
           const chip = ev.target!.closest('[data-chip]');
           if (chip) {
@@ -811,8 +810,7 @@ const MainBar = (() => {
           const li = ev.target!.closest('[data-i]');
           if (li) go(res.list[Number(li.dataset.i)], 0);
         };
-        box.onmousemove = (ev: any) => {
-          // any: a move in the Find window: its target is read loosely (closest)
+        box.onmousemove = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
           const li = ev.target!.closest && ev.target!.closest('[data-i]');
           if (li && Number(li.dataset.i) !== sel) {
             sel = Number(li.dataset.i);

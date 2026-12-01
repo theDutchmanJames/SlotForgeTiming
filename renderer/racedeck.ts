@@ -99,8 +99,7 @@ const RaceDeckLib = (function (root: any) {
       side.wxSlot = el('div', 'rd-wxslot');
       side.wx.b.append(side.wxNow, side.wxInfo, side.wxSlot);
       // (the Dry / Cloudy / Wet / Clearing buttons are the lane cards' own; out of their box, a click is passed on to the same action)
-      side.wx.b.addEventListener('click', (ev: any) => {
-        // any: a click in the weather box: its target is read loosely (closest)
+      side.wx.b.addEventListener('click', (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         const b = ev.target.closest && ev.target.closest('[data-lc-wx]');
         if (!b || b.disabled) return;
         o.weather(b.dataset.lcWx);
@@ -168,9 +167,8 @@ const RaceDeckLib = (function (root: any) {
       });
       if (id) lastTab = id;
     };
-    bar.addEventListener('click', (ev: any) => {
-      // any: a click in the tab bar: its target is read loosely (closest)
-      const b = ev.target.closest('[data-rd-tab]');
+    bar.addEventListener('click', (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest('[data-rd-tab]');
       if (b) pick(b.dataset.rdTab);
     });
     bar.addEventListener('pointerdown', () => bar.classList.remove('rd-kbd'));
@@ -188,8 +186,7 @@ const RaceDeckLib = (function (root: any) {
     // the tyre button of a lane card opens the Tyre Change folder: here that is the Tyres tab
     lc.addEventListener(
       'click',
-      (ev: any) => {
-        // any: a click in the lane cards: its target is read loosely (closest)
+      (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         if (ev.target.closest && ev.target.closest('[data-lc-tyre]') && tabList.some(t => t.id === 'tyre')) pick('tyre');
       },
       true

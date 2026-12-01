@@ -27,14 +27,14 @@ declare namespace SF {
     angle: number;
     flip?: boolean;
   }
-  /** the size of a piece's shape (trackbuilder/core.ts outline): the dimensions a shape has not are missing (a straight has no angleDeg, a
-   * curve no lengthMm); the code reads the ones of its type */
+  /** the size of a piece's shape (trackbuilder/core.ts outline, validatePlanning): the dimensions a shape has not are missing (a straight
+   * has no innerRadiusMm or angleDeg, a curve no lengthMm); the code reads the ones of its type */
   interface TrackShape {
     type: string;
     widthMm: number;
-    lengthMm: number;
-    innerRadiusMm: number;
-    angleDeg: number;
+    lengthMm?: number;
+    innerRadiusMm?: number;
+    angleDeg?: number;
   }
   /** the shape of a reference picture's planning magnets (trackbuilder/core.ts validatePlanning) */
   interface TrackPlanningShape extends TrackShape {
@@ -61,9 +61,11 @@ declare namespace SF {
   }
   /** an end of a piece where another joins (trackbuilder/geometry.ts derive; core.ts referenceGeometry makes the planning ones) */
   interface TrackConnector {
+    /** a or b (geometry.ts derive, routed-spline.ts) */
+    id?: string;
     position: number[];
     outwardAngleDeg: number;
-    lanes: { position: number[] }[];
+    lanes: { pathId?: string; position: number[] }[];
     widthMm?: number;
   }
   /** a straight line of a lane (trackbuilder/geometry.ts, core.ts worldSegments) */
@@ -96,6 +98,9 @@ declare namespace SF {
   /** a lane of a piece (trackbuilder/geometry.ts derive): its length, its SVG path and its segments */
   interface TrackLanePath {
     id: string;
+    /** where the slot starts and ends (geometry.ts derive) */
+    start?: number[];
+    end?: number[];
     lengthMm: number;
     d: string;
     segments: TrackSegment[];
@@ -249,11 +254,6 @@ declare namespace SF {
     gapMm?: number;
     requiredMm?: number;
   }
-  /** a participant (p) in a lane of a heat (engine/heats.ts buildSchedule; a final's lane picks, H.pick) */
-  interface HeatSeat {
-    p: number;
-    lane: number;
-  }
   /** a class of a Multi-Class System as the race keeps it (multiclass.ts clean; freeze gives it the name, colour and icon of its race class) */
   interface MultiClassProfileClass {
     id: string;
@@ -386,7 +386,7 @@ declare namespace SF {
   }
   /** what the race report, the CSV and the text of a session are made from (report.ts sessionHtml, sessionTable; database/results.ts, race.ts) */
   interface ReportSessionArgs {
-    session: any; // any: the saved session, read loosely by the stats, the heats and the report modules (finals, scoring, soloTable ...)
+    session: Session;
     laps: LapFields[];
     /** the lists of the database, for the lengths and scales of the speeds */
     tracks?: unknown[];
@@ -399,7 +399,7 @@ declare namespace SF {
   }
   /** what a cell of the results table is made from (report.ts cellMaker) */
   interface ReportCellArgs {
-    session: any; // any: the saved session, read loosely (see ReportSessionArgs)
+    session: Session;
     /** the figures of every row (Stats.forSession) */
     figs: unknown[];
     cols: { key: string }[];
@@ -407,20 +407,6 @@ declare namespace SF {
     distUnit?: string;
     /** how a heat race's result is told (HT.scoreText) */
     finArg: object;
-  }
-  /** a rotation setup as the editor keeps it (rotation.ts clean, blank): its size, the names of the participants, the groups and the heats */
-  interface RotationDraft {
-    name: string;
-    note: string;
-    participants: number;
-    lanes: number;
-    names: string[];
-    groups: { name: string; members: number[] }[];
-    heats: { label: string; locked: boolean; places: HeatSeat[] }[];
-    /** teams when the participants are teams */
-    participantsAre?: string;
-    /** the track its lanes come from */
-    trackId?: string;
   }
   /** a row of a session's verified classification in the Paddock history (paddockhistory.ts richHeadHtml; wire data, shown as it comes):
    * its scope (overall, class, heat, final, championship-award), the figures (null: unknown) and the scoring evidence */
@@ -555,20 +541,6 @@ declare namespace SF {
     fixed?: boolean;
     options: HomeCardOption[];
   }
-  /** a card placed on the Home grid (livegrid.ts: its cell and span; opt: the card and its options) */
-  interface HomeBoard {
-    c: number;
-    r: number;
-    w: number;
-    h: number;
-    opt: { card?: string; [option: string]: unknown };
-  }
-  /** the Home grid (homegrid.ts tidy, livegrid.ts clean) */
-  interface HomeGridLayout {
-    cols: number;
-    rows: number;
-    boards: HomeBoard[];
-  }
   /** a setting a plugin declares (its manifest; pluginsui.ts field draws it): boolean, select, number or text */
   interface PluginSettingField {
     id: string;
@@ -627,5 +599,34 @@ declare namespace SF {
   interface PluginDisplayPage {
     demand(): void;
     paint(): void;
+  }
+  /** the weather module's view and tyreView, read and wrapped by name at the end of weather.ts */
+  interface WxViewsByName {
+    [key: string]: (...args: any[]) => unknown; // any: forwarded unchanged (each view's own arguments)
+  }
+  /** a driver's row of one heat (or the final) as a heat race's overall result is worked out from it (engine/heats.ts overallOf: a heat
+   * result's row with its heat; a saved race's JSON may lack figures): tm and total are null or missing for a heat without a time */
+  interface HeatTallyRow extends HeatResultRow {
+    heat: number;
+    total?: number | null;
+    dist?: number;
+    dq?: boolean;
+    pluginPoints?: number;
+  }
+  /** a row of a heat race's overall result before it is placed (engine/heats.ts overallOf acc): the figures the tie-breaks compare */
+  interface HeatOverallTally {
+    participant: number;
+    dq?: boolean;
+    finalName: string | null;
+    finalPos: number | null;
+    scoreLaps: number;
+    scorePoints: number;
+    scoreM: number;
+    timeScore?: number | null;
+    incomplete?: number;
+    counted: number;
+    best: number | null;
+    time: number;
+    [field: string]: unknown;
   }
 }

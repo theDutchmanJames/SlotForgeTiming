@@ -1024,7 +1024,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     let one = '<p class="muted">Pick a card for a cell to see its settings here.</p>';
     if (b) {
       const ms = HG.maxSpan(g, b),
-        cd = HG.info(HG.cardOf(b));
+        cd = HG.info(HG.cardOf(b))!; // (the grid is HomeGrid.tidy's, which keeps only boards with a known card)
       const span = (key: string, n: number, max: number, label: string) =>
         `<div class="field"><label for="hg-${key}">${label}</label><select id="hg-${key}" data-hspan="${key}">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${n === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>`;
       // one option of the card: a tick, a choice, a number, a line of text or a picture set. The options of a row (a tyre: tick, name, how many) sit on one line (1.26.0).
@@ -2290,7 +2290,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         while (current() && next < ids.length) {
           const id = ids[next++];
           try {
-            // (the cars come from the catalogue: each has an id)
+            // (each row has a carId: mileage's are the lap's carId, and dueList is given the catalogue's cars (SF.Slotcar, id: string); its
+            // carId is optional only because CarStatsCar also stands for a car that is not saved yet)
             pictures.set(id, await api.cataloguePicture!('slotcars', id!, referenceRevision('slotcars')));
           } catch {
             /* A missing/stale optional picture must not block Home. */

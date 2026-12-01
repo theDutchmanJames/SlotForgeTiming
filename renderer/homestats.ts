@@ -709,7 +709,13 @@ const HomeStatsLib = (function (root: any) {
   // the nearest first: tonight, then by the share of the way still to go
   const sortMilestones = (list: SF.HomeMilestone[] | null | undefined) => {
     const share = (m: SF.HomeMilestone) => m.left / Math.max(1, m.at);
-    return (list || []).slice().sort((a: any, b: any) => b.tonight - a.tonight || share(a) - share(b) || a.left - b.left); // any: a milestone; any: another (tonight, a boolean, is subtracted: true before false)
+    // (tonight, a boolean, is subtracted: true before false)
+    return (list || [])
+      .slice()
+      .sort(
+        (a: SF.HomeMilestone, b: SF.HomeMilestone) =>
+          (b.tonight as unknown as number) - (a.tonight as unknown as number) || share(a) - share(b) || a.left - b.left
+      );
   };
 
   // Heat standings: the overall standings of the last heat-based race (sessions of type heats). ctx: { sessions, count, driverName(id) }

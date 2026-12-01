@@ -178,13 +178,16 @@ const GarageLib = (function (root: any) {
   };
   // ---- filters and sorts of the Control Strip ----
   // [id, label, test(item, ctx)] for each list; a filter with nothing in it is left out (All stays)
-  const FILTERS = {
+  // (what the cards of a list know of its items: database/garageactions.ts garageContext; a filter is [id, label, test, tone])
+  type GarageCtx = ReturnType<typeof garageContext>;
+  type GarageFilterDef = [string, string, (i: any, c: GarageCtx) => boolean, string?]; // any: a car or a driver, by the list (each test reads its own kind)
+  const FILTERS: Record<string, GarageFilterDef[]> = {
     slotcars: [
       ['all', 'All', () => true],
-      ['ready', 'Available', (i: SF.Slotcar, c: any) => canRace(i) && !c.archived(i)], // any: the page's answers about an item (database/manager.ts)
-      ['due', 'Service due', (i: SF.Slotcar, c: any) => c.due(i), 'amber'], // any: as above
-      ['off', 'Not available', (i: SF.Slotcar, c: any) => !canRace(i) && !c.archived(i)], // any: as above
-      ['archived', 'Archived', (i: SF.Slotcar, c: any) => c.archived(i)] // any: as above
+      ['ready', 'Available', (i: SF.Slotcar, c: GarageCtx) => canRace(i) && !c.archived(i)],
+      ['due', 'Service due', (i: SF.Slotcar, c: GarageCtx) => c.due(i), 'amber'],
+      ['off', 'Not available', (i: SF.Slotcar, c: GarageCtx) => !canRace(i) && !c.archived(i)],
+      ['archived', 'Archived', (i: SF.Slotcar, c: GarageCtx) => c.archived(i)]
     ],
     drivers: [
       ['racing', 'Racing', (i: SF.Driver) => !i.retired && i.driverType !== 'virtual'],
@@ -196,9 +199,8 @@ const GarageLib = (function (root: any) {
     teams: [['all', 'All', () => true]]
   };
   function filters(e: string, items: any, ctx: any) {
-    // any: the records of the list (cars, drivers, tracks or teams), read by field; any: the page's answers about an item (database/manager.ts)
-    const list = ((FILTERS as any)[e] || FILTERS.teams).map(([id, label, test, tone]: any) => ({
-      // any: dynamic key; any: a filter, [id, label, test, tone]
+    // any: the records of the list (cars, drivers, tracks or teams), each read by the fields of its kind; any: garageContext's answers (database/garageactions.ts); database/manager.ts (set r2) passes them as possibly null (null only when the Garage is off, and then nothing is drawn)
+    const list = (FILTERS[e] || FILTERS.teams).map(([id, label, test, tone]: GarageFilterDef) => ({
       id,
       label,
       tone: tone || '',
@@ -218,12 +220,12 @@ const GarageLib = (function (root: any) {
             n: items.filter((i: any) => Math.floor(Number(i.lanes)) === n).length // any: a record of the list
           });
     }
-    return list.filter((f: SF.GarageFilter) => f.n > 0 || f.id === 'all' || f.id === ((FILTERS as any)[e] || [])[0]?.[0]); // any: dynamic key
+    return list.filter((f: SF.GarageFilter) => f.n > 0 || f.id === 'all' || f.id === (FILTERS[e] || [])[0]?.[0]);
   }
   function filterItems(e: string, id: string, items: any, ctx: any) {
-    // any: as filters
+    // any: the records of the list, as in filters; any: garageContext's answers, as in filters
     if (/^lanes\d+$/.test(id)) return items.filter((i: any) => Math.floor(Number(i.lanes)) === Number(id.slice(5))); // any: a record of the list
-    const f = ((FILTERS as any)[e] || []).find((x: unknown[]) => x[0] === id); // any: dynamic key
+    const f = (FILTERS[e] || []).find((x: GarageFilterDef) => x[0] === id);
     return f ? items.filter((i: any) => f[2](i, ctx)) : items; // any: a record of the list
   }
   const SORTS = {
@@ -250,7 +252,7 @@ const GarageLib = (function (root: any) {
   };
   // sorted: the name order of the database stays for 'name' and breaks every tie
   function sortItems(e: string, key: string, items: any, ctx: any) {
-    // any: as filters
+    // any: the records of the list, as in filters; any: garageContext's answers, as in filters
     if (key === 'name' || !((SORTS as Record<string, string[][]>)[e] || []).some((s: string[]) => s[0] === key)) return items;
     const st = (i: any) => ctx.stat(i) || {}; // any: a record of the list
     const by = (
@@ -287,8 +289,8 @@ const GarageLib = (function (root: any) {
   const stat = (label: string, value: unknown, cls = '') =>
     `<div><small>${label}</small><b class="${value ? cls : 'none'}">${value ? esc(value) : '—'}</b></div>`;
   // the three figures of a card, and the line over the name
-  function figures(e: string, i: any, ctx: any) {
-    // any: a record of the list, read by field; any: the page's answers about it (database/manager.ts)
+  function figures(e: string, i: any, ctx: Pick<GarageCtx, 'stat' | 'laps' | 'dist' | 'title'>) {
+    // any: a record of the list (a car, a driver, a track or a team), read by the fields of its kind
     const s = ctx.stat(i) || {};
     if (e === 'slotcars')
       return {
@@ -337,8 +339,8 @@ const GarageLib = (function (root: any) {
     };
   }
   // the badges on the picture: [left, right] as [text, tone]
-  function badges(e: string, i: any, ctx: any) {
-    // any: as figures
+  function badges(e: string, i: any, ctx: GarageCtx) {
+    // any: a record of the list, as in figures
     if (e === 'slotcars') {
       const left = ctx.className(i) ? [ctx.className(i), ''] : null;
       const right = ctx.archived(i)
@@ -373,8 +375,8 @@ const GarageLib = (function (root: any) {
   const badge = (b: string[] | null, side: string) =>
     b ? `<span class="gx-badge ${side}${b[1] ? ' ' + b[1] : ''}">${b[1] === 'due' ? ICON.wrench : ''}${esc(b[0])}</span>` : '';
   // the picture of a card: the item's own photo (picture is HTML made by the page), else its drawing
-  function pictureOf(e: string, i: any, ctx: any, picture: string | undefined) {
-    // any: as figures
+  function pictureOf(e: string, i: any, ctx: GarageCtx, picture: string | undefined) {
+    // any: a record of the list, as in figures
     if (picture) return picture;
     if (e === 'slotcars') return carSvg(carColors(i, ctx.colors(i)), numberOf(i, ctx.title(i)), i.id);
     if (e === 'tracks') return trackSvg(i.lanes);
@@ -386,7 +388,7 @@ const GarageLib = (function (root: any) {
   }
   // a card: picture (with badges), the line over the name, the name in Barlow, three figures, extra rows chosen in View settings, the foot
   function cardHtml(e: string, i: any, ctx: any, o: SF.GarageCardOptions = {}) {
-    // any: as figures
+    // any: a record of the list, as in figures; any: garageContext's answers, as in filters
     const t = ctx.title(i),
       f = figures(e, i, ctx),
       [l, r] = badges(e, i, ctx),
@@ -401,7 +403,7 @@ const GarageLib = (function (root: any) {
     return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${f.stats.map(([a]) => `<span>${a}</span>`).join('')}<span></span></div>`;
   }
   function rowHtml(e: string, i: any, ctx: any, o: SF.GarageCardOptions = {}) {
-    // any: as figures
+    // any: a record of the list, as in figures; any: garageContext's answers, as in filters
     const t = ctx.title(i),
       f = figures(e, i, ctx),
       [, r] = badges(e, i, ctx),
@@ -420,7 +422,7 @@ const GarageLib = (function (root: any) {
   }
   // the line under the title: what is in the list, in figures
   function summary(e: string, items: any, ctx: any) {
-    // any: as filters
+    // any: the records of the list, as in filters; any: garageContext's answers, as in filters
     const parts = [];
     const n = (v: unknown, what: string) => parts.push(`<span><b>${esc(v)}</b>${esc(what)}</span>`);
     if (e === 'slotcars') {

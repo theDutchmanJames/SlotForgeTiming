@@ -221,7 +221,7 @@ function renderTimingDesk(box: HTMLElement) {
     body = document.getElementById('hwbox'),
     diag = document.getElementById('hwdiag');
   if (state.hwSub !== 'forgotten') hero.innerHTML = deskHero(state.hwSub);
-  hero.onclick = (ev: any) => deskAct(ev.target.closest('[data-hd-act]'), box); // any: a click on the big card: its target is read loosely (closest)
+  hero.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => deskAct(ev.target.closest('[data-hd-act]'), box);
   // the live lanes of what counts the laps: on the overview, and on its own page
   const drawLanes = () => {
     const lanesBox = document.getElementById('hd-lanes');
@@ -258,8 +258,7 @@ function renderTimingDesk(box: HTMLElement) {
         })
     ).join('')}${HwDesk.soonCard()}</div>`;
     drawLanes();
-    body.onclick = (ev: any) => {
-      // any: a click on the cards: its target is read loosely (closest)
+    body.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const open = ev.target.closest('[data-hd-open]'),
         use = ev.target.closest('[data-hd-use]');
       if (open) {
@@ -273,8 +272,7 @@ function renderTimingDesk(box: HTMLElement) {
   if (state.hwSub === 'forgotten') {
     hero.innerHTML = '';
     body.innerHTML = `<div class="hd-h"><h3>Forgotten devices</h3><span>USB devices you said are not timing hardware. Timing does not ask about them again until you choose Ask again.</span></div>${HwDesk.forgottenHtml(state.settings.hwIgnored, (k: string) => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`; // any: HwDetect has no nameOf (yet): it is read only when there; any: the same
-    body.onclick = async (ev: any) => {
-      // any: a click on the list: its target is read loosely (closest)
+    body.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = ev.target.closest('[data-hd-unforget]');
       if (!b) return;
       state.settings = await api.setSettings({
@@ -295,8 +293,7 @@ function renderTimingDesk(box: HTMLElement) {
             : 'the raw data and the saved logs'
       }. For finding faults with the interface.</span><input type="checkbox" role="switch" data-hd-diag${state.settings.hwDiagnostics ? ' checked' : ''}></label>`
     : '';
-  diag.onchange = async (ev: any) => {
-    // any: a change of the Diagnostics switch: its target is read loosely (matches)
+  diag.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     if (!ev.target.matches('[data-hd-diag]')) return;
     state.settings = await api.setSettings({ hwDiagnostics: ev.target.checked });
     renderHardwareArea(box);
@@ -406,15 +403,14 @@ function deskOrder(id: string, box: HTMLElement) {
     d.close();
     d.remove();
   };
-  d.onclick = async (ev: any) => {
-    // any: a click in the window: its target is read loosely (closest)
-    const redo = ev.target.closest('[data-hd-redo]');
+  d.onclick = async (ev: MouseEvent) => {
+    const redo = (ev.target as HTMLElement).closest('[data-hd-redo]');
     if (redo) {
       HwDesk.orderRedo(W, Number(redo.dataset.hdRedo));
       return draw();
     }
-    if (ev.target.closest('[data-cancel]')) return close();
-    if (ev.target.closest('[data-ok]')) {
+    if ((ev.target as HTMLElement).closest('[data-cancel]')) return close();
+    if ((ev.target as HTMLElement).closest('[data-ok]')) {
       const r = HwDesk.orderResult(W);
       state.settings = await api.setSettings({ [dev.map]: r.map });
       if (id === 'arduino' && ArduinoBox.link && typeof ArduinoBox.link.setMap === 'function') ArduinoBox.link.setMap(r.map);

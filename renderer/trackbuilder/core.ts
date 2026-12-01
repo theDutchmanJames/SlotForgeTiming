@@ -117,13 +117,13 @@
             [p.lengthMm, p.widthMm],
             [0, p.widthMm]
           ]
-        : [0, 0.5, 1].flatMap(t => [p.innerRadiusMm, p.innerRadiusMm + p.widthMm].map(r => G.pt(r, rad(p.angleDeg * t))));
+        : [0, 0.5, 1].flatMap(t => [p.innerRadiusMm, p.innerRadiusMm! + p.widthMm].map(r => G.pt(r, rad(p.angleDeg! * t))));
     const original = probes.map(q => point(q, moving)),
       motion = (pose: SF.TrackPose) => Math.max(...probes.map((q, i) => dist(original[i], point(q, pose))));
     const edge = (params: SF.TrackShape, side: number) =>
       params.type === 'straight'
         ? `M 0 ${side * params.widthMm} H ${params.lengthMm}`
-        : `M 0 ${-(params.innerRadiusMm + side * params.widthMm)} A ${params.innerRadiusMm + side * params.widthMm} ${params.innerRadiusMm + side * params.widthMm} 0 0 1 ${G.pt(params.innerRadiusMm + side * params.widthMm, rad(params.angleDeg))}`;
+        : `M 0 ${-(params.innerRadiusMm! + side * params.widthMm)} A ${params.innerRadiusMm! + side * params.widthMm} ${params.innerRadiusMm! + side * params.widthMm} 0 0 1 ${G.pt(params.innerRadiusMm! + side * params.widthMm, rad(params.angleDeg!))}`;
     let best: SF.TrackSnap | null = null;
     function accept(
       pose: SF.TrackPlacement,
@@ -142,8 +142,8 @@
           pieceId: target.id,
           position: point(
             targetDef.parameters.type === 'straight'
-              ? [targetDef.parameters.lengthMm / 2, side * targetDef.parameters.widthMm]
-              : G.pt(targetDef.parameters.innerRadiusMm + side * targetDef.parameters.widthMm, rad(targetDef.parameters.angleDeg / 2)),
+              ? [targetDef.parameters.lengthMm! / 2, side * targetDef.parameters.widthMm]
+              : G.pt(targetDef.parameters.innerRadiusMm! + side * targetDef.parameters.widthMm, rad(targetDef.parameters.angleDeg! / 2)),
             target
           )
         },
@@ -159,8 +159,8 @@
     function overlap(a: SF.TrackPlacement, b: SF.TrackPlacement) {
       const aa = direction(-90, a),
         bb = direction(-90, b),
-        as = (a.flip ? -1 : 1) * p.angleDeg,
-        bs = (b.flip ? -1 : 1) * defs[b.definitionId].parameters.angleDeg,
+        as = (a.flip ? -1 : 1) * p.angleDeg!,
+        bs = (b.flip ? -1 : 1) * defs[b.definitionId].parameters.angleDeg!,
         lo = aa + Math.min(0, as),
         hi = lo + Math.abs(as),
         bl = bb + Math.min(0, bs);
@@ -175,17 +175,17 @@
         if (dist([moving.x, moving.y], [target.x, target.y]) > threshold + 1e-6) continue;
         for (const ms of [0, 1])
           for (const ts of [0, 1]) {
-            if (ms === ts || Math.abs(p.innerRadiusMm + ms * p.widthMm - q.innerRadiusMm - ts * q.widthMm) > 0.01) continue;
+            if (ms === ts || Math.abs(p.innerRadiusMm! + ms * p.widthMm - q.innerRadiusMm! - ts * q.widthMm) > 0.01) continue;
             const centered = { ...moving, x: target.x, y: target.y },
               fits = [];
-            if (overlap(centered, target) > Math.min(p.angleDeg, q.angleDeg) * 0.05) fits.push(accept(centered, target, td, ts, false));
+            if (overlap(centered, target) > Math.min(p.angleDeg!, q.angleDeg!) * 0.05) fits.push(accept(centered, target, td, ts, false));
             for (const mi of [0, 1])
               for (const ti of [0, 1]) {
-                const turn = wrap(direction(-90 + ti * q.angleDeg, target) - direction(-90 + mi * p.angleDeg, moving));
+                const turn = wrap(direction(-90 + ti * q.angleDeg!, target) - direction(-90 + mi * p.angleDeg!, moving));
                 if (Math.abs(turn) > 15) continue;
                 const aligned = { ...centered, angle: wrap(moving.angle + turn) },
                   rotationMotion = Math.max(...probes.map(v => dist(point(v, centered), point(v, aligned))));
-                if (rotationMotion > threshold / 2 || overlap(aligned, target) <= Math.min(p.angleDeg, q.angleDeg) * 0.05) continue;
+                if (rotationMotion > threshold / 2 || overlap(aligned, target) <= Math.min(p.angleDeg!, q.angleDeg!) * 0.05) continue;
                 fits.push(accept(aligned, target, td, ts, true));
               }
             choose(fits);
@@ -195,12 +195,12 @@
           (a, b) => Math.abs(a) - Math.abs(b)
         )[0];
         if (Math.abs(turn) > 15) continue;
-        const pivot = [p.lengthMm / 2, p.widthMm / 2],
+        const pivot = [p.lengthMm! / 2, p.widthMm / 2],
           center = point(pivot, moving),
           u = [Math.cos(rad(target.angle)), Math.sin(rad(target.angle))],
-          delta = sub(center, point([q.lengthMm / 2, q.widthMm / 2], target));
+          delta = sub(center, point([q.lengthMm! / 2, q.widthMm / 2], target));
         if (
-          Math.abs(dot(delta, u)) > (p.lengthMm + q.lengthMm) / 2 + threshold ||
+          Math.abs(dot(delta, u)) > (p.lengthMm! + q.lengthMm!) / 2 + threshold ||
           Math.abs(dot(delta, [-u[1], u[0]])) > (p.widthMm + q.widthMm) / 2 + threshold
         )
           continue;
@@ -220,15 +220,15 @@
             if (Math.abs(normal) > threshold) continue;
             const projected = { ...rotated, x: rotated.x + normal * tn[0], y: rotated.y + normal * tn[1] },
               start = dot(sub(point([0, ms * p.widthMm], projected), ta), u),
-              end = start + forward * p.lengthMm;
+              end = start + forward * p.lengthMm!;
             const hasOverlap = (shift: number) =>
-              Math.min(Math.max(start, end) + shift, q.lengthMm) - Math.max(Math.min(start, end) + shift, 0) >
-              Math.min(p.lengthMm, q.lengthMm) * 0.05;
+              Math.min(Math.max(start, end) + shift, q.lengthMm!) - Math.max(Math.min(start, end) + shift, 0) >
+              Math.min(p.lengthMm!, q.lengthMm!) * 0.05;
             const fits = [];
             if (hasOverlap(0)) fits.push(accept(projected, target, td, ts, false));
             for (const a of [start, end])
               for (const b of [0, q.lengthMm]) {
-                const shift = b - a;
+                const shift = b! - a;
                 if (Math.abs(shift) > threshold / 2 || !hasOverlap(shift)) continue;
                 fits.push(accept({ ...projected, x: projected.x + shift * u[0], y: projected.y + shift * u[1] }, target, td, ts, true));
               }
@@ -275,9 +275,9 @@
         [p.lengthMm, p.widthMm],
         [0, p.widthMm]
       ];
-    const n = Math.max(2, Math.ceil(p.angleDeg / 1));
-    return Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm + p.widthMm, rad((p.angleDeg * i) / n))).concat(
-      Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm, rad(p.angleDeg * (1 - i / n))))
+    const n = Math.max(2, Math.ceil(p.angleDeg! / 1));
+    return Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm! + p.widthMm, rad((p.angleDeg! * i) / n))).concat(
+      Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm, rad(p.angleDeg! * (1 - i / n))))
     );
   }
   function bounds(items: SF.TrackPlacement[], defs: SF.TrackPieceDefs) {
@@ -561,7 +561,7 @@
       g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
       b = g.boundsMm,
       pad = q.artworkPaddingMm,
-      sx = p.lengthMm / (b[2] + 2 * pad),
+      sx = p.lengthMm! / (b[2] + 2 * pad),
       sy = p.widthMm / (b[3] + 2 * pad);
     const map = ([x, y]: number[]): number[] => [((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx, (y - b[1] + pad) * sy];
     const heading = (a: number) => {
@@ -938,14 +938,14 @@
             if (border.family !== d.family || b.type !== r.type + '-border') return false;
             const size = r.type === 'straight' ? r.lengthMm : r.angleDeg,
               step = r.type === 'straight' ? b.lengthMm : b.angleDeg,
-              count = Math.round(size / step);
-            if (count < 1 || count > 500 || !near(count * step, size)) return false;
+              count = Math.round(size! / step!);
+            if (count < 1 || count > 500 || !near(count * step!, size!)) return false;
             if (
               r.type === 'curve' &&
               (b.side !== side ||
                 !near(
-                  side === 'inner' ? b.innerRadiusMm + b.widthMm : b.innerRadiusMm,
-                  side === 'inner' ? r.innerRadiusMm : r.innerRadiusMm + r.widthMm
+                  side === 'inner' ? b.innerRadiusMm! + b.widthMm : b.innerRadiusMm!,
+                  side === 'inner' ? r.innerRadiusMm! : r.innerRadiusMm! + r.widthMm
                 ))
             )
               return false;
@@ -954,7 +954,7 @@
           })
           .sort(
             (a, b) =>
-              (b.parameters.lengthMm || b.parameters.angleDeg) - (a.parameters.lengthMm || a.parameters.angleDeg) ||
+              (b.parameters.lengthMm || b.parameters.angleDeg)! - (a.parameters.lengthMm || a.parameters.angleDeg)! ||
               a.id.localeCompare(b.id)
           );
         const border = candidates[0];
@@ -963,14 +963,14 @@
           continue;
         }
         const b = border.parameters,
-          count = Math.round((r.lengthMm || r.angleDeg) / (b.lengthMm || b.angleDeg));
+          count = Math.round((r.lengthMm || r.angleDeg)! / (b.lengthMm || b.angleDeg)!);
         for (let i = 0; i < count; i++) {
           let p: SF.TrackPlacement = { ...pose(border), x: road.x, y: road.y, angle: road.angle, flip: road.flip };
-          if (r.type === 'curve') p.angle = wrap(road.angle + (road.flip ? -1 : 1) * i * b.angleDeg);
+          if (r.type === 'curve') p.angle = wrap(road.angle + (road.flip ? -1 : 1) * i * b.angleDeg!);
           else {
             const flip = (side === 'inner') === (b.side === 'outer'),
               y = side === 'inner' ? (flip ? 0 : -b.widthMm) : flip ? r.widthMm + b.widthMm : r.widthMm,
-              origin = point([i * b.lengthMm, y], road);
+              origin = point([i * b.lengthMm!, y], road);
             p.x = origin[0];
             p.y = origin[1];
             p.flip = road.flip !== flip;
@@ -1018,7 +1018,7 @@
       const line = (y: number) =>
         q.type === 'straight'
           ? `M 0 ${y} H ${q.lengthMm}`
-          : `M 0 ${-(q.innerRadiusMm + y)} A ${q.innerRadiusMm + y} ${q.innerRadiusMm + y} 0 0 1 ${G.pt(q.innerRadiusMm + y, rad(q.angleDeg))}`;
+          : `M 0 ${-(q.innerRadiusMm! + y)} A ${q.innerRadiusMm! + y} ${q.innerRadiusMm! + y} 0 0 1 ${G.pt(q.innerRadiusMm! + y, rad(q.angleDeg!))}`;
       const color = print ? '#777' : '#ddded7';
       let marks = `<g data-artwork="${brand.endsWith('carrera-go') ? 'go' : 'fleischmann'}-road">`;
       for (const y of [3, q.widthMm - 3]) marks += G.path(line(y), 'none', color, 1.2);
@@ -1048,7 +1048,7 @@
       );
     }
     if (p.type === 'reference') {
-      const label = Math.max(8, Math.min(p.widthMm / 8, p.lengthMm / 10)),
+      const label = Math.max(8, Math.min(p.widthMm / 8, p.lengthMm! / 10)),
         image = def.referenceImage
           ? `<image href="${G.attrs(def.referenceImage)}" width="${p.lengthMm}" height="${p.widthMm}" preserveAspectRatio="none"/>`
           : '';
@@ -1065,7 +1065,7 @@
         length = ninco ? 200 : 175,
         stroke = print ? '#555555' : '#eeeee5',
         mark = ninco ? 48 : 42;
-      let body = `<g data-artwork="${ninco ? 'ninco' : 'scalextric'}-start-grid" transform="scale(${p.lengthMm / length} ${p.widthMm / width})">`;
+      let body = `<g data-artwork="${ninco ? 'ninco' : 'scalextric'}-start-grid" transform="scale(${p.lengthMm! / length} ${p.widthMm / width})">`;
       for (const [x, y] of ninco
         ? [
             [35, 45],
@@ -1082,7 +1082,7 @@
     if (!def.family.includes('scaleauto') || !['SC-10001C', 'SC-10001D'].includes(def.sku)) return '';
     const light = print ? '#f5f5f5' : '#e5e7df',
       dark = print ? '#333333' : '#343d3a';
-    let body = `<g data-artwork="scaleauto-start-grid" transform="scale(${p.lengthMm / 400} ${p.widthMm / 200})"><rect x="28" y="0" width="20" height="200" fill="${light}"/>`;
+    let body = `<g data-artwork="scaleauto-start-grid" transform="scale(${p.lengthMm! / 400} ${p.widthMm / 200})"><rect x="28" y="0" width="20" height="200" fill="${light}"/>`;
     for (let y = 0; y < 200; y += 20)
       for (let i = 0; i < 2; i++)
         if ((y / 20 + i) % 2 === 0) body += `<rect x="${28 + i * 10}" y="${y}" width="10" height="20" fill="${dark}"/>`;
@@ -1123,10 +1123,10 @@
       if (d.family.includes('carrera')) {
         const curb = Math.min(24, p.widthMm),
           half = curb / 2,
-          kr = p.type.startsWith('curve') ? (p.side === 'outer' ? p.innerRadiusMm + half : p.innerRadiusMm + p.widthMm - half) : 0;
+          kr = p.type.startsWith('curve') ? (p.side === 'outer' ? p.innerRadiusMm! + half : p.innerRadiusMm! + p.widthMm - half) : 0;
         const line = p.type.startsWith('straight')
           ? `M 0 ${p.side === 'outer' ? half : p.widthMm - half} H ${p.lengthMm}`
-          : `M 0 ${-kr} A ${kr} ${kr} 0 0 1 ${G.pt(kr, rad(p.angleDeg))}`;
+          : `M 0 ${-kr} A ${kr} ${kr} 0 0 1 ${G.pt(kr, rad(p.angleDeg!))}`;
         body +=
           G.path(line, 'none', print ? '#ccc' : '#ebe7db', curb) +
           G.path(line, 'none', print ? '#888' : '#d63a40', curb, 'stroke-dasharray="24 24"');
@@ -1135,8 +1135,8 @@
     }
     body += surfaceMarkings(d, print);
     if (d.family.includes('carrera') && d.family !== 'slotforge.carrera-go' && g.lanePaths.length === 2) {
-      const r = p.innerRadiusMm + p.widthMm / 2,
-        line = p.type === 'straight' ? `M 0 ${p.widthMm / 2} H ${p.lengthMm}` : `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, rad(p.angleDeg))}`;
+      const r = p.innerRadiusMm! + p.widthMm / 2,
+        line = p.type === 'straight' ? `M 0 ${p.widthMm / 2} H ${p.lengthMm}` : `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, rad(p.angleDeg!))}`;
       body += G.path(line, 'none', print ? '#888' : '#dadbd3', 2, 'stroke-dasharray="20 18"');
     }
     const afx = d.family === 'slotforge.afx-racing',

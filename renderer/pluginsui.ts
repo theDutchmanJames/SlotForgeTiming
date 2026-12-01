@@ -75,9 +75,8 @@ const PluginsPage = (() => {
       box.querySelectorAll('button').forEach((b: HTMLButtonElement) => (b.disabled = true));
       try {
         notice = (await fn()) || 'Plugin library updated.';
-      } catch (e: any) {
-        // any: a thrown error (its message is read)
-        notice = 'Could not complete: ' + e.message;
+      } catch (e: unknown) {
+        notice = 'Could not complete: ' + (e as Error).message;
       } finally {
         busy = false;
         box.removeAttribute('aria-busy');
@@ -86,9 +85,8 @@ const PluginsPage = (() => {
     };
     // (after a question the page may have been left or redrawn, which replaces the button: then nothing is done)
     const still = (b: HTMLButtonElement) => b.isConnected && !b.disabled && !busy && state.settingsSub === 'plugins';
-    box.onclick = async (e: any) => {
-      // any: a click; its target is read as an element
-      const b = e.target.closest('button');
+    box.onclick = async (e: MouseEvent) => {
+      const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled || busy) return;
       if (Object.hasOwn(destinations, b.dataset.pluginGo)) {
         Object.assign(state, (destinations as Record<string, object>)[b.dataset.pluginGo]);

@@ -25,9 +25,8 @@ const GarageLooks = {
 };
 // the lane colours as swatches (the field type 'color' of a form, and the livery of a car): a click sets the hidden box, and tells the form it changed
 if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('click', (ev: any) => {
-    // any: a click anywhere: its target is read loosely (closest)
-    const b = ev.target && ev.target.closest && ev.target.closest('[data-swatch]');
+  document.addEventListener('click', (ev: MouseEvent) => {
+    const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('[data-swatch]');
     if (!b) return;
     const box = document.getElementById(b.dataset.for);
     if (!box) return;
@@ -39,14 +38,16 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  document.addEventListener('input', (ev: any) => {
-    // any: an input anywhere: its target is read loosely (matches)
-    const own = ev.target && ev.target.matches && ev.target.matches('[data-swatch-own]') ? ev.target : null;
+  document.addEventListener('input', (ev: Event) => {
+    const own =
+      (ev.target as SF.FormControl) && (ev.target as SF.FormControl).matches && (ev.target as SF.FormControl).matches('[data-swatch-own]')
+        ? (ev.target as SF.FormControl)
+        : null;
     if (!own) return;
-    const box = document.getElementById(own.dataset.for);
+    const box = document.getElementById(own.dataset.for as string); // (no data-for: null, below)
     if (!box) return;
     box.value = own.value;
-    own.parentElement.querySelectorAll('[data-swatch]').forEach((x: HTMLElement) => {
+    own.parentElement!.querySelectorAll('[data-swatch]').forEach((x: HTMLElement) => {
       x.classList.remove('on');
       x.setAttribute('aria-pressed', 'false');
     });
@@ -331,9 +332,8 @@ function garageMenu(button: HTMLElement, items: ('-' | SF.GarageMenuItem)[], act
       (all[(at + (ev.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length] || all[0])?.focus();
     }
   };
-  menu.onclick = (ev: any) => {
-    // any: a click in the menu: its target is read loosely (closest)
-    const b = ev.target.closest('[data-act]');
+  menu.onclick = (ev: MouseEvent) => {
+    const b = (ev.target as HTMLElement).closest('[data-act]');
     if (!b || b.disabled) return;
     close();
     act(b.dataset.act);

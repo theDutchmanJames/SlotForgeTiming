@@ -122,11 +122,10 @@ async function ppConnect() {
     pp.lastRaw = null;
     ppLog('Connected to ' + config.name + '. Clock alignment uncertainty ±' + Number(result.clockUncertainty || 0).toFixed(3) + ' ms.');
     return true;
-  } catch (x: any) {
-    // any: a thrown error
+  } catch (x: unknown) {
     ParallelPort.link.setConnected(false);
-    pp.error = x.message;
-    ppLog('Connection failed: ' + x.message);
+    pp.error = (x as Error).message;
+    ppLog('Connection failed: ' + (x as Error).message);
     throw x;
   } finally {
     pp.busy = pp.opening = false;

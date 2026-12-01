@@ -122,9 +122,8 @@ const PluginDisplayClient = (() => {
             D.snapshot(S),
             batch.map(x => x.req)
           );
-        } catch (e: any) {
-          // any: a thrown error (its message is read)
-          result = Object.fromEntries(batch.map(x => [x.req.key, { error: String(e.message || e).slice(0, 300) }]));
+        } catch (e: unknown) {
+          result = Object.fromEntries(batch.map(x => [x.req.key, { error: String((e as Error).message || e).slice(0, 300) }]));
         }
         for (const x of batch) {
           const k = owner + '|' + x.req.key;

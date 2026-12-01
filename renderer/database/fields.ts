@@ -1,9 +1,9 @@
 // database: form fields: one input of a form, pictures (resized), galleries
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
-function fieldHtml(f: any, v: any, extra: any) {
-  // any: a field of schema.ts (the field lists come untyped: state.schema); any: its value as the form keeps it; any: what the form adds (the words, the race setup's parts, a value reader)
+function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
+  // any: its value as the form keeps it; any: what the form adds (the words, the race setup's parts, a value reader)
   if (f.ui && FormUI.has(f.ui))
-    return FormUI.field(f, v, {
+    return FormUI.field(f as SF.DbFormField & SF.FormUISetting, v, {
       label: f.ask || ffl(f),
       hint: fh(f),
       icon: (n: string) => Icons.svg(n, { size: 18, stroke: 1.8 }),
@@ -39,11 +39,11 @@ function fieldHtml(f: any, v: any, extra: any) {
     case 'date':
       inp = `<input id="${id}" type="date" value="${esc(v)}">`;
       break;
-    case 'choice':
-      inp = `<input id="${id}" list="${id}-l" value="${esc(v)}"><datalist id="${id}-l">${f.options.map((o: string) => `<option value="${esc(o)}">`).join('')}</datalist>`;
+    case 'choice': // (a choice's and a list's options are plain values, not the [value, label] pairs DbField names)
+      inp = `<input id="${id}" list="${id}-l" value="${esc(v)}"><datalist id="${id}-l">${(f.options as unknown as string[]).map((o: string) => `<option value="${esc(o)}">`).join('')}</datalist>`;
       break;
     case 'list':
-      inp = `<select id="${id}"><option value=""></option>${f.options.map((o: string) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      inp = `<select id="${id}"><option value=""></option>${(f.options as unknown as string[]).map((o: string) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       break;
     case 'color': {
       // (2.4.0) the lane colours as swatches and one of your own; an optional colour can be left empty
@@ -52,10 +52,10 @@ function fieldHtml(f: any, v: any, extra: any) {
       break;
     }
     case 'select':
-      inp = `<select id="${id}">${f.options.map(([k, l]: [string, string]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+      inp = `<select id="${id}">${f.options!.map(([k, l]: string[]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
       break;
     case 'ref': {
-      const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref] || []).map((r: SF.RecordBase) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref, r))}</option>`).join('')}</select>`;
+      const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref!] || []).map((r: SF.RecordBase) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref!, r))}</option>`).join('')}</select>`;
       inp = f.createClass
         ? pick +
           `<div class="row class-create"><input id="${id}-new" maxlength="60" placeholder="New class, e.g. GT3 or Prototype" aria-label="New Race Class name"><button type="button" class="btn" data-class-create="${f.id}">Create class</button></div>`
@@ -116,7 +116,7 @@ function fieldHtml(f: any, v: any, extra: any) {
       inp = `<div id="${id}" class="svc-tracks-box"></div>`;
       break; // (1.33.0: the table of the tracks of a slotcar; the screen fills it in)
     case 'members':
-      inp = `<div id="mem-box">${memRows((extra && extra.members) || [], state.refs[f.ref] || [])}</div>`;
+      inp = `<div id="mem-box">${memRows((extra && extra.members) || [], state.refs[f.ref!] || [])}</div>`;
       break;
     case 'gallery':
       inp = `<div id="gal-box" class="gallery"></div><input id="${id}" type="file" accept="image/*" multiple data-gallery="1"><p class="muted">Up to ${GALLERY_MAX} extra pictures. A screenshot of a parts list is fine.</p>`;

@@ -581,13 +581,7 @@ declare namespace SF {
     yellow?: boolean;
   }
   /** a cell of the Driver stats grid (drivergrid.ts, on the rules of livegrid.ts): where it starts (column, row), its span, and what it shows */
-  interface DriverGridBoard {
-    c: number;
-    r: number;
-    w: number;
-    h: number;
-    opt: { cell: string; label?: boolean };
-  }
+  type DriverGridBoard = GridBoard<{ cell: string; label?: boolean }>;
   /** the grid of the Driver stats page (drivergrid.ts clean; the setting driverGrid) */
   interface DriverGridDef {
     cols: number;

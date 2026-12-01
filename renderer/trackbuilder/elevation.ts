@@ -86,10 +86,10 @@
         n = outline.length / 2;
       for (let i = 0; i < n; i++) put(outline[i], outline[outline.length - 1 - i], d.geometry.parametersT![i]);
     } else if (q.type.startsWith('curve')) {
-      const n = Math.max(2, Math.ceil(q.angleDeg / 2));
+      const n = Math.max(2, Math.ceil(q.angleDeg! / 2));
       for (let i = 0; i <= n; i++) {
-        const a = F.rad((q.angleDeg * i) / n);
-        put(F.G.pt(q.innerRadiusMm, a), F.G.pt(q.innerRadiusMm + q.widthMm, a), i / n);
+        const a = F.rad((q.angleDeg! * i) / n);
+        put(F.G.pt(q.innerRadiusMm, a), F.G.pt(q.innerRadiusMm! + q.widthMm, a), i / n);
       }
     } else if (q.type === 'reference' && q.planning) {
       const b = d.geometry.boundsMm;
@@ -97,7 +97,7 @@
       put([b[0] + b[2], b[1]], [b[0] + b[2], b[1] + b[3]], 1);
     } else {
       put([0, 0], [0, q.widthMm], 0);
-      put([q.lengthMm, 0], [q.lengthMm, q.widthMm], 1);
+      put([q.lengthMm!, 0], [q.lengthMm!, q.widthMm], 1);
     }
     const tris = [];
     for (let i = 1; i < rows.length; i++) {

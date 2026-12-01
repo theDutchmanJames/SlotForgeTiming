@@ -30,9 +30,8 @@ const DamagePanel = (() => {
         )
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
-    box.onclick = (ev: any) => {
-      // any: a click; its target is read as an element
-      const b = ev.target.closest && ev.target.closest('button[data-dm]');
+    box.onclick = (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button[data-dm]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       const tr = b.closest('tr');
@@ -109,9 +108,8 @@ const FailurePanel = (() => {
         )
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
-    box.onclick = (ev: any) => {
-      // any: a click; its target is read as an element
-      const b = ev.target.closest && ev.target.closest('button[data-fl]');
+    box.onclick = (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button[data-fl]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       const tr = b.closest('tr');

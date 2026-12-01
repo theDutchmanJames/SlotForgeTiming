@@ -148,7 +148,7 @@ async function audioRecordName(id: string, btn: HTMLElement): Promise<any> {
   }
   const recorder = new MediaRecorder(stream),
     parts: Blob[] = [],
-    booth = audBooth; // (2.4.0 review) the editor the name is recorded for: another set opened meanwhile does not get it
+    booth: SF.AudioBoothEditor | null = audBooth; // (2.4.0 review) the editor the name is recorded for: another set opened meanwhile does not get it
   audRec = { id, recorder, stream, timer: 0 };
   btn.textContent = '■ Stop';
   btn.classList.add('rec-on');
@@ -157,6 +157,7 @@ async function audioRecordName(id: string, btn: HTMLElement): Promise<any> {
     stream.getTracks().forEach(tr => tr.stop());
     audRec = null;
     const blob = new Blob(parts, { type: recorder.mimeType || 'audio/webm' });
+    // (the !s below hold: audBooth is set when a booth is drawn, before its Record button exists, and is never cleared, only replaced)
     const same = () => audBooth === booth && typeof audEd !== 'undefined' && audEd && audEd.draft === booth!.d;
     if (!same()) return;
     if (!blob.size) return audioSelect(audBooth!.box, audBooth!.d);

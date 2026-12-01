@@ -458,9 +458,8 @@ const SensorTestLib = (function (root: any) {
     };
     draw();
     if (el)
-      el.addEventListener('click', async (ev: any) => {
-        // any: a click in the panel: its target is read loosely (closest)
-        const b = ev.target && ev.target.closest && ev.target.closest('button');
+      el.addEventListener('click', async (ev: MouseEvent) => {
+        const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button');
         if (!b || closed) return;
         if (b.hasAttribute('data-streset')) {
           Object.assign(T, createTally(T.lanes, { order: !!src }));
@@ -478,9 +477,8 @@ const SensorTestLib = (function (root: any) {
           draw();
           try {
             await connect();
-          } catch (e: any) {
-            // any: a thrown error
-            note = 'Could not connect: ' + e.message;
+          } catch (e: unknown) {
+            note = 'Could not connect: ' + (e as Error).message;
           }
           await new Promise(r => timers.push(setTimeout(r, 500)));
           busy = false;
@@ -503,9 +501,8 @@ const SensorTestLib = (function (root: any) {
             pitSeen(T, lane);
             T.pitSel = null;
             note = `Pit sensor ${sensor + 1} is now lane ${lane + 1}.`;
-          } catch (e: any) {
-            // any: a thrown error
-            note = 'Could not save the pit sensor: ' + e.message;
+          } catch (e: unknown) {
+            note = 'Could not save the pit sensor: ' + (e as Error).message;
           }
           return draw();
         }
@@ -522,9 +519,8 @@ const SensorTestLib = (function (root: any) {
             if (src.map.apply) src.map.apply(m);
             swapped(T, Date.now());
             note = `Lanes ${a + 1} and ${lit + 1} are swapped: lane ${a + 1} now counts on that sensor.`;
-          } catch (e: any) {
-            // any: a thrown error
-            note = 'Could not swap the lanes: ' + e.message;
+          } catch (e: unknown) {
+            note = 'Could not swap the lanes: ' + (e as Error).message;
           }
           return draw();
         }
@@ -535,9 +531,8 @@ const SensorTestLib = (function (root: any) {
             const ok = await src.power.set(v);
             if (ok !== false) powerSet(T, v);
             else note = 'The interface did not answer.';
-          } catch (e: any) {
-            // any: a thrown error
-            note = 'Could not switch the power: ' + e.message;
+          } catch (e: unknown) {
+            note = 'Could not switch the power: ' + (e as Error).message;
           }
           return draw();
         }
@@ -575,9 +570,9 @@ const SensorTestLib = (function (root: any) {
         d.remove();
         resolve(summary(panel.tally));
       };
-      d.addEventListener('click', (ev: any) => {
-        // any: a click in the dialog: its target is read loosely (closest)
-        if (ev.target && ev.target.closest && ev.target.closest('[data-stclose]')) finish();
+      d.addEventListener('click', (ev: MouseEvent) => {
+        if ((ev.target as HTMLElement) && (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('[data-stclose]'))
+          finish();
       });
       d.addEventListener('cancel', ev => {
         ev.preventDefault();

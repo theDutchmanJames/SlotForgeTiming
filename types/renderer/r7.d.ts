@@ -10,6 +10,10 @@ declare namespace SF {
     ui?: string;
     /** the field shown beside it (a partner) */
     with?: string;
+    /** the question a form control (ui) asks instead of the label, the icon before the label, and the unit in a number's box */
+    ask?: string;
+    icon?: string;
+    suffix?: string;
   }
   /** a group of fields of a form, with the fields it holds (database.ts openForm, from the schema's groups) */
   interface DbFormGroup {
@@ -175,17 +179,10 @@ declare namespace SF {
 }
 // Help (helpview.ts)
 declare namespace SF {
-  /** a Help article (help.ts SECTIONS): its id, title, one line in plain words, and its body (HTML) */
-  interface HelpTopic {
-    id: string;
-    title: string;
-    note: string;
-    body: string;
-  }
   /** what help.ts and helpdesk.ts give helpview.ts create: the articles, the welcome, the colours of the systems, and what the app knows */
   interface HelpSource {
     /** (help.ts SECTIONS flattened: the articles) */
-    folders(): unknown[];
+    folders(): HelpFolder[];
     WELCOME: string;
     tones?: Record<string, string>;
     recent?(): string[];
@@ -474,19 +471,6 @@ declare namespace SF {
     widthMm: number;
     shape?: TableLShape;
   }
-  /** a slot of a piece (trackbuilder/geometry.ts derive): where it starts and ends */
-  interface PieceLanePath {
-    id: string;
-    start: number[];
-    end: number[];
-  }
-  /** an end of a piece (trackbuilder/geometry.ts derive), with where each slot meets it */
-  interface PieceConnector {
-    id: string;
-    position: number[];
-    outwardAngleDeg: number;
-    lanes?: { pathId: string; position: number[] }[];
-  }
   /** the routes of a layout (core.ts routes, integration.ts network): closed or not (and why not), and the revision of the lane mapping */
   interface TrackNetwork {
     /** (core.ts routes gives every route its segments) */
@@ -581,16 +565,11 @@ declare namespace SF {
 }
 // Rotation setups (rotation.ts)
 declare namespace SF {
-  /** a participant in a lane of a heat of a rotation (both counted from 0) */
-  interface RotationPlace {
-    p: number;
-    lane: number;
-  }
   /** a heat of a rotation: its label, whether it is locked, its places */
   interface RotationHeat {
     label: string;
     locked: boolean;
-    places: RotationPlace[];
+    places: HeatSlot[];
   }
   /** a group of participants of a rotation, by number */
   interface RotationGroup {
@@ -622,13 +601,6 @@ declare namespace SF {
     /** a viewer's copy of a car: the pace reference the race window worked out (engine psRef, sent by liveshare.ts carCore) */
     paceReference?: { ms: number; src: string; [field: string]: unknown };
   }
-  /** a car's flash on the timing page, a lap just done (race.ts live.flash; liveshare.ts sends it as a row) */
-  interface LiveFlash {
-    at: number;
-    time: number;
-    kind: string;
-    index?: number;
-  }
   /** the best laps the race started from: per driver, of the track and who holds it (race.ts base; liveshare.ts sends it with the static part) */
   interface LiveBase {
     personal: Map<string, number>;
@@ -658,7 +630,7 @@ declare namespace SF {
     lights: unknown;
     setup: unknown;
     heat: unknown;
-    flash: Map<Car, LiveFlash>;
+    flash: Map<Car, LapFlash>;
     layout: WidgetLayout;
     bestAll: number;
     bestAllName: unknown;
@@ -702,15 +674,15 @@ declare namespace SF {
     lights: unknown;
     heat: unknown;
     season?: unknown;
-    bestAll: unknown;
+    bestAll: number;
     bestAllName: unknown;
-    bestBy: Map<string, unknown>;
+    bestBy: Map<string, number>;
     champ?: unknown;
     after?: { key?: string; [field: string]: unknown } | null;
     follow?: unknown;
     review?: unknown;
     tokens?: { ends: unknown[]; [field: string]: unknown } | null;
-    flash: Map<Car, LiveFlash>;
+    flash: Map<Car, LapFlash>;
   }
   /** the box of a Live Race page that shows the results (liveview.ts drawResults): the table it was last given is kept on it */
   type LiveResultsBox = HTMLElement & { _rvHtml?: string; _rvNode?: ChildNode | null };
@@ -721,14 +693,17 @@ declare namespace SF {
     el?: HTMLElement;
     val?: HTMLElement;
   }
-  /** a leaderboard of the grid of the Live Race Leaderboard page (livegrid.ts clean; the setting liveGrid): where it is, what it covers, its options */
-  interface LiveGridBoard {
+  /** a board of a grid of boards on the rules of livegrid.ts (the Home grid, the Live Race Leaderboard grid, the Driver stats grid): its
+   * corner cell (from 1), the cells it covers, and its options */
+  interface GridBoard<Opt> {
     c: number;
     r: number;
     w: number;
     h: number;
-    opt: { design?: string; [option: string]: unknown };
+    opt: Opt;
   }
+  /** a leaderboard of the grid of the Live Race Leaderboard page (livegrid.ts clean; the setting liveGrid) */
+  type LiveGridBoard = GridBoard<{ design?: string; [option: string]: unknown }>;
   /** a cell of a grid of boards (livegrid.ts cells, also for the Driver stats grid): the board that starts there and its index, or an empty cell */
   type LiveGridCell<B> = { c: number; r: number; board: B; index: number; empty?: undefined } | { c: number; r: number; empty: true; board?: undefined; index?: undefined };
   /** a command a Live Race page sends to the race window (liveview.ts send): its type and what that command needs */

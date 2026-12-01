@@ -98,8 +98,9 @@ const bvHolds = (c: SF.BackupCounts | null | undefined) =>
         .join(' · ')
     : '';
 // "Today, 21:04", "Yesterday, 08:32", "Tue 17 Nov, 08:32" (now: the moment it is said)
-function bvWhen(iso: string, now = Date.now()) {
-  const d: any = new Date(iso); // any: a date, tested with isNaN (which wants a number)
+function bvWhen(iso: string | undefined, now = Date.now()) {
+  // (a missing date makes an Invalid Date, which the isNaN test catches)
+  const d: any = new Date(iso as string); // any: a date, tested with isNaN (which wants a number)
   if (!iso || isNaN(d)) return '–';
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     day = (x: number | Date) => new Date(x).toDateString(),
@@ -213,9 +214,8 @@ function bindAutoBackup(box: any) {
 }
 
 // ---- the restore question: what the backup holds next to what there is now, and what is lost ----
-function bvRestoreHtml(pick: any, counts: SF.BackupCounts | null | undefined) {
-  // any: wire data (SF.BackupPick: its entry and now may be missing, read with a fallback of {})
-  const e = pick.entry || {},
+function bvRestoreHtml(pick: SF.BackupPick, counts: SF.BackupCounts | null | undefined) {
+  const e = pick.entry || ({} as Partial<SF.BackupEntry>), // (a missing date makes an Invalid Date: see bvWhen)
     now = pick.now || {},
     rows = ['drivers', 'tracks', 'slotcars', 'racesetups', 'sessions'];
   const when = bvWhen(e.date);
@@ -231,7 +231,7 @@ function bvRestoreHtml(pick: any, counts: SF.BackupCounts | null | undefined) {
   return `<h3>Restore the backup of ${esc(when)}?</h3><div class="appdlg-body"><p>The app goes back to how it was then.${counts ? ' Next to what you have now:' : ''}</p>${table}
     <div class="bv-lost"><b>What is lost</b><span>${esc(bvLost(counts, now, pick.lost))}</span></div>
     <p class="muted bv-safe">What you have now is first saved as a backup “Before a restore”, so you can come back to it from the list. Timing restarts to restore.</p></div>
-    <div class="row appdlg-buttons"><button type="button" class="btn" data-bv-answer="">Keep what I have</button><button type="button" class="btn danger" data-bv-answer="yes">Restore the backup of ${esc(isNaN(new Date(e.date) as any) ? '' : new Date(e.date).toLocaleDateString([], { day: 'numeric', month: 'short' }))} and restart</button></div>`; // any: isNaN wants a number (a Date converts)
+    <div class="row appdlg-buttons"><button type="button" class="btn" data-bv-answer="">Keep what I have</button><button type="button" class="btn danger" data-bv-answer="yes">Restore the backup of ${esc(isNaN(new Date(e.date as string) as any) ? '' : new Date(e.date as string).toLocaleDateString([], { day: 'numeric', month: 'short' }))} and restart</button></div>`; // any: isNaN wants a number (a Date converts)
 }
 function bvAsk(html: string) {
   return new Promise(resolve => {
@@ -244,9 +244,8 @@ function bvAsk(html: string) {
       d.remove();
       resolve(v);
     };
-    d.addEventListener('click', (ev: any) => {
-      // any: a click in the dialog: its target is read loosely (closest)
-      const b = ev.target.closest && ev.target.closest('[data-bv-answer]');
+    d.addEventListener('click', (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('[data-bv-answer]');
       if (b) done(b.dataset.bvAnswer === 'yes');
     });
     d.addEventListener('cancel', ev => {
@@ -561,7 +560,7 @@ async function renderTransferSettings(box: any) {
     return true;
   };
   box.onclick = async (ev: any) => {
-    // any: a click in the sheet: its target is read loosely (closest, dataset)
+    // any: a click in the sheet: its target is tested for closest before it is read as an element
     const t = ev.target && ev.target.closest ? ev.target : null;
     const fa = t ? t.closest('[data-folderall]') : null;
     if (fa) {
@@ -611,14 +610,12 @@ async function renderTransferSettings(box: any) {
         bmsg('Restoring…');
         const result = pick.folder ? await api.libraryRestore(d.bvRestore) : await api.backupRestore();
         bmsg(result?.restarting ? 'Restarting to restore the backup.' : result?.canceled ? 'Cancelled.' : 'The backup is restored.');
-      } catch (x: any) {
-        // any: a thrown error
-        bmsg('Could not restore the backup: ' + x.message);
+      } catch (x: unknown) {
+        bmsg('Could not restore the backup: ' + (x as Error).message);
       }
     }
   };
-  box.oninput = (ev: any) => {
-    // any: an input in the sheet: its target is read loosely (id, value)
+  box.oninput = (ev: SF.DomEventOn<SF.FormControl>) => {
     const t = ev.target;
     if (t && t.id === 'tr-q') {
       trState.exQ = t.value;
@@ -643,9 +640,8 @@ async function renderTransferSettings(box: any) {
       try {
         const result = await api.libraryRestore();
         bmsg(result.restarting ? 'Restarting to restore the shared library.' : 'Cancelled.');
-      } catch (e: any) {
-        // any: a thrown error
-        bmsg(e.message);
+      } catch (e: unknown) {
+        bmsg((e as Error).message);
       } finally {
         button.disabled = false;
       }
@@ -668,9 +664,8 @@ async function renderTransferSettings(box: any) {
                 ? 'Native backup saved: ' + result.path
                 : 'Cancelled.'
           );
-        } catch (e: any) {
-          // any: a thrown error
-          bmsg('Could not complete native backup operation: ' + e.message);
+        } catch (e: unknown) {
+          bmsg('Could not complete native backup operation: ' + (e as Error).message);
         } finally {
           b.disabled = false;
         }
@@ -690,9 +685,8 @@ async function renderTransferSettings(box: any) {
           bmsg('Backed up.');
           redraw();
         }
-      } catch (e: any) {
-        // any: a thrown error
-        bmsg('Could not make the backup: ' + e.message);
+      } catch (e: unknown) {
+        bmsg('Could not make the backup: ' + (e as Error).message);
         if ($('ab-now')) $('ab-now').disabled = false;
       }
     };
@@ -701,9 +695,8 @@ async function renderTransferSettings(box: any) {
       const res = await api.backupSave();
       bmsg(res && res.saved ? `Backup saved: ${res.path}` : 'Not saved.');
       if (res && res.saved && api.backupList) redraw();
-    } catch (x: any) {
-      // any: a thrown error
-      bmsg('Could not save the backup: ' + x.message);
+    } catch (x: unknown) {
+      bmsg('Could not save the backup: ' + (x as Error).message);
     }
   };
   if (!shared && $('bk-open'))
@@ -722,9 +715,8 @@ async function renderTransferSettings(box: any) {
         trState.bk = res;
         trState.bkMsg = '';
         redraw();
-      } catch (x: any) {
-        // any: a thrown error
-        bmsg('Could not read the file: ' + x.message);
+      } catch (x: unknown) {
+        bmsg('Could not read the file: ' + (x as Error).message);
       }
     };
   if (bk) {
@@ -748,15 +740,13 @@ async function renderTransferSettings(box: any) {
         const result = await api.backupRestore();
         trState.bk = null;
         bmsg(result?.restarting ? 'Restarting to verify and restore the backup.' : 'The backup is restored.');
-      } catch (x: any) {
-        // any: a thrown error
-        bmsg('Could not restore the backup: ' + x.message);
+      } catch (x: unknown) {
+        bmsg('Could not restore the backup: ' + (x as Error).message);
       }
     };
   }
-  box.onchange = (ev: any): Promise<void> | void => {
-    // any: a change in the sheet: its target is read loosely (dataset, checked)
-    const t = ev.target,
+  box.onchange = (ev: Event): Promise<void> | void => {
+    const t = ev.target as HTMLInputElement, // (the sheet's ticks)
       ds = (t && t.dataset) || {};
     if (ds.dall) {
       const e = ds.dall;
@@ -793,7 +783,7 @@ async function renderTransferSettings(box: any) {
             const words = ORDER_DEPS.filter(x => dd && dd[x] && dd[x].length)
               .map(x => dd[x].map((d: SF.TransferDep) => labelOf(x, d.id)).filter((n: string) => n !== '(missing)'))
               .flat();
-            trState.uses[ds.item] = words.length
+            trState.uses[ds.item!] = words.length
               ? 'uses ' + words.slice(0, 3).join(', ') + (words.length > 3 ? ` +${words.length - 3}` : '')
               : '';
             redraw();
@@ -805,8 +795,7 @@ async function renderTransferSettings(box: any) {
   if (typeof box.addEventListener === 'function') {
     // a <details> that is opened or closed is remembered, so ticking a box does not close it
     if (box._trToggle) box.removeEventListener('toggle', box._trToggle, true);
-    box._trToggle = (ev: any) => {
-      // any: a toggle of a <details> in the sheet
+    box._trToggle = (ev: SF.DomEventOn<HTMLDetailsElement>) => {
       const d = ev.target;
       if (d && d.dataset && d.dataset.key) {
         if (d.open) trState.open.add(d.dataset.key);
@@ -847,9 +836,8 @@ async function renderTransferSettings(box: any) {
       msg(
         res && res.saved ? `Saved ${Object.values<number>(res.counts || {}).reduce((a, b) => a + b, 0)} items: ${res.path}` : 'Not saved.'
       );
-    } catch (x: any) {
-      // any: a thrown error
-      msg('Could not export: ' + x.message);
+    } catch (x: unknown) {
+      msg('Could not export: ' + (x as Error).message);
     }
   };
   $('tr-open').onclick = async () => {
@@ -868,9 +856,8 @@ async function renderTransferSettings(box: any) {
       trState.pending = res;
       trState.msg = '';
       redraw();
-    } catch (x: any) {
-      // any: a thrown error
-      msg('Could not read the file: ' + x.message);
+    } catch (x: unknown) {
+      msg('Could not read the file: ' + (x as Error).message);
     }
   };
   if (pending) {
@@ -899,9 +886,8 @@ async function renderTransferSettings(box: any) {
           (skipped ? `, skipped ${skipped}` : '') +
           '.';
         redraw();
-      } catch (x: any) {
-        // any: a thrown error
-        msg('Could not import: ' + x.message);
+      } catch (x: unknown) {
+        msg('Could not import: ' + (x as Error).message);
       }
     };
   }

@@ -192,9 +192,9 @@ const DeltaLib = (function (root: any) {
   };
 
   const measureOf = (k: SF.DeltaKind, opt: SF.DeltaOptions | null | undefined) =>
-    opt && k.measures.includes(opt.measure!) ? opt.measure! : k.measures[0];
+    opt && k.measures.includes(opt.measure as string) ? opt.measure! : k.measures[0];
   const compareOf = (k: SF.DeltaKind, opt: SF.DeltaOptions | null | undefined) =>
-    opt && k.targets.includes(opt.compare!) ? opt.compare! : 'lane';
+    opt && k.targets.includes(opt.compare as string) ? opt.compare! : 'lane';
 
   // the number of the car itself
   const mineOf = (k: SF.DeltaKind, measure: string, car: SF.Car, S: SF.DeltaRace, t: number) => {
@@ -327,6 +327,7 @@ const DeltaLib = (function (root: any) {
   // in hundredths of the text size; the standard is a line for the outlined look and none for the filled one. Bold is on until it is switched off; italic is off until it is switched on.
   const scaleOf = (opt: SF.DeltaOptions | null | undefined) => {
     const n = Number(opt && opt.badgeScale);
+    // (a possible bug, kept as it is: with opt null, n is Number(null) = 0, which is finite, so opt.badgeScale below throws)
     return Number.isFinite(n) && opt!.badgeScale !== '' ? Math.max(30, Math.min(200, Math.round(n))) : 100;
   };
   const outlineDefault = (opt: SF.DeltaOptions | null | undefined) => (styleOf(opt) === 'outlined' ? 14 : 0);

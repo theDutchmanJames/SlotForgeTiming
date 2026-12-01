@@ -207,9 +207,8 @@
               }));
           }
           if (active()) q('[data-error]').textContent = data.error || '';
-        } catch (e: any) {
-          // any: a thrown error
-          if (active()) q('[data-error]').textContent = e.message;
+        } catch (e: unknown) {
+          if (active()) q('[data-error]').textContent = (e as Error).message;
         } finally {
           busy = false;
           refreshing = false;
@@ -236,9 +235,8 @@
       page = 0;
       paint();
     };
-    box.onclick = async (e: any) => {
-      // any: a click in the browser: its target is read loosely (closest)
-      const b = e.target.closest('button');
+    box.onclick = async (e: MouseEvent) => {
+      const b = (e.target as HTMLElement).closest('button');
       if (!b) return;
       e.stopPropagation();
       if (b.hasAttribute('data-local-only')) return options.openLocal?.();
@@ -298,9 +296,8 @@
         }
         if (!car) throw Error('Reconnect to Paddock before selecting this car.');
         if (active()) await (options.choose || options.view)?.(car);
-      } catch (err: any) {
-        // any: a thrown error
-        if (active()) q('[data-error]').textContent = err.message;
+      } catch (err: unknown) {
+        if (active()) q('[data-error]').textContent = (err as Error).message;
       } finally {
         busy = false;
         paint();

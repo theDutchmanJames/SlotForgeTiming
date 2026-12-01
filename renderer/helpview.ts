@@ -248,8 +248,8 @@ const HelpViewLib = (function (root: any) {
     return { laps: v[0] / v[1], seconds: v[0] / v[2] };
   }
   function create(source: SF.HelpSource) {
-    const topics = source.folders() as SF.HelpTopic[],
-      byId = new Map<string, SF.HelpTopic>(topics.map((t): [string, SF.HelpTopic] => [t.id, t]));
+    const topics = source.folders(),
+      byId = new Map<string, SF.HelpFolder>(topics.map((t): [string, SF.HelpFolder] => [t.id, t]));
     const assigned = new Set(GROUPS.flatMap(g => g[2]));
     const groups = GROUPS.map(([id, title, ids]) => ({
       id,
@@ -424,7 +424,7 @@ const HelpViewLib = (function (root: any) {
         .map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)))
         .join('');
     }
-    function more(t: SF.HelpTopic, title: string) {
+    function more(t: SF.HelpFolder, title: string) {
       return `<details class="help-more" data-help-more="${t.id}"${state.articleOpened.has(t.id) ? ' open' : ''}><summary>${title}</summary><div class="help-article-body">${t.body}</div></details>`;
     }
     function snippet(text: string, q: string) {
