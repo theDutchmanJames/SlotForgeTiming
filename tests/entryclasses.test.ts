@@ -23,7 +23,7 @@ test('the class chosen in the lane wins; the system gives the default', () => {
   assert.equal(MC.resolve({ driverId: 'bjorn', raceClass: 'lmp' }, p, db), 'lmp', 'a driver without a default can race too');
   assert.equal(MC.resolve({ driverId: 'anna', raceClass: 'gone' }, p, db), 'gt', 'a class that is not in the system: the default');
   assert.deepEqual(
-    MC.carsFor({ driverId: 'bjorn', raceClass: 'lmp' }, p, db).map((c: any) => c.id),
+    MC.carsFor({ driverId: 'bjorn', raceClass: 'lmp' }, p, db).map((c: SF.Slotcar) => c.id),
     ['c2'],
     'only cars with the label of the class'
   );

@@ -10,9 +10,9 @@ test('re-establishing a stream requires catch-up even when its first cursor repe
  assert.equal(p.localDirty,true);
  p.localDirty=false;await p.ensureLocal({mode:'local',localKey:'selected',databaseId:'db'});assert.equal(p.localDirty,false);
 });
-async function until(check: any){for(let i=0;i<100;i++){if(check())return;await wait(10);}throw Error('Timed out waiting for local notification');}
+async function until(check: () => unknown){for(let i=0;i<100;i++){if(check())return;await wait(10);}throw Error('Timed out waiting for local notification');}
 test('local event stream authenticates, coalesces unchanged hints and rejects another database',async (t: import('node:test').TestContext)=>{
- let response: any,headers;const server=http.createServer((req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{headers=req.headers;response=res;res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('data: '+JSON.stringify({version:1,databaseId:'db',cursor:'initial'})+'\n\n');});
+ let response: import('node:http').ServerResponse | undefined,headers;const server=http.createServer((req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{headers=req.headers;response=res;res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('data: '+JSON.stringify({version:1,databaseId:'db',cursor:'initial'})+'\n\n');});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const p={...methods,localDescriptor:{address:'http://127.0.0.1:'+server.address().port,token:'secret',instanceId:'instance',databaseId:'db'}};
  t.after(async()=>{p.closeLocalEvents();response?.destroy();await new Promise(r=>server.close(r));});
  p.openLocalEvents({capabilities:{scalable:{events:'/v1/scalable/events'}}});await until(()=>p.localDirty);
@@ -27,7 +27,7 @@ test('unterminated or oversized event frames are bounded',async (t: import('node
  p.openLocalEvents({capabilities:{scalable:{events:'/v1/scalable/events'}}});await until(()=>!p.localStream);assert.equal(p.localDirty,undefined);
 });
 test('poll fallback works without SSE; a hint arriving during catch-up is retained',async()=>{
- let reads=0;const p={...methods,scalable:{},localEventCursor:'first',localDirty:true,connection:async()=>({connection:{mode:'local',automatic:true}}),exclusive:async (fn: any)=>fn(),ensureLocal:async()=>({}),openLocalEvents(){},browseScalable:async()=>{reads++;p.localEventCursor='arrived-during-read';},syncLocalTransfers:async()=>{},schedule(){}};
+ let reads=0;const p={...methods,scalable:{},localEventCursor:'first',localDirty:true,connection:async()=>({connection:{mode:'local',automatic:true}}),exclusive:async (fn: () => unknown)=>fn(),ensureLocal:async()=>({}),openLocalEvents(){},browseScalable:async()=>{reads++;p.localEventCursor='arrived-during-read';},syncLocalTransfers:async()=>{},schedule(){}};
  await p.localTick();clearTimeout(p.localTimer);assert.equal(reads,1);assert.equal(p.localDirty,true);
  p.localDirty=false;p.browseScalable=async()=>{reads++;};await p.localTick();clearTimeout(p.localTimer);assert.equal(reads,2);
  p.isRacing=()=>true;await p.localTick();clearTimeout(p.localTimer);assert.equal(reads,2);

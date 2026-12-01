@@ -2,6 +2,10 @@
 // The sums (distance.js), the race engine (a timed race whose cars are compared by distance), the heat rows, the setup field, the Home warning and the note under a saved result.
 const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), St = require('../renderer/stats.js');
 const schema = require('../schema.js');
+/** A lane as distance.js compare gives it: its number and its length in metres. */
+interface CompareDistLane { lane: number; length: number }
+/** A field of the race setup form (schema.js racesetups), the parts read here. */
+interface CompareDistField { key: string; showIf?: Record<string, string[]>[] }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- which races are compared by distance ----
@@ -24,10 +28,10 @@ ok('a race by a distance is no time race: it has its own sums', !Ds.isOn({ sessi
 const track = { length: 12, lanes: 3, laneModifier: 'measured', laneLengths: '10, 12, 8' };
 const tsetup = { sessionType: 'race', raceBy: 'time', duration: 0.5, ...by };
 { const c = Ds.compare(tsetup, track, 3);
-  ok('the lanes of a race compared by distance: the length of every lane in metres, lane 1 first', c && c.by === 'distance' && c.lanes.length === 3 && c.lanes.map((l: any) => l.length).join() === '10,12,8' && c.lanes.map((l: any) => l.lane).join() === '0,1,2');
+  ok('the lanes of a race compared by distance: the length of every lane in metres, lane 1 first', c && c.by === 'distance' && c.lanes.length === 3 && c.lanes.map((l: CompareDistLane) => l.length).join() === '10,12,8' && c.lanes.map((l: CompareDistLane) => l.lane).join() === '0,1,2');
   ok('...nothing for a race compared by laps, and nothing for a race that is not limited by a time', Ds.compare({ ...tsetup, compareBy: 'laps' }, track, 3) === null && Ds.compare({ sessionType: 'race', raceBy: 'laps', ...by }, track, 3) === null && Ds.compare(null, track, 3) === null);
-  ok('...a lane with no length has length 0 (the engine then compares by laps), also without a track; the lanes are at least one', Ds.compare(tsetup, { lanes: 2 }, 2).lanes.every((l: any) => l.length === 0) && Ds.compare(tsetup, null, 2).lanes.length === 2 && Ds.compare(tsetup, track, 0).lanes.length === 1
-    && Ds.compare(tsetup, { lanes: 3, laneModifier: 'measured', laneLengths: ', 12, 8' }, 3).lanes.map((l: any) => l.length).join() === '0,12,8'); }
+  ok('...a lane with no length has length 0 (the engine then compares by laps), also without a track; the lanes are at least one', Ds.compare(tsetup, { lanes: 2 }, 2).lanes.every((l: CompareDistLane) => l.length === 0) && Ds.compare(tsetup, null, 2).lanes.length === 2 && Ds.compare(tsetup, track, 0).lanes.length === 1
+    && Ds.compare(tsetup, { lanes: 3, laneModifier: 'measured', laneLengths: ', 12, 8' }, 3).lanes.map((l: CompareDistLane) => l.length).join() === '0,12,8'); }
 
 // ---- what stops a race compared by distance ----
 ok('no problem for a track with the lane lengths, nor for a time race compared by laps, nor for any other race', Ds.problem(tsetup, track, 3) === '' && Ds.problem({ ...tsetup, compareBy: 'laps' }, { lanes: 2 }, 2) === '' && Ds.problem({ sessionType: 'race', raceBy: 'time' }, { lanes: 2 }, 2) === ''
@@ -41,7 +45,7 @@ ok('...a race by a distance keeps its own sentences', /no distance/.test(Ds.prob
 // ---- the race engine ----
 const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', carName: 'car' }));
 const cmp = (lens: number[]) => ({ by: 'distance', lanes: lens.map((length: number, lane: number) => ({ lane, length })) });
-const mk = (over: any = {}, entries = people) => { const e = E.createRace({ type: 'timed', duration: 1, endRule: 'all', entries, ...over }); e.start(0); return e; };
+const mk = (over: Record<string, unknown> = {}, entries = people) => { const e = E.createRace({ type: 'timed', duration: 1, endRule: 'all', entries, ...over }); e.start(0); return e; };
 const names = (e: SF.Race) => e.standings().map((r) => r.car.driverName).join();
 // laps a car drives: 5 s a lap for Alex (lane 1, 10 m), 4 s for Sam (lane 2, 12 m), 6 s for Kim (lane 3, 8 m); the minute is over at 60 s
 const driveTo = (e: SF.Race, per: number[], upTo: number) => { per.forEach((ms: number, i: number) => { for (let t = ms; t <= upTo; t += ms) e.cross(i, t); }); };
@@ -119,23 +123,23 @@ const driveTo = (e: SF.Race, per: number[], upTo: number) => { per.forEach((ms: 
 // ---- the heat rows ----
 const heatOf = () => E.createHeatRace({ participants: people.map(p => ({ ...p })), schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }]], resultBy: 'laps', points: [], lanes: 3, finals: 'none' });
 { const H = heatOf();
-  const e = mk({ compare: cmp([10, 12, 8]) }, H.entries().map((x: any) => ({ ...x }))); driveTo(e, [5000, 6000, 4000], 30000);
+  const e = mk({ compare: cmp([10, 12, 8]) }, H.entries().map((x: (typeof people)[number]) => ({ ...x }))); driveTo(e, [5000, 6000, 4000], 30000);
   const res = H.record(e);
-  ok('a heat compared by distance has the metres of every car in its row (Alex and Sam 60 m, Kim 56 m), in the order of the heat', res.rows.map((r: any) => r.dist).join() === '60,60,56' && res.rows.every((r: any) => Number.isFinite(r.dist)) && res.rows[2].participant === 2);
+  ok('a heat compared by distance has the metres of every car in its row (Alex and Sam 60 m, Kim 56 m), in the order of the heat', res.rows.map((r: SF.HeatResultRow) => r.dist).join() === '60,60,56' && res.rows.every((r: SF.HeatResultRow) => Number.isFinite(r.dist)) && res.rows[2].participant === 2);
   const H2 = heatOf();
-  const l = mk({}, H2.entries().map((x: any) => ({ ...x }))); driveTo(l, [5000, 6000, 4000], 30000);
-  ok('...a heat compared by laps has no distance in its rows', H2.record(l).rows.every((r: any) => !('dist' in r))); }
+  const l = mk({}, H2.entries().map((x: (typeof people)[number]) => ({ ...x }))); driveTo(l, [5000, 6000, 4000], 30000);
+  ok('...a heat compared by laps has no distance in its rows', H2.record(l).rows.every((r: SF.HeatResultRow) => !('dist' in r))); }
 
 // ---- the setup form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: any) => f.key === k);
-const shown = (f: any, vals: any) => !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: CompareDistField) => f.key === k);
+const shown = (f: CompareDistField, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<string[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const f = field('compareBy');
 ok('the setting "Cars are compared by": laps (the standard) or distance, in the length folder', !!f && f.type === 'select' && f.default === 'laps' && f.group === 'length' && f.options.map((o: string[]) => o[0]).join() === 'laps,distance' && f.label === 'Cars are compared by');
 ok('...shown for a race limited by a time, heats of a time and an Endurance Race of a time (or heat-based by a time)', shown(f, { sessionType: 'race', raceBy: 'time' }) && shown(f, { sessionType: 'heats', heatBy: 'time' }) && shown(f, { sessionType: 'endurance', enduranceBy: 'time' })
   && shown(f, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }));
 ok('...not for a race by laps or a distance, heats by laps or a distance, qualifying, practice, tokens, or an Endurance Race by laps', !shown(f, { sessionType: 'race', raceBy: 'laps' }) && !shown(f, { sessionType: 'race', raceBy: 'distance' }) && !shown(f, { sessionType: 'heats', heatBy: 'laps' })
   && !shown(f, { sessionType: 'heats', heatBy: 'distance' }) && !shown(f, { sessionType: 'qualifying' }) && !shown(f, { sessionType: 'practice' }) && !shown(f, { sessionType: 'tokens' }) && !shown(f, { sessionType: 'endurance', enduranceBy: 'laps' }));
-{ const keys = F.fields.map((x: any) => x.key);
+{ const keys = F.fields.map((x: CompareDistField) => x.key);
   ok('...it follows the duration (the time first, then how the cars are compared), and comes before "The race ends"', keys.indexOf('compareBy') === keys.indexOf('duration') + 1 && keys.indexOf('compareBy') < keys.indexOf('endRule'));
   ok('the hint says how it works: the laps times the length of the lane, the lane lengths in the Database, and the time for the same distance', /length of the lane/.test(f.hint) && /Database/.test(f.hint) && /shortest time/.test(f.hint)); }
 

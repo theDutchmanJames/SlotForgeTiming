@@ -2,23 +2,31 @@
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+/** What race below is told about the race it makes: its kind and laps, the cars and their tyres, no penalties, and more of the race setup. */
+interface MandatoryRaceOpts { type?: string; laps?: number; cars?: number; tyres?: string[]; penalty?: boolean; cfg?: Record<string, unknown> }
+/** A race of engine.js createRace with the test's own clock of every car (race below sets __t). */
+interface MandatoryRace extends SF.Race { __t: Record<number, number> }
+/** A field of the form of a system in schema.js, the part it is found by. */
+interface MandatoryFormField { key: string }
+/** A folder of the form of a system in schema.js, the part read here. */
+interface MandatoryFormGroup { id: string }
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 0.5, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
+const fuel = (x: Record<string, unknown> = {}) => ({ on: true, tank: 100, perLap: 0.5, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const PEN = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
 const entries = (n: number, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
 // rec: the record of the Tyre Wear System (no time for the tyres, no sets limit unless it says otherwise); o: { cars, tyres, laps, type, penalty (false: none), cfg }
-const race = (rec: any = {}, o: any = {}) => {
+const race = (rec: Record<string, unknown> = {}, o: MandatoryRaceOpts = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: o.laps || 6, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.tyres), fuel: fuel(), penalty: o.penalty === false ? undefined : PEN,
     tyrewear: T.clean({ changeSeconds: 0, setsMode: 'none', ...rec }), ...(o.cfg || {}) });
   r.__t = {}; r.start(0); return r;
 };
-const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
+const evs = (r: SF.Race, ...types: string[]) => r.events.filter((e) => types.includes(e.type));
 // one more lap of car i (10 seconds each)
-const lap = (r: any, i: number) => { r.__t[i] = (r.__t[i] || 0) + 10000; return r.cross(i, r.__t[i]); };
-const drive = (r: SF.Race, i: number, n: number) => { for (let k = 0; k < n; k++) lap(r, i); };
+const lap = (r: MandatoryRace, i: number) => { r.__t[i] = (r.__t[i] || 0) + 10000; return r.cross(i, r.__t[i]); };
+const drive = (r: MandatoryRace, i: number, n: number) => { for (let k = 0; k < n; k++) lap(r, i); };
 // a stop with no time for the tyres: the car stops on the sensor, the stop starts after the hold, the car leaves 3 s later
-const stop = (r: any, i: number) => { const tb = (r.__t[i] || 0) + 1000; r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); r.__t[i] = tb + 3000; };
+const stop = (r: MandatoryRace, i: number) => { const tb = (r.__t[i] || 0) + 1000; r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); r.__t[i] = tb + 3000; };
 
 // ---- the record ----
 ok('a new system and a record from before 1.52.0 ask for nothing', T.clean({}).mand === null && T.clean({ name: 'old', changeSeconds: 4 }).mand === null && T.defaults().mandStops === 0 && T.defaults().mandTwo === 'off');
@@ -48,8 +56,8 @@ ok('what a car is told, from the events (nothing when it kept the rule)', T.mand
   && T.mandNote([{ type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'time' }, { type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'points', points: 0 }], 0) === '0 of 1 mandatory stop made, 0 of 1 mandatory stop made');
 
 // ---- the form ----
-{ const t = S.tyrewearsystems, f = (k: string) => t.fields.find((x: any) => x.key === k), g = t.groups.map((x: any) => x.id);
-  ok('the form has a folder Mandatory stops after Pit stops and right before Sets of tyres (1.75.0: Wear in the weather sits between Pit stops and Mandatory stops, as in the rail)', g.indexOf('mand') === g.indexOf('weather') + 1 && g.indexOf('weather') === g.indexOf('pit') + 1 && g.indexOf('sets') === g.indexOf('mand') + 1 && t.groups.find((x: any) => x.id === 'mand').title === 'Mandatory stops');
+{ const t = S.tyrewearsystems, f = (k: string) => t.fields.find((x: MandatoryFormField) => x.key === k), g = t.groups.map((x: MandatoryFormGroup) => x.id);
+  ok('the form has a folder Mandatory stops after Pit stops and right before Sets of tyres (1.75.0: Wear in the weather sits between Pit stops and Mandatory stops, as in the rail)', g.indexOf('mand') === g.indexOf('weather') + 1 && g.indexOf('weather') === g.indexOf('pit') + 1 && g.indexOf('sets') === g.indexOf('mand') + 1 && t.groups.find((x: MandatoryFormGroup) => x.id === 'mand').title === 'Mandatory stops');
   ok('...with the stops (0 to 20, none to begin with), the two tyres choice (no to begin with) and what a car gets that did not keep it', f('mandStops').group === 'mand' && f('mandStops').type === 'number' && f('mandStops').min === 0 && f('mandStops').max === 20 && f('mandStops').default === 0 && f('mandTwo').default === 'off' && f('mandTwo').options.length === 2 && same(f('mandPenalty').options.map((o: string[]) => o[0]), ['none', 'time', 'points', 'dq']) && f('mandPenalty').default === 'time');
   ok('...the seconds only show when the penalty is seconds, the points only when it is points', same(f('mandSeconds').showIf, [{ mandPenalty: ['time'] }]) && same(f('mandPoints').showIf, [{ mandPenalty: ['points'] }]) && f('mandSeconds').default === 30 && f('mandPoints').default === 3);
   ok('...the hints say when a car is judged, that a stop needs tyres fitted, and what is not judged', /tyres were fitted/.test(f('mandStops').hint) && /finishes/.test(f('mandStops').hint) && /stopped by the Race Director is not judged/.test(f('mandStops').hint) && /Intermediate or Wet/.test(f('mandTwo').hint) && /penalty system/.test(f('mandPenalty').hint));
@@ -79,9 +87,9 @@ ok('what a car is told, from the events (nothing when it kept the rule)', T.mand
 { const r = race({ mandTwo: 'on' }); drive(r, 0, 2); r.twQueue(0, 'H', r.__t[0]); stop(r, 0); drive(r, 0, 4);
   ok('a stop for another dry tyre (queued by the Race Director) keeps it', evs(r, 'mandatory')[0].ok === true && r.cars[0].tyre === 'H' && r.cars[0].msUsed.join() === 'S,H'); }
 { const r = race({ mandTwo: 'on' }, { cfg: { endRule: 'leader' } }); drive(r, 0, 3); r.twQueue(0, 'H', r.__t[0]); stop(r, 0); drive(r, 1, 6); // (the car is in the pits with the new tyres on when the lead car finishes)
-  ok('a tyre that is fitted but never driven on is not used (the car has to drive laps on it)', r.cars[0].twStops === 1 && r.cars[0].tyre === 'H' && r.status === 'finished' && evs(r, 'mandatory').find((e: any) => e.car === 0).ok === false && r.cars[0].msUsed.join() === 'S'); }
+  ok('a tyre that is fitted but never driven on is not used (the car has to drive laps on it)', r.cars[0].twStops === 1 && r.cars[0].tyre === 'H' && r.status === 'finished' && evs(r, 'mandatory').find((e) => e.car === 0)!.ok === false && r.cars[0].msUsed.join() === 'S'); }
 { const r = race({ mandTwo: 'on' }, { tyres: ['W', 'M'] }); drive(r, 0, 6); drive(r, 1, 6);
-  ok('a car that raced on Wet tyres keeps the rule, a car on Medium only does not', evs(r, 'mandatory').find((e: any) => e.car === 0).ok === true && evs(r, 'mandatory').find((e: any) => e.car === 1).ok === false); }
+  ok('a car that raced on Wet tyres keeps the rule, a car on Medium only does not', evs(r, 'mandatory').find((e) => e.car === 0)!.ok === true && evs(r, 'mandatory').find((e) => e.car === 1)!.ok === false); }
 { const r = race({ mandTwo: 'on' }, { tyres: ['S', 'M'] }); drive(r, 0, 2); r.setTyre(0, 'H', 15000); drive(r, 0, 4);
   ok('a tyre the Race Director corrected the car to counts as a tyre that was used (but it is no stop)', r.cars[0].twStops === 0 && evs(r, 'mandatory')[0].ok === true); }
 
@@ -133,7 +141,7 @@ ok('what a car is told, from the events (nothing when it kept the rule)', T.mand
   const done = race({ mandStops: 1 }); drive(done, 0, 6); const s2 = done.snapshot(done.__t[0] + 1000), r3 = race({ mandStops: 1 });
   ok('...and that it was judged (a finished car is not judged again)', r3.restore(s2) && r3.cars[0].msDone === true && r3.cars[0].extraMs === 30000 && (r3.resume(r3.__t[0] || 0, 100000), true) && r3.cars[0].extraMs === 30000); }
 { const r = race({ mandStops: 1, mandTwo: 'on' }); drive(r, 0, 2); stop(r, 0); drive(r, 0, 1);
-  const wire = (m: any) => JSON.parse(JSON.stringify(m)), base = { personal: new Map(), track: Infinity, trackName: '' };
+  const wire = (m: unknown) => JSON.parse(JSON.stringify(m)), base = { personal: new Map(), track: Infinity, trackName: '' };
   const cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
   const V = LS.viewer(); V.feedStatic(wire(LS.packStatic({ raceId: 'x', eng: r, base }))); const fed = V.feedDynamic(wire(LS.packDynamic(cx(60000))), 60000);
   ok('a viewer (a phone, the Race Director page) builds an engine that knows the rule and what the car has done', fed === true && V.engine().mandOf(0) !== null && V.engine().mandOf(0).need === 1 && V.engine().mandOf(0).stops === 1 && V.engine().mandOf(0).dry === 1 && V.engine().mandOf(0).tyresOk === false && V.engine().mandOf(1).stops === 0);

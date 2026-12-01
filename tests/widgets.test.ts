@@ -1,4 +1,6 @@
 const Wd = require('../renderer/widgets.js');
+/** A widget's place and size as widgets.js moves, aligns, spreads and scales them (box() below, the widgets of defaultLayout). */
+interface WidgetsTestRect { x: number; y: number; w: number; h: number }
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const W = Wd.U, H = 562;
@@ -58,8 +60,8 @@ ok('resize ne moves the top edge up, the bottom stays put', r.x === 100 && r.y =
 // default layout
 const L = Wd.defaultLayout();
 ok('default layout: 16:9 with ' + L.widgets.length + ' widgets', L.ratioW === 16 && L.ratioH === 9 && L.widgets.length === 4 + 7 + 8 * 8 + 5); // (2.4.0: a header row with the names of the columns, eight lanes of a lane colour and seven cells)
-ok('default layout: everything fits inside the canvas', L.widgets.every((g: any) => g.x >= 0 && g.y >= 0 && g.x + g.w <= W && g.y + g.h <= Wd.heightOf(L)));
-const overlap = (a: any, b: any) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+ok('default layout: everything fits inside the canvas', L.widgets.every((g: WidgetsTestRect) => g.x >= 0 && g.y >= 0 && g.x + g.w <= W && g.y + g.h <= Wd.heightOf(L)));
+const overlap = (a: WidgetsTestRect, b: WidgetsTestRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 let clash = 0; for (let i = 0; i < L.widgets.length; i++) for (let j = i + 1; j < L.widgets.length; j++) if (overlap(L.widgets[i], L.widgets[j])) clash++;
 ok('default layout: no widgets overlap', clash === 0);
 ok('default layout: lane widgets cover lanes 1 to 8, with no title of their own (the header row names the columns)', [...new Set(L.widgets.filter((g: SF.Widget) => g.lane !== null).map((g: SF.Widget) => g.lane))].length === 8 && L.widgets.filter((g: SF.Widget) => g.lane !== null).every((g: SF.Widget) => g.showTitle === false) && L.widgets.filter((g: SF.Widget) => g.type === 'textrace').map((g: SF.Widget) => g.opt.text).join() === 'Pos,Driver,Lap,Lap time,Last lap,Best lap,Gap');
@@ -162,8 +164,8 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
 {
   const dl = Wd.defaultLayout(), once = Wd.tidy(dl.widgets, W, Wd.heightOf(dl));
   const twice = Wd.tidy(once, W, Wd.heightOf(dl));
-  ok('tidy on the default layout: every edge is on the grid or the page\'s edge', once.every((q: any) => [q.x, q.y, q.x + q.w, q.y + q.h].every((v, i) => v % 5 === 0 || v === (i % 2 ? Wd.heightOf(dl) : W))));
-  ok('...it stays inside the page, nothing is smaller than the smallest size', once.every((q: any) => q.x >= 0 && q.y >= 0 && q.x + q.w <= W && q.y + q.h <= Wd.heightOf(dl) && q.w >= Wd.MIN && q.h >= Wd.MIN));
+  ok('tidy on the default layout: every edge is on the grid or the page\'s edge', once.every((q: WidgetsTestRect) => [q.x, q.y, q.x + q.w, q.y + q.h].every((v, i) => v % 5 === 0 || v === (i % 2 ? Wd.heightOf(dl) : W))));
+  ok('...it stays inside the page, nothing is smaller than the smallest size', once.every((q: WidgetsTestRect) => q.x >= 0 && q.y >= 0 && q.x + q.w <= W && q.y + q.h <= Wd.heightOf(dl) && q.w >= Wd.MIN && q.h >= Wd.MIN));
   ok('...doing it a second time changes nothing', JSON.stringify(once) === JSON.stringify(twice));
   let clash2 = 0; for (let i = 0; i < once.length; i++) for (let j = i + 1; j < once.length; j++) if (overlap(once[i], once[j])) clash2++;
   ok('...and no widget runs into another one that it did not touch before', clash2 === 0);
@@ -171,33 +173,33 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
 // ---- 1.47.0: align, spread out, mirror, resize several widgets at once ----
 {
   const A = box(100, 100, 50, 20), B = box(300, 160, 80, 30), C = box(200, 130, 60, 40), sel3 = [A, B, C], bb = Wd.bbox(sel3); // bb = 100,100 to 380,190
-  const col = (list: any, k: string) => list.map((q: any) => q[k]).join();
+  const col = (list: Record<string, number>[], k: string) => list.map((q) => q[k]).join();
   ok('align left: every left edge goes to the left edge of the selection', col(Wd.alignRects(sel3, 'left', bb), 'x') === '100,100,100');
-  ok('align right: every right edge goes to the right edge of the selection (380)', Wd.alignRects(sel3, 'right', bb).every((q: any, _i: number) => q.x + q.w === 380));
-  ok('align center: the middle of every widget is the middle of the selection (240)', Wd.alignRects(sel3, 'center', bb).every((q: any) => q.x + q.w / 2 === 240));
-  ok('align top, bottom and middle work the same way down the page', col(Wd.alignRects(sel3, 'top', bb), 'y') === '100,100,100' && Wd.alignRects(sel3, 'bottom', bb).every((q: any) => q.y + q.h === 190) && Wd.alignRects(sel3, 'middle', bb).every((q: any) => q.y + q.h / 2 === 145));
+  ok('align right: every right edge goes to the right edge of the selection (380)', Wd.alignRects(sel3, 'right', bb).every((q: WidgetsTestRect, _i: number) => q.x + q.w === 380));
+  ok('align center: the middle of every widget is the middle of the selection (240)', Wd.alignRects(sel3, 'center', bb).every((q: WidgetsTestRect) => q.x + q.w / 2 === 240));
+  ok('align top, bottom and middle work the same way down the page', col(Wd.alignRects(sel3, 'top', bb), 'y') === '100,100,100' && Wd.alignRects(sel3, 'bottom', bb).every((q: WidgetsTestRect) => q.y + q.h === 190) && Wd.alignRects(sel3, 'middle', bb).every((q: WidgetsTestRect) => q.y + q.h / 2 === 145));
   ok('aligning across leaves the places down and the sizes alone', col(Wd.alignRects(sel3, 'left', bb), 'y') === '100,160,130' && col(Wd.alignRects(sel3, 'left', bb), 'w') === '50,80,60');
   ok('...nothing is changed in the widgets themselves (new places are returned)', A.x === 100 && B.x === 300 && C.x === 200);
   { const q = Wd.alignRects([box(10, 10, 51, 20)], 'center', { x: 0, y: 0, w: W, h: H })[0]; ok('one widget lines up with the page: centered (474.5 across, in hundredths)', q.x === 474.5 && q.y === 10); }
   { const q = Wd.alignRects([box(10, 10, 100, 50)], 'bottom', { x: 0, y: 0, w: W, h: H })[0]; ok('...and to the bottom of the page', q.y + 50 === H); }
   // spread out
   let d3 = Wd.distributeRects([box(0, 0, 50, 20), box(60, 0, 50, 20), box(300, 0, 50, 20)], 'x');
-  ok('spread out across: the outer two stay, the one between goes in the middle (the gaps are 100 and 100)', d3.map((q: any) => q.x).join() === '0,150,300');
+  ok('spread out across: the outer two stay, the one between goes in the middle (the gaps are 100 and 100)', d3.map((q: WidgetsTestRect) => q.x).join() === '0,150,300');
   d3 = Wd.distributeRects([box(300, 0, 50, 20), box(0, 0, 50, 20), box(60, 0, 50, 20)], 'x');
-  ok('...the order of the list does not matter, the answers come back in the order of the list', d3.map((q: any) => q.x).join() === '300,0,150');
+  ok('...the order of the list does not matter, the answers come back in the order of the list', d3.map((q: WidgetsTestRect) => q.x).join() === '300,0,150');
   d3 = Wd.distributeRects([box(0, 0, 10, 20), box(20, 0, 40, 20), box(70, 0, 70, 20), box(300, 0, 20, 20)], 'x');
   const gaps = [...d3].sort((a, b) => a.x - b.x).map((q, i, a) => (i ? q.x - (a[i - 1].x + a[i - 1].w) : null)).filter(v => v !== null);
-  ok('...widgets of different widths get the same gap between them (4 widgets, 3 equal gaps)', gaps.every(v => Math.abs(v - gaps[0]) < 0.011) && d3.map((q: any) => q.x).sort((a: number, b: number) => a - b)[0] === 0 && Math.max(...d3.map((q: any) => q.x + q.w)) === 320);
-  ok('spread out down uses the heights', Wd.distributeRects([box(0, 0, 50, 20), box(0, 10, 50, 20), box(0, 300, 50, 20)], 'y').map((q: any) => q.y).join() === '0,150,300');
+  ok('...widgets of different widths get the same gap between them (4 widgets, 3 equal gaps)', gaps.every(v => Math.abs(v - gaps[0]) < 0.011) && d3.map((q: WidgetsTestRect) => q.x).sort((a: number, b: number) => a - b)[0] === 0 && Math.max(...d3.map((q: WidgetsTestRect) => q.x + q.w)) === 320);
+  ok('spread out down uses the heights', Wd.distributeRects([box(0, 0, 50, 20), box(0, 10, 50, 20), box(0, 300, 50, 20)], 'y').map((q: WidgetsTestRect) => q.y).join() === '0,150,300');
   ok('wider together than the room: there is no gap, so nothing is done (null)', Wd.distributeRects([box(0, 0, 200, 20), box(100, 0, 200, 20), box(250, 0, 50, 20)], 'x') === null);
-  ok('two widgets cannot be spread out: they come back as they are', Wd.distributeRects([box(0, 0, 50, 20), box(60, 0, 50, 20)], 'x').map((q: any) => q.x).join() === '0,60');
+  ok('two widgets cannot be spread out: they come back as they are', Wd.distributeRects([box(0, 0, 50, 20), box(60, 0, 50, 20)], 'x').map((q: WidgetsTestRect) => q.x).join() === '0,60');
   // mirror
   let mr = Wd.mirrorRects([A, B], 'sel-x', W, H); // box 100..380
   ok('mirror in the selection: left to right inside the box that holds them (100..380)', mr[0].x === 330 && mr[1].x === 100 && mr[0].y === 100 && mr[1].y === 160 && mr[0].w === 50 && mr[1].w === 80);
   ok('...mirroring twice gives the places back', JSON.stringify(Wd.mirrorRects(mr, 'sel-x', W, H)) === JSON.stringify([A, B].map(q => ({ x: q.x, y: q.y, w: q.w, h: q.h }))));
   mr = Wd.mirrorRects([A, B], 'page-x', W, H);
   ok('mirror across the page: each widget goes to the other side of the middle (1000 - x - w)', mr[0].x === 850 && mr[1].x === 620 && mr[0].y === 100 && mr[1].y === 160);
-  ok('...and stays on the page, whatever its place', Wd.mirrorRects([box(0, 0, 40, 10), box(960, 0, 40, 10)], 'page-x', W, H).map((q: any) => q.x).join() === '960,0');
+  ok('...and stays on the page, whatever its place', Wd.mirrorRects([box(0, 0, 40, 10), box(960, 0, 40, 10)], 'page-x', W, H).map((q: WidgetsTestRect) => q.x).join() === '960,0');
   mr = Wd.mirrorRects([A, B], 'sel-y', W, H); // box 100..190 down
   ok('flip top to bottom inside the selection (100..190)', mr[0].y === 170 && mr[1].y === 100 && mr[0].x === 100 && mr[1].x === 300);
   // the settings that go with a mirrored widget
@@ -209,7 +211,7 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
     ok('...a Leaderboard has only a title alignment', Wd.mirrorSettings({ type: 'leaderboard', valueAlign: 'left' }).valueAlign === undefined && Wd.mirrorSettings({ type: 'leaderboard' }).titleAlign === 'right');
     ok('...a title or a text in the center gives no key at all (nothing to change)', Wd.mirrorSettings({ type: 'laptime', titleAlign: 'center' }).titleAlign === undefined && Wd.mirrorSettings({ type: 'laptime', valueAlign: 'center' }).valueAlign === undefined);
     ok('...a button has none of it', Object.keys(Wd.mirrorSettings({ type: 'start' })).length === 0);
-    ok('...a slotcar picture flips its picture (Mirror on, then off again), without touching its other settings', (() => { const w1: any = { type: 'carpicture', opt: { zoom: 3 } }, a = Wd.mirrorSettings(w1), b = Wd.mirrorSettings({ ...w1, ...a }); return a.opt.carMirror === true && a.opt.zoom === 3 && b.opt.carMirror === false && w1.opt.carMirror === undefined; })());
+    ok('...a slotcar picture flips its picture (Mirror on, then off again), without touching its other settings', (() => { const w1: { type: string; opt: Record<string, unknown> } = { type: 'carpicture', opt: { zoom: 3 } }, a = Wd.mirrorSettings(w1), b = Wd.mirrorSettings({ ...w1, ...a }); return a.opt.carMirror === true && a.opt.zoom === 3 && b.opt.carMirror === false && w1.opt.carMirror === undefined; })());
     ok('...an avatar flips avatarMirror, the race flag flips its flag and its pictures', Wd.mirrorSettings({ type: 'avatar' }).opt.avatarMirror === true && (() => { const o = Wd.mirrorSettings({ type: 'flag' }).opt; return o.flagMirror === true && o.imageMirror === true; })());
     ok('...a widget with no picture to flip gets no opt', Wd.mirrorSettings({ type: 'laptime' }).opt === undefined);
     const w2 = { type: 'laptime', titleAlign: 'right' }, once = Wd.mirrorSettings(w2), twice = Wd.mirrorSettings({ ...w2, ...once });
@@ -220,7 +222,7 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   let sg = Wd.scaleGroup(grp, g0, { x: 100, y: 100, w: 402, h: 100 }, true, W, H);
   ok('resizing the selection: the box is 2.01 times as wide and twice as high, the edges follow (left edges on the grid, the box edge exactly)', sg[0].x === 100 && sg[0].w === 200 && sg[1].x === 400 && sg[1].x + sg[1].w === 502 && sg[0].h === 100 && sg[1].h === 100);
   sg = Wd.scaleGroup(grp, g0, { x: 100, y: 100, w: 402, h: 100 }, false, W, H);
-  ok('...without snapping the edges go to whole units, not to the grid (a left edge at 250 goes to 401 or 402, the grid says 400)', sg.every((q: any) => Number.isInteger(q.x) && Number.isInteger(q.w)) && sg[1].x % 5 !== 0 && Math.abs(sg[1].x - 401.5) <= 0.5);
+  ok('...without snapping the edges go to whole units, not to the grid (a left edge at 250 goes to 401 or 402, the grid says 400)', sg.every((q: WidgetsTestRect) => Number.isInteger(q.x) && Number.isInteger(q.w)) && sg[1].x % 5 !== 0 && Math.abs(sg[1].x - 401.5) <= 0.5);
   sg = Wd.scaleGroup([box(103, 101, 97, 49), box(251, 101, 49, 49)], { x: 103, y: 101, w: 197, h: 49 }, { x: 103, y: 101, w: 197, h: 49 }, true, W, H);
   ok('...a box that did not change size leaves the widgets alone (nothing jumps to the grid)', sg[0].x === 103 && sg[0].y === 101 && sg[1].x === 251 && sg[1].w === 49);
   sg = Wd.scaleGroup([box(100, 100, 100, 50), box(250, 100, 50, 50)], { x: 100, y: 100, w: 200, h: 50 }, { x: 52, y: 100, w: 248, h: 50 }, true, W, H);
@@ -228,11 +230,11 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   sg = Wd.scaleGroup([box(103, 101, 97, 49)], { x: 103, y: 101, w: 97, h: 49 }, { x: 203, y: 151, w: 97, h: 49 }, true, W, H);
   ok('...a box that only moved moves the widgets by the same amount', sg[0].x === 203 && sg[0].y === 151);
   sg = Wd.scaleGroup(grp, g0, { x: 100, y: 100, w: 5, h: 5 }, true, W, H);
-  ok('...squeezed to nothing no widget gets smaller than the smallest size, or leaves the page', sg.every((q: any) => q.w >= Wd.MIN && q.h >= Wd.MIN && q.x >= 0 && q.y >= 0 && q.x + q.w <= W && q.y + q.h <= H));
+  ok('...squeezed to nothing no widget gets smaller than the smallest size, or leaves the page', sg.every((q: WidgetsTestRect) => q.w >= Wd.MIN && q.h >= Wd.MIN && q.x >= 0 && q.y >= 0 && q.x + q.w <= W && q.y + q.h <= H));
   sg = Wd.scaleGroup([box(900, 500, 100, 50), box(950, 530, 50, 33)], { x: 900, y: 500, w: 100, h: 50 }, { x: 900, y: 500, w: 300, h: 300 }, true, W, H);
-  ok('...grown past the page the widgets stop at the page', sg.every((q: any) => q.x + q.w <= W && q.y + q.h <= H));
+  ok('...grown past the page the widgets stop at the page', sg.every((q: WidgetsTestRect) => q.x + q.w <= W && q.y + q.h <= H));
 }
-ok('widget names and folders as chosen (11 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as any)[d.group] = (g as any)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
+ok('widget names and folders as chosen (11 folders, the Slotcar folder holds the car widgets, every name says what it shows)', (() => { const g = {}; Wd.REGISTRY.filter((d: SF.WidgetKind) => !d.hidden).forEach((d: SF.WidgetKind) => ((g as Record<string, string[]>)[d.group] = (g as Record<string, string[]>)[d.group] || []).push(d.label)); return JSON.stringify(g) === JSON.stringify({
   'All-in-One': ['Lane Card', 'Timing Bar', 'Driver Dashboard', 'Pit & Service Card', 'Race Overview', 'Strategy Card', 'Driver Results Card'],
   Race: ['Race Clock', 'Race Lap Counter', 'Token Clock', 'Start Lights', 'Race Flag', 'Race Info', 'Leaderboard', 'Heat List', 'Next Heat', 'Logo', 'Safety Car Target'],
   Driver: ['Driver Name', 'Driver Nickname', 'Driver Callsign', 'Driver Avatar', 'Driver Flag', 'Lane Colour'],
@@ -252,7 +254,7 @@ ok('widget names and folders as chosen (11 folders, the Slotcar folder holds the
 ok('renamed widgets keep the title they showed in existing layouts', Wd.titleOf({ type: 'bestlap', title: '' }) === 'Best lap' && Wd.titleOf({ type: 'fuel', title: '' }) === 'Fuel' && Wd.titleOf({ type: 'position', title: '' }) === 'Position' && Wd.titleOf({ type: 'sessionrecord', title: '' }) === 'Session record lap');
 ok('1.42.1: the 19 widgets with a new name show the title they showed before (so a saved layout looks the same)', (() => {
   const want = { nickname: 'Nickname', name: 'Name', callsign: 'Callsign', avatar: 'Avatar', swaptimer: 'Swap timer', swapsignal: 'Swap signal', carname: 'Slotcar', lap: 'Lap', laptime: 'Lap time', lastlap: 'Last lap', recordlap: 'Record lap time', dlaptime: 'Laptime delta', racelaps: 'Race laps', tyre: 'Tyres', start: 'Start', pause: 'Pause / Resume', stop: 'Stop', yellow: 'Yellow flag', red: 'Red flag' };
-  return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === (want as any)[t]) && Object.keys(want).length === 19;
+  return Object.keys(want).every(t => Wd.titleOf({ type: t, title: '' }) === (want as Record<string, string>)[t]) && Object.keys(want).length === 19;
 })());
 ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 96 widgets', (() => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
@@ -310,7 +312,7 @@ ok('a damaged colour never reaches the page: fuel, leaderboard rows, start light
 ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#ff0000' }).includes('background:#ff0000') && Wd.leaderHtml([{ pos: 1, name: 'A', bg: '#112233', color: '#fff' }], {}).includes('background:#112233;color:#fff') && Wd.lightsHtml(5, null, '#00ff00').includes('fill:#00ff00'));
 // the Logo widget and the club logo from App Settings
 {
-  const logoW = (opt: any) => ({ type: 'logo', opt });
+  const logoW = <T>(opt: T) => ({ type: 'logo', opt });
   ok('a Logo widget without a picture uses the club logo', Wd.resolveOpt(logoW({}), [], 'CLUB').image === 'CLUB' && Wd.resolveOpt({ type: 'logo' }, [], 'CLUB').image === 'CLUB' && Wd.resolveOpt(logoW(undefined), [], 'CLUB').image === 'CLUB');
   ok('...a picture of its own wins', Wd.resolveOpt(logoW({ image: 'OWN' }), [], 'CLUB').image === 'OWN');
   ok('...its other settings stay', Wd.resolveOpt(logoW({ fit: 'cover' }), [], 'CLUB').fit === 'cover');
@@ -344,14 +346,14 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
 
 // the layout without its buttons (the Live Race pages, the fullscreen view): controls left out, the empty strip they leave at the bottom cut off
 {
-  const wd = (type: string, lane: number | null, o: any) => ({ id: type + lane + o.y, type, lane, x: 0, y: 0, w: 100, h: 60, ...o });
-  const L = (widgets: any, rw = 16, rh = 9) => ({ ratioW: rw, ratioH: rh, laneColors: [], widgets });
-  const hOf = (l: any) => Wd.heightOf(l);
+  const wd = (type: string, lane: number | null, o: { y?: number; x?: number; w?: number; h?: number }) => ({ id: type + lane + o.y, type, lane, x: 0, y: 0, w: 100, h: 60, ...o });
+  const L = (widgets: ReturnType<typeof wd>[], rw = 16, rh = 9) => ({ ratioW: rw, ratioH: rh, laneColors: [], widgets });
+  const hOf = (l: unknown) => Wd.heightOf(l);
   const lay = L([wd('clock', null, { y: 20, w: 300 }), wd('name', 0, { y: 100 }), wd('name', 1, { y: 200 }), wd('start', null, { y: 450, w: 140 }), wd('stop', null, { y: 450, x: 200, w: 120 })]);
   const r = Wd.withoutControls(lay, 2);
   ok('buttons at the bottom: the strip below the widgets is cut off, keeping the margin the widgets have at the top (20 above, 20 below)', r.cut > 0 && hOf(r.layout) === 260 + 20 && r.cut === hOf(lay) - 280 && r.layout.ratioW === 16 && r.layout.widgets === lay.widgets);
   ok('the layout that was passed in is not changed, and the new one has the same width and widgets (only the proportions differ)', lay.ratioH === 9 && hOf(lay) === Math.round(1000 * 9 / 16) && r.layout !== lay && r.layout.widgets.length === 5);
-  ok('the page still has the widgets inside it: nothing that is shown ends below the new bottom', r.layout.widgets.filter((w: any) => !Wd.def(w.type).button).every((w: any) => w.y + w.h <= hOf(r.layout)));
+  ok('the page still has the widgets inside it: nothing that is shown ends below the new bottom', r.layout.widgets.filter((w: ReturnType<typeof wd>) => !Wd.def(w.type).button).every((w: ReturnType<typeof wd>) => w.y + w.h <= hOf(r.layout)));
   const none = L([wd('clock', null, { y: 20 }), wd('name', 0, { y: 100 })]);
   ok('a layout without buttons is left as it is (the same object, nothing cut), even with empty space at the bottom', Wd.withoutControls(none, 2).layout === none && Wd.withoutControls(none, 2).cut === 0);
   const top = L([wd('start', null, { y: 0 }), wd('clock', null, { y: 100 }), wd('name', 0, { y: 520, h: 42 })]);
@@ -382,13 +384,13 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('...the Avatar keeps its own Mirror setting under its own name (the two are not the same setting)', Wd.def('avatar').options.some((o: SF.WidgetOptionSpec) => o.key === 'avatarMirror') && !d.options.some((o: SF.WidgetOptionSpec) => o.key === 'avatarMirror')); }
 
 { // 1.39.3: the Fuel bar can stand up, has a thickness, and the style sheet sizes it with the widget
-  const up = Wd.fuelHtml(30, 120, { mode: 'both', dir: 'vertical' }), flat = Wd.fuelHtml(30, 120, { mode: 'bar' }), th = (o: any) => (Wd.fuelHtml(30, 120, o).match(/--th:(\d+)/) || [])[1];
+  const up = Wd.fuelHtml(30, 120, { mode: 'both', dir: 'vertical' }), flat = Wd.fuelHtml(30, 120, { mode: 'bar' }), th = (o: Record<string, unknown>) => (Wd.fuelHtml(30, 120, o).match(/--th:(\d+)/) || [])[1];
   ok('1.39.3: the Fuel bar stands up with Vertical: it is filled in height from the bottom (class fv), the number stays in it', /class="fbar fv"/.test(up) && /class="ffill" style="height:25%/.test(up) && /class="ftxt">30 L/.test(up));
   ok('...and by default, or with a direction that does not exist, it is the horizontal bar of before, filled in width', /class="fbar"/.test(flat) && /class="ffill" style="width:25%/.test(flat) && /class="fbar"/.test(Wd.fuelHtml(30, 120, { dir: 'sideways' })) && !/fv/.test(Wd.fuelHtml(30, 120, { dir: null })));
   ok('...the thickness is a share of the widget from 10 to 100, 60 when it is not set or not a number', th({}) === '60' && th({ thick: 35 }) === '35' && th({ thick: '35' }) === '35' && th({ thick: -5 }) === '10' && th({ thick: 900 }) === '100' && th({ thick: 'abc' }) === '60');
   ok('...vertical bars use yellow at the warning threshold and red at critical', /background:#d62828/.test(Wd.fuelHtml(5, 100, { dir: 'vertical' })) && /background:#ffd400/.test(Wd.fuelHtml(25, 100, { dir: 'vertical' })));
   ok('...a number or a picture has no bar, so no direction and no thickness', !/fbar/.test(Wd.fuelHtml(30, 120, { mode: 'number', dir: 'vertical' })) && !/fbar/.test(Wd.fuelHtml(30, 120, { mode: 'images', dir: 'vertical' })));
-  const opts = Wd.def('fuel').options, keys = (o: any) => opts.filter((x: SF.WidgetOptionSpec) => !x.show || x.show(o)).map((x: SF.WidgetOptionSpec) => x.key);
+  const opts = Wd.def('fuel').options, keys = (o: SF.WidgetOptions | undefined) => opts.filter((x: SF.WidgetOptionSpec) => !x.show || x.show(o as SF.WidgetOptions)).map((x: SF.WidgetOptionSpec) => x.key);
   ok('...the side panel offers the direction and the thickness for Bar and for Bar and number (and when nothing is chosen yet), not for Number or Pictures', ['bar', 'both'].every(m => keys({ mode: m }).includes('dir') && keys({ mode: m }).includes('thick')) && keys(undefined).includes('dir') && ['number', 'images'].every(m => !keys({ mode: m }).includes('dir') && !keys({ mode: m }).includes('thick')) && opts.find((o: SF.WidgetOptionSpec) => o.key === 'mode').rerender === true);
   ok('...the sample in the Layout Editor follows the direction', /class="fbar fv"/.test(Wd.sampleOf(Wd.def('fuel'), 0, { opt: { dir: 'vertical' } })));
   const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
@@ -396,7 +398,7 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
 }
 
 { // Fuel colour represents the remaining quantity in every theme.
-  const colour = (pct: number, opt: any = {}) => Wd.fuelHtml(pct, 100, opt).match(/background:([^;\"]+)/)?.[1];
+  const colour = (pct: number, opt: Record<string, unknown> = {}) => Wd.fuelHtml(pct, 100, opt).match(/background:([^;\"]+)/)?.[1];
   ok('full tanks use fixed green, without depending on a theme token', colour(100) === '#2fb86a' && !Wd.fuelHtml(100, 100).includes('var(--accent)'));
   ok('warning and critical thresholds are exact colour anchors', colour(25) === '#ffd400' && colour(10) === '#d62828' && colour(0) === '#d62828');
   const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mid = rgb(colour(60)), low = rgb(colour(18));

@@ -21,9 +21,9 @@ function fixture(t: import('node:test').TestContext) {
   const resources = new ResourceStore(db);
   return { db, records: new Repository(db, { getResourceStore: () => resources }) };
 }
-function handlers(records: any, paddock: any = null) {
+function handlers(records: unknown, paddock: unknown = null) {
   const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
-  const all = source.split('\n'), lines: any[] = [];
+  const all = source.split('\n'), lines: string[] = [];
   // each matching handler, with the lines that follow until its statement is complete (a handler may span several lines)
   all.forEach((line: string, i: number) => {
     if (!/^\s*ipcMain.handle\('(db:(list|get|add|update|remove|linked)|session:(save|remove)|custom:(list|add|remove|group))'/.test(line)) return;
@@ -33,9 +33,9 @@ function handlers(records: any, paddock: any = null) {
     }
   });
   const registered = new Map();
-  vm.runInNewContext(lines.join('\n'), { records, paddock, watch: { sent() {} }, ipcMain: { handle: (name: string, fn: any) => registered.set(name, fn) } });
+  vm.runInNewContext(lines.join('\n'), { records, paddock, watch: { sent() {} }, ipcMain: { handle: (name: string, fn: unknown) => registered.set(name, fn) } });
   assert.equal(registered.size, 12);
-  return (name: string, ...args: any[]) => registered.get(name)(null, ...args);
+  return (name: string, ...args: unknown[]) => registered.get(name)(null, ...args);
 }
 
 test('actual IPC handlers preserve CRUD, custom fields, unknown properties and save/reopen', async (t: import('node:test').TestContext) => {
@@ -62,7 +62,7 @@ test('actual IPC handlers preserve CRUD, custom fields, unknown properties and s
 });
 
 test('every mutation acknowledgement waits for its persistence and propagates rejection', async () => {
-  const cases: any[] = [
+  const cases: [string, string, unknown[]][] = [
     ['db:add', 'add', ['drivers', {}]], ['db:update', 'update', ['drivers', 'd', {}]],
     ['db:remove', 'remove', ['drivers', 'd']], ['session:remove', 'removeSession', ['s']],
     ['custom:add', 'addCustomField', ['drivers', {}]], ['custom:remove', 'removeCustomField', ['drivers', 'f']],
@@ -89,7 +89,7 @@ test('linked-car edits retain Paddock ownership without cloning photos or captur
   Object.defineProperty(row, 'picture', { get() { throw Error('photo was accessed'); }, configurable: true });
   const saved = db.saved, update = db.update;
   let received;
-  db.update = (_entity: string, _id: string, patch: any) => { received = patch; return row; };
+  db.update = (_entity: string, _id: string, patch: Record<string, unknown>) => { received = patch; return row; };
   db.saved = async () => true;
   const patch = { model: 'Attempt', paddock: null, lapsSinceService: 12 };
   await records.update('slotcars', row.id, patch);

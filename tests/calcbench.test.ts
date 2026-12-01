@@ -50,11 +50,11 @@ test('find a calculation: every word must be in it, the title counts double', ()
     }
   ]);
   assert.deepEqual(
-    B.find(idx, 'fuel').map((f: any) => f.title),
+    B.find(idx, 'fuel').map((f: { title: string }) => f.title),
     ['Fuel consumption', 'Fuel Range widget', 'Tyre life used']
   );
   assert.deepEqual(
-    B.find(idx, 'fuel range').map((f: any) => [f.title, f.topic]),
+    B.find(idx, 'fuel range').map((f: { title: string; topic: string }) => [f.title, f.topic]),
     [['Fuel Range widget', 'estimates']]
   );
   assert.deepEqual(B.find(idx, ''), []);
@@ -67,7 +67,7 @@ test('the laps as bars: the benchmark line, the new lap and the laps left out', 
   assert.equal(b.bars[3].out, true);
   assert(b.bars[3].pct > b.bars[0].pct, 'a slower lap is a taller bar');
   assert(b.lap.pct < b.ref.pct, 'the faster new lap is under the benchmark line');
-  assert(b.bars.every((x: any) => x.pct > 0 && x.pct <= 100));
+  assert(b.bars.every((x: { pct: number }) => x.pct > 0 && x.pct <= 100));
   assert.equal(B.lapBars([], 0, 0), null);
 });
 

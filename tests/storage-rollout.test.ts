@@ -10,7 +10,7 @@ test('fresh installation uses SQLite defaults, persists writes and reopens witho
 });
 for(const choice of [1,2])test('existing JSON choice '+choice+' preserves source bytes and controls reminders',async (t: import('node:test').TestContext)=>{
  const p=profile(t,true),file=path.join(p,'slotforge-timing.json'),bytes=fs.readFileSync(file),settings=fs.readFileSync(path.join(p,'slotforge-timing.settings.json'));let asked=0;
- assert.equal(await Rollout.startup(p,{now:100,ask:async (options: any)=>{asked++;assert.equal(options.defaultId,1);assert.equal(options.cancelId,1);return {response:choice};}}),null);
+ assert.equal(await Rollout.startup(p,{now:100,ask:async (options: { defaultId: number; cancelId: number })=>{asked++;assert.equal(options.defaultId,1);assert.equal(options.cancelId,1);return {response:choice};}}),null);
  assert.equal(await Rollout.startup(p,{now:101,ask:noPrompt}),null);assert.equal(Rollout.due(p,100+Rollout.WEEK),choice===1);assert.equal(asked,1);
  assert.deepEqual(fs.readFileSync(file),bytes);assert.deepEqual(fs.readFileSync(path.join(p,'slotforge-timing.settings.json')),settings);assert(!fs.existsSync(path.join(p,'sqlite')));
  // Keeping JSON never prevents conversion from the settings button.

@@ -14,15 +14,22 @@ const Database = require('../db'),
   Catalogue = require('../sqlite-catalogue');
 const { migrateCopy } = require('../sqlite-migration'),
   { forkCopy, WorkingStore } = require('../sqlite-working');
-async function fixture(t: import('node:test').TestContext, mutate: any = () => {}) {
+/** The working SQLite store of these tests (sqlite-working.js WorkingStore), the parts resume() and names() use. */
+interface ReviewSqliteStore {
+  command(c: Record<string, unknown>): unknown;
+  revision(entity: string, id: string): unknown;
+  statement(sql: string): { all(...params: unknown[]): { id: string }[] };
+  get(entity: string, id: string): { value: { name: string } };
+}
+async function fixture(t: import('node:test').TestContext, mutate: (data: SF.TestDbData) => void = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-sqlite-')),
     db = new Database(path.join(dir, 'source.json'));
-  (mutate as any)(db.data);
+  (mutate)(db.data);
   db.saveNow();
   await db.writesIdle?.();
   migrateCopy({ source: db.file, destination: path.join(dir, 'copy') });
   forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
-  const stores: any[] = [];
+  const stores: { close(): void }[] = [];
   const open = (dirName = 'work') => {
     const s = new WorkingStore(path.join(dir, dirName));
     stores.push(s);
@@ -36,24 +43,24 @@ async function fixture(t: import('node:test').TestContext, mutate: any = () => {
 }
 let n = 0;
 const id = () => 'review-' + ++n + '-' + Math.random();
-const resume = (s: any) =>
+const resume = (s: ReviewSqliteStore) =>
   s.command({
     id: id(),
     type: 'setRaceResume',
     snapshot: { v: 1, race: { name: 'x' }, eng: { v: 1 } },
     expectedRevision: s.revision('@meta', 'raceResume')
   });
-const names = (s: any, e: string) =>
+const names = (s: ReviewSqliteStore, e: string) =>
   s
     .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
     .all(e)
-    .map((r: any) => s.get(e, r.id).value.name);
+    .map((r) => s.get(e, r.id).value.name);
 
 test('S1: a shared-library private import marks a clash with a local name, as JSON storage does', async (t: import('node:test').TestContext) => {
-  const f = await fixture(t, (d: any) => (d.drivers = [{ id: 'local', name: 'Ann', custom: {} }]));
+  const f = await fixture(t, (d: SF.TestDbData) => (d.drivers = [{ id: 'local', name: 'Ann', custom: {} }]));
   const s = f.open(),
     facade = { customFields: {} };
-  for (const k of Object.keys(schema)) (((facade as any)[k] = []), ((facade.customFields as any)[k] = []));
+  for (const k of Object.keys(schema)) (((facade as Record<string, unknown>)[k] = []), ((facade.customFields as Record<string, unknown[]>)[k] = []));
   Transfer.apply(
     { data: facade, saveNow() {} },
     { format: Transfer.FORMAT, fileVersion: 1, items: { drivers: [{ id: 'D9', name: 'Ann' }] } }
@@ -67,7 +74,7 @@ test('S1: a shared-library private import marks a clash with a local name, as JS
 });
 
 test('S2: reference, history and Paddock car revisions survive unrelated writes and go stale on their own', async (t: import('node:test').TestContext) => {
-  const f = await fixture(t, (d: any) => {
+  const f = await fixture(t, (d: SF.TestDbData) => {
     d.tracks = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} }));
     d.drivers = Array.from({ length: 3 }, (_, i) => ({ id: 'd' + i, name: 'Driver ' + i, custom: {} }));
   });
@@ -138,7 +145,7 @@ test('S4: a request waiting behind another is timed from when the worker begins 
 });
 
 test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async (t: import('node:test').TestContext) => {
-  const f = await fixture(t, (d: any) => {
+  const f = await fixture(t, (d: SF.TestDbData) => {
     d.tracks = [
       { id: 'a', name: 'A' },
       { id: 'b', name: 'B' }
@@ -165,12 +172,12 @@ test('S6: a new record of a collection joins its collection root; the field look
     s.replace('fuelrules', 'new-rule', { id: 'new-rule', name: 'Rule' });
   });
   const roots = s.statement('SELECT key,kind FROM roots').all();
-  assert.ok(!roots.some((r: any) => r.key === 'new-rule'));
-  assert.ok(roots.some((r: any) => r.key === 'fuelrules' && r.kind === 'collection'));
+  assert.ok(!roots.some((r: { key: string; kind: string }) => r.key === 'new-rule'));
+  assert.ok(roots.some((r: { key: string; kind: string }) => r.key === 'fuelrules' && r.kind === 'collection'));
   const out = path.join(f.dir, 'export.json');
   s.exportLegacy(out, {});
   assert.deepEqual(
-    JSON.parse(fs.readFileSync(out, 'utf8')).data.fuelrules.map((r: any) => r.id),
+    JSON.parse(fs.readFileSync(out, 'utf8')).data.fuelrules.map((r: { id: string }) => r.id),
     ['new-rule']
   );
   assert.ok(s.statement("SELECT 1 FROM sqlite_master WHERE type='index' AND name='field_path'").get());

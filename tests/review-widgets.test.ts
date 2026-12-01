@@ -9,18 +9,26 @@ const W = require('../renderer/widgets.js'),
   WD = require('../renderer/widgetdesign.js'),
   WL = require('../renderer/widgetlinks.js');
 const { code, has } = require('./source.cjs');
+/** A widget the style tests give widgets.js applyStyle: its size, options and the sizes of its text (set by the widget, or by a style). */
+interface ReviewWidgetsTestWidget {
+  type: string;
+  w: number;
+  h: number;
+  opt: Record<string, unknown>;
+  typography?: Record<string, unknown>;
+}
 
 test('F1: a saved style does not pin a picture size or sizes the widget never set', () => {
-  const l: any = { widgets: [] };
+  const l: { widgets: unknown[]; widgetStyles?: unknown } = { widgets: [] };
   const s = WD.saveStyle(l, { type: 'bestlap', w: 150, h: 60, textSize: '', opt: {} }, 'x');
   assert.deepEqual(s.style.typography, {});
-  const pace: any = { type: 'pace', w: 300, h: 300, opt: { gaugeScale: 55 } };
+  const pace: ReviewWidgetsTestWidget = { type: 'pace', w: 300, h: 300, opt: { gaugeScale: 55 } };
   WD.applyStyle(pace, WD.cleanStyles(l.widgetStyles)[0]);
   assert.equal(Frame.typography(pace).iconSize, 165, 'the gauge keeps the size of its own widget');
   assert(!Object.hasOwn(pace.typography || {}, 'iconSize'));
   // a style saved before the fix (with a computed iconSize) does not pin it either; a size the widget set itself stays
   const old = { id: 'o', name: 'old', style: { typography: { mode: 'auto', iconSize: 44 } } };
-  const own: any = { type: 'pace', w: 300, h: 300, opt: {}, typography: { iconSize: 120 } };
+  const own: ReviewWidgetsTestWidget & { typography: Record<string, unknown> } = { type: 'pace', w: 300, h: 300, opt: {}, typography: { iconSize: 120 } };
   WD.applyStyle(own, WD.cleanStyles([old])[0]);
   assert.equal(own.typography.iconSize, 120);
   assert.equal(own.typography.mode, 'auto');
@@ -100,7 +108,7 @@ test('F11: unticking Theme default uses the colour beside it', () => {
 });
 
 test('F12: updating the copies keeps a title the layout gave a copy', () => {
-  const toWidget = (r: any) => ({ type: r.type, opt: { text: r.text }, textSize: 30, valueBold: true, valueItalic: false, title: r.name });
+  const toWidget = (r: { type: string; text: string; name: string }) => ({ type: r.type, opt: { text: r.text }, textSize: 30, valueBold: true, valueItalic: false, title: r.name });
   const before = { id: 'a', name: 'Old', type: 'textlane', text: 'x' },
     r = { id: 'a', name: 'New', type: 'textlane', text: 'y' };
   const res = WL.updateCopies(
