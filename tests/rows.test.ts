@@ -7,8 +7,8 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', flag: ['NL', '', ''][i], avatar: '', carName: 'car' }));
 const eng = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: { on: true, mode: 'every', every: 5, seconds: 5, dq: 0, types: [] }, entries: people }); eng.start(0);
 [5000, 10200].forEach(t => eng.cross(0, t)); [6000].forEach(t => eng.cross(1, t));
-const S = (over: any = {}) => { const st = eng.standings(); return { eng, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
-  carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), ...over }; };
+const S = (over: object = {}) => { const st = eng.standings(); return { eng, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
+  carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: SF.RaceStanding) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), ...over }; };
 
 // the starting design
 const D = Rows.defaultDesign();
@@ -65,7 +65,7 @@ const pv = Rows.sampleHtml({ ...D, header: true },8);
 ok('preview shows sample rows in each state', (pv.match(/class="rrow /g) || []).length === 9 && ['leader', 'plain', 'pit', 'pen', 'out'].every(k => pv.includes('rrow-' + k)) && pv.includes('>Alex<'));
 
 // the leaderboard widget uses a design
-const lb = (opt: any, rd: any) => T.content({ type: 'leaderboard', opt }, S({ rowDesigns: rd })).html;
+const lb = (opt: object, rd: unknown) => T.content({ type: 'leaderboard', opt }, S({ rowDesigns: rd })).html;
 const design = { id: 'R1', name: 'Mine', ...D };
 ok('the leaderboard widget shows the chosen row design', lb({ design: 'R1' }, [design]).includes('rrows') && !lb({ design: 'R1' }, [design]).includes('<table'));
 ok('...the classic table when none is chosen', lb({}, [design]).includes('<table class="lb">'));
@@ -87,7 +87,7 @@ ok('...a header adds its height and one more gap', Rows.totalH({ ...D, header: t
 ok('...nothing at all is still a height the style sheet can divide by', Rows.totalH(D, 0) === 1 && Rows.totalH(D, -4) === 1 && Rows.totalH(D, 'x') === 1 && Rows.totalH({ ...D, ratioH: 100, gap: 10 }, 2) === 210);
 ok('the size choice is 20 to 100 percent, 100 when not set', Rows.scaleOf() === 1 && Rows.scaleOf('') === 1 && Rows.scaleOf(null) === 1 && Rows.scaleOf(50) === 0.5 && Rows.scaleOf('60') === 0.6 && Rows.scaleOf(5) === 0.2 && Rows.scaleOf(500) === 1 && Rows.scaleOf('abc') === 1);
 ok('the style for the sheet has both', Rows.fitStyle(D, 3) === '--rtot:222;--rk:1' && Rows.fitStyle(D, 3, { scale: 40 }) === '--rtot:222;--rk:0.4');
-const fit = (o?: any, n = 3) => Rows.html(D, S(), undefined, o).includes(Rows.fitStyle(D, n, o));
+const fit = (o?: object, n = 3) => Rows.html(D, S(), undefined, o).includes(Rows.fitStyle(D, n, o));
 ok('the rows carry it: the height of the drivers there are, and the size choice', fit() && fit({ scale: 50 }) && Rows.html(D, S(), undefined, { scale: 50 }).includes('--rk:0.5') && Rows.html(D, S()).includes('--rtot:222;--rk:1'));
 ok('...fewer rows when limited, so the rows fit by their own height', Rows.html(D, S(), 2).includes('--rtot:146;') && Rows.html({ ...D, header: true, headerH: 40 }, S()).includes('--rtot:268;'));
 ok('...an empty race is not a division by zero', Rows.html(D, S({ standings: () => [] })).includes('--rtot:1;'));
@@ -99,15 +99,15 @@ ok('...more drivers than there are sample names still show something in every ce
 // text wider than its cell is made smaller. (The page measures; here the measuring is replaced by numbers.)
 {
   const cell = () => ({ style: { fontSize: 'old' } });
-  const mk = (list: any) => ({ querySelectorAll: (sel: string) => (sel === '.rrow .rcell > .lw-val' ? list : []) });
+  const mk = (list: unknown[]) => ({ querySelectorAll: (sel: string) => (sel === '.rrow .rcell > .lw-val' ? list : []) });
   const cs = [cell(), cell(), cell(), cell(), cell()], sizes = [{ box: 100, text: 80 }, { box: 100, text: 200 }, { box: 100, text: 100.4 }, { box: 0, text: 50 }, { box: 100, text: 1000 }];
-  Rows.fitText(mk(cs), (c: any) => sizes[cs.indexOf(c)]);
+  Rows.fitText(mk(cs), (c: ReturnType<typeof cell>) => sizes[cs.indexOf(c)]);
   ok('a cell whose text fits keeps the size of its row (and an old fit is taken away)', cs[0].style.fontSize === '' && cs[2].style.fontSize === '');
   ok('...a text twice as wide as its cell gets half the size', cs[1].style.fontSize === '50%');
   ok('...never smaller than a fifth, and a cell without width (hidden) is left alone', cs[4].style.fontSize === '20%' && cs[3].style.fontSize === '');
-  const t = []; Rows.fitText(mk([cell(), cell()]), (_c: any) => { t.push('m'); return { box: 10, text: 5 }; });
+  const t = []; Rows.fitText(mk([cell(), cell()]), (_c: unknown) => { t.push('m'); return { box: 10, text: 5 }; });
   ok('every cell is measured', t.length === 2);
-  const order: any[] = []; const c2 = [{ style: { set fontSize(_v: string) { order.push('set'); } } }, { style: { set fontSize(_v: string) { order.push('set'); } } }];
+  const order: string[] = []; const c2 = [{ style: { set fontSize(_v: string) { order.push('set'); } } }, { style: { set fontSize(_v: string) { order.push('set'); } } }];
   Rows.fitText(mk(c2), () => { order.push('measure'); return { box: 10, text: 20 }; });
   ok('...all of them first and then the sizes are set (one layout of the page, not one for every cell)', order.slice(0, 4).join() === 'set,set,measure,measure' && order.slice(4).join() === 'set,set');
 }
@@ -170,11 +170,11 @@ ok('...more drivers than there are sample names still show something in every ce
   // Kim 2 laps (6.000 and 3.000, done at 9.000), Alex 2 laps (5.000 and 5.000, done at 10.000), Sam 1 lap (4.000); Sam has 3 penalty points. Race order: Kim, Alex, Sam.
   const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: { on: true, mode: 'every', every: 5, seconds: 5, dq: 0, types: [] }, entries: people }); e2.start(0);
   [5000, 10000].forEach(t => e2.cross(0, t)); e2.cross(1, 4000); [6000, 9000].forEach(t => e2.cross(2, t)); e2.addPoints(1, 3, 9500);
-  const S2 = (over: any = {}) => { const st = e2.standings(); return { eng: e2, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
-    carByLane: (l: number) => e2.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), rowDesigns: [{ id: 'R1', name: 'Mine', ...D }], ...over }; };
-  const board = (opt: any, over?: any) => T.content({ type: 'leaderboard', opt }, S2(over)).html;
-  const order = (h: any) => ['Alex', 'Sam', 'Kim'].map(n => [n, h.indexOf('>' + n + '<')]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]).join(' ');
-  const classic = (opt: any) => order(board(opt)), design = (opt: any) => order(board({ design: 'R1', ...opt }));
+  const S2 = (over: object = {}) => { const st = e2.standings(); return { eng: e2, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
+    carByLane: (l: number) => e2.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: SF.RaceStanding) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), rowDesigns: [{ id: 'R1', name: 'Mine', ...D }], ...over }; };
+  const board = (opt: object, over?: object) => T.content({ type: 'leaderboard', opt }, S2(over)).html;
+  const order = (h: string) => ['Alex', 'Sam', 'Kim'].map((n): [string, number] => [n, h.indexOf('>' + n + '<')]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]).join(' ');
+  const classic = (opt: object) => order(board(opt)), design = (opt: object) => order(board({ design: 'R1', ...opt }));
   ok('the race order to begin with: Kim, Alex, Sam (the board follows the race)', classic({}) === 'Kim Alex Sam' && design({}) === 'Kim Alex Sam');
   ok('ordered by the best lap: the fastest first (Kim 3.000, Sam 4.000, Alex 5.000), in the classic table and in a row design', classic({ orderBy: 'best' }) === 'Kim Sam Alex' && design({ orderBy: 'best' }) === 'Kim Sam Alex');
   ok('...Worst first turns it round', classic({ orderBy: 'best', orderDir: 'worst' }) === 'Alex Sam Kim' && design({ orderBy: 'best', orderDir: 'worst' }) === 'Alex Sam Kim');
@@ -196,7 +196,7 @@ ok('...more drivers than there are sample names still show something in every ce
     ok('the first row of an ordered board has the leader look (the leader of that order), the race leader does not keep it', cls(lane[0]).includes('rrow-leader') && !cls(lane[2]).includes('rrow-leader') && cls(race[0]).includes('rrow-leader') && race[0].includes('>Kim<'));
     const cl = board({ orderBy: 'lane' }).split(/<tr(?:\s[^>]*)?>/).slice(1), posOf = (r: string) => (/lb-pos">(\d+)</.exec(r) || [])[1];
     ok('the classic table counts its rows too: Pos 1 for Alex, 2 for Sam, 3 for Kim (Kim leads the race)', cl.length === 3 && cl.map(posOf).join() === '1,2,3' && cl[0].includes('>Alex<') && cl[2].includes('>Kim<') && board({}).split(/<tr(?:\s[^>]*)?>/).slice(1)[0].includes('>Kim<')); }
-  { const alexGap = e2.standings().find((x: any) => x.car.driverName === 'Alex').gap;
+  { const alexGap = e2.standings().find((x: SF.RaceStanding) => x.car.driverName === 'Alex').gap;
     ok('the other cells keep their own values in an ordered board: Kim\'s best lap is still 3.000 and Alex has the gap of the race, not a gap in the order of the board', !!alexGap && board({ orderBy: 'lane' }).includes('>3.000<') && board({ orderBy: 'lane' }).includes('>' + alexGap + '<') && board({ design: 'R1', orderBy: 'lane' }).includes('>3.000<')); }
   ok('the Leaderboard widget has "Order by" (a choice of values, the race position as the standard) and "Best or worst on top" that only shows when a value is chosen', (() => {
     const o = Wd.def('leaderboard').options, by = o.find((x: SF.WidgetOptionSpec) => x.key === 'orderBy'), dir = o.find((x: SF.WidgetOptionSpec) => x.key === 'orderDir');

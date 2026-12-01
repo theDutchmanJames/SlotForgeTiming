@@ -5,7 +5,14 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const DS=require('../renderer/dstiming'),P=require('../renderer/dsprotocol'),E=require('../renderer/engine'),H=require('../renderer/hardware');
 const src=(f: string)=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-function packet({lane=1,n=1,ticks=50000,control}: any={}){
+/** what a test DS frame says (packet below): the lane, the lap count, the time in ticks, or a control code instead of a lap */
+interface DsPacketOptions {
+  lane?: number;
+  n?: number;
+  ticks?: number;
+  control?: number;
+}
+function packet({lane=1,n=1,ticks=50000,control}: DsPacketOptions={}){
   const b=Buffer.alloc(21);b[0]=224;b[1]=n%256;b[2]=21;b[20]=235;b[7]=control===undefined?27:0;b[8]=control||0;b[10]=128>>(lane-1);
   const bcd=(v: number)=>(Math.floor(v/10)<<4)|(v%10);b[11]=bcd(Math.floor(n/100));b[12]=bcd(n%100);
   const s=Math.floor(ticks/10000);b[13]=bcd(Math.floor(s/3600));b[14]=bcd(Math.floor(s/60)%60);b[15]=bcd(s%60);b[16]=bcd(Math.floor(ticks%10000/100));b[17]=bcd(ticks%100);
@@ -13,9 +20,9 @@ function packet({lane=1,n=1,ticks=50000,control}: any={}){
 }
 function rig(){
   let at=0;const r=E.createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});
-  const link=DS.createLink({now:()=>at}),faults: any[]=[],ignored: any[]=[],notices: any[]=[];link.setConnected(true,'ds300');
-  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: number,t: number,_held: boolean,o: any)=>r.cross(i,t,o),onFault:(m: string)=>{faults.push(m);r.setFlag('red',at);},onIgnored:(l: number)=>ignored.push(l),onNotice:(m: string)=>notices.push(m)});
-  return {r,faults,ignored,notices,send(t: number,o: any){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t: number){at=t;r.pause(t);b.sync();},resume(t: number){at=t;r.resume(t);b.sync();}};
+  const link=DS.createLink({now:()=>at}),faults: string[]=[],ignored: number[]=[],notices: string[]=[];link.setConnected(true,'ds300');
+  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: number,t: number,_held: boolean,o: unknown)=>r.cross(i,t,o),onFault:(m: string)=>{faults.push(m);r.setFlag('red',at);},onIgnored:(l: number)=>ignored.push(l),onNotice:(m: string)=>notices.push(m)});
+  return {r,faults,ignored,notices,send(t: number,o?: DsPacketOptions){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t: number){at=t;r.pause(t);b.sync();},resume(t: number){at=t;r.resume(t);b.sync();}};
 }
 
 test('crossings while Timing is paused are reported per lane instead of disappearing',()=>{
@@ -57,7 +64,7 @@ test('the Race Director page shows what the race screen says, and a resume clear
 
 test('connected timing hardware that is not in use is named, on the page, at Start race and on the race screen',()=>{
   const app=src('renderer/app.js'),start=app.indexOf('const TIMING_NAMES'),end=app.indexOf('function renderHardwareArea');
-  const ctx: any={Hardware:H,state:{settings:{timingHw:'trackmate'}},DsTiming:{link:{connected:true}},Trackmate:{link:{connected:false}}};
+  const ctx: any={Hardware:H,state:{settings:{timingHw:'trackmate'}},DsTiming:{link:{connected:true}},Trackmate:{link:{connected:false}}}; // any: sandbox value (the context of the page's code: the script puts u and t on it)
   vm.createContext(ctx);vm.runInContext(app.slice(start,end)+';this.u=unusedTimingConnected;this.t=unusedTimingText;',ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.u())),['ds']);assert(/DS Electronics is connected but not the timing hardware in use \(Trackmate Interface\), so its laps are not counted/.test(ctx.t()));
   ctx.state.settings.timingHw='ds';assert.equal(ctx.u().length,0);assert.equal(ctx.t(),'');
@@ -77,7 +84,7 @@ test('requests after closing has begun are refused quietly, with the same error 
   assert(require('./source.cjs').has(src('main.js'),'if(appWork.closing)return{__sfAppClosing:true};')&&require('./source.cjs').has(src('main.js'),'return appWork.run(()=>handler(...args));')); // (2.3.1: the same check, with an optional trace of how long a request takes)
   // (audit 2026-11: the write counter that call keeps is lifted with it)
   const pre=src('preload.js'),from=pre.indexOf('const WRITES'),line=pre.slice(from,pre.indexOf('\n};',pre.indexOf('const call = '))+3); // the whole declaration, however many lines
-  const invoke: any={value:null};const call=new Function('ipcRenderer',line+'\nreturn call;')({invoke:async()=>invoke.value});
-  invoke.value={__sfAppClosing:true};await assert.rejects(call('db:list'),(e: any)=>e.code==='APP_CLOSING'&&/Timing is closing/.test(e.message));
+  const invoke: { value: unknown }={value:null};const call=new Function('ipcRenderer',line+'\nreturn call;')({invoke:async()=>invoke.value});
+  invoke.value={__sfAppClosing:true};await assert.rejects(call('db:list'),(e: NodeJS.ErrnoException)=>e.code==='APP_CLOSING'&&/Timing is closing/.test(e.message));
   invoke.value=[1,2];assert.deepEqual(await call('db:list'),[1,2]);
 });

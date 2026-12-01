@@ -27,7 +27,7 @@ test('F1: an import checks every item to replace first, and is not pending any m
 
 test('F2: merging drivers relabels team members, stints, best lap by, class and heat rows, and virtual rivals', () => {
   const RC = require('../record-cascades');
-  const d: any = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []]));
+  const d: any = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []])); // any: the database as JSON (a list for every kind of record), given its records below
   d.drivers = [
     { id: 'a', name: 'A' },
     { id: 'b', name: 'B' }
@@ -43,7 +43,7 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
     }
   ];
   RC.merge(d, 'a', 'b', () => {});
-  const s: any = d.sessions[0];
+  const s: { standings: { stints: { driverId: string }[] }[]; heatResults: { rows: { driverId: string }[] }[] } = d.sessions[0];
   assert.equal(JSON.stringify(s).includes('"a"'), false, JSON.stringify(s));
   assert.equal(s.standings[0].stints[0].driverId, 'b');
   assert.equal(s.heatResults[0].rows[0].driverId, 'b');
@@ -56,7 +56,7 @@ test('F3: a save in the program’s own time tries the rename again when the fil
     file = path.join(dir, 'x.json');
   const real = fs.renameSync;
   let fails = 2;
-  fs.renameSync = (...a: any[]) => {
+  fs.renameSync = (...a: unknown[]) => {
     if (fails-- > 0) throw Object.assign(Error('busy'), { code: 'EBUSY' });
     return real(...a);
   };
@@ -97,11 +97,11 @@ test('F5: the track of a fuel rule, a safety car system and a push and save syst
   };
   const b = T.collect(data, { fuelrules: ['f1'], safetycarsystems: ['s1'], pushsavesystems: ['p1'] }, true);
   assert.deepEqual(
-    b.items.tracks.map((x: any) => x.id),
+    b.items.tracks.map((x: { id: string }) => x.id),
     ['t1']
   );
   const row = { id: 'f', paceSource: 'track', paceTrack: 'gone' };
-  T.refsOf('fuelrules', row).forEach((r: any) => r.set(''));
+  T.refsOf('fuelrules', row).forEach((r: { set(v: string): void }) => r.set(''));
   assert.equal(row.paceSource, 'constant', 'a fuel rule whose track did not come along uses a constant amount');
 });
 
@@ -117,8 +117,8 @@ test('F6: a replaced team or championship keeps no empty drivers', () => {
   };
   const list = T.matches(bundle, { teams: [{ id: 'mine', name: 'Team X' }], championships: [{ id: 'cup', name: 'Cup' }] });
   const p = T.plan(bundle, list, { 'teams:ft': 'replace', 'championships:fc': 'replace' });
-  assert.deepEqual(p.replace.find((r: any) => r.e === 'teams').row.drivers, []);
-  assert.deepEqual(p.replace.find((r: any) => r.e === 'championships').row.roster, []);
+  assert.deepEqual(p.replace.find((r: { e: string }) => r.e === 'teams').row.drivers, []);
+  assert.deepEqual(p.replace.find((r: { e: string }) => r.e === 'championships').row.roster, []);
 });
 
 test('F7: a network server that could not start is closed again', async () => {
@@ -127,7 +127,7 @@ test('F7: a network server that could not start is closed again', async () => {
   const first = createServer(o),
     port = await first.listen(0, '127.0.0.1');
   const second = createServer(o);
-  await assert.rejects(second.listen(port, '127.0.0.1'), (e: any) => e.code === 'EADDRINUSE');
+  await assert.rejects(second.listen(port, '127.0.0.1'), (e: NodeJS.ErrnoException) => e.code === 'EADDRINUSE');
   await second.close(); // (resolves for a server that never listened)
   await first.close();
   assert(has(code('main.js'), 'server.close().catch(() => {});'));
@@ -136,7 +136,7 @@ test('F7: a network server that could not start is closed again', async () => {
 test('F8: a backup of another kind asked for during a run is made after it, and idle() waits for both', async (t: import('node:test').TestContext) => {
   const A = require('../auto-backup'),
     dir = temp(t),
-    made: any[] = [];
+    made: string[] = [];
   let release;
   const gate = new Promise(r => (release = r));
   const ab = A.createAutoBackup({

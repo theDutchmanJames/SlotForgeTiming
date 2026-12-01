@@ -6,11 +6,27 @@ const vm = require('vm'),
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
-process.on('unhandledRejection', (e: any) => {
-  console.log('UNHANDLED:', e.stack || e.message);
+process.on('unhandledRejection', (e: unknown) => {
+  console.log('UNHANDLED:', (e as Error).stack || (e as Error).message);
   process.exit(1);
 });
-const mk = () =>
+/** a stand-in for a page element (mk): what the app set on it; any other member reads as a function that gives another stand-in */
+interface FakeEl {
+  innerHTML: string;
+  textContent: string;
+  style: {};
+  dataset: {};
+  hidden: boolean;
+  value: string;
+  checked: boolean;
+  disabled: boolean;
+  isConnected?: boolean;
+  parentElement: { classList?: { toggle(): void }; getClientRects?: () => object[] };
+  classList: { add(): void; remove(): void; toggle(): void };
+  onclick(e?: object): unknown;
+  onchange(e?: object): unknown;
+}
+const mk = (): FakeEl =>
   new Proxy(
     {
       innerHTML: '',
@@ -22,32 +38,37 @@ const mk = () =>
       disabled: false,
       parentElement: { classList: { toggle() {} } },
       classList: { add() {}, remove() {}, toggle() {} }
-    },
+    } as FakeEl,
     {
-      get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()),
+      get: (t, k) => (k in t ? (t as unknown as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()),
       set: (t, k, v) => {
-        (t as any)[k] = v;
+        (t as unknown as Record<string | symbol, unknown>)[k] = v;
         return true;
       }
     }
   );
-const els = {};
-const copied: any[] = [];
+const els: Record<string, FakeEl> = {};
+const copied: string[] = [];
 const iv = new Set(),
-  raf = { calls: 0, cancelled: 0, last: null }; // (the timers that are running, and the frames the page asked for)
+  raf: { calls: number; cancelled: number; last: ((t: number) => void) | null } = { calls: 0, cancelled: 0, last: null }; // (the timers that are running, and the frames the page asked for)
+/** what the app gives a PerformanceObserver: it is called with the entries the browser saw */
+type PerfObserverCallback = (list: { getEntries(): unknown[] }) => void;
 class PO {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare cb: any;
-  declare disconnected: any;
-  declare observed: any;
-  constructor(cb: any) {
-    (PO as any).last = this;
-    ((PO as any).all = (PO as any).all || []).push(this);
+  declare static last: PO;
+  declare static all: PO[];
+  declare static supportedEntryTypes?: string[];
+  declare cb: PerfObserverCallback;
+  declare disconnected: boolean;
+  declare observed: any; // any: test fake (what the app passed to observe: entryTypes for the long tasks or type for the frames, read by the tests without checks)
+  constructor(cb: PerfObserverCallback) {
+    PO.last = this;
+    (PO.all = PO.all || []).push(this);
     this.cb = cb;
     this.observed = null;
     this.disconnected = false;
   }
-  observe(o: any) {
+  observe(o: object) {
     this.observed = o;
   }
   disconnect() {
@@ -55,21 +76,21 @@ class PO {
   }
 } // (the observer of long tasks)
 const keyListeners = new Set();
-const document: any = {
-  addEventListener(t: string, f: any) {
+const document: any = { // any: test fake (the page's document, with the members the app uses; a test adds and takes away getElementsByTagName)
+  addEventListener(t: string, f: unknown) {
     if (t === 'keydown') keyListeners.add(f);
   },
-  removeEventListener(t: string, f: any) {
+  removeEventListener(t: string, f: unknown) {
     if (t === 'keydown') keyListeners.delete(f);
   },
   querySelector: () => mk(),
   querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()),
+  getElementById: (id: string) => els[id] || (els[id] = mk()),
   documentElement: { dataset: {}, style: { setProperty() {} } },
   body: { contains: () => true },
   createElement: () => mk()
 };
-const store: any = {
+const store: Record<string, Record<string, unknown>[]> = {
   tracks: [
     { id: 't1', name: 'Living room', lanes: 2 },
     { id: 't4', name: 'Big track', lanes: 4 }
@@ -92,19 +113,19 @@ const store: any = {
 const saved = [],
   added = [],
   updated = [];
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 },
-  cbs: any = { stat: [], dyn: [], cmd: [] },
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, // any: wire data (the live state as the app shares it, parsed JSON)
+  cbs: Record<string, ((m: unknown) => void)[]> = { stat: [], dyn: [], cmd: [] },
   cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: any = {
-  liveStatic: (s: any) => {
+const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const api: any = { // any: test fake (the app interface: a test adds and takes away members, and every call is wrapped below)
+  liveStatic: (s: unknown) => {
     sent.stat = JSON.parse(JSON.stringify(structuredClone(s)));
     sent.dyn = null;
     sent.last = null;
   },
-  livePush: (d: any) => {
-    const m: any = JSON.parse(JSON.stringify(structuredClone(d)));
+  livePush: (d: unknown) => {
+    const m: unknown = JSON.parse(JSON.stringify(structuredClone(d)));
     sent.last = m;
     sent.log.push(m);
     sent.n++;
@@ -117,40 +138,40 @@ const api: any = {
     }
   },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })),
-  onLive: (f: any) => {
+  onLive: (f: (m: unknown) => void) => {
     cbs.dyn.push(f);
     return () => {};
   },
-  onLiveStatic: (f: any) => {
+  onLiveStatic: (f: (m: unknown) => void) => {
     cbs.stat.push(f);
     return () => {};
   },
   liveOpen: async () => ({ second: true }),
-  liveCommand: (c: any) => {
+  liveCommand: (c: unknown) => {
     cmds.push(c);
-    cbs.cmd.forEach((f: any) => (f as any)(JSON.parse(JSON.stringify(c))));
+    cbs.cmd.forEach((f) => (f)(JSON.parse(JSON.stringify(c))));
   },
-  onCommand: (f: any) => {
+  onCommand: (f: (m: unknown) => void) => {
     cbs.cmd.push(f);
     return () => {
-      cbs.cmd = cbs.cmd.filter((x: any) => x !== f);
+      cbs.cmd = cbs.cmd.filter((x) => x !== f);
     };
   },
   schema: async () => schema,
   getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }),
-  setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }),
+  setSettings: async (p: object) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }),
   dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])),
   customFields: async () => [],
   linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => {
+  saveSession: async (s: unknown, l: unknown) => {
     saved.push([s, l]);
   },
-  add: async (e: any, rec: any) => {
+  add: async (e: string, rec: unknown) => {
     added.push([e, rec]);
     return {};
   },
-  update: async (e: any, id: any, rec: any) => {
+  update: async (e: string, id: string, rec: unknown) => {
     updated.push([e, id, rec]);
     return {};
   },
@@ -161,7 +182,7 @@ const appConsole = {
   ...console,
   expected: false,
   seen: 0,
-  error: (...a: any[]) => {
+  error: (...a: unknown[]) => {
     if (appConsole.expected) {
       appConsole.seen++;
       return;
@@ -169,7 +190,7 @@ const appConsole = {
     console.log(
       'FAIL the app reported an error: ' +
         a
-          .map(x => (x && x.stack) || x)
+          .map(x => (x && (x as Error).stack) || x)
           .join(' ')
           .slice(0, 300)
     );
@@ -180,7 +201,7 @@ const appConsole = {
 for (const k of Object.keys(api)) {
   const f = api[k];
   if (typeof f === 'function')
-    api[k] = (...x: any[]) => {
+    api[k] = (...x: unknown[]) => {
       x.forEach(v => {
         if (typeof v !== 'function') structuredClone(v);
       });
@@ -198,22 +219,22 @@ const ctx = vm.createContext({
   alert() {},
   setTimeout,
   clearTimeout,
-  setInterval: (f: any, ms: number) => {
+  setInterval: (f: () => void, ms: number) => {
     const id = setInterval(f, ms);
     iv.add(id);
     return id;
   },
-  clearInterval: (id: any) => {
+  clearInterval: (id: ReturnType<typeof setInterval>) => {
     iv.delete(id);
     clearInterval(id);
   },
   performance,
-  requestAnimationFrame: (f: any) => {
+  requestAnimationFrame: (f: (t: number) => void) => {
     raf.calls++;
     raf.last = f;
     return setTimeout(() => f(performance.now()), 16);
   },
-  cancelAnimationFrame: (id: any) => {
+  cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => {
     raf.cancelled++;
     clearTimeout(id);
   },
@@ -343,19 +364,19 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'app.js'
 ]))
   vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: string) => vm.runInContext(s, ctx),
-  E = (id: string) => document.getElementById(id);
-const say = (m: string, c: boolean) => {
+const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx),
+  E = (id: string): FakeEl => document.getElementById(id);
+const say = (m: string, c: unknown) => {
   console.log((c ? 'ok   ' : 'FAIL ') + m);
   if (!c) fails++;
 };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: any, ms = 8000) => {
+const until = async (cond: () => boolean, ms = 8000) => {
   for (let t = 0; t < ms && !cond(); t += 25) await wait(25);
 };
-const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run('live.phase');
-const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const key = (k: string) => run<{ key(e: object): void }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const phase = () => run<string>('live.phase');
+const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 
 (async () => {
   await wait(50);
@@ -376,7 +397,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     endRule: 'all',
     pitHold: 0.1
   };
-  const place = (el: any) => {
+  const place = (el: FakeEl) => {
     el.isConnected = true;
     el.parentElement = { getClientRects: () => [{}] };
     return el;
@@ -384,9 +405,9 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
   // like the real page: when the page is drawn again the old elements are gone from it (disconnected) and new ones are made
   const fresh = () => {
     for (const id of ['perfout', 'perfline', 'perfcopy', 'perfmsg', 'perfswitch'])
-      if ((els as any)[id]) {
-        (els as any)[id].isConnected = false;
-        delete (els as any)[id];
+      if (els[id]) {
+        els[id].isConnected = false;
+        delete els[id];
       }
   };
 
@@ -521,7 +542,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
   }
 
   // ---------- the line on the race screen ----------
-  const openRace = async (extra: any = {}) => {
+  const openRace = async (extra: object = {}) => {
     run(`state.speed=40; state.race=${JSON.stringify({ setup, track: store.tracks[1], rows: rows(1, 2), ...extra })}; state.tab='race'`);
     await run('render()');
   };
@@ -625,9 +646,9 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     say('a new watching starts clean: what was measured before is forgotten', P().monitor().snapshot().longCount === 0);
     say(
       '...two watchers are two, with one observer of long tasks (long tasks only)',
-      P().watching() === 2 && !!(PO as any).last && (PO as any).last.observed && (PO as any).last.observed.entryTypes[0] === 'longtask' && P().active() === true
+      P().watching() === 2 && !!PO.last && PO.last.observed && PO.last.observed.entryTypes[0] === 'longtask' && P().active() === true
     );
-    (PO as any).last.cb({ getEntries: () => [{ duration: 120, startTime: performance.now() - 120 }] });
+    PO.last.cb({ getEntries: () => [{ duration: 120, startTime: performance.now() - 120 }] });
     say(
       '...a long task the observer tells about is counted',
       P().monitor().snapshot().longCount === 1 && P().monitor().snapshot().longMax === 120
@@ -637,7 +658,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     await wait(200);
     say('...the writes the page left out are taken from the guard (quiet.js) with every frame', P().monitor().snapshot().skipped > 0);
     const c0 = raf.cancelled,
-      obs = (PO as any).last;
+      obs = PO.last;
     u1();
     u1();
     say(
@@ -650,10 +671,10 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
       P().watching() === 0 && raf.cancelled === c0 + 1 && obs.disconnected === true && P().active() === false
     );
     const c1 = raf.calls;
-    (raf as any).last!(performance.now());
+    raf.last!(performance.now());
     say('...and a frame that still comes does not ask for the next one', raf.calls === c1);
     const u3 = P().watch();
-    say('...a new watcher starts again from nothing', P().watching() === 1 && (PO as any).last !== obs);
+    say('...a new watcher starts again from nothing', P().watching() === 1 && PO.last !== obs);
     u3();
   }
 
@@ -787,10 +808,10 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     t = await links(false);
     say('...and off when it is not', t.includes('short links (1.60.6): off') && !t.includes('kept'));
     {
-      const st = run('PicMemo.linkStats()');
+      const st = run<{ ready?: Record<string, unknown> }>('PicMemo.linkStats()');
       say(
         "1.60.8: the window's figures about the pictures made ready ahead of time reach the report (made, no room, waiting, ms)",
-        st.ready && ['made', 'left', 'waiting', 'ms'].every(k => typeof st.ready[k] === 'number')
+        st.ready && ['made', 'left', 'waiting', 'ms'].every(k => typeof st.ready![k] === 'number')
       );
     }
     run('PicMemo.setLinks(true)');
@@ -847,10 +868,10 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     say(
       '...what they are told is in the figures: the parts by name and the widgets with their three times',
       s.parts
-        .map((x: any) => x.name)
+        .map((x: { name: string }) => x.name)
         .sort()
         .join() === 'state,widgets' &&
-        s.parts.every((x: any) => x.avg >= 0) &&
+        s.parts.every((x: { avg: number }) => x.avg >= 0) &&
         s.widgets.length === 1 &&
         s.widgets[0].type === 'clock' &&
         s.widgets[0].draw === 2 &&
@@ -865,7 +886,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
       P()
         .monitor()
         .snapshot()
-        .parts.some((x: any) => x.name === 'a')
+        .parts.some((x: { name: string }) => x.name === 'a')
     );
     u();
     say('...and when the last one stops looking they are gone again', P().phases() === null && P().widgetTimer() === null);
@@ -960,8 +981,8 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     spin(40);
     p('second');
     const pr = P().monitor().snapshot().parts,
-      f = pr.find((x: any) => x.name === 'first'),
-      s = pr.find((x: any) => x.name === 'second');
+      f = pr.find((x: { name: string }) => x.name === 'first'),
+      s = pr.find((x: { name: string }) => x.name === 'second');
     say(
       'the time of a part is the time since the call before it (40 ms of waiting, then 40 ms): the first part about 40 ms (not the time since the page started), the second about 40 ms (not 80)',
       !!f && !!s && f.avg >= 40 && f.avg < 70 && s.avg >= 40 && s.avg < 70
@@ -977,7 +998,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     const m0 = P().monitor().snapshot();
     say(
       'a mark is kept (the nothing and the empty are not)',
-      m0.marks.length >= 1 && m0.marks[m0.marks.length - 1].text === 'Tab: settings' && m0.marks.every((x: any) => x.text)
+      m0.marks.length >= 1 && m0.marks[m0.marks.length - 1].text === 'Tab: settings' && m0.marks.every((x: { text: string }) => x.text)
     );
     P().raceStarted();
     const m1 = P().monitor().snapshot();
@@ -990,10 +1011,10 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
 
   // the browser's own account of slow frames (not in every browser)
   {
-    (PO as any).supportedEntryTypes = ['longtask', 'long-animation-frame'];
-    (PO as any).all = [];
+    PO.supportedEntryTypes = ['longtask', 'long-animation-frame'];
+    PO.all = [];
     const u = P().watch(),
-      two = (PO as any).all.slice();
+      two = PO.all.slice();
     say(
       'where the browser can tell it, a second observer is made for the long animation frames (the other one stays for the long tasks)',
       two.length === 2 && two[0].observed.entryTypes[0] === 'longtask' && two[1].observed.type === 'long-animation-frame'
@@ -1018,27 +1039,27 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     u();
     say('...when nobody looks any more both are let go', two[0].disconnected === true && two[1].disconnected === true);
     const u2 = P().watch();
-    say('...and a new look makes new ones', (PO as any).all.length === 4 && (PO as any).all[3].disconnected === false);
+    say('...and a new look makes new ones', PO.all.length === 4 && PO.all[3].disconnected === false);
     u2();
-    (PO as any).all = [];
-    (PO as any).supportedEntryTypes = ['longtask'];
+    PO.all = [];
+    PO.supportedEntryTypes = ['longtask'];
     const u3 = P().watch();
-    say('a browser without that kind of entry gets no second observer', (PO as any).all.length === 1);
+    say('a browser without that kind of entry gets no second observer', PO.all.length === 1);
     u3();
-    delete (PO as any).supportedEntryTypes;
-    (PO as any).all = [];
+    delete PO.supportedEntryTypes;
+    PO.all = [];
     const u4 = P().watch();
-    say('...nor one that does not say what it can', (PO as any).all.length === 1);
+    say('...nor one that does not say what it can', PO.all.length === 1);
     u4();
-    (PO as any).supportedEntryTypes = ['longtask', 'long-animation-frame'];
+    PO.supportedEntryTypes = ['longtask', 'long-animation-frame'];
     const OLD = ctx.PerformanceObserver;
     let made = 0;
-    ctx.PerformanceObserver = class { declare cb: any;
-      constructor(cb: any) {
+    ctx.PerformanceObserver = class { declare cb: PerfObserverCallback;
+      constructor(cb: PerfObserverCallback) {
         made++;
         this.cb = cb;
       }
-      observe(o: any) {
+      observe(o: { type?: string }) {
         if (o.type === 'long-animation-frame') throw new Error('not here');
       }
       disconnect() {}
@@ -1053,8 +1074,8 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     }
     say('an observer that cannot be started does not break the looking (the long tasks still work)', ok1 && made === 2);
     ctx.PerformanceObserver = OLD;
-    delete (PO as any).supportedEntryTypes;
-    (PO as any).all = [];
+    delete PO.supportedEntryTypes;
+    PO.all = [];
   }
 
   // the page's own figures for a row of the history: the elements and (where the browser tells it) the memory of the page
@@ -1071,14 +1092,14 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
       '...the page is counted (4321 elements) and the memory of the page is taken from the browser (50 MB)',
       h.length === 1 && h[0].dom === 4321 && h[0].heapMB === 50
     );
-    delete (performance as any).memory;
+    delete (performance as { memory?: unknown }).memory;
     delete document.getElementsByTagName;
     Object.defineProperty(performance, 'memory', { value: {}, configurable: true });
     P().raceStarted();
     const stop0 = P().line(place(mk()));
     await wait(300);
     const h0 = P().monitor().snapshot().history;
-    delete (performance as any).memory;
+    delete (performance as { memory?: unknown }).memory;
     stop0();
     say(
       'a browser that has a memory figure but gives no number in it: the row has no memory of the page (null, not NaN)',
@@ -1125,10 +1146,10 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     await until(() => phase() === 'running', 3000);
     await wait(700);
     const s = P().monitor().snapshot(),
-      names = s.parts.map((x: any) => x.name);
+      names = s.parts.map((x: { name: string }) => x.name);
     say(
       'a race that starts is marked, and its worst figures begin (at the start of the countdown)',
-      s.marks.filter((x: any) => x.text === 'Race started').length >= 1 && s.marks.length > marksBefore && s.race !== null && s.race.seconds >= 0
+      s.marks.filter((x: { text: string }) => x.text === 'Race started').length >= 1 && s.marks.length > marksBefore && s.race !== null && s.race.seconds >= 0
     );
     const KNOWN = [
       'save point',
@@ -1159,13 +1180,13 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
     );
     say(
       '...and every part is a time (not NaN, not below zero)',
-      s.parts.every((x: any) => Number.isFinite(x.avg) && x.avg >= 0)
+      s.parts.every((x: { avg: number }) => Number.isFinite(x.avg) && x.avg >= 0)
     );
     say(
       '...the widgets are in the figures by type, with a time each, and the types are those of the page',
       s.widgets.length > 0 &&
-        s.widgets.every((w: any) => Number.isFinite(w.avg) && w.avg >= 0 && w.count >= 1) &&
-        s.widgets.every((w: any) => run('live.nodes').some((n: any) => n.w.type === w.type))
+        s.widgets.every((w: { avg: number; count: number }) => Number.isFinite(w.avg) && w.avg >= 0 && w.count >= 1) &&
+        s.widgets.every((w: { type: string }) => run<{ w: { type: string } }[]>('live.nodes').some((n) => n.w.type === w.type))
     );
     say('...and the worst figures of the race count the updates (the longest update is more than nothing)', s.race.update > 0);
     run('state.settings.perfLine = false');

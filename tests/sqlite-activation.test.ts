@@ -1,9 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const Activation=require('../storage-activation'),D=require('../db'),Runtime=require('../sqlite-runtime');
-function fixture(t: import('node:test').TestContext,setup: any=()=>{}){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-activation-')),db: any=new D(path.join(dir,'slotforge-timing.json'));db.data.drivers=[{id:'driver',name:'Kept'}];db.data.slotcars=[{id:'car',model:'Kept'}];db.saveNow();
- (setup as any)(db);db.saveNow();const original=fs.readFileSync(db.file);t.after(async()=>{await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,db};
+/** the JSON database of the app (db.js) as a fixture's setup fills it: its data, and its settings */
+type ActivationDb = SF.JsonDatabaseHandle & { setSettings(patch: object): void; setResume(snapshot: object): void };
+function fixture(t: import('node:test').TestContext,setup: (db: ActivationDb) => void=()=>{}){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-activation-')),db: any=new D(path.join(dir,'slotforge-timing.json'));db.data.drivers=[{id:'driver',name:'Kept'}];db.data.slotcars=[{id:'car',model:'Kept'}];db.saveNow(); // any: a Database of db.js (required untyped)
+ setup(db);db.saveNow();const original=fs.readFileSync(db.file);t.after(async()=>{await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,db};
 }
 test('activation is explicit, verified, durable and never falls back to legacy JSON',async (t: import('node:test').TestContext)=>{
  const {dir}=fixture(t);assert.equal(await Activation.startup(dir),null);Activation.request(dir);const chosen=await Activation.startup(dir);assert.equal(chosen.backend,'sqlite');
@@ -90,7 +92,7 @@ test('shutdown drains an accepted finalization without failing its settings refr
 });
 
 test('conversion reconciles already-saved legacy recovery identities on its copy',async (t: import('node:test').TestContext)=>{
- const {dir}=fixture(t,(db: any)=>{
+ const {dir}=fixture(t,(db: ActivationDb)=>{
   db.data.sessions=[{id:'saved',saveKey:'legacy-run',standings:[]},{id:'stint',saveKey:'tokens:1',standings:[]}];
   db.setSettings({tokenSessions:{setup:{storageRunId:'tokens',data:{closed:[{id:1},{id:2}],lanes:[{stint:null}]}}}});
   db.setResume({v:1,race:{storageRunId:'legacy-run',setup:{id:'race'}},eng:{v:1},phase:'review'});

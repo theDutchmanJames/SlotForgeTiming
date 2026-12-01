@@ -20,9 +20,9 @@ function config(extra={}){return C.sensorConfig(C.config({id:'example.simulated-
  const r=E.createRace(opts),direct=E.createRace(opts),c=config({pitMode:'none',lapMap:[1,0,2,3,4,5,6,7]}),link=P.createLink({config:c});r.start(0);direct.start(0);link.setConnected(true);
  for(let i=0;i<2;i++)link.feed({key:P.key(c.lap[i].address),value:0,at:0});
  const bind=PR.bind({link,pitMs:1000,setup:{},cars:()=>r.cars,phase:()=>r.status,lights:()=>0,flag:()=>r.flag,crossCar:(i: number,t: number)=>r.cross(i,t),unblockCar:()=>{},trackcall:()=>{},acquire:async()=>({lease:1}),release:async()=>{},outputs:async()=>{}});await tick();
- const both=(fn: any)=>{fn(r);fn(direct);};
+ const both=(fn: (x: SF.Race) => void)=>{fn(r);fn(direct);};
  for(const [lane,at] of [[0,1000],[1,1500],[0,11000],[0,11100],[1,12000],[0,21000],[1,23000],[0,32000],[1,34000],[0,46000],[1,47000],[0,57000]]){
-  if(at===21000)both((x: any)=>x.addDamage(0,1,20000));
+  if(at===21000)both((x: SF.Race)=>x.addDamage(0,1,20000));
   if(at===32000)both((x: SF.Race)=>x.setFlag('yellow',30000));
   if(at===46000){both((x: SF.Race)=>x.setFlag('red',40000));both((x: SF.Race)=>x.setFlag('red',43000));}
   link.feed({key:P.key(c.lap[lane].address),value:1,at});direct.cross(lane,at);link.feed({key:P.key(c.lap[lane].address),value:0,at:at+10});

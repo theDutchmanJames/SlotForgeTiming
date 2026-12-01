@@ -39,12 +39,12 @@ test('a disqualified car ranks behind a car that only retired, and takes no heat
   r.cars[2].retired = true;
   r.stop(40000);
   assert.deepEqual(
-    r.standings().map((s: any) => s.index),
+    r.standings().map((s: SF.RaceStanding) => s.index),
     [0, 2, 1]
   );
   const H = createHeatRace({ participants: E(3), schedule: [E(3).map(e => ({ p: e.participant, lane: e.lane }))], resultBy: 'points', points: [10, 8, 6], lanes: 3 });
   const rows = H.record(r).rows;
-  assert.equal(rows.find((x: any) => x.participant === 2).points, 8);
+  assert.equal(rows.find((x: SF.HeatResultRow) => x.participant === 2).points, 8);
 });
 
 test('a penalty given before a crash can still disqualify the car after the race is restored and resumed', () => {
@@ -60,7 +60,7 @@ test('a penalty given before a crash can still disqualify the car after the race
   b.resume(2000); // (a new app session: its clock starts near zero)
   b.cross(0, 9000);
   assert.equal(b.cars[0].dq, true);
-  assert.ok(!b.cars[0].pending.some((p: any) => p.afterFinish));
+  assert.ok(!b.cars[0].pending.some((p: SF.PendingPenalty) => p.afterFinish));
 });
 
 test('a yellow flag raised during a pause starts when the race goes on', () => {
@@ -108,10 +108,10 @@ test('the Arduino gives a reinstated car its lane power back, and tells a reboot
   const B = require('../renderer/arduinobox.js'),
     AR = require('../renderer/arduinorace.js');
   const link = B.createLink({ now: () => 1000 }),
-    sent: any[] = [];
+    sent: string[] = [];
   link.setConnected(true);
   link.setSender((b: Uint8Array) => sent.push(String.fromCharCode(...b).trim()));
-  const cars: any = [{ lane: 0 }, { lane: 1 }, { lane: 2 }];
+  const cars: { lane: number; dq?: boolean; retired?: boolean }[] = [{ lane: 0 }, { lane: 1 }, { lane: 2 }];
   const bound = AR.bind({ link, cars: () => cars, crossCar() {}, blockCar() {}, unblockCar() {}, actions: {}, trackcall() {}, phase: () => 'running', lights: () => 0, flag: () => '', setup: {}, keepalive: false });
   cars[1].dq = cars[1].retired = true;
   cars[2].retired = true;
@@ -150,7 +150,7 @@ test('two automatic backups in the same second keep each other', async () => {
 });
 
 test('races per week count by the Monday of their own week (daylight saving and Monday midnight)', () => {
-  (global as any).window = global;
+  (global as Record<string, unknown>).window = global;
   require('../renderer/stats.js');
   const H = require('../renderer/homestats.js');
   const s = (d: Date) => ({ sessionType: 'race', date: d.toISOString() });

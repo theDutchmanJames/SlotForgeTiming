@@ -31,14 +31,14 @@ ok('a damaged list is rejected', !B.check({ app: B.MARK, data: { tracks: 'no' } 
 ok('a backup made under the old name still restores', B.check({ app: 'slot-lap-timer-backup', data: {} }).ok && B.MARK === 'slotforge-timing-backup');
 ok('an empty backup is allowed', B.check({ app: B.MARK, data: {} }).ok);
 ok('the custom fields of our own backup pass the check', B.check(JSON.parse(JSON.stringify(bundle))).ok && a.data.customFields.drivers.length === 1);
-const withFields = (list: any) => ({ app: B.MARK, data: { customFields: { drivers: list } } });
+const withFields = (list: unknown) => ({ app: B.MARK, data: { customFields: { drivers: list } } });
 ok('a custom field whose id could add HTML to a screen is rejected', !B.check(withFields([{ id: 'a"><img src=x onerror=alert(1)>', label: 'Club', type: 'text' }])).ok && !B.check(withFields([{ label: 'No id' }])).ok && !B.check(withFields([{ id: 5 }])).ok);
 ok('custom fields that are not lists of fields are rejected', !B.check({ app: B.MARK, data: { customFields: { drivers: 'x' } } }).ok && !B.check({ app: B.MARK, data: { customFields: { drivers: [null] } } }).ok && !B.check({ app: B.MARK, data: { customFields: [] } }).ok);
 ok('...and no custom fields at all is fine', B.check(withFields([])).ok && B.check({ app: B.MARK, data: { customFields: {} } }).ok);
 ok('a list with an item that is not an item is rejected', !B.check({ app: B.MARK, data: { racesetups: [null] } }).ok && !B.check({ app: B.MARK, data: { tracks: [5] } }).ok && !B.check({ app: B.MARK, data: { drivers: [[]] } }).ok && B.check({ app: B.MARK, data: { drivers: [] } }).ok);
 { // a restore that fails halfway changes nothing: not in memory, not in the file
   const r = new Database(file('r.json')); r.add('drivers', { name: 'Keep me' }); const kept = fs.readFileSync(file('r.json'), 'utf8');
-  let msg = ''; try { r.replaceAll({ drivers: [{ id: 'x', name: 'New' }], racesetups: [null] }); } catch (x: any) { msg = x.message; }
+  let msg = ''; try { r.replaceAll({ drivers: [{ id: 'x', name: 'New' }], racesetups: [null] }); } catch (x: unknown) { msg = (x as Error).message; }
   ok('a restore that cannot be used is refused and leaves the database as it was', msg !== '' && r.list('drivers').length === 1 && r.list('drivers')[0].name === 'Keep me' && fs.readFileSync(file('r.json'), 'utf8') === kept);
   ok('...and the database still works afterwards', (r.add('drivers', { name: 'Next' }), new Database(file('r.json')).list('drivers').length === 2));
 }
