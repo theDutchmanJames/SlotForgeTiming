@@ -2,8 +2,8 @@
 // Normal Timing read shapes backed by the common catalogue. Local IDs are
 // aliases, never another editable copy of canonical car specifications.
 const C = require('./catalogue-read');
-async function boundedMap(items: any, fn: any) {
-  const result = new Array(items.length);
+async function boundedMap<T, R>(items: T[], fn: (item: T) => R | Promise<R>) {
+  const result: R[] = new Array(items.length);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(8, items.length) }, async () => {
@@ -16,15 +16,15 @@ async function boundedMap(items: any, fn: any) {
   );
   return result;
 }
-async function consistent(fn: any) {
+async function consistent<T>(fn: () => T | Promise<T>) {
   try {
     return await fn();
-  } catch (e: any) {
-    if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code)) throw C.stale();
+  } catch (e: unknown) {
+    if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes((e as { code: string }).code)) throw C.stale();
     throw e;
   }
 }
-const encode = (token: any) => JSON.stringify(token);
+const encode = (token: unknown) => JSON.stringify(token);
 function decode(revision: unknown) {
   let token;
   try {
@@ -37,9 +37,12 @@ function decode(revision: unknown) {
     throw Error('Invalid shared catalogue revision.');
   return token;
 }
-function projection(car: any, { localId = car.id, original = {}, classes = [] }: any = {}) {
+function projection(
+  car: any, // any: wire data (a car of the shared library)
+  { localId = car.id, original = {}, classes = [] }: { localId?: string; original?: any; classes?: SF.RaceClass[] } = {} // any: the row it is built on (a stored row or the library's), extended by the callers
+) {
   const f = car.fields,
-    cls = classes.find((c: any) => c.name === f.raceClass),
+    cls = classes.find((c: SF.RaceClass) => c.name === f.raceClass),
     row = {
       ...original,
       id: localId,
@@ -63,29 +66,36 @@ function projection(car: any, { localId = car.id, original = {}, classes = [] }:
   delete row.picture;
   delete row.extraPictures;
   if (Object.hasOwn(car, 'picture')) row.picture = car.picture;
-  if (Array.isArray(car.photos)) row.extraPictures = car.photos.map((p: any) => p.data);
+  if (Array.isArray(car.photos)) row.extraPictures = car.photos.map((p: { data: unknown }) => p.data);
   return row;
 }
-function wrap(base: any, client: any, options: any = {}) {
+function wrap(
+  base: any, // any: the storage repository it wraps (data-repository.ts or the SQLite one; their module.exports are not typed)
+  client: any, // any: shared-library-client.ts's client (its module.exports is not typed)
+  options: { cacheFile?: string } = {}
+) {
   const Fields = require('./shared-library-fields'),
     classes = () => Fields.classes(base, client);
   const Reads = require('./shared-library-reads');
-  client.localMatches = async (rows: any) =>
+  client.localMatches = async (rows: any[]) =>
+    // any: wire data (Paddock's history results)
     Object.fromEntries(
       (
-        await boundedMap(rows, async (r: any) =>
+        await boundedMap<any, any>(rows, async (r: any) =>
+          // any: wire data (Paddock's history results); any: a pair or null, filtered below (filter(Boolean) does not narrow); any: wire data (a Paddock history result)
           r.sourceId === client.installationId && (await base.get('sessions', r.sessionId))
             ? [JSON.stringify([r.sourceId, r.sessionId]), r.sessionId]
             : null
         )
       ).filter(Boolean)
     );
-  const catalogueFlights = new Map<any, any>();
-  let transferCars: any = null, // { revision, rows }: the cars of the last transfer list, and the library revision they were read at
+  const catalogueFlights = new Map<string, Promise<unknown>>();
+  let transferCars: { revision: unknown; rows: object[] } | null = null, // { revision, rows }: the cars of the last transfer list, and the library revision they were read at
     transferFlight = null; // (the read under way)
   // what the library says about a car beyond its own fields: its Timing settings (the binding) and its custom fields and service figures.
   // These are two to three requests to the library per car, about 20 ms each one after another; a list of a hundred cars took seconds.
   const libraryParts = async (car: any) => {
+    // any: wire data (a car of the shared library)
     const binding = await client.currentSettings(car.id);
     return { binding, extra: await Fields.hydrate(client, car) };
   };
@@ -93,16 +103,16 @@ function wrap(base: any, client: any, options: any = {}) {
   // that changes makes a new revision, and everything is asked for again. Only the reference lists use it.
   // They are also kept in a small file of the profile (options.cacheFile), with the revision they belong to: when the app starts and the library has
   // not changed since, the list is there at once instead of after a request per car. A file of another revision, or one that cannot be read, is ignored.
-  const partsCache = { key: '', rows: new Map<any, any>() };
-  let saveTimer: any = null;
+  const partsCache = { key: '', rows: new Map<string, Promise<any>>() }; // any: wire data (the library's parts of a car, or a cache file of them)
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
   const saveParts = () => {
     if (!options.cacheFile || saveTimer) return;
     saveTimer = setTimeout(async () => {
       saveTimer = null;
       try {
         const key = partsCache.key,
-          rows = {};
-        for (const [k, p] of partsCache.rows) (rows as any)[k] = await p;
+          rows: Record<string, unknown> = {};
+        for (const [k, p] of partsCache.rows) rows[k] = await p;
         if (key !== partsCache.key) return; // (the library changed meanwhile: the next list saves)
         const fs = require('node:fs'),
           tmp = options.cacheFile + '.tmp';
@@ -118,13 +128,14 @@ function wrap(base: any, client: any, options: any = {}) {
     try {
       const saved = options.cacheFile ? JSON.parse(require('node:fs').readFileSync(options.cacheFile, 'utf8')) : null;
       if (saved && saved.version === 1 && saved.key === key && saved.rows && typeof saved.rows === 'object')
-        return new Map<any, any>(Object.entries(saved.rows).map(([k, v]) => [k, Promise.resolve(v)]));
+        return new Map<string, Promise<any>>(Object.entries(saved.rows).map(([k, v]) => [k, Promise.resolve(v)])); // any: a cache file (JSON, checked as a whole by its key)
     } catch {
       /* no file, or another one: start empty */
     }
-    return new Map<any, any>();
+    return new Map<string, Promise<any>>(); // any: wire data (the library's parts of a car)
   };
-  const cachedParts = (token: any, car: any) => {
+  const cachedParts = (token: unknown, car: any) => {
+    // any: wire data (a car of the shared library)
     const key = JSON.stringify(token);
     if (partsCache.key !== key) {
       partsCache.key = key;
@@ -143,7 +154,8 @@ function wrap(base: any, client: any, options: any = {}) {
     }
     return partsCache.rows.get(k);
   };
-  const mapped = async (car: any, original: any, cl?: any, parts?: any) => {
+  const mapped = async (car: any, original: object | undefined, cl?: SF.RaceClass[], parts?: any) => {
+    // any: wire data (a car of the shared library); any: wire data (the library's parts of a car)
     const { binding, extra } = parts || (await libraryParts(car));
     const row = projection(car, {
       localId: binding?.localCarId || client.localId(car.id),
@@ -162,7 +174,8 @@ function wrap(base: any, client: any, options: any = {}) {
     async customFields(entity: string) {
       return entity === 'slotcars' ? Fields.definitions(client) : base.customFields(entity);
     },
-    async addCustomField(entity: string, f: any, operationId: any) {
+    async addCustomField(entity: string, f: any, operationId: unknown) {
+      // any: untrusted IPC payload (a field definition, checked by shared-library-fields.ts)
       return entity === 'slotcars'
         ? Fields.write(
             client,
@@ -172,25 +185,25 @@ function wrap(base: any, client: any, options: any = {}) {
           )
         : base.addCustomField(entity, f);
     },
-    async setCustomFieldGroup(entity: any, id: any, group: any, operationId: any) {
+    async setCustomFieldGroup(entity: string, id: unknown, group: unknown, operationId: unknown) {
       if (entity !== 'slotcars') return base.setCustomFieldGroup(entity, id, group);
       const old = (await client.handle.customSchema()).definitions.find(
-        (f: any) => f.id === id || (f.legacy?.sourceId === client.installationId && f.legacy.fieldId === id)
+        (f: any) => f.id === id || (f.legacy?.sourceId === client.installationId && f.legacy.fieldId === id) // any: wire data (a field definition of the library)
       );
       if (!old) throw Error('The shared field no longer exists.');
       return Fields.write(client, { label: old.label, type: old.type, group, options: old.options }, old, operationId);
     },
-    async removeCustomField(entity: any, id: any) {
+    async removeCustomField(entity: string, id: unknown) {
       if (entity === 'slotcars') throw Error('Shared field deletion is not supported by this engine. Existing values remain safe.');
       return base.removeCustomField(entity, id);
     },
-    homeStatistics(options: any) {
+    homeStatistics(options: unknown) {
       return Reads.homeStatistics(base, client, options);
     },
-    historyPage(pool: string, options: any) {
+    historyPage(pool: string, options: unknown) {
       return Reads.historyPage(base, client, pool, options);
     },
-    historySession(pool: string, id: string, options: any) {
+    historySession(pool: string, id: string, options: unknown) {
       return Reads.historySession(base, client, pool, id, options);
     },
     async carStatistics(id: string) {
@@ -211,7 +224,7 @@ function wrap(base: any, client: any, options: any = {}) {
           const p = await adapter.catalogue(entity, { limit: 48, cursor });
           revision ??= p.revision;
           rows.push(
-            ...p.items.map(({ record: r }: any) => ({ id: r.id, brand: r.brand, manufacturer: r.manufacturer, model: r.model || r.name }))
+            ...p.items.map(({ record: r }: any) => ({ id: r.id, brand: r.brand, manufacturer: r.manufacturer, model: r.model || r.name })) // any: wire data (a page of the library's catalogue)
           );
           cursor = p.next;
         } while (cursor);
@@ -220,10 +233,10 @@ function wrap(base: any, client: any, options: any = {}) {
       })().finally(() => {
         transferFlight = null;
       });
-      return (await transferFlight).map((r: any) => ({ ...r }));
+      return (await transferFlight).map((r: object) => ({ ...r }));
     },
     async get(entity: string, id: string) {
-      if (entity === 'raceclasses') return (await classes()).find((c: any) => c.id === id) || null;
+      if (entity === 'raceclasses') return (await classes()).find((c: SF.RaceClass) => c.id === id) || null;
       if (entity !== 'slotcars') return base.get(entity, id);
       const [car, extra] = await Promise.all([client.currentCar(id, { includeMedia: true }), client.original(id, { omitMedia: true })]);
       const row = await mapped(car, extra?.value);
@@ -241,7 +254,7 @@ function wrap(base: any, client: any, options: any = {}) {
         }
       };
     },
-    async catalogue(entity: string, options: any = {}) {
+    async catalogue(entity: string, options: object = {}) {
       if (entity !== 'slotcars') return base.catalogue(entity, options);
       const key = JSON.stringify(options);
       if (catalogueFlights.has(key)) return catalogueFlights.get(key);
@@ -253,7 +266,7 @@ function wrap(base: any, client: any, options: any = {}) {
         catalogueFlights.delete(key);
       }
     },
-    async cataloguePage(entity: string, options: any = {}) {
+    async cataloguePage(entity: string, options: object = {}) {
       if (entity !== 'slotcars') return base.catalogue(entity, options);
       const { query, limit, cursor } = C.options(entity, options);
       if (cursor && (cursor.query !== query || !Number.isSafeInteger(cursor.offset) || cursor.offset < 0))
@@ -266,15 +279,16 @@ function wrap(base: any, client: any, options: any = {}) {
           offset: cursor?.offset || 0,
           ...(cursor ? { token: decode(cursor.revision) } : {})
         });
-      } catch (e: any) {
-        if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code)) throw C.stale();
+      } catch (e: unknown) {
+        if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes((e as { code: string }).code)) throw C.stale();
         throw e;
       }
       const cl = await classes(),
-        definitions = new Map<any, any>(
-          page.definitions.map((f: any) => [f.id, f.legacy?.sourceId === client.installationId ? f.legacy.fieldId : f.id])
+        definitions = new Map<string, string>(
+          page.definitions.map((f: any) => [f.id, f.legacy?.sourceId === client.installationId ? f.legacy.fieldId : f.id]) // any: wire data (a field definition of the library)
         );
       const items = page.cars.map((car: any) => {
+        // any: wire data (a car of the library's catalogue)
         const binding = require('./shared-library-merges').settings(car.binding, {
           databaseId: page.token.id,
           recoveryId: page.token.epoch,
@@ -308,7 +322,7 @@ function wrap(base: any, client: any, options: any = {}) {
             : { entity, query, revision: encode(page.token), offset: page.nextOffset, key: 'shared', id: page.cars.at(-1).id }
       };
     },
-    async cataloguePicture(entity: any, id: any, revision: any) {
+    async cataloguePicture(entity: string, id: unknown, revision: unknown) {
       if (entity !== 'slotcars') return base.cataloguePicture(entity, id, revision);
       // Validate the catalogue token on both sides of the media read.
       try {
@@ -317,12 +331,12 @@ function wrap(base: any, client: any, options: any = {}) {
         const picture = await client.handle.thumbnail({ carId: client.canonicalId(id), token });
         await client.catalogue({ limit: 1, token });
         return picture || null;
-      } catch (e: any) {
-        if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code)) throw C.stale();
+      } catch (e: unknown) {
+        if (['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes((e as { code: string }).code)) throw C.stale();
         throw e;
       }
     },
-    async referencePage(entity: string, options: any = {}) {
+    async referencePage(entity: string, options: object = {}) {
       if (entity !== 'slotcars') return base.referencePage(entity, options);
       const R = require('./reference-read'),
         o = R.options(entity, options),
@@ -335,8 +349,8 @@ function wrap(base: any, client: any, options: any = {}) {
         ),
         cl = await classes();
       const items = client.merges
-        ? await boundedMap(page.cars, async (c: any) => mapped(c, {}, cl, await cachedParts(page.token, c)))
-        : page.cars.map((c: any) => projection(c, { localId: client.localId(c.id), classes: cl }));
+        ? await boundedMap(page.cars, async (c: any) => mapped(c, {}, cl, await cachedParts(page.token, c))) // any: wire data (a car of the library's catalogue)
+        : page.cars.map((c: any) => projection(c, { localId: client.localId(c.id), classes: cl })); // any: wire data (a car of the library's catalogue)
       if (client.merges) await consistent(() => client.catalogue({ limit: 1, token: page.token }));
       return {
         items,
@@ -370,28 +384,30 @@ function wrap(base: any, client: any, options: any = {}) {
       return rows;
     },
     async raceInputs(options: any) {
+      // any: untrusted IPC payload (race:inputs; its rows checked by the base's raceInputs)
       return consistent(async () => {
         const token = options.carRevision ? decode(options.carRevision) : null;
         if (token) await client.catalogue({ limit: 1, token });
-        const input = await base.raceInputs({ ...options, rows: options.rows.map((r: any) => ({ ...r, carId: '' })) });
+        const input = await base.raceInputs({ ...options, rows: options.rows.map((r: object) => ({ ...r, carId: '' })) });
         input.collections.raceclasses = await classes();
         input.collections.slotcars = await boundedMap(
-          [...new Set<any>(options.rows.map((r: any) => r.carId).filter(Boolean))],
+          [...new Set<string>(options.rows.map((r: { carId?: string }) => r.carId).filter(Boolean))],
           (id: string) => adapter.get('slotcars', id)
         );
-        if (input.collections.slotcars.some((c: any) => c.sharedLibrary.archived)) throw Error('An archived car cannot start a new race.');
+        if (input.collections.slotcars.some((c: { sharedLibrary: { archived?: boolean } }) => c.sharedLibrary.archived))
+          throw Error('An archived car cannot start a new race.');
         if (token) await client.catalogue({ limit: 1, token });
         return input;
       });
     },
-    async editorRead(kind: any, entity: any, value: any) {
+    async editorRead(kind: string, entity: string, value: unknown) {
       if (kind !== 'sample' || entity !== 'slotcars') return base.editorRead(kind, entity, value);
       let offset = 0,
         token;
       for (;;) {
-        const p: any = await client.catalogue({ offset, limit: 100, ...(token ? { token } : {}) });
+        const p: any = await client.catalogue({ offset, limit: 100, ...(token ? { token } : {}) }); // any: wire data (a page of the library's catalogue)
         token = p.token;
-        const row = p.cars.find((c: any) => c.hasPicture);
+        const row = p.cars.find((c: { hasPicture?: boolean }) => c.hasPicture);
         if (row) {
           const car = await client.car(row.id, { includeMedia: true });
           await client.catalogue({ token, limit: 1 });
@@ -403,11 +419,12 @@ function wrap(base: any, client: any, options: any = {}) {
     },
     // Until atomic canonical + companion writes are qualified, never silently
     // send a normal form to the old private slotcar table.
-    add(entity: any, item: any) {
+    add(entity: string, item: unknown) {
       if (entity === 'slotcars') throw Error('Shared car editing is still under qualification.');
       return base.add(entity, item);
     },
     async update(entity: string, id: string, patch: any) {
+      // any: untrusted IPC payload, checked below for a car
       if (entity === 'slotcars') {
         // Race-time tyre selection is a Timing simulation setting, never a fitted
         // physical tyre change. Preserve other companion fields with a small patch.
@@ -477,7 +494,7 @@ function wrap(base: any, client: any, options: any = {}) {
     // (2.4) drivers are not library records: the merge is the base's, after the shared races it changes are prepared as for a removal
     ...(typeof base.mergeDrivers === 'function'
       ? {
-          async mergeDrivers(fromId: any, intoId: any) {
+          async mergeDrivers(fromId: string, intoId: string) {
             for (const sid of await base.affectedSharedSessions('drivers', fromId))
               await require('./shared-library-adopted-history').prepare(base, client, sid);
             const value = await base.mergeDrivers(fromId, intoId);
@@ -486,7 +503,7 @@ function wrap(base: any, client: any, options: any = {}) {
           }
         }
       : {}),
-    async saveSession(session: any, laps: SF.NewLap[]) {
+    async saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
       const id = await base.saveSession(session, laps);
       client.scheduleHistory();
       return id;
@@ -498,6 +515,7 @@ function wrap(base: any, client: any, options: any = {}) {
       return value;
     },
     async editorSave(request: any) {
+      // any: untrusted IPC payload (an editor's request, checked by the base's editorSave)
       if (request?.args?.[0] === 'slotcars') {
         if (['addCustomField', 'setCustomFieldGroup', 'removeCustomField'].includes(request.operation)) {
           const prior = await client.storage.sharedRead({ kind: 'get', id: request.id });
@@ -508,12 +526,12 @@ function wrap(base: any, client: any, options: any = {}) {
             if (result.state !== 'committed') throw Error(result.error || 'Resolve the retained field save.');
             return { ok: true, value: result.receipt.field };
           }
-          return { ok: true, value: await (adapter as any)[request.operation](...request.args, request.id) };
+          return { ok: true, value: await (adapter as any)[request.operation](...request.args, request.id) }; // any: dynamic key (a field operation of the adapter, named by the request)
         }
         throw Error('Use the shared car editor for canonical car changes.');
       }
       if (request.operation === 'remove' && ['tracks', 'drivers', 'laps', 'sessions'].includes(request.args?.[0]))
-        return { ok: true, value: await (adapter.remove as any)(...request.args) };
+        return { ok: true, value: await (adapter.remove as any)(...request.args) }; // any: forwarded unchanged (the request's arguments)
       const value = await base.editorSave(request);
       client.scheduleHistory();
       return value;
@@ -521,7 +539,7 @@ function wrap(base: any, client: any, options: any = {}) {
   };
   return new Proxy(base, {
     get(target, key) {
-      return key in adapter ? (adapter as any)[key] : typeof target[key] === 'function' ? target[key].bind(target) : target[key];
+      return key in adapter ? (adapter as any)[key] : typeof target[key] === 'function' ? target[key].bind(target) : target[key]; // any: dynamic key (any method of the adapter)
     }
   });
 }

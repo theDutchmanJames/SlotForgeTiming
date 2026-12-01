@@ -6,7 +6,7 @@ const id = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
 const hash = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 const number = (v: number) => Number.isSafeInteger(v) && v >= 0;
 const FIELDS = ['tyreCompound', 'damageFactor', 'failureFactor', 'serviceInterval'];
-function validFields(fields: any, complete = false) {
+function validFields(fields: unknown, complete = false) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.keys(fields).some(k => !FIELDS.includes(k))) return false;
   if (complete && FIELDS.some(k => !Object.hasOwn(fields, k))) return false;
   return Object.entries(fields).every(([k, v]) =>
@@ -17,7 +17,10 @@ function validFields(fields: any, complete = false) {
         : typeof v === 'number' && Number.isFinite(v) && (k === 'serviceInterval' ? Number.isSafeInteger(v) && v >= 1 : v >= 0)
   );
 }
-function settings(value: any, { databaseId, recoveryId, sourceId, carId }: any) {
+function settings(
+  value: any, // any: wire data, checked field by field below
+  { databaseId, recoveryId, sourceId, carId }: { databaseId?: unknown; recoveryId?: unknown; sourceId?: unknown; carId?: unknown }
+) {
   if (
     !value ||
     value.version !== 1 ||
@@ -39,19 +42,20 @@ function settings(value: any, { databaseId, recoveryId, sourceId, carId }: any) 
     failureFactor: value.fields.failureFactor ?? 1,
     serviceInterval: value.fields.serviceInterval ?? null
   };
-  if (FIELDS.some(k => (expected as any)[k] !== value.effective[k]))
+  if (FIELDS.some(k => (expected as Record<string, unknown>)[k] !== value.effective[k]))
     throw fault('RECEIPT_MISMATCH', 'Timing settings defaults do not match their stored values.');
   return value;
 }
 class MergeView {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any;
-  declare edges: any;
-  declare generation: any;
-  declare inflight: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare client: any; // any: shared-library-client.ts's client (its module.exports is not typed)
+  declare edges: Map<string, string>;
+  declare generation: any; // any: wire data (the library's status when the mappings were read), compared field by field by name
+  declare inflight: Promise<void> | null;
   constructor(client: any) {
+    // any: shared-library-client.ts's client (its module.exports is not typed)
     this.client = client;
-    this.edges = new Map<any, any>();
+    this.edges = new Map<string, string>();
     this.generation = null;
     this.inflight = null;
   }
@@ -68,11 +72,11 @@ class MergeView {
       try {
         const before = await c.status();
         if (this.generation && ['databaseId', 'recoveryId', 'revision'].every(k => before[k] === this.generation[k])) return;
-        const edges = new Map<any, any>(),
-          seen = new Set<any>();
+        const edges = new Map<string, string>(),
+          seen = new Set<unknown>();
         let cursor, revision;
         do {
-          const page: any = await c.handle.mergeMappings({ limit: 100, ...(cursor ? { cursor } : {}) });
+          const page: any = await c.handle.mergeMappings({ limit: 100, ...(cursor ? { cursor } : {}) }); // any: wire data, checked below
           if (
             page.databaseId !== before.databaseId ||
             page.recoveryId !== before.recoveryId ||
@@ -108,16 +112,16 @@ class MergeView {
         this.edges = edges;
         this.generation = { ...after, mergeRevision: revision };
         return;
-      } catch (e: any) {
-        if (!['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code) || attempt === 2) throw e;
+      } catch (e: unknown) {
+        if (!['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes((e as { code: string }).code) || attempt === 2) throw e;
       }
   }
   resolve(carId: string, edges = this.edges) {
-    const seen = new Set<any>();
+    const seen = new Set<string>();
     while (edges.has(carId)) {
       if (seen.has(carId)) throw fault('MERGE_LINEAGE_CONFLICT', 'Cyclic merge mapping.');
       seen.add(carId);
-      carId = edges.get(carId);
+      carId = edges.get(carId)!;
     }
     return carId;
   }

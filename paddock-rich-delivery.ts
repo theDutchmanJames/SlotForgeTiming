@@ -1,12 +1,13 @@
 'use strict';
 // Local durable wrapper. This wrapper is NEVER a legacy timing HTTP payload.
 // The host hashes active bundles and minimal withdrawn metadata differently.
-const hash = (v: any) => require('./paddock').hash(v);
+const hash = (v: unknown) => require('./paddock').hash(v);
 const fail = (message: string) => {
   throw Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
 };
-const isRich = (p: any) => p?.format === 'history-v1';
+const isRich = (p: { format?: unknown } | null | undefined) => p?.format === 'history-v1';
 function metadata(p: any) {
+  // any: wire data (a delivery's payload, read by name)
   return {
     databaseId: p.databaseId,
     source: { id: p.source.id },
@@ -17,18 +18,21 @@ function metadata(p: any) {
   };
 }
 function tuple(p: any) {
+  // any: wire data (a delivery's payload, read by name)
   return { revision: p.revision, contentHash: hash(p.state === 'active' ? p.bundle : metadata(p)), state: p.state };
 }
 function select(db: any, old: any) {
+  // any: db.ts's data or a backend's stand-in (untyped there); any: the stored delivery before it, read by name
   const previous = old?.payload || old?.previousPayload;
   if (previous) return isRich(previous); // Never migrate a delivered/uncertain identity.
   if (old) return false;
   const c = db.paddock?.connection;
   return require('./paddock-rich-gate').enabled() && c?.mode === 'local' && c.historyGuard?.richWrites === true;
 }
-function build(db: any, session: any, rows: SF.Lap[] | SF.LapFields[], old: any) {
+function build(db: unknown, session: any, rows: SF.Lap[] | SF.LapFields[], old: any) {
+  // any: a session as stored (its Paddock journal is not in SF.Session); any: the stored delivery before it, read by name
   require('./paddock-rich-gate').assertEnabled();
-  const configurations = Object.values<any>(session.paddockJournal?.captures || {})
+  const configurations = Object.values<any>(session.paddockJournal?.captures || {}) // any: the cars captured from Paddock, as stored (read with checks)
     .map(x => x?.configuration)
     .filter(Boolean);
   if (!configurations.length) return null;
@@ -50,6 +54,7 @@ function build(db: any, session: any, rows: SF.Lap[] | SF.LapFields[], old: any)
   };
 }
 function fromOperation(op: any) {
+  // any: wire data (a saved history operation, checked by preflight)
   return {
     format: 'history-v1',
     databaseId: op.databaseId,
@@ -62,9 +67,11 @@ function fromOperation(op: any) {
   };
 }
 function withdrawal(p: any, reason: string) {
+  // any: wire data (a delivery's payload, read by name)
   return { ...metadata(p), format: 'history-v1', revision: p.revision + 1, state: 'withdrawn', reason, bundle: null };
 }
 function validate(p: any, { localHistorical = false } = {}) {
+  // any: wire data, checked field by field below
   const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
   if (
     !isRich(p) ||
@@ -84,18 +91,25 @@ function validate(p: any, { localHistorical = false } = {}) {
     require('./paddock-rich-mapper').validate(p.bundle);
     if (p.bundle.provenance.kind !== 'measured' && !localHistorical)
       fail('Historical evidence must use Historical Review, not ordinary result delivery.');
-    if (p.bundle.race.participants.some((x: any) => x.configuration?.kind === 'current' && x.configuration.databaseId !== p.databaseId))
+    if (
+      p.bundle.race.participants.some(
+        (x: { configuration?: { kind?: string; databaseId?: unknown } | null }) =>
+          x.configuration?.kind === 'current' && x.configuration.databaseId !== p.databaseId
+      )
+    )
       fail('Captured configuration belongs to another collection.');
   } else if (p.bundle !== null) fail('Withdrawal cannot contain an active bundle.');
   return p;
 }
-function assertTransport(p: any, capability: any) {
+function assertTransport(p: unknown, capability: any) {
+  // any: wire data (Paddock's capability, checked by paddock-history-write.ts capability)
   require('./paddock-rich-gate').assertEnabled();
   validate(p);
   if (!require('./paddock-history-write').capability(capability) || !capability.formats.includes('history-v1'))
     fail('This Paddock host does not advertise verified rich-history writes. No legacy fallback was attempted.');
 }
 function preflight(snapshot: any) {
+  // any: a delivery as the outbox gives it (sqlite-outbox.ts snapshot), checked below
   const validation = { localHistorical: snapshot.transport === 'engine' },
     p = validate(snapshot.payload, validation),
     operations = snapshot.guard?.operations;
@@ -108,9 +122,9 @@ function preflight(snapshot: any) {
   )
     fail('Missing, unsupported or oversized rich-history operation chain.');
   const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
-    seen = new Set<any>();
+    seen = new Set<string>();
   let previous = null;
-  const exact = (value: any, keys: string[]) =>
+  const exact = (value: unknown, keys: string[]) =>
     value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&

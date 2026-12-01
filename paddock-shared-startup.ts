@@ -14,16 +14,18 @@ module.exports = {
       if (!live.length) throw e;
       registered = [];
     }
-    const choices = new Map<any, any>(registered.map((x: any) => [x.key, { ...x, registered: true }]));
+    const choices = new Map<string, object>(registered.map((x: { key: string }) => [x.key, { ...x, registered: true }]));
     for (const x of live) choices.set(x.key, { ...x, live: true });
     return [...choices.values()];
   },
-  async launchSelected(selection: any) {
+  async launchSelected(selection: SF.PaddockLocalConnection) {
     const launches = await this.registeredLibraries(),
-      entry = launches.find((x: any) => x.key === selection.localKey && x.databaseId === selection.databaseId);
+      entry = launches.find(
+        (x: { key: string; databaseId: string }) => x.key === selection.localKey && x.databaseId === selection.databaseId
+      );
     if (this.stopped || this.quiescing || this.isRacing?.()) throw Error('Local library startup paused.');
     if (!entry) throw Error('Open Paddock once and enable Local library access to register this library.');
-    this.launchAttempts ??= new Set<any>();
+    this.launchAttempts ??= new Set<string>();
     if (this.launchAttempts.has(entry.key)) throw Error('Paddock did not become available. Use Retry connection, or open Paddock.');
     this.launchAttempts.add(entry.key);
     await (this.localLaunch || Launcher.launch)(entry);
@@ -31,14 +33,14 @@ module.exports = {
     do {
       if (this.stopped || this.quiescing || this.isRacing?.()) throw Error('Local library startup paused.');
       const live = await (this.localScan || Discovery.scan)();
-      const d = live.find((x: any) => x.key === selection.localKey);
+      const d = live.find((x: SF.PaddockLocalDescriptor) => x.key === selection.localKey);
       if (d) {
         if (d.databaseId !== selection.databaseId) throw Error('Paddock now contains a different database. Reconnect deliberately.');
         try {
           await this.ensureLocal(selection);
           return;
-        } catch (e: any) {
-          if (e.code === 'DATABASE_MISMATCH') throw e;
+        } catch (e: unknown) {
+          if ((e as { code?: string }).code === 'DATABASE_MISMATCH') throw e;
         }
       }
       await new Promise(resolve => setTimeout(resolve, this.launchPollMs ?? 750));
@@ -49,7 +51,7 @@ module.exports = {
     if (this.sharedStarting) return this.sharedStarting;
     if (this.sharedStartupDone && !retry) return;
     this.sharedStartupDone = true;
-    if (retry) this.launchAttempts = new Set<any>();
+    if (retry) this.launchAttempts = new Set<string>();
     this.sharedStarting = (async () => {
       try {
         if (this.stopped || this.quiescing || this.isRacing?.()) return;
@@ -65,8 +67,8 @@ module.exports = {
         if (this.stopped || this.quiescing || this.isRacing?.()) return;
         await this.connectLocal({ key: chosen.localKey, databaseId: chosen.databaseId });
         await this.catalogue(true, false);
-      } catch (e: any) {
-        this.error = e.message;
+      } catch (e: unknown) {
+        this.error = (e as Error).message;
       } finally {
         this.sharedStarting = null;
       }

@@ -24,7 +24,7 @@ function tokensOf(text: string | null | undefined, key: string) {
         .toLowerCase(),
     k = norm(key) + '\\'; // (reg.exe writes HKEY_LOCAL_MACHINE, whatever the way it was asked)
   return [
-    ...new Set<any>(
+    ...new Set<string>(
       String(text || '')
         .split(/\r?\n/)
         .map(l => l.trim())
@@ -41,30 +41,34 @@ const linesOf = (text: string | null | undefined) =>
     .filter(Boolean);
 
 // run(exec, file, args) -> { out } or { error }
-const run = (exec: any, file: string, args: string[]) =>
-  new Promise(res => {
+const run = (exec: SF.VoiceReportExec, file: string, args: string[]) =>
+  new Promise<{ error?: string; out?: string }>(res => {
     try {
-      exec(file, args, { timeout: 20000, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 20 }, (err: any, out: string) =>
-        res(err ? { error: err.killed ? 'it took too long' : String((err && err.message) || err).split('\n')[0] } : { out: String(out) })
+      exec(
+        file,
+        args,
+        { timeout: 20000, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 20 },
+        (err: (Error & { killed?: boolean }) | null, out: string) =>
+          res(err ? { error: err.killed ? 'it took too long' : String((err && err.message) || err).split('\n')[0] } : { out: String(out) })
       );
     } catch (e) {
-      res({ error: String((e && (e as any).message) || e).split('\n')[0] });
+      res({ error: String((e && (e as Error).message) || e).split('\n')[0] });
     }
   });
 
 // { windows, os, parts: [{ title, lines }] }; opts: platform, release, exec (to test)
-async function collect(opts: any = {}) {
+async function collect(opts: { platform?: string; release?: string; exec?: SF.VoiceReportExec } = {}) {
   const platform = opts.platform || process.platform,
     exec = opts.exec || execFile,
     release = opts.release || os.release();
   if (platform !== 'win32') return { windows: false, os: `${platform} ${release}`, parts: [] };
   const parts = [];
   for (const [title, key] of KEYS) {
-    const r: any = await run(exec, 'reg', ['query', key]);
+    const r = await run(exec, 'reg', ['query', key]);
     const names = r.error ? [] : tokensOf(r.out, key);
     parts.push({ title, lines: r.error ? [`(could not be read: ${r.error})`] : names.length ? names : ['(none)'] });
   }
-  const w: any = await run(exec, 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS]);
+  const w = await run(exec, 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS]);
   const vs = w.error ? [] : linesOf(w.out);
   parts.push({
     title: 'Windows Runtime voices (name | language | id)',

@@ -12,6 +12,7 @@ const SCHEMA = `CREATE TABLE delivery_outbox(
   CREATE INDEX delivery_owner ON delivery_outbox(owner,current);`;
 const { keyOf } = require('./delivery-key');
 function index(s: any, owner: string, delivery: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed); any: a stored delivery, its payload (Paddock wire data) read by name
   const p = delivery?.payload,
     key = keyOf(p);
   if (!key) {
@@ -56,16 +57,19 @@ function index(s: any, owner: string, delivery: any) {
   );
 }
 function syncSession(s: any, id: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const owner = 'session:' + id;
   s.statement('UPDATE delivery_outbox SET current=0 WHERE owner=?').run(owner);
   const delivery = s.get('sessions', id, true)?.value?.paddockDelivery;
   if (delivery && delivery.status !== 'withdrawn') index(s, owner, delivery);
 }
 function syncWithdrawals(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   s.statement("UPDATE delivery_outbox SET current=0 WHERE owner='withdrawal'").run();
   for (const delivery of s.field('@meta', 'paddock', ['withdrawals']).value || []) index(s, 'withdrawal', delivery);
 }
 function upgrade(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const current = s.statement("SELECT value FROM info WHERE key='workingFormat'").get()?.value;
   if (['2', '3', '4', '5', '6'].includes(current)) {
     s.statement('SELECT key,owner,payloadHash,current,attemptToken,leaseUntil,nextAttemptAt FROM delivery_outbox LIMIT 0').all();
@@ -81,18 +85,21 @@ function upgrade(s: any) {
   });
 }
 function syncChanges(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   for (const change of s.changed.values()) {
     if (change.entity === 'sessions') syncSession(s, change.id);
     if (change.entity === '@meta' && change.id === 'paddock') syncWithdrawals(s);
   }
 }
-function get(s: any, key: unknown) {
+function get(s: any, key: unknown): SF.DeliveryOutboxRow {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) throw Error('Invalid delivery identity.');
   const row = s.statement('SELECT * FROM delivery_outbox WHERE key=?').get(key);
   if (!row) throw Error('Delivery not found.');
   return row;
 }
 function page(s: any, databaseId: unknown, { after = 0, limit = 50, status = 'all' } = {}) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   if (
     typeof databaseId !== 'string' ||
     !databaseId ||
@@ -112,12 +119,14 @@ function page(s: any, databaseId: unknown, { after = 0, limit = 50, status = 'al
     .all(databaseId, after, status, status, limit);
 }
 function payload(s: any, key: string, token: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const row = get(s, key);
   if (!row.current || row.status !== 'pending' || row.attemptToken !== token || row.leaseUntil <= s.clock())
     throw Error('Delivery attempt expired or was superseded.');
   return JSON.parse(row.payload);
 }
-function snapshot(s: any, key: string, options: any = {}) {
+function snapshot(s: any, key: string, options: { engineOriginals?: unknown } = {}) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const row = get(s, key);
   return {
     key: row.key,
@@ -128,7 +137,8 @@ function snapshot(s: any, key: string, options: any = {}) {
     ...guard(s, row, options.engineOriginals === true)
   };
 }
-function guard(s: any, row: any, includeOriginals = false) {
+function guard(s: any, row: SF.DeliveryOutboxRow, includeOriginals = false) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const C = require('./sqlite-catalogue');
   const d = row.owner.startsWith('session:')
     ? Object.fromEntries(
@@ -137,7 +147,7 @@ function guard(s: any, row: any, includeOriginals = false) {
           C.read(s, 'sessions', row.owner.slice(8), ['paddockDelivery', k])
         ])
       )
-    : (s.field('@meta', 'paddock', ['withdrawals']).value || []).find((d: any) => keyOf(d.payload) === row.key);
+    : (s.field('@meta', 'paddock', ['withdrawals']).value || []).find((d: { payload?: unknown }) => keyOf(d.payload) === row.key);
   return {
     guard: d?.guard || null,
     guardBlocked: d?.guardBlocked || null,
@@ -145,7 +155,8 @@ function guard(s: any, row: any, includeOriginals = false) {
     ...(includeOriginals ? { engineOriginals: d?.engineOriginals || null } : {})
   };
 }
-function mirror(s: any, row: any, patch: any) {
+function mirror(s: any, row: SF.DeliveryOutboxRow, patch: object) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   if (!row.current) return false;
   if (row.owner.startsWith('session:')) {
     const id = row.owner.slice(8),
@@ -165,6 +176,7 @@ function mirror(s: any, row: any, patch: any) {
   return matched;
 }
 function claimDelivery(s: any, { deliveryKey, databaseId, leaseMs = 30000, transport = 'network' }: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed); any: untrusted command, checked field by field below
   const row = get(s, deliveryKey),
     now = s.clock();
   if (row.databaseId !== databaseId) throw Error('Delivery belongs to another Paddock database.');
@@ -185,7 +197,10 @@ function claimDelivery(s: any, { deliveryKey, databaseId, leaseMs = 30000, trans
   s.touch('@delivery', row.key);
   return { deliveryKey: row.key, attemptToken, payloadHash: row.payloadHash, leaseUntil: now + leaseMs };
 }
-function prepareDeliveryUpload(s: any, c: any) {
+function prepareDeliveryUpload(
+  s: any, // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+  c: { deliveryKey: unknown; attemptToken?: unknown; operationId?: unknown; replaceUploadId?: unknown }
+) {
   const row = get(s, c.deliveryKey),
     g = guard(s, row);
   if (
@@ -203,6 +218,7 @@ function prepareDeliveryUpload(s: any, c: any) {
   return next.upload;
 }
 function acknowledgeDelivery(s: any, { deliveryKey, attemptToken, receipt, guardReceipt, checkError }: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed); any: untrusted command, checked field by field below
   const row = get(s, deliveryKey);
   if (row.attemptToken !== attemptToken || typeof attemptToken !== 'string') return { applied: false, stale: true };
   checkedReceipt(receipt, JSON.parse(row.payload));
@@ -233,6 +249,7 @@ function acknowledgeDelivery(s: any, { deliveryKey, attemptToken, receipt, guard
   return { applied, superseded: !applied };
 }
 function failDelivery(s: any, { deliveryKey, attemptToken, code = '', message, retryAfterMs = 60000 }: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed); any: untrusted command, checked field by field below
   const row = get(s, deliveryKey);
   if (row.attemptToken !== attemptToken || typeof attemptToken !== 'string') return { applied: false, stale: true };
   if (
@@ -257,6 +274,7 @@ function failDelivery(s: any, { deliveryKey, attemptToken, code = '', message, r
   return { applied, superseded: !applied, status };
 }
 function retryDelivery(s: any, { deliveryKey, expectedHash }: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed); any: untrusted command, checked field by field below
   const row = get(s, deliveryKey);
   if (row.leaseUntil > s.clock()) throw Object.assign(Error('Delivery is leased.'), { code: 'DELIVERY_NOT_READY' });
   if (!row.current || row.payloadHash !== expectedHash || !['attention', 'pending'].includes(row.status) || !keyOf(JSON.parse(row.payload)))
@@ -269,6 +287,7 @@ function retryDelivery(s: any, { deliveryKey, expectedHash }: any) {
   return { pending: true };
 }
 function recordDeliveryCheck(s: any, { deliveryKey, expectedHash, receipt, error }: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed); any: untrusted command, checked field by field below
   const row = get(s, deliveryKey);
   if (!row.current || row.status !== 'sent' || row.payloadHash !== expectedHash) return { applied: false, stale: true };
   const patch = receipt

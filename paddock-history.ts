@@ -16,6 +16,7 @@ function check(ok: boolean) {
   if (!ok) throw Object.assign(Error('Invalid central history response. The previous cached page was kept.'), { code: 'HISTORY_INVALID' });
 }
 function route(o: any = {}) {
+  // any: untrusted IPC payload, checked field by field below
   check(o && typeof o === 'object' && !Array.isArray(o));
   if (o.protocol === 'shared') return require('./paddock-history-read-v1').route(o);
   if (o.kind === 'list') {
@@ -31,6 +32,7 @@ function route(o: any = {}) {
   return base + '/laps/' + o.participantId + '?token=' + o.token + '&offset=' + (o.offset ?? 0);
 }
 function validate(v: any, o: any, databaseId: string) {
+  // any: wire data, checked field by field below; any: the read's options, checked by route
   if (o.protocol === 'shared') return require('./paddock-history-read-v1').validate(v, o, databaseId);
   check(v?.version === 1 && v.databaseId === databaseId);
   if (o.kind === 'list') {
@@ -41,7 +43,7 @@ function validate(v: any, o: any, databaseId: string) {
         Array.isArray(v.results) &&
         v.results.length <= 50
     );
-    const seen = new Set<any>();
+    const seen = new Set<string>();
     for (const r of v.results) {
       check(
         id(r.sourceId) &&
@@ -86,9 +88,11 @@ function validate(v: any, o: any, databaseId: string) {
             Array.isArray(p.heats)
         );
         check(
-          Array.isArray(p.adjustments) && typeof p.notes === 'string' && p.heats.every((h: any) => id(h.id) && typeof h.name === 'string')
+          Array.isArray(p.adjustments) &&
+            typeof p.notes === 'string' &&
+            p.heats.every((h: { id?: unknown; name?: unknown }) => id(h.id) && typeof h.name === 'string')
         );
-        const seen = new Set<any>();
+        const seen = new Set<unknown>();
         for (const e of p.participants) {
           check(
             id(e.id) &&
@@ -106,16 +110,16 @@ function validate(v: any, o: any, databaseId: string) {
           for (const s of e.stints)
             check(
               id(s.id) &&
-                e.drivers.some((d: any) => d.id === s.driverId) &&
-                p.heats.some((h: any) => h.id === s.heatId) &&
+                e.drivers.some((d: { id?: unknown }) => d.id === s.driverId) &&
+                p.heats.some((h: { id?: unknown }) => h.id === s.heatId) &&
                 integer(s.lane) &&
                 s.lane > 0
             );
         }
-        check(Array.isArray(v.lapCounts) && v.lapCounts.every((x: any) => seen.has(x.participantId) && integer(x.count)));
+        check(Array.isArray(v.lapCounts) && v.lapCounts.every((x: any) => seen.has(x.participantId) && integer(x.count))); // any: wire data, checked here
         check(
           v.lapCounts.length === p.participants.length &&
-            new Set<any>(v.lapCounts.map((x: any) => x.participantId)).size === v.lapCounts.length
+            new Set<unknown>(v.lapCounts.map((x: { participantId?: unknown }) => x.participantId)).size === v.lapCounts.length
         );
         for (const s of p.standings)
           check(
@@ -127,12 +131,12 @@ function validate(v: any, o: any, databaseId: string) {
               (s.position === null || (integer(s.position) && s.position > 0)) &&
               ['finished', 'dnf', 'dns', 'disqualified'].includes(s.status)
           );
-        check(new Set<any>(p.standings.map((s: any) => s.participantId)).size === p.standings.length);
+        check(new Set<unknown>(p.standings.map((s: { participantId?: unknown }) => s.participantId)).size === p.standings.length);
       }
       check(Array.isArray(v.summaries) && Array.isArray(v.warnings) && typeof v.requiresCorrection === 'boolean');
       check(
         v.warnings.every(
-          (w: any) => typeof w === 'string' || (w && typeof w === 'object' && (typeof w.message === 'string' || typeof w.code === 'string'))
+          (w: any) => typeof w === 'string' || (w && typeof w === 'object' && (typeof w.message === 'string' || typeof w.code === 'string')) // any: wire data, checked here
         )
       );
       for (const s of v.summaries) {
@@ -164,7 +168,7 @@ function validate(v: any, o: any, databaseId: string) {
           v.nextOffset === (offset + v.laps.length === v.total ? null : offset + v.laps.length)
       );
       check(v.nextOffset === null || v.laps.length > 0);
-      const seen = new Set<any>();
+      const seen = new Set<unknown>();
       for (const l of v.laps) {
         check(
           id(l.id) &&
@@ -186,10 +190,14 @@ function validate(v: any, o: any, databaseId: string) {
   }
   return v;
 }
-function cacheRow(databaseId: string, path: string, value: any) {
+function cacheRow(databaseId: string, path: string, value: unknown) {
   return { id: key(databaseId, path), databaseId, route: path, value, checkedAt: new Date().toISOString() };
 }
-function matches(result: any, deliveries: any, databaseId: string) {
+function matches(
+  result: any, // any: wire data (a result of Paddock's history list)
+  deliveries: { key?: unknown; status?: string; format?: string; sessionId?: string }[],
+  databaseId: string
+) {
   // Delivery keys include source identity: a second installation may use the same
   // session ID. Names and session IDs alone are never sufficient evidence.
   const k = require('./delivery-key').keyOf({
@@ -200,8 +208,8 @@ function matches(result: any, deliveries: any, databaseId: string) {
     state: result.state
   });
   return (
-    deliveries.find((d: any) => d.key === k && d.status === 'sent' && (d.format || 'timing-v1') === (result.format || 'timing-v1'))
-      ?.sessionId || null
+    deliveries.find(d => d.key === k && d.status === 'sent' && (d.format || 'timing-v1') === (result.format || 'timing-v1'))?.sessionId ||
+    null
   );
 }
 module.exports = {
@@ -213,10 +221,11 @@ module.exports = {
   matches,
   methods: {
     historyRead(this: any, options: any = { kind: 'list' }) {
+      // any: the Paddock client (paddock.ts; its module.exports is not typed); any: untrusted IPC payload, checked by route
       // Existing SSE supplies hints. This local IPC query does not scan history or
       // issue a network request and does not acknowledge the remote change cursor.
       if (options?.kind === 'hint')
-        return this.connection().then(async ({ connection: c }: any) => {
+        return this.connection().then(async ({ connection: c }: { connection: SF.PaddockLocalConnection | null }) => {
           const sync = c?.mode === 'local' ? await this.storage.historySyncRead({ kind: 'hint', databaseId: c.databaseId }) : null;
           return {
             databaseId: c?.mode === 'local' ? c.databaseId : null,
@@ -282,8 +291,8 @@ module.exports = {
                   };
                   value = validate(value, options, databaseId);
                 }
-              } catch (e: any) {
-                if (['DATABASE_MISMATCH', 'UNAUTHENTICATED', 'INSTANCE_CHANGED'].includes(e.code)) throw e;
+              } catch (e: unknown) {
+                if (['DATABASE_MISMATCH', 'UNAUTHENTICATED', 'INSTANCE_CHANGED'].includes((e as { code: string }).code)) throw e;
               }
             }
             this.active();
@@ -291,9 +300,9 @@ module.exports = {
             const next = cacheRow(databaseId, path, value);
             await this.storage.historyCachePut(next);
             row = next;
-          } catch (e: any) {
+          } catch (e: unknown) {
             // Never disguise a changed/deleted/revoked result as a current cached one.
-            if (e.code === 'RECOVERY_CHANGED') await this.ensureLocal(c);
+            if ((e as { code?: string }).code === 'RECOVERY_CHANGED') await this.ensureLocal(c);
             if (
               [
                 'RECOVERY_CHANGED',
@@ -308,12 +317,12 @@ module.exports = {
                 'PERMISSION_REQUIRED',
                 'UNAUTHORIZED',
                 'FORBIDDEN'
-              ].includes(e.code) ||
-              [400, 401, 403, 404, 409].includes(e.httpStatus)
+              ].includes((e as { code: string }).code) ||
+              [400, 401, 403, 404, 409].includes((e as { httpStatus: number }).httpStatus)
             )
               throw e;
             offline = true;
-            warning = String(e.message || 'Library unavailable');
+            warning = String((e as Error).message || 'Library unavailable');
           }
         } else {
           offline = true;

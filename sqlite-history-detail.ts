@@ -8,8 +8,13 @@ const FIGURES = ['count', 'avg', 'median', 'spread', 'distance', 'speed', 'scale
 const TRACK_INPUTS = H.TRACK.filter((k: string) => !['name', 'deslotTime'].includes(k));
 const LAP_SQL =
   "SELECT f.json FROM history_detail_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.sessionId=? AND h.token=? ORDER BY h.heat,h.lap,h.ordinal";
-function ids(laps: any, saved: any) {
-  const result = { tracks: new Set<any>(), slotcars: new Set<any>(), drivers: new Set<any>(), sessions: new Set<any>() };
+function ids(laps: SF.Lap[], saved: SF.Session & { standings: SF.Standing[] }) {
+  const result = {
+    tracks: new Set<any>(), // any: the ids of the laps and the result, kept below when they are strings (a filter that is not a type guard)
+    slotcars: new Set<any>(), // any: the ids of the laps and the result, kept below when they are strings (a filter that is not a type guard)
+    drivers: new Set<any>(), // any: the ids of the laps and the result, kept below when they are strings (a filter that is not a type guard)
+    sessions: new Set<any>() // any: the ids of the laps and the result, kept below when they are strings (a filter that is not a type guard)
+  };
   for (const l of laps) {
     result.tracks.add(l.trackId);
     result.slotcars.add(l.carId);
@@ -21,32 +26,42 @@ function ids(laps: any, saved: any) {
   return Object.fromEntries(Object.entries(result).map(([entity, set]) => [entity, [...set].filter(id => typeof id === 'string' && id)]));
 }
 function refs(s: any, id: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const { selected } = require('./sqlite-history'),
-    out = {};
+    out: Record<string, unknown[]> = {};
   for (const [entity, keys] of Object.entries(KEYS))
-    (out as any)[entity] = s
+    out[entity] = s
       .statement('SELECT recordId FROM history_detail_refs WHERE sessionId=? AND entity=? ORDER BY ordinal')
       .all(id, entity)
-      .map((r: any) => selected(s, entity, r.recordId, keys))
+      .map((r: { recordId: string }) => selected(s, entity, r.recordId, keys))
       .filter(Boolean);
   return out;
 }
-function inputs(s: any, saved: any, token: number) {
+function inputs(s: any, saved: SF.Session & { standings: SF.Standing[] }, token: number) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const { selected } = require('./sqlite-history');
   return JSON.stringify([
     token,
     saved.id,
     saved.trackId,
     selected(s, 'tracks', saved.trackId, TRACK_INPUTS),
-    saved.standings.map((row: any) => [row.driverId, row.asTeam, row.teamId, row.carId, selected(s, 'slotcars', row.carId, ['scale'])])
+    saved.standings.map((row: SF.Standing) => [
+      row.driverId,
+      row.asTeam,
+      row.teamId,
+      row.carId,
+      selected(s, 'slotcars', row.carId, ['scale'])
+    ])
   ]);
 }
 function sourceInputs(s: any, entity: string, id: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   return ['tracks', 'slotcars'].includes(entity)
     ? JSON.stringify(require('./sqlite-history').selected(s, entity, id, entity === 'tracks' ? TRACK_INPUTS : ['scale']))
     : null;
 }
 function rebuildSession(s: any, id: string, force = true, preserveRefs = false) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const row = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id);
   const saved = row && require('./sqlite-history').sessionValue(s, id),
     signature = row && inputs(s, saved, row.token);
@@ -57,15 +72,15 @@ function rebuildSession(s: any, id: string, force = true, preserveRefs = false) 
   const laps = s
     .statement(LAP_SQL)
     .all(id, row.token)
-    .map((r: any) => JSON.parse(r.json));
+    .map((r: { json: string }) => JSON.parse(r.json));
   if (!preserveRefs) {
     const references = ids(laps, saved),
       insert = s.statement('INSERT INTO history_detail_refs VALUES(?,?,?,?,?)');
     for (const [entity, list] of Object.entries(references))
       list.forEach((recordId, ordinal) => insert.run(id, entity, recordId, ordinal, sourceInputs(s, entity, recordId)));
   }
-  const related: any = refs(s, id),
-    figures = Stats.forSession(saved, laps, related.tracks, related.slotcars).map((f: any) =>
+  const related = refs(s, id),
+    figures = Stats.forSession(saved, laps, related.tracks, related.slotcars).map((f: Record<string, unknown>) =>
       FIGURES.map(k => (Number.isFinite(f[k]) || f[k] === null ? f[k] : String(f[k])))
     );
   // Only numeric lap-derived figures are cached. Saved pit/penalty/tyre metadata
@@ -73,11 +88,13 @@ function rebuildSession(s: any, id: string, force = true, preserveRefs = false) 
   s.statement('INSERT INTO history_details VALUES(?,?,?,?)').run(id, laps.length, JSON.stringify(figures), signature);
 }
 function stamp(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   s.statement("INSERT INTO info VALUES('historyDetailSequence',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(
     String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n)
   );
 }
 function upgrade(s: any) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   s.transaction(() => {
     const sequence = String(s.statement('SELECT coalesce(max(sequence),0) n FROM changes').get().n);
     if (
@@ -113,8 +130,9 @@ function upgrade(s: any) {
   });
 }
 function sync(s: any) {
-  const affected = new Set<any>(),
-    lapChanges = new Set<any>();
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+  const affected = new Set<string>(),
+    lapChanges = new Set<string>();
   for (const { entity, id } of s.changed.values()) {
     if (entity === 'laps') {
       if (!require('./sqlite-lap-effects').changed(s, id, 'detail')) continue;
@@ -148,22 +166,23 @@ function sync(s: any) {
   // old lap histories. Only changed numeric inputs invalidate their figures.
   for (const id of affected) rebuildSession(s, id, lapChanges.has(id));
 }
-function read(s: any, id: string, saved: any, options: any) {
+function read(s: any, id: string, saved: unknown, options: { exportAll?: boolean; offset?: number }) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const summary = s.statement('SELECT total,figures FROM history_details WHERE id=?').get(id);
   if (!summary) throw Error('Session history index is incomplete. Reopen Timing to check storage.');
   const token = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id).token;
   const rows = options.exportAll
     ? s.statement(LAP_SQL).all(id, token)
     : s.statement(LAP_SQL + ' LIMIT 100 OFFSET ?').all(id, token, options.offset);
-  const related: any = refs(s, id),
+  const related = refs(s, id),
     numeric = JSON.parse(summary.figures);
-  const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f: any, i: number) =>
+  const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f: Record<string, unknown>, i: number) =>
     Object.assign(
       f,
       Object.fromEntries(FIGURES.map((k, j) => [k, typeof numeric[i][j] === 'string' ? Number(numeric[i][j]) : numeric[i][j]]))
     )
   );
-  return { laps: H.noMedia(rows.map((r: any) => JSON.parse(r.json))), total: summary.total, figures, refs: related };
+  return { laps: H.noMedia(rows.map((r: { json: string }) => JSON.parse(r.json))), total: summary.total, figures, refs: related };
 }
 module.exports = { upgrade, sync, stamp, read };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

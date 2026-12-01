@@ -5,12 +5,12 @@
 // the kinds of session that are raced (a Time Token Session has no start lights, laps, fuel or penalties)
 const RACING = [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'] }];
 // a heat-based race: a Heat-based race, or an Endurance Race that is heat-based (extra: the other conditions that must match)
-const HEATED = (extra: any = {}) => [
+const HEATED = (extra: object = {}) => [
   { sessionType: ['heats'], ...extra },
   { sessionType: ['endurance'], enduranceBy: ['heats'], ...extra }
 ];
 // a race that is limited by a distance (1.35.0): a race, heats or an Endurance Race (one long race, or heat-based) set to Distance (extra: the other conditions that must match)
-const DIST = (extra: any = {}) => [
+const DIST = (extra: object = {}) => [
   { sessionType: ['race'], raceBy: ['distance'], ...extra },
   { sessionType: ['heats'], heatBy: ['distance'], ...extra },
   { sessionType: ['endurance'], enduranceBy: ['distance'], ...extra },
@@ -21,8 +21,8 @@ const Tw = require('./renderer/tyrewear.js'); // the standard numbers of a tyre 
 const Sc = require('./renderer/safetycar.js'); // the standard numbers of a safety car system (one place for them)
 const Ps = require('./renderer/pushsave.js'); // the standard numbers and the ready-made systems of a push and save system (one place for them)
 // the 12 numbers of the hindrance table of a weather system: the weather state by the kind of tyre
-const WX_TABLE: any[] = [];
-Wx.STATES.forEach(([state, stateName]: any) =>
+const WX_TABLE: object[] = [];
+Wx.STATES.forEach(([state, stateName]: string[]) =>
   Wx.CLASSES.forEach((cls: string) =>
     WX_TABLE.push({
       key: Wx.HKEYS[state + '/' + cls],
@@ -37,7 +37,7 @@ Wx.STATES.forEach(([state, stateName]: any) =>
   )
 );
 // The conditions on the track for every weather state (track temperature, air temperature, wind speed, wind direction): the Track Conditions widget shows them and the audio says them
-const WX_COND: any[] = [
+const WX_COND: object[] = [
   {
     key: 'units',
     group: 'conditions',
@@ -52,8 +52,8 @@ const WX_COND: any[] = [
     hint: 'The numbers below are in these units (changing the units does not convert them). A Track Conditions widget can show the other units.'
   }
 ];
-Wx.STATES.forEach(([state, stateName]: any) =>
-  Wx.COND_ITEMS.forEach(([item, , itemName]: any) =>
+Wx.STATES.forEach(([state, stateName]: string[]) =>
+  Wx.COND_ITEMS.forEach(([item, , itemName]: string[]) =>
     WX_COND.push({
       key: Wx.CKEYS[state + '/' + item],
       group: 'conditions',

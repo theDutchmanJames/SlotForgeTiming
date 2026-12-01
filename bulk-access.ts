@@ -1,11 +1,20 @@
 'use strict';
 // Serialise reviewed imports/restores and restrict destructive bulk actions to the main window.
-module.exports = function createBulkAccess({ ipcMain, getMain, isRacing }: any) {
+module.exports = function createBulkAccess({
+  ipcMain,
+  getMain,
+  isRacing
+}: {
+  ipcMain: import('electron').IpcMain;
+  getMain: () => import('electron').BrowserWindow | null | undefined;
+  isRacing: () => boolean;
+}) {
   let busy = false;
   const idle = () => {
     if (isRacing()) throw Error('Finish the race and finalise its results before importing or restoring data.');
   };
-  function handle(name: string, fn: any) {
+  function handle(name: string, fn: (event: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown) {
+    // any: untrusted IPC payload (each handler checks its own)
     const mutation = [
       'transfer:open',
       'transfer:apply',
@@ -16,7 +25,7 @@ module.exports = function createBulkAccess({ ipcMain, getMain, isRacing }: any) 
       'library:restore',
       'backups:pick'
     ].includes(name);
-    ipcMain.handle(name, async (event: any, ...args: any[]) => {
+    ipcMain.handle(name, async (event: import('electron').IpcMainInvokeEvent, ...args: unknown[]) => {
       const win = getMain();
       if (
         !win ||

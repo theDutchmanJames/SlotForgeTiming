@@ -6,13 +6,15 @@ const id = (x?: string | null) =>
     .slice(0, 100) || 'unknown';
 const finite = (x?: number) => (Number.isFinite(Number(x)) ? Number(x) : 0);
 function state(db: any) {
+  // any: db.ts's data or a backend's stand-in for its Paddock state (untyped there)
   return db.paddock || (db.paddock = { sourceId: crypto.randomUUID(), connection: null, withdrawals: [] });
 }
 // Explanatory metadata only: the receiving app must not reapply these amounts.
 // Read final reviewed totals, never sum events (which can have been undone).
-function resultContext(session: any, heats: any, mapping: any) {
-  const adjustments: any[] = [];
-  const amount = (participantId: string, kind: any, value: unknown, reason: string) => {
+function resultContext(session: any, heats: any[], mapping: Map<string, SF.PaddockParticipantDraft>) {
+  // any: a session as stored, read for its results (its Paddock journal is not in SF.Session); any: the heats of its Paddock journal, as stored
+  const adjustments: { participantId: string; kind: string; amount: number; reason: string }[] = [];
+  const amount = (participantId: string, kind: string, value: unknown, reason: string) => {
     if (value === undefined || value === null || value === 0) return;
     if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 1e9)
       throw Error('A recorded result adjustment is outside Paddock’s supported range.');
@@ -22,16 +24,17 @@ function resultContext(session: any, heats: any, mapping: any) {
   for (const row of session.standings || []) {
     const participant = mapping.get(row.carId);
     if (!participant) continue;
-    const entries = heats.flatMap((h: any) => h.entries.filter((e: any) => e.carId === row.carId));
+    const entries = heats.flatMap(h => h.entries.filter((e: SF.PaddockJournalEntry) => e.carId === row.carId));
     const exact =
       entries.length &&
       entries.every(
         (e: any) =>
+          // any: an entry of a heat of the Paddock journal, as stored (its result effects read by name)
           e.resultEffects &&
           ['reviewMs', 'penaltyMs', 'pluginMs'].every(k => typeof e.resultEffects[k] === 'number' && Number.isFinite(e.resultEffects[k]))
       );
     const scope = heats.length > 1 ? ' across the recorded heats (elapsed-time total)' : '';
-    const sum = (k: string) => entries.reduce((n: number, e: any) => n + e.resultEffects[k], 0);
+    const sum = (k: string) => entries.reduce((n: number, e: any) => n + e.resultEffects[k], 0); // any: an entry of a heat of the Paddock journal, as stored (its result effects read by name)
     const plugin = exact ? sum('pluginMs') : row.pluginTimeMs;
     amount(
       participant.id,
@@ -77,7 +80,7 @@ function resultContext(session: any, heats: any, mapping: any) {
     lines.push('Session recovered/resumed ' + session.resumed + ' time(s).');
   for (const h of heats) {
     if (h.endedBy && (!session.endedBy || heats.length > 1)) lines.push(text(h.name) + ': ended ' + text(h.endedBy));
-    const legacy = (session.heatResults || []).find((r: any) => String(r.heat) === String(h.id));
+    const legacy = (session.heatResults || []).find((r: SF.HeatResult) => String(r.heat) === String(h.id));
     const weather = text(h.weatherNote || legacy?.weatherNote);
     if (weather && weather !== text(session.weatherNote)) lines.push(text(h.name) + ': weather ' + weather);
   }
@@ -88,26 +91,32 @@ function resultContext(session: any, heats: any, mapping: any) {
   }
   return { adjustments, notes };
 }
-function build(db: any, session: any, rows: any) {
+function build(db: any, session: any, rows: SF.Lap[]) {
+  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock journal is not in SF.Session)
   const j = session.paddockJournal;
   if (!j?.captures || !j.heats?.length) return null;
-  const captures = Object.entries<any>(j.captures).filter(([, c]) => c?.configuration);
+  const captures = Object.entries<any>(j.captures).filter(([, c]) => c?.configuration); // any: the cars captured from Paddock, as stored (checked here)
   if (!captures.length) return null;
   const databaseId = captures[0][1].configuration.databaseId;
   if (captures.some(([, c]) => c.configuration.databaseId !== databaseId))
     throw Error('Cars from different Paddock databases cannot share a delivery.');
-  const hs = j.heats.filter((h: any) => h.entries?.length && h.endedAt != null);
+  const hs = j.heats.filter((h: { entries?: unknown[]; endedAt?: number | null }) => h.entries?.length && h.endedAt != null);
   if (!hs.length) throw Error('No captured heat timing is available.');
-  const began = Math.floor(Math.min(...hs.map((h: any) => h.startedAt))),
-    ended = Math.ceil(Math.max(...hs.map((h: any) => h.endedAt)));
+  const began = Math.floor(Math.min(...hs.map((h: { startedAt: number }) => h.startedAt))),
+    ended = Math.ceil(Math.max(...hs.map((h: { endedAt: number }) => h.endedAt)));
   const offset = (x: number) => Math.max(0, Math.round(x - began));
-  const rowKey = (car: string, lane: number | undefined, lap: number | undefined, heat?: string | number | null) =>
+  const rowKey = (car: string | undefined, lane: number | undefined, lap: number | undefined, heat?: unknown) =>
     JSON.stringify([car, lane, lap, String(heat || '')]);
-  const savedRows = new Map<any, any>(rows.map((r: any) => [rowKey(r.carId, r.lane, r.lapNumber, r.heat), r]));
-  const participants = [],
-    mapping = new Map<any, any>(),
+  const savedRows = new Map<string, SF.Lap>(rows.map(r => [rowKey(r.carId, r.lane, r.lapNumber, r.heat), r]));
+  const participants: SF.PaddockParticipantDraft[] = [],
+    mapping = new Map<string, SF.PaddockParticipantDraft>(),
     lanes = j.lanes.map((length: number, i: number) => ({ lane: i + 1, lengthM: length > 0 ? length : null }));
-  const heats = hs.map((h: any) => ({ id: id(h.id), name: h.name, startedAtMs: offset(h.startedAt), endedAtMs: offset(h.endedAt) }));
+  const heats = hs.map((h: { id: string; name?: string; startedAt: number; endedAt: number }) => ({
+    id: id(h.id),
+    name: h.name,
+    startedAtMs: offset(h.startedAt),
+    endedAtMs: offset(h.endedAt)
+  }));
   for (const h of hs)
     for (const e of h.entries) {
       const key = e.carId || 'unlinked-' + e.lane;
@@ -135,7 +144,7 @@ function build(db: any, session: any, rows: any) {
       for (let k = 0; k < changes.length; k++) {
         const change = changes[k],
           driverId = id(change.driverId);
-        if (!p.drivers.some((d: any) => d.id === driverId))
+        if (!p.drivers.some(d => d.id === driverId))
           p.drivers.push({ id: driverId, name: String(change.driverName || 'Guest').slice(0, 200) });
         const stint = {
           id: 'stint-' + p.stints.length,
@@ -179,7 +188,7 @@ function build(db: any, session: any, rows: any) {
   if (!participants.some(p => p.carId)) return null;
   const context = resultContext(session, hs, mapping),
     standings = [],
-    seen = new Set<any>();
+    seen = new Set<string>();
   for (const s of session.standings || []) {
     const p = mapping.get(s.carId);
     if (!p) continue;
@@ -230,7 +239,8 @@ function build(db: any, session: any, rows: any) {
     ...context
   };
 }
-function prepare(db: any, s: any, rows: any, old: any) {
+function prepare(db: any, s: any, rows: SF.Lap[], old: unknown) {
+  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock journal and delivery are not in SF.Session)
   if (s.paddockJournal?.sharedLibrary) return require('./shared-library-history').prepare(s, rows, old, db);
   try {
     const rich = require('./paddock-rich-delivery');
@@ -245,19 +255,20 @@ function prepare(db: any, s: any, rows: any, old: any) {
       };
       require('./paddock-history-write').attach(db, s.paddockDelivery);
     }
-  } catch (e: any) {
+  } catch (e: unknown) {
     s.paddockDelivery = {
       name: s.setupName || 'Saved session',
       sessionId: s.id,
-      databaseId: Object.values<any>(s.paddockJournal?.captures || {})[0]?.configuration?.databaseId || '',
+      databaseId: Object.values<any>(s.paddockJournal?.captures || {})[0]?.configuration?.databaseId || '', // any: the cars captured from Paddock, as stored (read with checks)
       status: 'attention',
-      error: e.message,
+      error: (e as Error).message,
       payload: null,
       receipt: null
     };
   }
 }
 function revise(db: any, s: any) {
+  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock journal and delivery are not in SF.Session)
   if (s.paddockDelivery?.transport === 'engine' || s.paddockJournal?.sharedLibrary)
     return require('./shared-library-history').revise(db, s);
   if (!s.paddockDelivery || s.paddockDelivery.status === 'withdrawn') return;
@@ -267,7 +278,7 @@ function revise(db: any, s: any) {
   prepare(
     db,
     candidate,
-    db.laps.filter((l: any) => l.sessionId === s.id),
+    db.laps.filter((l: SF.Lap) => l.sessionId === s.id),
     old
   );
   s.paddockDelivery = candidate.paddockDelivery || {
@@ -295,6 +306,7 @@ function revise(db: any, s: any) {
   }
 }
 function withdraw(db: any, s: any, reason: string) {
+  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock delivery is not in SF.Session)
   if (s.paddockDelivery?.transport === 'engine') return require('./shared-library-history').withdraw(db, s, reason);
   const d = s.paddockDelivery;
   if (!d || d.status === 'withdrawn') return;
@@ -324,7 +336,7 @@ function withdraw(db: any, s: any, reason: string) {
   s.paddockDelivery = { ...d, payload: next, status: 'withdrawn' };
 }
 // Qualification candidate only: never attached to an outbox or sent automatically.
-function richCandidate(session: any, rows: SF.Lap[], databaseId: string) {
+function richCandidate(session: unknown, rows: SF.Lap[], databaseId: string) {
   return require('./paddock-rich-mapper').measured(session, rows, databaseId);
 }
 module.exports = { state, build, prepare, revise, withdraw, richCandidate };

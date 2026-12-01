@@ -23,16 +23,17 @@ const keys = {
   car: ['sessionId', 'token', 'trackId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'pit', 'date'],
   home: ['sessionId', 'token', 'trackId', 'driverId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'date']
 };
-function signatures(value: any) {
+function signatures(value: Record<string, unknown> | null) {
   return Object.fromEntries(
     Object.entries(keys).map(([kind, list]) => [kind, value === null ? null : JSON.stringify(list.map(k => [typeof value[k], value[k]]))])
   );
 }
 function remember(s: any, id: string, insert = false) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   if (!s.changed) return;
   let changes = commands.get(s.changed);
   if (!changes) {
-    changes = new Map<any, any>();
+    changes = new Map<string, { before: Record<string, string | null>; after?: Record<string, string | null> }>();
     commands.set(s.changed, changes);
   }
   if (changes.has(id)) return;
@@ -40,6 +41,7 @@ function remember(s: any, id: string, insert = false) {
   changes.set(id, { before: signatures(row ? JSON.parse(row.json) : null) });
 }
 function changed(s: any, id: string, kind: string) {
+  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
   const row = commands.get(s.changed)?.get(id);
   if (!row) return true;
   if (!row.after) {

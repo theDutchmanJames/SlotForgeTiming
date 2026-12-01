@@ -2,15 +2,15 @@
 const { randomUUID } = require('node:crypto');
 const Records = require('./paddockrecords');
 const { hash, profilePatch, validateProfile, COPY_FIELDS, receiptWarnings } = require('./paddock');
-const copy = (x: any) => structuredClone(x);
+const copy = <T>(x: T): T => structuredClone(x);
 const fields = ['id', 'brand', 'manufacturer', 'model', 'raceClass', 'paddock'];
-function project(row: any) {
+function project(row: SF.Slotcar) {
   return Object.fromEntries(fields.filter(k => Object.hasOwn(row, k)).map(k => [k, copy(row[k])]));
 }
-function version(row: any) {
+function version(row: SF.Slotcar) {
   return hash(project(row));
 }
-function deliverySummary(d: any) {
+function deliverySummary(d: SF.PaddockStoredDelivery) {
   return {
     format: d.payload?.format || 'timing-v1',
     key: require('./delivery-key').keyOf(d.payload),
@@ -30,10 +30,10 @@ function deliverySummary(d: any) {
   };
 }
 class JsonPaddockStorage {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any;
-  declare pictureSequence: any;
-  declare pictures: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare db: SF.PaddockJsonDb;
+  declare pictureSequence: number;
+  declare pictures: WeakMap<SF.Slotcar, { source?: string; key: string }>;
   collectionAdapter() {
     const M = require('./paddock-collection-store'),
       d = this.db.data;
@@ -41,13 +41,15 @@ class JsonPaddockStorage {
       connection: () => this.state().connection,
       source: () => this.state().sourceId,
       catalog: () => this.state().catalogue,
-      car: (id: string) => d.slotcars.find((c: any) => c.id === id),
-      get: (id: string) => (d[M.ROOT] || []).find((r: any) => r.id === id) || null,
-      put: (row: any) => {
+      car: (id: string) => d.slotcars.find((c: SF.Slotcar) => c.id === id),
+      get: (id: string) => (d[M.ROOT] || []).find((r: { id: string }) => r.id === id) || null,
+      put: (row: unknown) => {
         d[M.ROOT] = [...(d[M.ROOT] || []), copy(row)];
       },
-      patch: (id: any, parts: any, value: any) => {
+      patch: (id: unknown, parts: any, value: unknown) => {
+        // any: a path, read by its parts (dynamic key)
         d[M.ROOT] = (d[M.ROOT] || []).map((row: any) => {
+          // any: a stored row, walked by the parts of a path (dynamic key)
           if (row.id !== id) return row;
           const next = copy(row);
           let p = next;
@@ -59,19 +61,20 @@ class JsonPaddockStorage {
       counts: () => ({ cars: d.slotcars.length, sessions: d.sessions.length }),
       inventory: () => ({
         cars: d.slotcars.map((c: any) => ({
+          // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
           id: c.id,
           ...Object.fromEntries(['name', 'brand', 'manufacturer', 'model', 'reference'].map(k => [k, c[k] || ''])),
           paddock: c.paddock ? { databaseId: c.paddock.databaseId, carId: c.paddock.carId } : null
         })),
-        sessions: d.sessions.map((s: any) => ({ id: s.id, name: s.setupName || s.id, delivered: !!s.paddockDelivery })),
+        sessions: d.sessions.map((s: SF.Session) => ({ id: s.id, name: s.setupName || s.id, delivered: !!s.paddockDelivery })),
         laps: d.laps.length
       })
     };
   }
-  collectionRead(o: any) {
+  collectionRead(o: unknown) {
     return copy(require('./paddock-collection-store').read(this.collectionAdapter(), o));
   }
-  async collectionChange(o: any) {
+  async collectionChange(o: unknown) {
     const M = require('./paddock-collection-store'),
       d = this.db.data,
       before = d[M.ROOT];
@@ -103,28 +106,28 @@ class JsonPaddockStorage {
       mappings: (id: string) => require('./paddock-collection-store').mappings(this.collectionAdapter(), id),
       evidence: (id: string) =>
         E.capture(
-          d.sessions.find((s: any) => s.id === id),
+          d.sessions.find((s: SF.Session) => s.id === id),
           d.laps.filter((l: SF.Lap) => l.sessionId === id)
         ),
       list: () => [...(d[S.ROOT] || [])].reverse().map(S.summary),
       get: (id: string, full = false) => {
-        const row = (d[S.ROOT] || []).find((r: any) => r.id === id);
+        const row = (d[S.ROOT] || []).find((r: { id: string }) => r.id === id);
         if (!row) return null;
         if (full) return copy(row);
         const { evidence, request, upload, ...light } = row;
         return copy({ ...light, request: row.identity });
       },
-      put: (row: any) => {
-        const old = (d[S.ROOT] || []).find((r: any) => r.id === row.id);
+      put: (row: { id: string }) => {
+        const old = (d[S.ROOT] || []).find((r: { id: string }) => r.id === row.id);
         const next = old ? { ...old, ...row, request: old.request } : copy(row);
-        d[S.ROOT] = [...(d[S.ROOT] || []).filter((r: any) => r.id !== row.id), { ...next, summary: S.summary(next) }];
+        d[S.ROOT] = [...(d[S.ROOT] || []).filter((r: { id: string }) => r.id !== row.id), { ...next, summary: S.summary(next) }];
       }
     };
   }
-  historicalRead(o: any) {
+  historicalRead(o: unknown) {
     return require('./paddock-historical-store').read(this.historicalAdapter(), o);
   }
-  async historicalChange(o: any) {
+  async historicalChange(o: unknown) {
     const S = require('./paddock-historical-store'),
       d = this.db.data,
       before = d[S.ROOT];
@@ -153,29 +156,31 @@ class JsonPaddockStorage {
       connection: () => this.state().connection,
       field: (table: string, id: string, path: string[]) =>
         path.reduce(
-          (v: any, k: string) => v?.[k],
-          (data[table] || []).find((r: any) => r.id === id)
+          (v: any, k: string) => v?.[k], // any: a value of a stored row, walked by a path (dynamic key)
+          (data[table] || []).find((r: { id: string }) => r.id === id)
         ),
-      get: (table: string, id: string) => copy((data[table] || []).find((r: any) => r.id === id) || null),
+      get: (table: string, id: string) => copy((data[table] || []).find((r: { id: string }) => r.id === id) || null),
       rows: (table: string, db: string) =>
-        (data[table] || []).filter((r: any) => r.databaseId === db).map((r: any) => ({ id: r.id, route: r.route, stageId: r.stageId })),
-      put: (table: string, row: any) => {
-        data[table] = [...(data[table] || []).filter((r: any) => r.id !== row.id), copy(row)];
+        (data[table] || [])
+          .filter((r: { databaseId?: string }) => r.databaseId === db)
+          .map((r: { id: string; route?: unknown; stageId?: unknown }) => ({ id: r.id, route: r.route, stageId: r.stageId })),
+      put: (table: string, row: { id: string }) => {
+        data[table] = [...(data[table] || []).filter((r: { id: string }) => r.id !== row.id), copy(row)];
       },
       erase: (table: string, id: string) => {
-        data[table] = (data[table] || []).filter((r: any) => r.id !== id);
+        data[table] = (data[table] || []).filter((r: { id: string }) => r.id !== id);
       }
     };
   }
-  async historySyncRead(o: any) {
+  async historySyncRead(o: unknown) {
     return require('./paddock-history-sync-store').read(this.historySyncAdapter(), o);
   }
-  async historySyncChange(input: any) {
+  async historySyncChange(input: unknown) {
     const S = require('./paddock-history-sync-store'),
       keys = [S.STATE, S.STAGE, 'paddockHistoryCache'],
       data = this.db.data,
       before = keys.map(k => data[k]);
-    let after: any;
+    let after!: unknown[];
     try {
       let value;
       try {
@@ -197,20 +202,22 @@ class JsonPaddockStorage {
   }
 
   async historyMatches(rows: any, databaseId: string) {
+    // any: wire data (Paddock's history results)
     const H = require('./paddock-history');
     return Object.fromEntries(
       rows.map((r: any) => {
-        const d = this.db.data.sessions.find((s: any) => s.id === r.sessionId)?.paddockDelivery;
+        // any: wire data (a Paddock history result)
+        const d = this.db.data.sessions.find((s: SF.Session) => s.id === r.sessionId)?.paddockDelivery;
         return [JSON.stringify([r.sourceId, r.sessionId]), d ? H.matches(r, [deliverySummary(d)], databaseId) : null];
       })
     );
   }
   async historyCacheGet(id: string) {
-    return copy((this.db.data.paddockHistoryCache || []).find((r: any) => r.id === id) || null);
+    return copy((this.db.data.paddockHistoryCache || []).find((r: { id: string }) => r.id === id) || null);
   }
-  async historyCachePut(row: any) {
+  async historyCachePut(row: { id: string }) {
     const prior = this.db.data.paddockHistoryCache;
-    const next = [...(prior || []).filter((r: any) => r.id !== row.id), copy(row)];
+    const next = [...(prior || []).filter((r: { id: string }) => r.id !== row.id), copy(row)];
     this.db.data.paddockHistoryCache = next;
     try {
       await this.commit();
@@ -224,14 +231,14 @@ class JsonPaddockStorage {
     }
   }
 
-  async sharedRead(o: any) {
+  async sharedRead(o: { kind?: string; id?: string }) {
     const S = require('./paddock-shared-store'),
       data = this.db.data;
     if (o.kind === 'policy') return copy(data[S.POLICY] || {});
     const rows = data[S.ROOT] || [];
-    return copy(o.kind === 'get' ? rows.find((r: any) => r.id === o.id) || null : rows.map(S.summary));
+    return copy(o.kind === 'get' ? rows.find((r: { id: string }) => r.id === o.id) || null : rows.map(S.summary));
   }
-  async sharedChange(input: any) {
+  async sharedChange(input: unknown) {
     const S = require('./paddock-shared-store'),
       data = this.db.data,
       before = data[S.ROOT],
@@ -240,11 +247,11 @@ class JsonPaddockStorage {
     try {
       const result = S.change(
         {
-          get: (id: string) => (data[S.ROOT] || []).find((r: any) => r.id === id),
-          put: (row: any) => {
-            data[S.ROOT] = [...(data[S.ROOT] || []).filter((r: any) => r.id !== row.id), copy(row)];
+          get: (id: string) => (data[S.ROOT] || []).find((r: { id: string }) => r.id === id),
+          put: (row: { id: string }) => {
+            data[S.ROOT] = [...(data[S.ROOT] || []).filter((r: { id: string }) => r.id !== row.id), copy(row)];
           },
-          policy: (v: any) => {
+          policy: (v: unknown) => {
             data[S.POLICY] = v;
           }
         },
@@ -273,32 +280,34 @@ class JsonPaddockStorage {
     return {
       connection: () => this.state().connection,
       sourceId: () => this.state().sourceId,
-      car: (id: string) => db.slotcars.find((c: any) => c.id === id),
+      car: (id: string) => db.slotcars.find((c: SF.Slotcar) => c.id === id),
       revision: () => null,
-      className: (id?: string) => db.raceclasses.find((c: any) => c.id === id)?.name || '',
+      className: (id?: string) => db.raceclasses.find((c: SF.RaceClass) => c.id === id)?.name || '',
       linked: (databaseId: string, carId: string) =>
-        db.slotcars.find((c: any) => c.paddock?.databaseId === databaseId && c.paddock.carId === carId),
-      get: (id: string, full = false) => {
-        const x = db[T.ROOT]?.find((x: any) => x.id === id);
+        db.slotcars.find((c: any) => c.paddock?.databaseId === databaseId && c.paddock.carId === carId), // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
+      get: (id: string | undefined, full = false) => {
+        const x = db[T.ROOT]?.find((x: { id: string }) => x.id === id);
         return x ? { ...x, request: full ? x.request : x.identity } : null;
       },
-      list: () => (db[T.ROOT] || []).map((x: any) => copy(x.summary)),
-      put: (id: string, x: any) => {
+      list: () => (db[T.ROOT] || []).map((x: { summary: unknown }) => copy(x.summary)),
+      put: (id: string, x: object) => {
         db[T.ROOT] = [...(db[T.ROOT] || []), { id, ...x }];
       },
-      part: (id: string, key: string, x: any) => {
-        db[T.ROOT] = db[T.ROOT].map((row: any) => (row.id === id ? { ...row, [key]: x } : row));
+      part: (id: string, key: string, x: unknown) => {
+        db[T.ROOT] = db[T.ROOT].map((row: { id: string }) => (row.id === id ? { ...row, [key]: x } : row));
       },
       link: (p: any, id: string) => {
-        const row = db.slotcars.find((c: any) => c.id === id);
+        // any: a Paddock car profile (wire data, checked by paddock.ts validateProfile)
+        const row = db.slotcars.find((c: SF.Slotcar) => c.id === id);
         if (!row || row.paddock || db.slotcars.some((c: any) => c.paddock?.databaseId === p.databaseId && c.paddock.carId === p.car.id))
+          // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
           throw Object.assign(Error('This physical car already has a link.'), { code: 'LINK_CONFLICT' }); // (2.4.0 review)
         Object.assign(row, profilePatch(p, db.raceclasses));
         this.db.touch(row);
       }
     };
   }
-  async localRead(options: any) {
+  async localRead(options: { kind?: string; id?: string; full?: boolean }) {
     const a = this.localAdapter();
     if (options.kind === 'source') return a.sourceId();
     if (options.kind === 'list') return a.list();
@@ -306,17 +315,17 @@ class JsonPaddockStorage {
     if (options.kind === 'get') return copy(a.get(options.id, options.full === true));
     throw Error('Invalid local transfer read.');
   }
-  async localChange(input: any) {
+  async localChange(input: { transferId?: string; action?: string }) {
     const T = require('./paddock-local-transfers'),
       db = this.db.data,
       before = db[T.ROOT],
-      classes = new Set<any>(db.raceclasses.map((c: any) => c.id));
-    const id = before?.find((x: any) => x.id === input.transferId)?.summary.localId,
-      row = input.action === 'apply' ? db.slotcars.find((c: any) => c.id === id) : null,
+      classes = new Set<string>(db.raceclasses.map((c: SF.RaceClass) => c.id));
+    const id = before?.find((x: { id: string }) => x.id === input.transferId)?.summary.localId,
+      row = input.action === 'apply' ? db.slotcars.find((c: SF.Slotcar) => c.id === id) : null,
       saved = row ? { ...row } : null;
     let after,
       afterRow,
-      created: any[] = [];
+      created: string[] = [];
     try {
       let value;
       try {
@@ -324,7 +333,7 @@ class JsonPaddockStorage {
       } finally {
         after = db[T.ROOT];
         afterRow = row ? { ...row } : null;
-        created = db.raceclasses.filter((c: any) => !classes.has(c.id)).map((c: any) => c.id);
+        created = db.raceclasses.filter((c: SF.RaceClass) => !classes.has(c.id)).map((c: SF.RaceClass) => c.id);
       }
       await this.commit();
       return value;
@@ -341,11 +350,11 @@ class JsonPaddockStorage {
           }
         this.db.touch(row);
       }
-      db.raceclasses = db.raceclasses.filter((c: any) => !created.includes(c.id));
+      db.raceclasses = db.raceclasses.filter((c: SF.RaceClass) => !created.includes(c.id));
       throw e;
     }
   }
-  constructor(db: any) {
+  constructor(db: SF.PaddockJsonDb) {
     this.db = db;
     this.pictures = new WeakMap();
     this.pictureSequence = 0;
@@ -354,7 +363,7 @@ class JsonPaddockStorage {
   state() {
     return Records.state(this.db.data);
   }
-  async commit(rows: any[] = []) {
+  async commit(rows: unknown[] = []) {
     rows.forEach(r => this.db.touch(r));
     await this.db.commit();
     await this.db.saved();
@@ -367,7 +376,7 @@ class JsonPaddockStorage {
   cache() {
     return copy(this.state().catalogue);
   }
-  pictureToken(c: any) {
+  pictureToken(c: SF.Slotcar) {
     if (!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=\r\n]+$/.test(c?.picture || '')) return '';
     let p = this.pictures.get(c);
     if (!p || p.source !== c.picture) {
@@ -376,14 +385,16 @@ class JsonPaddockStorage {
     }
     return p.key;
   }
-  cars({ databaseId, ids, carId, details = false }: any = {}) {
+  cars({ databaseId, ids, carId, details = false }: SF.PaddockCarsQuery = {}) {
     return this.db.data.slotcars
       .filter((c: any) =>
+        // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
         ids
           ? ids.includes(c.id)
           : c.paddock && (!databaseId || c.paddock.databaseId === databaseId) && (!carId || c.paddock.carId === carId)
       )
       .map((c: any) => ({
+        // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
         value: details
           ? project(c)
           : {
@@ -402,20 +413,21 @@ class JsonPaddockStorage {
                 : {})
             },
         revision: version(c),
-        raceClassName: this.db.data.raceclasses.find((k: any) => k.id === c.raceClass)?.name || '',
+        raceClassName: this.db.data.raceclasses.find((k: SF.RaceClass) => k.id === c.raceClass)?.name || '',
         pictureKey: this.pictureToken(c)
       }));
   }
   picture(id: string, revision: string) {
-    const c = this.db.data.slotcars.find((c: any) => c.id === id);
+    const c = this.db.data.slotcars.find((c: SF.Slotcar) => c.id === id);
     return c?.picture && this.pictureToken(c) === revision ? c.picture : '';
   }
   summary() {
     return {
       connection: this.connection().connection,
       linked: this.db.data.slotcars
-        .filter((c: any) => c.paddock)
+        .filter((c: SF.Slotcar) => c.paddock)
         .map((c: any) => ({
+          // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
           id: c.id,
           name: [c.brand, c.manufacturer, c.model].filter(Boolean).join(' '),
           databaseId: c.paddock.databaseId,
@@ -424,13 +436,15 @@ class JsonPaddockStorage {
           capturedAt: c.paddock.configuration?.capturedAt
         })),
       deliveries: [
-        ...this.db.data.sessions.map((s: any) => s.paddockDelivery).filter((d: any) => d && d.status !== 'withdrawn'),
+        ...this.db.data.sessions
+          .map((s: SF.Session) => s.paddockDelivery)
+          .filter((d: SF.PaddockStoredDelivery | undefined) => d && d.status !== 'withdrawn'),
         ...(this.state().withdrawals || [])
       ].map(deliverySummary)
     };
   }
   check(id: string, expected: string | undefined) {
-    const row = this.db.data.slotcars.find((c: any) => c.id === id);
+    const row = this.db.data.slotcars.find((c: SF.Slotcar) => c.id === id);
     if (!row || version(row) !== expected) throw Error('Linked car changed. Refresh and try again.');
     return row;
   }
@@ -438,7 +452,7 @@ class JsonPaddockStorage {
     if (this.state().connection?.databaseId !== id) throw Error('Paddock database identity changed.');
   }
   // (audit 2.2.5, #14) the shared library's identity and restore generation, as the library reports it at startup
-  async setSharedLibraryGuard(guard: any) {
+  async setSharedLibraryGuard(guard: unknown) {
     const st = this.state(),
       before = st.sharedLibraryGuard,
       id = sharedGuard(guard).databaseId,
@@ -446,9 +460,9 @@ class JsonPaddockStorage {
         before,
         guard,
         this.db.data.sessions
-          .map((s: any) => s.paddockJournal?.sharedLibrary)
-          .filter((c: any) => c?.databaseId === id)
-          .map((c: any) => c.recoveryId)
+          .map((s: any) => s.paddockJournal?.sharedLibrary) // any: a session of db.ts's data, with its Paddock journal (not in SF.Session)
+          .filter((c: { databaseId?: string } | undefined) => c?.databaseId === id)
+          .map((c: { recoveryId?: string }) => c.recoveryId)
       );
     if (JSON.stringify(before) === JSON.stringify(g)) return { changed: false };
     st.sharedLibraryGuard = g;
@@ -461,7 +475,7 @@ class JsonPaddockStorage {
     }
     return { changed: true };
   }
-  async setConnection(connection: any, revision: string) {
+  async setConnection(connection: unknown, revision: string) {
     if (this.connection().revision !== revision) throw Error('Paddock connection changed.');
     const before = this.state().connection;
     this.state().connection = copy(connection);
@@ -472,12 +486,12 @@ class JsonPaddockStorage {
       throw e;
     }
   }
-  async mutate(work: any) {
-    const changes: any[] = [],
-      created: any[] = [],
-      classes = new Set<any>(this.db.data.raceclasses.map((c: any) => c.id));
-    let createdClasses: any[] = [];
-    const remember = (row: any) => {
+  async mutate(work: (remember: (row: Record<string, unknown>) => void, created: unknown[]) => unknown) {
+    const changes: SF.PaddockCarChange[] = [],
+      created: unknown[] = [],
+      classes = new Set<string>(this.db.data.raceclasses.map((c: SF.RaceClass) => c.id));
+    let createdClasses: string[] = [];
+    const remember = (row: Record<string, unknown>) => {
       if (!changes.some(x => x.row === row)) changes.push({ row, before: { ...row } });
     };
     try {
@@ -485,7 +499,7 @@ class JsonPaddockStorage {
       try {
         value = work(remember, created);
       } finally {
-        createdClasses = this.db.data.raceclasses.filter((c: any) => !classes.has(c.id)).map((c: any) => c.id);
+        createdClasses = this.db.data.raceclasses.filter((c: SF.RaceClass) => !classes.has(c.id)).map((c: SF.RaceClass) => c.id);
         for (const x of changes) x.after = { ...x.row };
       }
       await this.commit([...changes.map(x => x.row), ...created]);
@@ -493,28 +507,29 @@ class JsonPaddockStorage {
     } catch (e) {
       for (const { row, before, after } of changes) {
         for (const key of [...COPY_FIELDS, 'paddock'])
-          if (row[key] === after[key]) {
+          if (row[key] === after![key]) {
             if (Object.hasOwn(before, key)) row[key] = before[key];
             else delete row[key];
           }
         this.db.touch(row);
       }
-      this.db.data.slotcars = this.db.data.slotcars.filter((c: any) => !created.includes(c));
-      this.db.data.raceclasses = this.db.data.raceclasses.filter((c: any) => !createdClasses.includes(c.id));
+      this.db.data.slotcars = this.db.data.slotcars.filter((c: unknown) => !created.includes(c));
+      this.db.data.raceclasses = this.db.data.raceclasses.filter((c: SF.RaceClass) => !createdClasses.includes(c.id));
       throw e;
     }
   }
   async link(profile: any, localId: string | undefined, revision?: string) {
+    // any: a Paddock car profile (wire data, checked by paddock.ts validateProfile)
     this.connected(profile.databaseId);
     const existing = this.db.data.slotcars.find(
-      (c: any) => c.paddock?.databaseId === profile.databaseId && c.paddock.carId === profile.car.id
+      (c: any) => c.paddock?.databaseId === profile.databaseId && c.paddock.carId === profile.car.id // any: a car of db.ts's data, with its Paddock link (not in SF.Slotcar)
     );
     if (existing && localId && existing.id !== localId) throw Error('This Paddock car is already linked to another Timing car.');
     const id = localId || existing?.id;
     const row = id ? this.check(id, revision) : null;
     if (row?.paddock && (row.paddock.databaseId !== profile.databaseId || row.paddock.carId !== profile.car.id))
       throw Error('This Timing car is already linked.');
-    return this.mutate((remember: any, created: any) => {
+    return this.mutate((remember: (row: Record<string, unknown>) => void, created: unknown[]) => {
       const patch = profilePatch(profile, this.db.data.raceclasses);
       if (row) {
         remember(row);
@@ -527,12 +542,13 @@ class JsonPaddockStorage {
       return result;
     });
   }
-  async catalogue(databaseId: string, cache: any, updates: any, revision: string) {
+  async catalogue(databaseId: string, cache: unknown, updates: any, revision: string) {
+    // any: wire data (the catalogue's updates, from paddock.ts)
     this.connected(databaseId);
     if (this.connection().revision !== revision) throw Error('Paddock connection changed.');
     const before = this.state().catalogue;
     try {
-      return await this.mutate((remember: any) => {
+      return await this.mutate((remember: (row: Record<string, unknown>) => void) => {
         for (const u of updates) {
           const row = this.check(u.recordId, u.expectedRevision);
           if (u.profile) {
@@ -570,7 +586,7 @@ class JsonPaddockStorage {
     }
   }
   async archive(id: string, revision: string) {
-    return this.mutate((remember: any) => {
+    return this.mutate((remember: (row: Record<string, unknown>) => void) => {
       const row = this.check(id, revision);
       this.connected(row.paddock?.databaseId);
       remember(row);
@@ -578,7 +594,8 @@ class JsonPaddockStorage {
     });
   }
   async capture(updates: any) {
-    return this.mutate((remember: any) => {
+    // any: wire data (the captured profiles, from paddock.ts)
+    return this.mutate((remember: (row: Record<string, unknown>) => void) => {
       for (const u of updates) {
         this.connected(u.profile.databaseId);
         const row = this.check(u.recordId, u.expectedRevision);
@@ -589,7 +606,7 @@ class JsonPaddockStorage {
           u.profile.car.archived
         )
           throw Error('Captured car identity changed.');
-        const name = this.db.data.raceclasses.find((c: any) => c.id === row.raceClass)?.name || '';
+        const name = this.db.data.raceclasses.find((c: SF.RaceClass) => c.id === row.raceClass)?.name || '';
         if (name.trim().toLocaleLowerCase() !== (u.profile.car.raceClass || '').trim().toLocaleLowerCase())
           throw Error('Refresh the changed race class before starting.');
         remember(row);
@@ -599,53 +616,54 @@ class JsonPaddockStorage {
   }
 }
 class SqlitePaddockStorage {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any;
-  declare repo: any;
-  collectionRead(o: any) {
+  // (TypeScript: the fields the methods set, type-only)
+  declare client: any; // any: the SQLite worker's client (its module.exports is not typed)
+  declare repo: any; // any: sqlite-repository.ts SqliteRepository (its module.exports is not typed)
+  collectionRead(o: unknown) {
     return this.client.paddockRead('collectionMigration', o);
   }
-  collectionChange(input: any) {
+  collectionChange(input: unknown) {
     return this.repo.execute(randomUUID(), 'collectionMigration', { input });
   }
-  historicalRead(o: any) {
+  historicalRead(o: unknown) {
     return this.client.paddockRead('historicalReview', o);
   }
-  historicalChange(o: any) {
+  historicalChange(o: unknown) {
     return this.repo.execute(randomUUID(), 'historicalReview', { input: o });
   }
 
-  historySyncRead(o: any) {
+  historySyncRead(o: unknown) {
     return this.client.paddockRead('historySync', o);
   }
-  historySyncChange(input: any) {
+  historySyncChange(input: unknown) {
     return this.repo.execute(randomUUID(), 'syncPaddockHistory', input);
   }
 
-  historyMatches(rows: any, databaseId: string) {
+  historyMatches(rows: unknown, databaseId: string) {
     return this.client.paddockRead('historyMatches', { rows, databaseId });
   }
   historyCacheGet(id: string) {
     return this.client.paddockRead('historyCache', { id });
   }
-  historyCachePut(row: any) {
+  historyCachePut(row: unknown) {
     return this.repo.execute(randomUUID(), 'cachePaddockHistory', { row });
   }
 
-  sharedRead(options: any) {
+  sharedRead(options: unknown) {
     return this.client.paddockRead('sharedOperations', options);
   }
-  sharedChange(input: any) {
+  sharedChange(input: unknown) {
     return this.repo.execute(randomUUID(), 'sharedCarOperation', input);
   }
 
-  localRead(options: any) {
+  localRead(options: unknown) {
     return this.client.paddockRead('localTransfers', options);
   }
-  localChange(input: any) {
+  localChange(input: unknown) {
     return this.repo.execute(randomUUID(), 'localLibraryTransfer', input);
   }
   constructor(repository: any) {
+    // any: sqlite-repository.ts SqliteRepository (its module.exports is not typed)
     this.repo = repository;
     this.client = repository.client;
   }
@@ -655,12 +673,12 @@ class SqlitePaddockStorage {
   cache() {
     return this.client.paddockRead('cache');
   }
-  async cars(options: any = {}) {
+  async cars(options: SF.PaddockCarsQuery = {}) {
     let after = '',
       rows = [],
       revision;
     for (;;) {
-      const page: any = await this.client.paddockRead('cars', { ...options, after, revision });
+      const page: any = await this.client.paddockRead('cars', { ...options, after, revision }); // any: wire data (the SQLite worker's reply)
       revision = page.revision;
       rows.push(...page.rows);
       if (page.rows.length < 200) return rows;
@@ -673,28 +691,29 @@ class SqlitePaddockStorage {
   summary() {
     return this.client.paddockRead('summary');
   }
-  setSharedLibraryGuard(guard: any) {
+  setSharedLibraryGuard(guard: unknown) {
     const g = sharedGuard(guard);
     return this.repo.execute(randomUUID(), 'setSharedLibraryGuard', { guard: { databaseId: g.databaseId, recoveryId: g.recoveryId } });
   }
-  setConnection(connection: any, expectedRevision: number) {
+  setConnection(connection: unknown, expectedRevision: number) {
     return this.repo.paddockConnection(connection, { commandId: randomUUID(), expectedRevision });
   }
-  async link(profile: any, localId: string | undefined, expectedRevision?: number) {
+  async link(profile: unknown, localId: string | undefined, expectedRevision?: number) {
     const r = await this.repo.linkPaddock(profile, { commandId: randomUUID(), localId, expectedRevision });
     return (await this.repo.get('slotcars', r.recordId, true)).record.value;
   }
-  catalogue(databaseId: string, cache: any, updates: any, expectedRevision: number) {
+  catalogue(databaseId: string, cache: unknown, updates: unknown, expectedRevision: number) {
     return this.repo.applyPaddockCatalogue(databaseId, cache, updates, { commandId: randomUUID(), expectedRevision });
   }
-  archive(recordId: any, expectedRevision: any) {
+  archive(recordId: unknown, expectedRevision: unknown) {
     return this.repo.execute(randomUUID(), 'archivePaddockCar', { recordId, expectedRevision });
   }
-  capture(updates: any) {
+  capture(updates: unknown) {
     return this.repo.cacheConfigurations(updates, { commandId: randomUUID() });
   }
 }
 function sharedGuard(g: any) {
+  // any: checked field by field below
   const ok = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
   if (!ok(g?.databaseId) || !ok(g?.recoveryId)) throw Error('Invalid shared library identity.');
   return { version: 1, databaseId: g.databaseId, recoveryId: g.recoveryId };
@@ -703,12 +722,17 @@ function sharedGuard(g: any) {
 // that moment every race of this library raced under another generation was raced before it (a restore makes a new generation and Timing
 // starts again), and so were the generations stored before. Only a race of an older generation is moved to the current one; a race of a
 // generation that is not known to be older (a restore while Timing runs, a stored value that could not be updated) keeps its own.
-function nextGuard(previous: any, current: any, raced: any) {
+function nextGuard(previous: any, current: unknown, raced: unknown[]) {
+  // any: the stored guard, checked field by field below
   const g = sharedGuard(current),
     ok = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v),
     same = previous?.version === 1 && previous.databaseId === g.databaseId;
   const older = [
-    ...new Set<any>([...(same && Array.isArray(previous.older) ? previous.older : []), ...(same ? [previous.recoveryId] : []), ...raced])
+    ...new Set<unknown>([
+      ...(same && Array.isArray(previous.older) ? previous.older : []),
+      ...(same ? [previous.recoveryId] : []),
+      ...raced
+    ])
   ]
     .filter(v => ok(v) && v !== g.recoveryId)
     .slice(-64);

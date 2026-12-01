@@ -24,9 +24,9 @@ const ENTITIES = [
   'bopsystems',
   'tokensystems'
 ];
-const clone = (x: any) => JSON.parse(JSON.stringify(x));
-const object = (x: any) => !!x && typeof x === 'object' && !Array.isArray(x);
-function assert(ok: string | boolean | null, message: string) {
+const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
+const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
+function assert(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
 const version = (v: unknown) => typeof v === 'string' && /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(v);
@@ -40,14 +40,16 @@ function text(v: string, max: number, field: string, required = false) {
   return v.trim();
 }
 function keys(o: any, allowed: string[], at: string) {
+  // any: imported file, checked by object() first
   assert(object(o), 'Invalid ' + at + '.');
   for (const k of Object.keys(o)) assert(allowed.includes(k), 'Unsupported ' + at + ' field: ' + k);
 }
 // Reject active markup, remote/local resource addresses and prototype keys before
 // handing data to the existing renderers. Raster/audio media is embedded only.
-function inspect(value: any) {
+function inspect(value: unknown) {
   let nodes = 0;
   function visit(v: any, depth: number, key = '') {
+    // any: imported file, checked kind by kind below
     assert(++nodes <= 100000 && depth <= 24, 'Pack is too complex.');
     if (typeof v === 'string') {
       if (v.startsWith('data:')) {
@@ -81,7 +83,7 @@ function inspect(value: any) {
       assert(v.length <= 1000, 'A list is too long.');
       v.forEach(x => visit(x, depth + 1, key));
     } else if (object(v))
-      for (const [k, x] of Object.entries<any>(v)) {
+      for (const [k, x] of Object.entries<unknown>(v)) {
         assert(
           ![
             '__proto__',
@@ -105,6 +107,7 @@ function inspect(value: any) {
   visit(value, 0);
 }
 function validate(raw: any, appVersion?: string) {
+  // any: imported file, checked field by field below
   assert(Buffer.byteLength(JSON.stringify(raw) || '') <= MAX_BYTES, 'Pack exceeds 32 MB.');
   keys(raw, ['format', 'apiVersion', 'manifest', 'items', 'themes'], 'pack');
   assert(raw.format === FORMAT, 'This is not a SlotForge content pack.');
@@ -136,9 +139,10 @@ function validate(raw: any, appVersion?: string) {
   assert(object(items), 'Invalid items.');
   let count = 0;
   for (const [entity, rows] of Object.entries<any>(items)) {
+    // any: imported file, checked below
     assert(ENTITIES.includes(entity), 'Unsupported content type: ' + entity);
     assert(Array.isArray(rows), 'Invalid ' + entity + ' list.');
-    const ids = new Set<any>();
+    const ids = new Set<string>();
     for (const row of rows) {
       assert(
         object(row) &&
@@ -165,7 +169,7 @@ function validate(raw: any, appVersion?: string) {
   }
   const themes = clone(raw.themes || []);
   assert(Array.isArray(themes) && themes.length <= 20, 'A pack may contain at most 20 themes.');
-  const themeIds = new Set<any>();
+  const themeIds = new Set<string>();
   for (const theme of themes) {
     keys(theme, ['id', 'name', 'colors'], 'theme');
     assert(typeof theme.id === 'string' && /^[\w.-]{1,100}$/.test(theme.id) && !themeIds.has(theme.id), 'Invalid or duplicate theme ID.');
@@ -177,7 +181,7 @@ function validate(raw: any, appVersion?: string) {
       'theme colours'
     );
     assert(
-      Theme.COLORS.every(([k]: any) => Theme.hex6(theme.colors[k])),
+      Theme.COLORS.every(([k]: string[]) => Theme.hex6(theme.colors[k])),
       'Supply all six theme colours as hex colours.'
     );
     theme.colors = Theme.customOf({ customColors: theme.colors });
@@ -188,21 +192,24 @@ function validate(raw: any, appVersion?: string) {
   // All database dependencies must be inside the pack; no accidental binding to
   // an unrelated driver's, track's or team's ID on the recipient's computer.
   for (const [entity, rows] of Object.entries<any>(items))
+    // any: imported file, checked above
     for (const row of rows)
       for (const ref of Transfer.refsOf(entity, row)) {
         const id = ref.get();
         if (id && id !== 'none')
           assert(
-            (items[ref.entity] || []).some((r: any) => r.id === id),
+            (items[ref.entity] || []).some((r: { id: string }) => r.id === id),
             'Missing dependency: ' + ref.entity + ' / ' + id + '. Include it, or remove the link before exporting.'
           );
       }
   const Widgets = require('./renderer/widgets'),
     Compose = require('./renderer/widgetcompose');
   function composition(doc: any) {
+    // any: imported file, checked below
     assert(object(doc) && object(doc.root), 'Invalid widget composition.');
     let count = 0;
     const walk = (n: any, depth: number) => {
+      // any: imported file, checked below
       assert(object(n) && ++count <= 80 && depth <= 6, 'Invalid or oversized widget composition.');
       if (n.kind === 'component')
         assert(
@@ -211,7 +218,7 @@ function validate(raw: any, appVersion?: string) {
         );
       if (n.children !== undefined) {
         assert(Array.isArray(n.children), 'Invalid composition children.');
-        n.children.forEach((c: any) => walk(c, depth + 1));
+        n.children.forEach((c: unknown) => walk(c, depth + 1));
       }
     };
     walk(doc.root, 0);
@@ -236,6 +243,7 @@ function validate(raw: any, appVersion?: string) {
     if (row.calls !== undefined) {
       assert(object(row.calls), 'Invalid audio calls.');
       for (const c of Object.values<any>(row.calls)) {
+        // any: imported file, checked below
         assert(object(c) && Array.isArray(c.lines), 'Invalid audio call variations.');
         for (const l of c.lines) assert(object(l) && (!l.file || l.file.startsWith('data:audio/')), 'Audio recordings must be embedded.');
       }
@@ -244,7 +252,7 @@ function validate(raw: any, appVersion?: string) {
   for (const row of items.imagesets || [])
     if (row.images !== undefined) {
       assert(Array.isArray(row.images) || object(row.images), 'Invalid image list.');
-      for (const image of Object.values<any>(row.images))
+      for (const image of Object.values<unknown>(row.images))
         assert(
           image === null || (typeof image === 'string' && (!image || image.startsWith('data:image/'))),
           'Image sets need embedded raster images.'
@@ -252,25 +260,40 @@ function validate(raw: any, appVersion?: string) {
     }
   return pack;
 }
-function summary(pack: any) {
+function summary(pack: ReturnType<typeof validate>) {
   return {
     manifest: pack.manifest,
-    counts: Object.fromEntries(Object.entries<any>(pack.items).map(([k, v]) => [k, v.length])),
-    themes: pack.themes.map((t: any) => ({ id: t.id, name: t.name, colors: t.colors, warnings: Theme.problems(t.colors) }))
+    counts: Object.fromEntries(Object.entries<unknown[]>(pack.items).map(([k, v]) => [k, v.length])),
+    themes: pack.themes.map((t: { id: string; name: string; colors: Record<string, string> }) => ({
+      id: t.id,
+      name: t.name,
+      colors: t.colors,
+      warnings: Theme.problems(t.colors)
+    }))
   };
 }
-function create(data: any, picks: any, manifest: any, themes: any, appVersion: string) {
+function create(
+  data: any, // any: db.ts's data or a storage reader (untyped there)
+  picks: any, // any: untrusted IPC payload, checked below
+  manifest: unknown,
+  themes: unknown,
+  appVersion: string
+) {
   assert(object(picks), 'Choose items for the pack.');
   for (const e of Object.keys(picks)) assert(ENTITIES.includes(e), 'Unsupported content type.');
   const bundle = Transfer.collect(data, picks, true);
   return validate({ format: FORMAT, apiVersion: API, manifest, items: bundle.items, themes: themes || [] }, appVersion);
 }
 class Store {
-  // (TypeScript: the fields the methods set, type-only; typed later)
-  declare appVersion: any;
-  declare error: any;
-  declare file: any;
-  declare state: any;
+  // (TypeScript: the fields the methods set, type-only)
+  declare appVersion: string;
+  declare error: string;
+  declare file: string;
+  declare state: {
+    format: string;
+    version: number;
+    packs: { pack: ReturnType<typeof validate>; enabled: boolean; installed?: string; previous?: ReturnType<typeof validate> }[];
+  };
   constructor(file: string, appVersion: string) {
     this.file = file;
     this.appVersion = appVersion;
@@ -281,7 +304,7 @@ class Store {
         assert(fs.statSync(file).size <= 128 * 1024 * 1024, 'Library is too large.');
         const s = JSON.parse(fs.readFileSync(file, 'utf8'));
         assert(s.format === this.state.format && s.version === 1 && Array.isArray(s.packs) && s.packs.length <= 40, 'Invalid library.');
-        const ids = new Set<any>();
+        const ids = new Set<string>();
         for (const r of s.packs) {
           r.pack = validate(r.pack);
           assert(!ids.has(r.pack.manifest.id), 'Duplicate pack ID.');
@@ -293,13 +316,13 @@ class Store {
           r.enabled = r.enabled === true;
         }
         this.state = s;
-      } catch (e: any) {
-        this.error = 'Pack library could not be loaded. Existing app content is unaffected. ' + e.message;
+      } catch (e: unknown) {
+        this.error = 'Pack library could not be loaded. Existing app content is unaffected. ' + (e as Error).message;
       }
   }
   // Entries were fully validated on load/install. Listing must not decode every
   // embedded image again, particularly while the timing window is running.
-  compatible(pack: any) {
+  compatible(pack: ReturnType<typeof validate>) {
     const m = pack.manifest;
     if (compare(this.appVersion, m.minAppVersion) < 0) return 'Update SlotForge: this pack requires ' + m.minAppVersion + ' or newer.';
     if (m.maxAppVersion && compare(this.appVersion, m.maxAppVersion) > 0)
@@ -313,7 +336,7 @@ class Store {
       apiVersion: API,
       appVersion: this.appVersion,
       entities: ENTITIES,
-      packs: this.state.packs.map((r: any) => ({
+      packs: this.state.packs.map(r => ({
         ...summary(r.pack),
         enabled: r.enabled,
         installed: r.installed,
@@ -330,7 +353,7 @@ class Store {
     this.state = backup.state;
     this.error = '';
   }
-  mutate(fn: any) {
+  mutate<T>(fn: (state: Store['state']) => T) {
     assert(!this.error, this.error);
     const next = clone(this.state),
       result = fn(next);
@@ -342,14 +365,14 @@ class Store {
     return result;
   }
   get(id: string) {
-    const r = this.state.packs.find((r: any) => r.pack.manifest.id === id);
+    const r = this.state.packs.find(r => r.pack.manifest.id === id);
     assert(r, 'Pack not found.');
     return r;
   }
-  install(raw: any) {
+  install(raw: unknown) {
     const pack = validate(raw, this.appVersion);
-    return this.mutate((s: any) => {
-      const i = s.packs.findIndex((r: any) => r.pack.manifest.id === pack.manifest.id),
+    return this.mutate(s => {
+      const i = s.packs.findIndex(r => r.pack.manifest.id === pack.manifest.id),
         old = s.packs[i];
       if (old)
         assert(
@@ -366,28 +389,28 @@ class Store {
   enable(id: string, on: unknown) {
     assert(typeof on === 'boolean', 'Invalid enabled state.');
     if (on) validate(this.get(id).pack, this.appVersion);
-    return this.mutate((s: any) => {
-      const r = s.packs.find((r: any) => r.pack.manifest.id === id);
+    return this.mutate(s => {
+      const r = s.packs.find(r => r.pack.manifest.id === id);
       assert(r, 'Pack not found.');
       r.enabled = on;
     });
   }
   disableAll() {
-    return this.mutate((s: any) => s.packs.forEach((r: any) => (r.enabled = false)));
+    return this.mutate(s => s.packs.forEach(r => (r.enabled = false)));
   }
   remove(id: string) {
     this.get(id);
-    return this.mutate((s: any) => {
-      s.packs = s.packs.filter((r: any) => r.pack.manifest.id !== id);
+    return this.mutate(s => {
+      s.packs = s.packs.filter(r => r.pack.manifest.id !== id);
     });
   }
   rollback(id: string) {
     const old = this.get(id);
     assert(old.previous, 'No earlier version is available.');
     validate(old.previous, this.appVersion);
-    return this.mutate((s: any) => {
-      const r = s.packs.find((r: any) => r.pack.manifest.id === id);
-      [r.pack, r.previous] = [r.previous, r.pack];
+    return this.mutate(s => {
+      const r = s.packs.find(r => r.pack.manifest.id === id)!;
+      [r.pack, r.previous] = [r.previous!, r.pack];
     });
   }
   available(id: string) {
@@ -396,16 +419,17 @@ class Store {
     return validate(r.pack, this.appVersion);
   }
   copy(db: any, id: string) {
+    // any: db.ts's Database or a stand-in (untyped there)
     const p = this.available(id);
     assert(
-      Object.values<any>(p.items).some(a => a.length),
+      Object.values<unknown[]>(p.items).some(a => a.length),
       'This pack contains themes only. Use Apply theme.'
     );
     return Transfer.apply(db, { format: Transfer.FORMAT, fileVersion: 1, items: p.items, customFields: {} });
   }
   theme(id: string, themeId: string) {
     const p = this.available(id),
-      t = p.themes.find((t: any) => t.id === themeId);
+      t = p.themes.find((t: { id: string }) => t.id === themeId);
     assert(t, 'Theme not found.');
     return { theme: 'custom', customColors: clone(t.colors) };
   }

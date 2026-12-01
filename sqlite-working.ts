@@ -71,7 +71,7 @@ function forkCopy(source: string, destination: string) {
     db.close();
   }
   // Keep the verified recovery source untouched; bring its sidecar into the working fork.
-  const resumeSource = manifest.sources?.find((row: any) => row.name === 'race-resume.json');
+  const resumeSource = manifest.sources?.find((row: { name?: string }) => row.name === 'race-resume.json');
   if (resumeSource) {
     const bytes = fs.readFileSync(path.join(source, 'race-resume.json'));
     if (hash(bytes) !== resumeSource.sha256) throw Error('Race recovery copy checksum mismatch.');
@@ -116,20 +116,21 @@ function identity(value: unknown) {
 function version(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid expected version.');
 }
-function canonical(value: any, depth = 0): any {
+function canonical(value: any, depth = 0): string {
+  // any: a command's value, checked kind by kind below
   if (depth > 80) throw Error('Command nesting is too deep.');
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
   if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i++) if (!Object.hasOwn(value, i)) throw Error('Commands cannot contain sparse arrays.');
-    return '[' + value.map((v): any => canonical(v, depth + 1)).join(',') + ']';
+    return '[' + value.map((v): string => canonical(v, depth + 1)).join(',') + ']';
   }
   if (object(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value)))
     return (
       '{' +
       Object.keys(value)
         .sort()
-        .map((k): any => JSON.stringify(k) + ':' + canonical(value[k], depth + 1))
+        .map((k): string => JSON.stringify(k) + ':' + canonical(value[k], depth + 1))
         .join(',') +
       '}'
     );
@@ -137,7 +138,10 @@ function canonical(value: any, depth = 0): any {
 }
 
 class WorkingStore extends SqliteStore {
-  constructor(directory: string, { checkpoint = () => {}, clock = Date.now }: any = {}) {
+  constructor(
+    directory: string,
+    { checkpoint = () => {}, clock = Date.now }: { checkpoint?: (stage: string) => void; clock?: () => number } = {}
+  ) {
     super(path.join(directory, 'working.sqlite'), { writable: true });
     this.checkpoint = checkpoint;
     this.clock = clock;
@@ -158,54 +162,54 @@ class WorkingStore extends SqliteStore {
       throw error;
     }
   }
-  homeStatistics(options: any) {
+  homeStatistics(options: unknown) {
     return require('./sqlite-dashboard').home(this, options);
   }
-  homeSessions(options: any) {
+  homeSessions(options: unknown) {
     return require('./sqlite-dashboard').navigation(this, options);
   }
-  raceSeason(options: any) {
+  raceSeason(options: unknown) {
     return require('./sqlite-dashboard').season(this, options);
   }
   raceCharts(ids: string[]) {
     return require('./sqlite-dashboard').charts(this, ids);
   }
-  raceInputs(options: any) {
+  raceInputs(options: unknown) {
     return require('./sqlite-dashboard').race(this, options);
   }
-  editorRead(kind: string, entity: string, value: any) {
+  editorRead(kind: string, entity: string, value: unknown) {
     return require('./sqlite-editor-read').read(this, kind, entity, value);
   }
-  referencePage(entity: string, options: any) {
+  referencePage(entity: string, options: unknown) {
     return require('./sqlite-references').page(this, entity, options);
   }
   referenceDetails(entity: string, ids: string[], revision: string) {
     return require('./sqlite-references').details(this, entity, ids, revision);
   }
-  historyReferences(rows: any) {
+  historyReferences(rows: unknown) {
     return this.transaction(() =>
       require('./history-read').noMedia(
         require('./history-read')
           .referenceRequest(rows)
-          .map((r: any) =>
+          .map((r: { entity: string; id: string }) =>
             History.selected(this, r.entity, r.id, r.entity === 'tracks' ? require('./history-read').TRACK : require('./history-read').CAR)
           )
       )
     );
   }
   // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
-  historyKnown(ids: any) {
+  historyKnown(ids: unknown) {
     const asked = require('./history-read').knownRequest(ids);
     return this.transaction(() =>
       this.statement('SELECT id FROM history_sessions WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id')
         .all(JSON.stringify(asked))
-        .map((r: any) => r.id)
+        .map((r: { id: string }) => r.id)
     );
   }
-  historyPage(pool: string, options: any) {
+  historyPage(pool: string, options: unknown) {
     return History.page(this, pool, options);
   }
-  historySession(pool: string, id: string, options: any) {
+  historySession(pool: string, id: string, options: unknown) {
     return History.session(this, pool, id, options);
   }
   carStatistics(id: string) {
@@ -214,47 +218,47 @@ class WorkingStore extends SqliteStore {
   driverProgress(id: string) {
     return require('./driver-progress').sqliteDriver(this, id);
   }
-  catalogue(entity: string, options: any) {
+  catalogue(entity: string, options: unknown) {
     return Catalogue.page(this, entity, options);
   }
   cataloguePicture(entity: string, id: string, revision: string) {
     return Catalogue.picture(this, entity, id, revision);
   }
-  outbox(databaseId: string, options: any) {
+  outbox(databaseId: string, options: unknown) {
     return Outbox.page(this, databaseId, options);
   }
   deliveryPayload(key: string, token: string) {
     return Outbox.payload(this, key, token);
   }
-  deliverySnapshot(key: string, options: any) {
+  deliverySnapshot(key: string, options: unknown) {
     return Outbox.snapshot(this, key, options);
   }
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.transaction(() => ({ record: this.get(entity, id, includeMedia), revision: this.revision(entity, id) }));
   }
-  paddockRead(kind: string, options: any) {
+  paddockRead(kind: string, options: unknown) {
     return require('./sqlite-paddock-read').read(this, kind, options);
   }
-  bulkCollect(picks: any, deps: any, info: any) {
+  bulkCollect(picks: unknown, deps: unknown, info: unknown) {
     return require('./sqlite-bulk').collect(this, picks, deps, info);
   }
-  bulkDependencies(picks: any) {
+  bulkDependencies(picks: unknown) {
     return require('./sqlite-bulk').dependencies(this, picks);
   }
-  bulkImport(file: any, commandId: any, digest: any) {
+  bulkImport(file: unknown, commandId: unknown, digest: unknown) {
     return require('./sqlite-bulk').importFile(this, file, commandId, digest);
   }
-  backupSnapshot(destination: string, info: any) {
+  backupSnapshot(destination: string, info: unknown) {
     return require('./sqlite-bulk').snapshot(this, destination, info);
   }
   // (2.4.0, speed) the same backup, checked in a helper thread: the database worker answers Timing meanwhile (sqlite-worker.js)
-  backupSnapshotAside(destination: any, info: any) {
+  backupSnapshotAside(destination: unknown, info: unknown) {
     return require('./sqlite-bulk').snapshotAside(this, destination, info);
   }
-  exportLegacy(file: string, info: any) {
+  exportLegacy(file: string, info: unknown) {
     return require('./sqlite-bulk').exportLegacy(this, file, info);
   }
-  compatibilityRead(kind: string, entity: string, value: any) {
+  compatibilityRead(kind: string, entity: string, value: unknown) {
     return require('./sqlite-compatibility').read(this, kind, entity, value);
   }
   lifecycleBarrier() {
@@ -266,7 +270,7 @@ class WorkingStore extends SqliteStore {
   resourceState() {
     return this.transaction(() => ({ ledger: this.ledger(), revision: this.revision('@meta', 'resourceLedger') }));
   }
-  resourceBegin(profileId: any, context: any) {
+  resourceBegin(profileId: unknown, context: unknown) {
     return this.transaction(() => {
       const ledger = this.ledger();
       if (ledger.checkpoint) throw Error('Resume or discard the unfinished resource race first.');
@@ -300,7 +304,7 @@ class WorkingStore extends SqliteStore {
       throw Error('Change cursor expired. Refresh the current data before continuing.');
     return this.statement('SELECT * FROM changes WHERE sequence>? ORDER BY sequence LIMIT ?')
       .all(after, limit)
-      .map((r: any) => ({ ...r, changed: JSON.parse(r.changed) }));
+      .map((r: { changed: string }) => ({ ...r, changed: JSON.parse(r.changed) }));
   }
   touch(entity: string, id: string) {
     const key = JSON.stringify([entity, id]);
@@ -322,14 +326,14 @@ class WorkingStore extends SqliteStore {
   root(entity: string, kind = 'collection') {
     this.statement('INSERT OR IGNORE INTO roots VALUES(?,(SELECT COALESCE(MAX(ordinal),-1)+1 FROM roots),?)').run(entity, kind);
   }
-  insert(entity: string, row: any) {
+  insert(entity: string, row: SF.RecordBase) {
     if (entity === 'laps') require('./sqlite-lap-effects').remember(this, row.id, true);
     this.root(entity);
     this.putRecord(entity, row.id, this.nextOrdinal(entity), row);
     if (entity === 'laps') this.indexLap(row);
     this.touch(entity, row.id);
   }
-  indexLap(row: any) {
+  indexLap(row: SF.RecordBase) {
     const text = (v?: unknown) => (typeof v === 'string' ? v : null);
     this.statement('INSERT INTO lap_index VALUES(?,?,?,?,?,?,?,?,?)').run(
       row.id,
@@ -350,6 +354,7 @@ class WorkingStore extends SqliteStore {
     this.touch(entity, id); // Keep revision tombstones after deletion.
   }
   replace(entity: string, id: string, value: any) {
+    // any: a record or a meta value of any kind (a lap's is indexed)
     const old = this.statement('SELECT ordinal FROM records WHERE entity=? AND id=?').get(entity, id);
     if (old) this.erase(entity, id);
     else {
@@ -361,7 +366,7 @@ class WorkingStore extends SqliteStore {
     this.putRecord(entity, id, old?.ordinal ?? this.nextOrdinal(entity), value);
     if (entity === 'laps') this.indexLap(value);
   }
-  scalar(entity: string, id: string, parts: string[], value: any) {
+  scalar(entity: string, id: string, parts: string[], value: unknown) {
     // Change a single scalar leaf without reading/replacing unchanged media BLOBs.
     const row = this.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!row) throw Error('Record not found.');
@@ -369,7 +374,7 @@ class WorkingStore extends SqliteStore {
     let current = shape;
     for (let i = 0; i < parts.length; i++) {
       if (current[0] !== 'object') throw Error('Cannot edit through a non-object field.');
-      let member = current[1].find(([key]: any) => key === parts[i]);
+      let member = current[1].find(([key]: [string, unknown]) => key === parts[i]);
       if (!member) {
         member = [parts[i], i === parts.length - 1 ? ['field', JSON.stringify(parts)] : ['object', []]];
         current[1].push(member);
@@ -396,6 +401,7 @@ class WorkingStore extends SqliteStore {
     this.touch(entity, id);
   }
   command(input: any) {
+    // any: untrusted command, checked below and by the handler of its type
     if (!object(input)) throw Error('Invalid storage command.');
     identity(input.id);
     const encoded = canonical(input);
@@ -410,24 +416,24 @@ class WorkingStore extends SqliteStore {
         if (old.fingerprint !== fingerprint) throw Error('Command identity was already used with different content.');
         return JSON.parse(old.result);
       }
-      this.changed = new Map<any, any>();
+      this.changed = new Map<string, { entity: string; id: string }>();
       let result;
       switch (input.type) {
         case 'importSharedPrepared': {
           const T = require('./transfer'),
-            data = { customFields: this.get('@meta', 'customFields', true)?.value || {} };
+            data: Record<string, any> = { customFields: this.get('@meta', 'customFields', true)?.value || {} }; // any: rows of any kind by kind, and the custom fields (shared-library-import.ts applyPrivate)
           for (const e of T.ORDER)
-            (data as any)[e] = (input.items[e] || []).map((r: any) => this.get(e, r.id, true)?.value).filter(Boolean);
+            data[e] = (input.items[e] || []).map((r: { id: string }) => this.get(e, r.id, true)?.value).filter(Boolean);
           // (2.4.0 review) the titles of the other local items too, so a clash of names is marked "(imported)" as in JSON storage
           for (const e of T.ORDER) {
             if (!input.items[e]?.length || ['sessions', 'laps', 'slotcars'].includes(e) || !schema[e]?.title) continue;
-            const have = new Set<any>((data as any)[e].map((r: any) => r.id));
+            const have = new Set<string>(data[e].map((r: { id: string }) => r.id));
             for (const { id } of this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(e))
               if (!have.has(id))
-                (data as any)[e].push({ id, ...Object.fromEntries(schema[e].title.map((k: string) => [k, this.field(e, id, [k]).value])) });
+                data[e].push({ id, ...Object.fromEntries(schema[e].title.map((k: string) => [k, this.field(e, id, [k]).value])) });
           }
           require('./shared-library-import').applyPrivate(data, input.items);
-          for (const e of T.ORDER) if (e !== 'slotcars') for (const row of (data as any)[e]) if (!this.get(e, row.id)) this.insert(e, row);
+          for (const e of T.ORDER) if (e !== 'slotcars') for (const row of data[e]) if (!this.get(e, row.id)) this.insert(e, row);
           this.replace('@meta', 'customFields', data.customFields);
           result = { imported: true };
           break;
@@ -489,9 +495,9 @@ class WorkingStore extends SqliteStore {
       // A large result must not turn a 200-entry journal page into millions of IDs.
       // Consumers must refresh affected entities when the identity list is truncated.
       const records = [],
-        counts = {};
+        counts: Record<string, number> = {};
       for (const change of this.changed.values()) {
-        (counts as any)[change.entity] = ((counts as any)[change.entity] || 0) + 1;
+        counts[change.entity] = (counts[change.entity] || 0) + 1;
         if (records.length < 128) records.push(change);
       }
       const changed = { records, counts, requiresRefresh: this.changed.size > records.length };
@@ -504,10 +510,11 @@ class WorkingStore extends SqliteStore {
       return result;
     });
   }
-  affectedSharedSessions(entity: any, id: any) {
+  affectedSharedSessions(entity: unknown, id: unknown) {
     return require('./shared-library-cascade').sql(this, entity, id);
   }
   custom({ entity, recordId, fieldId, expectedVersion, value }: any) {
+    // any: untrusted command, checked field by field below
     if (!Object.hasOwn(schema, entity) || ['sessions', 'laps'].includes(entity)) throw Error('Unsupported custom-value entity.');
     identity(recordId);
     identity(fieldId);
@@ -536,8 +543,8 @@ class WorkingStore extends SqliteStore {
     this.scalar(entity, recordId, parts, value);
     return { version: this.fieldVersion(entity, recordId, parts), revision: this.revision(entity, recordId) };
   }
-  counters(laps: any, session: any, direction: number) {
-    const cars = new Map<any, any>();
+  counters(laps: SF.Lap[], session: SF.Session | Map<unknown, unknown>, direction: number) {
+    const cars = new Map<any, any>(); // any: a lap's carId (a string where a car is kept); any: a car's counters as stored (Num in SF.Slotcar), added to as numbers
     for (const lap of laps) {
       if (!cars.has(lap.carId)) {
         const exists =
@@ -584,6 +591,7 @@ class WorkingStore extends SqliteStore {
     };
   }
   savePaddock(state: any, before?: string) {
+    // any: paddockrecords.ts's state (its module.exports is not typed)
     if (JSON.stringify(state.paddock) === before) return;
     if (!this.statement("SELECT 1 FROM records WHERE entity='@meta' AND id='paddock'").get())
       this.replace('@meta', 'paddock', state.paddock);
@@ -602,6 +610,7 @@ class WorkingStore extends SqliteStore {
     if (this.revision('@meta', 'resourceLedger') !== expected) throw Error('Resource ledger version conflict. Reload before saving.');
   }
   closeResourceRun(ledger: any, runId: string) {
+    // any: the resource ledger as stored, checked field by field below
     const run = object(ledger.runs) && Object.hasOwn(ledger.runs, runId) && ledger.runs[runId];
     if (ledger.v !== 1 || !object(run) || !Number.isSafeInteger(run.count) || run.count < 0)
       throw Error('Invalid or unsupported resource run state.');
@@ -609,6 +618,7 @@ class WorkingStore extends SqliteStore {
     ledger.checkpoint = null;
   }
   resourceCheckpoint({ snapshot, expectedRevision }: any) {
+    // any: untrusted command, checked field by field below
     this.expectLedger(expectedRevision);
     const runId = identity(snapshot?.race?.resources?.runId);
     if (this.statement('SELECT 1 FROM resource_sessions WHERE runId=?').get(runId)) throw Error('Resource run was already finalized.');
@@ -617,6 +627,7 @@ class WorkingStore extends SqliteStore {
     return { revision: this.revision('@meta', 'resourceLedger') };
   }
   resourceClear({ runId, expectedRevision }: any) {
+    // any: untrusted command, checked field by field below
     identity(runId);
     this.expectLedger(expectedRevision);
     const next = this.ledger();
@@ -626,6 +637,7 @@ class WorkingStore extends SqliteStore {
     return { revision: this.revision('@meta', 'resourceLedger') };
   }
   finalize({ session, laps, resourceCheckpoint, expectedResourceRevision }: any) {
+    // any: untrusted command, checked field by field below
     if (!object(session) || !Array.isArray(laps) || laps.length > 100000 || laps.some(l => !object(l)))
       throw Error('Invalid session/laps or experimental 100,000 lap command bound exceeded.');
     if (session.paddockDelivery !== undefined) throw Error('Delivery state is generated by Timing.');
@@ -682,9 +694,10 @@ class WorkingStore extends SqliteStore {
       "SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? ORDER BY r.ordinal"
     )
       .all(id)
-      .map((r: any) => this.get('laps', r.id, true).value);
+      .map((r: { id: string }) => this.get('laps', r.id, true).value);
   }
   lapEligibility({ lapId, expectedRevision, flags }: any) {
+    // any: untrusted command, checked field by field below
     this.expect('laps', lapId, expectedRevision);
     if (
       !object(flags) ||
@@ -703,12 +716,13 @@ class WorkingStore extends SqliteStore {
     return { lapId, revision: this.revision('laps', lapId) };
   }
   eligibility({ sessionId, expectedRevision, edits }: any) {
+    // any: untrusted command, checked field by field below
     identity(sessionId);
     this.expect('sessions', sessionId, expectedRevision);
     if (!Array.isArray(edits) || !edits.length || edits.length > 100000) throw Error('Invalid eligibility edits.');
     const rows = this.lapsFor(sessionId),
-      byId = new Map<any, any>(rows.map((r: any) => [r.id, r])),
-      seen = new Set<any>();
+      byId = new Map<string, SF.Lap>(rows.map((r: SF.Lap) => [r.id, r])),
+      seen = new Set<string>();
     for (const edit of edits) {
       if (
         !object(edit) ||
@@ -733,6 +747,7 @@ class WorkingStore extends SqliteStore {
   }
   // (2.4.0) App Settings > Shared Library: prepare a race whose conversion failed again, or take one that never reached the library off the list
   libraryResult({ sessionId, action }: any) {
+    // any: untrusted command, checked field by field below
     identity(sessionId);
     if (!['reconvert', 'remove'].includes(action)) throw Error('Unsupported shared-library result action.');
     const H = require('./shared-library-history'),
@@ -749,6 +764,7 @@ class WorkingStore extends SqliteStore {
     return { changed: true };
   }
   deleteSession({ sessionId, expectedRevision }: any) {
+    // any: untrusted command, checked field by field below
     identity(sessionId);
     this.expect('sessions', sessionId, expectedRevision);
     const session = this.get('sessions', sessionId, true).value,

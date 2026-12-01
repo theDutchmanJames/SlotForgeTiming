@@ -7,20 +7,21 @@ const fs = require('node:fs'),
 const VERSION = 1,
   MAX_JSON = Math.min(1024 * 1024 * 1024, require('node:buffer').constants.MAX_STRING_LENGTH);
 const digest = (b: string | Buffer | Uint8Array) => crypto.createHash('sha256').update(b).digest('hex');
-const canonical = (v: any): any =>
+const canonical = (v: any): string =>
+  // any: a value of any kind, checked kind by kind below
   Array.isArray(v)
     ? '[' + v.map(canonical).join(',') + ']'
     : v && typeof v === 'object'
       ? '{' +
         Object.keys(v)
           .sort()
-          .map((k): any => JSON.stringify(k) + ':' + canonical(v[k]))
+          .map((k): string => JSON.stringify(k) + ':' + canonical(v[k]))
           .join(',') +
         '}'
       : JSON.stringify(v);
-const hash = (v: any) => digest(canonical(v));
+const hash = (v: unknown) => digest(canonical(v));
 const entities = new Set(['slotcars', 'sessions', 'laps', 'tracks', 'drivers', 'teams', 'raceclasses']);
-function fail(message: string) {
+function fail(message: string): never {
   throw Object.assign(Error(message), { code: 'TIMING_LEGACY_INVALID' });
 }
 function fileHash(file: string) {
@@ -42,8 +43,8 @@ function json(file: string, optional = false) {
     const bytes = fs.readFileSync(file);
     if (bytes.length > MAX_JSON) fail('Legacy JSON grew beyond the supported size.');
     return { value: JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, '')), sha256: digest(bytes) };
-  } catch (e: any) {
-    if (optional && e.code === 'ENOENT') return null;
+  } catch (e: unknown) {
+    if (optional && (e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw e;
   }
 }
@@ -87,7 +88,7 @@ function describe(profile: string) {
   if (!fs.lstatSync(file).isFile()) fail('Legacy database is not a regular file.');
   return { version: VERSION, profile: root, backend: 'json', file, selection, selectionHash: null, originKey: digest(root) };
 }
-function discover({ appData }: any) {
+function discover({ appData }: { appData?: unknown }) {
   if (typeof appData !== 'string' || !path.isAbsolute(appData)) fail('Supply the current operating-system appData directory.');
   const current = path.join(appData, 'slotforge-timing');
   if (fs.existsSync(current)) {
@@ -102,21 +103,22 @@ function discover({ appData }: any) {
   return [];
 }
 function open({ profile, sourceId }: any = {}) {
+  // any: wire data (a worker's request: describe() opens the profile it names)
   const descriptor = describe(profile);
   if (!descriptor) fail('No Timing database found.');
-  let data: any,
-    db: any,
+  let data: any, // any: imported file (a legacy JSON database), checked below
+    db: any, // any: node:sqlite's DatabaseSync, whose rows are read by column name
     closed = false,
     finished = false,
-    sourceHash: any,
-    dataVersion: any;
+    sourceHash: string | undefined,
+    dataVersion: unknown;
   const indexes = new Map();
   const assertOpen = () => {
     if (closed || finished) fail('Legacy snapshot is closed.');
   };
   try {
-    if (descriptor!.backend === 'json') {
-      const input = json(descriptor!.file);
+    if (descriptor.backend === 'json') {
+      const input = json(descriptor.file);
       data = input!.value;
       sourceHash = input!.sha256;
       if (
@@ -139,7 +141,7 @@ function open({ profile, sourceId }: any = {}) {
       }
     } else {
       const { DatabaseSync } = require('node:sqlite');
-      db = new DatabaseSync(descriptor!.file, { readOnly: true, timeout: 5000 });
+      db = new DatabaseSync(descriptor.file, { readOnly: true, timeout: 5000 });
       db.exec('PRAGMA query_only=ON');
       if (
         db.prepare('PRAGMA application_id').get().application_id !== 0x5346544d ||
@@ -173,21 +175,22 @@ function open({ profile, sourceId }: any = {}) {
     }
     const record = q('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!record) return null;
-    const fields: any = new Map(
+    const fields: Map<string, string> = new Map(
         q('SELECT path,json FROM fields WHERE entity=? AND id=?')
           .all(entity, id)
-          .map((f: any) => [f.path, f.json])
+          .map((f: { path: string; json: string }) => [f.path, f.json])
       ),
       used = new Set();
-    function build(s: any) {
+    function build(s: any): any {
+      // any: a record's shape (parsed JSON), checked here; any: the record rebuilt from it (parsed JSON of any kind)
       if (!Array.isArray(s)) fail('Invalid record shape.');
       if (s[0] === 'field') {
         if (!fields.has(s[1]) || used.has(s[1])) fail('Missing or repeated legacy field.');
         used.add(s[1]);
-        return JSON.parse(fields.get(s[1]));
+        return JSON.parse(fields.get(s[1])!);
       }
       if (s[0] !== 'object' || !Array.isArray(s[1])) fail('Invalid legacy object shape.');
-      return Object.fromEntries(s[1].map(([k, v]: any) => [k, build(v)]));
+      return Object.fromEntries(s[1].map(([k, v]: [string, unknown]) => [k, build(v)]));
     }
     let value = build(JSON.parse(record.shape));
     if (used.size !== fields.size) fail('Unexpected legacy fields.');
@@ -215,6 +218,7 @@ function open({ profile, sourceId }: any = {}) {
   }
   const identity = savedSource || sourceId || null;
   function page(entity: string, { after = -1, limit = 100, sessionId }: any = {}) {
+    // any: wire data (a worker's request), checked below
     assertOpen();
     if (!entities.has(entity) || !Number.isSafeInteger(after) || after < -1 || !Number.isInteger(limit) || limit < 1 || limit > 200)
       fail('Invalid legacy page.');
@@ -288,7 +292,7 @@ function open({ profile, sourceId }: any = {}) {
     counts,
     page,
     get,
-    sessionLaps: (id: string, o: any = {}) => page('laps', { ...o, sessionId: id }),
+    sessionLaps: (id: string, o: object = {}) => page('laps', { ...o, sessionId: id }),
     finish,
     close
   };

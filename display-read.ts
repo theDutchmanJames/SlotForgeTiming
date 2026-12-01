@@ -2,13 +2,20 @@
 const Compose = require('./renderer/widgetcompose');
 // Follow the same explicit references consumed by Widgets.resolveOpt, Timing
 // and ChartWidgets. Inline pictures/compositions stay in their owning document.
-function read(source: any, layouts: any) {
-  const ids = { rowdesigns: new Set<any>(), chartdesigns: new Set<any>(), imagesets: new Set<any>(), teams: new Set<any>() },
+function read(source: any, layouts: { widgets?: unknown[] }[] | null | undefined) {
+  // any: a storage reader (db.ts's Database or the SQLite store; untyped there)
+  const ids: Record<string, Set<string>> = {
+      rowdesigns: new Set<string>(),
+      chartdesigns: new Set<string>(),
+      imagesets: new Set<string>(),
+      teams: new Set<string>()
+    },
     rows = [];
   const add = (entity: string, id?: unknown) => {
-    if (typeof id === 'string' && id) (ids as any)[entity].add(id);
+    if (typeof id === 'string' && id) ids[entity].add(id);
   };
   function widget(w: any, depth = 0) {
+    // any: a widget as stored, checked here
     if (depth > 32) throw Error('Widget composition nesting is too deep.');
     if (!w || typeof w !== 'object') return;
     const o = w.opt || {};
@@ -18,6 +25,7 @@ function read(source: any, layouts: any) {
     if (['teamname', 'teampicture'].includes(w.type)) add('teams', o.team);
     if (['textlane', 'textrace'].includes(w.type) && o.composition) {
       const visit = (n: any) => {
+        // any: a node of a composition (renderer/widgetcompose.ts clean's result; its module.exports is not typed)
         if (!n) return;
         if (n.kind === 'component') widget({ type: n.component, opt: n.options }, depth + 1);
         for (const c of n.children || []) visit(c);
@@ -35,7 +43,7 @@ function read(source: any, layouts: any) {
       for (const w of row.widgets || []) widget(w);
     }
   }
-  const selected = (entity: string) => [...(ids as any)[entity]].map(id => source.get(entity, id)).filter(Boolean);
+  const selected = (entity: string) => [...ids[entity]].map(id => source.get(entity, id)).filter(Boolean);
   return {
     rowdesigns: rows,
     chartdesigns: selected('chartdesigns'),
@@ -45,8 +53,9 @@ function read(source: any, layouts: any) {
   };
 }
 function charts(source: any, ids: unknown) {
+  // any: a storage reader (db.ts's Database or the SQLite store; untyped there)
   if (!Array.isArray(ids) || ids.length > 4096 || ids.some(id => typeof id !== 'string' || !id)) throw Error('Invalid chart selection.');
-  return [...new Set<any>(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
+  return [...new Set<string>(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
 }
 module.exports = { read, charts };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
