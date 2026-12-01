@@ -26,7 +26,7 @@ const MultiClassLib = (function (root: any) {
   }
   const catalogue = <T extends { id: string }>(cars: { raceClass?: string }[], defs: T[]) =>
     defs.filter((c: T) => cars.some((car: { raceClass?: string }) => car.raceClass === c.id));
-  const driverClass = (p: SF.MultiClassProfile | null | undefined, id: string | undefined) =>
+  const driverClass = (p: Pick<SF.MultiClassProfile, 'driverClasses'> | null | undefined, id: string | undefined) =>
     p?.driverClasses?.find((r: { driverId: string; classId: string }) => r.driverId === id)?.classId || '';
   function assignedClass(row: SF.MultiClassEntry, p: SF.MultiClassProfile | null | undefined, db: SF.MultiClassLookup) {
     if (row.teamId) {
@@ -38,7 +38,7 @@ const MultiClassLib = (function (root: any) {
   }
   // (2.4.0) the class chosen for this entry in the race (Home), when it is one of the system's classes
   const chosenClass = (row: SF.MultiClassEntry | null | undefined, p: SF.MultiClassProfile | null | undefined) =>
-    row && row.raceClass && p && p.classes.some((c: SF.MultiClassDef) => c.id === row.raceClass) ? row.raceClass : '';
+    row && row.raceClass && p && p.classes.some((c: SF.MultiClassProfileClass) => c.id === row.raceClass) ? row.raceClass : '';
   const carsFor = <C extends SF.MultiClassItem>(
     row: SF.MultiClassEntry,
     p: SF.MultiClassProfile | null | undefined,
@@ -48,7 +48,7 @@ const MultiClassLib = (function (root: any) {
       ? db.cars.filter(
           (c: C) =>
             c.raceClass === (chosenClass(row, p) || assignedClass(row, p, db)) &&
-            p.classes.some((k: SF.MultiClassDef) => k.id === c.raceClass)
+            p.classes.some((k: SF.MultiClassProfileClass) => k.id === c.raceClass)
         )
       : db.cars;
   function entryIssues(p: SF.MultiClassProfile | null | undefined, rows: SF.MultiClassEntry[], db: SF.MultiClassLookup) {
@@ -57,13 +57,13 @@ const MultiClassLib = (function (root: any) {
       if (r.absent) return [];
       const cls = chosenClass(r, p) || assignedClass(r, p, db),
         label = r.teamId ? 'Team ' + (i + 1) : 'Entry ' + (i + 1);
-      if (!cls || !p.classes.some((c: SF.MultiClassDef) => c.id === cls)) return [label + ' needs a class: choose it here.'];
+      if (!cls || !p.classes.some((c: SF.MultiClassProfileClass) => c.id === cls)) return [label + ' needs a class: choose it here.'];
       const car = db.cars.find((c: SF.MultiClassItem) => c.id === r.carId);
       return !car || car.raceClass !== cls
         ? [
             label +
               ' needs a slotcar labelled ' +
-              (p.classes.find((c: SF.MultiClassDef) => c.id === cls)?.name || 'with its assigned class') +
+              (p.classes.find((c: SF.MultiClassProfileClass) => c.id === cls)?.name || 'with its assigned class') +
               '.'
           ]
         : [];
@@ -98,7 +98,7 @@ const MultiClassLib = (function (root: any) {
     if (!profile) return null;
     const p = clean(profile);
     p.classes = p.classes
-      .map((c: SF.MultiClassDef) => {
+      .map((c: SF.MultiClassProfileClass) => {
         const d = definitions.find((x: { id: string }) => x.id === c.id);
         return d ? { ...c, name: text(d.name), color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : c.color, icon: d.icon || 'car' } : null;
       })
@@ -122,7 +122,7 @@ const MultiClassLib = (function (root: any) {
     const errors = [];
     if (!p.classes.length) errors.push('Choose at least one class in the Multi-Class System.');
     rows.forEach((r: SF.MultiClassEntry, i: number) => {
-      if (!r.absent && !p.classes.some((c: SF.MultiClassDef) => c.id === r.raceClass))
+      if (!r.absent && !p.classes.some((c: SF.MultiClassProfileClass) => c.id === r.raceClass))
         errors.push(`Entry ${i + 1} needs a class included in this system.`);
     });
     // (audit 2026-11) only a race in heats has finals: a plain race keeps a hidden value from when it was heats
@@ -134,7 +134,7 @@ const MultiClassLib = (function (root: any) {
     if (!p || p.heats !== 'separate') return schedule;
     return schedule.flatMap((h: SF.HeatPlace[]) =>
       p.classes
-        .map((c: SF.MultiClassDef) => h.filter((e: SF.HeatPlace) => rows[e.p!]?.raceClass === c.id))
+        .map((c: SF.MultiClassProfileClass) => h.filter((e: SF.HeatPlace) => rows[e.p!]?.raceClass === c.id))
         .filter((h: SF.HeatPlace[]) => h.length)
     );
   }
@@ -147,7 +147,7 @@ const MultiClassLib = (function (root: any) {
     return rows.map((x: any) => {
       // any: a row of the standings list (see above)
       const c = x.car || x,
-        cls = !c.virtualRival && p.classes.find((k: SF.MultiClassDef) => k.id === (c.raceClass || x.raceClass));
+        cls = !c.virtualRival && p.classes.find((k: SF.MultiClassProfileClass) => k.id === (c.raceClass || x.raceClass));
       if (!cls) return x;
       const a = by.get(cls.id) || [];
       by.set(cls.id, a);
@@ -185,7 +185,7 @@ const MultiClassLib = (function (root: any) {
     if (!cfg.multiclass) return;
     R.multiclass = clean(cfg.multiclass);
     R.cars.forEach((c: SF.Car) => {
-      const cls = R.multiclass.classes.find((x: SF.MultiClassDef) => x.id === c.raceClass);
+      const cls = R.multiclass.classes.find((x: SF.MultiClassProfileClass) => x.id === c.raceClass);
       if (cls) Object.assign(c, { className: cls.name, classColor: cls.color });
     });
     // (audit 2026-11, speed) the race screen asks several times per update: the answer is kept while nothing in the result changed, for at most 100 ms
@@ -274,7 +274,7 @@ const MultiClassLib = (function (root: any) {
   }
   function scoreHeat(rows: any, p: SF.MultiClassProfile, points: number[], bonus = 0) {
     // any: the rows of a heat or a race (spread with their car's fields), read loosely
-    return p.classes.flatMap((cls: SF.MultiClassDef) => {
+    return p.classes.flatMap((cls: SF.MultiClassProfileClass) => {
       const pool = rows.filter((r: { raceClass?: string }) => r.raceClass === cls.id),
         eligible = pool.filter((r: { dq?: unknown; retired?: unknown }) => !out(r)),
         best = eligible
@@ -300,7 +300,7 @@ const MultiClassLib = (function (root: any) {
     const p = cfg.multiclass;
     if (!p) return [];
     const main = new Map(H.overall(extra).map((x: { participant: number; pos: number }) => [x.participant, x.pos]));
-    return p.classes.flatMap((cls: SF.MultiClassDef) => {
+    return p.classes.flatMap((cls: SF.MultiClassProfileClass) => {
       // Reuse the existing dropped/best/average heat and final scoring rules.
       const C = create({
         ...cfg,
@@ -445,13 +445,13 @@ const MultiClassLib = (function (root: any) {
     // any: the rows of a class result (a race's or a heat event's), read loosely
     if (!p) return '';
     const lists = p.classes
-      .map((cls: SF.MultiClassDef) => ({
+      .map((cls: SF.MultiClassProfileClass) => ({
         cls,
         rows: rows.filter((r: { raceClass?: string; car?: { raceClass?: string } }) => (r.raceClass || r.car?.raceClass) === cls.id)
       }))
       .filter((g: { rows: unknown[] }) => g.rows.length);
     return `<section class="mc-results"><h3>${winners ? 'Class winners' : 'Class classification'}</h3><div class="mc-results-grid">${lists
-      .map(({ cls, rows }: { cls: SF.MultiClassDef; rows: any[] }) => {
+      .map(({ cls, rows }: { cls: SF.MultiClassProfileClass; rows: any[] }) => {
         // any: the rows of a class result (see above)
         const list = winners
           ? rows.filter((x: any) => x.classPos === 1 && (Array.isArray(x.car?.laps) ? x.car.laps.length : Number(x.laps)) > 0).slice(0, 1) // any: a row of a class result (see above)

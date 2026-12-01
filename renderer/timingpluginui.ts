@@ -69,7 +69,7 @@ async function renderPluginTimingSettings(box: HTMLElement) {
     q('[data-pitlap]').hidden = s.pitMode !== 'separate';
     const e = entry();
     q('[data-driver-fields]').innerHTML = e
-      ? e.fields.map((f: { id: string }) => PluginsPage.field(f, e.settings[f.id], false)).join('')
+      ? e.fields.map((f: SF.PluginSettingField) => PluginsPage.field(f, e.settings[f.id], false)).join('')
       : '';
     q('[data-sim-buttons]').innerHTML = e?.timing.simulation
       ? TimingPlugin.channels(e.timing)
@@ -190,7 +190,7 @@ async function renderPluginTimingSettings(box: HTMLElement) {
       } else if (b.hasAttribute('data-driver-save')) {
         const e = entry(),
           values = Object.fromEntries(
-            e.fields.map((f: { id: string; type: string }) => {
+            e.fields.map((f: SF.PluginSettingField) => {
               const el = q(`[data-plugin-setting="${f.id}"]`);
               return [
                 f.id,

@@ -362,7 +362,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     const now = mcRows[i].raceClass,
       dflt = MultiClass.resolve({ ...r, raceClass: '' }, mc, { cars, drivers, teams }),
       car = cars.find((c: SF.Slotcar) => c.id === r.carId),
-      cls = mc.classes.find((c: SF.FrozenRaceClass) => c.id === now);
+      cls = mc.classes.find((c: SF.MultiClassProfileClass) => c.id === now);
     const check = !now
       ? '<small class="hs-classnote bad">Choose a class</small>'
       : mcRowErrors[i]
@@ -374,7 +374,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
             : '';
     return `<span class="hs-class" role="group" aria-label="Race class for entry ${i + 1}">${mc.classes
       .map(
-        (c: SF.FrozenRaceClass) =>
+        (c: SF.MultiClassProfileClass) =>
           `<button type="button" class="hs-cpick${c.id === now ? ' on' : ''}" style="--mc:${esc(/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#63b9db')}" data-mc-pick="${i}" data-val="${esc(c.id)}" aria-pressed="${c.id === now}">${esc(c.name)}</button>`
       )
       .join('')}${check}</span>`;
@@ -382,13 +382,13 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   // (2.4.0) how many entries race in each class
   const classCounts = mc
     ? mc.classes
-        .map((c: SF.FrozenRaceClass): [SF.FrozenRaceClass, number] => [
+        .map((c: SF.MultiClassProfileClass): [SF.MultiClassProfileClass, number] => [
           c,
           mcRows.filter((x: SF.HomeLaneRow) => !x.absent && x.driverId && x.raceClass === c.id).length
         ])
-        .filter(([, n]: [SF.FrozenRaceClass, number]) => n)
+        .filter(([, n]: [SF.MultiClassProfileClass, number]) => n)
         .map(
-          ([c, n]: [SF.FrozenRaceClass, number]) =>
+          ([c, n]: [SF.MultiClassProfileClass, number]) =>
             `<span class="hs-chip hs-classchip" style="--mc:${esc(/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#63b9db')}">${esc(c.name)} · ${n}</span>`
         )
         .join('')
@@ -594,7 +594,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     heatPlan.labels = heatPlan.schedule.map(
       (h: SF.HeatSlot[]) =>
         mc.classes.find(
-          (c: SF.FrozenRaceClass) => c.id === (rot ? mcRows.filter((r: SF.HomeLaneRow) => !r.absent) : mcRows)[h[0].p]?.raceClass
+          (c: SF.MultiClassProfileClass) => c.id === (rot ? mcRows.filter((r: SF.HomeLaneRow) => !r.absent) : mcRows)[h[0].p]?.raceClass
         )?.name || ''
     );
     heatPlan.stats = Heats.stats(heatPlan.schedule, heatPlan.count, lanes);

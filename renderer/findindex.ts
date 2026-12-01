@@ -589,7 +589,7 @@ const FindIndexLib = (function (root: any) {
     return [];
   }
   const LINKED = { track: 'Races on ', car: 'Races with ', champ: 'Races of ', driver: 'With ', team: 'Drivers of ' };
-  const linkedTitle = (best: SF.FindItem | null | undefined) =>
+  const linkedTitle = (best: Pick<SF.FindItem, 'kind' | 't'> | null | undefined) =>
     best && (LINKED as Record<string, string>)[best.kind] ? (LINKED as Record<string, string>)[best.kind] + best.t : '';
 
   // ---- the actions of an item: [{ id, label, icon }], the first one is Enter ----

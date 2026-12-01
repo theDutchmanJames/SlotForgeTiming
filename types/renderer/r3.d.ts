@@ -48,15 +48,6 @@ declare namespace SF {
     extra: any; // any: the lists of three kinds (Multi-Class Systems, race classes, Rival Setups), typed where landing.ts uses them
   }
 
-  /** a class of a Multi-Class System as a race uses it (multiclass.ts freeze: the system's class with the name and colour of its race class) */
-  interface FrozenRaceClass {
-    id: string;
-    name: string;
-    color: string;
-    icon: string;
-    points?: unknown;
-  }
-
   /** a round of a championship (championship.ts cleanRound) */
   interface ChampionshipRound {
     id: string;
@@ -92,24 +83,6 @@ declare namespace SF {
   type HomeGridCell =
     | { board: HomeGridBoard; index: number; empty?: undefined; c: number; r: number }
     | { board?: undefined; index?: undefined; empty: boolean; c: number; r: number };
-  /** an option of a card of Home (homegrid.ts CARDS options): a tick, a choice, a number, a text or a picture set */
-  interface HomeCardOption {
-    key: string;
-    label: string;
-    type: string;
-    default?: unknown;
-    choices?: string[][];
-    min?: number;
-    max?: number;
-    rows?: number;
-    placeholder?: string;
-    input?: string;
-    kind?: string;
-    suffix?: string;
-    /** options with the same row sit on one line */
-    row?: string;
-  }
-
   /** a place in a heat of a schedule: participant p (from 0) on lane (from 0) (heats.ts plan, rotation.ts scheduleFor) */
   interface HeatSlot {
     p: number;
@@ -685,10 +658,22 @@ declare namespace SF {
     listeners: Set<() => void>;
     logs: string[];
     link: any; // any: the link of digitalinputs.ts createLink, whose methods are added one by one there
-    identity: { id?: string; name?: string } | null;
+    identity: PluginTimingIdentity | null;
     eventVersion: number;
     /** whether an input is on, by channel key */
     inputs: Map<string, boolean>;
+  }
+  /** the timing plugin the page is connected to (plugintiming.ts connect: identity, sent with the plugin-timing state and snapshot events) */
+  interface PluginTimingIdentity {
+    id: string;
+    name: string;
+    version: string;
+    digest: string;
+    /** the plugin's own settings, as its manifest defines them */
+    settings: Record<string, unknown>;
+    settingsDigest: string;
+    /** the timing configuration it was connected with (timingplugin.ts validateConfig) */
+    configuration: unknown;
   }
   /** a timing plugin as the settings page lists it (api.pluginTimingList entries): its driver, its timing contribution and its settings */
   interface TimingPluginEntry {
@@ -697,7 +682,7 @@ declare namespace SF {
     version: string;
     state: string;
     timing: { label: string; channels: number; inputs: string[]; outputs: string[]; simulation: boolean };
-    fields: { id: string; type: string }[];
+    fields: PluginSettingField[];
     settings: Record<string, unknown>;
   }
 

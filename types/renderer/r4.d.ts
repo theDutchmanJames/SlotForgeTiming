@@ -693,6 +693,8 @@ declare namespace SF {
     options?: string[][];
     /** the kind of record a reference or a list of members points to */
     ref?: string;
+    /** shown only when one of these matches the form: [{ key: [values] }] (database/fields.ts isShown) */
+    showIf?: Record<string, unknown[]>[];
     [field: string]: unknown;
   }
 }

@@ -114,7 +114,7 @@ const HelpDesk = (() => {
           view.state.page = HV()!.topicOfPage(state);
           draw();
         },
-        onSetting: async (e: unknown) => {
+        onSetting: async (e: SF.SettingsHit) => {
           if (view.state.locked) return;
           close();
           await go({ tab: 'settings' });

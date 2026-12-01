@@ -7,7 +7,8 @@ const MainBar = (() => {
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
-  const ico = (n: string, size = 16) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
+  const ico = (n: string | undefined, size = 16) =>
+    typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '';
   // the groups, in the order of the tabs: Home (and a race that is kept) on its own, then the club, then the rest
   const GROUPS = [
     ['race', 'home'],
@@ -316,7 +317,7 @@ const MainBar = (() => {
         return [];
       }
     };
-    const keepRecent = (it: unknown) => {
+    const keepRecent = (it: SF.FindItem | null | undefined) => {
       try {
         localStorage.setItem(RECENT_KEY, JSON.stringify(FI()!.remember(readRecent(), it)));
       } catch {
@@ -429,7 +430,7 @@ const MainBar = (() => {
           ? Help.folders().map((h: SF.HelpFolder) => ({ id: h.id, title: h.title, note: h.note }))
           : []
     });
-    const ctxOf = (D: { sessions?: SF.Session[]; drivers?: SF.Driver[]; teams?: SF.Team[] }) => ({
+    const ctxOf = (D: { sessions?: SF.ChampSavedSession[]; drivers?: SF.Driver[]; teams?: SF.Team[] }) => ({
       titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name),
       unit: typeof Speed !== 'undefined' && Speed.distUnitOf ? Speed.distUnitOf(state.settings) : 'm',
       lengths:

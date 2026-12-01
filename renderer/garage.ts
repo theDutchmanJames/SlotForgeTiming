@@ -83,7 +83,7 @@ const GarageLib = (function (root: any) {
     // any: a driver, or nothing (its colour is read after isColor)
     return isColor(d && d.color) ? d.color : LANES[hash(d && (d.id || d.name)) % LANES.length];
   }
-  function helmetOf(d: SF.Driver) {
+  function helmetOf(d: Partial<SF.Driver>) {
     const c = driverColor(d).toLowerCase(),
       at = LANES.indexOf(c);
     if (at >= 0) return at + 1;

@@ -16,10 +16,10 @@ function openView(e: string, item: any) {
   const rows = [
     ...s.fields
       .filter(
-        (f: { type: string; key: string }) =>
+        (f: SF.DbField) =>
           !['image', 'gallery'].includes(f.type) && !(named && s.title.includes(f.key)) && isShown(f, getv) && filled(getv(f.key))
       )
-      .map((f: { type: string; key: string; group?: string }) => ({
+      .map((f: SF.DbField) => ({
         label: fl(f),
         html: f.type === 'longtext' ? esc(getv(f.key)).replace(/\n/g, '<br>') : cell(f, getv(f.key)),
         wide: f.type === 'longtext',

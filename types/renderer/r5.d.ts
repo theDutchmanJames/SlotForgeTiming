@@ -41,10 +41,6 @@ declare namespace SF {
     reflectX: boolean;
     artworkPaddingMm: number;
   }
-  /** a routed piece's board: how thick it is (trackbuilder/elevation.ts reads it for the default deck) */
-  interface RoutedSettings {
-    boardThicknessMm?: number;
-  }
   /** the shape of a piece of track (trackbuilder/core.ts validateDefinition: clean) */
   interface TrackPieceParams extends TrackShape {
     laneCount?: number;
@@ -256,8 +252,8 @@ declare namespace SF {
     p: number;
     lane: number;
   }
-  /** a class of a Multi-Class System as the race keeps it (multiclass.ts clean) */
-  interface MultiClassDef {
+  /** a class of a Multi-Class System as the race keeps it (multiclass.ts clean; freeze gives it the name, colour and icon of its race class) */
+  interface MultiClassProfileClass {
     id: string;
     name: string;
     color: string;
@@ -268,7 +264,7 @@ declare namespace SF {
   /** a Multi-Class System as a race keeps it (multiclass.ts clean, freeze) */
   interface MultiClassProfile {
     name: string;
-    classes: MultiClassDef[];
+    classes: MultiClassProfileClass[];
     /** car, driver, team or roster */
     assignment: string;
     driverClasses: { driverId: string; classId: string }[];
@@ -356,7 +352,7 @@ declare namespace SF {
   interface FindContext {
     titleOf?(e: string, x: unknown): string;
     unit?: string;
-    lengths?: ((t: unknown) => unknown[]) | null;
+    lengths?: ((t: Track) => unknown[]) | null;
     champ?(c: unknown): { leader?: string; next?: string; driven?: number } | null | undefined;
   }
   /** how Find searches (findindex.ts search): a chip, the keys opened lately, the settings that match, how many, and the thing whose races are listed */
@@ -365,7 +361,7 @@ declare namespace SF {
     recent?: (string | FindItem)[];
     settings?: FindItem[];
     max?: number;
-    of?: FindItem | null;
+    of?: Pick<FindItem, 'id' | 'kind' | 't'> | null;
   }
   /** (merged into SF.LapFields, types/shared/results.d.ts) a lap of a heat race carries its heat and the final it was (report.ts lapGroups) */
   interface LapFields {
@@ -543,6 +539,10 @@ declare namespace SF {
     /** longtext: the lines of its box */
     rows?: number;
     suffix?: string;
+    /** imageset: the kind of picture set it offers */
+    kind?: string;
+    /** options with the same row sit on one line */
+    row?: string;
   }
   /** a card Home can show (homegrid.ts CARDS) */
   interface HomeCard {

@@ -205,7 +205,7 @@ function cell(f: SF.DbField, v: any) {
 }
 
 // ---- picture framing (used by the item forms here and by the Avatar widget's settings in the layout editor) ----
-const frameInner = (src: string | null | undefined, frame: unknown, aspect: string, round: boolean) => {
+const frameInner = (src: string | null | undefined, frame: SF.PictureFrame | null | undefined, aspect: string, round: boolean) => {
   const f = Widgets.frameOf(frame);
   return `<div class="framebox${round ? ' round' : ''}" style="aspect-ratio:${aspect}">${src ? `<img src="${esc(src)}" alt="" style="transform:${Widgets.frameTransform(f)}">` : '<span class="muted">Pick a picture to adjust it</span>'}</div>
     <label class="inline">Zoom <input class="framezoom" type="range" min="1" max="4" step="0.05" value="${f.zoom}" aria-label="Zoom"></label>
@@ -214,7 +214,7 @@ const frameInner = (src: string | null | undefined, frame: unknown, aspect: stri
 // Wires every .frame inside root. get(key) / set(key, frame) read and store the frame; the preview picture follows live.
 function attachFrames(
   root: ParentNode,
-  get: (key: string) => unknown,
+  get: (key: string) => SF.PictureFrame | null | undefined,
   set: (key: string, frame: ReturnType<typeof Widgets.frameOf>) => void
 ) {
   root.querySelectorAll('.frame').forEach((box: HTMLElement) => {

@@ -43,7 +43,7 @@ const TokensLib = (function (root: any) {
     return text === undefined || text === null ? DEFAULTS.decrements.slice() : minutesIn(text);
   }
   // the settings page's values (the free-form settings of the app) with their defaults
-  function settingsOf(s: Partial<SF.Settings> | null | undefined) {
+  function settingsOf(s: (Omit<Partial<SF.Settings>, 'tokenWarnSeconds'> & { tokenWarnSeconds?: number | string }) | null | undefined) {
     s = s || {};
     return {
       increments: parseIncrements(s.tokenIncrements),

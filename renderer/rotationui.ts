@@ -579,7 +579,7 @@ function renderRotationEditor(box: HTMLElement) {
   // ---- the clicks ----
   const drag = RotDrag.attach(box, {
     d: () => d,
-    drop: (from: unknown, to: unknown) => {
+    drop: (from: SF.RotDragFrom, to: SF.RotDragTo) => {
       const res: { error?: string; rec?: unknown } | null = RotDrag.plan(d, from, to);
       if (!res) return false;
       apply(res);
