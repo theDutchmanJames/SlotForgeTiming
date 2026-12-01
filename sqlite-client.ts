@@ -93,6 +93,7 @@ class SqliteClient {
         }
       })().finally(() => {
         this.reviving = null;
+        this.cancelled = null; // (a cancel that came after a failed start has nothing left to stop)
       });
     return this.reviving;
   }
