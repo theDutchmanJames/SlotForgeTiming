@@ -46,7 +46,7 @@ test('F1: a championship saved from the editor keeps the adjustments and the ski
   };
   const out = champKeepSaved(draft, saved);
   assert.deepEqual(
-    [...out.adjustments.map((a: any) => a.id)], // (an array of the other context, made one of this)
+    [...out.adjustments.map((a: { id: string }) => a.id)], // (an array of the other context, made one of this)
     ['a2'],
     'the adjustments as they are stored now'
   );
@@ -159,7 +159,7 @@ test('F15: the championship, rotation and audio editors say when a save failed',
 });
 
 test('F16: a second attach lets go of the drag of the first (its timer stops)', () => {
-  (global as any).RotDrag = undefined;
+  (global as Record<string, unknown>).RotDrag = undefined;
   const src = fs.readFileSync(path.join(root, 'renderer/rotationdrag.js'), 'utf8');
   const timers = new Set();
   const ctx = vm.createContext({
@@ -168,12 +168,12 @@ test('F16: a second attach lets go of the drag of the first (its timer stops)', 
       timers.add(id);
       return id;
     },
-    clearInterval: (id: any) => timers.delete(id),
+    clearInterval: (id: unknown) => timers.delete(id),
     setTimeout,
     Math
   });
   vm.runInContext(src + '\n;this.RotDrag = RotDrag;', ctx);
-  const box: any = {};
+  const box: Record<string, (e: object) => void> = {};
   const chip = { dataset: { pp: '0', short: 'P1' }, closest: () => chip };
   ctx.RotDrag.attach(box, { d: { heats: [] }, find: () => null });
   box.onpointerdown({ target: chip, pointerId: 1, clientX: 0, clientY: 0, button: 0 });

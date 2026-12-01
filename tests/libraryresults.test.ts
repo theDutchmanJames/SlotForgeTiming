@@ -18,8 +18,13 @@ const adopted = () => ({
   status: 'adopted',
   baseline: { version: 1, provenance: 'historical', expected: { revision: 1, state: 'active', contentHash: 'a'.repeat(64) } }
 });
+/** a saved race of these tests (race below), with the Paddock journal and delivery the tests put on it */
+interface LibraryTestSession extends SF.Session {
+  paddockJournal?: ReturnType<typeof lib>;
+  paddockDelivery?: { status?: string; error?: string; [field: string]: unknown };
+}
 function race(id: string) {
-  const session: any = {
+  const session: LibraryTestSession = {
     id,
     sessionType: 'qualifying',
     date: saved,
@@ -42,7 +47,7 @@ function race(id: string) {
   return { session, laps };
 }
 // a race whose conversion failed in an older version: the race itself is fine now
-function failedOnce(id: string, old: any) {
+function failedOnce(id: string, old: unknown) {
   const e = race(id);
   e.session.paddockJournal = lib();
   e.session.paddockJournal.sharedLibrary.recoveryId = 'not valid!';
@@ -59,14 +64,14 @@ test('the history module: a failed conversion is prepared again, a never-shared 
   assert.equal(H.neverShared(b.session.paddockDelivery), true);
   assert.equal(deliverySummary(b.session.paddockDelivery).neverShared, true);
   assert.equal(H.reconvert({ laps: a.laps, paddock: {} }, a.session), true);
-  assert.equal(a.session.paddockDelivery.status, 'pending', a.session.paddockDelivery.error);
+  assert.equal(a.session.paddockDelivery!.status, 'pending', a.session.paddockDelivery!.error);
   assert.equal(H.reconvert({ laps: a.laps, paddock: {} }, a.session), false, 'a converted race is left alone');
   assert.throws(() => H.dismiss(a.session), /already in the shared library/);
   H.dismiss(b.session);
-  assert.equal(b.session.paddockDelivery.status, 'withdrawn');
+  assert.equal(b.session.paddockDelivery!.status, 'withdrawn');
   assert.equal(H.failed(b.session.paddockDelivery), false);
   H.revise({ laps: b.laps, paddock: {} }, b.session);
-  assert.equal(b.session.paddockDelivery.status, 'withdrawn', 'a removed race is not brought back by a later edit');
+  assert.equal(b.session.paddockDelivery!.status, 'withdrawn', 'a removed race is not brought back by a later edit');
 });
 
 test('a block saved by an older version (no "prior") of a race that was never sent can be removed and is converted from the start', () => {
@@ -122,14 +127,14 @@ test('JSON database: Retry converts the race again, Remove drops a never-shared 
       repo = new (require('../data-repository'))(db, {});
     assert.equal(await repo.libraryResult('a', 'reconvert'), true);
     assert.equal(await repo.libraryResult('b', 'reconvert'), true, 'tried again (it still cannot be converted)');
-    assert.equal(H.failed(db.data.sessions.find((x: any) => x.id === 'b').paddockDelivery), true);
+    assert.equal(H.failed(db.data.sessions.find((x: SF.Session) => x.id === 'b').paddockDelivery), true);
     assert.equal(await repo.libraryResult('a', 'reconvert'), false, 'a converted race is left alone');
     assert.equal(await repo.libraryResult('b', 'remove'), true);
     await db.saved?.();
     const again = new DB(file),
       list = new (require('../paddock-storage').JsonPaddockStorage)(again).summary().deliveries;
     assert.deepEqual(
-      list.map((d: any) => [d.sessionId, d.status]),
+      list.map((d: { sessionId: string; status: string }) => [d.sessionId, d.status]),
       [['a', 'pending']]
     );
   } finally {
@@ -141,7 +146,7 @@ test('SQLite database: the same two actions as storage commands', (t: import('no
   const { migrateCopy } = require('../sqlite-migration'),
     { WorkingStore, forkCopy } = require('../sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-libres-sql-'));
-  let s: any;
+  let s: any; // any: sqlite-working.js's WorkingStore, required untyped
   t.after(() => {
     s?.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -157,8 +162,8 @@ test('SQLite database: the same two actions as storage commands', (t: import('no
   const list = () =>
     require('../sqlite-paddock-read')
       .read(s, 'summary')
-      .deliveries.filter((d: any) => d.transport === 'engine');
-  const before = Object.fromEntries(list().map((d: any) => [d.sessionId, [d.convertFailed, d.neverShared]]));
+      .deliveries.filter((d: { transport: string }) => d.transport === 'engine');
+  const before = Object.fromEntries(list().map((d: { sessionId: string; convertFailed: boolean; neverShared: boolean }) => [d.sessionId, [d.convertFailed, d.neverShared]]));
   assert.deepEqual(before, { a: [true, false], b: [true, true] });
   assert.deepEqual(s.command({ id: 'r1', type: 'libraryResult', sessionId: 'a', action: 'reconvert' }), { changed: true });
   assert.deepEqual(s.command({ id: 'r2', type: 'libraryResult', sessionId: 'b', action: 'reconvert' }), { changed: true });
@@ -169,7 +174,7 @@ test('SQLite database: the same two actions as storage commands', (t: import('no
   assert.equal(s.get('sessions', 'b', true).value.paddockDelivery.status, 'withdrawn');
   const rows = s.statement('SELECT sessionId,status FROM delivery_outbox WHERE current=1 ORDER BY sessionId').all();
   assert.deepEqual(
-    rows.map((r: any) => [r.sessionId, r.status]),
+    rows.map((r: Pick<SF.DeliveryOutboxRow, 'sessionId' | 'status'>) => [r.sessionId, r.status]),
     [['a', 'pending']]
   );
   assert.throws(() => s.command({ id: 'r4', type: 'libraryResult', sessionId: 'a', action: 'remove' }), /already in the shared library/);

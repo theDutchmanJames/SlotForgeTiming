@@ -2,7 +2,7 @@
 // a failure keeps its rules when its level is gone, bad Arduino frames are dropped, fmtTime never prints "-0.000".
 const E = require('../renderer/engine.js'), Tw = require('../renderer/tyrewear.js'), Fl = require('../renderer/failures.js'), AB = require('../renderer/arduinobox.js'); require('../renderer/heats.js');
 let fails = 0;
-const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: unknown) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // 1. the mandatory stops disqualify: penalty points do not bring the car back
 {
@@ -25,16 +25,16 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
   const parts = [0, 1, 2].map(i => ({ driverId: 'd' + i, driverName: 'D' + i })), pace = [1200, 1000, 1100];
   const run = (schedule: SF.HeatPlace[][], countBy: string) => {
     const H = E.createHeatRace({ participants: parts, schedule, lanes: 2, resultBy: 'time', countBy });
-    while (H.hasNext()) { const ents = H.entries(), R = E.createRace({ type: 'race', laps: 3, entries: ents }); R.start(0); const t = ents.map(() => 0); for (let k = 0; k < 3; k++) ents.forEach((e: any, i: number) => { t[i] += pace[e.participant]; R.cross(i, t[i]); }); H.record(R); }
+    while (H.hasNext()) { const ents = H.entries(), R = E.createRace({ type: 'race', laps: 3, entries: ents }); R.start(0); const t = ents.map(() => 0); for (let k = 0; k < 3; k++) ents.forEach((e: { participant: number }, i: number) => { t[i] += pace[e.participant]; R.cross(i, t[i]); }); H.record(R); }
     return H.overall();
   };
   const uneven = [[{ p: 1, lane: 0 }, { p: 0, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }]];
   const o = run(uneven, 'total');
-  ok('uneven heats: the driver with more heats that count ranks first, the others by time', o.map((x: any) => x.driverName).join() === 'D1,D2,D0' && o[0].heats === 2);
+  ok('uneven heats: the driver with more heats that count ranks first, the others by time', o.map((x: { driverName: string }) => x.driverName).join() === 'D1,D2,D0' && o[0].heats === 2);
   const a = run(uneven, 'average');
-  ok('average per heat: the fastest per heat wins', a.map((x: any) => x.driverName).join() === 'D1,D2,D0' && a[0].timeScore === 3000);
+  ok('average per heat: the fastest per heat wins', a.map((x: { driverName: string }) => x.driverName).join() === 'D1,D2,D0' && a[0].timeScore === 3000);
   const even = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
-  ok('equal heat counts: still the lowest total time first', run(even, 'total').map((x: any) => x.driverName).join() === 'D1,D2,D0');
+  ok('equal heat counts: still the lowest total time first', run(even, 'total').map((x: { driverName: string }) => x.driverName).join() === 'D1,D2,D0');
 }
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/heats.js'), 'utf8');
@@ -68,7 +68,7 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 
 // 5. bad Arduino frames are dropped
 {
-  const L = AB.createLink({ now: () => 1000 }); L.setConnected(true); const ev: any[] = []; L.on((e: any) => ev.push(e));
+  const L = AB.createLink({ now: () => 1000 }); L.setConnected(true); const ev: { type: string; lane?: number; at?: number; pit?: number; buffered?: boolean }[] = []; L.on((e: { type: string }) => ev.push(e));
   L.feed(Buffer.from('[V 1.0.5 nano 8]200\n\r[B9 100][K12][B3][B2 x][P0+][P2][T9 50][K2][B1 50][P3+]A', 'latin1'));
   const hits = ev.filter(e => e.type === 'hit'), btn = ev.filter(e => e.type === 'button'), pit = ev.filter(e => e.type === 'pit');
   ok('bad B, K and P frames are dropped', hits.every(e => Number.isInteger(e.lane) && Number.isFinite(e.at)) && btn.length === 1 && btn[0].lane === 1 && pit.length === 1 && pit[0].pit === 2 && !ev.some(e => e.type === 'trap'));

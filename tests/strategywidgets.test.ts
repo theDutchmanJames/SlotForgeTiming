@@ -3,13 +3,13 @@ const E = require('../renderer/engine'), W = require('../renderer/widgets'), T =
 const St = require('../renderer/strategywidgets'), Sc = require('../renderer/safetycar'), En = require('../renderer/endurance'), Ps = require('../renderer/pushsave');
 const Share = require('../renderer/liveshare');
 let passed = 0;
-const test = (name: string, fn: any) => { fn(); passed++; console.log('ok   ' + name); };
+const test = (name: string, fn: () => void) => { fn(); passed++; console.log('ok   ' + name); };
 const entries = [{ lane: 0, driverName: 'James', driverId: 'a' }, { lane: 1, driverName: 'Bjornie', driverId: 'b' }];
-const race = (extra: any = {}) => { const e = E.createRace({ type: 'race', laps: 100, minLap: 100, entries, ...extra }); e.start(0); return e; };
+const race = (extra: Partial<SF.Race['cfg']> = {}) => { const e = E.createRace({ type: 'race', laps: 100, minLap: 100, entries, ...extra }); e.start(0); return e; };
 const state = (eng: SF.Race, now: number) => ({ eng, now, phase: eng.status, setup: { sessionType: eng.cfg.type }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l), standings: () => eng.standings(), rowOf: (c: SF.Car) => eng.standings().find((r) => r.car === c) });
-const read = (e: SF.Race, type: string, now: number, lane = 0, opt: any = {}) => St.read(type, e.cars[lane], state(e, now), opt);
+const read = (e: SF.Race, type: string, now: number, lane = 0, opt: SF.WidgetOptions = {}) => St.read(type, e.cars[lane], state(e, now), opt);
 const fuel = { on: true, tank: 100, perLap: 2, rate: 2, pitHold: 2000, empty: 'warn' };
-const held = (mode = 'manual', extra: any = {}) => race({ fuel, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra });
+const held = (mode = 'manual', extra: Partial<SF.Race['cfg']> = {}) => race({ fuel, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra });
 const pit = (e: SF.Race) => { e.pitSensor(0, true, 10000); e.block(0, 10000); e.tick(12000); };
 const context = (eng: SF.Race, now: number) => ({ raceId: 'test', eng, now, phase: eng.status, setup: { sessionType: eng.cfg.type }, layout: { widgets: [], laneColors: [] }, track: {}, lanes: 2, base: { personal: new Map(), track: Infinity }, flash: new Map(), bestBy: new Map(), bestAll: Infinity });
 const remote = (eng: SF.Race, now: number) => { const c = context(eng, now), v = Share.viewer(); v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(c)))); v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(c))), now); return v.shared(now); };

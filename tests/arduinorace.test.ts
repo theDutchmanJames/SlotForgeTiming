@@ -1,8 +1,8 @@
 const B = require('../renderer/arduinobox.js'), R = require('../renderer/arduinorace.js');
 let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
 const s = (b: Uint8Array) => String.fromCharCode(...b).trim();
-function fake(setup: any) {
-  const link = B.createLink({ now: () => 1000 }), sent: any[] = [], did: any[] = [], cars: any = [{ lane: 0, blockAt: null }, { lane: 1, blockAt: null }, { lane: 2, blockAt: null }];
+function fake(setup: Record<string, unknown>) {
+  const link = B.createLink({ now: () => 1000 }), sent: string[] = [], did: (string | number)[][] = [], cars: { lane: number; blockAt: number | null; retired?: boolean; dq?: boolean }[] = [{ lane: 0, blockAt: null }, { lane: 1, blockAt: null }, { lane: 2, blockAt: null }];
   link.setConnected(true); link.setSender((b: Uint8Array) => sent.push(s(b)));
   const st = { phase: 'ready', lights: 0, flag: '' };
   const b = R.bind({ link, cars: () => cars, crossCar: (i: number, at: number) => did.push(['cross', i, at]), blockCar: (i: number) => { cars[i].blockAt = 1; did.push(['block', i]); }, unblockCar: (i: number) => { cars[i].blockAt = null; did.push(['unblock', i]); },
@@ -17,7 +17,7 @@ function fake(setup: any) {
   ok('paused and finished = STOP', R.lightsFor('paused', 0, '') === 'S' && R.lightsFor('finished', 0, '') === 'S');
 }
 { // a race from start to finish
-  const f: any = fake({ startPower: 'on' });
+  const f = fake({ startPower: 'on' });
   ok('on bind: power on (startPower on), the lights off, the readings stream off', f.sent.includes('M1') && f.sent.includes('L0') && f.sent.includes('Z0'));
   f.st.phase = 'countdown'; f.st.lights = 1; f.b.sync(); f.st.lights = 2; f.b.sync(); f.b.sync();
   ok('the countdown lights follow, with a beep per light, and nothing is repeated', f.sent.slice(-4).join() === 'L1,B1,L2,B1');
@@ -42,10 +42,10 @@ function fake(setup: any) {
   const n = f.did.length; f.link.emit({ type: 'hit', lane: 0, at: 1 }); ok('and nothing is listened to any more', f.did.length === n);
 }
 { // settings: start without power, pit by button only, no beeps, no lane power cut
-  const f: any = fake({ startPower: 'off', boxPit: 'button', boxBeeps: false, boxLanePower: 'off' });
+  const f = fake({ startPower: 'off', boxPit: 'button', boxBeeps: false, boxLanePower: 'off' });
   ok('startPower off: the box is told power off', f.sent.includes('M0') && !f.sent.includes('M1'));
   f.st.phase = 'countdown'; f.st.lights = 1; f.b.sync(); ok('no beeps when switched off', !f.sent.includes('B1'));
-  f.st.phase = 'running'; f.b.sync(); f.link.emit({ type: 'pit', pit: 0, in: true, at: 1 }); ok('pit by button only: the pit sensor does nothing', !f.did.some((d: any) => d[0] === 'block'));
+  f.st.phase = 'running'; f.b.sync(); f.link.emit({ type: 'pit', pit: 0, in: true, at: 1 }); ok('pit by button only: the pit sensor does nothing', !f.did.some((d: (string | number)[]) => d[0] === 'block'));
   f.cars[0].dq = true; f.b.sync(); ok('lane power is left alone when the setting says so', !f.sent.some((x: string) => /^Q/.test(x)));
   f.link.emit({ type: 'hit', lane: 0, at: 1 }); ok('ready/countdown aside, a hit counts', f.did.some((d: (string | number)[]) => d[0] === 'cross'));
 }

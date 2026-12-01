@@ -1,34 +1,49 @@
 'use strict';
+/** db.ts's Database as fixture() below fills it: a JSON database with records that carry media and fields no schema lists. */
+interface CatalogueDb {
+  data: Record<string, any>; // any: the collections of the test database, filled and read by name with rows of every shape
+  file: string;
+  saveNow(): void;
+  writesIdle(): Promise<void>;
+  update(entity: string, id: string, patch: Record<string, unknown>): unknown;
+  getRecord(entity: string, id: string): any; // any: a stored row of any collection (db.ts returns it untyped), read by name
+}
+/** An item of a page of a catalogue (data-repository.ts and sqlite-working.ts catalogue): the media-free summary of a record. */
+interface CatalogueItem { record: { id: string; name?: string; [field: string]: unknown }; galleryCount?: number }
+/** A page of a catalogue: its items and the cursor of the next page (null at the end). */
+interface CataloguePage { items: CatalogueItem[]; next: string | null }
+/** The callback an IntersectionObserver is made with (database.js loadCataloguePictures), with what the test hands it. */
+type CatalogueObserverCallback = (entries: { target: unknown; isIntersecting: boolean }[]) => void;
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client');
 const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-function fixture(t: import('node:test').TestContext,mutate: any=()=>{}){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-')),db: any=new Database(path.join(dir,'source.json'));
+function fixture(t: import('node:test').TestContext,mutate: (db: CatalogueDb)=>void=()=>{}){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-')),db: CatalogueDb=new Database(path.join(dir,'source.json'));
   db.data.drivers=Array.from({length:125},(_,i)=>({id:'d'+i,name:'Driver '+i,avatar:png,avatarFrame:{zoom:2,x:0,y:0},custom:{club:'Club '+i},unknown:{history:'large'}}));
   db.data.slotcars=[{id:'local',model:'Local',picture:png,extraPictures:[png,png],custom:{}},{id:'remote',model:'Remote',paddock:{databaseId:'host',carId:'x',configuration:{photo:png}},picture:png}];
   db.data.tracks=[{id:'t',name:'Track',picture:png,trackDesign:{artwork:png,points:[1,2,3]},notes:'a'.repeat(100)}];
   db.data.teams=[{id:'team',name:'Team',drivers:['d1','d2'],picture:png}];
-  db.data.customFields.drivers=[{id:'club',label:'Club',type:'text'}];(mutate as any)(db);db.saveNow();
+  db.data.customFields.drivers=[{id:'club',label:'Club',type:'text'}];(mutate)(db);db.saveNow();
   const copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);
-  const store=new WorkingStore(work),repo=new Repository(db),clients: any[]=[];
+  const store=new WorkingStore(work),repo=new Repository(db),clients: { close(): Promise<void> }[]=[];
   t.after(async()=>{for(const c of clients)await c.close().catch(()=>{});store.close();await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
   return {db,repo,store,dir,work,client(){const c=new Client();clients.push(c);return c;}};
 }
-function content(page: any){return page.items;}
+function content(page: CataloguePage){return page.items;}
 test('JSON and SQLite catalogues have identical media-free summaries and natural ordering',(t: import('node:test').TestContext)=>{
   const {repo,store}=fixture(t);
   for(const entity of ['drivers','tracks','slotcars','teams']){
     const a=repo.catalogue(entity),b=store.catalogue(entity);assert.deepEqual(content(a),content(b));
     assert.ok(!JSON.stringify(a).includes('base64'));assert.ok(!JSON.stringify(a).includes('trackDesign'));
   }
-  assert.deepEqual(store.catalogue('drivers',{limit:4}).items.map((r: any)=>r.record.name),['Driver 0','Driver 1','Driver 2','Driver 3']);
-  assert.deepEqual(store.catalogue('slotcars').items.map((r: any)=>r.record.id),['local']);
+  assert.deepEqual(store.catalogue('drivers',{limit:4}).items.map((r: CatalogueItem)=>r.record.name),['Driver 0','Driver 1','Driver 2','Driver 3']);
+  assert.deepEqual(store.catalogue('slotcars').items.map((r: CatalogueItem)=>r.record.id),['local']);
   assert.equal(store.catalogue('slotcars').items[0].galleryCount,2);
 });
 test('paging has no duplicates and rejects changed or cross-query cursors',(t: import('node:test').TestContext)=>{
   const {repo,store,db}=fixture(t);
-  for(const reader of [repo,store]){let cursor=null,ids=[];do{const p: any=reader.catalogue('drivers',{limit:17,cursor});ids.push(...p.items.map((x: any)=>x.record.id));cursor=p.next;}while(cursor);assert.equal(ids.length,125);assert.equal(new Set(ids).size,125);}
+  for(const reader of [repo,store]){let cursor=null,ids=[];do{const p: CataloguePage=reader.catalogue('drivers',{limit:17,cursor});ids.push(...p.items.map((x)=>x.record.id));cursor=p.next;}while(cursor);assert.equal(ids.length,125);assert.equal(new Set(ids).size,125);}
   const page=store.catalogue('drivers',{limit:1});assert.throws(()=>store.catalogue('drivers',{search:'other',cursor:page.next}),/cursor/);
   store.command({id:'rename',type:'updateRecord',entity:'drivers',recordId:'d1',patch:{name:'AA'},expectedRevision:0});
   assert.throws(()=>store.catalogue('drivers',{cursor:page.next}),{code:'CATALOGUE_CHANGED'});
@@ -38,7 +53,7 @@ test('paging has no duplicates and rejects changed or cross-query cursors',(t: i
 test('search treats punctuation as text, folds accents, and keeps identical-name rows',(t: import('node:test').TestContext)=>{
   const {store}=fixture(t);
   for(const [i,name] of ['Éclair 10','eclair 2','eclair 2','100% _ literal'].entries())store.command({id:'add'+i,type:'addRecord',entity:'drivers',item:{name}});
-  assert.deepEqual(store.catalogue('drivers',{search:'ÉCLAIR'}).items.map((x: any)=>x.record.name),['eclair 2','eclair 2','Éclair 10']);
+  assert.deepEqual(store.catalogue('drivers',{search:'ÉCLAIR'}).items.map((x: CatalogueItem)=>x.record.name),['eclair 2','eclair 2','Éclair 10']);
   assert.equal(store.catalogue('drivers',{search:'% _'}).items.length,1);
   for(const limit of [0,101,NaN])assert.throws(()=>store.catalogue('drivers',{limit}),/query/);
   assert.throws(()=>store.catalogue('laps'),/catalogue/);
@@ -57,7 +72,7 @@ test('index updates roll back with writes and survive reopen, deletion and linke
   const {store,work}=fixture(t);store.checkpoint=(step: string)=>{if(step==='before-commit')throw Error('disk failure');};
   assert.throws(()=>store.command({id:'fail',type:'updateRecord',entity:'drivers',recordId:'d1',expectedRevision:0,patch:{name:'ZZ'}}),/disk failure/);
   assert.equal(store.catalogue('drivers',{search:'ZZ'}).items.length,0);store.checkpoint=()=>{};
-  store.command({id:'delete',type:'removeRecord',entity:'drivers',recordId:'d1',expectedRevision:0});assert.ok(!store.catalogue('drivers',{search:'Driver 1'}).items.some((x: any)=>x.record.id==='d1'));
+  store.command({id:'delete',type:'removeRecord',entity:'drivers',recordId:'d1',expectedRevision:0});assert.ok(!store.catalogue('drivers',{search:'Driver 1'}).items.some((x: CatalogueItem)=>x.record.id==='d1'));
   store.close();const reopened=new WorkingStore(work);try{assert.equal(reopened.catalogue('drivers',{limit:100}).items.length,100);}finally{reopened.close();}
 });
 test('actual worker exposes catalogue pages and selected media without enabling read-copy writes',async (t: import('node:test').TestContext)=>{
@@ -72,7 +87,7 @@ test('cursors cannot be used against a different database even at the same revis
 });
 
 test('legacy empty linked metadata remains excluded and frame summaries cannot mutate JSON records',(t: import('node:test').TestContext)=>{
-  const {db,repo,store}=fixture(t,(db: any)=>db.data.slotcars.push({id:'empty',model:'Empty link',paddock:{}}));
+  const {db,repo,store}=fixture(t,(db)=>db.data.slotcars.push({id:'empty',model:'Empty link',paddock:{}}));
   assert.equal(repo.catalogue('slotcars').items.length,1);assert.equal(store.catalogue('slotcars').items.length,1);
   const page=repo.catalogue('drivers');page.items[0].record.avatarFrame.zoom=99;assert.equal(db.data.drivers[0].avatarFrame.zoom,2);
 });
@@ -85,8 +100,8 @@ test('version 2 forks gain the catalogue index without changing the recovery cop
 
 test('lazy pictures stay globally bounded across page changes and discard stale responses',async()=>{
   const vm=require('node:vm'),source=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
-  const pending: any[]=[],observers: any[]=[];let current=true;
-  class Observer{ declare images: any; declare callback: any;constructor(callback: any){this.callback=callback;this.images=[];observers.push(this);}observe(img: any){this.images.push(img);}unobserve(){}disconnect(){this.disconnected=true;}declare disconnected: any;}
+  const pending: { id: string; resolve(value: string): void }[]=[],observers: Observer[]=[];let current=true;
+  class Observer{ declare images: unknown[]; declare callback: CatalogueObserverCallback;constructor(callback: CatalogueObserverCallback){this.callback=callback;this.images=[];observers.push(this);}observe(img: unknown){this.images.push(img);}unobserve(){}disconnect(){this.disconnected=true;}declare disconnected: boolean;}
   const context=vm.createContext({IntersectionObserver:Observer,api:{cataloguePicture:(_e: string,id: string)=>new Promise(resolve=>pending.push({id,resolve}))}});
   vm.runInContext(source.slice(source.search(/let cataloguePictureActive\s*=/),source.indexOf('async function mountManager')),context);
   const mount=vm.runInContext('loadCataloguePictures',context);
@@ -94,8 +109,8 @@ test('lazy pictures stay globally bounded across page changes and discard stale 
   const a=images('a'),b=images('b'),stop=mount({querySelectorAll:()=>a},'drivers','1',()=>current);
   assert.equal(pending.length,0);observers[0].callback(a.map(target=>({target,isIntersecting:true})));assert.equal(pending.length,4);
   stop();const stop2=mount({querySelectorAll:()=>b},'drivers','2',()=>current);observers[1].callback(b.map(target=>({target,isIntersecting:true})));assert.equal(pending.length,4);
-  pending.slice(0,4).forEach(p=>p.resolve(png));await new Promise(setImmediate);assert.equal(pending.length,8);assert.ok(a.every((img: any)=>!img.src));
-  current=false;pending.slice(4).forEach(p=>p.resolve(png));await new Promise(setImmediate);assert.equal(pending.length,8);assert.ok(b.every((img: any)=>!img.src));stop2();
+  pending.slice(0,4).forEach(p=>p.resolve(png));await new Promise(setImmediate);assert.equal(pending.length,8);assert.ok(a.every((img: { isConnected: boolean; src?: string })=>!img.src));
+  current=false;pending.slice(4).forEach(p=>p.resolve(png));await new Promise(setImmediate);assert.equal(pending.length,8);assert.ok(b.every((img: { isConnected: boolean; src?: string })=>!img.src));stop2();
 });
 
 test('QA diagnostics tolerate closed console pipes and retain unexpected failures in a file',(t: import('node:test').TestContext)=>{

@@ -2,16 +2,18 @@
 // Here: the engine (R.adjust), the heat race that carries it into the heat result, the text for it (Stats.adjustedText) and the review panel (review.js).
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-(global as any).Icons = require('../renderer/icons.js');
-(global as any).esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
-(global as any).AdjustPad = require('../renderer/adjustpad.js');
+(global as Record<string, unknown>).Icons = require('../renderer/icons.js');
+(global as Record<string, unknown>).esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+(global as Record<string, unknown>).AdjustPad = require('../renderer/adjustpad.js');
 const { createRace, createHeatRace } = RaceEngine, Review = require('../renderer/review.js'), S = Stats;
 let fails = 0;
+/** A command the review panel sends (review.js bind's send): an adjustment of one car, or its reset. */
+interface AdjustCommand { op: string; car: number; ms?: number; laps?: number; points?: number }
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const names = ['A', 'B', 'C'];
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: names[i], carName: 'car' + names[i] }));
 // a race of 2 laps in which A is faster: A finishes at 10 s, B at 12 s
-const race = (o: any = {}) => { const r = createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(o.cars || 2), ...o }); r.start(0); r.cross(0, 5000); r.cross(0, 10000); r.cross(1, 6000); r.cross(1, 12000); return r; };
+const race = (o: { cars?: number; [option: string]: unknown } = {}) => { const r = createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(o.cars || 2), ...o }); r.start(0); r.cross(0, 5000); r.cross(0, 10000); r.cross(1, 6000); r.cross(1, 12000); return r; };
 const order = (r: SF.Race) => r.standings().map((x) => x.index).join('');
 
 // ---- the text ----
@@ -71,49 +73,49 @@ ok('numbers that come as text are understood (they come from a field)', r.adjust
 
 ok('every adjustment is in the race log (what changed, not the total), and so is a reset', (() => { const q = race(); q.adjust(0, { ms: 3000, laps: -1 }); q.adjust(0, { ms: -1000 }); q.adjustReset(0); const e = q.events.filter((x: SF.RaceEvent) => x.type === 'adjusted');
   return e.length === 3 && e[0].car === 0 && e[0].ms === 3000 && e[0].laps === -1 && e[0].points === 0 && e[1].ms === -1000 && e[2].reset === true; })());
-ok('a change that did nothing is not logged', (() => { const q = race(); q.adjust(0, {}); q.adjust(0, { ms: NaN }); q.adjustReset(0); return !q.events.some((x: any) => x.type === 'adjusted'); })());
+ok('a change that did nothing is not logged', (() => { const q = race(); q.adjust(0, {}); q.adjust(0, { ms: NaN }); q.adjustReset(0); return !q.events.some((x: SF.RaceEvent) => x.type === 'adjusted'); })());
 
 // ---- a heat race: the heat result carries the adjustment ----
 const people = names.map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x, carName: 'car' + x }));
 const plan = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
-const heat = (resultBy: string, extra: any = {}) => createHeatRace({ participants: people, schedule: plan, resultBy, points: resultBy === 'points' ? [10, 8, 6] : [], ...extra });
-const run = (H: any) => { const q = createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() }); q.start(0); q.cross(0, 5000); q.cross(0, 10000); q.cross(1, 6000); q.cross(1, 12000); return q; };
+const heat = (resultBy: string, extra: Record<string, unknown> = {}) => createHeatRace({ participants: people, schedule: plan, resultBy, points: resultBy === 'points' ? [10, 8, 6] : [], ...extra });
+const run = (H: { entries(): SF.RaceEntry[] }) => { const q = createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() }); q.start(0); q.cross(0, 5000); q.cross(0, 10000); q.cross(1, 6000); q.cross(1, 12000); return q; };
 { const H = heat('points'), q = run(H); const plain = JSON.stringify(H.record(run(heat('points'))).rows);
   ok('a heat without adjustments has the rows it always had (no adjustment fields)', !/adj/.test(plain));
   q.adjust(0, { points: 5 }); q.adjust(1, { laps: -1, ms: 2000, points: -3 });
-  const rows = H.record(q).rows, a = rows.find((x: any) => x.participant === 0), b = rows.find((x: any) => x.participant === 1);
+  const rows = H.record(q).rows, a = rows.find((x: SF.HeatResultRow) => x.participant === 0), b = rows.find((x: SF.HeatResultRow) => x.participant === 1);
   ok('the points of the place plus the points adjusted: A is first (10 + 5), B second (8 - 3)', a.pos === 1 && a.points === 15 && b.pos === 2 && b.points === 5);
   ok('...B drove 2 laps and has 1 counted, and a time with 2 s on it', b.laps === 1 && b.total === 14000 && a.laps === 2 && a.total === 10000);
   ok('...the row says what was adjusted, and only what was', a.adjPoints === 5 && a.adjMs === undefined && a.adjLaps === undefined && b.adjLaps === -1 && b.adjMs === 2000 && b.adjPoints === -3);
   const H2 = heat('points'), q2 = run(H2); q2.adjust(0, { points: 5 }); H2.record(q2); const q3 = run(H2); H2.record(q3);
-  const ov = H2.overall(), oa = ov.find((x: any) => x.participant === 0);
+  const ov = H2.overall(), oa = ov.find((x: SF.Standing) => x.participant === 0);
   ok('the overall result adds it up: A has 15 + 8 (heat 2: place 2) = 23 points, and says it adjusted 5', oa.points === 23 && oa.adjPoints === 5 && oa.pos === 1);
-  ok('...the others have no adjustment fields', ov.filter((x: any) => x.participant !== 0).every((x: any) => x.adjPoints === undefined && x.adjMs === undefined && x.adjLaps === undefined));
+  ok('...the others have no adjustment fields', ov.filter((x: SF.Standing) => x.participant !== 0).every((x: SF.Standing) => x.adjPoints === undefined && x.adjMs === undefined && x.adjLaps === undefined));
   { const Hm = heat('points'), qm = run(Hm); qm.adjust(0, { ms: 2000, points: 0.1 }); Hm.record(qm); const qn = run(Hm); qn.adjust(1, { ms: -500, points: 0.2 }); Hm.record(qn);
-    const om = Hm.overall().find((x: any) => x.participant === 0);
-    ok('the overall result adds up the time of the adjustments of the heats too (+2 s, then -0.5 s)', om.adjMs === 1500 && Hm.overall().filter((x: any) => x.participant !== 0).every((x: any) => x.adjMs === undefined));
+    const om = Hm.overall().find((x: SF.Standing) => x.participant === 0);
+    ok('the overall result adds up the time of the adjustments of the heats too (+2 s, then -0.5 s)', om.adjMs === 1500 && Hm.overall().filter((x: SF.Standing) => x.participant !== 0).every((x: SF.Standing) => x.adjMs === undefined));
     ok('...and the points of the adjustments without the rounding errors of adding 0.1 and 0.2 (0.3)', om.adjPoints === 0.3); }
   const H3 = heat('points'), q4 = run(H3); q4.adjust(0, { laps: -1 }); H3.record(q4);
-  ok('the overall laps are the adjusted ones too', H3.overall().find((x: any) => x.participant === 0).laps === 1 && H3.overall().find((x: any) => x.participant === 0).adjLaps === -1);
+  ok('the overall laps are the adjusted ones too', H3.overall().find((x: SF.Standing) => x.participant === 0).laps === 1 && H3.overall().find((x: SF.Standing) => x.participant === 0).adjLaps === -1);
   const H4 = heat('points'), q5 = run(H4); q5.adjust(1, { points: 20 }); H4.record(q5); H4.record(run(H4));
   ok('enough championship points change the overall order (B 28 beats A 18)', H4.overall()[0].participant === 1);
 }
 { const Hf = heat('points', { finals: 'a', lanes: 2, rnd: () => 0 }); Hf.record(run(Hf)); Hf.record(run(Hf)); const qf = run(Hf), who = qf.cars[0].participant; qf.adjust(0, { points: 4, ms: 1000, laps: -1 }); Hf.record(qf);
-  const fo = Hf.overall().find((x: any) => x.participant === who);
-  ok('what was adjusted in a final counts in the overall result too (the final is not a heat)', Hf.results[2].final === 'A' && fo.adjPoints === 4 && fo.adjMs === 1000 && fo.adjLaps === -1 && fo.heats === (Hf.results.slice(0, 2).filter((r: any) => r.rows.some((x: any) => x.participant === who)).length)); }
-{ const H = heat('laps'), q = run(H); q.adjust(0, { points: 5, laps: 1 }); const rows = H.record(q).rows, a = rows.find((x: any) => x.participant === 0);
+  const fo = Hf.overall().find((x: SF.Standing) => x.participant === who);
+  ok('what was adjusted in a final counts in the overall result too (the final is not a heat)', Hf.results[2].final === 'A' && fo.adjPoints === 4 && fo.adjMs === 1000 && fo.adjLaps === -1 && fo.heats === (Hf.results.slice(0, 2).filter((r: SF.HeatResult) => r.rows.some((x) => x.participant === who)).length)); }
+{ const H = heat('laps'), q = run(H); q.adjust(0, { points: 5, laps: 1 }); const rows = H.record(q).rows, a = rows.find((x: SF.HeatResultRow) => x.participant === 0);
   ok('a race that is not decided on points ignores championship points (no points, no field), but the laps count', a.points === 0 && a.adjPoints === undefined && a.laps === 3 && a.adjLaps === 1); }
 { const H = heat('points', { fastestBonus: 2 }), q = run(H); q.adjust(1, { points: 1 }); const rows = H.record(q).rows;
-  ok('the bonus for the fastest lap and the adjustment both come on top of the points of the place', rows.find((x: any) => x.participant === 0).points === 12 && rows.find((x: any) => x.participant === 1).points === 9); }
+  ok('the bonus for the fastest lap and the adjustment both come on top of the points of the place', rows.find((x: SF.HeatResultRow) => x.participant === 0).points === 12 && rows.find((x: SF.HeatResultRow) => x.participant === 1).points === 9); }
 
-{ const fake = (c?: any) => ({ standings: () => [{ pos: 1, car: { participant: 0, laps: [4000, 5000], total: null, best: 4000, ...c } }] });
-  const row = heat('points').record({ ...fake(), adjOf: () => ({ ms: 1000, laps: 0, points: 0 }), lapsOf: (c: any) => c.laps.length }).rows[0];
+{ const fake = (c?: Record<string, unknown>) => ({ standings: () => [{ pos: 1, car: { participant: 0, laps: [4000, 5000], total: null, best: 4000, ...c } }] });
+  const row = heat('points').record({ ...fake(), adjOf: () => ({ ms: 1000, laps: 0, points: 0 }), lapsOf: (c: { laps: number[] }) => c.laps.length }).rows[0];
   ok('a heat without a known time stays without it when time is added (the adjustment is in the row, the unknown time is not made up)', row.total === null && row.adjMs === 1000);
   const plain = heat('points').record(fake({ total: 9000 })).rows[0];
   ok('a stand-in race that has no adjustments (as in other tests) gives plain rows', plain.laps === 2 && plain.total === 9000 && plain.points === 10 && !('adjMs' in plain) && !('adjLaps' in plain) && !('adjPoints' in plain)); }
 
 // ---- the review panel ----
-const rev = (o: any = {}) => { const q = race(o); q.finish && q.finish(); return q; };
+const rev = (o: Parameters<typeof race>[0] = {}) => { const q = race(o); q.finish && q.finish(); return q; };
 const champ = { on: true, list: [10, 8, 6] };
 r = rev();
 let h = Review.html(r, {});
@@ -139,10 +141,10 @@ ok('the winner\'s cup follows the adjusted laps: a winner who has no laps left h
 ok('text in the panel is safe', (() => { const q = race(); q.cars[1].driverName = 'Z<b>'; Review.ui.adjust.add(1); const x = Review.html(q, {}); return !x.includes('Z<b>') && x.includes('Z&lt;b&gt;'); })());
 
 // the clicks
-const sent: any[] = [], redraws = [];
-const click = (d: any, typed?: string | null) => { const b = { dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) }; (root as any).onclick({ target: { closest: () => b } }); }; // (a button of a pad; typed: what is in the field "other" of its pad)
+const sent: AdjustCommand[] = [], redraws = [];
+const click = (d: Record<string, string>, typed?: string | null) => { const b = { dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) }; (root as { onclick(e: unknown): void }).onclick({ target: { closest: () => b } }); }; // (a button of a pad; typed: what is in the field "other" of its pad)
 const root = {};
-Review.bind(root, (c: any) => sent.push(c), () => redraws.push(1));
+Review.bind(root, (c: AdjustCommand) => sent.push(c), () => redraws.push(1));
 Review.ui.adjust.clear();
 click({ rv: 'adjopen', car: '1' }); ok('Adjust opens the panel (only on screen: nothing is sent, the screen is redrawn)', Review.ui.adjust.has(1) && sent.length === 0 && redraws.length === 1);
 click({ rv: 'adjopen', car: '1' }); ok('...and closes it again', !Review.ui.adjust.has(1) && redraws.length === 2);
@@ -167,7 +169,7 @@ Review.reset(); ok('a new race closes every panel', Review.ui.adjust.size === 0)
 r = rev();
 ok('apply: adjust changes the car', Review.apply(r, { op: 'adjust', car: 0, ms: 4000 }) === true && r.cars[0].adjMs === 4000 && Review.apply(r, { op: 'adjust', car: 0, laps: -1, points: 2 }) && r.cars[0].adjLaps === -1 && r.cars[0].adjPoints === 2);
 ok('apply: adjustreset clears them', Review.apply(r, { op: 'adjustreset', car: 0 }) === true && !r.cars[0].adjMs && !r.cars[0].adjLaps && !r.cars[0].adjPoints);
-ok('apply: a car that is not a whole number of a car is refused, nothing breaks', ['1', 1.5, -1, 9, null, undefined, {}, 'length', NaN].every(c => !Review.apply(r, { op: 'adjust', car: c, ms: 1000 })) && r.cars.every((c: any) => !c.adjMs));
+ok('apply: a car that is not a whole number of a car is refused, nothing breaks', ['1', 1.5, -1, 9, null, undefined, {}, 'length', NaN].every(c => !Review.apply(r, { op: 'adjust', car: c, ms: 1000 })) && r.cars.every((c: SF.Car) => !c.adjMs));
 ok('apply: wrong amounts are refused', [{ ms: 'x' }, { ms: {} }, {}, { laps: Infinity }].every(a => !Review.apply(r, { op: 'adjust', car: 1, ...a })) && !r.cars[1].adjMs && !r.cars[1].adjLaps);
 ok('apply: reset with a bad car', !Review.apply(r, { op: 'adjustreset', car: '0' }) && !Review.apply(r, { op: 'adjustreset' }));
 

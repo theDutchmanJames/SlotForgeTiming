@@ -4,16 +4,18 @@
 // with the races already finalized, and the changes kept with the result (the break, Race Over, the Record Book and the Race Report).
 const test = require('node:test'),
   assert = require('node:assert/strict');
-(global as any).window = global;
-(global as any).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as Record<string, unknown>).window = global;
+(global as Record<string, unknown>).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-(global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };
-(global as any).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
-global.Distance = { sectorLabel: (_s: any, k: any) => 'S' + k };
+(global as Record<string, unknown>).Icons = { trophy: () => '<svg class="trophy"></svg>' };
+(global as Record<string, unknown>).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
+global.Distance = { sectorLabel: (_s: unknown, k: number) => 'S' + k };
 const Review = require('../renderer/review.js');
 const RaceOver = require('../renderer/raceover.js');
 const { code, has } = require('./source.cjs');
+/** a change made in the review, as review.js record lists it */
+interface FinalizeReviewChange { kind: string; name: string; text: string; from: number; to: number; undo?: unknown }
 
 // two cars, 5 laps each: Anna a little faster than Bjorn
 function race() {
@@ -32,7 +34,7 @@ function race() {
 
 test('a change is listed with its words and the place before and after; the last one can be undone', () => {
   const r = race(),
-    log: any[] = [];
+    log: FinalizeReviewChange[] = [];
   assert.equal(Review.record(r, { op: 'adjust', car: 0, ms: 5000 }, log), true);
   assert.deepEqual(
     log.map(x => [x.kind, x.name, x.text, x.from, x.to]),
@@ -50,7 +52,7 @@ test('a change is listed with its words and the place before and after; the last
 
 test('time added for a penalty and the penalty settled is one change, with no way back; nothing that did not change is listed', () => {
   const r = race(),
-    log: any[] = [];
+    log: FinalizeReviewChange[] = [];
   r.cars[1].pending.push({ name: 'Jump start', unserved: 5 });
   Review.record(r, { op: 'addtime', car: 1, ms: 5000 }, log);
   Review.record(r, { op: 'forgive', car: 1, k: 0 }, log);
