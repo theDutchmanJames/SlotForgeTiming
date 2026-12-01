@@ -1,12 +1,12 @@
 (function (root: typeof globalThis) {
   'use strict';
-  const esc = (v: string | null | undefined) =>
+  const esc = (v: unknown) =>
     String(v ?? '').replace(
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
   const sum = (g: Record<string, number> | undefined) => Object.values<number>(g || {}).reduce((a, b) => a + b, 0);
-  function progress(p: SF.CollectionMigrationPlan) {
+  function progress(p: SF.CollectionMigrationSummary) {
     const c = p.counts.cars,
       h = p.counts.sessions;
     return `<h3>${p.state === 'blocked' ? 'Migration needs reconciliation' : p.state === 'paused' ? 'Migration paused' : p.state === 'complete' ? 'Migration review finished' : 'Moving your existing collection'}</h3><p><b>1. Cars:</b> ${c.linked || 0} of ${sum(c)} linked · ${c.queued || 0} awaiting review/delivery.</p><p><b>2. History:</b> ${h.complete || 0} of ${sum(h)} sessions approved · ${h.queued || 0} awaiting review/delivery.</p><p>In Paddock, open <b>Review → Timing collection</b>. Review the cars first; Timing then sends their older sessions automatically. Approve the history there to make it appear in the normal car history. Received or pending does not mean accepted.</p>${p.error ? `<p role="alert">${esc(p.error)}</p>` : ''}${p.items.length ? `<details open><summary>Kept local or needs attention (${(c.attention || 0) + (h.attention || 0) + (c.excluded || 0) + (h.excluded || 0)})</summary>${p.items.map((i: SF.CollectionMigrationItem) => `<p><b>${esc(i.name)}</b> · ${esc(i.error || i.state)}</p>`).join('')}</details>` : ''}<p class="muted">Your original Timing IDs, race history and simulation settings are retained. Missing historical configurations stay unknown. Pausing stops new orchestration; already submitted reviews retain their decisions and delivery/recovery controls.</p><button class="btn" data-collection-action="${p.state === 'running' ? 'pause' : 'resume'}" ${p.state === 'blocked' ? 'disabled' : ''}>${p.state === 'running' ? 'Pause migration' : 'Resume / check resolved items'}</button>`;

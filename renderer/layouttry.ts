@@ -131,7 +131,7 @@ const LayoutTry = (() => {
       refresh();
     };
     paint();
-    bar.onclick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+    bar.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = ev.target.closest && ev.target.closest('button');
       if (!b) return;
       const d = b.dataset;
@@ -198,7 +198,7 @@ const LayoutTry = (() => {
       el.id = 'lt-warn';
       el.className = 'lt-warn';
       el.setAttribute('role', 'status');
-      el.onclick = (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+      el.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         const b = ev.target.closest && ev.target.closest('[data-lt-pick]');
         if (b && ed.ltSelect) ed.ltSelect(Number(b.dataset.ltPick));
       };
@@ -245,7 +245,7 @@ const LayoutTry = (() => {
           : '<p>No race setup uses this layout. Choose it in a race setup, under Timing Page/Race Screen.</p>'
       }</div></details>`
     );
-    host.querySelector('.lt-used').onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+    host.querySelector('.lt-used').onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = ev.target.closest && ev.target.closest('[data-lt-setup]');
       if (!b) return;
       if (typeof MainBar !== 'undefined' && MainBar.leave && !(await MainBar.leave())) return;

@@ -47,7 +47,7 @@ async function renderChampionships(box: SF.ChampBox) {
     (list.length
       ? `<div class="rscards champcards" id="chlist">${list.map(row).join('')}</div>`
       : '<p class="muted" id="chlist">No championships yet.</p>');
-  box.onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  box.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'newch') {
@@ -498,7 +498,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   };
   if (box.addEventListener) box.addEventListener('click', box._chCal);
   // ---- the header and the bar ----
-  $('ch-name').oninput = (e: SF.EventAt<HTMLInputElement>) => {
+  $('ch-name').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
     d.name = e.target.value;
     mark();
     frame();
@@ -584,7 +584,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   });
 
   // ---- the clicks: the rail, the rounds, the sessions, the roster and the choices ----
-  box.onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+  box.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const t = ev.target,
       sum = t.closest && t.closest('summary');
     if (sum) {
@@ -698,7 +698,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
       return;
     }
   };
-  box.oninput = (e: SF.EventAt<SF.ChampEditorControl>) => {
+  box.oninput = (e: SF.DomEventOn<SF.ChampEditorControl>) => {
     // a name or a date or a number: kept in the draft as it is typed (the page is not drawn again, so the cursor stays)
     const t = e.target,
       ds: DOMStringMap = t.dataset || {};
@@ -742,7 +742,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
     if (tm) tm.disabled = d.teamRace === 'team';
     if (sh) sh.textContent = (CH_SPRINT_HINT as Record<string, string>)[d.sprintRound] || '';
   }
-  box.onchange = (e: SF.EventAt<SF.ChampEditorControl>) => {
+  box.onchange = (e: SF.DomEventOn<SF.ChampEditorControl>) => {
     const t = e.target,
       ds: DOMStringMap = t.dataset || {};
     if (ds.pf !== undefined) {
@@ -970,13 +970,13 @@ async function champPanelsFor(boxes: SF.ChampPanelBox[], onDone: ((s: SF.ChampSa
         : '';
       b.innerHTML = c ? picker + champPanelHtml(c, ChampPts.awardView(c, s, D.sessions, { ...ctx, classId: scope }), s) : '';
       b.hidden = !b.innerHTML;
-      b.onchange = (e: SF.EventAt<HTMLSelectElement>) => {
+      b.onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
         if (e.target.hasAttribute('data-cp-class')) {
           b.dataset.mcScope = e.target.value;
           fill();
         }
       };
-      b.onclick = async (ev: SF.EventAt<HTMLElement, MouseEvent>) => {
+      b.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         const btn = ev.target.closest && ev.target.closest('[data-cp]');
         if (!btn) return;
         const act = btn.dataset.cp;
@@ -1290,11 +1290,11 @@ async function renderChampStandings(box: SF.ChampBox) {
       renderChampStandings(box);
     };
   if (byId('chs-class'))
-    byId('chs-class').onchange = (e: SF.EventAt<HTMLSelectElement>) => {
+    byId('chs-class').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       champView.classId = e.target.value;
       renderChampStandings(box);
     };
-  byId('chs-pick').onchange = (e: SF.EventAt<HTMLSelectElement>) => {
+  byId('chs-pick').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
     champView.id = e.target.value;
     renderChampStandings(box);
   };

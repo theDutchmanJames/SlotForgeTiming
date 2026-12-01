@@ -259,7 +259,7 @@ declare namespace SF {
   /** the audio set editor that is drawn now (audioboothview.ts audioBoothWire): its box, the draft, and the editor's undo steps and redraw */
   interface AudioBoothEditor {
     box: HTMLElement;
-    d: AudioSet;
+    d: AudioStudioDraft;
     mark(): void;
     step(): void;
     redraw(): void;
@@ -721,16 +721,6 @@ declare namespace SF {
     el?: HTMLElement;
     val?: HTMLElement;
   }
-  /** a leaderboard of the grid of the Live Race Leaderboard page (livegrid.ts clean; the setting liveGrid): where it is, what it covers, its options */
-  interface LiveGridBoard {
-    c: number;
-    r: number;
-    w: number;
-    h: number;
-    opt: { design?: string; [option: string]: unknown };
-  }
-  /** a cell of a grid of boards (livegrid.ts cells, also for the Driver stats grid): the board that starts there and its index, or an empty cell */
-  type LiveGridCell<B> = { c: number; r: number; board: B; index: number; empty?: undefined } | { c: number; r: number; empty: true; board?: undefined; index?: undefined };
   /** a command a Live Race page sends to the race window (liveview.ts send): its type and what that command needs */
   interface LiveCommand {
     type: string;

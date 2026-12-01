@@ -64,9 +64,9 @@ declare namespace SF {
   /** the box the championship list, the editor or the standings are drawn in (championshipui.ts): its handlers read the element that was
    * clicked or changed, and it keeps the request it draws for (a newer one wins) and the editor's calendar listener */
   interface ChampBox extends Omit<HTMLElement, 'onclick' | 'onchange' | 'oninput'> {
-    onclick: ((ev: EventAt<HTMLElement, MouseEvent>) => unknown) | null;
-    onchange: ((ev: EventAt<ChampEditorControl>) => unknown) | null;
-    oninput: ((ev: EventAt<ChampEditorControl>) => unknown) | null;
+    onclick: ((ev: DomEventOn<HTMLElement, MouseEvent>) => unknown) | null;
+    onchange: ((ev: DomEventOn<ChampEditorControl>) => unknown) | null;
+    oninput: ((ev: DomEventOn<ChampEditorControl>) => unknown) | null;
     champListRequest?: object;
     champStandingsRequest?: object;
     _chCal?: (ev: MouseEvent) => Promise<unknown>;
@@ -106,8 +106,8 @@ declare namespace SF {
   /** a box of the points panel after a race (championshipui.ts champPanelsFor): data-cpbox is the id of the saved session, data-mc-scope
    * the racing class previewed; its handlers read the class picker and the buttons */
   interface ChampPanelBox extends Omit<HTMLElement, 'onclick' | 'onchange'> {
-    onclick: ((ev: EventAt<HTMLElement, MouseEvent>) => unknown) | null;
-    onchange: ((ev: EventAt<HTMLSelectElement>) => unknown) | null;
+    onclick: ((ev: DomEventOn<HTMLElement, MouseEvent>) => unknown) | null;
+    onchange: ((ev: DomEventOn<HTMLSelectElement>) => unknown) | null;
   }
   /** a racing class of a saved Multi-Class session, offered as a classification of the standings and the panel (championshipui.ts) */
   interface ChampClassChoice {
@@ -117,10 +117,6 @@ declare namespace SF {
   }
   /** a row of the standings table (champpoints.ts tableOf); the screen hides a roster driver who has not raced yet (championshipui.ts) */
   type ChampTableRow = ChampTable['rows'][number] & { hidden?: boolean };
-  /** (merged into SF.ChampAdjustmentView, types/renderer/r4.d.ts) the date of an adjustment, as championship.ts cleanAdj keeps it */
-  interface ChampAdjustmentView {
-    date?: string;
-  }
 
   // ---- Tyre Wear (tyrewear.ts) ----
   /** a tyre of a Tyre Wear System: its wear, its grip curve and, for a custom tyre, its name, icon and class (tyrewear.ts cleanTyres) */
@@ -230,10 +226,11 @@ declare namespace SF {
     h?: unknown;
     opt?: unknown;
   }
-  /** what livegrid.ts cells gives for a cell: a board at its corner, or an empty cell */
-  type LiveGridCell =
-    | { board: LiveGridBoard; index: number; empty?: undefined; c: number; r: number }
-    | { board?: undefined; index?: undefined; empty: boolean; c: number; r: number };
+  /** what livegrid.ts cells gives for a cell: a board at its corner and its index, or an empty cell (B: the board of the grid that uses these
+   * rules, such as SF.DriverGridBoard for the Driver stats grid) */
+  type LiveGridCell<B = LiveGridBoard> =
+    | { board: B; index: number; empty?: undefined; c: number; r: number }
+    | { board?: undefined; index?: undefined; empty: true; c: number; r: number };
 
   /** the live race state a paint of the widgets reads (timing.ts; made by liveshare.ts makeShared, widgetpreview.ts state, and timing.ts overallState) */
   interface TimingFrame {
@@ -917,23 +914,22 @@ declare namespace SF {
 }
 // Moving the Timing collection to Paddock (paddockcollection.ts)
 declare namespace SF {
-  /** a car or a session the collection migration kept local or that needs attention (paddock:collection-migration; paddockcollection.ts progress) */
-  interface CollectionMigrationItem {
-    name: string;
+  /** the saved plan of the collection migration as the renderer gets it (paddock-collection-store.ts summary): its state, the counts of the
+   * cars and the sessions by state, and the items (SF.CollectionMigrationItem, types/shared/m1.d.ts) kept local or that need attention */
+  interface CollectionMigrationSummary {
+    id: string;
+    databaseId: string;
     state: string;
-    error?: string;
-  }
-  /** the saved plan of the collection migration: its state, the counts of the cars and the sessions by state, what needs attention */
-  interface CollectionMigrationPlan {
-    state: string;
+    error: string;
     counts: { cars: Record<string, number>; sessions: Record<string, number> };
-    error?: string;
+    total: number;
     items: CollectionMigrationItem[];
+    createdAt: string;
   }
   /** what the collection migration tells when asked for its status (paddock:collection-migration action 'status') */
   interface CollectionMigrationStatus {
     available?: boolean;
-    plan?: CollectionMigrationPlan | null;
+    plan?: CollectionMigrationSummary | null;
     counts?: { cars?: number; sessions?: number };
   }
   /** a Timing car in the migration preview, with the Paddock cars it may be (paddockcollection.ts open) */

@@ -6,7 +6,7 @@ let audSample: { stop(): void } | null = null; // the sample race that plays: { 
 let audRec: { id: string; recorder: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> | 0 } | null = null; // the name that is being recorded: { id, recorder, stream, timer }
 function audioBoothWire(
   box: HTMLElement & { __abWired?: boolean },
-  d: SF.AudioSet,
+  d: SF.AudioStudioDraft,
   mark: () => void,
   step: () => void,
   redraw: () => void
