@@ -5,6 +5,7 @@
   if (typeof document === 'undefined' || typeof ResizeObserver === 'undefined') return;
   const seen = new WeakSet();
   const fit = (box: any) => {
+    // any: a row of lanes: its children are read as HTML elements (their style)
     const lanes = [...box.children].filter(c => c.classList.contains('lane'));
     const cols = Math.max(1, Math.min(4, parseInt(getComputedStyle(box).getPropertyValue('--hs-cols'), 10) || 1));
     const rest = lanes.length % cols;
@@ -16,7 +17,7 @@
       if (l.style.gridColumn !== v) l.style.gridColumn = v;
     });
   };
-  const watch = (box: any) => {
+  const watch = (box: HTMLElement) => {
     if (seen.has(box)) return fit(box);
     seen.add(box);
     new ResizeObserver(() => fit(box)).observe(box);

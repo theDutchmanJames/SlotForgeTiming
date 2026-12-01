@@ -3,7 +3,16 @@
 // o: { eng (the engine, or a function that gives the current one: the race window's, or the one a viewer follows), lanes: [lane numbers (0...)], phase() (the phase of the race screen),
 //      now() (the time of the screen, as performance.now()), send(lane, what, id) (what: 'swap' | 'next'; id: the driver who steps in, or who is next) }
 const EndurancePanel = (() => {
-  function build(box: any, o: any) {
+  function build(
+    box: any, // any: the panel's box; its handlers read the element they come from
+    o: {
+      eng: SF.Race | (() => SF.Race);
+      lanes: number[];
+      now(): number;
+      phase(): string;
+      send(lane: number, what: string, id?: string): unknown;
+    }
+  ) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng);
     box.hidden = false;
     box.innerHTML = `<div class="bophead"><strong>Endurance: driver swaps</strong><span class="muted" data-en="info"></span></div>
@@ -19,8 +28,8 @@ const EndurancePanel = (() => {
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`),
       row2 = (l: number) => box.querySelector(`tr[data-lane2="${l}"]`);
-    const sel = (tr: any) => tr.querySelector('[data-en="next"]');
-    box.onclick = (ev: any) => {
+    const sel = (tr: HTMLElement) => tr.querySelector('[data-en="next"]');
+    box.onclick = (ev: SF.DomEventOn) => {
       const b = ev.target.closest && ev.target.closest('button[data-en="swap"]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
@@ -29,13 +38,13 @@ const EndurancePanel = (() => {
       const s = sel(tr);
       o.send(Number(tr.dataset.lane), 'swap', s && !s.hidden && s.value ? s.value : undefined);
     };
-    box.onchange = (ev: any) => {
+    box.onchange = (ev: SF.DomEventOn<HTMLSelectElement>) => {
       const s = ev.target;
       if (!s || !s.dataset || s.dataset.en !== 'next') return;
       const tr = s.closest('tr');
       if (tr && s.value) o.send(Number(tr.dataset.lane), 'next', s.value);
     };
-    const set = (el: any, text: string) => {
+    const set = (el: Element | null, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -69,13 +78,13 @@ const EndurancePanel = (() => {
           // the Race Director chooses: a list of the drivers, those who can not step in shown with the reason
           nm.hidden = true;
           s.hidden = false;
-          const sig = r.choices.map((c: any) => `${c.id}:${c.ok ? 1 : 0}:${c.why}`).join('|');
+          const sig = r.choices.map((c: (typeof r.choices)[number]) => `${c.id}:${c.ok ? 1 : 0}:${c.why}`).join('|');
           if (s.dataset.sig !== sig) {
             s.dataset.sig = sig;
             s.innerHTML = r.choices
               .map(
-                (c: any) =>
-                  `<option value="${c.id}"${c.ok ? '' : ' disabled'}>${(c.name || '?').replace(/[&<>"]/g, (ch: any) => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch])}${c.ok ? '' : ' (' + c.why + ')'}</option>`
+                (c: (typeof r.choices)[number]) =>
+                  `<option value="${c.id}"${c.ok ? '' : ' disabled'}>${(c.name || '?').replace(/[&<>"]/g, (ch: string) => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[ch])}${c.ok ? '' : ' (' + c.why + ')'}</option>`
               )
               .join('');
           }
@@ -93,7 +102,7 @@ const EndurancePanel = (() => {
           set(
             t2.querySelector('[data-en="totals"]'),
             'Driven: ' +
-              r.totals.map((x: any) => `${x.name} ${x.text}${x.now ? ' (now)' : ''}`).join(' · ') +
+              r.totals.map((x: (typeof r.totals)[number]) => `${x.name} ${x.text}${x.now ? ' (now)' : ''}`).join(' · ') +
               (r.swaps ? ` · ${r.swaps} ${r.swaps === 1 ? 'swap' : 'swaps'}` : '')
           );
       });

@@ -22,31 +22,33 @@ const SystemSheet = (() => {
     tok: 'tokens',
     vr: 'virtualrivals'
   };
-  const el = (tag: any, cls: any, html?: any) => {
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html?: string) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
     if (html !== undefined) n.innerHTML = html;
     return n;
   };
-  const esc = (s: any) =>
+  const esc = (s: unknown) =>
     String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-  const txt = (n: any) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  const kindOf = (form: any) => {
+  const txt = (n: Element | null | undefined) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const kindOf = (form: HTMLElement) => {
     const m = /\bss-([a-z]+)\b/.exec(form.className);
     return m ? m[1] : '';
   };
 
   // ---- the Page Note ----
-  function note(form: any) {
+  function note(form: HTMLElement) {
     const say = form.querySelector('#rssay');
     if (!say || say.closest('.sn')) return;
     // (on a Race Setup page that has its own Page Note above the editor, the note in the editor only says what the settings do now)
     const twice = !!(form.closest('.setuppage') && document.getElementById('setupnote')) && !form.classList.contains('sy-pop');
     const words =
-      !twice && kindOf(form) !== 'race' && typeof SETUP_NOTES !== 'undefined' ? (SETUP_NOTES as any)[(NOTE as any)[kindOf(form)]] : null; // (2.4.0: a race setup says itself in one line, Setup Sheet)
+      !twice && kindOf(form) !== 'race' && typeof SETUP_NOTES !== 'undefined'
+        ? (SETUP_NOTES as Record<string, string[]>)[(NOTE as Record<string, string>)[kindOf(form)]]
+        : null; // (2.4.0: a race setup says itself in one line, Setup Sheet)
     const tile = form.querySelector('#rstile');
     const pic = tile && !twice ? tile.innerHTML : '';
     const box = el('div', pic ? 'sn sy-note' : 'sn sy-note sn-notile'); // (sn-notile: no picture, the words take the whole width; a class, not :has(), which made every change on the race screen restyle the page)
@@ -59,11 +61,12 @@ const SystemSheet = (() => {
   }
 
   // ---- a field as a row ----
-  const unitOf = (f: any) => {
+  const unitOf = (f: HTMLElement) => {
     const u = f.querySelector('.inunit > span');
     return u ? txt(u) : '';
   };
   function rowOf(f: any) {
+    // any: a field of the form: its children are read as elements and as text nodes
     if (f.dataset.sy) return;
     f.dataset.sy = '1';
     // a table, a list, a picture: the name over it, the thing at full width
@@ -162,9 +165,9 @@ const SystemSheet = (() => {
     f.classList.add('ss-row', 'sy-row');
     if (c.querySelector('textarea')) f.classList.add('sy-wide');
     f.prepend(t, c);
-    f.querySelectorAll(':scope > .sy-gone').forEach((x: any) => (x.hidden = true));
+    f.querySelectorAll(':scope > .sy-gone').forEach((x: HTMLElement) => (x.hidden = true));
   }
-  function sheet(grid: any) {
+  function sheet(grid: HTMLElement | null) {
     if (!grid) return;
     grid.classList.add('ss-sheet', 'sy-sheet');
     [...grid.children].forEach(f => f.matches('.field') && rowOf(f));
@@ -173,7 +176,7 @@ const SystemSheet = (() => {
   }
 
   // a label with a checkbox, loose in a section: a row of a sheet (the one just before it, or one of its own)
-  function loose(d: any) {
+  function loose(d: HTMLElement) {
     [
       ...d.querySelectorAll(
         ':scope > .field, :scope > label.inline, :scope > label:has(> input[type=checkbox]), :scope > .rssub > .field, :scope > .rssub > label.inline'
@@ -189,29 +192,29 @@ const SystemSheet = (() => {
       sh.append(l);
       rowOf(l);
     });
-    d.querySelectorAll(':scope > p.muted, :scope > .rssub > p.muted').forEach((p: any) => p.classList.add('sy-words'));
+    d.querySelectorAll(':scope > p.muted, :scope > .rssub > p.muted').forEach((p: HTMLElement) => p.classList.add('sy-words'));
     // any other checkbox in the section (on a card, in a box of its own): the kit's switch, where it is
-    d.querySelectorAll('label > input[type=checkbox]').forEach((cb: any) => {
+    d.querySelectorAll('label > input[type=checkbox]').forEach((cb: HTMLInputElement) => {
       if (cb.closest('.sy-row') || cb.classList.contains('ss-switch')) return;
       cb.classList.add('ss-switch');
-      cb.parentElement.classList.add('sy-swlabel');
+      cb.parentElement!.classList.add('sy-swlabel');
     });
     // a box of the form's own with settings in it: a sheet too; a slider beside a number box gives way to the number
-    d.querySelectorAll(':scope > div, :scope > .rssub > div').forEach((box: any) => {
+    d.querySelectorAll(':scope > div, :scope > .rssub > div').forEach((box: HTMLElement) => {
       if (box.matches('.fgrid,.sy-sheet,.rsnote,.rsstrip,[class*="choice"],[class*="card"],[class*="grid"],[class*="list"]')) return;
       const fields = [...box.querySelectorAll(':scope > label.field, :scope > .field')];
       if (!fields.length) return;
       box.classList.add('fgrid', 'ss-sheet', 'sy-sheet', 'sy-box');
-      box.querySelectorAll(':scope > label:not(.field)').forEach((l: any) => {
+      box.querySelectorAll(':scope > label:not(.field)').forEach((l: HTMLElement) => {
         if (l.querySelector('input[type=range]') && box.querySelector('input[type=number]')) l.hidden = true;
       });
       fields.forEach(rowOf);
-      box.querySelectorAll(':scope > p').forEach((p: any) => p.classList.add('sy-boxwords'));
+      box.querySelectorAll(':scope > p').forEach((p: HTMLElement) => p.classList.add('sy-boxwords'));
     });
   }
   // a grid of tiles that each hold one number (Resource: the sets of every tyre): rows of a sheet, the tyre's colour as a dot, the number as the stepper
-  function tiles(d: any) {
-    d.querySelectorAll('[class*="grid"]:not(.fgrid):not(.sy-sheet)').forEach((g: any) => {
+  function tiles(d: HTMLElement) {
+    d.querySelectorAll('[class*="grid"]:not(.fgrid):not(.sy-sheet)').forEach((g: HTMLElement) => {
       const kids = [...g.children];
       if (
         g.dataset.syTiles ||
@@ -232,9 +235,9 @@ const SystemSheet = (() => {
   }
   // a long explanation shows two lines and a More; the whole text stays (for a search and a screen reader), More opens it
   const LONG = 150;
-  function more(d: any) {
+  function more(d: HTMLElement) {
     d.querySelectorAll('.sy-words, .sy-boxwords, .fgrid.sy-sheet > p, .fgrid.sy-sheet > .hint, .sy-row > .ss-t > .hint').forEach(
-      (p: any) => {
+      (p: HTMLElement) => {
         if (p.dataset.syMore || p.closest('.rsnote') || txt(p).length < LONG) return;
         p.dataset.syMore = '1';
         p.classList.add('sy-clamp');
@@ -251,15 +254,15 @@ const SystemSheet = (() => {
     );
   }
   // ---- the sections: open, one under the other ----
-  function sections(form: any) {
-    form.querySelectorAll('details.rssec').forEach((d: any) => {
+  function sections(form: HTMLElement) {
+    form.querySelectorAll('details.rssec').forEach((d: HTMLDetailsElement) => {
       if (d.dataset.sy) return;
       d.dataset.sy = '1';
       if (!d.open) d.open = true;
       const sum = d.querySelector(':scope > summary');
       if (sum) {
         sum.tabIndex = -1;
-        sum.addEventListener('click', (ev: any) => ev.preventDefault());
+        sum.addEventListener('click', (ev: Event) => ev.preventDefault());
       }
       d.addEventListener('toggle', () => {
         if (!d.open) d.open = true;
@@ -273,13 +276,14 @@ const SystemSheet = (() => {
 
   // ---- the rail: a table of contents that follows the scroll ----
   const scroller = (n: any) => {
+    // any: an element; what this gives back is the box that scrolls (read without checks)
     for (let p = n && n.parentElement; p; p = p.parentElement) {
       const o = getComputedStyle(p).overflowY;
       if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
     }
     return document.scrollingElement;
   };
-  function follow(form: any) {
+  function follow(form: HTMLElement) {
     if (form.dataset.syFollow) return;
     const first = form.querySelector('details.rssec');
     if (!first) return;
@@ -297,25 +301,25 @@ const SystemSheet = (() => {
         if (s.getBoundingClientRect().top - top < 140) cur = s;
       });
       if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4 && secs.length) cur = secs[secs.length - 1];
-      form.querySelectorAll('.rsri').forEach((r: any) => r.classList.toggle('sy-on', !!cur && r.dataset.rail === cur.dataset.fg));
+      form.querySelectorAll('.rsri').forEach((r: HTMLElement) => r.classList.toggle('sy-on', !!cur && r.dataset.rail === cur.dataset.fg));
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(mark);
     };
     target.addEventListener('scroll', onScroll, { passive: true });
     // a click on the rail: the form scrolls there itself; mark it at once
-    form.addEventListener('click', (ev: any) => {
-      const r = ev.target.closest && ev.target.closest('.rsri');
+    form.addEventListener('click', (ev: MouseEvent) => {
+      const r = (ev.target as Element).closest && (ev.target as Element).closest('.rsri');
       if (!r) return;
-      form.querySelectorAll('.rsri').forEach((x: any) => x.classList.toggle('sy-on', x === r));
+      form.querySelectorAll('.rsri').forEach((x: Element) => x.classList.toggle('sy-on', x === r));
     });
     requestAnimationFrame(mark);
   }
 
   // ---- an editor that opens from a list on a page (Virtual Rival, Multi-Class, Resource, Championship, Rotation): a window over the page ----
   // (it stays where the page draws it, so its code is unchanged; Back closes it, and so does Escape)
-  const backOf = (form: any) => form.querySelector('.rsfoot [id$="-back"]');
-  function pop(form: any) {
+  const backOf = (form: HTMLElement) => form.querySelector('.rsfoot [id$="-back"]');
+  function pop(form: HTMLElement) {
     if (!form.matches('.rspage') || form.dataset.syLaunch || !backOf(form) || form.classList.contains('sy-pop')) return;
     form.classList.add('sy-pop');
     const prev = form.previousElementSibling;
@@ -324,7 +328,7 @@ const SystemSheet = (() => {
   // ---- an editor that is the whole page (Balance of Power, Time Tokens): a card on the page with what is set now, and the editor as a window ----
   // (their settings are saved as you change them, so Done only closes the window; the window stays open when the editor draws itself again)
   let openKind = '';
-  function launcher(form: any) {
+  function launcher(form: HTMLElement) {
     if (!form.matches('.rspage') || form.dataset.syLaunch || backOf(form)) return;
     const kind = kindOf(form) || 'page';
     form.dataset.syLaunch = kind;
@@ -355,9 +359,9 @@ const SystemSheet = (() => {
           )
           .join('')}</div>`;
       card.querySelector('.sy-lopen').onclick = () => open();
-      card.querySelectorAll('.sy-lrow').forEach((b: any) => (b.onclick = () => open(b.dataset.go)));
+      card.querySelectorAll('.sy-lrow').forEach((b: HTMLElement) => (b.onclick = () => open(b.dataset.go)));
     };
-    const open: (go?: any) => any = go => {
+    const open: (go?: string) => void = go => {
       openKind = kind;
       form.hidden = false;
       form.classList.add('sy-pop');
@@ -383,7 +387,7 @@ const SystemSheet = (() => {
     draw();
     if (openKind === kind) open();
   }
-  function enhance(form: any) {
+  function enhance(form: HTMLElement) {
     if (!form || !form.isConnected) return;
     form.classList.add('sy');
     launcher(form);
@@ -403,6 +407,7 @@ const SystemSheet = (() => {
           if (!form.isConnected) return;
           sections(form);
           form.querySelectorAll('details.rssec .fgrid').forEach((g: any) => {
+            // any: a sheet of the form: its children are read as fields with a dataset
             if (!g.classList.contains('sy-sheet') || [...g.children].some(f => f.matches('.field') && !f.dataset.sy)) sheet(g);
           });
         });

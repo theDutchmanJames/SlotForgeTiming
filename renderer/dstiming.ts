@@ -1,18 +1,19 @@
 // DS timing transport and race adapter. No serial commands or hardware power control.
 const DsTimingLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, given its global by name
   'use strict';
   const Protocol = typeof module !== 'undefined' ? require!('./dsprotocol') : root.DsProtocol;
   const supported = (model: string) => model === 'ds200' || model === 'ds300';
   const lanes = (model: string) => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
-  function createLink(options: any = {}) {
+  function createLink(options: { now?: () => number; onError?: (error: unknown) => void } = {}) {
     const now = options.now || (() => performance.now()),
-      events = new Set(),
-      statuses = new Set(),
-      beforeFeed = new Set();
-    let parser: any = null;
-    const link: any = { connected: false, model: '', packets: 0, rejected: 0 };
-    const report = options.onError || ((error: any) => console.error('DS observer failed:', error));
-    const notify = (set: any, value?: any) => {
+      events = new Set<(value: unknown) => void>(),
+      statuses = new Set<(value: unknown) => void>(),
+      beforeFeed = new Set<(value: unknown) => void>();
+    let parser: InstanceType<typeof DsProtocol.FrameStream> | null = null;
+    const link: any = { connected: false, model: '', packets: 0, rejected: 0 }; // any: the link: its methods are added to it one by one below, as on the other hardware links
+    const report = options.onError || ((error: unknown) => console.error('DS observer failed:', error));
+    const notify = (set: Set<(value: unknown) => void>, value?: unknown) => {
       for (const f of set) {
         try {
           f(value);
@@ -25,18 +26,18 @@ const DsTimingLib = (function (root: any) {
         }
       }
     };
-    link.beforeFeed = (f: any) => {
+    link.beforeFeed = (f: (value: unknown) => void) => {
       beforeFeed.add(f);
       return () => beforeFeed.delete(f);
     };
     link.discardPartial = () => {
       if (parser) parser.pending.length = 0;
     };
-    link.on = (f: any) => {
+    link.on = (f: (value: unknown) => void) => {
       events.add(f);
       return () => events.delete(f);
     };
-    link.onStatus = (f: any) => {
+    link.onStatus = (f: (value: unknown) => void) => {
       statuses.add(f);
       return () => statuses.delete(f);
     };
@@ -48,7 +49,7 @@ const DsTimingLib = (function (root: any) {
       link.rejected = 0;
       notify(statuses, link.connected);
     };
-    link.feed = (bytes: any) => {
+    link.feed = (bytes: Uint8Array | number[]) => {
       notify(beforeFeed);
       if (!parser) return [];
       const at = now(),
@@ -62,15 +63,15 @@ const DsTimingLib = (function (root: any) {
     };
     return link;
   }
-  function bind(o: any) {
+  function bind(o: SF.DsBindOptions) {
     const { link } = o,
       model = o.model || link.model,
       seen = new Map(),
-      held: any[] = []; // (laps driven while Timing was paused, when the person chose to keep counting them: added on resume, with the box's own lap times)
-    let engine: any = null,
-      phase: any = null,
-      previousStart: any = null,
-      previousStarts: any = null,
+      held: { lane: number; measuredMs: number }[] = []; // (laps driven while Timing was paused, when the person chose to keep counting them: added on resume, with the box's own lap times)
+    let engine: SF.Race | null = null,
+      phase: string | null = null,
+      previousStart: number | null = null,
+      previousStarts: number | null | undefined = null,
       stopped = false;
     // A pause, a new heat or a recovered race invalidates the measured interval.
     // The first resumed crossing uses Timing's pause-adjusted clock; subsequent
@@ -106,18 +107,18 @@ const DsTimingLib = (function (root: any) {
       if (!link.connected || link.model !== model)
         fault('Connection lost or model changed. Check the DS box and reconnect the same model before resuming manually.');
     });
-    const offEvent = link.on((e: any) => {
+    const offEvent = link.on((e: SF.DsEvent) => {
       if (stopped || !link.connected || link.model !== model) return;
       sync();
       if (e.kind === 'control') {
-        if (['end', 'pause', 'abort'].includes(e.action))
+        if (['end', 'pause', 'abort'].includes(e.action!))
           fault('DS box reported ' + e.action + '. Check the track and resume manually in Timing.');
         if (e.action === 'start-phase-1') fault('DS timer restarted during the race. Check the results before resuming manually.');
         return; // A DS start or resume never starts Timing.
       }
       if (!['lap', 'first-crossing-marker'].includes(e.kind) || !link.connected || link.model !== model) return;
-      const i = engine.cars.findIndex((c: SF.Car) => c.lane === e.lane - 1 && !c.virtualRival),
-        c = engine.cars[i];
+      const i = engine!.cars.findIndex((c: SF.Car) => c.lane === e.lane - 1 && !c.virtualRival),
+        c = engine!.cars[i];
       if (!c || c.done || (o.laneAllowed && !o.laneAllowed(c.lane))) {
         seen.delete(e.lane);
         return;
@@ -132,7 +133,14 @@ const DsTimingLib = (function (root: any) {
           fault('Conflicting DS lap counter on lane ' + e.lane + '. Check the lap history before resuming.');
         return;
       }
-      const sample = { counter: e.counter, ticks: e.timeTicks, marker, last: null, car: c, laps: c.laps };
+      const sample: { counter: number; ticks: number; marker: boolean; last: number | null; car: SF.Car; laps: number[] } = {
+        counter: e.counter,
+        ticks: e.timeTicks,
+        marker,
+        last: null,
+        car: c,
+        laps: c.laps
+      };
       seen.set(e.lane, sample);
       if (o.phase() !== 'running') {
         if (!marker && o.phase() === 'paused') {
@@ -175,8 +183,8 @@ const DsTimingLib = (function (root: any) {
         sync();
         let added = 0;
         for (const h of held.splice(0)) {
-          const i = engine.cars.findIndex((c: SF.Car) => c.lane === h.lane - 1 && !c.virtualRival),
-            c = engine.cars[i];
+          const i = engine!.cars.findIndex((c: SF.Car) => c.lane === h.lane - 1 && !c.virtualRival),
+            c = engine!.cars[i];
           if (!c || c.done || (o.laneAllowed && !o.laneAllowed(c.lane))) continue;
           const before = c.laps.length;
           c.pausedLap = false; // (the box timed this lap itself, pause or not: it is not "the first lap after a pause")

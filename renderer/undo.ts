@@ -2,26 +2,27 @@
 // this keeps the list of snapshots. A change is announced with touch(); a quiet moment after the last change (or commit()) makes it one step,
 // so a whole drag or a typed word is one step. Pure: no screen, the timer can be replaced, so it can be tested.
 const UndoLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, given its global by name
   const PIC = '$pic',
     BIG = 1000; // a text longer than this (a picture) is kept once, however many snapshots hold it
 
-  function create(o: any) {
+  function create<S>(o: SF.UndoOptions<S>) {
     const opt = o || {};
     const get = opt.get,
       apply = opt.apply;
-    const limit = Math.max(1, Math.floor(opt.limit) || 100); // most steps remembered
-    const maxChars = Math.max(1000, Math.floor(opt.maxChars) || 20000000); // and the most text they may take together (the pictures are not counted: they are kept once)
+    const limit = Math.max(1, Math.floor(opt.limit!) || 100); // most steps remembered
+    const maxChars = Math.max(1000, Math.floor(opt.maxChars!) || 20000000); // and the most text they may take together (the pictures are not counted: they are kept once)
     const wait = opt.wait === undefined ? 600 : opt.wait; // quiet time that ends a step, in milliseconds
-    const setT = opt.setTimer || ((f: any, ms: number) => setTimeout(f, ms)),
-      clearT = opt.clearTimer || ((t: any) => clearTimeout(t));
+    const setT = opt.setTimer || ((f: () => void, ms: number) => setTimeout(f, ms)),
+      clearT = opt.clearTimer || ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));
     const note = () => {
       if (typeof opt.onchange === 'function') opt.onchange();
     };
 
     // pictures: a snapshot holds a number instead of the picture's text. (They stay for as long as the editor is open.)
-    const pics: any[] = [],
+    const pics: string[] = [],
       picIds = new Map();
-    const pack = (state: any) =>
+    const pack = (state: unknown) =>
       JSON.stringify(state, (_k, v) => {
         if (typeof v === 'string' && v.length > BIG) {
           let id = picIds.get(v);
@@ -39,10 +40,10 @@ const UndoLib = (function (root: any) {
 
     let present = pack(get()),
       saved = opt.clean ? present : null; // present: the state at the last step; saved: the state that is on disk
-    let past: any[] = [],
-      future: any[] = [],
+    let past: string[] = [],
+      future: string[] = [],
       pending = false,
-      timer: any = null,
+      timer: unknown = null,
       held = false;
     const clearTimer = () => {
       if (timer !== null) {
@@ -89,7 +90,7 @@ const UndoLib = (function (root: any) {
         to = back ? future : past;
       if (!from.length) return false;
       to.push(present);
-      present = from.pop();
+      present = from.pop()!;
       apply(unpack(present));
       clearTimer();
       pending = false; // whatever the editor did while drawing again is not a change of the user
