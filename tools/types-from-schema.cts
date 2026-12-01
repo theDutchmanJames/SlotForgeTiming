@@ -46,9 +46,9 @@ const ALSO = {
   'racesetups.dropWorst': ['true', 'false'],
   'racesetups.sessionType': ['"timed"']
 };
-const quote = (v: any) => JSON.stringify(String(v));
+const quote = (v: unknown) => JSON.stringify(String(v));
 // the type of a field as it is stored
-function typeOf(f: any, where = '') {
+function typeOf(f: SF.SchemaFieldDef, where = '') {
   switch (f.type || 'text') {
     case 'text':
     case 'longtext':
@@ -70,7 +70,7 @@ function typeOf(f: any, where = '') {
       return values.length
         ? [
             ...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))),
-            ...((ALSO as any)[where] || [])
+            ...((ALSO as Record<string, string[]>)[where] || [])
           ].join(' | ')
         : 'string';
     }
@@ -88,7 +88,7 @@ const comment = (s: string | null | undefined) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-function render(schema: any) {
+function render(schema: Record<string, SF.SchemaKindDef>) {
   const out = [];
   out.push(
     '// Made by tools/types-from-schema.cts from schema.js: do not change it by hand (run node tools/types-from-schema.cts after a change of schema.js).'
@@ -105,7 +105,7 @@ function render(schema: any) {
   out.push('    /** fields that schema.js does not list (statistics, looks, data of a later version): read them with a check */');
   out.push('    [extra: string]: unknown;');
   out.push('  }');
-  const missing = Object.keys(schema).filter(k => !(NAMES as any)[k] && !BY_HAND.includes(k));
+  const missing = Object.keys(schema).filter(k => !(NAMES as Record<string, string>)[k] && !BY_HAND.includes(k));
   if (missing.length)
     throw new Error('schema.js has kinds of record without a type name in tools/types-from-schema.cts: ' + missing.join(', '));
   for (const [key, name] of Object.entries(NAMES)) {
@@ -115,8 +115,8 @@ function render(schema: any) {
     out.push(`  /** ${comment(def.label || key)} (${key}) */`);
     out.push(`  interface ${name} extends RecordBase {`);
     const seen = new Set(['id']);
-    const fields = (def.fields || []).filter((f: any) => f && f.key && !seen.has(f.key) && seen.add(f.key));
-    if (!fields.some((f: any) => f.key === 'name') && (def.title || []).includes('name'))
+    const fields = (def.fields || []).filter((f: SF.SchemaFieldDef) => f && f.key && !seen.has(f.key) && seen.add(f.key));
+    if (!fields.some((f: SF.SchemaFieldDef) => f.key === 'name') && (def.title || []).includes('name'))
       fields.unshift({ key: 'name', type: 'text', label: 'Name' });
     for (const f of fields) {
       const label = comment(f.label);
@@ -126,7 +126,7 @@ function render(schema: any) {
     out.push('  }');
   }
   const unused = Object.keys(ALSO).filter(
-    k => !schema[k.split('.')[0]]?.fields?.some((f: any) => f.key === k.split('.')[1] && f.type === 'select')
+    k => !schema[k.split('.')[0]]?.fields?.some((f: SF.SchemaFieldDef) => f.key === k.split('.')[1] && f.type === 'select')
   );
   if (unused.length) throw new Error('ALSO names a select field schema.js does not have: ' + unused.join(', '));
   out.push('');

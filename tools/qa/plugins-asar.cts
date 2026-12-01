@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{
   fs.copyFileSync(path.resolve(__dirname,'../../renderer/ruleplugin.js'),path.join(src,'renderer/ruleplugin.js'));
   await require('@electron/asar').createPackage(src,archive);
   const store=new Store(path.join(root,'plugins'),'1.99.2');store.install({format:P.FORMAT,apiVersion:1,manifest:{id:'test.asar',name:'ASAR worker',version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'read',label:'Read'}]},entry:'main.cjs',files:{'main.cjs':Buffer.from(`exports.commands={read:()=>42};`).toString('base64')}});
-  host=new Runtime(store,(init: any)=>utilityProcess.fork(path.join(archive,'pluginworker.js'),[],{cwd:init.dataDir,stdio:'pipe'}));
+  host=new Runtime(store,(init: {dataDir: string})=>utilityProcess.fork(path.join(archive,'pluginworker.js'),[],{cwd:init.dataDir,stdio:'pipe'}));
   await host.start('test.asar');assert.equal(await host.command('test.asar','read'),'42');
   const pack=require('../fixtures/timing-plugin.cjs').make();store.install(pack);
   const timing=new (require('../../plugintiming').TimingHost)(host,{selected:()=>true});await host.start(pack.manifest.id);

@@ -3,12 +3,12 @@ const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:
 const out=path.resolve(__dirname,'../../../outputs/comparison-rows'),data=path.resolve(__dirname,'../../.tmp-test/comparison-rows-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(data,'diagnostics.log'),()=>app.exit(1));
-dialog.showErrorBox=(t: any,m: any)=>{console.error(t,m);app.exit(1);};
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),120000);
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+dialog.showErrorBox=(t: string,m: string)=>{console.error(t,m);app.exit(1);};
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),120000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const shot=async (name: any)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const shot=async (name: string)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());
  try{
   await wait(350);win.setMinimumSize(0,0);win.setContentSize(1440,1000);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));
@@ -27,7 +27,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
    await run(`state.settings.theme=${JSON.stringify(theme.startsWith('custom')?'custom':theme)};state.settings.customColors=${JSON.stringify(theme==='custom-light'?{bg:'#f2f5f3',panel:'#ffffff',ink:'#15251c',muted:'#52675a',line:'#bccbbf',accent:'#397352'}:{bg:'#141522',panel:'#23243a',ink:'#f5edff',muted:'#b0acc9',line:'#41435e',accent:'#bb9be8'})};applyTheme();await render();await document.fonts.ready;`);
    for(let attempt=0;attempt<50&&!await run(`return document.querySelectorAll('.rslinked .system-switch').length===16;`);attempt++)await wait(20);
    const palette=await run(`const keys={fuel:'fuel',penalty:'pen',damage:'dmg',safetycar:'sc',tyrewear:'tyre',weather:'wx',pushsave:'ps',bop:'bop'};return [...document.querySelectorAll('.rslinked .system-switch')].map(b=>{const c=getComputedStyle(b);return {key:b.dataset.systemKey,actual:c.getPropertyValue('--sys').trim(),expected:c.getPropertyValue('--c-'+keys[b.dataset.systemKey]).trim(),height:b.getBoundingClientRect().height};});`);
-   assert(palette.length===16);assert(palette.every((x: any)=>x.height===42&&x.actual===x.expected),theme+' matching colours and equal switches');report.push({theme,palette});
+   assert(palette.length===16);assert(palette.every((x: {height: number; actual: string; expected: string})=>x.height===42&&x.actual===x.expected),theme+' matching colours and equal switches');report.push({theme,palette});
    await shot(theme);
    // Initial Add/Edit colour and live switches use the same theme palette as cards.
    for(const editing of [false,true]){
@@ -49,7 +49,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
    win.setContentSize(width,1000);await wait(90);
    const geometry=await run(`const cards=[...document.querySelectorAll('.rscards>.rscard')];return {width:innerWidth,scroll:document.documentElement.scrollWidth,cards:cards.map(c=>{const r=c.getBoundingClientRect();return {left:r.left,right:r.right,buttons:[...c.querySelectorAll('button')].map(b=>{const q=b.getBoundingClientRect();return {left:q.left,right:q.right,height:q.height,overflow:b.scrollWidth>b.clientWidth+1};})};})};`);
    assert(geometry.scroll<=geometry.width+1,JSON.stringify(geometry));
-   assert(geometry.cards.every((c: any)=>c.left>=0&&c.right<=width&&c.buttons.every((b: any)=>b.left>=c.left&&b.right<=c.right&&!b.overflow)),width+' card contents fit');
+   assert(geometry.cards.every((c: {left: number; right: number; buttons: {left: number; right: number; overflow: boolean}[]})=>c.left>=0&&c.right<=width&&c.buttons.every((b)=>b.left>=c.left&&b.right<=c.right&&!b.overflow)),width+' card contents fit');
    assert.equal(await run(`return getComputedStyle(document.querySelector('.rscards')).gridTemplateColumns.split(' ').length;`),width>=2000?5:width>=1600?4:width>=1200?3:width>=800?2:1,width+' responsive card columns');
    assert(await run(`return [...document.querySelectorAll('.system-icon')].every(b=>b.getBoundingClientRect().width===42&&b.getBoundingClientRect().height===42);`),width+' square icons at every card width');
    assert(await run(`const rows=new Map();for(const card of document.querySelectorAll('.rscards>.rscard')){const r=card.getBoundingClientRect(),footer=card.querySelector('.rsactions').getBoundingClientRect(),key=Math.round(r.top);if(!rows.has(key))rows.set(key,[]);rows.get(key).push({height:r.height,footer:footer.bottom});}return [...rows.values()].every(row=>row.every(x=>Math.abs(x.height-row[0].height)<1&&Math.abs(x.footer-row[0].footer)<1));`),width+' equal card heights and aligned actions within each row');

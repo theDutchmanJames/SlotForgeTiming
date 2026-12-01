@@ -8,7 +8,7 @@ const { spawn } = require('node:child_process'),
   fs = require('node:fs'),
   path = require('node:path');
 // a script or test file named by its old name (x.js, x.cjs) that became TypeScript (x.ts, x.cts) is run as that file: node itself does not ask the hook
-const twin = (a: any) => (/\.c?js$/.test(a) && !fs.existsSync(a) ? [a.replace(/js$/, 'ts')].find(t => fs.existsSync(t)) || a : a);
+const twin = (a: string) => (/\.c?js$/.test(a) && !fs.existsSync(a) ? [a.replace(/js$/, 'ts')].find(t => fs.existsSync(t)) || a : a);
 const args = process.argv.slice(2).map(twin),
   electron = args[0] === '--electron';
 if (electron) args.shift();
@@ -17,8 +17,8 @@ const hook = path.join(__dirname, 'ts-sources.cts').split(path.sep).join('/');
 const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${hook}"`].filter(Boolean).join(' ');
 const bin = electron ? require('electron') : process.execPath; // (the electron package gives the path of its program)
 const child = spawn(bin, args, { stdio: 'inherit', env: { ...process.env, NODE_OPTIONS } });
-child.on('exit', (code: any, signal: any) => process.exit(signal ? 1 : (code ?? 1)));
-child.on('error', (e: any) => {
+child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => process.exit(signal ? 1 : (code ?? 1)));
+child.on('error', (e: Error) => {
   console.error(e.message);
   process.exit(1);
 });

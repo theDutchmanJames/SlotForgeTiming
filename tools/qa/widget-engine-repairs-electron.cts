@@ -1,12 +1,12 @@
 const {app,BrowserWindow}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const out=path.resolve(process.argv[2]||path.join(__dirname,'../../../outputs/widget-engine-repairs'));fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/widget-engine-'+process.pid));app.disableHardwareAcceleration();
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),180000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),180000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const capture=async (w: any)=>{for(let i=0;i<3;i++){try{return await w.webContents.capturePage();}catch(e){if(i===2)throw e;await wait(300);}}};
- const shot=async (name: any)=>fs.writeFileSync(path.join(out,name+'.png'),(await capture(win)).toPNG());
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const capture=async (w: any)=>{for(let i=0;i<3;i++){try{return await w.webContents.capturePage();}catch(e){if(i===2)throw e;await wait(300);}}}; // any: typed, the loop (it returns or throws) would be a path that falls off the end to noImplicitReturns
+ const shot=async (name: string)=>fs.writeFileSync(path.join(out,name+'.png'),(await capture(win)).toPNG());
  try{
   await wait(350);win.setMinimumSize(0,0);win.setContentSize(1200,900);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));`);
@@ -29,15 +29,15 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   state.editing=null;state.tab='custom';state.customSub='layouts';await render();state.editing={id:qaSaved.id,draft:structuredClone(qaSaved),sel:[],snap:true,dirty:false,drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[],chartDesigns:[]};await render();await document.fonts.ready;fitEditorWidgets();`);
   for(const width of [1200,600]){win.setContentSize(width,950);await wait(200);await run(`document.querySelector('#canvas').scrollIntoView({block:'center'});fitEditorWidgets();`);await wait(100);await shot('editor-'+width);}
   // Same production renderer used by the main screen and Live Race viewer.
-  for(const [width,theme]of [[1920,'dark'],[1200,'light'],[600,'ocean']]){
+  for(const [width,theme]of [[1920,'dark'],[1200,'light'],[600,'ocean']] as [number,string][]){
    win.setContentSize(width,900);await run(`window.qaView?.close();document.documentElement.dataset.theme='${theme}';window.qaView=LiveCanvas.fullView(qaDesign,2);const content=Timing.content,samples=new Map(qaDesign.widgets.map(w=>[w.id,{html:Widgets.sampleOf(Widgets.def(w.type),w.lane,w)}]));try{Timing.content=w=>samples.get(w.id);LiveCanvas.paint(qaView.nodes,{});}finally{Timing.content=content;}await document.fonts.ready;qaView.nodes.resize();`);await wait(250);await shot('live-'+width+'-'+theme);
-   const boxes=await run(`return qaView.nodes.map(n=>({type:n.w.type,error:n.error||null,status:n.el.dataset.fitStatus||'specialised',box:n.el.getBoundingClientRect().toJSON()}));`);fs.writeFileSync(path.join(out,'live-'+width+'.json'),JSON.stringify(boxes,null,2));assert(boxes.every((b: any)=>!b.error));
+   const boxes=await run(`return qaView.nodes.map(n=>({type:n.w.type,error:n.error||null,status:n.el.dataset.fitStatus||'specialised',box:n.el.getBoundingClientRect().toJSON()}));`);fs.writeFileSync(path.join(out,'live-'+width+'.json'),JSON.stringify(boxes,null,2));assert(boxes.every((b: { error: unknown })=>!b.error));
   }
   await run(`qaView.close();
   const eng=RaceEngine.createRace({type:'race',laps:100,minLap:100,firstLap:'count',fuel:{on:true,tank:100,perLap:2,rate:2,empty:'warn'},tyrewear:TyreWear.clean({}),pushsave:PushSave.clean(PushSave.defaults()),entries:[{lane:0,driverName:'James',carName:'NSR Mosler MT900R'},{lane:1,driverName:'Bjornie',carName:'NSR Corvette'}]});eng.start(0);for(let i=1;i<=15;i++){eng.cross(0,i*8000);eng.cross(1,i*8100);}eng.pause(123000);
   window.qaRace={raceId:'renderer-qa',title:'Widget engine verification',eng,now:123000,phase:'paused',layout:qaDesign,lanes:2,setup:{sessionType:'race',laps:100},track:{name:'Slotrace Circuit',lanes:2},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity};
   api.liveStatic(LiveShare.packStatic(qaRace));api.livePush(LiveShare.packDynamic(qaRace));await api.liveOpen();`);
-  let second;for(let i=0;i<80;i++){second=BrowserWindow.getAllWindows().find((w: any)=>w!==win&&w.webContents.getURL().endsWith('#live'));if(second&&!second.webContents.isLoading())break;await wait(50);}
+  let second;for(let i=0;i<80;i++){second=BrowserWindow.getAllWindows().find((w: Electron.BrowserWindow)=>w!==win&&w.webContents.getURL().endsWith('#live'));if(second&&!second.webContents.isLoading())break;await wait(50);}
   assert(second,'actual second-screen window opened');second.setMinimumSize(0,0);second.setContentSize(1200,900);await wait(200);
   await second.webContents.executeJavaScript(`LiveView.go('timing');`);await wait(200);
   assert(await second.webContents.executeJavaScript(`LiveView.nodes().length===7&&LiveView.nodes().every(n=>!n.error)&&!!document.querySelector('.twbox2')&&!!document.querySelector('.psgauge')`),'actual second-screen widgets render shared race snapshot');

@@ -26,9 +26,9 @@ const SUBS = {
   ds: 'DS Electronics',
   plugin: 'Plugin interface'
 };
-const entries: any[] = [];
+const entries: SF.SettingsIndexEntry[] = [];
 const seen = new Set();
-const push = (e: any) => {
+const push = (e: SF.SettingsIndexEntry) => {
   const key = e.t.toLowerCase();
   if (seen.has(key)) return;
   seen.add(key);
@@ -44,7 +44,7 @@ for (const [id, name] of Object.entries(SUBS))
 for (const x of raw) {
   if (bad.test(x.text)) continue;
   if (x.text.startsWith('Timing hardware in use')) x.text = 'Timing hardware in use'; // (its question is a second line of the same label)
-  const e: any = { t: x.text, k: x.kind[0], s: x.sub };
+  const e: SF.SettingsIndexEntry = { t: x.text, k: x.kind[0], s: x.sub };
   if (x.hwSub) e.hw = x.hwSub;
   if (x.connectionsTab) e.ct = x.connectionsTab;
   push(e);

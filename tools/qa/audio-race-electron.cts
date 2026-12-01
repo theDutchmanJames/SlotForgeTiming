@@ -1,9 +1,9 @@
 // Exercise real renderer → IPC → database finalisation, with a silent playback backend.
 const {app,ipcMain}=require('electron'),path=require('path'),assert=require('assert/strict');
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/audio-race-'+process.pid));app.disableHardwareAcceleration();let done=false;
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(1),45000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(1),45000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  try{
   await wait(600);
   await run(`Sound.state.backend={stop(){},speak(t,o,done){done()},file(u,o,done){done()}};window.audioEvents=[];const original=Sound.say;Sound.say=(...args)=>{audioEvents.push(args[1]);return original(...args)};

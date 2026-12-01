@@ -2,12 +2,12 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path');
 const out=path.resolve(__dirname,'../../../outputs/post-review-audit');
 fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/post-review-audit-'+process.pid));app.disableHardwareAcceleration();
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1250,950);
-  const result: any={};
+  const result: Record<string, unknown>={};
   await run(`window.auditErrors=[];addEventListener('error',e=>auditErrors.push(e.message));state.tab='custom';state.customSub='widgets';await render();document.getElementById('new-composer').click();`);await wait(150);
   await run(`window.auditChart=await api.add('chartdesigns',{...ChartWidgets.clean({name:'Audit Live Track',style:'track',drivers:'one',lane:0,legend:true}),id:undefined});
    wbEd.charts=[auditChart];wbEd.draft.composition=WidgetCompose.clean({root:{id:'root',kind:'free',children:[{id:'track',kind:'component',component:'racechart',options:{chartDesign:auditChart.id},frame:{x:0,y:0,w:100,h:100}}]}});wbEd.draft.w=600;wbEd.draft.h=350;wbEd.composerUI.selected='track';WidgetStudio.edit(document.getElementById('setupbox'));`);await wait(100);

@@ -5,13 +5,13 @@ const output = path.resolve(__dirname, '../../../outputs/strategy-widgets');
 fs.mkdirSync(data, { recursive: true }); fs.mkdirSync(output, { recursive: true });
 app.setPath('appData', data); app.disableHardwareAcceleration();
 let done = false;
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const timer = setTimeout(() => { console.error('Strategy widget UI check timed out'); app.exit(1); }, 55000);
-app.on('browser-window-created', (_: any, win: any) => {
+app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
   win.hide();
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;
-    const run = (text: any) => win.webContents.executeJavaScript('(async()=>{' + text + '})()');
+    const run = (text: string) => win.webContents.executeJavaScript('(async()=>{' + text + '})()');
     try {
       await wait(600); win.setTitle('SlotForge widget verification'); win.showInactive(); await wait(350); win.setMinimumSize(0, 0); win.setContentSize(1200, 900);
       await run(`
@@ -37,14 +37,14 @@ app.on('browser-window-created', (_: any, win: any) => {
           const nodes=LiveCanvas.build(canvas,layout,2);canvas.style.width='100%';LiveCanvas.paint(nodes,view.shared(82000));window.qaNodes=nodes;
         };
       `);
-      for (const [width, theme] of [[1200, 'dark'], [600, 'dark'], [600, 'light']]) {
+      for (const [width, theme] of [[1200, 'dark'], [600, 'dark'], [600, 'light']] as [number, string][]) {
         win.setContentSize(width, width === 600 ? 760 : 800);
         await run(`qaDraw(${width},${JSON.stringify(theme)});`); await wait(220);
         const boxes = await run(`
           return qaNodes.map(n=>{const box=n.el.getBoundingClientRect(),title=n.tit.getBoundingClientRect(),value=n.val.querySelector('.strategy-value').getBoundingClientRect(),note=n.val.querySelector('.strategy-note')?.getBoundingClientRect();return {type:n.w.type,inside:value.left>=box.left-1&&value.right<=box.right+1&&value.top>=title.bottom-1&&value.bottom<=box.bottom+1,noteInside:!note||note.bottom<=box.bottom+1,text:n.val.textContent};});
         `);
         console.log(width, theme, JSON.stringify(boxes));
-        assert(boxes.every((b: any) => b.inside && b.noteInside), 'Widget content overlaps title or frame');
+        assert(boxes.every((b: { inside: boolean; noteInside: boolean }) => b.inside && b.noteInside), 'Widget content overlaps title or frame');
         fs.writeFileSync(path.join(output, `widgets-${width}-${theme}.png`), (await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG());
       }
       console.log('STRATEGY WIDGET ELECTRON CHECK PASSED: palette, save/reopen, shared canvas, 1200/600 px, dark/light');

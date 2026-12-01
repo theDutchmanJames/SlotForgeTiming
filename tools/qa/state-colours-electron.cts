@@ -1,8 +1,8 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const output=path.resolve(__dirname,'../../../outputs/state-colours');fs.mkdirSync(output,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/state-colours-'+process.pid));app.disableHardwareAcceleration();let done=false;
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(1),90000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');try{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(1),90000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');try{
  await wait(600);win.setMinimumSize(0,0);win.setContentSize(1100,900);
  await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));window.check=(v,m)=>{if(!v)throw Error(m)};
  const w=Widgets.newWidget('laptime',0,0,0),layout={name:'State targets QA',ratioW:16,ratioH:9,guides:{v:[],h:[]},widgets:[w]};state.tab='custom';state.customSub='layouts';state.sideOpen=new Set(['status']);state.editing={id:null,draft:layout,sel:[w],snap:true,dirty:false,drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[],chartDesigns:[]};await render();
@@ -18,8 +18,8 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   const result=await run(`document.documentElement.dataset.theme='${theme}';window.qaSpec=makeCase('${target}','${type}','layout');return drawCase(qaSpec,true);`);assert.deepEqual(result[0],result[1],'main/shared style equality');const s=result[0];
   if(target==='background'){assert.equal(s.bg,'none');assert(!s.active);}else{assert(s.bg.includes('linear-gradient'));assert(s.active);assert.notEqual(s.text,'rgb(164, 92, 255)');if(target==='text-border'){assert.equal(s.border,s.text);assert(s.width>=1);}else assert.equal(s.width,0);}
   const after=await run(`for(const [i,n]of qaNodes.entries()){qaShared[i].now=14000;qaShared[i].eng.flag='';qaShared[i].flashOf=()=>null;LiveCanvas.paint([n],qaShared[i]);}return qaNodes.map(n=>({color:getComputedStyle(n.el).color,bg:getComputedStyle(n.el).backgroundImage,width:parseFloat(getComputedStyle(n.el).borderTopWidth),active:n.el.hasAttribute('data-ws-state-text')}));`);
-  assert(after.every((x: any)=>x.color==='rgb(164, 92, 255)'&&x.bg.includes('gradient')&&x.width===0&&!x.active),'normal styling restored');
-  const off=await run(`qaSpec.w.appearance.highlights=false;return drawCase(qaSpec,true);`);assert(off.every((x: any)=>!x.active&&x.bg.includes('gradient')&&x.width===0),'highlights off');count++;
+  assert(after.every((x: { color: string; bg: string; width: number; active: boolean })=>x.color==='rgb(164, 92, 255)'&&x.bg.includes('gradient')&&x.width===0&&!x.active),'normal styling restored');
+  const off=await run(`qaSpec.w.appearance.highlights=false;return drawCase(qaSpec,true);`);assert(off.every((x: { active: boolean; bg: string; width: number })=>!x.active&&x.bg.includes('gradient')&&x.width===0),'highlights off');count++;
  }
  await run(`const spec=makeCase('text-border','clock');const values=drawCase(spec,true);check(values.every(x=>x.active&&x.width>=1),'clock flag border');spec.w.opt.flagColour=false;const off=drawCase(spec,true);check(off.every(x=>!x.active&&x.width===0&&x.color==='rgb(164, 92, 255)'),'clock follow flags off');
  const swatch=makeCase('text-border','lanecolor');drawCase(swatch,true);check(qaNodes.every(n=>!n.el.hasAttribute('data-ws-state-text')),'plain lane colour not warning');`);

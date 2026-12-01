@@ -4,11 +4,11 @@ if(!(process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE))throw Err
 const {Network}=require(path.join((process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE),'src/network.cjs')),{Store,migrate}=require(path.join((process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE),'src/store.cjs'));
 const store=new Store();store.data=migrate(JSON.parse(fs.readFileSync(path.join(__dirname,'../../tests/fixtures/paddock/fixtures/demo-database.json'))));const remote=new Network(store);const hosting=remote.start().then(()=>remote.controls({allowTimingResults:true,access:'timing',password:'Timing  Club #42'}));
 const out=process.env.PADDOCK_QA_OUTPUT||path.resolve(__dirname,'../../../outputs/paddock-integration');fs.mkdirSync(out,{recursive:true});const profile=path.resolve(__dirname,'../../.tmp-test/paddock-'+process.pid);fs.mkdirSync(profile,{recursive:true});app.setPath('appData',profile);app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),180000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),180000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),shot=async (name: any)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
-  const until=async (code: any)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(80);}throw Error('Timed out: '+code);};
+  const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),shot=async (name: string)=>{await wait(100);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+  const until=async (code: string)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(80);}throw Error('Timed out: '+code);};
   try{
     await hosting;win.setMinimumSize(0,0);win.setContentSize(1280,1000);await wait(400);
     await run(`window.qaErrors=[];window.ck=(x,m)=>{if(!x)throw Error(m);};window.alert=m=>qaErrors.push(m);addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));state.tab='database';state.sub='slotcars';await render();ck(document.querySelector('#paddock-view'),'Dealership Cars entry point');window.qaBrowseFails=false;window.ed=await PaddockUI.open({...api,paddockCatalogue:async force=>{if(qaBrowseFails)throw Error('Catalogue refresh interrupted');return api.paddockCatalogue(force);}},()=>mountManager(document.getElementById('subview'),'slotcars'));`);
@@ -31,7 +31,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
     await until(`return (await api.list('sessions')).length>0;`);
     await run(`window.qaSession=(await api.list('sessions')).at(-1);ck(qaSession.paddockDelivery?.status==='pending','Race queued: '+JSON.stringify(qaSession.paddockDelivery));`);
     await until(`return (await api.liveGet()).dyn?.phase==='finished';`);await run(`await api.paddockRetry();ck((await api.paddockStatus()).deliveries.some(d=>d.status==='sent'),'Actual race delivered');live.leave();live.alive=false;state.race=null;state.tab='database';state.sub='slotcars';await render();ed=await PaddockUI.open(api);ed.dialog.querySelector('#paddock-results').scrollIntoView();`);await shot('delivered');
-    assert.equal(store.data.timing.sessions.length,1);assert.equal(store.data.timing.sessions[0].payload.participants.filter((p: any)=>p.carId).length,1);assert.equal(store.data.timing.sessions[0].payload.participants[0].laps.length,2);assert.deepEqual(await run('return qaErrors'),[]);
+    assert.equal(store.data.timing.sessions.length,1);assert.equal(store.data.timing.sessions[0].payload.participants.filter((p: {carId?: string})=>p.carId).length,1);assert.equal(store.data.timing.sessions[0].payload.participants[0].laps.length,2);assert.deepEqual(await run('return qaErrors'),[]);
     // Seed warnings only in this disposable host; exercise the real GET/IPC/UI path.
     const record=store.data.timing.sessions[0],originalWarnings=record.warnings;
     record.warnings=[{code:'SESSION_REQUIRES_CORRECTION',carId:'car-a'},{code:'CAR_ARCHIVED',carId:'car-a'}];

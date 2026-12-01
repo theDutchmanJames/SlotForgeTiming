@@ -1,14 +1,14 @@
 // Production Race Results flow check. Uses private app data and the normal race engine.
 const { app } = require('electron'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const data = path.join(__dirname, '../../.tmp-test/race-results-electron-' + process.pid); fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
-const wait = (ms: any) => new Promise(resolve => setTimeout(resolve, ms)); let done = false;
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms)); let done = false;
 const qaWidth = Math.max(320, Math.round(Number(process.env.RACE_RESULTS_QA_WIDTH) || 1200));
 const timeout = setTimeout(() => { console.error('Race Results Electron check timed out'); app.exit(1); }, 30000);
-app.on('browser-window-created', (_event: any, win: any) => {
+app.on('browser-window-created', (_event: Electron.Event, win: Electron.BrowserWindow) => {
   win.hide();
   win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return; done = true;
-    const run = (code: any) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
+    const run = (code: string) => win.webContents.executeJavaScript('(async()=>{' + code + '})()');
     try {
       await wait(600); win.setMinimumSize(0, 0); win.setSize(qaWidth, 900); win.showInactive();
       await run(`const track=await api.add('tracks',{name:'Results QA',lanes:2}),a=await api.add('drivers',{name:'James'}),b=await api.add('drivers',{name:'Bjornie'}),ca=await api.add('slotcars',{brand:'NSR',model:'Mosler MT900R'}),cb=await api.add('slotcars',{brand:'NSR',model:'Corvette C.08R'}); state.speed=25; state.race={setup:{name:'Results QA',sessionType:'race',laps:2,endRule:'all',firstLap:'count',lightsMin:0,lightsMax:0,layout:''},track,rows:[{driverId:a.id,carId:ca.id},{driverId:b.id,carId:cb.id}]}; state.tab='race'; await render(); live.actions.start();`);
@@ -36,7 +36,7 @@ app.on('browser-window-created', (_event: any, win: any) => {
       assert(await run(`return (await api.list('sessions')).some(s=>s.setupName==='Results QA'&&s.rulesSnapshot?.config?.type==='race');`),'Finalized race must persist its starting rules');
       await run(`LiveView.go('results');const a=document.getElementById('lv-body');if(!a.innerHTML.includes('Best legal lap'))throw Error('result defaults missing');state.customSub='results';state.tab='custom';await render();if(!document.getElementById('rv-comparison')||!document.getElementById('rv-large'))throw Error('results settings missing');const large=document.getElementById('rv-large');large.value='leaderboard';large.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,80));if(!document.getElementById('rv-leaderboard'))throw Error('leaderboard result setting did not open');LiveView.unmount();delete window.__resultsQaHost;live.leave();live.alive=false;state.race=null;`);
       console.log('ELECTRON RACE RESULTS PASSED ' + JSON.stringify({ finalCheck:true, secondScreen:true, settings:true, width:qaWidth, podium:podiumVisual })); clearTimeout(timeout); app.quit();
-    } catch (e: any) { console.error(e.stack || e); app.exit(1); }
+    } catch (e: unknown) { console.error((e as Error).stack || e); app.exit(1); }
   });
 });
 require('../../main');

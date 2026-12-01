@@ -1,9 +1,9 @@
 // Real renderer, isolated database; never opens the user's settings or plays audio.
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/audio-sets-implementation');fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/audio-navigation-'+process.pid));app.disableHardwareAcceleration();
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(1),180000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: any)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');const shot=async (name: any)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(1),180000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');const shot=async (name: string)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1280,1200);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.check=(v,m)=>{if(!v)throw Error(m)};state.tab='custom';state.customSub='audio';audDrivers=[{id:'j',name:'James'}];audEd={id:null,draft:Sound.defaultSet('Club night'),dirty:true};audioView={tab:'calls',category:'Fuel Systems',call:'fuellow',search:'',filter:'all',folders:{},variations:{}};await render();window.qaBox=document.getElementById('setupbox');window.qaChange=(s,v)=>{const el=qaBox.querySelector(s);check(el,s);if(typeof v==='boolean')el.checked=v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));};window.qaInput=(s,v)=>{const el=qaBox.querySelector(s);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};`);
@@ -20,7 +20,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
    for(const width of [1280,760,420]){win.setContentSize(width,1200);for(const page of ['calls','ambient','mix']){
     await run(`audioView.tab='${page}';audioView.category='${page==='ambient'?'Background sounds':'Fuel Systems'}';audioView.call='${page==='ambient'?'ambcrowd':'fuellow'}';audioSelect(qaBox,audEd.draft);scrollTo(0,0);`);await wait(60);
     const result=await run(`const root=qaBox.querySelector('.audio-studio'),r=root.getBoundingClientRect(),bad=[...root.querySelectorAll('button,input,select')].filter(e=>e.getClientRects().length).filter(e=>{const b=e.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(e=>e.id||e.dataset);return {overflow:document.documentElement.scrollWidth>innerWidth+2,bad,rail:[...root.querySelectorAll('[data-audio-tab]')].map(e=>e.getBoundingClientRect().height)};`);
-    assert(!result.overflow&&result.bad.length===0,theme+' '+width+' '+page+' '+JSON.stringify(result));assert(result.rail.every((h: any)=>h<160),'rail buttons not stretched');report.push({theme,width,page,...result});
+    assert(!result.overflow&&result.bad.length===0,theme+' '+width+' '+page+' '+JSON.stringify(result));assert(result.rail.every((h: number)=>h<160),'rail buttons not stretched');report.push({theme,width,page,...result});
     if(width===1280||width===420&&['light','dark'].includes(theme))await shot(theme+'-'+width+'-'+page);
    }}
   }

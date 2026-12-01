@@ -10,7 +10,7 @@ const { spawn } = require('node:child_process'),
   os = require('node:os'),
   path = require('node:path');
 const root = path.resolve(__dirname, '..'),
-  suite = require(path.join(root, 'tests', 'suite.cts')); // (TypeScript since phase 5: Node strips its types itself)
+  suite: [file: string, mode: string][] = require(path.join(root, 'tests', 'suite.cts')); // (TypeScript since phase 5: Node strips its types itself)
 const SERIAL = new Set([
   'parallelaudit.test.js',
   'parallel.test.js',
@@ -25,7 +25,7 @@ const TIMEOUT_MS = 10 * 60 * 1000;
 // How long each file took last time (in the ignored .tmp-test folder): the slowest start first, so the run takes about as long as its longest file.
 const fs = require('node:fs'),
   TIMES = path.join(root, '.tmp-test', 'test-times.json');
-const readTimes = () => {
+const readTimes = (): Record<string, number> => {
   try {
     return JSON.parse(fs.readFileSync(TIMES, 'utf8'));
   } catch {
@@ -33,9 +33,9 @@ const readTimes = () => {
   }
 };
 // the failing checks (wherever they are in the output), then the last lines
-const tail = (text: any, n: any) => {
+const tail = (text: string, n: number) => {
   const lines = text.split(/\r?\n/),
-    bad = lines.filter((l: any) => /^\s*(FAIL\b|not ok\b|✖)/.test(l)).slice(0, 30);
+    bad = lines.filter(l => /^\s*(FAIL\b|not ok\b|✖)/.test(l)).slice(0, 30);
   return (bad.length ? 'Failing checks:\n' + bad.join('\n') + '\n--- last lines ---\n' : '') + lines.slice(-n).join('\n');
 };
 
@@ -49,9 +49,9 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--verbose') opt.verbose = true;
   else opt.words.push(a.toLowerCase());
 }
-const chosen = suite.filter(([file]: any) => !opt.words.length || opt.words.some(w => file.toLowerCase().includes(w)));
+const chosen = suite.filter(([file]) => !opt.words.length || opt.words.some(w => file.toLowerCase().includes(w)));
 if (opt.list) {
-  chosen.forEach(([f, m]: any) => console.log(m.padEnd(10), f));
+  chosen.forEach(([f, m]) => console.log(m.padEnd(10), f));
   console.log(`${chosen.length} test files`);
   process.exit(0);
 }
@@ -61,10 +61,10 @@ if (!chosen.length) {
 }
 
 // a test file listed by its old name (x.test.js) that became TypeScript (x.test.ts, phase 5 of docs/typescript-plan.md) runs as that file
-const onDisk = (file: any) =>
+const onDisk = (file: string) =>
   !require('node:fs').existsSync(path.join(root, 'tests', file)) && /\.c?js$/.test(file) ? file.replace(/js$/, 'ts') : file;
-function run([file, mode]: any) {
-  return new Promise(resolve => {
+function run([file, mode]: [string, string]) {
+  return new Promise<SF.TestRun>(resolve => {
     const started = Date.now(),
       argv = [...(mode === 'node-test' ? ['--test', '--test-reporter=spec'] : []), path.join('tests', onDisk(file))];
     // ts-sources: a file that became x.ts is still found as x.js (docs/typescript-plan.md); through NODE_OPTIONS, so the processes a test starts have it too
@@ -77,7 +77,7 @@ function run([file, mode]: any) {
       windowsHide: true
     });
     let out = '';
-    const take = (d: any) => {
+    const take = (d: Buffer) => {
       out += d;
       if (out.length > 4e6) out = out.slice(-2e6);
     };
@@ -87,18 +87,18 @@ function run([file, mode]: any) {
       out += `\n[run-tests] stopped after ${TIMEOUT_MS / 60000} minutes`;
       child.kill();
     }, TIMEOUT_MS);
-    child.on('close', (code: any) => {
+    child.on('close', (code: number | null) => {
       clearTimeout(timer);
       resolve({ file, mode, code, out, ms: Date.now() - started });
     });
-    child.on('error', (error: any) => {
+    child.on('error', (error: Error) => {
       clearTimeout(timer);
       resolve({ file, mode, code: -1, out: String(error), ms: Date.now() - started });
     });
   });
 }
-async function pool(items: any, jobs: any, onDone: any) {
-  const results: any[] = [];
+async function pool(items: [string, string][], jobs: number, onDone: (r: SF.TestRun) => void) {
+  const results: SF.TestRun[] = [];
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(jobs, items.length) }, async () => {
@@ -115,11 +115,11 @@ async function pool(items: any, jobs: any, onDone: any) {
 (async () => {
   const t0 = Date.now(),
     times = readTimes(),
-    parallel = chosen.filter(([f]: any) => !SERIAL.has(f)).sort((a: any, b: any) => (times[b[0]] || 0) - (times[a[0]] || 0)),
-    serial = chosen.filter(([f]: any) => SERIAL.has(f));
+    parallel = chosen.filter(([f]) => !SERIAL.has(f)).sort((a, b) => (times[b[0]] || 0) - (times[a[0]] || 0)),
+    serial = chosen.filter(([f]) => SERIAL.has(f));
   let done = 0;
   const total = chosen.length;
-  const tick = (r: any) => {
+  const tick = (r: SF.TestRun) => {
     done++;
     const mark = r.code === 0 ? 'ok  ' : 'FAIL';
     process.stdout.write(`${mark} ${String(done).padStart(3)}/${total} ${r.file} (${(r.ms / 1000).toFixed(1)} s)\n`);
@@ -138,11 +138,11 @@ async function pool(items: any, jobs: any, onDone: any) {
     /* only an optimisation */
   }
   const failed = results.filter(r => r.code !== 0),
-    unstable: any[] = [],
-    broken: any[] = [];
+    unstable: SF.TestRun[] = [],
+    broken: SF.TestRun[] = [];
   for (const r of failed) {
     // once more, alone: separates a real failure from one caused by running next to the others
-    const again: any = await run([r.file, r.mode]);
+    const again: SF.TestRun = await run([r.file, r.mode]);
     (again.code === 0 ? unstable : broken).push(again.code === 0 ? r : again);
   }
   for (const r of unstable)

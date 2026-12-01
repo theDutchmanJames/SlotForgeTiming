@@ -1,8 +1,8 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const output=path.resolve(__dirname,'../../../outputs/temperature');fs.mkdirSync(output,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/temperature-'+process.pid));app.disableHardwareAcceleration();
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>{console.error('Temperature QA timeout');app.exit(1);},150000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),shot=async (name: any)=>{await wait(220);fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>{console.error('Temperature QA timeout');app.exit(1);},150000).unref();
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
+const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),shot=async (name: string)=>{await wait(220);fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
 try{
  await wait(700);win.setMinimumSize(0,0);win.setContentSize(1200,1050);win.showInactive();
  await run(`window.qaErrors=[];window.confirm=()=>true;window.alert=x=>{throw Error(x);};addEventListener('error',e=>qaErrors.push(e.message));window.change=(q,value)=>{const el=document.querySelector(q);if(!el)throw Error('Missing '+q);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));if(el.isConnected)el.dispatchEvent(new Event('change',{bubbles:true}));};state.settings=await api.setSettings({timingHw:'none'});state.tab='setup';state.setupSub='tyrewear';await render();openForm('tyrewearsystems');change('#f-name','Temperature QA');change('#f-tempOn','on');document.querySelector('[data-rail=temperature]').click();change('[data-tt-code="M"][data-tt-key="warm"]',9);change('[data-tt-source]','manual');change('[data-tt-ambient="wet"]',12);`);

@@ -14,7 +14,7 @@ function names(version: string,platform: string){
 const digest=(bytes: Buffer)=>crypto.createHash('sha256').update(bytes).digest('hex');
 const assetName=(name: string)=>name.replaceAll(' ','.');
 function validate(version: string,tag: string | undefined){if(tag)assert.equal(tag,'v'+version,'Release tag must match package.json');}
-function collect(version: any,platform: any,commit: any){
+function collect(version: string,platform: string,commit: string){
   const dest=path.join(root,'dist/downloads');fs.mkdirSync(dest,{recursive:true});
   const assets=names(version,platform).map(name=>{
     const source=path.join(root,'dist',name),bytes=fs.readFileSync(source);

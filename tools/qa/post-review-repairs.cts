@@ -2,11 +2,11 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/post-review-repairs');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/post-review-repairs-'+process.pid));app.disableHardwareAcceleration();
-let done=false,checks=0;const check=(ok: any,label: any)=>{checks++;assert(ok,label);},wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
+let done=false,checks=0;const check=(ok: unknown,label: string)=>{checks++;assert(ok,label);},wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 setTimeout(()=>app.exit(2),120000).unref();
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=async (s: any)=>{const r=await win.webContents.executeJavaScript('(async()=>{try{'+s+'}catch(e){return {qaFailure:e.stack||String(e)}}})()');if(r?.qaFailure)throw new Error(r.qaFailure);return r;};
+ const run=async (s: string)=>{const r=await win.webContents.executeJavaScript('(async()=>{try{'+s+'}catch(e){return {qaFailure:e.stack||String(e)}}})()');if(r?.qaFailure)throw new Error(r.qaFailure);return r;};
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1250,950);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));state.tab='custom';state.customSub='widgets';await render();document.getElementById('new-composer').click();`);await wait(100);
@@ -31,7 +31,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   check(before[0]!==after[0]&&before[1]!==after[1],'standalone and embedded markers both move');
   check(await run(`return qaNodes.every(n=>n.val.querySelector('[data-track-status]').textContent==='40%');`),'same live progress in both legends');
   const liveSize=await run(`return qaNodes.map(n=>{const p=n.val.querySelector('.race-chart'),s=p.querySelector('svg');return {width:p.clientWidth,height:p.clientHeight,svgWidth:s.getBoundingClientRect().width,svgHeight:s.getBoundingClientRect().height};});`);
-  check(liveSize.every((s: any)=>Math.abs(s.width-s.svgWidth)<2&&s.svgHeight<s.height),'live dimensions follow allocation');
+  check(liveSize.every((s: {width: number; svgWidth: number; height: number; svgHeight: number})=>Math.abs(s.width-s.svgWidth)<2&&s.svgHeight<s.height),'live dimensions follow allocation');
   fs.writeFileSync(path.join(out,'live-charts.png'),(await win.webContents.capturePage()).toPNG());
   // An unchanged frame keeps the same SVG and its chart throttle record.
   check(await run(`const svg=qaNodes[1].val.querySelector('svg');LiveCanvas.paint(qaNodes,qaS);return svg===qaNodes[1].val.querySelector('svg');`),'stable frames retain DOM');

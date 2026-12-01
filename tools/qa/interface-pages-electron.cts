@@ -1,8 +1,8 @@
 // Isolated real-app UI checks. Arduino uses its simulator; DS uses an in-memory serial stream.
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/interface-pages'),data=path.resolve(__dirname,'../../.tmp-test/interface-pages-'+process.pid);fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(1),90000);
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(1),90000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
 try{
  await wait(400);win.setMinimumSize(0,0);win.setContentSize(1540,1100);win.showInactive();
  await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));state.tab='settings';state.settingsSub='hardware';state.hwSub='arduino';await render();`);
@@ -21,7 +21,7 @@ try{
  await run(`document.querySelector('#ab-save').click();document.querySelector('[data-interface-go="monitor"]').click();`);await wait(100);
  assert(await run(`return document.querySelector('#ab-log').textContent.length>0;`),'Arduino log');
  // Capture all page/theme/width combinations; only the pins table may scroll internally.
- for(const page of ['arduino','ds'])for(const [width,theme]of [[1540,'dark'],[1000,'ocean'],[600,'light'],[420,'dark']]){
+ for(const page of ['arduino','ds'])for(const [width,theme]of [[1540,'dark'],[1000,'ocean'],[600,'light'],[420,'dark']] as [number,string][]){
   win.setContentSize(width,1100);await run(`document.documentElement.dataset.theme='${theme}';state.hwSub='${page}';renderHardwareArea(document.querySelector('#settingsbox'));document.querySelectorAll('[data-interface-section]').forEach(s=>s.open=s.dataset.interfaceSection==='connection');scrollTo(0,0);`);await wait(100);
   assert(await run(`return document.documentElement.scrollWidth<=innerWidth+2;`),'page overflow '+page+'/'+width);
   assert(await run(`return [...document.querySelectorAll('.interface-setup [id]')].every((n,i,a)=>a.findIndex(x=>x.id===n.id)===i);`),'duplicate IDs');

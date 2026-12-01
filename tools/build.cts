@@ -89,7 +89,7 @@ function appPackage(text: string) {
 
 // every file and folder in app/, deepest first; a link (a symlink or a Windows junction) is listed as itself and never followed, so nothing outside app/
 // is ever looked at or removed
-function walk(dir: any, rel = '', list: any[] = []) {
+function walk(dir: string, rel = '', list: { rel: string; abs: string; kind: 'link' | 'dir' | 'file' }[] = []) {
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
     const r = rel ? rel + '/' + d.name : d.name,
       abs = path.join(dir, d.name);
@@ -115,18 +115,18 @@ function build({ check = false, quiet = false } = {}) {
   if (fs.existsSync(out)) {
     const base = fs.realpathSync(out) + path.sep;
     for (const e of walk(out)) {
-      if ((e as any).kind === 'dir') {
-        if (!check && fs.readdirSync((e as any).abs).length === 0) fs.rmdirSync((e as any).abs);
+      if (e.kind === 'dir') {
+        if (!check && fs.readdirSync(e.abs).length === 0) fs.rmdirSync(e.abs);
         continue;
       }
-      if ((e as any).kind === 'file' && files.has((e as any).rel)) continue;
-      stale.push((e as any).rel + ' (gone)');
+      if (e.kind === 'file' && files.has(e.rel)) continue;
+      stale.push(e.rel + ' (gone)');
       if (check) continue;
-      if ((e as any).kind === 'link')
-        fs.unlinkSync((e as any).abs); // (the link only, never what it points to)
+      if (e.kind === 'link')
+        fs.unlinkSync(e.abs); // (the link only, never what it points to)
       else {
-        if (!fs.realpathSync((e as any).abs).startsWith(base)) throw new Error(`${(e as any).rel} is outside app/: not removed`);
-        fs.unlinkSync((e as any).abs);
+        if (!fs.realpathSync(e.abs).startsWith(base)) throw new Error(`${e.rel} is outside app/: not removed`);
+        fs.unlinkSync(e.abs);
       }
       removed++;
     }

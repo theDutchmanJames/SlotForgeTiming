@@ -6,7 +6,7 @@ require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.
 const Database=require('../../db'),db=new Database(path.join(profile,'fixture.json'));
 const picture='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../../renderer/avatars/Lane1.png')).toString('base64'),unused='data:image/png;base64,BAUG';
 const Track=require('../../renderer/trackdesign'),document=Track.normalize(JSON.parse(fs.readFileSync(path.join(__dirname,'../../tests/fixtures/trackbuilder/01-two-lane.slotforge.json'),'utf8')));
-db.data.tracks=[{id:'qa-track',name:'Imported QA circuit',lanes:2,trackDesign:Track.configure(document,document.track.lanes.map((l: any)=>l.id),true),gallery:[unused]}];
+db.data.tracks=[{id:'qa-track',name:'Imported QA circuit',lanes:2,trackDesign:Track.configure(document,document.track.lanes.map((l: {id: string})=>l.id),true),gallery:[unused]}];
 db.data.chartdesigns=[{id:'qa-chart',...require('../../renderer/chartwidgets').clean({name:'Imported tracker',style:'track',drivers:'selected',lanes:[0,1]})}];
 db.data.drivers=[{id:'driver',name:'Test driver',avatar:picture,gallery:[unused]}];db.data.slotcars=[{id:'car',model:'Test car',picture,gallery:[unused]}];db.data.teams=[{id:'team',name:'Test team',picture}];
 db.data.imagesets=[{id:'qa-fuel',name:'Selected fuel pictures',kind:'fuel',steps:2,images:[picture,picture]},{id:'unused',name:'Large unused set',kind:'flag',images:{green:unused}}];
@@ -17,11 +17,11 @@ fs.writeFileSync(path.join(testProfile,'sqlite-test-profile.json'),JSON.stringif
 const store=new(require('../../sqlite-working').WorkingStore)(path.join(testProfile,'working')),bytes=Buffer.alloc(34*1024*1024,7),digest=crypto.createHash('sha256').update(bytes).digest('hex');
 store.statement('INSERT INTO media_blobs(digest,bytes) VALUES(?,?)').run(digest,bytes);store.statement('UPDATE asset_refs SET digest=?,original=NULL WHERE digest=?').run(digest,crypto.createHash('sha256').update(Buffer.from([4,5,6])).digest('hex'));
 assert.throws(()=>store.compatibilityRead('page','slotcars',{}),/too large for a compatibility list/);store.close();process.argv.push('--sqlite-test-profile='+testProfile);
-dialog.showErrorBox=(title: any,message: any)=>{console.error(title,message);app.exit(1);};let stage=0,savedId: any;
-const timer=setTimeout(()=>app.exit(2),90000),wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
-app.on('browser-window-created',(_: any,win: any)=>{win.show=()=>{};win.hide();win.webContents.on('did-finish-load',async()=>{
+dialog.showErrorBox=(title: string,message: string)=>{console.error(title,message);app.exit(1);};let stage=0,savedId: string;
+const timer=setTimeout(()=>app.exit(2),90000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.show=()=>{};win.hide();win.webContents.on('did-finish-load',async()=>{
  if(!win.webContents.getURL().endsWith('index.html'))return;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),until=async (expression: any)=>{for(let i=0;i<150;i++){if(await run('return '+expression))return;await wait(30);}throw Error('Timed out: '+expression);};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),until=async (expression: string)=>{for(let i=0;i<150;i++){if(await run('return '+expression))return;await wait(30);}throw Error('Timed out: '+expression);};
  try{
   await until('!!state.schema.layouts');
   await run("state.tab='custom';state.customSub='layouts';await render();");await until("!!document.querySelector('#newl')");

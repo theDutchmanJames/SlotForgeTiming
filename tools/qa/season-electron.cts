@@ -7,7 +7,7 @@ const Database=require('../../db'),Repository=require('../../data-repository'),D
 fs.mkdirSync(path.join(profile,'slotforge-timing'),{recursive:true});
 const seed=new Database(path.join(profile,'slotforge-timing','slotforge-timing.json'));
 const picture=nativeImage.createFromPath(path.resolve(__dirname,'../../build/icon.png')).resize({width:64}).toDataURL();
-const design=D.normalize(JSON.parse(fs.readFileSync(path.join(__dirname,'../../tests/fixtures/trackbuilder/01-two-lane.slotforge.json'),'utf8'))),savedDesign=D.configure(design,design.track.lanes.map((l: any)=>l.id),true);
+const design=D.normalize(JSON.parse(fs.readFileSync(path.join(__dirname,'../../tests/fixtures/trackbuilder/01-two-lane.slotforge.json'),'utf8'))),savedDesign=D.configure(design,design.track.lanes.map((l: { id: string })=>l.id),true);
 seed.data.drivers=Array.from({length:205},(_,i)=>({id:'d'+i,name:'Driver '+i,driverType:'human',avatar:picture}));
 seed.data.slotcars=[{id:'c',model:'GT3',picture,serviceInterval:100,lapsSinceService:110,lapsDriven:110},{id:'c2',model:'Prototype',picture},{id:'archived',model:'Linked',picture,paddock:{name:'Archived Paddock car',archived:true,configuration:{photo:picture}}}];
 seed.data.tracks=[{id:'t',name:'Circuit import',lanes:2,length:20,laneLengths:[20,21],trackDesign:savedDesign,picture,targetLap:5}];
@@ -19,7 +19,7 @@ seed.data.sessions=[{id:'s',date:'2026-11-03',setupName:'Previous race',sessionT
 seed.data.laps=[{id:'l',sessionId:'s',trackId:'t',driverId:'d1',carId:'c',time:5000,lane:1,lapNumber:1}];
 
 const W=require('../../renderer/widgets'),Rows=require('../../renderer/rows'),Champ=require('../../renderer/championship');
-const w=(type: any,x: any,y: any,width: any,height: any,opt={},lane=0)=>({...W.newWidget(type,lane,x,y),w:width,h:height,opt});
+const w=(type: string,x: number,y: number,width: number,height: number,opt={},lane=0)=>({...W.newWidget(type,lane,x,y),w:width,h:height,opt});
 seed.data.teams=[{id:'art',name:'SlotForge Team',picture},{id:'unused',name:'Unused Team',picture}];
 seed.data.imagesets.push({id:'faces',name:'Race avatars',kind:'avatars',images:{1:picture,2:picture}});
 seed.data.rowdesigns=[{...Rows.defaultDesign(),id:'row',name:'Championship row'}];
@@ -34,17 +34,17 @@ seed.data.championships=[Champ.clean({id:'cup',name:'Club Championship',roster:[
 seed.data.sessions[0].champ={id:'cup',roundId:'r1',sessionId:'s1',kind:'race',share:100,awarded:'2026-11-01'};
 seed.saveNow();
 const race={setup:seed.data.racesetups[0],track:seed.data.tracks[0],rows:[{driverId:'d1',carId:'c'},{driverId:'d204',carId:'c2'}],champ:{id:'cup',name:'Club Championship',roundId:'r2',sessionId:'s2',kind:'race',share:100,round:2,session:1}};
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(2),90000);
-app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(2),90000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
- const until=async (exp: any)=>{for(let i=0;i<100;i++){if(await run('return '+exp))return;await wait(50);}throw Error('Timed out: '+exp);};
+ const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+ const until=async (exp: string)=>{for(let i=0;i<100;i++){if(await run('return '+exp))return;await wait(50);}throw Error('Timed out: '+exp);};
  try{
   await wait(400);win.setContentSize(1280,960);
   const originalList=Repository.prototype.list,originalSeason=Repository.prototype.raceSeason,originalCharts=Repository.prototype.raceCharts;
-  const broad: any[]=[],chartReads: any[]=[];
-  Repository.prototype.list=function(e: any){if(['laps','sessions','tracks','championships','rowdesigns','chartdesigns','imagesets','teams','drivers'].includes(e)){broad.push(e);throw Error('Unexpected full-list read: '+e);}return originalList.call(this,e);};
-  Repository.prototype.raceCharts=function(ids: any){chartReads.push(ids);return originalCharts.call(this,ids);};
+  const broad: string[]=[],chartReads: string[][]=[];
+  Repository.prototype.list=function(e: string){if(['laps','sessions','tracks','championships','rowdesigns','chartdesigns','imagesets','teams','drivers'].includes(e)){broad.push(e);throw Error('Unexpected full-list read: '+e);}return originalList.call(this,e);};
+  Repository.prototype.raceCharts=function(ids: string[]){chartReads.push(ids);return originalCharts.call(this,ids);};
   await run(`window.qaErrors=[];window.qaAlerts=[];window.alert=x=>qaAlerts.push(x);addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));const shared=LiveShare.makeShared;LiveShare.makeShared=ctx=>{window.qaShare=ctx;return shared(ctx)};state.settings=await api.setSettings({timingHw:'none'});state.tab='race';state.race=${JSON.stringify(race)};await render()`);
   await until('!!live?.engine&&!!window.qaShare');
   assert.equal(await run('return live.engine().cars.length'),2);
@@ -61,15 +61,15 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   // Secondary viewer uses the same resolved resources and render path.
   assert(await run("const s=LiveShare.makeShared({...qaShare,layout:state.race.setup.layout2});const w={type:'racechart',opt:{chartDesign:'secondary-chart'},chartSize:{width:900,height:450}};return Timing.content(w,s).html.includes('<svg')"));
   // Out-of-order chart refreshes must keep the newest edit.
-  let reloads=0;Repository.prototype.raceCharts=function(ids: any){const rows=originalCharts.call(this,ids);return ++reloads===1?new Promise(resolve=>setTimeout(()=>resolve(rows),180)):rows;};
+  let reloads=0;Repository.prototype.raceCharts=function(ids: string[]){const rows=originalCharts.call(this,ids);return ++reloads===1?new Promise(resolve=>setTimeout(()=>resolve(rows),180)):rows;};
   await run("window.olderRefresh=live.reloadCharts()");await run("await api.update('chartdesigns','chart',{name:'Newest chart'});await live.reloadCharts();await olderRefresh");assert.equal(await run("return qaShare.chartDesigns.find(d=>d.id==='chart').name"),'Newest chart');
   // A delayed chart edit cannot repaint an obsolete race.
-  Repository.prototype.raceCharts=function(ids: any){return new Promise(resolve=>setTimeout(()=>resolve(originalCharts.call(this,ids)),150));};
+  Repository.prototype.raceCharts=function(ids: string[]){return new Promise(resolve=>setTimeout(()=>resolve(originalCharts.call(this,ids)),150));};
   await run("window.oldRace=live;window.pendingChart=live.reloadCharts();live=null;await pendingChart;live=oldRace");Repository.prototype.raceCharts=originalCharts;
   assert.deepEqual(await run('return qaErrors'),[]);assert.deepEqual(await run('return qaAlerts'),[]);assert.deepEqual(broad,[]);
   // Leaving during a championship read must never create a hidden engine.
   await run('live.leave();live.alive=false;live=null;state.race=null');
-  let pendingSeason=0;Repository.prototype.raceSeason=function(o: any){pendingSeason++;return new Promise(resolve=>setTimeout(()=>resolve(originalSeason.call(this,o)),180));};
+  let pendingSeason=0;Repository.prototype.raceSeason=function(o: unknown){pendingSeason++;return new Promise(resolve=>setTimeout(()=>resolve(originalSeason.call(this,o)),180));};
   await run(`state.race=${JSON.stringify(race)};state.tab='race';window.pendingRace=renderRace()`);for(let i=0;i<100&&!pendingSeason;i++)await wait(10);assert.equal(pendingSeason,1);await run("state.tab='rules';await pendingRace");assert.equal(await run('return live'),null);
   Repository.prototype.raceSeason=()=>{throw Error('Fixture history failure');};
   // Restore list reads for rendering Home after a preparation failure.
@@ -78,4 +78,4 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   Repository.prototype.raceSeason=originalSeason;
   fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,themes,profile,checks:['championship totals and 25 prior points','no renderer full-list reads','row images and custom composition','primary and secondary chart dependencies','all themes','selected chart refresh','out-of-order chart refresh preserves newest edit','late chart refresh discarded','late championship response discarded','championship error prevents incomplete race']},null,2));clearTimeout(timer);app.exit(0);
  }catch(error){console.error(error);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
-});});seed.writesIdle().then(()=>require('../../main')).catch((error: any)=>{console.error(error);app.exit(1);});
+});});seed.writesIdle().then(()=>require('../../main')).catch((error: unknown)=>{console.error(error);app.exit(1);});

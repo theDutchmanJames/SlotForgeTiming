@@ -4,17 +4,17 @@ const out=path.resolve(__dirname,'../../../outputs/brand-footer');fs.mkdirSync(o
 app.setPath('appData',path.join(out,'profile-'+process.pid));app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);
 require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
-let done=false;const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(2),90000);
-app.on('browser-window-created',(_: any,win: any)=>{
+let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(2),90000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{
  win.hide();win.webContents.setBackgroundThrottling(false);
  win.webContents.on('did-finish-load',async()=>{
   if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-  const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
+  const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
   try{
    await wait(500);win.setMinimumSize(0,0);win.setContentSize(1280,900);
    await run(`window.brandErrors=[];addEventListener('error',e=>brandErrors.push(e.message));state.tab='rules';await render();`);
    const checks=[];
-   async function inspect(expected: any,credits: any){
+   async function inspect(expected: string,credits: boolean){
     await wait(60);
     const header=await run(`const h=document.querySelector('body>header'),icon=h.querySelector('.app-identity-icon'),word=h.querySelector('.header-wordmark'),logo=word&&[...word.querySelectorAll('img')].find(i=>getComputedStyle(i).display!=='none');return {width:h.clientWidth,overflow:h.scrollWidth>h.clientWidth,icon:icon.complete&&icon.naturalWidth>0,slogan:h.querySelector('.app-slogan').textContent,logo:logo&&{loaded:logo.complete&&logo.naturalWidth>0,src:logo.getAttribute('src')},ink:document.documentElement.dataset.headerBrandInk};`);
     assert(!header.overflow,'header reflows without horizontal overflow');assert(header.icon);assert.equal(header.slogan,'EVERY LAP COUNTS');assert(header.logo?.loaded);assert(header.logo.src.endsWith(header.ink==='dark'?'timing-wordmark-light.svg':'timing-wordmark-dark.svg'));

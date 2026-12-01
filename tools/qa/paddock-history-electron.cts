@@ -2,16 +2,16 @@
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const out=path.resolve(__dirname,'../../../outputs/central-history');fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',isolated);app.disableHardwareAcceleration();process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');process.env.SF_UI_QA_LOCAL_LIBRARY='1';
-require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(isolated,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t: any,m: any)=>{console.error(t,m);app.exit(1);};
+require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(isolated,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t: string,m: string)=>{console.error(t,m);app.exit(1);};
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||path.resolve(__dirname,'../../../../SlotForge Slotcar Database'),{Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));
 const pprofile=path.join(isolated,'paddock');fs.mkdirSync(pprofile);const store=new Store(path.join(pprofile,'database.json'));store.persist(store.data);
 const fixture=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(),T=require(path.join(source,'src/timing-integration.cjs'));store.replace(fixture.store.snapshot());for(const payload of [fixture.normal,fixture.multi,fixture.endurance])T.receive(store,payload);
 const host=new LocalLibrary({store,profile:pprofile,folder:require('../../paddock-local-discovery').directory()});
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;const timer=setTimeout(()=>app.exit(2),210000);
-app.on('browser-window-created',(_: any,win: any)=>{win.show=()=>{};win.hide();win.webContents.on('console-message',(_e: any,level: any,message: any)=>{if(level>=2)console.error(message);});win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: any)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()').catch((e: any)=>{console.error('Failed script',code);throw e;});
- const until=async (condition: any,attempts=250)=>{for(let i=0;i<attempts;i++){if(await run('return '+condition))return;await wait(40);}throw Error('Timeout '+condition+'; '+await run('return [...document.querySelectorAll("[data-status],[data-error]")].map(x=>x.textContent).join(" / ")'));};
- const shot=async (name: any)=>{await wait(150);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;const timer=setTimeout(()=>app.exit(2),210000);
+app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.show=()=>{};win.hide();win.webContents.on('console-message',(_e,level,message)=>{if(level>=2)console.error(message);});win.webContents.on('did-finish-load',async()=>{
+ if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()').catch((e: unknown)=>{console.error('Failed script',code);throw e;});
+ const until=async (condition: string,attempts=250)=>{for(let i=0;i<attempts;i++){if(await run('return '+condition))return;await wait(40);}throw Error('Timeout '+condition+'; '+await run('return [...document.querySelectorAll("[data-status],[data-error]")].map(x=>x.textContent).join(" / ")'));};
+ const shot=async (name: string)=>{await wait(150);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  try{
   await until('!!state.schema.slotcars');win.setMinimumSize(0,0);win.setContentSize(1200,960);win.setOpacity(0);win.showInactive();
   assert.equal(await run('return (await api.storageStatus()).backend'),'sqlite');
@@ -46,7 +46,7 @@ await run(`document.querySelector('[data-central-refresh]').click()`);await unti
   await run('await api.paddockDisconnect(false);document.querySelector("[data-central-refresh]").click()');await until('document.querySelector(".central-history")?.textContent.includes("Cached copy")');await shot('offline');
   assert.equal(await run('return (await api.historyPage("racing",{})).sessions.items.length'),1);
   assert.deepEqual(await run('return qaErrors'),[]);
-  const savedId=await run('return qaSession');assert(store.data.timing.audit.some((r: any)=>r.sessionId===savedId&&r.operation?.requestHash),'actual finalisation used guarded history');
+  const savedId=await run('return qaSession');assert(store.data.timing.audit.some((r: {sessionId?: string; operation?: {requestHash?: string}})=>r.sessionId===savedId&&r.operation?.requestHash),'actual finalisation used guarded history');
   await run('await PaddockUI.open(api);document.querySelector("#paddock-results").scrollIntoView({block:"start"})');await shot('guarded-delivery');
   assert(await run('return document.querySelector("#paddock-results").textContent.includes("saved operation ID")'),'guarded delivery guidance is visible');
   win.setContentSize(600,900);await run('document.querySelector("#paddock-results").scrollIntoView({block:"start"})');await shot('guarded-delivery-600');await run('document.querySelector(".paddock-dialog").close()');
@@ -54,4 +54,4 @@ await run(`document.querySelector('[data-central-refresh]').click()`);await unti
   host.quiesce();await host.idle();host.close();require('./qa-completion.cts').complete();clearTimeout(timer);app.quit();
  }catch(e){console.error(e);host.close();clearTimeout(timer);app.exit(1);}
 });});
-host.start().then(()=>{assert.equal(host.error,'');require('../../main');}).catch((e: any)=>{console.error(e);app.exit(1);});
+host.start().then(()=>{assert.equal(host.error,'');require('../../main');}).catch((e: unknown)=>{console.error(e);app.exit(1);});

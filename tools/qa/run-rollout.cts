@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
 const out=path.resolve(__dirname,'../../../outputs/sqlite-conversion/rollout-ui');fs.mkdirSync(out,{recursive:true});
-function launch(base: any,stage: any){
- const fd=fs.openSync(path.join(base,stage+'-launcher.log'),'w'),env: any={...process.env,SF_ROLLOUT_QA:base,SF_ROLLOUT_STAGE:stage};delete env.ELECTRON_RUN_AS_NODE;let result;
+function launch(base: string,stage: string){
+ const fd=fs.openSync(path.join(base,stage+'-launcher.log'),'w'),env: NodeJS.ProcessEnv={...process.env,SF_ROLLOUT_QA:base,SF_ROLLOUT_STAGE:stage};delete env.ELECTRON_RUN_AS_NODE;let result;
  try{result=spawnSync(require('electron'),[path.join(__dirname,'rollout-electron.cts'),...(process.platform==='linux'&&process.env.CI?['--no-sandbox']:[])],{env,stdio:['ignore',fd,fd],windowsHide:true,timeout:75000});}finally{fs.closeSync(fd);}
  if(result.error||result.status!==0)throw result.error||Error(stage+' exited '+result.status+'; evidence: '+base);
  assert(fs.readFileSync(path.join(base,stage+'.log'),'utf8').includes('ROLLOUT '+stage+' PASS'));
