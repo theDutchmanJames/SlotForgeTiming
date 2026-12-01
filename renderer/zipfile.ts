@@ -10,24 +10,24 @@ const ZipFileLib = (function (root: any) {
     }
     return t;
   })();
-  const crc32 = (bytes: any) => {
+  const crc32 = (bytes: Uint8Array) => {
     let c = 0xffffffff;
     for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   };
-  const utf8 = (s: any) => {
+  const utf8 = (s: string) => {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
     return Uint8Array.from(Buffer.from(s, 'utf8'));
   };
   // MS-DOS date and time of now (the zip format's time stamps)
-  const dosTime = (d: any) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
-  const dosDate = (d: any) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
+  const dosTime = (d: Date) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
+  const dosDate = (d: Date) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
   function make(files: any, when = new Date()) {
     const parts: any[] = [],
       central: any[] = [];
     let offset = 0;
-    const w16 = (a: any, v: any) => a.push(v & 0xff, (v >>> 8) & 0xff),
-      w32 = (a: any, v: any) => a.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
+    const w16 = (a: number[], v: number) => a.push(v & 0xff, (v >>> 8) & 0xff),
+      w32 = (a: any, v: number) => a.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
     files.forEach((f: any) => {
       const name = utf8(f.name),
         data = f.bytes || utf8(f.text || ''),

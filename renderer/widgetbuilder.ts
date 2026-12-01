@@ -9,7 +9,7 @@ const wbKinds = [
   ['imagerace', 'Image, race']
 ];
 const wbIsImage = (t: any) => t === 'imagelane' || t === 'imagerace';
-const wbVars = (t: any) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
+const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
 const wbNew = () => ({
   name: '',
   type: 'textlane',
@@ -22,7 +22,7 @@ const wbNew = () => ({
 });
 
 // a saved widget -> a widget for a layout (position is set by the editor)
-function wbToWidget(r: any, lane: any) {
+function wbToWidget(r: any, lane: number) {
   const g = Widgets.newWidget(r.type, lane, 20, 20);
   g.opt = wbIsImage(r.type) ? { image: r.image || '', fit: r.fit || 'contain', rules: clone(r.rules || []) } : { text: r.text };
   g.w = Number(r.w) || g.w;
@@ -144,7 +144,7 @@ const WB_VAR_GROUPS = [
   ['Endurance', ['nextdriver', 'swap', 'stint']],
   ['Race', ['timeleft', 'elapsed', 'flag', 'weather', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
 ];
-const wbGroupOf = (key: any) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
+const wbGroupOf = (key: string) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
 // Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace, the fuel going down); returns how to put it back
 function wbPlayRace(st: any, k: any) {
   const back: any[] = [],
@@ -173,7 +173,7 @@ function wbPlayRace(st: any, k: any) {
   };
 }
 // the eight lane colours of the app (frame.js)
-const wbLaneColour = (i: any) => (typeof Frame !== 'undefined' && Frame.laneColour({ lane: i % 8 })) || '#2f9fc5';
+const wbLaneColour = (i: number) => (typeof Frame !== 'undefined' && Frame.laneColour({ lane: i % 8 })) || '#2f9fc5';
 let wbVarCat = 'all',
   wbPrevLane = 0,
   wbPlay = 0, // (2.4.0: when Play a race started; 0 = the fixed samples)
@@ -235,9 +235,9 @@ function renderWidgetBuilderEditor(box: any) {
     stage.style.transform = `scale(${k})`;
     screen.style.height = Math.ceil(WB_STAGE.h * k) + 'px';
   };
-  const varSel = (cur: any, attr: any) =>
+  const varSel = (cur: string, attr: string) =>
     `<select ${attr} aria-label="Variable">${vars.map(v => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>{${v[0]}} ${esc(v[1])}</option>`).join('')}</select>`;
-  const pic = (src: any, attr: any, none: any) =>
+  const pic = (src: string | undefined, attr: string, none: string) =>
     `${src ? `<img class="optimg" src="${esc(src)}" alt=""> ` : `<span class="muted">${none} </span>`}<input type="file" accept="image/*" ${attr}>${src ? ` <button class="btn" type="button" data-clr="${attr.replace(/^data-pic=/, '').replace(/"/g, '')}">Remove</button>` : ''}`;
   const groups = [...WB_VAR_GROUPS.map(g => g[0]), 'More'].filter(g => vars.some(v => wbGroupOf(v[0]) === g));
   if (wbVarCat !== 'all' && !groups.includes(wbVarCat)) wbVarCat = 'all';
@@ -256,7 +256,7 @@ function renderWidgetBuilderEditor(box: any) {
     <div id="wb-rules">${
       d.rules
         .map(
-          (r: any, i: any) => `<div class="row wb-rule" data-rule="${i}"><span class="wb-if">If</span>${varSel(r.var, `data-rv="${i}"`)}
+          (r: any, i: number) => `<div class="row wb-rule" data-rule="${i}"><span class="wb-if">If</span>${varSel(r.var, `data-rv="${i}"`)}
       <select data-ro="${i}" aria-label="Comparison">${Widgets.IMG_OPS.map(o => `<option value="${esc(o[0])}"${o[0] === (r.op || '=') ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
       <input type="text" data-rval="${i}" value="${esc(r.value)}" placeholder="value" aria-label="Value"><span class="wb-if">show</span><span class="wb-rulepic">${pic(r.image, `data-pic="${i}"`, 'no picture')}</span>
       <button class="btn danger sm" type="button" data-rdel="${i}">Remove rule</button></div>${(r.and || [])
@@ -300,7 +300,7 @@ function renderWidgetBuilderEditor(box: any) {
     }</header><div class="wb-screen"><div class="wb-stage" id="wb-prev">${preview()}</div></div><div class="wk-bar"><button type="button" class="btn" data-wbplay>${wbPlay ? '❚❚ Pause' : '▶ Play a race'}</button><span class="wb-hint">Sample values move like a real race.</span></div><p class="wb-hint">${
       img ? 'The fixed picture, or the picture of the first rule that is true, with sample values.' : 'With sample values.'
     } The grey boxes stand for the rest of a layout, so you see how big your widget is. Colours and the exact place are set in the Layout Editor.</p></aside></div></div>`;
-  const $ = (id: any) => document.getElementById(id),
+  const $ = (id: string) => document.getElementById(id),
     show = () => {
       $('wb-prev').innerHTML = preview();
       fitStage();
@@ -356,14 +356,14 @@ function renderWidgetBuilderEditor(box: any) {
   };
   if (find) find.oninput = filterVars;
   pbWatch(box, () => wbEd && wbEd.dirty);
-  const msg = (t: any) => {
+  const msg = (t: string) => {
     $('wb-msg').textContent = t;
   };
   // Undo and redo (typing is one step after a quiet moment; every other change is a step of its own)
   const U = draftUndo(wbEd, 'wb', () => (wbEd.draft.composition ? renderWidgetBuilder(box) : renderWidgetBuilderEditor(box))), // (2.4.0 review: Undo of a Simple / Canvas switch draws the canvas editor)
     mark = U.mark,
     step = U.step;
-  const set = (k: any, v: any, typing?: any) => {
+  const set = (k: string, v: any, typing?: boolean) => {
     d[k] = v;
     (typing ? mark : step)();
     show();

@@ -33,7 +33,7 @@ test('diagnostics leave out passwords, names, pictures and long texts, and hide 
   assert.match(other, /%USERPROFILE%\\AppData/);
   const log = D.createErrorLog(3);
   ['a', 'b', 'c', 'd'].forEach(x => log.add('ERROR', x));
-  assert.deepEqual(log.lines().map((l: any) => l.split(' ').pop()), ['b', 'c', 'd'], 'only the newest are kept');
+  assert.deepEqual(log.lines().map((l: string) => l.split(' ').pop()), ['b', 'c', 'd'], 'only the newest are kept');
 });
 
 test('the app wires the update check: one channel for its own page, the preload, the window on the page, Settings, the names of the release files', () => {

@@ -2,19 +2,19 @@
 const vm = require('vm'), fs = require('fs'), http = require('http'), path = require('path');
 const { createServer } = require('../server.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..');
 const settings = { theme: 'forest', netPassword: 'pw', rules: 'Rules!' }, cmds: any[] = [], live = { stat: { raceId: 'r1' }, dyn: { raceId: 'r1', n: 0 } };
-const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: { tracks: {} }, getSettings: () => settings, list: (e: any) => [{ id: 1, e }], customFields: () => [], getLive: () => live, onCommand: (c: any) => cmds.push(c), failDelay: 5 });
+const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: { tracks: {} }, getSettings: () => settings, list: (e: string) => [{ id: 1, e }], customFields: () => [], getLive: () => live, onCommand: (c: any) => cmds.push(c), failDelay: 5 });
 
 (async () => {
   const port = await srv.listen(0, '127.0.0.1'), origin = `http://127.0.0.1:${port}`;
-  const mem = () => { const m = new Map(); return { getItem: (k: any) => (m.has(k) ? m.get(k) : null), setItem: (k: any, v: any) => m.set(k, String(v)), removeItem: (k: any) => m.delete(k) }; };
+  const mem = () => { const m = new Map(); return { getItem: (k: string) => (m.has(k) ? m.get(k) : null), setItem: (k: string, v: string) => m.set(k, String(v)), removeItem: (k: string) => m.delete(k) }; };
   class EventSource { declare req: any; declare h: any; // just enough of the browser's EventSource
-    constructor(url: any) { this.h = {}; this.req = http.get(origin + url, (res: any) => { let buf = ''; res.on('data', (c: any) => { buf += c; let i; while ((i = buf.indexOf('\n\n')) >= 0) { const blk = buf.slice(0, i); buf = buf.slice(i + 2); const ev = /event: (.*)/.exec(blk), d = /data: (.*)/.exec(blk); if (ev && d && this.h[ev[1]]) this.h[ev[1]]({ data: d[1] }); } }); }); }
-    addEventListener(n: any, f: any) { this.h[n] = f; } close() { this.req.destroy(); }
+    constructor(url: string) { this.h = {}; this.req = http.get(origin + url, (res: import('node:http').IncomingMessage) => { let buf = ''; res.on('data', (c: Buffer) => { buf += c; let i; while ((i = buf.indexOf('\n\n')) >= 0) { const blk = buf.slice(0, i); buf = buf.slice(i + 2); const ev = /event: (.*)/.exec(blk), d = /data: (.*)/.exec(blk); if (ev && d && this.h[ev[1]]) this.h[ev[1]]({ data: d[1] }); } }); }); }
+    addEventListener(n: string, f: any) { this.h[n] = f; } close() { this.req.destroy(); }
   }
-  const win: any = { location: { hash: '' } }, sandbox = { fetch: (u: any, o: any) => fetch(origin + u, o), EventSource, sessionStorage: mem(), localStorage: mem(), document: { fullscreenElement: null }, console };
+  const win: any = { location: { hash: '' } }, sandbox = { fetch: (u: string, o: any) => fetch(origin + u, o), EventSource, sessionStorage: mem(), localStorage: mem(), document: { fullscreenElement: null }, console };
   Object.assign(win, sandbox); win.window = win; vm.createContext(win);
   vm.runInContext(fs.readFileSync(R + '/renderer/webapi.js', 'utf8'), win, { filename: 'webapi.js' });
   const api = win.api;

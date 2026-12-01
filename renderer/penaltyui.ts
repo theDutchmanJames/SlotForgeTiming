@@ -3,7 +3,7 @@
 // The table is made once and then only updated (tableHtml + refresh), so a button never changes under your finger. The buttons carry data-cmd / data-lane / data-n / data-type, as the Race Director page always did.
 // build(box, o): o = { eng (the engine or a function that gives it), entries: [{ lane, driverName }] (or a function that gives them),  cfg() (the penalty system: { on, types }), phase(), send({ type: 'penalty'|'assign', lane, n | typeIndex }), bind (default true) }
 const PenaltyPanel = (() => {
-  const esc = (x: any) => String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
+  const esc = (x: string) => String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
   // the table: a row for each lane, with the buttons -1, Penalty point +1 and one for each penalty of the system
   const specialText = (t: any) =>
     t.effect === undefined
@@ -28,7 +28,7 @@ const PenaltyPanel = (() => {
       (e: any) =>
         `<tr data-row="${e.lane}"><td>${e.lane + 1}</td><td>${esc(e.driverName)}</td><td class="num dir-pts"></td><td class="num dir-sec"></td><td class="num dir-laps"></td><td class="dir-pend"></td>
      <td class="actions"><button class="btn" data-cmd="penalty" data-lane="${e.lane}" data-n="-1" aria-label="Take back a point from ${esc(e.driverName)}">−1</button> <button class="btn danger" data-cmd="penalty" data-lane="${e.lane}" data-n="1">Penalty point +1</button>
-     ${(types || []).map((t: any, ti: any) => `<button class="btn" data-cmd="assign" data-lane="${e.lane}" data-type="${ti}" title="${t.effect === undefined ? 'Costs points and must be served in the pits' : 'Gives this named penalty immediately'}">${esc(t.name)}${specialText(t) ? ` (${esc(specialText(t))})` : ''}</button>`).join(' ')}</td></tr>`
+     ${(types || []).map((t: any, ti: number) => `<button class="btn" data-cmd="assign" data-lane="${e.lane}" data-type="${ti}" title="${t.effect === undefined ? 'Costs points and must be served in the pits' : 'Gives this named penalty immediately'}">${esc(t.name)}${specialText(t) ? ` (${esc(specialText(t))})` : ''}</button>`).join(' ')}</td></tr>`
     )
     .join('')}</tbody></table></div>
     <h3>Penalty log</h3><ol id="dir-log" class="lv-log"></ol>`;
@@ -78,7 +78,7 @@ const PenaltyPanel = (() => {
       : '<li class="muted">No penalties yet.</li>';
   };
   // the numbers and the buttons of the rows (root: the element with the table in it; on: the race runs or is paused)
-  const refresh = (root: any, eng: any, entries: any, types: any, on: any) => {
+  const refresh = (root: any, eng: any, entries: any, types: any, on: boolean) => {
     entries.forEach((e: any) => {
       const row = root.querySelector(`[data-row="${e.lane}"]`),
         c = eng.cars.find((x: any) => x.lane === e.lane);

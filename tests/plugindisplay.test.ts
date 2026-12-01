@@ -20,7 +20,7 @@ const bundle=Transfer.collect(source.data,{layouts:[layout.id]});Transfer.apply(
 assert.deepEqual(target.data.layouts.at(-1).widgets[0].opt,widget.opt,'Export/import preserves plugin selection and settings without installation');
 const contentPack=Packs.create(source.data,{layouts:[layout.id]},{id:'test.plugin-layout',name:'Plugin layout',author:'Tests',license:'MIT',version:'1.0.0',minAppVersion:'1.99.2'},[],'1.99.2');assert.deepEqual(contentPack.items.layouts[0].widgets[0].opt,widget.opt);assert(!contentPack.files,'Content sharing contains no executable plugin');
 const launch=(init: any)=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: any)=>c.send(m);return c;};
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const runtime=new Runtime(store,launch),host=new DisplayHost(runtime);try{
  store.install(pack);assert.equal(host.catalog()[0].state,'stopped');await runtime.start(pack.manifest.id);
  const views=await host.render(snapshot,[req]);assert.match(T.content(widget,{...S,pluginViews:views}).html,/My pace/);assert.match(D.html(views[req.key].view),/12.000/);

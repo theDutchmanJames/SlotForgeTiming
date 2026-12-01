@@ -2,13 +2,13 @@
 // the totals of a driver), the grace time and the penalty, who steps in (in turn, picked, by lot), the stints and the totals.
 const En = require('../renderer/endurance.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
+const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 const MIN = 60000;
 const roster = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 const setup = (over: any) => ({ sessionType: 'endurance', ...over });
-const car = (over: any, start?: any) => { const cfg = En.clean(setup(over)); return { cfg, st: En.newCar(cfg, roster, start) }; };
+const car = (over: any, start?: string) => { const cfg = En.clean(setup(over)); return { cfg, st: En.newCar(cfg, roster, start) }; };
 
 // ---- the settings ----
 ok('only an Endurance Race setup has the rules (any other session type gives nothing)', En.clean({ sessionType: 'race' }) === null && En.clean({ sessionType: 'heats' }) === null && En.clean(null) === null && En.clean(undefined) === null && En.clean({}) === null);

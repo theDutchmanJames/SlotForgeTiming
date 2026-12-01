@@ -12,7 +12,7 @@ const UndoLib = (function (root: any) {
     const limit = Math.max(1, Math.floor(opt.limit) || 100); // most steps remembered
     const maxChars = Math.max(1000, Math.floor(opt.maxChars) || 20000000); // and the most text they may take together (the pictures are not counted: they are kept once)
     const wait = opt.wait === undefined ? 600 : opt.wait; // quiet time that ends a step, in milliseconds
-    const setT = opt.setTimer || ((f: any, ms: any) => setTimeout(f, ms)),
+    const setT = opt.setTimer || ((f: any, ms: number) => setTimeout(f, ms)),
       clearT = opt.clearTimer || ((t: any) => clearTimeout(t));
     const note = () => {
       if (typeof opt.onchange === 'function') opt.onchange();
@@ -34,7 +34,7 @@ const UndoLib = (function (root: any) {
         }
         return v;
       });
-    const unpack = (text: any) =>
+    const unpack = (text: string) =>
       JSON.parse(text, (_k, v) => (v !== null && typeof v === 'object' && typeof v[PIC] === 'number' ? pics[v[PIC]] : v));
 
     let present = pack(get()),
@@ -83,7 +83,7 @@ const UndoLib = (function (root: any) {
       }
       return present;
     };
-    const step = (back: any) => {
+    const step = (back: boolean) => {
       commit();
       const from = back ? past : future,
         to = back ? future : past;
@@ -113,7 +113,7 @@ const UndoLib = (function (root: any) {
         commit();
       },
       // the state that was written to disk: after undoing back to it, nothing is unsaved any more
-      markSaved: (token: any) => {
+      markSaved: (token?: string | null) => {
         saved = token === undefined ? commit() : token;
       },
       isClean: () => !pending && saved !== null && present === saved,

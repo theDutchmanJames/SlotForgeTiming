@@ -1,7 +1,7 @@
 // The order of a leaderboard (1.19.0): which values a board can be ordered by, and how the rows are put in order (boardorder.js). Pure: no race, no screen.
 const B = require('../renderer/boardorder.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // four rows in race order: place 1 to 4; the value of a row comes from a table
 const rows = () => ['A', 'B', 'C', 'D'].map((n, i) => ({ pos: i + 1, car: { n }, gap: i ? '+' + i : '' }));
@@ -11,8 +11,8 @@ const by = (vals: any, opt: any) => B.order(rows(), opt, (x: any) => vals[x.car.
 // ---- the values ----
 ok('the list starts with the race position (the standard) and has the values of the race: laps, lap times, points, penalty, damage, fuel, pits, speed, lane, name',
   B.KEYS[0].key === 'position' && ['best', 'last', 'avg', 'median', 'record', 'laps', 'totaltime', 'totaltimeall', 'speed', 'champ', 'penpoints', 'pentime', 'damage', 'pits', 'fuel', 'lane', 'name'].every(k => B.KEYS.some((x: any) => x.key === k)) && B.KEYS.length === 18);
-ok('every value has a label and a hint line for what comes on top, and a key is used once', B.KEYS.every((k: any) => k.label && k.top) && new Set(B.KEYS.map((k: any) => k.key)).size === B.KEYS.length && B.CHOICES.length === B.KEYS.length && B.CHOICES.every((c: any) => c.length === 2));
-ok('the choice for the end on top is Best first (the standard) or Worst first', B.DIRECTIONS.map((d: any) => d[0]).join() === 'best,worst' && B.DIRECTIONS.map((d: any) => d[1]).join() === 'Best first,Worst first');
+ok('every value has a label and a hint line for what comes on top, and a key is used once', B.KEYS.every((k: any) => k.label && k.top) && new Set(B.KEYS.map((k: any) => k.key)).size === B.KEYS.length && B.CHOICES.length === B.KEYS.length && B.CHOICES.every((c: string[]) => c.length === 2));
+ok('the choice for the end on top is Best first (the standard) or Worst first', B.DIRECTIONS.map((d: string[]) => d[0]).join() === 'best,worst' && B.DIRECTIONS.map((d: string[]) => d[1]).join() === 'Best first,Worst first');
 ok('a setting that is not one of the values is the race position, and any direction but "worst" is "best" (a damaged or imported file never breaks a board)',
   ['', 'bogus', 7, null, undefined, 'BEST', {}, ['best']].every(v => B.keyOf({ orderBy: v }) === 'position' && !B.isOrdered({ orderBy: v })) && B.keyOf(null) === 'position' && B.keyOf(undefined) === 'position' && B.keyOf({}) === 'position'
   && B.keyOf({ orderBy: 'best' }) === 'best' && B.isOrdered({ orderBy: 'laps' }) && ['', 'x', null, 1, 'WORST'].every(v => B.dirOf({ orderDir: v }) === 'best') && B.dirOf({ orderDir: 'worst' }) === 'worst' && B.dirOf(null) === 'best');
@@ -44,7 +44,7 @@ ok('...and the rows of the race list are never marked', rows().every((x: any) =>
 ok('it is sorted once for every row: the value is asked once per row', (() => { let n = 0; B.order(rows(), { orderBy: 'best' }, (_x: any) => { n++; return 1; }); return n === 4; })());
 ok('nothing breaks on strange input: no list, an empty list, rows without a place, no value function', B.order(null, { orderBy: 'best' }, () => 1) === null && B.order([], { orderBy: 'best' }, () => 1).length === 0
   && names(B.order([{ car: { n: 'X' } }, { car: { n: 'Y' } }], { orderBy: 'best' }, (x: any) => (x.car.n === 'Y' ? 1 : 2))) === 'YX' && names(B.order(rows(), { orderBy: 'best' })) === 'ABCD');
-ok('a list of 50 rows is put in order the same way (a big field)', (() => { const l = Array.from({ length: 50 }, (_, i) => ({ pos: i + 1, car: { n: i } })), o = B.order(l, { orderBy: 'best' }, (x: any) => (x.car.n * 7) % 50); return o.map((x: any) => (x.car.n * 7) % 50).every((v: any, i: any, a: any) => !i || a[i - 1] <= v) && o[0].pos === 1 && o[49].pos === 50; })());
+ok('a list of 50 rows is put in order the same way (a big field)', (() => { const l = Array.from({ length: 50 }, (_, i) => ({ pos: i + 1, car: { n: i } })), o = B.order(l, { orderBy: 'best' }, (x: any) => (x.car.n * 7) % 50); return o.map((x: any) => (x.car.n * 7) % 50).every((v: number, i: number, a: number[]) => !i || a[i - 1] <= v) && o[0].pos === 1 && o[49].pos === 50; })());
 
 console.log(fails ? `\n${fails} BOARD ORDER TESTS FAILED` : '\nboardorder: all PASSED');
 process.exit(fails ? 1 : 0);

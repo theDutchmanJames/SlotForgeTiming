@@ -22,9 +22,9 @@ class El {
   declare tag: any;
   declare title: any;
   declare value: any;
-  constructor(tag: any, doc: any) {
+  constructor(tag: string, doc: any) {
     this.tag = String(tag).toLowerCase(); this.doc = doc; this.parent = null; this.children = []; this.attrs = {}; this.className = ''; this.hidden = false; this.disabled = false; this.checked = false; this.value = ''; this.style = new Proxy({}, { get: (t, k) => (k in t ? (t as any)[k] : /^(setProperty|removeProperty|getPropertyValue)$/.test(String(k)) ? () => '' : undefined) });
-    this.classList = { add: (...c: any[]) => { const l = this.className.split(/\s+/).filter(Boolean); c.forEach(x => { if (!l.includes(x)) l.push(x); }); this.className = l.join(' '); }, remove: (...c: any[]) => { this.className = this.className.split(/\s+/).filter((x: any) => x && !c.includes(x)).join(' '); }, toggle: (c: any, f: any) => { const has = this.className.split(/\s+/).includes(c), on = f === undefined ? !has : !!f; this.classList[on ? 'add' : 'remove'](c); return on; }, contains: (c: any) => this.className.split(/\s+/).includes(c) };
+    this.classList = { add: (...c: any[]) => { const l = this.className.split(/\s+/).filter(Boolean); c.forEach(x => { if (!l.includes(x)) l.push(x); }); this.className = l.join(' '); }, remove: (...c: any[]) => { this.className = this.className.split(/\s+/).filter((x: string) => x && !c.includes(x)).join(' '); }, toggle: (c: string, f: boolean | null | undefined) => { const has = this.className.split(/\s+/).includes(c), on = f === undefined ? !has : !!f; this.classList[on ? 'add' : 'remove'](c); return on; }, contains: (c: any) => this.className.split(/\s+/).includes(c) };
     this._text = ''; this._html = ''; this.isRoot = false; this.focused = false; this.title = '';
     this.dataset = new Proxy({}, { get: (_t, k) => (typeof k === 'string' && this.attrs[kebab(k)] !== undefined ? this.attrs[kebab(k)] : undefined), set: (_t, k, v) => { this.attrs[kebab(k)] = String(v); return true; }, has: (_t, k) => this.attrs[kebab(k)] !== undefined });
     doc.created.push(this);
@@ -34,16 +34,16 @@ class El {
   get innerHTML() { return this._html; }
   set innerHTML(v) { this._html = String(v); if (v === '') { this.children.forEach((c: any) => { c.parent = null; }); this.children = []; this._text = ''; } }
   get isConnected() { let e = this; while (e) { if (e.isRoot) return true; e = e.parent; } return false; }
-  setAttribute(k: any, v: any) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); if (k === 'title') this.title = String(v); if (k === 'value') this.value = String(v); }
-  getAttribute(k: any) { return k === 'class' ? this.className : k in this.attrs ? this.attrs[k] : null; }
+  setAttribute(k: string, v: string) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); if (k === 'title') this.title = String(v); if (k === 'value') this.value = String(v); }
+  getAttribute(k: string) { return k === 'class' ? this.className : k in this.attrs ? this.attrs[k] : null; }
   hasAttribute(k: any) { return k in this.attrs; }
-  removeAttribute(k: any) { delete this.attrs[k]; }
+  removeAttribute(k: string) { delete this.attrs[k]; }
   appendChild(c: any) { if (c.parent) c.parent.children = c.parent.children.filter((x: any) => x !== c); c.parent = this; this.children.push(c); return c; }
   contains(o: any) { for (let e = o; e; e = e.parent) if (e === this) return true; return false; }
   focus() { this.focused = true; this.doc.active = this; }
   blur() { this.focused = false; if (this.doc.active === this) this.doc.active = null; }
-  matches(sel: any) { return String(sel).split(',').some(part => this._one(part.trim())); }
-  _one(s: any) {
+  matches(sel: string) { return String(sel).split(',').some(part => this._one(part.trim())); }
+  _one(s: string) {
     const re = /(\[([\w-]+)(?:="([^"]*)")?\])|(\.([\w-]+))|(^[a-z][\w-]*)/gi; let m, any = false;
     while ((m = re.exec(s))) {
       any = true;
@@ -53,9 +53,9 @@ class El {
     }
     return any;
   }
-  closest(sel: any) { for (let e = this; e; e = e.parent) if (e.matches(sel)) return e; return null; }
-  querySelectorAll(sel: any) { const out: any[] = []; const walk = (e: any) => e.children.forEach((c: any) => { if (c.matches(sel)) out.push(c); walk(c); }); walk(this); return out; }
-  querySelector(sel: any) { return this.querySelectorAll(sel)[0] || null; }
+  closest(sel: string) { for (let e = this; e; e = e.parent) if (e.matches(sel)) return e; return null; }
+  querySelectorAll(sel: string) { const out: any[] = []; const walk = (e: any) => e.children.forEach((c: any) => { if (c.matches(sel)) out.push(c); walk(c); }); walk(this); return out; }
+  querySelector(sel: string) { return this.querySelectorAll(sel)[0] || null; }
   // what a person sees: the element and everything above it are shown
   get visible() { for (let e = this; e; e = e.parent) if (e.hidden) return false; return true; }
 }
@@ -68,16 +68,16 @@ class Dom {
   declare listeners: any;
   constructor(o: any = {}) {
     this.created = []; this.active = null; this.listeners = {}; this.lenient = !!o.lenient;
-    this.document = { createElement: (tag: any) => this.make(tag), addEventListener: (t: any, f: any) => { (this.listeners[t] = this.listeners[t] || new Set()).add(f); }, removeEventListener: (t: any, f: any) => { if (this.listeners[t]) this.listeners[t].delete(f); }, get activeElement() { return null; } };
+    this.document = { createElement: (tag: string) => this.make(tag), addEventListener: (t: string, f: any) => { (this.listeners[t] = this.listeners[t] || new Set()).add(f); }, removeEventListener: (t: string, f: any) => { if (this.listeners[t]) this.listeners[t].delete(f); }, get activeElement() { return null; } };
   }
-  make(tag: any) {
+  make(tag: string) {
     const el = new El(tag, this);
     return this.lenient ? new Proxy(el, { get: (t, k) => (k in t || typeof k === 'symbol' ? (t as any)[k] : () => ({})), set: (t, k, v) => { (t as any)[k] = v; return true; } }) : el;
   }
   // a page part that the test builds into: marked as the root of the page, so what hangs under it is connected
   root(tag = 'div') { const el = new El(tag, this); el.isRoot = true; return el; }
   // what the document listeners are told (a click anywhere, a key)
-  fire(type: any, ev: any) { (this.listeners[type] ? [...this.listeners[type]] : []).forEach(f => f(ev)); }
-  count(type: any) { return this.listeners[type] ? this.listeners[type].size : 0; }
+  fire(type: string, ev: any) { (this.listeners[type] ? [...this.listeners[type]] : []).forEach(f => f(ev)); }
+  count(type: string) { return this.listeners[type] ? this.listeners[type].size : 0; }
 }
 module.exports = { Dom, El };

@@ -1,8 +1,8 @@
 const Wd = require('../renderer/widgets.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const W = Wd.U, H = 562;
-const box = (x: any, y: any, w: any, h: any) => ({ x, y, w, h });
+const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
 
 // registry
 ok('96 widgets in the register (1.63.0: Total Time; 1.62.0: Next Heat; 1.54.0: Pace meter; 1.43.0: Car Failure; 1.41.0: Available Tyres; 1.40.0: Tyre Degradation; 1.35.1: Swap Signal; 1.35.0: Distance Driven, Distance To Go, Laps To Go; 1.29.0: Lap to Lap Delta; 1.10.0: Damage, Repair Timer; 1.3.0: Balance of Power; 1.5.0: Tyres, Weather Forecast, Track Conditions; 1.7.0: Heat List; 1.8.0: Team Name, Team Picture; 1.9.0: Current Driver, Next Driver, Swap Timer)', Wd.REGISTRY.length === 96 && new Set(Wd.REGISTRY.map((d: any) => d.type)).size === 96);
@@ -113,7 +113,7 @@ r = Wd.resizeWidget(box(100, 100, 100, 50), 'se', 99, 0, [box(302, 0, 10, 10)], 
 ok('...with the magnets on it goes to the neighbour', r.x + r.w === 302);
 // the result is always on the grid or within 3 units of an edge that was offered
 {
-  let seed = 7, bad = 0; const rnd = (n: any) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  let seed = 7, bad = 0; const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
   for (let i = 0; i < 400; i++) {
     const o = box(rnd(800), rnd(400), 20 + rnd(150), 20 + rnd(100)), a = box(rnd(800), rnd(400), 20 + rnd(150), 20 + rnd(100));
     const p = Wd.moveWidget(a, rnd(60) - 30, rnd(60) - 30, [o], W, H, true), tx = [0, W, o.x, o.x + o.w], ty = [0, H, o.y, o.y + o.h];
@@ -171,9 +171,9 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
 // ---- 1.47.0: align, spread out, mirror, resize several widgets at once ----
 {
   const A = box(100, 100, 50, 20), B = box(300, 160, 80, 30), C = box(200, 130, 60, 40), sel3 = [A, B, C], bb = Wd.bbox(sel3); // bb = 100,100 to 380,190
-  const col = (list: any, k: any) => list.map((q: any) => q[k]).join();
+  const col = (list: any, k: string) => list.map((q: any) => q[k]).join();
   ok('align left: every left edge goes to the left edge of the selection', col(Wd.alignRects(sel3, 'left', bb), 'x') === '100,100,100');
-  ok('align right: every right edge goes to the right edge of the selection (380)', Wd.alignRects(sel3, 'right', bb).every((q: any, _i: any) => q.x + q.w === 380));
+  ok('align right: every right edge goes to the right edge of the selection (380)', Wd.alignRects(sel3, 'right', bb).every((q: any, _i: number) => q.x + q.w === 380));
   ok('align center: the middle of every widget is the middle of the selection (240)', Wd.alignRects(sel3, 'center', bb).every((q: any) => q.x + q.w / 2 === 240));
   ok('align top, bottom and middle work the same way down the page', col(Wd.alignRects(sel3, 'top', bb), 'y') === '100,100,100' && Wd.alignRects(sel3, 'bottom', bb).every((q: any) => q.y + q.h === 190) && Wd.alignRects(sel3, 'middle', bb).every((q: any) => q.y + q.h / 2 === 145));
   ok('aligning across leaves the places down and the sizes alone', col(Wd.alignRects(sel3, 'left', bb), 'y') === '100,160,130' && col(Wd.alignRects(sel3, 'left', bb), 'w') === '50,80,60');
@@ -187,7 +187,7 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   ok('...the order of the list does not matter, the answers come back in the order of the list', d3.map((q: any) => q.x).join() === '300,0,150');
   d3 = Wd.distributeRects([box(0, 0, 10, 20), box(20, 0, 40, 20), box(70, 0, 70, 20), box(300, 0, 20, 20)], 'x');
   const gaps = [...d3].sort((a, b) => a.x - b.x).map((q, i, a) => (i ? q.x - (a[i - 1].x + a[i - 1].w) : null)).filter(v => v !== null);
-  ok('...widgets of different widths get the same gap between them (4 widgets, 3 equal gaps)', gaps.every(v => Math.abs(v - gaps[0]) < 0.011) && d3.map((q: any) => q.x).sort((a: any, b: any) => a - b)[0] === 0 && Math.max(...d3.map((q: any) => q.x + q.w)) === 320);
+  ok('...widgets of different widths get the same gap between them (4 widgets, 3 equal gaps)', gaps.every(v => Math.abs(v - gaps[0]) < 0.011) && d3.map((q: any) => q.x).sort((a: number, b: number) => a - b)[0] === 0 && Math.max(...d3.map((q: any) => q.x + q.w)) === 320);
   ok('spread out down uses the heights', Wd.distributeRects([box(0, 0, 50, 20), box(0, 10, 50, 20), box(0, 300, 50, 20)], 'y').map((q: any) => q.y).join() === '0,150,300');
   ok('wider together than the room: there is no gap, so nothing is done (null)', Wd.distributeRects([box(0, 0, 200, 20), box(100, 0, 200, 20), box(250, 0, 50, 20)], 'x') === null);
   ok('two widgets cannot be spread out: they come back as they are', Wd.distributeRects([box(0, 0, 50, 20), box(60, 0, 50, 20)], 'x').map((q: any) => q.x).join() === '0,60');
@@ -256,10 +256,10 @@ ok('1.42.1: the 19 widgets with a new name show the title they showed before (so
 })());
 ok('1.42.1: every folder of the Add widget list is in the fixed order of the palette (none lands at the end), and there are 96 widgets', (() => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
-  const order = (src.match(/const GROUP_ORDER = \[([^\]]*)\]/) || [, ''])[1].split(',').map((x: any) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
+  const order = (src.match(/const GROUP_ORDER = \[([^\]]*)\]/) || [, ''])[1].split(',').map((x: string) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
   const groups = [...new Set(Wd.REGISTRY.map((d: any) => d.group))];
   return Wd.REGISTRY.length === 96 && groups.every(g => order.includes(g)) && order.join() === 'All-in-One,Race,Driver,Slotcar,Team and Swaps,Position and Progress,Multi-Class,Lap Times and Records,Pit Stops,Delta Timers,Tyres,Push & Save,Weather,Charts,Plugins,Custom,Controls'
-    && groups.join() === order.filter((g: any) => groups.includes(g)).join();
+    && groups.join() === order.filter((g: string) => groups.includes(g)).join();
 })());
 // groups
 const grp = [box(100, 100, 50, 50), box(300, 200, 100, 80)];
@@ -324,8 +324,8 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
 }
 // the picture grid of a Start lights set
 {
-  const rows = Wd.LIGHT_ROWS.map((r: any) => r[0]), cols = Wd.LIGHT_COLS.map((c: any) => c[0]);
-  ok('the lights grid has the rows off, on and the seven race states, and the columns all lights and lights 1 to 5', rows.join() === 'off,on,ready,running,paused,between,finished,yellow,red' && cols.join() === ',1,2,3,4,5' && Wd.LIGHT_ROWS.every((r: any) => r[1]) && Wd.LIGHT_COLS[0][1] === 'All lights' && Wd.LIGHT_COLS[3][1] === 'Light 3');
+  const rows = Wd.LIGHT_ROWS.map((r: string[]) => r[0]), cols = Wd.LIGHT_COLS.map((c: string[]) => c[0]);
+  ok('the lights grid has the rows off, on and the seven race states, and the columns all lights and lights 1 to 5', rows.join() === 'off,on,ready,running,paused,between,finished,yellow,red' && cols.join() === ',1,2,3,4,5' && Wd.LIGHT_ROWS.every((r: string[]) => r[1]) && Wd.LIGHT_COLS[0][1] === 'All lights' && Wd.LIGHT_COLS[3][1] === 'Light 3');
   ok('a picture is stored under its row, or the row and the number of the light', Wd.lightKey('yellow', '') === 'yellow' && Wd.lightKey('yellow', '3') === 'yellow_3' && Wd.lightKey('on', '1') === 'on_1');
   ok('for a lit light in a race state the keys run: this state\'s light, this state, and nowhere else (1.28.1: the Countdown pictures are only for the countdown)', Wd.lightKeys('yellow', 1, true).join() === 'yellow_2,yellow' && Wd.lightKeys('red', 4, true).join() === 'red_5,red' && Wd.lightKeys('running', 0, true).join() === 'running_1,running');
   ok('...for the countdown and for a state that has no row: Light on of the light, Light on', Wd.lightKeys('countdown', 0, true).join() === 'on_1,on' && Wd.lightKeys('somethingelse', 4, true).join() === 'on_5,on');
@@ -336,7 +336,7 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('a cell that was emptied (an empty text) counts as no picture: a light falls back to the "All lights" picture of its own row, and a state with none has a plain round light', Wd.lightPic({ on: 'ON', yellow: '', yellow_1: '' }, 'yellow', 0, true) === '' && Wd.lightPic({ yellow: 'Y', yellow_1: '' }, 'yellow', 0, true) === 'Y' && Wd.lightPic({ on: 'ON', on_1: '' }, 'countdown', 0, true) === 'ON' && Wd.lightPic({ off: 'OFF', off_1: '' }, 'yellow', 0, false) === 'OFF' && Wd.lightBehind({ on: 'ON', yellow: '', on_2: '' }, 'yellow_2') === '' && Wd.lightBehind({ on: 'ON', on_2: '' }, 'on_2') === 'on');
   const r = Wd.resolveOpt({ type: 'lights', opt: { imageSet: 'S' } }, [{ id: 'S', kind: 'lights', images: im }]);
   ok('a lights set reaches the widget as lightImages, and Light on and off as before', r.lightImages === im && r.lightOn === 'ON' && r.lightOff === 'OFF');
-  ok('lightsHtml: a pick function gives each light its own picture, without one the light stays a circle', (() => { const h = Wd.lightsHtml(2, { pick: (i: any) => (i === 0 ? 'data:A' : i === 3 ? 'data:D' : '') }); return (h.match(/<image/g) || []).length === 2 && h.includes('href="data:A"') && h.includes('href="data:D"') && (h.match(/<circle/g) || []).length === 3 && (h.match(/class="sl on"/g) || []).length === 2; })());
+  ok('lightsHtml: a pick function gives each light its own picture, without one the light stays a circle', (() => { const h = Wd.lightsHtml(2, { pick: (i: number) => (i === 0 ? 'data:A' : i === 3 ? 'data:D' : '') }); return (h.match(/<image/g) || []).length === 2 && h.includes('href="data:A"') && h.includes('href="data:D"') && (h.match(/<circle/g) || []).length === 3 && (h.match(/class="sl on"/g) || []).length === 2; })());
   { const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
     ok('the pictures of a lights set are drawn at the size of the light (92 units of the 100 high picture), not at their own pixel size', /\.slsvg image\.sl\{[^}]*width:92px;height:92px/.test(css) && css.indexOf('.slsvg image.sl{') > css.indexOf('.slsvg .sl{')); }
   ok('...and a picture that is not a safe text cannot break out of the page', (() => { const h = Wd.lightsHtml(1, { pick: () => '"><script>alert(1)</script>' }); return !h.includes('<script>'); })());
@@ -344,7 +344,7 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
 
 // the layout without its buttons (the Live Race pages, the fullscreen view): controls left out, the empty strip they leave at the bottom cut off
 {
-  const wd = (type: any, lane: any, o: any) => ({ id: type + lane + o.y, type, lane, x: 0, y: 0, w: 100, h: 60, ...o });
+  const wd = (type: string, lane: number | null, o: any) => ({ id: type + lane + o.y, type, lane, x: 0, y: 0, w: 100, h: 60, ...o });
   const L = (widgets: any, rw = 16, rh = 9) => ({ ratioW: rw, ratioH: rh, laneColors: [], widgets });
   const hOf = (l: any) => Wd.heightOf(l);
   const lay = L([wd('clock', null, { y: 20, w: 300 }), wd('name', 0, { y: 100 }), wd('name', 1, { y: 200 }), wd('start', null, { y: 450, w: 140 }), wd('stop', null, { y: 450, x: 200, w: 120 })]);
@@ -367,7 +367,7 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('buttons are what the Controls group says: Start, Pause / Resume, Stop, Yellow flag and Red flag', Wd.REGISTRY.filter((d: any) => d.button).map((d: any) => d.type).join() === 'start,pause,stop,yellow,red');
   // 1.2.0: the Race Laps widget
   { const d = Wd.def('racelaps');
-    ok('Race Laps is a widget of the Race group that is for the whole race (not per lane), with a Count choice and a total tick box', d && d.group === 'Race' && !d.perLane && d.options.map((o: any) => o.key).join() === 'lapCount,lapTotal' && d.options[0].type === 'select' && d.options[0].default === 'up' && d.options[0].choices.map((c: any) => c[0]).join() === 'up,down' && d.options[1].type === 'checkbox' && d.options[1].default === true);
+    ok('Race Laps is a widget of the Race group that is for the whole race (not per lane), with a Count choice and a total tick box', d && d.group === 'Race' && !d.perLane && d.options.map((o: any) => o.key).join() === 'lapCount,lapTotal' && d.options[0].type === 'select' && d.options[0].default === 'up' && d.options[0].choices.map((c: string[]) => c[0]).join() === 'up,down' && d.options[1].type === 'checkbox' && d.options[1].default === true);
     ok('...the total tick box only shows when counting up, and changing Count redraws the settings', d.options[0].rerender === true && d.options[1].show({}) === true && d.options[1].show({ lapCount: 'up' }) === true && d.options[1].show({ lapCount: 'down' }) === false);
     ok('lapCountOf and lapTotalOn: up and the total are the standard, anything else is the standard too', Wd.lapCountOf({}) === 'up' && Wd.lapCountOf(undefined) === 'up' && Wd.lapCountOf({ lapCount: 'sideways' }) === 'up' && Wd.lapCountOf({ lapCount: 'down' }) === 'down' && Wd.lapTotalOn({}) === true && Wd.lapTotalOn(undefined) === true && Wd.lapTotalOn({ lapTotal: false }) === false && Wd.lapTotalOn({ lapTotal: 0 }) === true);
     ok('its production preview: 6/65, 6 without the total, 60 counting down', Wd.sampleOf(d, 0, { opt: {} }) === '6/65' && Wd.sampleOf(d, 0, { opt: { lapTotal: false } }) === '6' && Wd.sampleOf(d, 0, { opt: { lapCount: 'down' } }) === '60' && Wd.sampleOf(d, 0) === '6/65'); }
@@ -396,10 +396,10 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
 }
 
 { // Fuel colour represents the remaining quantity in every theme.
-  const colour = (pct: any, opt: any = {}) => Wd.fuelHtml(pct, 100, opt).match(/background:([^;\"]+)/)?.[1];
+  const colour = (pct: number, opt: any = {}) => Wd.fuelHtml(pct, 100, opt).match(/background:([^;\"]+)/)?.[1];
   ok('full tanks use fixed green, without depending on a theme token', colour(100) === '#2fb86a' && !Wd.fuelHtml(100, 100).includes('var(--accent)'));
   ok('warning and critical thresholds are exact colour anchors', colour(25) === '#ffd400' && colour(10) === '#d62828' && colour(0) === '#d62828');
-  const rgb = (c: any) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mid = rgb(colour(60)), low = rgb(colour(18));
+  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mid = rgb(colour(60)), low = rgb(colour(18));
   ok('between full and warning, colour gradually blends green into yellow', mid[0] > 47 && mid[0] < 255 && mid[1] > 184 && mid[1] < 212 && mid[2] > 0 && mid[2] < 106);
   ok('between warning and critical, colour gradually blends yellow into red', low[0] > 214 && low[0] < 255 && low[1] > 40 && low[1] < 212 && low[2] > 0 && low[2] < 40);
   ok('refill reverses the same scale, independently of bar direction or number overlay', [5, 18, 25, 60, 100].every(pct => ['bar', 'both'].every(mode => colour(pct, { mode, dir: 'vertical' }) === colour(pct))));

@@ -4,9 +4,9 @@ const H = require('./history-read'),
   Home = require('./renderer/homestats'),
   E = require('./renderer/engine'),
   C = require('./catalogue-read');
-const scoped = (source: any, id: any, own: any) => (source === own ? id : 'shared:' + JSON.stringify([source, id]));
+const scoped = (source: string, id: string | undefined, own: string) => (source === own ? id : 'shared:' + JSON.stringify([source, id]));
 const tokenString = (v: any) => JSON.stringify(v);
-function decode(v: any) {
+function decode(v: string) {
   try {
     const r = JSON.parse(v);
     if (!r || typeof r.private !== 'string' || !r.shared) throw Error();
@@ -50,7 +50,7 @@ function mappedRecord(r: any, client: any) {
 // The records the library shows only hold the races it accepted. A race of this computer that is still on its way, held for attention or refused keeps
 // its laps here; its track record and personal bests count too, marked pendingLibrary, until the library has the race. Only this computer's own sessions
 // that the library does not have (or has an older copy of: a correction still waiting) count, so a lap is never counted twice.
-async function undeliveredRecords(base: any, client: any, pool: any, token: any, only: any = {}) {
+async function undeliveredRecords(base: any, client: any, pool: string, token: any, only: any = {}) {
   // (performance: the races still on their way, held or refused are the ones in the delivery list of this computer with that state; one read of that list
   // instead of a question to the library for every race that holds a record, which took seconds with a few hundred races)
   let waiting = null;
@@ -111,7 +111,7 @@ async function undeliveredRecords(base: any, client: any, pool: any, token: any,
     );
   }
   const known = new Map<any, any>();
-  const undelivered = async (sessionId: any) => {
+  const undelivered = async (sessionId: string) => {
     if (!sessionId) return false;
     if (waiting) return waiting.has(sessionId);
     if (!known.has(sessionId))
@@ -136,9 +136,9 @@ async function undeliveredRecords(base: any, client: any, pool: any, token: any,
   }
   return out;
 }
-const recordKey = (section: any, r: any) => (section === 'tracks' ? r.trackId : r.trackId + '\n' + r.driverId);
+const recordKey = (section: string, r: any) => (section === 'tracks' ? r.trackId : r.trackId + '\n' + r.driverId);
 // a page of library records with the faster local ones in place (a key that is not on this page is added on the last page only)
-function mergeRecords(section: any, items: any, local: any, lastPage: any) {
+function mergeRecords(section: string, items: any, local: any, lastPage: boolean) {
   const out = items.slice();
   for (const l of local) {
     const i = out.findIndex((r: any) => recordKey(section, r) === recordKey(section, l));
@@ -148,7 +148,7 @@ function mergeRecords(section: any, items: any, local: any, lastPage: any) {
   }
   return out;
 }
-async function historyPage(base: any, client: any, pool: any, options: any = {}) {
+async function historyPage(base: any, client: any, pool: string, options: any = {}) {
   const o = H.options(pool, options),
     active = (Object.values(o) as any[]).filter(Boolean),
     expected = active.length ? decode(active[0].revision) : null;
@@ -204,7 +204,7 @@ async function historyPage(base: any, client: any, pool: any, options: any = {})
     // (audit 2026-11, speed) the track and car of every row in one request, not two per row one after another
     // (a request holds at most 100 references: fifty rows)
     const mapped = page.rows.map((r: any) => mappedRecord(r, client)),
-      wanted = page.rows.flatMap((r: any, i: any) => [
+      wanted = page.rows.flatMap((r: any, i: number) => [
         { entity: 'tracks', id: r.sourceId === client.installationId ? r.trackId : '' },
         { entity: 'slotcars', id: mapped[i].carId }
       ]),
@@ -244,12 +244,12 @@ async function historyPage(base: any, client: any, pool: any, options: any = {})
   if (sessions.next) sessions.next = { ...sessions.next, pool, section: 'sessions', revision };
   return { ...local, ...sections, sessions, revision, refs };
 }
-async function historySession(base: any, client: any, pool: any, id: any, options: any = {}) {
+async function historySession(base: any, client: any, pool: string, id: string, options: any = {}) {
   const revision = options.revision || (await historyPage(base, client, pool)).revision,
     r = decode(revision);
   return require('./shared-library-results').detail(base, client, pool, id, options, r, read);
 }
-async function carStatistics(client: any, id: any, car: any) {
+async function carStatistics(client: any, id: string, car: any) {
   const carId = car.sharedLibrary?.carId || client.canonicalId(id),
     page = await read(client, { kind: 'carStatistics', carId, limit: 100 }),
     s = page.summary;

@@ -9,8 +9,8 @@ const say: (...args: any[]) => any = (m, c) => {
   console.log((c ? 'ok   ' : 'FAIL ') + m);
   if (!c) fails++;
 };
-const read = (f: any) => (f.startsWith('renderer/') ? require('./source.cjs').code(f) : fs.readFileSync(R + f, 'utf8')); // (a renderer file with its parts in renderer/<name>/)
-const plain = (h: any) =>
+const read = (f: string) => (f.startsWith('renderer/') ? require('./source.cjs').code(f) : fs.readFileSync(R + f, 'utf8')); // (a renderer file with its parts in renderer/<name>/)
+const plain = (h: string) =>
   h
     .replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&')
@@ -70,7 +70,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 // ---- 1.40.0: Tyre wear ----
 {
   const folders = Help.folders(),
-    f = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+    f = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     tw = f('tyrewear'),
     schema = require(R + 'schema.js'),
     W = require(R + 'renderer/widgets.js');
@@ -210,10 +210,10 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 // ---- what the text names exists in the app (so the Help cannot drift away from the screens) ----
 {
   const text = plain(allContent);
-  const has: (...args: any[]) => any = names => names.filter((n: any) => !text.includes(n));
-  const real = (names: any) => names.filter((n: any) => !src.includes(n));
+  const has: (...args: any[]) => any = names => names.filter((n: string) => !text.includes(n));
+  const real = (names: string[]) => names.filter((n: string) => !src.includes(n));
   const PK = require(R + 'renderer/setupwords.js').PICKER,
-    sessionLabels = [...PK.kinds.map((k: any) => k[1]), ...PK.formats.map((k: any) => k[1]), PK.swaps[0]]; // (1.70.0: the answers of the picker, not the six names of the old Session type list)
+    sessionLabels = [...PK.kinds.map((k: string[]) => k[1]), ...PK.formats.map((k: string[]) => k[1]), PK.swaps[0]]; // (1.70.0: the answers of the picker, not the six names of the old Session type list)
   say(
     'every answer of the Kind, Format and Swaps picker of the race setup form is explained (' + sessionLabels.join(', ') + ')',
     has(sessionLabels).length === 0
@@ -456,7 +456,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   }
   {
     const f: (...args: any[]) => any = k => schema.racesetups.fields.find((x: any) => x.key === k),
-      plans = f('heatPlan').options.map((o: any) => o[0]);
+      plans = f('heatPlan').options.map((o: string[]) => o[0]);
     say(
       'the four ways to plan heats the Help names are the real choices, with the settings it names (same number of heats, lane rotation, seeding)',
       plans.join() === 'manual,perdriver,roundrobin,rotation' &&
@@ -473,7 +473,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
         f('heatEven').ui === 'switch' &&
         f('heatSeeding').label === 'Who races together' &&
         f('heatSeeding')
-          .options.map((o: any) => o[0])
+          .options.map((o: string[]) => o[0])
           .join() === 'random,mixed,speed'
     );
   }
@@ -573,9 +573,9 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   );
   say(
     'the sessions of the Token Records are called stints, and the Results folders are the ones named',
-    /Stints/.test(src) && ['Track records', 'Personal bests', 'Sessions'].every((f: any) => src.includes(f) && text.includes(f))
+    /Stints/.test(src) && ['Track records', 'Personal bests', 'Sessions'].every((f: string) => src.includes(f) && text.includes(f))
   );
-  const keys = (e: any) => schema[e].fields.map((f: any) => f.key);
+  const keys = (e: string) => schema[e].fields.map((f: any) => f.key);
   say(
     'the track, driver and slot car options the text names exist in the forms',
     ['lanes', 'scale', 'surface', 'picture', 'length', 'laneModifier', 'laneLengths', 'minLap', 'maxLap'].every(k =>
@@ -879,12 +879,12 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.10.0 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     A = require(R + 'renderer/announcer.js'),
     W = require(R + 'renderer/widgets.js'),
     D = require(R + 'renderer/damage.js');
   const ids = folders.map((x: any) => x.id),
-    fieldText = (e: any) => JSON.stringify(schema[e].fields);
+    fieldText = (e: string) => JSON.stringify(schema[e].fields);
   say(
     'the help has a Damage System folder, right after the Endurance Race, and tells: the Damage Systems tab, damage points, levels (from 3 points, the stop on the sensor), whenever / as fast as you can, a deadline in laps, the highest level that counts',
     ids.indexOf('damage') === ids.indexOf('endurance') + 1 &&
@@ -941,7 +941,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.11.0 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body);
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body);
   say(
     'Race Setup help uses Race systems (2.4.0) and omits retired section names',
     f('setups').includes('Race systems') &&
@@ -952,7 +952,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   );
   {
     const folders2 = Help.folders(),
-      at = (id: any) => folders2.findIndex((x: any) => x.id === id),
+      at = (id: string) => folders2.findIndex((x: any) => x.id === id),
       sw = plain(folders2.find((x: any) => x.id === 'setupwords').body);
     say(
       '1.69.0: a folder Race Setups in words comes after Race Setup and before Session types, and is short',
@@ -979,7 +979,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
     say(
       '...it names the sections of the rail by their title in the order of the form (the other titles are the groups they hold), and does not talk about Open all and Close all for the form any more',
       rail.every((r: any) => sw2.includes(r.title)) &&
-        rail.map((r: any) => sw2.indexOf(r.title, sw2.indexOf('Click a row'))).every((x: any, i: any, a: any) => i === 0 || x > a[i - 1]) &&
+        rail.map((r: any) => sw2.indexOf(r.title, sw2.indexOf('Click a row'))).every((x: number, i: number, a: number[]) => i === 0 || x > a[i - 1]) &&
         !/Open all/.test(sw2)
     );
   }
@@ -1006,7 +1006,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.10.1 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body);
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body);
   say(
     'the Home help no longer talks about the Available cards (they are gone from the Home tab), and the Live Race help says the button is lit during a race and off without one',
     !f('home').includes('Available cards') &&
@@ -1022,7 +1022,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.12.0 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body);
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body);
   say(
     'the Race Director help explains the Adjust pads: pick a lane, [+] value [-], the four groups, during the race, Undo, and where the values and the layout are set',
     [
@@ -1043,7 +1043,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.12.1 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body);
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body);
   say(
     'the Live Race help names the lane cards first and the brown Endurance folder',
     f('live').includes('then the lane cards (see Lane cards), Weather, Tyre Change and Endurance (brown) in an Endurance Race')
@@ -1056,7 +1056,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.13.0 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body);
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body);
   say(
     'Race screen help names its director folders and links final review',
     ['Track actions', 'lane cards', 'Weather', 'Tyre Change', 'Endurance', "Director's Final Check"].every(t => f('screen').includes(t))
@@ -1069,7 +1069,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.14.0 ----
 {
-  const f = (id: any) => plain(folders.find((x: any) => x.id === id).body);
+  const f = (id: string) => plain(folders.find((x: any) => x.id === id).body);
   say(
     'the rotation help names the Size, naming a picked participant, the "⋯" menu of a heat, the Tools menu and the buttons that come with a warning',
     ['Size', 'give it a name', '⋯', 'Tools menu', 'four plans', 'adds a heat for participants who race none'].every(w =>
@@ -1205,8 +1205,8 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 }
 {
   const hf = Help.folders().map((f: any) => plain(f.body)),
-    a = hf.find((t: any) => t.includes('Resume the race')) || '',
-    b = hf.find((t: any) => t.includes('can be continued from the Home tab')) || ''; // 1.24.0
+    a = hf.find((t: string) => t.includes('Resume the race')) || '',
+    b = hf.find((t: string) => t.includes('can be continued from the Home tab')) || ''; // 1.24.0
   say(
     '1.24.0: the help says a heat race keeps its finished heats after a crash, and can be continued',
     a.includes('a heat race keeps its finished heats') && b.includes('also a heat race') && a.length < 1400 && b.length < 1400
@@ -1216,7 +1216,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   const dm =
     Help.folders()
       .map((f: any) => plain(f.body))
-      .find((t: any) => t.includes('A damage system (Race Setup')) || ''; // 1.23.0
+      .find((t: string) => t.includes('A damage system (Race Setup')) || ''; // 1.23.0
   say(
     '1.23.0: the Damage help says the results list the damage in a heat race per heat too',
     dm.includes('in a heat race per heat too') && dm.length < 1400
@@ -1226,7 +1226,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   const hs =
     Help.folders()
       .map((f: any) => plain(f.body))
-      .find((t: any) => t.includes('General: type your own app name')) || ''; // 1.22.0
+      .find((t: string) => t.includes('General: type your own app name')) || ''; // 1.22.0
   say(
     '1.22.0: the Settings help says Display also sets the speed unit of the tables, km/h or mph',
     hs.includes('speed unit') && hs.includes('km/h or mph') && hs.length < 1400
@@ -1237,11 +1237,11 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   const hs2 =
       Help.folders()
         .map((f: any) => plain(f.body))
-        .find((t: any) => t.includes('General: type your own app name')) || '',
+        .find((t: string) => t.includes('General: type your own app name')) || '',
     tr =
       Help.folders()
         .map((f: any) => plain(f.body))
-        .find((t: any) => t.includes('Tracks: a name and the number of lanes')) || ''; // 1.27.0
+        .find((t: string) => t.includes('Tracks: a name and the number of lanes')) || ''; // 1.27.0
   say(
     '1.27.0: the Settings help says Display also sets the distance unit (metres and kilometres, or feet and miles), that a track is then typed in feet and inches and that it stays saved in metres; the Tracks help says the length is typed in feet if you chose feet',
     hs2.includes('distance unit') &&
@@ -1413,7 +1413,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
       schema.slotcars.fields.some((f: any) => f.key === 'failureFactor' && f.label.startsWith('Failure factor')) &&
       read('renderer/database.js').includes('Add the standard failures') &&
       W.REGISTRY.some((d: any) => d.label === 'Car Failure' && d.group === 'Slotcar') &&
-      W.TEXT_LANE_VARS.some((v: any) => v[0] === 'failure') &&
+      W.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'failure') &&
       cf.includes('{failure}')
   );
   say(
@@ -1439,7 +1439,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 
 // ---- 1.45.0: the Race Setup sub-tabs as coloured buttons, and adding and taking out participants ----
 {
-  const g = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+  const g = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     editor = read('renderer/editor.js'),
     ui = read('renderer/rotationui.js');
   say(
@@ -1465,7 +1465,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   );
 }
 {
-  const g = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+  const g = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     editor = read('renderer/editor.js');
   say(
     '1.46.1: Placing widgets follows the customization design folders and explains the small magnet, pink line, grid and Undo',
@@ -1489,7 +1489,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   say('...and the folder is short', g('layouteditor').length < 1400);
 }
 {
-  const g = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+  const g = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     editor = read('renderer/editor.js');
   say(
     '1.47.0: a folder Arranging several widgets comes right after Placing widgets and tells about Align, Spread out evenly, Width and Height, the frame to resize them together, the three mirrors, the text alignment and the pictures, and Undo',
@@ -1518,7 +1518,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   say('...and the folder is short', g('arranging').length < 1400);
 }
 {
-  const g = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+  const g = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     ui = read('renderer/championshipui.js') + read('renderer/database.js') + read('renderer/landing.js');
   const i = folders.findIndex((x: any) => x.id === 'championships'),
     j = folders.findIndex((x: any) => x.id === 'championshippoints');
@@ -1567,7 +1567,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   say('...and both folders are short', g('championships').length < 1400 && g('championshippoints').length < 1400);
 }
 {
-  const g = (id: any) => plain(folders.find((x: any) => x.id === id).body).replace(/\s+/g, ' ');
+  const g = (id: string) => plain(folders.find((x: any) => x.id === id).body).replace(/\s+/g, ' ');
   say(
     '1.57.0: the Championship points folder says that races of teams are scored: the team gets the points of its place once, each driver who drove gets the same, a share by laps or nothing, with a minimum share of laps; it no longer says they are not scored',
     g('championshippoints').includes('Races of teams (Endurance, team heats) are scored') &&
@@ -1580,7 +1580,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 }
 // ---- 1.58.2: Fuel Systems ----
 {
-  const g = (id: any) => plain(folders.find((x: any) => x.id === id).body),
+  const g = (id: string) => plain(folders.find((x: any) => x.id === id).body),
     st = g('setups');
   say(
     'Fuel Systems leads the current system order in Help',
@@ -1685,8 +1685,8 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 {
   const fo = folders.find((x: any) => x.id === 'systemforms'),
     g = fo ? plain(fo.body) : '',
-    at = (id: any) => folders.findIndex((x: any) => x.id === id),
-    rails = (e: any) => schema[e].rail;
+    at = (id: string) => folders.findIndex((x: any) => x.id === id),
+    rails = (e: string) => schema[e].rail;
   say(
     '1.73.0: a folder Penalty, Damage, Weather and Tyre wear systems in words (Weather came in 1.74.0, Tyre wear in 1.75.0) comes after Car Failures, and is short',
     !!fo && at('systemforms') === at('carfailures') + 1 && g.length < 1400
@@ -1730,8 +1730,8 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 {
   const fo = folders.find((x: any) => x.id === 'systemformsmore'),
     g = fo ? plain(fo.body) : '',
-    at = (id: any) => folders.findIndex((x: any) => x.id === id),
-    rails = (e: any) => schema[e].rail;
+    at = (id: string) => folders.findIndex((x: any) => x.id === id),
+    rails = (e: string) => schema[e].rail;
   say(
     '1.76.0: a folder Safety car, Push and save and Fuel systems in words comes right after the folder of the other four systems, and is short',
     !!fo &&

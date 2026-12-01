@@ -2,7 +2,7 @@
 // Local durable wrapper. This wrapper is NEVER a legacy timing HTTP payload.
 // The host hashes active bundles and minimal withdrawn metadata differently.
 const hash = (v: any) => require('./paddock').hash(v);
-const fail = (message: any) => {
+const fail = (message: string) => {
   throw Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
 };
 const isRich = (p: any) => p?.format === 'history-v1';
@@ -61,11 +61,11 @@ function fromOperation(op: any) {
     bundle: op.action === 'withdraw' ? null : op.bundle
   };
 }
-function withdrawal(p: any, reason: any) {
+function withdrawal(p: any, reason: string) {
   return { ...metadata(p), format: 'history-v1', revision: p.revision + 1, state: 'withdrawn', reason, bundle: null };
 }
 function validate(p: any, { localHistorical = false } = {}) {
-  const id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+  const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
   if (
     !isRich(p) ||
     !id(p.databaseId) ||
@@ -107,15 +107,15 @@ function preflight(snapshot: any) {
     Buffer.byteLength(JSON.stringify(operations)) > 48 * 1024 * 1024
   )
     fail('Missing, unsupported or oversized rich-history operation chain.');
-  const id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
+  const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
     seen = new Set<any>();
   let previous = null;
-  const exact = (value: any, keys: any) =>
+  const exact = (value: any, keys: string[]) =>
     value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
     Object.keys(value).length === keys.length &&
-    keys.every((k: any) => Object.hasOwn(value, k));
+    keys.every((k: string) => Object.hasOwn(value, k));
   for (const op of operations) {
     const keys = [
       'version',

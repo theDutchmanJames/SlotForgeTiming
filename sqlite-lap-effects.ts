@@ -28,7 +28,7 @@ function signatures(value: any) {
     Object.entries(keys).map(([kind, list]) => [kind, value === null ? null : JSON.stringify(list.map(k => [typeof value[k], value[k]]))])
   );
 }
-function remember(s: any, id: any, insert = false) {
+function remember(s: any, id: string, insert = false) {
   if (!s.changed) return;
   let changes = commands.get(s.changed);
   if (!changes) {
@@ -39,7 +39,7 @@ function remember(s: any, id: any, insert = false) {
   const row = insert ? null : s.statement("SELECT json FROM fields WHERE entity='laps' AND id=? AND path='[]'").get(id);
   changes.set(id, { before: signatures(row ? JSON.parse(row.json) : null) });
 }
-function changed(s: any, id: any, kind: any) {
+function changed(s: any, id: string, kind: string) {
   const row = commands.get(s.changed)?.get(id);
   if (!row) return true;
   if (!row.after) {

@@ -1,7 +1,7 @@
 const vm=require('vm'),assert=require('node:assert/strict');
 const schema=require('../schema');
 const src=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
-const context=vm.createContext({titleOf:(e: any,x: any)=>schema[e].title.map((k: any)=>x[k]).filter(Boolean).join(' ')||'(unnamed)'});
+const context=vm.createContext({titleOf:(e: string,x: any)=>schema[e].title.map((k: string)=>x[k]).filter(Boolean).join(' ')||'(unnamed)'});
 vm.runInContext(src.slice(src.indexOf('const COPY_SETUP_ENTITIES'),src.indexOf('// All countries'))+'\nthis.copy=setupCopyData;this.order=databaseOrdered;this.entities=[...COPY_SETUP_ENTITIES];',context);
 const plain=(x: any)=>JSON.parse(JSON.stringify(x));
 const original={id:'original',name:'Club night',track:'track-1',fuel:'fuel-1',disabledSystems:['weather'],tyres:{C_club:{name:'Club tyre',wear:.125}},rules:[{from:3,pit:30}],custom:{note:'Keep this'}};
@@ -20,5 +20,5 @@ for(const entity of ['tracks','drivers']){
 const cars=[{brand:'NSR',manufacturer:'Porsche',model:'997'},{brand:'AvantSlot',manufacturer:'BMW',model:'M3'},{brand:'NSR',manufacturer:'Audi',model:'R8'}];
 assert.deepEqual(plain(context.order('slotcars',cars)),[cars[1],cars[2],cars[0]],'cars sort by their displayed brand/manufacturer/model');
 const results=[{name:'Zulu'},{name:'Alpha'}];assert.equal(context.order('sessions',results),results,'race results keep their original order');
-assert.equal(context.entities.length,8);assert(context.entities.every((e: any)=>schema[e]&&schema[e].linked===false));
+assert.equal(context.entities.length,8);assert(context.entities.every((e: string)=>schema[e]&&schema[e].linked===false));
 console.log('Database copy isolation, unique names, links and alphabetical view ordering passed.');

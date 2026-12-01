@@ -1,7 +1,7 @@
 // database: the list page of every entity (drivers, cars, tracks, teams, setups and systems)
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 const managerLoads = new WeakMap();
-function mountManager(box: any, e: any) {
+function mountManager(box: any, e: string) {
   const prior = managerLoads.get(box);
   if (prior && prior.entity === e && prior.run === subRun) return prior.promise;
   const entry: any = { entity: e };
@@ -127,13 +127,13 @@ async function mountManagerPage(box: any, e: any) {
   let detailRequest = 0,
     pagingBusy = false,
     systemSaveBusy = false;
-  const fullItem = async (id: any) => {
+  const fullItem = async (id: string) => {
     const request = ++detailRequest,
       item = paged ? await api.getRecord!(e, id) : storedItems.find((c: any) => c.id === id);
     if (request !== detailRequest || run !== subRun || box.isConnected === false) return null;
     return item;
   };
-  const viewItem = (id: any) => {
+  const viewItem = (id: string) => {
     if (!paged) {
       const item = storedItems.find((c: any) => c.id === id);
       if (item) openView(e, item);
@@ -152,7 +152,7 @@ async function mountManagerPage(box: any, e: any) {
   if (e === 'slotcars' && state.focusCar) slotcarSource = 'local';
   if (remoteView()) return mountPaddock();
   const cols = s.list
-    ? s.list.map((k: any) => columnOf(s, k)).map((f: any) => ({ label: fl(f), get: (i: any) => columnCell(f, i) }))
+    ? s.list.map((k: string) => columnOf(s, k)).map((f: any) => ({ label: fl(f), get: (i: any) => columnCell(f, i) }))
     : [
         ...s.fields.map((f: any) => ({ label: fl(f), get: (i: any) => cell(f, i[f.key]) })),
         ...custom.map((f: any) => ({ label: f.label, get: (i: any) => esc((i.custom || {})[f.id] ?? '') }))
@@ -174,7 +174,7 @@ async function mountManagerPage(box: any, e: any) {
     ? null
     : [
         ...cardKeys
-          .map((k: any) => s.fields.find((f: any) => f.key === k))
+          .map((k: string) => s.fields.find((f: any) => f.key === k))
           .filter(Boolean)
           .map((f: any) => ({ key: f.key, label: fl(f), on: !garage, field: f })),
         ...s.fields
@@ -185,7 +185,7 @@ async function mountManagerPage(box: any, e: any) {
   const modeCands = mode === 'grid' ? gridCands : listCands,
     shownKeys = viewable ? ViewSet.keys(modeCands, viewSaved([e, mode])) : [];
   const candValue = (c: any, i: any) => (c.field ? i[c.field.key] : (i.custom || {})[c.custom.id]);
-  const candHtml = (c: any, v: any) => (c.field ? cell(c.field, v) : esc(v ?? ''));
+  const candHtml = (c: any, v?: string | string[] | null) => (c.field ? cell(c.field, v) : esc(v ?? ''));
   const viewCols =
     !viewable || mode === 'grid'
       ? null
@@ -264,7 +264,7 @@ async function mountManagerPage(box: any, e: any) {
       .map(
         (
           i: any
-        ) => `<tr${canView ? ` class="clickable" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(titleOf(e, i))}"` : ''}>${cols.map((c: any, n: any) => `<td>${c.get(i)}${n === 0 ? rowMark(e, i) : ''}</td>`).join('')}<td class="actions">
+        ) => `<tr${canView ? ` class="clickable" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(titleOf(e, i))}"` : ''}>${cols.map((c: any, n: number) => `<td>${c.get(i)}${n === 0 ? rowMark(e, i) : ''}</td>`).join('')}<td class="actions">
       <button class="btn" data-edit="${esc(i.id)}">Edit</button> ${copyButton(i)} ${designButton(i)} <button class="btn danger" data-del="${esc(i.id)}">${direct ? 'Archive…' : 'Delete'}</button></td></tr>`
       )
       .join('') +
@@ -304,7 +304,7 @@ async function mountManagerPage(box: any, e: any) {
     const t = titleOf(e, i),
       used = s.used ? (state.refs[s.used.entity] || []).filter((r: any) => r && r[s.used.key] === i.id) : [];
     const facts = (s.card || [])
-      .map((k: any) => {
+      .map((k: string) => {
         const f = columnOf(s, k);
         if (!f) return '';
         const v = f.virtual ? f.virtual.get(i) : i[k];
@@ -479,7 +479,7 @@ async function mountManagerPage(box: any, e: any) {
     : async (ev: any) => {
         // a check box of the View settings bar
         const cb = ev.target;
-        if (await viewToggle(cb, (path: any) => (path === e + '/' + mode ? modeCands : null))) {
+        if (await viewToggle(cb, (path: string) => (path === e + '/' + mode ? modeCands : null))) {
           await mountManager(box, e);
           viewFocus(box, cb);
         }

@@ -9,7 +9,7 @@ const C = require('../renderer/layoutcheck.js');
 const { code, has } = require('./source.cjs');
 
 test('the sample race moves, at every moment, with the lanes asked for', () => {
-  const at = (t: any) => P.play({ lanes: 4, t, moment: 'racing' });
+  const at = (t: number) => P.play({ lanes: 4, t, moment: 'racing' });
   const a = at(30000),
     b = at(65000);
   assert.equal(a.shared.eng.cars.length, 4);

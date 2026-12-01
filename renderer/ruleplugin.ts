@@ -1,11 +1,11 @@
 // Bounded, data-only race programs. No eval, plugin callbacks or asynchronous work
 // runs in the timing engine. The executable plugin prepares this plan before racing.
 const RulePluginLib = (function (root: any) {
-  const ok = (v: any, m: any) => {
+  const ok = (v: boolean, m: string) => {
       if (!v) throw Error(m);
     },
     obj = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
-  const keys = (v: any, ks: any) => {
+  const keys = (v: any, ks: string[]) => {
     ok(obj(v), 'Invalid rule object.');
     for (const k of Object.keys(v)) ok(ks.includes(k), 'Unknown rule field: ' + k);
   };
@@ -28,7 +28,7 @@ const RulePluginLib = (function (root: any) {
     'valid'
   ];
   const OPS = { add: 2, sub: 2, mul: 2, div: 2, min: 2, max: 2, lt: 2, gt: 2, eq: 2, and: 2, or: 2, if: 3, abs: 1, floor: 1, round: 1 };
-  const cap = (n: any) => (Number.isFinite(n) ? Math.max(-1e9, Math.min(1e9, n)) : 0);
+  const cap = (n: number) => (Number.isFinite(n) ? Math.max(-1e9, Math.min(1e9, n)) : 0);
   const copy = (v: any) => JSON.parse(JSON.stringify(v));
   function descriptor(v: any) {
     keys(v, ['api', 'label', 'description']);
@@ -140,14 +140,14 @@ const RulePluginLib = (function (root: any) {
       ...extra
     };
   }
-  const multiplier = (p: any, key: any, ctx: any) => Math.max(0, Math.min(10, evaluate(p.plan[key], ctx)));
+  const multiplier = (p: any, key: string, ctx: any) => Math.max(0, Math.min(10, evaluate(p.plan[key], ctx)));
   // Read-only viewers receive the authoritative aggregate, not another growing lap ledger.
   function timeOf(c: any) {
     if (!Array.isArray(c.pluginLaps)) return Number.isFinite(c.pluginTimeMs) ? Math.max(0, c.pluginTimeMs) : 0;
     const skip = new Set([...(c.invalid || []), ...(c.removed || [])]);
-    return c.pluginLaps.reduce((n: any, x: any, i: any) => n + (skip.has(i) ? 0 : x?.timeMs || 0), 0);
+    return c.pluginLaps.reduce((n: number, x: any, i: number) => n + (skip.has(i) ? 0 : x?.timeMs || 0), 0);
   }
-  function points(p: any, c: any, position: any) {
+  function points(p: any, c: any, position: number) {
     if (!p || c.virtualRival || c.dq || c.retired || !c.laps?.length) return 0;
     return Math.round(Math.max(-10000, Math.min(10000, evaluate(p.plan.points, context(c, 0, { position })))) * 100) / 100;
   }

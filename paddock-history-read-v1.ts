@@ -2,9 +2,9 @@
 const ROOT = '/v1/shared-history',
   ID = /^[A-Za-z0-9_-]{1,100}$/,
   HASH = /^[a-f0-9]{64}$/;
-const text = (v: any, re: any) => typeof v === 'string' && re.test(v),
-  opaque = (v: any) => typeof v === 'string' && v.length > 0 && v.length <= 8192 && /^[A-Za-z0-9_.-]+$/.test(v);
-const check = (ok: any) => {
+const text = (v: unknown, re: RegExp) => typeof v === 'string' && re.test(v),
+  opaque = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 8192 && /^[A-Za-z0-9_.-]+$/.test(v);
+const check = (ok: boolean) => {
   if (!ok)
     throw Object.assign(Error('Invalid shared history response or filter. Previous cached data was retained.'), {
       code: 'HISTORY_INVALID'
@@ -90,7 +90,7 @@ function route(o: any, wire = false) {
   }
   return base + (q.size ? '?' + q : '');
 }
-function validate(v: any, o: any, db: any) {
+function validate(v: any, o: any, db: string) {
   check(v?.version === 1 && v.databaseId === db && text(v.recoveryId, ID));
   if (o.recoveryId && o.recoveryId !== v.recoveryId)
     throw Object.assign(Error('The library was restored. Refresh history before continuing.'), { code: 'RECOVERY_CHANGED' });

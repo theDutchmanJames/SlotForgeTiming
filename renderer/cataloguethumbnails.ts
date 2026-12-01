@@ -36,7 +36,7 @@
     const cache = new Map(),
       pending = new Map();
     let bytes = 0;
-    async function get(key: any, load: any) {
+    async function get(key: string, load: any) {
       if (cache.has(key)) {
         const v = cache.get(key);
         cache.delete(key);

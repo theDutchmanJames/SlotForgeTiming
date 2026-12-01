@@ -18,10 +18,10 @@ const ChartWidgetsLib = (function (root: any) {
     ['median', 'Median lap']
   ];
   const COLORS = ['#35a8cf', '#80b354', '#e7bb31', '#ae8ce6', '#e47766', '#5fcac3', '#e885b9', '#a9b8cb'];
-  const esc = (s: any) =>
+  const esc = (s: string | null | undefined) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const num = (v: any, d: any, lo: any, hi: any) => (v !== '' && v != null && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
-  const choice = (v: any, choices: any, fallback: any) => (choices.includes(v) ? v : fallback);
+  const choice = (v: any, choices: string[], fallback: string) => (choices.includes(v) ? v : fallback);
   function clean(raw: any = {}) {
     const d: any = raw || {},
       style = choice(
@@ -50,7 +50,7 @@ const ChartWidgetsLib = (function (root: any) {
         style === 'bars' ? 'best' : 'lap'
       ),
       drivers: choice(d.drivers, ['all', 'selected', 'one'], 'all'),
-      lanes: Array.isArray(d.lanes) ? [...new Set(d.lanes.filter((n: any) => Number.isInteger(n) && n >= 0 && n < 8))] : [0, 1, 2, 3],
+      lanes: Array.isArray(d.lanes) ? [...new Set(d.lanes.filter((n: number) => Number.isInteger(n) && n >= 0 && n < 8))] : [0, 1, 2, 3],
       lane: Math.round(num(d.lane, 0, 0, 7)),
       history: choice(String(d.history), ['10', '20', '50', '100', 'all'], '20'),
       aggregate: choice(d.aggregate, ['all', 'rolling'], 'all'),
@@ -72,15 +72,15 @@ const ChartWidgetsLib = (function (root: any) {
       max: num(d.max, style === 'delta' ? 1 : 12, -3600, 3600)
     };
   }
-  const median = (a: any) => {
-    const b = a.slice().sort((x: any, y: any) => x - y),
+  const median = (a: number[]) => {
+    const b = a.slice().sort((x: number, y: number) => x - y),
       m = b.length >> 1;
     return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
   };
   function runningMedian() {
     const low: any[] = [],
       high: any[] = [];
-    const push = (a: any, v: any, sign: any) => {
+    const push = (a: any, v: number, sign: number) => {
       a.push(v);
       let i = a.length - 1;
       while (i) {
@@ -106,7 +106,7 @@ const ChartWidgetsLib = (function (root: any) {
       }
       return v;
     };
-    return (v: any) => {
+    return (v: number) => {
       if (!low.length || v <= low[0]) push(low, v, -1);
       else push(high, v, 1);
       if (low.length > high.length + 1) push(high, pop(low, -1), 1);
@@ -142,7 +142,7 @@ const ChartWidgetsLib = (function (root: any) {
         latest = null;
       const nextMedian = runningMedian();
       const points = (c.laps || [])
-        .map((ms: any, n: any) => {
+        .map((ms: number, n: number) => {
           const reason = excluded.has(n)
             ? 'Invalid / removed'
             : (c.bad || [])[n]
@@ -204,7 +204,7 @@ const ChartWidgetsLib = (function (root: any) {
   }
   // Keep endpoints and local extrema in each screen bucket, including gaps.
   // The raw observations remain available for statistics; only drawing is reduced.
-  function thin(points: any, pixels: any) {
+  function thin(points: any, pixels: number) {
     const limit = Math.max(20, Math.floor(pixels));
     if (points.length <= limit * 3) return points;
     const step = Math.ceil(points.length / limit),
@@ -214,7 +214,7 @@ const ChartWidgetsLib = (function (root: any) {
         indices = new Set([0, part.length - 1]);
       let low = -1,
         high = -1;
-      part.forEach((p: any, j: any) => {
+      part.forEach((p: any, j: number) => {
         if (p.value === null) {
           indices.add(j);
           if (j) indices.add(j - 1);
@@ -230,13 +230,13 @@ const ChartWidgetsLib = (function (root: any) {
     }
     return out;
   }
-  const fmt = (n: any) => n.toFixed(3),
+  const fmt = (n: number) => n.toFixed(3),
     delta = (n: any) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
   function html(m: any, width = 480, height = 290) {
     const { d, series } = m,
       w = Math.max(0, Math.round(width)),
       h = Math.max(0, Math.round(height));
-    const empty = (message: any) => `<div class="race-chart-empty">${esc(message)}</div>`;
+    const empty = (message: string) => `<div class="race-chart-empty">${esc(message)}</div>`;
     if (w < 240 || h < 160) return empty('Enlarge chart to at least 240 × 160 px');
     if (!series.length) return empty('No selected lanes in this race');
     if (X.styles.includes(d.style)) return X.html(m, w, h);
@@ -252,9 +252,10 @@ const ChartWidgetsLib = (function (root: any) {
       plotW = w - left - right;
     if (plotH < 60) return empty('Enlarge chart to give the labels room');
     const values = bars
-      ? series.map((s: any) => s.latest).filter((v: any) => v !== null)
-      : series.flatMap((s: any) => s.points.map((p: any) => p.value).filter((v: any) => v !== null));
-    const references = d.reference === 'none' ? [] : series.map((s: any) => s.reference).filter((v: any) => v !== null);
+      ? series.map((s: any) => s.latest).filter((v: number | null | undefined) => v !== null)
+      : series.flatMap((s: any) => s.points.map((p: any) => p.value).filter((v: number | null | undefined) => v !== null));
+    const references =
+      d.reference === 'none' ? [] : series.map((s: any) => s.reference).filter((v: number | null | undefined) => v !== null);
     if (!values.length)
       return empty(isDelta && references.length === 0 ? 'No reference lap time available' : 'Waiting for eligible completed laps');
     let lo = Infinity,
@@ -281,13 +282,13 @@ const ChartWidgetsLib = (function (root: any) {
       lo = d.min;
       hi = d.max;
     }
-    const x = (lap: any) => left + ((lap - m.from) / Math.max(1, m.last - m.from)) * plotW,
-      y = (v: any) => top + ((hi - v) / (hi - lo)) * plotH;
+    const x = (lap: number) => left + ((lap - m.from) / Math.max(1, m.last - m.from)) * plotW,
+      y = (v: number) => top + ((hi - v) / (hi - lo)) * plotH;
     let parts = [],
       clipped = 0;
-    const text = (x: any, y: any, v: any, anchor = 'middle', cls = '') =>
+    const text = (x: number, y: number, v: string, anchor = 'middle', cls = '') =>
       `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}">${esc(v)}</text>`;
-    const line = (x1: any, y1: any, x2: any, y2: any, cls = 'chart-grid', style = '') =>
+    const line = (x1: number, y1: number, x2: number, y2: number, cls = 'chart-grid', style = '') =>
       `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}" ${style}/>`;
     if (bars) {
       [0, 0.5, 1].forEach(k => {
@@ -297,7 +298,7 @@ const ChartWidgetsLib = (function (root: any) {
       const sorted = series.slice().sort((a: any, b: any) => (a.latest ?? Infinity) - (b.latest ?? Infinity)),
         rowH = plotH / sorted.length;
       if (rowH < 23) return empty('Enlarge chart for all selected drivers');
-      sorted.forEach((s: any, i: any) => {
+      sorted.forEach((s: any, i: number) => {
         const py = top + rowH * (i + 0.5),
           maxLetters = Math.max(6, Math.floor((left - 12) / 7)),
           name = s.name.length > maxLetters ? s.name.slice(0, maxLetters - 1) + '…' : s.name;
@@ -333,7 +334,7 @@ const ChartWidgetsLib = (function (root: any) {
       parts.push(text(left + plotW / 2, svgH - 3, 'Completed lap', 'middle', 'chart-axis'));
       if (isDelta && lo <= 0 && hi >= 0) parts.push(line(left, y(0), w - right, y(0), 'chart-reference'));
       else if (d.reference !== 'none')
-        series.forEach((s: any, i: any) => {
+        series.forEach((s: any, i: number) => {
           if (s.reference !== null && s.reference >= lo && s.reference <= hi && (i === 0 || d.reference === 'personal'))
             parts.push(
               line(
@@ -346,7 +347,7 @@ const ChartWidgetsLib = (function (root: any) {
               )
             );
         });
-      series.forEach((s: any, i: any) => {
+      series.forEach((s: any, i: number) => {
         let path = '',
           open = false;
         const lone = s.points.filter((p: any) => p.value !== null).length === 1;
@@ -390,7 +391,7 @@ const ChartWidgetsLib = (function (root: any) {
   const cache = new WeakMap();
   // (audit 2026-11, speed) the lane routes of a track design, written out once per object and not four times a second (a changed design is a new object)
   const routeKeys = new WeakMap(),
-    routesKey = (r: any) => {
+    routesKey = (r?: unknown) => {
       if (!r || typeof r !== 'object') return r;
       let k = routeKeys.get(r);
       if (k === undefined) routeKeys.set(r, (k = JSON.stringify(r)));
@@ -444,9 +445,9 @@ const ChartWidgetsLib = (function (root: any) {
         old.meta === meta &&
         old.snapshot.length === cars.length &&
         old.snapshot.every(
-          (p: any, i: any) =>
+          (p: any, i: number) =>
             p.laps.length === cars[i].laps.length &&
-            p.laps.every((v: any, n: any) => v === cars[i].laps[n]) &&
+            p.laps.every((v: number, n: number) => v === cars[i].laps[n]) &&
             p.bad.length === (cars[i].bad || []).length &&
             p.bad.every((v: any, n: any) => v === (cars[i].bad || [])[n])
         );

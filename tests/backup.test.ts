@@ -1,7 +1,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const Database = require('../db.js'), B = require('../backup.js');
-let fails = 0; const ok = (n: any, c: any) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-bk-')), file = (n: any) => path.join(dir, n);
+let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-bk-')), file = (n: string) => path.join(dir, n);
 
 const a = new Database(file('a.json'));
 const track = a.add('tracks', { name: 'Monza', lanes: 2 }), drv = a.add('drivers', { name: 'Alex' }), car = a.add('slotcars', { brand: 'NSR', model: 'GT40', lapsDriven: 0 });

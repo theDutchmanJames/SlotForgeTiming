@@ -4,7 +4,7 @@
 function renderPadSettings(box: any) {
   const S = state.settings || {},
     lay = AdjustPad.layoutOf(S),
-    $ = (id: any) => document.getElementById(id),
+    $ = (id: string) => document.getElementById(id),
     cards = typeof LaneCards === 'undefined' || LaneCards.on(S);
   const field = (
     g: any

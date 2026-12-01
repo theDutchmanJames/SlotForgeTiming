@@ -11,7 +11,7 @@ const RotDrag = (() => {
   // gives { rec } or { error } (what the buttons give), or null when the drop changes nothing
   function plan(d: any, from: any, to: any) {
     if (!from || !to) return null;
-    const at = (heat: any, lane: any) => (d.heats[heat] ? d.heats[heat].places.find((e: any) => e.lane === lane) || null : null);
+    const at = (heat: number, lane: number) => (d.heats[heat] ? d.heats[heat].places.find((e: any) => e.lane === lane) || null : null);
     if (from.kind === 'chip' && to.kind === 'cell') {
       const here = at(to.heat, to.lane);
       if (here && here.p === from.p) return null;
@@ -72,24 +72,24 @@ const RotDrag = (() => {
   function attach(box: any, o: any) {
     const find =
       o.find ||
-      ((x: any, y: any) => (typeof document !== 'undefined' && document.elementFromPoint ? document.elementFromPoint(x, y) : null));
+      ((x: number, y: number) => (typeof document !== 'undefined' && document.elementFromPoint ? document.elementFromPoint(x, y) : null));
     const getD = () => (typeof o.d === 'function' ? o.d() : o.d);
     let st: any = null,
       quiet = false,
       timer: any = null,
       keyOff: any = null;
-    const cls = (el: any, name: any, on: any) => {
+    const cls = (el: any, name: string, on: boolean) => {
       if (el && el.classList) el.classList[on ? 'add' : 'remove'](name);
     };
     // the places of the participant that is dragged are marked (and the others dimmed), as when a participant is picked
-    const mark = (p: any, on: any) => {
+    const mark = (p: number | null | undefined, on: boolean) => {
       if (p === null || p === undefined || !box.querySelectorAll) return;
       cls(box.querySelector ? box.querySelector('.rogrid') : null, 'hl', on);
       box.querySelectorAll('[data-cell]').forEach((c: any) => {
         if (c.dataset && c.dataset.p === String(p)) cls(c, 'mine', on);
       });
     };
-    const light = (target: any, ok: any) => {
+    const light = (target: any, ok: boolean) => {
       // the place under the pointer: lit, or lit as "not possible"
       if (st.over && st.over.el !== (target && target.el)) {
         cls(st.over.el, 'dropok', false);
@@ -212,7 +212,7 @@ const RotDrag = (() => {
       }
       look();
     };
-    const finish = (ev: any, drop: any) => {
+    const finish = (ev: any, drop: boolean) => {
       if (!st || ev.pointerId !== st.id) return;
       const was = st.on,
         dead = !!st.dead,

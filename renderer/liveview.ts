@@ -13,10 +13,10 @@ const LiveView = (() => {
   ];
   // The pages that change the race (the others only show it). They get a look of their own: a tinted tile with a "Control" badge, and a tinted header on the page.
   const CONTROLS = ['director', 'tokens'];
-  const isControl = (id: any) => CONTROLS.includes(id);
+  const isControl = (id: string) => CONTROLS.includes(id);
   const BADGE = '<span class="lv-badge">Control</span>';
   // the line pictures of the tiles live in icons.js (the tabs along the top use the same ones)
-  const icon = (id: any) => (id === 'results' ? Icons.trophy({ size: 40 }) : Icons.svg(id, { size: 40, cls: 'lv-ico' }));
+  const icon = (id: string) => (id === 'results' ? Icons.trophy({ size: 40 }) : Icons.svg(id, { size: 40, cls: 'lv-ico' }));
   const PHASE = {
     ready: 'Ready to start',
     countdown: 'Lights',
@@ -54,7 +54,7 @@ const LiveView = (() => {
     homeTimer: any = null, // (2.5.0: the second screen's Home is drawn again a moment after the race computer's Home changed)
     mountN = 0; // (2.4.0 review: counts mount and unmount, so a mount that waits knows it is still the one)
 
-  const $ = (id: any) => document.getElementById(id);
+  const $ = (id: string) => document.getElementById(id);
   const live = () => !!V && V.hasRace();
   const S = () => V.shared(performance.now());
 
@@ -95,7 +95,7 @@ const LiveView = (() => {
     linkDraw(true);
   }
   // the ON AIR panel of the landing page: off air, or the race with its phase, clock, lap and leader
-  const mmss = (ms: any) => {
+  const mmss = (ms: number) => {
     const t = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   };
@@ -190,7 +190,7 @@ const LiveView = (() => {
       : '<span class="lv-st-t">No race is running</span>';
   }
 
-  function go(p: any) {
+  function go(p: string) {
     boardHighlights.forEach(n => LapHighlights.dispose(n));
     boardHighlights = [];
     page = p;
@@ -235,7 +235,7 @@ const LiveView = (() => {
   };
 
   // ---- the pages ----
-  function draw(fresh: any) {
+  function draw(fresh: boolean) {
     const body = $('lv-body');
     if (!body) return;
     const timingResults = page === 'timing' && live() && ['review', 'finished'].includes(V.dyn().phase);
@@ -382,7 +382,7 @@ const LiveView = (() => {
   }
 
   // On another device (a browser) the Race Director page asks for the password that was set in App Settings > Connections > Race Sharing.
-  async function drawLogin(body: any, fresh: any) {
+  async function drawLogin(body: any, fresh: boolean) {
     if (!fresh && $('lv-login')) return;
     let info = { passwordSet: true };
     try {
@@ -415,7 +415,7 @@ const LiveView = (() => {
 
   // The timing page of a running race shows only the widgets of the layout, as large as the window allows: no bar on top, no buttons (the control widgets are left out).
   // At review/finalization it becomes the result wall until a new race arrives. The bar (back, status, full screen) shows when the pointer moves or the screen is touched, and goes away again after a moment.
-  function drawTiming(body: any, fresh: any) {
+  function drawTiming(body: any, fresh: boolean) {
     if (['review', 'finished'].includes(V.dyn().phase)) {
       LiveCanvas.dispose(nodes);
       nodes = null;
@@ -435,7 +435,7 @@ const LiveView = (() => {
     }
     LiveCanvas.paint(nodes, S());
   }
-  const setClean = (on: any) => {
+  const setClean = (on: boolean) => {
     if (host && host.classList) {
       if (on) host.classList.add('lv-clean');
       else {
@@ -461,11 +461,11 @@ const LiveView = (() => {
   let boardSel = 0,
     boardsOpen = false,
     boardHighlights: any[] = [];
-  const gridTool = (g: any, designs: any, sel: any) => {
+  const gridTool = (g: any, designs: any, sel: number) => {
     const G = LiveGrid,
       b = g.boards[sel],
-      same = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
-    const choice = (cur: any) =>
+      same = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const choice = (cur?: string | null) =>
       `<option value=""${cur === undefined ? ' selected' : ''}>(empty)</option><option value="${CLASSIC}"${cur === '' ? ' selected' : ''}>Classic table</option>${designs.map((r: any) => `<option value="${esc(r.id)}"${cur === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}`;
     const squares = Array.from({ length: G.MAXR * G.MAXC }, (_, k) => {
       const c = (k % G.MAXC) + 1,
@@ -485,7 +485,7 @@ const LiveView = (() => {
         ms = G.maxSpan(g, b),
         shown = Widgets.def('leaderboard').options.filter((d: any) => d.classic);
       const countOver = Widgets.def('leaderboard').options.find((d: any) => d.key === 'countOver'); // (1.67.0: count over all heats so far)
-      const span = (key: any, n: any, max: any, label: any) =>
+      const span = (key: string, n: number, max: number, label: string) =>
         `<div class="field"><label for="lb-${key}">${label}</label><select id="lb-${key}" data-lbspan="${key}">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${n === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>`;
       one = `<fieldset class="lv-optset"><legend>Board ${sel + 1} (${G.where(b)})</legend><div class="lv-optgrid">
         ${span('w', b.w, ms.w, 'Columns it covers')}${span('h', b.h, ms.h, 'Rows it covers')}
@@ -509,7 +509,7 @@ const LiveView = (() => {
     return `<div class="lv-gridtool"><div class="field"><span class="lbl" id="lb-gridlabel">Grid</span><div class="lv-gridpick" role="group" aria-labelledby="lb-gridlabel">${squares}</div><output id="lb-gridsize">${G.sizeText(g)}</output></div>
       <div class="field"><span class="lbl">Leaderboard in every cell</span><div class="lv-gridmap" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${map}</div></div></div>${one}`;
   };
-  function drawBoard(body: any, fresh: any, keepOpen?: any) {
+  function drawBoard(body: any, fresh: boolean, keepOpen?: boolean) {
     const G = LiveGrid,
       designs = (V.stat() && V.stat().rowDesigns) || [];
     if (fresh || !$('lv-board')) {
@@ -540,7 +540,7 @@ const LiveView = (() => {
         const t = e.target,
           d = t.dataset || {},
           g = G.gridOf(state.settings),
-          design = (v: any) => ({ design: v === CLASSIC ? '' : v });
+          design = (v: string) => ({ design: v === CLASSIC ? '' : v });
         if (d.lbadd) {
           // a leaderboard for an empty cell
           const [c, r] = String(d.lbadd).split(',').map(Number);
@@ -580,7 +580,7 @@ const LiveView = (() => {
     }
     const outputs = g.boards.map((b: any) => Timing.content({ type: 'leaderboard', opt: b.opt }, boardState));
     $('lv-board').innerHTML = g.boards.length
-      ? `<div class="lv-grid" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${g.boards.map((b: any, i: any) => `<div class="lv-board" style="grid-column:${b.c} / span ${b.w};grid-row:${b.r} / span ${b.h}">${outputs[i].html}</div>`).join('')}</div>`
+      ? `<div class="lv-grid" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${g.boards.map((b: any, i: number) => `<div class="lv-board" style="grid-column:${b.c} / span ${b.w};grid-row:${b.r} / span ${b.h}">${outputs[i].html}</div>`).join('')}</div>`
       : '<p class="muted lv-empty">No leaderboard in the grid yet. Open Customize and pick one for a cell.</p>';
     if ($('lv-board').querySelectorAll) {
       // (2.4.0, SlotForgeRestyle.md "Live Pages") a classic table gets the names of its columns, and its rows the lane colour
@@ -636,13 +636,13 @@ const LiveView = (() => {
   // (audit 2026-11) every command names the race it was meant for, and Pause says which way it goes, so a slow phone or a double tap does no harm
   // (2.5.2) every command gets an id; the race answers in its live messages: the button that sent it shows Sending…, then Done, or a message says why not
   const pending = new Map();
-  const mark = (el: any, how: any) => {
+  const mark = (el: any, how: string) => {
     if (!el || !el.classList) return;
     el.classList.toggle('lv-sending', how === 'sending');
     el.classList.toggle('lv-done', how === 'done');
     if (how === 'done') setTimeout(() => el.classList && el.classList.remove('lv-done'), 1500);
   };
-  const toast = (text: any) => {
+  const toast = (text: string) => {
     if (!host || !host.appendChild || typeof document === 'undefined') return;
     let t = $('lv-ack');
     if (!t) {
@@ -702,7 +702,7 @@ const LiveView = (() => {
   };
   // The Race Director page (1.11.1): the buttons and the calls on top, then folders like the ones in the Help, each with a colour of its own (Penalties yellow, Balance of Power white,
   // Damage red, Weather blue, Endurance brown). They are open to begin with, as the page was; a folder you close stays closed while the page is open.
-  const folder = (id: any, title: any, note: any, tone: any, inner: any) => DirFolder.html(id, title, note, tone, inner); // (the folders are made in dirfolder.js, as on the Race tab)
+  const folder = (id: string, title: string, note: string, tone: string, inner: string) => DirFolder.html(id, title, note, tone, inner); // (the folders are made in dirfolder.js, as on the Race tab)
   // The Adjust folder (1.12.0): pick a lane, then use the pads (penalty points, time, laps, championship points) for that lane. Nothing is picked to begin with, so a press never lands on the wrong lane.
   // What a pad did is kept to show the last action and to undo it (an undo is the same pad command with the opposite amount).
   // (the lane that is picked and what the pads did are kept here, so they stay when the page is drawn again; the panel itself is in adjustui.js)
@@ -713,7 +713,7 @@ const LiveView = (() => {
   const adjMem = { lane: null, hist: AdjustPad.history(), key: undefined },
     cardsMem = { hist: AdjustPad.history(), key: undefined }; // (cardsMem: the lane cards of 1.72.0 keep the picked lane, the open pop-up and what was done here)
   const padSettings = () => state.settings; // Race Setups no longer override the App Settings pad values.
-  function drawDirector(body: any, fresh: any) {
+  function drawDirector(body: any, fresh: boolean) {
     const st = V.stat(),
       pen = !!(st.cfg.penalty && st.cfg.penalty.on);
     if (fresh || !$('lv-dir')) {
@@ -756,7 +756,7 @@ const LiveView = (() => {
                 const c = V.dyn().champ;
                 return !!(c && c.on);
               },
-              send: (group: any, lane: any, amount: any) => send({ type: 'pad', group, lane, amount }),
+              send: (group: string, lane: number, amount: number) => send({ type: 'pad', group, lane, amount }),
               refresh: () => drawDirector($('lv-body'), false),
               raceKey: () => V.stat().raceId,
               memory: adjMem,
@@ -770,38 +770,39 @@ const LiveView = (() => {
         st.cfg.bop && !useCards
           ? BopPanel.build($('dir-bop'), {
               eng: () => V.engine(),
-              lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+              lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
               phase: () => V.dyn().phase,
-              send: (l: any, how: any) => send({ type: 'bop', lane: l, how })
+              send: (l: number, how: string) => send({ type: 'bop', lane: l, how })
             })
           : null; // Balance of Power: the same lane controls as on the main computer
       wxPanel = st.cfg.weather
         ? WeatherPanel.build($('dir-wx'), {
             buttons: !useCards,
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
-            send: (state: any) => send({ type: 'weather', state })
+            send: (state: string) => send({ type: 'weather', state })
           })
         : null; // the weather: the same controls as on the main computer
       tyPanel = st.tokenUi
         ? null
         : TyrePanel.build($('dir-ty'), {
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
             wear: !!(st.cfg.tyrewear && st.cfg.tyrewear.on),
             sets: !!(st.cfg.tyrewear && st.cfg.tyrewear.sets && st.cfg.tyrewear.sets.mode !== 'none'),
             weather: !!st.cfg.weather,
-            setTyre: (l: any, code: any, save: any) => send({ type: 'tyre', lane: l, tyre: code, ...(save ? { save: true } : {}) }),
+            setTyre: (l: number, code: string, save: boolean) =>
+              send({ type: 'tyre', lane: l, tyre: code, ...(save ? { save: true } : {}) }),
             queue: (l: any, code: any) => send({ type: 'tyrenext', lane: l, tyre: code })
           }); // Tyre Change: the same choice as on the main computer (every race)
       psPanel = st.cfg.pushsave
         ? PushSavePanel.build($('dir-ps'), {
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase
           })
         : null;
@@ -823,7 +824,7 @@ const LiveView = (() => {
       enPanel = st.cfg.endurance
         ? EndurancePanel.build($('dir-en'), {
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
             send: (l: any, what: any, id: any) =>
@@ -834,7 +835,7 @@ const LiveView = (() => {
         st.cfg.damage && !useCards
           ? DamagePanel.build($('dir-dm'), {
               eng: () => V.engine(),
-              lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+              lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
               incidents: st.cfg.damage.incidents,
               phase: () => V.dyn().phase,
               now: () => V.clock(performance.now()),
@@ -857,7 +858,7 @@ const LiveView = (() => {
       cardsPanel = useCards
         ? LaneCards.build($('dir-cards'), {
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b),
+            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
             settings: padSettings,
@@ -874,15 +875,15 @@ const LiveView = (() => {
               return !!(c && c.on);
             },
             send: {
-              pad: (group: any, lane: any, amount: any) => send({ type: 'pad', group, lane, amount }),
-              assign: (lane: any, typeIndex: any) => send({ type: 'assign', lane, typeIndex }),
-              damage: (lane: any, n: any) => send({ type: 'damage', lane, n }),
+              pad: (group: string, lane: number, amount: number) => send({ type: 'pad', group, lane, amount }),
+              assign: (lane: number, typeIndex: number) => send({ type: 'assign', lane, typeIndex }),
+              damage: (lane: number, n: number) => send({ type: 'damage', lane, n }),
               failure: (lane: any, k: any) => send({ type: 'failure', lane, k }),
               failureClear: (lane: any) => send({ type: 'failureclear', lane }),
               retire: (lane: any) => send({ type: 'retire', lane }),
               unretire: (lane: any) => send({ type: 'unretire', lane }),
-              bop: (lane: any, how: any) => send({ type: 'bop', lane, how }),
-              weather: (state: any) => send({ type: 'weather', state })
+              bop: (lane: number, how: string) => send({ type: 'bop', lane, how }),
+              weather: (state: string) => send({ type: 'weather', state })
             },
             refresh: () => drawDirector($('lv-body'), false),
             raceKey: () => V.stat().raceId,
@@ -985,7 +986,7 @@ const LiveView = (() => {
     const d = V.dyn(),
       eng = V.engine(),
       on = d.phase === 'running' || d.phase === 'paused',
-      set = (sel: any, fn: any) => body.querySelectorAll(sel).forEach(fn);
+      set = (sel: string, fn: any) => body.querySelectorAll(sel).forEach(fn);
     set('[data-cmd="start"]', (b: any) => {
       b.disabled = !(d.phase === 'ready' || d.phase === 'between') || !!d.calling;
     });
@@ -1077,8 +1078,8 @@ const LiveView = (() => {
         lapsSig = sig;
         // (2.4.0) the lap explorer, as in the review after the race; a Time Token Session keeps the list of every lane (with its laps after the paid time)
         const h = tv
-          ? Review.lapsHtml(eng, { late: (i: any, n: any) => tv.lateAt(eng.cars[i].lane, n) })
-          : Review.lapDeskHtml(eng, { color: (l: any) => HomeStats.laneColor(st.layout, l) });
+          ? Review.lapsHtml(eng, { late: (i: number, n: number) => tv.lateAt(eng.cars[i].lane, n) })
+          : Review.lapDeskHtml(eng, { color: (l: number) => HomeStats.laneColor(st.layout, l) });
         if (h !== lapsHtml) {
           lapsHtml = h;
           Review.render($('dir-laps'), h);
@@ -1096,7 +1097,7 @@ const LiveView = (() => {
         : Review.finishHtml(eng, {
             champ: d.champ,
             settings: padSettings(),
-            color: (l: any) => HomeStats.laneColor(st.layout, l),
+            color: (l: number) => HomeStats.laneColor(st.layout, l),
             heat: d.review ? d.review.heat : null,
             changes: d.review ? d.review.changes : [],
             local: false // (2.4.0: the changes and Run again as on the computer; deleting the race is done there)
@@ -1119,7 +1120,7 @@ const LiveView = (() => {
 
   // Tokens (Time Token Session): the same lane controls as on the main computer. The clocks, the time buttons and the drivers come with the race;
   // what is pressed here is sent to the race window (the same way as the Race Director's buttons), which does it and sends the new state back.
-  function drawTokens(body: any, fresh: any) {
+  function drawTokens(body: any, fresh: boolean) {
     const st = V.stat(),
       ui = st.tokenUi;
     if (!ui) {
@@ -1139,27 +1140,27 @@ const LiveView = (() => {
         return eng.elapsed(V.clock(performance.now()));
       };
       const K = () => (V.hasRace() ? Tokens.view(V.dyn().tokens) : null);
-      const lanes = st.cfg.entries.map((e: any) => e.lane).sort((a: any, b: any) => a - b);
+      const lanes = st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b);
       tkPanel = TokenPanel.build($('lv-tokens'), {
         tokens: K,
         lanes,
         drivers: ui.drivers,
         increments: ui.increments,
         decrements: ui.decrements || [],
-        color: (l: any) => HomeStats.laneColor(V.stat().layout, l),
+        color: (l: number) => HomeStats.laneColor(V.stat().layout, l),
         T,
         phase: () => V.dyn().phase,
-        label: (l: any) => {
+        label: (l: number) => {
           const c = V.engine().cars.find((x: any) => x.lane === l);
           return (c && c.driverId) || '';
         },
         ops: {
-          add: (l: any, m: any) => send({ type: 'addtime', lane: l, minutes: m }),
-          reduce: (l: any, m: any) => send({ type: 'reducetime', lane: l, minutes: m }),
-          undo: (l: any) => send({ type: 'undotime', lane: l }),
-          end: (l: any) => send({ type: 'endtime', lane: l }),
-          clear: (l: any) => send({ type: 'cleartime', lane: l }),
-          who: (l: any, id: any) => send({ type: 'setdriver', lane: l, driverId: id }),
+          add: (l: number, m: number) => send({ type: 'addtime', lane: l, minutes: m }),
+          reduce: (l: number, m: number) => send({ type: 'reducetime', lane: l, minutes: m }),
+          undo: (l: number) => send({ type: 'undotime', lane: l }),
+          end: (l: number) => send({ type: 'endtime', lane: l }),
+          clear: (l: number) => send({ type: 'cleartime', lane: l }),
+          who: (l: number, id: string) => send({ type: 'setdriver', lane: l, driverId: id }),
           pause: () => send({ type: 'pause' })
         }
       });
@@ -1185,7 +1186,7 @@ const LiveView = (() => {
       cs = D.cells(g),
       web = !!api.web,
       own = hasOwnGrid(),
-      plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
+      plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     const sel = cs.find((x: any) => `${x.c},${x.r}` === dgSel) || cs[0] || null;
     dgSel = sel ? `${sel.c},${sel.r}` : '';
     const squares = Array.from({ length: D.MAXR * D.MAXC }, (_, k) => {
@@ -1211,7 +1212,7 @@ const LiveView = (() => {
             .map(c => `<option value="${c.key}"${b && b.opt.cell === c.key ? ' selected' : ''}>${esc(c.label)}</option>`)
             .join('')}</optgroup>`
       ).join('')}`;
-      const span = (key: any, n: any, max: any, label: any) =>
+      const span = (key: string, n: number, max: number, label: string) =>
         `<div class="field"><label for="dg-${key}">${label}</label><select id="dg-${key}" data-dgspan="${key}">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${n === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>`;
       one = `<fieldset class="lv-optset"><legend>${b ? esc(d.label) : 'Empty cell'} (${D.where(sel)})</legend><div class="lv-optgrid">
         <div class="field"><label for="dg-show">Shows</label><select id="dg-show" data-dgshow="1">${shows}</select></div>
@@ -1241,9 +1242,9 @@ const LiveView = (() => {
       D = DriverGrid;
     if (!el || lane === null) return;
     const st = S(),
-      W = (type: any) => Widgets.newWidget(type, lane, 0, 0),
+      W = (type: string) => Widgets.newWidget(type, lane, 0, 0),
       c = st.carByLane(lane),
-      html = (type: any) => Timing.content(W(type), st).html,
+      html = (type: string) => Timing.content(W(type), st).html,
       dash = '–';
     const facts = {
       swaps: html('swaptimer') !== '',
@@ -1259,7 +1260,7 @@ const LiveView = (() => {
       togo: html('distleft') !== dash
     };
     const g = D.gridOf(state.settings),
-      L = D.layout(g, (key: any) => D.applies(key, facts));
+      L = D.layout(g, (key: string) => D.applies(key, facts));
     const one = (x: any) => {
       const d = D.cellOf(x.key),
         pos = `grid-column:${x.c} / span ${x.w};grid-row:${x.r} / span ${x.h}`;
@@ -1278,7 +1279,7 @@ const LiveView = (() => {
     el.innerHTML = `<div class="lv-who">${html('avatar')}<div><div class="lv-big">${html('name')} ${html('driverflag')}</div><div class="muted">${esc(c ? c.carName : '')}${c ? ` · <span class="lv-wholane" style="--c:${esc(HomeStats.laneColor(st.layout, lane))}">Lane ${lane + 1}</span>` : ''}</div></div>${html('carpicture')}</div>
       ${L.cells.length ? `<div class="lv-dgrid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${L.cells.map(one).join('')}</div>` : `<p class="muted lv-empty">${g.boards.length ? 'Nothing in the grid has anything to show in this race.' : 'Nothing in the grid yet. Open Customize and pick a number for a cell.'}</p>`}`;
   }
-  function drawDriver(body: any, fresh: any) {
+  function drawDriver(body: any, fresh: boolean) {
     const D = DriverGrid,
       entries = V.stat().cfg.entries;
     lane = D.laneFor(
@@ -1367,7 +1368,7 @@ const LiveView = (() => {
     if (clockHeld && V) V.freeze(null);
     clockHeld = false;
   };
-  function linkDraw(force?: any) {
+  function linkDraw(force?: boolean) {
     const el = $('lv-link'),
       ph = V && V.dyn() ? V.dyn().phase : '',
       flowing = ['running', 'paused'].includes(ph), // (follow-up audit: not the start lights: the race sends nothing during their random wait)

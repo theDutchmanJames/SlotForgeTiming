@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),http=requir
 const {WorkGate,Shutdown}=require('../work-gate');
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 const turn=()=>new Promise(setImmediate);
-test('shutdown tracks accepted work before storage, rejects new work and waits beyond three seconds',async (t: any)=>{
+test('shutdown tracks accepted work before storage, rejects new work and waits beyond three seconds',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});const gate=new WorkGate(),before: any=deferred(),save: any=deferred(),order: any[]=[];
  const accepted=gate.run(async()=>{await before.promise;order.push('write');await save.promise;order.push('saved');});
  const close=new Shutdown({gate,quiesce:()=>order.push('stop'),drain:async()=>{await gate.idle();order.push('closed');}});
@@ -31,8 +31,8 @@ test('worker close rejection does not terminate storage and permits retry',async
  await Client.prototype.close.call(client);assert.equal(terminated,1);assert.equal(attempts,2);
 });
 function makeServer(list: any){return require('../server').createServer({root:__dirname,appRoot:__dirname,schema:{},getSettings:()=>({}),list,customFields:()=>[],getLive:()=>({}),onCommand(){}});}
-function get(port: any,url: any){return new Promise((resolve,reject)=>{http.get({host:'127.0.0.1',port,path:url,agent:false},(res: any)=>{res.resume();res.on('end',()=>resolve(res.statusCode));}).on('error',reject);});}
-test('network shutdown retains disconnected in-flight reads and rejects later requests',async (t: any)=>{
+function get(port: number,url: string){return new Promise((resolve,reject)=>{http.get({host:'127.0.0.1',port,path:url,agent:false},(res: import('node:http').IncomingMessage)=>{res.resume();res.on('end',()=>resolve(res.statusCode));}).on('error',reject);});}
+test('network shutdown retains disconnected in-flight reads and rejects later requests',async (t: import('node:test').TestContext)=>{
  const entered: any=deferred(),reading: any=deferred(),server=makeServer(async()=>{entered.resolve!();await reading.promise;return [];});t.after(()=>{reading.resolve!();return server.close();});
  const port=await server.listen(0,'127.0.0.1'),request=http.get({host:'127.0.0.1',port,path:'/api/list/drivers',agent:false});request.on('error',()=>{});
  await entered.promise;request.destroy();server.quiesce();assert.equal(await get(port,'/api/list/drivers'),503);
@@ -40,7 +40,7 @@ test('network shutdown retains disconnected in-flight reads and rejects later re
 });
 test('network shutdown closes event streams and partial requests',async()=>{
  const server=makeServer(()=>[]),port=await server.listen(0,'127.0.0.1');
- const stream: any=deferred(),request=http.get({host:'127.0.0.1',port,path:'/events',agent:false},(res: any)=>{res.on('data',()=>stream.resolve!());});request.on('error',()=>{});await stream.promise;
+ const stream: any=deferred(),request=http.get({host:'127.0.0.1',port,path:'/events',agent:false},(res: import('node:http').IncomingMessage)=>{res.on('data',()=>stream.resolve!());});request.on('error',()=>{});await stream.promise;
  const partial=http.request({host:'127.0.0.1',port,path:'/api/auth',method:'POST',headers:{'Content-Length':'100'},agent:false});partial.on('error',()=>{});partial.write('{');await turn();await server.close();partial.destroy();request.destroy();
 });
 test('Paddock quiesce preserves credentials for accepted work and disables rescheduling',()=>{

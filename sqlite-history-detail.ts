@@ -5,7 +5,7 @@ const H = require('./history-read'),
   Stats = require('./renderer/stats');
 const KEYS = { tracks: H.TRACK, slotcars: H.CAR, drivers: ['id', 'name'], sessions: ['id', 'setupName'] };
 const FIGURES = ['count', 'avg', 'median', 'spread', 'distance', 'speed', 'scalespeed'];
-const TRACK_INPUTS = H.TRACK.filter((k: any) => !['name', 'deslotTime'].includes(k));
+const TRACK_INPUTS = H.TRACK.filter((k: string) => !['name', 'deslotTime'].includes(k));
 const LAP_SQL =
   "SELECT f.json FROM history_detail_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.sessionId=? AND h.token=? ORDER BY h.heat,h.lap,h.ordinal";
 function ids(laps: any, saved: any) {
@@ -20,7 +20,7 @@ function ids(laps: any, saved: any) {
   for (const row of saved.standings) result.slotcars.add(row.carId);
   return Object.fromEntries(Object.entries(result).map(([entity, set]) => [entity, [...set].filter(id => typeof id === 'string' && id)]));
 }
-function refs(s: any, id: any) {
+function refs(s: any, id: string) {
   const { selected } = require('./sqlite-history'),
     out = {};
   for (const [entity, keys] of Object.entries(KEYS))
@@ -31,7 +31,7 @@ function refs(s: any, id: any) {
       .filter(Boolean);
   return out;
 }
-function inputs(s: any, saved: any, token: any) {
+function inputs(s: any, saved: any, token: number) {
   const { selected } = require('./sqlite-history');
   return JSON.stringify([
     token,
@@ -41,12 +41,12 @@ function inputs(s: any, saved: any, token: any) {
     saved.standings.map((row: any) => [row.driverId, row.asTeam, row.teamId, row.carId, selected(s, 'slotcars', row.carId, ['scale'])])
   ]);
 }
-function sourceInputs(s: any, entity: any, id: any) {
+function sourceInputs(s: any, entity: string, id: string) {
   return ['tracks', 'slotcars'].includes(entity)
     ? JSON.stringify(require('./sqlite-history').selected(s, entity, id, entity === 'tracks' ? TRACK_INPUTS : ['scale']))
     : null;
 }
-function rebuildSession(s: any, id: any, force = true, preserveRefs = false) {
+function rebuildSession(s: any, id: string, force = true, preserveRefs = false) {
   const row = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id);
   const saved = row && require('./sqlite-history').sessionValue(s, id),
     signature = row && inputs(s, saved, row.token);
@@ -148,7 +148,7 @@ function sync(s: any) {
   // old lap histories. Only changed numeric inputs invalidate their figures.
   for (const id of affected) rebuildSession(s, id, lapChanges.has(id));
 }
-function read(s: any, id: any, saved: any, options: any) {
+function read(s: any, id: string, saved: any, options: any) {
   const summary = s.statement('SELECT total,figures FROM history_details WHERE id=?').get(id);
   if (!summary) throw Error('Session history index is incomplete. Reopen Timing to check storage.');
   const token = s.statement('SELECT token FROM history_sessions WHERE id=?').get(id).token;
@@ -157,7 +157,7 @@ function read(s: any, id: any, saved: any, options: any) {
     : s.statement(LAP_SQL + ' LIMIT 100 OFFSET ?').all(id, token, options.offset);
   const related: any = refs(s, id),
     numeric = JSON.parse(summary.figures);
-  const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f: any, i: any) =>
+  const figures = Stats.forSession(saved, [], related.tracks, related.slotcars).map((f: any, i: number) =>
     Object.assign(
       f,
       Object.fromEntries(FIGURES.map((k, j) => [k, typeof numeric[i][j] === 'string' ? Number(numeric[i][j]) : numeric[i][j]]))

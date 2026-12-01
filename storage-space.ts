@@ -3,7 +3,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const RESERVE = 32 * 1024 * 1024;
-function available(target: any, statfs = fs.statfsSync) {
+function available(target: string, statfs = fs.statfsSync) {
   let parent = path.resolve(target);
   while (!fs.existsSync(parent)) {
     const next = path.dirname(parent);
@@ -18,7 +18,7 @@ function available(target: any, statfs = fs.statfsSync) {
     return null;
   }
 }
-function check(target: any, bytes: any, operation = 'Storage operation', probe = available) {
+function check(target: string, bytes: number, operation = 'Storage operation', probe = available) {
   if (!Number.isSafeInteger(bytes) || bytes < 0) throw Error('Invalid storage space estimate.');
   const required = Math.min(Number.MAX_SAFE_INTEGER, bytes + RESERVE),
     free = probe(target);

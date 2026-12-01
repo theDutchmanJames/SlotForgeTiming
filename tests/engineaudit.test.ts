@@ -2,8 +2,8 @@
 // penalty stops that a finished car can no longer serve, the tyre temperature after a crash restore, and the saved result time.
 const assert = require('assert/strict');
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), Temp = require('../renderer/tyretemperature.js');
-let groups = 0; const test = (n: any, f: any) => { f(); groups++; console.log('ok   ' + n); };
-const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));
+let groups = 0; const test = (n: string, f: any) => { f(); groups++; console.log('ok   ' + n); };
+const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));
 
 test('timed race: a crossing stamped before time-up is not the finish, even when the timer tick was read first', () => {
   const r = E.createRace({ type: 'timed', duration: 1, entries: entries(2) }); r.start(0);

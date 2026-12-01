@@ -10,7 +10,7 @@ class SqliteCompatibilityReads {
     this.client = client;
   }
   // (audit 2.2.5) a collection that changed between two pages is read again from the start, a few times
-  async collect(entity: any, mode: any) {
+  async collect(entity: string, mode: string) {
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.collectOnce(entity, mode);
@@ -19,7 +19,7 @@ class SqliteCompatibilityReads {
       }
     }
   }
-  async collectOnce(entity: any, mode: any) {
+  async collectOnce(entity: string, mode: string) {
     const items = [];
     let cursor = null,
       bytes = 0;
@@ -33,22 +33,22 @@ class SqliteCompatibilityReads {
     } while (cursor);
     return items;
   }
-  list(entity: any) {
+  list(entity: string) {
     return this.collect(entity, 'full');
   }
-  choices(entity: any) {
+  choices(entity: string) {
     return this.collect(entity, 'choices');
   }
-  transferChoices(entity: any) {
+  transferChoices(entity: string) {
     return this.collect(entity, 'transfer');
   }
-  get(entity: any, id: any) {
+  get(entity: string, id: string) {
     return this.client.compatibilityRead('get', entity, id);
   }
-  customFields(entity: any) {
+  customFields(entity: string) {
     return this.client.compatibilityRead('custom', entity);
   }
-  linkedLaps(entity: any, id: any) {
+  linkedLaps(entity: string, id: string) {
     return this.client.compatibilityRead('linked', entity, id);
   }
 }

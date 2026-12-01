@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const gatePath=require.resolve('../paddock-rich-gate');
 // A test-process preload is inherited by real SQLite workers. This exercises
 // both compiled release states without a production environment/IPC override.
-for(const enabled of [false,true])test(`activation ${enabled}: JSON and SQLite worker compatibility matrix`,(t: any)=>{
+for(const enabled of [false,true])test(`activation ${enabled}: JSON and SQLite worker compatibility matrix`,(t: import('node:test').TestContext)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-activation-'));
  const before=fs.readFileSync(gatePath),preload=path.join(root,'gate.cjs');
  const env={...process.env};delete env.NODE_TEST_CONTEXT;
@@ -16,7 +16,7 @@ for(const enabled of [false,true])test(`activation ${enabled}: JSON and SQLite w
    assert(Number(output.match(/^# tests (\d+)$/m)?.[1])>=37,'Require completed child tests, not merely a successful process exit');
    assert.match(output,/^# fail 0$/m);
    t.diagnostic('Enabled-gate delivery and historical-approval regression suites also passed.');
-   t.diagnostic(output.split(/\r?\n/).filter((line: any)=>/^(?:#|ℹ) (?:tests|pass|fail|skipped) /.test(line)).join('; '));
+   t.diagnostic(output.split(/\r?\n/).filter((line: string)=>/^(?:#|ℹ) (?:tests|pass|fail|skipped) /.test(line)).join('; '));
    assert(!/not ok /m.test(output));
    const host=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../..','SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../..','SlotForge Slotcar Database'));
    if(fs.existsSync(path.join(host,'src/rich-history-gate.cjs'))){

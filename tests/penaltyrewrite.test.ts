@@ -1,7 +1,7 @@
 const { createRace, penaltyConfig } = require('../renderer/engine.js');
 const Words = require('../renderer/systemwords.js');
 let fails = 0;
-const ok = (name: any, yes: any) => { console.log((yes ? 'ok   ' : 'FAIL ') + name); if (!yes) fails++; };
+const ok = (name: string, yes: boolean) => { console.log((yes ? 'ok   ' : 'FAIL ') + name); if (!yes) fails++; };
 const race = (penalty: any) => createRace({ type: 'race', laps: 20, minLap: 800, penalty, entries: [{ lane: 0, driverId: 'a', driverName: 'Alex' }] });
 
 const system = {

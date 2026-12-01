@@ -66,7 +66,7 @@ const ctx = (o: any = {}) => ({
   archived: (i: any) => !!i.archived,
   className: () => '',
   colors: () => undefined,
-  dist: (n: any) => n + ' m',
+  dist: (n: number) => n + ' m',
   ...o
 });
 

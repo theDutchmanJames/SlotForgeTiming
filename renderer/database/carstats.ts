@@ -65,7 +65,7 @@ const loadCarStats = (item: any) =>
         CarStats.details(item, laps, sessions, tracks)
       );
 // a mark for the list and the cards of the slotcars that need servicing
-const rowMark = (e: any, i: any) =>
+const rowMark = (e: string, i: any) =>
   (e === 'slotcars' && i.paddock
     ? `<span class="badge paddock-source" title="Details managed in SlotForge Paddock">Paddock${i.paddock.archived ? ' · unavailable' : ''}</span>`
     : '') +

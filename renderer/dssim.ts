@@ -6,8 +6,8 @@ const DsSimLib = (function (root: any) {
   const SIZE = 21,
     RESERVED = [0xe0, 0xeb];
   const LANE_CODES = { ds200: [1, 2], ds300: [128, 64, 32, 16, 8, 4, 2, 1] };
-  const bcd = (n: any) => ((Math.floor(n / 10) % 10) << 4) | (n % 10);
-  const checksum = (f: any) => {
+  const bcd = (n: number) => ((Math.floor(n / 10) % 10) << 4) | (n % 10);
+  const checksum = (f: Uint8Array) => {
     let sum = f[19];
     for (let i = 1; i < 18; i++) sum += f[i];
     return sum & 255;
@@ -66,7 +66,7 @@ const DsSimLib = (function (root: any) {
       running: false,
       sent: 0
     };
-    const send = (bytes: any) => {
+    const send = (bytes: Uint8Array) => {
       S.sent++;
       listeners.forEach(f => f(bytes));
     };
@@ -78,7 +78,7 @@ const DsSimLib = (function (root: any) {
     const lapMs = (c: any) => Math.max(1500, Math.round(c.lapMs + (rnd() * 2 - 1) * c.noise));
     S.start = (t = clock()) => {
       S.running = true;
-      S.cars.forEach((c: any, i: any) => (c.next = t + 1200 + i * 180)); // (the cars set off one after another, so the first crossings do not all come at once)
+      S.cars.forEach((c: any, i: number) => (c.next = t + 1200 + i * 180)); // (the cars set off one after another, so the first crossings do not all come at once)
     };
     S.stop = () => {
       S.running = false;

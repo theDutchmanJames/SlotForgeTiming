@@ -41,7 +41,7 @@ const methods = {
       return this.sendHistoricalReview(o.id);
     });
   },
-  async sendHistoricalReview(this: any, id: any) {
+  async sendHistoricalReview(this: any, id: string) {
     const row = await this.storage.historicalRead({ kind: 'get', id });
     if (!row) throw Error('Historical submission not found.');
     if (row.state === 'blocked' || row.state === 'complete') return S.summary(row);
@@ -107,14 +107,14 @@ const methods = {
           }
         }
         if (!r) {
-          const call = (path: any, body: any, limit: any, recovery: any, method: any) =>
+          const call = (path: string, body: any, limit: any, recovery: any, method?: string) =>
             this.call(path, body, limit || 131072, recovery, method);
           r =
             U.supported(this.historyCapability, 'import') && Buffer.byteLength(JSON.stringify(frozen.request)) > U.CHUNK
               ? await U.send(
                   call,
                   frozen.request,
-                  (_operationId: any, replaceUploadId: any) =>
+                  (_operationId: string, replaceUploadId: any) =>
                     this.storage.historicalChange({ action: 'upload', id, ...(replaceUploadId ? { replaceUploadId } : {}) }),
                   () => stopped(this),
                   this.historyCapability,

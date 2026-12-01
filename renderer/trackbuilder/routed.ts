@@ -120,7 +120,7 @@
     if (
       Math.abs(expected.widthMm - p.widthMm) > 1e-6 ||
       offsets.length !== expected.laneOffsetsMm.length ||
-      offsets.some((v: any, i: any) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
+      offsets.some((v: number, i: number) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
     )
       throw Error('Routed profile disagrees with the surface width or slot offsets.');
     return s;
@@ -205,7 +205,7 @@
       }
       return body;
     }
-    const centerPath = (offset: any) =>
+    const centerPath = (offset: number) =>
       p.type === 'straight'
         ? `M 0 ${offset} H ${p.lengthMm}`
         : `M 0 ${-(p.innerRadiusMm + offset)} A ${p.innerRadiusMm + offset} ${p.innerRadiusMm + offset} 0 0 1 ${G.pt(p.innerRadiusMm + offset, (p.angleDeg * Math.PI) / 180)}`;
@@ -274,7 +274,7 @@
       localLaneTotals: [...lanes].map(([label, lengthMm]) => ({ label, lengthMm }))
     };
   }
-  function tableBounds(bounds: any, g: any) {
+  function tableBounds(bounds: number[], g: any) {
     if (!g || g.kind !== 'table') return bounds;
     const x = Math.min(bounds[0], g.x),
       y = Math.min(bounds[1], g.y);

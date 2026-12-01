@@ -1,7 +1,7 @@
 // Audit regressions; native tests use in-memory ports, never a physical driver.
 const assert=require('node:assert/strict'),P=require('../renderer/parallel'),PR=require('../renderer/parallelrace'),{createController}=require('../parallelport'),{spawn}=require('node:child_process'),path=require('node:path');
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms)),turn=()=>new Promise(r=>setImmediate(r));
-const feed=(l: any,at: any,on=false)=>l.feed({at,status:on?192:128,control:11});
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),turn=()=>new Promise(r=>setImmediate(r));
+const feed=(l: any,at: number,on=false)=>l.feed({at,status:on?192:128,control:11});
 async function inputs(){
   const l=P.createLink({config:P.config({rearm:20,filter:3})});l.setConnected(true);feed(l,0);feed(l,1,true);feed(l,10);assert.equal(l.total,0,'initial clear duration must satisfy rearm');
   feed(l,15,true);feed(l,19);assert.equal(l.total,0,'short unaccepted pulses cannot leave rearm bypassed');feed(l,40,true);feed(l,45);assert.equal(l.total,1);
@@ -16,7 +16,7 @@ async function delayedOwnership(){
   for(const reconnectEarly of [false,true]){
     const l=P.createLink();l.setConnected(true);let finish;const releases: any[]=[],claims: any[]=[],writes: any[]=[];
     const b=PR.bind({link:l,setup:{},cars:()=>[],phase:()=> 'paused',flag:()=>'',lights:()=>0,
-      acquire:(token: any)=>{claims.push(token);return claims.length===1?new Promise(r=>finish=r):Promise.resolve({lease:2});},release:async (token: any)=>releases.push(token),outputs:async (_v: any,token: any)=>writes.push(token)});
+      acquire:(token: number | null)=>{claims.push(token);return claims.length===1?new Promise(r=>finish=r):Promise.resolve({lease:2});},release:async (token: number)=>releases.push(token),outputs:async (_v: any,token: number)=>writes.push(token)});
     l.setConnected(false);if(reconnectEarly)l.setConnected(true);finish!({lease:1});await turn();
     assert.deepEqual(releases,[],'late acknowledgement must retain reservation while a race remains open');
     if(!reconnectEarly){assert(!b.ready());l.setConnected(true);await turn();}
@@ -29,7 +29,7 @@ async function closedBinding(){
   b.off();reject!(Error('Old connection failed'));await turn();assert.deepEqual(errors,[],'disposed races cannot report late failures into a new race');
 }
 // (2.4.0) wait for a state instead of a fixed time: under load Windows takes longer to see a helper exit
-const until=async(f: any,ms: any)=>{const end=Date.now()+ms;while(!f()&&Date.now()<end)await wait(20);return f();};
+const until=async(f: any,ms: number)=>{const end=Date.now()+ms;while(!f()&&Date.now()<end)await wait(20);return f();};
 async function backend(){
   if(process.platform!=='win32')return;
   let helper;const packets: any[]=[];const c=createController({allowSimulation:true,onEvent:(e: any)=>packets.push(e),spawn:()=>helper=spawn(path.join(__dirname,'../native/parallel/SlotForgeParallel.exe'),['--simulate'],{windowsHide:true})});
@@ -51,7 +51,7 @@ async function backend(){
   }finally{await c.shutdown();}
   const sendFailure=createController({allowSimulation:true,spawn:()=>{
     const p=spawn(path.join(__dirname,'../native/parallel/SlotForgeParallel.exe'),['--simulate'],{windowsHide:true}),write=p.stdin.write.bind(p.stdin);
-    p.stdin.write=(s: any,...args: any[])=>{if(s.startsWith('Q '))throw Error('Injected command send failure');return write(s,...args);};return p;
+    p.stdin.write=(s: string,...args: any[])=>{if(s.startsWith('Q '))throw Error('Injected command send failure');return write(s,...args);};return p;
   }});
   await assert.rejects(sendFailure.open(P.defaults()),/Injected command send failure/);assert(!sendFailure.state().connected);await sendFailure.shutdown();
   const broken=createController({spawn:()=>{throw Error('Injected launch failure')}});await assert.rejects(broken.open(P.defaults()),/Injected launch/);assert(!broken.state().connected);await broken.shutdown();

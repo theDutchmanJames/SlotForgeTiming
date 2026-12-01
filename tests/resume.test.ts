@@ -7,11 +7,11 @@ const ok: (...args: any[]) => any = (name, cond) => { console.log((cond ? 'ok   
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000, MIN = 60000;
 const roster = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }, { id: 'c', name: 'Cy' }];
-const entry = (lane: any, over?: any) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T' + lane, teamName: 'Team ' + lane, roster, ...over });
+const entry = (lane: number, over?: any) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T' + lane, teamName: 'Team ' + lane, roster, ...over });
 const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 20 : o.duration, laps: o.laps || 0,
   endurance: o.endurance === null ? undefined : En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapMode: 'every', swapEvery: 5, swapWarn: 1, swapGrace: 30, swapPenalty: 2, swapConfirm: 'button', ...(o.endurance || {}) }),
   penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0), entry(1, { driverId: 'b', driverName: 'Bea' })], minLap: 800 });
-const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 
 // ---- the snapshot ----
 { const R = mk(); R.start(1000);
@@ -41,7 +41,7 @@ const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (l
   B.cross(1, 500 + 90 * SEC + 20 * SEC);
   ok('...the first lap after the restart counts as a lap, and is left out of the records (too slow)', B.cars[1].laps.length === n0 + 1 && B.cars[1].bad[n0] === true && B.cars[1].resumed === false);
   B.cross(1, 500 + 90 * SEC + 60 * SEC);
-  ok('...the lap after that is a lap like any other', B.cars[1].bad[n0 + 1] === false && B.cars[1].best !== null && B.cars[1].best === Math.min(...B.cars[1].laps.filter((_: any, n: any) => !B.cars[1].bad[n])));
+  ok('...the lap after that is a lap like any other', B.cars[1].bad[n0 + 1] === false && B.cars[1].best !== null && B.cars[1].best === Math.min(...B.cars[1].laps.filter((_: number, n: number) => !B.cars[1].bad[n])));
   // the swap rules go on with the race clock: the next swap of car 0 is due 5 minutes after the first swap
   const first = B.cars[0].en.stints[1];
   ok('...the stints are in the race clock, so the next swap is still due 5 minutes after the first one', first.ms0 === 4 * MIN + 20 * SEC && En.look(B.endurance, B.cars[0].en, first.ms0 + 4 * MIN + 59 * SEC, 8).state !== 'due' && En.look(B.endurance, B.cars[0].en, first.ms0 + 5 * MIN + 1, 8).state === 'due');
@@ -81,7 +81,7 @@ const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (l
 }
 
 // ---- the same race, with and without an interruption ----
-{ const run = (cut: any) => {
+{ const run = (cut: boolean) => {
     let R = mk({ endurance: { swapEvery: 5, swapConfirm: 'button' } }); R.start(0); let shift = 0;
     for (let t = 30 * SEC; t <= 12 * MIN; t += 30 * SEC) {
       if (cut && t === 6 * MIN) { const snap = JSON.parse(JSON.stringify(R.snapshot(t))); R = mk({ endurance: { swapEvery: 5, swapConfirm: 'button' } }); R.restore(snap); R.resume(t); }
@@ -92,7 +92,7 @@ const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (l
   };
   const plain = run(false), cut = run(true);
   ok('a race that was interrupted and carried on ends where the same race without the interruption ends: the same laps, swaps and drivers', same(plain.cars.map((c: any) => [c.laps.length, c.en.swaps, c.driverId]), cut.cars.map((c: any) => [c.laps.length, c.en.swaps, c.driverId])));
-  ok('...only the lap that was being driven is left out of the records (one lap per car)', cut.cars.every((c: any) => c.bad.filter(Boolean).length === 1) && plain.cars.every((c: any) => c.bad.every((b: any) => !b)));
+  ok('...only the lap that was being driven is left out of the records (one lap per car)', cut.cars.every((c: any) => c.bad.filter(Boolean).length === 1) && plain.cars.every((c: any) => c.bad.every((b: boolean) => !b)));
   ok('...the stints are the same too', same(plain.cars.map((c: any) => c.en.stints.map((q: any) => [q.d, q.l0])), cut.cars.map((c: any) => c.en.stints.map((q: any) => [q.d, q.l0]))));
 }
 
@@ -122,7 +122,7 @@ const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (l
 // The save point (the snapshot of the race, every few seconds) compared every field of every car with the entry by turning both into text. For a picture of a megabyte that is two megabytes of text per field per car,
 // at every save point: on the test setup 90 to 160 ms of the screen update. A field that is the very same value is left alone now.
 { const PIC = 'data:image/jpeg;base64,' + 'QUJD'.repeat(500000); // 2 million characters
-  const withPic = (lane: any, over?: any) => entry(lane, { carPicture: PIC, avatar: PIC + 'x'.repeat(lane), ...over });
+  const withPic = (lane: number, over?: any) => entry(lane, { carPicture: PIC, avatar: PIC + 'x'.repeat(lane), ...over });
   const A = mk({ entries: [withPic(0), withPic(1, { driverId: 'b', driverName: 'Bea' })] }); A.start(1000); drive(A, 0, 1000, 1000 + 2 * MIN); A.cross(1, 1000 + 40 * SEC);
   const real = JSON.stringify; let biggest = 0, calls = 0;
   JSON.stringify = function (v, ...r) { calls++; if (typeof v === 'string') biggest = Math.max(biggest, v.length); return (real as any).call(this, v, ...r); };

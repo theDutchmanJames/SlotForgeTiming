@@ -4,15 +4,15 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const D = require('../renderer/drivergrid.js'), LG = require('../renderer/livegrid.js'), Wd = require('../renderer/widgets.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const board = (c: any, r: any, w: any, h: any, cell: any, label?: any) => ({ c, r, w, h, opt: { cell, label: label !== false } });
+const board = (c: number, r: number, w: number, h: number, cell: string, label?: any) => ({ c, r, w, h, opt: { cell, label: label !== false } });
 const spots = (g: any) => g.boards.map((b: any) => `${b.c}.${b.r}:${b.w}x${b.h}=${b.opt.cell}`).join(' ');
 const drawn = (L: any) => L.cells.map((x: any) => `${x.key}@${x.c}.${x.r}:${x.w}x${x.h}${x.quiet ? 'q' : ''}`).join(' ');
 
 // ---- the cells ----
 ok('there are 30 cells (1.54.0: Pace, Wear now; 1.40.0: Tyre life, Tyre laps left), each with a key of its own, a name and a group that exists', D.CELLS.length === 30 && new Set(D.CELLS.map((c: any) => c.key)).size === 30 && D.CELLS.every((c: any) => c.label && D.GROUPS.includes(c.group)));
-ok('the groups are Race, Swaps, Car, Track and Other, and none is empty', same(D.GROUPS, ['Race', 'Swaps', 'Car', 'Track', 'Other']) && D.GROUPS.every((g: any) => D.CELLS.some((c: any) => c.group === g)));
+ok('the groups are Race, Swaps, Car, Track and Other, and none is empty', same(D.GROUPS, ['Race', 'Swaps', 'Car', 'Track', 'Other']) && D.GROUPS.every((g: string) => D.CELLS.some((c: any) => c.group === g)));
 ok('every cell is made by a widget that exists, or on the page itself (the last lap), and a cell that needs something says what in words', D.CELLS.every((c: any) => (c.own === 'last' ? c.key === 'last' : !!Wd.def(c.type)) && (!c.needs || (typeof D.NEEDS[c.needs] === 'string' && D.NEEDS[c.needs].length > 10))));
 ok('...and every need that is explained is a need of some cell', Object.keys(D.NEEDS).every(k => D.CELLS.some((c: any) => c.needs === k)));
 ok('the numbers of before are all there: position, lap, lap time, best, average and median lap, gap, record lap, speed, fuel, pitstop, penalty and points, and the list of laps',
@@ -69,18 +69,18 @@ ok('a cell with no need always shows; a cell with a need shows when the race has
 // ---- what to draw ----
 const all = () => true;
 ok('everything shows: all rows and all cells, where the grid has them', drawn(D.layout(def, all)) === 'swapsignal@1.1:4x1 position@1.2:2x2 last@3.2:2x1 bestlap@3.3:2x1 gap@1.4:2x1 lapstogo@3.4:2x1 swaptimer@1.5:2x1 fuel@3.5:1x1 damage@4.5:1x1 tyre@1.6:2x1 flag@3.6:2x1 laplist@1.7:4x2' && D.layout(def, all).rows === 8 && D.layout(def, all).cols === 4);
-ok('...the cells say what they are: their number, their label, and where they sit in the grid they came from', (() => { const L = D.layout(def, all); return L.cells[0].key === 'swapsignal' && L.cells[0].label === false && L.cells[1].label === true && L.cells.every((x: any, i: any) => x.index === i && x.quiet === false); })());
-{ const facts = {}, L = D.layout(def, (k: any) => D.applies(k, facts));
+ok('...the cells say what they are: their number, their label, and where they sit in the grid they came from', (() => { const L = D.layout(def, all); return L.cells[0].key === 'swapsignal' && L.cells[0].label === false && L.cells[1].label === true && L.cells.every((x: any, i: number) => x.index === i && x.quiet === false); })());
+{ const facts = {}, L = D.layout(def, (k: string) => D.applies(k, facts));
   ok('a race with nothing special (no swaps, fuel, damage, tyres...): the swap signal row and the row of the swap timer, fuel and damage are not drawn, the rows after them move up',
     drawn(L) === 'position@1.1:2x2 last@3.1:2x1 bestlap@3.2:2x1 gap@1.3:2x1 lapstogo@3.3:2x1q tyre@1.4:2x1q flag@3.4:2x1 laplist@1.5:4x2' && L.rows === 6);
   ok('...a cell that has nothing to show stays blank (quiet) in a row that is drawn: the place stays, the next cells do not move', L.cells.filter((x: any) => x.quiet).map((x: any) => x.key).join() === 'lapstogo,tyre'); }
-{ const L = D.layout(def, (k: any) => D.applies(k, { laps: true, swaps: true, fuel: true, damage: true, tyres: true }));
+{ const L = D.layout(def, (k: string) => D.applies(k, { laps: true, swaps: true, fuel: true, damage: true, tyres: true }));
   ok('a race with swaps, fuel, damage, tyres and laps: every row is drawn, no cell is blank', L.rows === 8 && L.cells.length === 12 && L.cells.every((x: any) => !x.quiet)); }
-{ const L = D.layout(def, (k: any) => D.applies(k, { swaps: true }));
+{ const L = D.layout(def, (k: string) => D.applies(k, { swaps: true }));
   ok('swaps only: the swap rows are drawn (all 8 rows have something), with fuel and damage blank beside the swap timer, and the flag still with the tyres blank', L.rows === 8 && drawn(L).startsWith('swapsignal@1.1:4x1 ') && drawn(L).includes('swaptimer@1.5:2x1 fuel@3.5:1x1q damage@4.5:1x1q') && drawn(L).includes('tyre@1.6:2x1q flag@3.6:2x1')); }
-{ const g = D.clean({ cols: 2, rows: 4, boards: [board(1, 1, 1, 3, 'swapsignal'), board(2, 1, 1, 1, 'position'), board(2, 3, 1, 1, 'gap'), board(1, 4, 2, 1, 'fuel')] }), L = D.layout(g, (k: any) => k === 'position' || k === 'gap');
+{ const g = D.clean({ cols: 2, rows: 4, boards: [board(1, 1, 1, 3, 'swapsignal'), board(2, 1, 1, 1, 'position'), board(2, 3, 1, 1, 'gap'), board(1, 4, 2, 1, 'fuel')] }), L = D.layout(g, (k: string) => k === 'position' || k === 'gap');
   ok('a tall cell that shows nothing, with a row inside it that nothing else needs: the row is left out and the cell is as tall as the rows of it that are drawn', drawn(L) === 'swapsignal@1.1:1x2q position@2.1:1x1 gap@2.2:1x1' && L.rows === 2); }
-{ const g = D.clean({ cols: 2, rows: 3, boards: [board(1, 1, 1, 3, 'position'), board(2, 2, 1, 1, 'fuel')] }), L = D.layout(g, (k: any) => k === 'position');
+{ const g = D.clean({ cols: 2, rows: 3, boards: [board(1, 1, 1, 3, 'position'), board(2, 2, 1, 1, 'fuel')] }), L = D.layout(g, (k: string) => k === 'position');
   ok('a tall cell that shows keeps all its rows, and a blank cell inside them is drawn blank', drawn(L) === 'position@1.1:1x3 fuel@2.2:1x1q' && L.rows === 3); }
 ok('nothing to show anywhere: no rows and no cells (the page says so); an empty grid the same', same(D.layout(def, () => false), { cols: 4, rows: 0, cells: [] }) && same(D.layout(D.clean({ cols: 2, rows: 2, boards: [] }), all), { cols: 2, rows: 0, cells: [] }));
 ok('layout does not change the grid', (() => { const g = D.DEFAULT(), s = JSON.stringify(g); D.layout(g, () => false); D.layout(g, all); return JSON.stringify(g) === s; })());
@@ -101,7 +101,7 @@ ok('remembering is on unless it is switched off', D.rememberOn({}) && D.remember
 // ---- a phone keeps its own layout (webapi.js) ----
 { // the browser of another device, in a stand-in: the computer's settings come over the network, what the device chooses stays in its own storage
   const mem = new Map(), computer = { theme: 'dark', driverGrid: { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, 'fuel')] }, driverLane: 3 };
-  const win: any = {}, ctx = vm.createContext({ window: win, localStorage: { getItem: (k: any) => (mem.has(k) ? mem.get(k) : null), setItem: (k: any, v: any) => mem.set(k, String(v)), removeItem: (k: any) => mem.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  const win: any = {}, ctx = vm.createContext({ window: win, localStorage: { getItem: (k: string) => (mem.has(k) ? mem.get(k) : null), setItem: (k: string, v: string) => mem.set(k, String(v)), removeItem: (k: any) => mem.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     fetch: async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(computer)) }), location: { hash: '#live' }, JSON, Promise, Error });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'webapi.js'), 'utf8'), ctx);
   const api = win.api, mine = () => JSON.parse(mem.get('slt-viewer') || '{}');

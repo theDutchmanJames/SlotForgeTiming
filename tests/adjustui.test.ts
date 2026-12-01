@@ -2,35 +2,35 @@
 // The panel is the same on the Race Director page and on the Race tab; the screens tests (live, damagescreen, tokenrace) check it in place, this one checks the rules with stand-in buttons.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 let fails = 0;
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const sleep = (ms: any) => new Promise(r => setTimeout(r, ms));
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const AdjustPad = require('../renderer/adjustpad.js'), Damage = require('../renderer/damage.js');
 
 const els = {};
 const state: any = { settings: {} };
 const ctx = vm.createContext({ AdjustPad, Damage, performance, console, state,
-  document: { getElementById: (id: any) => ((els as any)[id] = (els as any)[id] || { textContent: '' }) },
+  document: { getElementById: (id: string) => ((els as any)[id] = (els as any)[id] || { textContent: '' }) },
   api: { setSettings: async (p: any) => Object.assign(state.settings, p) } });
 const AdjustPanel = vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/adjustui.js'), 'utf8') + '\n;AdjustPanel', ctx);
 
 // stand-in page parts
 const mkb = (dataset: any, extra: any = {}) => ({ dataset, disabled: false, hidden: false, ...extra });
 function page() {
-  const laneB = [0, 1, 2].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: any, v: any) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
+  const laneB = [0, 1, 2].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: string, v: string) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
   const pads = ['points', 'damage', 'time', 'laps', 'champ'].map(id => ({ dataset: { pad: id }, hidden: false, btns: [mkb({ sign: '1' }), mkb({ sign: '-1' })], querySelectorAll() { return this.btns; } }));
-  const undoB = mkb({}), layB = ['h', 'v'].map(v => mkb({ adjLayout: v }, { setAttribute(k: any, x: any) { this[k] = x; } }));
-  const box: any = { innerHTML: '', hidden: false, querySelectorAll: (sel: any) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []) };
-  const click = (sel: any, dataset: any, extra: any = {}) => box.onclick({ target: { closest: (s: any) => (s === sel ? { dataset, disabled: false, ...extra } : null) } });
+  const undoB = mkb({}), layB = ['h', 'v'].map(v => mkb({ adjLayout: v }, { setAttribute(k: string, x: string) { this[k] = x; } }));
+  const box: any = { innerHTML: '', hidden: false, querySelectorAll: (sel: string) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []) };
+  const click = (sel: string, dataset: any, extra: any = {}) => box.onclick({ target: { closest: (s: string) => (s === sel ? { dataset, disabled: false, ...extra } : null) } });
   return { box, laneB, pads, undoB, layB, click };
 }
-const car = (lane: any, extra: any = {}) => ({ lane, driverName: 'D' + (lane + 1), points: 0, dq: false, dmg: 0, adjMs: 0, adjLaps: 0, adjPoints: 0, ...extra });
+const car = (lane: number, extra: any = {}) => ({ lane, driverName: 'D' + (lane + 1), points: 0, dq: false, dmg: 0, adjMs: 0, adjLaps: 0, adjPoints: 0, ...extra });
 const hidden = (pg: any) => pg.pads.map((p: any) => p.hidden).join();
 
 (async () => {
   // ---- a race with a penalty system, no damage system, no heats ----
   let eng = { type: 'race', cars: [car(0), car(1)] }, phase = 'running', pen = true, champ = false, key = 'r1', sent: any[] = [];
   const make = (pg: any, extra: any = {}) => AdjustPanel.build(pg.box, { eng: () => eng, lanes: [0, 1, 2], phase: () => phase, now: () => performance.now(), penalty: () => pen, champ: () => champ,
-    send: (g: any, l: any, a: any) => { sent.push([g, l, a]); const c = eng.cars.find(x => x.lane === l); if (g === 'time') c.adjMs += a * 1000; if (g === 'laps') c.adjLaps += a; if (g === 'points') c.points = Math.max(0, c.points + a); }, raceKey: () => key, id: 'u', ...extra });
+    send: (g: string, l: number, a: number) => { sent.push([g, l, a]); const c = eng.cars.find(x => x.lane === l); if (g === 'time') c.adjMs += a * 1000; if (g === 'laps') c.adjLaps += a; if (g === 'points') c.points = Math.max(0, c.points + a); }, raceKey: () => key, id: 'u', ...extra });
   let pg = page(), panel = make(pg); panel.update();
   say('the panel draws a button for every lane, the five pads, Undo and the layout buttons', ['data-adj-lane="0"', 'data-adj-lane="2"'].every(x => pg.box.innerHTML.includes(x)) && ['points', 'damage', 'time', 'laps', 'champ'].every(g => pg.box.innerHTML.includes(`data-pad="${g}"`)) && pg.box.innerHTML.includes('data-adj-undo') && pg.box.innerHTML.includes('data-adj-layout="v"'));
   const pt = page(); make(pt, { title: 'Adjust' }); say('...a title makes a heading', pt.box.innerHTML.includes('<strong>Adjust</strong>'));
@@ -68,7 +68,7 @@ const hidden = (pg: any) => pg.pads.map((p: any) => p.hidden).join();
     entries: [0, 1].map(l => ({ lane: l, driverId: 'd' + l, driverName: 'Driver' + l, carId: 'c' + l })) });
   R.start(0); R.cars.forEach((c: any) => { c.started = true; });
   eng = R; phase = 'running'; champ = false; let dmgOn = true;
-  pg = page(); panel = make(pg, { damage: () => dmgOn, now: () => 1000, send: (_g: any, l: any, a: any) => R.addDamage(R.cars.findIndex((c: any) => c.lane === l), a, 1000, 'director') });
+  pg = page(); panel = make(pg, { damage: () => dmgOn, now: () => 1000, send: (_g: string, l: number, a: number) => R.addDamage(R.cars.findIndex((c: any) => c.lane === l), a, 1000, 'director') });
   panel.update();
   say('with a damage system the damage pad is shown (after the penalty points)', hidden(pg) === 'false,false,false,false,true');
   pg.click('[data-adj-lane]', { adjLane: '0' });
@@ -95,7 +95,7 @@ const hidden = (pg: any) => pg.pads.map((p: any) => p.hidden).join();
   {
     const app = { padPoints: [1, 2, 5], padSeconds: [5, 10, 30] }; let setup: any = { padPoints: '3, 1, 10', padLaps: '4' };
     const pgS = page(), pnl = make(pgS, { settings: () => AdjustPad.forSetup(app, setup), id: 'w' }); pnl.update();
-    const h = () => pgS.box.innerHTML, has = (g: any, v: any) => h().includes(`data-pad-do="${g}" data-sign="1" data-v="${v}"`);
+    const h = () => pgS.box.innerHTML, has = (g: string, v: number) => h().includes(`data-pad-do="${g}" data-sign="1" data-v="${v}"`);
     say('a panel with the settings of a race setup draws its own values: penalty points 1, 3, 10 and laps 4', has('points', 3) && has('points', 10) && !has('points', 5) && has('laps', 4) && !has('laps', 2));
     say('...the pads without a list of their own keep the app-wide values (time 5, 10, 30)', has('time', 5) && has('time', 30));
     pgS.click('[data-adj-lane]', { adjLane: '0' }); pgS.click('[data-pad-do]', { padDo: 'laps', v: '4', sign: '1' });

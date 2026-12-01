@@ -1,7 +1,7 @@
 const crypto = require('node:crypto'),
   { performance } = require('node:perf_hooks');
 const C = require('./renderer/timingplugin');
-const ok = (v: any, m: any) => {
+const ok = (v: any, m: string) => {
     if (!v) throw Error(m);
   },
   clone = (v: any) => JSON.parse(JSON.stringify(v));
@@ -103,11 +103,11 @@ class TimingHost {
     this.tail = result.catch(() => {}).finally(() => this.queued--);
     return result;
   }
-  async rpc(operation: any, payload: any = {}) {
+  async rpc(operation: string, payload: any = {}) {
     ok(this.identity, 'Choose a timing plugin.');
     return this.runtime.hardware(this.identity.id, operation, { connection: this.connection, generation: this.generation, ...payload });
   }
-  canRecover(id: any) {
+  canRecover(id: string) {
     const r = this.reservation,
       e = this.entries().find((e: any) => e.id === id);
     return !!(
@@ -119,7 +119,7 @@ class TimingHost {
       this.selected()
     );
   }
-  uses(id: any) {
+  uses(id: string) {
     return this.identity?.id === id && (this.connected || !!this.connection || !!this.reservation);
   }
   validate(raw: any) {
@@ -159,7 +159,7 @@ class TimingHost {
     }
     this.notify();
   }
-  convertTime(at: any) {
+  convertTime(at: unknown) {
     const now = this.clock(),
       converted = at + this.offset;
     ok(
@@ -221,7 +221,7 @@ class TimingHost {
     });
   }
   async writeOff() {
-    const values = Object.fromEntries(this.descriptor.outputs.map((k: any) => [k, false]));
+    const values = Object.fromEntries(this.descriptor.outputs.map((k: string) => [k, false]));
     const result = await this.rpc('outputs', { values });
     ok(result?.ack === true, 'Outputs were not acknowledged.');
     this.values = values;
@@ -246,11 +246,11 @@ class TimingHost {
   disconnect() {
     return this.enqueue(() => this.closeIO());
   }
-  disconnectFor(id: any) {
+  disconnectFor(id: string) {
     if (!this.uses(id)) return Promise.resolve();
     return this.disconnect();
   }
-  lost(id: any, reason: any) {
+  lost(id: string, reason: string) {
     if (this.identity?.id !== id || !this.connection) return;
     this.accepting = false;
     this.connected = false;
@@ -261,12 +261,12 @@ class TimingHost {
     this.error = reason;
     this.notify();
   }
-  fail(reason: any) {
+  fail(reason: string) {
     const id = this.identity?.id;
     this.lost(id, reason);
     this.enqueue(() => this.closeIO()).catch(() => {});
   }
-  receive(id: any, e: any) {
+  receive(id: string, e: any) {
     if (id !== this.identity?.id || !this.connection || e.connection !== this.connection || e.generation !== this.generation) {
       this.rejected++;
       return;
@@ -324,7 +324,7 @@ class TimingHost {
     }
     return this.state();
   }
-  race(on: any, lanes: any, previous: any) {
+  race(on: boolean, lanes: number, previous?: string) {
     return this.enqueue(async () => {
       ok(typeof on === 'boolean', 'Invalid race state.');
       if (!on) {
@@ -365,7 +365,7 @@ class TimingHost {
       }
     });
   }
-  outputs(wants: any, lease: any) {
+  outputs(wants: any, lease: string) {
     return this.enqueue(async () => {
       ok(
         this.connected && this.reservation && lease === this.reservation.lease && this.selected(),
@@ -378,7 +378,7 @@ class TimingHost {
           Object.entries<any>(wants).every(([k, v]) => C.roles.includes(k) && typeof v === 'boolean'),
         'Invalid race outputs.'
       );
-      const values = Object.fromEntries(this.descriptor.outputs.map((k: any) => [k, this.config.outputsOn && wants[k] === true]));
+      const values = Object.fromEntries(this.descriptor.outputs.map((k: string) => [k, this.config.outputsOn && wants[k] === true]));
       try {
         const r = await this.rpc('outputs', { values });
         ok(r?.ack === true, 'Outputs were not acknowledged.');

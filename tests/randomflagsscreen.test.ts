@@ -8,8 +8,8 @@ process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
 const els = {};
-const keyListeners = new Set(); const document = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -22,8 +22,8 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: any, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
@@ -31,13 +31,13 @@ for (const k of Object.keys(api)) { const f = (api as any)[k]; if (typeof f === 
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
+const node = (type: string) => run('live.nodes').find((n: any) => n.w.type === type);
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };
 
@@ -62,7 +62,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     say('the form of a new system has the section Random flags after Target pace, Penalty points and Pit work (2.4.0), and it is closed to begin with (no "open" on it)', ['Target pace', 'Pit work', 'Random flags'].every(x => h.includes(x)) && h.indexOf('<strong>Pit work</strong>') < h.indexOf('<strong>Random flags</strong>') && /^<details class="fgroup rssec" data-fg="flags"><summary>/.test(fg));
     say('...with the question of the section (and the note of the switch)', fg.includes('Safety Car periods at random moments') && fg.includes('comes at random moments as if another car caused it'));
     say('...and its 17 settings, each with a hint (the switch Off to begin with, the rest as the standard says)', (fg.match(/data-key="rnd(?!Line)/g) || []).length === 17 && /<select id="f-rndOn" hidden[^>]*><option value="off" selected>/.test(fg) && /id="f-rndChance"[^>]*value="100"/.test(fg) && /id="f-rndMin"[^>]*value="2"/.test(fg) && /id="f-rndLen"[^>]*value="30"/.test(fg) && /id="f-rndFrom"[^>]*value="10"/.test(fg) && /id="f-rndTo"[^>]*value="90"/.test(fg) && /id="f-rndGap"[^>]*value="30"/.test(fg) && /id="f-rndWarn"[^>]*value="0"/.test(fg) && (fg.match(/class="muted hint"/g) || []).length === 17); }
-  { const set = (k: any, v: any) => { E('f-' + k).value = v; };
+  { const set = (k: string, v: string) => { E('f-' + k).value = v; };
     set('name', 'Club GP'); set('rndOn', 'on'); set('rndChance', '70'); set('rndMode', 'range'); set('rndMin', '2'); set('rndMax', '4'); set('rndEnd', 'timer'); set('rndLenMode', 'range'); set('rndLen', '20'); set('rndLenMax', '45'); set('rndFrom', '15'); set('rndTo', '85'); set('rndGap', '12'); set('rndWarn', '8');
     await E('frm').onsubmit({ preventDefault() {} }); await wait(20);
     const r = (added[0] || [])[1] || {};
@@ -73,10 +73,10 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     say('a system saved with the switch Off has no random flags for the race, whatever the other numbers of the folder say (they stay in the record)', r.rndOn === 'off' && r.rndChance === 70 && SC().clean(r).rnd === undefined && SC().cleanRandom(r) === null); }
 
   // ---------- a race with random flags ----------
-  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: string, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
   store.audiosets = [{ id: 'AUS', name: 'Safety', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: Object.fromEntries(Object.entries({ yellowflag: 'MARK flag', yellowsoon: 'MARK soon', yellowtarget: 'MARK target {target}', greenflag: 'MARK green' }).map(([id, t]) => [id, { on: true, lines: [{ text: t, file: '' }] }])) }];
   ctx.Sound.stop(); run('state.rand = () => 0'); spoken.length = 0;
-  const setupRf = { ...setupSc, id: 's-rf', safetyCar: 'sc2', audioSet: 'AUS' }, of = (ty: any) => eng().events.filter((e: any) => e.type === ty), textNow = () => node('textrace').val.innerHTML;
+  const setupRf = { ...setupSc, id: 's-rf', safetyCar: 'sc2', audioSet: 'AUS' }, of = (ty: string) => eng().events.filter((e: any) => e.type === ty), textNow = () => node('textrace').val.innerHTML;
   store.racesetups = [setupRf];
   await openRace(setupRf, store.tracks[0], rows(1, 2)); await wait(50);
   say('a race whose system has random flags gets the settings in the engine (seconds in milliseconds), and no plan before the start', eng().randomFlags && eng().randomFlags.min === 1 && eng().randomFlags.lenMin === 5000 && eng().randomFlags.warn === 60000 && eng().cfg.safetycar.rnd.gap === 5000 && eng().rndInfo() === null);

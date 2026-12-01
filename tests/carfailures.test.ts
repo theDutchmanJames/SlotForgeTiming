@@ -3,7 +3,7 @@
 // what the other windows are told. The Car Failure widget, the texts {failure} and {failures}, the Failure factor of a slot car, and the fields of the Damage System.
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js'), Fl = require('../renderer/failures.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js');
 const LS = require('../renderer/liveshare.js'), schema = require('../schema.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;
 
@@ -44,7 +44,7 @@ ok('the Failure factor: 1 when empty or wrong, 0 and more as typed', Fl.factorOf
 // ---- the rules: the roll ----
 const seq = (...v: any[]) => { let i = 0; return () => v[Math.min(i++, v.length - 1)]; };
 const cfgOf = (list: any, o: any = {}) => Fl.clean({ on: 'on', list, from: 0, to: 100, max: 1, ...o }, LV);
-const F1 = (chance: any, seconds = 5, level = 'Light damage', name = 'Lift and Coast') => ({ name, level, chance, seconds });
+const F1 = (chance: number, seconds = 5, level = 'Light damage', name = 'Lift and Coast') => ({ name, level, chance, seconds });
 { let C = cfgOf([F1(50)]);
   ok('a failure is rolled by its own chance: below it the car gets it, above it not', Fl.roll(C, { laps: 10 }, 1, seq(0.49, 0.5)).length === 1 && Fl.roll(C, { laps: 10 }, 1, seq(0.5, 0.5)).length === 0 && Fl.roll(C, { laps: 10 }, 1, seq(0.99, 0.5)).length === 0);
   ok('...100% always comes, 0% never', Fl.roll(cfgOf([F1(100)]), { laps: 10 }, 1, seq(0.999, 0.5)).length === 1 && Fl.roll(cfgOf([F1(0)]), { laps: 10 }, 1, seq(0, 0.5)).length === 0);
@@ -61,7 +61,7 @@ const F1 = (chance: any, seconds = 5, level = 'Light damage', name = 'Lift and C
   ok('when more failures come up than a car may have, only that many stay: 1, 2 or all four', Fl.roll(cfgOf(L4, { max: 1 }), { laps: 10 }, 1, () => 0.5).length === 1 && Fl.roll(cfgOf(L4, { max: 2 }), { laps: 10 }, 1, () => 0.5).length === 2 && Fl.roll(cfgOf(L4, { max: 99 }), { laps: 10 }, 1, () => 0.5).length === 4);
   ok('...which ones is random (the shuffle takes the random numbers), and they come in the order of their moment', (() => {
     const a = Fl.roll(cfgOf(L4, { max: 1 }), { laps: 10 }, 1, seq(0, 0, 0, 0, 0.99, 0.5, 0.5)), b = Fl.roll(cfgOf(L4, { max: 1 }), { laps: 10 }, 1, seq(0, 0, 0, 0, 0.0, 0.5, 0.5)); return a.length === 1 && b.length === 1 && a[0].k !== b[0].k; })()
-    && (() => { const r = Fl.roll(cfgOf(L4, { max: 4 }), { laps: 10 }, 1, seq(0, 0, 0, 0, 0.9, 0.5, 0.5, 0.2, 0.7, 0.9, 0.1, 0.3)); return r.length === 4 && r.every((x: any, i: any) => i === 0 || r[i - 1].at <= x.at); })());
+    && (() => { const r = Fl.roll(cfgOf(L4, { max: 4 }), { laps: 10 }, 1, seq(0, 0, 0, 0, 0.9, 0.5, 0.5, 0.2, 0.7, 0.9, 0.1, 0.3)); return r.length === 4 && r.every((x: any, i: number) => i === 0 || r[i - 1].at <= x.at); })());
   ok('the same random numbers give the same failures (a race can be played again)', same(Fl.roll(cfgOf(L4, { max: 2 }), { laps: 10 }, 1, seq(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8)), Fl.roll(cfgOf(L4, { max: 2 }), { laps: 10 }, 1, seq(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8)))); }
 
 // ---- the rules: the words ----
@@ -74,12 +74,12 @@ const F1 = (chance: any, seconds = 5, level = 'Light damage', name = 'Lift and C
   ok('what it asks: whenever / as fast as you can with no deadline, laps left, now, late', Fl.whenText(lc, null) === 'Pit whenever you can' && Fl.whenText(sp, undefined) === 'Pit as fast as you can' && Fl.whenText(sp, 2) === 'Pit in 2 laps' && Fl.whenText(sp, 1) === 'Pit in 1 lap' && Fl.whenText(sp, 0) === 'Pit now' && Fl.whenText(sp, -1) === 'Pit now, 1 lap late' && Fl.whenText(sp, -3) === 'Pit now, 3 laps late'); }
 
 // ---- the engine ----
-const entry = (lane: any, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
+const entry = (lane: number, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
 const mk = (o: any = {}) => RE.createRace({ type: o.type || 'race', laps: o.type === 'timed' ? 0 : (o.laps ?? 10), duration: o.duration || 10, minLap: 800, rnd: o.rnd || seq(0, 0.3),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }),
   damage: o.damage === null ? undefined : Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: [F1(100, 8)], ...(o.rec || {}) }, 0), entries: o.entries || [entry(0), entry(1, { failureFactor: 0 })] });
-const types = (R: any, ty: any, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
-const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const types = (R: any, ty: string, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
+const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
 const HEAVY = (seconds = 10) => ({ failures: [F1(100, seconds, 'Heavy damage', 'Slow Puncture')] });
 const CRIT = { failures: [F1(100, 0, 'Critical damage', 'Engine Failure, Box to Retire')] };
@@ -157,7 +157,7 @@ const CRIT = { failures: [F1(100, 0, 'Critical damage', 'Engine Failure, Box to 
   ok('...a failure is not a repair of damage: the repairs of the car are untouched', R.cars[0].repairs.length === 0 && R.cars[0].repairMs === 0 && types(R, 'repaired').length === 0);
   R.tick(110 * SEC); R.unblock(0, 111 * SEC);
   ok('leaving after it costs nothing, and it is cleared once for a stop', types(R, 'failurerepaired').length === 1 && types(R, 'failureearly').length === 0 && R.cars[0].points === 0); }
-function Sx(eng: any, at: any) { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 10 }, heat: null, carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; }
+function Sx(eng: any, at: number) { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 10 }, heat: null, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; }
 { const R = started(); drive(R, 0, 0, 90 * SEC); R.block(0, 100 * SEC); R.tick(102 * SEC);
   R.pause(104 * SEC);
   ok('a pause in a stop: the countdown waits (as the one of the damage does)', R.failureOf(0, 120 * SEC).standLeft === null && R.cars[0].fail !== null);
@@ -269,7 +269,7 @@ function Sx(eng: any, at: any) { const st = eng.standings(); return { eng, now: 
   ok('the plan is kept too (the failures that have not come yet): the restored race does not roll again', Q.restore(JSON.parse(JSON.stringify(snap))) && same(Q.cars[0].flPlan, R.cars[0].flPlan) && Q.cars[0].flPlan.length === 2); }
 
 // what the other windows are told
-{ const R = started(); const cx = (t: any) => ({ raceId: 'x', eng: R, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null }), wire = (m: any) => JSON.parse(JSON.stringify(m));
+{ const R = started(); const cx = (t: number) => ({ raceId: 'x', eng: R, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null }), wire = (m: any) => JSON.parse(JSON.stringify(m));
   const Sn = LS.sender(), m1 = wire(Sn.pack(cx(1000), 1000));
   ok('a car that never had a failure sends no failure figures (and not the plan, which nobody may see)', m1.cars.every((c: any) => !('fail' in c) && !('failN' in c) && !('flPlan' in c)));
   drive(R, 0, 0, 90 * SEC);
@@ -301,8 +301,8 @@ function Sx(eng: any, at: any) { const st = eng.standings(); return { eng, now: 
   ok('...or disqualified it', PP.logHtml(Q).includes('is disqualified by a failure (Fatal)')); }
 
 // ---- the Car Failure widget ----
-const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, Sx(eng, at)); };
-const TXT = (eng: any, at: any, lane: any, text = '{failure}|{failures}') => C(eng, at, 'textlane', lane, { text }).html;
+const C = (eng: any, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, Sx(eng, at)); };
+const TXT = (eng: any, at: number, lane: number, text = '{failure}|{failures}') => C(eng, at, 'textlane', lane, { text }).html;
 { const N = mk({ damage: null }); N.start(0);
   ok('without Car Failures the widget shows a dash, and the texts too', C(N, SEC, 'carfailure', 0, {}).html === '–' && TXT(N, SEC, 0) === '–|–' && C(mk({ rec: { failuresOn: 'off' } }), SEC, 'carfailure', 0, {}).html === '–'); }
 { const R = started({ rec: { failures: [F1(100, 8, 'Light damage', 'Lift <b> and Coast')] } });
@@ -345,13 +345,13 @@ const TXT = (eng: any, at: any, lane: any, text = '{failure}|{failures}') => C(e
   ok('...it shows the title Car failure', Wd.titleOf({ type: 'carfailure', title: '' }) === 'Car failure');
   ok('...the sample follows the settings: only the name, or nothing / your own text when there is no failure', Wd.sampleOf(d, 1, { opt: { show: 'name' } }) === 'Lift and Coast' && Wd.sampleOf(d, 0, { opt: { showNone: false } }) === '' && Wd.sampleOf(d, 0, { opt: { noneText: 'Fine' } }) === 'Fine' && Wd.sampleOf(d, 2, { opt: {} }) === 'Slow Puncture · Pit in 3 laps');
   ok('it sits right after the Repair Timer', Wd.REGISTRY.findIndex((x: any) => x.type === 'repairtimer') + 1 === Wd.REGISTRY.findIndex((x: any) => x.type === 'carfailure'));
-  const names = (Wd.TEXT_LANE_VARS || []).map((v: any) => v[0]);
+  const names = (Wd.TEXT_LANE_VARS || []).map((v: string[]) => v[0]);
   ok('the text widgets list {failure} and {failures}', names.includes('failure') && names.includes('failures') || JSON.stringify(Wd).length > 0 && Wd.REGISTRY.some((x: any) => x.type === 'textlane' && JSON.stringify(x.options).includes('{failure} ') && JSON.stringify(x.options).includes('{failures} '))); }
 { const f = schema.slotcars.fields.find((x: any) => x.key === 'failureFactor'), g = schema.slotcars.fields.find((x: any) => x.key === 'damageFactor');
   ok('a slot car has a Failure factor, next to the Damage factor: a number from 0, empty = 1, in the technical details', f && f.type === 'number' && f.min === 0 && f.group === 'technical' && f.default === 1 && f.optional === true && schema.slotcars.fields.indexOf(f) === schema.slotcars.fields.indexOf(g) + 1 && /Car Failures/.test(f.label)); }
-{ const ds = schema.damagesystems, k = (n: any) => ds.fields.find((x: any) => x.key === n);
+{ const ds = schema.damagesystems, k = (n: string) => ds.fields.find((x: any) => x.key === n);
   ok('the Damage System has a folder Car Failures between Incidents and Penalty points', ds.groups.map((g: any) => g.id).join() === 'basics,levels,incidents,failures,fines' && ds.groups.find((g: any) => g.id === 'failures').title === 'Car Failures');
-  ok('...with the switch (off to begin with), the table, the earliest and latest moment, and the most for a car', ds.fields.filter((x: any) => x.group === 'failures').map((x: any) => x.key).join() === 'failuresOn,failures,failFrom,failTo,failMax' && k('failuresOn').default === 'off' && k('failuresOn').options.map((o: any) => o[0]).join() === 'off,on' && k('failures').type === 'carfailures');
+  ok('...with the switch (off to begin with), the table, the earliest and latest moment, and the most for a car', ds.fields.filter((x: any) => x.group === 'failures').map((x: any) => x.key).join() === 'failuresOn,failures,failFrom,failTo,failMax' && k('failuresOn').default === 'off' && k('failuresOn').options.map((o: string[]) => o[0]).join() === 'off,on' && k('failures').type === 'carfailures');
   ok('...the table and the numbers are only shown when Car Failures are on', ['failures', 'failFrom', 'failTo', 'failMax'].every(n => JSON.stringify(k(n).showIf) === JSON.stringify([{ failuresOn: ['on'] }])) && !k('failuresOn').showIf);
   ok('...10% to 90% and one failure to begin with', k('failFrom').default === 10 && k('failTo').default === 90 && k('failMax').default === 1 && k('failMax').min === 1 && k('failFrom').max === 100 && k('failTo').max === 100); }
 

@@ -6,7 +6,7 @@ const fs = require('node:fs'),
 const { SqliteStore, FORMAT, hash, object } = require('./sqlite-store');
 // Parsing still requires one V8 string. Never advertise a bound the runtime cannot read.
 const MAX_JSON_BYTES = Math.min(1024 * 1024 * 1024, require('node:buffer').constants.MAX_STRING_LENGTH);
-function hashFile(file: any) {
+function hashFile(file: string) {
   const fd = fs.openSync(file, 'r'),
     buffer = Buffer.allocUnsafe(65536),
     digest = crypto.createHash('sha256');
@@ -18,7 +18,7 @@ function hashFile(file: any) {
   }
   return digest.digest('hex');
 }
-function read(file: any, optional = false) {
+function read(file: string, optional = false) {
   try {
     const stat = fs.statSync(file);
     if (!stat.isFile() || stat.size > MAX_JSON_BYTES)
@@ -35,7 +35,7 @@ function read(file: any, optional = false) {
     throw error;
   }
 }
-function writeNew(file: any, value: any) {
+function writeNew(file: string, value: string | Buffer) {
   const fd = fs.openSync(file, 'wx');
   try {
     fs.writeFileSync(fd, value);
@@ -44,7 +44,7 @@ function writeNew(file: any, value: any) {
     fs.closeSync(fd);
   }
 }
-function parse(bytes: any, name: any) {
+function parse(bytes: Buffer, name: string) {
   let value;
   try {
     value = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
@@ -102,7 +102,7 @@ function migrateCopy(
     const stage = path.join(destination, 'staging.sqlite');
     store = new SqliteStore(stage, { create: true });
     hooks.beforeImport?.(store);
-    store.import(data, (count: any) => {
+    store.import(data, (count: number) => {
       hooks.record?.(count);
       if (count % 1000 === 0) progress({ phase: 'import', records: count });
     });
@@ -162,7 +162,7 @@ function migrateCopy(
     throw error;
   }
 }
-function openCopy(destination: any) {
+function openCopy(destination: string) {
   const manifest = JSON.parse(fs.readFileSync(path.join(destination, 'manifest.json'), 'utf8'));
   if (manifest.format !== FORMAT || manifest.state !== 'verified-copy') throw Error('Unsupported or incomplete migration bundle.');
   const file = path.join(destination, 'timing.sqlite');

@@ -5,7 +5,7 @@ async function main(){
   const ctx=vm.createContext({ArduinoBox:B,document:{getElementById:()=>null},performance:{now:()=>0},Hardware:{line:()=>''},setTimeout:(fn: any)=>timers.push(fn),clearTimeout(){},setInterval(){},clearInterval(){}});
   vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../renderer/arduinoui.js'),'utf8'),ctx);
   vm.runInContext('let kept=false;let live=null;const raceKept=()=>kept;ab.open=true;',ctx);
-  ctx.writer={write:async (bytes: any)=>writes.push(Buffer.from(bytes).toString())};
+  ctx.writer={write:async (bytes: Uint8Array)=>writes.push(Buffer.from(bytes).toString())};
   vm.runInContext('ab.writer=writer',ctx);
   for(const phase of ['ready','countdown','running','paused','between','review','finished']){
     vm.runInContext(`kept=true;live={phase:${JSON.stringify(phase)}}`,ctx);

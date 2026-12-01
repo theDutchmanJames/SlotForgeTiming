@@ -8,7 +8,7 @@ function remote(){
  const heads={version:1,databaseId:p.databaseId,resultToken:token,payload:{...p,participants},summaries:[],warnings:[],requiresCorrection:false,lapCounts:p.participants.map((e: any)=>({participantId:e.id,count:e.laps.length}))};
  const listing={version:1,databaseId:p.databaseId,snapshot:'first',cursor:'first',results:[{sourceId:p.source.id,sessionId:p.sessionId,revision:p.revision,state:p.state,name:p.name,carIds:p.participants.map((e: any)=>e.carId).filter(Boolean),resultToken:token}],nextOffset:null};
  const calls: any[]=[];let failure: any=null;
- return {p,token,heads,listing,calls,fail(e: any){failure=e;},call:async (route: any)=>{
+ return {p,token,heads,listing,calls,fail(e: Error | null){failure=e;},call:async (route: string)=>{
   calls.push(route);if(failure)throw failure;
   if(route==='/v1/status')return {id:p.databaseId,permissions:{timingResults:true},capabilities:{scalable:{version:1}}};
   if(route==='/v1/scalable/results')return structuredClone(listing);
@@ -17,7 +17,7 @@ function remote(){
   return structuredClone(heads);
  }};
 }
-async function fixture(t: any,kind: any,delivered=false){
+async function fixture(t: import('node:test').TestContext,kind: string,delivered=false){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-history-')),file=path.join(dir,'original.json'),db=new Database(file);db.data.slotcars=[{id:'untouched',model:'Original',lapsDriven:123}];if(delivered){const payload=sample();db.data.sessions=[{id:payload.sessionId,date:payload.startedAt,setupName:'Local race',standings:[],paddockDelivery:{payload,status:'sent'}}];}db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any;
  if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
  const p=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db),r=remote();
@@ -26,7 +26,7 @@ async function fixture(t: any,kind: any,delivered=false){
  t.after(async()=>{p.stop();await p.idle();await worker?.close();await db.writesIdle();if(repo)assert.deepEqual(fs.readFileSync(file),original);fs.rmSync(dir,{recursive:true,force:true});});
  return {p,r,db,worker,repo,dir,reopen:async()=>{await worker.close();worker=new Client();await worker.openWorking(path.join(dir,'work'));p.storage=new SqlitePaddockStorage(new Repo(worker));return worker;}};
 }
-for(const kind of ['json','sqlite'])test(kind+': lazy central heads and paged laps, offline reopen, no local lap/mileage writes',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': lazy central heads and paged laps, offline reopen, no local lap/mileage writes',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,r,db,dir}=f;let worker=f.worker;const list=await p.historyRead({kind:'list'});assert.equal(list.value.results.length,1);assert(!r.calls.some(x=>x.includes('/laps/')));
  const o={sourceId:r.p.source.id,sessionId:r.p.sessionId,token:r.token};const head=await p.historyRead({kind:'head',...o});assert.equal(head.value.payload.name,r.p.name);assert(!r.calls.some(x=>x.includes('/laps/')));
  const laps=await p.historyRead({kind:'laps',...o,participantId:r.p.participants[0].id,offset:0});assert.deepEqual(laps.value.laps,r.p.participants[0].laps);
@@ -36,7 +36,7 @@ for(const kind of ['json','sqlite'])test(kind+': lazy central heads and paged la
  assert.equal(db.data.slotcars[0].lapsDriven,123);assert.equal(db.data.sessions.length,0);assert.equal(db.data.laps.length,0);
  if(worker){const output=path.join(dir,'export.json');await worker.exportLegacy(output);const snapshot=JSON.parse(fs.readFileSync(output)).data;assert.equal(snapshot.sessions.length,0);assert.equal(snapshot.laps.length,0);assert.equal(snapshot.paddockHistoryCache.length,3);}
 });
-for(const kind of ['json','sqlite'])test(kind+': identity, revocation, changed revisions and failed cache writes cannot publish a false current page',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': identity, revocation, changed revisions and failed cache writes cannot publish a false current page',async (t: import('node:test').TestContext)=>{
  const {p,r}=await fixture(t,kind);const good=await p.historyRead({kind:'list'});
  r.listing.databaseId='wrong';await assert.rejects(p.historyRead({kind:'list'}),/Invalid central/);r.listing.databaseId=r.p.databaseId;
  for(const code of ['RESULT_CHANGED','SNAPSHOT_CHANGED','SESSION_NOT_FOUND','PERMISSION_REQUIRED','DATABASE_MISMATCH']){r.fail(Object.assign(Error(code),{code}));await assert.rejects(p.historyRead({kind:'list'}),new RegExp(code));}
@@ -63,7 +63,7 @@ test('central renderer escapes supplied text and keeps record eligibility separa
  const html=ui.headHtml(r.heads);assert(!html.includes('<script>'));assert(!html.includes('<img'));assert(html.includes('Eligible best'));assert(html.includes('Classified time'));assert(html.includes('not cross-track records'));
 });
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
-test('actual protected Paddock host: fresh Timing sees existing history; multi-page laps, corrections, withdrawal and reset',{skip:!fs.existsSync(path.join(source,'src/local-library.cjs')),timeout:30000},async (t: any)=>{
+test('actual protected Paddock host: fresh Timing sees existing history; multi-page laps, corrections, withdrawal and reset',{skip:!fs.existsSync(path.join(source,'src/local-library.cjs')),timeout:30000},async (t: import('node:test').TestContext)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-central-host-')),profile=path.join(dir,'paddock');fs.mkdirSync(profile);
  const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs')),T=require(path.join(source,'src/timing-integration.cjs'));
  const f=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(),store=new Store(path.join(profile,'database.json'));store.replace(f.store.snapshot());
@@ -85,7 +85,7 @@ test('actual protected Paddock host: fresh Timing sees existing history; multi-p
  assert.equal(db.data.sessions.length,0);assert.equal(db.data.laps.length,0);
 });
 
-for(const kind of ['json','sqlite'])test(kind+': matching local delivery is targeted and hints never request remote data',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': matching local delivery is targeted and hints never request remote data',async (t: import('node:test').TestContext)=>{
  const {p,r}=await fixture(t,kind,true);p.storage.summary=()=>{throw Error('Do not scan all deliveries and linked cars');};
  const result=await p.historyRead({kind:'list'}),key=JSON.stringify([r.p.source.id,r.p.sessionId]);assert.equal(result.localMatches[key],r.p.sessionId);
  const n=r.calls.length;p.localEventCursor='event';const hint=await p.historyRead({kind:'hint'});assert.equal(hint.cursor,'event');assert.equal(r.calls.length,n);

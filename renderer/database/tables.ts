@@ -7,7 +7,7 @@ const ptRows = (types: any) =>
   types.length
     ? `<div class="ptrow pthead muted"><span>Name</span><span>Adds points</span><span>Immediate result</span><span>Amount</span><span></span></div>` +
       types
-        .map((t: any, i: any) =>
+        .map((t: any, i: number) =>
           t.effect === undefined
             ? `<div class="ptrow"><input type="text" data-pt="${i}" data-ptk="name" value="${esc(t.name)}" aria-label="Name" maxlength="40"><span class="muted">Legacy pit penalty</span><span class="muted">Costs ${esc(t.cost)} points</span><span class="muted">${esc(t.kind === 'drivethrough' ? 'Drivethrough' : `Stop ${t.seconds} s`)}</span><button type="button" class="btn ib" data-ptdel="${i}" aria-label="Remove ${esc(t.name || 'this special penalty')}" title="Remove">${Icons.svg('trash', { size: 16 })}</button></div>`
             : `<div class="ptrow"><input type="text" data-pt="${i}" data-ptk="name" value="${esc(t.name)}" aria-label="Name" maxlength="40">
@@ -22,7 +22,7 @@ const prRows = (rules: any) =>
     ? `<div class="ptrow prrow pthead muted"><span>From total points</span><span>Total time (s)</span><span>Scoring laps lost</span><span>Mandatory pit stop (s)</span><span></span></div>` +
       rules
         .map(
-          (r: any, i: any) =>
+          (r: any, i: number) =>
             `<div class="ptrow prrow"><input type="number" min="1" step="1" data-pr="${i}" data-prk="from" value="${esc(r.from)}" aria-label="From total points"><input type="number" min="0" step="any" data-pr="${i}" data-prk="time" value="${esc(r.time)}" aria-label="Total time in seconds"><input type="number" min="0" step="1" data-pr="${i}" data-prk="laps" value="${esc(r.laps)}" aria-label="Scoring laps lost"><input type="number" min="0" step="any" data-pr="${i}" data-prk="pit" value="${esc(r.pit)}" aria-label="Mandatory pit stop seconds"><button type="button" class="btn ib" data-prdel="${i}" aria-label="Remove this level" title="Remove">${Icons.svg('trash', { size: 16 })}</button></div>`
         )
         .join('')
@@ -35,7 +35,7 @@ const dlRows = (levels: any) =>
         .map(
           (
             l: any,
-            i: any
+            i: number
           ) => `<div class="ptrow dlrow"><input type="text" data-dl="${i}" data-dlk="name" value="${esc(l.name)}" aria-label="Name" maxlength="40">
   <input type="number" min="1" step="1" data-dl="${i}" data-dlk="from" value="${esc(l.from)}" aria-label="From how many damage points">
   <input type="number" min="0" step="any" data-dl="${i}" data-dlk="seconds" value="${esc(l.seconds)}" aria-label="Seconds to stand still on the sensor" title="How long the car must stand on the sensor in the pits. For a car that is retired or disqualified: how long before that happens (0 = as soon as the pit stop starts).">
@@ -54,7 +54,7 @@ const diRows = (incs: any) =>
         .map(
           (
             x: any,
-            i: any
+            i: number
           ) => `<div class="ptrow dirow"><input type="text" data-di="${i}" data-dik="name" value="${esc(x.name)}" aria-label="Name" maxlength="40">
   <input type="number" min="1" step="1" data-di="${i}" data-dik="points" value="${esc(x.points)}" aria-label="Damage points it gives"><button type="button" class="btn ib" data-didel="${i}" aria-label="Remove ${esc(x.name || 'this incident')}" title="Remove">${Icons.svg('trash', { size: 16 })}</button></div>`
         )
@@ -65,13 +65,13 @@ const cfRows = (list: any, levels: any) =>
   list.length
     ? `<div class="ptrow cfrow pthead muted"><span>Name</span><span>Level (its rules)</span><span>Chance (%)</span><span>Stand still (s)</span><span></span></div>` +
       list
-        .map((x: any, i: any) => {
+        .map((x: any, i: number) => {
           const names = levels.map((l: any) => String(l.name || '').trim()).filter(Boolean),
-            lost = String(x.level || '').trim() && !names.some((n: any) => n.toLowerCase() === String(x.level).trim().toLowerCase());
+            lost = String(x.level || '').trim() && !names.some((n: string) => n.toLowerCase() === String(x.level).trim().toLowerCase());
           return `<div class="ptrow cfrow"><input type="text" data-cf="${i}" data-cfk="name" value="${esc(x.name)}" aria-label="Name" maxlength="40">
   <select data-cf="${i}" data-cfk="level" aria-label="The level whose rules the failure takes" title="The pit rules of this level (whenever you can or as fast as you can, the deadline in laps, and what the stop does: repair, retire or disqualify) are the rules of the failure."><option value="">None: pit whenever you can, no deadline, a repair</option>${names
     .map(
-      (n: any) =>
+      (n: string) =>
         `<option value="${esc(n)}"${
           String(x.level || '')
             .trim()
@@ -91,15 +91,15 @@ const cfRows = (list: any, levels: any) =>
 // the tyres of a tyre wear system (field type 'tyretable'): setup starts with the useful
 // answer (how long a set lasts at normal pace). The detailed grip profile remains available
 // without making the primary setup look like four unrelated percentages per compound.
-const twWearLabel = (unit: any) => (unit === 'distance' ? `Wear per 100 ${dUnit() === 'ft' ? 'ft' : 'm'} (%)` : 'Wear per lap (%)');
-const twLifeLabel = (unit: any) => (unit === 'distance' ? (dUnit() === 'ft' ? 'ft' : 'm') : 'laps');
-const twLife = (t: any, unit: any) =>
+const twWearLabel = (unit: string) => (unit === 'distance' ? `Wear per 100 ${dUnit() === 'ft' ? 'ft' : 'm'} (%)` : 'Wear per lap (%)');
+const twLifeLabel = (unit: string) => (unit === 'distance' ? (dUnit() === 'ft' ? 'ft' : 'm') : 'laps');
+const twLife = (t: any, unit: string) =>
   TyreWear.lifeForWear(unit, dUnit(), Number(String(t && t.wear !== undefined ? t.wear : '').replace(',', '.')));
 const twLifeText = (t: any, unit: any) => {
   const n = twLife(t, unit);
   return n > 0 ? (Math.round(n * 10) / 10).toLocaleString() : 'Does not wear';
 };
-const twHead = (unit: any) =>
+const twHead = (unit: string) =>
   `<div class="twrow twprimary twhead muted"><span>Tyre</span><span>Lasts about at normal pace</span><span>${twWearLabel(unit)} at normal pace</span><span></span></div>`;
 const twIconLetter = (ty: any) => ((ty.icon || ty.code) === 'INT' ? 'I' : ty.icon || ty.code);
 // Keep unfinished names visible while editing; saving still requires a nonblank name.
@@ -120,7 +120,7 @@ const twCustomFields = (ty: any) =>
     .join(
       ''
     )}</select></label><div class="field"><button type="button" class="btn danger" data-twremove="${ty.code}">Remove custom tyre</button></div><p class="muted full">Icon controls appearance. Weather category controls weather effects and mandatory compound rules. Choose this tyre in Race Director → Tyre Change.</p></div>`;
-const twRows = (tyres: any, unit: any, sel: any) =>
+const twRows = (tyres: any, unit: string, sel: string) =>
   Wx.withTyres(twDraftTyres(tyres))
     .TYRES.map((ty: any) => {
       const t = tyres[ty.code] || {},
@@ -132,14 +132,14 @@ const twRows = (tyres: any, unit: any, sel: any) =>
     <button type="button" class="btn small" data-twsel="${ty.code}" aria-label="Open Tyre Performance for ${esc(ty.name)}">Tyre Performance</button></div>${ty.custom ? twCustomFields({ ...ty, name: t.name ?? ty.name }) : ''}`;
     })
     .join('');
-const twCurve = (tyres: any, sel: any) => {
+const twCurve = (tyres: any, sel: string) => {
   const ty = Wx.withTyres(twDraftTyres(tyres)).tyreOf(sel) || Wx.TYRES[0],
     t = TyreWear.cleanTyres(twDraftTyres(tyres))[ty.code];
   return `<div class="twcurve"><div class="twsvg">${TyreWear.curveSvg(t)}</div><div class="twtext"><p><strong>${esc(ty.name)}.</strong> New tyres give the fresh bonus (${TyreWear.effectText(t.bonus)}). The bonus fades while the tyre wears.</p>
     <p>${t.cliff > 0 ? `<strong>At ${t.cliff}% life left</strong> the bonus reaches zero. Below that, hindrance gradually increases.` : '<strong>With the threshold at 0%</strong> the bonus fades until the tyre is empty, then the full hindrance applies.'}</p><p><strong>At 0%</strong> the hindrance is at its worst (${TyreWear.effectText(-t.hind)}).</p>
     <p class="muted">Above zero on the graph means a bonus; below zero means hindrance. Only the fuel effects you enable are applied.</p></div></div>`;
 };
-const twProfile = (tyres: any, _unit: any, sel: any) => {
+const twProfile = (tyres: any, _unit: string, sel: string) => {
   const ty = Wx.withTyres(twDraftTyres(tyres)).tyreOf(sel) || Wx.TYRES[0],
     t = tyres[ty.code] || {};
   return (
@@ -155,10 +155,10 @@ const twProfile = (tyres: any, _unit: any, sel: any) => {
 };
 const twTable = (
   tyres: any,
-  unit: any,
-  sel: any
+  unit: string,
+  sel: string
 ) => `<div class="twbtns row"><span class="twbl"><b>Start from a ready-made system</b><span class="muted">You can change every number.</span></span><span class="twseg" role="group" aria-label="Ready-made systems">${TyreWear.PRESET_KEYS.map(
-  (k: any) => {
+  (k: string) => {
     const on = TyreWear.presetOf(tyres) === k;
     return `<button type="button" class="btn${on ? ' on' : ''}" aria-pressed="${on}" data-twpreset="${k}" title="${esc(TyreWear.PRESETS[k].note)}">${esc(TyreWear.PRESETS[k].name)}</button>`;
   }
@@ -166,17 +166,17 @@ const twTable = (
   <p class="muted">Set the life you want at normal pace, before weather, temperature and Push &amp; Save modifiers. Standard is in between, Sprint wears quickly (short races, many stops), and Endurance wears slowly.</p>
   <div class="twtable" id="tw-table">${twHead(unit)}${twRows(tyres, unit, sel)}</div><p><button type="button" class="btn" data-twadd="1"${Object.keys(tyres).filter(k => k.startsWith('C_')).length >= 32 ? ' disabled' : ''}>Add custom tyre</button></p>${twProfile(tyres, unit, sel)}`;
 // the ready-made push and save systems (field type 'pspresets', 1.54.0): a button for each that fills in the four wear numbers
-const psNote = (k: any) => {
+const psNote = (k: string) => {
   const n = (PushSave.PRESETS as any)[k].note;
   return /[.!?]$/.test(n) ? n : n + '.';
 };
-const psPresets = (key: any) =>
+const psPresets = (key: string) =>
   `<div class="fu-cards" role="group" aria-label="Ready-made systems">${PushSave.PRESET_KEYS.map(k => {
     const on = key === k;
     return `<button type="button" class="fu-card${on ? ' on' : ''}" aria-pressed="${on}" data-pspreset="${k}"><span class="fu-ct"><b>${esc((PushSave.PRESETS as any)[k].name)}</b></span><span class="fu-cd">${esc(psNote(k))}</span><span class="fu-ck" aria-hidden="true">${Icons.svg('check', { size: 18, stroke: 1.8 })}</span></button>`;
   }).join('')}</div>`; // (1.76.0: cards, as in the design; the one whose four numbers the form holds is marked)
 // Native range controls keep the Pace markers genuinely draggable (mouse, touch and keyboard).
-const psCurveNumber = (v: any, d: any) => {
+const psCurveNumber = (v: string | number | null | undefined, d: number) => {
   const n = Number(String(v === undefined || v === null ? '' : v).replace(',', '.'));
   return Number.isFinite(n) ? Math.max(0.1, Math.min(100, n)) : d;
 };
@@ -185,7 +185,7 @@ const psCurveData = (get: any) => {
     save = psCurveNumber(get('saveAt'), PushSave.DEFAULTS.saveAt),
     tr = (state.refs.tracks || []).find((x: any) => x.id === get('previewTrack')),
     target = Number(tr && tr.targetLap) > 0 ? Number(tr.targetLap) * 1000 : 0;
-  const time = (pct: any) => (target ? `${((target * (1 + pct / 100)) / 1000).toFixed(3)} s` : `${pct < 0 ? '' : '+'}${pct}%`);
+  const time = (pct: number) => (target ? `${((target * (1 + pct / 100)) / 1000).toFixed(3)} s` : `${pct < 0 ? '' : '+'}${pct}%`);
   return { push, save, target, time };
 };
 const psCurve = (get: any) => {
@@ -196,11 +196,11 @@ const psCurve = (get: any) => {
 };
 // the weather table of a tyre wear system (field type 'wxmult'): how much more or less every kind of tyre wears in every weather
 const twWeatherGraph = (mult: any) => {
-  const n = (state: any, kind: any) => {
+  const n = (state: string, kind: string) => {
     const v = Number(mult && mult[state] && mult[state][kind]);
     return Number.isFinite(v) ? Math.max(0, Math.min(20, v)) : 1;
   };
-  const all = Wx.CLASSES.flatMap((kind: any) => Wx.STATES.map(([state]: any) => n(state, kind))),
+  const all = Wx.CLASSES.flatMap((kind: string) => Wx.STATES.map(([state]: any) => n(state, kind))),
     hi = Math.max(2, ...all),
     w = 540,
     h = 180,
@@ -208,10 +208,10 @@ const twWeatherGraph = (mult: any) => {
     r = 12,
     top = 18,
     bottom = 30;
-  const point = (v: any, i: any) => `${l + (i * (w - l - r)) / (Wx.STATES.length - 1)},${top + ((hi - v) * (h - top - bottom)) / hi}`;
-  const line = (kind: any, color: any, label: any) =>
-    `<polyline fill="none" stroke="${color}" stroke-width="3" points="${Wx.STATES.map(([state]: any, i: any) => point(n(state, kind), i)).join(' ')}"/><text x="${l + 6}" y="${top + (kind === 'dry' ? 14 : kind === 'inter' ? 30 : 46)}" fill="${color}" font-size="12" font-weight="700">${label}</text>`;
-  return `<div class="twweathercurve"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Tyre wear multiplier by weather: lower preserves a tyre and higher wears it faster"><line x1="${l}" x2="${w - r}" y1="${top + ((hi - 1) * (h - top - bottom)) / hi}" y2="${top + ((hi - 1) * (h - top - bottom)) / hi}" stroke="currentColor" opacity=".35" stroke-dasharray="4 4"/>${line('dry', '#f0b400', 'Dry tyres')}${line('inter', '#59be84', 'Intermediate')}${line('wet', '#54a7ec', 'Wet')}${Wx.STATES.map(([_state, name]: any, i: any) => `<text x="${l + (i * (w - l - r)) / (Wx.STATES.length - 1)}" y="${h - 9}" text-anchor="middle" fill="currentColor" opacity=".72" font-size="11">${esc(name)}</text>`).join('')}<text x="4" y="${top + 4}" fill="currentColor" opacity=".72" font-size="11">${hi}&times;</text><text x="8" y="${top + ((hi - 1) * (h - top - bottom)) / hi + 4}" fill="currentColor" opacity=".72" font-size="11">1&times;</text></svg><p class="muted">The dashed line is normal wear (1.0×). A line below it preserves a tyre; a line above it wears the tyre faster. The right tyre for the conditions follows the lower line.</p></div>`;
+  const point = (v: number, i: number) => `${l + (i * (w - l - r)) / (Wx.STATES.length - 1)},${top + ((hi - v) * (h - top - bottom)) / hi}`;
+  const line = (kind: string, color: string, label: string) =>
+    `<polyline fill="none" stroke="${color}" stroke-width="3" points="${Wx.STATES.map(([state]: any, i: number) => point(n(state, kind), i)).join(' ')}"/><text x="${l + 6}" y="${top + (kind === 'dry' ? 14 : kind === 'inter' ? 30 : 46)}" fill="${color}" font-size="12" font-weight="700">${label}</text>`;
+  return `<div class="twweathercurve"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Tyre wear multiplier by weather: lower preserves a tyre and higher wears it faster"><line x1="${l}" x2="${w - r}" y1="${top + ((hi - 1) * (h - top - bottom)) / hi}" y2="${top + ((hi - 1) * (h - top - bottom)) / hi}" stroke="currentColor" opacity=".35" stroke-dasharray="4 4"/>${line('dry', '#f0b400', 'Dry tyres')}${line('inter', '#59be84', 'Intermediate')}${line('wet', '#54a7ec', 'Wet')}${Wx.STATES.map(([_state, name]: any, i: number) => `<text x="${l + (i * (w - l - r)) / (Wx.STATES.length - 1)}" y="${h - 9}" text-anchor="middle" fill="currentColor" opacity=".72" font-size="11">${esc(name)}</text>`).join('')}<text x="4" y="${top + 4}" fill="currentColor" opacity=".72" font-size="11">${hi}&times;</text><text x="8" y="${top + ((hi - 1) * (h - top - bottom)) / hi + 4}" fill="currentColor" opacity=".72" font-size="11">1&times;</text></svg><p class="muted">The dashed line is normal wear (1.0×). A line below it preserves a tyre; a line above it wears the tyre faster. The right tyre for the conditions follows the lower line.</p></div>`;
 };
 const twMult = (mult: any) =>
   `<div class="twtable twmult"><div class="twrow twhead muted"><span>Weather</span><span>Dry tyres (Hard, Medium, Soft, Supersoft)</span><span>Intermediate</span><span>Wet</span></div>` +
@@ -219,7 +219,7 @@ const twMult = (mult: any) =>
     ([st, name]: any) =>
       `<div class="twrow"><span class="twname"><strong>${esc(name)}</strong></span>` +
       Wx.CLASSES.map(
-        (c: any) =>
+        (c: string) =>
           `<label class="twx"><small>${c === 'dry' ? 'Dry tyres' : c === 'inter' ? 'Intermediate' : 'Wet'}</small><input type="number" step="any" min="0" max="20" data-twm="${st}" data-twmc="${c}" value="${esc(mult[st] && mult[st][c] !== undefined ? mult[st][c] : '')}" aria-label="${esc(name)} weather, ${c === 'dry' ? 'dry' : c === 'inter' ? 'Intermediate' : 'Wet'} tyres: times the wear"><span>&times;</span></label>`
       ).join('') +
       '</div>'
@@ -231,7 +231,7 @@ const twMult = (mult: any) =>
 const twSets = (sets: any, tyres: any) =>
   `<div class="twtable twsets" id="tw-sets">` +
   TyreWear.withTyres(tyres)
-    .CODES.map((code: any) => {
+    .CODES.map((code: string) => {
       const ty = Wx.withTyres(tyres).tyreOf(code),
         c = ty.color;
       return `<label class="twx twsetx"><small><b class="twchip" style="border-color:${c};color:${c}">${esc(twIconLetter(ty))}</b> ${esc(ty.name)}</small><input type="number" step="1" min="0" max="99" data-tws="${code}" value="${esc(sets && sets[code] !== undefined ? sets[code] : '')}" aria-label="Sets of ${esc(ty.name)} tyres"></label>`;
@@ -243,7 +243,7 @@ const calcRows = (pieces: any) =>
     .map(
       (
         p: any,
-        i: any
+        i: number
       ) => `<div class="calcrow"><input type="number" min="0" step="1" class="calc-count" data-i="${i}" value="${esc(p.count)}" aria-label="Number of pieces"> &times;
   <input type="number" min="0" step="any" class="calc-mm" data-i="${i}" value="${esc(Speed.smallTyped(p.mm, dUnit()))}" aria-label="Length of one piece in ${dUnit() === 'ft' ? 'inches' : 'millimetres'}"> ${dUnit() === 'ft' ? 'in' : 'mm'} <button type="button" class="btn" data-calcdel="${i}">Remove</button></div>`
     )
@@ -257,10 +257,10 @@ const calcHtml = (
 // The weather system (1.74.0): the bar of the weather over the race (field type 'wxtimeline': the sentence code draws the bar into rs-strip), the table of how much the wrong tyres hinder a car (type 'wxhinder', 12 numbers)
 // and the table of the conditions on the track (type 'wxcond', 16 numbers). The numbers are ordinary settings (ui 'cell', ids f-<setting>) that the table draws, so the form reads and saves them as before.
 const BAR_TYPES = ['wxtimeline', 'pstimeline', 'sctimeline']; // (a bar that the form draws from the numbers: the weather over the race, the pace of a lap, the part of the race where a flag can come; none of them is a setting)
-const wxTyreName = (c: any) => (c === 'dry' ? 'Dry tyres' : c === 'inter' ? 'Intermediate' : 'Wet');
+const wxTyreName = (c: string) => (c === 'dry' ? 'Dry tyres' : c === 'inter' ? 'Intermediate' : 'Wet');
 // Weather has four discrete states, so a heat map says more than a pretend line
 // chart: every cell is both the editable rule and a proportional visual bar.
-const wxHinderNumber = (v: any, fallback = 0) => {
+const wxHinderNumber = (v: string | number | null | undefined, fallback = 0) => {
   const raw = String(v === undefined || v === null ? '' : v).trim();
   if (!raw) return fallback;
   const n = Number(raw.replace(',', '.'));
@@ -269,20 +269,20 @@ const wxHinderNumber = (v: any, fallback = 0) => {
 // An older saved Weather System can omit these fields. Its engine still uses the
 // standard table, so the map must visualise those effective values, not twelve
 // misleading zeroes in otherwise blank legacy boxes.
-const wxHinderValue = (get: any, state: any, cls: any) => {
+const wxHinderValue = (get: any, state: string, cls: string) => {
   const key = Wx.HKEYS[state + '/' + cls];
   return wxHinderNumber(get(key), Wx.DEFAULTS[key]);
 };
 const wxHinderPresetOf = (get: any) =>
-  (Wx.HINDER_PRESET_KEYS || []).find((id: any) => {
+  (Wx.HINDER_PRESET_KEYS || []).find((id: string) => {
     const table = Wx.HINDER_PRESETS[id].table;
-    return Wx.STATES.every(([state]: any) => Wx.CLASSES.every((cls: any) => wxHinderValue(get, state, cls) === table[state][cls]));
+    return Wx.STATES.every(([state]: any) => Wx.CLASSES.every((cls: string) => wxHinderValue(get, state, cls) === table[state][cls]));
   }) || '';
 const wxHinderPreview = (get: any, focus: any) => {
-  const state = focus && Wx.STATES.some((x: any) => x[0] === focus.state) ? focus.state : 'wet';
+  const state = focus && Wx.STATES.some((x: string[]) => x[0] === focus.state) ? focus.state : 'wet';
   const cls = focus && Wx.CLASSES.includes(focus.cls) ? focus.cls : 'dry';
   const pct = wxHinderValue(get, state, cls),
-    factor = (n: any) => (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '');
+    factor = (n: number) => (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '');
   const effects = [];
   if (get('hUse') !== 'off') effects.push(`<span><b>${pct}%</b> more fuel per lap <small>×${factor(1 + pct / 100)}</small></span>`);
   if (get('hRate') !== 'off') effects.push(`<span><b>${pct}%</b> slower refuelling <small>×${factor(1 - pct / 100)}</small></span>`);
@@ -294,17 +294,17 @@ const wxHinderPreview = (get: any, focus: any) => {
 const wxHinderMap = (get: any, focus: any) => {
   const preset = wxHinderPresetOf(get);
   const profiles = (Wx.HINDER_PRESET_KEYS || [])
-    .map((id: any) => {
+    .map((id: string) => {
       const p = Wx.HINDER_PRESETS[id],
         on = preset === id;
       return `<button type="button" class="btn small${on ? ' on' : ''}" aria-pressed="${on}" data-wxhprofile="${id}" title="${esc(p.note)}">${esc(p.name)}</button>`;
     })
     .join('');
   const table =
-    `<div class="wxtab wxhmap"><div class="wxrow wxhead muted"><span>Weather</span>${Wx.CLASSES.map((c: any) => `<span>${wxTyreName(c)}<small>fuel handicap</small></span>`).join('')}</div>` +
+    `<div class="wxtab wxhmap"><div class="wxrow wxhead muted"><span>Weather</span>${Wx.CLASSES.map((c: string) => `<span>${wxTyreName(c)}<small>fuel handicap</small></span>`).join('')}</div>` +
     Wx.STATES.map(
       ([state, name]: any) =>
-        `<div class="wxrow"><span class="wxname wxhstate wx-${state}">${esc(name)}</span>${Wx.CLASSES.map((cls: any) => {
+        `<div class="wxrow"><span class="wxname wxhstate wx-${state}">${esc(name)}</span>${Wx.CLASSES.map((cls: string) => {
           const key = Wx.HKEYS[state + '/' + cls],
             pct = wxHinderValue(get, state, cls),
             selected = focus && focus.state === state && focus.cls === cls;
@@ -341,7 +341,7 @@ const wxCondTable = (vals: any, words: any) => {
 const memRows = (ids: any, all: any) => `<ol class="memlist">${
   ids.length
     ? ids
-        .map((id: any, i: any) => {
+        .map((id: string, i: number) => {
           const d = all.find((x: any) => x.id === id);
           return `<li><span class="memname">${esc(d ? titleOf('drivers', d) : '(deleted)')}</span> <button type="button" class="btn" data-memup="${i}" aria-label="Move up"${i ? '' : ' disabled'}>&uarr;</button><button type="button" class="btn" data-memdown="${i}" aria-label="Move down"${i < ids.length - 1 ? '' : ' disabled'}>&darr;</button><button type="button" class="btn danger" data-memdel="${i}">Remove</button></li>`;
         })

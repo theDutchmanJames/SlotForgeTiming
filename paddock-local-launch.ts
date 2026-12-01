@@ -3,7 +3,7 @@ const fs = require('node:fs/promises'),
   path = require('node:path'),
   { createHash } = require('node:crypto');
 const Discovery = require('./paddock-local-discovery');
-async function plainPath(file: any, type?: any) {
+async function plainPath(file: unknown, type?: string) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) throw Error('Expected an absolute local path.');
   const stat = await fs.lstat(file);
   if ((type === 'file' && !stat.isFile()) || (type === 'directory' && !stat.isDirectory())) throw Error('Invalid registered path.');
@@ -12,7 +12,7 @@ async function plainPath(file: any, type?: any) {
     if (p === path.dirname(p)) break;
   }
 }
-async function validate(v: any, name: any) {
+async function validate(v: any, name: string) {
   if (
     !v ||
     v.format !== 'slotforge-local-library-launcher' ||

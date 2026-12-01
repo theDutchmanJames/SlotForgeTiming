@@ -8,14 +8,14 @@
 const TyrePanel = (() => {
   let saveTyre = false; // the tick box "also save it in the Database" is remembered while the app is open (it is a habit more than a choice per race)
   function build(box: any, o: any) {
-    const esc = (v: any) =>
+    const esc = (v: string | null | undefined) =>
       String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng);
     const Wx = globalThis.Wx.withTyres(getE()?.cfg?.tyrewear?.tyres),
       TyreWear = globalThis.TyreWear.withTyres(getE()?.cfg?.tyrewear?.tyres);
     box.hidden = false;
-    const tyreName = (code: any) => (Wx.tyreOf(code) || {}).name || code;
-    const letter = (code: any) => {
+    const tyreName = (code: string) => (Wx.tyreOf(code) || {}).name || code;
+    const letter = (code: string) => {
       const icon = Wx.tyreOf(code)?.icon || code;
       return icon === 'INT' ? 'I' : icon;
     };
@@ -29,13 +29,13 @@ const TyrePanel = (() => {
         <div class="twnote twmand" data-ty="mandnote" hidden></div>
         <div class="wrap"><table class="fields boptable wxtable tytable"><thead><tr><th>Lane</th><th>Driver</th><th>Tyres now</th><th>Life</th><th>Left</th><th>Grip effect</th>${o.sets ? '<th>Sets left</th>' : ''}<th>Next stop</th><th>State</th></tr></thead><tbody>${o.lanes
           .map(
-            (l: any) => `<tr data-lane="${l}">
+            (l: number) => `<tr data-lane="${l}">
           <td><strong>${l + 1}</strong></td><td data-ty="who"></td><td><span class="tyrechip" data-ty="tyre"></span></td><td class="twlifecell"><strong data-ty="life"></strong><span class="twbar"><i data-ty="bar"></i></span></td><td data-ty="left"></td><td data-ty="effect"></td>${setsCell}
           <td><select data-ty-next="${l}" aria-label="Tyre for the next stop of lane ${l + 1}">${['', ...Wx.TYRES.map((t: any) => t.code)].map(c => `<option value="${c}">${c ? esc(tyreName(c)) : 'Same'}</option>`).join('')}</select><span class="twnotesm" data-ty="nnote"></span></td><td><span class="twstate" data-ty="state"></span></td></tr>`
           )
           .join('')}</tbody></table></div>
         <div class="twfix"><strong>Correct the tyres now</strong> <span class="muted">(the tyre was fitted before the race, or the Race Director got it wrong: the life stays as it is)</span>
-          <div class="row"><select data-ty-fixlane aria-label="Lane">${o.lanes.map((l: any) => `<option value="${l}">Lane ${l + 1}</option>`).join('')}</select>
+          <div class="row"><select data-ty-fixlane aria-label="Lane">${o.lanes.map((l: number) => `<option value="${l}">Lane ${l + 1}</option>`).join('')}</select>
             <select data-ty-fixtyre aria-label="Tyre">${Wx.TYRES.map((t: any) => `<option value="${t.code}"${o.weather && t.cls !== 'dry' ? ' disabled' : ''}>${esc(t.name)}</option>`).join('')}</select>
             <button type="button" class="btn" data-ty-fix="1">Change</button></div>
           <label class="inline wxsave"><input type="checkbox" data-ty-save="1"${saveTyre ? ' checked' : ''}> Also change the tyre choice of the Slotcar in the Database</label><span class="muted hint">The car keeps the life of the tyre it has. For a real change with new tyres use Next stop above.</span></div>`;
@@ -43,7 +43,7 @@ const TyrePanel = (() => {
       box.innerHTML = `<p class="muted hint tyhint">Pick another tyre for a car when its driver changes tyres during the race.${o.weather ? ' In this race Wet and Intermediate tyres come from the pit stops (see Weather): here you choose the dry tyre a car races on, and goes back to.' : ''}</p>
       <div class="wrap"><table class="fields boptable wxtable tytable"><thead><tr><th>Lane</th><th>Driver</th><th>Tyres</th>${o.wear ? '<th>Life</th><th>Left</th><th>Grip effect</th><th>State</th>' : ''}<th>Tyre choice</th></tr></thead><tbody>${o.lanes
         .map(
-          (l: any) => `<tr data-lane="${l}">
+          (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-ty="who"></td><td><span class="tyrechip" data-ty="tyre"></span></td>${o.wear ? '<td class="twlifecell"><strong data-ty="life"></strong><span class="twbar"><i data-ty="bar"></i></span></td><td data-ty="left"></td><td data-ty="effect"></td><td><span class="twstate" data-ty="state"></span></td>' : ''}<td><select data-ty-own="${l}" aria-label="Tyre choice of lane ${l + 1}">${Wx.TYRES.map((t: any) => `<option value="${t.code}"${o.weather && t.cls !== 'dry' ? ' disabled' : ''}>${esc(t.name)}</option>`).join('')}</select></td></tr>`
         )
         .join('')}</tbody></table></div>
@@ -76,7 +76,7 @@ const TyrePanel = (() => {
         tyre = box.querySelector('[data-ty-fixtyre]');
       if (lane && tyre && o.setTyre) o.setTyre(Number(lane.value), tyre.value, saveTyre);
     };
-    const set = (el: any, text: any) => {
+    const set = (el: any, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -86,14 +86,14 @@ const TyrePanel = (() => {
       const wv = o.wear
           ? TyreWear.view(getE(), o.lanes, o.now ? o.now() : typeof performance !== 'undefined' ? performance.now() : 0)
           : null,
-        wrow = (l: any) => (wv && wv.rows.find((x: any) => x.lane === l)) || null;
+        wrow = (l: number) => (wv && wv.rows.find((x: any) => x.lane === l)) || null;
       v.rows.forEach((r: any) => {
         const tr = box.querySelector(`tr[data-lane="${r.lane}"]`);
         if (!tr) return;
         if (wv) {
           // Tyre Wear: the life of the tyres, what is left, what the grip does to the car and what the car is doing
           const w = wrow(r.lane),
-            q2 = (s: any) => tr.querySelector(`[data-ty="${s}"]`),
+            q2 = (s: string) => tr.querySelector(`[data-ty="${s}"]`),
             st = w ? TyreWear.stateOf(w) : { text: '', cls: '' };
           set(q2('life'), w ? `${w.shown}%` : '');
           set(q2('left'), w ? w.leftText : '');
@@ -148,7 +148,7 @@ const TyrePanel = (() => {
           }
           set(q2('nnote'), TyreWear.nextNote(w));
         }
-        const q = (s: any) => tr.querySelector(`[data-ty="${s}"]`);
+        const q = (s: string) => tr.querySelector(`[data-ty="${s}"]`);
         set(q('who'), r.who);
         const chip = q('tyre');
         set(chip, `${r.code} ${r.tyre}`);

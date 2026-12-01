@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),UI=require('../renderer/editordata'),H=require('../setup-history-read'),V=require('../renderer/virtualrival'),C=require('../renderer/championship'),P=require('../renderer/champpoints');
-function fixture(t: any){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-setup-history-')),db=new Database(path.join(dir,'source.json')),seed=require('./fixtures/setup-history.cjs')(db);db.saveNow();const original=fs.readFileSync(db.file),copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);t.after(async()=>{store.close();await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {db,store,repo,work,...seed};}
+function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-setup-history-')),db=new Database(path.join(dir,'source.json')),seed=require('./fixtures/setup-history.cjs')(db);db.saveNow();const original=fs.readFileSync(db.file),copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);t.after(async()=>{store.close();await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {db,store,repo,work,...seed};}
 const read=(source: any,kind: any,opts?: any)=>UI.setupHistory({editorRead:(...args: any[])=>source.editorRead(...args)},kind,opts);
 
 test('championship screens discard superseded selections and detached editor reads',async()=>{
@@ -23,19 +23,19 @@ test('championship screens discard superseded selections and detached editor rea
  vm.runInContext('chEd={id:"other"}',context);pending[3].resolve({sessions:[]});await editor;
  assert.equal(context.box.innerHTML,'latest selection');assert.equal(vm.runInContext('chEd.lists',context),undefined);
 });
-test('source choices preserve physical/token eligibility and original session order without lap payloads',async (t: any)=>{
+test('source choices preserve physical/token eligibility and original session order without lap payloads',async (t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t),ids=new Set(db.data.laps.filter((l: any)=>!l.virtualRival&&!l.token).map((l: any)=>l.sessionId));
  const expected=db.data.sessions.filter((s: any)=>ids.has(s.id)).map((s: any)=>require('../history-read').pick(s,H.RIVAL));
  for(const source of [repo,store]){const p=await read(source,'rival-sources');assert.deepEqual(p.items,expected);assert(!JSON.stringify(p).includes('base64'));assert(!p.items.some((s: any)=>s.id==='virtual-only'||s.id==='token-only'||s.id==='empty'));}
 });
-test('selected recordings page all laps without changing order, replay, heat identity or lane lengths',async (t: any)=>{
+test('selected recordings page all laps without changing order, replay, heat identity or lane lengths',async (t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t);
  for(const source of [repo,store]){const p=await read(source,'rival-laps',{id:'recording'});assert.equal(p.items.length,1201);assert.deepEqual(p.items,db.data.laps.filter((l: any)=>l.sessionId==='recording').map((l: any)=>require('../history-read').pick(l,H.LAP)));
   for(const driver of ['d','b'])for(const heat of ['0','1','']){const before=V.capture(db.data.sessions[1],db.data.laps,driver,heat),after=V.capture(p.session,p.items,driver,heat);assert.deepEqual(after,before);for(const speed of [80,100,120])for(const includePits of [true,false])assert.deepEqual(V.sequence({...after,speed,includePits}),V.sequence({...before,speed,includePits}));}
   assert.deepEqual(p.track.laneLengths,[20,22]);assert.equal((await read(source,'rival-laps',{id:'deleted'})).session,null);
  }
 });
-test('championship progress, awards, reruns, team and class standings match full-history calculations',async (t: any)=>{
+test('championship progress, awards, reruns, team and class standings match full-history calculations',async (t: import('node:test').TestContext)=>{
  const {db,repo,store,cup}=fixture(t),ctx={drivers:db.data.drivers,teams:db.data.teams,setups:db.data.racesetups};
  for(const source of [repo,store]){
   const summaries=(await read(source,'champ-progress',{champIds:['cup']})).items,selected=(await read(source,'champ-sessions',{champIds:['cup']})).items;
@@ -45,15 +45,15 @@ test('championship progress, awards, reruns, team and class standings match full
   assert.deepEqual((await read(source,'champ-sessions',{sessionIds:['recording','deleted']})).items,selected);assert.deepEqual((await read(source,'champ-sessions',{champIds:[]})).items,[]);
  }
 });
-test('SQLite reads only selected session metadata and selected lap rows; lookup indexes remain in use',async (t: any)=>{
+test('SQLite reads only selected session metadata and selected lap rows; lookup indexes remain in use',async (t: import('node:test').TestContext)=>{
  const {store}=fixture(t),statement=store.statement.bind(store),loaded: any[]=[];store.get=()=>{throw Error('Full record loaded');};store.asset=()=>{throw Error('Media loaded');};
- store.statement=(sql: any)=>{const stmt=statement(sql);return new Proxy(stmt,{get(target,key){const fn=target[key];if(typeof fn!=='function')return fn;return (...args: any[])=>{if(sql.startsWith('SELECT json FROM fields')&&args[0]==='sessions')loaded.push(args[1]);return fn.apply(target,args);};}});};
+ store.statement=(sql: string)=>{const stmt=statement(sql);return new Proxy(stmt,{get(target,key){const fn=target[key];if(typeof fn!=='function')return fn;return (...args: any[])=>{if(sql.startsWith('SELECT json FROM fields')&&args[0]==='sessions')loaded.push(args[1]);return fn.apply(target,args);};}});};
  await read(store,'champ-sessions',{champIds:['cup']});assert(loaded.length);assert(loaded.every(id=>!id.startsWith('other-')));
  const p=await read(store,'rival-laps',{id:'recording'});assert(p.items.every((l: any)=>l.sessionId==='recording'));
  assert(statement("EXPLAIN QUERY PLAN SELECT id FROM history_sessions WHERE json_extract(summary,'$.champ.id') IN (SELECT value FROM json_each(?)) AND ordinal>? ORDER BY ordinal LIMIT ?").all('["cup"]',-1,101).some((r: any)=>r.detail.includes('history_championship')));
  assert(statement('EXPLAIN QUERY PLAN SELECT id FROM lap_index WHERE sessionId=?').all('recording').some((r: any)=>r.detail.includes('lap_session')));
 });
-test('invalid, cross-selection and stale history cursors are refused',(t: any)=>{
+test('invalid, cross-selection and stale history cursors are refused',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t);for(const source of [repo,store]){
   const p=source.editorRead('rival-laps','laps',{id:'recording'});assert(p.next);
   assert.throws(()=>source.editorRead('rival-laps','laps',{id:'other-0',cursor:p.next}),/cursor/);
@@ -61,24 +61,24 @@ test('invalid, cross-selection and stale history cursors are refused',(t: any)=>
   for(const [kind,entity,o] of [['rival-laps','sessions',{id:'recording'}],['rival-laps','laps',{id:''}],['champ-sessions','sessions',{champIds:[{}]}],['rival-sources','sessions',{cursor:{ordinal:-1}}]])assert.throws(()=>source.editorRead(kind,entity,o));
  }
 });
-test('worker transport returns the same bounded projections as JSON',async (t: any)=>{
+test('worker transport returns the same bounded projections as JSON',async (t: import('node:test').TestContext)=>{
  const {repo,work}=fixture(t),client=new Client();try{await client.openWorking(work);for(const [kind,o] of [['rival-sources',{}],['rival-laps',{id:'recording'}],['champ-progress',{champIds:['cup']}],['champ-sessions',{sessionIds:['recording']}]]){const a=await read(client,kind,o),b=await read(repo,kind,o);delete a.revision;delete b.revision;assert.deepEqual(a,b);}}finally{await client.close();}
 });
 test('a changed paged read restarts without mixing recordings or partial scores',async()=>{
  let n=0;const api={editorRead:async()=>{n++;if(n===2)throw Object.assign(Error('changed'),{code:'CATALOGUE_CHANGED'});return n===1?{items:['old'],session:{id:'old'},next:{}}:n===3?{items:['new'],session:{id:'new'},next:{}}:{items:['last'],next:null};}};
  assert.deepEqual((await UI.setupHistory(api,'rival-laps',{id:'s'})).items,['new','last']);assert.equal(n,4);
 });
-test('JSON source eligibility cache follows revisions, corrections and replacement arrays',async (t: any)=>{
+test('JSON source eligibility cache follows revisions, corrections and replacement arrays',async (t: import('node:test').TestContext)=>{
  const {db,repo}=fixture(t);assert(!(await read(repo,'rival-sources')).items.some((s: any)=>s.id==='virtual-only'));
  const lap=db.data.laps.find((l: any)=>l.id==='virtual');lap.virtualRival=false;db.touch(lap);
  assert((await read(repo,'rival-sources')).items.some((s: any)=>s.id==='virtual-only'));
  db.data.laps=db.data.laps.filter((l: any)=>l.id!=='virtual');
  assert(!(await read(repo,'rival-sources')).items.some((s: any)=>s.id==='virtual-only'));
 });
-test('selected final lap pages drive joins from the session index, never the complete ordinal history',(t: any)=>{
+test('selected final lap pages drive joins from the session index, never the complete ordinal history',(t: import('node:test').TestContext)=>{
  const {store}=fixture(t),statement=store.statement.bind(store),queries: any[]=[];
- store.statement=(sql: any)=>{if(sql.includes('CROSS JOIN records'))queries.push(sql);return statement(sql);};
+ store.statement=(sql: string)=>{if(sql.includes('CROSS JOIN records'))queries.push(sql);return statement(sql);};
  const first=store.editorRead('rival-laps','laps',{id:'recording'});store.editorRead('rival-laps','laps',{id:'recording',cursor:first.next});assert.equal(queries.length,2);
  const plan=statement('EXPLAIN QUERY PLAN '+queries[1]).all('recording',500,501).map((r: any)=>r.detail);
- assert(plan[0].includes('SEARCH l USING COVERING INDEX lap_session (sessionId=?)'),plan.join('\n'));assert(!plan.some((p: any)=>p.startsWith('SCAN r')),plan.join('\n'));
+ assert(plan[0].includes('SEARCH l USING COVERING INDEX lap_session (sessionId=?)'),plan.join('\n'));assert(!plan.some((p: string)=>p.startsWith('SCAN r')),plan.join('\n'));
 });

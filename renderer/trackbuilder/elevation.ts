@@ -3,8 +3,8 @@
   else root.TrackElevation = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const finite = (n: any, min: any, max: any) => Number.isFinite(n) && n >= min && n <= max;
-  function height(n: any) {
+  const finite = (n: number, min: number, max: number) => Number.isFinite(n) && n >= min && n <= max;
+  function height(n: number) {
     if (!finite(n, -5000, 5000)) throw Error('Track height must be between -5000 and 5000 mm.');
     return n;
   }
@@ -23,7 +23,7 @@
       throw Error('Enter a deck thickness of 0.1–500 mm and required clearance of 0–1000 mm.');
     return { version: 1, startMm: raw.startMm, endMm: raw.endMm, thicknessMm: raw.thicknessMm, clearanceMm: raw.clearanceMm };
   }
-  const at = (s: any, t: any) => s.startMm + (s.endMm - s.startMm) * t;
+  const at = (s: any, t: number) => s.startMm + (s.endMm - s.startMm) * t;
   const active = (pieces: any, defs: any) =>
     pieces.some(
       (p: any) =>

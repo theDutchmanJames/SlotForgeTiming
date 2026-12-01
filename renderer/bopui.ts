@@ -2,13 +2,13 @@
 // Stored keys, cleaning and race rules come from bop.js.
 const BopSettings = (() => {
   const rules = () => (typeof module !== 'undefined' && module.exports ? require!('./bop.js') : Bop);
-  const join = (a: any) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const join = (a: string[]) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   function describe(value: any) {
     const R = rules(),
       s = R.clean(value),
       mode = ({ manual: 'Manual', suggest: 'Suggest', auto: 'Automatic' } as any)[s.mode];
     const effects = [s.use && 'Fuel use', s.rate && 'Refuelling', s.tank && 'Tank size'].filter(Boolean);
-    const lines = (helped: any) =>
+    const lines = (helped: boolean) =>
       [
         s.use && `uses ${s.percent}% ${helped ? 'less' : 'more'} fuel per lap`,
         s.rate && `refuels ${s.percent}% ${helped ? 'faster' : 'slower'}`,
@@ -47,8 +47,8 @@ const BopSettings = (() => {
           ? 'The pace is corrected for the length of the lanes when their lengths are available.'
           : 'The pace is not corrected for the length of the lanes.'
       );
-    const changed = (keys: any) => (keys.some((k: any) => s[k] !== R.DEFAULTS[k]) ? 'ok' : 'plain');
-    const entry = (t: any, state: any) => ({ rail: t, row: t, state });
+    const changed = (keys: string[]) => (keys.some((k: string) => s[k] !== R.DEFAULTS[k]) ? 'ok' : 'plain');
+    const entry = (t: string, state: string) => ({ rail: t, row: t, state });
     return {
       say: say.join(' '),
       effects,
@@ -108,11 +108,11 @@ async function renderBopSettings(box: any, page?: any) {
     (typeof state.setupSub !== 'string' || state.setupSub === 'bop');
   const S = Bop.settingsOf(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings),
     K = Bop.KEYS,
-    el = (id: any) => document.getElementById(id);
-  const I = (name: any, size = 18) => Icons.svg(name, { size, stroke: 1.8 });
-  const opts = (list: any, v: any) =>
+    el = (id: string) => document.getElementById(id);
+  const I = (name: string, size = 18) => Icons.svg(name, { size, stroke: 1.8 });
+  const opts = (list: string[][], v: string) =>
     list.map(([k, t]: any) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  const n3 = (x: any) => String(Math.round(x * 1000) / 1000);
+  const n3 = (x: number) => String(Math.round(x * 1000) / 1000);
   const choices = {
     mode: [
       ['manual', 'Manual', 'The Race Director presses Hinder or Help for a lane.'],
@@ -138,11 +138,11 @@ async function renderBopSettings(box: any, page?: any) {
     ]
   };
   const lists = { mode: Bop.MODES, who: Bop.WHO, grade: Bop.GRADE, scale: Bop.SCALE, measure: Bop.MEASURE };
-  const cards = (key: any, label: any) =>
+  const cards = (key: string, label: string) =>
     `<div class="field full"><span class="fu-q" id="bop-q-${key}">${esc(label)}</span><div class="fu-cards fu-c${(choices as any)[key].length}" role="group" aria-labelledby="bop-q-${key}">${(choices as any)[key].map(([v, title, line]: any) => `<button type="button" id="bop-pick-${key}-${v}" class="fu-card${(S as any)[key] === v ? ' on' : ''}" data-bop-pick="${key}" data-val="${v}" aria-pressed="${(S as any)[key] === v}"><span class="fu-ct"><b>${esc(title)}</b></span>${line ? `<span class="fu-cd">${esc(line)}</span>` : ''}<span class="fu-ck" aria-hidden="true">${I('check', 14)}</span></button>`).join('')}</div><select id="bop-${key}" hidden tabindex="-1" aria-hidden="true">${opts((lists as any)[key], (S as any)[key])}</select></div>`;
-  const check = (key: any, label: any, hint: any, icon?: any) =>
+  const check = (key: string, label: string, hint: string, icon?: string) =>
     `<div class="field full bop-effect${(S as any)[key] ? ' on' : ''}"><button type="button" id="bop-toggle-${key}" class="fu-sw${(S as any)[key] ? ' on' : ''}" role="switch" aria-checked="${(S as any)[key]}" aria-labelledby="bop-q-${key}" aria-describedby="bop-h-${key}" data-bop-toggle="${key}"><span class="fu-tg" aria-hidden="true"></span><span class="fu-swt"><b id="bop-q-${key}">${icon ? I(icon) : ''}${esc(label)}</b><span class="hint muted" id="bop-h-${key}">${esc(hint)}</span></span></button><input type="checkbox" id="bop-${key}"${(S as any)[key] ? ' checked' : ''} hidden tabindex="-1" aria-hidden="true"></div>`;
-  const numberField = (key: any, id: any, label: any, min: any, max: any, step: any, unit: any) =>
+  const numberField = (key: string, id: string, label: string, min: number, max: number, step: number, unit: string) =>
     `<div class="field"><label for="bop-${id}">${esc(label)}</label><span class="inunit"><input id="bop-${id}" type="number" min="${min}" max="${max}" step="${step}" value="${n3((S as any)[key])}"><span>${esc(unit)}</span></span></div>`;
   const bodies = {
     who: RailForm.grid(
@@ -215,7 +215,7 @@ async function renderBopSettings(box: any, page?: any) {
     formId: 'bop-form',
     eyebrow: typeof Profiles !== 'undefined' ? Profiles.eyebrow('bop', 'every race without a profile') : 'Settings for every race',
     cls: 'setupform ss-bop',
-    icon: (n: any) => I(n, 20),
+    icon: (n: string) => I(n, 20),
     tile: I('balance', 26),
     name: '<h3 class="bop-title">Balance of Power</h3>',
     caption: 'Balance of Power',
@@ -245,12 +245,12 @@ async function renderBopSettings(box: any, page?: any) {
     ]
       .map(
         ([kind, lines]: any) =>
-          `<div class="bop-car ${kind}"><b>${I(kind === 'hindered' ? 'down' : 'up')} A ${kind} car, at ${s.percent}%</b>${lines.length ? `<ul>${lines.map((t: any) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>No fuel rules change.</p>'}</div>`
+          `<div class="bop-car ${kind}"><b>${I(kind === 'hindered' ? 'down' : 'up')} A ${kind} car, at ${s.percent}%</b>${lines.length ? `<ul>${lines.map((t: string) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>No fuel rules change.</p>'}</div>`
       )
       .join('');
   };
   frame(S);
-  const status = (text: any, failed = false) => {
+  const status = (text: string, failed = false) => {
     const e = el('rsready');
     e.className = 'rsready' + (failed ? '' : ' ok');
     e.textContent = text;
@@ -280,12 +280,12 @@ async function renderBopSettings(box: any, page?: any) {
     page.tail = job;
     return job;
   };
-  const cleaned = (key: any, short: any, v: any) =>
+  const cleaned = (key: string, short: string, v: string) =>
     (Bop.settingsOf({ ...(typeof Profiles !== 'undefined' ? Profiles.source('bop') : state.settings), [key]: v }) as any)[short];
-  const select = (id: any, key: any) => {
+  const select = (id: string, key: string) => {
     el(id).onchange = (ev: any) => save({ [key]: ev.target.value });
   };
-  const number = (id: any, key: any, short: any) => {
+  const number = (id: string, key: string, short: string) => {
     el(id).onchange = (ev: any) => save({ [key]: cleaned(key, short, ev.target.value) });
   };
   ['mode', 'who', 'grade', 'scale', 'measure'].forEach(k => select('bop-' + k, (K as any)[k]));
@@ -312,7 +312,7 @@ async function renderBopSettings(box: any, page?: any) {
     const b = ev.target.closest && ev.target.closest('button');
     if (!b) return;
     const ds = b.dataset || {};
-    if (ds.bopPick && (choices as any)[ds.bopPick] && (choices as any)[ds.bopPick].some((x: any) => x[0] === ds.val))
+    if (ds.bopPick && (choices as any)[ds.bopPick] && (choices as any)[ds.bopPick].some((x: string[]) => x[0] === ds.val))
       return save({ [(K as any)[ds.bopPick]]: ds.val });
     if (['use', 'rate', 'tank', 'lanes'].includes(ds.bopToggle))
       return save({
@@ -363,12 +363,12 @@ const BopPanel = (() => {
     box.innerHTML = `<div class="bophead"><strong>Balance of Power</strong><span class="muted" data-bop="info"></span></div>
       <div class="wrap"><table class="fields boptable"><thead><tr><th>Lane</th><th>Driver</th><th>Now</th><th>Proposed</th><th>Set</th></tr></thead><tbody>${o.lanes
         .map(
-          (l: any) => `<tr data-lane="${l}">
+          (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-bop="who"></td><td><span class="bopchip" data-bop="now">BoP off</span> <span class="muted" data-bop="held"></span></td><td data-bop="to"></td>
         <td><div class="tkbtns">${BUTTONS.map(b => `<button class="btn" type="button" data-bop="${b}" aria-label="${b[0].toUpperCase() + b.slice(1)} lane ${l + 1}">${b[0].toUpperCase() + b.slice(1)}</button>`).join('')}</div></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    const row = (l: any) => box.querySelector(`tr[data-lane="${l}"]`);
+    const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
     box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-bop]');
       if (!b || b.disabled) return;
@@ -376,7 +376,7 @@ const BopPanel = (() => {
       const tr = b.closest('tr');
       if (tr) o.send(Number(tr.dataset.lane), b.dataset.bop);
     };
-    const set = (el: any, text: any) => {
+    const set = (el: any, text: string | undefined) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -389,7 +389,7 @@ const BopPanel = (() => {
         if (!tr) return;
         tr.hidden = !r.show;
         if (!r.show) return;
-        const q = (s: any) => tr.querySelector(`[data-bop="${s}"]`);
+        const q = (s: string) => tr.querySelector(`[data-bop="${s}"]`);
         set(q('who'), r.who);
         set(q('to'), r.to);
         set(q('held'), r.held ? 'held' : '');

@@ -1,6 +1,6 @@
 const R = require('../renderer/richtext.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 ok('plain text from before stays text: escaped, lines kept', R.clean('No bumping\nBe kind & fair, 1 < 2') === 'No bumping<br>Be kind &amp; fair, 1 &lt; 2');
 ok('empty is empty', R.clean('') === '' && R.clean(undefined) === '' && R.text('<b></b>') === '');
 ok('bold, italic, underline, strike, lists, headings and line breaks stay', R.clean('<b>a</b><i>b</i><u>c</u><s>d</s><br><ul><li>x</li></ul><ol><li>y</li></ol><h2>T</h2>') === '<b>a</b><i>b</i><u>c</u><s>d</s><br><ul><li>x</li></ul><ol><li>y</li></ol><h2>T</h2>');

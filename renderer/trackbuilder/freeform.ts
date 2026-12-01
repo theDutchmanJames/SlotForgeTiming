@@ -7,15 +7,15 @@
     TYPE = 'freeform',
     MAX = 96,
     clone = (v: any) => structuredClone(v),
-    dist = (a: any, b: any) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-    add = (a: any, b: any) => a.map((v: any, i: any) => v + b[i]),
-    sub = (a: any, b: any) => a.map((v: any, i: any) => v - b[i]),
-    mul = (a: any, n: any) => a.map((v: any) => v * n),
+    dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+    add = (a: number[], b: number[]) => a.map((v: number, i: number) => v + b[i]),
+    sub = (a: number[], b: number[]) => a.map((v: number, i: number) => v - b[i]),
+    mul = (a: number[], n: number) => a.map((v: number) => v * n),
     lerp = (a: any, b: any, t: any) => a.map((v: any, i: any) => v + (b[i] - v) * t),
     uid = () => globalThis.crypto?.randomUUID?.() || 'ff-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-  const point = (p: any) => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
-    id = (v: any) => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
-  function squeeze(raw: any, lanes: any) {
+  const point = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
+    id = (v: unknown) => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
+  function squeeze(raw: any, lanes: number) {
     if (
       !raw ||
       Array.isArray(raw) ||
@@ -27,7 +27,7 @@
       raw.spacingMm > 300 ||
       !Array.isArray(raw.domain) ||
       raw.domain.length !== 2 ||
-      raw.domain.some((v: any) => !Number.isFinite(v) || v < 0 || v > 1) ||
+      raw.domain.some((v: number) => !Number.isFinite(v) || v < 0 || v > 1) ||
       raw.domain[1] - raw.domain[0] < 1e-8
     )
       throw Error('Invalid FreeForm squeeze. Generate at least two lanes and use supported spacing and span limits.');
@@ -53,7 +53,7 @@
       ![1, -1].includes(raw.side) ||
       !Array.isArray(raw.laneIds) ||
       raw.laneIds.length !== raw.laneCount ||
-      raw.laneIds.some((v: any) => !id(v)) ||
+      raw.laneIds.some((v: string) => !id(v)) ||
       new Set(raw.laneIds).size !== raw.laneIds.length
     )
       throw Error('Invalid FreeForm v1 circuit or lane settings.');
@@ -175,7 +175,7 @@
     });
     return automatic(m);
   }
-  function controls(m: any, i: any) {
+  function controls(m: any, i: number) {
     const a = m.nodes[i],
       b = m.nodes[(i + 1) % m.nodes.length];
     return [a.p, add(a.p, a.out), add(b.p, b.in), b.p].map(p => p.slice());
@@ -248,7 +248,7 @@
     m.closed = true;
     return m;
   }
-  function polyline(points: any, headings: any, curvatures: any, fractions: any) {
+  function polyline(points: number[][], headings: number[], curvatures: number[], fractions: number[]) {
     const distancesMm = [0];
     for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1)! + dist(points[i - 1], points[i]));
     return {
@@ -262,7 +262,7 @@
       referenceFractions: fractions
     };
   }
-  function bounds(points: any) {
+  function bounds(points: number[][]) {
     if (!points.length) return [0, 0, 100, 100];
     let x = Infinity,
       y = Infinity,
@@ -276,7 +276,7 @@
     }
     return [x, y, Math.max(1, xx - x), Math.max(1, yy - y)];
   }
-  function crossing(paths: any, closed: any, allow: any) {
+  function crossing(paths: any, closed: boolean, allow: any) {
     const cell = 100,
       grid = new Map();
     let checked = 0;
@@ -306,7 +306,7 @@
                 Math.max(q.a[1], q.b[1]) < Math.min(a[1], b[1]) - 1e-7
               )
                 continue;
-              const cross = (a: any, b: any, c: any) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+              const cross = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
               if (cross(a, b, q.a) * cross(a, b, q.b) <= 0 && cross(q.a, q.b, a) * cross(q.a, q.b, b) <= 0) {
                 const hit = { point: mul(add(a, b), 0.5), paths: [p, q.p] };
                 if (!allow?.(record, q, hit)) return hit;
@@ -365,7 +365,7 @@
           throw Error('This draft exceeds the FreeForm sampling budget. Use fewer or gentler curves.');
         span.lengthMm = span.geometry.reference.lengthMm;
         refTotal += span.lengthMm;
-        referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map((p: any) => add(p, origin)));
+        referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map((p: number[]) => add(p, origin)));
       } catch (e: any) {
         span.geometry = null;
         fail('geometry', 'Curve ' + (i + 1) + ': ' + e.message, { nodeId: span.id });
@@ -489,7 +489,7 @@
         delta = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm / 2;
       const offsetLane = (index: any, d: any) => {
         const seg = lanes[index].segments[0];
-        return seg.points.map((p: any, j: any) => [
+        return seg.points.map((p: number[], j: number) => [
           p[0] - Math.sin((seg.headingsDeg[j] * Math.PI) / 180) * d,
           p[1] + Math.cos((seg.headingsDeg[j] * Math.PI) / 180) * d
         ]);
@@ -517,7 +517,7 @@
         }
         const da = refD[a.i - 1] + (refD[a.i] - refD[a.i - 1]) * ta,
           db = refD[b.i - 1] + (refD[b.i] - refD[b.i - 1]) * tb,
-          near = (x: any, y: any) => {
+          near = (x: number, y: number) => {
             const delta = Math.abs(x - y);
             return (m.closed ? Math.min(delta, refTotal - delta) : delta) < 2 * ((m.laneCount - 1) * s.laneSpacingMm + 2 * metal);
           },

@@ -19,7 +19,7 @@ const PitSensorsLib = (function (root: any) {
       if (!link.connected || o.disabled) return o.eng().cars.map((c: any) => ({ lane: c.lane, on: null, direct: true }));
       // (audit 2026-11) sensor n is the lane chosen for it in Lane Check (link.pitMap), the same lane the stop itself uses (arduinorace.js)
       if (o.hardware === 'arduino')
-        return (link.pitCovered || []).map((on: any, pit: any) => ({
+        return (link.pitCovered || []).map((on: boolean, pit: number) => ({
           lane: Number.isInteger((link.pitMap || [])[pit]) ? link.pitMap[pit] : pit,
           on
         }));

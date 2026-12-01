@@ -1,7 +1,7 @@
 const { createRace } = require('../renderer/engine.js');
 const T = require('../renderer/timing.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // lap classification
 ok('faster than every earlier lap on the track = record', T.classifyLap(5000, 5200, 5100) === 'record');
@@ -17,14 +17,14 @@ const people = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, dr
 const eng = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); eng.start(0);
 [5000, 10200, 15300].forEach(t => eng.cross(0, t)); [6000, 12100].forEach(t => eng.cross(1, t));
 const flash = new Map();
-const mkS = (now: any, over: any = {}) => {
+const mkS = (now: number, over: any = {}) => {
   const st = eng.standings();
   return { eng, now, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null,
-    carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c),
-    flashOf: (c: any) => flash.get(c), personalBest: (id: any) => (id === 'd0' ? 5000 : Infinity), ...over };
+    carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c),
+    flashOf: (c: any) => flash.get(c), personalBest: (id: string) => (id === 'd0' ? 5000 : Infinity), ...over };
 };
-const w = (type: any, lane: any, opt?: any) => ({ type, lane, opt });
-const C = (type: any, lane: any, now = 16000, over?: any, opt?: any) => T.content(w(type, lane, opt), mkS(now, over));
+const w = (type: string, lane: number | null, opt?: any) => ({ type, lane, opt });
+const C = (type: string, lane: number | null, now = 16000, over?: any, opt?: any) => T.content(w(type, lane, opt), mkS(now, over));
 ok('nickname falls back to the name', C('nickname', 0).html === 'Speedy' && C('nickname', 1).html === 'Sam');
 ok('driver flag icon', C('driverflag', 0).html.includes('fi-nl') && C('driverflag', 1).html === '');
 ok('avatar: a driver without a picture gets the standard avatar of the lane', (() => { const Av = require('../renderer/avatars.js'), a = C('avatar', 0).html, b = C('avatar', 1).html;
@@ -32,7 +32,7 @@ ok('avatar: a driver without a picture gets the standard avatar of the lane', ((
 ok('avatar: "No avatars" shows the first letter of the name, as before', C('avatar', 0, 16000, undefined, { imageSet: 'none' }).html.includes('>A<') && C('avatar', 1, 16000, undefined, { imageSet: 'none' }).html.includes('>S<'));
 ok('avatar: the picture of the driver wins over the avatar of the lane', (() => { const own = 'data:image/png;base64,AAAA', o = [{ ...people[0], avatar: own }, people[1]];
   const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: o }); e2.start(0);
-  const h = T.content(w('avatar', 0, {}), { ...mkS(16000), eng: e2, carByLane: (l: any) => e2.cars.find((c: any) => c.lane === l) || null }).html;
+  const h = T.content(w('avatar', 0, {}), { ...mkS(16000), eng: e2, carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null }).html;
   return h.includes(own) && !h.includes('svg%2Bxml') && !h.includes('image/svg+xml'); })());
 ok('avatar: a picture set of avatars replaces the standard ones lane by lane (an empty lane keeps the standard one)', (() => { const Av = require('../renderer/avatars.js'), Wd = require('../renderer/widgets.js'), mine = 'data:image/png;base64,BBBB';
   const set = { id: 's1', kind: 'avatars', images: { 1: mine } }, o = Wd.resolveOpt({ type: 'avatar', opt: { imageSet: 's1' } }, [set]);
@@ -68,7 +68,7 @@ ok('lap shows lap/total', C('lap', 0).html === '4/5' && C('lap', 1).html === '3/
 ok('last, best, average, median', C('lastlap', 0).html === '5.100' && C('bestlap', 0).html === '5.000' && C('avglap', 0).html === '5.100' && C('medlap', 0).html === '5.100');
 ok('running lap time counts from the last crossing', C('laptime', 0, 16000).html === '0.700' && C('laptime', 0, 20300).html === '5.000');
 ok('record lap = the driver\'s personal best', C('recordlap', 0).html === '5.000' && C('recordlap', 1).html === '–');
-ok('lane colour widget: the colour set for the lane', T.content(w('lanecolor', 1), { ...mkS(1000), laneColorsOf: (l: any) => ({ color: '', bg: ['#aa0000', '#0000aa'][l] }) }).bg === '#0000aa' && T.content(w('lanecolor', 0), mkS(1000)).bg === undefined && C('lanecolor', 3).html === '');
+ok('lane colour widget: the colour set for the lane', T.content(w('lanecolor', 1), { ...mkS(1000), laneColorsOf: (l: number) => ({ color: '', bg: ['#aa0000', '#0000aa'][l] }) }).bg === '#0000aa' && T.content(w('lanecolor', 0), mkS(1000)).bg === undefined && C('lanecolor', 3).html === '');
 ok('lane colour widget: its own background colour wins, the lane colour itself is untouched', (() => { const S2 = { ...mkS(1000), laneColorsOf: () => ({ color: '', bg: '#aa0000' }) }; return T.content({ type: 'lanecolor', lane: 0, bgColor: '#00ff00' }, S2).bg === undefined && T.content({ type: 'bestlap', lane: 0 }, S2).bg === undefined && S2.laneColorsOf(0).bg === '#aa0000'; })());
 // picture sets
 {
@@ -78,7 +78,7 @@ ok('lane colour widget: its own background colour wins, the lane colour itself i
   ok('a chosen flag set gives a picture per state, none for the others', (() => { const o = Wd2.resolveOpt({ type: 'flag', opt: { imageSet: 'GS' } }, [flagSet]); return o.img_running === 'green.png' && o.img_yellow === 'yellow.png' && !o.img_red; })());
   ok('no set, a missing set or the wrong kind of set: the widget\'s own settings are used', Wd2.resolveOpt({ type: 'fuel', opt: { mode: 'bar' } }, [fuelSet]).mode === 'bar' && Wd2.resolveOpt({ type: 'fuel', opt: { imageSet: 'gone', mode: 'bar' } }, [fuelSet]).mode === 'bar' && Wd2.resolveOpt({ type: 'fuel', opt: { imageSet: 'GS', mode: 'bar' } }, [flagSet]).mode === 'bar');
   const eng2 = createRace({ type: 'race', laps: 5, minLap: 100, fuel: { on: true, tank: 100, perLap: 10, rate: 10, pitHold: 2000, empty: 'warn', extra: 0, saving: 0 }, entries: people }); eng2.start(0);
-  const SF = { ...mkS(1000), eng: eng2, carByLane: (l: any) => eng2.cars.find((c: any) => c.lane === l) || null, imageSets: [fuelSet, flagSet] };
+  const SF = { ...mkS(1000), eng: eng2, carByLane: (l: number) => eng2.cars.find((c: any) => c.lane === l) || null, imageSets: [fuelSet, flagSet] };
   ok('the Fuel widget shows the picture of the set for the tank level', T.content({ type: 'fuel', lane: 0, opt: { imageSet: 'FS' } }, SF).html.includes('src="a.png"') && !T.content({ type: 'fuel', lane: 0, opt: {} }, SF).html.includes('a.png'));
   const SG = { ...mkS(1000), imageSets: [fuelSet, flagSet], phase: 'running' };
   ok('the Race flag widget shows the picture of the set', T.content({ type: 'flag', opt: { imageSet: 'GS' } }, SG).html.includes('src="green.png"'));
@@ -102,7 +102,7 @@ ok('race info: laps left', C('info', null).html === '2 laps left');
 ok('race info: heats + laps left', C('info', null, 16000, { heat: { idx: 1, count: 3 } }).html === 'Heat 2 of 3 · 2 laps left');
 ok('race info: time left', C('info', null, 16000, { setup: { sessionType: 'timed', duration: 1 } }).html === '0:44 left');
 // 0.96.0: finals
-{ const fin = (idx: any, final?: any, more?: any) => ({ heat: { idx, count: 2, total: 4, ...(final ? { final } : {}), ...more } });
+{ const fin = (idx: number, final?: string | null, more?: any) => ({ heat: { idx, count: 2, total: 4, ...(final ? { final } : {}), ...more } });
   ok('race info: a final is named by its letter, without the heat count', C('info', null, 16000, fin(2, 'B')).html === 'Final B · 2 laps left' && C('info', null, 16000, fin(3, 'A')).html === 'Final A · 2 laps left');
   ok('race info: when the last race is over the number does not run on ("Heat 2 of 2", not "Heat 3 of 2")', C('info', null, 16000, { heat: { idx: 2, count: 2 } }).html === 'Heat 2 of 2 · 2 laps left');
   ok('race info: the last heat of a race with finals is still "Heat 2 of 2"', C('info', null, 16000, fin(1)).html === 'Heat 2 of 2 · 2 laps left');
@@ -136,7 +136,7 @@ ok('flag picture is used for its state', C('flag', null, 0, undefined, { img_run
 ok('with the Image set style a state without a picture shows its name as text; with the Flags style the pictures are ignored', C('flag', null, 0, { phase: 'paused' }, { flagStyle: 'images', img_running: img }).html === 'Paused' && C('flag', null, 0, { phase: 'paused' }, { img_running: img }).html === 'Paused' && C('flag', null, 16000, undefined, { flagStyle: 'flags', img_running: img }).html.includes('flagsvg'));
 ok('yellow / red use their own pictures', (() => { eng.flag = 'yellow'; const y = C('flag', null, 0, undefined, { img_yellow: img }).html; eng.flag = ''; return y.includes('flagimg'); })());
 ok('1.59.0: a random yellow flag that is about to come makes the Race Flag widget flash yellow, twice a second, in every style: the yellow flag, the LED, the picture of the set, or the text', (() => {
-  const W = require('../renderer/widgets.js'), at = (ms: any, o: any, over?: any) => C('flag', null, ms, over, o);
+  const W = require('../renderer/widgets.js'), at = (ms: number, o: any, over?: any) => C('flag', null, ms, over, o);
   eng.rndSoon = true;
   const fl0 = at(0, { flagStyle: 'flags' }).html, fl1 = at(500, { flagStyle: 'flags' }).html, fl2 = at(1000, { flagStyle: 'flags' }).html;
   const led0 = at(0, { flagStyle: 'leds' }).html, led1 = at(500, { flagStyle: 'leds' }).html;
@@ -154,9 +154,9 @@ ok('1.59.0: a random yellow flag that is about to come makes the Race Flag widge
   return flags && leds && images && text && sc === 'SAFETY CAR SOON' && paused === 'Paused' && up === 'YELLOW FLAG' && none !== 'YELLOW FLAG SOON' && none !== 'SAFETY CAR SOON'; })());
 ok('the Race Flag widget always shows a flag, never the countdown: Ready before and during the start, the red flag during a restart', (() => {
   const W = require('../renderer/widgets.js'), txt = { flagStyle: 'text' }, start = C('flag', null, 0, { phase: 'countdown', lights: 2 }, txt).html; eng.flag = 'red'; const restart = C('flag', null, 0, { phase: 'countdown', lights: 2 }, txt).html; eng.flag = '';
-  return start === 'Ready' && restart === 'RED FLAG' && !W.FLAG_STATES.some((x: any) => x[0] === 'countdown') && W.FLAG_STATES.length === 7; })());
+  return start === 'Ready' && restart === 'RED FLAG' && !W.FLAG_STATES.some((x: string[]) => x[0] === 'countdown') && W.FLAG_STATES.length === 7; })());
 ok('the Race Flag widget draws a flag in the colour of the flag by default, with no yellow or red background', (() => {
-  require('../renderer/widgets.js'); const at = (st: any, flag?: any) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }); eng.flag = ''; return r; };
+  require('../renderer/widgets.js'); const at = (st: string, flag?: string | null) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }); eng.flag = ''; return r; };
   const g = at('running'), y = at('running', 'yellow'), r = at('running', 'red'), p = at('paused'), f = at('finished'), b = at('between'), rd = at('ready');
   const fill = (o: any) => (o.html.match(/<path d="M[^"]*" fill="(#[0-9a-f]{3,6})"/) || [])[1];
   return fill(g) === '#2ecc40' && fill(y) === '#ffd400' && fill(r) === '#d62828' && fill(rd) === '#4c9aff' && fill(p) === '#8a93a0'
@@ -166,22 +166,22 @@ ok('the Race Flag widget draws a flag in the colour of the flag by default, with
 ok('a red flag during a restart countdown still shows the red flag, and the countdown never shows lights', (() => { eng.flag = 'red'; const h = C('flag', null, 0, { phase: 'countdown', lights: 2 }).html; eng.flag = ''; return h.includes('#d62828') && !h.includes('sl on'); })());
 ok('the flag and LED pictures are named for a screen reader: the state before the start is Pre-Race', (() => { const W = require('../renderer/widgets.js'), names = { ready: 'Pre-Race', running: 'Racing (green flag)', paused: 'Paused', between: 'Heat finished (chequered flag)', finished: 'Finished (chequered flag)', yellow: 'Yellow flag', red: 'Red flag' };
   return Object.entries(names).every(([k, n]) => W.flagHtml(k).includes('aria-label="' + n + '"') && W.ledHtml(k).includes('aria-label="' + n + '"')); })());
-ok('the flag pictures are safe markup: nothing from outside goes in, all paths are numbers', (() => { const W = require('../renderer/widgets.js'); return ['ready', 'running', 'paused', 'between', 'finished', 'yellow', 'red', 'x"<script>'].every(st => { const h = W.flagHtml(st); return h.startsWith('<svg') && h.endsWith('</svg>') && !/<script|onload|href/i.test(h) && !(h.match(/ d="([^"]*)"/g) || []).some((d: any) => /[^0-9MLZVhv .\-]/.test(d.slice(4, -1))); }); })());
+ok('the flag pictures are safe markup: nothing from outside goes in, all paths are numbers', (() => { const W = require('../renderer/widgets.js'); return ['ready', 'running', 'paused', 'between', 'finished', 'yellow', 'red', 'x"<script>'].every(st => { const h = W.flagHtml(st); return h.startsWith('<svg') && h.endsWith('</svg>') && !/<script|onload|href/i.test(h) && !(h.match(/ d="([^"]*)"/g) || []).some((d: string) => /[^0-9MLZVhv .\-]/.test(d.slice(4, -1))); }); })());
 ok('the Race Flag widget in the palette shows its style as the sample', (() => { const W = require('../renderer/widgets.js'), d = W.def('flag'), sm = (o: any) => W.sampleOf(d, 0, { opt: o });
   return sm({}).includes('flagsvg') && sm({ flagStyle: 'leds' }).includes('<circle') && sm({ flagStyle: 'text' }) === 'Racing' && sm({ flagMirror: true }).includes('matrix(-1 0 0 1 22 0)') && !sm({}).includes('matrix(-1')
-    && d.optsLabel === 'Flag style' && d.options[0].key === 'flagStyle' && d.options[0].default === 'flags' && d.options[0].choices.map((c: any) => c[0]).join() === 'flags,leds,text,images'; })());
+    && d.optsLabel === 'Flag style' && d.options[0].key === 'flagStyle' && d.options[0].default === 'flags' && d.options[0].choices.map((c: string[]) => c[0]).join() === 'flags,leds,text,images'; })());
 ok('Flag style: a widget made before the choice keeps its look (pictures: Image set, old text choice: Text, otherwise Flags); a choice made now wins', (() => { const W = require('../renderer/widgets.js'), f = W.flagStyleOf;
   return f({}) === 'flags' && f(undefined) === 'flags' && f({ imageSet: 'S' }) === 'images' && f({ img_red: 'x.png' }) === 'images' && f({ flagShow: 'text' }) === 'text' && f({ flagStyle: 'leds', imageSet: 'S' }) === 'leds' && f({ flagStyle: 'nonsense' }) === 'flags'; })());
 ok('the Flags style can be mirrored: same flag, flying to the left from a pole on the right', (() => { const a = C('flag', null, 16000, undefined, { flagMirror: true }).html, b = C('flag', null, 16000, undefined, {}).html;
   return a.includes('<g transform="matrix(-1 0 0 1 22 0)">') && !b.includes('<g ') && a.replace(/<g transform="[^"]*">|<\/g>/g, '') === b && C('flag', null, 16000, undefined, { flagStyle: 'leds', flagMirror: true }).html === C('flag', null, 16000, undefined, { flagStyle: 'leds' }).html; })());
-ok('the LED style shows a round lens in the colour of the state: green racing, yellow, red, blue ready, grey with pause bars, a chequered lens at the end', (() => { require('../renderer/widgets.js'); const at = (st: any, flag?: any) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }, { flagStyle: 'leds' }); eng.flag = ''; return r; };
+ok('the LED style shows a round lens in the colour of the state: green racing, yellow, red, blue ready, grey with pause bars, a chequered lens at the end', (() => { require('../renderer/widgets.js'); const at = (st: string, flag?: string | null) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }, { flagStyle: 'leds' }); eng.flag = ''; return r; };
   const lens = (o: any) => (o.html.match(/<circle cx="11" cy="10.4" r="5.6" fill="(#[0-9a-f]{3,6})"/) || [])[1];
   const g = at('running'), y = at('running', 'yellow'), r = at('running', 'red'), rd = at('ready'), p = at('paused'), f = at('finished'), b = at('between');
   return lens(g) === '#2ecc40' && lens(y) === '#ffd400' && lens(r) === '#d62828' && lens(rd) === '#4c9aff' && lens(p) === '#8a93a0' && lens(f) === '#fff' && lens(b) === '#fff'
     && f.html.includes('fill="#111"') && b.html.includes('fill="#111"') && !g.html.includes('fill="#111"') && p.html.includes('stroke="#fff"') && g.bg === undefined && r.bg === undefined && !/flagsvg.*Racing<\/|RED FLAG/.test(r.html)
     && /aria-label="Red flag"/.test(r.html) && /aria-label="Finished/.test(f.html) && !g.html.includes('M5.5 21.5V3'); })());
 ok('the chequered squares of the LED stay inside the lens: every corner of every square is on or inside the circle', (() => { const W = require('../renderer/widgets.js'), h = W.ledHtml('finished'), d = (h.match(/fill="#111" stroke="none"/) && h.match(/<path d="([^"]*)" fill="#111"/)[1]) || '';
-  const pts = (d.match(/-?\d+(\.\d+)? -?\d+(\.\d+)?/g) || []).map((t: any) => t.split(' ').map(Number)); return pts.length > 20 && pts.every(([x, y]: any) => Math.hypot(x - 11, y - 10.4) <= 5.6 + 0.02); })());
+  const pts = (d.match(/-?\d+(\.\d+)? -?\d+(\.\d+)?/g) || []).map((t: string) => t.split(' ').map(Number)); return pts.length > 20 && pts.every(([x, y]: any) => Math.hypot(x - 11, y - 10.4) <= 5.6 + 0.02); })());
 ok('pictures for ready, between, finished states', ['ready', 'between', 'finished'].every(st => C('flag', null, 0, { phase: st }, { ['img_' + st]: img }).html.includes('flagimg')));
 ok('clock turns red / yellow with the flag, or not when switched off', (() => {
   eng.flag = 'red'; const r = C('clock', null), y0 = (eng.flag = 'yellow', C('clock', null)), off = C('clock', null, 16000, undefined, { flagColour: false }); eng.flag = '';
@@ -190,7 +190,7 @@ const rec = { sessionRecord: () => ({ time: 4900, name: 'Sam' }), trackRecord: (
 ok('session and track record show time and name', C('sessionrecord', null, 0, rec).html.includes('4.900') && C('sessionrecord', null, 0, rec).html.includes('Sam') && C('trackrecord', null, 0, rec).html.includes('Alex'));
 ok('record name can be hidden', !C('trackrecord', null, 0, rec, { showName: false }).html.includes('Alex') && C('trackrecord', null, 0, rec, { showName: false }).html.includes('4.500'));
 ok('no record yet shows a dash', C('trackrecord', null, 0, { trackRecord: () => null }).html === '–');
-const lbS = { standings: () => eng.standings(), laneColorsOf: (l: any) => (l === 0 ? { color: '#fff', bg: '#c00' } : {}) };
+const lbS = { standings: () => eng.standings(), laneColorsOf: (l: number) => (l === 0 ? { color: '#fff', bg: '#c00' } : {}) };
 const lb = C('leaderboard', null, 16000, lbS).html;
 ok('leaderboard has a row per car in position order, default columns', (lb.match(/<tr/g) || []).length === 2 && lb.indexOf('Alex') < lb.indexOf('Sam') && lb.includes('lb-best') && lb.includes('lb-gap') && lb.includes('lb-laps') && lb.includes('fi-nl') && !lb.includes('lb-last'));
 ok('leaderboard rows use lane colours', lb.includes('background:#c00'));
@@ -206,9 +206,9 @@ eng.cars[0].avatar = '';
   const fe = createRace({ type: 'race', laps: 50, minLap: 100, fuel: { on: true, tank: 100, perLap: 10, rate: 10, empty: 'warn', pitHold: 2000 }, entries: people.map(p => ({ ...p })) });
   fe.start(0); [1000, 2000, 3000].forEach(t => fe.cross(0, t)); // 70 L left
   const st2 = fe.standings();
-  const SF = (now: any, over: any = {}) => ({ eng: fe, now, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 50 }, heat: null, carByLane: (l: any) => fe.cars.find((c: any) => c.lane === l) || null,
+  const SF = (now: number, over: any = {}) => ({ eng: fe, now, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 50 }, heat: null, carByLane: (l: number) => fe.cars.find((c: any) => c.lane === l) || null,
     rowOf: (c: any) => st2.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st2, laneColorsOf: () => ({}), ...over });
-  const F = (type: any, lane: any, now: any, opt?: any) => T.content({ type, lane, opt }, SF(now));
+  const F = (type: string, lane: number, now: number, opt?: any) => T.content({ type, lane, opt }, SF(now));
   ok('fuel widget: bar with number by default', F('fuel', 0, 3500).html.includes('class="fbar"') && F('fuel', 0, 3500).html.includes('70 L') && F('fuel', 0, 3500).html.includes('width:70%'));
   ok('fuel widget: number only / bar only', (h => h.includes('class="fnum"') && !h.includes('fbar'))(F('fuel', 0, 3500, { mode: 'number' }).html) && !F('fuel', 0, 3500, { mode: 'bar' }).html.includes('ftxt'));
   fe.cars[0].fuel = 20; fe.cars[1].fuel = 5;
@@ -252,12 +252,12 @@ ok('custom text (lane) fills in the driver\'s values and escapes the text', (() 
   return h.startsWith('1. ') && h.includes('&lt;b&gt;') && !h.includes('<b>') && h.includes('NSR Ford GT40') && h.includes('{nope}') && C('textlane', 0).html.includes(eng.cars[0].driverName); })());
 ok('custom text (race) shows time left, laps left, leader and flag', (() => { const o = { standings: () => eng.standings() }, h = C('textrace', null, 16000, { ...o, setup: { sessionType: 'timed', duration: 1 } }, { text: '{timeleft} {lapsleft} {leader} {flag}' }).html;
   return h.startsWith('0:44 – ') && h.endsWith(' Racing') && h.includes(eng.standings()[0].car.driverName); })());
-ok('every listed variable of the custom text widgets gets a value', (() => { const lv = require("../renderer/widgets.js").TEXT_LANE_VARS.map((v: any) => '{' + v[0] + '}').join('|'), rv = require("../renderer/widgets.js").TEXT_RACE_VARS.map((v: any) => '{' + v[0] + '}').join('|'), o = { standings: () => eng.standings(), track: { name: 'Monza', length: 10, scale: 32 }, sessionRecord: () => ({ time: 4912, name: 'Sam' }), trackRecord: () => null };
+ok('every listed variable of the custom text widgets gets a value', (() => { const lv = require("../renderer/widgets.js").TEXT_LANE_VARS.map((v: string[]) => '{' + v[0] + '}').join('|'), rv = require("../renderer/widgets.js").TEXT_RACE_VARS.map((v: string[]) => '{' + v[0] + '}').join('|'), o = { standings: () => eng.standings(), track: { name: 'Monza', length: 10, scale: 32 }, sessionRecord: () => ({ time: 4912, name: 'Sam' }), trackRecord: () => null };
   const a = C('textlane', 0, 16000, o, { text: lv }).html, b = C('textrace', null, 16000, { ...o, setup: { sessionType: 'race', laps: 5, name: 'Club' } }, { text: rv }).html;
   return !/\{\w+\}/.test(a) && !/\{\w+\}/.test(b) && b.includes('Monza') && b.includes('Club') && b.includes('Sam'); })());
 ok('the text variable {yellowtarget} is the yellow flag target lap time of the race, and empty when the race has none', (() => { const withY = Object.assign(Object.create(eng), { yellow: { target: 15000, points: 1 } }), noY = Object.assign(Object.create(eng), { yellow: { target: 0, points: 0 } });
   const t = (e: any, text = '[{yellowtarget}]') => C('textrace', null, 16000, { eng: e, standings: () => eng.standings() }, { text }).html;
-  return t(withY) === '[15.000]' && t(noY) === '[]' && t(eng) === '[]' && t(Object.assign(Object.create(eng), { yellow: { target: 7500 } }), 'Yellow {yellowtarget}') === 'Yellow 7.500' && require('../renderer/widgets.js').TEXT_RACE_VARS.some((v: any) => v[0] === 'yellowtarget'); })());
+  return t(withY) === '[15.000]' && t(noY) === '[]' && t(eng) === '[]' && t(Object.assign(Object.create(eng), { yellow: { target: 7500 } }), 'Yellow {yellowtarget}') === 'Yellow 7.500' && require('../renderer/widgets.js').TEXT_RACE_VARS.some((v: string[]) => v[0] === 'yellowtarget'); })());
 ok('custom image: a rule picks its picture, otherwise the fixed one', (() => { const o = { image: 'FIXED', rules: [{ var: 'position', op: '=', value: '1', image: 'GOLD' }, { var: 'fuelpct', op: '<', value: '30', image: 'LOW' }, { var: 'name', op: '=', value: 'nobody', image: 'NAME' }] };
   const first = C('imagelane', 0, 16000, undefined, o).html, second = C('imagelane', 1, 16000, undefined, o).html;
   return first.includes('src="GOLD"') && second.includes('src="FIXED"') && C('imagelane', 0, 16000, undefined, { rules: [] }).html === '' && C('imagelane', 0, 16000, undefined, { image: 'X', fit: 'cover' }).html.includes('object-fit:cover'); })());
@@ -281,7 +281,7 @@ ok('the Start Lights widget uses the pictures of the chosen set', (() => { const
   ok('grid: a state with only some lights on: the lit ones use the state, the others Light off', (eng.flag = 'yellow', pics({}, { lights_yellow: '2' })) === 'Y Y OFF OFF4 OFF' && (eng.flag = '', true));
   ok('grid: a light of a state without a picture of its own is a plain round light (1.28.1: it does not borrow the Countdown picture of the light or of all lights)', (eng.flag = 'red', pics({}, { lights_red: '2' })) === 'R1 OFF OFF4 OFF' && (eng.flag = '', true));
   ok('grid: the race running (green) with no green pictures has plain round lights, and the lights that are off still use Light off', pics({}, { lights_running: '1' }) === 'OFF OFF OFF4 OFF' && !C('lights', null, 16000, { imageSets: sets }, { imageSet: 'G', lights_running: '5' }).html.includes('<image'));
-  ok('grid: a set with only Countdown and Lights off pictures: the countdown has them, yellow, red and paused have plain round lights', (() => { const o = [{ id: 'CD', kind: 'lights', images: { on: 'data:ON', off: 'data:OFF' } }], img = (h: any) => (h.match(/<image/g) || []).length, p = (over: any, opt?: any) => C('lights', null, 16000, { imageSets: o, ...over }, { imageSet: 'CD', ...opt }).html;
+  ok('grid: a set with only Countdown and Lights off pictures: the countdown has them, yellow, red and paused have plain round lights', (() => { const o = [{ id: 'CD', kind: 'lights', images: { on: 'data:ON', off: 'data:OFF' } }], img = (h: string) => (h.match(/<image/g) || []).length, p = (over: any, opt?: any) => C('lights', null, 16000, { imageSets: o, ...over }, { imageSet: 'CD', ...opt }).html;
     const cd = img(p({ phase: 'countdown', lights: 3 })); eng.flag = 'yellow'; const y = p({}, { lights_yellow: '5' }); eng.flag = 'red'; const r = p({}, { lights_red: '5' }); eng.flag = ''; const pa = p({ phase: 'paused' }, { lights_paused: '5' });
     return cd === 5 && img(y) === 0 && (y.match(/<circle/g) || []).length === 5 && img(r) === 0 && img(pa) === 0; })());
   ok('grid: the same pictures for a race setup that lets the lights follow the flag', (eng.flag = 'yellow', pics({ setup: { sessionType: 'race', laps: 5, lightsAfter: 'flags' } }, {})) === 'Y Y Y3 Y Y' && (eng.flag = '', true));
@@ -292,13 +292,13 @@ ok('the Start Lights widget uses the pictures of the chosen set', (() => { const
   ok('grid: a light with a picture in one state and none in another is a picture in one and a circle in the other', (() => { const g3 = [{ id: 'G', kind: 'lights', images: { red_1: 'data:R1' } }], h = (eng.flag = 'red', C('lights', null, 16000, { imageSets: g3 }, { imageSet: 'G', lights_red: '2' }).html); eng.flag = ''; return (h.match(/<image/g) || []).length === 1 && (h.match(/<circle/g) || []).length === 4 && h.includes('href="data:R1"'); })());
 }
 ok('start lights show the race state: five green lights by default, or the chosen number of lights in the state colour', (() => {
-  const on = (h: any) => (h.match(/class="sl on"/g) || []).length, run = (over: any, opt: any) => C('lights', null, 16000, over, opt).html;
+  const on = (h: string) => (h.match(/class="sl on"/g) || []).length, run = (over: any, opt: any) => C('lights', null, 16000, over, opt).html;
   const none = run(undefined, {}), three = run(undefined, { lights_running: '3' }), red = run(undefined, { lights_running: '3', lights_red: '5', lightcol_red: '#ff0000' });
   const redFlag = (eng.flag = 'red', run(undefined, { lights_running: '3', lights_red: '5', lightcol_red: '#ff0000' })); eng.flag = '';
   const greenDefault = run(undefined, { lights_running: '2' }), paused = run({ phase: 'paused' }, { lights_paused: '1', lights_running: '4' });
   return on(none) === 5 && on(three) === 3 && three.includes('fill:#2ecc40') && on(red) === 3 && on(redFlag) === 5 && redFlag.includes('fill:#ff0000') && on(greenDefault) === 2 && on(paused) === 1; })());
 ok('start lights follow flags even for a setup with the retired out setting; the widget\'s own choice still wins', (() => {
-  const on = (h: any) => (h.match(/class="sl on"/g) || []).length, setup = { sessionType: 'race', laps: 5, lightsAfter: 'flags' }, run = (over: any, opt: any) => C('lights', null, 16000, { setup, ...over }, opt).html;
+  const on = (h: string) => (h.match(/class="sl on"/g) || []).length, setup = { sessionType: 'race', laps: 5, lightsAfter: 'flags' }, run = (over: any, opt: any) => C('lights', null, 16000, { setup, ...over }, opt).html;
   const green = run({}, {}), out = C('lights', null, 16000, { setup: { sessionType: 'race', laps: 5, lightsAfter: 'out' } }, {}).html;
   eng.flag = 'yellow'; const yellow = run({}, {}); eng.flag = 'red'; const red = run({}, {}), redOwn = run({}, { lights_red: '2' }); eng.flag = '';
   const paused = run({ phase: 'paused' }, {}), cd = run({ phase: 'countdown', lights: 2 }, {});
@@ -318,7 +318,7 @@ ok('the avatar fills its widget (square frame, no rounding)', (() => { eng.cars[
 {
   const Sp = require('../renderer/speed.js');
   const track = { length: 13, scale: '1:32' };
-  const SP = (type: any, lane: any, opt?: any, over: any = {}) => T.content({ type, lane, opt }, mkS(16000, { track, ...over }));
+  const SP = (type: string, lane: number, opt?: any, over: any = {}) => T.content({ type, lane, opt }, mkS(16000, { track, ...over }));
   const lastKmh = Sp.kmh(13, 5100), bestKmh = Sp.kmh(13, 5000), avgKmh = Sp.kmh(13, (5000 + 5200 + 5100) / 3);
   ok('speed (default): scaled, km/h, last lap', SP('speed', 0).html === `${(lastKmh * 32).toFixed(0)} km/h`);
   { const lt = { length: 13, lanes: 2, scale: '1:32' }, R = { mode: 'real' }, k = (x: any) => parseFloat(x.html);
@@ -340,7 +340,7 @@ ok('the avatar fills its widget (square frame, no rounding)', (() => { eng.cars[
 }
 
 // controls
-const b = (type: any, phase: any, over?: any) => C(type, null, 0, { phase, ...over });
+const b = (type: string, phase: string, over?: any) => C(type, null, 0, { phase, ...over });
 ok('start is only available before the race and between heats', !b('start', 'ready').disabled && b('start', 'running').disabled && !b('start', 'between', { heat: { idx: 1, count: 3 } }).disabled);
 ok('start is off while the pre-race call is being said, on again afterwards, and on a viewer that has no such flag', b('start', 'ready', { calling: true }).disabled === true && b('start', 'between', { calling: true, heat: { idx: 1, count: 3 } }).disabled === true && !b('start', 'ready', { calling: false }).disabled && !b('start', 'ready').disabled);
 ok('start button names the next heat', b('start', 'between', { heat: { idx: 1, count: 3 } }).html === 'Start heat 2');
@@ -361,16 +361,16 @@ ok('controls are marked as buttons', b('start', 'ready').button === true && C('c
 { const Wd = require('../renderer/widgets.js');
   const fuel = { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 };
   const e2 = createRace({ type: 'race', laps: 9, endRule: 'all', entries: people, fuel, bop: { mode: 'manual', tank: true } }); e2.start(0); e2.bopSet(0, -20, 0); e2.bopSet(1, 10, 0); [5000, 10000].forEach(t => e2.cross(0, t)); [5000].forEach(t => e2.cross(1, t));
-  const S2 = (over?: any) => ({ ...mkS(11000), eng: e2, carByLane: (l: any) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => e2.standings().find((r: any) => r.car === c), ...over });
-  const B = (lane: any, opt?: any, over?: any) => T.content(w('bop', lane, opt), S2(over));
+  const S2 = (over?: any) => ({ ...mkS(11000), eng: e2, carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => e2.standings().find((r: any) => r.car === c), ...over });
+  const B = (lane: number, opt?: any, over?: any) => T.content(w('bop', lane, opt), S2(over));
   ok('the Balance of Power widget: hindered shows the arrow down and the percentage on the colour, helped the arrow up', B(0).html === 'BoP ▼ −20%' && B(0).bg === '#ff8c00' && B(0).color === '#000' && B(1).html === 'BoP ▲ +10%' && B(1).bg === '#3ddc84');
   ok('...the colours are the ones of the options, with a text that can be read on them', (() => { const x = B(0, { hinderColor: '#7a0000', helpColor: '#ffffff' }), y = B(1, { hinderColor: '#7a0000', helpColor: '#ffffff' }); return x.bg === '#7a0000' && x.color === '#fff' && y.bg === '#ffffff' && y.color === '#000'; })());
   ok('...without the percentage it shows only the arrow', B(0, { showPercent: false }).html === 'BoP ▼' && B(1, { showPercent: false }).html === 'BoP ▲');
-  ok('a car without it says "BoP off" (or nothing, when that is switched off), with no colour', (() => { const e3 = createRace({ type: 'race', laps: 9, endRule: 'all', entries: people, fuel, bop: { mode: 'manual' } }); e3.start(0); const o = { eng: e3, carByLane: (l: any) => e3.cars.find((c: any) => c.lane === l) || null }; const a = T.content(w('bop', 0, {}), S2(o)), b = T.content(w('bop', 0, { showOff: false }), S2(o)); return a.html === 'BoP off' && !a.bg && b.html === ''; })());
+  ok('a car without it says "BoP off" (or nothing, when that is switched off), with no colour', (() => { const e3 = createRace({ type: 'race', laps: 9, endRule: 'all', entries: people, fuel, bop: { mode: 'manual' } }); e3.start(0); const o = { eng: e3, carByLane: (l: number) => e3.cars.find((c: any) => c.lane === l) || null }; const a = T.content(w('bop', 0, {}), S2(o)), b = T.content(w('bop', 0, { showOff: false }), S2(o)); return a.html === 'BoP off' && !a.bg && b.html === ''; })());
   ok('a race without Balance of Power (no fuel, or the race setup has it off) shows "BoP off", an empty lane nothing', C('bop', 0).html === 'BoP off' && C('bop', 7).html === '');
   ok('the fuel % variable uses the size of the tank of the car (a hindered car has 80 litres, a helped one 110)', (() => { const pct = T.content(w('textlane', 0, { text: '{fuelpct}' }), S2()).html, other = T.content(w('textlane', 1, { text: '{fuelpct}' }), S2()).html; return e2.tankOf(0) === 80 && e2.tankOf(1) === 110 && pct === Math.round(e2.fuelOf(0, 11000) / 80 * 100) + '%' && other === Math.round(e2.fuelOf(1, 11000) / 110 * 100) + '%' && pct === '94%' && other === '89%'; })());
   ok('...and the Fuel widget draws the fuel against that tank too', (() => { const Wd2 = require('../renderer/widgets.js'); return T.content(w('fuel', 0, {}), S2()).html === Wd2.fuelHtml(e2.fuelOf(0, 11000), 80, {}) && T.content(w('fuel', 1, {}), S2()).html === Wd2.fuelHtml(e2.fuelOf(1, 11000), 110, {}); })());
-  ok('{bop} in a text is the signed percentage (a dash when there is none), and it is one of the variables of the text widgets', T.content(w('textlane', 0, { text: '{bop}' }), S2()).html === '−20%' && T.content(w('textlane', 1, { text: '{bop}' }), S2()).html === '+10%' && C('textlane', 0, 16000, undefined, { text: '{bop}' }).html === '–' && Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'bop'));
+  ok('{bop} in a text is the signed percentage (a dash when there is none), and it is one of the variables of the text widgets', T.content(w('textlane', 0, { text: '{bop}' }), S2()).html === '−20%' && T.content(w('textlane', 1, { text: '{bop}' }), S2()).html === '+10%' && C('textlane', 0, 16000, undefined, { text: '{bop}' }).html === '–' && Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'bop'));
   const d = Wd.def('bop');
   ok('the widget is in the Slotcar group, is per lane, has its options and a sample for the editor', d && d.group === 'Slotcar' && d.perLane === true && d.options.map((o: any) => o.key).join() === 'showPercent,showOff,hinderColor,helpColor' && d.sample(0) === 'BoP ▼ −20%' && d.sample(1) === 'BoP off' && d.sample(2) === 'BoP ▲ +15%'); }
 console.log(fails ? fails + ' TIMING TESTS FAILED' : 'ALL TIMING TESTS PASSED'); process.exit(fails ? 1 : 0);

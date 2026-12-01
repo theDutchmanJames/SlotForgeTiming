@@ -16,13 +16,13 @@ function answer(body: any, status = 200) {
     text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
   };
 }
-const files = (tag: any) => {
+const files = (tag: string) => {
   const v = tag.replace(/^v/, '');
   return ['Setup-x64.exe', 'Portable-x64.exe', 'mac-universal.dmg', 'linux-x86_64.AppImage', 'linux-amd64.deb'].map(
     (end, i) => ({ name: `SlotForgeCircuit-${v}-${end}`, size: 1000 + i, digest: `sha256:${'a'.repeat(64)}` })
   );
 };
-const latest = (tag: any, extra: any = {}) => ({
+const latest = (tag: string, extra: any = {}) => ({
   assets: files(tag),
   tag_name: tag,
   html_url: `${HOME}/releases/tag/${tag}`,
@@ -34,7 +34,7 @@ const latest = (tag: any, extra: any = {}) => ({
 });
 
 function fixture(
-  t: any,
+  t: import('node:test').TestContext,
   {
     current = '1.6.0',
     reply = () => answer(latest('v1.7.0')),
@@ -55,7 +55,7 @@ function fixture(
       edition,
       downloads: path.join(profile, 'Downloads'),
       now: () => clock.now,
-      fetch: async (url: any, init: any) => {
+      fetch: async (url: string, init: any) => {
         calls.push({ url, init });
         return (reply as any)(url, init);
       },
@@ -74,7 +74,7 @@ test('version numbers are compared numerically', () => {
   assert.throws(() => U.repository('https://example.com/x/y'), /releases/);
 });
 
-test('finds a newer release and asks GitHub only for the latest release', async (t: any) => {
+test('finds a newer release and asks GitHub only for the latest release', async (t: import('node:test').TestContext) => {
   const f = fixture(t);
   const s = await f.u.check();
   assert.equal(f.calls.length, 1);
@@ -89,7 +89,7 @@ test('finds a newer release and asks GitHub only for the latest release', async 
   assert.equal(f.make().status().latest.version, '1.7.0');
 });
 
-test('same or older release: up to date, no notice', async (t: any) => {
+test('same or older release: up to date, no notice', async (t: import('node:test').TestContext) => {
   for (const tag of ['v1.6.0', 'v1.5.9']) {
     const f = fixture(t, { reply: () => answer(latest(tag)) });
     const s = await f.u.check();
@@ -100,7 +100,7 @@ test('same or older release: up to date, no notice', async (t: any) => {
   }
 });
 
-test('after updating Circuit the stored newer release no longer shows', async (t: any) => {
+test('after updating Circuit the stored newer release no longer shows', async (t: import('node:test').TestContext) => {
   const f = fixture(t);
   await f.u.check();
   const updated = new U.UpdateCheck({
@@ -115,7 +115,7 @@ test('after updating Circuit the stored newer release no longer shows', async (t
   assert.equal(updated.status().upToDate, true);
 });
 
-test('Skip hides the pop-up until an even newer version appears', async (t: any) => {
+test('Skip hides the pop-up until an even newer version appears', async (t: import('node:test').TestContext) => {
   let tag = 'v1.7.0';
   const f = fixture(t, { reply: () => answer(latest(tag)) });
   await f.u.check();
@@ -130,7 +130,7 @@ test('Skip hides the pop-up until an even newer version appears', async (t: any)
   assert.equal(later.notify, true);
 });
 
-test('checks once at start when it is on, never when off or in development; Check now always works', async (t: any) => {
+test('checks once at start when it is on, never when off or in development; Check now always works', async (t: import('node:test').TestContext) => {
   const f = fixture(t);
   const s1 = await f.u.startupCheck();
   assert.equal(f.calls.length, 1);
@@ -152,7 +152,7 @@ test('checks once at start when it is on, never when off or in development; Chec
   assert.equal(dev.calls.length, 1, 'Check now still works');
 });
 
-test('rejects unexpected answers without changing the known release', async (t: any) => {
+test('rejects unexpected answers without changing the known release', async (t: import('node:test').TestContext) => {
   const cases = [
     [answer('not json'), /unexpected answer/],
     [answer(latest('v1.7.0', { draft: true })), /unpublished/],
@@ -173,7 +173,7 @@ test('rejects unexpected answers without changing the known release', async (t: 
   }
 });
 
-test('a damaged settings file falls back to safe defaults', (t: any) => {
+test('a damaged settings file falls back to safe defaults', (t: import('node:test').TestContext) => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.profile, 'update-check.json'), '{broken');
   assert.equal(f.make().status().enabled, true);
@@ -191,14 +191,14 @@ test('a damaged settings file falls back to safe defaults', (t: any) => {
   assert.equal(s.latest, null, 'an unsafe stored tag is ignored');
 });
 
-test('the page to open is built from this repository and the version only', async (t: any) => {
+test('the page to open is built from this repository and the version only', async (t: import('node:test').TestContext) => {
   const f = fixture(t, { reply: () => answer(latest('v1.7.0', { html_url: 'https://evil.example/x' })) });
   await f.u.check();
   assert.equal(f.u.releaseUrl(), `${HOME}/releases/tag/v1.7.0`);
   assert.equal(U.pageUrl(REPO, '1.7.0'), `${HOME}/releases/tag/1.7.0`);
 });
 
-test('the pop-up waits until the file for this copy is attached to the release', async (t: any) => {
+test('the pop-up waits until the file for this copy is attached to the release', async (t: import('node:test').TestContext) => {
   let assets = files('v1.7.0').filter(a => /Setup|Portable/.test(a.name));
   const f = fixture(t, {
     edition: { platform: 'darwin', arch: 'arm64' },
@@ -214,7 +214,7 @@ test('the pop-up waits until the file for this copy is attached to the release',
   assert.equal(s.notify, true);
 });
 
-test('Skip stays quiet if the newest release is withdrawn and an older one becomes latest', async (t: any) => {
+test('Skip stays quiet if the newest release is withdrawn and an older one becomes latest', async (t: import('node:test').TestContext) => {
   let tag = 'v1.8.0';
   const f = fixture(t, { reply: () => answer(latest(tag)) });
   await f.u.check();
@@ -225,7 +225,7 @@ test('Skip stays quiet if the newest release is withdrawn and an older one becom
   assert.equal(s.notify, false);
 });
 
-test('a missing or odd homepage never stops Circuit from opening', async (t: any) => {
+test('a missing or odd homepage never stops Circuit from opening', async (t: import('node:test').TestContext) => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const u = new U.UpdateCheck({
@@ -243,9 +243,9 @@ test('a missing or odd homepage never stops Circuit from opening', async (t: any
   assert.equal(U.repository(HOME + '#readme'), REPO);
 });
 
-test('a timeout or a quit abandons the check with a clear message', async (t: any) => {
+test('a timeout or a quit abandons the check with a clear message', async (t: import('node:test').TestContext) => {
   const f = fixture(t, {
-    reply: (_url: any, init: any) =>
+    reply: (_url: string, init: any) =>
       new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Error('aborted')))),
   });
   const pending = f.u.check();
@@ -255,7 +255,7 @@ test('a timeout or a quit abandons the check with a clear message', async (t: an
   assert.equal(await f.u.startupCheck(), null);
 });
 
-test('a result that cannot be saved to disk is still used for this session', async (t: any) => {
+test('a result that cannot be saved to disk is still used for this session', async (t: import('node:test').TestContext) => {
   const f = fixture(t);
   fs.mkdirSync(path.join(f.profile, 'update-check.json.tmp')); // Makes the save fail.
   const s = await f.u.check();
@@ -263,7 +263,7 @@ test('a result that cannot be saved to disk is still used for this session', asy
   assert.equal(s.lastError, null);
 });
 
-test('setting validation', (t: any) => {
+test('setting validation', (t: import('node:test').TestContext) => {
   const f = fixture(t);
   assert.throws(() => f.u.setEnabled('yes'), /Choose/);
   assert.equal(f.u.setEnabled(false).enabled, false);
@@ -320,7 +320,7 @@ test('the download is the file for this copy of Circuit', () => {
 });
 
 // A download answer that sends `bytes` in two pieces.
-const stream = (bytes: any) => ({
+const stream = (bytes: Buffer) => ({
   ok: true,
   status: 200,
   body: {
@@ -330,14 +330,14 @@ const stream = (bytes: any) => ({
     },
   },
 });
-const sha = (bytes: any) => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+const sha = (bytes: Buffer) => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
 
-test('Download saves the checked file in Downloads and nowhere else', async (t: any) => {
+test('Download saves the checked file in Downloads and nowhere else', async (t: import('node:test').TestContext) => {
   const bytes = Buffer.from('circuit installer');
   const release = latest('v1.7.0', {
     assets: [{ name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', size: bytes.length, digest: `sha256:${sha(bytes)}` }],
   });
-  const f = fixture(t, { reply: (url: any) => (url.includes('/releases/download/') ? stream(bytes) : answer(release)) });
+  const f = fixture(t, { reply: (url: string) => (url.includes('/releases/download/') ? stream(bytes) : answer(release)) });
   await f.u.check();
   const s = await f.u.startDownload();
   assert.equal(f.calls[1].url, `${HOME}/releases/download/v1.7.0/SlotForgeCircuit-1.7.0-Setup-x64.exe`);
@@ -348,7 +348,7 @@ test('Download saves the checked file in Downloads and nowhere else', async (t: 
   assert.deepEqual(fs.readdirSync(path.join(f.profile, 'Downloads')), ['SlotForgeCircuit-1.7.0-Setup-x64.exe']);
 });
 
-test('a download that does not match the release is removed', async (t: any) => {
+test('a download that does not match the release is removed', async (t: import('node:test').TestContext) => {
   const bytes = Buffer.from('circuit installer');
   for (const [asset, message] of [
     [{ size: bytes.length, digest: `sha256:${'0'.repeat(64)}` }, /does not match/],
@@ -356,7 +356,7 @@ test('a download that does not match the release is removed', async (t: any) => 
     [{ size: 4 }, /larger/],
   ]) {
     const release = latest('v1.7.0', { assets: [{ name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', ...asset }] });
-    const f = fixture(t, { reply: (url: any) => (url.includes('/releases/download/') ? stream(bytes) : answer(release)) });
+    const f = fixture(t, { reply: (url: string) => (url.includes('/releases/download/') ? stream(bytes) : answer(release)) });
     await f.u.check();
     await assert.rejects(f.u.startDownload(), message);
     assert.equal(f.u.status().download.state, 'failed');
@@ -365,10 +365,10 @@ test('a download that does not match the release is removed', async (t: any) => 
   }
 });
 
-test('a download can be cancelled, and there is none without a file for this copy', async (t: any) => {
+test('a download can be cancelled, and there is none without a file for this copy', async (t: import('node:test').TestContext) => {
   const release = latest('v1.7.0');
   const f = fixture(t, {
-    reply: (url: any, init: any) =>
+    reply: (url: string, init: any) =>
       url.includes('/releases/download/')
         ? Promise.resolve({
             ok: true,
@@ -394,7 +394,7 @@ test('a download can be cancelled, and there is none without a file for this cop
   await assert.rejects(none.u.startDownload(), /no download for this copy/);
 });
 
-test("What's new and the files are remembered, and checked again when read back", async (t: any) => {
+test("What's new and the files are remembered, and checked again when read back", async (t: import('node:test').TestContext) => {
   const f = fixture(t, { reply: () => answer(latest('v1.7.0', { body: "## What's new\n- **Lanes:** more cars" })) });
   await f.u.check();
   const again = f.make().status();
@@ -410,7 +410,7 @@ test("What's new and the files are remembered, and checked again when read back"
   assert.deepEqual(read.latest.notes, [{ text: 'ok' }]);
 });
 
-test('another SlotForge app uses the same code with its own names', async (t: any) => {
+test('another SlotForge app uses the same code with its own names', async (t: import('node:test').TestContext) => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const calls: any[] = [];
@@ -422,7 +422,7 @@ test('another SlotForge app uses the same code with its own names', async (t: an
     artifactPrefix: 'SlotForgeTiming',
     userAgent: 'SlotForge-Timing',
     edition: { platform: 'win32', arch: 'x64', portable: true },
-    fetch: async (url: any, init: any) => {
+    fetch: async (url: string, init: any) => {
       calls.push({ url, init });
       return answer({
         tag_name: 'v2.4.0',

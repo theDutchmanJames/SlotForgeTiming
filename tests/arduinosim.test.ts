@@ -1,10 +1,10 @@
 const B = require('../renderer/arduinobox.js'), Sim = require('../renderer/arduinosim.js');
-let fails = 0; const ok = (n: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
+let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
 function rig(cars?: any) {
   let pc = 50000; const now = () => pc, rnd = (() => { let s = 11; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
   const sim = Sim.createSim({ now, cars, random: rnd }), link = B.createLink({ now }), out: any[] = [];
-  sim.onData((b: any) => link.feed(b)); link.on((e: any) => out.push(e)); link.setConnected(true); link.setSender((b: any) => sim.write(b));
-  const step = (ms: any, keep = true) => { for (let i = 0; i < ms; i += 10) { pc += 10; if (keep && pc % 1000 === 0) sim.write(B.C.keepalive()); sim.tick(); } };
+  sim.onData((b: Uint8Array) => link.feed(b)); link.on((e: any) => out.push(e)); link.setConnected(true); link.setSender((b: any) => sim.write(b));
+  const step = (ms: number, keep = true) => { for (let i = 0; i < ms; i += 10) { pc += 10; if (keep && pc % 1000 === 0) sim.write(B.C.keepalive()); sim.tick(); } };
   return { sim, link, out, step, now };
 }
 {

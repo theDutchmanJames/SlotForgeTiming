@@ -14,7 +14,7 @@ const L = require(E + 'query-lap-values.cjs');
 function exact(db: any) {
   const direct = db
     .prepare(
-      `SELECT key,participant,position,${L.columns.map((c: any) => `json_extract(json,'${L.values[c]}') ${c}`).join(',')} FROM query_laps ORDER BY 1,2,3`
+      `SELECT key,participant,position,${L.columns.map((c: string) => `json_extract(json,'${L.values[c]}') ${c}`).join(',')} FROM query_laps ORDER BY 1,2,3`
     )
     .all();
   const kept = db.prepare(`SELECT key,participant,position,${L.columns.join(',')} FROM query_lap_values ORDER BY 1,2,3`).all();
@@ -68,7 +68,7 @@ test('the values of a lap follow every save, change and removal of the lap, also
   assert.equal(require(E + 'query-index.cjs').structure(db).laps, false, 'a missing trigger is noticed and the table rebuilt');
 });
 
-test('an existing car library gets the lap values when it opens, and its statistics stay the same', async (t: any) => {
+test('an existing car library gets the lap values when it opens, and its statistics stay the same', async (t: import('node:test').TestContext) => {
   const seed = (d: any) => {
     d.drivers = [{ id: 'd', name: 'Driver' }];
     d.tracks = [{ id: 't', name: 'Track', length: 20, lanes: 2 }];
@@ -113,7 +113,7 @@ test('an existing car library gets the lap values when it opens, and its statist
   const db = new DatabaseSync(file);
   assert.equal(exact(db), db.prepare('SELECT count(*) n FROM query_laps').get().n);
   // a library saved by an earlier Timing or Paddock: no lap values yet
-  db.exec(L.TRIGGERS.map((x: any) => `DROP TRIGGER ${x};`).join('') + 'DROP TABLE query_lap_values;');
+  db.exec(L.TRIGGERS.map((x: string) => `DROP TRIGGER ${x};`).join('') + 'DROP TABLE query_lap_values;');
   const { Store } = require(E + 'store.cjs');
   new Store(file, { deferred: true });
   assert.ok(require(E + 'query-index.cjs').structure(db).laps);

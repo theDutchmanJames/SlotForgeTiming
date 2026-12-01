@@ -4,16 +4,16 @@
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
 (global as any).Icons = require('../renderer/icons.js');
-(global as any).esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as any).esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 (global as any).AdjustPad = require('../renderer/adjustpad.js');
 global.Distance = require('../renderer/distance.js');
 const E = RaceEngine, Ds = Distance, Review = require('../renderer/review.js'), LS = require('../renderer/liveshare.js'), schema = require('../schema.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const NAMES = ['Alex', 'Sam', 'Kim', 'Lee', 'Max'];
 const entries = (n = 5) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: NAMES[i], carName: 'car' + i }));
 const SEC = { count: 4, names: ['Start', 'Hairpin', '', 'Back'] };
 const order = (r: any) => r.standings().map((x: any) => r.cars[x.index].driverName).join();
-const feed = (r: any, plan: any) => { const ev: any[] = []; plan.forEach(([i, n, base]: any) => { for (let k = 1; k <= n; k++) ev.push([k * base, i]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([t, i]) => r.cross(i, t)); };
+const feed = (r: any, plan: number[][]) => { const ev: any[] = []; plan.forEach(([i, n, base]: any) => { for (let k = 1; k <= n; k++) ev.push([k * base, i]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([t, i]) => r.cross(i, t)); };
 // 5 laps, the race ends when the lead car finishes: Alex 5 laps; Kim, Lee and Sam 4 laps (Kim crossed first, then Lee, then Sam); Max 3 laps
 const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps: 5, endRule: 'leader', entries: entries(), sectors: SEC, ...over }); r.start(0); feed(r, [[0, 5, 10000], [2, 4, 10100], [3, 4, 10200], [1, 4, 10300], [4, 3, 10400]]); return r; };
 
@@ -24,7 +24,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   ok('...the names are optional and in driving order, trimmed, one for every sector (empty for a sector without one), and names beyond the count are dropped', JSON.stringify(Ds.sectors({ sectors: 4 }).names) === '["","","",""]'
     && JSON.stringify(Ds.sectors({ sectors: 3, sectorNames: ' Start , Hairpin ,Back, Extra ' }).names) === '["Start","Hairpin","Back"]' && JSON.stringify(Ds.sectors({ sectors: 4, sectorNames: 'Start,,Back' }).names) === '["Start","","Back",""]');
   ok('a sector is called "Sector 2", with its name behind it when it has one', Ds.sectorLabel(SEC, 2) === 'Sector 2 · Hairpin' && Ds.sectorLabel(SEC, 3) === 'Sector 3' && Ds.sectorLabel(null, 1) === 'Sector 1' && Ds.sectorLabel({ count: 2 }, 2) === 'Sector 2');
-  const t = schema.tracks, f = (k: any) => t.fields.find((x: any) => x.key === k);
+  const t = schema.tracks, f = (k: string) => t.fields.find((x: any) => x.key === k);
   ok('the Track form has a group Sectors between the lanes and the lap time limits, with the number of sectors and the names', t.groups.map((g: any) => g.id).join() === 'basics,length,sectors,laps,extras' && f('sectors').group === 'sectors' && f('sectorNames').group === 'sectors'
     && t.fields.map((x: any) => x.key).join().includes('laneLengths,sectors,sectorNames,targetLap,minLap'));
   ok('...the number is a whole number from 0 to 12 that may stay empty, the names are text that may stay empty, and both say how it works', f('sectors').type === 'number' && f('sectors').min === 0 && f('sectors').max === 12 && f('sectors').step === 1 && f('sectors').optional === true && f('sectorNames').type === 'text' && f('sectorNames').optional === true
@@ -133,14 +133,14 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
     const cars = 3 + Math.floor(rnd() * 4), r = E.createRace({ type: 'race', laps: 8, endRule: 'leader', entries: entries(cars).map((e, i) => ({ ...e, driverName: 'C' + i })), sectors: SEC }); r.start(0);
     const plan = [[0, 8, 10000]]; for (let i = 1; i < cars; i++) plan.push([i, 4 + Math.floor(rnd() * 3), 10000 + Math.floor(rnd() * 900)]); feed(r, plan);
     const before = r.standings().map((x: any) => x.index);
-    r.cars.forEach((c: any, i: any) => { if (!c.done) { const s = Math.floor(rnd() * 5); r.setSector(i, s === 0 ? null : s); } });
+    r.cars.forEach((c: any, i: number) => { if (!c.done) { const s = Math.floor(rnd() * 5); r.setSector(i, s === 0 ? null : s); } });
     for (let m = 0; m < 6; m++) { const i = Math.floor(rnd() * cars); r.moveSector(i, rnd() < 0.5 ? -1 : 1); }
     const after = r.standings().map((x: any) => x.index);
-    const lapsOf = (i: any) => r.lapsOf(r.cars[i]);
+    const lapsOf = (i: number) => r.lapsOf(r.cars[i]);
     // the laps never get out of order, the finished car is first, and the same list again
-    const sorted = after.every((i: any, p: any) => p === 0 || lapsOf(after[p - 1]) >= lapsOf(i)), same = JSON.stringify(after) === JSON.stringify(r.standings().map((x: any) => x.index));
+    const sorted = after.every((i: number, p: number) => p === 0 || lapsOf(after[p - 1]) >= lapsOf(i)), same = JSON.stringify(after) === JSON.stringify(r.standings().map((x: any) => x.index));
     const perm = [...after].sort((a, b) => a - b).join() === [...before].sort((a, b) => a - b).join();
-    const inGroups = after.every((i: any, p: any) => p === 0 || lapsOf(after[p - 1]) !== lapsOf(i) || r.cars[i].done || r.cars[after[p - 1]].done || (r.cars[after[p - 1]].sector || 0) >= (r.cars[i].sector || 0));
+    const inGroups = after.every((i: number, p: number) => p === 0 || lapsOf(after[p - 1]) !== lapsOf(i) || r.cars[i].done || r.cars[after[p - 1]].done || (r.cars[after[p - 1]].sector || 0) >= (r.cars[i].sector || 0));
     if (!(sorted && same && perm && inGroups && after[0] === 0)) bad++;
   }
   ok('60 random races: the laps never get out of order, the car that finished is first, all cars are there once, in a group of the same laps the later sector is first, and the order is the same every time', bad === 0); }
@@ -150,7 +150,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }]], points: [10, 8, 6], lanes: 3, finals: 'none', resultBy: 'points' }), ent = H.entries().map((e: any) => ({ ...e }));
   const q = E.createRace({ type: 'race', laps: 5, endRule: 'leader', entries: ent, sectors: SEC }); q.start(0);
   feed(q, [[0, 5, 10000], [1, 4, 10100], [2, 4, 10200]]);
-  const byDriver = (id: any) => q.cars.findIndex((c: any) => c.driverId === id);
+  const byDriver = (id: string) => q.cars.findIndex((c: any) => c.driverId === id);
   q.setSector(byDriver('d2'), 2); q.setSector(byDriver('d1'), 1);
   H.record(q); const rows = H.results[0].rows;
   ok('a heat holds the sector of a car that did not finish in its row, with the name of the sector, and the places follow it (Kim in sector 2 ahead of Sam in sector 1)', rows.map((r: any) => r.participant + ':' + r.pos).join() === '0:1,2:2,1:3'
@@ -174,7 +174,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   const st = LS.packStatic({ eng: r, base: { personal: new Map(), track: Infinity, trackName: '' } });
   let cloned = true; try { structuredClone(st); } catch { cloned = false; }
   ok('...and the sectors of the track travel in the settings of the race, so the other window works out the same order', cloned && st.cfg.sectors.count === 4 && st.cfg.sectors.names.join() === 'Start,Hairpin,,Back'
-    && (() => { const v = E.createRace({ ...st.cfg, entries: st.cfg.entries.map((e: any) => ({ ...e })) }); v.cars.forEach((c: any, i: any) => Object.assign(c, wire(got.state.cars[i]))); return order(v) === order(r) && v.sectors.count === 4; })()); }
+    && (() => { const v = E.createRace({ ...st.cfg, entries: st.cfg.entries.map((e: any) => ({ ...e })) }); v.cars.forEach((c: any, i: number) => Object.assign(c, wire(got.state.cars[i]))); return order(v) === order(r) && v.sectors.count === 4; })()); }
 
 // ---- the review ----
 { const r = leader(); const html = () => Review.html(r, {});
@@ -185,7 +185,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   ok('...no arrows yet: no two cars share a sector', !h.includes('data-rv="sectormove"'));
   r.setSector(1, 3); r.setSector(2, 3); r.setSector(3, 2); h = html();
   ok('a car with a sector has it selected', /<option value="3" selected>/.test(h.split('data-rvs="1"')[1].split('</tr>')[0]) && /<option value="2" selected>/.test(h.split('data-rvs="3"')[1].split('</tr>')[0]) && !/ selected>/.test(h.split('data-rvs="4"')[1].split('</tr>')[0]));
-  const rowOf = (i: any) => h.split(`data-rvs="${i}"`)[1].split('</tr>')[0];
+  const rowOf = (i: number) => h.split(`data-rvs="${i}"`)[1].split('</tr>')[0];
   ok('...two cars in the same sector with the same laps get arrows (Sam and Kim, in sector 3), a car alone in its sector does not', (rowOf(1).match(/data-rv="sectormove"/g) || []).length === 2 && (rowOf(2).match(/data-rv="sectormove"/g) || []).length === 2);
   const first = order(r).split(',').indexOf('Sam') < order(r).split(',').indexOf('Kim') ? 1 : 2, second = first === 1 ? 2 : 1;
   ok('...the first of the pair cannot go up, the second cannot go down, and the labels say what the arrows do', new RegExp(`data-car="${first}" data-dir="-1"[^>]*disabled`).test(rowOf(first)) && !new RegExp(`data-car="${first}" data-dir="1"[^>]*disabled`).test(rowOf(first)) && new RegExp(`data-car="${second}" data-dir="1"[^>]*disabled`).test(rowOf(second)) && !new RegExp(`data-car="${second}" data-dir="-1"[^>]*disabled`).test(rowOf(second))

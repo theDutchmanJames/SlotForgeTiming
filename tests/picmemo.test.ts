@@ -7,7 +7,7 @@ const Wd = require(R + 'renderer/widgets.js');
 const WW = require(R + 'renderer/weatherwidgets.js');
 let fails = 0;
 const say: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const pic = (n: any, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
+const pic = (n: number, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
 
 // ---- the helper ----
 { const s = PM.site(); let built = 0; const mk = () => { built++; return 'x'.repeat(10) + built; };
@@ -27,7 +27,7 @@ const pic = (n: any, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
   const s3 = PM.site(); for (let i = 0; i < PM.MAX_ENTRIES + 5; i++) PM.once(s3, [pic(3000, String.fromCharCode(65 + (i % 26))) + i], () => 'y'.repeat(3000));
   say('only a number of pictures are kept, the newest', s3.list.length === PM.MAX_ENTRIES);
   const s4 = PM.site(); const hugeBuilder = () => 'z'.repeat(1e6); for (let i = 0; i < 20; i++) PM.once(s4, [pic(3000) + i], hugeBuilder);
-  say('the text kept is counted: it stays within the limit (here 16 entries of one million characters)', s4.chars === s4.list.reduce((t: any, e: any) => t + e.size, 0) && s4.chars <= PM.MAX_CHARS);
+  say('the text kept is counted: it stays within the limit (here 16 entries of one million characters)', s4.chars === s4.list.reduce((t: number, e: any) => t + e.size, 0) && s4.chars <= PM.MAX_CHARS);
   const s5 = PM.site(); const seventy = () => 'q'.repeat(70e6); PM.once(s5, [pic(3000) + 'a'], seventy); PM.once(s5, [pic(3000) + 'b'], seventy);
   say('when the text kept gets over the limit the oldest is let go, and the count is right after that', s5.list.length === 1 && s5.chars === 70e6 && s5.list[0].deps[0].endsWith('b'));
   { const s7 = PM.site(); let k7 = 0; const m7 = () => ++k7; const bg = pic(3000);
@@ -35,7 +35,7 @@ const pic = (n: any, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
     say('settings that are not the same length are not the same settings', k7 === 2);
     PM.once(s7, [bg, 1], m7); PM.once(s7, [bg, '1'], m7); PM.once(s7, [bg, 0], m7); PM.once(s7, [bg, false], m7); PM.once(s7, [bg, null], m7); PM.once(s7, [bg, undefined], m7);
     say('...nor are 1 and "1", 0 and false, null and undefined (the settings are compared strictly)', k7 === 7);
-    const s8 = PM.site(); const m8 = (i: any) => () => i; const bigs = Array.from({ length: PM.MAX_ENTRIES }, (_, i) => pic(3000, 'A') + i);
+    const s8 = PM.site(); const m8 = (i: string | number) => () => i; const bigs = Array.from({ length: PM.MAX_ENTRIES }, (_, i) => pic(3000, 'A') + i);
     bigs.forEach((b2, i) => PM.once(s8, [b2], m8(i)));
     let made = 0; PM.once(s8, [bigs[0]], () => { made++; return 'x'; }); // the oldest is asked for again: it is the one used last now
     PM.once(s8, [pic(3000, 'B')], m8('new'));
@@ -47,7 +47,7 @@ const pic = (n: any, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
 }
 
 // ---- the widgets ----
-const count = (k: any) => Wd.picSites[k].list.length;
+const count = (k: string) => Wd.picSites[k].list.length;
 const big = pic(6000), frame = { zoom: 1.5 };
 { const a = Wd.avatarHtml(big, { frame }), b = Wd.avatarHtml(big, { frame });
   say('the avatar / car picture: the same picture gives the very same text', a === b && a.includes('class="avframe"') && a.includes(big));
@@ -72,13 +72,13 @@ const big = pic(6000), frame = { zoom: 1.5 };
   say('...one more light on: another text, with the right pictures', c !== a && c.split(pics.on).length === 4 && c.split(pics.off).length === 3);
   const d = Wd.lightsHtml(2, { on: pic(5000, 'E'), off: pics.off }, '#f00');
   say('...another picture of the same length: another text', d !== a && d.includes(pic(5000, 'E')) && !d.includes(pics.on));
-  const e = Wd.lightsHtml(2, { pick: (_i: any, lit: any) => (lit ? pics.on : pics.off) }, '');
+  const e = Wd.lightsHtml(2, { pick: (_i: number, lit: boolean) => (lit ? pics.on : pics.off) }, '');
   { const nB = count('lights');
     const same1 = Wd.lightsHtml(2, { on: big, off: big }, ''), same2 = Wd.lightsHtml(3, { on: big, off: big }, '');
     say('...the same picture for on and off: one more light on is still another text (the class of the light)', same1 !== same2 && (same2.match(/class="sl on"/g) || []).length === 3 && (same1.match(/class="sl on"/g) || []).length === 2);
     const mixA = Wd.lightsHtml(2, { on: '', off: big }, '#f00'), mixB = Wd.lightsHtml(2, { on: '', off: big }, '#0f0');
     say('...a lit light without a picture is a circle in the colour of the widget, and another colour is another text', mixA !== mixB && mixA.includes('fill:#f00') && mixB.includes('fill:#0f0'));
-    const pickA = Wd.lightsHtml(1, { pick: (i: any) => (i === 4 ? pic(5000, 'M') : pic(5000, 'N')) }, ''), pickB = Wd.lightsHtml(1, { pick: (i: any) => (i === 4 ? pic(5000, 'P') : pic(5000, 'N')) }, '');
+    const pickA = Wd.lightsHtml(1, { pick: (i: number) => (i === 4 ? pic(5000, 'M') : pic(5000, 'N')) }, ''), pickB = Wd.lightsHtml(1, { pick: (i: number) => (i === 4 ? pic(5000, 'P') : pic(5000, 'N')) }, '');
     say('...a picture that differs in the last light only is another text (all five pictures are looked at)', pickA !== pickB && pickB.includes(pic(5000, 'P')) && !pickB.includes(pic(5000, 'M')) && count('lights') > nB); }
   say('...the picture grid of a set (pick) gives the same text as a pair', e === Wd.lightsHtml(2, pics, '') && e.split('<image ').length === 6);
   const plain = Wd.lightsHtml(3), plain2 = Wd.lightsHtml(3, null, '#0f0');
@@ -108,7 +108,7 @@ const big = pic(6000), frame = { zoom: 1.5 };
 const fs = require('fs');
 const keepURL = { c: URL.createObjectURL, r: URL.revokeObjectURL }, made: any[] = [], gone: any[] = [];
 URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; URL.revokeObjectURL = u => { gone.push(u); };
-const b64 = (n: any, k = 7) => Buffer.from(Array.from({ length: n }, (_, i) => (i * k + 3) & 255)).toString('base64');
+const b64 = (n: number, k = 7) => Buffer.from(Array.from({ length: n }, (_, i) => (i * k + 3) & 255)).toString('base64');
 const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base64,' + b64(3001, 11), big3 = 'data:image/png;base64,' + b64(3002, 13);
 { say('links are off until the app switches them on: a picture is given as it was', PM.link(big1) === big1 && made.length === 0 && PM.linkStats().on === false);
   PM.setLinks(true);
@@ -151,7 +151,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   PM.MAX_LINK_BYTES = 256e6; PM.clearLinks();
   // reading the bytes: the browser's own reader when it has one, else atob; both give the same bytes
   const keepFrom = Uint8Array.fromBase64; let fromCalls = 0;
-  Uint8Array.fromBase64 = (s: any) => { fromCalls++; return new Uint8Array(Buffer.from(s, 'base64')); };
+  Uint8Array.fromBase64 = (s: string) => { fromCalls++; return new Uint8Array(Buffer.from(s, 'base64')); };
   const viaFrom = 'data:image/png;base64,' + b64(3004, 23); PM.link(viaFrom);
   say('the reader of the browser is used when it is there', fromCalls === 1 && made[made.length - 1].size === 3004);
   Uint8Array.fromBase64 = undefined; const viaAtob = 'data:image/png;base64,' + b64(3005, 29); PM.link(viaAtob);
@@ -162,18 +162,18 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 { // the start lights
   PM.setLinks(true); const lk = PM.link(big3), g0 = gone.length; PM.setLinks(false);
   say('switching the links off lets every link go and the pictures are given as they were again', gone.length === g0 + 1 && gone[gone.length - 1] === lk && PM.linkStats().count === 0 && PM.link(big3) === big3);
-  const onP = 'data:image/png;base64,' + b64(6000, 31), offP = 'data:image/png;base64,' + b64(6001, 37), pics = { pick: (_i: any, lit: any) => (lit ? onP : offP) };
+  const onP = 'data:image/png;base64,' + b64(6000, 31), offP = 'data:image/png;base64,' + b64(6001, 37), pics = { pick: (_i: number, lit: boolean) => (lit ? onP : offP) };
   PM.setLinks(false); PM.clearLinks(); made.length = 0; Wd.picSites.lights.list.length = 0; Wd.picSites.lights.chars = 0;
   const off = Wd.lightsHtml(2, pics, '#f00');
   say('the start lights without links carry the pictures themselves (as before)', off.includes(onP) && off.includes(offP) && off.length > 12000 && made.length === 0);
   PM.setLinks(true); Wd.picSites.lights.list.length = 0; Wd.picSites.lights.chars = 0;
   const a = Wd.lightsHtml(2, pics, '#f00'), links = a.match(/href="([^"]*)"/g) || [];
-  say('...with links the five lights carry short links: the text is small, there is no picture in it', links.length === 5 && links.every((l: any) => /^href="blob:test\/\d+"$/.test(l)) && a.length < 1500 && !a.includes('base64'));
-  say('...only two files were made (one for the lit light and one for the dark one), the lit lights share one link', made.length === 2 && new Set(links).size === 2 && links.filter((l: any) => l === links[0]).length === 2);
+  say('...with links the five lights carry short links: the text is small, there is no picture in it', links.length === 5 && links.every((l: string) => /^href="blob:test\/\d+"$/.test(l)) && a.length < 1500 && !a.includes('base64'));
+  say('...only two files were made (one for the lit light and one for the dark one), the lit lights share one link', made.length === 2 && new Set(links).size === 2 && links.filter((l: string) => l === links[0]).length === 2);
   const b = Wd.lightsHtml(3, pics, '#f00');
   say('...another number of lights on is another text but no new file is made', b !== a && made.length === 2 && (b.match(/class="sl on"/g) || []).length === 3 && (a.match(/class="sl on"/g) || []).length === 2);
   say('...the same lights again: the very same text', Wd.lightsHtml(3, pics, '#f00') === b);
-  const mixed = Wd.lightsHtml(1, { pick: (i: any, lit: any) => (i === 4 ? 'data:image/png;base64,AAAA' : lit ? onP : offP) }, '');
+  const mixed = Wd.lightsHtml(1, { pick: (i: number, lit: boolean) => (i === 4 ? 'data:image/png;base64,AAAA' : lit ? onP : offP) }, '');
   say('...a small picture in one light stays as it is, the big ones are links', mixed.includes('href="data:image/png;base64,AAAA"') && (mixed.match(/href="blob:/g) || []).length === 4);
   const plain = Wd.lightsHtml(3);
   say('the plain round lights are what they were', plain.includes('<circle') && !plain.includes('<image') && !plain.includes('blob:'));
@@ -191,7 +191,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 { PM.setLinks(true); PM.clearLinks(); made.length = 0; gone.length = 0;
   const A = 'data:image/png;base64,' + b64(7000, 3), B = 'data:image/jpeg;base64,' + b64(7001, 5), C = 'data:image/png;base64,' + b64(7002, 7), D = 'data:image/png;base64,' + b64(7003, 9);
   Object.values<any>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
-  const live = (h: any) => /src="blob:test\/\d+"/.test(h) && !h.includes('base64') && h.length < 1500;
+  const live = (h: string) => /src="blob:test\/\d+"/.test(h) && !h.includes('base64') && h.length < 1500;
   const av = Wd.avatarHtml(A, { frame: {} }), car = Wd.avatarHtml(B, { frame: { zoom: 1.5 }, avatarMirror: true }), logo = Wd.imageHtml(C, 'cover'), logo2 = Wd.imageHtml(C), fl = Wd.flagImgHtml(D, 'Green flag', true);
   say('a driver avatar, a slotcar picture, an image or logo and a race flag picture are written with a short link, not with the picture', live(av) && live(car) && live(logo) && live(fl));
   say('...the rest of the text is as it was (the frame, the mirror, the fit, the words)', av.startsWith('<span class="avframe"><img class="avimg" src="blob:') && car.includes('scaleX(-1)') && logo.includes('object-fit:cover') && fl.includes('alt="Green flag"') && fl.includes('scaleX(-1)') && logo2.includes('class="flagimg"') && !logo2.includes('object-fit'));
@@ -231,13 +231,13 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   PM.setLinks(true); PM.clearLinks(); Object.values<any>(Wd.picSites).forEach(x => { x.list.length = 0; x.chars = 0; }); WW.picSite.list.length = 0; WW.picSite.chars = 0;
 }
 { // the pictures of the start lights, in the order they are needed
-  const P = (n: any) => 'data:image/png;base64,' + b64(6100 + n, 50 + n), off = P(0), on = P(1), off2 = P(2), on3 = P(3), green = P(4);
+  const P = (n: number) => 'data:image/png;base64,' + b64(6100 + n, 50 + n), off = P(0), on = P(1), off2 = P(2), on3 = P(3), green = P(4);
   const im = { off, on, off_2: off2, on_3: on3, green_1: green, junk: 5, empty: '' };
   const l = Wd.lightSetPictures(im);
-  say('a lights set: the countdown pictures first (each light off, then on, as the countdown shows them), then the rest of the set, each picture once', JSON.stringify(l) === JSON.stringify([off, on, off2, on, on3, green].filter((x, i, a) => a.indexOf(x) === i)), JSON.stringify(l.map((x: any) => [off, on, off2, on3, green].indexOf(x))));
+  say('a lights set: the countdown pictures first (each light off, then on, as the countdown shows them), then the rest of the set, each picture once', JSON.stringify(l) === JSON.stringify([off, on, off2, on, on3, green].filter((x, i, a) => a.indexOf(x) === i)), JSON.stringify(l.map((x: string) => [off, on, off2, on3, green].indexOf(x))));
   say('...anything that is not a picture text (a number, an empty cell) is left out; nothing gives nothing', !l.includes(5) && !l.includes('') && Wd.lightSetPictures(null).length === 0 && Wd.lightSetPictures({}).length === 0 && Wd.lightSetPictures(undefined).length === 0);
   const sets = [{ id: 's1', kind: 'lights', images: im }, { id: 's2', kind: 'lights', images: { on: P(9), off: P(8) } }, { id: 'f1', kind: 'flag', images: { green: P(7) } }];
-  const W = (type: any, opt?: any) => ({ type, lane: null, opt: opt || {} });
+  const W = (type: string, opt?: any) => ({ type, lane: null, opt: opt || {} });
   const lay = { widgets: [W('clock'), W('lights', { imageSet: 's1' }), W('lights', { imageSet: 's1' }), W('lights', { imageSet: 's2' }), W('lights'), W('lights', { imageSet: 'nope' }), W('flag', { imageSet: 'f1' }), null] };
   const all = Wd.lightPictures(lay, sets);
   say('the pictures of all the lights widgets of a layout: each set once, the first widget first; other widgets, a widget without a set and an unknown set add nothing', all.length === 7 && all[0] === off && all[4] === green && all[5] === P(8) && all[6] === P(9), String(all.length));
@@ -245,7 +245,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   const own = Wd.lightPictures({ widgets: [W('lights', { lightImages: { on: P(20), off: P(21) } })] }, []);
   say('...a widget with pictures of its own counts too', own.length === 2 && own[0] === P(21) && own[1] === P(20));
   const five = Wd.lightSetPictures({ zzz: P(30), on_5: P(31), off_5: P(32) });
-  say('all five lights of the countdown come before the rest of the set (the fifth light too)', JSON.stringify(five) === JSON.stringify([P(32), P(31), P(30)]), JSON.stringify(five.map((x: any) => [P(30), P(31), P(32)].indexOf(x))));
+  say('all five lights of the countdown come before the rest of the set (the fifth light too)', JSON.stringify(five) === JSON.stringify([P(32), P(31), P(30)]), JSON.stringify(five.map((x: string) => [P(30), P(31), P(32)].indexOf(x))));
   say('...a widget of another type is never asked for lights pictures, even when it has some of its own', Wd.lightPictures({ widgets: [W('clock', { lightImages: { on: P(40) } }), W('flag', { lightImages: { on: P(41) } })] }, sets).length === 0);
   say('...a layout that cannot be read gives 0 from prepareLights, not an error', Wd.prepareLights({ get widgets() { throw new Error('x'); } }, sets) === 0);
   say('...no layout, no sets, no widgets: nothing', Wd.lightPictures(null, sets).length === 0 && Wd.lightPictures({}, null).length === 0 && Wd.lightPictures({ widgets: [] }, sets).length === 0);
@@ -340,11 +340,11 @@ async function ready160() {
   PM.clearLinks(); made.length = 0; queued.length = 0;
   // things that go wrong are not allowed to stop anything
   PM.clearLinks(); made.length = 0; queued.length = 0;
-  (global as any).Image = class { set src(_v: any) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
+  (global as any).Image = class { set src(_v: string) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
   PM.prepare(pics.slice(0, 2)); drain();
   say('a window that cannot make an image to warm up with does not stop the links', made.length === 2 && PM.linkStats().count === 2);
   PM.clearLinks(); made.length = 0;
-  (global as any).Image = class { set src(_v: any) {} decode() { return Promise.reject(new Error('cannot decode')); } };
+  (global as any).Image = class { set src(_v: string) {} decode() { return Promise.reject(new Error('cannot decode')); } };
   PM.prepare(pics.slice(0, 2)); drain(); await new Promise(r => setImmediate(r));
   say('...nor does a picture that cannot be decoded (the rejection is not left unhandled)', made.length === 2);
   PM.clearLinks(); made.length = 0; (global as any).Image = undefined;
@@ -369,7 +369,7 @@ PM.setLinks(false); URL.createObjectURL = keepURL.c; URL.revokeObjectURL = keepU
   URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; };
   PM.setLinks(true); const keepFrom = Uint8Array.fromBase64;
   for (const reader of ['the reader of the browser', 'atob']) {
-    Uint8Array.fromBase64 = reader === 'atob' ? undefined : (keepFrom || ((x: any) => new Uint8Array(Buffer.from(x, 'base64'))));
+    Uint8Array.fromBase64 = reader === 'atob' ? undefined : (keepFrom || ((x: string) => new Uint8Array(Buffer.from(x, 'base64'))));
     const n0 = made.length, src = 'data:image/png;base64,' + b64(4000, reader === 'atob' ? 41 : 47); PM.link(src);
     const got = Buffer.from(await made[n0].arrayBuffer()), want = Buffer.from(src.split(',')[1], 'base64');
     say('the file made for a picture holds exactly the bytes of the picture (read with ' + reader + ')', got.length === 4000 && got.equals(want));

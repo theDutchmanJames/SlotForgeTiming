@@ -1,12 +1,12 @@
 // The embedded sketch (renderer/arduinosketch.js) must match firmware/SlotForgeBox exactly, and the zip the app hands out must be a zip that unzippers open.
 const fs = require('fs'), path = require('path'), { execFileSync, spawnSync } = require('child_process');
 const Z = require('../renderer/zipfile.js'), S = require('../renderer/arduinosketch.js');
-let fails = 0; const ok = (n: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
+let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
 const dir = path.join(__dirname, '..', 'firmware', 'SlotForgeBox');
 { // in step with the firmware folder
-  const files = fs.readdirSync(dir).filter((f: any) => /\.(ino|h|cpp|md|txt)$/.test(f)).sort();
-  ok('every firmware file is embedded', files.every((f: any) => S.files['SlotForgeBox/' + f] !== undefined) && Object.keys(S.files).length === files.length);
-  ok('with the same contents (run node tools/pack-sketch.ts after a firmware change)', files.every((f: any) => S.files['SlotForgeBox/' + f] === fs.readFileSync(path.join(dir, f), 'utf8')));
+  const files = fs.readdirSync(dir).filter((f: string) => /\.(ino|h|cpp|md|txt)$/.test(f)).sort();
+  ok('every firmware file is embedded', files.every((f: string) => S.files['SlotForgeBox/' + f] !== undefined) && Object.keys(S.files).length === files.length);
+  ok('with the same contents (run node tools/pack-sketch.ts after a firmware change)', files.every((f: string) => S.files['SlotForgeBox/' + f] === fs.readFileSync(path.join(dir, f), 'utf8')));
   ok('the version comes from settings.h', (/#define SFB_VERSION "([^"]+)"/.exec(S.files['SlotForgeBox/settings.h']) || [])[1] === S.version);
   ok('the .ino is there and includes its headers', /#include "protocol.h"/.test(S.files['SlotForgeBox/SlotForgeBox.ino']));
 }

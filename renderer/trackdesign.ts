@@ -3,7 +3,7 @@
   'use strict';
   const I = typeof module !== 'undefined' ? require!('./trackbuilder/integration.js') : root.SlotForgeIntegration;
   const MAX_BYTES = 5 * 1024 * 1024;
-  const esc = (v: any) =>
+  const esc = (v: string | null | undefined) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   // The shared exporter also reports receiver-development advice. This runtime
   // already supports those contracts; only show actionable import guidance.
@@ -29,7 +29,8 @@
             typeof atob === 'function'
               ? atob(d.referenceImage.split(',')[1])
               : Buffer.from(d.referenceImage.split(',')[1], 'base64').toString('binary');
-          const u = (n: any) => b.charCodeAt(n) * 16777216 + (b.charCodeAt(n + 1) << 16) + (b.charCodeAt(n + 2) << 8) + b.charCodeAt(n + 3);
+          const u = (n: number) =>
+            b.charCodeAt(n) * 16777216 + (b.charCodeAt(n + 1) << 16) + (b.charCodeAt(n + 2) << 8) + b.charCodeAt(n + 3);
           const w = u(16),
             h = u(20);
           if (
@@ -50,7 +51,7 @@
   function configure(document: any, laneRoutes: any, confirmed = false) {
     return configured(normalize(document), laneRoutes, confirmed);
   }
-  function configured(doc: any, laneRoutes: any, confirmed: any) {
+  function configured(doc: any, laneRoutes: string[], confirmed: boolean) {
     const ids = new Set(doc.track.lanes.map((l: any) => l.id));
     if (!Array.isArray(laneRoutes) || laneRoutes.length > 8 || laneRoutes.some(id => typeof id !== 'string' || (id && !ids.has(id))))
       throw Error('Choose a valid design route for each lane.');
@@ -72,7 +73,7 @@
       confirmedMappingRevision: confirmed ? doc.timing.routeMappingRevision : null
     };
   }
-  function restoreMapping(doc: any, previous: any, count: any) {
+  function restoreMapping(doc: any, previous: any, count: number) {
     const ids = doc.track.lanes.map((l: any) => l.id),
       known = previous?.document?.design?.id === doc.design.id && Array.isArray(previous.laneRoutes);
     const n = Math.min(8, Math.max(1, Math.floor(Number(count) || 1)));
@@ -126,13 +127,13 @@
       y = Infinity,
       right = -Infinity,
       bottom = -Infinity;
-    const add = (p: any) => {
+    const add = (p: number[]) => {
       x = Math.min(x, p[0]);
       y = Math.min(y, p[1]);
       right = Math.max(right, p[0]);
       bottom = Math.max(bottom, p[1]);
     };
-    const mod = (n: any) => ((n % 360) + 360) % 360;
+    const mod = (n: number) => ((n % 360) + 360) % 360;
     for (const r of routes)
       for (const s of r.segments) {
         if (s.type === 'polyline') s.points.forEach(add);
@@ -149,7 +150,7 @@
       }
     return [x, y, Math.max(1, right - x), Math.max(1, bottom - y)];
   }
-  function runtime(saved: any, laneCount: any) {
+  function runtime(saved: any, laneCount?: number) {
     if (!saved || typeof saved !== 'object') return null;
     let value = cache.get(saved);
     if (value === undefined) {
@@ -190,12 +191,12 @@
       return { error: 'Track lane count changed. Confirm the lane mapping in Database → Tracks.' };
     return value;
   }
-  function lapDuration(rt: any, lane: any) {
+  function lapDuration(rt: any, lane: number) {
     if (!rt || rt.error) return null;
     const seconds = rt.plans.find((p: any) => p.route.id === rt.config.laneRoutes[lane])?.total;
     return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
   }
-  function pose(rt: any, lane: any, fraction: any) {
+  function pose(rt: any, lane: number, fraction: number) {
     const id = rt.config.laneRoutes[lane],
       p = rt.plans.find((p: any) => p.route.id === id);
     if (!p) return null;
@@ -212,7 +213,7 @@
     const q = I.atTravel(p.route, distance, p.offset, rt.doc.timing.direction);
     return { ...q, angle: q.heading };
   }
-  function fit(rt: any, w: any, h: any, coloured = false) {
+  function fit(rt: any, w: number, h: number, coloured = false) {
     // Only artwork needs table/scenery bounds. Invisible scenery must not shrink
     // the coloured lanes. Keep space for the fixed-pixel car bodies at the edges.
     const b = coloured
@@ -225,13 +226,13 @@
       scale = Math.min((w - margin) / b[2], (h - margin) / b[3]);
     return { x: (w - b[2] * scale) / 2 - b[0] * scale, y: (h - b[3] * scale) / 2 - b[1] * scale, scale };
   }
-  function point(rt: any, lane: any, p: any, w: any, h: any, coloured = false) {
+  function point(rt: any, lane: number, p: number, w: number, h: number, coloured = false) {
     const q = pose(rt, lane, p);
     if (!q) return null;
     const f = fit(rt, w, h, coloured);
     return { ...q, x: f.x + q.x * f.scale, y: f.y + q.y * f.scale };
   }
-  function drawing(rt: any, w: any, h: any, lanes: any) {
+  function drawing(rt: any, w: number, h: number, lanes: any) {
     const f = fit(rt, w, h, !!lanes),
       body = lanes
         ? lanes

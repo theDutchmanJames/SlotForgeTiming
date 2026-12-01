@@ -3,8 +3,8 @@
 // ---- Results and Records ----
 // (2.4.0 review, speed) the date formatters are made once, not for every row of the results list
 const RS_FMT = {};
-const rsFmt = (k: any, o: any) => (RS_FMT as any)[k] || ((RS_FMT as any)[k] = new Intl.DateTimeFormat([], o));
-const dateText = (iso: any) => (iso ? rsFmt('full', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '');
+const rsFmt = (k: string, o: any) => (RS_FMT as any)[k] || ((RS_FMT as any)[k] = new Intl.DateTimeFormat([], o));
+const dateText = (iso?: string) => (iso ? rsFmt('full', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '');
 const SESSION_LABEL = {
   practice: 'Free practice',
   qualifying: 'Qualifying',
@@ -44,12 +44,12 @@ async function renderResults(box: any) {
   await renderResultsPool(body, pool);
 }
 // the lines that tell how the figures of a table are counted, as one small paragraph under it
-const statNote = (keys: any) => {
+const statNote = (keys: string[]) => {
   const n = Stats.notes(keys);
   return n.length ? `<p class="muted statnote">${n.map(esc).join(' ')}</p>` : '';
 };
 // time bought for a stint: "10 min", "1 min 30 s", "45 s"
-const boughtText = (ms: any) => {
+const boughtText = (ms: number) => {
   const sec = Math.round(Number(ms) / 1000);
   if (!Number.isFinite(sec)) return '';
   const m = Math.floor(sec / 60),
@@ -269,7 +269,7 @@ async function renderHistoryPool(box: any, pool: any) {
   return load();
 }
 
-async function renderResultsPool(box: any, pool: any, supplied: any = null) {
+async function renderResultsPool(box: any, pool: string, supplied: any = null) {
   if (api.historyPage && !supplied) return renderHistoryPool(box, pool);
   const reload = () => (supplied ? (supplied as any).reload() : renderResultsPool(box, pool));
   const tokenPool = pool === 'tokens';
@@ -290,7 +290,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
   const laps = allLaps.filter((l: any) => !!l.token === tokenPool); // (the two pools never mix)
   if (!sessions.length) {
     // (2.4.0, SlotForgeRestyle.md "Race Report") an empty page is a card: a picture, what comes here, where it comes from
-    const card = (icon: any, title: any, text: any) =>
+    const card = (icon: string, title: string, text: string) =>
       `<div class="rr-empty"><span class="rr-emptyico" aria-hidden="true">${typeof Icons !== 'undefined' ? Icons.svg(icon, { size: 26, stroke: 1.6 }) : ''}</span><h3>${title}</h3><p class="muted">${text}</p></div>`;
     box.innerHTML = tokenPool
       ? card(
@@ -301,7 +301,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
       : card('flag', 'No races yet', 'No results yet. Run a race from the Home tab and every lap is saved here.');
     return;
   }
-  const name = (list: any, id: any, ent: any) => {
+  const name = (list: any, id: string, ent: string) => {
     const x = list.find((r: any) => r.id === id);
     return x ? titleOf(ent, x) : tokenPool && !id ? 'Guest' : '(deleted)';
   };
@@ -309,7 +309,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
 
   // fastest lap per track overall, and per driver on each track
   // a lap removed from the records stays in its session; the next fastest lap takes over
-  const best = (keyFn: any, skip: any) => {
+  const best = (keyFn: any, skip: string) => {
     const m = new Map();
     for (const l of laps) {
       if (l[skip] || (tokenPool && skip === 'noPersonalBest' && !l.driverId)) continue;
@@ -335,7 +335,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
     date: (l: any) => esc(dateText(l.date))
   };
   const recKeys = Stats.RECORD_COLUMNS.filter(c => ViewSet.keys(Stats.RECORD_COLUMNS, viewSaved(['results', 'records'])).includes(c.key));
-  const recRow = (kind: any) => (l: any) => `<tr>${recKeys.map(c => `<td>${(RECCELL as any)[c.key](l)}</td>`).join('')}
+  const recRow = (kind: string) => (l: any) => `<tr>${recKeys.map(c => `<td>${(RECCELL as any)[c.key](l)}</td>`).join('')}
     <td class="actions">${l.pendingLibrary ? '<small class="rec-pending" title="This race has not reached the shared library yet (App Settings, Connections, Shared Library). Its record counts here until it does.">Not yet in the shared library</small> ' : ''}${l.readOnly ? '<small>Recorded by another source</small>' : `<button class="btn danger" data-delrec="${kind}" data-lap="${esc(l.id)}">Remove</button>`}</td></tr>`;
   const head = `<tr>${recKeys.map(c => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr>`;
   const byTrack = (a: any, b: any) => name(tracks, a.trackId, 'tracks').localeCompare(name(tracks, b.trackId, 'tracks')) || a.time - b.time;
@@ -344,12 +344,12 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
     ? (supplied as any).page.personal.items
     : best((l: any) => l.trackId + '|' + l.driverId, 'noPersonalBest').sort(byTrack);
 
-  const recTable = (list: any, kind: any) =>
+  const recTable = (list: any, kind: string) =>
     list.length
       ? `<div class="wrap"><table class="fields">${head}${list.map(recRow(kind)).join('')}</table></div>`
       : '<p class="muted">None yet.</p>';
   // The end of the summary line of a session: who won a race (the first place; a driver who was deleted takes the place with them, so the runner-up is not called the winner), and who was fastest in a practice or a qualifying
-  const headline = (s: any, win: any, cup: any) => {
+  const headline = (s: any, win: any, cup: string) => {
     if (!win) return '';
     if (Stats.WINNER_TYPES.includes(s.sessionType))
       return Number(win.pos) === 1
@@ -421,7 +421,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
       const cols = Stats.sessionColumns(s, figs).filter(c => shownKeys.includes(c.key));
       const cup = Icons.trophy({ size: 16 }),
         hasDriver = cols.some(c => c.key === 'driver'); // (the winner's cup goes next to the name; without the Driver column next to the position)
-      const cellOf = (key: any, x: any, i: any) => {
+      const cellOf = (key: string, x: any, i: number) => {
         switch (key) {
           case 'pos':
             return esc(x.pos) + (!hasDriver && Stats.isWinner(s, x) ? ' ' + cup : '');
@@ -512,7 +512,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
           const ok = list.filter((l: any) => !l.invalid && !l.tooSlow && !l.pit && Number(l.time) > 0);
           return ok.length ? Math.min(...ok.map((l: any) => l.time)) : null;
         });
-      const lapCell = (l: any, i: any) => {
+      const lapCell = (l: any, i: number) => {
         if (!l) return '<td class="rr-none">–</td>';
         const t = esc(RaceEngine.fmtTime(l.time));
         if (l.invalid || l.tooSlow)
@@ -524,7 +524,10 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
       };
       const lapTable = rowsOf.length
         ? `<div class="rr-lapwrap"><table class="rr-laps"><thead><tr><th>Lap</th>${s.standings.map((x: any) => `<th>${esc(x.driverName)}</th>`).join('')}</tr></thead><tbody>${rowsOf
-            .map(r => `<tr><td class="rr-n">${esc(r.k)}</td>${byKey.map((m: any, i: any) => lapCell(m.get(r.k), i)).join('')}</tr>`)
+            .map(
+              r =>
+                `<tr><td class="rr-n">${esc(r.k)}</td>${byKey.map((m: Map<unknown, unknown>, i: number) => lapCell(m.get(r.k), i)).join('')}</tr>`
+            )
             .join(
               ''
             )}</tbody></table></div><p class="rr-legend"><span class="rr-lg-best">Best lap of a driver</span><span class="rr-lg-pit">Pit stop</span><span class="rr-lg-bad">Invalid or too slow</span></p>`
@@ -538,7 +541,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
         podium +
         (s.virtualRivals?.length ? '<h4>Physical-field standings</h4>' : '') +
         `<div class="rr-classwrap"><table class="fields rr-class"><tr>${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr>` +
-        s.standings.map((x: any, i: any) => `<tr>${cols.map(c => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`).join('') +
+        s.standings.map((x: any, i: number) => `<tr>${cols.map(c => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`).join('') +
         '</table></div>' +
         (s.soloTable && typeof Solo !== 'undefined'
           ? '<h4>By lane and car</h4>' +
@@ -595,7 +598,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
   const RES_FOLDERS = ['tracks', 'pb', 'sessions'];
   const sessCols = tokenPool ? Stats.STINT_COLUMNS : Stats.SESSION_COLUMNS,
     sessPath = ['results', tokenPool ? 'stints' : 'sessions'];
-  const colsOf = (path: any) => (path === 'results/records' ? Stats.RECORD_COLUMNS : path === sessPath.join('/') ? sessCols : null);
+  const colsOf = (path: string) => (path === 'results/records' ? Stats.RECORD_COLUMNS : path === sessPath.join('/') ? sessCols : null);
   const bar = !viewBars.has('results')
     ? ''
     : viewBar(
@@ -677,7 +680,7 @@ async function renderResultsPool(box: any, pool: any, supplied: any = null) {
     }
     // the whole session (with the shared library or a big database it is read in full first) -> { s, mine, pdfTracks, pdfCars } or null (said in msg)
     // (without a page to load from, the answer is there at once: the PDF choices open in the same click)
-    const fullSession = (id: any, msg: any): any => {
+    const fullSession = (id: string, msg: any): any => {
       // (the answer itself, or a promise of it: see above)
       const s = sessions.find((x: any) => x.id === id);
       if (!supplied) return { s, mine: laps.filter((l: any) => l.sessionId === s.id), pdfTracks: tracks, pdfCars: cars };

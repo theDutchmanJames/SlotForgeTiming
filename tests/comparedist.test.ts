@@ -2,7 +2,7 @@
 // The sums (distance.js), the race engine (a timed race whose cars are compared by distance), the heat rows, the setup field, the Home warning and the note under a saved result.
 const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), St = require('../renderer/stats.js');
 const schema = require('../schema.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- which races are compared by distance ----
 const by = { compareBy: 'distance' };
@@ -40,11 +40,11 @@ ok('...a race by a distance keeps its own sentences', /no distance/.test(Ds.prob
 
 // ---- the race engine ----
 const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', carName: 'car' }));
-const cmp = (lens: any) => ({ by: 'distance', lanes: lens.map((length: any, lane: any) => ({ lane, length })) });
+const cmp = (lens: number[]) => ({ by: 'distance', lanes: lens.map((length: number, lane: number) => ({ lane, length })) });
 const mk = (over: any = {}, entries = people) => { const e = E.createRace({ type: 'timed', duration: 1, endRule: 'all', entries, ...over }); e.start(0); return e; };
 const names = (e: any) => e.standings().map((r: any) => r.car.driverName).join();
 // laps a car drives: 5 s a lap for Alex (lane 1, 10 m), 4 s for Sam (lane 2, 12 m), 6 s for Kim (lane 3, 8 m); the minute is over at 60 s
-const driveTo = (e: any, per: any, upTo: any) => { per.forEach((ms: any, i: any) => { for (let t = ms; t <= upTo; t += ms) e.cross(i, t); }); };
+const driveTo = (e: any, per: number[], upTo: number) => { per.forEach((ms: number, i: number) => { for (let t = ms; t <= upTo; t += ms) e.cross(i, t); }); };
 { const lap = mk(), dis = mk({ compare: cmp([10, 12, 8]) });
   driveTo(lap, [5000, 6000, 4000], 30000); driveTo(dis, [5000, 6000, 4000], 30000);
   // 30 s: Alex 6 laps (60 m), Sam 5 laps (60 m), Kim 7 laps (56 m)
@@ -127,10 +127,10 @@ const heatOf = () => E.createHeatRace({ participants: people.map(p => ({ ...p })
   ok('...a heat compared by laps has no distance in its rows', H2.record(l).rows.every((r: any) => !('dist' in r))); }
 
 // ---- the setup form ----
-const F = schema.racesetups, field = (k: any) => F.fields.find((f: any) => f.key === k);
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: any) => f.key === k);
 const shown = (f: any, vals: any) => !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const f = field('compareBy');
-ok('the setting "Cars are compared by": laps (the standard) or distance, in the length folder', !!f && f.type === 'select' && f.default === 'laps' && f.group === 'length' && f.options.map((o: any) => o[0]).join() === 'laps,distance' && f.label === 'Cars are compared by');
+ok('the setting "Cars are compared by": laps (the standard) or distance, in the length folder', !!f && f.type === 'select' && f.default === 'laps' && f.group === 'length' && f.options.map((o: string[]) => o[0]).join() === 'laps,distance' && f.label === 'Cars are compared by');
 ok('...shown for a race limited by a time, heats of a time and an Endurance Race of a time (or heat-based by a time)', shown(f, { sessionType: 'race', raceBy: 'time' }) && shown(f, { sessionType: 'heats', heatBy: 'time' }) && shown(f, { sessionType: 'endurance', enduranceBy: 'time' })
   && shown(f, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }));
 ok('...not for a race by laps or a distance, heats by laps or a distance, qualifying, practice, tokens, or an Endurance Race by laps', !shown(f, { sessionType: 'race', raceBy: 'laps' }) && !shown(f, { sessionType: 'race', raceBy: 'distance' }) && !shown(f, { sessionType: 'heats', heatBy: 'laps' })

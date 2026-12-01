@@ -2,16 +2,16 @@
 // and by the button, who steps in, the driver at the wheel, the stints, the end of the race (the shortest total), and what a screen is told.
 const RE = require('../renderer/engine.js'), En = require('../renderer/endurance.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const MIN = 60000;
 const roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av-a' }, { id: 'b', name: 'Bea' }, { id: 'c', name: 'Cy', flag: 'DE' }];
-const entry = (lane: any, over?: any) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T1', teamName: 'Red Bulls', roster, ...over });
+const entry = (lane: number, over?: any) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T1', teamName: 'Red Bulls', roster, ...over });
 const mk = (setup: any, o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 600 : o.duration, laps: o.laps || 0, endurance: setup === null ? undefined : En.clean({ sessionType: 'endurance', ...setup }),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0)], rnd: o.rnd, minLap: 800 });
 // the car drives laps of 'lapMs' from 'from' until 'to' (a crossing at every multiple of the lap time that lies in between)
-const drive = (R: any, i: any, from: any, to: any, lapMs = 30000) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
-const types = (R: any, ty: any) => R.events.filter((e: any) => e.type === ty);
+const drive = (R: any, i: number, from: number, to: number, lapMs = 30000) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const types = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty);
 
 // ---- which cars swap ----
 { const R = mk({}, { entries: [entry(0), entry(1, { roster: [roster[0]] }), entry(2, { roster: undefined })] });

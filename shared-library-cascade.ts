@@ -1,5 +1,5 @@
 'use strict';
-function matches(s: any, entity: any, id: any) {
+function matches(s: any, entity: string, id: string) {
   const key = entity === 'drivers' ? 'driverId' : 'carId';
   return entity === 'tracks'
     ? s.trackId === id
@@ -10,7 +10,7 @@ function matches(s: any, entity: any, id: any) {
           )
         );
 }
-function json(data: any, entity: any, id: any) {
+function json(data: any, entity: string, id: string) {
   if (!['tracks', 'drivers'].includes(entity)) throw Error('Unsupported shared cascade.');
   const key = entity === 'tracks' ? 'trackId' : 'driverId',
     ids = new Set<any>(data.laps.filter((l: any) => l[key] === id).map((l: any) => l.sessionId));

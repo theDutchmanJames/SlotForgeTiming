@@ -24,7 +24,7 @@ function summary(row: any) {
       : {})
   };
 }
-const id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 function change(a: any, input: any) {
   if (input.action === 'policy') {
     if (typeof input.disabled !== 'boolean') throw Error('Invalid local library preference.');

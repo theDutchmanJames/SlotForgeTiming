@@ -27,7 +27,7 @@ const WORKING_SCHEMA = `
   CREATE TABLE resource_sessions(runId TEXT PRIMARY KEY,sessionId TEXT NOT NULL,fingerprint TEXT);
   INSERT INTO info VALUES('workingFormat','1');`;
 
-function forkCopy(source: any, destination: any) {
+function forkCopy(source: string, destination: string) {
   const verified = openCopy(source);
   verified.close();
   // Only a fresh directory may receive a fork. Incomplete forks cannot be opened.
@@ -109,11 +109,11 @@ function forkCopy(source: any, destination: any) {
   return { file: target, sourceSha256: manifest.sqliteSha256 };
 }
 
-function identity(value: any) {
+function identity(value: unknown) {
   if (typeof value !== 'string' || !value.trim() || value.length > 200) throw Error('Invalid command or record identity.');
   return value;
 }
-function version(value: any) {
+function version(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid expected version.');
 }
 function canonical(value: any, depth = 0): any {
@@ -137,7 +137,7 @@ function canonical(value: any, depth = 0): any {
 }
 
 class WorkingStore extends SqliteStore {
-  constructor(directory: any, { checkpoint = () => {}, clock = Date.now }: any = {}) {
+  constructor(directory: string, { checkpoint = () => {}, clock = Date.now }: any = {}) {
     super(path.join(directory, 'working.sqlite'), { writable: true });
     this.checkpoint = checkpoint;
     this.clock = clock;
@@ -167,19 +167,19 @@ class WorkingStore extends SqliteStore {
   raceSeason(options: any) {
     return require('./sqlite-dashboard').season(this, options);
   }
-  raceCharts(ids: any) {
+  raceCharts(ids: string[]) {
     return require('./sqlite-dashboard').charts(this, ids);
   }
   raceInputs(options: any) {
     return require('./sqlite-dashboard').race(this, options);
   }
-  editorRead(kind: any, entity: any, value: any) {
+  editorRead(kind: string, entity: string, value: any) {
     return require('./sqlite-editor-read').read(this, kind, entity, value);
   }
-  referencePage(entity: any, options: any) {
+  referencePage(entity: string, options: any) {
     return require('./sqlite-references').page(this, entity, options);
   }
-  referenceDetails(entity: any, ids: any, revision: any) {
+  referenceDetails(entity: string, ids: string[], revision: string) {
     return require('./sqlite-references').details(this, entity, ids, revision);
   }
   historyReferences(rows: any) {
@@ -202,37 +202,37 @@ class WorkingStore extends SqliteStore {
         .map((r: any) => r.id)
     );
   }
-  historyPage(pool: any, options: any) {
+  historyPage(pool: string, options: any) {
     return History.page(this, pool, options);
   }
-  historySession(pool: any, id: any, options: any) {
+  historySession(pool: string, id: string, options: any) {
     return History.session(this, pool, id, options);
   }
-  carStatistics(id: any) {
+  carStatistics(id: string) {
     return History.car(this, id);
   }
-  driverProgress(id: any) {
+  driverProgress(id: string) {
     return require('./driver-progress').sqliteDriver(this, id);
   }
-  catalogue(entity: any, options: any) {
+  catalogue(entity: string, options: any) {
     return Catalogue.page(this, entity, options);
   }
-  cataloguePicture(entity: any, id: any, revision: any) {
+  cataloguePicture(entity: string, id: string, revision: string) {
     return Catalogue.picture(this, entity, id, revision);
   }
-  outbox(databaseId: any, options: any) {
+  outbox(databaseId: string, options: any) {
     return Outbox.page(this, databaseId, options);
   }
-  deliveryPayload(key: any, token: any) {
+  deliveryPayload(key: string, token: string) {
     return Outbox.payload(this, key, token);
   }
-  deliverySnapshot(key: any, options: any) {
+  deliverySnapshot(key: string, options: any) {
     return Outbox.snapshot(this, key, options);
   }
-  snapshot(entity: any, id: any, includeMedia = false) {
+  snapshot(entity: string, id: string, includeMedia = false) {
     return this.transaction(() => ({ record: this.get(entity, id, includeMedia), revision: this.revision(entity, id) }));
   }
-  paddockRead(kind: any, options: any) {
+  paddockRead(kind: string, options: any) {
     return require('./sqlite-paddock-read').read(this, kind, options);
   }
   bulkCollect(picks: any, deps: any, info: any) {
@@ -244,17 +244,17 @@ class WorkingStore extends SqliteStore {
   bulkImport(file: any, commandId: any, digest: any) {
     return require('./sqlite-bulk').importFile(this, file, commandId, digest);
   }
-  backupSnapshot(destination: any, info: any) {
+  backupSnapshot(destination: string, info: any) {
     return require('./sqlite-bulk').snapshot(this, destination, info);
   }
   // (2.4.0, speed) the same backup, checked in a helper thread: the database worker answers Timing meanwhile (sqlite-worker.js)
   backupSnapshotAside(destination: any, info: any) {
     return require('./sqlite-bulk').snapshotAside(this, destination, info);
   }
-  exportLegacy(file: any, info: any) {
+  exportLegacy(file: string, info: any) {
     return require('./sqlite-bulk').exportLegacy(this, file, info);
   }
-  compatibilityRead(kind: any, entity: any, value: any) {
+  compatibilityRead(kind: string, entity: string, value: any) {
     return require('./sqlite-compatibility').read(this, kind, entity, value);
   }
   lifecycleBarrier() {
@@ -277,16 +277,16 @@ class WorkingStore extends SqliteStore {
       };
     });
   }
-  revision(entity: any, id: any) {
+  revision(entity: string, id: string) {
     return this.statement('SELECT revision FROM revisions WHERE entity=? AND id=?').get(entity, id)?.revision ?? 0;
   }
-  fieldVersion(entity: any, id: any, parts: any) {
+  fieldVersion(entity: string, id: string, parts: string[]) {
     return (
       this.statement('SELECT version FROM field_versions WHERE entity=? AND id=? AND path=?').get(entity, id, JSON.stringify(parts))
         ?.version ?? 0
     );
   }
-  receipt(id: any) {
+  receipt(id: string) {
     const row = this.statement('SELECT result FROM command_receipts WHERE id=?').get(identity(id));
     return row ? JSON.parse(row.result) : null;
   }
@@ -302,27 +302,27 @@ class WorkingStore extends SqliteStore {
       .all(after, limit)
       .map((r: any) => ({ ...r, changed: JSON.parse(r.changed) }));
   }
-  touch(entity: any, id: any) {
+  touch(entity: string, id: string) {
     const key = JSON.stringify([entity, id]);
     if (this.changed.has(key)) return;
     this.changed.set(key, { entity, id });
     this.statement('INSERT INTO revisions VALUES(?,?,1) ON CONFLICT(entity,id) DO UPDATE SET revision=revision+1').run(entity, id);
   }
-  expect(entity: any, id: any, expected: any) {
+  expect(entity: string, id: string, expected: number) {
     version(expected);
     if (this.revision(entity, id) !== expected) throw Error('Record version conflict. Reload before editing.');
     if (!this.get(entity, id)) throw Error('Record not found.');
   }
-  nextOrdinal(entity: any) {
+  nextOrdinal(entity: string) {
     this.statement('INSERT OR IGNORE INTO ordinals VALUES(?,0)').run(entity);
     const next = this.statement('SELECT next FROM ordinals WHERE entity=?').get(entity).next;
     this.statement('UPDATE ordinals SET next=next+1 WHERE entity=?').run(entity);
     return next;
   }
-  root(entity: any, kind = 'collection') {
+  root(entity: string, kind = 'collection') {
     this.statement('INSERT OR IGNORE INTO roots VALUES(?,(SELECT COALESCE(MAX(ordinal),-1)+1 FROM roots),?)').run(entity, kind);
   }
-  insert(entity: any, row: any) {
+  insert(entity: string, row: any) {
     if (entity === 'laps') require('./sqlite-lap-effects').remember(this, row.id, true);
     this.root(entity);
     this.putRecord(entity, row.id, this.nextOrdinal(entity), row);
@@ -330,7 +330,7 @@ class WorkingStore extends SqliteStore {
     this.touch(entity, row.id);
   }
   indexLap(row: any) {
-    const text = (v: any) => (typeof v === 'string' ? v : null);
+    const text = (v?: unknown) => (typeof v === 'string' ? v : null);
     this.statement('INSERT INTO lap_index VALUES(?,?,?,?,?,?,?,?,?)').run(
       row.id,
       'laps',
@@ -343,13 +343,13 @@ class WorkingStore extends SqliteStore {
       row.pit ? 1 : 0
     );
   }
-  erase(entity: any, id: any) {
+  erase(entity: string, id: string) {
     if (entity === 'laps') require('./sqlite-lap-effects').remember(this, id);
     if (entity === 'laps') this.statement('DELETE FROM lap_index WHERE id=?').run(id);
     for (const table of ['fields', 'assets', 'records']) this.statement(`DELETE FROM ${table} WHERE entity=? AND id=?`).run(entity, id);
     this.touch(entity, id); // Keep revision tombstones after deletion.
   }
-  replace(entity: any, id: any, value: any) {
+  replace(entity: string, id: string, value: any) {
     const old = this.statement('SELECT ordinal FROM records WHERE entity=? AND id=?').get(entity, id);
     if (old) this.erase(entity, id);
     else {
@@ -361,7 +361,7 @@ class WorkingStore extends SqliteStore {
     this.putRecord(entity, id, old?.ordinal ?? this.nextOrdinal(entity), value);
     if (entity === 'laps') this.indexLap(value);
   }
-  scalar(entity: any, id: any, parts: any, value: any) {
+  scalar(entity: string, id: string, parts: string[], value: any) {
     // Change a single scalar leaf without reading/replacing unchanged media BLOBs.
     const row = this.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!row) throw Error('Record not found.');
@@ -424,7 +424,7 @@ class WorkingStore extends SqliteStore {
             const have = new Set<any>((data as any)[e].map((r: any) => r.id));
             for (const { id } of this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(e))
               if (!have.has(id))
-                (data as any)[e].push({ id, ...Object.fromEntries(schema[e].title.map((k: any) => [k, this.field(e, id, [k]).value])) });
+                (data as any)[e].push({ id, ...Object.fromEntries(schema[e].title.map((k: string) => [k, this.field(e, id, [k]).value])) });
           }
           require('./shared-library-import').applyPrivate(data, input.items);
           for (const e of T.ORDER) if (e !== 'slotcars') for (const row of (data as any)[e]) if (!this.get(e, row.id)) this.insert(e, row);
@@ -536,7 +536,7 @@ class WorkingStore extends SqliteStore {
     this.scalar(entity, recordId, parts, value);
     return { version: this.fieldVersion(entity, recordId, parts), revision: this.revision(entity, recordId) };
   }
-  counters(laps: any, session: any, direction: any) {
+  counters(laps: any, session: any, direction: number) {
     const cars = new Map<any, any>();
     for (const lap of laps) {
       if (!cars.has(lap.carId)) {
@@ -583,7 +583,7 @@ class WorkingStore extends SqliteStore {
         : undefined
     };
   }
-  savePaddock(state: any, before: any) {
+  savePaddock(state: any, before?: string) {
     if (JSON.stringify(state.paddock) === before) return;
     if (!this.statement("SELECT 1 FROM records WHERE entity='@meta' AND id='paddock'").get())
       this.replace('@meta', 'paddock', state.paddock);
@@ -597,11 +597,11 @@ class WorkingStore extends SqliteStore {
   ledger() {
     return this.get('@meta', 'resourceLedger', true)?.value || { v: 1, accounts: {}, runs: {}, history: [], checkpoint: null };
   }
-  expectLedger(expected: any) {
+  expectLedger(expected: number) {
     version(expected);
     if (this.revision('@meta', 'resourceLedger') !== expected) throw Error('Resource ledger version conflict. Reload before saving.');
   }
-  closeResourceRun(ledger: any, runId: any) {
+  closeResourceRun(ledger: any, runId: string) {
     const run = object(ledger.runs) && Object.hasOwn(ledger.runs, runId) && ledger.runs[runId];
     if (ledger.v !== 1 || !object(run) || !Number.isSafeInteger(run.count) || run.count < 0)
       throw Error('Invalid or unsupported resource run state.');
@@ -677,7 +677,7 @@ class WorkingStore extends SqliteStore {
     if (session.saveKey) require('./sqlite-finalization').complete(this, session.saveKey, s.id);
     return { sessionId: s.id };
   }
-  lapsFor(id: any) {
+  lapsFor(id: string) {
     return this.statement(
       "SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? ORDER BY r.ordinal"
     )

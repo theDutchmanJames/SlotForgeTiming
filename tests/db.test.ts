@@ -70,7 +70,7 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
     f = path.join(dir, 'db.json');
   fs.writeFileSync(f, '{"drivers":[{"id":"a","name":"Alex"}'); // cut off in the middle
   const d = new Database(f),
-    kept = fs.readdirSync(dir).filter((n: any) => n.includes('damaged'));
+    kept = fs.readdirSync(dir).filter((n: string) => n.includes('damaged'));
   ok(
     'a damaged database file is kept under another name instead of being overwritten',
     d.list('drivers').length === 0 && kept.length === 1 && fs.readFileSync(path.join(dir, kept[0]), 'utf8').includes('Alex')
@@ -79,13 +79,13 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   const d2 = new Database(f);
   ok(
     'a file that holds something else than a database is treated the same way',
-    d2.list('tracks').length === 0 && fs.readdirSync(dir).filter((n: any) => n.includes('damaged')).length >= 1
+    d2.list('tracks').length === 0 && fs.readdirSync(dir).filter((n: string) => n.includes('damaged')).length >= 1
   );
   const f3 = path.join(dir, 'new.json');
   new Database(f3);
   ok(
     'a missing file just starts a fresh database, nothing is kept',
-    fs.existsSync(f3) && fs.readdirSync(dir).filter((n: any) => n.startsWith('new') && n.includes('damaged')).length === 0
+    fs.existsSync(f3) && fs.readdirSync(dir).filter((n: string) => n.startsWith('new') && n.includes('damaged')).length === 0
   );
 }
 // 1.39.1: a database that is there but cannot be read is never replaced by an empty one
@@ -336,13 +336,13 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
     })
   );
   let w = new Database(f);
-  const car = (id: any) => w.list('slotcars').find((c: any) => c.id === id);
+  const car = (id: string) => w.list('slotcars').find((c: any) => c.id === id);
   ok(
     'a car from before 1.30.0 has had no service yet: the laps since the last one are all of its laps (and a car with a count keeps it)',
     car('old').lapsSinceService === 40 && car('new0').lapsSinceService === 0 && car('kept').lapsSinceService === 7
   );
   ok('...it is saved in the file by itself', new Database(f).list('slotcars').find((c: any) => c.id === 'old').lapsSinceService === 40);
-  const lap = (carId: any, date: any) => ({ carId, time: 5, date });
+  const lap = (carId: string, date?: string) => ({ carId, time: 5, date });
   w.saveSession({ date: '2026-02-01T10:00:00.000Z' }, [
     lap('old', '2026-02-01T10:00:00.000Z'),
     lap('old', '2026-02-01T10:00:00.000Z'),
@@ -447,9 +447,9 @@ const tmpDb = (name = 'db.json', text?: any) => {
   if (text !== undefined) fs.writeFileSync(f, typeof text === 'string' ? text : JSON.stringify(text));
   return { dir, f, sf: path.join(dir, name.replace(/\.json$/, '') + '.settings.json') };
 };
-const read = (f: any) => fs.readFileSync(f, 'utf8'),
-  readJ = (f: any) => JSON.parse(read(f)),
-  leftovers = (dir: any) => fs.readdirSync(dir).filter((n: any) => n.endsWith('.tmp'));
+const read = (f: string) => fs.readFileSync(f, 'utf8'),
+  readJ = (f: string) => JSON.parse(read(f)),
+  leftovers = (dir: string) => fs.readdirSync(dir).filter((n: string) => n.endsWith('.tmp'));
 {
   // the first start of this version: the settings of the database file are used, and the settings file is made
   const t = tmpDb('db.json', {
@@ -482,7 +482,7 @@ const read = (f: any) => fs.readFileSync(f, 'utf8'),
   new Database(t.f);
   const realOpen = fs.openSync,
     opened: any[] = [];
-  fs.openSync = function (p: any, fl: any, ...r: any[]) {
+  fs.openSync = function (p: string, fl: string, ...r: any[]) {
     opened.push([String(p), fl]);
     return realOpen.call(this, p, fl, ...r);
   };
@@ -521,7 +521,7 @@ const read = (f: any) => fs.readFileSync(f, 'utf8'),
   const t = tmpDb('db.json', { settings: { theme: 'light', rules: 'From the database.' } });
   fs.writeFileSync(t.sf, '{"theme":"da');
   const d = new Database(t.f),
-    kept = fs.readdirSync(t.dir).filter((n: any) => n.includes('settings.damaged-'));
+    kept = fs.readdirSync(t.dir).filter((n: string) => n.includes('settings.damaged-'));
   ok(
     '1.61.0: a damaged settings file is kept under another name, the settings of the database file are used, and a good settings file is made',
     d.getSettings().rules === 'From the database.' &&
@@ -535,7 +535,7 @@ const read = (f: any) => fs.readFileSync(f, 'utf8'),
   ok(
     '...a file that holds something else than settings is treated the same way',
     d2.getSettings().theme === 'light' &&
-      fs.readdirSync(t2.dir).filter((n: any) => n.includes('settings.damaged-')).length === 1 &&
+      fs.readdirSync(t2.dir).filter((n: string) => n.includes('settings.damaged-')).length === 1 &&
       !Array.isArray(readJ(t2.sf))
   );
   const t3 = tmpDb('db.json', { settings: { theme: 'light' } });
@@ -582,7 +582,7 @@ const read = (f: any) => fs.readFileSync(f, 'utf8'),
   };
   const realOpen = fs.openSync,
     opened: any[] = [];
-  fs.openSync = function (p: any, ...r: any[]) {
+  fs.openSync = function (p: string, ...r: any[]) {
     opened.push(String(p));
     return realOpen.call(this, p, ...r);
   };
@@ -670,7 +670,7 @@ const asyncTests = async () => {
     const r = [d.setSettingsAsync({ a: 1 }), d.setSettingsAsync({ b: 2 })].map(p =>
       p.then(
         () => 'ok',
-        (x: any) => x.message
+        (x: Error) => x.message
       )
     );
     let res;
@@ -907,7 +907,7 @@ const asyncTests = async () => {
       st.tables[0].name === 'drivers' &&
         st.tables[0].bytes > 1500000 &&
         st.tables.length <= 5 &&
-        st.tables.every((x: any, i: any, a: any) => i === 0 || a[i - 1].bytes >= x.bytes) &&
+        st.tables.every((x: any, i: number, a: any) => i === 0 || a[i - 1].bytes >= x.bytes) &&
         st.total >= st.tables[0].bytes
     );
     d.add('drivers', { name: 'More', picture: 'data:image/png;base64,' + 'B'.repeat(900000) });
@@ -1208,13 +1208,13 @@ const asyncTests = async () => {
     ok('...touch ignores things that are not items', (d.touch(null), d.touch(undefined), d.touch('x'), d.touch(5), true));
   }
   // 3. after every kind of change the file is exactly the data, in the program's own time (bg = false) and in the background (bg = true)
-  const scenario = async (mode: any) => {
+  const scenario = async (mode: string) => {
     const t = tmpDb('db.json', fixture()),
       d = new Database(t.f),
       bad: any[] = [],
       bg = mode === 'bg';
     d.bg = bg;
-    const check = async (label: any) => {
+    const check = async (label: string) => {
       if (bg) await d.saved();
       if (read(t.f) !== JS(d) || chunksText(d) !== JS(d)) bad.push(label);
     };
@@ -1605,7 +1605,7 @@ const asyncTests = async () => {
   // 11. what the check with deliberate breaks found (1.61.2): the edges of the slices, how the pieces are cut, what a failed write leaves behind, and the small bookkeeping
   {
     const sl = Database.slicesOf,
-      ends = (ps: any) => ps.every((x: any) => !/[\ud800-\udbff]$/.test(x));
+      ends = (ps: string[]) => ps.every((x: string) => !/[\ud800-\udbff]$/.test(x));
     const lo = [...sl('abc𐀀de', 4)],
       hi = [...sl('abc􏿿de', 4)];
     ok(
@@ -1617,11 +1617,11 @@ const asyncTests = async () => {
       d = new Database(t.f);
     d.data.tracks = Array.from({ length: 10 }, (_, i) => ({ id: 'T' + i, name: 'n'.repeat(120000), custom: {} }));
     d.touchAll();
-    const grp = d.fileChunks().chunks.filter((c: any) => c.includes('"id": "T')),
-      count = (c: any) => (c.match(/"id": "T\d"/g) || []).length;
+    const grp = d.fileChunks().chunks.filter((c: string) => c.includes('"id": "T')),
+      count = (c: string) => (c.match(/"id": "T\d"/g) || []).length;
     ok(
       '...small items are grouped until the group is over 500000 characters (ten items of 120000 make two groups of five)',
-      grp.length === 2 && grp.every((c: any) => count(c) === 5) && chunksText(d) === JS(d)
+      grp.length === 2 && grp.every((c: string) => count(c) === 5) && chunksText(d) === JS(d)
     );
     d.data.tracks = [
       { id: 's1', name: 'small', custom: {} },
@@ -1631,14 +1631,14 @@ const asyncTests = async () => {
     ];
     d.touchAll();
     const ch = d.fileChunks().chunks,
-      withBig = ch.find((c: any) => c.includes('"bigone"'));
+      withBig = ch.find((c: string) => c.includes('"bigone"'));
     ok(
       '...an item of over 200000 characters is a piece of its own, and the items before and after it keep their places',
       !!withBig &&
         !/"id": "s[123]"/.test(withBig) &&
         ch.join('') === JS(d) &&
-        ch.some((c: any) => c.includes('"s1"') && c.includes('"s2"')) &&
-        ch.some((c: any) => c.includes('"s3"'))
+        ch.some((c: string) => c.includes('"s1"') && c.includes('"s2"')) &&
+        ch.some((c: string) => c.includes('"s3"'))
     );
     // what is written, and how: no more than a slice at a time, every file closed, flushed once, and nothing left behind by a write that fails
     const seen = { sync: 0, async: 0, opens: 0, closes: 0, syncs: 0, calls: 0 },
@@ -1650,19 +1650,19 @@ const asyncTests = async () => {
       realCloseSync = fs.closeSync,
       realFsyncSync = fs.fsyncSync;
     let failSyncAt = 0;
-    fs.openSync = (p: any, ...r: any[]) => {
+    fs.openSync = (p: string, ...r: any[]) => {
       sy.opens.push(String(p));
       return (realOpenSync as any).call(fs, p, ...r);
     };
-    fs.closeSync = (fd: any) => {
+    fs.closeSync = (fd: number) => {
       sy.closes++;
       return realCloseSync.call(fs, fd);
     };
-    fs.fsyncSync = (fd: any) => {
+    fs.fsyncSync = (fd: number) => {
       sy.fsyncs++;
       return realFsyncSync.call(fs, fd);
     };
-    fs.writeSync = (fd: any, str: any, ...r: any[]) => {
+    fs.writeSync = (fd: number, str: unknown, ...r: any[]) => {
       sy.calls++;
       if (failSyncAt && sy.calls >= failSyncAt) throw new Error('disk says no (own time)');
       if (typeof str === 'string') seen.sync = Math.max(seen.sync, str.length);
@@ -1674,7 +1674,7 @@ const asyncTests = async () => {
       const w = fh.writeFile.bind(fh),
         c = fh.close.bind(fh),
         y = fh.sync.bind(fh);
-      fh.writeFile = (s: any) => {
+      fh.writeFile = (s: unknown) => {
         seen.calls++;
         if (failAt && seen.calls >= failAt) return Promise.reject(new Error('disk says no'));
         if (typeof s === 'string') seen.async = Math.max(seen.async, s.length);
@@ -1925,7 +1925,7 @@ const asyncTests = async () => {
         flat(main)
           .split('ipcMain.handle(')
           .some(
-            (line: any) =>
+            (line: string) =>
               line.startsWith("'" + channel + "',") &&
               /records\.(?:add|update|remove|saveSession|removeSession|addCustomField|removeCustomField|setCustomFieldGroup)\(/.test(line)
           )

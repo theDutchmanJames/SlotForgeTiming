@@ -19,7 +19,7 @@ function cleanSettings(settings: any) {
   }
   return out;
 }
-function cleanValue(v: any, depth: any): any {
+function cleanValue(v: any, depth: number): any {
   if (typeof v === 'string') {
     if (v.startsWith('data:')) return `[picture or file, ${v.length} characters]`;
     return v.length > MAX_TEXT ? `[text, ${v.length} characters]` : v;
@@ -34,7 +34,7 @@ function cleanValue(v: any, depth: any): any {
   return v;
 }
 // the user's own folder (it holds their Windows/macOS user name) becomes %USERPROFILE% / ~
-function redactPaths(text: any, home: any) {
+function redactPaths(text: string, home: string) {
   let s = String(text);
   if (home) {
     const variants = new Set<any>([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\'), home.replace(/\\/g, '\\\\')]);
@@ -45,10 +45,10 @@ function redactPaths(text: any, home: any) {
     /^[A-Za-z]:|\\/.test(m) ? '%USERPROFILE%' : '~'
   );
 }
-const section = (title: any, body: any) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
+const section = (title: string, body: any) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
 
 // info: { app, versions, system, storage, settings, timing, network, library, plugins, update, errors: [lines] }; home: the user's folder
-function report(info: any, home: any) {
+function report(info: any, home: string) {
   const parts = [
     'SlotForge Timing diagnostics',
     `Saved: ${new Date(info.when || Date.now()).toISOString()}`,
@@ -72,7 +72,7 @@ function report(info: any, home: any) {
 // a small ring of recent errors and warnings (main process and pages), kept in memory only
 function createErrorLog(max = 200) {
   const lines: any[] = [];
-  const add = (level: any, text: any) => {
+  const add = (level: string, text: string) => {
     lines.push(`${new Date().toISOString()} ${level} ${String(text).replace(/\s+$/, '').slice(0, 2000)}`);
     if (lines.length > max) lines.splice(0, lines.length - max);
   };

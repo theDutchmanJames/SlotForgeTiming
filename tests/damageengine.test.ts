@@ -2,17 +2,17 @@
 // leaving too early, the deadline in laps, a car that damage retires or disqualifies, taking points back, a pause in a stop, and what a screen is told.
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;
-const entry = (lane: any, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
+const entry = (lane: number, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
 const rec = (over: any) => ({ ...Dm.defaults(), ...over });
 const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: 600, laps: o.laps || 0, minLap: 800,
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5, dqPoints: o.dq || '' }),
   damage: o.damage === null ? undefined : Dm.clean(rec(o.rec || {}), o.deslot === undefined ? 0 : o.deslot), fuel: o.fuel, entries: o.entries || [entry(0), entry(1)] });
-const types = (R: any, ty: any, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
+const types = (R: any, ty: string, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
 // the car drives laps of 'lapMs' from 'from' until 'to'
-const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
 
 // ---- which races have damage ----
@@ -107,7 +107,7 @@ const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: a
 
 // ---- the repair and the other work in the stop ----
 { const fuel = RE.fuelConfig({ pitHold: 2 }, { tank: 100, perLap: 1, rate: 5, empty: 'warn' });
-  const mkF = (stop: any) => { const R = mk({ fuel, rec: { stop } }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); R.cars[0].fuel = 51; R.addDamage(0, 3, 5 * SEC); R.block(0, 10 * SEC); return R; }; // (the stop begins with a crossing of the line, which uses 1 litre: 50 are left)
+  const mkF = (stop: string) => { const R = mk({ fuel, rec: { stop } }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); R.cars[0].fuel = 51; R.addDamage(0, 3, 5 * SEC); R.block(0, 10 * SEC); return R; }; // (the stop begins with a crossing of the line, which uses 1 litre: 50 are left)
   const O = mkF('overlap'); O.tick(20 * SEC);
   ok('at the same time as the refuelling (50 litres at 5 a second = 10 seconds), the repair takes the longest of the two: 10 seconds', O.cars[0].dmg === 0);
   const A = mkF('add'); A.tick(20 * SEC);

@@ -3,14 +3,14 @@
 // what is ready) and Sharing (the network, the shared library, the backup). Red: must be put right (for the race: Start stays off); amber: good to
 // know; green: ready; grey: off. Pure: Home gives it what it knows (landing.js), the main menu draws it (mainbar.js).
 const RaceCheckLib = (function (root: any) {
-  const esc = (s: any) =>
+  const esc = (s: string | null | undefined) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const RANK = { bad: 3, warn: 2, ok: 1, off: 0 };
-  const worst = (items: any) => items.reduce((w: any, x: any) => ((RANK as any)[x.level] > (RANK as any)[w] ? x.level : w), 'off'); // (only things that are off: grey)
-  const plural = (n: any, one: any, more: any) => `${n} ${n === 1 ? one : more}`;
+  const worst = (items: any) => items.reduce((w: string, x: any) => ((RANK as any)[x.level] > (RANK as any)[w] ? x.level : w), 'off'); // (only things that are off: grey)
+  const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
   // what to do about a problem of the race, from its words: the button and where it goes (Home has the row, the plan, the setup)
-  function fixOf(text: any) {
+  function fixOf(text: string | null | undefined) {
     const t = String(text || '');
     if (/no track|number of lanes|length of the lanes|lane lengths/i.test(t)) return { go: 'setup', label: 'Open the race setup' };
     if (/heat plan|every heat|each heat/i.test(t)) return { go: 'home', label: 'Adjust the plan' };
@@ -24,7 +24,7 @@ const RaceCheckLib = (function (root: any) {
   // o = { hasSetup, setupName, issues: [text], raceOn, entries (filled rows), lanes, trackName, systems: [names], layoutName, audioName, chips: HomeStats.chips }
   function build(o: any = {}) {
     const chips = o.chips || [],
-      chip = (k: any) => chips.find((c: any) => c.key === k);
+      chip = (k: string) => chips.find((c: any) => c.key === k);
     // ---- the next race ----
     const race = [];
     if (o.raceOn)
@@ -47,8 +47,8 @@ const RaceCheckLib = (function (root: any) {
       race.push({ level: 'warn', title: 'No race setup chosen', sub: 'Pick one on Home', fix: { go: 'home', label: 'Choose one' } });
     else {
       const issues = (o.issues || []).filter(Boolean);
-      issues.forEach((t: any) => race.push({ level: 'bad', title: String(t), fix: fixOf(t) }));
-      const rowsBad = issues.some((t: any) => /driver|car|team|rival|class/i.test(t));
+      issues.forEach((t: string) => race.push({ level: 'bad', title: String(t), fix: fixOf(t) }));
+      const rowsBad = issues.some((t: string) => /driver|car|team|rival|class/i.test(t));
       if (!rowsBad && o.entries)
         race.push({
           level: 'ok',
@@ -65,7 +65,7 @@ const RaceCheckLib = (function (root: any) {
                     : `Drivers and cars on ${o.entries === o.lanes ? 'all ' : ''}${plural(o.entries, 'lane', 'lanes')}`,
           sub: o.names || ''
         });
-      if (o.trackName && !issues.some((t: any) => /track|lanes/i.test(t)))
+      if (o.trackName && !issues.some((t: string) => /track|lanes/i.test(t)))
         race.push({ level: 'ok', title: `${o.trackName} · ${plural(o.lanes || 0, 'lane', 'lanes')}` });
       race.push(
         o.systems && o.systems.length
@@ -74,10 +74,10 @@ const RaceCheckLib = (function (root: any) {
       );
       if (o.layoutName) race.push({ level: 'ok', title: 'Race screen', sub: o.layoutName });
       // (2.5.2) a layout, audio set or system the setup names that was deleted
-      (o.missing || []).forEach((m: any) =>
+      (o.missing || []).forEach((m: string) =>
         race.push({ level: 'warn', title: 'About the race setup', sub: m, fix: { go: 'setup', label: 'Open the setup' } })
       );
-      if (!(o.missing || []).some((m: any) => /audio set was deleted/.test(m)))
+      if (!(o.missing || []).some((m: string) => /audio set was deleted/.test(m)))
         // (review: said once)
         race.push(
           o.audioName
@@ -177,8 +177,8 @@ const RaceCheckLib = (function (root: any) {
   const COLOR = { bad: '#e5484d', warn: '#f2b705', ok: '#3ecf8e', off: '#5b6270' };
   const NAMES = { timing: 'Timing', race: 'Next race', sharing: 'Sharing' };
   // the button of the main menu: three lights in the order Timing, Next race, Sharing
-  function lightsHtml(c: any, open: any) {
-    const say = (k: any) =>
+  function lightsHtml(c: any, open: boolean) {
+    const say = (k: string) =>
       `${(NAMES as any)[k]}: ${({ bad: 'needs you', warn: 'good to know', ok: 'ready', off: 'off' } as any)[c.lights[k]]}`;
     return `<button type="button" class="mb-st" id="mb-st" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}" title="${esc(['timing', 'race', 'sharing'].map(say).join(' · '))}" aria-label="Status: ${esc(['timing', 'race', 'sharing'].map(say).join(', '))}">${[
       'timing',

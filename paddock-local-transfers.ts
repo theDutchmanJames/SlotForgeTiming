@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 const { hash, validateProfile } = require('./paddock');
 const ROOT = 'localLibraryTransfers',
   ID = /^[A-Za-z0-9_-]{1,100}$/;
-const validId = (value: any) => typeof value === 'string' && ID.test(value);
+const validId = (value: unknown) => typeof value === 'string' && ID.test(value);
 const FIELDS = [
   'id',
   'name',
@@ -70,7 +70,7 @@ function receipt(value: any, request: any, previous: any, requestHash = hash(req
   )
     bad();
   const items = new Set<any>();
-  value.cars.forEach((c: any, i: any) => {
+  value.cars.forEach((c: any, i: number) => {
     const target = request.targets?.find((t: any) => t.timingCarId === cars[i].id),
       old = previous?.cars[i];
     if (
@@ -103,12 +103,12 @@ function receipt(value: any, request: any, previous: any, requestHash = hash(req
   if (value.status !== (value.cars.some((c: any) => c.status === 'pending') ? 'pending' : 'reviewed')) bad();
   return structuredClone(value);
 }
-function local(a: any, databaseId: any) {
+function local(a: any, databaseId: string) {
   const c = a.connection();
   if (c?.mode !== 'local' || c.databaseId !== databaseId) throw Error('Select this transfer’s original local Paddock library.');
   return c;
 }
-function entry(a: any, id: any) {
+function entry(a: any, id: string) {
   if (!ID.test(id)) throw Error('Invalid transfer ID.');
   const x = a.get(id);
   if (!x) throw Error('Transfer journal not found.');
@@ -265,20 +265,20 @@ function sqlAdapter(s: any) {
   const { setPath } = require('./sqlite-records'),
     { subtree } = require('./sqlite-paddock-read'),
     C = require('./sqlite-catalogue');
-  const read = (id: any, parts: any) => subtree(s, ROOT, id, parts);
+  const read = (id: string, parts: string[]) => subtree(s, ROOT, id, parts);
   return {
     connection: () => C.read(s, '@meta', 'paddock', ['connection']),
     sourceId: () => C.read(s, '@meta', 'paddock', ['sourceId']),
-    car: (id: any) => s.get('slotcars', id, true)?.value,
-    revision: (id: any) => s.revision('slotcars', id),
-    className: (id: any) => (id ? C.read(s, 'raceclasses', id, ['name']) || '' : ''),
+    car: (id: string) => s.get('slotcars', id, true)?.value,
+    revision: (id: string) => s.revision('slotcars', id),
+    className: (id: string) => (id ? C.read(s, 'raceclasses', id, ['name']) || '' : ''),
     linked: (db: any, id: any) =>
       s
         .statement(
           `SELECT a.id FROM fields a JOIN fields b ON a.entity=b.entity AND a.id=b.id WHERE a.entity='slotcars' AND a.path='["paddock","databaseId"]' AND a.json=? AND b.path='["paddock","carId"]' AND b.json=?`
         )
         .get(JSON.stringify(db), JSON.stringify(id)),
-    get: (id: any, full = false) => {
+    get: (id: string, full = false) => {
       if (!read(id, ['summary'])) return null;
       const x = Object.fromEntries(
         ['recoveryId', 'requestHash', 'localRevision', 'versioned', 'receipt', 'cancelRequested', 'summary'].map(k => [k, read(id, [k])])
@@ -292,12 +292,12 @@ function sqlAdapter(s: any) {
         .all(ROOT)
         .map(({ id }: any) => C.read(s, ROOT, id, ['summary'])),
     put: (id: any, x: any) => s.insert(ROOT, { id, ...x }),
-    part: (id: any, key: any, x: any) => setPath(s, ROOT, id, [key], x),
-    link: (p: any, id: any) =>
+    part: (id: string, key: string, x: any) => setPath(s, ROOT, id, [key], x),
+    link: (p: any, id: string) =>
       require('./sqlite-paddock').commands.linkPaddockCar(s, { profile: p, localId: id, expectedRevision: s.revision('slotcars', id) })
   };
 }
-function preview(a: any, id: any) {
+function preview(a: any, id: string) {
   const x = entry(a, id),
     car = a.car(x.summary.localId);
   if (!car) throw Error('The original Timing car was deleted. Its race history is unchanged.');

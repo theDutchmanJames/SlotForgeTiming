@@ -5,7 +5,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 (global as any).window = global;
-(global as any).esc = (s: any) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as any).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
 (global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };

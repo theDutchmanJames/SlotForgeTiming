@@ -119,13 +119,13 @@ let pendingImportList: any = null; // (2.4.0) its items with the ones of mine th
 
 // The app windows only ever show index.html: a link, a dropped file or injected markup may not take a window to another page or open a new one
 function guardWindow(w: any) {
-  const page = (u: any) =>
+  const page = (u: string | null | undefined) =>
     String(u || '')
       .split('#')[0]
       .split('?')[0];
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // (the page it was opened on is compared as Electron wrote its address, so the drive letter and characters such as % in the install folder need no decoding)
-  w.webContents.on('will-navigate', (event: any, url: any) => {
+  w.webContents.on('will-navigate', (event: any, url: string) => {
     if (page(url) !== page(w.webContents.getURL())) event.preventDefault();
   });
 }
@@ -912,12 +912,12 @@ function registerDatabaseHandlers() {
     app.quit();
     return { restarting: true };
   });
-  ipcMain.handle('db:list', async (_e: any, entity: any) => {
+  ipcMain.handle('db:list', async (_e: any, entity: string) => {
     const rows = await records.list(entity);
     watch.sent(entity, rows);
     return rows;
   });
-  ipcMain.handle('db:get', (_e: any, entity: any, id: any) => records.get(entity, id));
+  ipcMain.handle('db:get', (_e: any, entity: string, id: string) => records.get(entity, id));
   const catalogueRead = async (work: any) => {
     try {
       return await work();
@@ -948,7 +948,7 @@ function registerDatabaseHandlers() {
   ipcMain.handle('db:catalogue-picture', (_e: any, entity: any, id: any, revision: any) =>
     catalogueRead(() => records.cataloguePicture(entity, id, revision))
   );
-  ipcMain.handle('db:add', (_e: any, entity: any, item: any) => records.add(entity, item));
+  ipcMain.handle('db:add', (_e: any, entity: string, item: any) => records.add(entity, item));
   ipcMain.handle('db:editor-scope', () => (sqliteRuntime ? records.editorScope() : null));
   ipcMain.handle('db:editor-save', (e: any, request: any) => {
     if (!mainWin || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
@@ -956,14 +956,14 @@ function registerDatabaseHandlers() {
     if (!sqliteRuntime) throw Error('The database backend changed. Reopen the editor before saving.');
     return records.editorSave(request);
   });
-  ipcMain.handle('db:update', (_e: any, entity: any, id: any, patch: any) => records.update(entity, id, patch));
-  ipcMain.handle('db:remove', (_e: any, entity: any, id: any) => records.remove(entity, id));
-  ipcMain.handle('db:merge-drivers', (_e: any, from: any, into: any) =>
+  ipcMain.handle('db:update', (_e: any, entity: string, id: string, patch: any) => records.update(entity, id, patch));
+  ipcMain.handle('db:remove', (_e: any, entity: string, id: string) => records.remove(entity, id));
+  ipcMain.handle('db:merge-drivers', (_e: any, from: string, into: string) =>
     typeof records.mergeDrivers === 'function'
       ? records.mergeDrivers(from, into)
       : { unsupported: true, reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.' }
   );
-  ipcMain.handle('db:linked', (_e: any, entity: any, id: any) => records.linkedLaps(entity, id));
+  ipcMain.handle('db:linked', (_e: any, entity: string, id: string) => records.linkedLaps(entity, id));
 }
 // resource events, and saving or removing a session
 function registerResourceAndSessionHandlers() {
@@ -986,7 +986,7 @@ function registerResourceAndSessionHandlers() {
     paddock?.schedule(0);
     return id;
   });
-  ipcMain.handle('session:remove', (_e: any, id: any) => records.removeSession(id));
+  ipcMain.handle('session:remove', (_e: any, id: string) => records.removeSession(id));
 }
 // saving results as a web page, CSV or text, and as a PDF
 function registerExportHandlers() {
@@ -1562,10 +1562,10 @@ function registerBackupHandlers() {
 }
 // custom fields, performance figures and the settings
 function registerCustomAndPerfHandlers() {
-  ipcMain.handle('custom:list', (_e: any, entity: any) => records.customFields(entity));
-  ipcMain.handle('custom:add', (_e: any, entity: any, field: any) => records.addCustomField(entity, field));
-  ipcMain.handle('custom:remove', (_e: any, entity: any, id: any) => records.removeCustomField(entity, id));
-  ipcMain.handle('custom:group', (_e: any, entity: any, id: any, group: any) => records.setCustomFieldGroup(entity, id, group));
+  ipcMain.handle('custom:list', (_e: any, entity: string) => records.customFields(entity));
+  ipcMain.handle('custom:add', (_e: any, entity: string, field: any) => records.addCustomField(entity, field));
+  ipcMain.handle('custom:remove', (_e: any, entity: string, id: string) => records.removeCustomField(entity, id));
+  ipcMain.handle('custom:group', (_e: any, entity: string, id: string, group: string) => records.setCustomFieldGroup(entity, id, group));
   // how the computer and the app are doing (the Performance line, 1.60.0): it only looks while somebody asks
   const perf = (perfCollector = require('./perfstats').createCollector({
     app,
@@ -1633,7 +1633,7 @@ function registerParallelHandlers() {
     parallelOwner(e);
     return parallel.test(pin, on);
   });
-  ipcMain.handle('parallel:race', (e: any, on: any, lanes: any, lease: any) => {
+  ipcMain.handle('parallel:race', (e: any, on: boolean | undefined, lanes: number | undefined, lease: any) => {
     parallelOwner(e);
     if (on && lifecycle.settings().timingHw !== 'parallel') throw Error('Parallel Port is not the timing hardware in use.');
     return parallel.setRace(on, lanes, lease);
@@ -2144,7 +2144,7 @@ app.on('before-quit', (e: any) => {
       quitWaiting = false;
       app.quit();
     },
-    (error: any) => {
+    (error: Error | null | undefined) => {
       quitWaiting = false;
       dialog.showErrorBox(
         'SlotForge Timing could not finish closing',

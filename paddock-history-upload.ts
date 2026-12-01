@@ -3,8 +3,8 @@ const { createHash, randomUUID } = require('node:crypto');
 const ROOT = '/v1/shared-history/uploads',
   CHUNK = 262144,
   MAX = 8388608;
-const sha = (bytes: any) => createHash('sha256').update(bytes).digest('hex');
-const fail = (message: any) => Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
+const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
+const fail = (message: string) => Object.assign(Error(message), { code: 'HISTORY_REVIEW_REQUIRED' });
 function supported(c: any, kind = 'operation') {
   return (
     (kind === 'import'
@@ -19,7 +19,7 @@ function supported(c: any, kind = 'operation') {
 }
 // Persisted before any transport request. The operation never changes; transport
 // can get a fresh ID only after confirmed expiry/cancellation/loss of staging.
-function prepare(guard: any, operationId: any, replaceUploadId: any, kind = 'operation') {
+function prepare(guard: any, operationId: string, replaceUploadId?: string, kind = 'operation') {
   const op = guard?.operations?.find((x: any) => x.operationId === operationId);
   if (!op) throw fail('Saved operation is missing.');
   const prior = guard.uploads?.[operationId];
@@ -85,7 +85,7 @@ function status(v: any, u: any) {
     !Array.isArray(v.received) ||
     v.received.length > count ||
     new Set<any>(v.received).size !== v.received.length ||
-    v.received.some((i: any) => !Number.isInteger(i) || i < 0 || i >= count) ||
+    v.received.some((i: number) => !Number.isInteger(i) || i < 0 || i >= count) ||
     (v.state !== 'committed' && v.receipt !== null) ||
     (v.state === 'committed' && (!v.receipt || v.received.length !== count))
   )

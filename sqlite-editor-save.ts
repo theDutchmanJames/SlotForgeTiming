@@ -7,7 +7,7 @@ function apply(s: any, { scope, operation, args }: any) {
   if (!Array.isArray(args)) throw Error('Invalid editor save arguments.');
   const [entity, id, value] = args,
     expectedRevision = ['update', 'remove'].includes(operation) ? s.revision(entity, id) : undefined;
-  const command = (name: any, input: any) => Records.commands[name](s, input);
+  const command = (name: string, input: any) => Records.commands[name](s, input);
   switch (operation) {
     case 'add':
       return command('addRecord', { entity, item: id });

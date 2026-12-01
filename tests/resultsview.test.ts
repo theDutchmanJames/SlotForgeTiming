@@ -4,7 +4,7 @@ global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
 (global as any).Icons = require('../renderer/icons.js');
 (global as any).Avatars = require('../renderer/avatars.js');
-(global as any).esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as any).esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 (global as any).AdjustPad = require('../renderer/adjustpad.js');
 const Results = require('../renderer/resultsview.js'), Review = require('../renderer/review.js'), Rows = require('../renderer/rows.js'), LiveShare = require('../renderer/liveshare.js');
 

@@ -3,21 +3,21 @@
 const schema = require('./schema');
 const { randomUUID } = require('node:crypto');
 const ENTITIES = ['tracks', 'drivers', 'teams', 'slotcars'];
-function check(entity: any) {
+function check(entity: string) {
   if (!ENTITIES.includes(entity)) throw Error('Unsupported catalogue.');
 }
-const fold = (text: any) =>
+const fold = (text: string | null | undefined) =>
   String(text ?? '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-const key = (text: any) =>
+const key = (text: string) =>
   fold(text).replace(/\d+/g, n => {
     const value = n.replace(/^0+(?=\d)/, '');
     return '\u0001' + String(value.length).padStart(8, '0') + value + '\u0002';
   });
-const compare = (a: any, b: any) => Buffer.compare(Buffer.from(a), Buffer.from(b));
-function options(entity: any, value: any = {}) {
+const compare = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+function options(entity: string, value: any = {}) {
   check(entity);
   const { search = '', limit = 48, cursor = null } = value;
   if (typeof search !== 'string' || search.length > 200 || !Number.isInteger(limit) || limit < 1 || limit > 100)
@@ -39,14 +39,14 @@ function options(entity: any, value: any = {}) {
 function stale() {
   return Object.assign(Error('The catalogue changed. Refresh the list before continuing.'), { code: 'CATALOGUE_CHANGED' });
 }
-function label(entity: any, read: any) {
+function label(entity: string, read: any) {
   return schema[entity].title
-    .map((k: any) => String(read([k]) ?? ''))
+    .map((k: string) => String(read([k]) ?? ''))
     .filter(Boolean)
     .join(' ')
     .trim();
 }
-function summary(entity: any, id: any, read: any, custom = []) {
+function summary(entity: string, id: string, read: any, custom = []) {
   const row = { id, custom: {} };
   for (const f of schema[entity].fields) {
     if (['image', 'gallery'].includes(f.type)) continue;
@@ -62,19 +62,19 @@ function summary(entity: any, id: any, read: any, custom = []) {
   if (frame !== undefined) (row as any)[schema[entity].image + 'Frame'] = frame;
   return structuredClone(row);
 }
-function jsonRead(row: any, parts: any) {
+function jsonRead(row: any, parts: string[]) {
   let value = row;
   for (const part of parts) value = value?.[part];
   return value;
 }
-function jsonPage(db: any, entity: any, value: any) {
+function jsonPage(db: any, entity: string, value: any) {
   const o = options(entity, value),
     revision = jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw stale();
   const rows = db
     .list(entity)
     .filter((r: any) => entity !== 'slotcars' || !r.paddock)
-    .map((r: any) => ({ row: r, label: label(entity, (p: any) => jsonRead(r, p)) }));
+    .map((r: any) => ({ row: r, label: label(entity, (p: string[]) => jsonRead(r, p)) }));
   const selected = rows
     .filter((r: any) => fold(r.label).includes(o.query))
     .map((r: any) => ({ ...r, key: key(r.label) }))
@@ -85,7 +85,7 @@ function jsonPage(db: any, entity: any, value: any) {
   const page = remaining.slice(0, o.limit),
     custom = db.listCustomFields(entity);
   const items = page.map((r: any) => ({
-    record: summary(entity, r.row.id, (p: any) => jsonRead(r.row, p), custom),
+    record: summary(entity, r.row.id, (p: string[]) => jsonRead(r.row, p), custom),
     hasPicture: !!r.row[schema[entity].image],
     galleryCount: Array.isArray(r.row[schema[entity].gallery]) ? r.row[schema[entity].gallery].length : 0
   }));
@@ -96,7 +96,7 @@ function jsonPage(db: any, entity: any, value: any) {
     next: remaining.length > o.limit ? { entity, query: o.query, revision, key: last.key, id: last.row.id } : null
   };
 }
-function jsonPicture(db: any, entity: any, id: any, revision: any) {
+function jsonPicture(db: any, entity: string, id: string, revision: string) {
   check(entity);
   if (jsonRevision(db) !== revision) throw stale();
   const row = db.list(entity).find((r: any) => r.id === id);

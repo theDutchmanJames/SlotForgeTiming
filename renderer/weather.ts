@@ -48,14 +48,14 @@ const WxLib = (function (root: any) {
     const DEFAULT_TYRE = 'M';
     const MAXP = 90; // the most a car can be hindered (the same limit as Balance of Power)
 
-    const tyreOf = (code: any) => TYRES.find(t => t.code === String(code || '').toUpperCase()) || null;
-    const cleanTyre = (code: any) => {
+    const tyreOf = (code?: string | null) => TYRES.find(t => t.code === String(code || '').toUpperCase()) || null;
+    const cleanTyre = (code?: string) => {
       const t = tyreOf(code);
       return t ? t.code : DEFAULT_TYRE;
     }; // (a Slotcar without a tyre choice, or an old one, has a Medium)
-    const classOf = (code: any) => (tyreOf(code) || tyreOf(DEFAULT_TYRE)).cls;
-    const tyreName = (code: any) => (tyreOf(code) || tyreOf(DEFAULT_TYRE)).name;
-    const stateName = (s: any) => (STATES.find(x => x[0] === s) || STATES[0])[1];
+    const classOf = (code: string) => (tyreOf(code) || tyreOf(DEFAULT_TYRE)).cls;
+    const tyreName = (code: string) => (tyreOf(code) || tyreOf(DEFAULT_TYRE)).name;
+    const stateName = (s: string) => (STATES.find(x => x[0] === s) || STATES[0])[1];
 
     // ---- the settings of a weather system (a record of the Weather Systems page) ----
     // The hindrance table: how many percent a car on a kind of tyre is hindered in a weather state (0 = not at all). Keys: dryOnDry, dryOnInter, dryOnWet, cloudyOnDry...
@@ -166,18 +166,18 @@ const WxLib = (function (root: any) {
     );
     DEFAULTS.units = 'metric';
 
-    const num = (v: any, d: any, lo: any, hi: any) => {
+    const num = (v: unknown, d: number, lo: number, hi: number) => {
       const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v;
       return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
     };
-    const pick = (v: any, list: any, d: any) => (list.includes(v) ? v : d);
+    const pick = (v: any, list: string[], d: any) => (list.includes(v) ? v : d);
 
     // the conditions of a record: { units, dry: { track, air, wind, dir }, cloudy: ... } in the units of the record (a temperature from -60 to 150, a speed from 0 to 400, a direction 0 to 359 degrees; whole numbers)
     function cleanCond(r: any) {
       const units = r.units === 'imperial' ? 'imperial' : 'metric',
         out = { units };
       STATE_KEYS.forEach(s => {
-        const g = (item: any) =>
+        const g = (item: string) =>
           num(
             r[(CKEYS as any)[s + '/' + item]],
             DEFAULTS[(CKEYS as any)[s + '/' + item]],
@@ -196,11 +196,12 @@ const WxLib = (function (root: any) {
     }
     // The settings of the record, cleaned into what the engine gets. seed: a whole number for the random choices (the same seed gives the same weather).
     // In laps all the numbers are whole laps (of the leader); in time they are minutes.
-    function clean(rec: any, seed: any) {
+    function clean(rec: any, seed?: string | number) {
       const r = rec || {},
         unit = r.unit === 'time' ? 'time' : 'laps',
         laps = unit === 'laps';
-      const q = (v: any, d: any, lo: any) => (laps ? Math.round(num(v, d, lo, 999)) : Math.round(num(v, d, lo, 1000) * 60) / 60); // (minutes: to a whole second)
+      const q = (v: string | number | undefined, d: number, lo: number) =>
+        laps ? Math.round(num(v, d, lo, 999)) : Math.round(num(v, d, lo, 1000) * 60) / 60; // (minutes: to a whole second)
       const lo = laps ? 1 : 0.1,
         point = laps ? 0 : 0;
       const table = {};
@@ -247,7 +248,7 @@ const WxLib = (function (root: any) {
 
     // ---- the forecast: when each state starts ----
     // A small random number generator (the same seed gives the same numbers on every device)
-    function rng(seed: any) {
+    function rng(seed: number) {
       let a = (Math.floor(Number(seed)) || 0) >>> 0;
       return () => {
         a = (a + 0x6d2b79f5) >>> 0;
@@ -259,13 +260,13 @@ const WxLib = (function (root: any) {
     }
     // cfg: from clean(). Gives { unit, director, stages: [{ state, at }] }: at is a lap count of the leader (laps) or milliseconds from the start (time); a state begins when the leader has completed that many laps / that much time has gone.
     // A state with no length is left out (no Cloudy when the warning is 0, no Clearing when it is 0).
-    function plan(cfg: any, seed: any) {
+    function plan(cfg: any, seed?: number) {
       if (!cfg) return null;
       const laps = cfg.unit === 'laps',
         rnd = rng(seed === undefined ? cfg.seed : seed),
-        to = (v: any) => (laps ? Math.round(v) : Math.round(v * 60) * 1000);
+        to = (v: number) => (laps ? Math.round(v) : Math.round(v * 60) * 1000);
       if (cfg.start.mode === 'director') return { unit: cfg.unit, director: true, stages: [] };
-      const between = (a: any, b: any) => (laps ? a + Math.floor(rnd() * (b - a + 1)) : Math.round((a + rnd() * (b - a)) * 60) / 60);
+      const between = (a: number, b: number) => (laps ? a + Math.floor(rnd() * (b - a + 1)) : Math.round((a + rnd() * (b - a)) * 60) / 60);
       const wet = to(cfg.start.mode === 'random' ? between(cfg.start.from, cfg.start.to) : cfg.start.at);
       const len = Math.max(laps ? 1 : 1000, to(cfg.rain.mode === 'random' ? between(cfg.rain.min, cfg.rain.max) : cfg.rain.for));
       const warn = to(cfg.cloudy),
@@ -279,15 +280,15 @@ const WxLib = (function (root: any) {
       return { unit: cfg.unit, director: false, stages };
     }
     // the progress of a race for a plan: the laps of the leader, or the milliseconds since the start
-    const progress = (unit: any, laps: any, ms: any) => (unit === 'laps' ? laps : ms);
+    const progress = (unit: string, laps: number, ms: number) => (unit === 'laps' ? laps : ms);
     // what is left until the next state: { state, left } (left in laps or ms), null when there is none (or the Race Director decides)
-    function nextStage(p: any, stage: any, laps: any, ms: any) {
+    function nextStage(p: any, stage: number, laps: number, ms: number) {
       if (!p || p.director || !p.stages || stage >= p.stages.length) return null;
       const s = p.stages[stage];
       return { state: s.state, left: Math.max(0, s.at - progress(p.unit, laps, ms)) };
     }
     // the time to the start of a state, in words (3 laps, 1 lap, 2 minutes 10 seconds, 30 seconds); '' when it is not known
-    function span(unit: any, left: any) {
+    function span(unit: string, left: number) {
       if (!Number.isFinite(left)) return '';
       if (unit === 'laps') {
         const n = Math.round(left);
@@ -299,11 +300,11 @@ const WxLib = (function (root: any) {
       return [m ? `${m} minute${m === 1 ? '' : 's'}` : '', s || !m ? `${s} second${s === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ');
     }
     // when a given state starts, from the stages of a plan (null when it does not)
-    const stageOf = (p: any, state: any) => ((p && p.stages) || []).find((s: any) => s.state === state) || null;
+    const stageOf = (p: any, state: string) => ((p && p.stages) || []).find((s: any) => s.state === state) || null;
 
     // ---- tyres ----
     // The tyre a car gets in a pit stop in a weather state: Wet in Cloudy (or Intermediate, when the system says so) and in Wet; its own tyre in Dry and in Clearing (or Intermediate in Clearing)
-    function tyreFor(cfg: any, state: any, own: any) {
+    function tyreFor(cfg: any, state: string, own?: string) {
       if (!cfg) return cleanTyre(own);
       if (state === 'wet') return 'W';
       if (state === 'cloudy') return cfg.cloudyTyre === 'inter' ? 'INT' : 'W';
@@ -311,17 +312,17 @@ const WxLib = (function (root: any) {
       return cleanTyre(own);
     }
     // Does a car have to change tyres? 'wet': it is raining and the car is on a dry compound. 'dry': the track is dry again and the car is not on its own tyres. '': it is fine.
-    function need(state: any, tyre: any, own: any) {
+    function need(state: string, tyre: string, own?: string) {
       if (state === 'wet' && classOf(tyre) === 'dry') return 'wet';
       if (state === 'dry' && cleanTyre(tyre) !== cleanTyre(own)) return 'dry';
       return '';
     }
     // How many percent a car is hindered, by the weather and its tyres (0 to 90; 0 when the system does not hinder)
-    const hinderOf = (cfg: any, state: any, tyre: any) =>
+    const hinderOf = (cfg: any, state: string, tyre: string) =>
       cfg && cfg.hinder && cfg.table[state] ? Math.min(MAXP, Math.max(0, Number(cfg.table[state][classOf(tyre)]) || 0)) : 0;
 
     // ---- the words ----
-    const when = (e: any, unit: any) => {
+    const when = (e: any, unit: string) => {
       if (unit === 'time') {
         const s = Math.floor((Number(e.at) || 0) / 1000);
         return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -329,7 +330,7 @@ const WxLib = (function (root: any) {
       return `lap ${(Number(e.lap) || 0) + 1}`;
     };
     // What the weather did in a race, from the race log: "Cloudy from lap 8, rain from lap 10, clearing from lap 16, dry from lap 18"
-    function forecastNote(events: any, unit: any) {
+    function forecastNote(events: any, unit: string) {
       const word = { cloudy: 'cloudy', wet: 'rain', clearing: 'clearing', dry: 'dry' };
       const parts = (events || [])
         .filter((e: any) => e && e.type === 'weather' && (word as any)[e.state] && !(e.state === 'dry' && !e.was))
@@ -337,7 +338,7 @@ const WxLib = (function (root: any) {
       return parts.length ? parts[0][0].toUpperCase() + parts.join(', ').slice(1) : '';
     }
     // What the tyres did to a car: "Wet tyres after lap 13, Medium tyres after lap 22, 2 penalty points for the tyres after lap 17"
-    function noteOf(events: any, car: any) {
+    function noteOf(events: any, car: number) {
       const out: any[] = [];
       (events || []).forEach((e: any) => {
         if (!e || e.car !== car) return;
@@ -354,10 +355,10 @@ const WxLib = (function (root: any) {
 
     // ---- the conditions on the track ----
     // the units to show: the widget's own choice ('metric' | 'imperial'), else the units of the weather system, else metric
-    const unitsOf = (cfg: any, want: any) =>
+    const unitsOf = (cfg: any, want?: string | null) =>
       want === 'metric' || want === 'imperial' ? want : cfg && cfg.cond && cfg.cond.units === 'imperial' ? 'imperial' : 'metric';
     // a value of one kind ('track' and 'air': a temperature, 'wind': a speed, 'dir': a direction) in other units
-    const toUnits = (item: any, v: any, from: any, to: any) => {
+    const toUnits = (item: string, v: number, from: string, to: string) => {
       if (from === to || !Number.isFinite(v)) return v;
       if (item === 'track' || item === 'air') return to === 'imperial' ? (v * 9) / 5 + 32 : ((v - 32) * 5) / 9;
       if (item === 'wind') return to === 'imperial' ? v * 0.621371 : v / 0.621371;
@@ -382,9 +383,9 @@ const WxLib = (function (root: any) {
       'north west',
       'north north west'
     ];
-    const degOf = (d: any) => (((Math.round(Number(d)) || 0) % 360) + 360) % 360;
-    const compass = (d: any) => COMPASS[Math.round(degOf(d) / 22.5) % 16],
-      compassWord = (d: any) => COMPASS_WORDS[Math.round(degOf(d) / 22.5) % 16];
+    const degOf = (d: string | number) => (((Math.round(Number(d)) || 0) % 360) + 360) % 360;
+    const compass = (d: string | number) => COMPASS[Math.round(degOf(d) / 22.5) % 16],
+      compassWord = (d: number) => COMPASS_WORDS[Math.round(degOf(d) / 22.5) % 16];
     // The conditions of a weather state for a screen: { units, state, track, air, wind, dir } in whole numbers, in the units to show (want: 'metric' | 'imperial' | anything else for the units of the system).
     // over: values of the widget itself ({ dry: { track, air, wind, dir }, ... }, in the units to show) instead of the ones of the weather system. null when there is nothing to show (no weather system and no values of its own).
     function conditionsFor(cfg: any, state: any, over: any, want: any) {
@@ -393,7 +394,7 @@ const WxLib = (function (root: any) {
         base = over ? over[st] : cfg && cfg.cond && cfg.cond[st];
       if (!base) return null;
       const from = over ? units : cfg.cond.units,
-        conv = (item: any, v: any) => Math.round(toUnits(item, Number(v) || 0, from, units));
+        conv = (item: string, v: number) => Math.round(toUnits(item, Number(v) || 0, from, units));
       return {
         units,
         state: st,
@@ -420,8 +421,8 @@ const WxLib = (function (root: any) {
     function condSpeech(c: any) {
       if (!c) return { tracktemp: '', airtemp: '', windspeed: '', winddir: '' };
       const imp = c.units === 'imperial',
-        one = (n: any) => Math.abs(n) === 1,
-        deg = (n: any) => (n < 0 ? `minus ${-n} ${one(n) ? 'degree' : 'degrees'}` : `${n} ${one(n) ? 'degree' : 'degrees'}`);
+        one = (n: number) => Math.abs(n) === 1,
+        deg = (n: number) => (n < 0 ? `minus ${-n} ${one(n) ? 'degree' : 'degrees'}` : `${n} ${one(n) ? 'degree' : 'degrees'}`);
       return {
         tracktemp: deg(c.track),
         airtemp: deg(c.air),
@@ -433,12 +434,12 @@ const WxLib = (function (root: any) {
     // ---- what the Weather Forecast widget shows ----
     const NEXT_WORD = { cloudy: 'Cloudy', wet: 'Rain', clearing: 'Clearing', dry: 'Dry' };
     // how far a race is: the laps of the leader, and the milliseconds of racing
-    const progressOf = (eng: any, t: any) => ({
+    const progressOf = (eng: any, t?: number) => ({
       laps: Math.max(0, ...(eng.cars || []).map((c: any) => (c.laps || []).length)),
       ms: eng.status === 'ready' ? 0 : eng.elapsed ? eng.elapsed(t) : 0
     });
     // { state, name, director, next: { state, left, text } | null }: the weather now, and when the forecast changes it next ("Rain in 3 laps"; nothing when the Race Director decides or when there is nothing left to come). null when the race has no weather.
-    function outlook(eng: any, t: any) {
+    function outlook(eng: any, t: number) {
       const cfg = eng && eng.weather;
       if (!cfg) return null;
       const p = progressOf(eng, t),
@@ -466,7 +467,7 @@ const WxLib = (function (root: any) {
     const OPEN = ['ready', 'countdown', 'running', 'paused', 'between'];
     // eng: the engine (or the one of a viewer); phase: the phase of the race screen; t: now; lanes: the lanes to list (all when not given).
     // { on, mode, state, name, info, rows: [{ lane, who, code, tyre, color, own, todo, hinder, hinderText }], buttons: [{ state, text, on, disabled }] }
-    function view(eng: any, phase: any, t: any, lanes: any) {
+    function view(eng: any, phase: string, t: number, lanes?: number[]) {
       const cfg = eng && eng.weather;
       if (!cfg) return { on: false, mode: '', state: '', name: '', info: '', rows: [], buttons: [] };
       const open = OPEN.includes(phase) && eng.status !== 'finished',
@@ -518,7 +519,7 @@ const WxLib = (function (root: any) {
     // eng: the engine (or the one of a viewer); phase: the phase of the race screen; lanes: the lanes to list (all when not given).
     // { on, open (a tyre can be given now), weather (the race has weather: Wet and Intermediate can not be chosen), rows: [{ lane, who, code, tyre, color, ownCode, ownName }] }
     // (code and tyre are the tyres the car is on; ownCode and ownName its own tyre: the one it races on, and goes back to after Wet or Intermediate tyres)
-    function tyreView(eng: any, phase: any, lanes: any) {
+    function tyreView(eng: any, phase: string, lanes?: number[]) {
       if (!eng || !Array.isArray(eng.cars)) return { on: false, open: false, weather: false, rows: [] };
       const rows = eng.cars
         .filter((c: any) => !lanes || lanes.includes(c.lane))

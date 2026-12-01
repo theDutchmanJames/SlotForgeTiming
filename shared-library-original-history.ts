@@ -23,7 +23,7 @@ function payload(op: any) {
     contentHash: op.contentHash
   };
 }
-function append(s: any, rows: any, old: any, action: any, reason: any, current: any) {
+function append(s: any, rows: any, old: any, action: string, reason: string, current: any) {
   const c = current || require('./shared-library-history').context(s),
     prior =
       old?.payload ||

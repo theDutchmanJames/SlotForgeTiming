@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),path=require('node:path'),{fork}=require('node:child_process');
 const {Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime'),{TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),{make}=require('../tools/fixtures/timing-plugin.cjs');
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  // Verify that heartbeats actually renew writes, not merely a software status.
  const writes: any[]=[],messages: any[]=[],driver={connect:()=>[{kind:'lap',channel:0,on:false}],arm:()=>[{kind:'lap',channel:0,on:false}],outputs:async(_c: any,p: any)=>{writes.push(p);return true;},disconnect:()=>{}};

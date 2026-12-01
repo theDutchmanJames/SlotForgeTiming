@@ -33,12 +33,12 @@ const ROT_SECTIONS = [
 const rotOpenAtStart = (d: any) => {
   const s = new Set(['size', 'heats']);
   if (!d.heats.length) s.add('plan');
-  if ((d.names || []).some((x: any) => String(x || '').trim())) s.add('names');
+  if ((d.names || []).some((x: string | null | undefined) => String(x || '').trim())) s.add('names');
   if ((d.groups || []).length) s.add('groups');
   return s;
 };
 // the race setups that choose this rotation (the box Used by in the rail), or null for a rotation that is not saved yet
-async function rotUsedBy(id: any) {
+async function rotUsedBy(id: string | null) {
   if (!id) return null;
   return ((await api.list('racesetups')) || [])
     .filter((x: any) => x.rotation === id)
@@ -78,8 +78,8 @@ async function renderRotations(box: any) {
       ? `<div class="rscards rotcards">${list
           .map(r => {
             const u = usedBy(r),
-              pill = (parts: any) =>
-                `<div class="rspills">${parts.map((p: any) => `<span class="rspill">${esc(p)}</span>`).join('')}</div>`;
+              pill = (parts: string[]) =>
+                `<div class="rspills">${parts.map((p: string) => `<span class="rspill">${esc(p)}</span>`).join('')}</div>`;
             return `<article class="rscard syscard ss-rot"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg('rotation', { size: 22 })}</span><div class="rstitle"><div class="rseye">Rotation setup</div><div class="rsname">${esc(r.name || '(unnamed)')}</div></div></div>${pill(String(Rot.describe(Rot.clean(r))).split(/ · |, /))}</div>
       <section class="rslinked" aria-label="Race setups that use ${esc(r.name || '')}"><div class="rslinked-head"><strong>Used by</strong><span>${u.length ? u.length + (u.length === 1 ? ' race setup' : ' race setups') : 'Not used yet'}</span></div>${u.length ? pill(u.slice(0, 3).concat(u.length > 3 ? ['+' + (u.length - 3)] : [])) : '<p class="rslinked-empty">Choose it for a Heat-based race, under Session.</p>'}</section>
       ${mismatch(r)
@@ -123,18 +123,18 @@ async function renderRotations(box: any) {
 
 function renderRotationEditor(box: any) {
   const d = rotEd.draft,
-    $ = (id: any) => document.getElementById(id);
+    $ = (id: string) => document.getElementById(id);
   const gen = rotEd.gen || (rotEd.gen = { plan: 'manual', heats: 2, each: 2, even: false, chosen: false });
   if (!gen.chosen) gen.heats = Math.max(2, Math.ceil(d.participants / d.lanes)); // (until you type a number of heats, it follows the size: enough heats for everybody to race)
   if (!rotEd.open) rotEd.open = rotOpenAtStart(d); // (the sections that are open; what you open or close is kept while you edit)
   if (!rotEd.rail) rotEd.rail = 'size'; // (the row of the rail that is marked: the section that was opened last)
   const lanes = Array.from({ length: d.lanes }, (_, l) => l);
-  const I = (name: any, size?: any) => Icons.svg(name, { size: size || 16, stroke: 2 });
+  const I = (name: string, size?: number) => Icons.svg(name, { size: size || 16, stroke: 2 });
 
   // ---- the parts of the page (each can be drawn again by itself, so that a click does not move the page and typing keeps its place) ----
   const poolHtml = () =>
     `<div class="ropool" role="group" aria-label="Participants">${Rot.perParticipant(d)
-      .map((x: any, p: any) => {
+      .map((x: any, p: number) => {
         const on = !!rotEd.hold && rotEd.hold.kind === 'p' && rotEd.hold.p === p;
         return `<button type="button" class="rochip${on ? ' sel' : ''}${x.heats ? '' : ' none'}" data-pp="${p}" aria-pressed="${on}" style="--pc:${Rot.colorOf(p)}" data-color="${Rot.colorOf(p)}" data-short="${esc(Rot.shortOf(d, p))}" title="${esc(Rot.nameOf(d, p))}: races ${x.heats} ${x.heats === 1 ? 'heat' : 'heats'}">${esc(Rot.shortOf(d, p))} <small>${x.heats}</small></button>`;
       })
@@ -164,7 +164,7 @@ function renderRotationEditor(box: any) {
       fp = focusP();
     return `<div class="wrap"><table class="fields heatplan-table rogrid${fp !== null ? ' hl' : ''}"><thead><tr><th>Heat</th><th>Label</th>${lanes.map(l => `<th>Lane ${l + 1}</th>`).join('')}<th>Group</th><th>This heat</th></tr></thead><tbody>${d.heats
       .map(
-        (h: any, i: any) => `<tr${h.locked ? ' class="rolocked"' : ''} data-hrow="${i}">
+        (h: any, i: number) => `<tr${h.locked ? ' class="rolocked"' : ''} data-hrow="${i}">
       <td><span class="ro-grip" data-hh="${i}"${h.locked ? ' data-lk="1"' : ''} aria-hidden="true" title="${h.locked ? 'This heat is locked' : 'Drag to move this heat'}"></span>${i + 1}${h.locked ? ` <span class="rolockic" title="Locked" aria-hidden="true">${I('lock', 14)}</span>` : ''}</td>
       <td><input type="text" class="rolabel" data-label="${i}" value="${esc(h.label)}" maxlength="${Rot.LIMITS.label}" placeholder="Label" aria-label="Label of heat ${i + 1}"></td>
       ${lanes
@@ -174,7 +174,7 @@ function renderRotationEditor(box: any) {
           return `<td><button type="button" class="hpcell${e ? '' : ' empty'}${on ? ' sel' : ''}${e && e.p === fp ? ' mine' : ''}" data-cell="${i}:${l}"${e ? ` data-p="${e.p}" data-color="${Rot.colorOf(e.p)}" data-short="${esc(Rot.shortOf(d, e.p))}" style="--pc:${Rot.colorOf(e.p)}"${h.locked ? ' data-lk="1"' : ''}` : ''} aria-pressed="${on}" aria-label="Heat ${i + 1}, lane ${l + 1}: ${e ? esc(Rot.nameOf(d, e.p)) : 'empty'}"${h.locked ? ' title="This heat is locked"' : ''}>${e ? esc(Rot.shortOf(d, e.p)) : '<span>empty</span>'}</button></td>`;
         })
         .join('')}
-      <td>${d.groups.length ? `<select data-grp="${i}" aria-label="Put a group in heat ${i + 1}"${h.locked ? ' disabled' : ''}><option value="">Put a group here</option>${d.groups.map((g: any, k: any) => `<option value="${k}">${esc(g.name || 'Group ' + (k + 1))} (${g.members.length})</option>`).join('')}</select>` : '<span class="muted">–</span>'}</td>
+      <td>${d.groups.length ? `<select data-grp="${i}" aria-label="Put a group in heat ${i + 1}"${h.locked ? ' disabled' : ''}><option value="">Put a group here</option>${d.groups.map((g: any, k: number) => `<option value="${k}">${esc(g.name || 'Group ' + (k + 1))} (${g.members.length})</option>`).join('')}</select>` : '<span class="muted">–</span>'}</td>
       <td class="actions"><button type="button" class="ib" data-up="${i}" aria-label="Move heat ${i + 1} up" title="Move up"${i === 0 ? ' disabled' : ''}>${I('up')}</button><button type="button" class="ib" data-down="${i}" aria-label="Move heat ${i + 1} down" title="Move down"${i === d.heats.length - 1 ? ' disabled' : ''}>${I('down')}</button><button type="button" class="ib${h.locked ? ' on' : ''}" data-lock="${i}" aria-pressed="${h.locked}" aria-label="${h.locked ? 'Unlock' : 'Lock'} heat ${i + 1}" title="${h.locked ? 'Unlock this heat' : 'Lock this heat'}: a locked heat stays where it is when you shuffle, and its places cannot be changed until you unlock it">${I('lock')}</button>
         <details class="romenu romenu-row"><summary class="ib" aria-label="More for heat ${i + 1}" title="Copy, empty or delete this heat">${I('more')}</summary><div class="romenu-list">
           <button type="button" class="btn" data-dup="${i}" title="Copy this heat, right below itself">Copy this heat</button> <button type="button" class="btn" data-clear="${i}" title="Take everybody out of this heat">Empty this heat</button> <button type="button" class="btn danger" data-del="${i}">Delete this heat</button></div></details></td></tr>`
@@ -201,7 +201,7 @@ function renderRotationEditor(box: any) {
       .map(
         (
           g: any,
-          k: any
+          k: number
         ) => `<div class="rogroup"><div class="row"><input type="text" data-gname="${k}" value="${esc(g.name)}" maxlength="${Rot.LIMITS.label}" aria-label="Name of group ${k + 1}"> <button type="button" class="btn danger" data-gdel="${k}">Remove this group</button></div>
     <div class="ropool" role="group" aria-label="Participants in ${esc(g.name || 'group ' + (k + 1))}">${Array.from(
       { length: d.participants },
@@ -226,7 +226,7 @@ function renderRotationEditor(box: any) {
       full = d.participants >= Rot.LIMITS.maxP;
     return `<button type="button" class="btn" data-addp="1"${full ? ' disabled' : ''} title="${full ? `A rotation holds at most ${Rot.LIMITS.maxP}` : `Adds ${w} ${d.participants + 1}, who is in no heat yet`}">${I('plus')} Add a ${w}</button>`;
   };
-  const card = (attr: any, val: any, title: any, note: any, on: any) =>
+  const card = (attr: string, val: string, title: string, note: string, on: boolean) =>
     `<button type="button" class="fu-card${on ? ' on' : ''}" ${attr}="${esc(val)}" aria-pressed="${on}"><span class="fu-ct"><b>${esc(title)}</b></span><span class="fu-cd">${esc(note)}</span><span class="fu-ck" aria-hidden="true">${Icons.svg('check', { size: 14, stroke: 3 })}</span></button>`;
   const plansHtml = () => ROT_PLANS.map(([k, t, note]) => card('data-plan', k, t, note, k === gen.plan)).join('');
   const genOptsHtml = () =>
@@ -242,7 +242,8 @@ function renderRotationEditor(box: any) {
   // (2.4.0) the lanes from a track, the participants from an entry list (or the numbers, as before)
   const tracksNow = (state.refs && state.refs.tracks) || [],
     trackNow = tracksNow.find((t: any) => t.id === d.trackId);
-  const laneHueRo = (i: any) => (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
+  const laneHueRo = (i: number) =>
+    (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
   const entryLists = ((state.refs && state.refs.racesetups) || [])
     .map((s: any) => ({
       s,
@@ -251,7 +252,7 @@ function renderRotationEditor(box: any) {
         .filter((id: any) => id && ((state.refs.drivers || []).find((x: any) => x.id === id) || {}).driverType !== 'virtual')
     }))
     .filter((x: any) => x.ids.length >= Rot.LIMITS.minP);
-  const optCard = (attr: any, val: any, title: any, sub: any, on: any, extra = '') =>
+  const optCard = (attr: string, val: string, title: string, sub: string, on: boolean, extra = '') =>
     `<button type="button" class="ro-opt${on ? ' on' : ''}" ${attr}="${esc(val)}" aria-pressed="${on}"><b>${esc(title)}</b><small>${esc(sub)}</small>${extra}</button>`;
   const sizeBody =
     () => `<div class="fgrid"><div class="full ro-from"><span class="ro-fromq">Lanes <small class="muted">From the track you race on</small></span><div class="ro-opts">${tracksNow
@@ -317,7 +318,7 @@ function renderRotationEditor(box: any) {
     formId: 'ro-form',
     eyebrow: `${rotEd.id ? 'Edit' : 'Add'} rotation setup`,
     cls: 'setupform ss-rot',
-    icon: (n: any) => Icons.svg(n, { size: 20, stroke: 1.7 }),
+    icon: (n: string) => Icons.svg(n, { size: 20, stroke: 1.7 }),
     tile: Icons.svg('rotation', { size: 26, stroke: 1.6 }),
     navLabel: 'The sections of this rotation setup',
     caption: 'This rotation',
@@ -352,7 +353,7 @@ function renderRotationEditor(box: any) {
       ready.innerHTML = `${Icons.svg(w.ready.ok ? 'check' : 'penalty', { size: 15, stroke: 2 })}${esc(w.ready.text)}`;
     }
     if (say) say.innerHTML = sayHtml(w.say);
-    RailForm.sync((id: any) => document.getElementById(id), info, null, rotEd.rail);
+    RailForm.sync((id: string) => document.getElementById(id), info, null, rotEd.rail);
   };
   frame();
   if (rotEd.msg) {
@@ -364,7 +365,7 @@ function renderRotationEditor(box: any) {
   const U = draftUndo(rotEd, 'ro', () => renderRotationEditor(box)),
     mark = U.mark,
     step = U.step;
-  const say = (t: any) => {
+  const say = (t: string) => {
     const m = $('ro-msg');
     if (m) m.textContent = t;
   };
@@ -372,7 +373,7 @@ function renderRotationEditor(box: any) {
     // (a part that is drawn again keeps the focus on the same button)
     const a: any = typeof document !== 'undefined' ? document.activeElement : null,
       ds = (a && a.dataset) || {},
-      k = ['cell', 'pp', 'gm', 'up', 'down', 'lock', 'dup', 'clear', 'del', 'gdel'].find((x: any) => ds[x] !== undefined);
+      k = ['cell', 'pp', 'gm', 'up', 'down', 'lock', 'dup', 'clear', 'del', 'gdel'].find((x: string) => ds[x] !== undefined);
     fn();
     const n = k ? box.querySelector(`[data-${k}="${ds[k]}"]`) : null;
     if (n && n.focus) n.focus();
@@ -380,7 +381,7 @@ function renderRotationEditor(box: any) {
   const refresh: (skip?: any) => any = skip =>
     keepFocus(() => {
       const s = skip || [],
-        put = (id: any, html: any) => {
+        put = (id: string, html: string) => {
           if (!s.includes(id)) $(id).innerHTML = html;
         };
       put('ro-pool', poolHtml());
@@ -402,7 +403,7 @@ function renderRotationEditor(box: any) {
     if (y !== null && window.scrollTo) window.scrollTo(0, y);
   };
   // a change from rotation.js: { rec } goes into the draft (one step to undo), { error } is said
-  const apply = (res: any, full?: any) => {
+  const apply = (res: any, full?: boolean) => {
     if (res.error) {
       say(res.error);
       return;
@@ -572,7 +573,7 @@ function renderRotationEditor(box: any) {
       apply(res);
       return !res.error;
     }, // (the same changes as the buttons: an error is said, nothing changes)
-    end: (changed: any) => {
+    end: (changed: boolean) => {
       if (!changed) refresh();
     }
   });
@@ -585,7 +586,7 @@ function renderRotationEditor(box: any) {
     const b = ev.target.closest('button');
     if (!b || b.disabled) return;
     const ds = b.dataset || {},
-      n = (k: any) => Number(ds[k]);
+      n = (k: string) => Number(ds[k]);
     if (ds.rail !== undefined) {
       // a row of the rail: open that section and go to it
       const el = $(ROT_SECTIONS.find(x => x.id === ds.rail)!.dom);
@@ -699,7 +700,7 @@ function renderRotationEditor(box: any) {
     }
     if (b.id === 'ro-gen') {
       // (2.4.0 review) a number of heats that is not a whole number in range is said, not turned into another plan (-3 became 1 heat, abc 3)
-      const whole = (v: any, hi: any) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= hi && String(v).trim() !== '';
+      const whole = (v: string, hi: number) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= hi && String(v).trim() !== '';
       if (gen.plan === 'manual' && !whole(gen.heats, Rot.LIMITS.maxHeats))
         return say(`Heats: use a whole number from 1 to ${Rot.LIMITS.maxHeats}.`);
       if (gen.plan === 'perdriver' && !whole(gen.each, 50)) return say('Heats for everybody: use a whole number from 1 to 50.');
@@ -817,11 +818,12 @@ function renderRotationEditor(box: any) {
 function howHtml(d: any) {
   const f = Rot.fairness(d).uneven; // (2.4.0: a lane never raced in amber, one raced too often in red)
   return Rot.perParticipant(d)
-    .map((x: any, p: any) => {
+    .map((x: any, p: number) => {
       const u = f.find(e => e.p === p);
       return `<tr><td><i class="rodot" style="--pc:${Rot.colorOf(p)}"></i>${esc(Rot.nameOf(d, p))}</td><td class="num">${x.heats}</td>${x.lanes
         .map(
-          (n: any, l: any) => `<td class="num${u && u.none.includes(l) ? ' ro-zero' : u && u.over.includes(l) ? ' ro-over' : ''}">${n}</td>`
+          (n: number, l: number) =>
+            `<td class="num${u && u.none.includes(l) ? ' ro-zero' : u && u.over.includes(l) ? ' ro-over' : ''}">${n}</td>`
         )
         .join('')}</tr>`;
     })

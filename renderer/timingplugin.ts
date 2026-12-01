@@ -1,6 +1,6 @@
 // Shared, data-only timing-plugin contract. DigitalInputs processes sensor levels.
 const TimingPluginLib = (function (root: any) {
-  const ok = (v: any, m: any) => {
+  const ok = (v: boolean, m: string) => {
       if (!v) throw Error(m);
     },
     object = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
@@ -27,12 +27,12 @@ const TimingPluginLib = (function (root: any) {
     ok(
       Array.isArray(v.inputs) &&
         v.inputs.includes('lap') &&
-        v.inputs.every((x: any) => ['lap', 'pit', 'call'].includes(x)) &&
+        v.inputs.every((x: string) => ['lap', 'pit', 'call'].includes(x)) &&
         new Set(v.inputs).size === v.inputs.length,
       'Invalid timing inputs.'
     );
     ok(
-      Array.isArray(v.outputs) && v.outputs.every((x: any) => roles.includes(x)) && new Set(v.outputs).size === v.outputs.length,
+      Array.isArray(v.outputs) && v.outputs.every((x: string) => roles.includes(x)) && new Set(v.outputs).size === v.outputs.length,
       'Invalid timing outputs.'
     );
     ok(typeof v.simulation === 'boolean', 'Declare whether this is a simulated timing interface.');
@@ -78,27 +78,27 @@ const TimingPluginLib = (function (root: any) {
       ok(
         Array.isArray((c as any)[k]) &&
           (c as any)[k].length === 8 &&
-          (c as any)[k].every((n: any) => Number.isInteger(n) && n >= 0 && n < 8),
+          (c as any)[k].every((n: number) => Number.isInteger(n) && n >= 0 && n < 8),
         'Invalid lane mapping.'
       );
       if (k === 'lapMap' || c.pitMode === 'separate')
         ok(
-          (c as any)[k].slice(0, c.lanes).every((n: any) => n < d.channels) && new Set((c as any)[k].slice(0, c.lanes)).size === c.lanes,
+          (c as any)[k].slice(0, c.lanes).every((n: number) => n < d.channels) && new Set((c as any)[k].slice(0, c.lanes)).size === c.lanes,
           'Assign each lane a unique supported channel.'
         );
     }
     return JSON.parse(JSON.stringify(c));
   }
-  const channelKey = (kind: any, channel: any) => kind + ':' + channel;
+  const channelKey = (kind: string, channel: number) => kind + ':' + channel;
   const channels = (d: any) =>
-    d.inputs.flatMap((kind: any) => Array.from({ length: kind === 'call' ? 1 : d.channels }, (_, channel) => ({ kind, channel })));
-  const address = (kind: any, channel: any) => channelKey(kind, channel);
+    d.inputs.flatMap((kind: string) => Array.from({ length: kind === 'call' ? 1 : d.channels }, (_, channel) => ({ kind, channel })));
+  const address = (kind: string, channel: number) => channelKey(kind, channel);
   function sensorConfig(c: any) {
     return {
       name: 'Plugin interface',
       lanes: c.lanes,
-      lap: c.lapMap.map((n: any) => ({ address: address('lap', n), active: true })),
-      pit: c.pitMap.map((n: any) => ({ address: address('pit', n), active: true })),
+      lap: c.lapMap.map((n: number) => ({ address: address('lap', n), active: true })),
+      pit: c.pitMap.map((n: number) => ({ address: address('pit', n), active: true })),
       call: { address: address('call', 0), active: true },
       pitMode: c.pitMode,
       pitAsLap: c.pitAsLap,

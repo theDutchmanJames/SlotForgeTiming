@@ -86,7 +86,7 @@ const LiveShare = (() => {
     'rndSoon',
     'yellowAt'
   ];
-  const fin = (v: any) => (Number.isFinite(v) ? v : null); // Infinity does not survive being sent as text
+  const fin = (v?: unknown) => (Number.isFinite(v) ? v : null); // Infinity does not survive being sent as text
 
   // ctx: { eng, track, now, phase, calling (the pre-race call is being said), lights, setup, heat, flash: Map(car -> {at,time,kind}), layout, bestAll, bestAllName, bestBy: Map, base: {personal: Map, track, trackName}, tokens (the snapshot of the token clocks, or nothing) }
   // builds the object the widgets are drawn from (the same for the race window and for a viewer)
@@ -120,12 +120,12 @@ const LiveShare = (() => {
       lights: ctx.lights,
       setup: ctx.setup,
       heat: ctx.heat,
-      carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || (eng.rivals || []).find((c: any) => c.lane === l) || null,
+      carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || (eng.rivals || []).find((c: any) => c.lane === l) || null,
       rowOf: (c: any) => st.find((x: any) => x.car === c),
       flashOf: (c: any) => ctx.flash.get(c),
       standings: () => st,
       tokens: tk,
-      laneColorsOf: (lane: any) => {
+      laneColorsOf: (lane: number) => {
         // (a lane whose time is up is the colour for that, whatever colour the lane has)
         if (tk && tk.stateOf(lane, eng.elapsed(ctx.now)) === 'out') return { color: Tk.onColor(tk.outColor), bg: tk.outColor };
         const lc = (layout.laneColors || [])[lane] || {};
@@ -136,7 +136,7 @@ const LiveShare = (() => {
         const t = Math.min(base.track, ctx.bestAll);
         return Number.isFinite(t) ? { time: t, name: ctx.bestAll < base.track ? ctx.bestAllName : base.trackName } : null;
       },
-      personalBest: (id: any) => Math.min(base.personal.get(id) ?? Infinity, ctx.bestBy.get(id) ?? Infinity)
+      personalBest: (id: string) => Math.min(base.personal.get(id) ?? Infinity, ctx.bestBy.get(id) ?? Infinity)
     };
   }
 
@@ -169,7 +169,7 @@ const LiveShare = (() => {
   // Numbers are sent with at most 3 decimals: the lap times are in milliseconds, and a thousandth of a millisecond is far more than is ever shown.
   // The one exception: when cutting a number short would change what a screen shows of it (it lies right on the edge between two thousandths of a second),
   // it is sent as it is, so that every screen shows exactly what the race window shows.
-  const shown = (ms: any) => Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3); // the digits of a time on a screen (the same as RaceEngine.fmtTime)
+  const shown = (ms: number) => Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3); // the digits of a time on a screen (the same as RaceEngine.fmtTime)
   const cap = (v: any) => {
     if (typeof v !== 'number' || !Number.isFinite(v)) return v;
     const r = Math.round(v * 1000) / 1000;
@@ -302,14 +302,14 @@ const LiveShare = (() => {
       while (p < n && prev[p] === cur[p]) p++;
       return p;
     }; // compared as the race has them (the baseline keeps those); only what is sent is cut short
-    const same = (x: any) => x;
+    const same = (x: boolean) => x;
     return {
       reset() {
         last = null;
         lastKey = null;
         afterKey = null;
       },
-      pack(c: any, nowMs: any) {
+      pack(c: any, nowMs?: number | null) {
         const e = c.eng,
           t = nowMs === undefined ? c.now : nowMs;
         if (last && (last.raceId !== c.raceId || last.cars.length !== e.cars.length)) last = null;
@@ -327,14 +327,14 @@ const LiveShare = (() => {
           if (raw.length || from < prev.length) changed = true;
           return { from, raw, tail: raw.map(map) };
         };
-        const lapParts = e.cars.map((car: any, i: any) => ({
+        const lapParts = e.cars.map((car: any, i: number) => ({
           laps: part(base.cars[i].laps, car.laps, number),
           bad: part(base.cars[i].bad, car.bad, same)
         }));
         // (audit 2026-11, speed) an event is written out once and remembered; the last few are written again each time (an event can still be
         // filled in just after it was logged, like the points of a fast yellow lap)
         const evs = e.events || [],
-          evStr = evs.map((x: any, i: any) => {
+          evStr = evs.map((x: any, i: number) => {
             if (!x || typeof x !== 'object' || i >= evs.length - 4) return JSON.stringify(x);
             let k = evText.get(x);
             if (k === undefined) evText.set(x, (k = JSON.stringify(x)));
@@ -344,11 +344,11 @@ const LiveShare = (() => {
         if (evStr.length > evFrom || evFrom < base.events.length) changed = true;
         if (!changed && t - lastAt < heartbeat) return null;
         // this message goes out: what the other side now has is what the lists hold now
-        base.cars.forEach((b: any, i: any) => {
+        base.cars.forEach((b: any, i: number) => {
           ['laps', 'bad'].forEach(k => {
             const x = lapParts[i][k];
             b[k].length = x.from;
-            x.raw.forEach((v: any) => b[k].push(v));
+            x.raw.forEach((v: number | boolean) => b[k].push(v));
           });
         });
         base.events = evStr;
@@ -360,7 +360,7 @@ const LiveShare = (() => {
         if (d.after && d.after.key && !first && d.after.key === afterKey) d.after = { key: d.after.key, keep: true };
         else afterKey = d.after ? d.after.key || null : null;
         d.events = { from: evFrom, tail: (e.events || []).slice(evFrom) };
-        d.cars = cars.map((o: any, i: any) => ({
+        d.cars = cars.map((o: any, i: number) => ({
           ...o,
           laps: { from: lapParts[i].laps.from, tail: lapParts[i].laps.tail },
           bad: { from: lapParts[i].bad.from, tail: lapParts[i].bad.tail }
@@ -436,7 +436,7 @@ const LiveShare = (() => {
         };
       },
       // true when there is something new to draw. When a message did not fit (one was missed), needsSync() says: fetch the whole state and feed that.
-      feedDynamic(d: any, localNow: any) {
+      feedDynamic(d: any, localNow: number) {
         if (!stat || d.raceId !== stat.raceId) {
           dyn = null;
           need = true;
@@ -459,18 +459,18 @@ const LiveShare = (() => {
         eng.events = dyn.events || [];
         eng.calls = dyn.calls || [];
         eng.sharedPitExitHeld = !!dyn.pitExitHeld;
-        dyn.cars.forEach((c: any, i: any) => Object.assign(eng.cars[i], c));
+        dyn.cars.forEach((c: any, i: number) => Object.assign(eng.cars[i], c));
         if (eng.syncRivals) eng.syncRivals(eng.elapsed(dyn.sentNow), false);
         return true;
       },
       needsSync: () => need,
       // the race window's idea of "now", given our clock (2.5.2: held at a moment while the data is old, so a clock does not run on without the race)
-      clock: (localNow: any) => (frozen !== null && localNow > frozen ? frozen : localNow) - offset,
-      freeze: (at: any) => {
+      clock: (localNow: number) => (frozen !== null && localNow > frozen ? frozen : localNow) - offset,
+      freeze: (at: unknown) => {
         frozen = Number.isFinite(at) ? at : null;
       },
       engine: () => eng,
-      shared(localNow: any) {
+      shared(localNow: number) {
         const d = dyn,
           t = v.clock(localNow),
           flash = new Map();

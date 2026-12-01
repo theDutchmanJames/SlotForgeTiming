@@ -2,7 +2,7 @@
 // night, Your data, This computer), a tile for each with how it stands in a short line, and a dot when it is set (green) or asks for a look (amber); on
 // top a band that says whether race night is ready and what to look at. A tile opens its page. The words are made by tiles(), a pure function (tested).
 const SettingsOverview = (() => {
-  const h = (s: any) =>
+  const h = (s: string | null | undefined) =>
     String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -44,8 +44,8 @@ const SettingsOverview = (() => {
     performance: 'Performance',
     updates: 'Updates and help'
   };
-  const cap = (t: any) => (t ? t[0].toUpperCase() + t.slice(1) : '');
-  const plural = (n: any, one: any, more: any) => `${n} ${n === 1 ? one : more}`;
+  const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+  const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
   // what every tile says. S: the settings; x (all may be missing): { hw: { name, id, device }, backups: (api.backupList), library, paddock, plugins,
   // packs, version, lib: { uiScale, depth, speed, dist } (the words of the levels) } -> { page: { line, tone: 'ok' | 'warn' | '', note } }
   function tiles(S: any, x: any = {}) {
@@ -130,7 +130,7 @@ const SettingsOverview = (() => {
     return { ready, look: look.map(k => t[k].note || (NAME as any)[k]) };
   }
   function html(t: any) {
-    const ico = (n: any) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size: 20, stroke: 1.7 }) : '');
+    const ico = (n: string) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size: 20, stroke: 1.7 }) : '');
     const b = band(t);
     return `<div class="so"><div class="so-hd"><h2>App Settings</h2><p>Grouped by what you are doing. Every part says how it stands; a dot asks for a look.</p></div>
       <div class="so-band"><span class="so-pill" style="--c:${b.ready ? '#3ecf8e' : '#f2b705'}"><i></i><b>${b.ready ? 'Ready for race night' : 'Not ready for race night'}</b>${b.ready ? ' · the timing hardware is set' : ' · choose the timing hardware'}</span>${

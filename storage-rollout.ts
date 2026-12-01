@@ -3,7 +3,7 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   Activation = require('./storage-activation');
-const preferenceFile = (p: any) => path.join(p, 'storage-conversion-prompt.json');
+const preferenceFile = (p: string) => path.join(p, 'storage-conversion-prompt.json');
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const PROMPT = {
   type: 'question',
@@ -16,11 +16,11 @@ const PROMPT = {
   cancelId: 1,
   noLink: true
 };
-function assertFresh(profile: any) {
+function assertFresh(profile: string) {
   const traces = fs
     .readdirSync(profile)
     .filter(
-      (name: any) =>
+      (name: string) =>
         /^slotforge-timing(?:\.|$)/i.test(name) ||
         /^(?:sqlite(?:$|-)|storage-(?:backend|conversion-prompt)\.|race-resume(?:\.|$))/i.test(name)
     );
@@ -29,7 +29,7 @@ function assertFresh(profile: any) {
       'Existing database or recovery files were found, but the main database is missing. Restore your database before continuing; Timing has not created an empty replacement.'
     );
 }
-function due(profile: any, now: any) {
+function due(profile: string, now: number) {
   try {
     const p = JSON.parse(fs.readFileSync(preferenceFile(profile), 'utf8'));
     return !(
@@ -42,7 +42,7 @@ function due(profile: any, now: any) {
     throw e;
   }
 }
-async function startup(profile: any, { ask, now = Date.now(), checkpoint }: any = {}) {
+async function startup(profile: string, { ask, now = Date.now(), checkpoint }: any = {}) {
   fs.mkdirSync(profile, { recursive: true });
   // Pending work always resumes, including an interrupted first installation.
   if (fs.existsSync(path.join(profile, 'storage-backend.json')) || fs.existsSync(path.join(profile, 'sqlite-activation-request.json')))

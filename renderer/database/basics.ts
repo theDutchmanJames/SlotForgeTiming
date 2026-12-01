@@ -14,7 +14,7 @@ const SUB_ICONS = { slotcars: 'car', drivers: 'driver', tracks: 'pin', teams: 'u
 const SUB_GROUPS = { slotcars: 'Your club', results: 'Racing' };
 const XTYPES = { text: 'Text', number: 'Number', date: 'Date', list: 'Pick-list' };
 const dlg = document.getElementById('dlg');
-const byId = (id: any) => document.getElementById(id);
+const byId = (id: string) => document.getElementById(id);
 let manager: any = null; // the list currently on screen: { box, e }
 let subRun = 0; // numbers the drawings of the lists and of the results: an answer that comes in late never paints over the page that was asked for after it
 
@@ -31,7 +31,7 @@ const COPY_SETUP_ENTITIES = new Set([
   'pushsavesystems'
 ]);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
-const databaseOrdered = (entity: any, items: any) =>
+const databaseOrdered = (entity: string, items: any) =>
   ['tracks', 'drivers', 'slotcars'].includes(entity)
     ? [...items].sort((a, b) => databaseNameOrder.compare(titleOf(entity, a).trim(), titleOf(entity, b).trim()))
     : items;
@@ -114,7 +114,7 @@ const fl = (f: any) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.label),
 // (2.4.0) the label in the form itself: a field can have a shorter one for the form (formLabel, 'Name · one short line'); lists, cards and columns keep the label
 const ffl = (f: any) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.formLabel || f.label);
 // the text of the value of a field with a unit as it is shown and typed in feet or inches; null when the field is shown as it is kept
-function typedText(f: any, v: any) {
+function typedText(f: any, v?: string | number | string[] | null) {
   if (!f.unit || dUnit() !== 'ft') return null;
   const one = (x: any) => (f.unit === 'mm' ? Speed.smallTyped(x, 'ft') : Speed.lengthTyped(x, 'ft'));
   if (f.type === 'numberlist')
@@ -130,7 +130,7 @@ function typedText(f: any, v: any) {
   return null;
 }
 // the attributes that let the form give back exactly what was kept when the text was not touched (feet are rounded, so the metres would drift at every save)
-const unitAttrs = (f: any, v: any) => {
+const unitAttrs = (f: any, v?: string | number | null) => {
   const t = typedText(f, v);
   return t === null
     ? ''
@@ -161,7 +161,7 @@ function keptValue(f: any, el: any) {
   return f.unit === 'mm' ? Speed.smallKept(txt, 'ft') : Speed.lengthKept(txt, 'ft');
 }
 
-const plainDate = (iso: any) => {
+const plainDate = (iso?: string) => {
   const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
   return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }; // (a day, as in the Last Serviced of a slotcar)
@@ -186,7 +186,7 @@ function cell(f: any, v: any) {
   if (f.type === 'country') return flagHtml(v) + ' ' + esc(countryName(v));
   if (f.type === 'longtext') return esc(String(v).slice(0, 60));
   if (f.type === 'datetime') return esc(plainDate(v));
-  if (f.type === 'select') return esc((f.options.find((o: any) => o[0] === v) || [, v])[1]);
+  if (f.type === 'select') return esc((f.options.find((o: string[]) => o[0] === v) || [, v])[1]);
   if (f.type === 'ref') {
     const r = (state.refs[f.ref] || []).find((x: any) => x.id === v);
     return r ? esc(titleOf(f.ref, r)) : '<span class="muted">(deleted)</span>';
@@ -204,7 +204,7 @@ function cell(f: any, v: any) {
 }
 
 // ---- picture framing (used by the item forms here and by the Avatar widget's settings in the layout editor) ----
-const frameInner = (src: any, frame: any, aspect: any, round: any) => {
+const frameInner = (src: string, frame: any, aspect: string, round: boolean) => {
   const f = Widgets.frameOf(frame);
   return `<div class="framebox${round ? ' round' : ''}" style="aspect-ratio:${aspect}">${src ? `<img src="${esc(src)}" alt="" style="transform:${Widgets.frameTransform(f)}">` : '<span class="muted">Pick a picture to adjust it</span>'}</div>
     <label class="inline">Zoom <input class="framezoom" type="range" min="1" max="4" step="0.05" value="${f.zoom}" aria-label="Zoom"></label>
@@ -261,8 +261,8 @@ function attachFrames(root: any, get: any, set: any) {
 
 // What a list/card column shows: a schema field, or a worked-out one written '@name'.
 const limitText = (i: any) => {
-  const laps = (n: any) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
-    mins = (n: any) => `${n} min`,
+  const laps = (n: string | number) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
+    mins = (n: number) => `${n} min`,
     dist = () => (i.distance === '' || i.distance === undefined ? '' : Distance.text(Number(i.distance), Speed.distUnitOf(state.settings))); // (1.35.0: a distance, in metres or feet)
   switch (i.sessionType) {
     case 'race':

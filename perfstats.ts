@@ -41,7 +41,7 @@ function createCollector(d: any) {
       if (st.timer && st.timer.unref) st.timer.unref();
     }
   };
-  const lagOf = (ms: any) => {
+  const lagOf = (ms: number) => {
     const t = now();
     let m = 0;
     st.lags.forEach(([at, l]: any) => {
@@ -49,7 +49,7 @@ function createCollector(d: any) {
     });
     return m;
   };
-  const text: any = async (p: any) => {
+  const text: any = async (p: string) => {
     try {
       const s = await d.readText(p);
       return typeof s === 'string' ? s : null;
@@ -111,7 +111,7 @@ function createCollector(d: any) {
     }
     const env = d.process.env || {};
     out.session = env.XDG_SESSION_TYPE || (env.WAYLAND_DISPLAY ? 'wayland' : env.DISPLAY ? 'x11' : '');
-    out.switches = (d.process.argv || []).filter((a: any) =>
+    out.switches = (d.process.argv || []).filter((a: string) =>
       /^--(disable-gpu|enable-gpu|ignore-gpu|use-gl|use-angle|ozone|enable-features|disable-features|in-process-gpu|disable-software|force-device-scale|enable-unsafe-webgpu|no-sandbox)/.test(
         a
       )
@@ -188,7 +188,7 @@ function createCollector(d: any) {
     return out;
   }
   // something the core did that is worth knowing when the figures are read (the Live Race window was opened, and it took so long): it gets the clock time
-  const mark = (text: any) => {
+  const mark = (text: unknown) => {
     if (typeof text !== 'string' || !text) return;
     st.marks.push({ at: now(), text: text.slice(0, 100) });
     while (st.marks.length > MARKS_KEEP) st.marks.shift();
@@ -207,14 +207,14 @@ function createWatcher(d: any) {
     soon = d.soon || setImmediate,
     sizeOf = d.sizeOf || (() => NaN),
     min = typeof d.min === 'number' ? d.min : WATCH_MIN;
-  const note = (text: any) => {
+  const note = (text: string) => {
     try {
       mark(text);
     } catch {
       /* a note that cannot be made is left out */
     }
   };
-  const whole = (n: any) => Math.round(Number(n) || 0);
+  const whole = (n?: number) => Math.round(Number(n) || 0);
   return {
     // a full save of the database (Database.onSave tells how long each part took)
     saved(info: any) {
@@ -234,7 +234,7 @@ function createWatcher(d: any) {
       }
     },
     // a list that is sent to the window: call it in the handler, with the list that is given back
-    sent(name: any, value: any) {
+    sent(name: string, value: any) {
       try {
         const t0 = hr(),
           label = String(name).slice(0, 30);

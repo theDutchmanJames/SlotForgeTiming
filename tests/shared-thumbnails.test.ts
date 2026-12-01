@@ -1,17 +1,17 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),zlib=require('node:zlib');
 const fixture=require('./support/shared-library-merge-fixture'),engine=require('../vendor/slotforge-library/index.cjs');
-function png(width: any,height: any,colour=37){
- const chunk=(type: any,body: any)=>{const name=Buffer.from(type),b=Buffer.alloc(body.length+12);b.writeUInt32BE(body.length);name.copy(b,4);body.copy(b,8);b.writeUInt32BE(zlib.crc32(Buffer.concat([name,body])),b.length-4);return b;};
+function png(width: number,height: number,colour=37){
+ const chunk=(type: string,body: Buffer)=>{const name=Buffer.from(type),b=Buffer.alloc(body.length+12);b.writeUInt32BE(body.length);name.copy(b,4);body.copy(b,8);b.writeUInt32BE(zlib.crc32(Buffer.concat([name,body])),b.length-4);return b;};
  const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=6;
  const pixels=Buffer.alloc((width*4+1)*height,colour);for(let y=0;y<height;y++)pixels[y*(width*4+1)]=0;
  return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]).toString('base64');
 }
 const original=png(1400,800),thumbnail=png(512,293);
 for(const backend of ['json','sqlite']){
- test(backend+': expected photo hash rejects replaced images while unguarded Timing reads stay compatible',async (t: any)=>{
+ test(backend+': expected photo hash rejects replaced images while unguarded Timing reads stay compatible',async (t: import('node:test').TestContext)=>{
   const {client,options}=await fixture(t,backend,(d: any)=>{d.slotcars[0].picture=original;});
-  const digest=(s: any)=>require('node:crypto').createHash('sha256').update(s).digest('hex');let encodes=0;
+  const digest=(s: string)=>require('node:crypto').createHash('sha256').update(s).digest('hex');let encodes=0;
   const a=await engine.open({application:'hash QA',installationId:'hash-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async()=>{encodes++;return thumbnail;}}),carId=client.canonicalId('old-car');
   try{
    await assert.rejects(a.thumbnail({carId,expectedHash:'not-a-hash'}),/hash/);
@@ -27,7 +27,7 @@ for(const backend of ['json','sqlite']){
   }finally{await a.close();}
   await assert.rejects(a.thumbnail({carId}),{code:'LIBRARY_CLOSED'});
  });
- test(backend+': one overview read preserves fields and coalesces duplicate catalogue requests',async (t: any)=>{
+ test(backend+': one overview read preserves fields and coalesces duplicate catalogue requests',async (t: import('node:test').TestContext)=>{
   const {client,db,worker,peer}=await fixture(t,backend,(d: any)=>{d.slotcars[0].picture=original;d.slotcars[0].extraPictures=[original];for(let n=0;n<55;n++)d.slotcars.push({id:'car-'+n,brand:'NSR',model:'Car '+String(n).padStart(2,'0'),picture:original,tyreCompound:'H',damageFactor:1.2,custom:{keep:n}});});
   const base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
   let reads=0;const read=client.handle.catalogueOverview;client.handle.catalogueOverview=(o: any)=>{reads++;return read(o);};
@@ -40,9 +40,9 @@ for(const backend of ['json','sqlite']){
   await assert.rejects(records.catalogue('slotcars',{limit:48,cursor:pages[0].next}),/changed/i);
   await Promise.all(Array.from({length:90},()=>client.handle.status()));
  });
- test(backend+': persisted thumbnails are shared across handles and reopen; originals and revisions stay unchanged',async (t: any)=>{
+ test(backend+': persisted thumbnails are shared across handles and reopen; originals and revisions stay unchanged',async (t: import('node:test').TestContext)=>{
   const {client,options}=await fixture(t,backend,(d: any)=>{d.slotcars[0].picture=original;d.slotcars[0].extraPictures=[png(1000,700,45)];});
-  let encodes=0;const opts={application:'thumbnail QA',installationId:'thumb-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async (source: any)=>{encodes++;assert.equal(source,original);await new Promise(r=>setTimeout(r,30));return thumbnail;}};
+  let encodes=0;const opts={application:'thumbnail QA',installationId:'thumb-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async (source: string)=>{encodes++;assert.equal(source,original);await new Promise(r=>setTimeout(r,30));return thumbnail;}};
   const a=await engine.open(opts),b=await engine.open(opts),carId=client.canonicalId('old-car'),before=await a.status();
   try{
    assert.deepEqual(await Promise.all([a.thumbnail({carId}),b.thumbnail({carId}),a.thumbnail({carId})]),[thumbnail,thumbnail,thumbnail]);assert.equal(encodes,1);
@@ -55,7 +55,7 @@ for(const backend of ['json','sqlite']){
   const repaired=await engine.open(opts);try{assert.equal(await repaired.thumbnail({carId}),thumbnail);assert.equal(encodes,2);}finally{await repaired.close();}
  });
 }
-test('changed and removed photos cannot reuse stale thumbnails',async (t: any)=>{
+test('changed and removed photos cannot reuse stale thumbnails',async (t: import('node:test').TestContext)=>{
  const {client,options}=await fixture(t,'json',(d: any)=>{d.slotcars[0].picture=original;});let encodes=0;
  const a=await engine.open({application:'thumbnail QA',installationId:'thumb-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async()=>{encodes++;return thumbnail;}}),carId=client.canonicalId('old-car');
  try{
@@ -69,7 +69,7 @@ test('changed and removed photos cannot reuse stale thumbnails',async (t: any)=>
 test('thumbnail validation rejects originals, invalid identifiers and oversize previews',()=>{
  const cache=require('../vendor/slotforge-library/engine/src/shared-thumbnails.cjs');assert(cache.valid(thumbnail));assert(!cache.valid(original));assert(!cache.valid('not an image'));assert.throws(()=>cache.storeResult('unused',{key:'../outside',lease:'x',data:thumbnail}));
 });
-test('abandoned leases expire; old encoders cannot overwrite a newer thumbnail',async (t: any)=>{
+test('abandoned leases expire; old encoders cannot overwrite a newer thumbnail',async (t: import('node:test').TestContext)=>{
  const {client,options}=await fixture(t,'json',(d: any)=>{d.slotcars[0].picture=original;});
  const cache=require('../vendor/slotforge-library/engine/src/shared-thumbnails.cjs'),Store=require('../vendor/slotforge-library/engine/src/store.cjs').Store;
  const input={carId:client.canonicalId('old-car')},read=()=>cache.read(new Store(client.bootstrap.file,{deferred:true}),options.sharedRoot,input);
@@ -78,14 +78,14 @@ test('abandoned leases expire; old encoders cannot overwrite a newer thumbnail',
  const second=read();assert(second.lease!==first.lease);assert.equal(cache.storeResult(options.sharedRoot,{...first,data:thumbnail}).stored,false);
  assert.equal(cache.storeResult(options.sharedRoot,{...second,data:thumbnail}).stored,true);assert.equal(read().data,thumbnail);assert.equal(read().source,undefined);
 });
-test('failed encoders release their claim and the next client can generate the preview',async (t: any)=>{
+test('failed encoders release their claim and the next client can generate the preview',async (t: import('node:test').TestContext)=>{
  const {client,options}=await fixture(t,'json',(d: any)=>{d.slotcars[0].picture=original;});const carId=client.canonicalId('old-car');
  const a=await engine.open({application:'QA failed codec',installationId:'codec-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async()=>{throw Error('decode failed');}});
  try{await assert.rejects(a.thumbnail({carId}),/decode failed/);}finally{await a.close();}
  const b=await engine.open({application:'QA good codec',installationId:'codec-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async()=>thumbnail});
  try{assert.equal(await b.thumbnail({carId}),thumbnail);}finally{await b.close();}
 });
-test('snapshot changes reject thumbnail reads without serving the wrong picture',async (t: any)=>{
+test('snapshot changes reject thumbnail reads without serving the wrong picture',async (t: import('node:test').TestContext)=>{
  const {client,peer}=await fixture(t,'json',(d: any)=>{d.slotcars[0].picture=original;});const page=await peer.catalogue({limit:1}),carId=client.canonicalId('old-car'),car=await peer.car(carId),s=await peer.status();
  await peer.carWrite({databaseId:s.databaseId,recoveryId:s.recoveryId,operationId:'change-for-token',action:'patch',carId,expectedRevision:car.revision,set:{name:'Changed'},clear:[]});
  await assert.rejects(peer.thumbnail({carId,token:page.token}),(e: any)=>e.code==='QUERY_CHANGED');

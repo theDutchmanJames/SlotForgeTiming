@@ -48,7 +48,7 @@ const seed = () => ({
   ]
 });
 
-function fixture(t: any) {
+function fixture(t: import('node:test').TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-'));
   const file = path.join(dir, 'database.json');
   fs.writeFileSync(file, JSON.stringify(seed()));
@@ -62,7 +62,7 @@ function fixture(t: any) {
 }
 const snapshot = (db: any) => JSON.stringify(db.data);
 
-test('the kept driver takes over all of the duplicate and the duplicate is removed', async (t: any) => {
+test('the kept driver takes over all of the duplicate and the duplicate is removed', async (t: import('node:test').TestContext) => {
   const db = fixture(t);
   const result = await new Repository(db).mergeDrivers('dup', 'anna');
   assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna', laps: 2 });
@@ -89,7 +89,7 @@ test('the kept driver takes over all of the duplicate and the duplicate is remov
   }
 });
 
-test('invalid merges throw clear errors and change nothing', async (t: any) => {
+test('invalid merges throw clear errors and change nothing', async (t: import('node:test').TestContext) => {
   const db = fixture(t),
     before = snapshot(db);
   assert.throws(() => db.mergeDrivers('anna', 'anna'), /cannot be merged into itself/);
@@ -101,7 +101,7 @@ test('invalid merges throw clear errors and change nothing', async (t: any) => {
   assert.equal(new Database(db.file).list('drivers').length, 3);
 });
 
-test('a merge that fails half-way leaves nothing half-done', async (t: any) => {
+test('a merge that fails half-way leaves nothing half-done', async (t: import('node:test').TestContext) => {
   const db = fixture(t),
     before = snapshot(db);
   Object.freeze(db.data.championships[1].roster[0]); // (the roster change throws after the laps, standings and teams were changed)
@@ -109,7 +109,7 @@ test('a merge that fails half-way leaves nothing half-done', async (t: any) => {
   assert.equal(snapshot(db), before);
 });
 
-test('a merge whose write fails is taken back', async (t: any) => {
+test('a merge whose write fails is taken back', async (t: import('node:test').TestContext) => {
   const db = fixture(t),
     before = snapshot(db),
     commit = db.commit;
@@ -128,10 +128,10 @@ test('the IPC handler merges when the backend can and says unsupported when it c
   const handlerOf: any = (records: any) => {
     let fn;
     const chunk = source.slice(start, source.indexOf('\n  );', start) + 5);
-    new Function('ipcMain', 'records', chunk)({ handle: (_n: any, f: any) => (fn = f) }, records);
+    new Function('ipcMain', 'records', chunk)({ handle: (_n: string, f: any) => (fn = f) }, records);
     return fn;
   };
-  assert.deepEqual(await handlerOf({ mergeDrivers: (a: any, b: any) => ({ merged: true, a, b }) })!(null, 'x', 'y'), { merged: true, a: 'x', b: 'y' });
+  assert.deepEqual(await handlerOf({ mergeDrivers: (a: string, b: string) => ({ merged: true, a, b }) })!(null, 'x', 'y'), { merged: true, a: 'x', b: 'y' });
   assert.deepEqual(handlerOf({})!(null, 'x', 'y'), {
     unsupported: true,
     reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.'
@@ -140,7 +140,7 @@ test('the IPC handler merges when the backend can and says unsupported when it c
 });
 
 // ---- SQLite: the same rules as a storage command (sqlite-records.mergeDrivers), through SqliteAppRepository ----
-function sqliteFixture(t: any) {
+function sqliteFixture(t: import('node:test').TestContext) {
   const { migrateCopy } = require('../sqlite-migration');
   const { WorkingStore, forkCopy } = require('../sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-sqlite-')),
@@ -161,16 +161,16 @@ function sqliteFixture(t: any) {
   });
   return store;
 }
-const rows = (s: any, table: any) =>
+const rows = (s: any, table: string) =>
   s
     .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
     .all(table)
     .map((r: any) => s.get(table, r.id, true).value);
 
-test('SQLite: the kept driver takes over all of the duplicate and the duplicate is removed', async (t: any) => {
+test('SQLite: the kept driver takes over all of the duplicate and the duplicate is removed', async (t: import('node:test').TestContext) => {
   const s = sqliteFixture(t),
     SqliteAppRepository = require('../sqlite-app-repository');
-  const client = { snapshot: (e: any, id: any) => s.snapshot(e, id), command: (input: any) => s.command(input) };
+  const client = { snapshot: (e: string, id: string) => s.snapshot(e, id), command: (input: any) => s.command(input) };
   const repo = new SqliteAppRepository(client);
   const beforeAnna = s.driverProgress('anna');
   assert.equal(beforeAnna.laps, 0);
@@ -205,10 +205,10 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
   assert.equal(rows(s, 'slotcars')[0].lapsDriven, 3, 'car lap counters unchanged');
 });
 
-test('SQLite: invalid or stale merges throw and change nothing', async (t: any) => {
+test('SQLite: invalid or stale merges throw and change nothing', async (t: import('node:test').TestContext) => {
   const s = sqliteFixture(t),
     SqliteAppRepository = require('../sqlite-app-repository');
-  const repo = new SqliteAppRepository({ snapshot: (e: any, id: any) => s.snapshot(e, id), command: (input: any) => s.command(input) });
+  const repo = new SqliteAppRepository({ snapshot: (e: string, id: string) => s.snapshot(e, id), command: (input: any) => s.command(input) });
   const state = () => JSON.stringify(['drivers', 'laps', 'sessions', 'teams', 'championships', 'multiclasssystems'].map(t => rows(s, t)));
   const before = state();
   await assert.rejects(repo.mergeDrivers('anna', 'anna'), /cannot be merged into itself/);

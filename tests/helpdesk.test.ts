@@ -24,19 +24,19 @@ test('every page has an article that is there, and the article opens its page', 
     editor = code('renderer/editor.js'),
     basics = code('renderer/database/basics.js');
   // (a type on the list, blanked to spaces in a TypeScript file, may stand between its name and the =: const SETUP_GROUPS       = [)
-  const at = (src: any, name: any) => {
+  const at = (src: string, name: string) => {
     const m = new RegExp(name.replace(/[[\]]/g, '\\$&').replace(/\s*=\s*/, '\\s*=\\s*')).exec(src);
     assert.ok(m, name + ' is in the source');
     return m!.index;
   };
-  const subs = (src: any, name: any) =>
+  const subs = (src: string, name: string) =>
     [
       ...src
         .slice(at(src, name))
         .split('];')[0]
         .matchAll(/\[\s*'(\w+)',\s*'/g)
     ].map(m => m[1]);
-  const keys = new Set(V.PAGE_LIST.map((x: any) => x[0]));
+  const keys = new Set(V.PAGE_LIST.map((x: string[]) => x[0]));
   subs(basics, 'const SUBS = [').forEach(s => assert(keys.has('database/' + s), 'database/' + s));
   subs(editor, 'const CUSTOM_TABS = [').forEach(s => assert(keys.has('custom/' + s), 'custom/' + s));
   subs(app, 'const SETTINGS_TABS = [')
@@ -47,7 +47,7 @@ test('every page has an article that is there, and the article opens its page', 
 
 test('the Help home: the first race ticked from the figures, read lately, a tile per group', async () => {
   const read: any[] = [];
-  const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME, recent: () => ['fuel', 'gone', 'find'], read: (id: any) => read.push(id) });
+  const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME, recent: () => ['fuel', 'gone', 'find'], read: (id: string) => read.push(id) });
   assert.equal(v.state.topic, 'help-home');
   assert(v.select('home') && v.html().includes('The Home tab'), 'the article of the Home tab is still there');
   v.select('help-home');
@@ -77,7 +77,7 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
   const v = V.create({
     folders: Help.folders,
     WELCOME: Help.WELCOME,
-    settings: (q: any) => (/logo/.test(q) ? [{ t: 'Club logo', where: 'Home and club' }] : [])
+    settings: (q: string) => (/logo/.test(q) ? [{ t: 'Club logo', where: 'Home and club' }] : [])
   });
   const systems = v.groups.find((g: any) => g.id === 'systems');
   assert.equal(systems.ids[0], 'fuel');

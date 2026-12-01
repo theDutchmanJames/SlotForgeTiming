@@ -12,7 +12,7 @@ const PaddockHistory = (() => {
       classes = names(c.classes),
       heats = names(r.heats),
       teams = names(c.teams);
-    const participant = (id: any) => {
+    const participant = (id: string) => {
       const p = r.participants.find((x: any) => x.id === id);
       return (
         escape(p.displayName) +
@@ -22,8 +22,8 @@ const PaddockHistory = (() => {
     };
     const effect = (e: any) => (e.kind === 'time' ? time(e.amount) + ' s' : escape(e.amount) + ' ' + escape(e.kind));
     const scopes = { overall: 'Overall', class: 'Class', heat: 'Heat', final: 'Final', 'championship-award': 'Championship award' };
-    const value = (x: any) => (x === null ? 'Unknown' : escape(x)),
-      heatNames = (ids: any) => ids.map((id: any) => escape(heats.get(id) || id)).join(', ') || '—';
+    const value = (x: number | null | undefined) => (x === null ? 'Unknown' : escape(x)),
+      heatNames = (ids: any) => ids.map((id: string) => escape(heats.get(id) || id)).join(', ') || '—';
     return `<p>${escape(r.track.name)} · ${escape(r.type)} · ${r.startedAt ? escape(new Date(r.startedAt).toLocaleString()) : c.savedAt ? 'Saved ' + escape(new Date(c.savedAt).toLocaleString()) + ' (start time not recorded)' : 'Race date unknown'} · revision ${v.accepted.revision}</p>
    <p class="muted">${p.kind === 'historical' ? 'Accepted historical evidence' : 'Recorded race history'}. ${escape(p.evidence)}${p.missing.length ? ' Missing evidence: ' + p.missing.map(escape).join(', ') + '.' : ''}</p>
    ${c.classification.length ? `<div class="wrap"><table class="fields"><thead><tr><th>Classification</th><th>Car / team</th><th>Position</th><th>Laps</th><th>Time (s)</th><th>Points / score</th></tr></thead><tbody>${c.classification.map((a: any) => `<tr><td>${(scopes as any)[a.scope]}${a.scopeId ? ' · ' + escape(classes.get(a.scopeId) || heats.get(a.scopeId) || a.scopeId) : ''}</td><td>${participant(a.participantId)}</td><td>${value(a.position)} · ${escape(a.status)}</td><td>${value(a.laps)}</td><td>${a.elapsedMs === null ? 'Unknown' : time(a.elapsedMs)}</td><td>${value(a.points)} points${a.score === null ? '' : ' · ' + escape(a.score) + ' ' + escape(a.scoreUnit || '')}${a.incomplete === true ? ' · Incomplete' : ''}${a.estimated === true ? ' · Estimated' : ''}${a.gap ? '<br>Gap: ' + escape(a.gap.value) + ' ' + escape(a.gap.unit) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No verified classification was supplied.</p>'}
@@ -69,7 +69,7 @@ const PaddockHistory = (() => {
           driver = e.drivers.find((d: any) => d.id === s?.driverId),
           heat = head.payload.heats.find((h: any) => h.id === s?.heatId);
         if (v.format === 'history-v1') {
-          const known = (x: any) => (x === null ? 'Unknown' : x ? 'Yes' : 'No');
+          const known = (x: boolean | null | undefined) => (x === null ? 'Unknown' : x ? 'Yes' : 'No');
           return `<tr><td>${escape(l.number)}</td><td>${l.durationMs === null ? 'Unknown' : time(l.durationMs)}</td><td>${escape(head.payload.heats.find((h: any) => h.id === l.heatId)?.name || l.heatId || 'Unknown heat')} · ${escape(l.lane ?? 'Unknown lane')}</td><td>${escape(e.drivers.find((d: any) => d.id === l.driverId)?.name || l.driverId || 'Unknown driver')}</td><td>Valid: ${known(l.valid)} · Pit: ${known(l.pit)}<br>Personal best: ${known(l.personalRecordEligible)} · Track record: ${known(l.trackRecordEligible)}${l.flags.length ? '<br>' + l.flags.map(escape).join(', ') : ''}${l.reason ? ' · ' + escape(l.reason) : ''}</td></tr>`;
         }
         const eligibility = !l.valid ? 'Invalid' : l.pit ? 'Pit lap' : l.recordEligible ? 'Record eligible' : 'Not record eligible';
@@ -77,7 +77,7 @@ const PaddockHistory = (() => {
       })
       .join('')}</tbody></table></div>`;
   }
-  function statisticsHtml(v: any, name: any) {
+  function statisticsHtml(v: any, name: string) {
     return `<section class="card"><h4>${escape(name)} · accepted collection statistics</h4><p>${escape(v.acceptedSessions)} sessions · ${escape(v.measuredLaps)} measured laps · ${escape(v.validLaps)} valid non-pit laps</p><p>Average lap: ${time(v.averageLapMs)} s · Eligible best: ${time(v.bestPersonalLapMs)} s · Overall wins: ${escape(v.overallWins)} · Class wins: ${escape(v.classWins)}</p><p>Track-record eligible best: ${time(v.bestTrackLapMs)} s · Historical sessions: ${escape(v.historicalSessions)}</p><p>Physical distance: ${v.distanceComplete || v.unknownDistanceLaps < v.measuredLaps ? escape(v.distanceM) + ' m' : 'Unknown'}${v.distanceComplete ? '' : ' · incomplete: ' + escape(v.unknownDistanceLaps) + ' laps have unknown distance'}</p><p class="muted">All tracks and drivers for this physical car. Accepted evidence is counted once; it is never added again as a second copy. Manual records and opening counters are excluded. Class wins are separate from overall wins; heat, final and championship awards do not count as whole-session wins. Only valid, non-pit laps enter averages and eligible bests.${v.quarantinedSessions ? ' ' + escape(v.quarantinedSessions) + ' conflicting sessions are excluded.' : ''}</p></section>`;
   }
   const busy = (e: any) => String(e?.message).includes('Wait for the current Paddock operation.');

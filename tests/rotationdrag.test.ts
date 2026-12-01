@@ -3,24 +3,24 @@
 // The editor page uses it as the screen tests show (rotationscreen); this one checks the rules with stand-in elements.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 let fails = 0;
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const Rot = require('../renderer/rotation.js');
 
 // ---- a stand-in page ----
 const timers: any[] = [], later: any[] = [], ghosts: any[] = [], keyFns = new Set<any>(), scrolls: any[] = [];
-const document = { createElement: () => { const g = { className: '', textContent: '', style: { props: {}, setProperty(k: any, v: any) { (this.props as any)[k] = v; } }, removed: false, remove() { this.removed = true; } }; ghosts.push(g); return g; },
-  addEventListener: (t: any, f: any) => { if (t === 'keydown') keyFns.add(f); }, removeEventListener: (t: any, f: any) => { if (t === 'keydown') keyFns.delete(f); }, elementFromPoint: () => null };
-const win = { innerHeight: 800, scrollBy: (_x: any, y: any) => scrolls.push(y) };
+const document = { createElement: () => { const g = { className: '', textContent: '', style: { props: {}, setProperty(k: string, v: string) { (this.props as any)[k] = v; } }, removed: false, remove() { this.removed = true; } }; ghosts.push(g); return g; },
+  addEventListener: (t: string, f: any) => { if (t === 'keydown') keyFns.add(f); }, removeEventListener: (t: string, f: any) => { if (t === 'keydown') keyFns.delete(f); }, elementFromPoint: () => null };
+const win = { innerHeight: 800, scrollBy: (_x: number, y: number) => scrolls.push(y) };
 const ctx = vm.createContext({ Rot, document, window: win, console, Math, Number, String, Object, Array, Set,
-  setInterval: (f: any) => { timers.push(f); return timers.length; }, clearInterval: (id: any) => { timers[id - 1] = null; }, setTimeout: (f: any) => { later.push(f); return later.length; } });
+  setInterval: (f: any) => { timers.push(f); return timers.length; }, clearInterval: (id: number) => { timers[id - 1] = null; }, setTimeout: (f: any) => { later.push(f); return later.length; } });
 const RotDrag = vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/rotationdrag.js'), 'utf8') + '\n;RotDrag', ctx);
 const flush = () => { while (later.length) later.shift()(); };
 const tick = () => timers.forEach(f => f && f());
 
 // an element: dataset, a place in the tree (parent), the classes it was given; closest() finds the first that has what the selector asks for
-const el = (ds: any = {}, parent: any = null, id: any = '') => { const e = { dataset: ds, parent, id, classes: new Set(), textContent: ds.text || '', captured: null,
+const el = (ds: any = {}, parent: any = null, id: string = '') => { const e = { dataset: ds, parent, id, classes: new Set(), textContent: ds.text || '', captured: null,
   classList: { add: (c: any) => e.classes.add(c), remove: (c: any) => e.classes.delete(c) }, setPointerCapture: (x: any) => { e.captured = x; }, releasePointerCapture: (x: any) => { if (e.captured === x) e.captured = null; },
-  closest: (sel: any) => { for (let n: any = e; n; n = n.parent) if (sel.split(',').some((p: any) => { p = p.trim(); return p.startsWith('#') ? n.id === p.slice(1) : p.startsWith('[data-') ? n.dataset[p.slice(6, -1)] !== undefined : false; })) return n; return null; } }; return e; };
+  closest: (sel: string) => { for (let n: any = e; n; n = n.parent) if (sel.split(',').some((p: string) => { p = p.trim(); return p.startsWith('#') ? n.id === p.slice(1) : p.startsWith('[data-') ? n.dataset[p.slice(6, -1)] !== undefined : false; })) return n; return null; } }; return e; };
 const rec = () => Rot.clean({ name: 'T', participants: 6, lanes: 3, heats: [
   { label: 'A', places: [0, 1, 2].map((p, lane) => ({ p, lane })) }, { label: 'B', locked: false, places: [3, 4].map((p, lane) => ({ p, lane })) }, { label: 'C', places: [5, 0].map((p, lane) => ({ p, lane })) }] });
 const grid = (r: any) => r.heats.map((h: any) => h.places.slice().sort((a: any, b: any) => a.lane - b.lane).map((e: any) => e.p + '@' + e.lane).join(' '));
@@ -67,11 +67,11 @@ const err = (r: any) => (r && r.error) || '';
   const pool: any = el({}, null, 'ro-pool'), chip0 = el({ pp: '0', short: 'P1', color: '#4c9aff' }, pool), chip5 = el({ pp: '5', short: 'P6', color: '#ff6fb5' }, pool);
   const table = el({}); table.classes = new Set();
   const rows: any = [0, 1, 2].map(i => el({ hrow: String(i) })), grips = [0, 1, 2].map(i => el({ hh: String(i) }, rows[i]));
-  const box: any = { querySelector: (sel: any) => (sel === '.rogrid' ? table : null), querySelectorAll: (sel: any) => (sel === '[data-cell]' ? [cA, cB, cC, cE, cL] : []), appended: [], appendChild(g: any) { this.appended.push(g); } };
+  const box: any = { querySelector: (sel: string) => (sel === '.rogrid' ? table : null), querySelectorAll: (sel: string) => (sel === '[data-cell]' ? [cA, cB, cC, cE, cL] : []), appended: [], appendChild(g: any) { this.appended.push(g); } };
   let under: any = null; const drops: any[] = [], ends: any[] = [], found = [];
-  const drag = RotDrag.attach(box, { d: () => d, find: (x: any, y: any) => { found.push([x, y]); return under; }, drop: (from: any, to: any) => { drops.push([from, to]); const r = RotDrag.plan(d, from, to); return !!r && !r.error; }, end: (changed: any) => ends.push(changed) });
-  const ev = (x: any, y: any, over: any = {}) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, target: null, ...over });
-  const down = (target: any, x = 100, y = 100, over: any = {}) => box.onpointerdown(ev(x, y, { target, ...over })), move = (x: any, y: any, over: any = {}) => box.onpointermove(ev(x, y, over)), up = (x: any, y: any, over: any = {}) => box.onpointerup(ev(x, y, over));
+  const drag = RotDrag.attach(box, { d: () => d, find: (x: number, y: number) => { found.push([x, y]); return under; }, drop: (from: any, to: any) => { drops.push([from, to]); const r = RotDrag.plan(d, from, to); return !!r && !r.error; }, end: (changed: boolean) => ends.push(changed) });
+  const ev = (x: number, y: number, over: any = {}) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, target: null, ...over });
+  const down = (target: any, x = 100, y = 100, over: any = {}) => box.onpointerdown(ev(x, y, { target, ...over })), move = (x: number, y: number, over: any = {}) => box.onpointermove(ev(x, y, over)), up = (x: number, y: number, over: any = {}) => box.onpointerup(ev(x, y, over));
   const reset = () => { drops.length = 0; ends.length = 0; ghosts.length = 0; box.appended.length = 0; scrolls.length = 0; flush(); };
 
   // a click: the pointer hardly moves

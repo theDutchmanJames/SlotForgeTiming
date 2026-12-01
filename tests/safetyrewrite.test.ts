@@ -4,7 +4,7 @@ const assert = require('assert');
 const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../schema.js'), W = require('../renderer/systemwords.js');
 
 let fails = 0;
-const ok = (name: any, fn: any) => {
+const ok = (name: string, fn: any) => {
   try { fn(); console.log('ok   ' + name); }
   catch (err: any) { fails++; console.log('FAIL ' + name + '\n' + err.message); }
 };
@@ -13,12 +13,12 @@ const rec = { name: 'Club Safety Car', safetyTrack: 'club', targetOn: 'on', targ
   rndOn: 'on', rndMode: 'exact', rndMin: 1, rndFrom: 0, rndTo: 0, rndLen: 20, rndPitExit: 'on', rndNote: 'Pit lane closed — wait for green' };
 
 ok('the redesigned form has the reference Track, global-rule toggles and Random Flag conditions', () => {
-  const f = (k: any) => S.safetycarsystems.fields.find((x: any) => x.key === k);
+  const f = (k: string) => S.safetycarsystems.fields.find((x: any) => x.key === k);
   assert.equal(S.safetycarsystems.groups.find((x: any) => x.id === 'random').title, 'Random Flags');
   assert.equal(f('safetyTrack').ref, 'tracks');
-  assert.deepEqual(f('targetOn').options.map((x: any) => x[0]), ['off', 'on']);
-  assert.deepEqual(f('pointsOn').options.map((x: any) => x[0]), ['off', 'on']);
-  assert.deepEqual(f('pitOn').options.map((x: any) => x[0]), ['off', 'on']);
+  assert.deepEqual(f('targetOn').options.map((x: string[]) => x[0]), ['off', 'on']);
+  assert.deepEqual(f('pointsOn').options.map((x: string[]) => x[0]), ['off', 'on']);
+  assert.deepEqual(f('pitOn').options.map((x: string[]) => x[0]), ['off', 'on']);
   assert.equal(f('rndPitExit').default, 'off');
   assert.equal(f('rndNote').maxLength, 180);
 });

@@ -32,7 +32,7 @@ test("a pit event carries the chosen lane, and the race blocks that lane's car",
     cars: () => [{ lane: 0 }, { lane: 1 }, { lane: 2 }],
     phase: () => 'running',
     flag: () => 'green',
-    blockCar: (i: any) => blocked.push(i),
+    blockCar: (i: number) => blocked.push(i),
     unblockCar: () => {},
     crossCar: () => {}
   });

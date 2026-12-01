@@ -2,7 +2,7 @@
 // what it means for the race (absent participants, the lanes of the track) and what the editor tells you about it.
 const R = require('../renderer/rotation.js'), H = require('../renderer/heats.js'), E = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const grid = (rec: any) => rec.heats.map((h: any) => h.places.map((e: any) => e.p + '@' + e.lane).join(' '));
 const order = (rec: any) => rec.heats.map((h: any) => h.label || h.places.map((e: any) => e.p).join(''));
@@ -13,7 +13,7 @@ const err = (r: any) => (r && r.error) || '';
 
 // ---- the proper form ----
 { const c = R.clean({});
-  ok('nothing at all becomes a rotation of 8 participants on 4 lanes, no heats, named Rotation', c.participants === 8 && c.lanes === 4 && c.name === 'Rotation' && c.heats.length === 0 && c.groups.length === 0 && c.names.length === 8 && c.names.every((n: any) => n === '') && c.note === '');
+  ok('nothing at all becomes a rotation of 8 participants on 4 lanes, no heats, named Rotation', c.participants === 8 && c.lanes === 4 && c.name === 'Rotation' && c.heats.length === 0 && c.groups.length === 0 && c.names.length === 8 && c.names.every((n: string) => n === '') && c.note === '');
   ok('...whatever is not a rotation (nothing, a number, a list, a word) gives the same', [undefined, null, 5, [], 'x'].every(x => same(R.clean(x), c)));
   const lim = R.clean({ participants: 500, lanes: 99 }), low = R.clean({ participants: 0, lanes: 0 }), junk = R.clean({ participants: 'abc', lanes: 'x' });
   ok('the numbers stay within their limits: 2 to 64 participants, 1 to 8 lanes (a number that is no number is the standard)', lim.participants === 64 && lim.lanes === 8 && low.participants === 2 && low.lanes === 1 && junk.participants === 8 && junk.lanes === 4 && R.clean({ participants: 7.9, lanes: 3.9 }).participants === 7 && R.clean({ participants: 7.9, lanes: 3.9 }).lanes === 3);
@@ -122,7 +122,7 @@ const err = (r: any) => (r && r.error) || '';
   ok('...a heat does not move past a locked heat (heat 1 down: heat 2 is locked), and the locked heat does not move', err(R.moveHeat(R.setLocked(r, 1, true).rec, 0, 1)) === 'Heat 2 is locked. Unlock it first to change it.' && err(R.moveHeat(R.setLocked(r, 0, true).rec, 1, -1)) === 'Heat 1 is locked. Unlock it first to change it.'); }
 
 // ---- shuffling the order ----
-{ const big = R.blank(40, 4); big.heats.forEach((h: any, i: any) => { h.label = 'h' + i; });
+{ const big = R.blank(40, 4); big.heats.forEach((h: any, i: number) => { h.label = 'h' + i; });
   const names = (rec: any) => rec.heats.map((h: any) => h.label).join();
   const a = R.shuffleOrder(big, 7).rec;
   ok('the order of the heats is shuffled: the same heats, in another order', names(a) !== names(big) && [...a.heats.map((h: any) => h.label)].sort().join() === [...big.heats.map((h: any) => h.label)].sort().join() && a.heats.length === 10 && a.heats.every((h: any) => h.places.length === 4));
@@ -137,7 +137,7 @@ const err = (r: any) => (r && r.error) || '';
 // ---- shuffling the lanes and evening them out ----
 { const r = R.blank(8, 4);
   const s = R.shuffleLanes(r, 9).rec;
-  ok('the lanes inside the heats are shuffled: the same participants in every heat, in the same lanes (all four are in use)', s.heats.every((h: any, i: any) => same(h.places.map((e: any) => e.p).sort((x: any, y: any) => x - y), r.heats[i].places.map((e: any) => e.p)) && same(h.places.map((e: any) => e.lane), [0, 1, 2, 3])) && !same(grid(s), grid(r)));
+  ok('the lanes inside the heats are shuffled: the same participants in every heat, in the same lanes (all four are in use)', s.heats.every((h: any, i: number) => same(h.places.map((e: any) => e.p).sort((x: number, y: number) => x - y), r.heats[i].places.map((e: any) => e.p)) && same(h.places.map((e: any) => e.lane), [0, 1, 2, 3])) && !same(grid(s), grid(r)));
   ok('...with the same seed the same lanes', same(R.shuffleLanes(r, 9).rec, s) && !same(R.shuffleLanes(r, 10).rec, s));
   const part = R.clean({ participants: 5, lanes: 4, heats: [{ places: [{ p: 0, lane: 0 }, { p: 1, lane: 2 }, { p: 2, lane: 3 }] }, { places: [{ p: 3, lane: 1 }] }] }, true);
   ok('...a heat uses the lanes it used (heat 1: lanes 1, 3 and 4), a heat with one car stays', R.shuffleLanes(part, 3).rec.heats[0].places.map((e: any) => e.lane).join() === '0,2,3' && same(R.shuffleLanes(part, 3).rec.heats[1].places, [{ p: 3, lane: 1 }]));
@@ -145,7 +145,7 @@ const err = (r: any) => (r && r.error) || '';
   // 4 participants, 4 heats of the same 4 participants, all in the same lanes: lane 1 for P1 every time
   const unfair = R.clean({ participants: 4, lanes: 4, heats: Array.from({ length: 4 }, () => ({ places: [0, 1, 2, 3].map(p => ({ p, lane: p })) })) }, true);
   const fair = R.evenLanes(unfair, 2).rec;
-  ok('evening out the lanes gives every participant every lane once in 4 heats of 4 (the heats keep their participants)', R.perParticipant(fair).every((x: any) => x.lanes.every((n: any) => n === 1)) && fair.heats.every((h: any) => same(h.places.map((e: any) => e.p).sort(), [0, 1, 2, 3])) && R.perParticipant(unfair).every((x: any) => x.lanes.filter((n: any) => n === 4).length === 1));
+  ok('evening out the lanes gives every participant every lane once in 4 heats of 4 (the heats keep their participants)', R.perParticipant(fair).every((x: any) => x.lanes.every((n: number) => n === 1)) && fair.heats.every((h: any) => same(h.places.map((e: any) => e.p).sort(), [0, 1, 2, 3])) && R.perParticipant(unfair).every((x: any) => x.lanes.filter((n: number) => n === 4).length === 1));
   ok('...with the same seed the same lanes; the heats and their labels stay', same(R.evenLanes(unfair, 2).rec, fair) && R.evenLanes(mk(), 4).rec.heats.map((h: any) => h.label).join('') === 'ABC');
   const half = R.setLocked(unfair, 0, true).rec, hf = R.evenLanes(half, 1).rec;
   ok('...a locked heat is not changed, and the others are given lanes', same(hf.heats[0], half.heats[0]) && hf.heats.length === 4 && hf.heats.slice(1).every((h: any) => new Set(h.places.map((e: any) => e.lane)).size === 4));
@@ -190,38 +190,38 @@ const err = (r: any) => (r && r.error) || '';
   ok('a name picks the driver with that name (capitals and spaces do not matter, either of the texts of the driver)', m.picks[0] === 'a' && m.picks[1] === 'b' && m.picks[5] === 'a');
   ok('...a name that two drivers have, a name nobody has and no name are not picked', m.picks[2] === '' && m.picks[3] === '' && m.picks[4] === '' && m.picks[6] === '' && m.picks.length === 8);
   ok('...and they are reported: how many matched, how many have a name, which names have no driver, which have more than one', m.matched === 3 && m.named === 5 && same(m.missing, ['Henk']) && same(m.ambiguous, ['Jan']));
-  ok('without names nothing is picked', R.matchDrivers(mk(), drivers, keys).matched === 0 && R.matchDrivers(mk(), drivers, keys).named === 0 && R.matchDrivers(mk(), [], keys).picks.every((x: any) => x === '')); }
+  ok('without names nothing is picked', R.matchDrivers(mk(), drivers, keys).matched === 0 && R.matchDrivers(mk(), drivers, keys).named === 0 && R.matchDrivers(mk(), [], keys).picks.every((x: string) => x === '')); }
 
 // ---- what the editor says ----
-{ const text = (rec: any) => R.check(rec).map((c: any) => c.text), level = (rec: any, re: any) => (R.check(rec).find((c: any) => re.test(c.text)) || {}).level;
+{ const text = (rec: any) => R.check(rec).map((c: any) => c.text), level = (rec: any, re: RegExp) => (R.check(rec).find((c: any) => re.test(c.text)) || {}).level;
   ok('no heats: say so, and nothing else', same(R.check(R.clean({})), [{ level: 'warn', kind: 'none', text: 'There are no heats yet. Add a heat, or start from a plan.' }]));
   const base = R.blank(8, 4);
   ok('a plain rotation: everybody races once; the lanes are not mentioned (one heat each)', same(text(base), ['Every participant races 1 heat.']));
   const three = R.generate(R.clean({ participants: 8, lanes: 4 }), { plan: 'perdriver', each: 3 }, 3).rec;
-  ok('a fair rotation: every participant races 3 heats; the lanes are shared evenly; everybody meets everybody', text(three).some((t: any) => t === 'Every participant races 3 heats.') && text(three).some((t: any) => t === 'The lanes are shared evenly.') && level(three, /shared evenly/) === 'info');
+  ok('a fair rotation: every participant races 3 heats; the lanes are shared evenly; everybody meets everybody', text(three).some((t: string) => t === 'Every participant races 3 heats.') && text(three).some((t: string) => t === 'The lanes are shared evenly.') && level(three, /shared evenly/) === 'info');
   const unfair = R.clean({ participants: 4, lanes: 4, heats: Array.from({ length: 4 }, () => ({ places: [0, 1, 2, 3].map(p => ({ p, lane: p })) })) }, true);
-  ok('lanes that are not shared evenly are reported, and "Even out the lanes" is the way out', text(unfair).some((t: any) => /not shared evenly.*Even out the lanes/.test(t)) && text(R.evenLanes(unfair, 1).rec).includes('The lanes are shared evenly.'));
+  ok('lanes that are not shared evenly are reported, and "Even out the lanes" is the way out', text(unfair).some((t: string) => /not shared evenly.*Even out the lanes/.test(t)) && text(R.evenLanes(unfair, 1).rec).includes('The lanes are shared evenly.'));
   ok('everybody meets everybody is said when it is so (4 in one heat), not when it is not (8 in two heats)', text(unfair).includes('Every participant races against every other participant at least once.') && !text(base).includes('Every participant races against every other participant at least once.'));
   const gap = R.place(base, 1, 3, null).rec, gap2 = R.place(gap, 0, 3, null).rec;
   ok('a participant who races no heat is named ("This participant races no heat: P8"), several are listed', text(gap).includes('This participant races no heat: P8.') && level(gap, /races no heat/) === 'warn' && text(gap2).includes('These participants race no heat: P4, P8.'));
   ok('...by name, when there is one', text(R.setName(gap, 7, 'Kees').rec).includes('This participant races no heat: Kees.'));
   ok('...many are cut short ("and 11 more")', text(R.clean({ participants: 20, lanes: 4, heats: [{ places: [{ p: 0, lane: 0 }] }] })).includes('These participants race no heat: P2, P3, P4, P5, P6, P7, P8, P9 and 11 more.'));
   const withEmpty = R.addHeat(R.addHeat(base).rec).rec; ok('empty heats are reported and will be left out ("Heats 3 and ..." as a list)', text(R.addHeat(base).rec).includes('Heat 3 is empty and will be left out of the race.') && text(withEmpty).includes('Heats 3, 4 are empty and will be left out of the race.') && level(R.addHeat(base).rec, /is empty/) === 'warn');
-  ok('a heat with one car only is reported', text(R.place(R.clearHeat(base, 1).rec, 1, 0, 4).rec).includes('Heat 2 has one car only.') && text(R.clean({ participants: 4, lanes: 2, heats: [{ places: [{ p: 0, lane: 0 }] }, { places: [{ p: 1, lane: 0 }] }, { places: [{ p: 2, lane: 0 }] }] }, true)).some((t: any) => t === 'Heats 1, 2, 3 have one car only.'));
+  ok('a heat with one car only is reported', text(R.place(R.clearHeat(base, 1).rec, 1, 0, 4).rec).includes('Heat 2 has one car only.') && text(R.clean({ participants: 4, lanes: 2, heats: [{ places: [{ p: 0, lane: 0 }] }, { places: [{ p: 1, lane: 0 }] }, { places: [{ p: 2, lane: 0 }] }] }, true)).some((t: string) => t === 'Heats 1, 2, 3 have one car only.'));
   const uneven = R.place(R.place(R.addHeat(base).rec, 2, 0, 0).rec, 2, 1, 1).rec;
-  ok('unequal numbers of heats are reported, with the advice about the average (participants 1 and 2 race twice, the others once)', text(uneven).some((t: any) => /^The participants race 1 to 2 heats\..*count the average per heat in the race setup to keep it fair\.$/.test(t)) && level(uneven, /race 1 to 2 heats/) === 'info');
+  ok('unequal numbers of heats are reported, with the advice about the average (participants 1 and 2 race twice, the others once)', text(uneven).some((t: string) => /^The participants race 1 to 2 heats\..*count the average per heat in the race setup to keep it fair\.$/.test(t)) && level(uneven, /race 1 to 2 heats/) === 'info');
   const small = R.clean({ participants: 6, lanes: 4, heats: [{ places: [0, 1, 2, 3].map(p => ({ p, lane: p })) }, { places: [4, 5].map((p, i) => ({ p, lane: i })) }] }, true);
-  ok('heats with fewer cars than lanes are mentioned (not those with one car: that is a warning of its own)', text(small).includes('Heat 2 has fewer cars than the 4 lanes.') && !text(R.place(R.clearHeat(base, 1).rec, 1, 0, 4).rec).some((t: any) => /fewer cars/.test(t)));
+  ok('heats with fewer cars than lanes are mentioned (not those with one car: that is a warning of its own)', text(small).includes('Heat 2 has fewer cars than the 4 lanes.') && !text(R.place(R.clearHeat(base, 1).rec, 1, 0, 4).rec).some((t: string) => /fewer cars/.test(t)));
   ok('two participants with the same name are reported (capitals do not matter)', text(R.setName(R.setName(base, 0, 'Piet').rec, 3, 'piet').rec).includes('The name "Piet" is used twice.') && text(R.setName(R.setName(R.setName(R.setName(base, 0, 'Piet').rec, 3, 'piet').rec, 1, 'Kees').rec, 2, 'kees').rec).includes('The names "Piet", "Kees" are used twice.'));
-  ok('...a name that is used once, or is empty, is no problem', !text(R.setName(base, 0, 'Piet').rec).some((t: any) => /used twice/.test(t)));
-  const per = R.perParticipant(three); ok('per participant: the heats and the lanes (3 heats each, 3 lanes in use)', per.length === 8 && per.every((x: any) => x.heats === 3 && x.lanes.reduce((a: any, b: any) => a + b, 0) === 3 && x.lanes.length === 4));
+  ok('...a name that is used once, or is empty, is no problem', !text(R.setName(base, 0, 'Piet').rec).some((t: string) => /used twice/.test(t)));
+  const per = R.perParticipant(three); ok('per participant: the heats and the lanes (3 heats each, 3 lanes in use)', per.length === 8 && per.every((x: any) => x.heats === 3 && x.lanes.reduce((a: number, b: number) => a + b, 0) === 3 && x.lanes.length === 4));
   ok('...without heats everybody has 0', R.perParticipant(R.clean({})).every((x: any) => x.heats === 0 && x.lanes.length === 4) && R.perParticipant(R.clean({})).length === 8);
   ok('a rotation in one line', R.describe(base) === '8 participants, 4 lanes, 2 heats' && R.describe(R.clean({ participants: 2, lanes: 1, heats: [{ places: [{ p: 0, lane: 0 }] }] })) === '2 participants, 1 lane, 1 heats' && R.describe(R.addHeat(base).rec) === '8 participants, 4 lanes, 2 heats'); }
 
 // ---- the summary on Home for a rotation (heats.js) ----
 { const r = mk(), st = H.stats(R.scheduleFor(r).schedule, 8, 4), names = Array.from({ length: 8 }, (_, i) => 'P' + (i + 1));
   const lines = H.summary({ stats: st, setup: { sessionType: 'heats', laps: 10, heatPlan: 'manual' }, names, custom: true }), plain = H.summary({ stats: st, setup: { sessionType: 'heats', laps: 10, heatPlan: 'manual' }, names });
-  ok('a rotation where some participants race more heats than others does not advise settings that no longer apply (there is no plan to choose)', lines.some((l: any) => /do not race the same number of heats/.test(l)) && !lines.some((l: any) => /To avoid it/.test(l)) && plain.some((l: any) => /To avoid it, choose the plan/.test(l)));
+  ok('a rotation where some participants race more heats than others does not advise settings that no longer apply (there is no plan to choose)', lines.some((l: string) => /do not race the same number of heats/.test(l)) && !lines.some((l: string) => /To avoid it/.test(l)) && plain.some((l: string) => /To avoid it, choose the plan/.test(l)));
   ok('the key of a plan can carry what else it is made from (a rotation): another extra is another key; without extra the key is the one it always was', H.planKey({ count: 8, lanes: 4, setup: {}, seed: 1, extra: 'a' }) !== H.planKey({ count: 8, lanes: 4, setup: {}, seed: 1, extra: 'b' }) && H.planKey({ count: 8, lanes: 4, setup: {}, seed: 1 }) === H.planKey({ count: 8, lanes: 4, setup: {}, seed: 1, extra: '' }) && H.planKey({ count: 8, lanes: 4, setup: {}, seed: 1 }) !== H.planKey({ count: 8, lanes: 4, setup: {}, seed: 1, extra: 'a' })); }
 
 // ---- the edges (found by breaking the code on purpose and looking for what no test noticed) ----
@@ -242,11 +242,11 @@ const err = (r: any) => (r && r.error) || '';
   ok('a participant is ticked out of a group again, also the first one of the list', same(R.toggleMember(gm, 0, 3).rec.groups[0].members, [5]) && same(R.toggleMember(gm, 0, 5).rec.groups[0].members, [3]));
   const gx = R.clean({ participants: 8, lanes: 2, groups: [{ name: 'a', members: [] }, { name: 'b', members: [] }, { name: '', members: [0, 1, 2] }], heats: [{ places: [] }] }, true);
   ok('the sentence about a group without a name says "Group 3" for the third group', err(R.assignGroup(gx, 0, 2)) === 'The group "Group 3" has 3 participants, and a heat holds only 2.');
-  const wide = (n: any) => R.clean({ participants: 2, lanes: 8, heats: Array.from({ length: n }, () => ({ places: [{ p: 0, lane: 5 }, { p: 1, lane: 0 }] })) }, true);
+  const wide = (n: number) => R.clean({ participants: 2, lanes: 8, heats: Array.from({ length: n }, () => ({ places: [{ p: 0, lane: 5 }, { p: 1, lane: 0 }] })) }, true);
   ok('the heats that need a lane the track has not: 5 are listed, with 6 "and more" follows', R.problems(wide(5), { rows: 2, trackLanes: 4, here: 2 })[0] === 'The rotation uses lane 6, and this track has 4 lanes (heat 1, 2, 3, 4, 5).' && R.problems(wide(6), { rows: 2, trackLanes: 4, here: 2 })[0] === 'The rotation uses lane 6, and this track has 4 lanes (heat 1, 2, 3, 4, 5 and more).');
-  const hollow = (n: any) => R.clean({ participants: 2, lanes: 2, heats: Array.from({ length: n }, () => ({ places: [] })) }, true);
+  const hollow = (n: number) => R.clean({ participants: 2, lanes: 2, heats: Array.from({ length: n }, () => ({ places: [] })) }, true);
   ok('a list of 8 empty heats is written out, a list of 9 ends with "and 1 more"; with nothing but empty heats that is the only remark', R.check(hollow(8)).length === 1 && R.check(hollow(8))[0].text === 'Heats 1, 2, 3, 4, 5, 6, 7, 8 are empty and will be left out of the race.' && R.check(hollow(9))[0].text === 'Heats 1, 2, 3, 4, 5, 6, 7, 8 and 1 more are empty and will be left out of the race.');
-  const lanesRemark = (heats: any) => R.check(R.clean({ participants: 2, lanes: 2, heats }, true)).map((c: any) => c.text).filter((t: any) => /^The lanes /.test(t));
+  const lanesRemark = (heats: any) => R.check(R.clean({ participants: 2, lanes: 2, heats }, true)).map((c: any) => c.text).filter((t: string) => /^The lanes /.test(t));
   const A = [{ p: 0, lane: 0 }, { p: 1, lane: 1 }], B = [{ p: 0, lane: 1 }, { p: 1, lane: 0 }];
   ok('the lanes are called uneven when somebody races twice in the same lane (2 heats each, a difference of 2), and even when the lanes alternate', lanesRemark([{ places: A }, { places: A }]).length === 1 && /not shared evenly/.test(lanesRemark([{ places: A }, { places: A }])[0]) && lanesRemark([{ places: A }, { places: B }])[0] === 'The lanes are shared evenly.');
   ok('on one lane there is nothing to say about the lanes', R.check(R.clean({ participants: 2, lanes: 1, heats: [{ places: [{ p: 0, lane: 0 }] }, { places: [{ p: 1, lane: 0 }] }, { places: [{ p: 0, lane: 0 }] }, { places: [{ p: 1, lane: 0 }] }] }, true)).every((c: any) => !/^The lanes /.test(c.text)));
@@ -285,7 +285,7 @@ const err = (r: any) => (r && r.error) || '';
   ok('a colour for each participant: ten colours that are all different, as a hex number', new Set(cols).size === 10 && cols.every(c => /^#[0-9a-f]{6}$/.test(c)) && R.PALETTE.length === 10);
   ok('...it follows the number: the same number gives the same colour', R.colorOf(3) === R.colorOf(3) && R.colorOf(3) === cols[3] && R.colorOf(13) !== R.colorOf(3));
   const lighter = Array.from({ length: 10 }, (_, p) => R.colorOf(10 + p)), darker = Array.from({ length: 10 }, (_, p) => R.colorOf(20 + p));
-  const lum = (c: any) => [1, 3, 5].reduce((t, i) => t + parseInt(c.slice(i, i + 2), 16), 0);
+  const lum = (c: string) => [1, 3, 5].reduce((t, i) => t + parseInt(c.slice(i, i + 2), 16), 0);
   ok('...P11 to P20 are the same ten lighter, P21 to P30 darker, so 30 participants look different', cols.every((c, p) => lum(lighter[p]) > lum(c) && lum(darker[p]) < lum(c)) && new Set([...cols, ...lighter, ...darker]).size === 30);
   ok('...a number that is no number gives the first colour, and nothing of it is saved in the rotation', R.colorOf('x') === cols[0] && R.colorOf(-4) === cols[0] && R.colorOf(NaN) === cols[0] && !JSON.stringify(R.clean(r)).includes('#'));
   ok('the first four colours (a heat of four lanes) are easy to tell apart: blue, orange, green, yellow', same(cols.slice(0, 4), ['#4c9aff', '#ff7a3d', '#3ecf8e', '#f2b705'])); }

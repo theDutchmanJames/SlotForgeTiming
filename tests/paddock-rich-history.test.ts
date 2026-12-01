@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const R=require('../paddock-history-read-v1'),H=require('../paddock-history'),UI=require('../renderer/paddockhistory');
-const read=(name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-history',name+'.json')));
+const read=(name: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-history',name+'.json')));
 const options=(h: any,kind='head')=>({kind,protocol:'shared',sourceId:h.sourceId,sessionId:h.sessionId,token:h.resultToken});
 test('qualified rich heads, laps and offline revalidation preserve original data and independent eligibility',()=>{
  const h=read('head'),before=structuredClone(h),n=R.validate(h,options(h),h.databaseId);assert.deepEqual(h,before);assert.deepEqual(n.body,h.body);assert.deepEqual(R.validate(n,options(h),h.databaseId),n);
@@ -35,7 +35,7 @@ test('rich presentation escapes names, separates awards and labels aggregate sta
  const stats=UI.statisticsHtml(read('statistics'),'Example');assert(stats.includes('Class wins:'));assert(stats.includes('Track-record eligible best:'));assert(stats.includes('Accepted evidence is counted once'));
 });
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database')),hasHost=fs.existsSync(path.join(source,'src/rich-history.cjs'));
-test('representative scoring fixtures are reproducible, preserve captured evidence, and respect host release gates',{skip:!hasHost},(t: any)=>{
+test('representative scoring fixtures are reproducible, preserve captured evidence, and respect host release gates',{skip:!hasHost},(t: import('node:test').TestContext)=>{
  const {Store}=require(path.join(source,'src/store.cjs')),remote=require(path.join(source,'src/rich-history.cjs')),shared=require(path.join(source,'src/shared-history.cjs')),reader=require(path.join(source,'src/shared-history-read.cjs'));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-scoring-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  for(const fixture of require('../tools/qa/rich-scoring-fixtures.cts').cases()){
@@ -49,7 +49,7 @@ test('representative scoring fixtures are reproducible, preserve captured eviden
   assert.equal(shared.capability.features.historicalImports,require(path.join(source,'src/historical-approval-gate.cjs')).enabled());
  }
 });
-for(const kind of ['json','sqlite'])test(kind+': real qualified rich history reads, background sync, reopen, correction and withdrawal remain isolated',{skip:!hasHost,timeout:60000},async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': real qualified rich history reads, background sync, reopen, correction and withdrawal remain isolated',{skip:!hasHost,timeout:60000},async (t: import('node:test').TestContext)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-rich-read-')),{Store}=require(path.join(source,'src/store.cjs')),file=path.join(root,'host.sqlite');
  const seed=new Store(file,{deferred:true});seed.replace(require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures().store.snapshot());const host=new Store(file,{deferred:true}),remote=require(path.join(source,'src/rich-history.cjs')),shared=require(path.join(source,'src/shared-history.cjs')),reader=require(path.join(source,'src/shared-history-read.cjs'));
  const op=read('create');op.recoveryId=shared.status(host).recoveryId;const first=remote.receiveQualified(host,op);assert.equal(shared.capability.features.historicalImports,require(path.join(source,'src/historical-approval-gate.cjs')).enabled());assert.equal(shared.capability.formats.includes('history-v1'),require(path.join(source,'src/rich-history-gate.cjs')).enabled());
@@ -58,7 +58,7 @@ for(const kind of ['json','sqlite'])test(kind+': real qualified rich history rea
  p=new(require('../paddock').Paddock)(worker?null:db,worker?{storage:new Storage.SqlitePaddockStorage(new Repo(worker)),deliveryStore:worker}:{});
  t.after(async()=>{p.stop();await p.idle();await worker?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(root,{recursive:true,force:true});});
  await p.storage.setConnection({mode:'local',localKey:'b'.repeat(64)+'.json',address:'http://127.0.0.1:5001',databaseId:op.databaseId,name:'Fixture',results:true,timing:true,historyGuard:{version:1,databaseId:op.databaseId,reads:true,statistics:true,recoveryId:op.recoveryId}},(await p.connection()).revision);p.code='fixture';p.scalable={};const calls=[];let cursor='c1';
- p.call=async (route: any)=>{calls.push(route);if(route==='/v1/status')return {id:op.databaseId,permissions:{timingResults:true},capabilities:{scalable:{version:1}}};if(route==='/v1/scalable/status')return {version:1,databaseId:op.databaseId,cursor};if(route.startsWith('/v1/scalable/changes'))return {version:1,databaseId:op.databaseId,kind:'results',cursor,more:false,resetRequired:false,entries:[{sourceId:op.sourceId,sessionId:op.sessionId,operation:'invalidate'}]};assert(route.startsWith('/v1/shared-history/'),'rich reads must not use legacy summary route');return reader.read(host,'http://localhost'+route);};
+ p.call=async (route: string)=>{calls.push(route);if(route==='/v1/status')return {id:op.databaseId,permissions:{timingResults:true},capabilities:{scalable:{version:1}}};if(route==='/v1/scalable/status')return {version:1,databaseId:op.databaseId,cursor};if(route.startsWith('/v1/scalable/changes'))return {version:1,databaseId:op.databaseId,kind:'results',cursor,more:false,resetRequired:false,entries:[{sourceId:op.sourceId,sessionId:op.sessionId,operation:'invalidate'}]};assert(route.startsWith('/v1/shared-history/'),'rich reads must not use legacy summary route');return reader.read(host,'http://localhost'+route);};
  const list=await p.historyRead({kind:'list'});assert.equal(list.value.results[0].format,'history-v1');let token=list.value.results[0].resultToken;
  const opts=()=>({kind:'head',sourceId:op.sourceId,sessionId:op.sessionId,token});let h=await p.historyRead(opts());assert.equal(h.value.body.format,'history-v1');
  const settle=async()=>{for(let i=0;i<8;i++){await p.exclusive(()=>p.syncHistory());assert.equal(p.historySyncError,'');if(!(await p.historySyncState()).work)return;}assert.fail('sync not settled');};await settle();

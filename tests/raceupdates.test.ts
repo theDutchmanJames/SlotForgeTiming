@@ -1,5 +1,5 @@
 const assert=require('assert/strict'),E=require('../renderer/engine'),C=require('../renderer/championship'),W=require('../renderer/weather'),T=require('../renderer/tyrewear'),WW=require('../renderer/weatherwidgets'),Server=require('../server');
-let groups=0;const test=(n: any,f: any)=>{f();groups++;console.log('ok   '+n)};
+let groups=0;const test=(n: string,f: any)=>{f();groups++;console.log('ok   '+n)};
 const race=(extra?: any)=>{const r=E.createRace({type:'race',laps:20,entries:[{lane:0,driverName:'A'},{lane:1,driverName:'B'}],...extra});r.start(0);return r};
 test('red-flag coasting laps count for distance but cannot become live bests or records',()=>{
  const r=race();r.cross(0,10000);r.setFlag('red',14000);assert.equal(r.cross(0,15000),false);r.setFlag('red',114000);assert.equal(r.cross(0,116000),true);

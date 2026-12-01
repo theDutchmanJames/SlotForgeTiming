@@ -56,15 +56,15 @@ class PO {
 } // (the observer of long tasks)
 const keyListeners = new Set();
 const document: any = {
-  addEventListener(t: any, f: any) {
+  addEventListener(t: string, f: any) {
     if (t === 'keydown') keyListeners.add(f);
   },
-  removeEventListener(t: any, f: any) {
+  removeEventListener(t: string, f: any) {
     if (t === 'keydown') keyListeners.delete(f);
   },
   querySelector: () => mk(),
   querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()),
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()),
   documentElement: { dataset: {}, style: { setProperty() {} } },
   body: { contains: () => true },
   createElement: () => mk()
@@ -140,7 +140,7 @@ const api: any = {
   getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }),
   setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }),
   dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])),
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])),
   customFields: async () => [],
   linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => {
@@ -198,7 +198,7 @@ const ctx = vm.createContext({
   alert() {},
   setTimeout,
   clearTimeout,
-  setInterval: (f: any, ms: any) => {
+  setInterval: (f: any, ms: number) => {
     const id = setInterval(f, ms);
     iv.add(id);
     return id;
@@ -220,7 +220,7 @@ const ctx = vm.createContext({
   PerformanceObserver: PO,
   navigator: {
     clipboard: {
-      writeText: async (t: any) => {
+      writeText: async (t: string) => {
         copied.push(t);
       }
     }
@@ -343,17 +343,17 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'app.js'
 ]))
   vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx),
-  E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => {
+const run = (s: string) => vm.runInContext(s, ctx),
+  E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => {
   console.log((c ? 'ok   ' : 'FAIL ') + m);
   if (!c) fails++;
 };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => {
   for (let t = 0; t < ms && !cond(); t += 25) await wait(25);
 };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 
@@ -745,7 +745,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
 
   // 1.60.3: the look of the page (the depth and the layers of the widgets) is in the report, as the settings have it at that moment
   {
-    const look = async (st: any) => {
+    const look = async (st: string) => {
       run('state.settings = ' + st);
       const out = place(mk()),
         pn = P().panel({ out });
@@ -771,7 +771,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
 
   // 1.60.6: the report says whether the big pictures of the widgets go to the page as short links
   {
-    const links = async (on: any) => {
+    const links = async (on: boolean) => {
       run('PicMemo.setLinks(' + on + ')');
       const out = place(mk()),
         pn = P().panel({ out });
@@ -950,7 +950,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
   {
     const u = P().watch();
     P().noteUpdate(1);
-    const spin = (ms: any) => {
+    const spin = (ms: number) => {
       const t0 = performance.now();
       while (performance.now() - t0 < ms);
     };
@@ -1152,7 +1152,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
       'the screen update tells where its time goes: the parts of an update are in the figures (the biggest twelve at most, all of them named parts of the update, the widgets and the state among them)',
       names.length >= 8 &&
         names.length <= 12 &&
-        names.every((n: any) => KNOWN.includes(n)) &&
+        names.every((n: string) => KNOWN.includes(n)) &&
         names.includes('widgets') &&
         names.includes('state') &&
         new Set(names).size === names.length
@@ -1236,7 +1236,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
 
   {
     const tags = fs.readFileSync(R + 'renderer/index.html', 'utf8').match(/<script src="[^"]+"><\/script>/g) || [],
-      at = (n: any) => tags.findIndex((t: any) => t.includes('"' + n + '"'));
+      at = (n: string) => tags.findIndex((t: string) => t.includes('"' + n + '"'));
     say(
       'index.html loads perf.js and then perfui.js, before race.js and app.js (the race screen and the settings use them)',
       at('perf.js') > at('webapi.js') &&

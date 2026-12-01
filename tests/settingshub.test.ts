@@ -40,7 +40,7 @@ test('the Overview: every page with how it stands, and the band on top', () => {
   const h = SO.html(t);
   assert(h.includes('data-so-go="director"') && h.includes('Ready for race night') && h.includes('1 thing to look at'));
   assert.deepEqual(
-    SO.GROUPS.map((g: any) => g[0]),
+    SO.GROUPS.map((g: (string | string[])[]) => g[0]),
     ['Look and feel', 'Race night', 'Your data', 'This computer']
   );
 });

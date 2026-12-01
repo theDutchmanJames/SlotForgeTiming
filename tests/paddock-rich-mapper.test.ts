@@ -16,7 +16,7 @@ test('actual engine journal maps independently eligible records without mutating
 });
 test('qualifying uses best lap as score; penalties never change physical laps or distance',()=>{
  const e=evidence('qualifying');Object.assign(e.session.standings[0],{adjMs:2000,adjLaps:-1,laps:1,points:8,adjPoints:-2});e.session.paddockJournal.classifiedTimes.local=23000;
- const b=map(e).bundle,a=b.context.classification[0];assert.equal(a.score,10000);assert.equal(a.scoreUnit,'ms');assert.equal(a.elapsedMs,23000);assert.equal(a.laps,1);assert.deepEqual(a.effects.map((x: any)=>[x.kind,x.amount]),[['time',2000],['laps',-1],['points',-2]]);assert.equal(b.race.participants[0].laps.reduce((n: any,l: any)=>n+l.distanceM,0),40);
+ const b=map(e).bundle,a=b.context.classification[0];assert.equal(a.score,10000);assert.equal(a.scoreUnit,'ms');assert.equal(a.elapsedMs,23000);assert.equal(a.laps,1);assert.deepEqual(a.effects.map((x: any)=>[x.kind,x.amount]),[['time',2000],['laps',-1],['points',-2]]);assert.equal(b.race.participants[0].laps.reduce((n: number,l: any)=>n+l.distanceM,0),40);
 });
 test('endurance preserves recorded driver swaps and team identity',()=>{
  const e=evidence('endurance'),entry=e.session.paddockJournal.heats[0].entries[0];entry.changes=[{at:110500,driverId:'relief',driverName:'Relief'}];entry.laps[1].driverId='relief';e.laps[1].driverId='relief';Object.assign(e.session.standings[0],{asTeam:true,teamId:'team-a',teamName:'Team'});
@@ -35,7 +35,7 @@ test('numeric counted heats resolve through saved indices; finals are distinct s
  const b=map(heatEvidence()).bundle,a=b.context.classification[0];assert.deepEqual(a.countedHeatIds,[b.race.heats[1].id]);assert.deepEqual(a.droppedHeatIds,[b.race.heats[0].id]);assert.equal(a.scoreUnit,'points');assert.deepEqual(b.context.classification.map((a: any)=>a.scope),['overall','heat','heat','final']);assert.equal(b.context.classification[3].points,10);
 });
 test('older heat indices never use sorted standings order as participant identity',()=>{
- const e=heatEvidence();delete e.session.standings[0].participant;e.session.champ={id:'champ'};const r=map(e);assert.equal(r.bundle.context.classification.length,1);assert.deepEqual(r.bundle.context.classification[0].countedHeatIds,[]);assert(r.warnings.some((w: any)=>w.includes('participant-to-car')));assert(!r.bundle.context.classification.some((a: any)=>a.scope==='championship-award'));
+ const e=heatEvidence();delete e.session.standings[0].participant;e.session.champ={id:'champ'};const r=map(e);assert.equal(r.bundle.context.classification.length,1);assert.deepEqual(r.bundle.context.classification[0].countedHeatIds,[]);assert(r.warnings.some((w: string)=>w.includes('participant-to-car')));assert(!r.bundle.context.classification.some((a: any)=>a.scope==='championship-award'));
 });
 test('stable participant and lap identities survive correction and source array reordering',()=>{
  const e=heatEvidence(),a=map(e);e.session.paddockJournal.heats.reverse();e.laps.reverse();e.session.standings[0].points=17;const b=map(e);assert.deepEqual(a.bundle.race,b.bundle.race);assert.equal(b.sourceSessionId,a.sourceSessionId);assert.equal(b.bundle.context.classification[0].points,17);
@@ -71,7 +71,7 @@ test('system changes keep unknown wall times; captured heat penalties explain to
  e.session.paddockJournal.heats.forEach((h: any)=>h.entries[0].resultEffects={reviewMs:0,penaltyMs:1000,pluginMs:500});
  const b=map(e).bundle,a=b.context.classification[0];assert.deepEqual(a.effects.map((x: any)=>[x.kind,x.amount]),[['time',3000],['time',1500]]);assert.equal(a.elapsedMs,63000);assert.equal(b.context.systemChanges[0].atMs,null);
 });
-for(const backend of ['json','sqlite'])test(backend+': finalisation/reopen preserves heat identity and leaves ordinary delivery timing-v1',async (t: any)=>{
+for(const backend of ['json','sqlite'])test(backend+': finalisation/reopen preserves heat identity and leaves ordinary delivery timing-v1',async (t: import('node:test').TestContext)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mapper-reopen-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const Database=require('../db'),db=new Database(path.join(root,'original.json'));db.saveNow();const original=fs.readFileSync(db.file),e=heatEvidence();let session,laps;
  if(backend==='json'){
@@ -82,7 +82,7 @@ for(const backend of ['json','sqlite'])test(backend+': finalisation/reopen prese
  }
  assert.equal(session.standings[0].participant,0);const before=structuredClone(session.paddockDelivery);const result=Records.richCandidate(session,laps,'paddock-demo');assert.equal(result.bundle.context.classification.length,4);assert.deepEqual(session.paddockDelivery,before);assert.equal(before.payload.integrationVersion,1);assert(!before.payload.format);
 });
-test('Paddock qualifies production mapper outputs, corrections and statistics without changing release gates',{skip:!fs.existsSync(path.join(source,'src/rich-history.cjs'))},(t: any)=>{
+test('Paddock qualifies production mapper outputs, corrections and statistics without changing release gates',{skip:!fs.existsSync(path.join(source,'src/rich-history.cjs'))},(t: import('node:test').TestContext)=>{
  const {Store}=require(path.join(source,'src/store.cjs')),remote=require(path.join(source,'src/rich-history.cjs')),shared=require(path.join(source,'src/shared-history.cjs')),reader=require(path.join(source,'src/shared-history-read.cjs'));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-production-mapper-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  for(const {name:n,evidence:e,historical} of cases()){

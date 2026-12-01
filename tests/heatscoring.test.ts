@@ -3,7 +3,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), E = require('../renderer/engine.js'), Ht = require('../renderer/heats.js');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- which heats have the choice of their own ----
 ok('heats limited by a time (also the heats of an Endurance Race) have their own scoring choice, the other heats and races do not',
@@ -43,14 +43,14 @@ ok('heats limited by a time (also the heats of an Endurance Race) have their own
 
 // ---- the heats ----
 const people = [0, 1, 2].map(i => ({ driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', carName: 'car' }));
-const cmp = (lens: any) => ({ by: 'distance', lanes: lens.map((length: any, lane: any) => ({ lane, length })) });
+const cmp = (lens: number[]) => ({ by: 'distance', lanes: lens.map((length: number, lane: number) => ({ lane, length })) });
 const sched3 = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
 const settings = (over: any = {}) => ({ heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps', ...over });
 const heatRace = (over: any = {}, sched = sched3, extra: any = {}) => E.createHeatRace({ participants: people, schedule: sched, points: [], lanes: 2, finals: 'none', ...E.scoringOf(settings(over)), resultBy: over.resultBy || 'laps', ...E.finalsOf(over), ...extra });
-const runHeat = (H: any, laps: any, compare?: any) => { // laps: per entry (in the order of H.entries()) the times of the crossings
+const runHeat = (H: any, laps: number[][], compare?: any) => { // laps: per entry (in the order of H.entries()) the times of the crossings
   const q = E.createRace({ type: 'timed', duration: 1, entries: H.entries().map((e: any) => ({ ...e })), compare }); q.start(0);
-  laps.forEach((times: any, i: any) => times.forEach((t: any) => q.cross(i, t))); return H.record(q); };
-const ev = (n: any) => Array.from({ length: n }, (_, i) => (i + 1) * 5000); // n laps of 5.0 s
+  laps.forEach((times: number[], i: number) => times.forEach((t: number) => q.cross(i, t))); return H.record(q); };
+const ev = (n: number) => Array.from({ length: n }, (_, i) => (i + 1) * 5000); // n laps of 5.0 s
 const names = (H: any) => H.overall().map((o: any) => o.driverName).join();
 // Alex: heat 1 on lane 1 (10 m): 5 laps in 25.0 s with one fast lap (4.0 s); heat 3 on lane 2 (12 m): 4 laps in 21.0 s.  Sam: heat 1 on lane 2: 5 laps in 24.0 s; heat 2 on lane 2: 4 laps in 20.0 s.  Kim: heat 2 on lane 1: 6 laps; heat 3 on lane 1: 5 laps
 const play = (over: any = {}, compare = null, extra: any = {}) => { const H = heatRace(over, sched3, extra);
@@ -68,7 +68,7 @@ const play = (over: any = {}, compare = null, extra: any = {}) => { const H = he
   ok('...or by the lowest total time when the tie-break says so', names(play({ resultByTime: 'laps', tieBreak: 'time' })) === 'Kim,Sam,Alex');
   ok('...and a setup that never knew the choice counts as total laps', names(heatRace({ resultByTime: undefined })) !== undefined && names(play({ resultByTime: undefined })) === 'Kim,Alex,Sam'); }
 { const H = play({ resultByTime: 'points', resultBy: 'points' }, null, { points: [10, 8, 6] });
-  ok('points are points: the heat positions score, and nothing is counted by laps first', E.scoringOf(settings({ resultByTime: 'points', resultBy: 'points' })).lapsFirst === false && H.overall().every((x: any) => x.timeAll === undefined) && H.overall().reduce((n: any, x: any) => n + x.points, 0) === 6 * 3 + 8 * 3 + 6 * 0 - 8 * 0 + 0 || H.overall().reduce((n: any, x: any) => n + x.points, 0) > 0); }
+  ok('points are points: the heat positions score, and nothing is counted by laps first', E.scoringOf(settings({ resultByTime: 'points', resultBy: 'points' })).lapsFirst === false && H.overall().every((x: any) => x.timeAll === undefined) && H.overall().reduce((n: number, x: any) => n + x.points, 0) === 6 * 3 + 8 * 3 + 6 * 0 - 8 * 0 + 0 || H.overall().reduce((n: number, x: any) => n + x.points, 0) > 0); }
 
 // the distance: lane 1 is 10 m, lane 2 is 12 m
 const lanes: any = cmp([10, 12]);
@@ -102,7 +102,7 @@ const lanes: any = cmp([10, 12]);
   runHeat(H, [ev(7), ev(5)], lanes); runHeat(H, [ev(4), ev(5)], lanes); runHeat(H, [ev(4), ev(4)], lanes);
   const fin = H.entries().map((e: any) => e.participant);
   ok('the final A is raced by the two best of the heats (Sam and Alex)', fin.length === 2 && fin.includes(0) && fin.includes(1));
-  runHeat(H, fin.map((p: any, _i: any) => (p === 0 ? ev(2) : ev(6))), lanes);
+  runHeat(H, fin.map((p: number, _i: number) => (p === 0 ? ev(2) : ev(6))), lanes);
   const o = H.overall(), alex = o.find((x: any) => x.driverName === 'Alex'), sam = o.find((x: any) => x.driverName === 'Sam');
   ok('the result of a final that is added comes on top of the heats, in metres: the heats and the final of Sam and Alex', alex.measure === 'distance' && Number.isFinite(alex.finalDist) && sam.finalDist !== alex.finalDist && Math.abs(alex.score - (118 + alex.finalDist)) < 1e-9 && Math.abs(sam.score - (120 + sam.finalDist)) < 1e-9 && alex.heatScore === 118);
   ok('...and the final decides between the heats: the heat result is 118 + the metres of the final', o.length === 3 && o.filter((x: any) => x.finalName === 'A').length === 2); }
@@ -117,7 +117,7 @@ const lanes: any = cmp([10, 12]);
 { const H = E.createHeatRace({ participants: people, schedule: sched3, points: [10, 8, 6], lanes: 2, finals: 'none', heatBy: 'time', lapsFirst: true, byDistance: true, resultBy: 'points' });
   runHeat(H, [ev(7), ev(5)], lanes); runHeat(H, [ev(4), ev(5)], lanes); runHeat(H, [ev(4), ev(4)], lanes);
   const o = H.overall();
-  ok('laps first and points together: the points count, the result is points (not metres or laps) and there is no total time', o.length === 3 && o.every((x: any) => x.timeAll === undefined && x.measure === undefined) && o.reduce((n: any, x: any) => n + x.score, 0) === 10 + 8 + 10 + 8 + 10 + 8 && o[0].score >= o[1].score && o[1].score >= o[2].score); }
+  ok('laps first and points together: the points count, the result is points (not metres or laps) and there is no total time', o.length === 3 && o.every((x: any) => x.timeAll === undefined && x.measure === undefined) && o.reduce((n: number, x: any) => n + x.score, 0) === 10 + 8 + 10 + 8 + 10 + 8 && o[0].score >= o[1].score && o[1].score >= o[2].score); }
 { const o = heatRace({ compareBy: 'distance' }).overall();
   ok('before the first heat is raced nobody has metres yet, and the time is not known', o.length === 3 && o.every((x: any) => x.measure === undefined && x.score === 0 && x.timeAll === null)); }
 
@@ -131,7 +131,7 @@ const lanes: any = cmp([10, 12]);
   ok('...with the metres the result is in metres and the time is the total of the heats (Alex 35.0 s + 20.0 s)', c.every((x: any) => x.measure === 'distance') && c.find((x: any) => x.driverName === 'Alex').timeAll === 55000); }
 { const H = E.createHeatRace({ participants: people, schedule: sched3, points: [], lanes: 2, ...E.scoringOf(settings({ compareBy: 'distance' })), resultBy: 'laps', ...E.finalsOf({ finals: 'a', finalMode: 'places' }) });
   runHeat(H, [ev(7), ev(5)], lanes); runHeat(H, [ev(4), ev(5)], lanes); runHeat(H, [ev(4), ev(4)], lanes);
-  const fin = H.entries().map((e: any) => e.participant); runHeat(H, fin.map((p: any) => (p === 0 ? ev(2) : ev(6))), lanes);
+  const fin = H.entries().map((e: any) => e.participant); runHeat(H, fin.map((p: number) => (p === 0 ? ev(2) : ev(6))), lanes);
   const o = H.overall();
   ok('a final that decides the places does not add its metres: the finalists keep the metres of the heats (Sam 120 m, Alex 118 m), and the final decides the order', o.map((x: any) => x.driverName + ':' + x.score + ':' + x.finalName).join() === 'Sam:120:A,Alex:118:A,Kim:80:null'); }
 { const sched = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]];
@@ -167,25 +167,25 @@ const lanes: any = cmp([10, 12]);
   ok('...a result that has no total time (a standing of before, or a heat without a time) says the number only, and the laps and time are only said when the heats count that way', Ht.scoreText({ score: 9, counted: 3, heats: 3 }, E.scoringOf(settings()), {}) === '9' && Ht.scoreText({ score: 9, counted: 3, heats: 3, timeAll: null }, E.scoringOf(settings()), {}) === '9 laps'
     && Ht.scoreText({ score: 9, counted: 3, heats: 3, timeAll: 44000 }, E.scoringOf(settings({ resultByTime: 'laps' })), {}) === '9');
   const sm = Ht.summary({ stats: Ht.stats(sched3, 3, 2), setup: { heatBy: 'time', duration: 4, resultByTime: 'lapstime', resultBy: 'laps' }, names: ['A', 'B', 'C'] });
-  ok('the plan on Home says it too', sm.some((l: any) => /the most laps wins; with the same laps the lowest total time wins/.test(l))); }
+  ok('the plan on Home says it too', sm.some((l: string) => /the most laps wins; with the same laps the lowest total time wins/.test(l))); }
 
 // ---- the form ----
-const F = schema.racesetups, field = (k: any) => F.fields.find((f: any) => f.key === k);
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: any) => f.key === k);
 const shown = (f: any, vals: any) => !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const keys = (vals: any) => F.fields.filter((f: any) => shown(f, vals)).map((f: any) => f.key);
 { const rt = field('resultByTime'), rb = field('resultBy');
-  ok('heats of a time have their own choice: most laps (or the furthest distance), then the lowest total time first (the standard), total laps, points', !!rt && rt.type === 'select' && rt.default === 'lapstime' && rt.options.map((o: any) => o[0]).join() === 'lapstime,laps,points' && rt.group === 'scoring' && /then total time/.test(rt.options[0][1]) && /with equal laps, the lowest total time/.test(rt.options[0][2]) && rt.ui === 'cards' && rt.offer.join() === 'points,lapstime,laps'); // (1.70.0: cards, with the longer words in a line under the name; 2.4.0: in Points and finals)
+  ok('heats of a time have their own choice: most laps (or the furthest distance), then the lowest total time first (the standard), total laps, points', !!rt && rt.type === 'select' && rt.default === 'lapstime' && rt.options.map((o: string[]) => o[0]).join() === 'lapstime,laps,points' && rt.group === 'scoring' && /then total time/.test(rt.options[0][1]) && /with equal laps, the lowest total time/.test(rt.options[0][2]) && rt.ui === 'cards' && rt.offer.join() === 'points,lapstime,laps'); // (1.70.0: cards, with the longer words in a line under the name; 2.4.0: in Points and finals)
   ok('...it is shown for heats of a time, also those of an Endurance Race, and for no other race', shown(rt, { sessionType: 'heats', heatBy: 'time' }) && shown(rt, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }) && !shown(rt, { sessionType: 'heats', heatBy: 'laps' }) && !shown(rt, { sessionType: 'heats', heatBy: 'distance' })
     && !shown(rt, { sessionType: 'race', raceBy: 'time' }) && !shown(rt, { sessionType: 'practice' }) && !shown(rt, { sessionType: 'endurance', enduranceBy: 'time' }));
   ok('heats of laps or a distance keep their own: total time then laps, points, and total laps for the setups that have it; and they do not get the choice of a time', shown(rb, { sessionType: 'heats', heatBy: 'laps' }) && shown(rb, { sessionType: 'heats', heatBy: 'distance' }) && shown(rb, { sessionType: 'heats' })
-    && shown(rb, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'laps' }) && !shown(rb, { sessionType: 'heats', heatBy: 'time' }) && !shown(rb, { sessionType: 'race', raceBy: 'laps' }) && rb.options.map((o: any) => o[0]).join() === 'laps,points,time' && rb.default === 'laps');
-  ok('...its words: the lowest total time (1.69.0: it was "Total time, then laps"), and the hint says that a heat that is not finished ranks below the finished ones, by laps', /^Lowest total time/.test(rb.options.find((o: any) => o[0] === 'time')[1]) && /Lowest total time/.test(rb.hint) && /by laps/.test(rb.hint) && !/heats limited by laps or distance/.test(rb.options.find((o: any) => o[0] === 'time')[1]));
+    && shown(rb, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'laps' }) && !shown(rb, { sessionType: 'heats', heatBy: 'time' }) && !shown(rb, { sessionType: 'race', raceBy: 'laps' }) && rb.options.map((o: string[]) => o[0]).join() === 'laps,points,time' && rb.default === 'laps');
+  ok('...its words: the lowest total time (1.69.0: it was "Total time, then laps"), and the hint says that a heat that is not finished ranks below the finished ones, by laps', /^Lowest total time/.test(rb.options.find((o: string[]) => o[0] === 'time')[1]) && /Lowest total time/.test(rb.hint) && /by laps/.test(rb.hint) && !/heats limited by laps or distance/.test(rb.options.find((o: string[]) => o[0] === 'time')[1]));
   ok('Points stay everywhere: the points per position and the fastest lap bonus show in heats of a time when they count points, in heats of laps or a distance when they count points, and for no other choice',
     ['points', 'fastestBonus'].every(k => shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'points' }) && shown(field(k), { sessionType: 'heats', heatBy: 'laps', resultBy: 'points' }) && shown(field(k), { sessionType: 'heats', heatBy: 'distance', resultBy: 'points' })
       && shown(field(k), { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', resultByTime: 'points' }) && shown(field(k), { sessionType: 'heats', resultBy: 'points' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'points' })
       && !shown(field(k), { sessionType: 'heats', heatBy: 'time', resultByTime: 'laps' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'laps', resultBy: 'time' }) && !shown(field(k), { sessionType: 'heats', heatBy: 'laps', resultBy: 'laps' }) && !shown(field(k), { sessionType: 'race' })));
-  ok('the choice that matches the limit is the only one in the form: heats of a time show "Overall result counted by" once (the new one), heats of laps show it once (the old one)', keys({ sessionType: 'heats', heatBy: 'time' }).filter((k: any) => /^resultBy/.test(k)).join() === 'resultByTime' && keys({ sessionType: 'heats', heatBy: 'laps' }).filter((k: any) => /^resultBy/.test(k)).join() === 'resultBy'
-    && keys({ sessionType: 'race', raceBy: 'time' }).filter((k: any) => /^resultBy/.test(k)).length === 0);
+  ok('the choice that matches the limit is the only one in the form: heats of a time show "Overall result counted by" once (the new one), heats of laps show it once (the old one)', keys({ sessionType: 'heats', heatBy: 'time' }).filter((k: string) => /^resultBy/.test(k)).join() === 'resultByTime' && keys({ sessionType: 'heats', heatBy: 'laps' }).filter((k: string) => /^resultBy/.test(k)).join() === 'resultBy'
+    && keys({ sessionType: 'race', raceBy: 'time' }).filter((k: string) => /^resultBy/.test(k)).length === 0);
   ok('...a heat of laps that is counted by time asks what to do with a heat that is not finished, a heat of a time never does', keys({ sessionType: 'heats', heatBy: 'laps', resultBy: 'time' }).includes('unfinished') && !keys({ sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime' }).includes('unfinished') && !keys({ sessionType: 'heats', heatBy: 'laps', resultBy: 'laps' }).includes('unfinished'));
   ok('...the hint of the new choice says how it counts (laps, the lowest total time, the furthest distance, points)', /most laps/.test(rt.hint) && /lowest total time/.test(rt.hint) && /distance/.test(rt.hint) && /points/i.test(rt.hint)); }
 
@@ -194,7 +194,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-'));
 { const f = path.join(tmpDir, 'old.json');
   fs.writeFileSync(f, JSON.stringify({ version: '1.64.0', racesetups: [{ id: 'a', name: 'Points night', sessionType: 'heats', heatBy: 'time', duration: 3, resultBy: 'points' }, { id: 'b', name: 'Laps night', sessionType: 'heats', heatBy: 'time', duration: 3, resultBy: 'laps' },
     { id: 'c', name: 'Lap heats', sessionType: 'heats', heatBy: 'laps', laps: 5, resultBy: 'time' }, { id: 'd', name: 'Race', sessionType: 'race', raceBy: 'laps', laps: 10 }, { id: 'e', name: 'Endu', sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time', resultBy: 'points' }] }));
-  const d = new Database(f), by = (id: any) => d.data.racesetups.find((r: any) => r.id === id);
+  const d = new Database(f), by = (id: string) => d.data.racesetups.find((r: any) => r.id === id);
   ok('a database from before 1.65.0: heats of a time keep what they counted by (points, or total laps)', by('a').resultByTime === 'points' && by('b').resultByTime === 'laps' && by('e').resultByTime === 'points');
   ok('...the other setups are the same as they were (no new choice)', !('resultByTime' in by('c')) && by('c').resultBy === 'time' && !('resultByTime' in by('d')) && by('a').resultBy === 'points');
   d.add('racesetups', { name: 'New', sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime' }); d.saveNow();
@@ -205,7 +205,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-'));
   const s1 = a.add('racesetups', { name: 'Old points', sessionType: 'heats', heatBy: 'time', resultBy: 'points' }), s2 = a.add('racesetups', { name: 'Fresh', sessionType: 'heats', heatBy: 'time', resultByTime: 'lapstime', resultBy: 'laps' }), s3 = a.add('racesetups', { name: 'Race', sessionType: 'race', raceBy: 'laps', laps: 5 });
   const bundle = T.collect(a.data, { racesetups: [s1.id, s2.id, s3.id] }, false); delete bundle.items.racesetups.find((r: any) => r.name === 'Old points').resultByTime;
   T.apply(b, bundle);
-  const g = (n: any) => b.data.racesetups.find((r: any) => r.name === n);
+  const g = (n: string) => b.data.racesetups.find((r: any) => r.name === n);
   ok('an export file of an older version: heats of a time come in with what they counted by, a file that has the choice keeps it, other setups get nothing', g('Old points').resultByTime === 'points' && g('Fresh').resultByTime === 'lapstime' && !('resultByTime' in g('Race'))); }
 fs.rmSync(tmpDir, { recursive: true, force: true });
 

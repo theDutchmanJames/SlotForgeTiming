@@ -2,14 +2,14 @@
 // html() draws the review from an engine (the race's own, or a viewer's copy); apply() carries out one correction on the real engine.
 const Review = (() => {
   const ui: any = { open: new Set(), openStints: new Set(), adjust: new Set(), del: null, filter: 'all', checked: new Set(), focus: null }; // what is unfolded on screen (not part of the race)
-  const fmt = (ms: any) => RaceEngine.fmtTime(ms);
-  const secs = (ms: any) => `${Number.isInteger(ms / 1000) ? ms / 1000 : (ms / 1000).toFixed(1)} s`;
+  const fmt = (ms: number) => RaceEngine.fmtTime(ms);
+  const secs = (ms: number) => `${Number.isInteger(ms / 1000) ? ms / 1000 : (ms / 1000).toFixed(1)} s`;
 
   // The laps of one car, each with what can be done to it.
   // mid: the race is still going on - the newest lap first, and a car that has finished only takes a lap out of the records (the rest is for the review after the race).
   // late(n): the lap was driven after the paid time was up (Time Token Session): it stays invalid.
   // Push and Save (1.54.0): what the pace of a lap did to the wear ("PUSH +0.4%, tyres ×1.35, fuel ×1.22"), or why the lap wore as usual
-  function paceTag(c: any, n: any) {
+  function paceTag(c: any, n: number) {
     const p = c.ps && c.ps[n];
     if (!p || typeof PushSave === 'undefined') return '';
     if (p.p === null || p.p === undefined) return PushSave.whyText(p.w) ? `usual wear: ${PushSave.whyText(p.w)}` : '';
@@ -21,12 +21,12 @@ const Review = (() => {
       .filter(Boolean)
       .join(', ');
   }
-  function lapListHtml(c: any, i: any, mid: any, late: any, sc: any) {
-    const order = c.laps.map((_: any, n: any) => n);
+  function lapListHtml(c: any, i: number, mid: boolean, late: any, sc: boolean) {
+    const order = c.laps.map((_: number, n: number) => n);
     if (mid) order.reverse();
     return `<div class="rv-laps">${
       order
-        .map((n: any) => {
+        .map((n: number) => {
           const t = c.laps[n],
             after = !!late && late(n),
             inv = after || c.invalid.includes(n),
@@ -57,7 +57,7 @@ const Review = (() => {
 
   // The pads to adjust the result of one car (1.12.0): race time (seconds), laps and, in a race with championship points, those points. Each group is a set of [+] value [−] pads
   // (the values are the lists of App Settings > Race Director, and there is a field for another amount); they stack with what was adjusted before.
-  const adjustHtml = (c: any, i: any, o: any) => {
+  const adjustHtml = (c: any, i: number, o: any) => {
     const now = Stats.adjustedText({ adjMs: c.adjMs, adjLaps: c.adjLaps, adjPoints: c.adjPoints });
     return `<div class="rv-adj"><strong>Adjust the result of ${esc(c.driverName)}</strong> <span class="muted">${now ? `adjusted now: ${esc(now)}` : 'nothing adjusted yet'}</span>
       <div class="rv-pads">${AdjustPad.padsHtml(o.settings, { groups: o.champ ? ['time', 'laps', 'champ'] : ['time', 'laps'], attrs: `data-rv="adjust" data-car="${i}"`, who: c.driverName })}</div>
@@ -67,7 +67,7 @@ const Review = (() => {
   // Sectors (1.66.0): a car that did not finish says in which sector of the track it was last seen (a dropdown), and two cars in the same sector with the same laps can be put in order (the small arrows).
   // eng.sectors is { count, names } when the track has sectors; with none chosen the order is how it was: who crossed the line first.
   const secLive = (c: any) => !c.done && !c.retired && !c.dq;
-  function sectorRowHtml(eng: any, c: any, i: any, cols: any) {
+  function sectorRowHtml(eng: any, c: any, i: number, cols: number) {
     const sec = eng.sectors;
     if (!sec || !secLive(c)) return '';
     const name = esc(c.driverName),
@@ -77,9 +77,9 @@ const Review = (() => {
       { length: sec.count },
       (_, k) => `<option value="${k + 1}"${c.sector === k + 1 ? ' selected' : ''}>${esc(Distance.sectorLabel(sec, k + 1))}</option>`
     ).join('');
-    const arrow = (dir: any, label: any, off: any) =>
+    const arrow = (dir: number, label: string, off: boolean) =>
       `<button class="btn rv-arrow" data-rv="sectormove" data-car="${i}" data-dir="${dir}" aria-label="${label}" title="${label}"${off ? ' disabled' : ''}>${dir < 0 ? '\u25b2' : '\u25bc'}</button>`;
-    const other = (k: any) => (k >= 0 && k < group.length ? esc(eng.cars[group[k]].driverName) : '');
+    const other = (k: number) => (k >= 0 && k < group.length ? esc(eng.cars[group[k]].driverName) : '');
     const arrows =
       group.length < 2
         ? ''
@@ -156,14 +156,14 @@ const Review = (() => {
   // its laps (a strange lap shows at a glance), and a lap explorer for the driver that is picked: a chart of every lap (a click goes to it), the figures,
   // filters (marked, suspect, flags, pit), the stints, and several laps marked at once. It uses the very same commands as html(): only the presentation differs.
   const median = (list: any) => {
-    const a = list.filter(Number.isFinite).sort((x: any, y: any) => x - y);
+    const a = list.filter(Number.isFinite).sort((x: number, y: number) => x - y);
     if (!a.length) return null;
     const m = a.length >> 1;
     return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
   };
-  const sign = (ms: any) => (ms > 0 ? '+' : ms < 0 ? '−' : '±') + (Math.abs(ms) / 1000).toFixed(3);
+  const sign = (ms: number) => (ms > 0 ? '+' : ms < 0 ? '−' : '±') + (Math.abs(ms) / 1000).toFixed(3);
   // what a lap is: its kind (for the colour) and its tags (for the words). med: the median of the clean laps of the car
-  function lapFacts(c: any, n: any, med: any, sc: any) {
+  function lapFacts(c: any, n: number, med: number | null, sc: boolean) {
     const t = c.laps[n],
       inv = c.invalid.includes(n),
       rem = c.removed.includes(n),
@@ -189,24 +189,24 @@ const Review = (() => {
     return { t, inv, rem, red, pit, short, long, tags, kind, flagged: kind !== 'ok' };
   }
   const cleanMedian = (c: any) =>
-    median(c.laps.filter((_t: any, k: any) => !c.invalid.includes(k) && !c.removed.includes(k) && !(c.redLaps || []).includes(k)));
+    median(c.laps.filter((_t: number, k: number) => !c.invalid.includes(k) && !c.removed.includes(k) && !(c.redLaps || []).includes(k)));
   // one bar per lap, its height the lap time: the tiny chart of a row of the classification, and the big one of the explorer
   function lapChart(c: any, o: any) {
     const n = c.laps.length;
     if (!n) return '';
     const med = o.med,
-      facts = c.laps.map((_: any, k: any) => lapFacts(c, k, med, o.sc)),
+      facts = c.laps.map((_: number, k: number) => lapFacts(c, k, med, o.sc)),
       // (the scale is that of the clean laps: a lap counted twice, a pit stop or a missed crossing does not flatten the others, it runs into the top)
-      clean = c.laps.filter((_t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
+      clean = c.laps.filter((_t: number, k: number) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
       base = clean.length ? clean : c.laps,
       sorted = [...base].sort((x, y) => x - y),
-      q = (f: any) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(f * (sorted.length - 1))))],
+      q = (f: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(f * (sorted.length - 1))))],
       lo = Math.max(0, q(0.02) * 0.97),
       hi = Math.max(lo + 1, q(0.98) * 1.04, (med || 0) * 1.12);
     const H = o.h || 40,
       gap = n <= 60 ? 0.22 : n <= 160 ? 0.12 : 0;
     const bars = c.laps
-      .map((t: any, k: any) => {
+      .map((t: number, k: number) => {
         const f = facts[k],
           h = Math.max(1.5, ((Math.min(t, hi) - lo) / (hi - lo)) * (H - 2)),
           best = c.best === t && f.kind === 'ok' ? ' rx-best' : '',
@@ -214,29 +214,29 @@ const Review = (() => {
         const col = ['sus', 'bad', 'out'].includes(f.kind)
           ? `<rect class="rx-col rx-col-${f.kind}" x="${k}" y="0" width="1" height="${H}"/>`
           : ''; // (a lap to look at: a faint column behind its bar, also when the bar is tiny)
-        return `${col}<rect class="rx-k-${f.kind}${best}${on}${t > hi ? ' rx-cut' : ''}" x="${k + gap / 2}" y="${(H - h).toFixed(2)}" width="${1 - gap}" height="${h.toFixed(2)}"${o.click ? ` data-rv="rxjump" data-car="${o.car}" data-lap="${k}"` : ''}><title>Lap ${k + 1}: ${fmt(t)}${f.tags.length ? ' · ' + f.tags.map((x: any) => x[1]).join(', ') : ''}</title></rect>`;
+        return `${col}<rect class="rx-k-${f.kind}${best}${on}${t > hi ? ' rx-cut' : ''}" x="${k + gap / 2}" y="${(H - h).toFixed(2)}" width="${1 - gap}" height="${h.toFixed(2)}"${o.click ? ` data-rv="rxjump" data-car="${o.car}" data-lap="${k}"` : ''}><title>Lap ${k + 1}: ${fmt(t)}${f.tags.length ? ' · ' + f.tags.map((x: string[]) => x[1]).join(', ') : ''}</title></rect>`;
       })
       .join('');
-    const y = (v: any) => (H - ((v - lo) / (hi - lo)) * (H - 2)).toFixed(2),
+    const y = (v: number) => (H - ((v - lo) / (hi - lo)) * (H - 2)).toFixed(2),
       ml = med && med > lo && med < hi ? `<line class="rx-med" x1="0" x2="${n}" y1="${y(med)}" y2="${y(med)}"/>` : '';
     return `<svg class="${o.cls}" viewBox="0 0 ${n} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label || 'Lap times')}">${bars}${ml}</svg>`;
   }
-  function explorerHtml(eng: any, i: any, o: any) {
+  function explorerHtml(eng: any, i: number, o: any) {
     const c = eng.cars[i];
     if (!c) return '';
     const n = c.laps.length,
       med = cleanMedian(c),
       sc = !!eng.safetyCar,
-      facts = c.laps.map((_: any, k: any) => lapFacts(c, k, med, sc));
-    const clean = c.laps.filter((_t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
-      avg = clean.length ? clean.reduce((a: any, b: any) => a + b, 0) / clean.length : null,
-      sd = clean.length > 1 ? Math.sqrt(clean.reduce((a: any, b: any) => a + (b - avg!) ** 2, 0) / (clean.length - 1)) : null,
+      facts = c.laps.map((_: number, k: number) => lapFacts(c, k, med, sc));
+    const clean = c.laps.filter((_t: number, k: number) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
+      avg = clean.length ? clean.reduce((a: number, b: number) => a + b, 0) / clean.length : null,
+      sd = clean.length > 1 ? Math.sqrt(clean.reduce((a: number, b: number) => a + (b - avg!) ** 2, 0) / (clean.length - 1)) : null,
       hasBest = c.best !== null && c.best !== undefined,
-      bestAt = hasBest ? c.laps.findIndex((t: any, k: any) => t === c.best && !facts[k].inv && !facts[k].rem) : -1,
+      bestAt = hasBest ? c.laps.findIndex((t: number, k: number) => t === c.best && !facts[k].inv && !facts[k].rem) : -1,
       bestSus = bestAt >= 0 && (facts[bestAt].short || facts[bestAt].long),
       // (the best lap counted as such is a lap counted twice: the gaps are measured from the best lap that is not suspect)
       ref = (() => {
-        const ok = c.laps.filter((_t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag');
+        const ok = c.laps.filter((_t: number, k: number) => facts[k].kind === 'ok' || facts[k].kind === 'flag');
         return ok.length ? Math.min(...ok) : hasBest ? c.best : null;
       })();
     const is = {
@@ -248,7 +248,7 @@ const Review = (() => {
     };
     const counts = Object.fromEntries(Object.entries<any>(is).map(([k, fn]) => [k, facts.filter(fn).length]));
     const filter = (is as any)[ui.filter] ? ui.filter : 'all',
-      shown = facts.map((_f: any, k: any) => k).filter((k: any) => (is as any)[filter](facts[k]));
+      shown = facts.map((_f: any, k: number) => k).filter((k: number) => (is as any)[filter](facts[k]));
     const picked = [...ui.checked].filter(k => k >= 0 && k < n);
     const seg = [
       ['all', 'All'],
@@ -279,7 +279,7 @@ const Review = (() => {
     const stints = c.en && Array.isArray(c.en.stints) && c.en.stints.length > 1 ? c.en.stints : null,
       nameOf = (d: any) => ((c.roster || []).find((r: any) => r.id === d) || {}).name || '';
     const rows = shown
-      .map((k: any) => {
+      .map((k: number) => {
         const f = facts[k],
           dBest = ref === null ? null : f.t - ref,
           span = med && ref !== null ? Math.max(0, Math.min(1, (f.t - ref) / Math.max(1, med * 0.4))) : 0;
@@ -302,7 +302,8 @@ const Review = (() => {
           <td class="rx-acts">${acts}</td></tr>`;
       })
       .join('');
-    const stat = (label: any, v: any, sub?: any) => `<div><span>${label}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const stat = (label: string, v: string | number, sub?: string) =>
+      `<div><span>${label}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const prev = st[(at - 1 + st.length) % st.length].index,
       next = st[(at + 1) % st.length].index;
     return `<section class="rx" data-rx="${i}" aria-label="Laps of ${esc(c.driverName)}">
@@ -335,9 +336,9 @@ const Review = (() => {
         total = timeOf(c),
         open = pick === i,
         med = cleanMedian(c);
-      const redCount = (c.redLaps || []).filter((n: any) => !c.removed.includes(n)).length,
+      const redCount = (c.redLaps || []).filter((n: number) => !c.removed.includes(n)).length,
         marked = new Set([...c.invalid, ...c.removed]).size,
-        sus = c.laps.filter((_t: any, k: any) => {
+        sus = c.laps.filter((_t: number, k: number) => {
           const f = lapFacts(c, k, med, !!eng.safetyCar);
           return f.short || f.long;
         }).length;
@@ -351,7 +352,7 @@ const Review = (() => {
               : '+' + fmt(Math.max(0, total - timeOf(lead)));
       const pending = c.pending
         .map(
-          (p: any, k: any) =>
+          (p: any, k: number) =>
             `<div class="rfinish-pending">⚠ <strong>${esc(p.name)}</strong> was not served. Add <input type="number" min="0" step="any" class="rv-sec" data-rvt="${i}:${k}" value="${p.unserved}" aria-label="Seconds to add for ${esc(p.name)}"> s <button class="btn sm" data-rv="addtime" data-car="${i}" data-k="${k}">Add time</button>${c.dq ? '' : ` <button class="btn sm danger" data-rv="dq" data-car="${i}" data-k="${k}">Disqualify</button>`} <button class="btn sm" data-rv="forgive" data-car="${i}" data-k="${k}">Forgive</button></div>`
         )
         .join('');
@@ -363,7 +364,7 @@ const Review = (() => {
         c.pending.length ? `<span class="rf-chip warn">${c.pending.length} not served</span>` : ''
       ].join('');
       const notes = `${redCount ? `<p class="rfinish-alert"><strong>Red-flag interruption</strong> · ${redCount} ${redCount === 1 ? 'lap is' : 'laps are'} invalid and excluded from records.</p>` : ''}${eng.cfg?.rulePlugin ? `<p class="rfinish-alert"><strong>${esc(eng.cfg.rulePlugin.name)}</strong> · rule time +${fmt(eng.pluginTimeOf(c))} · competition bonus ${eng.pluginPointsOf(c, x.pos)} pts. Invalidated laps lose their rule-time consequence; fuel and tyre use remain historical.</p>` : ''}${sectorRowHtml(eng, c, i, 0)}${pending}`;
-      const num = (label: any, v: any, sub?: any) =>
+      const num = (label: string, v: string | number, sub?: string) =>
         `<div class="rf-num"><span>${label}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
       return `<article class="rfinish-card${wins(x) ? ' winner' : ''}${c.dq ? ' dq' : ''}${open ? ' picked' : ''}" role="listitem" style="--c:${esc(color(c.lane))}">
         <div class="rf-row">
@@ -376,8 +377,8 @@ const Review = (() => {
         ${notes ? `<div class="rf-notes">${notes}</div>` : ''}${adjOpen ? `<div class="rfinish-detail">${adjustHtml(c, i, { champ, settings: o.settings })}</div>` : ''}
       </article>`;
     };
-    const pending = st.reduce((n: any, x: any) => n + x.car.pending.length, 0),
-      invalid = eng.cars.reduce((n: any, c: any) => n + new Set([...c.invalid, ...c.removed]).size, 0);
+    const pending = st.reduce((n: number, x: any) => n + x.car.pending.length, 0),
+      invalid = eng.cars.reduce((n: number, c: any) => n + new Set([...c.invalid, ...c.removed]).size, 0);
     const explorer =
       pick === undefined
         ? '<p class="rx-hint">Pick a driver, or the little chart of their laps, to go through every lap: a chart of all laps, filters for marked and suspect laps, and several laps marked at once.</p>'
@@ -405,7 +406,7 @@ const Review = (() => {
       ${changesHtml(o.changes)}<div class="rfinish-grid rf-list" role="list" aria-label="Classification">${st.map(row).join('')}</div>${explorer}<footer class="rfinish-foot${h ? ' rf-heatfoot' : ''}">${fin}${after}${h ? '<span class="rf-grow"></span>' + again : ''}${del}</footer></section>`;
   }
   // (2.4.0) "Heat 1" -> "heat 1", "Final A" -> "final A" (inside a sentence)
-  const lc = (n: any) =>
+  const lc = (n: string) =>
     String(n || '')
       .replace(/^Heat/, 'heat')
       .replace(/^Final/, 'final');
@@ -444,7 +445,7 @@ const Review = (() => {
       <div class="rx-picks">${rows}</div>${pick === undefined ? '' : explorerHtml(eng, pick, { color, mid: true })}</div>`;
   }
   // The review page is drawn again after every change: the lap list keeps where it was scrolled to, and a lap picked in the chart comes into view.
-  function render(root: any, h: any) {
+  function render(root: any, h: string) {
     const keep = {};
     if (root.querySelectorAll)
       root.querySelectorAll('[data-rx-scroll]').forEach((el: any) => ((keep as any)[el.dataset.rxScroll] = el.scrollTop));
@@ -463,7 +464,7 @@ const Review = (() => {
   // During the race (any session type): the laps of every car, to mark a lap invalid or take it out. The review after the race stays as it is.
   // o.late(car, lap): see lapListHtml. Corrections go to the race as the same operations as in the review after the race.
   function lapsHtml(eng: any, o: any = {}) {
-    const cars = eng.cars.map((c: any, i: any) => ({ c, i })).sort((a: any, b: any) => a.c.lane - b.c.lane);
+    const cars = eng.cars.map((c: any, i: number) => ({ c, i })).sort((a: any, b: any) => a.c.lane - b.c.lane);
     const blocks = cars
       .map(({ c, i }: any) => {
         const open = ui.open.has(i),
@@ -472,7 +473,7 @@ const Review = (() => {
         return `<div class="rv-car"><div class="rv-head"><strong>Lane ${c.lane + 1}</strong> <span>${esc(c.driverName)}${c.dq ? ' <span class="muted">(disqualified)</span>' : ''}</span>
           <span class="muted rv-sum">${c.laps.length} ${c.laps.length === 1 ? 'lap' : 'laps'} · last ${last} · best ${best}</span>
           <button class="btn" data-rv="laps" data-car="${i}" aria-expanded="${open}">${open ? 'Hide laps' : 'Laps'}</button></div>
-        ${open ? lapListHtml(c, i, true, o.late ? (n: any) => o.late(i, n) : null, !!eng.safetyCar) : ''}</div>`;
+        ${open ? lapListHtml(c, i, true, o.late ? (n: number) => o.late(i, n) : null, !!eng.safetyCar) : ''}</div>`;
       })
       .join('');
     return `<h3>Review laps</h3><p class="muted">Mark a lap invalid, or take it out of the records, while the race goes on. The newest lap is on top. The review after the race stays.</p>
@@ -480,7 +481,7 @@ const Review = (() => {
   }
 
   // the time bought, as words: 5 min, 2 min 30 s
-  const boughtText = (ms: any) => {
+  const boughtText = (ms: number) => {
     const sec = Math.round(Number(ms) / 1000);
     if (!Number.isFinite(sec)) return '';
     const m = Math.floor(sec / 60),
@@ -491,7 +492,7 @@ const Review = (() => {
   const stintLapsHtml = (s: any) =>
     `<div class="rv-laps">${
       s.laps
-        .map((l: any, n: any) => {
+        .map((l: any, n: number) => {
           const inv = !!l.late || !!l.invalid,
             rem = !!l.removed;
           const tags = [
@@ -726,7 +727,7 @@ const Review = (() => {
     if (!car) return null;
     const lap = Number.isInteger(c.lap) ? `lap ${c.lap + 1}` : '',
       lt = Number.isInteger(c.lap) && car.laps[c.lap] > 0 ? ` (${fmt(car.laps[c.lap])})` : '',
-      d = (kind: any, text: any, undo?: any) => ({ kind, name: car.driverName || `Lane ${car.lane + 1}`, text, undo: undo || null });
+      d = (kind: string, text: string, undo?: any) => ({ kind, name: car.driverName || `Lane ${car.lane + 1}`, text, undo: undo || null });
     switch (c.op) {
       case 'invalid':
         return c.on

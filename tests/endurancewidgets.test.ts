@@ -1,12 +1,12 @@
 // 1.9.0: the Endurance widgets: Current Driver, Next Driver and Swap Timer, and the custom text variables {nextdriver}, {swap} and {stint}.
 const { createRace } = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const min = (m: any) => m * 60000;
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const min = (m: number) => m * 60000;
 const roster = [{ id: 'd1', name: 'Alex <A>', nickname: 'Speedy', callsign: 'ALX' }, { id: 'd2', name: 'Sam', nickname: '', callsign: 'SAM' }, { id: 'd3', name: 'Kim' }];
 const mk = (over?: any) => { const e = createRace({ type: 'timed', duration: 600, endRule: 'all', endurance: En.clean({ sessionType: 'endurance', swapEvery: 30, swapWarn: 1, swapGrace: 30, ...over }),
   entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex <A>', nickname: 'Speedy', callsign: 'ALX', carId: 'c1', teamId: 'T1', teamName: 'Red', roster }, { lane: 1, driverId: 'd9', driverName: 'Lee', nickname: 'L', callsign: 'LEE', carId: 'c2' }] }); e.start(0); return e; };
-const S = (eng: any, at: any) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
-const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
+const S = (eng: any, at: number) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
+const C = (eng: any, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
 
 { const e = mk();
   ok('Current Driver shows the driver at the wheel (written safely), and the Name widget follows a swap too', C(e, min(5), 'currentdriver', 0, {}).html === 'Alex &lt;A&gt;' && C(e, min(5), 'name', 0, {}).html === 'Alex &lt;A&gt;');
@@ -24,7 +24,7 @@ const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at);
   const due = C(e, min(30.2), 'swaptimer', 0, {});
   ok('...red when the swap is due, and the clock-only version says NOW', due.html === 'SWAP NOW' && due.bg === '#e03131' && C(e, min(30.2), 'swaptimer', 0, { show: 'clock' }).html === 'NOW' && C(e, min(30.2), 'swaptimer', 0, { dueColor: '#123456' }).bg === '#123456');
   ok('...and says how late the team is when the grace time is over', C(e, min(31), 'swaptimer', 0, {}).html === 'SWAP NOW: 60 s late');
-  ok('the custom text variables: {nextdriver}, {swap}, {stint} (a dash for a car that does not swap)', Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'nextdriver') && Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'swap') && Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'stint')
+  ok('the custom text variables: {nextdriver}, {swap}, {stint} (a dash for a car that does not swap)', Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'nextdriver') && Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'swap') && Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'stint')
     && Tm.content({ type: 'textlane', lane: 0, opt: { text: '{nextdriver}|{swap}|{stint}' } }, S(e, min(31))).html === 'Sam|SWAP NOW: 60 s late|31:00' && Tm.content({ type: 'textlane', lane: 1, opt: { text: '{nextdriver}|{swap}|{stint}' } }, S(e, min(31))).html === '–|–|–'); }
 
 { const e = mk({ swapMode: 'free', stintMin: 10, stintMax: 0 });
@@ -34,7 +34,7 @@ const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at);
 { const e = mk(); e.cross(0, 60000); e.cross(0, 120000); C(e, min(5), 'swaptimer', 0, { });
   ok('a car that stands on the sensor for a swap shows how long it has to stand still', (() => { const ee = mk({ swapEvery: 1, swapSeconds: 10 }); ee.tick(min(1.2)); ee.block(0, min(1.2)); return C(ee, min(1.2) + 3000, 'swaptimer', 0, {}).html === 'SWAP NOW · stand still 7 s'; })()); }
 
-const d = (k: any) => Wd.def(k);
+const d = (k: string) => Wd.def(k);
 ok('the three are Team and Swaps widgets, one per lane, with a sample for the layout editor', ['currentdriver', 'nextdriver', 'swaptimer'].every(k => d(k).group === 'Team and Swaps' && d(k).perLane && Wd.sampleOf(d(k), 0, { opt: {} }) !== undefined));
 ok('...their settings: which name (and the stint), "Next:", and the words and the two colours', d('currentdriver').options.map((o: any) => o.key).join() === 'show,stint' && d('nextdriver').options.map((o: any) => o.key).join() === 'show,prefix' && d('swaptimer').options.map((o: any) => o.key).join() === 'show,soonColor,dueColor' && d('swaptimer').options.find((o: any) => o.key === 'soonColor').default === '#ffb000' && d('swaptimer').options.find((o: any) => o.key === 'dueColor').default === '#e03131');
 console.log(fails ? fails + ' ENDURANCE WIDGET TESTS FAILED' : 'ALL ENDURANCE WIDGET TESTS PASSED'); process.exit(fails ? 1 : 0);

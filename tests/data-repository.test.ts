@@ -9,7 +9,7 @@ const Database = require('../db');
 const Repository = require('../data-repository');
 const ResourceStore = require('../resource-store');
 
-function fixture(t: any) {
+function fixture(t: import('node:test').TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-repository-'));
   const db = new Database(path.join(dir, 'database.json'));
   t.after(async () => {
@@ -25,7 +25,7 @@ function handlers(records: any, paddock: any = null) {
   const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const all = source.split('\n'), lines: any[] = [];
   // each matching handler, with the lines that follow until its statement is complete (a handler may span several lines)
-  all.forEach((line: any, i: any) => {
+  all.forEach((line: string, i: number) => {
     if (!/^\s*ipcMain.handle\('(db:(list|get|add|update|remove|linked)|session:(save|remove)|custom:(list|add|remove|group))'/.test(line)) return;
     for (let end = i; end < all.length; end++) {
       const chunk = all.slice(i, end + 1).join('\n');
@@ -33,12 +33,12 @@ function handlers(records: any, paddock: any = null) {
     }
   });
   const registered = new Map();
-  vm.runInNewContext(lines.join('\n'), { records, paddock, watch: { sent() {} }, ipcMain: { handle: (name: any, fn: any) => registered.set(name, fn) } });
+  vm.runInNewContext(lines.join('\n'), { records, paddock, watch: { sent() {} }, ipcMain: { handle: (name: string, fn: any) => registered.set(name, fn) } });
   assert.equal(registered.size, 12);
-  return (name: any, ...args: any[]) => registered.get(name)(null, ...args);
+  return (name: string, ...args: any[]) => registered.get(name)(null, ...args);
 }
 
-test('actual IPC handlers preserve CRUD, custom fields, unknown properties and save/reopen', async (t: any) => {
+test('actual IPC handlers preserve CRUD, custom fields, unknown properties and save/reopen', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t), call = handlers(records);
   const field = await call('custom:add', 'drivers', { label: 'Club', type: 'text', group: 'personal' });
   const row = await call('db:add', 'drivers', { name: 'James', custom: { [field.id]: 'SlotForge' }, future: { nested: [1, null, ''] } });
@@ -82,14 +82,14 @@ test('every mutation acknowledgement waits for its persistence and propagates re
   }
 });
 
-test('linked-car edits retain Paddock ownership without cloning photos or captures', async (t: any) => {
+test('linked-car edits retain Paddock ownership without cloning photos or captures', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t);
   const row = await records.add('slotcars', { model: 'Original', paddock: { databaseId: 'host', carId: 'a' } });
   // Guard against accidental whole-car cloning in the ownership check.
   Object.defineProperty(row, 'picture', { get() { throw Error('photo was accessed'); }, configurable: true });
   const saved = db.saved, update = db.update;
   let received;
-  db.update = (_entity: any, _id: any, patch: any) => { received = patch; return row; };
+  db.update = (_entity: string, _id: string, patch: any) => { received = patch; return row; };
   db.saved = async () => true;
   const patch = { model: 'Attempt', paddock: null, lapsSinceService: 12 };
   await records.update('slotcars', row.id, patch);
@@ -109,7 +109,7 @@ test('linked-car edits retain Paddock ownership without cloning photos or captur
   assert.equal(records.get('slotcars', ordinary.id).paddock, undefined);
 });
 
-test('targeted reads reject inherited table names and do not read unrelated records', async (t: any) => {
+test('targeted reads reject inherited table names and do not read unrelated records', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t);
   const first = await records.add('drivers', { name: 'First' });
   db.data.drivers.push({ id: 'unrelated', get picture() { throw Error('unrelated media'); } });
@@ -121,7 +121,7 @@ test('targeted reads reject inherited table names and do not read unrelated reco
   }
 });
 
-test('resource finalization uses the existing deduplication queue, including IPC', async (t: any) => {
+test('resource finalization uses the existing deduplication queue, including IPC', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t), call = handlers(records);
   const session = { name: 'Resource race', resourceRunId: 'run-1', date: '2026-11-03', standings: [] };
   const ids = await Promise.all([call('session:save', session, []), call('session:save', session, [])]);
@@ -130,7 +130,7 @@ test('resource finalization uses the existing deduplication queue, including IPC
   await assert.rejects(new Repository(db).saveSession(session, []), /not ready/);
 });
 
-test('failed finalization leaves no session or laps and restores car counters', async (t: any) => {
+test('failed finalization leaves no session or laps and restores car counters', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t), call = handlers(records);
   const car = await records.add('slotcars', { model: 'Car', lapsDriven: 3, lapsSinceService: 2 });
   const save = db.commit;
@@ -143,7 +143,7 @@ test('failed finalization leaves no session or laps and restores car counters', 
   assert.equal(car.lapsSinceService, 2);
 });
 
-test('Paddock delivery, correction, withdrawal and source identity survive the new boundary', async (t: any) => {
+test('Paddock delivery, correction, withdrawal and source identity survive the new boundary', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t), call = handlers(records);
   const profile = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/paddock/fixtures/profile-car-a.json'), 'utf8'));
   const car = await records.add('slotcars', { model: 'Car' });
@@ -172,7 +172,7 @@ test('Paddock delivery, correction, withdrawal and source identity survive the n
   assert.equal(stored.data.paddock.withdrawals[0].payload.state, 'withdrawn');
 });
 
-test('cascade deletion and opaque widget/layout definitions remain intact', async (t: any) => {
+test('cascade deletion and opaque widget/layout definitions remain intact', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t);
   const system = await records.add('fuelrules', { name: 'Fuel' });
   const setup = await records.add('racesetups', { name: 'Race', fuelRules: system.id, sessionType: 'race' });
@@ -184,10 +184,10 @@ test('cascade deletion and opaque widget/layout definitions remain intact', asyn
   assert.deepEqual(reopened.getRecord('layouts', layout.id).widgets, content.widgets);
 });
 
-test('session delivery is scheduled only after successful durable finalization',async (t: any)=>{
+test('session delivery is scheduled only after successful durable finalization',async (t: import('node:test').TestContext)=>{
  const {records}=fixture(t);let release,scheduled=0;
  const pending=new Promise(r=>release=r);records.saveSession=()=>pending;
- const call=handlers(records,{schedule:(delay: any)=>{assert.equal(delay,0);scheduled++;}});
+ const call=handlers(records,{schedule:(delay: number)=>{assert.equal(delay,0);scheduled++;}});
  const save=call('session:save',{},[]);assert.equal(scheduled,0);release!('saved-id');assert.equal(await save,'saved-id');assert.equal(scheduled,1);
  records.saveSession=async()=>{throw Error('Disk full');};await assert.rejects(call('session:save',{},[]),/Disk full/);assert.equal(scheduled,1);
 });

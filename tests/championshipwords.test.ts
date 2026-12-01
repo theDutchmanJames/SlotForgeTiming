@@ -1,15 +1,15 @@
 // 1.78.0: the words of the championship editor (renderer/championshipwords.js): the pills, the sentence "In plain words", the status, the notes and dots of the rail and the box "Driven so far".
 // Pure functions of the championship as the editor holds it, so they are tested here without a screen.
 const W = require('../renderer/championshipwords.js'), C = require('../renderer/championship.js');
-let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const text = (parts: any) => parts.map((p: any) => p.t).join('');
 const bold = (parts: any) => parts.filter((p: any) => p.b).map((p: any) => p.t);
-const S = (id: any, setup: any, share?: any) => ({ id, setup, share: share === undefined ? 100 : share });
+const S = (id: string, setup: string, share?: number | null) => ({ id, setup, share: share === undefined ? 100 : share });
 // the championship of the design board: 5 rounds and 16 sessions (round 3 has a sprint), 8 drivers in 3 teams, the fastest lap gives 1 point, the worst result of 5 rounds does not count
 const SETUPS = [{ id: 'prac', name: 'Practice 10 minutes', sessionType: 'practice' }, { id: 'qual', name: 'Qualifying 5 minutes', sessionType: 'qualifying' }, { id: 'spr', name: 'Sprint 8 laps', sessionType: 'race' },
   { id: 'feat', name: 'Feature race 20 laps', sessionType: 'race' }, { id: 'tok', name: 'Club night tokens', sessionType: 'tokens' }];
 const TRACKS = [{ id: 't1', name: 'Zandvoort' }, { id: 't2', name: 'Spa' }];
-const three = (r: any) => [S(r + 'a', 'prac'), S(r + 'b', 'qual'), S(r + 'c', 'feat')];
+const three = (r: string) => [S(r + 'a', 'prac'), S(r + 'b', 'qual'), S(r + 'c', 'feat')];
 const board = (o: any = {}) => C.clean({ id: 'c1', name: 'Thursday Cup 2026', rounds: [
   { id: 'r1', name: 'Season opener', track: 't1', sessions: three('1') }, { id: 'r2', name: 'Night race', track: 't1', sessions: three('2') },
   { id: 'r3', name: 'Sprint night', track: 't2', sessions: [S('3a', 'prac'), S('3b', 'qual'), S('3c', 'spr', 50), S('3d', 'feat')] },
@@ -17,8 +17,8 @@ const board = (o: any = {}) => C.clean({ id: 'c1', name: 'Thursday Cup 2026', ro
   roster: [['d1', 'tm1'], ['d2', 'tm1'], ['d3', 'tm2'], ['d4', 'tm2'], ['d5', 'tm3'], ['d6', 'tm3'], ['d7', ''], ['d8', 'tm3']].map(([driver, team]) => ({ driver, team, from: 1 })),
   bonusFast: 1, drops: 1, ...o }, true);
 // the saved sessions: the first n sessions of the championship in the order of the rounds
-const drivenFirst = (c: any, n: any) => c.rounds.flatMap((r: any) => r.sessions.map((s: any) => ({ id: 'x' + r.id + s.id, date: '2026-09-01', champ: { id: c.id, roundId: r.id, sessionId: s.id } }))).slice(0, n);
-const ctx = (c: any, n?: any, o: any = {}) => ({ setups: SETUPS, tracks: TRACKS, sessions: drivenFirst(c, n || 0), id: c.id, ...o });
+const drivenFirst = (c: any, n: number) => c.rounds.flatMap((r: any) => r.sessions.map((s: any) => ({ id: 'x' + r.id + s.id, date: '2026-09-01', champ: { id: c.id, roundId: r.id, sessionId: s.id } }))).slice(0, n);
+const ctx = (c: any, n?: number | null, o: any = {}) => ({ setups: SETUPS, tracks: TRACKS, sessions: drivenFirst(c, n || 0), id: c.id, ...o });
 
 // ---- the design board ----
 { const c = board(), x = ctx(c, 6), d = W.describe(c, x);
@@ -44,7 +44,7 @@ const ctx = (c: any, n?: any, o: any = {}) => ({ setups: SETUPS, tracks: TRACKS,
   ok('...and the remarks are the ones of the list of championships', JSON.stringify(W.remarks(bad, ctx(bad))) === JSON.stringify(C.problems(bad, { setups: SETUPS, tracks: TRACKS })) && W.remarks(bad, ctx(bad))[0] === 'Round 5 has no sessions.');
   const many = C.clean({ ...c, rounds: [{ id: 'r1', sessions: [S('a', ''), S('b', 'tok'), S('c', 'gone')] }, { id: 'r2', track: 'lost', sessions: [S('d', 'feat')] }] }, true);
   ok('a session with no race setup, a Time Token Session, a race setup that is gone, a session with no track and a track that is gone each need a look; the status counts the remarks', W.remarks(many, ctx(many)).length === 5 && W.describe(many, ctx(many)).ready.text === '5 things to look at' && JSON.stringify(W.looks(many, ctx(many))) === '[true,true]');
-  const mixed = (n: any) => C.clean({ ...c, rounds: [{ id: 'r1', track: 't1', sessions: n === 'first' ? [S('a', 'tok'), S('b', 'feat')] : n === 'second' ? [S('a', 'feat'), S('b', 'tok')] : [S('a', 'feat'), S('b', 'qual')] }] }, true);
+  const mixed = (n: string) => C.clean({ ...c, rounds: [{ id: 'r1', track: 't1', sessions: n === 'first' ? [S('a', 'tok'), S('b', 'feat')] : n === 'second' ? [S('a', 'feat'), S('b', 'tok')] : [S('a', 'feat'), S('b', 'qual')] }] }, true);
   ok('a round with one good session and one that is not right needs a look, whichever of the two it is; two good sessions do not', JSON.stringify(['first', 'second', 'good'].map(n => W.looks(mixed(n), ctx(mixed(n))))) === '[[true],[true],[false]]');
   ok('a round needs a look exactly when the list of championships has something to say about it', [board(), bad, many, C.clean({ ...c, rounds: [{ id: 'r1', sessions: [S('a', 'tok')] }] }, true)].every(x => W.looks(x, ctx(x)).some(Boolean) === (C.problems(x, { setups: SETUPS, tracks: TRACKS }).length > 0)));
   ok('the dot of Rounds is amber for a championship without rounds', W.rail(none, ctx(c)).rounds.state === 'todo' && W.rail(none, ctx(c)).rounds.rail === 'No rounds yet');

@@ -16,7 +16,7 @@ const UiScaleLib = (function (root: any) {
     const n = Number(v);
     return LEVELS.some(l => l[0] === n) ? n : DEFAULT;
   };
-  const factorOf = (v: any) => levelOf(v) / 100; // (what the window is zoomed by: 1 is the standard)
+  const factorOf = (v?: string | number) => levelOf(v) / 100; // (what the window is zoomed by: 1 is the standard)
   const api = { LEVELS, DEFAULT, levelOf, factorOf };
   root.UiScale = api;
   if (typeof module !== 'undefined') module.exports = api;

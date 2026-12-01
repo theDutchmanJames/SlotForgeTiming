@@ -17,7 +17,7 @@ const PREFIX = 'SlotForge-Timing-auto-',
   DAY = 24 * 3600 * 1000,
   SLACK = 3600 * 1000; // (a backup made at 20:05 yesterday is due again at 19:05 today: club nights do not start at the same minute)
 
-function config(settings: any, defaultFolder: any) {
+function config(settings: any, defaultFolder: string) {
   const a = (settings && settings.autoBackup) || {},
     keep = Math.floor(Number(a.keep));
   return {
@@ -27,14 +27,14 @@ function config(settings: any, defaultFolder: any) {
     folder: typeof a.folder === 'string' && path.isAbsolute(a.folder) ? a.folder : defaultFolder
   };
 }
-function due(cfg: any, lastAt: any, now: any) {
+function due(cfg: any, lastAt: string | null | undefined, now: number) {
   if (!cfg.on) return false;
   const last = Date.parse(lastAt || '');
   if (!Number.isFinite(last) || last > now) return true;
   return now - last >= (cfg.every === 'week' ? 7 : 1) * DAY - SLACK;
 }
-const two = (n: any) => String(n).padStart(2, '0');
-function nameOf(date: any, folderKind: any, kind = 'auto') {
+const two = (n: number) => String(n).padStart(2, '0');
+function nameOf(date: number | Date, folderKind: boolean, kind = 'auto') {
   const d = new Date(date);
   return (
     `SlotForge-Timing-${KINDS.includes(kind) ? kind : 'auto'}-` +
@@ -43,7 +43,7 @@ function nameOf(date: any, folderKind: any, kind = 'auto') {
   );
 }
 // a name that is not taken yet, so a failed run can remove what it made without touching an earlier backup of the same second
-function freeName(folder: any, name: any) {
+function freeName(folder: string, name: string) {
   const ext = name.endsWith('.slotforge-backup') ? '.slotforge-backup' : '.json',
     base = name.slice(0, -ext.length);
   let n = 1,
@@ -52,32 +52,32 @@ function freeName(folder: any, name: any) {
   return p;
 }
 // (newest first also within one second: -2 after the plain name, -10 after -9)
-const order = (n: any) =>
+const order = (n: string) =>
   n.replace(
     /-(\d{6})(?:-(\d{1,3}))?(\.json|\.slotforge-backup)$/,
-    (_m: any, t: any, k: any, e: any) => `-${t}-${String(k || 1).padStart(3, '0')}${e}`
+    (_m: string, t: string, k: string | undefined, e: string) => `-${t}-${String(k || 1).padStart(3, '0')}${e}`
   );
 // the automatic backups in a folder, newest first
-function own(folder: any) {
+function own(folder: string) {
   let names = [];
   try {
     names = fs.readdirSync(folder);
   } catch {
     return [];
   }
-  return names.filter((n: any) => OWN.test(n)).sort((a: any, b: any) => (order(a) < order(b) ? 1 : order(a) > order(b) ? -1 : 0));
+  return names.filter((n: string) => OWN.test(n)).sort((a: string, b: string) => (order(a) < order(b) ? 1 : order(a) > order(b) ? -1 : 0));
 }
-function sizeOf(p: any) {
+function sizeOf(p: string) {
   try {
     const st = fs.statSync(p);
     if (!st.isDirectory()) return st.size;
-    return fs.readdirSync(p).reduce((sum: any, n: any) => sum + sizeOf(path.join(p, n)), 0);
+    return fs.readdirSync(p).reduce((sum: number, n: string) => sum + sizeOf(path.join(p, n)), 0);
   } catch {
     return 0;
   }
 }
 // (2.4.0) every backup of the app in a folder, newest first: { name, path, kind, date (from the name), folder (a .slotforge-backup folder) }
-function list(folder: any) {
+function list(folder: string) {
   let names = [];
   try {
     names = fs.readdirSync(folder);
@@ -85,7 +85,7 @@ function list(folder: any) {
     return [];
   }
   return names
-    .map((name: any) => {
+    .map((name: string) => {
       const m = ANY.exec(name);
       if (!m) return null;
       const date = new Date(+m[2], +m[3] - 1, +m[4], +m[5], +m[6], +m[7]);
@@ -105,8 +105,8 @@ function list(folder: any) {
 // removes the oldest automatic backups beyond `keep` (nothing else in the folder is touched) -> the names removed.
 // mine (audit 2026-11): the names this copy of the app made. The standard folder is shared by every copy on the computer (the installed app and the
 // portable one), so only its own are counted and removed; without the list (an older state file) every automatic backup counts, as before.
-function prune(folder: any, keep: any, mine?: any) {
-  const ours = Array.isArray(mine) ? own(folder).filter((n: any) => mine.includes(n)) : own(folder);
+function prune(folder: string, keep: number, mine?: any) {
+  const ours = Array.isArray(mine) ? own(folder).filter((n: string) => mine.includes(n)) : own(folder);
   const gone = ours.slice(keep);
   for (const n of gone) fs.rmSync(path.join(folder, n), { recursive: true, force: true });
   return gone;
@@ -175,11 +175,11 @@ function createAutoBackup(o: any) {
         if (o.afterMake) await o.afterMake(target, { kind, note: String(opts.note || '').slice(0, 120), reason });
         // (audit 2026-11) the automatic backups this copy made: adopted from the folder the first time, then only its own
         const made = kind === 'auto' ? path.basename(target) : '';
-        const mine0 = Array.isArray(before.mine) ? before.mine : own(cfg.folder).filter((n: any) => n !== made);
-        const mine1 = made ? [...mine0.filter((n: any) => n !== made), made] : mine0;
+        const mine0 = Array.isArray(before.mine) ? before.mine : own(cfg.folder).filter((n: string) => n !== made);
+        const mine1 = made ? [...mine0.filter((n: string) => n !== made), made] : mine0;
         const removed = kind === 'auto' || Array.isArray(before.mine) ? prune(cfg.folder, cfg.keep, mine1) : prune(cfg.folder, cfg.keep);
         const s = {
-          mine: mine1.filter((n: any) => !removed.includes(n)).slice(-200),
+          mine: mine1.filter((n: string) => !removed.includes(n)).slice(-200),
           lastAt: new Date(now()).toISOString(),
           lastPath: target,
           ok: true,

@@ -2,7 +2,7 @@
 // The picture is its own layer behind the widgets, so a filter never touches the widgets, their text or their colours.
 // Pure functions that make CSS text, so they can be tested without a screen.
 const BackdropLib = (function (root: any) {
-  const number = (v: any, lo: any, hi: any, fallback: any) => {
+  const number = (v: unknown, lo: number, hi: number, fallback: number) => {
     const n = typeof v === 'string' && !v.trim() ? NaN : Number(v);
     return (typeof v === 'number' || typeof v === 'string') && Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : fallback;
   };

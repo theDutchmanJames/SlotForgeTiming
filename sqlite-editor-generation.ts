@@ -20,7 +20,7 @@ function reset(s: any) {
     s.statement('INSERT INTO info VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(KEY, randomUUID());
   });
 }
-function check(s: any, scope: any) {
+function check(s: any, scope: string) {
   if (scope !== read(s))
     throw Object.assign(Error('The database was replaced. Review the current data and reopen the editor before saving again.'), {
       code: 'EDITOR_GENERATION_CHANGED'

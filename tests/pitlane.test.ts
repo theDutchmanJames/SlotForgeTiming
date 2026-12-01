@@ -12,7 +12,7 @@ const { PaddockKeep, reconnect } = require('../paddock-keep.js');
 const { code, has } = require('./source.cjs');
 
 const D = '6583e8e1-d09e-459b-a2b3-6a321f4397b0';
-const sent = (id: any, transport = 'engine', at = '2026-11-18T20:54:50.441Z') => ({
+const sent = (id: string, transport = 'engine', at = '2026-11-18T20:54:50.441Z') => ({
   sessionId: id,
   name: 'Check race',
   status: 'sent',
@@ -125,7 +125,7 @@ test('the headline and Fix it: what is wrong, and the steps that put it right in
 });
 
 test('the connection check, step by step', () => {
-  const st = (e: any) => P.connectSteps({ name: 'CLUB-PC', error: e }).map((s: any) => s.state);
+  const st = (e: string) => P.connectSteps({ name: 'CLUB-PC', error: e }).map((s: any) => s.state);
   assert.deepEqual(st('connect ECONNREFUSED'), ['bad', 'todo', 'todo']);
   assert.deepEqual(st('UNAUTHENTICATED'), ['ok', 'bad', 'todo']);
   assert.deepEqual(st('This is a different Paddock database.'), ['ok', 'ok', 'bad']);
@@ -152,8 +152,8 @@ test('the Dealerships found: one card per Paddock, on its home-network address',
 // the remembered password: encrypted (a stand-in for Windows encryption here), for one Paddock database
 const fakeCrypt = (available = true) => ({
   available: () => available,
-  encrypt: (t: any) => Buffer.from('ENC:' + Buffer.from(t).toString('base64')),
-  decrypt: (b: any) => Buffer.from(String(b).slice(4), 'base64').toString()
+  encrypt: (t: string) => Buffer.from('ENC:' + Buffer.from(t).toString('base64')),
+  decrypt: (b: Buffer) => Buffer.from(String(b).slice(4), 'base64').toString()
 });
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-keep-')), 'paddock-dealership.json');
 

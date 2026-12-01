@@ -156,7 +156,7 @@ module.exports = {
       }
     });
   },
-  async localCall(connection: any, route: any, body: any, limit: any, recoveryId: any, method: any) {
+  async localCall(connection: any, route: string, body: any, limit: number | undefined, recoveryId: string | undefined, method?: string) {
     if (this.isRacing?.()) throw Error('Local Paddock updates are paused during racing.');
     if (connection.automatic === false) throw Error('Reconnect the local Paddock library first.');
     if (!this.localDescriptor || this.localDescriptor.databaseId !== connection.databaseId) await this.ensureLocal(connection);
@@ -254,7 +254,7 @@ module.exports = {
           Accept: 'text/event-stream'
         }
       },
-      (res: any) => {
+      (res: import('node:http').IncomingMessage) => {
         if (res.statusCode !== 200 || !String(res.headers['content-type']).startsWith('text/event-stream')) {
           res.resume();
           req.destroy();
@@ -262,7 +262,7 @@ module.exports = {
         }
         let pending = '';
         res.setEncoding('utf8');
-        res.on('data', (chunk: any) => {
+        res.on('data', (chunk: string) => {
           pending += chunk;
           if (Buffer.byteLength(pending) > 32768) {
             req.destroy();
@@ -318,7 +318,7 @@ module.exports = {
       return this.localTransfers();
     });
   },
-  async syncLocalTransfers(manual = false, id: any) {
+  async syncLocalTransfers(manual = false, id?: string) {
     const c = (await this.connection()).connection;
     if (c?.mode !== 'local' || c.automatic === false) return;
     const list = (await this.localTransfers())
@@ -386,23 +386,23 @@ module.exports = {
       }
     }
   },
-  refreshLocalTransfer(id: any) {
+  refreshLocalTransfer(id: string) {
     return this.exclusive(async () => {
       await this.syncLocalTransfers(true, id);
       return this.localTransfers();
     });
   },
-  cancelLocalTransfer(id: any) {
+  cancelLocalTransfer(id: string) {
     return this.exclusive(async () => {
       await this.storage.localChange({ action: 'cancel', transferId: id });
       await this.syncLocalTransfers(true, id);
       return this.localTransfers();
     });
   },
-  previewLocalTransfer(id: any) {
+  previewLocalTransfer(id: string) {
     return this.storage.localRead({ kind: 'preview', id });
   },
-  findLocalOrigin(id: any) {
+  findLocalOrigin(id: string) {
     return this.exclusive(async () => {
       const x = await this.storage.localRead({ kind: 'get', id });
       if (!x) throw Error('Choose a saved transfer.');
@@ -427,7 +427,7 @@ module.exports = {
       return { transferId: r.transferId, carId: car.paddockCarId, status: car.status };
     });
   },
-  acceptLocalTransfer(id: any, expected: any) {
+  acceptLocalTransfer(id: string, expected: string) {
     return this.exclusive(async () => {
       await this.storage.localChange({ action: 'acceptChanged', transferId: id, expected });
       await this.syncLocalTransfers(true, id);

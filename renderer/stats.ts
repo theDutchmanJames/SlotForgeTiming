@@ -133,7 +133,7 @@ const StatsLib = (function (root: any) {
   const weatherText = (x: any) => (x && x.weatherNote ? 'Weather: ' + x.weatherNote : '');
   const adjustedText = (x: any) => {
     if (!x) return '';
-    const part = (v: any, one: any, many: any, show?: any) => {
+    const part = (v: number | undefined, one: string, many: string, show?: any) => {
       const n = Number(v) || 0;
       if (!n) return '';
       const a = Math.abs(n);
@@ -141,7 +141,7 @@ const StatsLib = (function (root: any) {
     };
     return [
       part(x.adjLaps, 'lap', 'laps'),
-      part(x.adjMs, 's', 's', (ms: any) => Number((ms / 1000).toFixed(3))),
+      part(x.adjMs, 's', 's', (ms: number) => Number((ms / 1000).toFixed(3))),
       part(x.adjPoints, 'pt', 'pts')
     ]
       .filter(Boolean)
@@ -150,7 +150,7 @@ const StatsLib = (function (root: any) {
 
   // ---- the figures ----
   const clean = (l: any) => !(l.invalid || l.tooSlow || l.late);
-  const sum = (a: any) => a.reduce((x: any, y: any) => x + y, 0);
+  const sum = (a: number[]) => a.reduce((x: number, y: number) => x + y, 0);
   const mean = (a: any) => (a.length ? sum(a) / a.length : null);
   const median = (a: any) => {
     if (!a.length) return null;
@@ -173,10 +173,10 @@ const StatsLib = (function (root: any) {
     const len = Number(track && track.length);
     return len > 0 ? len : Sp.laneLength(track || {}, 0);
   }
-  const factorOf = (track: any, carScale: any) => Sp.scaleFactor(carScale) || Sp.scaleFactor(track && track.scale) || null;
+  const factorOf = (track: any, carScale?: string) => Sp.scaleFactor(carScale) || Sp.scaleFactor(track && track.scale) || null;
 
   // The figures of the laps of one driver in one session. laps: lap rows; track: the track of the session; carScale: the scale of the car ("1:32") if known.
-  function figures(laps: any, track: any, carScale: any) {
+  function figures(laps: any, track: any, carScale?: string) {
     const list = (laps || []).filter((l: any) => Number.isFinite(Number(l.time)) && Number(l.time) > 0);
     const valid = list.filter((l: any) => clean(l) && !l.pit),
       times = valid.map((l: any) => Number(l.time));
@@ -272,14 +272,16 @@ const StatsLib = (function (root: any) {
   // ---- text ----
   const dash = '–';
   // the speeds are worked out in km/h; unit ('kmh' or 'mph', the setting speedUnit) says how they are written (1.22.0)
-  const fmtSpeed = (v: any, unit: any) => (v === null || v === undefined ? dash : Sp.toUnit(v, unit).toFixed(1) + ' ' + Sp.unitName(unit));
-  const fmtScale = (v: any, unit: any) => (v === null || v === undefined ? dash : Math.round(Sp.toUnit(v, unit)) + ' ' + Sp.unitName(unit));
+  const fmtSpeed = (v: number | null | undefined, unit?: string) =>
+    v === null || v === undefined ? dash : Sp.toUnit(v, unit).toFixed(1) + ' ' + Sp.unitName(unit);
+  const fmtScale = (v: number | undefined | null, unit?: string) =>
+    v === null || v === undefined ? dash : Math.round(Sp.toUnit(v, unit)) + ' ' + Sp.unitName(unit);
   // a distance is worked out in metres; distUnit ('m' or 'ft', the setting distanceUnit) says how it is written: metres and kilometres, or feet and miles (1.27.0)
-  const fmtDist = (m: any, distUnit: any) => (m === null || m === undefined ? dash : Sp.distText(m, distUnit));
-  const fmtSpread = (ms: any) => (ms === null || ms === undefined ? dash : '±' + (ms / 1000).toFixed(3) + ' s');
-  const fmtMs = (ms: any) => (ms === null || ms === undefined ? dash : E.fmtTime(Math.round(ms)));
+  const fmtDist = (m: number | null | undefined, distUnit?: string) => (m === null || m === undefined ? dash : Sp.distText(m, distUnit));
+  const fmtSpread = (ms: number) => (ms === null || ms === undefined ? dash : '±' + (ms / 1000).toFixed(3) + ' s');
+  const fmtMs = (ms: number) => (ms === null || ms === undefined ? dash : E.fmtTime(Math.round(ms)));
   // The value of one of the worked-out columns for one row (fig = a row of forSession); undefined when there is nothing for it
-  function valueOf(key: any, fig: any) {
+  function valueOf(key: string, fig: any) {
     if (!fig) return undefined;
     switch (key) {
       case 'avg':
@@ -301,7 +303,7 @@ const StatsLib = (function (root: any) {
         return undefined;
     }
   }
-  function text(key: any, fig: any, unit: any, distUnit: any) {
+  function text(key: string, fig: any, unit: string | undefined, distUnit?: string) {
     const v = valueOf(key, fig);
     if (v === undefined || v === null) return dash;
     switch (key) {
@@ -325,7 +327,7 @@ const StatsLib = (function (root: any) {
     }
   }
   // does any row have something to show in this column? (a column with nothing in it is left out of the table)
-  const hasAny = (key: any, figs: any) => (figs || []).some((f: any) => valueOf(key, f) !== undefined);
+  const hasAny = (key: string, figs: any) => (figs || []).some((f: any) => valueOf(key, f) !== undefined);
 
   // The columns of the table of one session: the ones that apply to it (Points only in a race decided on points, Pit stops only when it was saved with them...)
   function sessionColumns(session: any, figs: any) {
@@ -345,16 +347,16 @@ const StatsLib = (function (root: any) {
 
   // the drivers who drove for a team that raced as a team: "Anna (7 laps), Ben (5 laps)" (nothing for a row that is a driver)
   // (an Endurance Race adds the time at the wheel: "Anna (7 laps, 12:30)")
-  const clockOf = (ms: any) => {
+  const clockOf = (ms: number) => {
     const s = Math.max(0, Math.round(ms / 1000)),
       h = Math.floor(s / 3600),
       m = Math.floor((s % 3600) / 60),
       x = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
   };
-  const lapsText = (n: any) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`;
+  const lapsText = (n: number) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`;
   // (1.35.1: swaps counted in distance add the distance the driver drove, in metres or feet as distUnit says)
-  const driversText = (x: any, distUnit: any) =>
+  const driversText = (x: any, distUnit?: string) =>
     x && x.asTeam && Array.isArray(x.drivers) && x.drivers.length
       ? x.drivers
           .map(
@@ -364,7 +366,7 @@ const StatsLib = (function (root: any) {
           .join(', ')
       : '';
   // what an Endurance Race adds to a team's row: the swaps, the laps lost to swaps that were not made, and the drivers who drove less than the least they had to
-  function enduranceText(x: any, distUnit: any) {
+  function enduranceText(x: any, distUnit?: string) {
     if (!x || !x.asTeam) return '';
     const out = [];
     if (Number(x.swaps) > 0) out.push(`${x.swaps} ${Number(x.swaps) === 1 ? 'swap' : 'swaps'}`);
@@ -382,12 +384,12 @@ const StatsLib = (function (root: any) {
     return out.join('; ');
   }
   // the stints of an Endurance Race, per team: [{ team, stints: [{ n, text }] }] (a heat race adds the heat; the time is the race clock)
-  function stintLines(session: any, distUnit: any) {
+  function stintLines(session: any, distUnit?: string) {
     return ((session && session.standings) || [])
       .filter((x: any) => x.asTeam && Array.isArray(x.stints) && x.stints.length)
       .map((x: any) => ({
         team: x.teamName || x.driverName || '',
-        stints: x.stints.map((q: any, n: any) => ({
+        stints: x.stints.map((q: any, n: number) => ({
           n: n + 1,
           text: `${q.heat ? (q.final ? 'Final ' + q.final : 'Heat ' + q.heat) + ', ' : ''}${q.driverName || '?'}${q.from !== undefined && q.to !== undefined ? ', ' + clockOf(q.from) + ' to ' + clockOf(q.to) : ''}, ${lapsText(q.laps)} (${clockOf(q.ms)}${q.meters > 0 ? ', ' + Sp.distText(q.meters, distUnit) : ''})`
         }))
@@ -399,21 +401,21 @@ const StatsLib = (function (root: any) {
   // for the page and the PDF to draw as bars: the width of a bar is what the stint lasted (laps, or metres in a Distance Race), the label says the tyre and how long, and under it the life that was left when the set came off.
   const TYRE_LETTER = { INT: 'I' },
     TYRE_INK = { H: '#1b1d22', M: '#1b1d22', S: '#ffffff', SS: '#ffffff', INT: '#0e2208', W: '#ffffff' };
-  const tyreLetter = (code: any) => (TYRE_LETTER as any)[code] || code;
+  const tyreLetter = (code: string) => (TYRE_LETTER as any)[code] || code;
   // the colour class of a life that is left: ok (green), warn (amber), crit (red); the levels of the system that was raced (the defaults when a row does not have them)
-  const lifeClass = (life: any, t: any) => {
+  const lifeClass = (life: number, t: any) => {
     const w = t && Number.isFinite(Number(t.warn)) ? Number(t.warn) : 25,
       c = t && Number.isFinite(Number(t.crit)) ? Number(t.crit) : 10;
     return life <= c ? 'crit' : life <= w ? 'warn' : 'ok';
   };
-  function tyreStints(session: any, distUnit: any) {
+  function tyreStints(session: any, distUnit?: string) {
     const out: any[] = [];
-    ((session && session.standings) || []).forEach((x: any, i: any) => {
+    ((session && session.standings) || []).forEach((x: any, i: number) => {
       const t = x && x.tyres;
       if (!t || !Array.isArray(t.stints) || !t.stints.length) return;
       const byDist = t.unit === 'distance',
         groups: any[] = [];
-      t.stints.forEach((q: any, n: any) => {
+      t.stints.forEach((q: any, n: number) => {
         const key = q.heat ? (q.final ? 'Final ' + q.final : 'Heat ' + q.heat) : '';
         let g = groups.find(z => z.label === key);
         if (!g) groups.push((g = { label: key, stints: [] }));
@@ -438,7 +440,7 @@ const StatsLib = (function (root: any) {
         });
       });
       groups.forEach(g => {
-        g.total = g.stints.reduce((n: any, q: any) => n + q.size, 0);
+        g.total = g.stints.reduce((n: number, q: any) => n + q.size, 0);
       });
       out.push({
         row: i,
@@ -456,7 +458,8 @@ const StatsLib = (function (root: any) {
 
   // The tyre stints as bars, for the page and for the PDF (the same markup; each draws it with its own style). o: { distUnit, worn (the laps on worn out tyres end the bar in red) }.
   // The bars of all the cars are on one scale, so a car that stopped early has a shorter strip. Gives '' when no car of the session has tyre stints.
-  const escH = (t: any) => String(t ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const escH = (t: string) =>
+    String(t ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   function tyreStintsHtml(session: any, o: any = {}) {
     const lines = tyreStints(session, o.distUnit);
     if (!lines.length) return '';
@@ -484,7 +487,7 @@ const StatsLib = (function (root: any) {
       : 'Every bar is a set of tyres, with the life that was left when it came off ("off") and at the end of the race ("flag"). The wear shows here and in the Tyres column only: lap times, best laps and records are the measured values.';
 
   // The sentences under a table that explain the figures in it (keys: the columns that are shown)
-  function notes(keys: any) {
+  function notes(keys: string[]) {
     const k = new Set(keys),
       out = [];
     if (['avg', 'median', 'spread', 'speed', 'scalespeed'].some(x => k.has(x)))
@@ -511,7 +514,7 @@ const StatsLib = (function (root: any) {
       : '';
   // (2.4.0, SlotForgeRestyle.md "Finalize Review") what the director's final check changed before the result was saved, a line per race:
   // ["Heat 1: run again once; only the run that was finalized counts.", "Heat 2: Anna lap 2 taken out of the records (6.840); Bjorn +1 s, 1st → 2nd."]
-  const ordinal = (n: any) =>
+  const ordinal = (n: number) =>
     Number.isInteger(n) ? n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : 'DQ';
   const changeLine = (list: any) =>
     (list || []).map((c: any) => `${c.name} ${c.text}${c.from !== c.to ? `, ${ordinal(c.from)} → ${ordinal(c.to)}` : ''}`).join('; ');

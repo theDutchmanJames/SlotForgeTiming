@@ -2,7 +2,7 @@
 const R = require('./reference-read'),
   C = require('./sqlite-catalogue'),
   Order = require('./catalogue-read');
-function page(s: any, entity: any, value: any) {
+function page(s: any, entity: string, value: any) {
   const o = R.options(entity, value);
   return s.transaction(() => {
     const revision = C.revision(s);
@@ -15,15 +15,15 @@ function page(s: any, entity: any, value: any) {
     return { items, revision, next: rows.length > o.limit ? R.cursor(entity, revision, rows[o.limit - 1].ordinal) : null };
   });
 }
-function details(s: any, entity: any, ids: any, revision: any) {
+function details(s: any, entity: string, ids: string[], revision: string) {
   R.selection(entity, ids, revision);
   return s.transaction(() => {
     if (!C.unchangedSince(s, [entity], revision)) throw Order.stale(); // (2.4.0 review)
-    return ids.map((id: any) => s.get(entity, id, true)?.value ?? null);
+    return ids.map((id: string) => s.get(entity, id, true)?.value ?? null);
   });
 }
-function project(s: any, entity: any, id: any) {
-  return R.project(entity, id, (parts: any) => {
+function project(s: any, entity: string, id: string) {
+  return R.project(entity, id, (parts: string[]) => {
     if (entity === 'slotcars' && parts.length === 1 && parts[0] === 'paddock')
       return s.statement("SELECT local FROM catalogue_index WHERE entity='slotcars' AND id=?").get(id)?.local === 0 ? true : undefined;
     return C.read(s, entity, id, parts);

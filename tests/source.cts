@@ -18,12 +18,12 @@ const read = (f: string): string => {
   return twin !== abs && fs.existsSync(twin) ? untyped(fs.readFileSync(twin, 'utf8')) : fs.readFileSync(abs, 'utf8');
 };
 // a file's source; a renderer file includes its parts in renderer/<name>/ in index.html order
-const code = (rel: any) => {
+const code = (rel: string) => {
   const parts = rel.startsWith('renderer/')
-    ? order.filter((s: any) => s.startsWith(rel.slice('renderer/'.length).replace(/\.js$/, '') + '/'))
+    ? order.filter((s: string) => s.startsWith(rel.slice('renderer/'.length).replace(/\.js$/, '') + '/'))
     : [];
-  return [...parts.map((p: any) => 'renderer/' + p), rel].map(read).join('\n');
+  return [...parts.map((p: string) => 'renderer/' + p), rel].map(read).join('\n');
 };
-const flat = (s: any) => String(s).replace(/\s+/g, '').replace(/"/g, "'");
-const has = (text: any, snippet: any) => flat(text).includes(flat(snippet));
+const flat = (s: string) => String(s).replace(/\s+/g, '').replace(/"/g, "'");
+const has = (text: string, snippet: string) => flat(text).includes(flat(snippet));
 module.exports = { code, flat, has, root, untyped };

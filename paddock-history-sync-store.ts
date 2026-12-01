@@ -2,9 +2,9 @@
 const H = require('./paddock-history');
 const STATE = 'paddockHistorySync',
   STAGE = 'paddockHistoryStage';
-const stateId = (db: any) => H.key(db, 'sync-state');
-const base = (db: any) => ({ id: stateId(db), databaseId: db, version: 0, cursor: null, work: null, updatedAt: '' });
-const sessionRoute = (route: any) =>
+const stateId = (db: string) => H.key(db, 'sync-state');
+const base = (db: string) => ({ id: stateId(db), databaseId: db, version: 0, cursor: null, work: null, updatedAt: '' });
+const sessionRoute = (route: string | null | undefined) =>
   /^\/v1\/(?:scalable\/results|shared-history\/sessions)\/([A-Za-z0-9_-]{1,100})\/([A-Za-z0-9_-]{1,100})(?:\?|\/laps\/)/.exec(route || '');
 function tracked(rows: any) {
   const map = new Map<any, any>();
@@ -43,7 +43,7 @@ function apply(a: any, input: any) {
       JSON.stringify(next.work.entries) !== JSON.stringify(current.work.entries))
   )
     throw Error('History batch identity changed.');
-  const eraseWhere = (table: any, test: any) => {
+  const eraseWhere = (table: string, test: any) => {
     for (const row of a.rows(table, databaseId)) if (test(row)) a.erase(table, row.id);
   };
   if (action === 'begin' || action === 'discard') eraseWhere(STAGE, () => true);
@@ -141,8 +141,8 @@ function sqlAdapter(s: any) {
   return {
     connection: () => C.read(s, '@meta', 'paddock', ['connection']),
     field: (table: any, id: any, path: any) => C.read(s, table, id, path),
-    get: (table: any, id: any) => s.get(table, id, true)?.value || null,
-    rows: (table: any, db: any) =>
+    get: (table: string, id: string) => s.get(table, id, true)?.value || null,
+    rows: (table: string, db: string) =>
       s
         .statement(
           `SELECT d.id,r.json route,j.json stageId FROM fields d
@@ -156,11 +156,11 @@ function sqlAdapter(s: any) {
           route: r.route ? JSON.parse(r.route) : undefined,
           stageId: r.stageId ? JSON.parse(r.stageId) : undefined
         })),
-    put: (table: any, row: any) =>
+    put: (table: string, row: any) =>
       s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(table, row.id)
         ? s.replace(table, row.id, row)
         : s.insert(table, row),
-    erase: (table: any, id: any) => s.erase(table, id)
+    erase: (table: string, id: string) => s.erase(table, id)
   };
 }
 function read(a: any, o: any) {

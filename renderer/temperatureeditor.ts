@@ -1,6 +1,6 @@
 // Editor-only markup. The preview uses exactly the same pure model as the engine.
 const TemperatureEditor = (() => {
-  const esc = (s: any) =>
+  const esc = (s: string) =>
     String(s).replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const fields = [
     ['start', 'Fresh-set temperature', '°C', -20, 180],
@@ -11,11 +11,11 @@ const TemperatureEditor = (() => {
     ['coldWear', 'Maximum extra wear when cold', '%', 0, 200],
     ['hotWear', 'Maximum extra wear when hot', '%', 0, 200]
   ];
-  function chart(value: any, code: any) {
+  function chart(value: any, code: string) {
     const T = TyreWear.Temperature,
       cfg = T.clean(value, [code]),
       s = cfg.tyres[code],
-      points = (kind: any) => {
+      points = (kind: string) => {
         let t = s.start;
         return [t, ...Array.from({ length: 24 }, () => (t = T.lap(cfg, code, t, kind, 'dry')))];
       };
@@ -26,9 +26,9 @@ const TemperatureEditor = (() => {
       ],
       lo = Math.min(0, s.start - 5),
       hi = Math.max(s.high + 20, ...series.flatMap(x => x[2])) + 5;
-    const x = (i: any) => 45 + (i * 490) / 24,
-      y = (t: any) => 185 - ((t - lo) / (hi - lo)) * 155;
-    return `<svg viewBox="0 0 560 225" role="img" aria-label="Simulated tyre warm-up over 24 eligible laps, dry weather. Blue normal, pink push, green save."><rect x="45" y="${y(s.high)}" width="490" height="${y(s.low) - y(s.high)}" fill="currentColor" opacity=".08"/>${[lo, s.low, s.high, hi].map(t => `<path d="M45 ${y(t)}H535" stroke="currentColor" opacity=".15"/><text x="40" y="${y(t) + 4}" text-anchor="end">${Math.round(t)}°</text>`).join('')}${series.map(([_label, color, values]) => `<polyline fill="none" stroke="${color}" stroke-width="3" points="${values.map((t: any, i: any) => x(i) + ',' + y(t)).join(' ')}"/>`).join('')}${[0, 6, 12, 18, 24].map(i => `<text x="${x(i)}" y="207" text-anchor="middle">${i}</text>`).join('')}<text x="290" y="223" text-anchor="middle">Eligible laps · dry conditions</text></svg><div class="tt-legend">${series.map(([label, color, v]) => `<span style="--tt-line:${color}">${label}: ${Math.round(v[24])}°C · temperature modifier ×${T.view(cfg, code, v[24]).multiplier.toFixed(2)}</span>`).join('')}</div><p class="muted">Shaded band: working range. These multipliers show only the extra temperature wear, not total tyre use. Push & Save applies its tyre saving separately: for example, a ×0.70 saving with a ×1.02 cold penalty gives ×0.714 overall (28.6% less wear), before weather and other effects. Push and Save require an active Push & Save System and eligible pace data. This is a gameplay simulation, not a physical measurement.</p>`;
+    const x = (i: number) => 45 + (i * 490) / 24,
+      y = (t: number) => 185 - ((t - lo) / (hi - lo)) * 155;
+    return `<svg viewBox="0 0 560 225" role="img" aria-label="Simulated tyre warm-up over 24 eligible laps, dry weather. Blue normal, pink push, green save."><rect x="45" y="${y(s.high)}" width="490" height="${y(s.low) - y(s.high)}" fill="currentColor" opacity=".08"/>${[lo, s.low, s.high, hi].map(t => `<path d="M45 ${y(t)}H535" stroke="currentColor" opacity=".15"/><text x="40" y="${y(t) + 4}" text-anchor="end">${Math.round(t)}°</text>`).join('')}${series.map(([_label, color, values]) => `<polyline fill="none" stroke="${color}" stroke-width="3" points="${values.map((t: number, i: number) => x(i) + ',' + y(t)).join(' ')}"/>`).join('')}${[0, 6, 12, 18, 24].map(i => `<text x="${x(i)}" y="207" text-anchor="middle">${i}</text>`).join('')}<text x="290" y="223" text-anchor="middle">Eligible laps · dry conditions</text></svg><div class="tt-legend">${series.map(([label, color, v]) => `<span style="--tt-line:${color}">${label}: ${Math.round(v[24])}°C · temperature modifier ×${T.view(cfg, code, v[24]).multiplier.toFixed(2)}</span>`).join('')}</div><p class="muted">Shaded band: working range. These multipliers show only the extra temperature wear, not total tyre use. Push & Save applies its tyre saving separately: for example, a ×0.70 saving with a ×1.02 cold penalty gives ×0.714 overall (28.6% less wear), before weather and other effects. Push and Save require an active Push & Save System and eligible pace data. This is a gameplay simulation, not a physical measurement.</p>`;
   }
   function html(value: any, tyres: any, selected = 'M') {
     const catalog = Wx.withTyres(tyres).TYRES,

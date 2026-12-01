@@ -7,7 +7,7 @@ const HeatsLib = (function (root: any) {
   const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
 
   // A shuffle that can be played again: the same seed gives the same plan, so the plan on Home is the plan that is raced.
-  const makeRng = (seed: any) => {
+  const makeRng = (seed?: string | number) => {
     let a = Math.floor(Number(seed)) >>> 0 || 1;
     return () => {
       a = (a + 0x6d2b79f5) | 0;
@@ -18,9 +18,9 @@ const HeatsLib = (function (root: any) {
   };
   const newSeed = () => Math.floor(Math.random() * 4294967295) + 1;
 
-  const distText = (m: any, unit: any, dec?: any) =>
+  const distText = (m: number, unit: string | undefined, dec?: number) =>
     (typeof module !== 'undefined' ? require!('./distance.js') : root.Distance).text(m, unit, dec); // (a distance in words: 100 m; distance.js is loaded after this file in the page, so it is looked up when needed)
-  const whole = (v: any, d: any, lo: any, hi: any) => {
+  const whole = (v: string | number | undefined, d: number, lo: number, hi: number) => {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
   };
@@ -42,7 +42,7 @@ const HeatsLib = (function (root: any) {
   }
 
   // ---- building blocks ----
-  const shuffle = (list: any, rnd: any) => {
+  const shuffle = (list: number[], rnd: any) => {
     const x = [...list];
     for (let i = x.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
@@ -50,8 +50,8 @@ const HeatsLib = (function (root: any) {
     }
     return x;
   };
-  const pairKey = (a: any, b: any) => (a < b ? a + '-' + b : b + '-' + a);
-  const evenSizes = (slots: any, heats: any) => {
+  const pairKey = (a: number, b: number) => (a < b ? a + '-' + b : b + '-' + a);
+  const evenSizes = (slots: number, heats: number) => {
     const base = Math.floor(slots / heats),
       extra = slots % heats;
     return Array.from({ length: heats }, (_, i) => base + (i < extra ? 1 : 0));
@@ -71,8 +71,8 @@ const HeatsLib = (function (root: any) {
     base.forEach((p, n) => {
       at[p] = n;
     });
-    const rank = (p: any) => (ranks && Number.isFinite(ranks[p]) ? ranks[p] : Infinity);
-    const byRank = (a: any, b: any) => rank(a) - rank(b) || at[a] - at[b]; // (those without a rank come last, in the shuffled order)
+    const rank = (p: number) => (ranks && Number.isFinite(ranks[p]) ? ranks[p] : Infinity);
+    const byRank = (a: number, b: number) => rank(a) - rank(b) || at[a] - at[b]; // (those without a rank come last, in the shuffled order)
     const groups = [];
     for (const size of sizes) {
       const g: any[] = [];
@@ -107,7 +107,7 @@ const HeatsLib = (function (root: any) {
       }
       groups.push(g);
     }
-    return left.every((n: any) => n === 0) ? groups : null;
+    return left.every((n: number) => n === 0) ? groups : null;
   }
   const tryGroups = (args: any) => {
     for (let t = 0; t < 40; t++) {
@@ -139,14 +139,14 @@ const HeatsLib = (function (root: any) {
     return tryGroups({ count, sizes: Array(heats).fill(k), need, mode, ranks, rnd });
   }
   // Round robin leaves some drivers with one heat more than others: more heats are added, until everybody has raced as many as the busiest driver.
-  function evenOut(groups: any, count: any, lanes: any, rnd: any) {
+  function evenOut(groups: number[][], count: number, lanes: number, rnd: any) {
     const k = Math.min(lanes, count),
       drove = Array(count).fill(0),
       met = new Map(),
-      out = groups.map((g: any) => g.slice());
-    const meet = (a: any, b: any) => met.get(pairKey(a, b)) || 0; // (how often two participants have raced in the same heat so far)
-    out.forEach((g: any) => {
-      g.forEach((p: any) => {
+      out = groups.map((g: number[]) => g.slice());
+    const meet = (a: number, b: number) => met.get(pairKey(a, b)) || 0; // (how often two participants have raced in the same heat so far)
+    out.forEach((g: number[]) => {
+      g.forEach((p: number) => {
         drove[p]++;
       });
       for (let a = 0; a < g.length; a++) for (let b = a + 1; b < g.length; b++) met.set(pairKey(g[a], g[b]), meet(g[a], g[b]) + 1);
@@ -190,10 +190,10 @@ const HeatsLib = (function (root: any) {
   // Colours the edges of a graph of drivers and heats with as many colours as the busiest driver or heat has edges, so that no driver and no heat has
   // a colour twice. A colour is a lane: this gives every driver a lane of their own in every heat, and every heat a lane of its own for every driver.
   // edges: [driver, heat] pairs (a driver is in a heat once). Gives the colour of every edge.
-  function colourEdges(edges: any, drivers: any, heats: any, colours: any) {
+  function colourEdges(edges: number[][], drivers: number, heats: number, colours: number) {
     const U = Array.from({ length: drivers }, () => Array(colours).fill(-1)),
       V = Array.from({ length: heats }, () => Array(colours).fill(-1));
-    const free = (row: any) => row.indexOf(-1);
+    const free = (row: number[]) => row.indexOf(-1);
     for (const [u, v] of edges) {
       const a = free(U[u]),
         b = free(V[v]);
@@ -238,13 +238,13 @@ const HeatsLib = (function (root: any) {
   // The lane of every driver in every heat, so that every driver uses the lanes as evenly as can be: with at most as many heats as lanes, every lane at most once;
   // with more heats, every lane the same number of times, give or take one. This always works out (it does not depend on luck), because the heats of a driver are
   // taken in sets of as many heats as there are lanes, and every set can be coloured (see colourEdges).
-  function assignLanes(groups: any, lanes: any, rnd: any) {
+  function assignLanes(groups: number[][], lanes: number, rnd: any) {
     const seen = {},
       id = new Map(),
       edges: any[] = [];
     let virtual = 0;
-    groups.forEach((g: any, h: any) =>
-      g.forEach((p: any) => {
+    groups.forEach((g: number[], h: number) =>
+      g.forEach((p: number) => {
         const j = ((seen as any)[p] = ((seen as any)[p] || 0) + 1),
           key = p + ':' + Math.floor((j - 1) / lanes);
         if (!id.has(key)) id.set(key, virtual++);
@@ -264,7 +264,7 @@ const HeatsLib = (function (root: any) {
     const label = shuffle([...Array(lanes).keys()], rnd),
       lane = new Map();
     order.forEach((n, i) => lane.set(edges[n].h + ':' + edges[n].p, label[colour[i]]));
-    return groups.map((g: any, h: any) => g.map((p: any) => ({ p, lane: lane.get(h + ':' + p) })));
+    return groups.map((g: number[], h: number) => g.map((p: number) => ({ p, lane: lane.get(h + ':' + p) })));
   }
 
   // Lane rotation: every driver races once in every lane. With at least as many drivers as lanes, there are as many heats as drivers, and everybody
@@ -301,7 +301,7 @@ const HeatsLib = (function (root: any) {
   }
 
   // Is this a schedule that can be raced with these participants and lanes? (a saved plan that no longer fits is thrown away)
-  function fits(schedule: any, count: any, lanes: any) {
+  function fits(schedule: any, count: number, lanes: number) {
     if (!Array.isArray(schedule) || !schedule.length) return false;
     return schedule.every(
       h =>
@@ -337,7 +337,7 @@ const HeatsLib = (function (root: any) {
 
   // Swaps two places of a plan: a and b are { heat, lane } (both counted from 0). A place can be empty: then the driver of the other place moves there.
   // Gives { schedule } (the changed plan, as a new object) or { error } (a sentence for the person).
-  function swap(schedule: any, a: any, b: any, count: any, lanes: any) {
+  function swap(schedule: any, a: any, b: any, count: number, lanes: number) {
     const ok = (x: any) =>
       x &&
       Number.isInteger(x.heat) &&
@@ -373,7 +373,7 @@ const HeatsLib = (function (root: any) {
   //   per[p]: { heats, lanes: [times in lane 0, lane 1, ...], meets: number of other participants met at least once }
   //   minHeats, maxHeats: the fewest and the most heats a participant drives; equal: everybody drives the same number
   //   laneSpread: the largest difference, for one participant, between the lane used most and the lane used least (of the lanes that participant could use)
-  function stats(schedule: any, count: any, lanes: any) {
+  function stats(schedule: any, count: number, lanes: number) {
     const per = Array.from({ length: count }, () => ({ heats: 0, lanes: Array(lanes).fill(0), met: new Set() }));
     for (const h of schedule)
       for (const e of h) {
@@ -405,7 +405,7 @@ const HeatsLib = (function (root: any) {
   }
 
   // Seconds as minutes and seconds: 65 is 1:05.
-  const clock = (sec: any) => {
+  const clock = (sec?: string | number) => {
     const n = Math.max(0, Math.ceil(Number(sec) || 0));
     return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   };
@@ -419,8 +419,8 @@ const HeatsLib = (function (root: any) {
 
   // How the overall result is counted, in words (for Home, the race screen and the report). Empty when it is the standard: all heats added up, no bonus, the standard tie-breaker.
   // sc: the settings of scoringOf (engine.js); byPoints: is the result counted by points?
-  const plural = (n: any, w: any) => (n === 1 ? `1 ${w}` : `${n} ${w}s`);
-  function scoringText(sc: any, byPoints: any) {
+  const plural = (n: number, w: string) => (n === 1 ? `1 ${w}` : `${n} ${w}s`);
+  function scoringText(sc: any, byPoints: boolean) {
     const parts = [];
     if (sc.lapsFirst && !sc.byTime && !byPoints)
       parts.push(
@@ -445,13 +445,13 @@ const HeatsLib = (function (root: any) {
   }
   // The result of a driver as it is shown in the Result column: the number that counts, and how many of the heats counted.
   // row: a row of the overall result ({ score, counted, heats }); sc: the settings of scoringOf.
-  const num = (x: any) => String(Math.round(Number(x) * 100) / 100);
+  const num = (x?: number) => String(Math.round(Number(x) * 100) / 100);
   // fin (optional): { finalMode, byPoints }. When the final is added to the heat result: "28 (2 of 3 heats) + 5 final = 25".
   const scoreText = (row: any, sc: any, fin: any) => {
     const added = !!fin && fin.finalMode === 'added' && row.finalPos !== null && row.finalPos !== undefined;
     if (sc && sc.byTime) {
       // the result by total race time: the time that counts, and whether it is an estimate or a heat was not finished
-      const t = (x: any) => (x === null || x === undefined ? '–' : E.fmtTime(x));
+      const t = (x: number | null | undefined) => (x === null || x === undefined ? '–' : E.fmtTime(x));
       return (
         t(added ? row.heatScore : row.score) +
         (sc.countBy === 'average' ? ' avg' : '') +
@@ -465,7 +465,7 @@ const HeatsLib = (function (root: any) {
     const lf = !!sc && sc.lapsFirst && !sc.byTime && row.timeAll !== undefined,
       tm = lf && row.timeAll !== null ? ' · ' + E.fmtTime(row.timeAll) : '';
     if (row.measure === 'distance') {
-      const d = (x: any) => distText(x, fin && fin.unit, 1);
+      const d = (x: number) => distText(x, fin && fin.unit, 1);
       return (
         d(added ? row.heatScore : row.score) +
         (sc && sc.countBy === 'average' ? ' avg' : '') +
@@ -483,7 +483,7 @@ const HeatsLib = (function (root: any) {
       tm
     );
   };
-  const ordinal = (n: any) => {
+  const ordinal = (n: number) => {
     const t = n % 100,
       u = n % 10;
     return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
@@ -501,7 +501,7 @@ const HeatsLib = (function (root: any) {
   // The name of a race: "Heat 2", or "Final A" (a saved heat result that has a final field is a final).
   const raceName = (h: any) => (h && h.final ? `Final ${h.final}` : `Heat ${h ? h.heat : ''}`);
   // Does every driver count the same number of heats? (the average always does; so does "best N" when nobody has fewer than N heats; dropping the worst heat takes one away from everyone with two or more)
-  const countedHeats = (n: any, sc: any) => {
+  const countedHeats = (n: number, sc: any) => {
     let c = n;
     if (sc.dropWorst && c >= 2) c--;
     if (sc.countBy === 'best') c = Math.min(c, sc.bestHeats);
@@ -509,7 +509,7 @@ const HeatsLib = (function (root: any) {
   };
 
   // What happens after the heats, in words (the Home tab). Nothing is known about who races in a final before the heats are raced, so the lines are about the rules.
-  function finalsLines(st: any, setup: any, o: any, unit: any) {
+  function finalsLines(st: any, setup: any, o: any, unit?: string) {
     const f = E.finalsOf(setup),
       sizes = E.finalSizes(st.count, st.lanes, f.finals);
     if (f.finals === 'none') return [];
@@ -542,7 +542,7 @@ const HeatsLib = (function (root: any) {
     const o = optionsOf(setup),
       sc = E.scoringOf(setup),
       lines = [];
-    const heatWord = (n: any) => (n === 1 ? '1 heat' : n + ' heats');
+    const heatWord = (n: number) => (n === 1 ? '1 heat' : n + ' heats');
     const each = o.by === 'time' ? `${o.minutes} minutes` : o.by === 'distance' ? distText(o.distance, unit) : `${o.laps} laps`;
     let head = `${heatWord(st.heats)}, each ${each}`;
     if (o.by === 'time' && o.minutes) head += ` (${Math.round(st.heats * o.minutes * 1000) / 1000} minutes of racing in total)`;
@@ -560,7 +560,7 @@ const HeatsLib = (function (root: any) {
       );
     else {
       const most = st.per
-        .map((x: any, i: any) => [x.heats, i])
+        .map((x: any, i: number) => [x.heats, i])
         .filter(([n]: any) => n === st.maxHeats)
         .map(([, i]: any) => names[i]);
       const few = st.per.filter((x: any) => x.heats === st.minHeats).length;
@@ -599,7 +599,7 @@ const HeatsLib = (function (root: any) {
   // opts: { live: a heat is racing now (otherwise the heat at idx is the next one), labels: the names of the heats of a rotation setup }.
   // state: done | current (racing now) | next (waits for Start) | later
   function listOf(h: any, people: any, opts: any = {}) {
-    const nameOf = (p: any) => {
+    const nameOf = (p: number) => {
       const x = people && people[p];
       return (x && ((x.asTeam && x.teamName) || x.driverName || x.name)) || '';
     }; // (a team that races as a team is named by its team name)
@@ -616,7 +616,7 @@ const HeatsLib = (function (root: any) {
       else if (h.finalPlan && h.finalPlan[i - h.count]) {
         const f = h.finalPlan[i - h.count],
           picks = (h.picks && h.picks[f.name]) || [];
-        drivers = f.drivers.map((p: any) => {
+        drivers = f.drivers.map((p: number) => {
           const k = picks.find((x: any) => x.p === p);
           return { p, lane: k ? k.lane : null, name: nameOf(p) };
         });
@@ -649,10 +649,10 @@ const HeatsLib = (function (root: any) {
     return out;
   }
   // the list of a plan that is not raced yet (the Home tab): names are the participants in the order of the plan
-  const planList = (schedule: any, names: any, labels: any) =>
+  const planList = (schedule: any, names: string[] | null | undefined, labels?: string[]) =>
     listOf(
       { schedule, results: [], idx: 0, count: schedule.length, total: schedule.length },
-      (names || []).map((driverName: any) => ({ driverName })),
+      (names || []).map((driverName: string) => ({ driverName })),
       { labels }
     );
   // the heat list as it is sent to the other screens (the Heat List widget): short, and without what a screen does not show
@@ -706,7 +706,7 @@ const HeatsLib = (function (root: any) {
       empty = [],
       taken = new Set(),
       heat = o.heat || [];
-    const mine = (p: any) => Array.from(new Set((rosters[p] || []).filter(Boolean)));
+    const mine = (p: number) => Array.from(new Set((rosters[p] || []).filter(Boolean)));
     for (const p of heat) {
       // (what the Race Director chose comes first, and only a driver of the team counts)
       if (chosen[p] && mine(p).includes(chosen[p]) && !taken.has(chosen[p])) {
@@ -729,7 +729,7 @@ const HeatsLib = (function (root: any) {
         clash.push(p);
         id = roster[done.length % roster.length];
       } else if (rule === 'random') {
-        const count = (d: any) => done.filter((x: any) => x === d).length,
+        const count = (d: any) => done.filter((x: string) => x === d).length,
           fewest = Math.min(...free.map(count));
         let pool = free.filter(d => count(d) === fewest);
         const last = done[done.length - 1];

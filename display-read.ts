@@ -5,7 +5,7 @@ const Compose = require('./renderer/widgetcompose');
 function read(source: any, layouts: any) {
   const ids = { rowdesigns: new Set<any>(), chartdesigns: new Set<any>(), imagesets: new Set<any>(), teams: new Set<any>() },
     rows = [];
-  const add = (entity: any, id: any) => {
+  const add = (entity: string, id?: unknown) => {
     if (typeof id === 'string' && id) (ids as any)[entity].add(id);
   };
   function widget(w: any, depth = 0) {
@@ -35,7 +35,7 @@ function read(source: any, layouts: any) {
       for (const w of row.widgets || []) widget(w);
     }
   }
-  const selected = (entity: any) => [...(ids as any)[entity]].map(id => source.get(entity, id)).filter(Boolean);
+  const selected = (entity: string) => [...(ids as any)[entity]].map(id => source.get(entity, id)).filter(Boolean);
   return {
     rowdesigns: rows,
     chartdesigns: selected('chartdesigns'),
@@ -44,7 +44,7 @@ function read(source: any, layouts: any) {
     chartIds: [...ids.chartdesigns]
   };
 }
-function charts(source: any, ids: any) {
+function charts(source: any, ids: unknown) {
   if (!Array.isArray(ids) || ids.length > 4096 || ids.some(id => typeof id !== 'string' || !id)) throw Error('Invalid chart selection.');
   return [...new Set<any>(ids)].map(id => source.get('chartdesigns', id)).filter(Boolean);
 }

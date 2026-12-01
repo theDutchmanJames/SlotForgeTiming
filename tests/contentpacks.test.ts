@@ -35,12 +35,12 @@ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAA
 const media={...pack,items:{audiosets:[{id:'sound',...require('../renderer/sound').defaultSet('Club calls')}],imagesets:[{id:'lights',name:'Club lights',kind:'lights',images:{on:png,off:null}}],customwidgets:[{id:'custom',name:'Custom timing',type:'textlane',composition:require('../renderer/widgetcompose').freeTemplate('timing')}]}};
 assert.equal(P.validate(media,'1.99.2').items.customwidgets.length,1);
 const presetDb=new D(path.join(tmp,'presets.json'));
-for(const entity of P.ENTITIES.filter((e: any)=>require('../schema')[e].fields.length)){
+for(const entity of P.ENTITIES.filter((e: string)=>require('../schema')[e].fields.length)){
  const preset=presetDb.add(entity,{name:'Shared '+entity});
  assert.equal(P.create(presetDb.data,{[entity]:[preset.id]},manifest,[],'1.99.2').items[entity].length,1);
 }
 invalid((p: any)=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
 invalid((p: any)=>p.items.fuelrules=[{id:'fuel',name:'Personal track',paceTrack:'some-track'}]);
 const backup=P.Store;const recovery=new backup(path.join(tmp,'recover.json'),'1.99.2');recovery.install(pack);recovery.enable('club.test',false);
-fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some((n: any)=>n.startsWith('recover.json.before-recovery-')));
+fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some((n: string)=>n.startsWith('recover.json.before-recovery-')));
 console.log('CONTENT PACKS PASSED: dependencies, editable copies, styles, versioning, rollback, removal, media/code rejection, compatibility, atomic failures and corruption isolation.');

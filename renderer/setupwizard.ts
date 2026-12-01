@@ -46,7 +46,7 @@ const SetupWizardLib = (function (root: any) {
   }
   const progressOf = (settings: any) => {
     const g = settings && settings.setupGuide;
-    const ids = (v: any) => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []);
+    const ids = (v?: unknown) => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []);
     if (!(g && typeof g === 'object')) return { step: 0, trackId: '', driverIds: [], carIds: [] };
     let step = Math.floor(Number(g.step)) || 0;
     if (g.v !== VERSION && step >= 6) step++; // (a guide from before 2.4.0 that was at its test race)
@@ -55,7 +55,7 @@ const SetupWizardLib = (function (root: any) {
       step: Math.max(0, Math.min(STEPS.length - 1, step)),
       trackId: typeof g.trackId === 'string' ? g.trackId : '',
       driverIds: ids(g.driverIds),
-      carIds: Array.isArray(g.carIds) ? g.carIds.map((x: any) => (typeof x === 'string' ? x : '')) : [],
+      carIds: Array.isArray(g.carIds) ? g.carIds.map((x: unknown) => (typeof x === 'string' ? x : '')) : [],
       ...(a
         ? {
             audio: {
@@ -70,7 +70,7 @@ const SetupWizardLib = (function (root: any) {
     };
   };
   // the 3-lap test race: every setting at the value a new race setup starts with, a race over 3 laps on the track
-  function setupRecord(schema: any, trackId: any): any {
+  function setupRecord(schema: any, trackId: string): any {
     const fields = (schema && schema.racesetups && schema.racesetups.fields) || [],
       r = {};
     fields.forEach((f: any) => {
@@ -85,18 +85,18 @@ const SetupWizardLib = (function (root: any) {
     });
   }
   // a driver (and a car) on every lane, in order; lanes without a driver stay empty
-  function assignmentRows(lanes: any, driverIds: any, carIds: any) {
+  function assignmentRows(lanes: number, driverIds: string[], carIds: any) {
     return Array.from({ length: Math.max(0, lanes) }, (_, i) => ({
       driverId: driverIds[i] || '',
       carId: driverIds[i] ? carIds[i] || '' : ''
     })).filter(r => r.driverId);
   }
   // names typed in a list of boxes: trimmed, no empty ones, no name twice
-  const namesOf = (values: any) => {
+  const namesOf = (values: string[]) => {
     const seen = new Set();
     return values
-      .map((v: any) => String(v || '').trim())
-      .filter((v: any) => v && !seen.has(v.toLocaleLowerCase()) && seen.add(v.toLocaleLowerCase()));
+      .map((v: string | null | undefined) => String(v || '').trim())
+      .filter((v: string) => v && !seen.has(v.toLocaleLowerCase()) && seen.add(v.toLocaleLowerCase()));
   };
 
   // ---- drawing (uses the app: api, state, render, setTimingHw, Hardware, SensorTest, TIMING_NAMES) ----

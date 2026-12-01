@@ -6,11 +6,11 @@ class SqliteRepository {
   constructor(client: any) {
     this.client = client;
   }
-  execute(commandId: any, type: any, values: any) {
+  execute(commandId: unknown, type: string, values: any) {
     if (typeof commandId !== 'string' || !commandId) throw Error('Retain a stable commandId before submitting a write.');
     return this.client.command({ ...values, id: commandId, type });
   }
-  get(entity: any, id: any, includeMedia = false) {
+  get(entity: string, id: string, includeMedia = false) {
     return this.client.snapshot(entity, id, includeMedia);
   }
   homeStatistics(options: any) {
@@ -37,34 +37,34 @@ class SqliteRepository {
   historyKnown(ids: any) {
     return this.client.historyKnown(ids);
   }
-  historyPage(pool: any, options: any) {
+  historyPage(pool: string, options: any) {
     return this.client.historyPage(pool, options);
   }
-  historySession(pool: any, id: any, options: any) {
+  historySession(pool: string, id: string, options: any) {
     return this.client.historySession(pool, id, options);
   }
-  carStatistics(id: any) {
+  carStatistics(id: string) {
     return this.client.carStatistics(id);
   }
   driverProgress(id: any) {
     return this.client.driverProgress(id);
   }
-  catalogue(entity: any, options: any) {
+  catalogue(entity: string, options: any) {
     return this.client.catalogue(entity, options);
   }
   cataloguePicture(entity: any, id: any, revision: any) {
     return this.client.cataloguePicture(entity, id, revision);
   }
-  add(entity: any, item: any, { commandId }: any) {
+  add(entity: string, item: any, { commandId }: any) {
     return this.execute(commandId, 'addRecord', { entity, item });
   }
-  update(entity: any, recordId: any, patch: any, { commandId, expectedRevision }: any) {
+  update(entity: string, recordId: string, patch: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'updateRecord', { entity, recordId, patch, expectedRevision });
   }
-  remove(entity: any, recordId: any, { commandId, expectedRevision }: any) {
+  remove(entity: string, recordId: string, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'removeRecord', { entity, recordId, expectedRevision });
   }
-  mergeDrivers(fromId: any, intoId: any, { commandId, expectedFromRevision, expectedIntoRevision }: any) {
+  mergeDrivers(fromId: string, intoId: string, { commandId, expectedFromRevision, expectedIntoRevision }: any) {
     return this.execute(commandId, 'mergeDrivers', { fromId, intoId, expectedFromRevision, expectedIntoRevision });
   }
   resetService(carId: any, { commandId, expectedRevision }: any) {
@@ -73,13 +73,13 @@ class SqliteRepository {
   settings(patch: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'setSettings', { patch, expectedRevision });
   }
-  addCustomField(entity: any, field: any, { commandId, expectedRevision }: any) {
+  addCustomField(entity: string, field: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'addCustomDefinition', { entity, field, expectedRevision });
   }
-  removeCustomField(entity: any, fieldId: any, { commandId, expectedRevision }: any) {
+  removeCustomField(entity: string, fieldId: string, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'removeCustomDefinition', { entity, fieldId, expectedRevision });
   }
-  setCustomFieldGroup(entity: any, fieldId: any, group: any, { commandId, expectedRevision }: any) {
+  setCustomFieldGroup(entity: string, fieldId: string, group: string, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'setCustomGroup', { entity, fieldId, group, expectedRevision });
   }
   awards(edits: any, { commandId }: any) {
@@ -88,7 +88,7 @@ class SqliteRepository {
   saveSession(session: any, laps: any, { commandId, ...resourceOptions }: any) {
     return this.execute(commandId, 'finalizeSession', { session, laps, ...resourceOptions });
   }
-  beginResources(profileId: any, context: any) {
+  beginResources(profileId: string, context: any) {
     return this.client.resourceBegin(profileId, context);
   }
   resources() {
@@ -97,7 +97,7 @@ class SqliteRepository {
   checkpoint(snapshot: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'resourceCheckpoint', { snapshot, expectedRevision });
   }
-  clearResources(runId: any, { commandId, expectedRevision }: any) {
+  clearResources(runId: string, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'resourceClear', { runId, expectedRevision });
   }
   paddockConnection(connection: any, { commandId, expectedRevision }: any) {
@@ -106,7 +106,7 @@ class SqliteRepository {
   linkPaddock(profile: any, { commandId, localId, expectedRevision }: any) {
     return this.execute(commandId, 'linkPaddockCar', { profile, ...(localId ? { localId, expectedRevision } : {}) });
   }
-  applyPaddockCatalogue(databaseId: any, cache: any, updates: any, { commandId, expectedRevision }: any) {
+  applyPaddockCatalogue(databaseId: string, cache: any, updates: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'applyPaddockCatalogue', { databaseId, cache, updates, expectedRevision });
   }
   cacheConfigurations(updates: any, { commandId }: any) {

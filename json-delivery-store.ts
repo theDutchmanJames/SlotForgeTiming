@@ -25,10 +25,10 @@ class JsonDeliveryStore {
       ...(Records.state(this.db.data).withdrawals || []).map((d: any) => ({ d, row: null }))
     ];
   }
-  find(key: any) {
+  find(key: string) {
     return this.entries().find(x => keyOf(x.d.payload) === key);
   }
-  async outbox(databaseId: any, { status = 'all', after = 0, limit = 50 } = {}) {
+  async outbox(databaseId: string, { status = 'all', after = 0, limit = 50 } = {}) {
     await this.db.saved();
     const rows = [];
     for (const { d } of this.entries()) {
@@ -52,7 +52,7 @@ class JsonDeliveryStore {
         attempts: d.attempts || 0
       }));
   }
-  deliverySnapshot(key: any, options: any = {}) {
+  deliverySnapshot(key: string, options: any = {}) {
     const x = this.find(key);
     if (!x) throw Error('Delivery not found.');
     return {
@@ -67,7 +67,7 @@ class JsonDeliveryStore {
       guardBlocked: x.d.guardBlocked || null
     };
   }
-  deliveryPayload(key: any, token: any) {
+  deliveryPayload(key: string, token: string) {
     const d = this.find(key)?.d;
     if (!d || d.status !== 'pending' || d.attemptToken !== token || d.leaseUntil <= Date.now())
       throw Error('Delivery attempt expired or was superseded.');

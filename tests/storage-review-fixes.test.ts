@@ -7,7 +7,7 @@ const Transfer=require('../transfer'),Packs=require('../contentpacks'),Import=re
 const Backup=require('../backup'),{migrate}=require('../migrate'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
 const {migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working');
 const empty=()=>{const d={customFields:{}};for(const k of Object.keys(schema)){(d as any)[k]=[];(d.customFields as any)[k]=[];}return d;};
-const temp=(t: any)=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;};
+const temp=(t: import('node:test').TestContext)=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;};
 
 test('a top-level layout widget fixed to a team exports and remaps that team',()=>{
  const src: any=empty();src.teams.push({id:'T1',name:'Red'});
@@ -44,7 +44,7 @@ test('shared-library private import reuses matching fields and marks name clashe
  const changed: any=structuredClone(first);changed.drivers[0].name='Other';assert.throws(()=>Import.applyPrivate(priv,changed),/changed before recovery/);
 });
 
-test('deleting a track clears Virtual Rival System tracks on JSON and SQLite alike',async (t: any)=>{
+test('deleting a track clears Virtual Rival System tracks on JSON and SQLite alike',async (t: import('node:test').TestContext)=>{
  assert.ok(Cascades.dependencies('tracks').includes('virtualrivalsystems'));
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'source.json'));
  db.data.tracks=[{id:'t',name:'Track'},{id:'u',name:'Other'}];db.data.virtualrivalsystems=[{id:'v',name:'Ghost',trackId:'t'},{id:'w',name:'Keep',trackId:'u'}];db.saveNow();
@@ -61,14 +61,14 @@ test('backups without identities or with duplicate identities are refused',()=>{
  assert.equal(Backup.check(Backup.make({drivers:[{id:'a'},{id:'b'}]})).ok,true);
 });
 
-test('the old-name migration carries an interrupted race',(t: any)=>{
+test('the old-name migration carries an interrupted race',(t: import('node:test').TestContext)=>{
  const app=temp(t),from=path.join(app,'slot-lap-timer');fs.mkdirSync(from);
  fs.writeFileSync(path.join(from,'slot-lap-timer.json'),'{}');fs.writeFileSync(path.join(from,'race-resume.json'),'{"race":1}');fs.writeFileSync(path.join(from,'notes.json'),'{}');
  assert.equal(migrate(app,{strict:true}),true);const to=path.join(app,'slotforge-timing');
  assert.equal(fs.readFileSync(path.join(to,'race-resume.json'),'utf8'),'{"race":1}');assert.ok(fs.existsSync(path.join(to,'slotforge-timing.json')));assert.ok(!fs.existsSync(path.join(to,'notes.json')));
 });
 
-test("generic remove('sessions') on JSON takes the laps and car counters along",async (t: any)=>{
+test("generic remove('sessions') on JSON takes the laps and car counters along",async (t: import('node:test').TestContext)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'database.json'));t.after(async()=>{await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
  db.data.slotcars=[{id:'c',model:'Car',lapsDriven:2,lapsSinceService:2}];db.data.sessions=[{id:'s',date:'2026-01-01',standings:[{carId:'c'}]}];
  db.data.laps=[{id:'l1',sessionId:'s',carId:'c',time:1},{id:'l2',sessionId:'s',carId:'c',time:1}];db.saveNow();

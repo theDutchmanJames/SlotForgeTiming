@@ -1,10 +1,10 @@
 // UI review fixes: unsaved editor drafts on window close, Average lap without pit laps, the 59.9996 s carry in Virtual Rival gaps, and a hardened PDF export window.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const R = path.join(__dirname, '..'), read = (f: any) => fs.readFileSync(path.join(R, f), 'utf8');
+const R = path.join(__dirname, '..'), read = (f: string) => fs.readFileSync(path.join(R, f), 'utf8');
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-let groups = 0; const group = (_name: any, fn: any) => { fn(); groups++; };
+let groups = 0; const group = (_name: string, fn: any) => { fn(); groups++; };
 
 group('Race Results: Average lap leaves pit laps out, as Help and Statistics.figures say', () => {
   const Results = require('../renderer/resultsview.js');

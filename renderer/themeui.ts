@@ -39,7 +39,7 @@ function applyLayers() {
 }
 
 // the colours of a ready-made theme, read from its tile on this screen (the tile carries that theme), so styles.css stays the only place they are written down
-function themePalette(key: any) {
+function themePalette(key: string) {
   const cs = getComputedStyle(document.querySelector(`[data-pick="${key}"]`));
   return Object.fromEntries(Theme.COLORS.map(([k]) => [k, Theme.hex6(cs.getPropertyValue('--' + k)) || (Theme.DEFAULT as any)[k]]));
 }
@@ -63,7 +63,7 @@ function renderThemeSettings(box: any) {
       .map(([k, n]) => `<option value="${k}">${esc(n)}</option>`)
       .join('')}</select><button type="button" class="btn" id="th-copy">Copy its colours</button></div></section>`;
   if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'theme');
-  const $ = (id: any) => document.getElementById(id);
+  const $ = (id: string) => document.getElementById(id);
   const save = async (patch: any) => {
     state.settings = await api.setSettings(patch);
     applyTheme();

@@ -2,12 +2,12 @@
 const E = require('../renderer/engine.js');
 const H_ = require('../renderer/heats.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const people = (n: any) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 // a finished heat without the real race: rows in finishing order, { p: participant, laps, total (ms), best (ms) }
-const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: any) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.total === undefined ? null : r.total, best: r.best === undefined ? null : r.best } })) });
+const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: number) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.total === undefined ? null : r.total, best: r.best === undefined ? null : r.best } })) });
 // heats: list of lists of rows; returns the heat race after all of them
-const run = (n: any, heats: any, cfg: any = {}) => {
+const run = (n: number, heats: any, cfg: any = {}) => {
   const H = E.createHeatRace({ participants: people(n), schedule: heats.map((h: any) => h.map((r: any) => ({ p: r.p, lane: 0 }))), resultBy: 'points', points: [10, 8, 6, 5, 4, 3], ...cfg });
   heats.forEach((h: any) => H.record(fake(h)));
   return H;
@@ -25,9 +25,9 @@ const order = (H: any) => H.overall().map((o: any) => o.participant).join();
 // ---- the standard did not change: the same result as the sort of before 0.94.0 ----
 {
   // a reference of the old rule, written out here: sort by laps (or points) then the other, then the best lap
-  const reference = (n: any, heats: any, resultBy: any) => {
+  const reference = (n: number, heats: any, resultBy: string) => {
     const acc = Array.from({ length: n }, (_, i) => ({ i, laps: 0, points: 0, best: null }));
-    heats.forEach((h: any) => h.forEach((r: any, k: any) => { const a = acc[r.p]; a.laps += r.laps; a.points += [10, 8, 6, 5, 4, 3][k] || 0; if (r.best !== null && (a.best === null || r.best < a.best)) a.best = r.best; }));
+    heats.forEach((h: any) => h.forEach((r: any, k: number) => { const a = acc[r.p]; a.laps += r.laps; a.points += [10, 8, 6, 5, 4, 3][k] || 0; if (r.best !== null && (a.best === null || r.best < a.best)) a.best = r.best; }));
     acc.sort((a, b) => (resultBy === 'points' ? b.points - a.points || b.laps - a.laps : b.laps - a.laps || b.points - a.points) || (a.best ?? 1e12) - (b.best ?? 1e12));
     return acc.map(a => a.i).join();
   };

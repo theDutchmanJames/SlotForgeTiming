@@ -25,7 +25,7 @@ async function consistent(fn: any) {
   }
 }
 const encode = (token: any) => JSON.stringify(token);
-function decode(revision: any) {
+function decode(revision: unknown) {
   let token;
   try {
     if (typeof revision !== 'string' || revision.length > 1024) throw Error();
@@ -114,7 +114,7 @@ function wrap(base: any, client: any, options: any = {}) {
     }, 1000);
     if (saveTimer.unref) saveTimer.unref();
   };
-  const loadParts = (key: any) => {
+  const loadParts = (key: string) => {
     try {
       const saved = options.cacheFile ? JSON.parse(require('node:fs').readFileSync(options.cacheFile, 'utf8')) : null;
       if (saved && saved.version === 1 && saved.key === key && saved.rows && typeof saved.rows === 'object')
@@ -159,10 +159,10 @@ function wrap(base: any, client: any, options: any = {}) {
     return row;
   };
   const adapter = {
-    async customFields(entity: any) {
+    async customFields(entity: string) {
       return entity === 'slotcars' ? Fields.definitions(client) : base.customFields(entity);
     },
-    async addCustomField(entity: any, f: any, operationId: any) {
+    async addCustomField(entity: string, f: any, operationId: any) {
       return entity === 'slotcars'
         ? Fields.write(
             client,
@@ -187,16 +187,16 @@ function wrap(base: any, client: any, options: any = {}) {
     homeStatistics(options: any) {
       return Reads.homeStatistics(base, client, options);
     },
-    historyPage(pool: any, options: any) {
+    historyPage(pool: string, options: any) {
       return Reads.historyPage(base, client, pool, options);
     },
-    historySession(pool: any, id: any, options: any) {
+    historySession(pool: string, id: string, options: any) {
       return Reads.historySession(base, client, pool, id, options);
     },
-    async carStatistics(id: any) {
+    async carStatistics(id: string) {
       return Reads.carStatistics(client, id, await adapter.get('slotcars', id));
     },
-    async transferChoices(entity: any) {
+    async transferChoices(entity: string) {
       if (entity === 'raceclasses') return classes();
       if (entity !== 'slotcars') return base.transferChoices(entity);
       // (2.4.0) reading every car works out its laps and services too (about 3 ms a car), and Import and Export asks twice when it opens (the
@@ -222,7 +222,7 @@ function wrap(base: any, client: any, options: any = {}) {
       });
       return (await transferFlight).map((r: any) => ({ ...r }));
     },
-    async get(entity: any, id: any) {
+    async get(entity: string, id: string) {
       if (entity === 'raceclasses') return (await classes()).find((c: any) => c.id === id) || null;
       if (entity !== 'slotcars') return base.get(entity, id);
       const [car, extra] = await Promise.all([client.currentCar(id, { includeMedia: true }), client.original(id, { omitMedia: true })]);
@@ -241,7 +241,7 @@ function wrap(base: any, client: any, options: any = {}) {
         }
       };
     },
-    async catalogue(entity: any, options: any = {}) {
+    async catalogue(entity: string, options: any = {}) {
       if (entity !== 'slotcars') return base.catalogue(entity, options);
       const key = JSON.stringify(options);
       if (catalogueFlights.has(key)) return catalogueFlights.get(key);
@@ -253,7 +253,7 @@ function wrap(base: any, client: any, options: any = {}) {
         catalogueFlights.delete(key);
       }
     },
-    async cataloguePage(entity: any, options: any = {}) {
+    async cataloguePage(entity: string, options: any = {}) {
       if (entity !== 'slotcars') return base.catalogue(entity, options);
       const { query, limit, cursor } = C.options(entity, options);
       if (cursor && (cursor.query !== query || !Number.isSafeInteger(cursor.offset) || cursor.offset < 0))
@@ -322,7 +322,7 @@ function wrap(base: any, client: any, options: any = {}) {
         throw e;
       }
     },
-    async referencePage(entity: any, options: any = {}) {
+    async referencePage(entity: string, options: any = {}) {
       if (entity !== 'slotcars') return base.referencePage(entity, options);
       const R = require('./reference-read'),
         o = R.options(entity, options),
@@ -345,18 +345,18 @@ function wrap(base: any, client: any, options: any = {}) {
         next: page.nextOffset === null ? null : R.cursor(entity, encode(page.token), page.nextOffset - 1)
       };
     },
-    async referenceDetails(entity: any, ids: any, revision: any) {
+    async referenceDetails(entity: string, ids: string[], revision: string) {
       if (entity !== 'slotcars') return base.referenceDetails(entity, ids, revision);
       require('./reference-read').selection(entity, ids, revision);
       return consistent(async () => {
         const token = decode(revision);
         await client.catalogue({ limit: 1, token });
-        const rows = await boundedMap(ids, (id: any) => adapter.get(entity, id));
+        const rows = await boundedMap(ids, (id: string) => adapter.get(entity, id));
         await client.catalogue({ limit: 1, token });
         return rows;
       });
     },
-    async list(entity: any) {
+    async list(entity: string) {
       if (entity === 'raceclasses') return classes();
       if (entity !== 'slotcars') return base.list(entity);
       const rows = [];
@@ -375,8 +375,9 @@ function wrap(base: any, client: any, options: any = {}) {
         if (token) await client.catalogue({ limit: 1, token });
         const input = await base.raceInputs({ ...options, rows: options.rows.map((r: any) => ({ ...r, carId: '' })) });
         input.collections.raceclasses = await classes();
-        input.collections.slotcars = await boundedMap([...new Set<any>(options.rows.map((r: any) => r.carId).filter(Boolean))], (id: any) =>
-          adapter.get('slotcars', id)
+        input.collections.slotcars = await boundedMap(
+          [...new Set<any>(options.rows.map((r: any) => r.carId).filter(Boolean))],
+          (id: string) => adapter.get('slotcars', id)
         );
         if (input.collections.slotcars.some((c: any) => c.sharedLibrary.archived)) throw Error('An archived car cannot start a new race.');
         if (token) await client.catalogue({ limit: 1, token });
@@ -406,7 +407,7 @@ function wrap(base: any, client: any, options: any = {}) {
       if (entity === 'slotcars') throw Error('Shared car editing is still under qualification.');
       return base.add(entity, item);
     },
-    async update(entity: any, id: any, patch: any) {
+    async update(entity: string, id: string, patch: any) {
       if (entity === 'slotcars') {
         // Race-time tyre selection is a Timing simulation setting, never a fitted
         // physical tyre change. Preserve other companion fields with a small patch.
@@ -451,7 +452,7 @@ function wrap(base: any, client: any, options: any = {}) {
       client.scheduleHistory();
       return value;
     },
-    async remove(entity: any, id: any) {
+    async remove(entity: string, id: string) {
       if (entity === 'raceclasses' && String(id).startsWith('shared-class-'))
         throw Error('This class is used by shared cars. Change their Race class labels before removing it.');
       if (entity === 'slotcars') {
@@ -490,7 +491,7 @@ function wrap(base: any, client: any, options: any = {}) {
       client.scheduleHistory();
       return id;
     },
-    async removeSession(id: any) {
+    async removeSession(id: string) {
       await require('./shared-library-adopted-history').prepare(base, client, id);
       const value = await base.removeSession(id);
       client.scheduleHistory();

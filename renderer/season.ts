@@ -11,8 +11,8 @@ const SeasonLib = (function (root: any) {
   const P = typeof module !== 'undefined' ? require!('./champpoints.js') : root.ChampPts;
   const speed = () => (typeof module !== 'undefined' ? require!('./speed.js') : root.Speed); // (looked up when it is used: the order in which the scripts are loaded does not matter)
 
-  const r3 = (v: any) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
-  const rounded = (v: any) => Math.round(v * 100) / 100;
+  const r3 = (v: number) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
+  const rounded = (v: number) => Math.round(v * 100) / 100;
 
   // The championship of a race, when its board can count over the rounds: the race is a race of a round of a championship that exists, and it gives points (a practice, a qualifying or a race of no points does not).
   // raw: the record from the database; tag: the tag of the race (the champ of the race). { c, tag } or null.
@@ -62,8 +62,8 @@ const SeasonLib = (function (root: any) {
       sessions,
       tag,
       people,
-      (id: any, p: any) => (byS.get(id) || []).filter((l: any) => (p.asTeam ? l.teamId === p.teamId : l.driverId === p.driverId)),
-      (id: any) => trackOf.get(id)
+      (id: string, p: any) => (byS.get(id) || []).filter((l: any) => (p.asTeam ? l.teamId === p.teamId : l.driverId === p.driverId)),
+      (id: string) => trackOf.get(id)
     );
   }
 

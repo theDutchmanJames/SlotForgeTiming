@@ -1,10 +1,10 @@
 'use strict';
 // Overview-only data: truthy picture slots and call switches preserve the existing
 // renderer's counts without transferring pictures, recordings or call sentences.
-function check(entity: any) {
+function check(entity: string) {
   if (!['imagesets', 'audiosets'].includes(entity)) throw Error('Unsupported media set collection.');
 }
-function summary(entity: any, row: any) {
+function summary(entity: string, row: any) {
   check(entity);
   if (entity === 'imagesets')
     return {
@@ -23,15 +23,15 @@ function summary(entity: any, row: any) {
     )
   };
 }
-function sqliteSummary(store: any, entity: any, id: any) {
+function sqliteSummary(store: any, entity: string, id: string) {
   check(entity);
   const C = require('./sqlite-catalogue'),
-    read = (parts: any) => C.read(store, entity, id, parts);
+    read = (parts: string[]) => C.read(store, entity, id, parts);
   const row: any = { id, name: read(['name']) };
   // Shape includes keys and structure, never media bytes or sentence values.
   const shape = JSON.parse(store.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id).shape);
-  const branch = (key: any) => shape[1].find(([name]: any) => name === key)?.[1];
-  const entries = (key: any) => {
+  const branch = (key: string) => shape[1].find(([name]: any) => name === key)?.[1];
+  const entries = (key: string) => {
     const node = branch(key);
     return node?.[0] === 'object'
       ? node[1].map(([name, next]: any) => [name, next[0] === 'object' ? {} : read([key, name])])

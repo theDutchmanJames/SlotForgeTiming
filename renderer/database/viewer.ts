@@ -2,15 +2,15 @@
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 // The view card of a slotcar, a track or a driver (click its row or card): everything that is filled in, to look at, with nothing to change here.
 // The main picture is on top, then the details, then (slotcars) the other pictures as small ones to click. A click on a picture shows it large; a click on that, or Escape, closes it.
-function openView(e: any, item: any) {
+function openView(e: string, item: any) {
   const s = state.schema[e];
-  const getv = (k: any) =>
+  const getv = (k: string) =>
     e === 'tracks' && k === 'laneModifier'
       ? Speed.modifier(item)
       : e === 'slotcars' && k === 'servicesDone'
         ? CarStats.servicesOf(item)
         : item[k]; // (a track saved before the lane length modifier shows what it always did)
-  const filled = (v: any) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
+  const filled = (v?: unknown) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
   const named = (s.title || []).length === 1; // (a name is the title of the card already; brand, manufacturer and model are three facts, so they stay in the list)
   const rows = [
     ...s.fields
@@ -58,7 +58,7 @@ function openView(e: any, item: any) {
   }).join('');
   const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' } as any)[e] || '';
   // (2.4.0, "Garage") without a photo: the car drawn in its livery, the driver's helmet, the track with its lanes
-  const noPictureDrawn = (e: any, i: any, t: any) =>
+  const noPictureDrawn = (e: string, i: any, t: string) =>
     typeof Garage === 'undefined'
       ? `<span class="ph" style="background:${hue(t)}">${esc((t.trim()[0] || '?').toUpperCase())}</span>`
       : `<span class="ph vcdrawn">${
@@ -88,12 +88,12 @@ function openView(e: any, item: any) {
     <div class="vchead-t">${kind ? `<span class="vckind">${kind}</span>` : ''}<h3 class="vctitle">${esc(t)}</h3>${svcSt && svcSt.due ? '<span class="svc-due">Service due</span>' : ''}</div></div>
     ${e === 'slotcars' && typeof PaddockSpecs !== 'undefined' ? PaddockSpecs.html(item) : ''}
     ${rows.length ? sections : '<p class="muted">Nothing more is filled in.</p>'}
-    ${gal.length ? `<h4 class="vcgaltitle">${gal.length === 1 ? 'Another picture' : gal.length + ' more pictures'}</h4><div class="vcgal">${gal.map((src: any, i: any) => `<button type="button" class="vcthumb" data-big="${i + (main ? 1 : 0)}" aria-label="Show picture ${i + 1} large"><img class="galthumb" src="${esc(src)}" alt="Picture ${i + 1}"></button>`).join('')}</div>` : ''}
+    ${gal.length ? `<h4 class="vcgaltitle">${gal.length === 1 ? 'Another picture' : gal.length + ' more pictures'}</h4><div class="vcgal">${gal.map((src: string, i: number) => `<button type="button" class="vcthumb" data-big="${i + (main ? 1 : 0)}" aria-label="Show picture ${i + 1} large"><img class="galthumb" src="${esc(src)}" alt="Picture ${i + 1}"></button>`).join('')}</div>` : ''}
     <div class="row"><button class="btn" type="button" id="vcclose">Close</button><button class="btn primary" type="button" id="vcedit">${e === 'slotcars' && item.paddock ? 'Edit Timing settings' : 'Edit'}</button></div>
     <div class="vcbig" id="vcbig" hidden role="dialog" aria-label="Large picture"><img id="vcbigimg" alt=""><p>Click the picture or press Escape to close it</p></div></div>`;
   let large = false; // is a picture shown large at the moment? (it covers the card, so any click while it is shown is a click on it)
   if (e === 'slotcars' && typeof PaddockSpecs !== 'undefined') PaddockSpecs.mount(dlg.querySelector('.paddock-specs'), item);
-  const showLarge = (on: any) => {
+  const showLarge = (on: boolean) => {
     large = on;
     byId('vcbig').hidden = !on;
   };

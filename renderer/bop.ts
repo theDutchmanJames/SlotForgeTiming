@@ -103,7 +103,7 @@ const BopLib = (function (root: any) {
       tank: bool(o.tank, DEFAULTS.tank)
     };
     if (Array.isArray(o.laneFactors))
-      c.laneFactors = o.laneFactors.map((f: any) => (typeof f === 'number' && f > 0 && Number.isFinite(f) ? f : 1));
+      c.laneFactors = o.laneFactors.map((f: unknown) => (typeof f === 'number' && f > 0 && Number.isFinite(f) ? f : 1));
     return c;
   }
   // The settings page's values (the free-form settings of the app, bopMode, bopWho...) with their defaults
@@ -196,7 +196,7 @@ const BopLib = (function (root: any) {
       if (c.rate !== false) r += n;
       if (c.tank === true) t += n;
     });
-    const cap = (v: any) => Math.max(-MAXP, Math.min(MAXP, v));
+    const cap = (v: number) => Math.max(-MAXP, Math.min(MAXP, v));
     return { use: 1 - cap(u) / 100, rate: 1 + cap(r) / 100, tank: 1 + cap(t) / 100 };
   }
 
@@ -285,7 +285,7 @@ const BopLib = (function (root: any) {
     const cfg = eng && eng.bop;
     if (!cfg) return { on: false, mode: '', info: '', rows: [] };
     const open = OPEN.includes(phase) && eng.status !== 'finished',
-      sec = (x: any) => (Math.round(x * 100) / 100).toFixed(2) + ' s';
+      sec = (x: number) => (Math.round(x * 100) / 100).toFixed(2) + ' s';
     const info =
       cfg.mode === 'manual'
         ? 'Manual: press Hinder or Help for a lane.'
@@ -298,7 +298,7 @@ const BopLib = (function (root: any) {
               : 'waiting for laps from at least two cars.');
     const rows = (lanes || []).map(lane => {
       const c = (eng.cars || []).find((x: any) => x.lane === lane),
-        btn = (text: any, dis: any, on: any) => ({ text, disabled: !!dis, on: !!on });
+        btn = (text: string, dis: boolean, on: boolean) => ({ text, disabled: !!dis, on: !!on });
       if (!c) return { lane, show: false };
       const bop = c.bop || 0,
         out = !open || c.done || c.retired || c.dq,

@@ -4,17 +4,17 @@
   else root.Forge = factory(root.Geometry, root.RoutedTracks, root.FreeForm, root.TrackElevation);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (G: any, R: any, FF: any, H: any) {
   'use strict';
-  const rad = (d: any) => (d * Math.PI) / 180,
-    deg = (r: any) => (r * 180) / Math.PI,
-    dist = (a: any, b: any) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-    wrap = (a: any) => ((((a + 180) % 360) + 360) % 360) - 180;
+  const rad = (d: number) => (d * Math.PI) / 180,
+    deg = (r: number) => (r * 180) / Math.PI,
+    dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+    wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
   const uid = () => globalThis.crypto?.randomUUID?.() || 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-  function point(p: any, t: any) {
+  function point(p: number[], t: any) {
     const a: any = rad(t.angle),
       y = p[1] * (t.flip ? -1 : 1);
     return [t.x + p[0] * Math.cos(a) - y * Math.sin(a), t.y + p[0] * Math.sin(a) + y * Math.cos(a)];
   }
-  function direction(a: any, t: any) {
+  function direction(a: number, t: any) {
     return wrap(t.angle + (t.flip ? -a : a));
   }
   function pose(def: any, x = 0, y = 0) {
@@ -23,7 +23,7 @@
   const magnets = (d: any) => d.geometry.planningConnectors || d.geometry.connectors;
   function ports(p: any, defs: any) {
     const d: any = defs[p.definitionId];
-    return magnets(d).map((c: any, i: any) => ({
+    return magnets(d).map((c: any, i: number) => ({
       pieceId: p.id,
       index: i,
       position: point(c.position, p),
@@ -40,10 +40,10 @@
     if (a.family !== b.family || (!(a.routed && b.routed) && Math.abs(a.width - b.width) >= 0.1)) return false;
     if (a.planning || b.planning) return true;
     if (a.lanes.length !== b.lanes.length) return false;
-    const offsets = (p: any) => p.lanes.map((l: any) => dist(l, p.position)).sort((x: any, y: any) => x - y),
+    const offsets = (p: any) => p.lanes.map((l: number[]) => dist(l, p.position)).sort((x: number, y: number) => x - y),
       aa = offsets(a),
       bb = offsets(b);
-    return aa.every((d: any, i: any) => Math.abs(d - bb[i]) < 0.1);
+    return aa.every((d: number, i: number) => Math.abs(d - bb[i]) < 0.1);
   }
   function join(p: any, def: any, portIndex: any, target: any) {
     const c = magnets(def)[portIndex];
@@ -58,8 +58,8 @@
     if (a.planning || b.planning) return true;
     if (a.lanes.length !== b.lanes.length) return false;
     const remaining = b.lanes.slice();
-    return a.lanes.every((l: any) => {
-      const i = remaining.findIndex((t: any) => dist(l, t) < tolerance);
+    return a.lanes.every((l: number[]) => {
+      const i = remaining.findIndex((t: number[]) => dist(l, t) < tolerance);
       if (i < 0) return false;
       remaining.splice(i, 1);
       return true;
@@ -71,7 +71,7 @@
       ambiguous = new Set(),
       buckets = new Map();
     const key = (p: any) => p.pieceId + ':' + p.index,
-      cell = (p: any) => p.position.map((v: any) => Math.floor(v / tolerance));
+      cell = (p: any) => p.position.map((v: number) => Math.floor(v / tolerance));
     for (const p of all) {
       const k = cell(p).join(',');
       if (!buckets.has(k)) buckets.set(k, []);
@@ -267,7 +267,7 @@
   }
   function bounds(items: any, defs: any) {
     if (!items.length) return [0, 0, 1000, 700];
-    const ps = items.flatMap((p: any) => outline(defs[p.definitionId]).map((v: any) => point(v, p)));
+    const ps = items.flatMap((p: any) => outline(defs[p.definitionId]).map((v: number[]) => point(v, p)));
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -333,12 +333,12 @@
       corners.some((c, j) => intersects(q, polygon[(i + 1) % polygon.length], c, corners[(j + 1) % 4]))
     );
   }
-  function samples(p: any, def: any, lane: any, reverse = false) {
+  function samples(p: any, def: any, lane: number, reverse = false) {
     const l = def.geometry.lanePaths[lane],
       s = l.segments[0];
     let list;
     if (s.type === 'polyline')
-      list = s.points.map((q: any, i: any) => ({ p: q, d: s.distancesMm[i], k: s.curvaturesPerMm[i] * (p.flip ? -1 : 1) }));
+      list = s.points.map((q: number[], i: number) => ({ p: q, d: s.distancesMm[i], k: s.curvaturesPerMm[i] * (p.flip ? -1 : 1) }));
     else if (s.type === 'line')
       list = [
         { p: s.from, d: 0, k: 0 },
@@ -375,7 +375,7 @@
               ? 'FreeForm uses one whole circuit per design.'
               : g.issues[0]?.message || 'Close the FreeForm reference loop.'
         };
-      const routes = g.lanePaths.map((lane: any, i: any) => {
+      const routes = g.lanePaths.map((lane: any, i: number) => {
         const route: any = {
           id: lane.id,
           lengthMm: lane.lengthMm,
@@ -429,7 +429,7 @@
         const end = part.at(-1).p,
           next = order[(i + 1) % order.length],
           nextPorts = ports(next.p, defs)[next.entry];
-        lane = nextPorts.lanes.findIndex((l: any) => dist(l, end) < 0.2);
+        lane = nextPorts.lanes.findIndex((l: number[]) => dist(l, end) < 0.2);
         if (lane < 0) return { closed: false, openEnds: 0, routes: [], reason: 'Slot positions do not match at a connection.' };
       }
       if (lane !== startLane)
@@ -440,7 +440,7 @@
     }
     return { closed: true, openEnds: 0, routes: result, reason: 'One closed circuit' };
   }
-  function at(route: any, d: any) {
+  function at(route: any, d: number) {
     d = ((d % route.lengthMm) + route.lengthMm) % route.lengthMm;
     if (route.segments) {
       const sections = route.sections;
@@ -510,7 +510,7 @@
         speeds[j] = Math.min(speeds[j], Math.sqrt(speeds[(j + count - 1) % count] ** 2 + 2 * profile.acceleration * ds));
       }
     }
-    return (d: any) => {
+    return (d: number) => {
       const u = ((((d / route.lengthMm) % 1) + 1) % 1) * count,
         i = Math.floor(u),
         f = u - i;
@@ -588,7 +588,7 @@
         Math.abs(p.widthMm - d.parameters.widthMm) > 1e-6 ||
         !Array.isArray(p.laneOffsetsMm) ||
         p.laneOffsetsMm.length !== d.parameters.laneOffsetsMm.length ||
-        p.laneOffsetsMm.some((v: any, i: any) => !Number.isFinite(v) || Math.abs(v - d.parameters.laneOffsetsMm[i]) > 1e-6)
+        p.laneOffsetsMm.some((v: number, i: number) => !Number.isFinite(v) || Math.abs(v - d.parameters.laneOffsetsMm[i]) > 1e-6)
       )
         throw Error('FreeForm slot offsets disagree with its construction profile.');
       return { ...d, color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : d.color, mirror: raw.mirror !== false };
@@ -1182,9 +1182,9 @@
             ...segment,
             distancesMm: segment.distancesMm.slice(),
             referenceFractions: segment.referenceFractions.slice(),
-            points: segment.points.map((q: any) => point(q, placement)),
-            headingsDeg: segment.headingsDeg.map((a: any) => direction(a, placement)),
-            curvaturesPerMm: segment.curvaturesPerMm.map((k: any) => k * (placement.flip ? -1 : 1))
+            points: segment.points.map((q: number[]) => point(q, placement)),
+            headingsDeg: segment.headingsDeg.map((a: number) => direction(a, placement)),
+            curvaturesPerMm: segment.curvaturesPerMm.map((k: number) => k * (placement.flip ? -1 : 1))
           };
           if (section.reverse) {
             out.points.reverse();

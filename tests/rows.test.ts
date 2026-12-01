@@ -2,13 +2,13 @@
 const { createRace } = require('../renderer/engine.js');
 const T = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Rows = require('../renderer/rows.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', flag: ['NL', '', ''][i], avatar: '', carName: 'car' }));
 const eng = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: { on: true, mode: 'every', every: 5, seconds: 5, dq: 0, types: [] }, entries: people }); eng.start(0);
 [5000, 10200].forEach(t => eng.cross(0, t)); [6000].forEach(t => eng.cross(1, t));
 const S = (over: any = {}) => { const st = eng.standings(); return { eng, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
-  carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), ...over }; };
+  carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), ...over }; };
 
 // the starting design
 const D = Rows.defaultDesign();
@@ -99,7 +99,7 @@ ok('...more drivers than there are sample names still show something in every ce
 // text wider than its cell is made smaller. (The page measures; here the measuring is replaced by numbers.)
 {
   const cell = () => ({ style: { fontSize: 'old' } });
-  const mk = (list: any) => ({ querySelectorAll: (sel: any) => (sel === '.rrow .rcell > .lw-val' ? list : []) });
+  const mk = (list: any) => ({ querySelectorAll: (sel: string) => (sel === '.rrow .rcell > .lw-val' ? list : []) });
   const cs = [cell(), cell(), cell(), cell(), cell()], sizes = [{ box: 100, text: 80 }, { box: 100, text: 200 }, { box: 100, text: 100.4 }, { box: 0, text: 50 }, { box: 100, text: 1000 }];
   Rows.fitText(mk(cs), (c: any) => sizes[cs.indexOf(c)]);
   ok('a cell whose text fits keeps the size of its row (and an old fit is taken away)', cs[0].style.fontSize === '' && cs[2].style.fontSize === '');
@@ -107,7 +107,7 @@ ok('...more drivers than there are sample names still show something in every ce
   ok('...never smaller than a fifth, and a cell without width (hidden) is left alone', cs[4].style.fontSize === '20%' && cs[3].style.fontSize === '');
   const t = []; Rows.fitText(mk([cell(), cell()]), (_c: any) => { t.push('m'); return { box: 10, text: 5 }; });
   ok('every cell is measured', t.length === 2);
-  const order: any[] = []; const c2 = [{ style: { set fontSize(_v: any) { order.push('set'); } } }, { style: { set fontSize(_v: any) { order.push('set'); } } }];
+  const order: any[] = []; const c2 = [{ style: { set fontSize(_v: string) { order.push('set'); } } }, { style: { set fontSize(_v: string) { order.push('set'); } } }];
   Rows.fitText(mk(c2), () => { order.push('measure'); return { box: 10, text: 20 }; });
   ok('...all of them first and then the sizes are set (one layout of the page, not one for every cell)', order.slice(0, 4).join() === 'set,set,measure,measure' && order.slice(4).join() === 'set,set');
 }
@@ -115,7 +115,7 @@ ok('...more drivers than there are sample names still show something in every ce
 
 // closing up the blank space between the columns: a design with position, flag and callsign at the left and the points far away at the right
 {
-  const cell = (type: any, x: any, w: any, y = 5) => ({ ...Wd.newWidget(type, 0, x, y), x, y, w, h: 60, textSize: 30, showTitle: false });
+  const cell = (type: string, x: number, w: number, y = 5) => ({ ...Wd.newWidget(type, 0, x, y), x, y, w, h: 60, textSize: 30, showTitle: false });
   const far = { ...D, widgets: [cell('position', 5, 70), cell('driverflag', 80, 70), cell('callsign', 155, 100), cell('champpoints', 780, 200)] };
   const near = Rows.layoutOf(far, { gaps: 0 }), half = Rows.layoutOf(far, { gaps: 50 }), as = Rows.layoutOf(far, { gaps: 100 });
   ok('the share of blank space kept is 0 to 100 percent, all of it when not set', Rows.gapsOf() === 1 && Rows.gapsOf('') === 1 && Rows.gapsOf(null) === 1 && Rows.gapsOf(0) === 0 && Rows.gapsOf('50') === 0.5 && Rows.gapsOf(150) === 1 && Rows.gapsOf(-5) === 0 && Rows.gapsOf('abc') === 1);
@@ -147,19 +147,19 @@ ok('...more drivers than there are sample names still show something in every ce
 
 
 // Fill the frame (0.76.0): off (the rows keep their shape), taller rows, or the free height between the rows
-{ const cell = (type: any, x: any, w: any, y = 5) => ({ ...Wd.newWidget(type, 0, x, y), x, y, w, h: 60, textSize: 30, showTitle: false }), far = { ...D, widgets: [cell('position', 5, 70), cell('driverflag', 80, 70), cell('callsign', 155, 100), cell('champpoints', 780, 200)] };
+{ const cell = (type: string, x: number, w: number, y = 5) => ({ ...Wd.newWidget(type, 0, x, y), x, y, w, h: 60, textSize: 30, showTitle: false }), far = { ...D, widgets: [cell('position', 5, 70), cell('driverflag', 80, 70), cell('callsign', 155, 100), cell('champpoints', 780, 200)] };
   const fl = Wd.def('leaderboard').options.find((o: any) => o.key === 'fill');
-  ok('the widget has a Fill the frame choice: Off, Taller rows, More space between the rows; off to begin with, and only with a row design', fl && fl.type === 'select' && fl.default === 'off' && fl.rowsOnly === true && !fl.classic && fl.label === 'Fill the frame' && fl.choices.map((c: any) => c[0]).join() === 'off,rows,gaps' && fl.choices[1][1] === 'Taller rows' && fl.choices[2][1] === 'More space between the rows');
+  ok('the widget has a Fill the frame choice: Off, Taller rows, More space between the rows; off to begin with, and only with a row design', fl && fl.type === 'select' && fl.default === 'off' && fl.rowsOnly === true && !fl.classic && fl.label === 'Fill the frame' && fl.choices.map((c: string[]) => c[0]).join() === 'off,rows,gaps' && fl.choices[1][1] === 'Taller rows' && fl.choices[2][1] === 'More space between the rows');
   ok('...the hint says what each choice does, and that a full frame does not change', /Taller rows/.test(fl.hint) && /More space between the rows/.test(fl.hint) && /does not change/.test(fl.hint) && /Size of the rows/.test(fl.hint));
   ok('anything but rows and gaps is off', ['', undefined, null, 'off', 'ROWS', 'Gaps', 'x', 1, true].every(v => Rows.fillOf(v) === '') && Rows.fillOf('rows') === 'rows' && Rows.fillOf('gaps') === 'gaps');
-  const plain = Rows.html(D, S()), mark = (f: any) => Rows.html(D, S(), undefined, { fill: f });
+  const plain = Rows.html(D, S()), mark = (f?: string) => Rows.html(D, S(), undefined, { fill: f });
   ok('the rows say which fill they have (the sheet does the rest)', mark('rows').includes('<div class="rrows" data-fill="rows" style="') && mark('gaps').includes('<div class="rrows" data-fill="gaps" style="'));
   ok('...and nothing about it when it is off, or not known (the rows are exactly as before)', ['off', '', undefined, 'x'].every(f => mark(f) === plain) && !plain.includes('data-fill'));
   ok('...the rows themselves are the same in every fill: only the one attribute differs (the shape, the cells, the colours)', mark('rows').replace(' data-fill="rows"', '') === plain && mark('gaps').replace(' data-fill="gaps"', '') === plain);
   ok('...also with a header, a size choice and closed-up columns (the sheet still gets the same height, size and width)', (() => { const o = { scale: 50, gaps: 0 }, hd2 = { ...far, header: true, headerH: 40 }, a = Rows.html(hd2, S(), undefined, o), b = Rows.html(hd2, S(), undefined, { ...o, fill: 'rows' }); return b.includes('data-fill="rows"') && b.replace(' data-fill="rows"', '') === a && b.includes('--rtot:268;--rk:0.5;--rw:470') && b.includes('rrow-head'); })());
   ok('...and in the preview of the editor', Rows.sampleHtml(D, 8, [], { fill: 'gaps' }).includes('<div class="rrows" data-fill="gaps" style="--rtot:602;--rk:1') && !Rows.sampleHtml(D, 8, [], {}).includes('data-fill') && Rows.sampleHtml(D, 8, [], { fill: 'rows' }).replace(' data-fill="rows"', '') === Rows.sampleHtml(D, 8));
   ok('an empty race with a fill is still not a division by zero', Rows.html(D, S({ standings: () => [] }), undefined, { fill: 'rows' }).includes('--rtot:1;'));
-  const css = require('fs').readFileSync(require('path').join(__dirname, '../renderer/styles.css'), 'utf8'), has = (t: any) => css.includes(t);
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../renderer/styles.css'), 'utf8'), has = (t: string) => css.includes(t);
   ok('the style sheet makes the board as tall as the frame times the size choice, with the rows below each other', has('.lw-val > .rrows[data-fill]{height:calc(100cqh * var(--rk, 1));display:flex;flex-direction:column}') && has('.rrows[data-fill] > .rrow{flex:none}'));
   ok('...taller rows share the height (the header keeps its shape, and the row\'s own shape is let go)', has('.rrows[data-fill=rows] > .rrow:not(.rrow-head){flex:1 1 0;aspect-ratio:auto!important}'));
   ok('...more space: the rows after a row (not the one after the header) take the free height as their space', has('.rrows[data-fill=gaps] > .rrow:not(.rrow-head) + .rrow{margin-top:auto!important}'));
@@ -171,7 +171,7 @@ ok('...more drivers than there are sample names still show something in every ce
   const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: { on: true, mode: 'every', every: 5, seconds: 5, dq: 0, types: [] }, entries: people }); e2.start(0);
   [5000, 10000].forEach(t => e2.cross(0, t)); e2.cross(1, 4000); [6000, 9000].forEach(t => e2.cross(2, t)); e2.addPoints(1, 3, 9500);
   const S2 = (over: any = {}) => { const st = e2.standings(); return { eng: e2, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
-    carByLane: (l: any) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), rowDesigns: [{ id: 'R1', name: 'Mine', ...D }], ...over }; };
+    carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), rowDesigns: [{ id: 'R1', name: 'Mine', ...D }], ...over }; };
   const board = (opt: any, over?: any) => T.content({ type: 'leaderboard', opt }, S2(over)).html;
   const order = (h: any) => ['Alex', 'Sam', 'Kim'].map(n => [n, h.indexOf('>' + n + '<')]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]).join(' ');
   const classic = (opt: any) => order(board(opt)), design = (opt: any) => order(board({ design: 'R1', ...opt }));
@@ -189,19 +189,19 @@ ok('...more drivers than there are sample names still show something in every ce
   ok('the From place and To place count in the order of the board: places 2 to 2 of the best-lap order is Sam, 1 to 1 is Kim, from 3 is Alex', classic({ orderBy: 'best', from: 2, to: 2 }) === 'Sam' && design({ orderBy: 'best', from: 2, to: 2 }) === 'Sam'
     && classic({ orderBy: 'best', to: 1 }) === 'Kim' && design({ orderBy: 'best', from: 3 }) === 'Alex' && classic({ orderBy: 'lane', from: 2 }) === 'Sam Kim');
   { // the Position cell and the leader look of an ordered board
-    const rowsOf = (h: any) => h.split('class="rrow ').slice(1), cls = (r: any) => r.slice(0, r.indexOf('"')), pos = (r: any) => (/class="lw live rcell[^"]*"[^>]*><span class="lw-val"[^>]*>(\d+)</.exec(r) || [])[1];
+    const rowsOf = (h: string) => h.split('class="rrow ').slice(1), cls = (r: string) => r.slice(0, r.indexOf('"')), pos = (r: string) => (/class="lw live rcell[^"]*"[^>]*><span class="lw-val"[^>]*>(\d+)</.exec(r) || [])[1];
     const lane = rowsOf(board({ design: 'R1', orderBy: 'lane' })), race = rowsOf(board({ design: 'R1' }));
     ok('the Position cell of an ordered board counts its rows (1, 2, 3), the board of the race shows the places of the race', lane.map(pos).join() === '1,2,3' && race.map(pos).join() === '1,2,3' && rowsOf(board({ design: 'R1', orderBy: 'lane', orderDir: 'worst' })).map(pos).join() === '1,2,3');
     ok('...so in the lane order Alex is first (position 1) though Kim leads the race, and Kim is third', lane[0].includes('>Alex<') && pos(lane[0]) === '1' && lane[2].includes('>Kim<') && pos(lane[2]) === '3');
     ok('the first row of an ordered board has the leader look (the leader of that order), the race leader does not keep it', cls(lane[0]).includes('rrow-leader') && !cls(lane[2]).includes('rrow-leader') && cls(race[0]).includes('rrow-leader') && race[0].includes('>Kim<'));
-    const cl = board({ orderBy: 'lane' }).split(/<tr(?:\s[^>]*)?>/).slice(1), posOf = (r: any) => (/lb-pos">(\d+)</.exec(r) || [])[1];
+    const cl = board({ orderBy: 'lane' }).split(/<tr(?:\s[^>]*)?>/).slice(1), posOf = (r: string) => (/lb-pos">(\d+)</.exec(r) || [])[1];
     ok('the classic table counts its rows too: Pos 1 for Alex, 2 for Sam, 3 for Kim (Kim leads the race)', cl.length === 3 && cl.map(posOf).join() === '1,2,3' && cl[0].includes('>Alex<') && cl[2].includes('>Kim<') && board({}).split(/<tr(?:\s[^>]*)?>/).slice(1)[0].includes('>Kim<')); }
   { const alexGap = e2.standings().find((x: any) => x.car.driverName === 'Alex').gap;
     ok('the other cells keep their own values in an ordered board: Kim\'s best lap is still 3.000 and Alex has the gap of the race, not a gap in the order of the board', !!alexGap && board({ orderBy: 'lane' }).includes('>3.000<') && board({ orderBy: 'lane' }).includes('>' + alexGap + '<') && board({ design: 'R1', orderBy: 'lane' }).includes('>3.000<')); }
   ok('the Leaderboard widget has "Order by" (a choice of values, the race position as the standard) and "Best or worst on top" that only shows when a value is chosen', (() => {
     const o = Wd.def('leaderboard').options, by = o.find((x: any) => x.key === 'orderBy'), dir = o.find((x: any) => x.key === 'orderDir');
-    return by && dir && by.type === 'select' && by.default === 'position' && by.rerender === true && by.choices[0][0] === 'position' && by.choices.length === 18 && by.choices.some((c: any) => c[0] === 'totaltime') && by.choices.some((c: any) => c[0] === 'totaltimeall') && typeof by.hintOf === 'function' && by.hintOf('best').includes('fastest lap')
-      && dir.type === 'select' && dir.default === 'best' && dir.choices.map((c: any) => c[0]).join() === 'best,worst' && dir.show({}) === false && dir.show({ orderBy: 'position' }) === false && dir.show({ orderBy: 'best' }) === true && !by.classic && !by.rowsOnly && !dir.classic && !dir.rowsOnly;
+    return by && dir && by.type === 'select' && by.default === 'position' && by.rerender === true && by.choices[0][0] === 'position' && by.choices.length === 18 && by.choices.some((c: string[]) => c[0] === 'totaltime') && by.choices.some((c: string[]) => c[0] === 'totaltimeall') && typeof by.hintOf === 'function' && by.hintOf('best').includes('fastest lap')
+      && dir.type === 'select' && dir.default === 'best' && dir.choices.map((c: string[]) => c[0]).join() === 'best,worst' && dir.show({}) === false && dir.show({ orderBy: 'position' }) === false && dir.show({ orderBy: 'best' }) === true && !by.classic && !by.rowsOnly && !dir.classic && !dir.rowsOnly;
   })());
 }
 

@@ -9,7 +9,7 @@ const W = require('../renderer/widgets.js');
 const { code, has } = require('./source.cjs');
 
 // as wbToWidget in widgetbuilder.js: a saved widget -> a widget for a layout
-const toWidget = (r: any, lane: any) => {
+const toWidget = (r: any, lane: number) => {
   const g: any = { id: 'n', type: r.type, lane, x: 0, y: 0, w: 300, h: 60, opt: {} };
   g.opt = /^image/.test(r.type) ? { image: r.image || '', fit: r.fit || 'contain', rules: r.rules || [] } : { text: r.text };
   g.w = Number(r.w) || g.w;

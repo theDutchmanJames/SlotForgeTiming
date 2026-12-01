@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),M=require('../renderer/multiclass'),E=require('../renderer/engine'),C=require('../renderer/championship'),CP=require('../renderer/champpoints'); require('../renderer/liveshare');
-let n=0;function test(name: any,f: any){f();console.log('ok '+name);n++;}
+let n=0;function test(name: string,f: any){f();console.log('ok '+name);n++;}
 const profile=(extra?: any)=>M.clean({name:'Club classes',classes:[{id:'gt',name:'GT3',color:'#53ba8a'},{id:'proto',name:'Prototypes',color:'#ab9eff'}],...extra});
 const entries=[{lane:0,participant:0,driverId:'a',driverName:'Alex',raceClass:'gt'},{lane:1,participant:1,driverId:'b',driverName:'Sam',raceClass:'proto'},{lane:2,participant:2,driverId:'c',driverName:'Kim',raceClass:'gt'}];
 const cfg=(extra?: any)=>({type:'race',laps:10,endRule:'all',skipFirst:false,multiclass:profile(),entries:structuredClone(entries),classPoints:[10,8,6],...extra});

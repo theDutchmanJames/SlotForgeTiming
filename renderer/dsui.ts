@@ -48,17 +48,17 @@ const dscRefresh = () => {
       dscStats();
     }, 100);
 };
-const dscPush = (text: any) => {
+const dscPush = (text: string) => {
   dsc.lines.push(text);
   if (dsc.lines.length > DSC_KEPT) dsc.omitted += dsc.lines.splice(0, 2000).length;
   dscRefresh();
 };
-const dscLog = (bytes: any) => {
+const dscLog = (bytes: Uint8Array) => {
   const ms = performance.now() - dsc.t0;
   for (let i = 0; i < bytes.length; i += 64) dscPush(Hardware.line(ms, '<-', bytes.slice(i, i + 64)));
 };
-const dscNote = (text: any) => dscPush('          ' + text);
-const dscMsg = (t: any) => {
+const dscNote = (text: string) => dscPush('          ' + text);
+const dscMsg = (t: string) => {
   dsc.message = t;
   const m = document.getElementById('ds-msg');
   if (m) m.textContent = t;
@@ -84,7 +84,7 @@ const dscRedraw = () => {
 };
 
 // A read error (a wrong speed gives framing errors, over and over): the same error in a row is one line with a count
-function dscError(msg: any) {
+function dscError(msg: string) {
   const e = dsc.err,
     lastLine = dsc.lines[dsc.lines.length - 1];
   if (e && e.msg === msg && lastLine === e.text) {
@@ -98,7 +98,7 @@ function dscError(msg: any) {
   dsc.err = { msg, n: 1, at, text: `${at}  ERROR  ${msg}` };
   dscPush(dsc.err.text);
 }
-function dscReceive(bytes: any) {
+function dscReceive(bytes: Uint8Array) {
   dsc.bytes += bytes.length;
   dsc.pieces++;
   dsc.last = performance.now() - dsc.t0;
@@ -311,7 +311,7 @@ function dscDrawPick() {
     return;
   }
   const list = p.list;
-  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${list.length ? list.map((d: any, i: any) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable, or the adapter.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
+  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${list.length ? list.map((d: any, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable, or the adapter.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
   el.onclick = (ev: any) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
@@ -327,7 +327,7 @@ function renderDsSettings(box: any) {
     can = typeof navigator !== 'undefined' && !!navigator.serial,
     type = dscType(),
     c = dscSavedCfg(),
-    $ = (id: any) => document.getElementById(id),
+    $ = (id: string) => document.getElementById(id),
     save = (patch: any) =>
       api.setSettings(patch).then(s => {
         state.settings = s;
@@ -335,8 +335,8 @@ function renderDsSettings(box: any) {
   const busy = dscOpening || dscClosing || dscFinding || dscSaving,
     off = dsc.open || dsc.needsClose || busy ? ' disabled' : '',
     guidance = H.dsGuidance(type);
-  const sel = (id: any, label: any, list: any, cur: any) =>
-    `<label>${label} <select id="${id}"${off}>${list.map((v: any) => `<option${v === cur ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
+  const sel = (id: string, label: string, list: (string | number)[], cur: string | number) =>
+    `<label>${label} <select id="${id}"${off}>${list.map((v: string | number) => `<option${v === cur ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
   const connectionBody = `<div class="row interface-models" role="radiogroup" aria-label="Model of the DS unit"><strong>Unit</strong>${H.DS_TYPES.map(([id, name]) => `<label class="inline" style="white-space:nowrap"><input type="radio" name="dstype" value="${id}"${type === id ? ' checked' : ''}${off}> ${name}</label>`).join('')}</div>
     <div class="row"><button class="btn primary" id="ds-find" ${can && !dsc.open && !dsc.needsClose && !busy ? '' : 'disabled'}>Find the DS interface (COM port)</button>
       <button class="btn" id="ds-virtual" title="Imaginary cars that lap on a virtual ${type ? esc(H.dsTypeName(type)) : 'DS box'}: for trying DS timing without the hardware" ${!dsc.open && !dsc.needsClose && !busy && DsTiming.supported(type) ? '' : 'disabled'}>Use the virtual DS box</button>
@@ -444,7 +444,7 @@ function renderDsSettings(box: any) {
     });
   dscDrawPick();
   if (api.onHwChoose)
-    api.onHwChoose(async (_kind: any, list: any) => {
+    api.onHwChoose(async (_kind: string, list: any) => {
       const id = await choose(list);
       if (id !== null) api.hwChosen(id); // (null: an older question the main process already dropped)
     });

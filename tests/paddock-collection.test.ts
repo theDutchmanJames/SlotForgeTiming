@@ -4,8 +4,8 @@ const Database=require('../db'),{Paddock}=require('../paddock'),{JsonPaddockStor
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
 const hostAvailable=fs.existsSync(path.join(source,'src/local-library.cjs'));
 const photo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF1sAAAAASUVORK5CYII=';
-async function approveCollection(store: any,kind: any){const q=require(path.join(source,'src/sqlite-query.cjs')),view=q.read(store,null,(r: any)=>require(path.join(source,'src/timing-collection-review.cjs')).inbox(r,true)).value;const items=view.rows.filter((r: any)=>r.kind===kind);assert(items.length);const result=await require(path.join(source,'src/domain-tasks.cjs')).run(store,{kind:'timing-collection-review',input:{databaseId:view.databaseId,recoveryId:view.recoveryId,action:'approve',note:'Owner reviewed initial collection',items}});assert(result.results.every((r: any)=>r.status==='approved'),JSON.stringify(result));}
-async function fixture(t: any,kind: any){
+async function approveCollection(store: any,kind: string){const q=require(path.join(source,'src/sqlite-query.cjs')),view=q.read(store,null,(r: any)=>require(path.join(source,'src/timing-collection-review.cjs')).inbox(r,true)).value;const items=view.rows.filter((r: any)=>r.kind===kind);assert(items.length);const result=await require(path.join(source,'src/domain-tasks.cjs')).run(store,{kind:'timing-collection-review',input:{databaseId:view.databaseId,recoveryId:view.recoveryId,action:'approve',note:'Owner reviewed initial collection',items}});assert(result.results.every((r: any)=>r.status==='approved'),JSON.stringify(result));}
+async function fixture(t: import('node:test').TestContext,kind: string){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-first-')),file=path.join(dir,'timing.json');let db=new Database(file);
  db.data.slotcars=[{id:'old-car',brand:'NSR',model:'Old GT3',reference:'0143',picture:photo,damageFactor:1.3,custom:{club:'keep'},lapsDriven:123}];
  db.data.sessions=[{id:'old-session',date:'2018-03-03',setupName:'Years before Paddock',sessionType:'race',trackId:'old-track',trackName:'Original track',standings:[{carId:'old-car',driverName:'Original driver',laps:2,pos:1}]}];
@@ -31,7 +31,7 @@ async function fixture(t: any,kind: any){
  return {p,db,dir,originals,startHost,get store(){return store;},get host(){return host;},timers,reopen,tick,car,unchanged,fake};
 }
 for(const kind of ['json','sqlite']){
- test(kind+': Timing first, then clean Paddock; approved cars and genuinely old laps associate without invented captures',{skip:!hostAvailable,timeout:45000},async (t: any)=>{
+ test(kind+': Timing first, then clean Paddock; approved cars and genuinely old laps associate without invented captures',{skip:!hostAvailable,timeout:45000},async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,kind);assert.equal((await f.car()).paddock,undefined);await f.startHost();assert.equal(f.store.data.cars.length,0);
   const preview=await f.p.collectionMigration({action:'preview'});assert.equal(preview.cars.length,1);assert.equal(preview.laps,2);assert.equal(preview.cars[0].matches.length,0);assert(!JSON.stringify(preview).includes('base64'));
   await f.p.collectionMigration({action:'start',revision:preview.revision});f.timers();await f.tick();await f.tick();
@@ -49,7 +49,7 @@ for(const kind of ['json','sqlite']){
   const status=await f.p.collectionMigration({action:'status'});assert.equal(status.plan.state,'complete');assert.equal(status.plan.counts.sessions.complete,1);assert.equal(f.store.data.cars.length,1);assert.equal(f.store.data.timing.sessions.length,1);
   const stats=require(path.join(source,'src/shared-history-read.cjs')).read(f.store,'http://localhost/v1/shared-history/cars/'+c.paddock.carId+'/statistics');assert.equal(stats.historicalSessions,1,JSON.stringify(stats));await f.unchanged();
  });
- test(kind+': plan save, pause, restore block and photo-free preview preserve originals',async (t: any)=>{
+ test(kind+': plan save, pause, restore block and photo-free preview preserve originals',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,kind);await f.fake();const preview=await f.p.storage.collectionRead({kind:'preview'});
   const first=await f.p.storage.collectionChange({action:'start',revision:preview.revision});await f.reopen();assert.equal((await f.p.storage.collectionChange({action:'start',revision:'stale'})).id,first.id);
   await f.p.storage.collectionChange({action:'pause'});await f.p.syncCollectionMigration();assert.equal((await f.p.localTransfers()).length,0);

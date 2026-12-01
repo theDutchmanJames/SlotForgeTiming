@@ -45,14 +45,14 @@ test('every timing interface reports a crossing in the same shape: lane from 0',
     const fs = new Set<any>();
     return { connected: true, on: (f: any) => (fs.add(f), () => fs.delete(f)), emit: (e: any) => fs.forEach(f => f(e)), count: () => fs.size };
   };
-  const g = { Trackmate: { link: link(), laneMap: (m: any) => m || [0, 1] }, ArduinoBox: { link: link() }, DsTiming: { link: link() } };
+  const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, ArduinoBox: { link: link() }, DsTiming: { link: link() } };
   const seen: any[] = [];
-  const offT = ST.source('trackmate', { tmLaneMap: [1, 0] }, g).listen((lane: any, at: any) => seen.push(['tm', lane, at]));
+  const offT = ST.source('trackmate', { tmLaneMap: [1, 0] }, g).listen((lane: number, at: number) => seen.push(['tm', lane, at]));
   g.Trackmate.link.emit({ type: 'hit', lane: 0, at: 10 });
   g.Trackmate.link.emit({ type: 'block', lane: 0, at: 11 }); // (not a crossing)
-  const offA = ST.source('arduino', {}, g).listen((lane: any, at: any) => seen.push(['ab', lane, at]));
+  const offA = ST.source('arduino', {}, g).listen((lane: number, at: number) => seen.push(['ab', lane, at]));
   g.ArduinoBox.link.emit({ type: 'hit', lane: 2, at: 20 });
-  const offD = ST.source('ds', {}, g).listen((lane: any, at: any, ms: any) => seen.push(['ds', lane, at, ms]));
+  const offD = ST.source('ds', {}, g).listen((lane: number, at: number, ms: number) => seen.push(['ds', lane, at, ms]));
   g.DsTiming.link.emit({ kind: 'lap', lane: 3, at: 30, timeTicks: 51230 });
   g.DsTiming.link.emit({ kind: 'control', action: 'pause', at: 31 });
   assert.deepEqual(seen, [
@@ -71,7 +71,7 @@ test('the virtual DS box sends frames the DS decoder accepts: a marker per lane,
     const sim = DsSim.createSim({ model, lanes: model === 'ds200' ? 2 : 6, random: () => 0.5 }),
       fs = new P.FrameStream(model),
       ev: any[] = [];
-    sim.onData((b: any) => ev.push(...fs.push(b)));
+    sim.onData((b: Uint8Array) => ev.push(...fs.push(b)));
     sim.start(0);
     for (let t = 0; t <= 40000; t += 20) sim.tick(t);
     assert.equal(fs.rejectedCandidates, 0, model);
@@ -92,10 +92,10 @@ test('the virtual DS box sends frames the DS decoder accepts: a marker per lane,
 });
 
 // ---- DS: keep the laps of a pause ----
-function packet(lane: any, n: any, ticks: any) {
+function packet(lane: number, n: number, ticks: number) {
   return DsSim.frame({ model: 'ds300', seq: n, lane, counter: n, ms: ticks / 10 });
 }
-function rig(counts: any) {
+function rig(counts: boolean) {
   let at = 0;
   const r = E.createRace({ type: 'race', laps: 30, entries: [{ lane: 0 }, { lane: 1 }] });
   const link = DS.createLink({ now: () => at }),
@@ -107,18 +107,18 @@ function rig(counts: any) {
     engine: () => r,
     phase: () => r.status,
     lanes: 2,
-    crossCar: (i: any, t: any, _held: any, o: any) => r.cross(i, t === undefined ? at : t, o),
+    crossCar: (i: number, t: number | null | undefined, _held: boolean, o: any) => r.cross(i, t === undefined ? at : t, o),
     onFault: () => {},
-    onIgnored: (l: any) => ignored.push(l),
+    onIgnored: (l: number) => ignored.push(l),
     pauseCounts: () => counts,
-    onHeld: (l: any) => held.push(l)
+    onHeld: (l: number) => held.push(l)
   });
   return {
     r,
     b,
     ignored,
     held,
-    send(t: any, lane: any, n: any, ticks: any) {
+    send(t: number, lane: number, n: number, ticks: number) {
       at = t;
       link.feed(packet(lane, n, ticks));
     },
@@ -126,12 +126,12 @@ function rig(counts: any) {
       r.start(0);
       b.sync();
     },
-    pause(t: any) {
+    pause(t: number) {
       at = t;
       r.pause(t);
       b.sync();
     },
-    resume(t: any) {
+    resume(t: number) {
       at = t;
       r.resume(t);
       return b.flushHeld();
@@ -254,7 +254,7 @@ function dsRace(edit: any) {
     rows = structuredClone(dsRows),
     e = s.paddockJournal.heats[0].entries[0];
   e.laps.forEach((l: any) => (l.measured = true));
-  edit(e, (n: any) => rows.find((r: any) => r.carId === e.carId && r.lapNumber === n));
+  edit(e, (n: number) => rows.find((r: any) => r.carId === e.carId && r.lapNumber === n));
   return { s, rows };
 }
 test('DS: a measured lap a little longer than the gap between two arrivals is accepted, with its time untouched and a note', () => {
@@ -307,7 +307,7 @@ test('the race journal marks the laps whose time the hardware measured', () => {
     journal,
     1,
     () => 0,
-    (t: any) => t
+    (t: number) => t
   );
   r.start(0);
   r.cross(0, 100);

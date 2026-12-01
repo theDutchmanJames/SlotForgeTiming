@@ -11,12 +11,12 @@ const TokenSettings = (() => {
     tokenOutColor: s.outColor
   });
   const standard = () => settings(rules().settingsOf({}));
-  function minutes(values: any, required: any) {
+  function minutes(values: any, required: boolean) {
     if (values.length > 8) return { error: 'Choose up to 8 buttons.' };
-    const list = values.map((x: any) => String(x).trim()),
-      nums = list.map((x: any) => Number(x.replace(',', '.')));
+    const list = values.map((x: string | number) => String(x).trim()),
+      nums = list.map((x: string) => Number(x.replace(',', '.')));
     if (required && !list.length) return { error: 'Keep at least one add-time button.' };
-    if (list.some((x: any, i: any) => !x || !Number.isFinite(nums[i]) || nums[i] <= 0 || nums[i] > 1440))
+    if (list.some((x: string, i: number) => !x || !Number.isFinite(nums[i]) || nums[i] <= 0 || nums[i] > 1440))
       return { error: 'Use a number above 0 and up to 1,440 minutes.' };
     if (new Set(nums).size !== nums.length) return { error: 'Choose a different number of minutes for each button.' };
     return { list: nums };
@@ -24,13 +24,13 @@ const TokenSettings = (() => {
   function describe(s: any) {
     const R = rules(),
       d = R.settingsOf({});
-    const count: any = (n: any, name: any) => `${n} ${name} button${n === 1 ? '' : 's'}`;
+    const count: any = (n: number, name: string) => `${n} ${name} button${n === 1 ? '' : 's'}`;
     const range = (a: any) =>
       a.length
         ? `${a.length} button${a.length === 1 ? '' : 's'} · ${Math.min(...a)}${a.length > 1 ? ' to ' + Math.max(...a) : ''} min`
         : 'No take-off buttons';
-    const entry = (text: any, changed: any) => ({ rail: text, row: text, state: changed ? 'ok' : 'plain' });
-    const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+    const entry = (text: string, changed: boolean) => ({ rail: text, row: text, state: changed ? 'ok' : 'plain' });
+    const same = (a: any, b: number[]) => JSON.stringify(a) === JSON.stringify(b);
     return {
       pills: [
         count(s.increments.length, 'add'),
@@ -73,10 +73,10 @@ async function renderTokenSettings(box: any) {
     box.isConnected !== false &&
     (typeof state.tab !== 'string' || state.tab === 'setup') &&
     (typeof state.setupSub !== 'string' || state.setupSub === 'tokens');
-  const el = (id: any) => document.getElementById(id),
-    I = (n: any, size = 18) => Icons.svg(n, { size, stroke: 1.8 });
-  const keyOf = (kind: any) => (kind === 'add' ? 'increments' : 'decrements');
-  const editor = (kind: any) => {
+  const el = (id: string) => document.getElementById(id),
+    I = (n: string, size = 18) => Icons.svg(n, { size, stroke: 1.8 });
+  const keyOf = (kind: string) => (kind === 'add' ? 'increments' : 'decrements');
+  const editor = (kind: string) => {
     const values = page.s[keyOf(kind)];
     return (
       values
@@ -90,13 +90,13 @@ async function renderTokenSettings(box: any) {
         : '')
     );
   };
-  const preview = (kind: any, s: any) =>
+  const preview = (kind: string, s: any) =>
     s[keyOf(kind)]
-      .map((n: any) => `<span class="tk-sample">${esc(kind === 'add' ? Tokens.incLabel(n) : Tokens.decLabel(n))}</span>`)
+      .map((n: number) => `<span class="tk-sample">${esc(kind === 'add' ? Tokens.incLabel(n) : Tokens.decLabel(n))}</span>`)
       .join('') || '<span class="muted">No minus buttons</span>';
-  const amountBody = (kind: any) =>
+  const amountBody = (kind: string) =>
     `<div class="tk-section"><div class="tk-question"><span id="tk-${kind}-label">How many minutes can you ${kind === 'add' ? 'add' : 'take off'}?</span><small class="muted">${kind === 'take' ? 'Optional · ' : ''}Up to 8 buttons</small></div><div class="tk-minutes" id="tk-${kind}-editor" role="group" aria-labelledby="tk-${kind}-label">${editor(kind)}</div><input id="${kind === 'add' ? 'tk-inc' : 'tk-dec'}" value="${page.s[keyOf(kind)].join(', ')}" type="hidden"><p class="muted hint">${kind === 'add' ? 'One box makes one button. Decimals such as 7.5 minutes work too.' : 'Remove all the boxes if you do not need take-off buttons.'}</p><p class="error" id="tk-${kind}-error" role="alert" hidden></p><div><p class="tk-caption">On the race screen</p><div class="tk-samples${kind === 'take' ? ' tk-minus' : ''}" id="${kind === 'add' ? 'tk-preview' : 'tk-dpreview'}">${preview(kind, page.s)}</div></div>${kind === 'take' ? `<div class="tk-info">${I('info')}<span>Taking time off reduces the time bought too. Undo gives it back. Only a lane with time running can have time taken off.</span></div>` : ''}</div>`;
-  const clock = (id: any, title: any, digits: any, note: any) =>
+  const clock = (id: string, title: string, digits: string, note: string) =>
     `<div class="tk-clock" id="tk-clock-${id}"><span class="tk-clock-title" id="tk-clock-${id}-title">${title}</span><strong id="tk-clock-${id}-digits">${digits}</strong><small id="tk-clock-${id}-note">${note}</small></div>`;
   const sections = [
     { id: 'add', title: 'Time to add', ask: 'The time you sell to a lane', icon: 'plus', body: amountBody('add') },
@@ -128,11 +128,11 @@ async function renderTokenSettings(box: any) {
     sections: sections.map(s => ({ ...s, domId: 'tk-section-' + s.id, open: true })),
     foot: `<span class="muted rsdef">Applies to all Time Token Sessions.</span><span id="tk-msg" role="status"></span><button class="btn" type="button" id="tk-retry" hidden>Retry saving</button><button class="btn" type="button" id="tk-reset">${I('undo')} Back to the standard settings</button>`
   });
-  const status = (text: any, ok = true) => {
+  const status = (text: string, ok = true) => {
     el('rsready').textContent = text;
     el('rsready').className = 'rsready' + (ok ? ' ok' : '');
   };
-  const error = (kind: any, text = '', blocking = true) => {
+  const error = (kind: string, text = '', blocking = true) => {
     (page.errors as any)[kind] = blocking ? text : '';
     el('tk-' + kind + '-error').textContent = text;
     el('tk-' + kind + '-error').hidden = !text;
@@ -194,7 +194,7 @@ async function renderTokenSettings(box: any) {
     tokenSettingsTail = job.then(() => {});
     return job;
   };
-  const read = (kind: any) => {
+  const read = (kind: string) => {
     const result = TokenSettings.minutes(
       page.s[keyOf(kind)].map((_, i) => el(`tk-${kind}-${i}`).value),
       kind === 'add'
@@ -205,14 +205,14 @@ async function renderTokenSettings(box: any) {
     paint();
     return true;
   };
-  const bind = (kind: any) =>
+  const bind = (kind: string) =>
     page.s[keyOf(kind)].forEach((n, i) => {
       const input = el(`tk-${kind}-${i}`);
       input.value = String(n);
       input.oninput = () => read(kind);
       input.onchange = () => (read(kind) ? save() : Promise.resolve(false));
     });
-  const rebuild = (kind: any) => {
+  const rebuild = (kind: string) => {
     el('tk-' + kind + '-editor').innerHTML = editor(kind);
     bind(kind);
   };
@@ -337,15 +337,15 @@ const TokenPanel = (() => {
         <button class="btn" data-tk="pause">Pause all</button></div>
       <div class="wrap"><table class="fields tktable"><thead><tr><th>Lane</th><th>Driver</th><th>Time left</th><th>${dec.length ? 'Add or take off time' : 'Add time'}</th><th></th></tr></thead><tbody>${o.lanes
         .map(
-          (l: any) => `<tr data-lane="${l}"${o.color ? ` style="--c:${esc(o.color(l))}"` : ''}>
+          (l: number) => `<tr data-lane="${l}"${o.color ? ` style="--c:${esc(o.color(l))}"` : ''}>
         <td><span class="tklane">Lane</span><strong>${l + 1}</strong></td>
         <td><select data-tk="who" aria-label="Driver on lane ${l + 1}"><option value="">Guest</option>${o.drivers.map((d: any) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></td>
         <td class="tkcell"><span class="tkclock" data-tk="clock">00:00</span> <span class="tkstate" data-tk="state">No time</span></td>
-        <td><div class="tkbtns">${o.increments.map((m: any) => `<button class="btn" data-tk="add" data-min="${m}">${esc(Tokens.incLabel(m))}</button>`).join('')}</div>${dec.length ? `<div class="tkbtns tkminus">${dec.map((m: any) => `<button class="btn" data-tk="sub" data-min="${m}" aria-label="Take ${m} minutes off lane ${l + 1}">${esc(Tokens.decLabel(m))}</button>`).join('')}</div>` : ''}</td>
+        <td><div class="tkbtns">${o.increments.map((m: number) => `<button class="btn" data-tk="add" data-min="${m}">${esc(Tokens.incLabel(m))}</button>`).join('')}</div>${dec.length ? `<div class="tkbtns tkminus">${dec.map((m: number) => `<button class="btn" data-tk="sub" data-min="${m}" aria-label="Take ${m} minutes off lane ${l + 1}">${esc(Tokens.decLabel(m))}</button>`).join('')}</div>` : ''}</td>
         <td><div class="tkbtns"><button class="btn" data-tk="undo" title="Take back the last time added (or End time now)">Undo</button><button class="btn danger" data-tk="end" title="The time is up right now">End time now</button><button class="btn" data-tk="clear" title="Switch the lane off (neutral) for the next driver">Clear</button></div></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    const row = (l: any) => box.querySelector(`tr[data-lane="${l}"]`);
+    const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
     box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-tk]');
       if (!b || b.disabled) return;
@@ -377,7 +377,7 @@ const TokenPanel = (() => {
         o.ops.who(Number(tr.dataset.lane), s.value);
       }
     };
-    const set = (el: any, text: any) => {
+    const set = (el: any, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -387,11 +387,11 @@ const TokenPanel = (() => {
         ph = o.phase(),
         open = ph === 'ready' || ph === 'running' || ph === 'paused' || ph === 'countdown' || ph === 'between',
         count: any = {};
-      o.lanes.forEach((l: any) => {
+      o.lanes.forEach((l: number) => {
         const tr = row(l);
         if (!tr) return;
         const st = K.stateOf(l, T),
-          q = (s: any) => tr.querySelector(`[data-tk="${s}"]`);
+          q = (s: string) => tr.querySelector(`[data-tk="${s}"]`);
         const cls = 'tk-' + st;
         if (tr.className !== cls) tr.className = cls;
         set(q('clock'), Tokens.clockText(K.left(l, T)));

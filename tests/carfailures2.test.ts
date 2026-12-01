@@ -1,20 +1,20 @@
 // 1.44.0: Car Failures, release 2. The Race Director gives a car a failure or clears it (the engine: who can, which one, what it does to the car, a car that a failure put out comes back), the
 // words of the result (a car, the heats and the overall result), the audio calls (the folder Car Failures, the words, no second penalty call), the panel (Failures.view) and the commands of the server.
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js'), Fl = require('../renderer/failures.js'), St = require('../renderer/stats.js'), A = require('../renderer/announcer.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;
 const seq = (...v: any[]) => { let i = 0; return () => v[Math.min(i++, v.length - 1)]; };
-const F1 = (chance: any, seconds = 5, level = 'Light damage', name = 'Lift and Coast') => ({ name, level, chance, seconds });
-const entry = (lane: any, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
+const F1 = (chance: number, seconds = 5, level = 'Light damage', name = 'Lift and Coast') => ({ name, level, chance, seconds });
+const entry = (lane: number, over?: any) => ({ lane, driverId: 'd' + lane, driverName: 'Driver' + lane, carId: 'car' + lane, ...over });
 // a list of three that nothing rolls (chance 0), so a failure only comes when the Race Director gives it: 0 Slow Puncture (Heavy damage, 8 s), 1 Engine Failure (Critical damage, retires), 2 Lift and Coast (Light damage, 5 s)
 const LIST = (ch = [0, 0, 0]) => [F1(ch[0], 8, 'Heavy damage', 'Slow Puncture'), F1(ch[1], 0, 'Critical damage', 'Engine Failure, Box to Retire'), F1(ch[2], 5, 'Light damage', 'Lift and Coast')];
 const mk = (o: any = {}) => RE.createRace({ type: 'race', laps: o.laps ?? 10, minLap: 800, rnd: o.rnd || seq(0.99),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5, ...(o.penaltyOver || {}) }),
   damage: o.damage === null ? undefined : Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: LIST(), ...(o.rec || {}) }, 0), entries: o.entries || [entry(0), entry(1)] });
 const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
-const types = (R: any, ty: any, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
-const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const types = (R: any, ty: string, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
+const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 
 // ---- who can be given a failure, and who can have one cleared ----
 { const N = mk(); const R = started();
@@ -153,10 +153,10 @@ const outRace = (how = 'retire', o: any = {}) => {
   const calls = A.CALLS.filter((c: any) => c.group === 'Car Failures');
   ok('seven calls in the folder Car Failures, right after Damage; all on in a new audio set', calls.map((c: any) => c.id).join() === 'failure,failurecritical,failurelate,failureearly,failurerepaired,failureout,failuredq' && A.CALLS.findIndex((c: any) => c.group === 'Car Failures') === A.CALLS.findIndex((c: any) => c.id === 'damagedq') + 1
     && calls.every((c: any) => set.calls[c.id] && set.calls[c.id].lines.length >= 2 && set.calls[c.id].on !== false));
-  ok('the new word {failure} is explained and has a sample; every word of a sentence is a word of its call', A.VARS.failure && A.SAMPLE.failure === 'Slow Puncture' && calls.every((c: any) => c.vars.includes('driver') && c.lines.every((l: any) => [...l.matchAll(/\{(\w+)\}/g)].every(m => c.vars.includes(m[1]) || m[1] === 'team')) && c.vars.every((v: any) => A.VARS[v] && A.SAMPLE[v] !== undefined)));
+  ok('the new word {failure} is explained and has a sample; every word of a sentence is a word of its call', A.VARS.failure && A.SAMPLE.failure === 'Slow Puncture' && calls.every((c: any) => c.vars.includes('driver') && c.lines.every((l: string) => [...l.matchAll(/\{(\w+)\}/g)].every(m => c.vars.includes(m[1]) || m[1] === 'team')) && c.vars.every((v: string) => A.VARS[v] && A.SAMPLE[v] !== undefined)));
   const mkA = (o?: any) => { const r = RE.createRace({ type: 'timed', duration: 600, minLap: 800, rnd: seq(0.99), penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }),
     damage: Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: LIST(), ...(o || {}) }, 0), entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', carId: 'c1' }] }); r.start(0); r.cars[0].started = true; return r; };
-  const obs = (eng: any, an: any, t: any) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
+  const obs = (eng: any, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
   const fnames = (ev: any) => ev.filter((e: any) => /^failure|^penalty$|^disqualified$/.test(e.call)).map((e: any) => e.call).join();
   const eng = mkA(), an = A.create({ driverBy: 'name' }); obs(eng, an, 0);
   let out = (eng.giveFailure(0, 0, 1 * SEC), obs(eng, an, 1 * SEC)); const f = out.find((x: any) => x.call === 'failure');

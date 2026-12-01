@@ -1,10 +1,10 @@
 // Finals after the heats (0.96.0): a final A or finals B and A, the lanes the finalists choose, and the two ways the finals count.
 const E = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const people = (n: any) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 // a finished race without the real race: rows in finishing order, { p: participant, laps, best (ms) }
-const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: any) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps === undefined ? 5 : r.laps).fill(0), total: null, best: r.best === undefined ? null : r.best } })) });
+const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: number) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps === undefined ? 5 : r.laps).fill(0), total: null, best: r.best === undefined ? null : r.best } })) });
 // six drivers on a track with four lanes, three heats (points 10, 8, 6, 5, 4, 3):
 //   heat 1: 0 1 2 3   heat 2: 0 4 5 1   heat 3: 2 0 4 5   -> points 0:28  2:16  4:14  1:13  5:11  3:5
 const HEATS = [[0, 1, 2, 3], [0, 4, 5, 1], [2, 0, 4, 5]];
@@ -12,7 +12,7 @@ const make = (cfg: any = {}, n = 6, lanes = 4, heats = HEATS) => {
   const H = E.createHeatRace({ participants: people(n), schedule: heats.map(h => h.map((p, i) => ({ p, lane: i }))), resultBy: 'points', points: [10, 8, 6, 5, 4, 3], lanes, rnd: () => 0, ...cfg });
   return H;
 };
-const heatsDone = (cfg: any, n: any, lanes: any, heats = HEATS) => { const H = make(cfg, n, lanes, heats); heats.forEach(h => H.record(fake(h.map(p => ({ p }))))); return H; };
+const heatsDone = (cfg: any, n: number, lanes: number, heats = HEATS) => { const H = make(cfg, n, lanes, heats); heats.forEach(h => H.record(fake(h.map(p => ({ p }))))); return H; };
 const order = (H: any) => H.overall().map((o: any) => o.participant).join();
 
 // ---- the settings ----
@@ -122,7 +122,7 @@ ok('a, ab and added are taken over; anything else is mended', E.finalsOf({ final
 { const a = heatsDone({ finals: 'ab', finalMode: 'added' }, 6, 4);
   a.record(fake([{ p: 5 }, { p: 3 }]));
   a.record(fake([{ p: 1 }, { p: 2 }, { p: 4 }, { p: 0 }]));
-  const o = a.overall(), by = (p: any) => o.find((x: any) => x.participant === p);
+  const o = a.overall(), by = (p: number) => o.find((x: any) => x.participant === p);
   ok('the points of the final come on top of the heat points (0: 28+5, 1: 13+10, 2: 16+8, 4: 14+6, 5: 11+10, 3: 5+8)', [[0, 33], [1, 23], [2, 24], [4, 20], [5, 21], [3, 13]].every(([p, s]) => by(p).score === s));
   ok('the heat part is still there (heatScore)', [[0, 28], [1, 13], [2, 16], [4, 14], [5, 11], [3, 5]].every(([p, s]) => by(p).heatScore === s));
   ok('the A final drivers are above the B drivers, even when a B driver has more (5 has 21, 4 has 20)', order(a) === '0,2,1,4,5,3');
@@ -143,7 +143,7 @@ ok('a, ab and added are taken over; anything else is mended', E.finalsOf({ final
 }
 
 // ---- by laps ----
-{ const heats = [[0, 1], [1, 0]], mk = (mode: any) => { const a = E.createHeatRace({ participants: people(2), schedule: heats.map(h => h.map((p, i) => ({ p, lane: i }))), resultBy: 'laps', lanes: 2, finals: 'a', finalMode: mode });
+{ const heats = [[0, 1], [1, 0]], mk = (mode: string) => { const a = E.createHeatRace({ participants: people(2), schedule: heats.map(h => h.map((p, i) => ({ p, lane: i }))), resultBy: 'laps', lanes: 2, finals: 'a', finalMode: mode });
     a.record(fake([{ p: 0, laps: 5 }, { p: 1, laps: 4 }])); a.record(fake([{ p: 1, laps: 5 }, { p: 0, laps: 4 }])); return a; };
   const places = mk('places'), added = mk('added');
   places.record(fake([{ p: 1, laps: 6 }, { p: 0, laps: 5 }])); added.record(fake([{ p: 1, laps: 6 }, { p: 0, laps: 5 }]));

@@ -2,7 +2,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- what limits a race ----
 { const old: any = { sessionType: 'timed', duration: 7, name: 'Old', laps: 9 };
@@ -19,11 +19,11 @@ let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL
 }
 
 // ---- the setup form ----
-const F = schema.racesetups, field = (k: any) => F.fields.find((f: any) => f.key === k);
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: any) => f.key === k);
 const shown = (f: any, vals: any) => !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const keys = (vals: any) => F.fields.filter((f: any) => shown(f, vals)).map((f: any) => f.key);
-ok('the session types: no Timed race any more, and the Race is just "Race"', field('sessionType').options.map((o: any) => o[0]).join() === 'practice,qualifying,race,heats,endurance,tokens,solo' && field('sessionType').options.find((o: any) => o[0] === 'race')[1] === 'Race');
-ok('"The race is over after" (1.69.0: it was "The race is limited by") has a time next to laps and a distance, in the order laps, time, distance, and the hint says how a time race is decided', field('raceBy').label === 'The race is over after' && field('raceBy').options.map((o: any) => o[0]).join() === 'laps,time,distance' && field('raceBy').options.find((o: any) => o[0] === 'time')[1] === 'Time' && /most laps/.test(field('raceBy').hint) && /lowest total time/.test(field('raceBy').hint));
+ok('the session types: no Timed race any more, and the Race is just "Race"', field('sessionType').options.map((o: string[]) => o[0]).join() === 'practice,qualifying,race,heats,endurance,tokens,solo' && field('sessionType').options.find((o: string[]) => o[0] === 'race')[1] === 'Race');
+ok('"The race is over after" (1.69.0: it was "The race is limited by") has a time next to laps and a distance, in the order laps, time, distance, and the hint says how a time race is decided', field('raceBy').label === 'The race is over after' && field('raceBy').options.map((o: string[]) => o[0]).join() === 'laps,time,distance' && field('raceBy').options.find((o: string[]) => o[0] === 'time')[1] === 'Time' && /most laps/.test(field('raceBy').hint) && /lowest total time/.test(field('raceBy').hint));
 ok('a race limited by a time asks for the minutes and not for the laps, the distance or the rule about the lead car', (() => { const k = keys({ sessionType: 'race', raceBy: 'time' });
   return k.includes('duration') && !k.includes('laps') && !k.includes('endRule') && !k.includes('distance') && !k.includes('distanceMode') && !k.includes('distanceMax'); })());
 ok('...a race by laps asks for the laps and the lead car rule and not for the minutes (as before), also when raceBy was never saved', ['laps', ''].every(r => { const k = keys({ sessionType: 'race', raceBy: r }); return k.includes('laps') && k.includes('endRule') && !k.includes('duration'); }));
@@ -32,13 +32,13 @@ ok('...all the rules of a race (penalties, fuel, damage, weather, Balance of Pow
   return ['penaltySystem', 'fuelRules', 'damageSystem', 'weather', 'bop', 'lightsMin', 'safetyCar', 'trackCallAction'].every(k => t.includes(k) === l.includes(k) && t.includes(k)); })());
 ok('qualifying, a heat race by time and an Endurance Race by time still ask for their minutes', keys({ sessionType: 'qualifying' }).includes('duration') && keys({ sessionType: 'heats', heatBy: 'time' }).includes('duration') && keys({ sessionType: 'endurance', enduranceBy: 'time' }).includes('duration')
   && !keys({ sessionType: 'practice' }).includes('duration') && !keys({ sessionType: 'heats', heatBy: 'laps' }).includes('duration'));
-ok('a heat is over after laps, a time or a distance, with the same words as a race (1.69.0: it was "Each heat is limited by" with "A time")', field('heatBy').label === 'Each heat is over after' && field('heatBy').options.map((o: any) => o.join(':')).join() === 'laps:Laps,time:Time,distance:Distance' && /Time: every heat runs for the same time/.test(field('heatBy').hint));
+ok('a heat is over after laps, a time or a distance, with the same words as a race (1.69.0: it was "Each heat is limited by" with "A time")', field('heatBy').label === 'Each heat is over after' && field('heatBy').options.map((o: string[]) => o.join(':')).join() === 'laps:Laps,time:Time,distance:Distance' && /Time: every heat runs for the same time/.test(field('heatBy').hint));
 
 // ---- old data ----
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-'));
 { const f = path.join(tmpDir, 'old.json');
   fs.writeFileSync(f, JSON.stringify({ version: '1.61.2', racesetups: [{ id: 'a', name: 'Club night', sessionType: 'timed', duration: 12, track: '' }, { id: 'b', name: 'Sprint', sessionType: 'race', raceBy: 'laps', laps: 10 }, { id: 'c', name: 'Heats', sessionType: 'heats', heatBy: 'time', duration: 3 }] }));
-  const d = new Database(f), by = (id: any) => d.data.racesetups.find((r: any) => r.id === id);
+  const d = new Database(f), by = (id: string) => d.data.racesetups.find((r: any) => r.id === id);
   ok('a database from before 1.62.0: the Timed race setup is a Race limited by a time, with its minutes', by('a').sessionType === 'race' && by('a').raceBy === 'time' && by('a').duration === 12 && by('a').name === 'Club night');
   ok('...the other setups are the same as they were', by('b').sessionType === 'race' && by('b').raceBy === 'laps' && by('b').laps === 10 && by('c').sessionType === 'heats' && by('c').heatBy === 'time' && by('c').duration === 3);
   d.add('racesetups', { name: 'New', sessionType: 'race', raceBy: 'time', duration: 5 }); d.saveNow();
@@ -64,11 +64,11 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-'));
 ok('the lists on Home name the kinds of session "Race" and "Timed race" (a race limited by a time is saved as a Timed race)', Hs.recent({ sessions: [{ id: 'a', sessionType: 'race', date: '2026-10-01T10:00:00Z', standings: [] }, { id: 'b', sessionType: 'timed', date: '2026-10-02T10:00:00Z', standings: [] }], count: 10 }).map((r: any) => r.kind).sort().join() === 'Race,Timed race');
 
 // ---- the Next Heat widget ----
-const heat = (idx: any, more: any = {}) => ({ idx, count: 3, by: 'points', list: [
+const heat = (idx: number, more: any = {}) => ({ idx, count: 3, by: 'points', list: [
   { name: 'Heat 1', drivers: [{ lane: 0, name: 'Alex' }, { lane: 1, name: 'Sam' }] },
   { name: 'Heat 2', drivers: [{ lane: 1, name: 'Alex' }, { lane: 0, name: 'Kim' }] },
   { name: 'Heat 3', drivers: [{ lane: 0, name: 'Sam' }, { lane: 1, name: 'Kim' }] }], ...more });
-const N = (h: any, phase: any, opt: any = {}) => Wd.nextHeatHtml(h, phase, opt), text = (html: any) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+const N = (h: any, phase: string, opt: any = {}) => Wd.nextHeatHtml(h, phase, opt), text = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 ok('the widget is in the Race folder, with its settings', (() => { const d = Wd.REGISTRY.find((x: any) => x.type === 'nextheat'); return !!d && d.label === 'Next Heat' && d.group === 'Race' && !d.perLane && d.options.map((o: any) => o.key).join() === 'howmany,title,lanes,layout,countdown'; })());
 ok('before the start the next heat is the first one, with the drivers by lane', text(N(heat(0), 'ready')) === '|Next: Heat 1 of 3|1: Alex|2: Sam|');
 ok('the lanes are in order, whatever the order of the list', text(N(heat(1), 'ready')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|');
@@ -79,9 +79,9 @@ ok('...and the countdown can be turned off', !N(heat(1, { breakLeft: 90 }), 'bet
 ok('in the last heat there is no next heat, and after the last heat the race is finished', text(N(heat(2), 'running')) === '|This is the last heat|' && text(N(heat(2), 'review')) === '|This is the last heat|' && text(N(heat(3), 'finished')) === '|Race finished|' && text(N(heat(3), 'between')) === '|Race finished|');
 ok('a final has its own name and no "of 3"; the heats before it do', (() => { const h = { idx: 2, count: 3, total: 5, list: [...heat(0).list, { name: 'Final B', drivers: [{ lane: 0, name: 'Lee' }] }, { name: 'Final A', drivers: [{ lane: 0, name: 'Alex' }, { lane: 1, name: 'Sam' }] }] };
   return text(N(h, 'running', { howmany: '3' })) === '|Next: Final B|1: Lee|Final A|1: Alex|2: Sam|' && text(N({ ...h, idx: 1 }, 'ready')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|'; })());
-ok('the number of heats shown: one, two or three, and never more than are left', (() => { const t = (n: any) => (N(heat(0), 'ready', { howmany: n }).match(/class="nhw-b"/g) || []).length;
+ok('the number of heats shown: one, two or three, and never more than are left', (() => { const t = (n?: string) => (N(heat(0), 'ready', { howmany: n }).match(/class="nhw-b"/g) || []).length;
   return t('1') === 1 && t('2') === 2 && t('3') === 3 && t(undefined) === 1 && t('9') === 3 && t('x') === 1 && (N(heat(1), 'ready', { howmany: '3' }).match(/class="nhw-b"/g) || []).length === 2; })());
-ok('the number of heats shown is also limited when more are left (a list of five heats: three at most), and a number below one is one heat', (() => { const five = { idx: 0, count: 5, list: Array.from({ length: 5 }, (_, i) => ({ name: 'Heat ' + (i + 1), drivers: [{ lane: 0, name: 'A' + i }] })) }, t = (n: any) => (N(five, 'ready', { howmany: n }).match(/class="nhw-b"/g) || []).length;
+ok('the number of heats shown is also limited when more are left (a list of five heats: three at most), and a number below one is one heat', (() => { const five = { idx: 0, count: 5, list: Array.from({ length: 5 }, (_, i) => ({ name: 'Heat ' + (i + 1), drivers: [{ lane: 0, name: 'A' + i }] })) }, t = (n: string | number) => (N(five, 'ready', { howmany: n }).match(/class="nhw-b"/g) || []).length;
   return t('9') === 3 && t('4') === 3 && t('3') === 3 && t('2') === 2 && t('-2') === 1 && t('0') === 1 && t(2) === 2; })());
 ok('the countdown of the break is with the next heat only (never with the heats after it), and a break of one second is shown, a fraction of a second is rounded', ((N(heat(0, { breakLeft: 90 }), 'between', { howmany: '3' }).match(/Starts in/g) || []).length === 1) && N(heat(0, { breakLeft: 90 }), 'between', { howmany: '3' }).split('Heat 2')[0].includes('Starts in') && N(heat(1, { breakLeft: 1 }), 'between').includes('Starts in 0:01') && N(heat(1, { breakLeft: 89.6 }), 'between').includes('Starts in 1:30') && N(heat(1, { breakLeft: 59.4 }), 'between').includes('Starts in 0:59'));
 ok('a lane that is not chosen yet (-1) comes after the lanes that are, and the names of the heats are made safe too', text(N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [{ lane: -1, name: 'Zed' }, { lane: 0, name: 'Abe' }, { lane: -1, name: 'Yan' }] }] }, 'ready')) === '|Next: H&lt;1&gt; of 1|1: Abe|Zed|Yan|' && N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [] }] }, 'ready').includes('H&lt;1&gt;'));

@@ -90,7 +90,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   const g = {
     Trackmate: {
       link: tm,
-      laneMap: (m: any, n = 8) =>
+      laneMap: (m: unknown, n = 8) =>
         Array.isArray(m) ? m.concat(Array.from({ length: n }, (_, i) => i).slice(m.length)) : Array.from({ length: n }, (_, i) => i),
       swapLane: () => []
     },
@@ -102,8 +102,8 @@ test('the source says what the hardware has: pit sensors, the call button, power
   assert.equal(t.map.key, 'tmLaneMap');
   assert(t.power && t.pits && t.calls);
   const got: any[] = [];
-  t.listen((lane: any, _at: any, _ms: any, sensor: any) => got.push(['hit', lane, sensor]));
-  t.pits((lane: any) => got.push(['pit', lane]));
+  t.listen((lane: number, _at: number, _ms: any, sensor: number) => got.push(['hit', lane, sensor]));
+  t.pits((lane: number) => got.push(['pit', lane]));
   t.calls(() => got.push(['call']));
   tm.emit({ type: 'hit', lane: 0, at: 1 });
   tm.emit({ type: 'block', lane: 0, at: 2 });
@@ -112,7 +112,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   const a = ST.source('arduino', {}, g);
   assert.equal(a.map.key, 'abLaneMap');
   const pits: any[] = [];
-  a.pits((l: any) => pits.push(l));
+  a.pits((l: number) => pits.push(l));
   ab.emit({ type: 'pit', pit: 0, lane: 1, in: true });
   ab.emit({ type: 'pit', pit: 0, lane: 1, in: false });
   ab.emit({ type: 'pit', pit: 2, in: true });

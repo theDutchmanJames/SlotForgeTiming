@@ -33,7 +33,7 @@ const legacyTrackCall = (value: any) => {
 // Windows does not let a file be renamed while another process has it open. A short retry keeps a
 // harmless read (an antivirus scan, backup, or the Performance report) from turning into a failed save.
 const RENAME_RETRY_DELAYS = [25, 50, 100, 200, 400, 800, 1600, 3200];
-async function renameAsyncWithRetry(from: any, to: any) {
+async function renameAsyncWithRetry(from: string, to: string) {
   for (let attempt = 0; ; attempt++) {
     try {
       await fs.promises.rename(from, to);
@@ -47,7 +47,7 @@ async function renameAsyncWithRetry(from: any, to: any) {
 
 // (2.4.0 review) the same retry for a save in the program's own time (an import, a restore, saving with the background switched off); a rename that
 // still fails removes its temporary file
-function renameSyncWithRetry(from: any, to: any) {
+function renameSyncWithRetry(from: string, to: string) {
   for (let attempt = 0; ; attempt++) {
     try {
       fs.renameSync(from, to);
@@ -68,7 +68,7 @@ function renameSyncWithRetry(from: any, to: any) {
 }
 
 // Written whole to a file of its own, flushed to the disk, then renamed over the real file: a crash or a power cut leaves the earlier version, never half of a new one.
-function writeAtomic(file: any, text: any) {
+function writeAtomic(file: string, text: string) {
   const tmp = file + '.tmp',
     fd = fs.openSync(tmp, 'w');
   try {
@@ -86,7 +86,7 @@ function writeAtomic(file: any, text: any) {
 
 // The same, without making the program wait for the disk (1.60.0): the writing and the flushing are done by the system's helper threads. The race save is written like this every
 // few seconds in a race: on an SD card (a Raspberry Pi) flushing to the disk can take a long time, and a program that waits for it makes the window stutter.
-async function writeAtomicAsync(file: any, text: any) {
+async function writeAtomicAsync(file: string, text: string) {
   const tmp = file + '.tmp',
     fh = await fs.promises.open(tmp, 'w');
   try {
@@ -105,7 +105,7 @@ async function writeAtomicAsync(file: any, text: any) {
 // 1.61.2: the text of the database file is made and written in pieces (a picture in an item can be megabytes). A big text is cut in slices of a million characters, and a slice never
 // ends between the two halves of a character that is made of two (an emoji): the file would get a wrong character there.
 const SLICE = 1000000;
-function* slicesOf(s: any, size = SLICE) {
+function* slicesOf(s: string, size = SLICE) {
   for (let p = 0; p < s.length;) {
     let e = Math.min(p + size, s.length);
     if (e < s.length) {
@@ -118,7 +118,7 @@ function* slicesOf(s: any, size = SLICE) {
 }
 
 // The pieces written one after the other, in the program's own time (the start, a restore, an import): the same file as writeAtomic gives for the pieces put together.
-function writeChunksSync(file: any, chunks: any) {
+function writeChunksSync(file: string, chunks: string[]) {
   const tmp = file + '.tmp',
     fd = fs.openSync(tmp, 'w');
   try {
@@ -146,7 +146,7 @@ function writeChunksSync(file: any, chunks: any) {
 // The pieces written in the background, by the system's helper threads. The file gets a name of its own while it is written ('.bg.tmp'), so a save in the program's own time can never
 // write into it. The last step, the rename over the old file, is done by the helper threads too (the system frees the old file's space in that call: about 65 ms for a file of 150 MB,
 // too long for the core). Right before it the question 'is this still the newest?' (current()) is asked, and renaming(true/false) tells while the rename is on its way.
-async function writeChunksAsync(file: any, chunks: any, current: any, renaming: any) {
+async function writeChunksAsync(file: string, chunks: string[], current: any, renaming: any) {
   const tmp = file + '.bg.tmp',
     fh = await fs.promises.open(tmp, 'w');
   let done = false;
@@ -195,7 +195,7 @@ class LatestWriter {
   declare running: any;
   declare stats: any;
   declare written: any;
-  constructor(file: any) {
+  constructor(file: string) {
     this.file = file;
     this.running = false;
     this.next = null;
@@ -207,7 +207,7 @@ class LatestWriter {
     return this.running || !!this.next;
   }
   // asking for the text that is already in the file, with nothing on its way, is answered at once (nothing is written)
-  write(text: any) {
+  write(text: string) {
     if (!this.pending() && text === this.written) return Promise.resolve(true);
     return new Promise((resolve, reject) => {
       const job = this.next || (this.next = { text, waiters: [] });
@@ -217,7 +217,7 @@ class LatestWriter {
     });
   }
   // at once, in the program's own time: for the moments nothing else is writing (the start of the program, a restore). Gives false when a write is on its way (then ask write() instead).
-  writeNow(text: any) {
+  writeNow(text: string) {
     if (this.pending()) return false;
     if (text !== this.written) {
       writeAtomic(this.file, text);
@@ -275,7 +275,7 @@ function approxSize(v: any) {
 
 // The settings are kept in a file of their own next to the database (1.61.0), 'name.settings.json' for 'name.json': a setting is changed all over the program, and the database
 // holds every picture and sound, so writing it whole for each change stalled the core of the program for a third of a second to more than a second.
-const settingsFileOf = (file: any) => String(file).replace(/\.json$/, '') + '.settings.json';
+const settingsFileOf = (file: string) => String(file).replace(/\.json$/, '') + '.settings.json';
 
 class Database {
   // (TypeScript: the helpers set on the class below it, type-only)
@@ -306,7 +306,7 @@ class Database {
   declare texts: any;
   declare undo: any;
   declare undoing: any;
-  constructor(file: any) {
+  constructor(file: string) {
     this.file = file;
     this.settingsPath = settingsFileOf(file);
     this.sw = new LatestWriter(this.settingsPath);
@@ -491,7 +491,7 @@ class Database {
       isObj = (x: any) => x !== null && typeof x === 'object';
     let first = true,
       chars = 1;
-    const push = (s: any) => {
+    const push = (s: string) => {
       out.push(s);
       chars += s.length;
     };
@@ -584,7 +584,7 @@ class Database {
   }
   // the numbers of a full save (the Performance report shows them). ms = how long the core was busy: all of it in the program's own time, only the making of the text in the background
   noteSave({ text, file, chars, background }: any) {
-    const ms = (d: any) => Math.round(Number(d) / 1e5) / 10,
+    const ms = (d: bigint) => Math.round(Number(d) / 1e5) / 10,
       st = this.stats;
     st.saves++;
     st.textMs = ms(text);
@@ -633,7 +633,7 @@ class Database {
               this.file,
               chunks,
               () => this.syncGen === gen,
-              (on: any) => {
+              (on: boolean) => {
                 f.renaming = on;
               }
             ),
@@ -665,21 +665,21 @@ class Database {
     if (this.rewriting) return new Promise(r => setImmediate(r)).then((): any => this.fileIdle());
     return this.fsave.running ? new Promise(r => this.fsave.idle.push(r)) : Promise.resolve();
   } // (a write after an undo that is about to start counts too)
-  check(entity: any) {
+  check(entity: string) {
     if (!Object.hasOwn(schema, entity)) throw new Error('Unknown item type: ' + entity);
   }
-  list(entity: any) {
+  list(entity: string) {
     this.check(entity);
     return this.data[entity];
   }
   // Targeted read boundary. The JSON adapter still scans its in-memory table;
   // a future indexed backend can replace it without sending a whole list to UI.
-  getRecord(entity: any, id: any) {
+  getRecord(entity: string, id: string) {
     this.check(entity);
     const row = this.data[entity].find((r: any) => r.id === id);
     return row === undefined ? null : structuredClone(row);
   }
-  isPaddockLinkedCar(id: any) {
+  isPaddockLinkedCar(id: string) {
     return !!this.data.slotcars.find((row: any) => row.id === id)?.paddock;
   }
   localCarSummaries() {
@@ -735,7 +735,7 @@ class Database {
   }
   // What a removal may change, kept to put it back. The rows themselves stay the same objects (a copy of their own fields is kept), so whatever still holds
   // a row keeps holding the real one; small tables of settings are copied whole. Laps are only ever taken out, never changed: the list is enough.
-  tablesNow(names: any) {
+  tablesNow(names: string[]) {
     const out = {};
     for (const n of new Set<any>(names)) {
       const t = this.data[n];
@@ -768,11 +768,11 @@ class Database {
     }
   }
   untilChanged(saved: any) {
-    return (unchanged: any) => {
+    return (unchanged: boolean) => {
       if (unchanged) this.putBack(saved);
     };
   }
-  removalTables(entity: any) {
+  removalTables(entity: string) {
     const lapsToo = ['tracks', 'drivers', 'slotcars', 'laps'].includes(entity);
     return [
       ...require('./record-cascades').dependencies(entity),
@@ -780,7 +780,7 @@ class Database {
       ...(entity === 'raceclasses' ? ['slotcars', 'drivers', 'teams'] : [])
     ];
   }
-  add(entity: any, item: any) {
+  add(entity: string, item: any) {
     this.check(entity);
     if (entity === 'tracks' && Object.hasOwn(item, 'trackDesign'))
       item = { ...item, trackDesign: TrackDesign.validateSaved(item.trackDesign) };
@@ -793,7 +793,7 @@ class Database {
     });
     return row;
   }
-  update(entity: any, id: any, patch: any) {
+  update(entity: string, id: string, patch: any) {
     this.check(entity);
     if (entity === 'tracks' && Object.hasOwn(patch, 'trackDesign'))
       patch = { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) };
@@ -843,13 +843,13 @@ class Database {
       }
     }
   }
-  linkedLaps(entity: any, id: any) {
+  linkedLaps(entity: string, id: string) {
     const key = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId' } as any)[entity];
     return key ? this.data.laps.filter((l: any) => l[key] === id).length : 0;
   }
   // (2.4.0) App Settings > Shared Library: prepare a race whose conversion failed again ('reconvert'), or take one that never reached the library
   // off the list ('remove'). Returns whether the race changed.
-  libraryResult(sessionId: any, action: any) {
+  libraryResult(sessionId: string, action: string) {
     const H = require('./shared-library-history'),
       s = this.data.sessions.find((r: any) => r.id === sessionId);
     if (!s) throw new Error('Not found');
@@ -862,7 +862,7 @@ class Database {
     });
     return true;
   }
-  remove(entity: any, id: any) {
+  remove(entity: string, id: string) {
     this.check(entity);
     const saved = this.tablesNow(this.removalTables(entity));
     try {
@@ -877,7 +877,7 @@ class Database {
   }
   // (2.4) A duplicate driver merged into the one that is kept, all or nothing as remove(). A relabelled lap is a new object (the saved laps list keeps the
   // old ones, so putting back is enough); the laps stay with the same cars, so the cars' lap counters do not change.
-  mergeDrivers(fromId: any, intoId: any) {
+  mergeDrivers(fromId: string, intoId: string) {
     const saved = this.tablesNow(this.removalTables('drivers'));
     let laps = 0;
     try {
@@ -963,7 +963,7 @@ class Database {
     this.undo.delete(id);
     return id;
   }
-  removeSession(id: any) {
+  removeSession(id: string) {
     const saved = this.tablesNow(['laps', 'slotcars', 'sessions', 'paddock']);
     const session = this.data.sessions.find((s: any) => s.id === id);
     if (session) {
@@ -982,15 +982,15 @@ class Database {
     this.touchAll();
     this.guard(this.untilChanged(saved));
   }
-  listCustomFields(entity: any) {
+  listCustomFields(entity: string) {
     this.check(entity);
     return this.data.customFields[entity];
   }
   // The group of the form a field is shown in: one of the groups of that form, or '' for More (also when the group is not known).
-  groupOf(entity: any, group: any) {
+  groupOf(entity: string, group: any) {
     return typeof group === 'string' && (schema[entity].groups || []).some((g: any) => g.id === group) ? group : '';
   }
-  addCustomField(entity: any, { label, type, options, group }: any) {
+  addCustomField(entity: string, { label, type, options, group }: any) {
     this.check(entity);
     const field = { id: crypto.randomUUID().slice(0, 8), label, type, options: options || [], group: this.groupOf(entity, group) };
     this.data.customFields[entity].push(field);
@@ -1001,7 +1001,7 @@ class Database {
     });
     return field;
   }
-  setCustomFieldGroup(entity: any, id: any, group: any) {
+  setCustomFieldGroup(entity: string, id: string, group: string) {
     this.check(entity);
     const field = this.data.customFields[entity].find((f: any) => f.id === id);
     if (!field) throw new Error('Unknown extra field');
@@ -1013,7 +1013,7 @@ class Database {
     });
     return field;
   }
-  removeCustomField(entity: any, id: any) {
+  removeCustomField(entity: string, id: string) {
     this.check(entity);
     const fields = this.data.customFields[entity],
       values = this.data[entity].filter((row: any) => row.custom && Object.hasOwn(row.custom, id)).map((row: any) => [row, row.custom[id]]);

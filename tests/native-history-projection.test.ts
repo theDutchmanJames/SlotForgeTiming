@@ -42,7 +42,7 @@ test('corrections of adopted native history preserve exclusion semantics and sha
  assert.equal(d.guard.operations[0].action,'replace');assert.deepEqual(d.guard.operations[0].expected,old.baseline.expected);
 });
 test('Timing record adapter retains the saved-date basis from central history',()=>{
- const R=require('../shared-library-reads'),client={installationId:'source',localId:(x: any)=>x},r: any={sourceId:'source',sessionId:'session',originLapId:'lap',carId:'car',lane:2,durationMs:6795,startedAt:null,savedAt:saved};
+ const R=require('../shared-library-reads'),client={installationId:'source',localId:(x: string)=>x},r: any={sourceId:'source',sessionId:'session',originLapId:'lap',carId:'car',lane:2,durationMs:6795,startedAt:null,savedAt:saved};
  assert.equal(R.mappedRecord(r,client).date,saved);assert.equal(R.mappedRecord(r,client).dateBasis,'saved');
  r.startedAt='2026-10-25T12:00:00.000Z';assert.equal(R.mappedRecord(r,client).date,r.startedAt);assert.equal(R.mappedRecord(r,client).dateBasis,'started');
 });

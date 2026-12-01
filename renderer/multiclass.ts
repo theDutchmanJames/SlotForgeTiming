@@ -2,11 +2,11 @@
 // lane indices, race clocks, pit work or the overall finish condition.
 // (TypeScript, phase 2) the race engine, the heats and the profiles are typed when engine.js and race.js are converted: until then these functions take them untyped
 const MultiClassLib = (function (root: any) {
-  const text = (x: any) =>
+  const text = (x?: string | null) =>
     String(x ?? '')
       .trim()
       .slice(0, 100);
-  const esc = (x: any) =>
+  const esc = (x: string | null | undefined) =>
     String(x ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const table = (x: any) =>
     (Array.isArray(x) ? x : String(x || '').split(','))
@@ -21,7 +21,7 @@ const MultiClassLib = (function (root: any) {
       .map(r => ({ driverId: text(r.driverId), classId: text(r.classId) }));
   }
   const catalogue = (cars: any, defs: any) => defs.filter((c: any) => cars.some((car: any) => car.raceClass === c.id));
-  const driverClass = (p: any, id: any) => p?.driverClasses?.find((r: any) => r.driverId === id)?.classId || '';
+  const driverClass = (p: any, id: string) => p?.driverClasses?.find((r: any) => r.driverId === id)?.classId || '';
   function assignedClass(row: any, p: any, db: any) {
     if (row.teamId) {
       const ids = db.teams?.find((t: any) => t.id === row.teamId)?.drivers || [];
@@ -41,7 +41,7 @@ const MultiClassLib = (function (root: any) {
       : db.cars;
   function entryIssues(p: any, rows: any, db: any) {
     if (p?.assignment !== 'roster') return [];
-    return rows.flatMap((r: any, i: any) => {
+    return rows.flatMap((r: any, i: number) => {
       if (r.absent) return [];
       const cls = chosenClass(r, p) || assignedClass(r, p, db),
         label = r.teamId ? 'Team ' + (i + 1) : 'Entry ' + (i + 1);
@@ -101,7 +101,7 @@ const MultiClassLib = (function (root: any) {
     if (!p) return [];
     const errors = [];
     if (!p.classes.length) errors.push('Choose at least one class in the Multi-Class System.');
-    rows.forEach((r: any, i: any) => {
+    rows.forEach((r: any, i: number) => {
       if (!r.absent && !p.classes.some((c: any) => c.id === r.raceClass))
         errors.push(`Entry ${i + 1} needs a class included in this system.`);
     });
@@ -290,7 +290,7 @@ const MultiClassLib = (function (root: any) {
         lead = rows[0]?.score,
         best = rows.filter((r: any) => !r.dq && Number.isFinite(r.best) && r.best > 0).map((r: any) => r.best);
       let place = 0;
-      return rows.map((r: any, i: any) => ({
+      return rows.map((r: any, i: number) => ({
         ...r,
         classPos: r.dq ? null : ++place,
         className: cls.name,
@@ -309,7 +309,7 @@ const MultiClassLib = (function (root: any) {
       }));
     });
   }
-  function scopedSession(s: any, id: any) {
+  function scopedSession(s: any, id: string) {
     if (!s?.multiclass?.classes?.some((c: any) => c.id === id)) return { ...s, standings: [], classScope: id };
     const source = s.classStandings?.length ? s.classStandings : s.standings || [];
     return {
@@ -317,12 +317,12 @@ const MultiClassLib = (function (root: any) {
       classScope: id,
       standings: source
         .filter((r: any) => r.raceClass === id && !r.virtualRival)
-        .map((r: any, i: any) => ({ ...r, pos: r.classPos || i + 1 }))
+        .map((r: any, i: number) => ({ ...r, pos: r.classPos || i + 1 }))
     };
   }
   // A compact finished-event view. Send totals, not a second full lap history,
   // to viewers; the last heat's engine does not represent the whole field.
-  function eventRows(H: any, people: any, laps: any, spent: any, extras = new Map()) {
+  function eventRows(H: any, people: any, laps: any, spent: number[][], extras = new Map()) {
     const S = typeof module !== 'undefined' ? require!('./stats.js') : root.Stats;
     const rows = H.overall(),
       classes = H.classOverall(),
@@ -361,9 +361,9 @@ const MultiClassLib = (function (root: any) {
         gap: r.pos === 1 ? '' : gapText(gap),
         resultStats: {
           laps: r.laps,
-          total: spent.find((x: any) => x[0] === r.participant)?.[1] ?? null,
+          total: spent.find((x: number[]) => x[0] === r.participant)?.[1] ?? null,
           best: r.best,
-          average: times.length ? times.reduce((a: any, b: any) => a + b, 0) / times.length : null,
+          average: times.length ? times.reduce((a: number, b: number) => a + b, 0) / times.length : null,
           consistency: S.consistency(valid.filter((l: any) => !l.pit).map((l: any) => l.time)),
           penalties: extra?.pen || 0,
           invalid: mine.filter((l: any) => l.invalid).length,
@@ -372,7 +372,7 @@ const MultiClassLib = (function (root: any) {
       };
     });
   }
-  function view(rows: any, mode: any, id: any) {
+  function view(rows: any, mode: string, id: string) {
     if (mode === 'class')
       return rows
         .filter((x: any) => (x.raceClass || x.car?.raceClass) === id)

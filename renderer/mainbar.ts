@@ -2,7 +2,7 @@
 // (the timing hardware, the shared library, the network), Find (Ctrl K) and Live Race as an ON AIR button. While a race runs and another page is shown,
 // a race strip under the bar says the lap, the clock and the leader, with Back to the race. The tabs stay the buttons they were: a click does what it did.
 const MainBar = (() => {
-  const esc = (s: any) =>
+  const esc = (s: string | null | undefined) =>
     String(s === null || s === undefined ? '' : s).replace(
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]
@@ -164,7 +164,7 @@ const MainBar = (() => {
       box.style.right = Math.max(8, Math.round(window.innerWidth - r.right - 40)) + 'px';
     }
   }
-  function toggleStatus(on?: any) {
+  function toggleStatus(on?: boolean | null) {
     statusOpen = on === undefined ? !statusOpen : !!on;
     if (!statusOpen) document.getElementById('mb-status')?.remove();
     lights();

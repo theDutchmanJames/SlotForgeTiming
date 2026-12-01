@@ -55,7 +55,7 @@ class Runtime {
       }
     }
   }
-  state(id: any) {
+  state(id: string) {
     const w = this.workers.get(id);
     return w
       ? { state: w.phase, message: w.message, logs: w.logs.slice(), commandPending: !!w.pending }
@@ -74,11 +74,11 @@ class Runtime {
       }))
     };
   }
-  log(w: any, text: any) {
+  log(w: any, text: string) {
     w.logs.push(String(text).slice(0, 2000));
     if (w.logs.length > 40) w.logs.shift();
   }
-  async start(id: any, { recovery = false } = {}) {
+  async start(id: string, { recovery = false } = {}) {
     P.ok(!this.closing && !this.disabled && !this.error, this.error || 'Plugins are off for this session.');
     P.ok(!this.workers.has(id), 'Plugin is already active or stopping.');
     P.ok(this.canStart() || (recovery && this.timing?.canRecover(id)), 'Finish the race before starting plugins.');
@@ -128,8 +128,8 @@ class Runtime {
       if (w.stopping) this.kill(w);
       else send({ type: 'init', ...init });
     });
-    child.on('error', (e: any) => this.fault(id, w, 'Plugin process error: ' + String(e?.message || e).slice(0, 500)));
-    child.once('exit', (code: any) => {
+    child.on('error', (e: Error | null | undefined) => this.fault(id, w, 'Plugin process error: ' + String(e?.message || e).slice(0, 500)));
+    child.once('exit', (code: number | null) => {
       if (this.workers.get(id) !== w) return;
       this.timing?.lost(id, 'Plugin process exited.');
       this.clearDisplay(w, 'Plugin stopped.');
@@ -154,7 +154,7 @@ class Runtime {
       this.workers.delete(id);
       w.exitResolve();
     });
-    const budget = (bytes: any) => {
+    const budget = (bytes: number) => {
       const now = Date.now();
       if (now - w.window >= 1000) {
         w.window = now;
@@ -169,7 +169,7 @@ class Runtime {
       return !w.stopping;
     };
     for (const stream of [child.stdout, child.stderr])
-      stream?.on('data', (data: any) => {
+      stream?.on('data', (data: Buffer) => {
         if (budget(data.length)) this.log(w, data.toString());
       });
     child.on('message', (m: any) => {
@@ -233,7 +233,7 @@ class Runtime {
     );
     return ready;
   }
-  persistOff(id: any, w: any) {
+  persistOff(id: string, w: any) {
     try {
       this.store.enable(id, false);
     } catch (e: any) {
@@ -248,7 +248,7 @@ class Runtime {
       this.log(w, 'Could not terminate plugin: ' + e.message);
     }
   }
-  fault(id: any, w: any, message: any) {
+  fault(id: string, w: any, message: string) {
     if (w.stopping || this.workers.get(id) !== w) return;
     w.phase = 'failed';
     w.message = message;
@@ -263,7 +263,7 @@ class Runtime {
     w.pending = null;
     this.kill(w);
   }
-  async stop(id: any, { disable = true } = {}) {
+  async stop(id: string, { disable = true } = {}) {
     await this.timing?.disconnectFor(id);
     let saveError;
     if (disable)
@@ -299,7 +299,7 @@ class Runtime {
     }
     if (saveError) throw saveError;
   }
-  command(id: any, command: any) {
+  command(id: string, command: string) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the plugin first.');
     P.ok(!w.pending, 'A plugin command is already running.');
@@ -313,7 +313,7 @@ class Runtime {
       w.send({ type: 'command', command, request });
     });
   }
-  hardware(id: any, operation: any, payload: any = {}, timeout = 5000) {
+  hardware(id: string, operation: string, payload: any = {}, timeout = 5000) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the timing plugin first.');
     P.ok(!w.pending, 'A plugin operation is already running.');
@@ -329,11 +329,11 @@ class Runtime {
       w.send({ type: 'hardware', operation, payload, request });
     });
   }
-  hardwarePulse(id: any, connection: any, generation: any) {
+  hardwarePulse(id: string, connection: string, generation: string) {
     const w = this.workers.get(id);
     if (w?.phase === 'running' && !w.stopping) w.send({ type: 'hardware-pulse', connection, generation });
   }
-  prepareRule(id: any) {
+  prepareRule(id: string) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the selected rule plugin in App Settings → Plugins first.');
     P.ok(!w.pending, 'The rule plugin is busy.');
@@ -349,14 +349,14 @@ class Runtime {
       w.send({ type: 'rule-prepare', request });
     });
   }
-  clearDisplay(w: any, message: any) {
+  clearDisplay(w: any, message: string) {
     if (w.displayPending) {
       clearTimeout(w.displayPending.timer);
       w.displayPending.reject(Error(message));
       w.displayPending = null;
     }
   }
-  display(id: any, payload: any) {
+  display(id: string, payload: any) {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Plugin is not running. Start it in App Settings → Plugins.');
     P.ok(!w.displayPending, 'Plugin display is still busy.');

@@ -1,9 +1,9 @@
 // 1.39.1: the checks for the faults found in the full audit (one block per fault, each fails without its fix).
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const Eng = require('../renderer/engine.js');
 const { createRace, createHeatRace, scoringOf, finalsOf, fmtTime } = Eng;
-const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));
+const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));
 
 // ---- the race engine ----
 {
@@ -71,8 +71,8 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
   const LS = require('../renderer/liveshare.js');
   const mkEng = () => Eng.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverName: 'A', driverId: 'a' }, { lane: 1, driverName: 'B', driverId: 'b' }] });
   const base = { personal: new Map(), track: Infinity, trackName: '' }, layout = { widgets: [], laneColors: [] };
-  const stat = (id: any, eng: any) => LS.packStatic({ raceId: id, title: 't', eng, setup: {}, layout, track: { lanes: 2 }, lanes: 2, base });
-  const dyn = (id: any, eng: any, now: any) => ({ raceId: id, eng, phase: 'running', calling: false, lights: 0, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now });
+  const stat = (id: string, eng: any) => LS.packStatic({ raceId: id, title: 't', eng, setup: {}, layout, track: { lanes: 2 }, lanes: 2, base });
+  const dyn = (id: string, eng: any, now: number) => ({ raceId: id, eng, phase: 'running', calling: false, lights: 0, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now });
   const wire = (x: any) => JSON.parse(JSON.stringify(x));
   const e1 = mkEng(); e1.start(1000); const snd = LS.sender(), V = LS.viewer();
   V.feedStatic(wire(stat('R1', e1)));
@@ -89,7 +89,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
 // ---- lists with a decimal comma ----
 {
   const LN = require('../renderer/listnum.js'), AP = require('../renderer/adjustpad.js');
-  const L = (t: any) => LN.numbers(t).join('|');
+  const L = (t?: string | null) => LN.numbers(t).join('|');
   ok('a list with a decimal comma: "0,5, 1, 2,5" is 0.5, 1 and 2.5', L('0,5, 1, 2,5') === '0.5|1|2.5');
   ok('...also separated by spaces or semicolons', L('0,5 1 2,5') === '0.5|1|2.5' && L('0,5; 1; 2,5') === '0.5|1|2.5');
   ok('...a lone 0,5 is half (a list never holds a 0)', L('0,5') === '0.5' && L('0,25') === '0.25');
@@ -112,7 +112,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
 // ---- the announcer ----
 {
   const A = require('../renderer/announcer.js'), Sound = require('../renderer/sound.js');
-  const names = ['Alex', 'Sam', 'Kim', 'Lee'], ent = (n: any) => names.slice(0, n).map((nm, i) => ({ lane: i, driverId: 'd' + i, driverName: nm }));
+  const names = ['Alex', 'Sam', 'Kim', 'Lee'], ent = (n: number) => names.slice(0, n).map((nm, i) => ({ lane: i, driverId: 'd' + i, driverName: nm }));
   ok('a time is spoken from hundredths: 59.999 s is 1 minute, 119.999 s is 2 minutes, 65.123 s is 1 minute 5.12', A.speakTime(59999) === '1 minute' && A.speakTime(119999) === '2 minutes' && A.speakTime(65123) === '1 minute 5.12' && A.speakTime(5123) === '5.12' && A.speakTime(59994) === '59.99');
   ok('...a difference of 59.996 s is a minute too, a tiny gap is "less than a tenth"', A.speakDiff(59996) === '1 minute' && A.speakDiff(120) === '0.12 seconds' && A.speakGap(40) === 'less than a tenth of a second' && A.speakGap(400) === '0.4 seconds');
   { // nobody is ever passed on the track: lap 1 is completed in the order Sam, Kim, Lee, Alex
@@ -147,7 +147,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
     const t = [1, 1, 1]; for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) { t[i] += 5000 + i * 300; eng.cross(i, t[i]); }
     eng.setDq(1, true);
     const ev = an.observe(eng, { phase: 'running' }).filter((e: any) => /winner|podium/.test(e.call)).map((e: any) => `${e.call}:${e.vars.driver}`);
-    ok('winner and podium leave out a disqualified car (Alex wins, Kim is second, Sam is not third)', ev.includes('winner:Alex') && ev.includes('podium:Kim') && !ev.some((x: any) => x.endsWith(':Sam')));
+    ok('winner and podium leave out a disqualified car (Alex wins, Kim is second, Sam is not third)', ev.includes('winner:Alex') && ev.includes('podium:Kim') && !ev.some((x: string) => x.endsWith(':Sam')));
   }
   { // Guests are not one driver
     const eng = createRace({ type: 'practice', minLap: 1000, entries: [{ lane: 0, driverId: '', driverName: 'Guest' }, { lane: 1, driverId: '', driverName: 'Guest' }] }), an = A.create({}), calls: any[] = [];
@@ -157,7 +157,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
   }
   { // the laps of an earlier heat are known to the next one
     const base = { personal: new Map([['d0', 5200], ['d1', 5300]]), track: 5000 }, e2 = ent(2);
-    const heat = (b: any, a: any, s: any) => { const eng = createRace({ type: 'race', laps: 5, minLap: 1000, entries: e2 }), an = A.create({ base: b, lapLimit: 5 }), out: any[] = [];
+    const heat = (b: any, a: number[], s: number[]) => { const eng = createRace({ type: 'race', laps: 5, minLap: 1000, entries: e2 }), an = A.create({ base: b, lapLimit: 5 }), out: any[] = [];
       eng.start(0); an.observe(eng, { phase: 'running' }); eng.cross(0, 1); eng.cross(1, 1); let ta = 1, ts = 1;
       for (let i = 0; i < 2; i++) { ta += a[i]; eng.cross(0, ta); ts += s[i]; eng.cross(1, ts); an.observe(eng, { phase: 'running' }).forEach((e: any) => { if (/record/.test(e.call)) out.push(e.call + ':' + e.vars.driver); }); } return out; };
     const first = heat(base, [4500, 4400], [5400, 5400]);
@@ -168,7 +168,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
     const events: any[] = []; let utter = null;
     (global as any).Audio = function () { this.play = () => { events.push('play'); return Promise.resolve(); }; this.pause = () => { events.push('pause'); }; };
     (global as any).speechSynthesis = { cancel() { events.push('cancel'); }, speak(u: any) { utter = u; events.push('speak:' + u.text); }, getVoices: () => [] };
-    (global as any).SpeechSynthesisUtterance = function (t: any) { this.text = t; };
+    (global as any).SpeechSynthesisUtterance = function (t: string) { this.text = t; };
     const reset = () => { Sound.state.backend = null; Sound.state.queue = []; Sound.state.busy = false; events.length = 0; };
     const set = { id: 's', name: 's', calls: { podium: { on: true, lines: [{ text: '', file: 'data:audio/wav;base64,AAAA' }] }, redflag: { on: true, lines: [{ text: 'Red flag' }] }, winner: { on: true, lines: [{ text: 'Alex wins' }] }, newleader: { on: true, lines: [{ text: 'Kim leads' }] } } };
     reset(); let after = 0;
@@ -192,7 +192,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
 
 // ---- the rules of a custom image ----
 {
-  const W = require('../renderer/widgets.js'), rule = (v: any, op: any, value: any) => W.ruleHolds({ var: 'x', op, value }, { x: v });
+  const W = require('../renderer/widgets.js'), rule = (v: string, op: string, value: string) => W.ruleHolds({ var: 'x', op, value }, { x: v });
   ok('a rule on a temperature compares the numbers ("30 °C" is more than 25)', rule('30 °C', '>', '25') && !rule('20 °C', '>', '25') && rule('30 °C', '=', '30'));
   ok('...a speed, a distance and a time penalty ("10 km/h" at least 10, "84 m" more than 50, "+2 s" more than 0)', rule('10 km/h', '>=', '10') && rule('84 m', '>', '50') && rule('+2 s', '>', '0') && !rule('+0 s', '>', '0'));
   ok('...a lap time of more than a minute ("1:05.123" less than 70)', rule('1:05.123', '<', '70') && !rule('1:05.123', '<', '60') && rule('59.5', '<', '60'));
@@ -209,7 +209,7 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
   ok('heats limited by time are counted by laps (scoringOf of the setup says so, and the heat race made from that answer keeps it)', scoringOf(setup).byTime === false && scoringOf({ ...scoringOf(setup), resultBy: 'time' }).byTime === false && scoringOf({ resultBy: 'time', heatBy: 'laps' }).byTime === true);
   // the live average and median lap are those of the saved result: a lap with a pit stop and a lap taken out of the records are not in them
   const c = { laps: [5000, 5000, 5000, 16000, 5000, 5000, 9000], bad: [], invalid: [], pitLaps: [3], removed: [6] };
-  ok('the lap with a pit stop and the lap taken out of the records are left out of the live average (5 laps of 5.000)', Eng.averageLaps(c).length === 5 && Eng.averageLaps(c).every((x: any) => x === 5000) && Eng.goodLaps(c).length === 7);
+  ok('the lap with a pit stop and the lap taken out of the records are left out of the live average (5 laps of 5.000)', Eng.averageLaps(c).length === 5 && Eng.averageLaps(c).every((x: number) => x === 5000) && Eng.goodLaps(c).length === 7);
   ok('...a car without those fields (an older save) averages all its good laps', Eng.averageLaps({ laps: [4000, 6000] }).length === 2);
   const En = require('../renderer/endurance.js'), cfgE = { on: true, mode: 'choice', unit: 'distance', stintMin: 30, stintMax: 100, where: 'line' };
   ok('the stints of a swap by distance are said in one unit (metres, or feet when the display is feet)', /stints of 30 to 100 m\)/.test(En.rulesText(cfgE)) && /stints of 98\.4 to 328 ft\)/.test(En.rulesText({ ...cfgE, disp: 'ft' })) && /stints of 10 to 40 minutes\)/.test(En.rulesText({ ...cfgE, unit: 'time', stintMin: 10, stintMax: 40 })));

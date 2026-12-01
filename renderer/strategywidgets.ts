@@ -1,8 +1,9 @@
 // Read-only race information. Shared by editor samples, timing and leaderboard rows.
 const StrategyWidgetsLib = (function (root: any) {
   const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
-  const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
-  const clock = (ms: any) => {
+  const esc = (s: string | null | undefined) =>
+    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const clock = (ms: number) => {
     const n = Math.max(0, Math.ceil(ms / 100));
     return `${String(Math.floor(n / 600)).padStart(2, '0')}:${String(Math.floor(n / 10) % 60).padStart(2, '0')}.${n % 10}`;
   };
@@ -55,13 +56,13 @@ const StrategyWidgetsLib = (function (root: any) {
     ['stinttime', 'Stint Time', 'Team and Swaps', [{ ...detail }]]
   ];
   const TYPES = new Set(DEFINITIONS.map(d => d[0]));
-  const model = (value: any, note = '', tone = '', progress: any = null) => ({ value, note, tone, progress });
-  const unavailable = (note: any) => model('—', note);
-  const timeAt = (e: any, t: any) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
+  const model = (value: string, note = '', tone = '', progress: number | null = null) => ({ value, note, tone, progress });
+  const unavailable = (note: string) => model('—', note);
+  const timeAt = (e: any, t: number) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
   const out = (c: any) => (c.dq ? model('DQ', 'Driver disqualified', 'bad') : c.retired ? model('OUT', 'Driver retired') : null);
   const pendingMs = (c: any) =>
-    (c.pending || []).reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
-  function read(type: any, c: any, S: any, opt: any = {}) {
+    (c.pending || []).reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
+  function read(type: string, c: any, S: any, opt: any = {}) {
     const e = S.eng,
       i = e.cars.indexOf(c),
       t = timeAt(e, S.now),
@@ -117,7 +118,7 @@ const StrategyWidgetsLib = (function (root: any) {
                 0,
                 { minimum: 3 }
               )
-            : samples.reduce((n: any, x: any) => n + x.used, 0) / samples.length;
+            : samples.reduce((n: number, x: any) => n + x.used, 0) / samples.length;
       if (!Number.isFinite(remaining)) return unavailable('Fuel unavailable');
       const laps = Math.max(0, remaining) / used;
       return model(`≈ ${laps.toFixed(1)} laps`, `Estimated · last ${samples.length} laps`, laps < 2 ? 'warn' : '');

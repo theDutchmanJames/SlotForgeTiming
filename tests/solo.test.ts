@@ -23,7 +23,7 @@ test('a Solo setup runs as a Free practice that knows it is solo', () => {
   assert.equal(So.auto({}), false, 'the button is the standard');
   const f = require('../schema.js').racesetups.fields;
   assert.deepEqual(
-    f.find((x: any) => x.key === 'sessionType').options.map((o: any) => o[0]),
+    f.find((x: any) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
     ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens', 'solo']
   );
   const sw = f.find((x: any) => x.key === 'soloSwitch');
@@ -76,8 +76,8 @@ test('by lane and car: laps driven, the best and the average of the laps that co
   assert.deepEqual(t.all, { laps: 6, best: 9031, avg: 9128 });
   const h = So.tableHtml(
     t,
-    (s: any) => String(s),
-    (ms: any) => (ms / 1000).toFixed(3),
+    (s: string | number) => String(s),
+    (ms: number) => (ms / 1000).toFixed(3),
     'James, all laps'
   );
   assert(h.includes('<td>NSR Mosler</td><td>1</td><td>4</td><td>9.031</td><td>9.110</td>') && h.includes('<b>James, all laps</b>'));

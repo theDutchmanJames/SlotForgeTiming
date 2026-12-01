@@ -6,7 +6,7 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 const VERSION = 1,
   MAX_JSON = Math.min(1024 * 1024 * 1024, require('node:buffer').constants.MAX_STRING_LENGTH);
-const digest = (b: any) => crypto.createHash('sha256').update(b).digest('hex');
+const digest = (b: string | Buffer | Uint8Array) => crypto.createHash('sha256').update(b).digest('hex');
 const canonical = (v: any): any =>
   Array.isArray(v)
     ? '[' + v.map(canonical).join(',') + ']'
@@ -20,10 +20,10 @@ const canonical = (v: any): any =>
       : JSON.stringify(v);
 const hash = (v: any) => digest(canonical(v));
 const entities = new Set(['slotcars', 'sessions', 'laps', 'tracks', 'drivers', 'teams', 'raceclasses']);
-function fail(message: any) {
+function fail(message: string) {
   throw Object.assign(Error(message), { code: 'TIMING_LEGACY_INVALID' });
 }
-function fileHash(file: any) {
+function fileHash(file: string) {
   const fd = fs.openSync(file, 'r'),
     h = crypto.createHash('sha256'),
     b = Buffer.allocUnsafe(65536);
@@ -35,7 +35,7 @@ function fileHash(file: any) {
     fs.closeSync(fd);
   }
 }
-function json(file: any, optional = false) {
+function json(file: string, optional = false) {
   try {
     const st = fs.lstatSync(file);
     if (!st.isFile() || st.size > MAX_JSON) fail('Legacy JSON is not a regular file or exceeds the supported size.');
@@ -47,7 +47,7 @@ function json(file: any, optional = false) {
     throw e;
   }
 }
-function describe(profile: any) {
+function describe(profile: string) {
   const root = fs.realpathSync(profile),
     selection = path.join(root, 'storage-backend.json'),
     marker = json(selection, true);
@@ -159,12 +159,12 @@ function open({ profile, sourceId }: any = {}) {
   // (Timing 2.4.0, speed) the queries of get() and page() are prepared once: the first start reads every lap, and preparing them again for
   // every lap was a large part of it.
   const prepared = new Map(),
-    q = (sql: any) => {
+    q = (sql: string) => {
       let st = prepared.get(sql);
       if (!st) prepared.set(sql, (st = db.prepare(sql)));
       return st;
     };
-  function get(entity: any, id: any, { media = true } = {}) {
+  function get(entity: string, id: string, { media = true } = {}) {
     assertOpen();
     if (!entities.has(entity) && entity !== '@meta') fail('Unsupported legacy entity.');
     if (!db) {
@@ -214,7 +214,7 @@ function open({ profile, sourceId }: any = {}) {
     fail('Source identity conflicts with the saved Timing installation.');
   }
   const identity = savedSource || sourceId || null;
-  function page(entity: any, { after = -1, limit = 100, sessionId }: any = {}) {
+  function page(entity: string, { after = -1, limit = 100, sessionId }: any = {}) {
     assertOpen();
     if (!entities.has(entity) || !Number.isSafeInteger(after) || after < -1 || !Number.isInteger(limit) || limit < 1 || limit > 200)
       fail('Invalid legacy page.');
@@ -288,7 +288,7 @@ function open({ profile, sourceId }: any = {}) {
     counts,
     page,
     get,
-    sessionLaps: (id: any, o: any = {}) => page('laps', { ...o, sessionId: id }),
+    sessionLaps: (id: string, o: any = {}) => page('laps', { ...o, sessionId: id }),
     finish,
     close
   };

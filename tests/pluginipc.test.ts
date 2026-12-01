@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'../.tmp-test/plugins-ipc-'+process.pid);fs.mkdirSync(root,{recursive:true});
 const file=path.join(root,'example.slotforge-plugin'),pack={format:P.FORMAT,apiVersion:1,manifest:{id:'test.ipc',name:'IPC',version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node'},entry:'index.cjs',files:{'index.cjs':Buffer.from('module.exports={};').toString('base64')}};fs.writeFileSync(file,JSON.stringify(pack));
 const handlers={},frame={},sender={mainFrame:frame},event={sender,senderFrame:frame},win={webContents:sender,isDestroyed:()=>false};let racing=false,launched=0,dialogRace=false;
-const runtime=require('../pluginipc').register({ipcMain:{handle:(n: any,f: any)=>(handlers as any)[n]=f},dialog:{showOpenDialog:async()=>{if(dialogRace)racing=true;return {filePaths:[file]};}},BrowserWindow:{fromWebContents:()=>win},app:{},getMain:()=>win,isRacing:()=>racing,appVersion:'1.99.2',root,launch:()=>{launched++;throw Error('Launch stub');}});
-const call=(n: any,...a: any[])=>(handlers as any)['plugins:'+n](event,...a);
+const runtime=require('../pluginipc').register({ipcMain:{handle:(n: string,f: any)=>(handlers as any)[n]=f},dialog:{showOpenDialog:async()=>{if(dialogRace)racing=true;return {filePaths:[file]};}},BrowserWindow:{fromWebContents:()=>win},app:{},getMain:()=>win,isRacing:()=>racing,appVersion:'1.99.2',root,launch:()=>{launched++;throw Error('Launch stub');}});
+const call=(n: string,...a: any[])=>(handlers as any)['plugins:'+n](event,...a);
 (async()=>{try{
  await assert.rejects(()=>(handlers as any)['plugins:list']({sender:{},senderFrame:frame}));await assert.rejects(()=>(handlers as any)['plugins:list']({sender,senderFrame:{}}));
  await assert.rejects(()=>call('install'),/review/);const reviewed=await call('open');assert.equal(launched,0);await call('install');assert.equal(launched,0);

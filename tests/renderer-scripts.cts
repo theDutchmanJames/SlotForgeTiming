@@ -9,9 +9,9 @@ const order = [...fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.
 );
 // dialogs.js (the app's own confirm and alert) is loaded early by every page, so it comes first unless the list names it
 const ALWAYS = ['dialogs.js'];
-const expand = (list: any) => [
+const expand = (list: string[]) => [
   ...ALWAYS.filter(f => order.includes(f) && !list.includes(f)),
-  ...list.flatMap((f: any) => {
+  ...list.flatMap((f: string) => {
     const dir = f.replace(/\.js$/, '') + '/';
     return [...order.filter(s => s.startsWith(dir)), f];
   })

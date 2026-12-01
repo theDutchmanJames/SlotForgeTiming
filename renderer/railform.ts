@@ -5,13 +5,13 @@
 // The ids that the form uses: rs-rail-<section> (the row of the rail), rs-note-<section> (its note), rs-dot-<section> (its dot), rs-state-<section> (the dot in words, for a screen reader),
 // rs-row-<section> (the note on the row of a closed section), rs-used (the box Used by), rstile, rspills and rsready (the header), rssay (the sentence "In plain words"), err, cancel.
 const RailFormLib = (function (root: any) {
-  const esc = (s: any) =>
+  const esc = (s: string | null | undefined) =>
     String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
-  const ico = (o: any, name: any) => (o && typeof o.icon === 'function' ? o.icon(name) : '');
+  const ico = (o: any, name: string) => (o && typeof o.icon === 'function' ? o.icon(name) : '');
   // what a dot says: the class that colours it, and the words for a hover and for a screen reader
   // (2.4.0) the dot is a word now: Set, Missing, or nothing for a section that keeps the standard
   const STATES = {
@@ -27,9 +27,9 @@ const RailFormLib = (function (root: any) {
     `<span class="muted rsq">${esc(sec.ask)}</span><span class="muted rsrow" id="rs-row-${esc(sec.id)}"></span></span></summary>${sec.body}${sec.live ? `<div class="rsnote" id="rs-live-${esc(sec.id)}" role="status" hidden></div>` : ''}</details>`;
   // a part inside a section (the parts of Advanced): a small heading, what it is for, and its settings
   // (1.76.0: a part without a title has no heading, and cols: 3 puts three settings on a row)
-  const sub = (id: any, title: any, note: any, fields: any, cols: any) =>
+  const sub = (id: string, title: string, note: string, fields: string, cols?: number) =>
     `<section class="rssub" data-fg="${esc(id)}">${title ? `<h4 class="rssubt">${esc(title)}</h4>` : ''}${note ? `<p class="muted hint rssubn">${esc(note)}</p>` : ''}<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div></section>`;
-  const grid = (fields: any, cols?: any) => `<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div>`; // (cols: 3 puts three settings on a row, the weather system does that for its three switches, 1.74.0)
+  const grid = (fields: string, cols?: number) => `<div class="fgrid${cols === 3 ? ' c3' : ''}">${fields}</div>`; // (cols: 3 puts three settings on a row, the weather system does that for its three switches, 1.74.0)
   // a row of the rail
   const item = (sec: any, o: any) =>
     `<button type="button" class="rsri" id="rs-rail-${esc(sec.id)}" data-rail="${esc(sec.id)}"><span class="rsic">${ico(o, sec.icon)}</span>` +
@@ -38,7 +38,7 @@ const RailFormLib = (function (root: any) {
   // list is not known). o (all of it may be left out): { usedNone: what it says when nothing uses it, usedIcon: the picture before every name, icon }
   const used = (names: any, o: any) => {
     if (!Array.isArray(names)) return '';
-    const one = (n: any) =>
+    const one = (n: string) =>
       `<span class="rsun">${o && o.usedIcon ? `<span class="rsunic">${ico(o, o.usedIcon)}</span>` : ''}${esc(n)}</span>`;
     return `<div class="rsused" id="rs-used"><span class="rsrl">Used by</span>${names.length ? names.slice(0, 4).map(one).join('') + (names.length > 4 ? `<span class="muted">and ${names.length - 4} more</span>` : '') : `<span class="muted">${esc((o && o.usedNone) || 'No championship uses it yet')}</span>`}</div>`;
   };
@@ -66,15 +66,16 @@ const RailFormLib = (function (root: any) {
   }
 
   // a number stays with its short unit on a narrow row of the rail ("5 s", "10 L", "25 %" are never split over two lines)
-  const glue = (t: any) => String(t === undefined || t === null ? '' : t).replace(/(\d) (s|L|%)(?![\w])/g, '$1\u00a0$2');
+  const glue = (t: string | null | undefined) =>
+    String(t === undefined || t === null ? '' : t).replace(/(\d) (s|L|%)(?![\w])/g, '$1\u00a0$2');
   // Draw the notes and the dots. byId: id -> element. info: { section: { rail, row, state } } (setupwords.js, rail()); visible: { section: true | false } (a section with nothing to show now is not shown, also not in the rail);
   // current: the section that the rail points at. The elements that are not there are skipped (a form that has no rail).
-  function sync(byId: any, info: any, visible: any, current: any) {
+  function sync(byId: any, info: any, visible: any, current?: string) {
     Object.keys(info || {}).forEach(id => {
       const i = info[id],
         st = stateOf(i.state),
         shown = !visible || visible[id] !== false;
-      const set = (key: any, fn: any) => {
+      const set = (key: string, fn: any) => {
         const el = byId(key + id);
         if (el) fn(el);
       };

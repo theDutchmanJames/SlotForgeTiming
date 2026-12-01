@@ -3,7 +3,7 @@
 // corrected afterwards, and the correction arrives in the restored library.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {SharedLibraryClient}=require('../shared-library-client'),engine=require('../vendor/slotforge-library/index.cjs');
-async function fixture(t: any,backend: any,seed: any=()=>{}){
+async function fixture(t: import('node:test').TestContext,backend: string,seed: any=()=>{}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-common-engine-')),profile=path.join(root,'slotforge-timing');fs.mkdirSync(profile);
  const Database=require('../db'),db: any=new Database(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'timing-test'};db.data.customFields.slotcars=[{id:'keep',label:'Legacy note',type:'number',options:[]}];db.data.slotcars=[{id:'old-car',brand:'NSR',model:'Historic',gearing:'9/27',tyres:'Rubber',weight:'80 g',damageFactor:1.3,custom:{keep:42}}];db.saveNow();
  (seed as any)(db.data);db.saveNow();const original=fs.readFileSync(db.file);let worker: any,storage;
@@ -18,20 +18,20 @@ async function fixture(t: any,backend: any,seed: any=()=>{}){
  t.after(async()=>{await client.close();await peer.close();await worker?.close();await db.writesIdle();if(backend==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(root,{recursive:true,force:true});});
  return {client,peer,storage,options,db,worker};
 }
-const restoreLibrary=async({client,db,worker,options}: any,backend: any,backupFirst?: any)=>{
- const B=require('../shared-library-backup'),Restore=require('../shared-library-restore'),profile=options.legacyProfiles[0],directory=path.join(path.dirname(options.sharedRoot),'restore-source'),privateBackup=(target: any)=>worker?worker.backupSnapshot(target):new(require('../bulk-storage').JsonBulkStorage)(db).backup(target);
+const restoreLibrary=async({client,db,worker,options}: any,backend: string,backupFirst?: any)=>{
+ const B=require('../shared-library-backup'),Restore=require('../shared-library-restore'),profile=options.legacyProfiles[0],directory=path.join(path.dirname(options.sharedRoot),'restore-source'),privateBackup=(target: string)=>worker?worker.backupSnapshot(target):new(require('../bulk-storage').JsonBulkStorage)(db).backup(target);
  await B.create({client,destination:directory,backend,privateBackup});await backupFirst?.();await Restore.prepare({client,profile,directory,backend,privateBackup});await Restore.run(client,profile);
  await client.close();const reopened=await SharedLibraryClient.open(options);await Restore.complete(reopened,profile);return reopened;
 };
 const measured=(captured: any)=>{const e=require('../tools/qa/rich-mapper-fixtures.cts').evidence();e.session.paddockJournal.captures={'old-car':captured.captures['old-car']};e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
  e.session.paddockJournal.heats.forEach((h: any)=>h.entries.forEach((x: any)=>x.carId='old-car'));e.session.standings.forEach((x: any)=>x.carId='old-car');e.laps.forEach((x: any)=>x.carId='old-car');return e;};
-const saveRace=async(repo: any,captured: any,type: any)=>{if(type==='tokens')return repo.saveSession(race(captured,'tokens'),laps());const e=measured(captured);return repo.saveSession(e.session,e.laps);};
+const saveRace=async(repo: any,captured: any,type: string)=>{if(type==='tokens')return repo.saveSession(race(captured,'tokens'),laps());const e=measured(captured);return repo.saveSession(e.session,e.laps);};
 const race=(captured: any,type='race')=>({setupName:type==='tokens'?'Token stint':'Club race',sessionType:type,...(type==='tokens'?{token:{bought:30000}}:{}),paddockJournal:captured,standings:[{carId:'old-car',laps:2}]});
 const laps=()=>[{carId:'old-car',lane:1,time:9000,lapNumber:1},{carId:'old-car',lane:1,time:8800,lapNumber:2}];
 for(const backend of ['json','sqlite'])for(const type of ['race','tokens']){
- test(backend+' '+type+': a race sent before a library restore can be corrected and deleted afterwards; both arrive in the restored library',async (t: any)=>{
+ test(backend+' '+type+': a race sent before a library restore can be corrected and deleted afterwards; both arrive in the restored library',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,backend),{client,peer,db,worker,storage}=f,repo=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),outbox=worker||new(require('../json-delivery-store'))(db);
-  const read=async(c: any,sid: any)=>type==='tokens'?(x=>({state:x.state,revision:x.revision}))(await peer.originalHistory({kind:'detail',sourceId:c.installationId,originalId:sid})):(await peer.historyRead({kind:'detail',sourceId:c.installationId,sessionId:sid})).accepted;
+  const read=async(c: any,sid: string)=>type==='tokens'?(x=>({state:x.state,revision:x.revision}))(await peer.originalHistory({kind:'detail',sourceId:c.installationId,originalId:sid})):(await peer.historyRead({kind:'detail',sourceId:c.installationId,sessionId:sid})).accepted;
   const captured=await client.prepare(['old-car']),sid=await saveRace(repo,captured,type);
   const pump=new(require('../shared-library-delivery'))(client,outbox);assert.equal((await pump.flush()).sent,1);await pump.close();
   const first=await client.status(),reopened=await restoreLibrary(f,backend);t.after(()=>reopened.close());
@@ -45,7 +45,7 @@ for(const backend of ['json','sqlite'])for(const type of ['race','tokens']){
  });
 }
 for(const backend of ['json','sqlite']){
- test(backend+': a correction the restored library cannot take (it holds another version of the race) is refused and shown, not forced',async (t: any)=>{
+ test(backend+': a correction the restored library cannot take (it holds another version of the race) is refused and shown, not forced',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,backend),{client,peer,db,worker,storage}=f,repo=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),outbox=worker||new(require('../json-delivery-store'))(db);
   let sid: any;const reopened=await restoreLibrary(f,backend,async()=>{const captured=await client.prepare(['old-car']);sid=await saveRace(repo,captured,'race');const pump=new(require('../shared-library-delivery'))(client,outbox);assert.equal((await pump.flush()).sent,1);await pump.close();});
   t.after(()=>reopened.close());const now=await reopened.status();await storage.setSharedLibraryGuard({databaseId:now.databaseId,recoveryId:now.recoveryId});

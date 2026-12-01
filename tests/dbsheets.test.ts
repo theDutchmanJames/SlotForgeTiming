@@ -65,7 +65,7 @@ test('the header and the rail of a track, a driver and a team', () => {
   const dr = S.describe(
     'drivers',
     { name: 'Anna', callsign: 'ann', flag: 'NL', retired: 'retired' },
-    { country: (c: any) => (c === 'NL' ? 'Netherlands' : '') }
+    { country: (c: string) => (c === 'NL' ? 'Netherlands' : '') }
   );
   assert.deepEqual(
     dr.pills.map((p: any) => p.text),

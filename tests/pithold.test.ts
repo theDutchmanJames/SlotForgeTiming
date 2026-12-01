@@ -1,9 +1,9 @@
 const assert = require('assert/strict'), E = require('../renderer/engine'), P = require('../renderer/pithold'), T = require('../renderer/tyrewear'), D = require('../renderer/damage');
 let groups = 0;
-const test = (name: any, fn: any) => { fn(); groups++; console.log('ok   ' + name); };
-const near = (a: any, b: any) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+const test = (name: string, fn: any) => { fn(); groups++; console.log('ok   ' + name); };
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 const mk = (mode = 'manual', extra: any = {}) => { const r = E.createRace({ type: 'race', laps: 50, entries: [{ lane: 0, driverName: 'A', tyre: 'S' }, { lane: 1, driverName: 'B', tyre: 'M' }], fuel: { on: true, tank: 100, perLap: 2, rate: 1, pitHold: 2000 }, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra }); r.start(1000); return r; };
-const pit = (r: any, on: any = true) => { if (on !== null) r.pitSensor(0, on, 10000); r.block(0, 10000); r.tick(12000); };
+const pit = (r: any, on: boolean | null | undefined = true) => { if (on !== null) r.pitSensor(0, on, 10000); r.block(0, 10000); r.tick(12000); };
 const due = 42000;
 
 test('legacy setups and token sessions keep Follow sensor; invalid settings are bounded', () => {

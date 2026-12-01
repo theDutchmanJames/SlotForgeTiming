@@ -2,7 +2,7 @@
 // The panel is the same on the Race Director page and on the Race tab; the screen tests (live, racefolders) check it in place, this one checks the rules with stand-in rows.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 let fails = 0;
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const ctx = vm.createContext({ console, TyreWear: require('../renderer/tyrewear.js'), SafetyCar: require('../renderer/safetycar.js') }); // (the app has TyreWear in the same page: the log words a missed mandatory stop with it)
 const PenaltyPanel = vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/penaltyui.js'), 'utf8') + '\n;PenaltyPanel', ctx);
 
@@ -18,17 +18,17 @@ function page() {
       parts.forEach(chunk => {
         const lane = Number(chunk.slice(0, chunk.indexOf('"'))), r: any = { pts: { textContent: '' }, sec: { textContent: '' }, pend: { textContent: '' }, plus: { disabled: false }, minus: { disabled: false }, assigns: [] };
         const n = (chunk.split('</tr>')[0].match(/data-cmd="assign"/g) || []).length; for (let i = 0; i < n; i++) r.assigns.push({ disabled: false, dataset: { type: String(i) } });
-        r.querySelector = (sel: any) => (sel === '.dir-pts' ? r.pts : sel === '.dir-sec' ? r.sec : sel === '.dir-pend' ? r.pend : sel === '[data-n="1"]' ? r.plus : sel === '[data-n="-1"]' ? r.minus : null);
-        r.querySelectorAll = (sel: any) => (sel === '[data-cmd="assign"]' ? r.assigns : []);
+        r.querySelector = (sel: string) => (sel === '.dir-pts' ? r.pts : sel === '.dir-sec' ? r.sec : sel === '.dir-pend' ? r.pend : sel === '[data-n="1"]' ? r.plus : sel === '[data-n="-1"]' ? r.minus : null);
+        r.querySelectorAll = (sel: string) => (sel === '[data-cmd="assign"]' ? r.assigns : []);
         pg.rows[lane] = r;
       });
     },
-    querySelector: (sel: any) => (sel === '#dir-log' ? pg.log : (/^\[data-row="(\d+)"\]$/.exec(sel) ? pg.rows[Number(/(\d+)/.exec(sel)![1])] || null : null)),
+    querySelector: (sel: string) => (sel === '#dir-log' ? pg.log : (/^\[data-row="(\d+)"\]$/.exec(sel) ? pg.rows[Number(/(\d+)/.exec(sel)![1])] || null : null)),
   };
-  pg.click = (cmd: any, lane: any, extra: any = {}, disabled = false) => pg.box.onclick({ target: { closest: (s: any) => (s === '[data-cmd]' ? { dataset: { cmd, lane: String(lane), ...extra }, disabled } : null) } });
+  pg.click = (cmd: string, lane: number, extra: any = {}, disabled = false) => pg.box.onclick({ target: { closest: (s: string) => (s === '[data-cmd]' ? { dataset: { cmd, lane: String(lane), ...extra }, disabled } : null) } });
   return pg;
 }
-const car = (lane: any, over: any = {}) => ({ lane, driverName: 'D' + (lane + 1), points: 0, dq: false, pending: [], ...over });
+const car = (lane: number, over: any = {}) => ({ lane, driverName: 'D' + (lane + 1), points: 0, dq: false, pending: [], ...over });
 const mkEng = (cars: any, events = []) => ({ cars, events, penMs: (c: any) => c.points * 1000 });
 const types = [{ name: 'Drivethrough', cost: 2 }, { name: 'Stop-and-Go', cost: 4 }];
 const cfg = { on: true, types };

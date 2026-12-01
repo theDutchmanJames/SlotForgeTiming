@@ -21,7 +21,7 @@ const LapHighlightsLib = (function (root: any) {
     if (!Object.hasOwn(saved, 'lapRecordColor') && F().hex(w.opt?.recordColor)) a.lapRecordColor = F().hex(w.opt.recordColor);
     return a;
   }
-  function eligible(c: any, index: any) {
+  function eligible(c: any, index: number) {
     return (
       Number.isFinite(c.laps[index]) &&
       !c.bad?.[index] &&
@@ -32,7 +32,7 @@ const LapHighlightsLib = (function (root: any) {
     );
   }
   // Called after an accepted physical crossing, including a combined pit sensor.
-  function record(c: any, before: any, live: any, base: any, at: any) {
+  function record(c: any, before: number, live: any, base: any, at: number) {
     if (c.laps.length <= before) return false;
     const index = c.laps.length - 1,
       time = c.laps[index];

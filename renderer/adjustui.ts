@@ -7,9 +7,9 @@
 //      send(group, lane, amount) (the adjustment), refresh() (draw the whole page again; default: update), raceKey() (changes with the race or heat: the lane and Undo start again),
 //      memory ({ lane, hist, key }: kept by the page when it builds the panel again), id (prefix of the ids, default 'adj'), find(id) (default: document.getElementById), title, bind (default true: take the clicks) }
 const AdjustPanel = (() => {
-  const esc = (x: any) => String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
+  const esc = (x: string) => String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
   // the number a pad changes, for the car on a lane (in the unit of the pad: points, seconds, laps)
-  const valueOf = (eng: any, lane: any, group: any) => {
+  const valueOf = (eng: any, lane: number, group: string) => {
     const c = eng.cars.find((x: any) => x.lane === lane);
     return !c
       ? null
@@ -26,7 +26,7 @@ const AdjustPanel = (() => {
   function build(box: any, o: any) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       pre = o.id || 'adj',
-      find = o.find || ((id: any) => document.getElementById(id));
+      find = o.find || ((id: string) => document.getElementById(id));
     const S = () => (o.settings ? o.settings() : (typeof state !== 'undefined' && state.settings) || {});
     const mem = o.memory || { lane: null, hist: AdjustPad.history(), key: undefined },
       hist = mem.hist;
@@ -38,7 +38,7 @@ const AdjustPanel = (() => {
       const s = S(),
         lay = AdjustPad.layoutOf(s);
       box.innerHTML = `${o.title ? `<div class="bophead"><strong>${esc(o.title)}</strong><span class="muted">Penalty points, damage points, time, laps and championship points for one lane</span></div>` : ''}
-        <div class="adj-lanes" role="group" aria-label="Choose a lane">${lanes.map((l: any) => `<button type="button" class="btn adj-lane" data-adj-lane="${l}" aria-pressed="false"><strong>Lane ${l + 1}</strong><small></small></button>`).join('')}</div>
+        <div class="adj-lanes" role="group" aria-label="Choose a lane">${lanes.map((l: number) => `<button type="button" class="btn adj-lane" data-adj-lane="${l}" aria-pressed="false"><strong>Lane ${l + 1}</strong><small></small></button>`).join('')}</div>
         <p class="adj-who" id="${pre}-who" aria-live="polite"></p>
         <div class="adj-pads" id="${pre}-pads">${AdjustPad.padsHtml(s, {})}</div>
         <p class="adj-line"><span id="${pre}-last" class="muted" aria-live="polite"></span> <button type="button" class="btn" data-adj-undo>Undo</button></p>
@@ -68,7 +68,7 @@ const AdjustPanel = (() => {
       if (u) o.send(u.group, u.lane, u.amount);
       refresh();
     }
-    async function layout(v: any) {
+    async function layout(v: string) {
       const next = await api.setSettings({ padLayout: v === 'v' ? 'v' : 'h' });
       if (typeof state !== 'undefined') state.settings = next;
       refresh();
@@ -147,7 +147,7 @@ const AdjustPanel = (() => {
             (id === 'damage' && (!drow || (minus ? !drow.take : !drow.give)));
         });
       });
-      hist.settle((l: any, g: any) => valueOf(eng, l, g), when());
+      hist.settle((l: number, g: string) => valueOf(eng, l, g), when());
       box.querySelectorAll('[data-adj-undo]').forEach((b: any) => {
         b.disabled = !on || !hist.canUndo();
       });

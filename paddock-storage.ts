@@ -41,8 +41,8 @@ class JsonPaddockStorage {
       connection: () => this.state().connection,
       source: () => this.state().sourceId,
       catalog: () => this.state().catalogue,
-      car: (id: any) => d.slotcars.find((c: any) => c.id === id),
-      get: (id: any) => (d[M.ROOT] || []).find((r: any) => r.id === id) || null,
+      car: (id: string) => d.slotcars.find((c: any) => c.id === id),
+      get: (id: string) => (d[M.ROOT] || []).find((r: any) => r.id === id) || null,
       put: (row: any) => {
         d[M.ROOT] = [...(d[M.ROOT] || []), copy(row)];
       },
@@ -100,14 +100,14 @@ class JsonPaddockStorage {
     return {
       connection: () => this.state().connection,
       source: () => this.state().sourceId,
-      mappings: (id: any) => require('./paddock-collection-store').mappings(this.collectionAdapter(), id),
-      evidence: (id: any) =>
+      mappings: (id: string) => require('./paddock-collection-store').mappings(this.collectionAdapter(), id),
+      evidence: (id: string) =>
         E.capture(
           d.sessions.find((s: any) => s.id === id),
           d.laps.filter((l: any) => l.sessionId === id)
         ),
       list: () => [...(d[S.ROOT] || [])].reverse().map(S.summary),
-      get: (id: any, full = false) => {
+      get: (id: string, full = false) => {
         const row = (d[S.ROOT] || []).find((r: any) => r.id === id);
         if (!row) return null;
         if (full) return copy(row);
@@ -151,18 +151,18 @@ class JsonPaddockStorage {
     const data = this.db.data;
     return {
       connection: () => this.state().connection,
-      field: (table: any, id: any, path: any) =>
+      field: (table: string, id: string, path: string[]) =>
         path.reduce(
-          (v: any, k: any) => v?.[k],
+          (v: any, k: string) => v?.[k],
           (data[table] || []).find((r: any) => r.id === id)
         ),
-      get: (table: any, id: any) => copy((data[table] || []).find((r: any) => r.id === id) || null),
-      rows: (table: any, db: any) =>
+      get: (table: string, id: string) => copy((data[table] || []).find((r: any) => r.id === id) || null),
+      rows: (table: string, db: string) =>
         (data[table] || []).filter((r: any) => r.databaseId === db).map((r: any) => ({ id: r.id, route: r.route, stageId: r.stageId })),
-      put: (table: any, row: any) => {
+      put: (table: string, row: any) => {
         data[table] = [...(data[table] || []).filter((r: any) => r.id !== row.id), copy(row)];
       },
-      erase: (table: any, id: any) => {
+      erase: (table: string, id: string) => {
         data[table] = (data[table] || []).filter((r: any) => r.id !== id);
       }
     };
@@ -196,7 +196,7 @@ class JsonPaddockStorage {
     }
   }
 
-  async historyMatches(rows: any, databaseId: any) {
+  async historyMatches(rows: any, databaseId: string) {
     const H = require('./paddock-history');
     return Object.fromEntries(
       rows.map((r: any) => {
@@ -205,7 +205,7 @@ class JsonPaddockStorage {
       })
     );
   }
-  async historyCacheGet(id: any) {
+  async historyCacheGet(id: string) {
     return copy((this.db.data.paddockHistoryCache || []).find((r: any) => r.id === id) || null);
   }
   async historyCachePut(row: any) {
@@ -240,7 +240,7 @@ class JsonPaddockStorage {
     try {
       const result = S.change(
         {
-          get: (id: any) => (data[S.ROOT] || []).find((r: any) => r.id === id),
+          get: (id: string) => (data[S.ROOT] || []).find((r: any) => r.id === id),
           put: (row: any) => {
             data[S.ROOT] = [...(data[S.ROOT] || []).filter((r: any) => r.id !== row.id), copy(row)];
           },
@@ -273,23 +273,23 @@ class JsonPaddockStorage {
     return {
       connection: () => this.state().connection,
       sourceId: () => this.state().sourceId,
-      car: (id: any) => db.slotcars.find((c: any) => c.id === id),
+      car: (id: string) => db.slotcars.find((c: any) => c.id === id),
       revision: () => null,
-      className: (id: any) => db.raceclasses.find((c: any) => c.id === id)?.name || '',
-      linked: (databaseId: any, carId: any) =>
+      className: (id?: string) => db.raceclasses.find((c: any) => c.id === id)?.name || '',
+      linked: (databaseId: string, carId: string) =>
         db.slotcars.find((c: any) => c.paddock?.databaseId === databaseId && c.paddock.carId === carId),
-      get: (id: any, full = false) => {
+      get: (id: string, full = false) => {
         const x = db[T.ROOT]?.find((x: any) => x.id === id);
         return x ? { ...x, request: full ? x.request : x.identity } : null;
       },
       list: () => (db[T.ROOT] || []).map((x: any) => copy(x.summary)),
-      put: (id: any, x: any) => {
+      put: (id: string, x: any) => {
         db[T.ROOT] = [...(db[T.ROOT] || []), { id, ...x }];
       },
-      part: (id: any, key: any, x: any) => {
+      part: (id: string, key: string, x: any) => {
         db[T.ROOT] = db[T.ROOT].map((row: any) => (row.id === id ? { ...row, [key]: x } : row));
       },
-      link: (p: any, id: any) => {
+      link: (p: any, id: string) => {
         const row = db.slotcars.find((c: any) => c.id === id);
         if (!row || row.paddock || db.slotcars.some((c: any) => c.paddock?.databaseId === p.databaseId && c.paddock.carId === p.car.id))
           throw Object.assign(Error('This physical car already has a link.'), { code: 'LINK_CONFLICT' }); // (2.4.0 review)
@@ -406,7 +406,7 @@ class JsonPaddockStorage {
         pictureKey: this.pictureToken(c)
       }));
   }
-  picture(id: any, revision: any) {
+  picture(id: string, revision: string) {
     const c = this.db.data.slotcars.find((c: any) => c.id === id);
     return c?.picture && this.pictureToken(c) === revision ? c.picture : '';
   }
@@ -429,12 +429,12 @@ class JsonPaddockStorage {
       ].map(deliverySummary)
     };
   }
-  check(id: any, expected: any) {
+  check(id: string, expected: string | undefined) {
     const row = this.db.data.slotcars.find((c: any) => c.id === id);
     if (!row || version(row) !== expected) throw Error('Linked car changed. Refresh and try again.');
     return row;
   }
-  connected(id: any) {
+  connected(id: string) {
     if (this.state().connection?.databaseId !== id) throw Error('Paddock database identity changed.');
   }
   // (audit 2.2.5, #14) the shared library's identity and restore generation, as the library reports it at startup
@@ -461,7 +461,7 @@ class JsonPaddockStorage {
     }
     return { changed: true };
   }
-  async setConnection(connection: any, revision: any) {
+  async setConnection(connection: any, revision: string) {
     if (this.connection().revision !== revision) throw Error('Paddock connection changed.');
     const before = this.state().connection;
     this.state().connection = copy(connection);
@@ -504,7 +504,7 @@ class JsonPaddockStorage {
       throw e;
     }
   }
-  async link(profile: any, localId: any, revision: any) {
+  async link(profile: any, localId: string | undefined, revision?: string) {
     this.connected(profile.databaseId);
     const existing = this.db.data.slotcars.find(
       (c: any) => c.paddock?.databaseId === profile.databaseId && c.paddock.carId === profile.car.id
@@ -527,7 +527,7 @@ class JsonPaddockStorage {
       return result;
     });
   }
-  async catalogue(databaseId: any, cache: any, updates: any, revision: any) {
+  async catalogue(databaseId: string, cache: any, updates: any, revision: string) {
     this.connected(databaseId);
     if (this.connection().revision !== revision) throw Error('Paddock connection changed.');
     const before = this.state().catalogue;
@@ -556,7 +556,7 @@ class JsonPaddockStorage {
             );
             if (row.paddock.configuration) patch.paddock.configuration = row.paddock.configuration;
             else delete patch.paddock.configuration;
-            if (COPY_FIELDS.every((k: any) => row[k] === patch[k]) && require('node:util').isDeepStrictEqual(row.paddock, patch.paddock))
+            if (COPY_FIELDS.every((k: string) => row[k] === patch[k]) && require('node:util').isDeepStrictEqual(row.paddock, patch.paddock))
               continue;
             remember(row);
             Object.assign(row, patch);
@@ -569,7 +569,7 @@ class JsonPaddockStorage {
       throw e;
     }
   }
-  async archive(id: any, revision: any) {
+  async archive(id: string, revision: string) {
     return this.mutate((remember: any) => {
       const row = this.check(id, revision);
       this.connected(row.paddock?.databaseId);
@@ -622,10 +622,10 @@ class SqlitePaddockStorage {
     return this.repo.execute(randomUUID(), 'syncPaddockHistory', input);
   }
 
-  historyMatches(rows: any, databaseId: any) {
+  historyMatches(rows: any, databaseId: string) {
     return this.client.paddockRead('historyMatches', { rows, databaseId });
   }
-  historyCacheGet(id: any) {
+  historyCacheGet(id: string) {
     return this.client.paddockRead('historyCache', { id });
   }
   historyCachePut(row: any) {
@@ -667,7 +667,7 @@ class SqlitePaddockStorage {
       after = page.rows.at(-1).value.id;
     }
   }
-  picture(id: any, key: any) {
+  picture(id: string, key: string) {
     return this.client.paddockRead('picture', { id, key });
   }
   summary() {
@@ -677,14 +677,14 @@ class SqlitePaddockStorage {
     const g = sharedGuard(guard);
     return this.repo.execute(randomUUID(), 'setSharedLibraryGuard', { guard: { databaseId: g.databaseId, recoveryId: g.recoveryId } });
   }
-  setConnection(connection: any, expectedRevision: any) {
+  setConnection(connection: any, expectedRevision: number) {
     return this.repo.paddockConnection(connection, { commandId: randomUUID(), expectedRevision });
   }
-  async link(profile: any, localId: any, expectedRevision: any) {
+  async link(profile: any, localId: string | undefined, expectedRevision?: number) {
     const r = await this.repo.linkPaddock(profile, { commandId: randomUUID(), localId, expectedRevision });
     return (await this.repo.get('slotcars', r.recordId, true)).record.value;
   }
-  catalogue(databaseId: any, cache: any, updates: any, expectedRevision: any) {
+  catalogue(databaseId: string, cache: any, updates: any, expectedRevision: number) {
     return this.repo.applyPaddockCatalogue(databaseId, cache, updates, { commandId: randomUUID(), expectedRevision });
   }
   archive(recordId: any, expectedRevision: any) {
@@ -695,7 +695,7 @@ class SqlitePaddockStorage {
   }
 }
 function sharedGuard(g: any) {
-  const ok = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
+  const ok = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
   if (!ok(g?.databaseId) || !ok(g?.recoveryId)) throw Error('Invalid shared library identity.');
   return { version: 1, databaseId: g.databaseId, recoveryId: g.recoveryId };
 }
@@ -705,7 +705,7 @@ function sharedGuard(g: any) {
 // generation that is not known to be older (a restore while Timing runs, a stored value that could not be updated) keeps its own.
 function nextGuard(previous: any, current: any, raced: any) {
   const g = sharedGuard(current),
-    ok = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v),
+    ok = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v),
     same = previous?.version === 1 && previous.databaseId === g.databaseId;
   const older = [
     ...new Set<any>([...(same && Array.isArray(previous.older) ? previous.older : []), ...(same ? [previous.recoveryId] : []), ...raced])

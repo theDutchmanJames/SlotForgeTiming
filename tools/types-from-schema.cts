@@ -66,7 +66,7 @@ function typeOf(f: any, where = '') {
     case 'tracklength':
       return 'Num';
     case 'select': {
-      const values = [...new Set((f.options || []).map((o: any) => (Array.isArray(o) ? o[0] : o)))];
+      const values = [...new Set((f.options || []).map((o: unknown) => (Array.isArray(o) ? o[0] : o)))];
       return values.length
         ? [
             ...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))),
@@ -82,7 +82,7 @@ function typeOf(f: any, where = '') {
       return 'unknown'; // (the editors of their own: fuel maths, penalty rules, weather timelines, ...)
   }
 }
-const comment = (s: any) =>
+const comment = (s: string | null | undefined) =>
   String(s || '')
     .replace(/\*\//g, '* /')
     .replace(/\s+/g, ' ')

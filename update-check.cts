@@ -30,17 +30,17 @@ const MAX_NOTE = 280;
 // The defaults are SlotForge Circuit's; another app passes its own (see the constructor).
 const PREFIX = 'SlotForgeCircuit';
 
-function fault(message: any, code?: any) {
+function fault(message: string, code?: string) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
 /** "1.6.0" or "v1.6.0" → [1, 6, 0]; anything else → null. */
-function parse(version: any) {
+function parse(version?: string | null) {
   const m = SEMVER.exec(String(version || '').trim());
   return m ? m.slice(1).map(Number) : null;
 }
 
-function compare(a: any, b: any) {
+function compare(a: string, b: string) {
   const x = parse(a),
     y = parse(b);
   if (!x || !y) return 0;
@@ -49,7 +49,7 @@ function compare(a: any, b: any) {
 }
 
 /** "https://github.com/owner/repo" (package.json homepage, optionally .git or #readme) → "owner/repo". */
-function repository(homepage: any) {
+function repository(homepage: string | null | undefined) {
   const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?(?:#.*)?$/.exec(
     String(homepage || '')
   );
@@ -57,16 +57,16 @@ function repository(homepage: any) {
   return `${m[1]}/${m[2]}`;
 }
 
-function pageUrl(repo: any, tag: any) {
+function pageUrl(repo: string, tag: string) {
   return `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
-function fileUrl(repo: any, tag: any, name: any) {
+function fileUrl(repo: string, tag: string, name: string) {
   return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 }
 
 /** Markdown of one line → plain text: links keep their words, marks and code ticks go. */
-function plain(line: any) {
+function plain(line: string) {
   return line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]*>/g, '')
@@ -80,7 +80,7 @@ function plain(line: any) {
  * heading called What's new (any level) up to the next heading. A line "- **Title:** text"
  * becomes { title, text }; other lines { text }.
  */
-function whatsNew(body: any) {
+function whatsNew(body?: string | null) {
   const lines = String(body || '')
     .slice(0, MAX_BYTES)
     .split(/\r?\n/);
@@ -108,7 +108,7 @@ function whatsNew(body: any) {
 /** Keeps only well-formed, short notes (also for notes read back from the settings file). */
 function clean(notes: any) {
   if (!Array.isArray(notes)) return [];
-  const cut = (s: any, n: any) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+  const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
   return notes
     .filter(n => n && typeof n.text === 'string' && (n.title === undefined || typeof n.title === 'string'))
     .map(n => ({
@@ -120,7 +120,7 @@ function clean(notes: any) {
 }
 
 /** The release's downloads for this version: a safe name, a size and (when GitHub has one) a SHA-256. */
-function assets(list: any, version: any, prefix = PREFIX) {
+function assets(list: any, version: string, prefix = PREFIX) {
   if (!Array.isArray(list)) return [];
   const named = new RegExp(`^${prefix}-${version.replace(/\./g, '\\.')}-[A-Za-z0-9_-]+\\.[A-Za-z0-9.]+$`);
   return list
@@ -411,7 +411,7 @@ class UpdateCheck {
     return this.status();
   }
 
-  setEnabled(enabled: any) {
+  setEnabled(enabled: unknown) {
     if (typeof enabled !== 'boolean') throw fault(`Choose whether ${this.app} checks for new versions.`);
     this.state.enabled = enabled;
     this.persist();
@@ -420,7 +420,7 @@ class UpdateCheck {
   }
 
   /** Skip: no pop-up for this version; the next newer version shows it again. */
-  skip(version: any) {
+  skip(version: string) {
     if (!this.state.latest || version !== this.state.latest.version)
       throw fault('This version is no longer the latest.');
     this.state.skipped = version;

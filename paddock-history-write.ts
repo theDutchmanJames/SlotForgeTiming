@@ -1,9 +1,9 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const ROOT = '/v1/shared-history',
-  id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
+  id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v),
   digest = (v: any) => require('./paddock').hash(v);
-const fault = (message: any, code = 'RECEIPT_MISMATCH') => Object.assign(Error(message), { code });
+const fault = (message: string, code = 'RECEIPT_MISMATCH') => Object.assign(Error(message), { code });
 const R = require('./paddock-rich-delivery');
 const tuple = (p: any) => (R.isRich(p) ? R.tuple(p) : { revision: p.revision, contentHash: digest(p), state: p.state });
 const same = (a: any, b: any) => digest(a) === digest(b);
@@ -28,7 +28,7 @@ function capability(c: any) {
     c.recovery === ROOT + '/status'
   );
 }
-function context(v: any, db: any) {
+function context(v: any, db: string) {
   if (v?.version !== 1 || v.databaseId !== db || !id(v.recoveryId) || !capability(v.capability))
     throw fault('Invalid guarded-history capability or database identity.');
   return {
@@ -106,7 +106,7 @@ function attach(db: any, d: any, old: any) {
     if (old) d.previousPayload = old.payload || old.previousPayload || null;
   }
 }
-function payload(op: any, source: any, format: any) {
+function payload(op: any, source: any, format?: string) {
   if (op.bundle?.format === 'history-v1' || format === 'history-v1') return R.fromOperation(op);
   return op.action === 'withdraw'
     ? {

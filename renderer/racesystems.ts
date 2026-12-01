@@ -10,10 +10,11 @@ const RaceSystemsLib = (function (root: any) {
     { key: 'bop', label: 'Balance of Power', setup: 'bop' }
   ];
   const KEYS = ITEMS.map(x => x.key),
-    esc = (x: any) =>
+    esc = (x: string | null | undefined) =>
       String(x == null ? '' : x).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   const clean = (value: any) => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).filter(k => KEYS.includes(k)))];
-  const toggle = (value: any, key: any, on: any) => clean(on ? clean(value).filter(k => k !== key) : [...clean(value), key]).join(',');
+  const toggle = (value: string, key: string, on: boolean) =>
+    clean(on ? clean(value).filter(k => k !== key) : [...clean(value), key]).join(',');
   const configured = (s: any, item: any) =>
     item.key === 'bop' ? s.bop === 'on' : item.key === 'fuel' ? !!s.fuelRules || s.fuel === 'on' : !!s[item.setup];
   const raceConfig = (s: any) => {

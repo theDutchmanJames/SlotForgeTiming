@@ -1,6 +1,6 @@
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),os=require('os');
 const Res=require('../renderer/resources'),E=require('../renderer/engine'),T=require('../renderer/tyrewear'),W=require('../renderer/weather'),D=require('../renderer/damage'),Store=require('../resource-store'),Database=require('../db');
-let passed=0;const test=async(name: any,fn: any)=>{await fn();passed++;console.log('ok '+name);};
+let passed=0;const test=async(name: string,fn: any)=>{await fn();passed++;console.log('ok '+name);};
 const entry=(i=0)=>({lane:i,driverId:'d'+i,driverName:'Driver '+i,carId:'c'+i,carName:'Car '+i,teamId:'team',teamName:'Club team',tyre:'M'});
 const profile=(x={})=>({id:'allocation',...Res.clean({owner:'car',tyres:{M:3,H:2,W:2,INT:2},...x})});
 const state: any=(p=profile(),runId='run',ledger: any)=>Res.prepare(p,{runId,champId:'champ'},ledger);
@@ -36,7 +36,7 @@ await test('championship scope requires a loaded championship',()=>assert.throws
 await test('the production start waits for storage and respects cancellation or a hardware fault during that wait',async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../renderer/race.js'),'utf8'),from=source.indexOf('  const goRunning = async'),to=source.indexOf('  const startTimers',from),vm=require('vm');assert(from>=0&&to>from);
  for(const interrupt of [false,true]){
-  let release;const gate=new Promise(r=>release=r),calls: any[]=[],context={live:{alive:true,phase:'countdown',runId:1},resourceState:{},eng:{resourceStart:()=>true,start:()=>calls.push('start')},checkpoint:()=>gate,now:()=>100,power:(on: any)=>calls.push('power:'+on),update:()=>{},startTimers:()=>{},startSim:()=>{}};
+  let release;const gate=new Promise(r=>release=r),calls: any[]=[],context={live:{alive:true,phase:'countdown',runId:1},resourceState:{},eng:{resourceStart:()=>true,start:()=>calls.push('start')},checkpoint:()=>gate,now:()=>100,power:(on: boolean)=>calls.push('power:'+on),update:()=>{},startTimers:()=>{},startSim:()=>{}};
   const start=vm.runInNewContext(source.slice(from,to)+'\ngoRunning;',context),pending=start();assert.equal(calls.length,0);
   if(interrupt){context.live.runId++;context.live.phase='ready';}
   release!(true);await pending;assert.deepEqual(calls,interrupt?[]:['start','power:true']);

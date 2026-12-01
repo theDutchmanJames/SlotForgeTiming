@@ -4,8 +4,9 @@
 const H = require('./history-read'),
   Stats = require('./renderer/stats'),
   C = require('./catalogue-read');
-const scoped = (source: any, id: any, own: any) => (!id ? id : source === own ? id : 'shared:' + JSON.stringify([source, id]));
-function identity(id: any, own: any) {
+const scoped = (source: string, id: string | undefined, own: string) =>
+  !id ? id : source === own ? id : 'shared:' + JSON.stringify([source, id]);
+function identity(id: string, own: string) {
   if (typeof id !== 'string') throw Error('Invalid session identity.');
   if (!id.startsWith('shared:')) return { sourceId: own, sessionId: id };
   let pair;
@@ -22,16 +23,16 @@ function identity(id: any, own: any) {
 // normally none. Read once for each library and Timing revision: the race list used to skip this computer's races in the library one by one,
 // which walked all of them for every page (167 s with 2,500 races).
 const missingCache = new WeakMap(); // (for each Timing store)
-async function ownMissing(base: any, client: any, localRevision: any, token: any, read: any) {
+async function ownMissing(base: any, client: any, localRevision: string, token: any, read: any) {
   const key = JSON.stringify([client.installationId, localRevision, token]);
   if (missingCache.get(base)?.key === key) return missingCache.get(base).ids;
   const ids = (await read(client, { kind: 'sessionIds', sourceId: client.installationId, token })).ids,
     held = new Set<any>(await base.historyKnown(ids)),
-    missing = ids.filter((id: any) => !held.has(id));
+    missing = ids.filter((id: string) => !held.has(id));
   missingCache.set(base, { key, ids: missing });
   return missing;
 }
-async function sessions(base: any, client: any, pool: any, cursor: any, localRevision: any, token: any, read: any) {
+async function sessions(base: any, client: any, pool: string, cursor: any, localRevision: string, token: any, read: any) {
   let lo = cursor?.localOffset ?? cursor?.offset ?? 0,
     so = cursor?.sharedOffset ?? 0;
   if (![lo, so].every(v => Number.isSafeInteger(v) && v >= 0)) throw Error('Invalid session page.');
@@ -127,7 +128,7 @@ async function sessions(base: any, client: any, pool: any, cursor: any, localRev
   await read(client, { kind: 'resultSessions', limit: 1, token });
   return { items, next };
 }
-async function detail(base: any, client: any, pool: any, id: any, options: any, revision: any, read: any) {
+async function detail(base: any, client: any, pool: string, id: string, options: any, revision: any, read: any) {
   const { sourceId, sessionId } = identity(id, client.installationId),
     own = sourceId === client.installationId;
   const o = H.detailOptions(options),
@@ -254,8 +255,8 @@ async function detail(base: any, client: any, pool: any, id: any, options: any, 
       captured = original?.value.session?.paddockJournal?.captures?.[cid]?.configuration?.carId;
     carIds.set(cid, client.localId(origin?.carId || captured || cid));
   }
-  const mapCar = (cid: any) => carIds.get(cid) || cid,
-    mapId = (v: any) => scoped(sourceId, v, client.installationId);
+  const mapCar = (cid: string) => carIds.get(cid) || cid,
+    mapId = (v?: string) => scoped(sourceId, v, client.installationId);
   for (const row of session.standings) {
     cars.push({ id: row.carId, model: row.carName || '' });
     drivers.push({ id: row.driverId, name: row.driverName || '' });
@@ -299,11 +300,11 @@ async function detail(base: any, client: any, pool: any, id: any, options: any, 
     refs
   };
 }
-async function allLocalLaps(base: any, pool: any, id: any, revision: any) {
+async function allLocalLaps(base: any, pool: string, id: string, revision: string) {
   const d = await base.historySession(pool, id, { revision, exportAll: true });
   return d?.laps || [];
 }
-async function currentOriginal(client: any, sourceId: any, state: any, raw: any) {
+async function currentOriginal(client: any, sourceId: string, state: any, raw: any) {
   // A peer may correct the accepted result without replacing Timing's native
   // companion. Never let that older companion overwrite the current result.
   const carIds = {};

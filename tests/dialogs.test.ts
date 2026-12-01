@@ -6,8 +6,8 @@ const { test } = require('node:test'),
 
 test('without a page the stand-ins answer, through a Promise', async () => {
   const seen: any[] = [];
-  (globalThis as any).confirm = (m: any) => (seen.push(['confirm', m]), false);
-  (globalThis as any).alert = (m: any) => seen.push(['alert', m]);
+  (globalThis as any).confirm = (m: string) => (seen.push(['confirm', m]), false);
+  (globalThis as any).alert = (m: string) => seen.push(['alert', m]);
   delete require.cache[require.resolve('../renderer/dialogs.js')];
   const D = require('../renderer/dialogs.js');
   assert.equal(await D.confirm('Delete it?', { danger: true }), false);
@@ -30,7 +30,7 @@ function page() {
     declare listeners: any;
     declare open: any;
     declare textContent: any;
-    constructor(tag: any) {
+    constructor(tag: string) {
       Object.assign(this, { tag, children: [], attrs: {}, listeners: {}, className: '', textContent: '', isConnected: true, open: false });
     }
     append(...c: any[]) {
@@ -40,10 +40,10 @@ function page() {
       this.children.push(c);
       return c;
     }
-    setAttribute(k: any, v: any) {
+    setAttribute(k: string, v: string) {
       this.attrs[k] = v;
     }
-    addEventListener(t: any, f: any) {
+    addEventListener(t: string, f: any) {
       this.listeners[t] = f;
     }
     focus() {
@@ -65,13 +65,13 @@ function page() {
   const doc = {
     activeElement: null,
     body: new El('body'),
-    createElement: (t: any) => {
+    createElement: (t: string) => {
       const e = new El(t);
       made.push(e);
       return e;
     },
     createDocumentFragment: () => new El('#fragment'),
-    createTextNode: (t: any) => ({ text: t }),
+    createTextNode: (t: string) => ({ text: t }),
     querySelectorAll: () => made.filter(e => e.tag === 'dialog' && e.open)
   };
   return { doc, made, El };

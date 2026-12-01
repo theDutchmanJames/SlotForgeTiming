@@ -3,8 +3,8 @@
 const En = require('../renderer/endurance.js'), E = require('../renderer/engine.js'), Ds = require('../renderer/distance.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'),
   St = require('../renderer/stats.js'), Hs = require('../renderer/homestats.js'), An = require('../renderer/announcer.js');
 const schema = require('../schema.js'), Dm = require('../renderer/damage.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const near = (a: any, b: any) => Math.abs(a - b) < 1e-6;
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha' }, { id: 'b', name: 'Sam', nickname: 'Sammy' }, { id: 'c', name: 'Kim' }];
 const base = { sessionType: 'endurance', swapUnit: 'distance', swapMode: 'every', swapEveryDist: 50, swapWarnDist: 10 };
 
@@ -21,7 +21,7 @@ const base = { sessionType: 'endurance', swapUnit: 'distance', swapMode: 'every'
 {
   const cfg = En.clean({ ...base, stintMinDist: 20, stintMaxDist: 80, totalMinDist: 100, totalMaxDist: 60, swapWhere: 'anywhere' });
   const st = En.newCar(cfg, roster, 'a');
-  const L = (m: any, el = 30000, laps = 3) => En.look(cfg, st, el, laps, m);
+  const L = (m: number, el = 30000, laps = 3) => En.look(cfg, st, el, laps, m);
   ok('the look at a stint: the distance of the stint against the swap interval (35 m of 50: 15 m left, 42 m: 8 m left, in the warning, 50 m: due)', L(35).left === 15 && L(35).state === 'ok' && L(42).left === 8 && L(42).state === 'soon' && L(50).state === 'due' && L(50).why === 'interval' && L(35).stintM === 35 && L(35).meas === 35);
   ok('...a swap before the shortest stint (20 m) is too early', !L(15).allowed && L(20).allowed && L(15).state === 'ok');
   ok('...the minutes and the laps do not matter when the swaps are counted in distance', En.look(cfg, st, 5000, 1, 35).left === 15 && En.look(cfg, st, 9999999, 999, 35).left === 15);
@@ -44,7 +44,7 @@ const base = { sessionType: 'endurance', swapUnit: 'distance', swapMode: 'every'
 
 {
   const r2 = roster.slice(0, 2), cfg = En.clean({ ...base, swapEveryDist: 1000, totalMaxDist: 60, swapWarnDist: 10 }), st = En.newCar(cfg, r2, 'a');
-  const L = (m: any) => En.look(cfg, st, 9000, 9, m), sw = (m: any, el: any) => En.swap(cfg, st, { el, laps: m / 10, m, roster: r2, busy: [], rnd: () => 0 });
+  const L = (m: number) => En.look(cfg, st, 9000, 9, m), sw = (m: number, el: number) => En.swap(cfg, st, { el, laps: m / 10, m, roster: r2, busy: [], rnd: () => 0 });
   ok('the most a driver drives in all (60 m) makes a swap due: 55 m driven, 5 m left for that (not for the interval of 1000 m), in the warning, and due at 60 m', L(55).left === 5 && L(55).why === 'total' && L(55).state === 'soon' && L(60).state === 'due' && L(60).why === 'total' && L(40).state === 'ok');
   sw(40, 4000); sw(70, 7000);
   ok('...a driver who is at the wheel again counts what he drove before: 40 m + 15 m = 55 m', L(85).total === 55 && L(85).left === 5 && L(85).why === 'total' && L(85).state === 'soon');
@@ -77,8 +77,8 @@ const mk = (over: any = {}, entries?: any) => {
   e.start(0); return e;
 };
 // the car crosses the line every 5 s; the race is looked at every half second
-const run = (e: any, to: any, from = 500) => { e.rec = e.rec || {}; for (let t = from; t <= to; t += 500) { if (t % 5000 === 0) e.cross(0, t); e.tick(t); e.rec[t] = e.enLook(0, t); } };
-const at = (e: any, t: any) => e.enLook(0, t), was = (e: any, t: any) => e.rec[t];
+const run = (e: any, to: number, from = 500) => { e.rec = e.rec || {}; for (let t = from; t <= to; t += 500) { if (t % 5000 === 0) e.cross(0, t); e.tick(t); e.rec[t] = e.enLook(0, t); } };
+const at = (e: any, t: number) => e.enLook(0, t), was = (e: any, t: number) => e.rec[t];
 {
   const e = mk({ swapWhere: 'line' }); run(e, 20000);
   const ev = e.events.filter((x: any) => /^swap/.test(x.type)).map((x: any) => x.type + '@' + x.t).join();
@@ -180,9 +180,9 @@ const at = (e: any, t: any) => e.enLook(0, t), was = (e: any, t: any) => e.rec[t
 // ---- the widgets ----
 {
   const e = mk({ swapWhere: 'line' });
-  const mkS = (now: any, over: any = {}) => { const st = e.standings(); return { eng: e, now, phase: 'running', lights: 0, setup: { sessionType: 'race', raceBy: 'distance', distance: 100 }, heat: null, track, distUnit: 'm',
-    carByLane: (l: any) => e.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
-  const W = (type: any, opt: any, now: any, lane = 0) => Tm.content({ type, lane, opt: opt || {} }, mkS(now));
+  const mkS = (now: number, over: any = {}) => { const st = e.standings(); return { eng: e, now, phase: 'running', lights: 0, setup: { sessionType: 'race', raceBy: 'distance', distance: 100 }, heat: null, track, distUnit: 'm',
+    carByLane: (l: number) => e.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
+  const W = (type: string, opt: any, now: number, lane = 0) => Tm.content({ type, lane, opt: opt || {} }, mkS(now));
   run(e, 5500);
   ok('Swap Timer: Swap in 15 m (10 m driven of the 25 m), or only the distance', W('swaptimer', {}, 5500).html === 'Swap in 15 m' && W('swaptimer', { show: 'clock' }, 5500).html === '15 m');
   run(e, 10500, 6000);
@@ -199,26 +199,26 @@ const at = (e: any, t: any) => e.enLook(0, t), was = (e: any, t: any) => e.rec[t
   ok('...it stays while the swap is not made, and says how late the team is', W('swapsignal', {}, 20000).html.includes('SWAP') && !W('swapsignal', {}, 20000).html.includes('s late') && (() => { const l = e.enLook(0, 50000); return l.state === 'overdue' && W('swapsignal', {}, 50000).html.includes(Math.round(l.over) + ' s late'); })());
   e.swap(0, 51000);
   ok('...and goes when the swap is made', W('swapsignal', {}, 51500).html === '' && W('swapsignal', { when: 'soon' }, 51500).html === '');
-  ok('...a car without drivers to swap shows nothing, and so does a lane with no car', (() => { const f = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverId: 'a', carId: 'c', driverName: 'Alex' }] }); f.start(0); const st = f.standings(); const S = { eng: f, now: 1000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track, distUnit: 'm', carByLane: (l: any) => f.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st };
+  ok('...a car without drivers to swap shows nothing, and so does a lane with no car', (() => { const f = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverId: 'a', carId: 'c', driverName: 'Alex' }] }); f.start(0); const st = f.standings(); const S = { eng: f, now: 1000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track, distUnit: 'm', carByLane: (l: number) => f.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st };
     return Tm.content({ type: 'swapsignal', lane: 0, opt: {} }, S).html === '' && Tm.content({ type: 'swapsignal', lane: 3, opt: {} }, S).html === ''; })());
   ok('the custom text variable {swap} says the distance too', Tm.content({ type: 'textlane', lane: 0, opt: { text: '{swap}' } }, mkS(51500)).html === 'Swap in 25 m'.replace('25', String(Math.round(e.enLook(0, 51500).left))));
 }
 ok('the Swap Signal is a widget of the folder Team and Swaps, one for each lane, with settings and a sample for the layout editor', (() => { const d = Wd.REGISTRY.find((x: any) => x.type === 'swapsignal'); return d && d.group === 'Team and Swaps' && d.perLane && d.options.map((o: any) => o.key).join() === 'when,text,names,show,flash,soonColor,dueColor,offColor' && typeof d.sample === 'function'; })());
-ok('...its settings start as: show it when the swap is due, the word SWAP, the names on, flashing on, the colours amber, red and dark red', (() => { const o = (k: any) => Wd.REGISTRY.find((x: any) => x.type === 'swapsignal').options.find((x: any) => x.key === k).default; return o('when') === 'due' && o('text') === 'SWAP' && o('names') === true && o('flash') === true && o('soonColor') === '#ffb000' && o('dueColor') === '#e03131' && o('offColor') === '#6b1414'; })());
+ok('...its settings start as: show it when the swap is due, the word SWAP, the names on, flashing on, the colours amber, red and dark red', (() => { const o = (k: string) => Wd.REGISTRY.find((x: any) => x.type === 'swapsignal').options.find((x: any) => x.key === k).default; return o('when') === 'due' && o('text') === 'SWAP' && o('names') === true && o('flash') === true && o('soonColor') === '#ffb000' && o('dueColor') === '#e03131' && o('offColor') === '#6b1414'; })());
 ok('...its sample shows the word and the drivers, follows the settings', (() => { const d = Wd.REGISTRY.find((x: any) => x.type === 'swapsignal'); return d.sample(0, { opt: {} }) === '<span class="swsig"><b>SWAP</b><small>James → Bjornie</small></span>' && d.sample(1, { opt: { text: 'BOX', names: false } }) === '<span class="swsig"><b>BOX</b></span>'; })());
 
 // ---- the setup fields ----
-const raceSchema = schema.racesetups, field = (k: any) => raceSchema.fields.find((f: any) => f.key === k);
+const raceSchema = schema.racesetups, field = (k: string) => raceSchema.fields.find((f: any) => f.key === k);
 const shown = (f: any, vals: any) => !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const keys = (vals: any) => raceSchema.fields.filter((f: any) => shown(f, vals)).map((f: any) => f.key);
 {
   const dist = keys({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'every' }), time = keys({ sessionType: 'endurance', swapUnit: 'minutes', swapMode: 'every' }), none = keys({ sessionType: 'endurance', swapMode: 'every' });
-  ok('the swap rules have a choice of Distance (metres or feet)', field('swapUnit').options.map((o: any) => o[0]).join() === 'minutes,laps,distance' && field('swapWhere').options.map((o: any) => o[0]).join() === 'line,anywhere' && field('swapWhere').default === 'line');
+  ok('the swap rules have a choice of Distance (metres or feet)', field('swapUnit').options.map((o: string[]) => o[0]).join() === 'minutes,laps,distance' && field('swapWhere').options.map((o: string[]) => o[0]).join() === 'line,anywhere' && field('swapWhere').default === 'line');
   ok('counted in distance: the fields in metres are shown, those of minutes and laps are not', ['swapWhere', 'swapEveryDist', 'stintMinDist', 'stintMaxDist', 'totalMinDist', 'totalMaxDist', 'swapWarnDist'].every(k => dist.includes(k)) && ['swapEvery', 'stintMin', 'stintMax', 'totalMin', 'totalMax', 'swapWarn'].every(k => !dist.includes(k)) && !dist.includes('swapMomentsDist'));
   ok('...counted in minutes or laps (or when nothing is chosen yet) it is the other way round, and there is no place of a swap', ['minutes', 'laps', ''].every(u => { const f = keys({ sessionType: 'endurance', swapUnit: u, swapMode: 'every' }); return ['swapEvery', 'stintMin', 'stintMax', 'totalMin', 'totalMax', 'swapWarn'].every(k => f.includes(k)) && ['swapWhere', 'swapEveryDist', 'stintMinDist', 'swapWarnDist'].every(k => !f.includes(k)); }) && time.length === none.length);
   ok('...the distances of a race only in the mode with fixed moments, the interval only in the mode every', keys({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'moments' }).includes('swapMomentsDist') && !keys({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'moments' }).includes('swapEveryDist') && !keys({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'free' }).includes('swapEveryDist') && !keys({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'free' }).includes('swapMomentsDist'));
   ok('...they are kept in metres and typed in feet when App Settings say feet', ['swapEveryDist', 'swapMomentsDist', 'stintMinDist', 'stintMaxDist', 'totalMinDist', 'totalMaxDist', 'swapWarnDist'].every(k => field(k).unit === 'm' && field(k).labelFt && field(k).group === 'endurance') && field('swapMomentsDist').type === 'numberlist' && field('swapEveryDist').default === 50 && field('swapWarnDist').default === 10);
-  ok('...and there are no distance fields for another kind of session', ['race', 'timed', 'heats', 'practice'].every(t => !keys({ sessionType: t, swapUnit: 'distance', swapMode: 'every' }).some((k: any) => /Dist$|swapWhere/.test(k) && k !== 'finalDistance')));
+  ok('...and there are no distance fields for another kind of session', ['race', 'timed', 'heats', 'practice'].every(t => !keys({ sessionType: t, swapUnit: 'distance', swapMode: 'every' }).some((k: string) => /Dist$|swapWhere/.test(k) && k !== 'finalDistance')));
 }
 
 // ---- Home, the lists and the results ----
@@ -227,7 +227,7 @@ const keys = (vals: any) => raceSchema.fields.filter((f: any) => shown(f, vals))
   ok('Home warns about a lane with no length when the swaps are counted in distance (and about nothing else)', Ds.swapProblem(s, { lanes: 2, laneModifier: 'measured', laneLengths: ', 10' }, 2) === 'The driver swaps are counted in distance, so the lane lengths are needed. Lane 1 has no length. Add the lane lengths in the Database.'
     && Ds.swapProblem(s, { lanes: 3, laneModifier: 'measured', laneLengths: ', 10, ' }, 3).includes('Lanes 1, 3 have no length') && Ds.swapProblem(s, { lanes: 2 }, 2).includes('The track has no length. Add the track length in the Database.')
     && Ds.swapProblem(En.effective({ ...s, enduranceBy: 'laps', laps: 8 }), { lanes: 2 }, 2).includes('The track has no length') && Ds.swapProblem({ ...En.effective(s), swapUnit: 'laps' }, { lanes: 2 }, 2) === '' && Ds.swapProblem(s, track, 2) === '' && Ds.swapProblem({ ...s, swapUnit: 'laps' }, { lanes: 2 }, 2) === '' && Ds.swapProblem({ sessionType: 'race' }, { lanes: 2 }, 2) === '' && Ds.swapProblem(s, null, 2) === '' && Ds.swapProblem(null, track, 2) === '');
-  const rule = (setup: any, unit: any) => (Hs.rules(setup, { typeLabel: 'Endurance Race', distUnit: unit }).find((x: any) => x[0] === 'Driver swaps') || [])[1];
+  const rule = (setup: any, unit: string) => (Hs.rules(setup, { typeLabel: 'Endurance Race', distUnit: unit }).find((x: string[]) => x[0] === 'Driver swaps') || [])[1];
   ok('the rules on Home say the swaps: every 50 m at the line, anywhere, fixed distances, free; in feet when the unit says feet', rule(s, 'm') === 'Every 50 m, at the line' && rule({ ...s, swapWhere: 'anywhere' }, 'm') === 'Every 50 m, anywhere on the track' && rule({ ...s, swapMode: 'moments', swapMomentsDist: '100, 250' }, 'm') === 'At 100 m, 250 m, at the line'
     && rule({ ...s, swapMode: 'free' }, 'm') === 'When the team chooses, at the line' && rule({ ...s, swapEveryDist: 15.24 }, 'ft') === 'Every 50 ft, at the line' && rule({ sessionType: 'endurance', swapEvery: 20, swapUnit: 'laps' }, 'm') === 'Every 20 laps');
   ok('...with nothing set the swaps are every 50 m, or at 100 m, 200 m', rule({ sessionType: 'endurance', swapUnit: 'distance' }, 'm') === 'Every 50 m, at the line' && rule({ sessionType: 'endurance', swapUnit: 'distance', swapMode: 'moments' }, 'm') === 'At 100 m, 200 m, at the line' && rule({ ...s, swapEveryDist: 12.5 }, 'm') === 'Every 12.5 m, at the line');

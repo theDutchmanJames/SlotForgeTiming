@@ -65,7 +65,7 @@ function deskLanes() {
   return { lanes: own > 0 ? Math.min(8, own) : 4, from: '' };
 }
 // the sensor of every lane (for the live cards): the lane map of the interface, inverted
-function deskSensors(id: any, n: any) {
+function deskSensors(id: string, n: number) {
   if (typeof Trackmate === 'undefined') return null;
   const key = (HwDesk.deviceOf(id) || {}).map;
   if (!key) return null;
@@ -99,7 +99,7 @@ const DESK_CLOSE = {
 let deskNote = '',
   deskTimer: any = 0;
 // Connect & use: this interface counts the laps from now on, and it connects by itself when it is remembered or plugged in; else its Connection section opens
-async function deskUse(id: any, box: any) {
+async function deskUse(id: string, box: any) {
   if ((await setTimingHw(id)) === false) return;
   try {
     await (DESK_CONNECT as any)[id]();
@@ -123,7 +123,7 @@ function deskStanding() {
   return { chosen, connected, remembered };
 }
 // the big card of an interface page, or of the overview
-function deskHero(id: any) {
+function deskHero(id: string) {
   const ctx = deskStanding(),
     L = deskLanes(),
     d = HwDesk.deviceOf(id);
@@ -191,7 +191,7 @@ function renderTimingDesk(box: any) {
     document.getElementById('hwtabs'),
     [['overview', 'Overview'], ...HwDesk.DEVICES.map(d => [d.id, d.name]), ['forgotten', 'Forgotten devices']],
     state.hwSub,
-    (id: any) => {
+    (id: string) => {
       deskNote = '';
       state.hwSub = id;
       renderHardwareArea(box);

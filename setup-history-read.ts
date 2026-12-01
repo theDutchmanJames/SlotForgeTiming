@@ -24,7 +24,7 @@ const RIVAL = ['id', 'setupName', 'date', 'trackId', 'trackName'];
 // JSON is already resident. Retain only eligible session IDs between metadata
 // pages, tied to the same revision used to reject mixed snapshots.
 const sourceIds = new WeakMap();
-function jsonSources(db: any, revision: any) {
+function jsonSources(db: any, revision: string) {
   let cached = sourceIds.get(db);
   if (!cached || cached.revision !== revision || cached.laps !== db.data.laps) {
     const ids = new Set<any>();
@@ -34,10 +34,10 @@ function jsonSources(db: any, revision: any) {
   }
   return cached.ids;
 }
-function options(kind: any, entity: any, value: any = {}) {
+function options(kind: string, entity: string, value: any = {}) {
   if (!KINDS.includes(kind) || entity !== (kind === 'rival-laps' ? 'laps' : 'sessions') || !value || typeof value !== 'object')
     throw Error('Invalid setup history request.');
-  const ids = (key: any) => {
+  const ids = (key: string) => {
     const rows = value[key] ?? [];
     if (!Array.isArray(rows) || rows.length > 4096 || rows.some(id => typeof id !== 'string' || !id || id.length > 500))
       throw Error('Invalid setup history selection.');
@@ -62,7 +62,7 @@ function rivalSession(s: any) {
     heatResults: (s.heatResults || []).map((h: any) => ({ heat: h.heat, rows: (h.rows || []).map(who) }))
   };
 }
-function result(o: any, revision: any, rows: any, extra: any = {}) {
+function result(o: any, revision: string, rows: any, extra: any = {}) {
   if (o.cursor && o.cursor.revision !== revision) throw C.stale();
   return {
     items: rows.slice(0, o.limit).map((r: any) => r.value),
@@ -71,7 +71,7 @@ function result(o: any, revision: any, rows: any, extra: any = {}) {
     next: rows.length > o.limit ? { key: o.key, revision, ordinal: rows[o.limit - 1].ordinal } : null
   };
 }
-function json(db: any, kind: any, entity: any, value: any) {
+function json(db: any, kind: string, entity: string, value: any) {
   const o = options(kind, entity, value),
     revision = C.jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw C.stale();
@@ -114,7 +114,7 @@ function json(db: any, kind: any, entity: any, value: any) {
   }
   return result(o, revision, rows);
 }
-function sqlite(store: any, kind: any, entity: any, value: any) {
+function sqlite(store: any, kind: string, entity: string, value: any) {
   const o = options(kind, entity, value),
     S = require('./sqlite-history'),
     R = require('./sqlite-catalogue');

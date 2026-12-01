@@ -6,9 +6,9 @@ const R = path.join(__dirname, '..') + path.sep;
 const Database = require(R + 'db'), Repo = require(R + 'data-repository');
 const { migrateCopy } = require(R + 'sqlite-migration'), { forkCopy, WorkingStore } = require(R + 'sqlite-working');
 const Client = require(R + 'sqlite-client'), Life = require(R + 'storage-lifecycle'), { SqliteCompatibilityReads } = require(R + 'compatibility-read');
-let groups = 0; const done = (n: any) => { groups++; console.log('ok   ' + n); };
-const tmp = (name: any) => fs.mkdtempSync(path.join(os.tmpdir(), 'sa-' + name + '-'));
-const onDisk = (file: any) => JSON.parse(fs.readFileSync(file, 'utf8'));
+let groups = 0; const done = (n: string) => { groups++; console.log('ok   ' + n); };
+const tmp = (name: string) => fs.mkdtempSync(path.join(os.tmpdir(), 'sa-' + name + '-'));
+const onDisk = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const quiet = (f: any) => { const e = console.error; console.error = () => {}; try { return f(); } finally { console.error = e; } };
 
 (async () => {
@@ -119,7 +119,7 @@ const quiet = (f: any) => { const e = console.error; console.error = () => {}; t
     db.data.tracks = Array.from({ length: 100 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} })); db.saveNow();
     migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
     const store = new WorkingStore(path.join(dir, 'work'));
-    const writeBetween = (mode: any) => { let pages = 0; return { compatibilityRead: async (...a: any[]) => { const v = store.compatibilityRead(...a); if (++pages === 1 && a[0] === 'page') {
+    const writeBetween = (mode: string) => { let pages = 0; return { compatibilityRead: async (...a: any[]) => { const v = store.compatibilityRead(...a); if (++pages === 1 && a[0] === 'page') {
       if (mode === 'resume') store.command({ id: 'resume-' + pages + Math.random(), type: 'setRaceResume', snapshot: { v: 1, race: { name: 'x' }, eng: { v: 1 } }, expectedRevision: store.revision('@meta', 'raceResume') });
       else store.command({ id: 'edit-' + Math.random(), type: 'updateRecord', entity: 'tracks', recordId: 't5', patch: { name: 'Renamed' }, expectedRevision: store.revision('tracks', 't5') }); }
       return structuredClone(v); } }; };
@@ -154,7 +154,7 @@ const quiet = (f: any) => { const e = console.error; console.error = () => {}; t
     store.close();
   }
   { // ---- conversion to SQLite and race recovery ----
-    const convert = (main: any, sidecar?: any) => { const dir = tmp('conv'), file = path.join(dir, 'slotforge-timing.json'); fs.writeFileSync(file, JSON.stringify(main));
+    const convert = (main: any, sidecar?: string | null) => { const dir = tmp('conv'), file = path.join(dir, 'slotforge-timing.json'); fs.writeFileSync(file, JSON.stringify(main));
       if (sidecar !== undefined) fs.writeFileSync(path.join(dir, 'race-resume.json'), sidecar);
       migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
       const store = new WorkingStore(path.join(dir, 'work')); try { return store.snapshot('@meta', 'raceResume', true).record?.value ?? null; } finally { store.close(); } };
@@ -169,10 +169,10 @@ const quiet = (f: any) => { const e = console.error; console.error = () => {}; t
   }
   { // ---- editor saves: retry identities ----
     const store = new Map(), sent: any[] = [], api: any = {};
-    const localStorage = { get length() { return store.size; }, key: (n: any) => [...store.keys()][n] ?? null, getItem: (k: any) => store.has(k) ? store.get(k) : null, setItem: (k: any, v: any) => store.set(k, String(v)), removeItem: (k: any) => store.delete(k) };
+    const localStorage = { get length() { return store.size; }, key: (n: number) => [...store.keys()][n] ?? null, getItem: (k: string) => store.has(k) ? store.get(k) : null, setItem: (k: string, v: string) => store.set(k, String(v)), removeItem: (k: string) => store.delete(k) };
     let lose = false, hold: any = null;
-    const ipcRenderer = { invoke: async (ch: any, ...a: any[]) => { if (ch === 'db:editor-scope') return 'scope'; if (ch === 'db:editor-save') { sent.push(a[0]); if (hold && JSON.stringify(a[0].args).includes('slow')) { const h = hold; hold = null; await h.wait; throw Error('lost'); } if (lose) throw Error('lost'); return { ok: true, value: a[0].args }; } return null; }, send() {}, on() {}, removeListener() {} };
-    const ctx = { require: (m: any) => m === 'electron' ? { contextBridge: { exposeInMainWorld: (_n: any, v: any) => Object.assign(api, v) }, ipcRenderer, webUtils: {} } : require(m), localStorage, crypto: require('crypto').webcrypto, TextEncoder, console, setTimeout, clearTimeout, Promise, structuredClone, process: { platform: process.platform } };
+    const ipcRenderer = { invoke: async (ch: string, ...a: any[]) => { if (ch === 'db:editor-scope') return 'scope'; if (ch === 'db:editor-save') { sent.push(a[0]); if (hold && JSON.stringify(a[0].args).includes('slow')) { const h = hold; hold = null; await h.wait; throw Error('lost'); } if (lose) throw Error('lost'); return { ok: true, value: a[0].args }; } return null; }, send() {}, on() {}, removeListener() {} };
+    const ctx = { require: (m: string) => m === 'electron' ? { contextBridge: { exposeInMainWorld: (_n: string, v: any) => Object.assign(api, v) }, ipcRenderer, webUtils: {} } : require(m), localStorage, crypto: require('crypto').webcrypto, TextEncoder, console, setTimeout, clearTimeout, Promise, structuredClone, process: { platform: process.platform } };
     ctx.crypto.randomUUID = () => require('crypto').randomUUID();
     vm.createContext(ctx); vm.runInContext(fs.readFileSync(R + 'preload.js', 'utf8'), ctx);
     lose = true; await assert.rejects(api.update('drivers', 'd1', { flag: true })); lose = false;

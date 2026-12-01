@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 function preventRelaunch(app: any){app.relaunch=()=>{throw Error('Unexpected app relaunch in a single-process QA run. Use an explicitly staged restart test.');};}
-function verify(file: any,runId: any,status: any){
+function verify(file: string,runId: string,status: number){
  if(status!==0)throw Error('QA process did not exit successfully.');
  let result;try{result=JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('QA exited without a completed test result.');}
  if(!runId||result.runId!==runId||result.passed!==true)throw Error('QA completion is missing or belongs to another run.');

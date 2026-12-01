@@ -8,8 +8,8 @@ process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
 const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -23,7 +23,7 @@ const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a 
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async () => ({}), update: async () => ({}), remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
@@ -32,11 +32,11 @@ for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };const Wx_ = () => vm.runInContext('Wx', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
@@ -69,15 +69,15 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- the fields ----------
   { const F = run('state.schema.racesetups.fields'), isShown = run('isShown'), f = F.find((x: any) => x.key === 'weather');
-    const shown = (type: any) => isShown(f, (k: any) => ({ sessionType: type } as any)[k]);
+    const shown = (type: string) => isShown(f, (k: string) => ({ sessionType: type } as any)[k]);
     say('a race setup has a Weather system field in the rules: a choice of the weather systems, "No weather" to begin with, that says what it needs', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'weathersystems' && f.blank === 'No weather' && f.hint.includes('Hindering the cars needs a Fuel system'));
     say('...it is asked for a race (also one limited by a time) and a heat race, and not for practice, qualifying or a Time Token Session', ['race', 'heats'].every(shown) && ['practice', 'qualifying', 'tokens'].every(t => !shown(t)));
     const keys = F.map((x: any) => x.key); say('...it comes after Tyre Wear and before Push & Save and Balance of Power, with the linked race systems', keys.indexOf('tyreWear') < keys.indexOf('weather') && keys.indexOf('weather') < keys.indexOf('pushSave') && keys.indexOf('pushSave') < keys.indexOf('bop')); }
   { const f = run('state.schema.slotcars.fields').find((x: any) => x.key === 'tyreCompound');
-    say('a slot car has every current and historical tyre choice, a Medium to begin with', f && f.type === 'select' && f.default === 'M' && f.options.map((o: any) => o[0]).join() === 'H,M,S,SS,US,HS,SH,INT,W' && f.options[3][1] === 'Supersoft (SS)' && f.options[4][1] === 'Ultrasoft (US)' && f.options[6][1] === 'Superhard (SH)'); }
-  { const fs = run('state.schema.weathersystems.fields'), by = (k: any) => fs.find((x: any) => x.key === k), D = Wx_().DEFAULTS;
+    say('a slot car has every current and historical tyre choice, a Medium to begin with', f && f.type === 'select' && f.default === 'M' && f.options.map((o: string[]) => o[0]).join() === 'H,M,S,SS,US,HS,SH,INT,W' && f.options[3][1] === 'Supersoft (SS)' && f.options[4][1] === 'Ultrasoft (US)' && f.options[6][1] === 'Superhard (SH)'); }
+  { const fs = run('state.schema.weathersystems.fields'), by = (k: string) => fs.find((x: any) => x.key === k), D = Wx_().DEFAULTS;
     say('the weather system has the standard settings of the code as its defaults (so a record and the engine mean the same)', fs.filter((x: any) => x.key !== 'name').every((x: any) => x.default === D[x.key]) && by('startMode').default === 'point' && by('react').default === 2);
-    const shown = (key: any, rec: any) => run('isShown')(by(key), (k: any) => rec[k]);
+    const shown = (key: string, rec: any) => run('isShown')(by(key), (k: string) => rec[k]);
     say('...a set moment asks for one number, a random moment for two, and the Race Director for none', shown('startAt', { startMode: 'point' }) && !shown('startFrom', { startMode: 'point' }) && shown('startFrom', { startMode: 'random' }) && shown('startTo', { startMode: 'random' }) && !shown('startAt', { startMode: 'random' }) && !['startAt', 'startFrom', 'rainFor', 'cloudyFor', 'clearingFor', 'rainMode'].some(k => shown(k, { startMode: 'director' })));
     say('...the rain lasts a set time or a time between two limits; "every heat" is asked only when something is random', shown('rainFor', { startMode: 'point', rainMode: 'fixed' }) && !shown('rainMin', { startMode: 'point', rainMode: 'fixed' }) && shown('rainMin', { startMode: 'point', rainMode: 'random' }) && shown('rainMax', { startMode: 'random', rainMode: 'random' }) && !shown('sameInHeats', { startMode: 'point', rainMode: 'fixed' }) && shown('sameInHeats', { startMode: 'random', rainMode: 'fixed' }) && shown('sameInHeats', { startMode: 'point', rainMode: 'random' }) && !shown('sameInHeats', { startMode: 'director', rainMode: 'random' }));
     say('...a fixed length is not asked when the length is random, and the other way round', !shown('rainFor', { startMode: 'point', rainMode: 'random' }) && !shown('rainFor', { startMode: 'random', rainMode: 'random' }) && shown('rainFor', { startMode: 'random', rainMode: 'fixed' }) && !shown('rainMax', { startMode: 'random', rainMode: 'fixed' }) && !shown('rainFor', { startMode: 'director', rainMode: 'fixed' }));
@@ -100,7 +100,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     const gone = { ...setupWx, weather: 'w-deleted' }; await openRace(gone, store.tracks[0], rows(1, 2)); await wait(30);
     say('...and a race setup whose weather system is gone has none', eng().weather === null); }
   await openRace(setupWx, store.tracks[0], rows(1, 2)); await wait(50);
-  const car = (i: any) => eng().cars[i], lap = async () => { key('1'); key('2'); await wait(80); }, state_ = () => eng().wxState;
+  const car = (i: number) => eng().cars[i], lap = async () => { key('1'); key('2'); await wait(80); }, state_ = () => eng().wxState;
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
   await lap();
   say('the forecast follows the laps of the leader: after one lap it is cloudy', state_() === 'cloudy' && eng().events.filter((e: any) => e.type === 'weather').length === 1);
@@ -116,17 +116,17 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('...and the weather has moved on: clearing, then dry (the car that went through the rain on Wet tyres has to switch back)', ['clearing', 'dry'].includes(state_()));
   { const h = E('wxpanel').innerHTML; say('the controls name the lanes with their tyres', h.includes('data-wx="tyre"') && h.includes('data-wx="todo"')); }
   key('s'); await until(() => phase() === 'finished', 3000); await wait(150);
-  { const s = saved.at(-1) && saved.at(-1)[0], rowOf = (n: any) => s.standings.find((x: any) => x.driverName === n);
+  { const s = saved.at(-1) && saved.at(-1)[0], rowOf = (n: string) => s.standings.find((x: any) => x.driverName === n);
     say('the result that is saved says what the weather did, and what the tyres did to each car', s && s.weatherNote === 'Cloudy from lap 2, rain from lap 3, clearing from lap 6' && rowOf('Alex').tyreNote === 'Wet tyres after lap 3' && rowOf('Sam').tyreNote === '2 penalty points for the tyres after lap 3');
     say('...the review had the same words (the log of the race)', eng().tyreNoteOf(0) === rowOf('Alex').tyreNote && eng().weatherNote() === s.weatherNote); }
 
   // ---------- 1.5.0: the weather widgets on the timing page ----------
-  { const Wg = (type: any, lane: any, x: any, y: any, opt = {}) => ({ id: type + lane + x, type, lane, x, y, w: 200, h: 80, textSize: '', textColor: '', bgColor: '', opt });
+  { const Wg = (type: string, lane: number | null, x: number, y: number, opt = {}) => ({ id: type + lane + x, type, lane, x, y, w: 200, h: 80, textSize: '', textColor: '', bgColor: '', opt });
     store.layouts = [{ id: 'LW', name: 'Weather', ratioW: 16, ratioH: 9, widgets: [Wg('tyre', 0, 0, 0), Wg('tyre', 1, 200, 0), Wg('wxforecast', null, 0, 100), Wg('wxconditions', null, 0, 200), Wg('wxforecast', null, 400, 0, { show: 'text', showNext: false }), Wg('tyre', 0, 400, 100, { imageSet: 'IT1' }), Wg('textrace', null, 400, 200, { text: '{weather}|{nextweather}|{tracktemp}|{windspeed}|{winddir}' })] }];
     store.imagesets = [{ id: 'IT1', name: 'Rubber', kind: 'tyres', images: { S: 'data:SOFTPIC', W: 'data:WETPIC' } }];
     store.weathersystems = [{ ...sys, trackTempWet: 12, windDirWet: 90 }];
     await openRace({ ...setupWx, id: 's-wl', layout: 'LW' }, store.tracks[0], rows(1, 2)); await wait(60);
-    const node = (type: any, lane: any, i = 0) => run(`live.nodes.filter(n=>n.w.type==='${type}'&&n.w.lane===${lane === null ? 'null' : lane})[${i}]`), html = (type: any, lane: any, i: any) => node(type, lane, i).val.innerHTML;
+    const node = (type: string, lane: number | null | undefined, i = 0) => run(`live.nodes.filter(n=>n.w.type==='${type}'&&n.w.lane===${lane === null ? 'null' : lane})[${i}]`), html = (type: string, lane: number | null, i: number) => node(type, lane, i).val.innerHTML;
     say('the weather widgets are drawn on the timing page: before the start the Soft car (lane 1) and the Medium car (lane 2) on their drawn tyres, the weather Dry with "Cloudy in 1 lap", the conditions of the dry weather', html('tyre', 0, 0).includes('aria-label="Soft tyres"') && html('tyre', 1, 0).includes('aria-label="Medium tyres"') && html('wxforecast', null, 0).includes('Cloudy in 1 lap') && html('wxforecast', null, 0).includes('aria-label="Dry"') && html('wxconditions', null, 0).includes('30 °C')); 
     say('...a Tyres widget with a picture set shows the picture of the set where the set has one (the Soft), the other tyres are drawn', html('tyre', 0, 1).includes('src="data:SOFTPIC"'));
     say('...and the custom text says the weather in words', html('textrace', null, 0) === 'Dry|Cloudy in 1 lap|30 °C|10 km/h|SW');
@@ -167,14 +167,14 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   run("live.wxCount = 0; (function (f) { live.wxPanel.update = function () { live.wxCount++; return f.apply(this, arguments); }; })(live.wxPanel.update)");
   run('live.actions.weather')('dry');
   say('a press redraws the controls at once', run('live.wxCount') > 0 && state_() === 'dry');
-  { const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }; run('WeatherPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), now: () => 0, send: (s: any) => calls.push(s) });
-    const press = (state: any, disabled = false) => box.onclick!({ target: { closest: () => ({ disabled, dataset: { wx: state }, blur() {} }) } });
+  { const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }; run('WeatherPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), now: () => 0, send: (s: string) => calls.push(s) });
+    const press = (state: string, disabled = false) => box.onclick!({ target: { closest: () => ({ disabled, dataset: { wx: state }, blur() {} }) } });
     press('wet'); press('dry', true); box.onclick!({ target: { closest: () => null } }); box.onclick!({ target: {} });
     say('a press on a button of the controls says which weather; a button that is off, and a click on something else, do nothing', same_(calls, ['wet']) && box.hidden === false); }
 
   // ---------- 1.31.0 / 1.32.0: the Race Director gives a car another tyre (the Tyre Change folder; the dry tyre in a race with weather) ----------
-  { const upd: any[] = [], keepUpdate = api.update; api.update = async (e: any, id: any, p: any) => { upd.push([e, id, p]); return {}; };
-    const own = (i: any) => eng().cars[i].tyreOwn, now_ = (i: any) => eng().cars[i].tyre, tyres = () => eng().events.filter((e: any) => e.type === 'tyreset');
+  { const upd: any[] = [], keepUpdate = api.update; api.update = async (e: string, id: string, p: any) => { upd.push([e, id, p]); return {}; };
+    const own = (i: number) => eng().cars[i].tyreOwn, now_ = (i: number) => eng().cars[i].tyre, tyres = () => eng().events.filter((e: any) => e.type === 'tyreset');
     say('the cars start on the dry tyre of their Slotcar (lane 1 Soft from its Database entry, lane 2 the standard Medium)', own(0) === 'S' && own(1) === 'M' && now_(0) === 'S' && now_(1) === 'M');
     say('...the Tyre Change folder of this race (it has weather) has Intermediate and Wet greyed out, the dry tyres open', E('typanel').innerHTML.includes('value="INT" disabled') && E('typanel').innerHTML.includes('value="W" disabled') && !E('typanel').innerHTML.includes('value="S" disabled') && E('typanel').innerHTML.includes('pit stops'));
     run("live.tyCount = 0; (function (f) { live.tyPanel.update = function () { live.tyCount++; return f.apply(this, arguments); }; })(live.tyPanel.update)");
@@ -202,9 +202,9 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('if the Database cannot be written the race goes on with the new tyre', own(1) === 'H');
     api.update = keepUpdate;
     // the Tyre Change panel
-    { const sets: any[] = []; const mkSel = (lane: any) => ({ dataset: { tyOwn: String(lane) }, value: 'M', disabled: false, blurred: 0, blur() { this.blurred++; } });
+    { const sets: any[] = []; const mkSel = (lane: number) => ({ dataset: { tyOwn: String(lane) }, value: 'M', disabled: false, blurred: 0, blur() { this.blurred++; } });
       const box: any = { hidden: true, innerHTML: '', onchange: null, onclick: null, querySelector: () => mk() };
-      run('TyrePanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), weather: true, setTyre: (l: any, c: any, sv: any) => sets.push([l, c, sv]) });
+      run('TyrePanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), weather: true, setTyre: (l: number, c: string, sv: boolean) => sets.push([l, c, sv]) });
       const html = box.innerHTML;
       say('the Tyre Change panel has a Tyre choice column: a choice for each lane with all nine tyres, and the tick box for the Database', html.includes('<th>Tyre choice</th>') && html.includes('data-ty-own="0"') && html.includes('data-ty-own="1"') && (html.match(/<option /g) || []).length === 18 && ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].every(c => html.includes(`value="${c}"`)) && html.includes('data-ty-save="1"') && html.includes('Also change the tyre choice of the Slotcar in the Database') && html.includes('this race only'));
       say('...in a race with weather Intermediate and Wet can not be chosen (they come from the pit stops), and the panel says so', (html.match(/ disabled>/g) || []).length === 4 && html.includes('value="INT" disabled') && html.includes('value="W" disabled') && !html.includes('value="S" disabled') && html.includes('Wet and Intermediate tyres come from the pit stops'));
@@ -214,7 +214,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('picking a tyre sends the lane and the tyre, not saved to begin with, and lets go of the choice', same_(sets, [[0, 'M', false], [1, 'S', false]]) && s0.blurred === 1 && s1.blurred === 1);
       box.onchange!({ target: { dataset: { tySave: '1' }, checked: true } }); s0.value = 'H'; box.onchange!({ target: s0 });
       say('with the box ticked the choice is sent as one to save too', same_(sets.at(-1), [0, 'H', true]));
-      const box2: any = { hidden: true, innerHTML: '', onchange: null, querySelector: () => mk() }; run('TyrePanel').build(box2, { eng: () => eng(), lanes: [0], phase: () => phase(), weather: true, setTyre: (l: any, c: any, sv: any) => sets.push([l, c, sv]) });
+      const box2: any = { hidden: true, innerHTML: '', onchange: null, querySelector: () => mk() }; run('TyrePanel').build(box2, { eng: () => eng(), lanes: [0], phase: () => phase(), weather: true, setTyre: (l: number, c: string, sv: boolean) => sets.push([l, c, sv]) });
       s1.value = 'SS'; box2.onchange!({ target: s1 });
       say('...and the box is remembered by the next panel that is built (while the app is open), also ticked on the screen', same_(sets.at(-1), [1, 'SS', true]) && box2.innerHTML.includes('data-ty-save="1" checked>'));
       box.onchange!({ target: { dataset: { tySave: '1' }, checked: false } }); const n = sets.length; const dis = mkSel(0); dis.disabled = true; box.onchange!({ target: dis }); box.onchange!({ target: { dataset: {} } }); box.onchange!({ target: null });
@@ -223,8 +223,8 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('the Weather panel keeps the weather and the tyres the cars are on, and has no tyre choice any more (it moved to Tyre Change)', wxBox.innerHTML.includes('data-wx="tyre"') && !wxBox.innerHTML.includes('Dry tyre') && !wxBox.innerHTML.includes('data-wx-own') && !wxBox.innerHTML.includes('<select'));
       // what update() does with the choices
       const selOf = {}, chip: any = {}, who = {}; [0, 1, 2].forEach(l => { (selOf as any)[l] = { value: '', disabled: false }; chip[l] = { textContent: '', style: {} }; (who as any)[l] = { textContent: '' }; });
-      const rowOf = (l: any) => ({ querySelector: (sel: any) => (/data-ty-own/.test(sel) ? (selOf as any)[l] : /"tyre"/.test(sel) ? chip[l] : (who as any)[l]) }), rows_ = { 0: rowOf(0), 1: rowOf(1), 2: rowOf(2) };
-      const box3 = { hidden: true, innerHTML: '', querySelector: (sel: any) => { const t = /tr\[data-lane="(\d+)"\]/.exec(sel); return t ? (rows_ as any)[t[1]] : mk(); } };
+      const rowOf = (l: number) => ({ querySelector: (sel: string) => (/data-ty-own/.test(sel) ? (selOf as any)[l] : /"tyre"/.test(sel) ? chip[l] : (who as any)[l]) }), rows_ = { 0: rowOf(0), 1: rowOf(1), 2: rowOf(2) };
+      const box3 = { hidden: true, innerHTML: '', querySelector: (sel: string) => { const t = /tr\[data-lane="(\d+)"\]/.exec(sel); return t ? (rows_ as any)[t[1]] : mk(); } };
       let ph = 'running'; const P3 = run('TyrePanel').build(box3, { eng: () => eng(), lanes: [0, 1, 2], phase: () => ph, weather: true, setTyre: () => {} }); P3.update();
       say('the panel shows the driver, the tyres of each car (with its colour) and its tyre choice, and the choices are on for as long as the race is going', (selOf as any)[0].value === own(0) && (selOf as any)[1].value === own(1) && (selOf as any)[0].disabled === false && (selOf as any)[1].disabled === false && (who as any)[0].textContent === 'Alex' && chip[0].textContent === `${now_(0)} ${({ H: 'Hard', M: 'Medium', S: 'Soft', SS: 'Supersoft', US: 'Ultrasoft', HS: 'Hypersoft', SH: 'Superhard', INT: 'Intermediate', W: 'Wet' } as any)[now_(0)]}` && chip[0].style.background !== undefined);
       run('live.actions.tyre')(0, 'SS'); P3.update();
@@ -256,7 +256,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('the Driver stats page of a race with weather has the tyre cell, with its label and the tyre drawn (a picture or its name)', /data-cell="tyre" style="[^"]*"[^>]*>(<span[^>]*>Tyres<\/span>)<strong>[^]*?<(svg|img|span)\b/.test(h));
       say('...and the cell is not blank (the race has a weather system)', !/lv-dg quiet" style="grid-column:1 \/ span 2;grid-row:\d \/ span 1"><\/div><div class="lv-dg lv-stat" data-cell="flag"/.test(h));
       run('LiveView.unmount')(); }
-    api.update = async (e: any, id: any, p: any) => { upd.push([e, id, p]); return {}; };
+    api.update = async (e: string, id: string, p: any) => { upd.push([e, id, p]); return {}; };
     { // the controls of the race screen itself
       const box = E('typanel'), n = upd.length; box.onchange({ target: { dataset: { tySave: '1' }, checked: true } }); box.onchange({ target: { dataset: { tyOwn: '1' }, value: 'S', disabled: false, blur() {} } }); await wait(30);
       say('the Tyre Change folder of the race screen itself does the same: a tyre and the tick box change the car and the slot car in the Database', own(1) === 'S' && upd.length === n + 1 && same_(upd.at(-1), ['slotcars', 'c2', { tyreCompound: 'S' }]));
@@ -286,7 +286,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('...and a choice there reaches the race', cmds.length === before + 1 && same_(cmds.at(-1), { type: 'tyre', lane: 0, tyre: 'M' }) && eng().cars[0].tyre === 'M');
       run('LiveView.unmount')();
       key('s'); await until(() => phase() === 'finished', 3000); await wait(150);
-      const sv = saved.at(-1) && saved.at(-1)[0], rowOf = (nm: any) => sv.standings.find((x: any) => x.driverName === nm);
+      const sv = saved.at(-1) && saved.at(-1)[0], rowOf = (nm: string) => sv.standings.find((x: any) => x.driverName === nm);
       say('the result that is saved says what the Race Director did, in words (before the first lap, or after the lap he did it)', !!sv && rowOf('Alex').tyreNote.startsWith('Intermediate tyres, set by the Race Director before the first lap, Supersoft tyres, set by the Race Director before the first lap, Medium tyres, set by the Race Director after lap ') && /after lap [12]$/.test(rowOf('Alex').tyreNote) && rowOf('Sam').tyreNote === 'Wet tyres, set by the Race Director before the first lap, Hard tyres, set by the Race Director before the first lap');
     }
     // a Time Token Session has no Tyre Change folder (its lanes are sold to guests: there is no car to choose a tyre for)
@@ -320,9 +320,9 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await openRace({ ...setupWx, damageSystem: 'dm1', bop: 'on' }, store.tracks[0], rows(1, 2)); key(' '); await until(() => phase() === 'running', 3000); await wait(1300);
     const host = document.createElement('div'); await run('LiveView.mount')(host, {}); await wait(50);
     const fakes: any = ['penalties', 'bop', 'damage', 'weather'].map(id => ({ dataset: { dirf: id }, open: true })), body = E('lv-body'), keepQ = body.querySelectorAll;
-    body.querySelectorAll = (sel: any) => (sel === 'details.dirfolder' ? fakes : []);
+    body.querySelectorAll = (sel: string) => (sel === 'details.dirfolder' ? fakes : []);
     run('LiveView.go')('director'); await wait(80);
-    let html = E('lv-body').innerHTML; const at = (k: any) => html.indexOf(`data-dirf="${k}"`), part = (k: any, next?: any) => html.slice(at(k), next ? at(next) : undefined);
+    let html = E('lv-body').innerHTML; const at = (k: string) => html.indexOf(`data-dirf="${k}"`), part = (k: string, next?: string) => html.slice(at(k), next ? at(next) : undefined);
     say('the Race Director page: the buttons and the Calls card stay as they were (Calls is not a folder), and come first', html.indexOf('data-cmd="start"') < html.indexOf('<h3>Calls</h3>') && html.includes('<div class="card"><h3>Calls</h3>') && at('calls') === -1 && html.indexOf('<h3>Calls</h3>') < at('penalties'));
     say('...then the folders in this order: Adjust (1.12.0), Penalties, Balance of Power, Damage, Weather, Tyre Change (1.32.0)', at('adjust') > 0 && at('adjust') < at('penalties') && at('penalties') < at('bop') && at('bop') < at('damage') && at('damage') < at('weather') && at('weather') < at('tyre') && (html.match(/<details class="dbfolder dirfolder/g) || []).length === 6);
     say('...each folder has the look of the Help folders (a title and a line beside it) and a colour of its own: Penalties yellow, Balance of Power white, Damage red, Weather blue, Tyre Change purple', html.includes('<details class="dbfolder dirfolder dir-yellow" data-dirf="penalties" open><summary><strong>Penalties</strong> <span class="muted">') && html.includes('class="dbfolder dirfolder dir-white" data-dirf="bop"') && html.includes('class="dbfolder dirfolder dir-red" data-dirf="damage"') && html.includes('class="dbfolder dirfolder dir-blue" data-dirf="weather"') && html.includes('<strong>Balance of Power</strong>') && html.includes('<strong>Damage</strong>') && html.includes('<strong>Weather</strong>') && html.includes('class="dbfolder dirfolder dir-purple" data-dirf="tyre"') && html.includes('<strong>Tyre Change</strong>'));
@@ -336,11 +336,11 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('the colours are in the stylesheet (the folder takes its colour from --fc), white is a grey on a light theme, and the name inside a panel is not repeated under the folder name', /\.dirfolder\{--fc:var\(--accent\);border-left-color:var\(--fc\)\}/.test(css) && /\.dbfolder\.dirfolder>summary\{background:color-mix\(in srgb,var\(--fc\) 16%,var\(--panel\)\)\}/.test(css) && /\.dir-yellow\{--fc:#f2b705\}/.test(css) && /\.dir-white\{--fc:#ffffff\}/.test(css) && /\.dir-red\{--fc:#e5484d\}/.test(css) && /\.dir-blue\{--fc:#4c9aff\}/.test(css) && /\.dir-purple\{--fc:#9b4dff\}/.test(css) && /\[data-theme="light"\] \.dir-white,\[data-theme="ocean"\] \.dir-white\{--fc:#7d8590\}/.test(css) && /\.dirfolder \.bophead>strong\{display:none\}/.test(css)); }
     { // 1.12.1: the Damage points pad of the Adjust folder (this race has a damage system), and the plain colours of the folder
       const mkb = (dataset: any, extra: any = {}) => ({ dataset, disabled: false, ...extra });
-      const laneB = [0, 1].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: any, v: any) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
+      const laneB = [0, 1].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: string, v: string) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
       const pads = ['points', 'damage', 'time', 'laps', 'champ'].map(id => ({ dataset: { pad: id }, hidden: false, btns: [mkb({ sign: '1' }), mkb({ sign: '-1' })], querySelectorAll() { return this.btns; } }));
       const undoB = mkb({});
-      E('dir-adj').querySelectorAll = (sel: any) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : []);
-      const clickA = (sel: any, dataset: any) => E('lv-body').onclick({ target: { closest: (s: any) => (s === sel ? { dataset, disabled: false } : null) } });
+      E('dir-adj').querySelectorAll = (sel: string) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : []);
+      const clickA = (sel: string, dataset: any) => E('lv-body').onclick({ target: { closest: (s: string) => (s === sel ? { dataset, disabled: false } : null) } });
       const again = async (cond: any) => { await until(cond, 3000); cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); };
       cbs.dyn.forEach((f: any) => f(plain(sent.dyn)));
       const adj = E('dir-adj').innerHTML, page = E('lv-body').innerHTML;
@@ -423,10 +423,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     E('sim').checked = false; key('s'); await until(() => phase() === 'finished', 3000); await wait(100); }
 
   // ---------- the controls: what they show ----------
-  const fakeWx = () => { const part = (k: any) => ({ dataset: { wx: k }, hidden: false, disabled: false, textContent: '', className: '', style: {}, attrs: {}, getAttribute(n: any) { return (this.attrs as any)[n]; }, setAttribute(n: any, v: any) { (this.attrs as any)[n] = v; } });
-    const rowsOf = {}; [0, 1, 2].forEach(l => { const r: any = { parts: {} }; ['who', 'tyre', 'todo', 'hinder'].forEach(k => { r.parts[k] = part(k); }); r.querySelector = (sel: any) => r.parts[/data-wx="(\w+)"/.exec(sel)![1]]; (rowsOf as any)[l] = r; });
+  const fakeWx = () => { const part = (k: string) => ({ dataset: { wx: k }, hidden: false, disabled: false, textContent: '', className: '', style: {}, attrs: {}, getAttribute(n: string) { return (this.attrs as any)[n]; }, setAttribute(n: string, v: string) { (this.attrs as any)[n] = v; } });
+    const rowsOf = {}; [0, 1, 2].forEach(l => { const r: any = { parts: {} }; ['who', 'tyre', 'todo', 'hinder'].forEach(k => { r.parts[k] = part(k); }); r.querySelector = (sel: string) => r.parts[/data-wx="(\w+)"/.exec(sel)![1]]; (rowsOf as any)[l] = r; });
     const btns: any = {}; ['dry', 'cloudy', 'wet', 'clearing'].forEach(k => { btns[k] = part(k); });
-    const info = part('info'), box = { hidden: true, innerHTML: '', querySelector: (sel: any) => { const t = /tr\[data-lane="(\d+)"\]/.exec(sel), b = /button\[data-wx="(\w+)"\]/.exec(sel); return t ? (rowsOf as any)[t[1]] : b ? btns[b[1]] : info; } };
+    const info = part('info'), box = { hidden: true, innerHTML: '', querySelector: (sel: string) => { const t = /tr\[data-lane="(\d+)"\]/.exec(sel), b = /button\[data-wx="(\w+)"\]/.exec(sel); return t ? (rowsOf as any)[t[1]] : b ? btns[b[1]] : info; } };
     return { rowsOf, btns, info, box }; };
   { const { rowsOf, btns, info, box } = fakeWx(); let ph = 'running';
     const E2 = ctx.RaceEngine.createRace({ type: 'race', laps: 20, endRule: 'all', entries: [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam'][i], carName: 'car', tyre: ['S', 'W'][i] })), fuel: { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 }, weather: Wx_().clean({ startMode: 'director' }, 1) });

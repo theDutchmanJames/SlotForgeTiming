@@ -4,9 +4,9 @@
 const C = require('./sqlite-catalogue'),
   Home = require('./renderer/homestats'),
   Stats = require('./renderer/stats');
-const text = (v: any) => (typeof v === 'string' ? v : '');
+const text = (v?: unknown) => (typeof v === 'string' ? v : '');
 const date = (v: any) => (Number.isFinite(Date.parse(v)) ? Date.parse(v) : null);
-function lap(s: any, id: any, row: any) {
+function lap(s: any, id: string, row: any) {
   if (!row) return;
   const l = JSON.parse(row.json),
     time = Number(l.time);
@@ -26,7 +26,7 @@ function lap(s: any, id: any, row: any) {
     l.date ? 0 : 1
   );
 }
-function adjust(s: any, row: any, delta: any) {
+function adjust(s: any, row: any, delta: number) {
   const key = [row.trackId, row.carId, row.lane];
   if (delta > 0)
     s.statement(
@@ -45,7 +45,7 @@ function adjust(s: any, row: any, delta: any) {
     }
   }
 }
-function index(s: any, entity: any, id: any) {
+function index(s: any, entity: string, id: string) {
   if (entity === 'sessions') {
     s.statement('DELETE FROM home_dates WHERE id=?').run(id);
     if (s.statement("SELECT 1 FROM records WHERE entity='sessions' AND id=?").get(id))
@@ -126,7 +126,7 @@ function summary(s: any, o: any, { last, cars, tracks, now }: any) {
   let valid = 0,
     lastLap = null;
   const order = new WeakMap();
-  const load = (id: any) => {
+  const load = (id: string) => {
     const l = C.read(s, 'laps', id, []);
     order.set(l, s.statement("SELECT ordinal FROM records WHERE entity='laps' AND id=?").get(id).ordinal);
     return l;
@@ -188,7 +188,7 @@ function summary(s: any, o: any, { last, cars, tracks, now }: any) {
   }
   if (needed.has('glance') || needed.has('mileage')) {
     const periods = new Set<any>(o.boards.filter((b: any) => b.key === 'mileage').map((b: any) => b.period));
-    const add = (rows: any, period: any) => {
+    const add = (rows: any, period: string) => {
       for (const r of rows) {
         const len = Stats.lapLength(tracks.get(r.trackId) || {}, { lane: r.lane });
         if (period === 'all') {

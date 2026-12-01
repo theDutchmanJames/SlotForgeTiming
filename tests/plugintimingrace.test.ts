@@ -7,8 +7,8 @@ function config(extra={}){return C.sensorConfig(C.config({id:'example.simulated-
   const c=config({pitMode:separate?'separate':'shared'}),l=P.createLink({config:c});let at=0;
   const r=E.createRace({type:'race',laps:50,entries:[{lane:0},{lane:1}],fuel:{pitHold:1000},pitControl:{mode:'driver',seconds:3}});r.start(0);l.setConnected(true);
   const sensors=PS.bind({eng:()=>r,now:()=>at,hardware:'plugin',link:l});sensors.sync();let disconnected=0;
-  const bind=PR.bind({link:l,pitMs:1000,setup:{},cars:()=>r.cars,phase:()=>r.status,lights:()=>0,flag:()=>r.flag,crossCar:(i: any,t: any)=>r.cross(i,t),holdCar:(i: any,t: any)=>r.block(i,t,true),blockCar:(i: any,t: any)=>r.block(i,t,true),unblockCar:(i: any,t: any)=>r.unblock(i,t),trackcall:()=>{},acquire:async()=>({lease:1}),release:async()=>{},outputs:async()=>{},onDisconnected:()=>{disconnected++;r.pause(at);}});await tick();
-  const input=separate?c.pit[0]:c.lap[0];const f=(time: any,value: any)=>{at=time;l.feed({key:P.key(input.address),at,value});l.tick(at);r.tick(at);};
+  const bind=PR.bind({link:l,pitMs:1000,setup:{},cars:()=>r.cars,phase:()=>r.status,lights:()=>0,flag:()=>r.flag,crossCar:(i: number,t: number)=>r.cross(i,t),holdCar:(i: number,t: number)=>r.block(i,t,true),blockCar:(i: number,t: number)=>r.block(i,t,true),unblockCar:(i: number,t: number)=>r.unblock(i,t),trackcall:()=>{},acquire:async()=>({lease:1}),release:async()=>{},outputs:async()=>{},onDisconnected:()=>{disconnected++;r.pause(at);}});await tick();
+  const input=separate?c.pit[0]:c.lap[0];const f=(time: number,value: number)=>{at=time;l.feed({key:P.key(input.address),at,value});l.tick(at);r.tick(at);};
   f(0,0);f(1000,1);at=2000;l.tick(at);r.tick(at);assert(r.cars[0].pitHold);f(2500,0);assert(r.cars[0].pitHold);at=5500;l.tick(at);r.tick(at);assert(r.cars[0].pitHold,'wait for return');
   // Unused input kind must not release the held service stop.
   const unused=separate?c.lap[0]:c.pit[0];l.feed({key:P.key(unused.address),at:5600,value:0});assert(r.cars[0].pitHold);
@@ -19,7 +19,7 @@ function config(extra={}){return C.sensorConfig(C.config({id:'example.simulated-
  const opts={type:'race',laps:50,minLap:800,skipFirst:true,entries:[{lane:0,tyre:'S'},{lane:1,tyre:'M'}],fuel:{on:true,tank:100,start:100,perLap:2,rate:10,pitHold:1000},tyrewear:T.clean({setsMode:'none',effect:'off'}),pushsave:Push.clean({mode:'median',from:2}),weather:W.clean({unit:'laps',startAt:4},7),safetycar:SC.clean({target:15,points:1}),damage:D.clean({levels:[{name:'Repair',from:1,seconds:5,action:'repair'}]}),penalty:E.penaltyConfig({everyPoints:1,everySeconds:2})};
  const r=E.createRace(opts),direct=E.createRace(opts),c=config({pitMode:'none',lapMap:[1,0,2,3,4,5,6,7]}),link=P.createLink({config:c});r.start(0);direct.start(0);link.setConnected(true);
  for(let i=0;i<2;i++)link.feed({key:P.key(c.lap[i].address),value:0,at:0});
- const bind=PR.bind({link,pitMs:1000,setup:{},cars:()=>r.cars,phase:()=>r.status,lights:()=>0,flag:()=>r.flag,crossCar:(i: any,t: any)=>r.cross(i,t),unblockCar:()=>{},trackcall:()=>{},acquire:async()=>({lease:1}),release:async()=>{},outputs:async()=>{}});await tick();
+ const bind=PR.bind({link,pitMs:1000,setup:{},cars:()=>r.cars,phase:()=>r.status,lights:()=>0,flag:()=>r.flag,crossCar:(i: number,t: number)=>r.cross(i,t),unblockCar:()=>{},trackcall:()=>{},acquire:async()=>({lease:1}),release:async()=>{},outputs:async()=>{}});await tick();
  const both=(fn: any)=>{fn(r);fn(direct);};
  for(const [lane,at] of [[0,1000],[1,1500],[0,11000],[0,11100],[1,12000],[0,21000],[1,23000],[0,32000],[1,34000],[0,46000],[1,47000],[0,57000]]){
   if(at===21000)both((x: any)=>x.addDamage(0,1,20000));

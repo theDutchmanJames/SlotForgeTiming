@@ -2,22 +2,22 @@
 (function (root: any) {
   const Track = typeof module !== 'undefined' ? require!('./trackdesign.js') : root.TrackDesign;
   const styles = ['track', 'box', 'hist', 'position', 'heat'];
-  const esc = (s: any) =>
+  const esc = (s: string | number | null | undefined) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const quantile = (sorted: any, p: any) => {
+  const quantile = (sorted: any, p: number) => {
     if (!sorted.length) return null;
     const n = (sorted.length - 1) * p,
       i = Math.floor(n);
     return sorted[i] + (sorted[Math.ceil(n)] - sorted[i]) * (n - i);
   };
-  function spread(values: any, whisker: any) {
-    const a = values.slice().sort((a: any, b: any) => a - b);
+  function spread(values: any, whisker?: string) {
+    const a = values.slice().sort((a: number, b: number) => a - b);
     if (!a.length) return null;
     const q1 = quantile(a, 0.25),
       q3 = quantile(a, 0.75),
       med = quantile(a, 0.5),
       iqr = q3 - q1;
-    const inside = whisker === 'iqr' ? a.filter((v: any) => v >= q1 - 1.5 * iqr && v <= q3 + 1.5 * iqr) : a;
+    const inside = whisker === 'iqr' ? a.filter((v: number) => v >= q1 - 1.5 * iqr && v <= q3 + 1.5 * iqr) : a;
     return {
       min: inside[0],
       max: inside.at(-1),
@@ -25,14 +25,14 @@
       q3,
       median: med,
       n: a.length,
-      outliers: whisker === 'iqr' ? a.filter((v: any) => v < inside[0] || v > inside.at(-1)) : []
+      outliers: whisker === 'iqr' ? a.filter((v: number) => v < inside[0] || v > inside.at(-1)) : []
     };
   }
-  function histogram(groups: any, width: any) {
+  function histogram(groups: number[][], width: number) {
     let lo = Infinity,
       hi = -Infinity;
-    groups.forEach((a: any) =>
-      a.forEach((v: any) => {
+    groups.forEach((a: number[]) =>
+      a.forEach((v: number) => {
         lo = Math.min(lo, v);
         hi = Math.max(hi, v);
       })
@@ -47,30 +47,30 @@
       start,
       width: step,
       size,
-      counts: groups.map((a: any) => {
+      counts: groups.map((a: number[]) => {
         const bins = Array(size).fill(0);
-        a.forEach((v: any) => bins[Math.min(size - 1, Math.max(0, Math.floor((v - start) / step + 1e-9)))]++);
+        a.forEach((v: number) => bins[Math.min(size - 1, Math.max(0, Math.floor((v - start) / step + 1e-9)))]++);
         return bins;
       })
     };
   }
   function eligible(c: any, pits = false) {
     const no = new Set([...(c.invalid || []), ...(c.removed || []), ...(c.redLaps || []), ...(!pits ? c.pitLaps || [] : [])]);
-    return (c.laps || []).filter((v: any, i: any) => v > 0 && Number.isFinite(v) && !no.has(i) && !c.bad?.[i]);
+    return (c.laps || []).filter((v: number, i: number) => v > 0 && Number.isFinite(v) && !no.has(i) && !c.bad?.[i]);
   }
   function model(d: any, series: any, cars: any, S: any) {
     const samples = series.map((s: any) => s.points.filter((p: any) => p.value !== null).map((p: any) => p.value));
-    if (d.style === 'box') return { spreads: samples.map((a: any) => spread(a, d.whisker)) };
+    if (d.style === 'box') return { spreads: samples.map((a: number[]) => spread(a, d.whisker)) };
     if (d.style === 'hist') return { histogram: histogram(samples, Number(d.bin)) };
     if (d.style === 'heat')
       return {
-        baselines: samples.map((a: any, _i: any) =>
+        baselines: samples.map((a: number[], _i: number) =>
           d.heatReference === 'track'
             ? Number(S.track?.targetLap) > 0
               ? Number(S.track.targetLap)
               : null
             : quantile(
-                a.slice().sort((a: any, b: any) => a - b),
+                a.slice().sort((a: number, b: number) => a - b),
                 0.5
               )
         )
@@ -100,9 +100,9 @@
                 : d.pace === 'last'
                   ? a.at(-1)
                   : d.pace === 'average'
-                    ? a.reduce((s: any, v: any) => s + v, 0) / a.length
+                    ? a.reduce((s: number, v: number) => s + v, 0) / a.length
                     : quantile(
-                        a.slice().sort((a: any, b: any) => a - b),
+                        a.slice().sort((a: number, b: number) => a - b),
                         0.5
                       );
           if (c.virtualRival && p) {
@@ -124,15 +124,15 @@
   // The engine's total contains the formation-lap offset; subtracting lap
   // durations recovers each crossing on the paused-time-free race clock.
   // This is recorded lap-count order, deliberately not a reconstructed verdict.
-  function positions(cars: any, history: any) {
+  function positions(cars: any, history: string) {
     const events: any[] = [],
       counts = cars.map(() => 0),
       last = cars.map(() => Infinity),
       rows = cars.map(() => []);
-    cars.forEach((c: any, i: any) => {
+    cars.forEach((c: any, i: number) => {
       if (c.comparisonOnly) return;
-      let time = Math.max(0, (Number(c.total) || 0) - (c.laps || []).reduce((s: any, v: any) => s + v, 0));
-      (c.laps || []).forEach((ms: any, n: any) => {
+      let time = Math.max(0, (Number(c.total) || 0) - (c.laps || []).reduce((s: number, v: number) => s + v, 0));
+      (c.laps || []).forEach((ms: number, n: number) => {
         time += ms;
         if (Number.isFinite(time)) events.push({ i, time: time / 1000, n: n + 1 });
       });
@@ -151,10 +151,10 @@
       }
       if (next > from) {
         const order = cars
-          .map((_: any, i: any) => i)
-          .filter((i: any) => !cars[i].comparisonOnly)
-          .sort((a: any, b: any) => counts[b] - counts[a] || last[a] - last[b] || a - b);
-        order.forEach((i: any, r: any) => {
+          .map((_: any, i: number) => i)
+          .filter((i: number) => !cars[i].comparisonOnly)
+          .sort((a: number, b: number) => counts[b] - counts[a] || last[a] - last[b] || a - b);
+        order.forEach((i: number, r: number) => {
           if (!rows[i].length || rows[i].at(-1).rank !== r + 1) rows[i].push({ time: at, rank: r + 1 });
         });
         end = at;
@@ -166,7 +166,7 @@
     });
     return { rows, start: Math.min(...rows.map((r: any) => r[0]?.time ?? Infinity)), end };
   }
-  function thinSteps(row: any, pixels: any) {
+  function thinSteps(row: any, pixels: number) {
     const step = Math.max(1, Math.ceil(row.length / Math.max(1, pixels))),
       out: any[] = [];
     for (let i = 0; i < row.length; i += step) {
@@ -206,7 +206,7 @@
                 : 'Estimated'
     };
   }
-  function geometry(w: any, h: any, i: any, n: any) {
+  function geometry(w: number, h: number, i: number, n: number) {
     // Keep an oval even in tall/narrow cards; never let the semicircles overlap.
     const outer = Math.max(12, Math.min((h - 24) / 2, (w - 24) / 4)),
       gap = Math.min(12, Math.max(0, (outer - 26) / Math.max(1, n - 1))),
@@ -214,7 +214,7 @@
       r = outer - i * gap;
     return { left: inset + r, right: w - inset - r, top: h / 2 - r, r, cy: h / 2 };
   }
-  function point(g: any, p: any, direction: any) {
+  function point(g: any, p: number, direction: string) {
     const { left, right, top, r, cy } = g,
       straight = Math.max(0, right - left),
       length = 2 * straight + 2 * Math.PI * r;
@@ -231,17 +231,17 @@
     const a = Math.PI / 2 + s / r;
     return { x: left + Math.cos(a) * r, y: cy + Math.sin(a) * r, angle: 180 + ((s / r) * 180) / Math.PI };
   }
-  const text = (x: any, y: any, v: any, anchor = 'start', attrs = '') =>
+  const text = (x: number, y: number, v: string | number, anchor = 'start', attrs = '') =>
     `<text x="${x}" y="${y}" text-anchor="${anchor}" ${attrs}>${esc(v)}</text>`;
-  const line = (x1: any, y1: any, x2: any, y2: any, attrs = 'class="chart-grid"') =>
+  const line = (x1: number, y1: number, x2: number, y2: number, attrs = 'class="chart-grid"') =>
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${attrs}/>`;
-  const short = (s: any, n: any) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-  function html(m: any, w: any, h: any) {
+  const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  function html(m: any, w: number, h: number) {
     const { d, series } = m,
       n = series.length,
       legendRows = d.legend ? Math.ceil(n / Math.max(1, Math.floor(w / 130))) : 0,
       H = h - 28 - legendRows * 22;
-    const empty = (s: any) => `<div class="race-chart-empty">${esc(s)}</div>`;
+    const empty = (s: string) => `<div class="race-chart-empty">${esc(s)}</div>`;
     if (H < 110 || (['box', 'hist', 'heat'].includes(d.style) && H < 70 + n * (d.style === 'hist' ? 52 : 24)))
       return empty('Enlarge chart or select fewer drivers');
     const L = d.style === 'position' ? 42 : Math.min(82, w * 0.23),
@@ -253,7 +253,7 @@
     let note = '';
     const values = series.flatMap((s: any) => s.points.filter((p: any) => p.value !== null).map((p: any) => p.value));
     if (!values.length && !['track', 'position'].includes(d.style)) return empty('Waiting for eligible completed laps');
-    const axis = (lo: any, hi: any) => {
+    const axis = (lo: number, hi: number) => {
       [0, 0.5, 1].forEach(k => {
         const x = L + k * P;
         parts.push(line(x, T, x, B), text(x, B + 19, (lo + k * (hi - lo)).toFixed(2), 'middle'));
@@ -262,7 +262,7 @@
     if (d.style === 'track') {
       if (H < 100 + n * 9 || w < 180 + n * 14) return empty('Enlarge Live Track or select fewer drivers');
       if (m.design) parts.push(Track.drawing(m.design, w, H, d.trackDrawing === 'design' ? null : series));
-      series.forEach((s: any, i: any) => {
+      series.forEach((s: any, i: number) => {
         const g = geometry(w, H, i, n),
           q = m.design
             ? Track.point(m.design, s.lane, m.track[i]?.preview?.p || 0, w, H, d.trackDrawing !== 'design')
@@ -300,16 +300,16 @@
     } else if (d.style === 'box') {
       let lo = Infinity,
         hi = -Infinity;
-      values.forEach((v: any) => {
+      values.forEach((v: number) => {
         lo = Math.min(lo, v);
         hi = Math.max(hi, v);
       });
       const pad = Math.max(0.05, (hi - lo) * 0.05);
       lo -= pad;
       hi += pad;
-      const x = (v: any) => L + ((v - lo) / (hi - lo)) * P;
+      const x = (v: number) => L + ((v - lo) / (hi - lo)) * P;
       axis(lo, hi);
-      m.spreads.forEach((a: any, i: any) => {
+      m.spreads.forEach((a: any, i: number) => {
         const y = T + ((i + 0.5) * (B - T)) / n,
           s = series[i];
         parts.push(text(3, y + 4, short(s.name, Math.floor(L / 7))));
@@ -330,14 +330,14 @@
       note = `Seconds · median / middle 50% · ${d.whisker === 'iqr' ? '1.5 × IQR whiskers; dots are outliers' : 'fastest–slowest whiskers'}`;
     } else if (d.style === 'hist') {
       const g = m.histogram,
-        rows = g.counts.map((a: any) => {
-          const total = a.reduce((x: any, y: any) => x + y, 0);
-          return a.map((v: any) => (d.frequency === 'percent' ? (total ? (100 * v) / total : 0) : v));
+        rows = g.counts.map((a: number[]) => {
+          const total = a.reduce((x: number, y: number) => x + y, 0);
+          return a.map((v: number) => (d.frequency === 'percent' ? (total ? (100 * v) / total : 0) : v));
         });
       let max = 1;
-      rows.forEach((a: any) => a.forEach((v: any) => (max = Math.max(max, v))));
+      rows.forEach((a: number[]) => a.forEach((v: number) => (max = Math.max(max, v))));
       axis(g.start, g.start + g.size * g.width);
-      rows.forEach((a: any, i: any) => {
+      rows.forEach((a: number[], i: number) => {
         const row = (B - T) / n,
           y = T + (i + 1) * row - 5,
           s = series[i];
@@ -346,7 +346,7 @@
           line(L, y, L + P, y),
           text(L, y - row + 13, `0–${max.toFixed(d.frequency === 'percent' ? 1 : 0)}${d.frequency === 'percent' ? '%' : ' laps'}`)
         );
-        a.forEach((v: any, k: any) => {
+        a.forEach((v: number, k: number) => {
           const height = (v / max) * Math.max(5, row - 22);
           parts.push(
             `<rect x="${L + (k * P) / g.size}" y="${y - height}" width="${Math.max(0.2, P / g.size - 1)}" height="${height}" fill="${s.color}" fill-opacity=".8"><title>${(g.start + k * g.width).toFixed(3)} to ${(g.start + (k + 1) * g.width).toFixed(3)} s: ${g.counts[i][k]} laps${d.frequency === 'percent' ? ' (' + v.toFixed(1) + '%)' : ''}</title></rect>`
@@ -360,12 +360,12 @@
         count = Math.max(1, m.last - from + 1),
         cell = P / count;
       let span = 0.05;
-      series.forEach((s: any, i: any) =>
+      series.forEach((s: any, i: number) =>
         s.points.forEach((p: any) => {
           if (p.lap >= from && p.value !== null && m.baselines[i]) span = Math.max(span, Math.abs(p.value - m.baselines[i]));
         })
       );
-      series.forEach((s: any, i: any) => {
+      series.forEach((s: any, i: number) => {
         const y = T + (i * (B - T)) / n,
           hh = (B - T) / n - 3,
           base = m.baselines[i];
@@ -385,15 +385,15 @@
         }
       });
       [from, ...(count > 1 ? [m.last] : [])].forEach(l => parts.push(text(L + (l - from + 0.5) * cell, B + 19, l, 'middle')));
-      note = `Laps ${from}–${m.last} · blue faster / amber slower · ${d.heatReference === 'track' ? 'track target' : 'driver median'}${m.baselines.some((v: any) => !v) ? ' unavailable' : ''}`;
+      note = `Laps ${from}–${m.last} · blue faster / amber slower · ${d.heatReference === 'track' ? 'track target' : 'driver median'}${m.baselines.some((v: number) => !v) ? ' unavailable' : ''}`;
     } else if (d.style === 'position') {
       const p = m.positions;
       if (!Number.isFinite(p.start)) return empty('Waiting for confirmed crossings');
-      const x = (t: any) => L + ((t - p.start) / Math.max(0.001, p.end - p.start)) * P,
-        y = (r: any) => T + ((r - 1) / Math.max(1, n - 1)) * (B - T);
+      const x = (t: number) => L + ((t - p.start) / Math.max(0.001, p.end - p.start)) * P,
+        y = (r: number) => T + ((r - 1) / Math.max(1, n - 1)) * (B - T);
       for (let r = 1; r <= n; r++) parts.push(line(L, y(r), w - R, y(r)), text(L - 10, y(r) + 4, r, 'end'));
       [0, 0.5, 1].forEach(k => parts.push(text(L + k * P, B + 19, (p.start + k * (p.end - p.start)).toFixed(1), 'middle')));
-      p.rows.forEach((fullRow: any, i: any) => {
+      p.rows.forEach((fullRow: any, i: number) => {
         const row = thinSteps(fullRow, Math.floor(P));
         let path = '',
           last: any = null;
@@ -413,7 +413,7 @@
       });
       note = 'Race seconds · crossing order · excludes penalties / review / comparison rivals';
     }
-    return `<div class="race-chart chart-extra" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(d.name)}"><title>${esc(d.name)}</title>${parts.join('')}</svg>${d.legend ? `<div class="chart-legend">${series.map((s: any, i: any) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.dq ? ' · DQ' : ''}${d.style === 'track' ? ` <b data-track-status="${i}"></b>` : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
+    return `<div class="race-chart chart-extra" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(d.name)}"><title>${esc(d.name)}</title>${parts.join('')}</svg>${d.legend ? `<div class="chart-legend">${series.map((s: any, i: number) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.dq ? ' · DQ' : ''}${d.style === 'track' ? ` <b data-track-status="${i}"></b>` : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
   }
   // Reuses the existing shared LiveCanvas paint loop: no timer per chart.
   function update(node: any, m: any, S: any) {
@@ -448,7 +448,7 @@
     const rect = node.el.getBoundingClientRect();
     if (rect.bottom < 0 || rect.right < 0 || rect.top > innerHeight || rect.left > innerWidth) return;
     const [, , w, h] = viewBox.split(' ').map(Number);
-    m.track.forEach((t: any, i: any) => {
+    m.track.forEach((t: any, i: number) => {
       const marker = node.val.querySelector(`[data-track-marker="${i}"]`);
       if (!marker) return;
       const c = cars.find(c => c.lane === t.lane),

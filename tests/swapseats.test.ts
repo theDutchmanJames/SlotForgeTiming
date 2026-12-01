@@ -15,7 +15,7 @@ test('the setting: heats only, the cars stay on their lane', () => {
   const f = require('../schema.js').racesetups.fields.find((x: any) => x.key === 'heatCars');
   assert.equal(f.default, 'driver');
   assert.deepEqual(
-    f.options.map((o: any) => o[1]),
+    f.options.map((o: string[]) => o[1]),
     ['Every driver brings a car', 'Swap Seats']
   );
   assert.deepEqual(f.showIf, [{ sessionType: ['heats'] }]);
@@ -23,7 +23,7 @@ test('the setting: heats only, the cars stay on their lane', () => {
 
 test('the cars of the lanes: one for each lane, gone cars dropped, a lane without a car and a car on two lanes stop the start', () => {
   assert.deepEqual(
-    SS.laneIds(['a', 'gone', 'c'], 4, (id: any) => id !== 'gone'),
+    SS.laneIds(['a', 'gone', 'c'], 4, (id: string) => id !== 'gone'),
     ['a', '', 'c', '']
   );
   assert.deepEqual(SS.laneIds(null, 2), ['', '']);
@@ -50,9 +50,9 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
     { carId: 'c2', carName: 'Slot.it Audi R8' }
   ];
   const seat = (e: any) => ({ ...e, ...laneCars[e.lane], seat: true }); // (as race.js seated does)
-  const fake = (entries: any, best: any) => ({
+  const fake = (entries: any, best: number[]) => ({
     standings: () =>
-      entries.map((e: any, i: any) => ({ pos: i + 1, car: { ...seat(e), laps: [1, 1, 1].slice(i), total: 9000, best: best[i], spentPen: 9000 } }))
+      entries.map((e: any, i: number) => ({ pos: i + 1, car: { ...seat(e), laps: [1, 1, 1].slice(i), total: 9000, best: best[i], spentPen: 9000 } }))
   });
   assert.deepEqual(
     H.entries().map((e: any) => seat(e).carName),
@@ -64,7 +64,7 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
   assert.deepEqual([row.lane, row.carId, row.carName, row.driverName], [0, 'c1', 'NSR Mosler', 'James']);
   // a heat race of before has no lane car: its rows stay as they were
   const old = E.createHeatRace({ participants: people, schedule: sched, resultBy: 'laps', points: [], lanes: 2, finals: 'none' });
-  old.record({ standings: () => old.entries().map((e: any, i: any) => ({ pos: i + 1, car: { ...e, laps: [1], total: 1, best: 1 } })) });
+  old.record({ standings: () => old.entries().map((e: any, i: number) => ({ pos: i + 1, car: { ...e, laps: [1], total: 1, best: 1 } })) });
   assert.equal('carName' in old.results[0].rows[0], false);
 
   const session = { laneCars: SS.keep(laneCars), heatResults: H.results };
@@ -88,8 +88,8 @@ test('a heat keeps the lane and the car each driver drove, and the saved race te
   );
   const t = SS.carsTable(
     session,
-    (s: any) => String(s).replace(/</g, '&lt;'),
-    (ms: any) => (ms / 1000).toFixed(3)
+    (s: string) => String(s).replace(/</g, '&lt;'),
+    (ms: number) => (ms / 1000).toFixed(3)
   );
   assert(t.includes('<td>NSR Mosler</td><td>6</td><td>5.874 (James)</td><td>2</td>'));
 });

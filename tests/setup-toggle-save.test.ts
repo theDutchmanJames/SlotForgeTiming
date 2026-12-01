@@ -5,11 +5,11 @@ const start=source.indexOf("    if (e === 'racesetups' && b.dataset.systemSetup"
 function harness(update: any){
  const buttons=['fuel','weather'].map(key=>({disabled:false,dataset:{systemSetup:'race',systemKey:key,systemOn:'0'}}));
  const box={isConnected:true,querySelectorAll:()=>buttons},row={id:'race',disabledSystems:''},alerts: any[]=[];
- const c=vm.createContext({e:'racesetups',items:[row],box,manager:{box,e:'racesetups'},run:1,subRun:1,systemSaveBusy:false,RaceSystems:require('../renderer/racesystems'),api:{update},alert:(x: any)=>alerts.push(x),Dialog:{alert:async (x: any)=>{alerts.push(x);}},mountManager:async()=>{c.mounts++;},mounts:0});
+ const c=vm.createContext({e:'racesetups',items:[row],box,manager:{box,e:'racesetups'},run:1,subRun:1,systemSaveBusy:false,RaceSystems:require('../renderer/racesystems'),api:{update},alert:(x: any)=>alerts.push(x),Dialog:{alert:async (x: string)=>{alerts.push(x);}},mountManager:async()=>{c.mounts++;},mounts:0});
  vm.runInContext('this.click=async b=>{'+source.slice(start,end)+'}',c);return {c,buttons,row,alerts};
 }
 test('pending icon save blocks overlapping writes and the next save keeps the first change',async()=>{
- let release;const writes=[],h=harness(async(_e: any,_id: any,patch: any)=>{writes.push(patch);await new Promise(r=>{release=r;});});
+ let release;const writes=[],h=harness(async(_e: string,_id: string,patch: any)=>{writes.push(patch);await new Promise(r=>{release=r;});});
  const first=h.c.click(h.buttons[0]);assert(h.buttons.every(b=>b.disabled));await h.c.click(h.buttons[1]);assert.equal(writes.length,1);
  release!();await first;assert(h.buttons.every(b=>!b.disabled));assert.equal(h.row.disabledSystems,'fuel');
  const next=h.c.click(h.buttons[1]);release!();await next;assert.equal(h.row.disabledSystems,'fuel,weather');assert.equal(h.c.mounts,2);

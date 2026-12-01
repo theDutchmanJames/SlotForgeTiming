@@ -1,10 +1,10 @@
 'use strict';
 // Historical intake is evidence, never a measured-result delivery or an award.
 const hash = require('./paddock-value-hash');
-const id = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
-const text = (v: any, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
-const numeric = (v: any, min: any, max: any) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
-const iso = (v: any) =>
+const id = (v?: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+const text = (v?: unknown, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+const numeric = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
+const iso = (v?: string | number | null) =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
 function capture(session: any, laps: any) {
   if (!session || !id(session.id)) throw Error('Saved session not found or its identity is unsupported.');
@@ -17,7 +17,7 @@ function capture(session: any, laps: any) {
     throw Error('The original evidence exceeds the 48 MiB local journal limit.');
   return evidence;
 }
-function project(e: any, databaseId: any, reviewedCars: any = {}, nativeTiming = false) {
+function project(e: any, databaseId: string, reviewedCars: any = {}, nativeTiming = false) {
   const { session: s, laps } = e,
     participants = [],
     groups = new Map<any, any>(),
@@ -152,18 +152,18 @@ function project(e: any, databaseId: any, reviewedCars: any = {}, nativeTiming =
     mapped.provenance.evidence +=
       ' Native Timing saved-lap semantics preserve explicit exclusions and omitted false flags; this is a local database conversion, not Historical Review approval.';
     if (participants.every(p => p.laps.every((l: any) => l.valid !== null && l.pit !== null && l.durationMs !== null)))
-      mapped.provenance.missing = mapped.provenance.missing.filter((k: any) => k !== 'record-eligibility');
+      mapped.provenance.missing = mapped.provenance.missing.filter((k: string) => k !== 'record-eligibility');
   }
   if (Object.keys(reviewedCars).length)
     mapped.provenance.evidence +=
       ' Physical car identities without captured configurations were explicitly reconciled through the initial collection migration. Configurations remain unknown.';
   return mapped;
 }
-const bundle = (e: any, databaseId: any, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, false);
+const bundle = (e: any, databaseId: string, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, false);
 // Local adoption and corrections of adopted Timing originals only. The shared
 // engine must verify the originals itself; this function is not an authority flag.
-const nativeBundle = (e: any, databaseId: any, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, true);
-function preview(e: any, db: any, reviewedCars: any) {
+const nativeBundle = (e: any, databaseId: string, reviewedCars: any = {}) => project(e, databaseId, reviewedCars, true);
+function preview(e: any, db: string, reviewedCars: any) {
   const b = bundle(e, db, reviewedCars);
   return {
     sessionId: e.session.id,

@@ -17,8 +17,8 @@ function deps(over: any = {}) {
     os: { platform: () => 'linux', arch: () => 'arm64', release: () => '6.6.62', cpus: () => [1, 2, 3, 4].map(() => ({ model: 'Cortex-A76' })), totalmem: () => 8 * 1073741824, freemem: () => 5 * 1073741824, loadavg: () => [1.2, 0.9, 0.6] },
     process: { env: { XDG_SESSION_TYPE: 'wayland' }, argv: ['electron', '.', '--ozone-platform=x11', '--disable-gpu', '--inspect=9229', '--no-sandbox'], versions: { electron: '38.0.0', chrome: '140.0.0.0', node: '22.0.0' } },
     db: { resumeStats: () => ({ writes: 7, lastMs: 3.2, maxMs: 11.4, failed: 0 }), dbStats: () => ({ file: { bytes: 5000000, saves: 3, lastMs: 21, maxMs: 40, textMs: 9, fileMs: 12, failed: 0 }, settings: { bytes: 900, writes: 2, lastMs: 1, maxMs: 2, failed: 0 }, tables: [{ name: 'drivers', bytes: 4000000 }], total: 5000000 }) }, version: '1.60.0',
-    readText: async (p: any) => { if (p in files) return (files as any)[p]; throw new Error('ENOENT'); },
-    now: () => clock.t, setInterval: (f: any, ms: any) => { const t: any = { f, ms, off: false, unref() { t.unrefd = true; } }; timers.push(t); return t; }, clearInterval: (t: any) => { t.off = true; }, ...over
+    readText: async (p: string) => { if (p in files) return (files as any)[p]; throw new Error('ENOENT'); },
+    now: () => clock.t, setInterval: (f: any, ms: number) => { const t: any = { f, ms, off: false, unref() { t.unrefd = true; } }; timers.push(t); return t; }, clearInterval: (t: any) => { t.off = true; }, ...over
   };
   return { d, clock, timers };
 }
@@ -81,7 +81,7 @@ function deps(over: any = {}) {
     ok('a file with only spaces in it is no number (not zero degrees, not 0 MHz)', a.thermal.tempC === null && a.thermal.mhz === null && a.thermal.maxMhz === null); }
 
   { const realSet = global.setTimeout, realClear = global.clearTimeout, live = new Set();
-    (global as any).setTimeout = (f: any, ms: any, ...r: any[]) => { const id = realSet(() => { live.delete(id); f(...r); }, ms); live.add(id); return id; };
+    (global as any).setTimeout = (f: any, ms: number, ...r: any[]) => { const id = realSet(() => { live.delete(id); f(...r); }, ms); live.add(id); return id; };
     global.clearTimeout = id => { live.delete(id); realClear(id); };
     await createCollector(deps().d).collect();
     const left = live.size; global.setTimeout = realSet; global.clearTimeout = realClear;
@@ -184,7 +184,7 @@ function deps(over: any = {}) {
   { const { createWatcher, sizeWords, WATCH_MIN } = require('../perfstats.js');
     ok('1.61.1: a save or a list sent counts from 20 ms', WATCH_MIN === 20);
     ok('...sizes in words: under a million in KB, from a million in MB (one decimal, no ".0"), anything else a question mark', sizeWords(5000) === '5 KB' && sizeWords(412000) === '412 KB' && sizeWords(999000) === '999 KB' && sizeWords(1e6) === '1 MB' && sizeWords(154700000) === '154.7 MB' && sizeWords(66400000) === '66.4 MB' && sizeWords(0) === '0 KB' && sizeWords(NaN) === '?' && sizeWords(-1) === '?' && sizeWords(undefined) === '?' && sizeWords('x') === '?');
-    const notes: any[] = [], W = createWatcher({ mark: (t: any) => notes.push(t) });
+    const notes: any[] = [], W = createWatcher({ mark: (t: string) => notes.push(t) });
     W.saved({ ms: 349.3, textMs: 182.8, fileMs: 166.5, bytes: 154700000 });
     ok('a full save of 20 ms or more is a note: the time, the part that made the text, the part that wrote the file, the size of the file', notes.length === 1 && notes[0] === 'Saved the whole database: 349 ms (making the text 183, writing the file 167), 154.7 MB');
     W.saved({ ms: 19.9, textMs: 10, fileMs: 9, bytes: 5000 }); W.saved({ ms: 20, textMs: 12, fileMs: 8, bytes: 5000 });
@@ -195,10 +195,10 @@ function deps(over: any = {}) {
     ok('...a save without the parts or the size still gives a note (parts as 0, size as a question mark)', notes[notes.length - 1] === 'Saved the whole database: 500 ms (making the text 0, writing the file 0), ?');
     let threw = false; try { createWatcher({ mark: () => { throw new Error('no'); } }).saved({ ms: 99 }); createWatcher({}).saved({ ms: 99 }); createWatcher({ mark: () => { throw new Error('no'); } }).sent('x', []); } catch { threw = true; }
     ok('...a note that cannot be made (the collector fails, there is none) never raises an error in the save', threw === false);
-    ok('...the longest note a save can give is under the 100 characters that the core keeps of a note', 'Saved the whole database: 12345 ms (making the text 12345, writing the file 12345), 1234.5 MB'.length < 100 && (() => { const n: any[] = []; createWatcher({ mark: (t: any) => n.push(t) }).saved({ ms: 12345, textMs: 12345, fileMs: 12345, bytes: 1234500000 }); return n[0].length < 100; })());
+    ok('...the longest note a save can give is under the 100 characters that the core keeps of a note', 'Saved the whole database: 12345 ms (making the text 12345, writing the file 12345), 1234.5 MB'.length < 100 && (() => { const n: any[] = []; createWatcher({ mark: (t: string) => n.push(t) }).saved({ ms: 12345, textMs: 12345, fileMs: 12345, bytes: 1234500000 }); return n[0].length < 100; })());
 
     // a list that is sent: the time is from the call to the next turn of the core
-    let t = 0; const turns: any[] = [], N: any[] = [], S = createWatcher({ mark: (x: any) => N.push(x), hr: () => t, soon: (f: any) => turns.push(f), sizeOf: (v: any) => v.length * 1000 });
+    let t = 0; const turns: any[] = [], N: any[] = [], S = createWatcher({ mark: (x: string) => N.push(x), hr: () => t, soon: (f: any) => turns.push(f), sizeOf: (v: number[]) => v.length * 1000 });
     S.sent('slotcars', [1, 2, 3, 4, 5, 6]);
     ok('a list sent: nothing is written down until the core has had its next turn (the copy for the window is made before that)', N.length === 0 && turns.length === 1);
     t += 112.4; turns.shift()();
@@ -207,26 +207,26 @@ function deps(over: any = {}) {
     ok('...under 20 ms is left out, exactly 20 is a note', N.length === 2 && N[1] === 'Sent the list of drivers to the window: 1 KB, the core was busy 20 ms');
     S.sent('x'.repeat(80), [1]); t += 50; turns.shift()();
     ok('...a long name is cut at 30 characters', N[2] === 'Sent the list of ' + 'x'.repeat(30) + ' to the window: 1 KB, the core was busy 50 ms');
-    const big = Array.from({ length: 66000 }, () => 0), N2: any[] = [], S2 = createWatcher({ mark: (x: any) => N2.push(x), hr: () => t, soon: (f: any) => turns.push(f), sizeOf: (_v: any) => { throw new Error('no'); } });
+    const big = Array.from({ length: 66000 }, () => 0), N2: any[] = [], S2 = createWatcher({ mark: (x: string) => N2.push(x), hr: () => t, soon: (f: any) => turns.push(f), sizeOf: (_v: number[]) => { throw new Error('no'); } });
     S2.sent('laps', big); t += 30; turns.shift()();
     ok('...when the size cannot be found the time is still a note, with a question mark', N2.length === 1 && N2[0] === 'Sent the list of laps to the window: ?, the core was busy 30 ms');
-    const N3: any[] = [], S3 = createWatcher({ mark: (x: any) => N3.push(x), hr: () => t, soon: (f: any) => turns.push(f) }); S3.sent('laps', []); t += 30; turns.shift()();
+    const N3: any[] = [], S3 = createWatcher({ mark: (x: string) => N3.push(x), hr: () => t, soon: (f: any) => turns.push(f) }); S3.sent('laps', []); t += 30; turns.shift()();
     ok('...with no way to find the size it is a question mark too', N3[0] === 'Sent the list of laps to the window: ?, the core was busy 30 ms');
     let ok1 = true; try { createWatcher({ mark: (x: any) => N3.push(x), hr: () => { throw new Error('clock'); } }).sent('a', []); createWatcher({ mark: (x: any) => N3.push(x), soon: () => { throw new Error('turn'); } }).sent('a', []); } catch { ok1 = false; }
     ok('...a clock or a turn that fails is never an error in the handler', ok1);
-    const M = []; const Z = createWatcher({ mark: (x: any) => M.push(x), min: 0, hr: () => t, soon: (f: any) => turns.push(f) }); Z.saved({ ms: 0.4, textMs: 0, fileMs: 0, bytes: 1 }); Z.sent('a', []); turns.shift()();
+    const M = []; const Z = createWatcher({ mark: (x: string) => M.push(x), min: 0, hr: () => t, soon: (f: any) => turns.push(f) }); Z.saved({ ms: 0.4, textMs: 0, fileMs: 0, bytes: 1 }); Z.sent('a', []); turns.shift()();
     ok('...the limit can be given (here 0: every save and every list is a note)', M.length === 2);
     // 1.61.2: a save in the background keeps the core busy only for making the text
-    const BG: any[] = [], BW = createWatcher({ mark: (x: any) => BG.push(x) }); BW.saved({ ms: 24, textMs: 24, fileMs: 480, bytes: 154900000, background: true }); BW.saved({ ms: 19.9, textMs: 19.9, fileMs: 900, bytes: 1, background: true }); BW.saved({ ms: 20, textMs: 20, fileMs: 3, bytes: 1500, background: true }); BW.saved({ ms: 349, textMs: 183, fileMs: 166, bytes: 154700000, background: false });
+    const BG: any[] = [], BW = createWatcher({ mark: (x: string) => BG.push(x) }); BW.saved({ ms: 24, textMs: 24, fileMs: 480, bytes: 154900000, background: true }); BW.saved({ ms: 19.9, textMs: 19.9, fileMs: 900, bytes: 1, background: true }); BW.saved({ ms: 20, textMs: 20, fileMs: 3, bytes: 1500, background: true }); BW.saved({ ms: 349, textMs: 183, fileMs: 166, bytes: 154700000, background: false });
     ok('1.61.2: a save in the background is a note when the core was busy 20 ms or more (the text), and says the file took the time it took; a quick text is no note however long the file took', BG.length === 3 && BG[0] === 'Saved the whole database in the background: the core was busy 24 ms making the text, the file took 480 ms, 154.9 MB' && BG[1] === 'Saved the whole database in the background: the core was busy 20 ms making the text, the file took 3 ms, 1.5 KB' && BG[2] === 'Saved the whole database: 349 ms (making the text 183, writing the file 166), 154.7 MB');
     // with the real clock and the real next turn
-    const R: any[] = [], RW = createWatcher({ mark: (x: any) => R.push(x), sizeOf: (v: any) => v.length }); const t0 = Date.now(); RW.sent('slotcars', 'x'.repeat(2500)); while (Date.now() - t0 < 60) { /* the core is busy */ }
+    const R: any[] = [], RW = createWatcher({ mark: (x: string) => R.push(x), sizeOf: (v: string) => v.length }); const t0 = Date.now(); RW.sent('slotcars', 'x'.repeat(2500)); while (Date.now() - t0 < 60) { /* the core is busy */ }
     await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
     ok('...with the real clock and the real next turn: the time the core was busy is the note', R.length === 1 && /^Sent the list of slotcars to the window: 2\.5 KB, the core was busy \d+ ms$/.test(R[0]) && Number(R[0].match(/busy (\d+) ms/)[1]) >= 55 && Number(R[0].match(/busy (\d+) ms/)[1]) < 1000, R[0]);
     const Q = [], QW = createWatcher({ mark: (x: any) => Q.push(x) }); QW.sent('drivers', []); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
     ok('...a list sent at once is no note', Q.length === 0);
     // the default "next turn" is the very next one (a note is made before anything that was scheduled after it)
-    const V: any[] = [], VW = createWatcher({ mark: (x: any) => V.push(x), min: 0, sizeOf: () => 10 }); VW.sent('cars', []); await new Promise(r => setImmediate(r));
+    const V: any[] = [], VW = createWatcher({ mark: (x: string) => V.push(x), min: 0, sizeOf: () => 10 }); VW.sent('cars', []); await new Promise(r => setImmediate(r));
     ok('...without a turn given the callback runs in the very next turn of the core (not later)', V.length === 1 && /^Sent the list of cars to the window: 0 KB, the core was busy \d+ ms$/.test(V[0]), V.join('|'));
     // the watcher and the collector together: the note has the clock time of the collector
     const x = deps(), K = createCollector(x.d), KW = createWatcher({ mark: K.mark }); x.clock.t = 5000000; KW.saved({ ms: 349, textMs: 183, fileMs: 166, bytes: 154700000 });

@@ -8,7 +8,7 @@ const E = require('../renderer/engine.js');
 const RB = require('../renderer/recordbook.js');
 const Dm = require('../renderer/damage.js');
 const Sc = require('../renderer/safetycar.js');
-const ent = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
+const ent = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
 
 test('a correction keeps a retired car behind every car still running, whatever its laps', () => {
   const st = [

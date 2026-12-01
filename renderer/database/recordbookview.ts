@@ -3,7 +3,7 @@
 // after it was saved, the list as a CSV file. The words and the rows are made by renderer/recordbook.js.
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 const rbView = { q: '', track: '', driver: '', kind: 'all', period: 'all', panel: '', allRecs: false, shown: 60 };
-const rbIcon = (d: any, s = 14) =>
+const rbIcon = (d: string, s = 14) =>
   `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const RB_ICON = {
   hist: rbIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),

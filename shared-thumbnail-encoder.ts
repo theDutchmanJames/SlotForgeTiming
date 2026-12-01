@@ -21,7 +21,7 @@ module.exports = function ({ ipcMain, getMain }: any) {
     if (!owner(e)) return;
     if (observed !== e.sender) {
       observed = e.sender;
-      observed.on('did-start-navigation', (_event: any, _url: any, inPlace: any, main: any) => {
+      observed.on('did-start-navigation', (_event: any, _url: string, inPlace: boolean, main: boolean) => {
         if (main && !inPlace) reset();
       });
       observed.on('render-process-gone', reset);
@@ -29,7 +29,7 @@ module.exports = function ({ ipcMain, getMain }: any) {
     }
     ready = true;
   });
-  ipcMain.on('library:thumbnail-result', (e: any, id: any, data: any) => {
+  ipcMain.on('library:thumbnail-result', (e: any, id: number, data: unknown) => {
     if (!owner(e)) return;
     const job = pending.get(id);
     if (!job) return;
@@ -37,7 +37,7 @@ module.exports = function ({ ipcMain, getMain }: any) {
     clearTimeout(job.timer);
     typeof data === 'string' ? job.resolve(data) : job.reject(Error('Photo preview could not be generated.'));
   });
-  return (source: any) =>
+  return (source: string) =>
     new Promise((resolve, reject) => {
       const win = getMain();
       if (!ready || !win || win.isDestroyed()) return reject(Error('Photo preview worker is not ready.'));

@@ -23,7 +23,7 @@ const SOURCES: [string, boolean | string][] = [
   ['native/parallel', true],
   ['node_modules/flag-icons', true]
 ];
-const SKIP = (rel: any) =>
+const SKIP = (rel: string) =>
   /\.d\.(c|m)?ts$/.test(rel) || // (types only)
   rel.startsWith('vendor/slotforge-library/merge-contract/') ||
   (rel.startsWith('vendor/slotforge-library/') && rel.endsWith('.md')) ||
@@ -31,16 +31,16 @@ const SKIP = (rel: any) =>
 const TOP = /^[^/]+\.(js|ts)$/; // (the project root: the files of the main process; eslint.config.cts and the other tools stay out)
 
 // the name a source has in app/: x.ts is x.js (x.cts x.cjs, x.mts x.mjs)
-const outName = (rel: any) =>
+const outName = (rel: string) =>
   rel
     .replace(/\.ts$/, '.js')
     .replace(/\.cts$/, '.cjs')
     .replace(/\.mts$/, '.mjs');
-const isTs = (rel: any) => /\.(c|m)?ts$/.test(rel) && !/\.d\.(c|m)?ts$/.test(rel);
+const isTs = (rel: string) => /\.(c|m)?ts$/.test(rel) && !/\.d\.(c|m)?ts$/.test(rel);
 // what app/ gets: Map of the name in app/ → { rel (the source), to (the name in app/), strip (a TypeScript file) }
 function plan() {
   const files = new Map();
-  const add = (rel: any) => {
+  const add = (rel: string) => {
     if (SKIP(rel)) return;
     const strip = isTs(rel),
       to = strip ? outName(rel) : rel;
@@ -73,7 +73,7 @@ function plan() {
 }
 
 // a .ts file as JavaScript: the same text with the types blanked out (the lines and columns stay); a file that is not erasable TypeScript is an error
-function strip(text: any, rel: any) {
+function strip(text: string, rel: string) {
   const js = stripTypeScriptTypes(text, { mode: 'strip' });
   if (js.length !== text.length || js.split('\n').length !== text.split('\n').length)
     throw new Error(`${rel}: stripping the types moved the lines`);
@@ -81,7 +81,7 @@ function strip(text: any, rel: any) {
 }
 
 // the package.json of app/: what the app reads of it (the name, the version, main, the dependencies), not the settings of the installer
-function appPackage(text: any) {
+function appPackage(text: string) {
   const p = JSON.parse(text);
   const keep = ['name', 'version', 'description', 'author', 'license', 'homepage', 'repository', 'bugs', 'main', 'engines', 'dependencies'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => k in p).map(k => [k, p[k]])), null, 2) + '\n';

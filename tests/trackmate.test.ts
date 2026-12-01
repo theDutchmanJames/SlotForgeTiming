@@ -1,13 +1,13 @@
 const TM = require('../renderer/trackmate.js');
-let fails = 0; const ok = (n: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
-const bytes = (s: any) => Array.from<any, any>(s, (c: any) => c.charCodeAt(0));
+let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
+const bytes = (s: string) => Array.from<any, any>(s, (c: string) => c.charCodeAt(0));
 // a fake PC clock that follows the device clock with a little delay (jitter)
-function rig(jitter: any) {
+function rig(jitter: number) {
   let pc = 1000, h = 0, arrival = 1000; const out: any[] = [];
   const link = TM.createLink({ now: () => arrival });
   link.on((e: any) => out.push(e));
-  const tick = (ms: any) => { h += ms; pc = 1000 + h; arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); link.feed(bytes(String(ms) + '\n\r')); };
-  const letter = (c: any) => { arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); return link.feed(bytes(c)); };
+  const tick = (ms: number) => { h += ms; pc = 1000 + h; arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); link.feed(bytes(String(ms) + '\n\r')); };
+  const letter = (c: string) => { arrival = pc + (jitter ? Math.floor(Math.random() * jitter) : 0); return link.feed(bytes(c)); };
   return { link, out, tick, letter, H: () => h, pc: () => pc };
 }
 { // the pattern of the real log: a car over lane 1 gives "157 A", then "200", "56 A", "200", "56 A"... until it has gone
@@ -31,7 +31,7 @@ function rig(jitter: any) {
   const hits = r.out.filter(e => e.type === 'hit'); ok('with USB delay of up to 15 ms the lap time is within 15 ms', hits.length === 2 && Math.abs((hits[1].at - hits[0].at) - (b - a)) <= 15);
 }
 { // the stream can arrive in any pieces, and the status is reported
-  const r = rig(0), st: any[] = []; r.link.onStatus((on: any) => st.push(on));
+  const r = rig(0), st: any[] = []; r.link.onStatus((on: boolean) => st.push(on));
   r.link.setConnected(true); r.link.setConnected(true); r.link.setConnected(false);
   ok('status changes are reported once each', st.join() === 'true,false');
   r.link.feed(bytes('1')); r.link.feed(bytes('50\n')); r.link.feed(bytes('\rA')); ok('pieces are put together', r.out.length === 1 && r.out[0].type === 'hit');
@@ -46,10 +46,10 @@ function rig(jitter: any) {
 }
 // the check lights beside the sensors
 {
-  const on = (lit: any, now: any, hold?: any) => TM.ledsOn(lit, now, hold).map(Number).join('');
+  const on = (lit: any, now: number, hold?: number) => TM.ledsOn(lit, now, hold).map(Number).join('');
   ok('check lights: nothing has sent yet, all eight are off', on([], 5000) === '00000000' && on(undefined, 5000) === '00000000' && on(Array(8).fill(null), 5000) === '00000000');
   ok('a light is on from the moment its sensor sends, for the hold time (a second)', on([5000], 5000) === '10000000' && on([5000], 5999) === '10000000' && on([5000], 6000) === '00000000');
-  ok('each of the eight sensors has its own light', [0, 1, 2, 3, 4, 5, 6, 7].every(i => { const lit = []; lit[i] = 100; const r = TM.ledsOn(lit, 150); return r.length === 8 && r.every((v: any, k: any) => v === (k === i)); }));
+  ok('each of the eight sensors has its own light', [0, 1, 2, 3, 4, 5, 6, 7].every(i => { const lit = []; lit[i] = 100; const r = TM.ledsOn(lit, 150); return r.length === 8 && r.every((v: boolean, k: number) => v === (k === i)); }));
   ok('several lights at once, each with its own time', on([1000, 1500, null, 1900, null, null, null, 1200], 2000) === '01010001');
   ok('another hold time can be given', on([1000], 1400, 500) === '10000000' && on([1000], 1600, 500) === '00000000');
   ok('a time in the future, rubbish or nothing keeps a light off', on([6000, 'x', NaN, {}, true, -1], 5000) === '00000000');
@@ -57,7 +57,7 @@ function rig(jitter: any) {
 }
 
 // 1.51.1: a car that stands on a sensor is a car in the pits: 'block' when the letters have kept coming for the hold time, 'free' when they stop
-{ const stand = (r: any, cycles: any) => { r.tick(157); r.letter('A'); for (let i = 0; i < cycles; i++) { r.tick(200); r.tick(56); r.letter('A'); } };
+{ const stand = (r: any, cycles: number) => { r.tick(157); r.letter('A'); for (let i = 0; i < cycles; i++) { r.tick(200); r.tick(56); r.letter('A'); } };
   const kinds = (r: any) => r.out.map((e: any) => e.type + ':' + e.lane).join(' ');
   const r = rig(0); for (let i = 0; i < 5; i++) r.tick(200);
   r.tick(157); r.letter('A'); const hitAt = r.out[0].at; let last = r.pc();
@@ -79,7 +79,7 @@ function rig(jitter: any) {
   r.tick(157); r.letter('A'); for (let i = 0; i < 9; i++) { r.tick(200); r.tick(56); r.letter('A'); } const n9 = r.out.length;
   for (let i = 0; i < 3; i++) { r.tick(200); r.tick(56); r.letter('A'); }
   ok('1.51.1: the hold time is the pit hold time of the race: with 3 seconds there is no stop after 2.3 seconds, and there is one after 3.1', n9 === 1 && r.out.map(e => e.type).join() === 'hit,block');
-  const set = (v: any) => { const q = rig(0); q.link.setHold(v); return q.link.holdMs; };
+  const set = (v?: string | number) => { const q = rig(0); q.link.setHold(v); return q.link.holdMs; };
   ok('...never shorter than half a second (a pass can send letters that long), 2 seconds when it is not a number', set(0) === 500 && set(100) === 500 && set(1234.6) === 1235 && set('x') === 2000 && set(undefined) === 2000 && set(-5) === 2000 && rig(0).link.holdMs === 2000); }
 { const r = rig(0); for (let i = 0; i < 5; i++) r.tick(200);
   r.tick(100); r.letter('A'); r.tick(56); r.letter('B'); for (let i = 0; i < 9; i++) { r.tick(200); r.tick(56); r.letter('A'); }
@@ -88,7 +88,7 @@ function rig(jitter: any) {
   ok('...and when the connection is made again nothing is left over of it (no free for a car that stood on the sensor)', r.out.map(e => e.type).join() === 'hit,hit,block'); }
 { // the two real logs (docs/trackmate-logs): a normal crossing first, then a hand held on a sensor
   const fs = require('fs'), path = require('path');
-  const replay = (name: any, hold?: any) => {
+  const replay = (name: string, hold?: number | null) => {
     let arrival = 0, lastT = null; const link = TM.createLink({ now: () => arrival }), out: any[] = [];
     if (hold !== undefined) link.setHold(hold); link.on((e: any) => out.push(e));
     // the monitor leaves out the steady 200 ms ticks: they are put back where the log has a gap (one for every 200 ms of silence)
@@ -100,7 +100,7 @@ function rig(jitter: any) {
     }
     return out;
   };
-  const bytes0 = (ms: any) => Array.from(String(ms) + '\n\r', c => c.charCodeAt(0));
+  const bytes0 = (ms: number) => Array.from(String(ms) + '\n\r', c => c.charCodeAt(0));
   const shape = (out: any) => out.filter((e: any) => e.type !== 'call').map((e: any) => e.type + ':' + e.lane).join(' ');
   const lin = replay('trackmate-log-linux.txt'), win = replay('trackmate-log-windows.txt');
   ok('1.51.1: Linux log: two normal crossings, then lane 1 held for about 6 seconds: one stop, and the car leaves; lane 2 held and the log ends while it stands', shape(lin) === 'hit:0 hit:1 hit:0 block:0 free:0 hit:1 block:1');

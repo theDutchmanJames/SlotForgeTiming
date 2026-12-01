@@ -31,7 +31,7 @@ function summary(r: any) {
       }))
   };
 }
-function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes: any) {
+function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes?: string[] | null) {
   const bad = () => {
     throw Object.assign(Error('Historical Review receipt does not match the frozen submission. Original evidence is retained.'), {
       code: 'RECEIPT_MISMATCH'
@@ -57,7 +57,7 @@ function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes: any) {
     r.items.length !== q.items.length
   )
     bad();
-  r.items.forEach((v: any, n: any) => {
+  r.items.forEach((v: any, n: number) => {
     const i = q.items[n];
     if (
       !v ||
@@ -87,7 +87,7 @@ function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes: any) {
 }
 function decision(a: any, row: any, value: any) {
   let hashes = row.bundleHashes;
-  const bad = (message: any) => {
+  const bad = (message: string) => {
     throw Object.assign(Error(message), { code: 'RECEIPT_MISMATCH' });
   };
   if (
@@ -112,7 +112,7 @@ function decision(a: any, row: any, value: any) {
   const r = receipt(value, row.request, row.requestHash, hashes);
   if (row.receipt) {
     receipt(row.receipt, row.request, row.requestHash, hashes);
-    r.items.forEach((item: any, n: any) => {
+    r.items.forEach((item: any, n: number) => {
       const prior = row.receipt.items[n];
       if (prior.status !== 'pending' && (item.status !== prior.status || E.hash(item.accepted) !== E.hash(prior.accepted)))
         throw Object.assign(Error('A completed historical decision changed. The original receipt was retained.'), {
@@ -249,7 +249,7 @@ function sqlAdapter(s: any) {
     },
     connection: () => C.read(s, '@meta', 'paddock', ['connection']),
     source: () => C.read(s, '@meta', 'paddock', ['sourceId']),
-    evidence: (sessionId: any) => {
+    evidence: (sessionId: string) => {
       if (!E.id(sessionId)) throw Error('Invalid session identity.');
       // Only the selected session and indexed laps are hydrated. No catalogue/media scan.
       const ids = s
@@ -276,7 +276,7 @@ function sqlAdapter(s: any) {
         .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal DESC')
         .all(ROOT)
         .map((r: any) => C.read(s, ROOT, r.id, ['summary'])),
-    get: (id: any, full = false) => {
+    get: (id: string, full = false) => {
       if (full) return s.get(ROOT, id, true)?.value || null;
       if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(ROOT, id)) return null;
       const row: any = {};

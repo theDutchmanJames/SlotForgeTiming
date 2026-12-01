@@ -11,7 +11,7 @@
 const HomeGridLib = (function (root: any) {
   const LG = typeof module !== 'undefined' ? require!('./livegrid.js') : root.LiveGrid;
 
-  const yesNo = (key: any, label: any, on: any) => ({ key, label, type: 'check', default: on });
+  const yesNo = (key: string, label: string, on: boolean) => ({ key, label, type: 'check', default: on });
   const COUNTS = [
     ['3', '3'],
     ['5', '5'],
@@ -126,7 +126,7 @@ const HomeGridLib = (function (root: any) {
     ['W', 'Wet']
   ];
   const TYRES_ON = ['H', 'M', 'S']; // (the tyres that are ticked in a new card)
-  const IMAGES = (key: any, label: any, kind: any) => ({
+  const IMAGES = (key: string, label: string, kind: string) => ({
     key,
     label: label + ' (a picture set made under Customization > Picture sets; none: they are drawn)',
     type: 'imageset',
@@ -374,7 +374,7 @@ const HomeGridLib = (function (root: any) {
     }
   );
   const KEYS = CARDS.map(c => c.key);
-  const info = (key: any) => CARDS.find(c => c.key === key) || null;
+  const info = (key: string) => CARDS.find(c => c.key === key) || null;
   const cardOf = (b: any) => (b && b.opt && typeof b.opt.card === 'string' ? b.opt.card : '');
 
   // The usual Home (2.4.0): under Start a race, which runs across the top and is not in the grid, the record, the last race and the totals in one row.
@@ -393,7 +393,8 @@ const HomeGridLib = (function (root: any) {
   function packed(g: any) {
     const cols = g.cols,
       boards: any[] = [],
-      free = (c: any, r: any, w: any, h: any) => !boards.some(o => c < o.c + o.w && o.c < c + w && r < o.r + o.h && o.r < r + h);
+      free = (c: number, r: number, w: number, h: number) =>
+        !boards.some(o => c < o.c + o.w && o.c < c + w && r < o.r + o.h && o.r < r + h);
     for (const b of g.boards.filter((x: any) => cardOf(x) !== 'start')) {
       const w = Math.min(b.w, cols);
       let at = null;
@@ -424,21 +425,21 @@ const HomeGridLib = (function (root: any) {
 
   const used = (g: any) => new Set((g && g.boards ? g.boards : []).map(cardOf));
   // The cards a cell can have: the ones that are not in the grid yet (Start a race is never offered, it is across the top of Home), and the card the cell has now.
-  const available = (g: any, i: any) => {
+  const available = (g: any, i: number) => {
     const u = used(g),
       now = g.boards[i] ? cardOf(g.boards[i]) : '';
     return CARDS.filter(c => !c.fixed && (!u.has(c.key) || c.key === now));
   };
 
   // A number in the other units (1.26.0): a temperature in Celsius or Fahrenheit, a speed in km/h or mph; whole, and inside the limits of the option (the same sums as weather.js).
-  const convert = (o: any, v: any, to: any) => {
+  const convert = (o: any, v: number, to: string) => {
     const n =
       o.unit === 'temp' ? (to === 'imperial' ? (v * 9) / 5 + 32 : ((v - 32) * 5) / 9) : to === 'imperial' ? v * 0.621371 : v / 0.621371;
     return Math.min(o.max, Math.max(o.min, Math.round(n)));
   };
   // The value of an option of a board: what was chosen when it is one of the choices, else the default. A "check" is true or false; a "number" is a whole number
   // inside its limits (its default, in the units of the card, when it was never typed); a "text" is a line of at most `max` characters, a "longtext" the same with new lines kept (1.28.0); a picture set is the id of a set.
-  function optionOf(board: any, name: any): any {
+  function optionOf(board: any, name: string): any {
     const card = info(cardOf(board)),
       o = card && card.options.find((x: any) => x.key === name);
     if (!o) return undefined;
@@ -466,16 +467,16 @@ const HomeGridLib = (function (root: any) {
     }));
 
   // The changes. Each gives a new grid and leaves the old one alone; a change that cannot be made gives the grid back as it was.
-  const resize = (g: any, cols: any, rows: any) => tidy(LG.resize(g, cols, rows));
-  function add(g: any, c: any, r: any, key: any) {
+  const resize = (g: any, cols: number, rows: number) => tidy(LG.resize(g, cols, rows));
+  function add(g: any, c: number, r: number, key: string) {
     const card = info(key);
     return !card || card.fixed || used(g).has(key) ? g : tidy(LG.add(g, c, r, { card: key }));
   }
-  function remove(g: any, i: any) {
+  function remove(g: any, i: number) {
     const b = g.boards[i];
     return !b || cardOf(b) === 'start' ? g : tidy(LG.remove(g, i));
   }
-  function setCard(g: any, i: any, key: any) {
+  function setCard(g: any, i: number, key: string) {
     const b = g.boards[i],
       card = info(key);
     return !b || cardOf(b) === 'start' || !card || card.fixed || (used(g).has(key) && cardOf(b) !== key)
@@ -484,7 +485,7 @@ const HomeGridLib = (function (root: any) {
         ? g
         : tidy(LG.setOptAll(g, i, { card: key }));
   }
-  function setOpt(g: any, i: any, patch: any) {
+  function setOpt(g: any, i: number, patch: any) {
     // only the options of the card of that board
     const b = g.boards[i],
       card = b && info(cardOf(b));
@@ -507,7 +508,7 @@ const HomeGridLib = (function (root: any) {
     }
     return tidy(LG.setOpt(g, i, keep));
   }
-  const setSpan = (g: any, i: any, w: any, h: any) => tidy(LG.setSpan(g, i, w, h));
+  const setSpan = (g: any, i: number, w: number, h: string | number) => tidy(LG.setSpan(g, i, w, h));
 
   const api = {
     CARDS,

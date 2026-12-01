@@ -1,7 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const BASE = '/v1/local-library',
-  validId = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+  validId = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 const rejected = new Set<any>([
   'CAR_WISHLIST',
   'INVALID_OPERATION',
@@ -83,7 +83,7 @@ module.exports = {
       throw Error('Invalid shared car schema.');
     return schema;
   },
-  sharedCar(id: any) {
+  sharedCar(id?: string | null) {
     return this.exclusive(async () => {
       const schema = await this.sharedContext();
       if (id === undefined || id === null) return { schema, car: null };
@@ -130,7 +130,7 @@ module.exports = {
       return this.sendSharedOperation(request.operationId);
     });
   },
-  async sendSharedOperation(id: any) {
+  async sendSharedOperation(id: string) {
     const row = await this.storage.sharedRead({ kind: 'get', id });
     if (!row) throw Error('Saved operation not found.');
     if (row.transport === 'engine') throw Error('This save belongs to the shared database, not a network connection.');
@@ -166,10 +166,10 @@ module.exports = {
     this.nextCatalogueCheck = 0;
     return saved;
   },
-  sharedResolve(id: any) {
+  sharedResolve(id: string) {
     return this.exclusive(() => this.storage.sharedChange({ action: 'resolve', operationId: id }));
   },
-  sharedRetry(id: any) {
+  sharedRetry(id: string) {
     return this.exclusive(() => this.sendSharedOperation(id));
   },
   async syncSharedOperations() {

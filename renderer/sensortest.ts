@@ -6,7 +6,7 @@ const SensorTestLib = (function (root: any) {
   const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   const MIN_GAP = 300; // (two crossings closer than this are one car on a sensor that bounced, not a lap)
   // o.order (2.4.0, "Lane Check"): the lanes are asked for one at a time (lane 1 first), so a car that lights another lane's sensor is caught
-  function createTally(lanes: any, o: any = {}) {
+  function createTally(lanes: number, o: any = {}) {
     const n = Math.max(1, Math.min(8, Math.floor(Number(lanes)) || 1));
     return {
       lanes: n,
@@ -27,7 +27,7 @@ const SensorTestLib = (function (root: any) {
     };
   }
   // the lane to drive now (in order), or -1
-  const expected = (T: any) => (T.order ? T.hits.findIndex((h: any) => !h) : -1);
+  const expected = (T: any) => (T.order ? T.hits.findIndex((h: number) => !h) : -1);
   // one crossing; measuredMs: the lap time the hardware measured itself (DS). Returns the lane, or -1 for a sensor of a lane this race does not have.
   function hit(T: any, lane: any, at: any, measuredMs: any, sensor?: any) {
     if (!Number.isInteger(lane) || lane < 0 || lane >= T.lanes) {
@@ -55,9 +55,9 @@ const SensorTestLib = (function (root: any) {
     }
     return lane;
   }
-  const missing = (T: any) => T.hits.map((h: any, i: any) => (h ? -1 : i)).filter((i: any) => i >= 0);
+  const missing = (T: any) => T.hits.map((h: number, i: number) => (h ? -1 : i)).filter((i: number) => i >= 0);
   // (2.4.0) the swap is done (or the lanes are counted as they are): the lane that was asked for has seen its car
-  function swapped(T: any, at: any) {
+  function swapped(T: any, at: unknown) {
     if (!T.swap) return;
     const a = T.swap.lane;
     T.wrong[a] = null;
@@ -71,9 +71,9 @@ const SensorTestLib = (function (root: any) {
     T.swap = null;
     T.wrong.fill(null);
   }
-  const pitSeen = (T: any, lane: any) => (Number.isInteger(lane) && lane >= 0 && lane < T.lanes ? ((T.pit[lane] = true), lane) : -1);
+  const pitSeen = (T: any, lane: number) => (Number.isInteger(lane) && lane >= 0 && lane < T.lanes ? ((T.pit[lane] = true), lane) : -1);
   // (2.4.0 review) pit sensor `sensor` is for `lane`: the sensor that had that lane takes the lane this one had, so every lane keeps one sensor
-  function pitAssign(map: any, sensor: any, lane: any) {
+  function pitAssign(map: number[], sensor: number, lane: number) {
     const m = map.slice(),
       old = m[sensor],
       other = m.indexOf(lane);
@@ -81,8 +81,8 @@ const SensorTestLib = (function (root: any) {
     if (other >= 0 && other !== sensor) m[other] = old;
     return m;
   }
-  const callSeen = (T: any, at: any) => (T.call = Number.isFinite(at) ? at : Date.now());
-  const powerSet = (T: any, on: any) => (on ? (T.power.on = true) : (T.power.off = true));
+  const callSeen = (T: any, at: unknown) => (T.call = Number.isFinite(at) ? at : Date.now());
+  const powerSet = (T: any, on: boolean) => (on ? (T.power.on = true) : (T.power.off = true));
   // the checks of the panel, as a list: lanes, then what the hardware has (pit sensors, the Track call button, track power)
   function steps(T: any, caps: any = {}) {
     const seen = T.hits.filter(Boolean).length,
@@ -95,7 +95,7 @@ const SensorTestLib = (function (root: any) {
     ];
   }
   // the swap in words: what lit, and what to do about it
-  function swapText(T: any, canSwap: any) {
+  function swapText(T: any, canSwap: boolean) {
     if (!T.swap) return null;
     const a = T.swap.lane + 1,
       b = T.swap.lit + 1;
@@ -107,8 +107,8 @@ const SensorTestLib = (function (root: any) {
       button: `Swap ${Math.min(a, b)} and ${Math.max(a, b)}`
     };
   }
-  const list = (lanes: any) => {
-    const w = lanes.map((i: any) => String(i + 1));
+  const list = (lanes: number[]) => {
+    const w = lanes.map((i: number) => String(i + 1));
     return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0] || '';
   };
   function summary(T: any) {
@@ -120,7 +120,7 @@ const SensorTestLib = (function (root: any) {
           ? ` (Crossings also came from lane ${list(other)}, which this race does not have.)`
           : ` (${T.stray} crossing${T.stray > 1 ? 's' : ''} came without a lane number.)`;
     if (T.swap) {
-      const left = m.filter((i: any) => i !== T.swap.lane);
+      const left = m.filter((i: number) => i !== T.swap.lane);
       return {
         ok: false,
         text: `${left.length ? `Lane${left.length > 1 ? 's' : ''} ${list(left)} ${left.length > 1 ? 'have' : 'has'} not seen a car yet · ` : ''}lanes ${T.swap.lane + 1} and ${T.swap.lit + 1} may be swapped.`
@@ -145,8 +145,8 @@ const SensorTestLib = (function (root: any) {
   const secs = (ms: any) => (ms === null || ms === undefined ? '–' : (ms / 1000).toFixed(3) + ' s');
 
   // ---- where the crossings come from: { listen(cb(lane, at, measuredMs)) -> off, connected() } or null (no timing hardware: the keys) ----
-  function source(hw: any, settings: any = {}, g = root) {
-    const on = (link: any, type: any, f: any) => link.on((e: any) => (e && e.type === type ? f(e) : undefined));
+  function source(hw: string, settings: any = {}, g = root) {
+    const on = (link: any, type: string, f: any) => link.on((e: any) => (e && e.type === type ? f(e) : undefined));
     const status = (link: any) => (cb: any) => (link && typeof link.onStatus === 'function' ? link.onStatus(cb) : () => {});
     const hits = (link: any, extra: any = {}) => ({
       connected: () => !!(link && link.connected),

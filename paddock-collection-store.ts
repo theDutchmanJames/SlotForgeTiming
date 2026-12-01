@@ -3,9 +3,9 @@
 const { hash } = require('./paddock'),
   { randomUUID } = require('node:crypto');
 const ROOT = 'paddockCollectionMigration';
-const key = (db: any) => 'collection-' + hash(db).slice(0, 48);
+const key = (db: string) => 'collection-' + hash(db).slice(0, 48);
 const name = (c: any) => c.name || [c.brand, c.manufacturer, c.model].filter(Boolean).join(' ') || c.id;
-const normalize = (v: any) =>
+const normalize = (v: string | null | undefined) =>
   String(v || '')
     .trim()
     .toLocaleLowerCase();
@@ -165,7 +165,7 @@ function change(a: any, o: any) {
   }
   throw Error('Invalid collection migration operation.');
 }
-function mappings(a: any, migrationId: any) {
+function mappings(a: any, migrationId: string) {
   const c = a.connection(),
     plan = c && a.get(key(c.databaseId));
   if (

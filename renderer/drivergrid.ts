@@ -78,11 +78,17 @@ const DriverGridLib = (function (root: any) {
   CELLS.forEach(c => {
     (BY as any)[c.key] = c;
   });
-  const cellOf = (key: any) => (Object.prototype.hasOwnProperty.call(BY, key) ? (BY as any)[key] : null);
+  const cellOf = (key: string) => (Object.prototype.hasOwnProperty.call(BY, key) ? (BY as any)[key] : null);
 
   // The grid until a device has its own (and the computer has saved one): the layout of the mock-up, a swap signal across the top, the position, the laps, the gaps, the swaps,
   // the car, the flag, and the list of laps at the bottom. Cells that the race does not need (no swaps, no fuel...) leave no gap.
-  const b = (c: any, r: any, w: any, h: any, cell: any, label?: any) => ({ c, r, w, h, opt: { cell, label: label !== false } });
+  const b = (c: number, r: number, w: number, h: number, cell: string, label?: boolean) => ({
+    c,
+    r,
+    w,
+    h,
+    opt: { cell, label: label !== false }
+  });
   const DEFAULT_BOARDS = [
     b(1, 1, 4, 1, 'swapsignal', false),
     b(1, 2, 2, 2, 'position'),
@@ -116,21 +122,21 @@ const DriverGridLib = (function (root: any) {
 
   // The changes. Each gives a new grid and leaves the old one alone; a change that cannot be made gives the grid back as it was.
   const next = (g: any, r: any) => (r === g ? g : clean(r)); // (a change that could not be made gives the same grid back)
-  const resize = (g: any, cols: any, rows: any) => next(g, G.resize(g, cols, rows));
-  const add = (g: any, c: any, r: any, key: any) => (cellOf(key) ? next(g, G.add(g, c, r, { cell: key, label: true })) : g);
-  const remove = (g: any, i: any) => next(g, G.remove(g, i));
-  const setSpan = (g: any, i: any, w: any, h: any) => next(g, G.setSpan(g, i, w, h));
-  const setCell = (g: any, i: any, key: any) => (cellOf(key) ? next(g, G.setOpt(g, i, { cell: key })) : g);
-  const setLabel = (g: any, i: any, on: any) => next(g, G.setOpt(g, i, { label: on !== false }));
+  const resize = (g: any, cols: number, rows: number) => next(g, G.resize(g, cols, rows));
+  const add = (g: any, c: number, r: number, key: string) => (cellOf(key) ? next(g, G.add(g, c, r, { cell: key, label: true })) : g);
+  const remove = (g: any, i: number) => next(g, G.remove(g, i));
+  const setSpan = (g: any, i: number, w: string | number, h: string | number) => next(g, G.setSpan(g, i, w, h));
+  const setCell = (g: any, i: number, key: string) => (cellOf(key) ? next(g, G.setOpt(g, i, { cell: key })) : g);
+  const setLabel = (g: any, i: number, on?: boolean) => next(g, G.setOpt(g, i, { label: on !== false }));
 
   // What to draw. show(key) says whether a cell has something to show in this race. A row where no cell shows anything is left out (the rows after it move up), a cell that
   // shows nothing stays blank (quiet) in a row that is drawn, and a cell is as tall as the rows of it that are drawn (none: it is not drawn). Rows: how many rows are drawn.
   function layout(g: any, show: any) {
     const on = g.boards.map((x: any) => !!show(x.opt.cell)),
       rows: any[] = [];
-    for (let r = 1; r <= g.rows; r++) if (g.boards.some((x: any, i: any) => on[i] && r >= x.r && r < x.r + x.h)) rows.push(r);
+    for (let r = 1; r <= g.rows; r++) if (g.boards.some((x: any, i: number) => on[i] && r >= x.r && r < x.r + x.h)) rows.push(r);
     const cells: any[] = [];
-    g.boards.forEach((x: any, i: any) => {
+    g.boards.forEach((x: any, i: number) => {
       const mine = rows.filter(r => r >= x.r && r < x.r + x.h);
       if (mine.length)
         cells.push({
@@ -146,13 +152,13 @@ const DriverGridLib = (function (root: any) {
     });
     return { cols: g.cols, rows: rows.length, cells };
   }
-  const applies = (key: any, facts: any) => {
+  const applies = (key: string, facts: any) => {
     const d = cellOf(key);
     return !!d && (!d.needs || !!(facts && facts[d.needs]));
   };
 
   // The lane to show: the one that is on (while it is in the race), else the one this device remembers, else the first. lanes: the lanes in the race.
-  const laneFor = (lanes: any, current: any, saved: any) =>
+  const laneFor = (lanes: any, current: number | null, saved: number | null) =>
     lanes.includes(current) ? current : lanes.includes(saved) ? saved : lanes.length ? lanes[0] : null;
   const rememberOn = (s: any) => !s || s.driverRemember !== false;
   const savedLane = (s: any) => (rememberOn(s) && s && Number.isInteger(s.driverLane) && s.driverLane >= 0 ? s.driverLane : null);

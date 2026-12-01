@@ -2,16 +2,16 @@
 // the grip curve (bonus when new, nothing at the cliff, hindrance when worn out), the levels and the words.
 const T = require('../renderer/tyrewear.js'); require('../renderer/weather.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
+const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 
 // ---- the defaults ----
-ok('the nine weather-module tyres have the four wear numbers each', same(T.CODES, ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W']) && T.CODES.every((c: any) => ['wear', 'bonus', 'cliff', 'hind'].every(k => Number.isFinite(T.DEFAULT_TYRES[c][k]))));
+ok('the nine weather-module tyres have the four wear numbers each', same(T.CODES, ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W']) && T.CODES.every((c: string) => ['wear', 'bonus', 'cliff', 'hind'].every(k => Number.isFinite(T.DEFAULT_TYRES[c][k]))));
 ok('my defaults retain established tyres and give historical compounds explicit gameplay values',
   same(T.DEFAULT_TYRES, { H: { wear: 2, bonus: 0, cliff: 20, hind: 25 }, M: { wear: 3, bonus: 2, cliff: 25, hind: 25 }, S: { wear: 4.5, bonus: 5, cliff: 30, hind: 30 }, SS: { wear: 7, bonus: 8, cliff: 35, hind: 35 }, US: { wear: 9, bonus: 10, cliff: 40, hind: 40 }, HS: { wear: 12, bonus: 12, cliff: 45, hind: 45 }, SH: { wear: 1.3, bonus: 0, cliff: 15, hind: 20 }, INT: { wear: 3, bonus: 0, cliff: 25, hind: 25 }, W: { wear: 2.5, bonus: 0, cliff: 25, hind: 25 } }));
 ok('three ready-made systems: Standard, Sprint (wears faster), Endurance (wears slower), the same bonus and cliff',
-  same(T.PRESET_KEYS, ['standard', 'sprint', 'endurance']) && T.CODES.every((c: any) => T.PRESETS.sprint.tyres[c].wear > T.PRESETS.standard.tyres[c].wear && T.PRESETS.endurance.tyres[c].wear < T.PRESETS.standard.tyres[c].wear
+  same(T.PRESET_KEYS, ['standard', 'sprint', 'endurance']) && T.CODES.every((c: string) => T.PRESETS.sprint.tyres[c].wear > T.PRESETS.standard.tyres[c].wear && T.PRESETS.endurance.tyres[c].wear < T.PRESETS.standard.tyres[c].wear
     && T.PRESETS.sprint.tyres[c].bonus === T.PRESETS.standard.tyres[c].bonus && T.PRESETS.endurance.tyres[c].cliff === T.PRESETS.standard.tyres[c].cliff));
 ok('the weather table: dry x1/2/3, cloudy x1/1.5/2, wet x2.5/0.7/0.5, clearing x1.5/0.8/1.5 (dry, intermediate and wet tyres)',
   same(T.MULT, { dry: { dry: 1, inter: 2, wet: 3 }, cloudy: { dry: 1, inter: 1.5, wet: 2 }, wet: { dry: 2.5, inter: 0.7, wet: 0.5 }, clearing: { dry: 1.5, inter: 0.8, wet: 1.5 } }));

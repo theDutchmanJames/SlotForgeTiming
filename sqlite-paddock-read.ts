@@ -1,7 +1,7 @@
 'use strict';
 const C = require('./sqlite-catalogue');
 const { fields, deliverySummary } = require('./paddock-storage');
-function subtree(s: any, entity: any, id: any, parts: any) {
+function subtree(s: any, entity: string, id: string, parts: string[]) {
   // Signed configurations are opaque: preserve empty objects and arrays using
   // their recorded shape, rather than reconstructing only existing scalar leaves.
   const record = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
@@ -22,7 +22,7 @@ function subtree(s: any, entity: any, id: any, parts: any) {
     .statement('SELECT path,mime,bytes,original FROM assets WHERE entity=? AND id=? AND substr(path,1,?)=?')
     .all(entity, id, prefix.length, prefix)) {
     const p = JSON.parse(a.path);
-    if (!parts.every((x: any, i: any) => p[i] === x)) continue;
+    if (!parts.every((x: string, i: number) => p[i] === x)) continue;
     const tail = p.slice(parts.length),
       uri = a.original ?? `data:${a.mime};base64,${Buffer.from(a.bytes).toString('base64')}`;
     if (!tail.length) value = uri;
@@ -34,7 +34,7 @@ function subtree(s: any, entity: any, id: any, parts: any) {
   }
   return value;
 }
-function read(s: any, kind: any, o: any = {}) {
+function read(s: any, kind: string, o: any = {}) {
   return s.transaction(() => {
     if (kind === 'collectionMigration') {
       const M = require('./paddock-collection-store');
@@ -52,7 +52,7 @@ function read(s: any, kind: any, o: any = {}) {
       if (!Array.isArray(o.rows) || o.rows.length > 50) throw Error('Invalid history identity page.');
       return Object.fromEntries(
         o.rows.map((r: any) => {
-          const read = (tail: any) => C.read(s, 'sessions', r.sessionId, ['paddockDelivery', ...tail]);
+          const read = (tail: string[]) => C.read(s, 'sessions', r.sessionId, ['paddockDelivery', ...tail]);
           const payload = {
             databaseId: read(['payload', 'databaseId']),
             source: { id: read(['payload', 'source', 'id']) },
@@ -166,7 +166,7 @@ function read(s: any, kind: any, o: any = {}) {
         .statement(`SELECT DISTINCT id FROM fields WHERE entity='sessions' AND substr(path,1,19)='["paddockDelivery",'`)
         .all()
         .map(({ id }: any) => {
-          const get = (path: any) => C.read(s, 'sessions', id, ['paddockDelivery', ...path]);
+          const get = (path: string[]) => C.read(s, 'sessions', id, ['paddockDelivery', ...path]);
           const d = Object.fromEntries(
             ['name', 'sessionId', 'databaseId', 'status', 'error', 'receipt', 'receiptCheckedAt', 'receiptCheckError', 'transport'].map(
               k => [k, get([k])]

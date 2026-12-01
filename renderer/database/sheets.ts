@@ -8,25 +8,25 @@ const DbSheet = (() => {
   const SP = typeof Speed !== 'undefined' ? Speed : typeof require !== 'undefined' ? require('../speed.js') : null;
   const ENTITIES = ['tracks', 'drivers', 'teams'];
   const LANES = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
-  const laneColor = (i: any) => (typeof Garage !== 'undefined' && Array.isArray(Garage.LANES) && Garage.LANES[i]) || LANES[i % 8];
-  const h = (s: any) =>
+  const laneColor = (i: number) => (typeof Garage !== 'undefined' && Array.isArray(Garage.LANES) && Garage.LANES[i]) || LANES[i % 8];
+  const h = (s: string | null | undefined) =>
     String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
-  const entry = (rail: any, _row: any, state: any) => ({
+  const entry = (rail: string, _row: string, state: string) => ({
     rail,
     row: rail ? rail[0].toUpperCase() + rail.slice(1) : '',
     state: state || 'plain'
   });
-  const plural = (n: any, one: any, more: any) => `${n} ${n === 1 ? one : more}`;
-  const num = (v: any) => (v === '' || v === undefined || v === null ? NaN : Number(v));
+  const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+  const num = (v?: string | number | null) => (v === '' || v === undefined || v === null ? NaN : Number(v));
   const lanesOf = (v: any) => Math.max(1, Math.min(8, Math.round(num(v && v.lanes)) || 1));
   // a length in metres as it is shown: metres with two decimals, or feet (ctx.ft)
   const lenText = (m: any, ctx: any) =>
     !(m > 0) ? '–' : ctx && ctx.ft && SP ? `${SP.lengthTyped(m, 'ft')} ft` : `${(Math.round(m * 100) / 100).toFixed(2)} m`;
-  const diffText = (m: any, ctx: any) => {
+  const diffText = (m: number, ctx: any) => {
     if (!m) return '–';
     const a = Math.abs(m);
     return (m < 0 ? '−' : '+') + (ctx && ctx.ft && SP ? `${SP.lengthTyped(a, 'ft')} ft` : `${(Math.round(a * 100) / 100).toFixed(2)} m`);
@@ -122,7 +122,7 @@ const DbSheet = (() => {
     const n = lanesOf(v),
       outFirst = v && v.outsideLane === 'first',
       step = Math.min(6, 26 / n);
-    const ring = (k: any) => {
+    const ring = (k: number) => {
       const lane = outFirst ? k : n - 1 - k; // (k = 0 is the outside ring)
       return `<rect x="${(16 + k * step).toFixed(1)}" y="${(12 + k * step).toFixed(1)}" width="${(138 - 2 * k * step).toFixed(1)}" height="${(68 - 2 * k * step).toFixed(1)}" rx="${Math.max(8, 34 - k * step).toFixed(1)}" fill="none" stroke="${laneColor(lane)}" stroke-width="2.2"/>`;
     };
@@ -207,14 +207,14 @@ const DbSheet = (() => {
       picture: entry(v.picture ? 'Own picture' : 'No picture', '', v.picture ? 'ok' : 'plain')
     };
   }
-  const describe = (e: any, v: any, ctx: any) =>
+  const describe = (e: string, v: any, ctx: any) =>
     e === 'tracks' ? describeTrack(v || {}, ctx) : e === 'drivers' ? describeDriver(v || {}, ctx) : describeTeam(v || {}, ctx);
-  const rail = (e: any, v: any, ctx: any) =>
+  const rail = (e: string, v: any, ctx: any) =>
     e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}, ctx) : railTeam(v || {}, ctx);
 
   // ---- the record from the saved results ----
   // a driver's or team's races, wins, best lap (and on which track), laps and first race; a track's races, its record and who holds it
-  function recordOf(e: any, id: any, sessions: any) {
+  function recordOf(e: string, id: string, sessions: any) {
     const out = { races: 0, wins: 0, best: 0, bestTrack: '', laps: 0, first: '', records: 0, holder: '' };
     const RACES = new Set(['race', 'heats', 'endurance', 'tokens']),
       key = e === 'teams' ? 'teamId' : 'driverId',
@@ -259,37 +259,37 @@ const DbSheet = (() => {
     } else trackBest.forEach((t: any) => t.who === id && out.records++);
     return out;
   }
-  const lapText = (ms: any) => {
+  const lapText = (ms: number) => {
     if (!(ms > 0)) return '–';
     const s = ms / 1000;
     return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
   };
-  const since = (iso: any) => {
+  const since = (iso: string) => {
     const d: any = new Date(iso); // (isNaN of a Date: its time)
     return iso && !isNaN(d) ? 'since ' + d.toLocaleDateString([], { month: 'short', year: 'numeric' }) : '';
   };
   // the tiles "On the record" (a driver or a team)
-  function recordHtml(e: any, name: any, r: any) {
-    const tile = (k: any, v: any, note: any, cls?: any) =>
+  function recordHtml(e: string, name: string, r: any) {
+    const tile = (k: string, v: string | number, note: string, cls?: string) =>
       `<div class="bs-tile"><small>${h(k)}</small><b${cls ? ` class="${cls}"` : ''}>${v}</b><em>${h(note)}</em></div>`;
     if (!r.races) return `<p class="muted ts-norec">${h(name || 'This ' + (e === 'teams' ? 'team' : 'driver'))} has no saved race yet.</p>`;
     return `<div class="ts-tiles">${tile('Races', r.races, since(r.first))}${tile('Wins', r.wins, `${Math.round((100 * r.wins) / r.races)}% of the races`)}${tile('Best lap', lapText(r.best), r.bestTrack, 'ts-purple')}${tile('Laps', r.laps.toLocaleString(), r.records ? plural(r.records, 'track record', 'track records') : 'in the records')}</div>`;
   }
   // the box under the rail
-  function underRail(e: any, r: any) {
+  function underRail(e: string, r: any) {
     if (e === 'tracks')
       return `<div class="ts-rec"><span>Raced on</span><b>${plural(r.races, 'race', 'races')}${r.best ? ` · record ${lapText(r.best)}` : ''}</b>${r.holder ? `<span>${h(r.holder)}</span>` : ''}</div>`;
     return `<div class="ts-rec"><span>In the results</span><b>${plural(r.races, 'race', 'races')} · ${plural(r.wins, 'win', 'wins')}</b><span>${r.laps.toLocaleString()} laps</span></div>`;
   }
 
   // ---- the controls over the fields ----
-  const laneTilesHtml = (n: any) =>
+  const laneTilesHtml = (n: number) =>
     `<span class="ts-lanes" role="group" aria-label="Number of lanes">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button type="button" class="${k <= n ? 'on' : ''}${k === n ? ' last' : ''}" style="--c:${laneColor(k - 1)}" data-ts-lanes="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</span>`;
   // a row of buttons over a select (the select stays, hidden, and is what is saved)
-  const segHtml = (key: any, pairs: any, v: any) =>
+  const segHtml = (key: string, pairs: string[][], v: string) =>
     `<span class="bs-gearsel ts-seg" role="group" data-ts-segfor="${h(key)}">${pairs.map(([k, l]: any) => `<button type="button" class="${k === v ? 'on' : ''}" data-ts-seg="${h(key)}" data-val="${h(k)}" aria-pressed="${k === v}">${h(l)}</button>`).join('')}</span>`;
   // the lane strip: a row per lane with its colour, its length (a box when the lanes are measured), a bar and the difference to the longest lane
-  function stripHtml(v: any, ctx: any, shown: any) {
+  function stripHtml(v: any, ctx: any, shown?: string[] | null) {
     const { rows, mod } = laneRows(v),
       typed = shown || [];
     return `<div class="ts-strip">${rows
@@ -317,7 +317,7 @@ const DbSheet = (() => {
     '#f5c211',
     '#3ecf8e'
   ];
-  function sectorsHtml(n: any, names: any) {
+  function sectorsHtml(n: number, names: string[]) {
     if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the track a name.</p>';
     return `<div class="ts-secbar">${Array.from({ length: n }, (_, i) => `<i style="--c:${SECTOR_COLORS[i]}"></i>`).join('')}</div><div class="ts-secs">${Array.from(
       { length: n },
@@ -325,15 +325,15 @@ const DbSheet = (() => {
         `<label class="ts-sec" style="--c:${SECTOR_COLORS[i]}"><span><i></i>Sector ${i + 1}${i === 0 ? ' · starts at the line' : ''}</span><input data-ts-sector="${i}" value="${h(names[i] || '')}" placeholder="Sector ${i + 1}"></label>`
     ).join('')}</div>`;
   }
-  const lettersHtml = (cs: any) => {
+  const lettersHtml = (cs: string | null | undefined) => {
     const l = String(cs || '').toUpperCase();
     return `<span class="ts-cs" role="group" aria-label="Callsign">${[0, 1, 2].map(i => `<input maxlength="1" data-ts-cs="${i}" value="${h(l[i] || '')}" aria-label="Letter ${i + 1} of the callsign">`).join('')}</span>`;
   };
-  const towerHtml = (v: any, color: any) =>
+  const towerHtml = (v: any, color: string) =>
     `<span class="ts-tower"><i style="background:${h(color || laneColor(0))}"></i><b>${h(v.name || 'Name')}</b>${h(String(v.callsign || '').toUpperCase())}</span>`;
   // what a list of numbers is joined back into: "15.4, 15.8" (empty places at the end go)
-  const joinList = (list: any) => {
-    const a = list.map((x: any) => String(x ?? '').trim());
+  const joinList = (list: string[]) => {
+    const a = list.map((x: string | null | undefined) => String(x ?? '').trim());
     while (a.length && a[a.length - 1] === '') a.pop();
     return a.join(', ');
   };
@@ -347,10 +347,10 @@ const DbSheet = (() => {
     typeof el.after === 'function' &&
     typeof document !== 'undefined' &&
     typeof document.createElement === 'function';
-  function wire(dlg: any, e: any, ctx: any) {
+  function wire(dlg: any, e: string, ctx: any) {
     if (!dlg || !dlg.querySelector || !domOk(dlg.querySelector('#frm'))) return () => {};
-    const $ = (id: any) => dlg.querySelector('#' + id),
-      field = (key: any) => dlg.querySelector(`.field[data-key="${key}"]`);
+    const $ = (id: string) => dlg.querySelector('#' + id),
+      field = (key: string) => dlg.querySelector(`.field[data-key="${key}"]`);
     const fire = (el: any, type: any) => el.dispatchEvent(new Event(type, { bubbles: true }));
     const setVal = (el: any, v: any) => {
       el.value = v;
@@ -361,7 +361,7 @@ const DbSheet = (() => {
     if (form) form.classList.add('ts-sheet', 'ts-' + e);
     const parts: any[] = [];
     // a select as a row of buttons
-    const seg = (key: any, labels: any) => {
+    const seg = (key: string, labels: any) => {
       const sel = $('f-' + key),
         f = field(key);
       if (!sel || !f) return;
@@ -559,7 +559,7 @@ const DbSheet = (() => {
     return update;
   }
   // the More menu in the foot of a sheet (an item that is saved)
-  function moreHtml(e: any, item: any) {
+  function moreHtml(e: string, item: any) {
     if (!item) return '';
     const acts =
       e === 'tracks'
@@ -580,7 +580,7 @@ const DbSheet = (() => {
 
   // ---- Delete a driver: what goes, Retire or Merge first, and the name typed for a driver with results ----
   // r: { races, laps, records } -> Promise of 'retire' | 'merge' | 'delete' | null
-  function deleteDriverHtml(name: any, r: any) {
+  function deleteDriverHtml(name: string, r: any) {
     const n = h(name || 'this driver'),
       has = r.races > 0 || r.laps > 0;
     return `<h3>Delete ${n}?</h3><div class="appdlg-body">${
@@ -591,7 +591,7 @@ const DbSheet = (() => {
       has ? `<label class="ts-type">To delete anyway, type the name<input data-del-name placeholder="${n}" autocomplete="off"></label>` : ''
     }</div><div class="row appdlg-buttons"><button type="button" class="btn" data-del-pick="">Keep ${n}</button><button type="button" class="btn danger" data-del-pick="delete"${has ? ' disabled' : ''}>Delete ${n}${has ? ' and the results' : ''}</button></div>`;
   }
-  const nameMatches = (typed: any, name: any) =>
+  const nameMatches = (typed: string | null | undefined, name: string | null | undefined) =>
     String(typed || '')
       .trim()
       .toLowerCase() ===
@@ -628,7 +628,7 @@ const DbSheet = (() => {
 
   // ---- lane boxes for a list of numbers in a race setup (Distance of every lane, the swap distances) ----
   // key: the field; o: { count(): how many boxes, label(i), color(i) or none, grow (+ and − to add or take away a box) }
-  function listBoxes(dlg: any, key: any, o: any) {
+  function listBoxes(dlg: any, key: string, o: any) {
     const inp = dlg.querySelector('#f-' + key),
       f = dlg.querySelector(`.field[data-key="${key}"]`);
     if (!inp || !f || !domOk(inp)) return () => {};

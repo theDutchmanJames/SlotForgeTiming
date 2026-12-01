@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
 const {Paddock}=require('../paddock'),Discovery=require('../paddock-local-discovery');
-async function fixture(t: any,kind='json'){
+async function fixture(t: import('node:test').TestContext,kind='json'){
  const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-shared-test-')),profile=path.join(root,'paddock');fs.mkdirSync(profile);
  const store=new Store(path.join(profile,'database.json'));store.persist(store.data);
@@ -21,9 +21,9 @@ async function fixture(t: any,kind='json'){
   else p.storage=new(require('../paddock-storage').JsonPaddockStorage)(new(require('../db'))(db.file));
  }};
 }
-for(const kind of ['json','sqlite'])test(kind+': shared CRUD, conflict, lost acknowledgement and original Timing history',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': shared CRUD, conflict, lost acknowledgement and original Timing history',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,store}=f,{schema}=await p.sharedCar();
- const save=(action: any,extra={})=>p.sharedSave({databaseId:schema.databaseId,recoveryId:schema.recoveryId,action,...extra});
+ const save=(action: string,extra={})=>p.sharedSave({databaseId:schema.databaseId,recoveryId:schema.recoveryId,action,...extra});
  let r=await save('create',{set:{name:'Shared car',maker:'NSR',weight:82.5,pinion:9,gear:27}});assert.equal(r.state,'committed',r.error);const id=r.receipt.car.id;
  const opened=await p.sharedCar(id);assert.equal(opened.car.fields.weight,82.5);
  r=await save('patch',{carId:id,expectedRevision:opened.car.revision,set:{name:'Renamed'}});assert.equal(r.state,'committed',r.error);
@@ -44,7 +44,7 @@ test('editor only sends changed fields and preserves truncated/unparsed original
  assert.deepEqual(changes(fields,{name:'Original',weight:80},{name:'New',weight:''}),{set:{name:'New'},clear:['weight']});
  assert.throws(()=>changes(fields,{}, {gear:'2.5'}));assert.throws(()=>changes(fields,{name:'Original'},{name:''}));
 });
-for(const kind of ['json','sqlite'])test(kind+': restoration blocks an uncertain create; journal failure never sends; immutable retries',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': restoration blocks an uncertain create; journal failure never sends; immutable retries',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{
  const {p,store}=await fixture(t,kind),{schema}=await p.sharedCar(),before=store.snapshot(),input={databaseId:schema.databaseId,recoveryId:schema.recoveryId,action:'create',set:{name:'Only once'}};
  const change=p.storage.sharedChange.bind(p.storage),call=p.call.bind(p);let posts=0;
  p.storage.sharedChange=async()=>{throw Error('Disk full');};p.call=async(...args: any[])=>{if(args[0].endsWith('/car-operations'))posts++;return call(...args);};
@@ -56,7 +56,7 @@ for(const kind of ['json','sqlite'])test(kind+': restoration blocks an uncertain
  const now=await p.sharedCar();await assert.rejects(p.sharedSave({...input,recoveryId:now.schema.recoveryId}),/earlier save/);
  await p.sharedResolve(pending.id);assert.equal((await p.sharedOperations()).find((r: any)=>r.id===pending.id).state,'reconciled');assert.equal(store.data.cars.length,0);
 });
-test('installed components and unrelated Paddock fields are preserved',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: any)=>{
+test('installed components and unrelated Paddock fields are preserved',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{
  const {p,store}=await fixture(t),id=store.mutate('car.save',{data:{name:'Fitted car',notes:'Keep workshop notes'}}).result;
  const part=store.mutate('part.save',{data:{name:'Installed motor',category:'Motor',quantity:1,tracking:'individual',condition:'New'}}).result;
  store.mutate('part.install',{carId:id,partId:part,quantity:1,field:'motor',position:'Motor'});
@@ -73,7 +73,7 @@ test('receipt identity/hash failures cannot be accepted as committed',()=>{
  const valid={...r,requestHash:require('../paddock').hash(request)};assert.equal(validateReceipt(valid,request),valid);
  assert.equal(validateReceipt({...valid,current:{present:false,archived:false,revision:null}},request).current.present,false);
 });
-for(const kind of ['json','sqlite'])test(kind+': acknowledgement disk failure survives reopen and backup without a duplicate post',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': acknowledgement disk failure survives reopen and backup without a duplicate post',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,store}=f,{schema}=await p.sharedCar();
  const change=p.storage.sharedChange.bind(p.storage),call=p.call.bind(p);let posts=0;
  p.call=async(...args: any[])=>{if(args[0].endsWith('/car-operations'))posts++;return call(...args);};
@@ -86,7 +86,7 @@ for(const kind of ['json','sqlite'])test(kind+': acknowledgement disk failure su
  }
  await f.reopen();const saved=await p.sharedRetry(pending.id);assert.equal(saved.state,'committed');assert.equal(posts,1);assert.equal(store.data.cars.length,1);
 });
-test('an unavailable receipt endpoint or mismatched receipt never permits a duplicate create',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: any)=>{
+test('an unavailable receipt endpoint or mismatched receipt never permits a duplicate create',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{
  const {p,store}=await fixture(t),{schema}=await p.sharedCar(),call=p.call.bind(p);let corrupt=true;
  p.call=async(...args: any[])=>{const r=await call(...args);if(corrupt&&r.requestHash)return {...r,requestHash:'0'.repeat(64)};return r;};
  const input={databaseId:schema.databaseId,recoveryId:schema.recoveryId,action:'create',set:{name:'One physical car'}};

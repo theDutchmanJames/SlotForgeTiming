@@ -5,7 +5,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('fs'),
   path = require('path');
-const R = (f: any) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const race = R('renderer/race.js'),
   css = R('renderer/styles.css'),
   html = R('renderer/index.html');
@@ -45,7 +45,7 @@ test('a racing system says its state in a part of its own (the desk shows a dot)
   const S = require('../renderer/racesystems.js');
   const made = [];
   (global as any).document = {
-    createElement: (tag: any) => {
+    createElement: (tag: string) => {
       const e = {
         tag,
         children: [] as any[],
@@ -55,14 +55,14 @@ test('a racing system says its state in a part of its own (the desk shows a dot)
         textContent: '',
         classList: {
           set: new Set(),
-          toggle(c: any, on: any) {
+          toggle(c: string, on: boolean) {
             on ? this.set.add(c) : this.set.delete(c);
           },
-          contains(c: any) {
+          contains(c: string) {
             return this.set.has(c);
           }
         },
-        setAttribute(k: any, v: any) {
+        setAttribute(k: string, v: string) {
           (this.attrs as any)[k] = v;
         },
         appendChild(c: any) {

@@ -4,10 +4,10 @@ const { randomUUID } = require('node:crypto'),
 const ROOT = '/v1/scalable',
   ID = /^[A-Za-z0-9_-]{1,100}$/,
   CURSOR = /^[A-Za-z0-9_-]{1,512}$/;
-function check(ok: any) {
+function check(ok: boolean) {
   if (!ok) throw Object.assign(Error('Invalid history change feed. The saved cursor was not advanced.'), { code: 'HISTORY_INVALID' });
 }
-function changes(v: any, db: any, from: any) {
+function changes(v: any, db: string, from: string) {
   check(
     v?.version === 1 &&
       v.databaseId === db &&
@@ -35,7 +35,7 @@ function changes(v: any, db: any, from: any) {
   check(!v.resetRequired || (!v.more && !v.entries.length));
   return { ...v, entries: [...seen.values()] };
 }
-const pageRoute = (a: any, participantId: any, offset: any) =>
+const pageRoute = (a: any, participantId: string, offset: number) =>
   H.route({ kind: 'laps', protocol: a.protocol, sourceId: a.sourceId, sessionId: a.sessionId, token: a.token, participantId, offset });
 module.exports = {
   changes,
@@ -52,10 +52,10 @@ module.exports = {
       const c = (await this.connection()).connection;
       if (c?.mode !== 'local' || !c.results || !this.code || !this.scalable || this.stopped || this.quiescing || this.isRacing?.()) return;
       let state = await this.storage.historySyncRead({ kind: 'state', databaseId: c.databaseId });
-      const save = async (action: any, next: any, extra: any = {}) => {
+      const save = async (action: string, next: any, extra: any = {}) => {
         state = await this.storage.historySyncChange({ action, databaseId: c.databaseId, expected: state.version, next, ...extra });
       };
-      const get = async (route: any) => {
+      const get = async (route: string) => {
         if (budget <= 0) throw Error('History request budget exhausted.');
         budget--;
         this.active();

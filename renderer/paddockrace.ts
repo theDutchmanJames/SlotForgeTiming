@@ -6,14 +6,14 @@
   else root.PaddockRace = value;
 })(globalThis, () => {
   const clone = (x: any) => JSON.parse(JSON.stringify(x));
-  function attach(engine: any, journal: any, id: any, clock: any = () => Date.now(), toWall: any = () => clock()) {
+  function attach(engine: any, journal: any, id: string | number, clock: any = () => Date.now(), toWall: any = () => clock()) {
     if (!journal) return engine;
     if (!journal.heats.length && journal.marks === undefined) journal.marks = 1; // (2.4.0: a new journal marks the laps the hardware measured itself)
     let heat = journal.heats.find((h: any) => h.id === id);
     const ensure = () =>
       heat ||
       ((heat = { id, name: 'Heat ' + id, startedAt: clock(), endedAt: null, entries: [], crossings: {} }), journal.heats.push(heat), heat);
-    const driverAt = (c: any, n: any) => {
+    const driverAt = (c: any, n: number) => {
       const stint = (c.en?.stints || []).findLast((s: any) => n >= s.l0),
         driverId = stint?.d || c.driverId || 'guest';
       return { driverId, driverName: (c.roster || []).find((d: any) => d.id === driverId)?.name || c.driverName || 'Guest' };
@@ -53,12 +53,12 @@
       return answer;
     };
     const removeLap = engine.removeLap;
-    engine.removeLap = function (i: any, n: any, recalc: any) {
+    engine.removeLap = function (i: number, n: number, recalc: boolean) {
       const c = engine.cars[i],
         count = c?.laps.length;
       // Upgrade existing checkpoints before their original indices change.
       if (c)
-        ensure().crossings[String(c.lane)]?.forEach((crossing: any, index: any) => {
+        ensure().crossings[String(c.lane)]?.forEach((crossing: any, index: number) => {
           if (crossing && !crossing.driverId) Object.assign(crossing, driverAt(c, index));
         });
       const result = removeLap.call(this, i, n, recalc);
@@ -88,7 +88,7 @@
         changes: engine.events
           .filter((e: any) => e.type === 'swapdone' && e.lane === c.lane && Number.isFinite(e.paddockAt))
           .map((e: any) => ({ at: e.paddockAt, driverId: e.to, driverName: e.toName })),
-        laps: c.laps.map((time: any, n: any) => ({
+        laps: c.laps.map((time: number, n: number) => ({
           number: n + 1,
           time,
           at: h.crossings[String(c.lane)]?.[n]?.at,

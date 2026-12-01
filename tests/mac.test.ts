@@ -3,7 +3,7 @@
 // that needs the internet and a Mac. On Windows only the files are checked (there is no bash to run the script).
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-let fails = 0; const ok = (n: any, c: any) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
+let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 
 // ---- the files ----
 const mac = (pkg.build || {}).mac || {}, targets = (mac.target || []).map((t: any) => (typeof t === 'string' ? { target: t } : t));

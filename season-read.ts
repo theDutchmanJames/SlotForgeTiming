@@ -26,7 +26,7 @@ function read(source: any, value: any) {
   const sessions = [...source.sessions(o.tag.id)],
     tracks = new Map<any, any>();
   source.prepare?.(Season.counted(own.c, sessions, own.tag), o.people);
-  const track = (id: any) => {
+  const track = (id: string) => {
     if (!tracks.has(id)) tracks.set(id, source.track(id));
     return tracks.get(id);
   };
@@ -45,14 +45,14 @@ function jsonSource(db: any) {
           buckets.get(l.sessionId).push(l);
         }
     },
-    championship: (id: any) => db.data.championships.find((c: any) => c.id === id),
-    *sessions(id: any) {
+    championship: (id: string) => db.data.championships.find((c: any) => c.id === id),
+    *sessions(id: string) {
       for (const s of db.data.sessions) if (s.champ?.id === id) yield H.sessionValue(s);
     },
-    *laps(id: any, p: any) {
+    *laps(id: string, p: any) {
       for (const l of buckets.get(id) || []) if (p.asTeam ? l.teamId === p.teamId : l.driverId === p.driverId) yield l;
     },
-    track: (id: any) =>
+    track: (id: string) =>
       H.pick(
         db.data.tracks.find((t: any) => t.id === id),
         H.TRACK

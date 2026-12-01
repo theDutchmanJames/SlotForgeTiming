@@ -9,8 +9,8 @@ process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
 const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -23,8 +23,8 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: any, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
@@ -32,11 +32,11 @@ for (const k of Object.keys(api)) { const f = (api as any)[k]; if (typeof f === 
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };
@@ -51,7 +51,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     ...['badge', 'gauge', 'bar', 'wear'].map((look, k) => ({ id: 'p' + k, type: 'pace', lane: 0, x: 0, y: k * 90, w: 300, h: 80, textSize: '', textColor: '', bgColor: '', opt: { look } })),
     { id: 'q', type: 'pace', lane: 1, x: 320, y: 0, w: 300, h: 80, textSize: '', textColor: '', bgColor: '', opt: { look: 'badge', showRef: true } }] }];
   const setupPs = { id: 's-ps', name: 'Pace race', sessionType: 'race', laps: 12, layout: 'PSL', lightsMin: 0, lightsMax: 0, fuelRules: 'f1', tyreWear: 'tw1', pushSave: 'ps1', endRule: 'all', pitHold: 0.1 };
-  const nodes = (type: any) => run('live.nodes').filter((n: any) => n.w.type === type);
+  const nodes = (type: string) => run('live.nodes').filter((n: any) => n.w.type === type);
 
   // ---------- the Push and Save Systems page ----------
   run("state.settings = { theme: 'dark' }; state.tab = 'setup'; state.setupSub = 'pushsave'"); await run('render()'); await wait(50);
@@ -67,7 +67,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     run("delete state.settings.setupView; delete state.settings.dbView"); }
 
   // ---------- the field of the race setup ----------
-  { const F = run('state.schema.racesetups.fields'), isShown = run('isShown'), f = F.find((x: any) => x.key === 'pushSave'), shown = (fld: any, o: any) => isShown(fld, (k: any) => o[k]), keys = F.map((x: any) => x.key);
+  { const F = run('state.schema.racesetups.fields'), isShown = run('isShown'), f = F.find((x: any) => x.key === 'pushSave'), shown = (fld: any, o: any) => isShown(fld, (k: string) => o[k]), keys = F.map((x: any) => x.key);
     say('the Race Setup links a coloured, optional Push & Save system', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'pushsavesystems' && f.blank === 'No push and save' && f.tone === 'pushsave');
     say('...it is asked for every kind of racing and not for a Time Token Session', ['race', 'heats', 'endurance', 'practice', 'qualifying'].every(t => shown(f, { sessionType: t })) && !shown(f, { sessionType: 'tokens' }));
     say('Push & Save follows Weather and precedes Balance of Power', keys.indexOf('resourceSystem') === keys.indexOf('weather') + 1 && keys.indexOf('multiClass') === keys.indexOf('resourceSystem') + 1 && keys.indexOf('pushSave') === keys.indexOf('multiClass') + 1 && keys.indexOf('bop') === keys.indexOf('pushSave') + 1); }
@@ -88,7 +88,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     say('...Gentle changes the wear a little (20, 15, 12, 10)', ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].map(k => Number(E('f-' + k).value)).join() === '20,15,12,10');
     click({ pspreset: 'nonsense' });
     say('...a button that is not a system does nothing', ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].map(k => Number(E('f-' + k).value)).join() === '20,15,12,10'); }
-  { const set = (k: any, v: any) => { E('f-' + k).value = v; };
+  { const set = (k: string, v: string) => { E('f-' + k).value = v; };
     set('mode', 'legacy'); set('name', 'Club pace 2'); set('normal', '5'); set('saveAt', '4'); set('tyres', 'on'); set('fuel', 'on'); set('from', '3'); set('slow', '150'); set('yellowSave', 'on'); set('tyreExtra', '80'); set('tyreSave', '50'); set('fuelExtra', '50'); set('fuelSave', '35');
     await E('frm').onsubmit({ preventDefault() {} }); await wait(20);
     say('saving a system whose most saving pace is not more than normal pace is refused with a message (nothing is added)', added.length === 0 && /most saving pace must be more than the normal pace/.test(E('err').textContent));
@@ -157,9 +157,9 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     say('the rules line above the table', P.rulesLine(r.pushSave) === 'Push and Save: normal pace is the best lap +3%; tyres ×1.40 to ×0.70, fuel ×1.25 to ×0.80. The pace counts from lap 3.');
     // the panel itself, against a stand-in for the page
     const parts = {}; const part = () => ({ textContent: '', style: {}, dataset: {}, className: '', classList: { add() {}, remove() {} } });
-    const trs = {}; [0, 1].forEach(l => { (parts as any)[l] = {}; ['who', 'pill', 'pct', 'last', 'ref', 'tmult', 'fmult', 'tnow', 'fnow', 'tlaps'].forEach(k => { (parts as any)[l][k] = part(); }); (trs as any)[l] = { querySelector: (sel: any) => { const m = /data-ps="(\w+)"/.exec(sel); return m ? (parts as any)[l][m[1]] : null; } }; });
+    const trs = {}; [0, 1].forEach(l => { (parts as any)[l] = {}; ['who', 'pill', 'pct', 'last', 'ref', 'tmult', 'fmult', 'tnow', 'fnow', 'tlaps'].forEach(k => { (parts as any)[l][k] = part(); }); (trs as any)[l] = { querySelector: (sel: string) => { const m = /data-ps="(\w+)"/.exec(sel); return m ? (parts as any)[l][m[1]] : null; } }; });
     const rules = part(), body: any = part(), sel = { value: '0' };
-    const box = { hidden: true, innerHTML: '', querySelector: (s: any) => (/tr\[data-lane="(\d+)"\]/.test(s) ? (trs as any)[/(\d+)/.exec(s)![1]] : /data-ps="rules"/.test(s) ? rules : /data-ps="laps"/.test(s) ? body : /data-ps-lane/.test(s) ? sel : mk()) };
+    const box = { hidden: true, innerHTML: '', querySelector: (s: string) => (/tr\[data-lane="(\d+)"\]/.test(s) ? (trs as any)[/(\d+)/.exec(s)![1]] : /data-ps="rules"/.test(s) ? rules : /data-ps="laps"/.test(s) ? body : /data-ps-lane/.test(s) ? sel : mk()) };
     const pnl = P.build(box, { eng: () => r, lanes: [0, 1], phase: () => 'running' }); pnl.update();
     say('the folder is drawn from the engine: the pills, the numbers and the laps of the lane that is picked, and it shows (not hidden)', box.hidden === false && (parts as any)[0].pill.textContent === 'PUSH' && (parts as any)[0].pill.className === 'pspill psk-push' && (parts as any)[0].tmult.textContent === '×1.35' && (parts as any)[1].pill.textContent === 'NORMAL' && rules.textContent.startsWith('Push and Save: normal pace') && body.innerHTML.includes('+0.4%'));
     sel.value = '1'; pnl.update();
@@ -173,7 +173,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   for (let n = 0; n < 5; n++) { key('1'); await wait(70); }
   { run("live.psPanel.update = (f => function () { live.psUpdates = (live.psUpdates || 0) + 1; return f.apply(this, arguments); })(live.psPanel.update)"); await wait(300);
     say('the folder of the race window is brought up to date while the race runs', run('live.psUpdates') > 0); }
-  { const html = (k: any) => nodes('pace')[k].val.innerHTML;
+  { const html = (k: number) => nodes('pace')[k].val.innerHTML;
     say('the Pace meter widget of a lane shows the kind of pace of its car in every look: a badge, a gauge, a bar, the wear only', /PUSH|NORMAL|SAVE/.test(html(0)) && html(0).includes('pspill') && html(1).includes('psgauge') && /PUSH|NORMAL|SAVE/.test(html(1)) && html(2).includes('psbar') && html(2).includes('psmark') && html(3).includes('pswear') && html(3).includes('×'));
     say('...a lane that has not driven shows NORMAL and the reason, and with "show the reference lap" that it has none yet (Sam has no record)', /NORMAL/.test(html(4)) && html(4).includes('the effect has not started yet') && html(4).includes('no reference lap yet')); }
   say('the laps that were driven have their pace in the engine', eng().cars[0].ps.length === eng().cars[0].laps.length && eng().cars[0].laps.length >= 4 && eng().cars[0].ps[0].w === 'early');
@@ -191,7 +191,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     PP.build = orig;
     run("state.settings.driverGrid = { cols: 2, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { cell: 'pace', label: true } }, { c: 2, r: 1, w: 1, h: 1, opt: { cell: 'wearnow', label: true } }] }");
     run('LiveView.go')('rules'); run('LiveView.go')('driver'); await wait(150);
-    const dh = E('lv-dstats').innerHTML, cellOf = (k: any) => (new RegExp(`<div class="lv-dg lv-stat[^"]*" data-cell="${k}" style="([^"]*)">(.*?)</div>`).exec(dh) || [])[2] || '';
+    const dh = E('lv-dstats').innerHTML, cellOf = (k: string) => (new RegExp(`<div class="lv-dg lv-stat[^"]*" data-cell="${k}" style="([^"]*)">(.*?)</div>`).exec(dh) || [])[2] || '';
     say('the Driver stats page of a race with a push and save system has the Pace and Wear now cells (the first as a pill, the second as the numbers of the wear)', /pspill/.test(cellOf('pace')) && /(PUSH|NORMAL|SAVE)/.test(cellOf('pace')) && /pswear/.test(cellOf('wearnow')) && cellOf('wearnow').includes('Tyres') && cellOf('wearnow').includes('Fuel'));
     run('state.settings.driverGrid = undefined'); run('LiveView.unmount')(); }
   key('s'); await until(() => phase() === 'finished', 3000); await wait(60);

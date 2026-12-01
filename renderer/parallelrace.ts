@@ -137,7 +137,7 @@ const ParallelRaceLib = (function (root: any) {
     acquire();
     return {
       sync,
-      power: (on: any) => {
+      power: (on: boolean) => {
         wantPower = !!on;
         sync();
       },

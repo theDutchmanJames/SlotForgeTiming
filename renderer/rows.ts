@@ -4,7 +4,8 @@ const RowsLib = (function (root: any) {
   const Wd = typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets;
   const frameModule = () => (typeof module !== 'undefined' ? require!('./frame.js') : root.Frame);
   const U = 1000;
-  const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const esc = (s: string | null | undefined) =>
+    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   const num = (v: any, d: any, lo: any, hi: any) => {
     const n = Number(v);
     return Number.isFinite(n) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, n)) : d;
@@ -43,7 +44,7 @@ const RowsLib = (function (root: any) {
   // A new design starts with these cells: position, flag, name, laps, best lap, gap.
   function defaultDesign() {
     const D: any = { name: 'New row design', note: '', ratioW: U, ratioH: 70, gap: 6, header: false, widgets: [] };
-    const add = (type: any, x: any, w: any) => {
+    const add = (type: string, x: number, w: number) => {
       const g: any = Wd.newWidget(type, 0, x, 5);
       g.w = w;
       g.h = 60;
@@ -61,22 +62,22 @@ const RowsLib = (function (root: any) {
   }
 
   // The height of all the rows together, in the units of the 1000-wide row: the header, every row and the gaps between them (the first row has no gap above it).
-  function totalH(d: any, n: any) {
+  function totalH(d: any, n: number) {
     const s = settings(d),
       rows = Math.max(0, Math.floor(Number(n)) || 0);
     return Math.max(1, (s.header ? s.headerH : 0) + rows * s.rowH + Math.max(0, rows - (s.header ? 0 : 1)) * s.gap);
   }
   // "Size of the rows" in percent (20 to 100): 100 is as large as fits in the widget's frame, less is smaller
-  const scaleOf = (v: any) => num(v, 100, 20, 100) / 100;
+  const scaleOf = (v?: string | number | null) => num(v, 100, 20, 100) / 100;
   // "Space between the columns" in percent (0 to 100): 100 keeps the design as it is, less closes up the blank space between its columns
-  const gapsOf = (v: any) => num(v, 100, 0, 100) / 100;
+  const gapsOf = (v?: number) => num(v, 100, 0, 100) / 100;
   // "Fill the frame": '' (off: the rows keep the shape of the design), 'rows' (the rows grow taller until the board fills the frame) or 'gaps' (the free height goes between the rows)
-  const fillOf = (v: any) => (v === 'rows' || v === 'gaps' ? v : '');
+  const fillOf = (v?: string) => (v === 'rows' || v === 'gaps' ? v : '');
   const fillAttr = (o: any) => {
     const f = fillOf(o && o.fill);
     return f ? ` data-fill="${f}"` : '';
   };
-  const r2 = (n: any) => Math.round(n * 100) / 100;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   // The blank space that is kept when the columns are closed up completely: between two columns, and at the left and right edge of the row (in row units)
   const KEEP_BETWEEN = 10,
     KEEP_EDGE = 5;
@@ -91,13 +92,13 @@ const RowsLib = (function (root: any) {
       cols = ((d && d.widgets) || [])
         .filter((w: any) => Wd.def(w.type) && Wd.def(w.type).perLane && Number(w.w) > 0)
         .map((w: any) => [Number(w.x) || 0, (Number(w.x) || 0) + Number(w.w)])
-        .sort((a: any, b: any) => a[0] - b[0]);
-    const identity = { W: U, k: 1, map: (x: any) => x };
+        .sort((a: number[], b: number[]) => a[0] - b[0]);
+    const identity = { W: U, k: 1, map: (x: number) => x };
     if (!cols.length || keep >= 1) return identity;
     // the pieces of the row, in order: [from, to, minimum kept] for blank space, [from, to, null] for a column
     const pieces = [];
     let at = 0;
-    cols.forEach((c: any, i: any) => {
+    cols.forEach((c: number[], i: number) => {
       // (a cell that starts inside the one before it, or where it ends, leaves no blank space: it just goes on)
       if (c[0] > at) pieces.push([at, c[0], i === 0 ? KEEP_EDGE : KEEP_BETWEEN]);
       if (c[1] > Math.max(at, c[0])) {
@@ -117,7 +118,7 @@ const RowsLib = (function (root: any) {
     const W = Math.max(1, r2(x2));
     if (W >= U) return identity;
     // a point inside a stretch of blank space moves in proportion; one outside the row moves with its nearest edge
-    const map = (x: any) => {
+    const map = (x: number) => {
       const first = knots[0],
         last = knots[knots.length - 1];
       if (x <= first[0]) return first[2] + (x - first[0]);
@@ -130,7 +131,7 @@ const RowsLib = (function (root: any) {
 
   // What the style sheet needs to fit the rows into the frame of a widget (the rule is in styles.css, `.lw-val > .rrows`): their height in row units, the size choice
   // and, when the columns are closed up, the width of the row. The rows keep their proportions and shrink as a whole, so the text of every cell shrinks with its row and is never cut.
-  const fitStyle = (d: any, n: any, o: any) => {
+  const fitStyle = (d: any, n: number, o: any) => {
     const L = layoutOf(d, o);
     return `--rtot:${r2(totalH(d, n))};--rk:${scaleOf(o && o.scale)}${L.W !== U ? `;--rw:${L.W}` : ''}`;
   };
@@ -172,7 +173,7 @@ const RowsLib = (function (root: any) {
   }
 
   // which colour state a car is in: out, pit, pen, leader or '' (none)
-  function stateOf(car: any, pos: any) {
+  function stateOf(car: any, pos: string | number) {
     if (car.dq || car.retired || car.outOfFuel) return 'out';
     if (car.blockAt !== null && car.blockAt !== undefined) return 'pit';
     if (car.pending && car.pending.length) return 'pen';
@@ -199,12 +200,12 @@ const RowsLib = (function (root: any) {
   }
   const cellStyle = (w: any, s: any, L: any) =>
     `left:${(L.map(w.x) / L.W) * 100}%;top:${(w.y / s.rowH) * 100}%;width:${(w.w / L.W) * 100}%;height:${(w.h / s.rowH) * 100}%;font-size:${((w.textSize || Wd.def(w.type).textSize) / 10) * L.k}cqw`;
-  const colourStyle = (color: any, bg: any) =>
+  const colourStyle = (color: string, bg: string) =>
     `${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) + ';' : ''}${Wd.cssVal(bg) ? 'background:' + Wd.cssVal(bg) : ''}`;
   // the colour sits on a layer behind the cells so its corners can be rounded (radius = % of the row height; cqw is the row's own width)
-  const rowWrap = (s: any, cls: any, color: any, bg: any, inner: any, L: any, stripe?: any, lane?: any) =>
+  const rowWrap = (s: any, cls: string, color: string, bg: string, inner: string, L: any, stripe?: any, lane?: number) =>
     `<div class="rrow ${cls}"${Number.isInteger(lane) ? ` data-lap-lane="${lane}"` : ''} style="aspect-ratio:${L.W} / ${s.rowH};margin-top:${(s.gap / L.W) * 100}%;${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) : ''}"><i class="rrow-bg${stripe?.cls || ''}" style="background:${Wd.cssVal(bg) || 'var(--panel)'};border-radius:${Math.round((s.radius * s.rowH * L.k) / 10) / 100}cqw${stripe?.css ? ';' + stripe.css : ''}"></i>${inner}</div>`;
-  const rowStripe = (lane: any, layout: any, s: any, o: any) => {
+  const rowStripe = (lane: number, layout: any, s: any, o: any) => {
     const F = frameModule();
     return F
       ? F.laneStripe(
@@ -243,7 +244,7 @@ const RowsLib = (function (root: any) {
 
   // The rows of a leaderboard. S = shared race state (needs standings() and what Timing.content reads). rows can be limited with max.
   // o.scale: the "Size of the rows" setting of the widget, o.gaps: its "Space between the columns", o.fill: its "Fill the frame".
-  function html(d: any, S0: any, max: any, o: any) {
+  function html(d: any, S0: any, max: number | undefined, o: any) {
     const T = typeof module !== 'undefined' ? require!('./timing.js') : root.Timing,
       s = settings(d),
       L = layoutOf(d, o);
@@ -256,7 +257,7 @@ const RowsLib = (function (root: any) {
       max || 99
     ); // (a board that is ordered by a value: that order, then the places from .. to)
     const rows = list
-      .map((x: any, i: any) => {
+      .map((x: any, i: number) => {
         const car = x.car,
           st = s.states ? stateOf(car, x.pos) : '';
         const base = st
@@ -264,7 +265,7 @@ const RowsLib = (function (root: any) {
           : { color: s.rowText, bg: i % 2 && s.altBg ? s.altBg : s.rowBg };
         const cells = d.widgets
           .filter((w: any) => Wd.def(w.type) && Wd.def(w.type).perLane)
-          .map((w: any, cellIndex: any) => {
+          .map((w: any, cellIndex: number) => {
             const out =
               x.byOrder && w.type === 'position'
                 ? { html: String(x.pos) }
@@ -309,7 +310,7 @@ const RowsLib = (function (root: any) {
 
   // The row designer uses the same ordering, ranges, states and cell formatter
   // as a leaderboard on track. Its fixtures are isolated from live races.
-  function sampleHtml(d: any, count: any, sets: any, o: any = {}) {
+  function sampleHtml(d: any, count: number, sets: any, o: any = {}) {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return html(
       d,

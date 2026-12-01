@@ -3,12 +3,12 @@ const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
 const FORMAT = 'slotforge-timing-shared-backup';
-async function digest(file: any) {
+async function digest(file: string) {
   const h = crypto.createHash('sha256');
   for await (const chunk of fs.createReadStream(file)) h.update(chunk);
   return h.digest('hex');
 }
-async function files(root: any, relative = ''): Promise<any> {
+async function files(root: string, relative = ''): Promise<any> {
   const rows = [];
   for (const name of await fs.promises.readdir(path.join(root, relative))) {
     const key = path.join(relative, name),
@@ -85,7 +85,7 @@ async function create({ client, destination, privateBackup, version = '', backen
   await fs.promises.rename(pending, path.join(destination, 'manifest.json'));
   return { saved: true, path: destination, manifest };
 }
-async function verify(directory: any) {
+async function verify(directory: string) {
   const target = path.join(directory, 'manifest.json'),
     stat = await fs.promises.lstat(target);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1024 * 1024) throw Error('Invalid backup manifest.');

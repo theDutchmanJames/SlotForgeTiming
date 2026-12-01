@@ -4,15 +4,15 @@
 const { createHash } = require('node:crypto');
 const ROOT = '/v1/scalable/results',
   CACHE = 'paddockHistoryCache';
-const id = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
-const token = (x: any) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
-const cursor = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
-const integer = (x: any) => Number.isSafeInteger(x) && x >= 0;
-const key = (databaseId: any, route: any) =>
+const id = (x: unknown) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
+const token = (x: unknown) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+const cursor = (x?: unknown) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
+const integer = (x: number) => Number.isSafeInteger(x) && x >= 0;
+const key = (databaseId: string, route: string) =>
   createHash('sha256')
     .update(JSON.stringify([databaseId, route]))
     .digest('hex');
-function check(ok: any) {
+function check(ok: boolean) {
   if (!ok) throw Object.assign(Error('Invalid central history response. The previous cached page was kept.'), { code: 'HISTORY_INVALID' });
 }
 function route(o: any = {}) {
@@ -30,7 +30,7 @@ function route(o: any = {}) {
   check(o.kind === 'laps' && id(o.participantId) && integer(o.offset ?? 0));
   return base + '/laps/' + o.participantId + '?token=' + o.token + '&offset=' + (o.offset ?? 0);
 }
-function validate(v: any, o: any, databaseId: any) {
+function validate(v: any, o: any, databaseId: string) {
   if (o.protocol === 'shared') return require('./paddock-history-read-v1').validate(v, o, databaseId);
   check(v?.version === 1 && v.databaseId === databaseId);
   if (o.kind === 'list') {
@@ -186,10 +186,10 @@ function validate(v: any, o: any, databaseId: any) {
   }
   return v;
 }
-function cacheRow(databaseId: any, path: any, value: any) {
+function cacheRow(databaseId: string, path: string, value: any) {
   return { id: key(databaseId, path), databaseId, route: path, value, checkedAt: new Date().toISOString() };
 }
-function matches(result: any, deliveries: any, databaseId: any) {
+function matches(result: any, deliveries: any, databaseId: string) {
   // Delivery keys include source identity: a second installation may use the same
   // session ID. Names and session IDs alone are never sufficient evidence.
   const k = require('./delivery-key').keyOf({

@@ -4,8 +4,8 @@ const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.m
 
 test('rule pace statistics use the latest eligible laps without copying an entire endurance history',()=>{
  const Rules=require('../renderer/ruleplugin'),car: any={laps:Array.from({length:220},(_,i)=>5000+i),bad:[],invalid:[219,215],removed:[218],pitLaps:[217]};car.bad[216]=true;
- const expected=car.laps.filter((_: any,i: any)=>!car.bad[i]&&!car.invalid.includes(i)&&!car.removed.includes(i)&&!car.pitLaps.includes(i)).slice(-100).sort((a: any,b: any)=>a-b),ctx=Rules.context(car);
- assert.equal(ctx.averageMs,expected.reduce((a: any,b: any)=>a+b,0)/100);assert.equal(ctx.medianMs,(expected[49]+expected[50])/2);assert.equal(ctx.bestMs,expected[0]);assert.equal(ctx.lap,220);
+ const expected=car.laps.filter((_: number,i: number)=>!car.bad[i]&&!car.invalid.includes(i)&&!car.removed.includes(i)&&!car.pitLaps.includes(i)).slice(-100).sort((a: number,b: number)=>a-b),ctx=Rules.context(car);
+ assert.equal(ctx.averageMs,expected.reduce((a: number,b: number)=>a+b,0)/100);assert.equal(ctx.medianMs,(expected[49]+expected[50])/2);assert.equal(ctx.bestMs,expected[0]);assert.equal(ctx.lap,220);
  let reads=0;const history=new Proxy(Array(100000).fill(5000),{get(target,key){if(/^\d+$/.test(String(key)))reads++;return (target as any)[key];}});
  assert.equal(Rules.context({laps:history}).medianMs,5000);assert(reads<=100,'A clean long race needs only the latest 100 lap values');
 });
@@ -43,8 +43,8 @@ test('native disqualified heats do not acquire plugin score fields',()=>{
 
 test('tool remains locked through display refresh and empty numeric input stays empty',async()=>{
  let callbacks,finish,calls=0,lastRequest;
- const field={value:''},button={disabled:false,dataset:{},hasAttribute:(k: any)=>k==='data-run'},status={},message={},output={innerHTML:''};
- const box: any={isConnected:true,innerHTML:'',querySelector:(s: any)=>s==='[data-run]'?button:s==='[data-page-runtime]'?status:s==='[data-page-message]'?message:s==='.pd-page-output'?output:field};
+ const field={value:''},button={disabled:false,dataset:{},hasAttribute:(k: string)=>k==='data-run'},status={},message={},output={innerHTML:''};
+ const box: any={isConnected:true,innerHTML:'',querySelector:(s: string)=>s==='[data-run]'?button:s==='[data-page-runtime]'?status:s==='[data-page-message]'?message:s==='.pd-page-output'?output:field};
  const catalog=[{id:'test.tool',name:'Tool',state:'running',display:{pages:[],tools:[{id:'estimate',label:'Estimate',settings:[{id:'number',type:'number',min:0,max:10,default:1}]}]}}];
  const c: any={PluginDisplay:D,PluginDisplayClient:{refresh:async()=>{},catalog:()=>catalog,setPage:(v: any)=>callbacks=v},WidgetPreview:{state:()=>({preview:true})},PluginsPage:{field:()=>''},api:{pluginDisplayTool:(r: any)=>{calls++;lastRequest=r;return new Promise(resolve=>{finish=resolve;});}}};vm.createContext(c);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer/pluginpages.js'),'utf8'),c);await c.renderPluginPages(box);
@@ -64,7 +64,7 @@ test('tool remains locked through display refresh and empty numeric input stays 
 test('missing timing sequence faults the connection while retaining race ownership',async()=>{
  const {TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),pack=P.validate(require('../tools/fixtures/timing-plugin.cjs').make()),descriptor=pack.manifest.timing;
  const events: any[]=[],calls: any[]=[],config=C.config({id:pack.manifest.id});let now=10000;
- const runtime={store:{state:{plugins:[{current:{manifest:pack.manifest,digest:'abc',settings:{}}}]}},state:()=>({state:'running'}),hardware:async(_id: any,op: any)=>{calls.push(op);return op==='clock'?{now}:['arm','connect'].includes(op)?{at:now,inputs:C.channels(descriptor).map((x: any)=>({...x,on:false}))}:{ack:true};}};
+ const runtime={store:{state:{plugins:[{current:{manifest:pack.manifest,digest:'abc',settings:{}}}]}},state:()=>({state:'running'}),hardware:async(_id: string,op: string)=>{calls.push(op);return op==='clock'?{now}:['arm','connect'].includes(op)?{at:now,inputs:C.channels(descriptor).map((x: any)=>({...x,on:false}))}:{ack:true};}};
  const host=new TimingHost(runtime,{clock:()=>now,selected:()=>true,emit:(e: any)=>events.push(e)});
  try{await host.connect(config);const {lease}=await host.race(true,2);now++;
   host.receive(pack.manifest.id,{type:'timing-input',connection:host.connection,generation:host.generation,sequence:2,kind:'lap',channel:0,on:true,at:now});

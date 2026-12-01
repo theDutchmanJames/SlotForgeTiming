@@ -18,7 +18,7 @@ const adopted = () => ({
   status: 'adopted',
   baseline: { version: 1, provenance: 'historical', expected: { revision: 1, state: 'active', contentHash: 'a'.repeat(64) } }
 });
-function race(id: any) {
+function race(id: string) {
   const session: any = {
     id,
     sessionType: 'qualifying',
@@ -42,7 +42,7 @@ function race(id: any) {
   return { session, laps };
 }
 // a race whose conversion failed in an older version: the race itself is fine now
-function failedOnce(id: any, old: any) {
+function failedOnce(id: string, old: any) {
   const e = race(id);
   e.session.paddockJournal = lib();
   e.session.paddockJournal.sharedLibrary.recoveryId = 'not valid!';
@@ -137,7 +137,7 @@ test('JSON database: Retry converts the race again, Remove drops a never-shared 
   }
 });
 
-test('SQLite database: the same two actions as storage commands', (t: any) => {
+test('SQLite database: the same two actions as storage commands', (t: import('node:test').TestContext) => {
   const { migrateCopy } = require('../sqlite-migration'),
     { WorkingStore, forkCopy } = require('../sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-libres-sql-'));

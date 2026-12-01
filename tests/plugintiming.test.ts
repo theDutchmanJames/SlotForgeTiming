@@ -4,9 +4,9 @@ const pack=P.validate(make(),'1.99.2'),d=pack.manifest.timing,c=C.config({id:d?'
 function fixture(){
  let now=10000,selected=true,racing=false,ack=true;
  const calls: any[]=[],events: any[]=[],record={current:{manifest:pack.manifest,digest:'abc',settings:{}}};
- const runtime={store:{state:{plugins:[record]}},state:()=>({state:'running'}),hardwarePulse(){},hardware:async(_id: any,op: any,p: any)=>{calls.push({op,p});if(op==='clock')return {now:now-1000};if(op==='connect'||op==='arm')return {at:now-1000,inputs:C.channels(d).map((x: any)=>({...x,on:false}))};return {ack};}};
+ const runtime={store:{state:{plugins:[record]}},state:()=>({state:'running'}),hardwarePulse(){},hardware:async(_id: string,op: string,p: any)=>{calls.push({op,p});if(op==='clock')return {now:now-1000};if(op==='connect'||op==='arm')return {at:now-1000,inputs:C.channels(d).map((x: any)=>({...x,on:false}))};return {ack};}};
  const h=new TimingHost(runtime,{clock:()=>now,emit:(e: any)=>events.push(e),selected:()=>selected,isRacing:()=>racing});
- return {h,runtime,events,calls,record,advance:(n: any)=>now+=n,selected:(v: any)=>selected=v,racing:(v: any)=>racing=v,ack:(v: any)=>ack=v,input:(extra={})=>h.receive(c.id,{type:'timing-input',connection:h.connection,generation:h.generation,sequence:h.sequence+1,kind:'lap',channel:0,on:true,at:now-1000,...extra})};
+ return {h,runtime,events,calls,record,advance:(n: number)=>now+=n,selected:(v: boolean)=>selected=v,racing:(v: boolean)=>racing=v,ack:(v: boolean)=>ack=v,input:(extra={})=>h.receive(c.id,{type:'timing-input',connection:h.connection,generation:h.generation,sequence:h.sequence+1,kind:'lap',channel:0,on:true,at:now-1000,...extra})};
 }
 (async()=>{
  assert.deepEqual(C.validateConfig(c,d),c);assert.throws(()=>C.validateConfig({...c,lapMap:Array(8).fill(0)},d),/unique/);assert.throws(()=>C.descriptor({...d,channels:9}));assert.throws(()=>C.descriptor({...d,outputs:['unknown']}));assert.throws(()=>C.validateConfig({...c,pitMode:'separate'},{...d,inputs:['lap']}));assert.throws(()=>C.validateConfig({...c,outputsOn:'yes'},d));

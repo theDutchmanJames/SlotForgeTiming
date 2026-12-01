@@ -4,7 +4,7 @@ const Specs=require('../renderer/paddockspecs'),Database=require('../db'),{Paddo
 const profile=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
 function item(){const p=profile();return {paddock:{databaseId:p.databaseId,carId:p.car.id,configuration:p.configuration}};}
 test('all public technical fields have one label and group, and no private fields are exposed',()=>{
- const car=item(),fields=Specs.groups.flatMap((g: any)=>g[3]);assert.equal(new Set(fields.map((f: any)=>f[0])).size,fields.length);
+ const car=item(),fields=Specs.groups.flatMap((g: any)=>g[3]);assert.equal(new Set(fields.map((f: string[])=>f[0])).size,fields.length);
  car.paddock.configuration.technical=Object.fromEntries(fields.map(([k]: any)=>[k,'Value for '+k]));car.paddock.configuration.technical.technicalNotes='PRIVATE';car.paddock.configuration.secret='SECRET';
  const before=JSON.stringify(car),m=Specs.model(car);assert.equal(m.groups.flatMap((g: any)=>g.fields).length,fields.length);assert(!Specs.html(car).includes('PRIVATE'));assert(!Specs.html(car).includes('SECRET'));assert.equal(JSON.stringify(car),before);
 });
@@ -21,14 +21,14 @@ test('specifications and component text are escaped; source text is preserved ex
 });
 test('installed components render at most 50 at a time and paging cannot submit the edit form',()=>{
  const car=item();car.paddock.configuration.components=Array.from({length:120},(_,i)=>({name:'Component '+i,quantity:1,field:'motor',position:'Rear'}));const html=Specs.html(car);assert.equal((html.match(/Quantity: 1/g)||[]).length,50);assert(html.includes('Page 1 of 3'));assert(!html.includes('Component 50<'));
- let handler,markup='',focused=false;const target={set innerHTML(v: any){markup=v;},querySelector:()=>({focus:()=>{focused=true;}})};const section={addEventListener:(_k: any,h: any)=>{handler=h;},contains:()=>true,querySelector:()=>target};Specs.mount(section,car);let prevented=false;handler!({target:{closest:()=>({dataset:{pcsPage:'2'}})},preventDefault:()=>{prevented=true;}});assert.equal((markup.match(/Quantity: 1/g)||[]).length,20);assert(markup.includes('Component 119'));assert(prevented&&focused);assert(!/<button(?![^>]*type="button")/.test(html));
+ let handler,markup='',focused=false;const target={set innerHTML(v: string){markup=v;},querySelector:()=>({focus:()=>{focused=true;}})};const section={addEventListener:(_k: string,h: any)=>{handler=h;},contains:()=>true,querySelector:()=>target};Specs.mount(section,car);let prevented=false;handler!({target:{closest:()=>({dataset:{pcsPage:'2'}})},preventDefault:()=>{prevented=true;}});assert.equal((markup.match(/Quantity: 1/g)||[]).length,20);assert(markup.includes('Component 119'));assert(prevented&&focused);assert(!/<button(?![^>]*type="button")/.test(html));
 });
-for(const kind of ['json','sqlite'])test(kind+': rich profile survives link, local edit, offline reopen and render without changing signed data',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': rich profile survives link, local edit, offline reopen and render without changing signed data',async (t: import('node:test').TestContext)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-specs-')),file=path.join(dir,'database.json'),db=new Database(file);db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any,client;
  if(kind==='sqlite'){const {migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');migrateCopy({source:file,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new(require('../sqlite-client'))();await worker.openWorking(path.join(dir,'work'));repo=new(require('../sqlite-repository'))(worker);client=new Paddock(null,{storage:new(require('../paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});}else client=new Paddock(db);
  t.after(async()=>{client.stop();await client.idle();await worker?.close();await db.writesIdle();if(repo)assert.deepEqual(fs.readFileSync(file),original);fs.rmSync(dir,{recursive:true,force:true});});
  const p=profile();p.configuration.technical.frontAxlePlay='0.15 mm';p.configuration.technical.measuredRpm='21800';p.configuration.components=[{partId:'part',name:'Motor screws',quantity:2,field:'fasteners',position:'Rear',assemblyId:null}];const signed=structuredClone(p.configuration);
- client.hostRequest=async(_b: any,route: any)=>route==='/v1/status'?{id:p.databaseId,name:'Test host',permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}}:structuredClone(p);
+ client.hostRequest=async(_b: string,route: string)=>route==='/v1/status'?{id:p.databaseId,name:'Test host',permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}}:structuredClone(p);
  await client.connect({address:'127.0.0.1:5050',code:'test'});const car=await client.link(p.car.id);
  if(repo){await repo.update('slotcars',car.id,{damageFactor:1.4,motor:'Attempted overwrite',paddock:{configuration:{}}},{commandId:'local-edit',expectedRevision:(await repo.get('slotcars',car.id)).revision});}
  else {const R=require('../data-repository');await new R(db).update('slotcars',car.id,{damageFactor:1.4,motor:'Attempted overwrite',paddock:{configuration:{}}});}

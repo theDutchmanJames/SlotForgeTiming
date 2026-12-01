@@ -7,7 +7,7 @@ const test = require('node:test'),
   path = require('node:path');
 const { code, has } = require('./source.cjs');
 
-test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async (t: any) => {
+test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async (t: import('node:test').TestContext) => {
   const Database = require('../db'),
     Client = require('../sqlite-client'),
     { migrateCopy } = require('../sqlite-migration'),
@@ -54,7 +54,7 @@ test('the Arduino pit sensor works on the lane chosen for it in Lane Check, for 
   const seen: any[] = [];
   const listeners: any[] = [];
   const link = { connected: true, pitCovered: [true, false], pitMap: [1, 0], on: (f: any) => (listeners.push(f), () => {}) };
-  const eng = { cars: [{ lane: 0 }, { lane: 1 }], pitSensor: (i: any, on: any) => seen.push([i, on]) };
+  const eng = { cars: [{ lane: 0 }, { lane: 1 }], pitSensor: (i: number, on: boolean) => seen.push([i, on]) };
   const ps = (P.bind || ((globalThis as any).PitSensors && (globalThis as any).PitSensors.bind))({
     link,
     hardware: 'arduino',
@@ -72,13 +72,13 @@ test('two copies of the app share the backup folder: each keeps its own newest a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
-  const copy = (name: any) =>
+  const copy = (name: string) =>
     AB.createAutoBackup({
       settings: () => ({ autoBackup: { keep: 2, folder } }),
       defaultFolder: folder,
       stateFile: path.join(dir, name + '-state.json'),
       now: () => t,
-      make: async (target: any) => fs.writeFileSync(target, name)
+      make: async (target: string) => fs.writeFileSync(target, name)
     });
   const a = copy('installed'),
     b = copy('portable');
@@ -88,9 +88,9 @@ test('two copies of the app share the backup folder: each keeps its own newest a
     await b.run('scheduled');
     t += 1000;
   }
-  const left = fs.readdirSync(folder).map((n: any) => fs.readFileSync(path.join(folder, n), 'utf8'));
-  assert.equal(left.filter((x: any) => x === 'installed').length, 2, 'the installed app keeps its 2');
-  assert.equal(left.filter((x: any) => x === 'portable').length, 2, 'the portable app keeps its 2');
+  const left = fs.readdirSync(folder).map((n: string) => fs.readFileSync(path.join(folder, n), 'utf8'));
+  assert.equal(left.filter((x: string) => x === 'installed').length, 2, 'the installed app keeps its 2');
+  assert.equal(left.filter((x: string) => x === 'portable').length, 2, 'the portable app keeps its 2');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -217,7 +217,7 @@ test('Live screens and phones: the race-over screen once, commands for the right
   r.start(0);
   const s = LS.sender({ heartbeat: 0 }),
     after = { key: 'k1', html: '<p>' + 'x'.repeat(5000) + '</p>' };
-  const ctx = (t: any) => ({ raceId: 'x', eng: r, phase: 'between', calling: false, lights: 0, heat: null, season: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, after });
+  const ctx = (t: number) => ({ raceId: 'x', eng: r, phase: 'between', calling: false, lights: 0, heat: null, season: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, after });
   const m1 = JSON.parse(JSON.stringify(s.pack(ctx(1000), 1000))),
     m2 = JSON.parse(JSON.stringify(s.pack(ctx(3000), 3000)));
   assert.equal(m1.after.html.length > 4000, true, 'the first message holds the screen');
@@ -246,20 +246,20 @@ test('Live screens and phones: the race-over screen once, commands for the right
     settings = { netPassword: 'pw', netPort: 9, autoBackup: { folder: 'C:/x' }, exportFolder: 'C:/y', theme: 'dark' };
   const serve = () => {
     const sv = S.createServer({ getSettings: () => settings, schema: {}, getLive: () => ({}), list: async () => [], customFields: async () => [], onCommand: async () => {}, root: path.join(__dirname, '..', 'renderer'), appRoot: path.join(__dirname, '..'), failDelay: 1, lockMs: 1, tokenMs: 400, tokens });
-    return sv.listen(0, '127.0.0.1').then((port: any) => ({ sv, port }));
+    return sv.listen(0, '127.0.0.1').then((port: number) => ({ sv, port }));
   };
-  const req = (port: any, method: any, p: any, data?: any): Promise<any> =>
+  const req = (port: number, method: string, p: string, data?: any): Promise<any> =>
     new Promise((resolve, reject) => {
       const body = data ? JSON.stringify(data) : '';
-      const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: '127.0.0.1:' + port, Origin: 'http://127.0.0.1:' + port } }, (res: any) => {
+      const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: '127.0.0.1:' + port, Origin: 'http://127.0.0.1:' + port } }, (res: import('node:http').IncomingMessage) => {
         let t = '';
-        res.on('data', (c: any) => (t += c));
+        res.on('data', (c: Buffer) => (t += c));
         res.on('end', () => resolve({ code: res.statusCode, body: JSON.parse(t || '{}') }));
       });
       q.on('error', reject);
       q.end(body);
     });
-  const wait = (ms: any) => new Promise(f => setTimeout(f, ms));
+  const wait = (ms: number) => new Promise(f => setTimeout(f, ms));
   let { sv, port } = await serve();
   try {
     const got = (await req(port, 'GET', '/api/settings')).body;
@@ -321,12 +321,12 @@ test('Speed: results remembered while nothing changed, one query per session, on
     ['["laps","0"]', '5000']
   ];
   const fake = {
-    statement: (_sql: any) => ({
-      get: (_e: any, _id: any, path: any) => {
+    statement: (_sql: string) => ({
+      get: (_e: string, _id: string, path: string) => {
         const x = rows.find(y => y[0] === path);
         return x ? { json: x[1] } : undefined;
       },
-      all: (_e: any, _id: any, n: any, prefix: any) => rows.filter(y => (prefix === undefined ? true : y[0].slice(0, n) === prefix)).map(([path, json]) => ({ path, json }))
+      all: (_e: string, _id: string, n: number | undefined, prefix?: string | null) => rows.filter(y => (prefix === undefined ? true : y[0].slice(0, n) === prefix)).map(([path, json]) => ({ path, json }))
     })
   };
   const keys = ['id', 'date', 'champ', 'standings', 'trackId'];
@@ -403,7 +403,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
     items: { sessions: [{ id: 'rescued-1', rescueKey: 'run-1', setupName: 'Club night', standings: [{ driverId: 'd1' }] }], laps: [{ id: 'l1', sessionId: 'rescued-1', driverId: 'd1' }] },
     keep: { drivers: { d1: 'd1' } }
   };
-  const mk = (sessions: any) => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter((e: any) => e !== 'sessions' && e !== 'laps').map((e: any) => [e, []])) }, saveNow() {} });
+  const mk = (sessions: any) => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter((e: string) => e !== 'sessions' && e !== 'laps').map((e: string) => [e, []])) }, saveNow() {} });
   const here = mk([{ id: 's9', saveKey: 'run-1', standings: [] }]);
   T.apply(here, bundle);
   assert.equal(here.data.sessions.length, 1, 'saved here after all: not added twice');

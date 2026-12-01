@@ -14,11 +14,11 @@ const syncParts = (html: any) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = (els as any)[id] || ((els as any)[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: any) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+const mk = (id?: string) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
 const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av1' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -31,7 +31,7 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify((store as any)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  list: async (e: string) => JSON.parse(JSON.stringify((store as any)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => { saved.push([s, l]); },
   add: async (e: any, item: any) => { const row = { ...item, id: 'N' + ((store as any)[e].length + 1) }; (store as any)[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
   update: async (e: any, id: any, p: any) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = (store as any)[e].find((x: any) => x.id === id); Object.assign(r, p); return r; },
@@ -46,25 +46,25 @@ for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
 const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
-const lookOf = (i: any) => eng().enLook(i, nowMs());
-const events = (type: any) => eng().events.filter((e: any) => e.type === type);
-const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { en: 'swap' }, blur() {}, closest: () => ({ dataset: { lane: String(lane) }, querySelector: () => ({ hidden: true, value: '' }), ...over }) }) } });
+const lookOf = (i: number) => eng().enLook(i, nowMs());
+const events = (type: string) => eng().events.filter((e: any) => e.type === type);
+const pressSwap = (lane: number, over: any = {}) => E('enpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { en: 'swap' }, blur() {}, closest: () => ({ dataset: { lane: String(lane) }, querySelector: () => ({ hidden: true, value: '' }), ...over }) }) } });
 
 (async () => {
   await wait(50); ctx.__sent = sent;
   store.teams = [{ id: 'T1', name: 'Red Bulls', drivers: ['d1', 'd2'], picture: 'data:image/jpeg;base64,RED' }, { id: 'T2', name: 'Blue Moons', drivers: ['d3', 'd4'] }, { id: 'T3', name: 'Solo', drivers: ['d1'] }, { id: 'T4', name: 'Trio', drivers: ['d2', 'd3', 'd4'] }];
   const esetup = (over?: any) => ({ name: 'Day race', sessionType: 'endurance', enduranceBy: 'laps', laps: 6, endRule: 'all', swapUnit: 'laps', swapMode: 'every', swapEvery: 2, swapWarn: 1, swapConfirm: 'both', swapSeconds: 0.2, swapNext: 'order', swapGrace: 30, swapLate: 'count', layout: '', ...over });
   const eRows = [{ teamId: 'T1', carId: 'c1', driverId: 'd1' }, { teamId: 'T2', carId: 'c2', driverId: 'd3' }];
-  const lapOn = async (lane: any) => { key(String(lane + 1)); await wait(80); };
+  const lapOn = async (lane: number) => { key(String(lane + 1)); await wait(80); };
 
   // ---------- the Home tab: a team, a car and the driver who starts ----------
   {
@@ -74,14 +74,14 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
       run("state.settings.lastSetupId = 'es1'; state.settings.assignments = " + JSON.stringify({ es1: asg }) + "; state.settings.heatEdits = {}; state.settings.heatSeeds = { es1: 5 }; state.tab = 'home'; state.race = null; state.rotMsg = null; live = null");
       await run('render()'); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"');
     };
-    const change = async (row: any, k: any, value: any) => { await E('view').onchange({ target: { dataset: { k }, value, closest: () => ({ dataset: { row: String(row) } }) } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
-    const clickHome = async (b: any) => { await E('view').onclick({ target: { closest: (sel: any) => (sel === 'button' ? { dataset: {}, ...b } : null) } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
+    const change = async (row: number, k: string, value: string) => { await E('view').onchange({ target: { dataset: { k }, value, closest: () => ({ dataset: { row: String(row) } }) } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
+    const clickHome = async (b: any) => { await E('view').onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: {}, ...b } : null) } }); await wait(30); return E('view').innerHTML.replace(/&quot;/g, '"'); };
     const assignments = () => run('state.settings.assignments.es1');
-    const rowsOf = (h: any) => h.split('data-row="').slice(1);
-    const options = (rowHtml: any, k: any) => { const m = new RegExp('<select data-k="' + k + '"[^>]*>(.*?)</select>').exec(rowHtml); return m ? [...m[1].matchAll(/<option value="([^"]*)"( selected)?>([^<]*)</g)].map(x => ({ v: x[1], sel: !!x[2], t: x[3] })) : null; };
+    const rowsOf = (h: string) => h.split('data-row="').slice(1);
+    const options = (rowHtml: string, k: string) => { const m = new RegExp('<select data-k="' + k + '"[^>]*>(.*?)</select>').exec(rowHtml); return m ? [...m[1].matchAll(/<option value="([^"]*)"( selected)?>([^<]*)</g)].map(x => ({ v: x[1], sel: !!x[2], t: x[3] })) : null; };
     let hh = await home({}, [{ driverId: '', carId: '' }, { driverId: '', carId: '' }]);
     say('the Home tab says what the setup is: an Endurance Race', hh.includes('<span class="hs-chip hs-type"><b>Endurance Race</b></span>') && /Living room<\/span><span class="hs-chip">2 lanes<\/span>/.test(hh));
-    say('every lane has a team (it has to be chosen), a starting driver and a car', rowsOf(hh).length === 2 && rowsOf(hh).every((r: any) => options(r, 'teamId')![0].t === '(choose a team)' && options(r, 'driverId') && options(r, 'carId')));
+    say('every lane has a team (it has to be chosen), a starting driver and a car', rowsOf(hh).length === 2 && rowsOf(hh).every((r: string) => options(r, 'teamId')![0].t === '(choose a team)' && options(r, 'driverId') && options(r, 'carId')));
     say('...a lane without a team has no starting driver to choose from, and says what the blank means (the first of the team)', options(rowsOf(hh)[0], 'driverId')!.length === 1 && options(rowsOf(hh)[0], 'driverId')![0].t === '(starting driver: the first of the team)');
     say('...and the race can not start: every lane needs a team and a car', hh.includes('Lane 1 needs a team and a car.') && hh.includes('Lane 2 needs a team and a car.') && /id="start" disabled/.test(hh));
     hh = await change(0, 'teamId', 'T1');
@@ -170,7 +170,7 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
   say('...and told the state of the swaps and who is at the wheel in every message', sent.dyn && sent.dyn.cars[0].en && sent.dyn.cars[0].en.due && sent.dyn.cars[0].driverName === 'Alex' && sent.dyn.cars[1].driverName === 'Kim');
   { // 1.36.0: the Driver stats page of a car that has to swap: the swap signal flashes across the top, the swap timer says now, and the drivers can be cells too
     const host = document.createElement('div'); await run('LiveView.mount')(host, {}); await wait(50); run('LiveView.go')('driver'); await wait(80);
-    const h = () => E('lv-dstats').innerHTML, cell = (k: any) => new RegExp(`<div class="lv-dg lv-stat[^"]*" data-cell="${k}" style="([^"]*)">(.*?)</div>`).exec(h());
+    const h = () => E('lv-dstats').innerHTML, cell = (k: string) => new RegExp(`<div class="lv-dg lv-stat[^"]*" data-cell="${k}" style="([^"]*)">(.*?)</div>`).exec(h());
     const sig = cell('swapsignal'), tim = cell('swaptimer');
     say('the default grid of a car that is due to swap has the swap signal across the top, in the colour of the signal (and no label), with who comes out and who steps in', !!sig && sig[1].startsWith('grid-column:1 / span 4;grid-row:1 / span 1;background:') && /<strong><span class="swsig"><b>SWAP<\/b><small>Alex \u2192 Sam<\/small>/.test(sig[2]) && !sig[2].includes('muted'));
     say('...and the swap timer says NOW, red, with its label (the swap rows are drawn because the car swaps: the signal is the first row, the timer the fifth)', !!tim && /background:#e03131/.test(tim[1]) && tim[2].includes('Swap timer') && tim[2].includes('<strong>NOW</strong>') && /grid-row:5 \/ span 1/.test(tim[1]) && /grid-row:1 \/ span 1/.test(sig![1]));
@@ -187,7 +187,7 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
   say('a swap command for a lane without a car, or without a lane, does nothing; the next driver can not be chosen when the setup does not let the Race Director choose', eng().cars[0].driverName === 'Sam' && eng().cars[0].en.swaps === 1 && eng().cars[0].en.picked === false);
   { // 1.12.1: the Endurance folder of the Race Director page is brown, and comes last
     const host = document.createElement('div'); await run('LiveView.mount')(host, {}); run('LiveView.go')('director'); await wait(80);
-    const html = E('lv-body').innerHTML, at = (k: any) => html.indexOf(`data-dirf="${k}"`), css = fs.readFileSync(path.join(R, 'renderer', 'styles.css'), 'utf8');
+    const html = E('lv-body').innerHTML, at = (k: string) => html.indexOf(`data-dirf="${k}"`), css = fs.readFileSync(path.join(R, 'renderer', 'styles.css'), 'utf8');
     say('the Race Director page of an Endurance Race has an Endurance folder, brown, after the Adjust and Penalties folders (it is the last folder)', at('endurance') > at('penalties') && at('penalties') > at('adjust') && html.includes('<details class="dbfolder dirfolder dir-brown" data-dirf="endurance" open><summary><strong>Endurance</strong>') && html.lastIndexOf('<details class="dbfolder dirfolder') === html.indexOf('<details class="dbfolder dirfolder dir-brown"'));
     say('...and the style sheet has the brown', /\.dir-brown\{--fc:#a8693a\}/.test(css));
     run('LiveView.unmount')();
@@ -240,7 +240,7 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
   const hsetup = (over?: any) => esetup({ enduranceBy: 'heats', heatBy: 'laps', laps: 4, heatPlan: 'manual', heats: 2, resultBy: 'laps', teamDriver: 'order', ...over });
   const plan2 = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]];
   const hdrivers = () => eng().cars.map((c: any) => c.lane + ':' + c.teamName + ':' + c.driverName).join();
-  const toLaps = async (lane: any, n: any) => { for (let k = 0; k < 12 && eng().cars[lane].laps.length < n; k++) await lapOn(lane); };
+  const toLaps = async (lane: number, n: number) => { for (let k = 0; k < 12 && eng().cars[lane].laps.length < n; k++) await lapOn(lane); };
   const oldSnap = { v: 1, sentinel: true }; kept.snap = oldSnap; kept.saves = 0; kept.clears = 0; // (a race that was interrupted earlier and is still kept)
   await openRace(hsetup(), store.tracks[0], [{ teamId: 'T1', carId: 'c1' }, { teamId: 'T2', carId: 'c2' }], { byTeam: true, schedule: plan2 });
   say('a heat-based Endurance Race: the heat races the teams, each with the first driver of its roster, the roster in the car and the rules of the swaps', hdrivers() === '0:Red Bulls:Alex,1:Blue Moons:Kim' && eng().cars.every((c: any) => c.en && c.roster.length === 2) && eng().endurance.every === 2 && E('enpanel').hidden === false);
@@ -269,20 +269,20 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
 
   // ---------- the swap panel: what it shows ----------
   {
-    const part = (k: any) => ({ dataset: { en: k }, hidden: false, disabled: false, textContent: '', className: '', innerHTML: '', value: '', closest: () => null });
+    const part = (k: string) => ({ dataset: { en: k }, hidden: false, disabled: false, textContent: '', className: '', innerHTML: '', value: '', closest: () => null });
     const fake = () => {
       const rowsOf = {}, rows2 = {};
-      [0, 1, 2].forEach(l => { const r: any = { hidden: false, dataset: { lane: String(l) }, parts: {} }; ['team', 'driver', 'stint', 'chip', 'why', 'next', 'nextname', 'swap'].forEach(k => { r.parts[k] = part(k); r.parts[k].closest = () => r; }); r.querySelector = (sel: any) => r.parts[/data-en="(\w+)"/.exec(sel)![1]]; (rowsOf as any)[l] = r;
+      [0, 1, 2].forEach(l => { const r: any = { hidden: false, dataset: { lane: String(l) }, parts: {} }; ['team', 'driver', 'stint', 'chip', 'why', 'next', 'nextname', 'swap'].forEach(k => { r.parts[k] = part(k); r.parts[k].closest = () => r; }); r.querySelector = (sel: string) => r.parts[/data-en="(\w+)"/.exec(sel)![1]]; (rowsOf as any)[l] = r;
         const r2: any = { hidden: false, parts: { totals: part('totals') } }; r2.querySelector = () => r2.parts.totals; (rows2 as any)[l] = r2; });
       const info = part('info');
-      const box: any = { hidden: true, innerHTML: '', querySelector: (sel: any) => (/tr\[data-lane="(\d+)"\]/.test(sel) ? (rowsOf as any)[/"(\d+)"/.exec(sel)![1]] : /tr\[data-lane2="(\d+)"\]/.test(sel) ? (rows2 as any)[/"(\d+)"/.exec(sel)![1]] : info) };
+      const box: any = { hidden: true, innerHTML: '', querySelector: (sel: string) => (/tr\[data-lane="(\d+)"\]/.test(sel) ? (rowsOf as any)[/"(\d+)"/.exec(sel)![1]] : /tr\[data-lane2="(\d+)"\]/.test(sel) ? (rows2 as any)[/"(\d+)"/.exec(sel)![1]] : info) };
       return { rowsOf, rows2, info, box };
     };
     const En = ctx.Endurance, mkEng = (over: any = {}, rost = true) => { const e = ctx.RaceEngine.createRace({ type: 'timed', duration: 600, endRule: 'all', endurance: En.clean({ sessionType: 'endurance', swapEvery: 30, swapWarn: 1, swapGrace: 30, ...over }),
       entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex', teamName: 'Red Bulls', carId: 'c1', ...(rost ? { roster: [{ id: 'd1', name: 'Alex' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }] } : {}) }, { lane: 1, driverId: 'd4', driverName: 'Lee', carId: 'c2' }] }); e.start(0); return e; };
-    const min = (m: any) => m * 60000;
+    const min = (m: number) => m * 60000;
     { const { rowsOf, rows2, info, box } = fake(); let ph = 'running'; const E2 = mkEng(), sends: any[] = [];
-      const panel = run('EndurancePanel').build(box, { eng: () => E2, lanes: [0, 1, 2], phase: () => ph, now: () => min(clock), send: (l: any, what: any, id: any) => sends.push([l, what, id]) });
+      const panel = run('EndurancePanel').build(box, { eng: () => E2, lanes: [0, 1, 2], phase: () => ph, now: () => min(clock), send: (l: number, what: string, id: any) => sends.push([l, what, id]) });
       var clock = 5; E2.tick(min(5)); panel.update();
       say('the panel shows a row for the team that swaps, with its driver and how long he has been at the wheel; a lane with a car that does not swap, and a lane with no car, are hidden', box.hidden === false && (rowsOf as any)[0].hidden === false && (rowsOf as any)[1].hidden === true && (rowsOf as any)[2].hidden === true && (rows2 as any)[1].hidden === true && (rowsOf as any)[0].parts.team.textContent === 'Red Bulls' && (rowsOf as any)[0].parts.driver.textContent === 'Alex' && (rowsOf as any)[0].parts.stint.textContent === '5:00 · 0 laps');
       say('...it says the rules, and how long it is to the swap (green), and who is next (in turn: no list to choose from)', info.textContent === 'a swap every 30 minutes' && (rowsOf as any)[0].parts.chip.textContent === 'Swap in 25:00' && (rowsOf as any)[0].parts.chip.className === 'enchip en-ok' && (rowsOf as any)[0].parts.nextname.textContent === 'Sam' && (rowsOf as any)[0].parts.next.hidden === true && (rowsOf as any)[0].parts.nextname.hidden === false);
@@ -302,7 +302,7 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
       say('when the race is over the button is off', (rowsOf as any)[0].parts.swap.disabled === true);
     }
     { const { rowsOf, box } = fake(), sends: any[] = []; const E2 = mkEng({ swapNext: 'chosen', stintMin: 10, swapMode: 'free', stintMax: 40, totalMax: 0 }); E2.tick(min(5));
-      const panel = run('EndurancePanel').build(box, { eng: () => E2, lanes: [0, 1], phase: () => 'running', now: () => min(5), send: (l: any, what: any, id: any) => sends.push([l, what, id]) }); panel.update();
+      const panel = run('EndurancePanel').build(box, { eng: () => E2, lanes: [0, 1], phase: () => 'running', now: () => min(5), send: (l: number, what: string, id: string) => sends.push([l, what, id]) }); panel.update();
       say('free swapping: before the shortest stint the chip says from when, and the button says the swap is too early', (rowsOf as any)[0].parts.chip.textContent === 'Swap from 5:00' && (rowsOf as any)[0].parts.swap.textContent === 'Swap done (too early)');
       say('...the Race Director chooses: a list with the drivers of the team (the one at the wheel can not be chosen), the one in turn selected', (rowsOf as any)[0].parts.next.hidden === false && (rowsOf as any)[0].parts.nextname.hidden === true && (rowsOf as any)[0].parts.next.innerHTML.includes('<option value="d2">Sam</option>') && (rowsOf as any)[0].parts.next.innerHTML.includes('<option value="d1" disabled>Alex (is at the wheel)</option>') && (rowsOf as any)[0].parts.next.value === 'd2');
       (rowsOf as any)[0].parts.next.value = 'd3';
@@ -404,7 +404,7 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
       api.saveResume = sv; saved.length = 0; kept.snap = null; }
     // the Home tab
     const homeView = async () => { run("state.tab = 'home'; state.race = null; live = null"); await run('render()'); await wait(40); return E('view').innerHTML.replace(/&quot;/g, '"'); };
-    const click = async (b: any) => { await E('view').onclick({ target: { closest: (sel: any) => (sel === 'button' ? { dataset: {}, ...b } : null) } }); await wait(40); };
+    const click = async (b: any) => { await E('view').onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: {}, ...b } : null) } }); await wait(40); };
     store.racesetups = [{ id: 'es1', ...setupR, track: 't1' }];
     kept.snap = null; let hv = await homeView();
     say('with nothing kept, the Home tab has no note about an interrupted race', !hv.includes('A race was interrupted') && !hv.includes('resumego'));
@@ -438,7 +438,7 @@ const pressSwap = (lane: any, over: any = {}) => E('enpanel').onclick({ target: 
   }
 
   // ---------- the results of an Endurance Race ----------
-  { const sub = async (x: any) => { run(`state.settings = { theme: 'dark' }; state.tab = 'database'; state.sub = '${x}'`); await run('render()'); await wait(30); };
+  { const sub = async (x: string) => { run(`state.settings = { theme: 'dark' }; state.tab = 'database'; state.sub = '${x}'`); await run('render()'); await wait(30); };
     store.tracks = [{ id: 't1', name: 'Living room', lanes: 2 }];
     const standings = [{ pos: 1, asTeam: true, driverId: '', driverName: 'Red Bulls', teamId: 'T1', teamName: 'Red Bulls', carId: 'c1', carName: 'Car1', laps: 6, points: 0, best: 4800, total: 31000, swaps: 2, swapLost: 1, short: [{ driverId: 'd2', driverName: 'Sam', laps: 1, ms: 5000 }],
       drivers: [{ driverId: 'd1', driverName: 'Alex', laps: 4, ms: 20000 }, { driverId: 'd2', driverName: 'Sam', laps: 1, ms: 5000 }],

@@ -4,7 +4,7 @@ const ui=fs.readFileSync(require('node:path').join(__dirname, '../renderer/dsui.
 function harness(){
   const timers: any[]=[],ctx=vm.createContext({Hardware:H,DsTiming:require('../renderer/dstiming'),performance:{now:()=>1250},document:{getElementById:()=>null},setTimeout:(fn: any)=>{timers.push(fn);return timers.length;},state:{settings:{dsType:'ds300'}}});
   vm.runInContext(ui,ctx);
-  return {ctx,timers,run:(s: any)=>vm.runInContext(s,ctx)};
+  return {ctx,timers,run:(s: string)=>vm.runInContext(s,ctx)};
 }
 test('reference speeds preserve existing defaults and distinguish 56000 from 57600',()=>{
   assert.equal(H.serialConfig().baud,9600);

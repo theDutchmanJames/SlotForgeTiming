@@ -45,7 +45,7 @@ const ProfilesLib = (function (root: any) {
     }
   };
   // the race setups that use a profile (id '' = the Club default): Balance of Power only counts when the setup has it on; Time Tokens only in a Time Token Session
-  function usedBy(kind: any, setups: any, id: any, ids = []) {
+  function usedBy(kind: string, setups: any, id: string | null | undefined, ids = []) {
     const K = (KINDS as any)[kind],
       known = new Set<any>(ids);
     return (setups || [])
@@ -61,12 +61,12 @@ const ProfilesLib = (function (root: any) {
       .map((s: any) => s.name || 'Race setup');
   }
   // the settings of a profile (or of the settings): only its own keys
-  function copyOf(kind: any, from: any) {
+  function copyOf(kind: string, from: any) {
     const out = {};
     for (const k of (KINDS as any)[kind].keys) if (from && from[k] !== undefined) (out as any)[k] = JSON.parse(JSON.stringify(from[k]));
     return out;
   }
-  function nameError(name: any, others = []) {
+  function nameError(name: string | null | undefined, others = []) {
     const n = String(name || '').trim();
     if (!n) return 'Give the profile a name.';
     if (n.length > 60) return 'Use 60 letters or fewer.';

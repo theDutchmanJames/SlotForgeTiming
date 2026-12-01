@@ -2,9 +2,9 @@
 // SlotForge box must not swallow the lap letters after it. (The race-level faults, a disconnect or the box's safe state, are in boxscreen.test.js.)
 const assert = require('assert/strict');
 const HW = require('../renderer/hardware.js'), TM = require('../renderer/trackmate.js'), AB = require('../renderer/arduinobox.js'), AR = require('../renderer/arduinorace.js');
-let groups = 0; const test = (n: any, f: any) => { f(); groups++; console.log('ok   ' + n); };
-const enc = (s: any) => Uint8Array.from([...s].map(c => c.charCodeAt(0)));
-const ticks = (P: any, s: any) => P.feed(enc(s)).filter((m: any) => m.type === 'tick').map((m: any) => m.ms);
+let groups = 0; const test = (n: string, f: any) => { f(); groups++; console.log('ok   ' + n); };
+const enc = (s: string) => Uint8Array.from([...s].map(c => c.charCodeAt(0)));
+const ticks = (P: any, s: string) => P.feed(enc(s)).filter((m: any) => m.type === 'tick').map((m: any) => m.ms);
 
 test('Trackmate: a normal tick is one tick, as before (also a tick without its LF)', () => {
   const P = HW.trackmateParser();
@@ -32,7 +32,7 @@ test('Trackmate: something that cannot be a clock step is no tick (the clock doe
 test('Trackmate: a car that stands on the pit sensor stays there when a CR is lost (no release dated in the past, no extra lap)', () => {
   let t = 0; const L = TM.createLink({ now: () => t }); L.setConnected(true); L.setHold(2000);
   const ev: any[] = []; L.on((e: any) => ev.push(e.type));
-  const tick = (ms: any, cr = true) => { t += ms; L.feed(enc(String(ms) + '\n' + (cr ? '\r' : ''))); };
+  const tick = (ms: number, cr = true) => { t += ms; L.feed(enc(String(ms) + '\n' + (cr ? '\r' : ''))); };
   for (let i = 0; i < 20; i++) tick(200);
   for (let i = 0; i < 20; i++) { tick(200); L.feed(enc('A')); }
   assert.deepEqual(ev, ['hit', 'block']); ev.length = 0;
@@ -45,7 +45,7 @@ test('Trackmate: a car that stands on the pit sensor stays there when a CR is lo
 test('SlotForge box: a cut-off "[...]" event ends at the next line or "[" and the lap letters after it still count', () => {
   let t = 0; const L = AB.createLink({ now: () => t }); L.setConnected(true);
   const hits: any[] = []; L.on((e: any) => { if (e.type === 'hit') hits.push(e.lane); });
-  const feed = (s: any) => L.feed(enc(s));
+  const feed = (s: string) => L.feed(enc(s));
   feed('200\n\r[!'); feed('5\n\rA'); for (let i = 0; i < 3; i++) feed('200\n\r'); feed('3\n\rB'); for (let i = 0; i < 3; i++) feed('200\n\r'); feed('0\n\r[!]');
   assert.deepEqual(hits, [0, 1]);
   const P = AB.parser();
@@ -57,7 +57,7 @@ test('SlotForge box: a cut-off "[...]" event ends at the next line or "[" and th
 });
 test('SlotForge box: the race binding is told when the box enters its safe state', () => {
   const subs: any[] = []; let safe = 0; const sent = [];
-  const link = { connected: true, on: (f: any) => { subs.push(f); return () => {}; }, send: (b: any) => sent.push(b), setPower() {}, onStatus: () => () => {} };
+  const link = { connected: true, on: (f: any) => { subs.push(f); return () => {}; }, send: (b: Uint8Array) => sent.push(b), setPower() {}, onStatus: () => () => {} };
   const b = AR.bind({ link, cars: () => [], crossCar() {}, blockCar() {}, unblockCar() {}, actions: {}, trackcall() {}, phase: () => 'running', lights: () => 0, flag: () => '', setup: {}, keepalive: false, onSafe: () => safe++ });
   subs.forEach(f => f({ type: 'safe', on: true })); assert.equal(safe, 1);
   subs.forEach(f => f({ type: 'safe', on: false })); assert.equal(safe, 1);

@@ -4,7 +4,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 (global as any).window = global;
-(global as any).esc = (s: any) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as any).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
 (global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };
@@ -37,9 +37,9 @@ test('a lap far from the usual one is suspect: about two laps (a crossing missed
     short = Review.lapFacts(r.cars[2], 30, med(r.cars[2]), false),
     plain = Review.lapFacts(r.cars[0], 5, med(r.cars[0]), false);
   assert.equal(long.kind, 'sus');
-  assert.match(long.tags.map((x: any) => x[1]).join(), /About 2 laps: a crossing missed\?/);
+  assert.match(long.tags.map((x: string[]) => x[1]).join(), /About 2 laps: a crossing missed\?/);
   assert.equal(short.kind, 'sus');
-  assert.match(short.tags.map((x: any) => x[1]).join(), /counted twice/);
+  assert.match(short.tags.map((x: string[]) => x[1]).join(), /counted twice/);
   assert.equal(plain.kind, 'ok');
   r.setInvalid(0, 5, true);
   assert.equal(Review.lapFacts(r.cars[0], 5, med(r.cars[0]), false).kind, 'bad');
@@ -48,7 +48,7 @@ test('a lap far from the usual one is suspect: about two laps (a crossing missed
 test('the classification has a row per driver in its order, with a lap chart, and no lap buttons until a driver is picked', () => {
   Review.reset();
   const r = race(),
-    h = Review.finishHtml(r, { settings: {}, color: (l: any) => ['#e5484d', '#4c9aff', '#f2b705'][l] });
+    h = Review.finishHtml(r, { settings: {}, color: (l: number) => ['#e5484d', '#4c9aff', '#f2b705'][l] });
   assert.equal((h.match(/<article class="rfinish-card/g) || []).length, 3);
   assert.equal((h.match(/class="rf-sparkline"/g) || []).length, 3);
   assert.ok(h.includes('1 suspect'), 'the rows say how many laps are suspect');
@@ -139,7 +139,7 @@ test('during the race (Race Director page): the drivers with their little chart,
     () => {},
     () => {}
   );
-  const click = (dataset: any, inNav?: any) =>
+  const click = (dataset: any, inNav?: boolean) =>
     root.onclick({ target: { closest: () => ({ dataset, disabled: false, closest: () => (inNav ? {} : null) }) } });
   await click({ rv: 'laps', excl: '1', car: '1' });
   h = Review.lapDeskHtml(r, {});

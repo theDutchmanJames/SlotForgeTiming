@@ -12,11 +12,11 @@ const syncParts = (html: any) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = (els as any)[id] || ((els as any)[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: any) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+const mk = (id?: string) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
 const els = {};
-const keyListeners = new Set(); const document = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av1' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -29,7 +29,7 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => { saved.push([s, l]); },
   add: async (e: any, item: any) => { const row = { ...item, id: 'N' + (store[e].length + 1) }; store[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
   update: async (e: any, id: any, p: any) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = store[e].find((x: any) => x.id === id); Object.assign(r, p); return r; },
@@ -42,14 +42,14 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) 
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const timers = new Set(); // (every timer of the app: a race that is dropped by the test, without finishing, would keep its timer)
-const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: any, ms: any) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
+const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: any, ms: number) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
@@ -64,11 +64,11 @@ const nowMs = () => run('performance.now()');
   const ctrack = { id: 'ct', name: 'Cup track', lanes: 4, length: 10, laneModifier: 'measured', laneLengths: '10, 12, 11, 9' };
   store.tracks = [ctrack];
   const Dz = JSON.parse(run('JSON.stringify(Rows.defaultDesign())'));
-  const rdw = (types: any, opts: any = {}) => types.map((t: any, i: any) => { const w = JSON.parse(run(`JSON.stringify(Widgets.newWidget('${t}', 0, ${10 + i * 100}, 5))`)); w.w = 95; w.h = 60; w.showTitle = false; if (opts[t]) w.opt = opts[t]; return w; });
+  const rdw = (types: string[], opts: any = {}) => types.map((t: string, i: number) => { const w = JSON.parse(run(`JSON.stringify(Widgets.newWidget('${t}', 0, ${10 + i * 100}, 5))`)); w.w = 95; w.h = 60; w.showTitle = false; if (opts[t]) w.opt = opts[t]; return w; });
   store.rowdesigns = [{ ...Dz, id: 'rd', name: 'Season row', widgets: rdw(['position', 'name', 'lap', 'bestlap', 'avglap', 'totaltime', 'champpoints', 'gap']) },
     { ...Dz, id: 'rdd', name: 'Season distance', widgets: rdw(['name', 'distance'], { distance: { update: 'exact', decimals: '0' } }) },
     { ...Dz, id: 'rdp', name: 'Season points before', widgets: rdw(['name', 'champpoints'], { champpoints: { live: false } }) }];
-  const lb = (id: any, opt: any) => ({ ...JSON.parse(run("JSON.stringify(Widgets.newWidget('leaderboard', null, 10, 10))")), id, opt });
+  const lb = (id: string, opt: any) => ({ ...JSON.parse(run("JSON.stringify(Widgets.newWidget('leaderboard', null, 10, 10))")), id, opt });
   const layout = { ...JSON.parse(run('JSON.stringify(Widgets.defaultLayout())')), id: 'CL', name: 'Season boards' };
   layout.widgets = [lb('lbAll', { countOver: 'all' }), lb('lbRow', { countOver: 'all', design: 'rd' }), lb('lbThis', {}), lb('lbRowThis', { design: 'rd' }), lb('lbDist', { countOver: 'all', design: 'rdd' }), lb('lbWas', { countOver: 'all', design: 'rdp' })];
   store.layouts = [layout];
@@ -78,9 +78,9 @@ const nowMs = () => run('performance.now()');
   const CH = { id: 'ch1', name: 'Cup', rounds: [{ id: 'r1', name: 'One', track: 'ct', date: '', sessions: [{ id: 'a1', setup: 'sr', share: 100 }] }, { id: 'r2', name: 'Two', track: 'ct', date: '', sessions: [{ id: 'b1', setup: 'sr', share: 100 }] }, { id: 'r3', name: 'Three', track: 'ct', date: '', sessions: [{ id: 'c1', setup: 'sr', share: 100 }] }],
     roster: [{ driver: 'd1' }, { driver: 'd2' }, { driver: 'd3' }] };
   store.championships = [CH];
-  const tag = (ri: any, kind?: any) => ({ id: 'ch1', name: 'Cup', round: ri + 1, roundId: ['r1', 'r2', 'r3'][ri], session: 1, sessionId: ['a1', 'b1', 'c1'][ri], kind: kind || 'race', share: 100 });
-  const srow = (pos: any, d: any, name: any, laps: any, best: any) => ({ pos, driverId: d, driverName: name, carId: 'c' + d.slice(1), laps, best, total: laps * 5500 });
-  const slap = (sid: any, d: any, lane: any, times: any) => times.map((time: any, i: any) => ({ sessionId: sid, driverId: d, trackId: 'ct', lane, lapNumber: i + 1, time }));
+  const tag = (ri: number, kind?: string) => ({ id: 'ch1', name: 'Cup', round: ri + 1, roundId: ['r1', 'r2', 'r3'][ri], session: 1, sessionId: ['a1', 'b1', 'c1'][ri], kind: kind || 'race', share: 100 });
+  const srow = (pos: number, d: string, name: string, laps: number, best: number) => ({ pos, driverId: d, driverName: name, carId: 'c' + d.slice(1), laps, best, total: laps * 5500 });
+  const slap = (sid: string, d: string, lane: number, times: number[]) => times.map((time: number, i: number) => ({ sessionId: sid, driverId: d, trackId: 'ct', lane, lapNumber: i + 1, time }));
   // round 1: Sam wins, Alex second, Kim third; round 2: Alex wins, Kim second, Sam third (both awarded: Sam 40, Alex 43, Kim 33); a race of round 3 that is not awarded (S3), and an earlier run of this very race that is awarded (S4)
   store.sessions = [
     { id: 'S1', date: '2026-10-01T12:00:00Z', trackId: 'ct', champ: { ...tag(0), awarded: '2026-10-01T13:00:00Z' }, standings: [srow(1, 'd2', 'Sam', 3, 5000), srow(2, 'd1', 'Alex', 3, 5200), srow(3, 'd3', 'Kim', 2, 5400)] },
@@ -89,14 +89,14 @@ const nowMs = () => run('performance.now()');
     { id: 'S4', date: '2026-10-15T09:00:00Z', trackId: 'ct', champ: { ...tag(2), awarded: '2026-10-15T10:00:00Z' }, standings: [srow(1, 'd3', 'Kim', 3, 5000), srow(2, 'd1', 'Alex', 3, 5100)] }];
   store.laps = [...slap('S1', 'd2', 2, [5000, 5500, 5500]), ...slap('S1', 'd1', 1, [5200, 5300, 5400]), ...slap('S1', 'd3', 3, [5400, 5600]),
     ...slap('S2', 'd1', 1, [4900, 5000, 5100]), ...slap('S2', 'd3', 3, [5100, 5200, 5300]), ...slap('S2', 'd2', 2, [5300, 5400]), ...slap('S4', 'd3', 3, [5000, 5100, 5200])];
-  const board = (id: any) => run('live.nodes').find((n: any) => n.w.id === id).val.innerHTML;
-  const text = (h: any) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const lapOn = async (lane: any) => { key(String(lane + 1)); await wait(60); };
-  const click = (rv: any, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
+  const board = (id: string) => run('live.nodes').find((n: any) => n.w.id === id).val.innerHTML;
+  const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const lapOn = async (lane: number) => { key(String(lane + 1)); await wait(60); };
+  const click = (rv: string, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
   const viewerBoard = (opt: any, _rd?: any) => run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const S = v.shared(performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(opt)} }, { ...S, rowDesigns: ${JSON.stringify(store.rowdesigns)} }).html; })()`);
   // the total time of a car that is on track runs on with the clock, so two screens drawn a moment apart can differ in that column only
-  const noTotal = (t: any) => t.replace(/(\d+ \S+ \d+ [\d.]+ [\d.]+) [\d.]+/g, '$1 T');
-  const fmt = (ms: any) => run(`RaceEngine.fmtTime(${ms})`);
+  const noTotal = (t: string) => t.replace(/(\d+ \S+ \d+ [\d.]+ [\d.]+) [\d.]+/g, '$1 T');
+  const fmt = (ms: number) => run(`RaceEngine.fmtTime(${ms})`);
 
   // ---------- a race of round 3 of the championship ----------
   run('window.__sn = 0; { const o = Season.now; Season.now = (...a) => { window.__sn++; return o(...a); }; }'); // (how often the standings are worked out)
@@ -140,7 +140,7 @@ const nowMs = () => run('performance.now()');
   saved.length = 0; kept.snap = null;
   await openRace(SHEAT, ctrack, rows(1, 2, 3), { champ: tag(2) });
   run('state.autoFinalize = false');
-  const ci = (p: any) => eng().cars.findIndex((c: any) => c.participant === p), laneOf = (p: any) => eng().cars[ci(p)].lane;
+  const ci = (p: number) => eng().cars.findIndex((c: any) => c.participant === p), laneOf = (p: number) => eng().cars[ci(p)].lane;
   say('a heat race of the championship starts like any race of it: the standings of the rounds (Alex 43, Sam 40, Kim 33), nothing of earlier heats yet', /^1 Alex 6 4\.900 5\.150 30\.900 43 2 Sam 5 5\.000 5\.340 26\.700 40 −3 3 Kim 5 5\.100 5\.320 26\.600 33 −10$/.test(text(board('lbRow'))) && sent.stat!.prior.length === 0 && sent.stat!.past.length === 3);
   key(' '); await until(() => phase() === 'running', 5000); await wait(100);
   say('...the heat has started and nobody has done a lap: nothing is worth anything yet, the points now are the points before and the order is that of the rounds', same_(sent.dyn!.season.pts, [[0, 43, 43], [1, 40, 40], [2, 33, 33]]) && same_(sent.dyn!.season.order, [[0, 43], [1, 40], [2, 33]]));
@@ -153,7 +153,7 @@ const nowMs = () => run('performance.now()');
   say('...the laps of the heat are added to those of the rounds (5 + 4, 6 + 2, 5 + 3) and the metres too (the laps of the heat times the length of the lane each car drove in, on top of 60, 60 and 55 of the rounds)', new RegExp('^Sam ' + (60 + m1[1]) + ' m Alex ' + (60 + m1[0]) + ' m Kim ' + (55 + m1[2]) + ' m$').test(text(board('lbDist'))));
   say('...the live link has what the heat left behind (prior: 2 valid laps each and the metres of the heat) and what the rounds left behind (past: unchanged)', sent.stat!.prior.length === 3 && sent.stat!.prior.every((x: any) => x.valid.length === 2) && same_(sent.stat!.prior.map((x: any) => [x.p, x.laps, x.dist]).sort(), [[0, 2, m1[0]], [1, 4, m1[1]], [2, 3, m1[2]]]) && same_(sent.stat!.past.map((x: any) => [x.p, x.laps]), [[0, 6], [1, 5], [2, 5]]));
   say('...and the average lap is made of the laps of the rounds and of the heat (Alex: his 6 laps and the 2 of heat 1)', (() => { const alex = sent.stat!.prior.find((x: any) => x.p === 0).valid, all = [5200, 5300, 5400, 4900, 5000, 5100, ...alex]; return alex.length === 2 && text(board('lbRow')).includes(' ' + fmt(all.reduce((a, b) => a + b, 0) / all.length) + ' '); })());
-  say('...the total time is the time of the rounds and of the heat (Alex: 30.900 and the time he raced in heat 1), and the same on another screen', (() => { const alexT = sent.dyn!.heat.before.find((x: any) => x[0] === 0)[2]; return alexT > 0 && text(board('lbRow')).includes(' ' + fmt(30900 + alexT) + ' ') && noTotal(text(viewerBoard({ countOver: 'all', design: 'rd' }))) === noTotal(text(board('lbRow'))); })());
+  say('...the total time is the time of the rounds and of the heat (Alex: 30.900 and the time he raced in heat 1), and the same on another screen', (() => { const alexT = sent.dyn!.heat.before.find((x: number[]) => x[0] === 0)[2]; return alexT > 0 && text(board('lbRow')).includes(' ' + fmt(30900 + alexT) + ' ') && noTotal(text(viewerBoard({ countOver: 'all', design: 'rd' }))) === noTotal(text(board('lbRow'))); })());
   say('...the heat that is kept for a restart still knows the championship of the race', !!kept.snap && !!kept.snap.race && same_(kept.snap.race.champ, tag(2)));
   key(' '); await until(() => phase() === 'running', 8000); await wait(100);
   for (const p of [0, 1, 2]) { await lapOn(laneOf(p)); await lapOn(laneOf(p)); }
@@ -171,7 +171,7 @@ const nowMs = () => run('performance.now()');
   saved.length = 0;
   await openRace({ ...SRACE, id: 'sp', penaltySystem: 'p1' }, ctrack, rows(1, 2, 3), { champ: tag(2) });
   key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-  { const lane = (d: any) => eng().cars.find((c: any) => c.driverId === 'd' + d).lane, idx = (d: any) => eng().cars.findIndex((c: any) => c.driverId === 'd' + d);
+  { const lane = (d: number) => eng().cars.find((c: any) => c.driverId === 'd' + d).lane, idx = (d: number) => eng().cars.findIndex((c: any) => c.driverId === 'd' + d);
     await lapOn(lane(2)); await lapOn(lane(1)); await wait(250);
     say('Sam has crossed first and Alex second: the race as it stands is Sam 65, Alex 61, Kim 48', same_(sent.dyn!.season.pts, [[0, 61, 43], [1, 65, 40], [2, 48, 33]]));
     eng().addPoints(idx(2), 3, nowMs()); await lapOn(lane(3)); await wait(250); // (Sam reaches the 3 points that disqualify; Kim does her first lap, which lets the app look at the race again)
@@ -183,7 +183,7 @@ const nowMs = () => run('performance.now()');
   store.fuelrules = [{ id: 'f2', name: 'Tiny tank', tank: 3, perLap: 2, rate: 10, empty: 'retire' }];
   await openRace({ ...SRACE, id: 'sp', fuelRules: 'f2' }, ctrack, rows(1, 2, 3), { champ: tag(2) });
   key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-  { const lane = (d: any) => eng().cars.find((c: any) => c.driverId === 'd' + d).lane;
+  { const lane = (d: number) => eng().cars.find((c: any) => c.driverId === 'd' + d).lane;
     await lapOn(lane(2)); await lapOn(lane(1)); await lapOn(lane(3)); await wait(250);
     say('everybody has done one lap (Sam first, Alex second, Kim third): the race as it stands is Sam 65, Alex 61, Kim 48', same_(sent.dyn!.season.pts, [[0, 61, 43], [1, 65, 40], [2, 48, 33]]));
     await lapOn(lane(2)); await wait(250); // (Sam's tank does not hold a second lap)
@@ -199,7 +199,7 @@ const nowMs = () => run('performance.now()');
     run('state.autoFinalize = false');
     say('a heat race of teams in a championship starts with both teams on 0 points, as the teams of the championship', sent.stat!.roster.length === 2 && sent.stat!.roster.every((x: any) => x.asTeam === true) && same_(sent.dyn!.season.pts, [[0, 0, 0], [1, 0, 0]]));
     key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-    const laneOfT = (p: any) => eng().cars.find((c: any) => c.participant === p).lane;
+    const laneOfT = (p: number) => eng().cars.find((c: any) => c.participant === p).lane;
     await lapOn(laneOfT(1)); await lapOn(laneOfT(1)); await lapOn(laneOfT(0)); await wait(250);
     say('Blue Moons are ahead with two laps, Red Bulls have one: the race as it stands is worth 25 points to the Blue Moons and 18 to the Red Bulls, and the board follows (the name is that of the driver who drives for the team: Kim for the Blue Moons, Alex for the Red Bulls)', same_(sent.dyn!.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn!.season.order, [[1, 25], [0, 18]]) && /^1 Kim .* 2 Alex /.test(text(board('lbAll'))) && text(viewerBoard({ countOver: 'all' })) === text(board('lbAll')));
   }
@@ -208,7 +208,7 @@ const nowMs = () => run('performance.now()');
   { const tagT = { id: 'ch2', name: 'Team Cup', round: 1, roundId: 'r1', session: 1, sessionId: 'a1', kind: 'race', share: 100 };
     await openRace({ name: 'Day race', sessionType: 'endurance', enduranceBy: 'laps', laps: 6, endRule: 'all', swapUnit: 'laps', swapMode: 'every', swapEvery: 2, swapWarn: 1, swapConfirm: 'both', swapSeconds: 0.2, swapNext: 'order', swapGrace: 30, swapLate: 'count', layout: 'CL' }, ctrack, [{ teamId: 'T1', driverId: 'd1', carId: 'c1' }, { teamId: 'T2', driverId: 'd3', carId: 'c2' }], { champ: tagT });
     key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-    const laneOfT = (i: any) => eng().cars[i].lane;
+    const laneOfT = (i: number) => eng().cars[i].lane;
     await lapOn(laneOfT(1)); await lapOn(laneOfT(1)); await lapOn(laneOfT(0)); await wait(250);
     say('an Endurance Race of two teams: the teams are the participants, the one with two laps (the Blue Moons) is worth 25 points as it stands and the Red Bulls 18', sent.stat!.roster.length === 2 && sent.stat!.roster.every((x: any) => x.asTeam === true) && same_(sent.dyn!.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn!.season.order, [[1, 25], [0, 18]])); }
   run('state.race = null; live = null'); timers.forEach(clearInterval as any);
@@ -226,7 +226,7 @@ const nowMs = () => run('performance.now()');
   }
   const overOf = () => JSON.parse(run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const O = Timing.overallState(v.shared(performance.now())); return JSON.stringify(O.standings().map(x => [x.car.lapsAll, x.car.laps.length, x.car.recorded])); })()`));
   say('after the last heat is recorded the board has every heat once: 4 laps for everybody (2 + 2), the lap times that count are 4 too (not 6), the metres are those of the two heats', /^1 \S+ 4 .* 2 \S+ 4 .* 3 \S+ 4 /.test(text(board('lbAll'))) && same_(overOf(), [[4, 4, true], [4, 4, true], [4, 4, true]]));
-  say('...and the same on the board that shows the metres: the laps of both heats times the length of the lane they were driven in, once', (() => { const m = text(board('lbDist')).match(/\d+ m/g) || []; return m.length === 3 && m.every((x: any) => { const v = parseInt(x, 10); return v >= 4 * 9 && v <= 4 * 12; }); })());
+  say('...and the same on the board that shows the metres: the laps of both heats times the length of the lane they were driven in, once', (() => { const m = text(board('lbDist')).match(/\d+ m/g) || []; return m.length === 3 && m.every((x: string) => { const v = parseInt(x, 10); return v >= 4 * 9 && v <= 4 * 12; }); })());
   run('state.race = null; live = null'); timers.forEach(clearInterval as any);
 
   // ---------- a driver who is not in the championship, and races that do not count over the rounds ----------
@@ -240,7 +240,7 @@ const nowMs = () => run('performance.now()');
   say('...if he wins the race he gets no points, and the places behind him move up (Sam 1st: 25 again, as the table says for the first finisher: here the first of the drivers of the championship)', /^1 .* 4 Lee /.test(text(board('lbRow'))) && sent.dyn!.season.pts[3][1] === null);
   run('state.race = null; live = null'); timers.forEach(clearInterval as any);
 
-  const plainStat = async (champ: any, label: any) => {
+  const plainStat = async (champ: any, label: string) => {
     await openRace(SRACE, ctrack, rows(1, 2, 3), champ ? { champ } : {});
     run('state.autoFinalize = false');
     say(label + ': no earlier rounds are in the live link, and the boards that count over all heats are the boards of the race', sent.stat!.past === null && sent.stat!.roster === null && sent.dyn!.season === null && text(board('lbAll')) === text(board('lbThis')) && /^1 Alex 0 – 2 Sam 0 – 3 Kim 0 –$/.test(text(board('lbAll'))));

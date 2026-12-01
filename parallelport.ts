@@ -38,11 +38,11 @@ function createController(options: any = {}) {
   const state = () => ({ platform, connected, race, armed: arm, testPin, error, config, clockUncertainty: uncertainty, lastSample });
   let uncertainty: any = null;
   const announce = () => notify({ type: 'state', ...state() });
-  const send = (text: any) => {
+  const send = (text: string) => {
     if (!child || child.killed || child.stdin.destroyed || !child.stdin.writable) throw Error('The parallel-port helper is not running.');
     child.stdin.write(text + '\n');
   };
-  const waiting = (type: any, id?: any, timeout = 4000) =>
+  const waiting = (type: string, id?: number, timeout = 4000) =>
     new Promise((resolve, reject) => {
       const entry: any = { type, id, resolve, reject, timer: null };
       entry.timer = setTimeout(() => {
@@ -51,14 +51,14 @@ function createController(options: any = {}) {
       }, timeout);
       waiters.add(entry);
     });
-  function rejectAll(message: any) {
+  function rejectAll(message: string) {
     for (const w of waiters) {
       clearTimeout(w.timer);
       w.reject(Error(message));
     }
     waiters.clear();
   }
-  async function ask(type: any, id: any, command: any) {
+  async function ask(type: string, id: number | undefined, command: string) {
     const reply = waiting(type, id);
     try {
       send(command);
@@ -75,7 +75,7 @@ function createController(options: any = {}) {
     arm = false;
     testPin = null;
   }
-  function terminate(message: any) {
+  function terminate(message: string) {
     error = message;
     connected = false;
     leaseActive = false;
@@ -146,7 +146,7 @@ function createController(options: any = {}) {
       await hello;
       return;
     }
-    child.stdout.on('data', (bytes: any) => {
+    child.stdout.on('data', (bytes: Buffer) => {
       if (gen !== generation || !child) return;
       lineBuffer += bytes.toString('utf8');
       try {
@@ -170,7 +170,7 @@ function createController(options: any = {}) {
     child.once('error', (x: any) => {
       if (gen === generation && child) terminate('Cannot run the Windows parallel-port helper: ' + x.message);
     });
-    child.once('exit', (code: any) => {
+    child.once('exit', (code: number | null) => {
       if (gen === generation && child) terminate(error || 'Parallel-port helper stopped (' + code + '). ' + stderr);
     });
     await hello;
@@ -310,16 +310,16 @@ function createController(options: any = {}) {
       throw x;
     }
   }
-  function outputs(value: any, lease: any) {
+  function outputs(value: any, lease: number) {
     if (!race || !leaseActive || lease !== raceLease) throw Error('This race no longer owns the parallel-port outputs.');
-    const roles = P.outputRoles(config.lanes).map((r: any) => r[0]);
+    const roles = P.outputRoles(config.lanes).map((r: string[]) => r[0]);
     if (!value || typeof value !== 'object' || Object.keys(value).some(k => !roles.includes(k) || typeof value[k] !== 'boolean'))
       throw Error('Invalid parallel-port output request.');
     wants = { ...value };
     write();
     return state();
   }
-  function armTests(on: any) {
+  function armTests(on: boolean) {
     if (race) throw Error('Output tests are unavailable during a race.');
     if (on && !connected) throw Error('Connect first.');
     clearTimeout(testTimer);
@@ -330,7 +330,7 @@ function createController(options: any = {}) {
     announce();
     return state();
   }
-  function test(pin: any, on: any) {
+  function test(pin: number, on: boolean) {
     if (!arm || race || !connected || !config.outputsOn) throw Error('Enable output tests while no race is open.');
     const a = P.assignments(config).find((a: any) => a.kind === 'out' && a.pin === pin);
     if (!a) throw Error('This pin has no assigned output.');
@@ -353,7 +353,7 @@ function createController(options: any = {}) {
       }, 1500);
     return { ...state(), testPin };
   }
-  function setRace(on: any, lanes: any, lease: any) {
+  function setRace(on: unknown, lanes: number, lease?: number) {
     if (typeof on !== 'boolean') throw Error('Invalid race ownership request.');
     if (!on) {
       if (!race || lease !== raceLease) return state();

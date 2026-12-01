@@ -5,7 +5,7 @@ function fieldHtml(f: any, v: any, extra: any) {
     return FormUI.field(f, v, {
       label: f.ask || ffl(f),
       hint: fh(f),
-      icon: (n: any) => Icons.svg(n, { size: 18, stroke: 1.8 }),
+      icon: (n: string) => Icons.svg(n, { size: 18, stroke: 1.8 }),
       picker: SetupWords.PICKER,
       parts: extra && extra.parts,
       partner: extra && extra.partner,
@@ -39,10 +39,10 @@ function fieldHtml(f: any, v: any, extra: any) {
       inp = `<input id="${id}" type="date" value="${esc(v)}">`;
       break;
     case 'choice':
-      inp = `<input id="${id}" list="${id}-l" value="${esc(v)}"><datalist id="${id}-l">${f.options.map((o: any) => `<option value="${esc(o)}">`).join('')}</datalist>`;
+      inp = `<input id="${id}" list="${id}-l" value="${esc(v)}"><datalist id="${id}-l">${f.options.map((o: string) => `<option value="${esc(o)}">`).join('')}</datalist>`;
       break;
     case 'list':
-      inp = `<select id="${id}"><option value=""></option>${f.options.map((o: any) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      inp = `<select id="${id}"><option value=""></option>${f.options.map((o: string) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       break;
     case 'color': {
       // (2.4.0) the lane colours as swatches and one of your own; an optional colour can be left empty
@@ -180,10 +180,10 @@ const fileAsDataUrl = (file: any) =>
 function resizeImage(file: any, max = 256, _png = false) {
   // eslint-disable-line no-unused-vars
   return Picture.load(file, max, Picture.levelOf(state.settings && state.settings.pictureQuality), {
-    url: { create: (f: any) => URL.createObjectURL(f), revoke: (u: any) => URL.revokeObjectURL(u) },
+    url: { create: (f: any) => URL.createObjectURL(f), revoke: (u: string) => URL.revokeObjectURL(u) },
     newImage: () => new Image(),
     read: fileAsDataUrl,
-    newCanvas: (w: any, h: any) => {
+    newCanvas: (w: number, h: number) => {
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;

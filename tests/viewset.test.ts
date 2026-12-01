@@ -1,6 +1,6 @@
 const V = require('../renderer/viewset.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const cols = [{ key: 'a', on: true }, { key: 'b', on: true }, { key: 'c', on: false }];
 const same = (x: any, y: any) => JSON.stringify(x) === JSON.stringify(y);
 

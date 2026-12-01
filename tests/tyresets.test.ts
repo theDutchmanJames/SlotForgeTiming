@@ -2,12 +2,12 @@
 // what happens when a set is gone, the correction of the Race Director, and the snapshot. And the rules on their own (pickFit, cleanSets).
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const pen = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
-const entries = (n: any, tyres = ['S', 'M', 'H', 'W'], team = null) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i], ...(team ? { teamId: team[i], teamName: 'Team ' + team[i] } : {}) }));
+const entries = (n: number, tyres = ['S', 'M', 'H', 'W'], team = null) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i], ...(team ? { teamId: team[i], teamName: 'Team ' + team[i] } : {}) }));
 // rec: the record of the Tyre Wear System; o: { cars, tyres, team (a team id per car), weather, type }
 const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.tyres, o.team), fuel: fuel(), penalty: pen,
@@ -16,7 +16,7 @@ const race = (rec: any, o: any = {}) => {
 };
 const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
 // one stop with no time for the tyres (changeSeconds 0): the car stops on the sensor at tb, the stop starts after the hold, the car leaves 3 s later
-const stop = (r: any, i: any, tb: any) => { r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); };
+const stop = (r: any, i: number, tb: number) => { r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); };
 const NOTIME = { changeSeconds: 0 };
 const SETS = (n: any, mode = 'car') => ({ setsMode: mode, sets: { H: 2, M: 2, S: 2, SS: 1, INT: 2, W: 2, ...n } });
 const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
@@ -26,7 +26,7 @@ const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
   ok('a new system has a set per car: 2 Hard, 2 Medium, 2 Soft, 1 Supersoft, 2 Intermediate, 2 Wet', d.setsMode === 'car' && same(d.sets, { H: 2, M: 2, S: 2, SS: 1, US: 1, HS: 1, SH: 2, INT: 2, W: 2 }));
   ok('a record from before 1.41.0 (no sets) has no limit, so the tyres change as in 1.40.0', T.clean({}).sets.mode === 'none' && T.clean({ setsMode: 'nonsense' }).sets.mode === 'none');
   ok('the sets are cleaned: whole numbers 0 to 99, a missing or wrong one is the default', same(T.cleanSets({ H: '3', M: -4, S: 2.6, SS: 'x', INT: 500 }), { H: 3, M: 0, S: 3, SS: 1, US: 1, HS: 1, SH: 2, INT: 99, W: 2 }) && same(T.cleanSets(null), T.DEFAULT_SETS));
-  ok('car, team and none are the three ways', same(T.SETS_MODES.map((x: any) => x[0]), ['none', 'car', 'team']) && T.clean({ setsMode: 'team' }).sets.mode === 'team' && T.clean({ setsMode: 'car' }).sets.mode === 'car');
+  ok('car, team and none are the three ways', same(T.SETS_MODES.map((x: string[]) => x[0]), ['none', 'car', 'team']) && T.clean({ setsMode: 'team' }).sets.mode === 'team' && T.clean({ setsMode: 'car' }).sets.mode === 'car');
   ok('the sets in words', T.setsText(T.clean({})) === 'no limit on the sets' && T.setsText(T.clean({ setsMode: 'car', sets: { H: 0, M: 3, S: 0, SS: 0, US: 0, HS: 0, SH: 0, INT: 0, W: 1 } })) === 'sets per car: 3 Medium, 1 Wet' && /shared by the team/.test(T.setsText(T.clean({ setsMode: 'team' }))));
   ok('...and in the rules line, only when there is a limit', !/sets/.test(T.rulesText(T.clean({}))) && /sets per car/.test(T.rulesText(T.clean({ setsMode: 'car' }))));
   ok('the total of a box (null without a limit)', T.setsTotal({ H: 1, M: 2, S: 0, SS: 0, INT: 0, W: 4 }) === 7 && T.setsTotal(null) === null); }

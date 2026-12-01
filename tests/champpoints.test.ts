@@ -1,7 +1,7 @@
 // 1.56.0: championship points (champpoints.js and the rules in championship.js): the rules of the record, what a race gives (table, bonuses, guests, cars that are out, sprints),
 // the standings (rounds, dropped results, teams, ties), the sentences ("Maria leads by 5") and what the panel after a race says.
 const C = require('../renderer/championship.js'), P = require('../renderer/champpoints.js');
-let fails = 0; const ok = (n: any, c: any) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
+let fails = 0; const ok = (n: string, c: string | boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 const setups = [{ id: 'sp', name: 'Practice', sessionType: 'practice' }, { id: 'sq', name: 'Qualifying', sessionType: 'qualifying' }, { id: 'sr', name: 'Race', sessionType: 'race' }, { id: 'se', name: 'Day race', sessionType: 'endurance' }];
@@ -33,16 +33,16 @@ const ctx = { setups, tracks: [{ id: 't1', name: 'Brands Hatch' }] };
 
 // ---------- examples ----------
 // four drivers (a and c in team T1, b and d in T2), three rounds of qualifying + race
-const champ = (over?: any, n?: any) => C.clean({ name: 'Cup', rounds: Array.from({ length: n || 3 }, (_, i) => ({ name: 'Round ' + (i + 1), track: 't1', sessions: [{ setup: 'sp' }, { setup: 'sq' }, { setup: 'sr' }] })),
+const champ = (over?: any, n?: number) => C.clean({ name: 'Cup', rounds: Array.from({ length: n || 3 }, (_, i) => ({ name: 'Round ' + (i + 1), track: 't1', sessions: [{ setup: 'sp' }, { setup: 'sq' }, { setup: 'sr' }] })),
   roster: [{ driver: 'a', team: 'T1' }, { driver: 'b', team: 'T2' }, { driver: 'c', team: 'T1' }, { driver: 'd', team: 'T2' }], ...(over || {}), id: 'c1' }, true);
-const R = (pos: any, id: any, best?: any, extra?: any) => ({ pos, driverId: id, driverName: id.toUpperCase(), carId: 'car' + id, laps: 10, best: best === undefined ? 9000 + pos : best, total: 100000 + pos, ...(extra || {}) });
+const R = (pos: number, id: string, best?: number | null, extra?: any) => ({ pos, driverId: id, driverName: id.toUpperCase(), carId: 'car' + id, laps: 10, best: best === undefined ? 9000 + pos : best, total: 100000 + pos, ...(extra || {}) });
 let sid = 0;
 // a saved session of round ri (0 based), session si (0 practice, 1 qualifying, 2 race), awarded unless said otherwise
-const S = (c: any, ri: any, si: any, rows: any, o?: any) => { o = o || {}; const n = ++sid, tag = C.tagOf(c, ri, si, ctx);
+const S = (c: any, ri: number, si: number, rows: any, o?: any) => { o = o || {}; const n = ++sid, tag = C.tagOf(c, ri, si, ctx);
   return { id: 's' + n, date: o.date || `2026-10-${String(10 + n).padStart(2, '0')}T12:00:00.000Z`, standings: rows, champ: { ...tag, ...(o.awarded === false ? {} : { awarded: '2026-10-20T10:00:00.000Z' }), ...(o.off ? { off: true } : {}) } }; };
-const race = (c: any, ri: any, ids: any, o?: any) => S(c, ri, 2, ids.map((x: any, i: any) => (typeof x === 'string' ? R(i + 1, x) : x)), o);
+const race = (c: any, ri: number, ids: any, o?: any) => S(c, ri, 2, ids.map((x: any, i: number) => (typeof x === 'string' ? R(i + 1, x) : x)), o);
 const all = (res: any) => res.rows.map((x: any) => x.pts).join();
-const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
+const withRule = (c: any, key: string, v: string | number | boolean) => C.setRule(c, key, v).rec;
 
 // ---------- what a race gives ----------
 { const c = champ();
@@ -79,7 +79,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   ok('...the start bonus is not for a guest', all(P.sessionResult(withRule(roster3, 'bonusStart', 1), race(roster3, 0, withGuest), null)) === '26,19,16,13' && P.sessionResult(withRule(withRule(roster3, 'bonusStart', 1), 'guestRule', false), race(roster3, 0, withGuest), null).rows[1].start === 0);
 
   // fastest lap
-  const fl = withRule(withRule(c, 'bonusFast', 1), 'bonusFastTop', 3), lap = (b1: any, b2: any, b3: any, b4: any, ex?: any) => race(fl, 0, [R(1, 'a', b1), R(2, 'b', b2, ex && ex.b), R(3, 'c', b3), R(4, 'd', b4, ex && ex.d)]);
+  const fl = withRule(withRule(c, 'bonusFast', 1), 'bonusFastTop', 3), lap = (b1: number, b2: number | null, b3: number, b4: number, ex?: any) => race(fl, 0, [R(1, 'a', b1), R(2, 'b', b2, ex && ex.b), R(3, 'c', b3), R(4, 'd', b4, ex && ex.d)]);
   const f1 = P.sessionResult(fl, lap(9000, 8000, 9500, 9900), null);
   ok('the fastest lap of the race gives its bonus to the driver, when he finishes in the first places', all(f1) === '25,19,15,12' && f1.rows[1].fastest === 1 && f1.fastest.driverId === 'b' && f1.fastest.got && f1.fastest.ms === 8000);
   const f2 = P.sessionResult(fl, lap(9000, 8800, 9500, 7000), null);
@@ -117,7 +117,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
     ok('the bonuses come on top of the points of the place (pole for a, the fastest lap for b, the start for all)', all(P.sessionResult(all2, race(all2, 0, [R(1, 'a', 9000), R(2, 'b', 8000), R(3, 'c', 9500), R(4, 'd', 9900)]), q2)) === '28,20,16,13'); }
 
   // sprints
-  const sp = (mode: any, share?: any) => { let x = C.setSession(c, 0, 2, { share: share === undefined ? 50 : share }).rec; return withRule(x, 'sprintRound', mode); };
+  const sp = (mode: string, share?: number | null) => { let x = C.setSession(c, 0, 2, { share: share === undefined ? 50 : share }).rec; return withRule(x, 'sprintRound', mode); };
   const raw = ['a', 'b', 'c', 'd'];
   ok('a race at 50% gives half of the points, rounded to the nearest (a half goes up)', all(P.sessionResult(sp('nearest'), race(sp('nearest'), 0, raw), null)) === '13,9,8,6');
   ok('...rounded up', all(P.sessionResult(sp('up'), race(sp('up'), 0, raw), null)) === '13,9,8,6');
@@ -145,7 +145,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   ok('with nothing awarded: every driver of the roster at 0, every round open, nothing decided, no lead sentence', nm.drivers.length === 4 && nm.drivers.every((d: any) => d.total === 0 && d.cells.length === 3 && d.cells.every((x: any) => x.state === 'open')) && nm.decided === 0 && nm.total === 3 && nm.cols.length === 3 && P.leadText(nm) === '' && P.remainingNote(c, nm, setups) === ''
     && nm.drivers.map((d: any) => d.id).join('') === 'abcd' && nm.drivers.map((d: any) => d.pos).join() === '1,2,3,4');
   const r1 = race(c, 0, ['a', 'b', 'c', 'd']), r2 = race(c, 1, ['b', 'a', 'd', 'c']);
-  const st = P.standings(c, [r1, r2], ctx), by = (id: any) => st.drivers.find((d: any) => d.id === id);
+  const st = P.standings(c, [r1, r2], ctx), by = (id: string) => st.drivers.find((d: any) => d.id === id);
   ok('the points of the rounds are added up per driver', by('a').total === 43 && by('b').total === 43 && by('c').total === 27 && by('d').total === 27 && by('a').cells.map((x: any) => x.pts).join() === '25,18,' && st.decided === 2 && st.last === 2);
   ok('...a round that was not driven yet is open, a round that was driven is a score', by('a').cells.map((x: any) => x.state).join() === 'score,score,open' && st.cols.map((x: any) => x.decided).join() === 'true,true,false' && st.cols.map((x: any) => x.label).join() === 'R1,R2,R3');
   ok('...the positions are 1, 2, 3, 4 (a tie still has an order), and the points behind the leader are worked out', st.drivers.map((d: any) => d.pos).join() === '1,2,3,4' && st.drivers.map((d: any) => d.behind).join() === '0,0,-16,-16');
@@ -174,7 +174,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   // dropped results
   const dr = champ({ drops: 1 });
   const d1 = [race(dr, 0, ['a', 'b', 'c', 'd']), race(dr, 1, ['b', 'c', 'd', 'a']), race(dr, 2, ['b', 'a', 'c', 'd'])];
-  const ds = P.standings(dr, d1, ctx), dby = (id: any) => ds.drivers.find((d: any) => d.id === id);
+  const ds = P.standings(dr, d1, ctx), dby = (id: string) => ds.drivers.find((d: any) => d.id === id);
   ok('the worst result of a driver is dropped (one dropped result: the best 2 of 3 rounds count)', dby('a').cells.map((x: any) => x.pts + (x.dropped ? 'x' : '')).join() === '25,12x,18' && dby('a').total === 43 && dby('b').cells.map((x: any) => x.pts + (x.dropped ? 'x' : '')).join() === '18x,25,25' && dby('b').total === 50);
   ok('...with the note of the rule; without dropped results there is no note', ds.dropNote === 'Best 2 of 3 rounds count' && P.standings(withRule(dr, 'drops', 0), d1, ctx).dropNote === '' && P.standings(withRule(dr, 'drops', 2), d1, ctx).dropNote === 'Best 1 of 3 rounds count' && P.standings(withRule(dr, 'drops', 5), d1, ctx).dropNote === 'Best 1 of 3 rounds count');
   ok('...when two results are equal the earlier round is the one that is dropped', (() => { const e = champ({ drops: 1 }), s = P.standings(e, [race(e, 0, ['b', 'a']), race(e, 1, ['b', 'a']), race(e, 2, ['a', 'b'])], ctx); return s.drivers.find((d: any) => d.id === 'a').cells.map((x: any) => !!x.dropped).join() === 'true,false,false' && s.drivers.find((d: any) => d.id === 'a').total === 43; })());
@@ -185,7 +185,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   ok('a driver who joined later keeps all his results when he has fewer than the number that count', (() => { const e = champ({ drops: 1, roster: [{ driver: 'a' }, { driver: 'b', from: 3 }] }), s = P.standings(e, [race(e, 0, ['a']), race(e, 1, ['a']), race(e, 2, ['b', 'a'])], ctx); return s.drivers.find((d: any) => d.id === 'b').total === 25 && s.drivers.find((d: any) => d.id === 'b').cells.every((x: any) => !x.dropped); })());
 
   // ties
-  const tie = (kind: any) => { const e = champ({ points: [5, 3, 2, 1], tie: kind, roster: [{ driver: 'b', team: 'T2' }, { driver: 'a', team: 'T1' }, { driver: 'c', team: 'T1' }, { driver: 'd', team: 'T2' }] });
+  const tie = (kind: string) => { const e = champ({ points: [5, 3, 2, 1], tie: kind, roster: [{ driver: 'b', team: 'T2' }, { driver: 'a', team: 'T1' }, { driver: 'c', team: 'T1' }, { driver: 'd', team: 'T2' }] });
     return { e, sessions: [race(e, 0, ['a', 'b', 'c', 'd']), race(e, 1, ['c', 'b', 'd', 'a'])] }; };
   { const t = tie('wins'), s = P.standings(t.e, t.sessions, ctx);
     ok('equal points: most wins first (a has 5+1, b has 3+3, c has 2+5 = 7)', s.drivers.map((d: any) => d.id).join('') === 'cabd' && s.drivers.map((d: any) => d.total).join() === '7,6,6,3'); }
@@ -223,7 +223,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
     ok('...the main race is the one that counts most (the full race, not the sprint before it), and a sprint and a race are added up in the round', s.board[0].winner === 'B' && s.board[0].races === 2 && s.drivers.find((d: any) => d.id === 'a').cells[0].pts === 13 + 18 && s.drivers.find((d: any) => d.id === 'b').cells[0].pts === 9 + 25); } }
 
 // ---------- sentences ----------
-{ champ(); const mk = (names: any, totals: any) => ({ decided: 1, drivers: names.map((n: any, i: any) => ({ name: n, total: totals[i] })) });
+{ champ(); const mk = (names: string[], totals: number[]) => ({ decided: 1, drivers: names.map((n: string, i: number) => ({ name: n, total: totals[i] })) });
   ok('"Maria leads by 5"', P.leadText(mk(['Maria', 'Dutch', 'Sam'], [89, 84, 77])) === 'Maria leads by 5' && P.leadText(mk(['Maria', 'Dutch'], [10.5, 10])) === 'Maria leads by 0.5');
   ok('...level: the names of those at the top', P.leadText(mk(['Maria', 'Dutch', 'Sam'], [84, 84, 77])) === 'Maria and Dutch are level' && P.leadText(mk(['A', 'B', 'C'], [4, 4, 4])) === 'A, B and C are level' && P.leadText(mk(['A', 'B', 'C', 'D'], [4, 4, 4, 4])) === 'A, B and 2 more are level');
   ok('...a driver alone leads, and before a race is awarded there is nothing to say', P.leadText(mk(['Maria'], [10])) === 'Maria leads' && P.leadText({ decided: 0, drivers: [{ name: 'A', total: 0 }] }) === '' && P.leadText(null) === '' && P.leadText({ decided: 1, drivers: [] }) === '');
@@ -278,8 +278,8 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   // guests and teams in the panel
   const gs = race(c, 0, [R(1, 'a'), R(2, 'z'), R(3, 'b'), R(4, 'c')], { awarded: false }), gv = P.awardView(c, gs, [gs], ctx);
   const gOff = P.awardView(withRule(c, 'guestRule', false), gs, [gs], ctx);
-  ok('a guest is not in the list of drivers, and a note says so (and that the drivers behind move up)', gv.rows.map((x: any) => x.driverId).join('') === 'abc' && gv.guests.join() === 'Z' && gv.notes.some((n: any) => /^Z is a guest: no points, and the drivers behind move up\.$/.test(n)));
-  ok('...with the guest rule off the guest is in the list with his place and no points, and nobody moves up', gOff.rows.map((x: any) => x.driverId).join('') === 'azbc' && gOff.rows[1].guest && gOff.rows[1].total === null && gOff.rows[1].pts === 0 && gOff.rows[2].base === 15 && gOff.notes.some((n: any) => /^Z is a guest: no points\.$/.test(n)));
+  ok('a guest is not in the list of drivers, and a note says so (and that the drivers behind move up)', gv.rows.map((x: any) => x.driverId).join('') === 'abc' && gv.guests.join() === 'Z' && gv.notes.some((n: string) => /^Z is a guest: no points, and the drivers behind move up\.$/.test(n)));
+  ok('...with the guest rule off the guest is in the list with his place and no points, and nobody moves up', gOff.rows.map((x: any) => x.driverId).join('') === 'azbc' && gOff.rows[1].guest && gOff.rows[1].total === null && gOff.rows[1].pts === 0 && gOff.rows[2].base === 15 && gOff.notes.some((n: string) => /^Z is a guest: no points\.$/.test(n)));
   { const named = P.awardView(c, gs, [gs], { ...ctx, teams: [{ id: 'T1', name: 'Foxes' }, { id: 'T2', name: 'Arrows' }] });
     ok('the teams of the round, the best first, with their names (a 25 + 1 for the fastest lap and c 15 for Foxes, b 18 for Arrows)', named.teams.map((t: any) => t.name + ' ' + t.pts).join() === 'Foxes 41,Arrows 18' && P.awardView(withRule(c, 'teamMode', 'none'), gs, [gs], ctx).teams === null); }
   ok('scaled: nothing for a share of 0, the whole for 100, a part rounded the way it says', P.scaled(25, 0, 'nearest') === 0 && P.scaled(25, 100, 'down') === 25 && P.scaled(25, 50, 'nearest') === 13 && P.scaled(25, 50, 'down') === 12 && P.scaled(25, 50, 'up') === 13 && P.scaled(25, 50, 'none') === 12.5 && P.scaled(25, 50, undefined) === 13 && P.scaled(10, 50, 'up') === 5 && P.scaled(10, 50, 'down') === 5 && P.scaled(1, 50, 'nearest') === 1 && P.scaled(0.9, 50, 'nearest') === 0);
@@ -348,7 +348,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   ok('a guest on pole (guest rule off) does not get the bonus, and nobody else gets it either', r.pole.name === 'Z' && r.pole.got === false && r.rows.every((x: any) => x.pole === 0)); }
 { // a tie in points and in places is decided by the qualifying results (b is first in both qualifyings)
   const c = champ(), q0 = S(c, 0, 1, [R(1, 'b', 8000), R(2, 'a', 8100)]), q1 = S(c, 1, 1, [R(1, 'b', 8000), R(2, 'a', 8100)]), r0 = race(c, 0, ['a', 'b', 'c', 'd']), r1 = race(c, 1, ['b', 'a', 'd', 'c']);
-  const st = P.standings(c, [q0, q1, r0, r1], ctx), by = (id: any) => st.drivers.find((d: any) => d.id === id);
+  const st = P.standings(c, [q0, q1, r0, r1], ctx), by = (id: string) => st.drivers.find((d: any) => d.id === id);
   ok('a tie in points and in places goes to the better qualifying results (the order of the roster is the last thing)', by('a').total === by('b').total && same(by('a').places, by('b').places) && st.drivers[0].id === 'b' && st.drivers[1].id === 'a' && by('b').qplaces[0] === 2 && !by('a').qplaces[0] && by('a').qplaces[1] === 2);
   ok('...the qualifying places of a driver count his place in the qualifying of each round that was driven (b: two poles, a: two seconds)', by('b').qplaces[0] === 2 && by('b').qplaces.length === 1 && by('a').qplaces[1] === 2 && by('c').qplaces.length === 0);
   const w = P.standings(c, [r0, race(c, 1, ['a', 'c', 'b', 'd'])], ctx);
@@ -368,10 +368,10 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
   ok('"can still pass": a driver as far behind as the rounds that are left can give is still in it (10 behind with 10 to win)', st.drivers[0].total === 10 && P.remainingNote(c, st, setups) === 'One round is left: it gives up to 10 points a driver, so B, C and D can still pass A.'); }
 { // a race that is driven again: the points that it replaces are in the standings before, so the change is the difference
   const c = champ(), first = race(c, 0, ['a', 'b', 'c', 'd'], { awarded: true, date: '2026-10-01T10:00:00.000Z' }), second = race(c, 0, ['b', 'a', 'c', 'd'], { awarded: false, date: '2026-10-02T10:00:00.000Z' });
-  const v = P.awardView(c, second, [first, second], ctx), row = (id: any) => v.rows.find((x: any) => x.driverId === id);
+  const v = P.awardView(c, second, [first, second], ctx), row = (id: string) => v.rows.find((x: any) => x.driverId === id);
   ok('a second run of an awarded race: the change is the difference to the first run (B gains 7, A loses 7), the total is the points of the second run', row('b').change === 7 && row('a').change === -7 && row('b').total === 25 && row('a').total === 18 && row('c').change === 0);
   const dr = withRule(champ(), 'drops', 2), r1 = race(dr, 0, ['a', 'b', 'c', 'd']), r2 = race(dr, 1, ['b', 'c', 'd', 'a'], { awarded: false }), dv = P.awardView(dr, r2, [r1, r2], ctx), da = dv.rows.find((x: any) => x.driverId === 'a');
-  ok('a result that is dropped: the row says so, the round has its points and the total does not grow', da.roundDropped === true && da.round === 12 && da.change === 0 && da.total === 25 && dv.notes.some((n: any) => n.startsWith('With dropped results the total does not always grow by the points of the round: ') && n.includes('A scored 12 and gains 0'))); }
+  ok('a result that is dropped: the row says so, the round has its points and the total does not grow', da.roundDropped === true && da.round === 12 && da.change === 0 && da.total === 25 && dv.notes.some((n: string) => n.startsWith('With dropped results the total does not always grow by the points of the round: ') && n.includes('A scored 12 and gains 0'))); }
 { // the changes written to a session: only the sessions that were awarded are touched
   const c = champ(), a = race(c, 0, ['a', 'b'], { awarded: false }), a2 = race(c, 0, ['b', 'a'], { awarded: true }), a3 = race(c, 0, ['a', 'b'], { awarded: false });
   ok('award: a race of the same session that was never awarded is not written again (only the awarded one loses its mark)', P.awardPatches([a, a2, a3], a, 'award', 'now').map((x: any) => x.id).join() === a2.id + ',' + a.id); }

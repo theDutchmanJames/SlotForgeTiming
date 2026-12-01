@@ -3,10 +3,10 @@
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const Database = require('../db.js');
 let fails = 0;
-const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const fresh = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-ra-')), 'db.json'));
-const snap = (name: any) => ({ v: 1, savedAt: '2026-10-20T10:00:00.000Z', name, race: { setup: { name }, track: { id: 't1' }, rows: [] }, eng: { status: 'running', cars: [] } });
+const snap = (name: string) => ({ v: 1, savedAt: '2026-10-20T10:00:00.000Z', name, race: { setup: { name }, track: { id: 't1' }, rows: [] }, eng: { status: 'running', cars: [] } });
 const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 'utf8')); } catch { return null; } };
 
 (async () => {
@@ -16,7 +16,7 @@ const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeF
     const p = db.saveResumeAsync(snap('Day race'));
     ok('a save is on its way as soon as it is asked for (the call itself returns a promise)', p instanceof Promise && db.resumePending() === true);
     ok('...and it is written, and answered with true', (await p) === true && onDisk(db).name === 'Day race' && db.resumePending() === false);
-    ok('...no half-written file is left next to it', !fs.existsSync(db.resumeFile() + '.tmp') && fs.readdirSync(path.dirname(db.file)).every((f: any) => !f.endsWith('.tmp')));
+    ok('...no half-written file is left next to it', !fs.existsSync(db.resumeFile() + '.tmp') && fs.readdirSync(path.dirname(db.file)).every((f: string) => !f.endsWith('.tmp')));
     ok('...what the old (waiting) read finds is the same', JSON.stringify(db.getResume()) === JSON.stringify(snap('Day race')));
     const st = db.resumeStats(); ok('the saving is counted, with how long the last and the slowest took', st.writes === 1 && st.lastMs >= 0 && st.maxMs >= st.lastMs && st.failed === 0); }
 
@@ -92,7 +92,7 @@ const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeF
     const setup = (pending: any, idle: any, pluginHost: any = null, paddock: any = null) => {
       const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers: any[] = [];
       const {Shutdown,WorkGate}=require('../work-gate');
-      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: any, f: any) => { (handlers as any)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: any, ms: any) => { timers.push({ f, ms }); return timers.length; } });
+      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: string, f: any) => { (handlers as any)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: any, ms: any) => { timers.push({ f, ms }); return timers.length; } });
       return { calls, timers, fire() { (handlers as any)['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
     };
     const a = setup(() => false, () => Promise.resolve()); a.fire(); await wait(5);

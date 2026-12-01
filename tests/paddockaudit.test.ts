@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const H = require('../shared-library-history');
 const saved = '2026-10-25T12:34:56.789Z';
-let groups = 0; const done = (m: any) => { groups++; console.log('ok   ' + m); };
+let groups = 0; const done = (m: string) => { groups++; console.log('ok   ' + m); };
 function fixture(){return {session:{id:'native-race',sessionType:'qualifying',date:saved,setupName:'Qualifying',trackId:'track',trackName:'Club',standings:[{carId:'car',driverId:'driver',driverName:'James',laps:3,best:6795,pos:1}]},laps:[7021,6795,30302].map((time,i)=>({id:'lap-'+i,sessionId:'native-race',carId:'car',driverId:'driver',trackId:'track',lane:2,lapNumber:i+1,time,date:saved,...(i===2?{tooSlow:true,noTrackRecord:true,noPersonalBest:true}:{})}))};}
 const lib = () => ({ sharedLibrary: { version: 1, databaseId: 'library', recoveryId: 'epoch', sourceId: 'source' }, adoptedCarIds: { car: 'canonical-car' } });
 const adopted = () => ({ transport: 'engine', status: 'adopted', baseline: { version: 1, provenance: 'historical', expected: { revision: 1, state: 'active', contentHash: 'a'.repeat(64) } } });
@@ -97,7 +97,7 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1);
     p.localScan = async () => { scans++; return descriptor ? [{ ...descriptor }] : []; };
     let offered = true; p.localStill = async (d: any) => offered && !!descriptor && ['instanceId', 'token', 'address', 'databaseId', 'pid'].every(k => (descriptor as any)[k] === d[k]);
     const sentTo = []; 
-    p.hostRequest = async (base: any, route: any, code: any, _dbId: any, _body: any, _limit: any, instance: any) => { sentTo.push(base);
+    p.hostRequest = async (base: string, route: string, code: string, _dbId: string, _body: any, _limit: number, instance: string) => { sentTo.push(base);
       if (!descriptor || base !== descriptor.address || code !== descriptor.token || instance !== descriptor.instanceId) throw Object.assign(Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
       if (route === '/v1/status') return { id: descriptor.databaseId, name: 'Test library', localInstanceId: descriptor.instanceId, permissions: { browse: true }, capabilities: { localLibrary: { version: 1, imports: '/v1/local-library/imports' } } };
       throw Object.assign(Error('Unexpected ' + route), { code: 'NOT_FOUND' });
@@ -137,7 +137,7 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1);
     assert.deepEqual([0, 1, 2, 3, 4, 5, 50, undefined].map(D.retryAfter), [60000, 120000, 240000, 480000, 900000, 900000, 900000, 60000]);
     const commands: any[] = [];
     const store = {
-      outbox: async (_db: any, { after }: any) => after ? [] : [{ key: 'k', sequence: 1, attempts: 3, status: 'pending' }],
+      outbox: async (_db: string, { after }: any) => after ? [] : [{ key: 'k', sequence: 1, attempts: 3, status: 'pending' }],
       deliverySnapshot: async () => ({ transport: 'engine', payloadHash: 'h', guardBlocked: 'Blocked for the test' }),
       command: async (c: any) => { commands.push(c); return c.type === 'claimDelivery' ? { attemptToken: 'a', payloadHash: 'h' } : { applied: true }; },
     };
@@ -168,12 +168,12 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1);
     const rows = [{ key: 'a', sequence: 1, status: 'attention', payloadHash: 'ha' }, { key: 'b', sequence: 2, status: 'attention', payloadHash: 'hb' }, { key: 'c', sequence: 3, status: 'attention', payloadHash: 'hc' }, { key: 'd', sequence: 4, status: 'sent', payloadHash: 'hd' }];
     rows.push({ key: 'e', sequence: 5, status: 'attention', payloadHash: 'he' });
     const snaps = { a: { transport: 'engine', guard: { operations: [{ databaseId: 'library', recoveryId: 'now' }] } }, b: { transport: 'engine', guardBlocked: H.HELD }, c: { transport: 'network' }, e: { transport: 'engine', guard: { operations: [{ databaseId: 'library', recoveryId: 'before-restore' }] } } };
-    const store = { outbox: async (_db: any, { status, after }: any) => status === 'pending' ? [] : rows.filter(r => r.sequence > after), deliverySnapshot: async (k: any) => (snaps as any)[k], command: async (c: any) => { commands.push(c); return {}; } };
+    const store = { outbox: async (_db: string, { status, after }: any) => status === 'pending' ? [] : rows.filter(r => r.sequence > after), deliverySnapshot: async (k: string) => (snaps as any)[k], command: async (c: any) => { commands.push(c); return {}; } };
     const r = await new D({ status: async () => ({ databaseId: 'library', recoveryId: 'now' }) }, store).retry();
     assert.deepEqual(commands.map(c => [c.type, c.deliveryKey, c.expectedHash]), [['retryDelivery', 'a', 'ha']]); assert.equal(r.offered, 1);
     done('#14: Retry offers the shared-library race results that need attention again; held (also those written before a restore), blocked and network results are left alone');
     const cmds: any[] = [], two = [{ key: 'x', sequence: 1, status: 'pending', payloadHash: 'h', attempts: 0 }, { key: 'y', sequence: 2, status: 'pending', payloadHash: 'h', attempts: 0 }];
-    const st2 = { outbox: async (_db: any, { after }: any) => two.filter(r => r.sequence > after), deliverySnapshot: async (k: any) => ({ transport: 'engine', payloadHash: 'h', ...(k === 'x' ? { guardBlocked: 'first fails' } : {}), payload: null, guard: { operations: [] } }), command: async (c: any) => { cmds.push(c); return c.type === 'claimDelivery' ? { attemptToken: 't', payloadHash: 'h' } : {}; } };
+    const st2 = { outbox: async (_db: string, { after }: any) => two.filter(r => r.sequence > after), deliverySnapshot: async (k: string) => ({ transport: 'engine', payloadHash: 'h', ...(k === 'x' ? { guardBlocked: 'first fails' } : {}), payload: null, guard: { operations: [] } }), command: async (c: any) => { cmds.push(c); return c.type === 'claimDelivery' ? { attemptToken: 't', payloadHash: 'h' } : {}; } };
     await assert.rejects(new D({ status: async () => ({ databaseId: 'library', recoveryId: 'now' }) }, st2).run(), /first fails/);
     assert.deepEqual(cmds.filter(c => c.type === 'claimDelivery').map(c => c.deliveryKey), ['x', 'y']);
     done('...and one result that fails no longer stops the others in the same run (the first failure is still reported)');

@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict');
 const P=require('../renderer/pitwidgets'),W=require('../renderer/widgets'),T=require('../renderer/timing'),E=require('../renderer/engine'),D=require('../renderer/damage'),Tw=require('../renderer/tyrewear'),Share=require('../renderer/liveshare'),Preview=require('../renderer/widgetpreview');
-let groups=0;const test=(name: any,fn: any)=>{fn();groups++;console.log('ok '+name);};
+let groups=0;const test=(name: string,fn: any)=>{fn();groups++;console.log('ok '+name);};
 const entries=[{lane:0,driverId:'a',driverName:'Alex'},{lane:1,driverId:'b',driverName:'Sam'}];
 const fuel={on:true,tank:100,perLap:10,rate:20,pitHold:1000,empty:'warn'};
 const create=(extra?: any)=>{const e=E.createRace({type:'timed',duration:60,firstLap:'count',minLap:100,entries,fuel,damage:D.clean(D.defaults()),penalty:{on:true,perPoint:5},tyrewear:Tw.clean({}),...extra});e.start(0);return e;};
 const context=(eng: any,now=20000)=>({raceId:'pit-widget-test',eng,now,phase:eng.status,setup:{sessionType:'timed'},layout:{widgets:[],laneColors:[]},track:{},lanes:2,base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity});
-const shared=(e: any,now?: any)=>Share.makeShared(context(e,now));
-const read=(type: any,e: any,opt={},now=20000)=>P.content(type,shared(e,now),opt).html;
+const shared=(e: any,now?: number)=>Share.makeShared(context(e,now));
+const read=(type: string,e: any,opt={},now=20000)=>P.content(type,shared(e,now),opt).html;
 test('two independent race-wide widgets are registered in Pit Stops and have production previews',()=>{
  for(const type of P.TYPES){const d=W.def(type);assert.equal(d.group,'Pit Stops');assert.equal(d.perLane,false);assert.equal(d.layout,'pitcontrol');assert(Preview.content({type}).html.includes('pcw-row'));assert(d.options.some((o: any)=>o.key==='lanes'));}
 });
@@ -76,7 +76,7 @@ test('untrusted labels are escaped; malformed limits are bounded and legacy time
  e.flag='red" onclick="evil()';assert(!read('needsattention',e).includes('onclick='));
 });
 const Wx=require('../renderer/weather'),En=require('../renderer/endurance'),Res=require('../renderer/resources');
-const parity=(e: any,now: any)=>{
+const parity=(e: any,now: number)=>{
  const ctx=context(e,now),v=Share.viewer(),before=JSON.stringify(e.snapshot(now));
  v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),90000);
  for(const type of P.TYPES)assert.equal(T.content({type},Share.makeShared(ctx)).html,T.content({type},v.shared(90000)).html,type+' display parity');

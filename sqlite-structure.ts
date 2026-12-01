@@ -43,7 +43,7 @@ const delivery = {
   ]
 };
 const finalization = { session_finalizations: ['saveKey', 'sessionId'] };
-function fault(detail: any) {
+function fault(detail: string) {
   return Object.assign(
     Error(
       'Required database storage is missing or incompatible: ' +

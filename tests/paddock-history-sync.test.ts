@@ -17,7 +17,7 @@ function remote(){
   return structuredClone(heads);
  }};
 }
-async function fixture(t: any,kind: any,delivered=false){
+async function fixture(t: import('node:test').TestContext,kind: string,delivered=false){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-history-')),file=path.join(dir,'original.json'),db=new Database(file);db.data.slotcars=[{id:'untouched',model:'Original',lapsDriven:123}];if(delivered){const payload=sample();db.data.sessions=[{id:payload.sessionId,date:payload.startedAt,setupName:'Local race',standings:[],paddockDelivery:{payload,status:'sent'}}];}db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any;
  if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
  const p=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db),r=remote();
@@ -33,7 +33,7 @@ function server(f: any,n=601){
  let cursor='c1',token=r.token,mode='active',reset=false,events: any[]=[],fault: any=null;const calls: any[]=[];
  const head=()=>({...structuredClone(r.heads),resultToken:token,payload:{...structuredClone(r.heads.payload),state:mode},lapCounts:mode==='active'?r.heads.lapCounts:[]});
  const list=()=>({...structuredClone(r.listing),snapshot:cursor,cursor,results:mode==='removed'?[]:r.listing.results.map((x: any)=>({...x,state:mode,resultToken:token}))});
- p.scalable={};p.call=async (route: any)=>{
+ p.scalable={};p.call=async (route: string)=>{
   calls.push(route);if(fault)throw fault;
   const u=new URL('http://localhost'+route);
   if(u.pathname==='/v1/status')return {id:r.p.databaseId,permissions:{timingResults:true},capabilities:{scalable:{version:1}}};
@@ -45,12 +45,12 @@ function server(f: any,n=601){
   if(route.includes('/laps/')){const participantId=u.pathname.split('/').at(-1),e=r.p.participants.find((e: any)=>e.id===participantId),offset=Number(u.searchParams.get('offset'));return {version:1,databaseId:r.p.databaseId,resultToken:token,sourceId:r.p.source.id,sessionId:r.p.sessionId,participantId,laps:e.laps.slice(offset,offset+250),total:e.laps.length,nextOffset:offset+250<e.laps.length?offset+250:null};}
   return head();
  };
- return {head,list,calls,fail:(e: any)=>fault=e,change:(next='active',restore=false)=>{cursor+='x';token=(token[0]==='a'?'b':'a').repeat(64);mode=next;reset=restore;events=[{sourceId:r.p.source.id,sessionId:r.p.sessionId,operation:next==='removed'?'remove':'invalidate'}];},get cursor(){return cursor;},get token(){return token;}};
+ return {head,list,calls,fail:(e: Error | null)=>fault=e,change:(next='active',restore=false)=>{cursor+='x';token=(token[0]==='a'?'b':'a').repeat(64);mode=next;reset=restore;events=[{sourceId:r.p.source.id,sessionId:r.p.sessionId,operation:next==='removed'?'remove':'invalidate'}];},get cursor(){return cursor;},get token(){return token;}};
 }
 const opts=(f: any,s: any,kind='head')=>({kind,sourceId:f.r.p.source.id,sessionId:f.r.p.sessionId,token:s.token});
 const sync=(p: any)=>p.exclusive(()=>p.syncHistory());
 async function settled(p: any){for(let i=0;i<20;i++){await sync(p);assert.equal(p.historySyncError,'');const s=await p.historySyncState();if(!s.work)return s;}assert.fail('sync did not settle');}
-for(const kind of ['json','sqlite'])test(kind+': bounded staged sync survives restart; corrections and withdrawals replace all cached pages atomically',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': bounded staged sync survives restart; corrections and withdrawals replace all cached pages atomically',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,r,db}=f,s=server(f);await p.historyRead(opts(f,s));const oldRoute=H.route(opts(f,s));
  await sync(p);let saved=await p.historySyncState();assert.equal(saved.cursor,null);assert(saved.work.active);assert.equal(s.calls.filter(x=>!x.includes('/v1/status')).length,5);assert(await p.storage.historyCacheGet(H.key(r.p.databaseId,oldRoute)));
  const firstPage=H.route({...opts(f,s,'laps'),participantId:r.p.participants[0].id,offset:0});assert.equal(await p.storage.historyCacheGet(H.key(r.p.databaseId,firstPage)),null);
@@ -64,7 +64,7 @@ for(const kind of ['json','sqlite'])test(kind+': bounded staged sync survives re
  s.change('removed');await settled(p);assert.deepEqual(await p.storage.historySyncRead({kind:'tracked',databaseId:r.p.databaseId}),[]);
  assert.equal(db.data.laps.length,0);assert.equal(db.data.sessions.length,0);assert.equal(db.data.slotcars[0].lapsDriven,123);
 });
-for(const kind of ['json','sqlite'])test(kind+': reset, changed token mid-download, offline and racing do not lose the old applied cursor',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': reset, changed token mid-download, offline and racing do not lose the old applied cursor',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,r}=f,s=server(f);await p.historyRead(opts(f,s));await settled(p);const before=await p.historySyncState();s.change('active',true);
  await sync(p);assert.equal((await p.historySyncState()).cursor,before.cursor);s.change('active',true);await sync(p);assert.match(p.historySyncError,/changed/);assert.equal((await p.historySyncState()).work,null);assert.equal((await p.historySyncState()).cursor,before.cursor);
  s.fail(Error('Offline'));await sync(p);assert.match(p.historySyncError,/Offline/);assert.equal((await p.historySyncState()).cursor,before.cursor);s.fail(null);await settled(p);assert.equal((await p.historySyncState()).cursor,s.cursor);
@@ -79,17 +79,17 @@ test('feed validation rejects coercible identifiers and non-progress; coalesces 
  for(const bad of [{cursor:12},{entries:[{sourceId:12,sessionId:'s',operation:'remove'}]},{cursor:'c1',more:true},{resetRequired:true,entries:[{sourceId:'a',sessionId:'s',operation:'remove'}]}])assert.throws(()=>changes({...base,...bad},'db','c1'));
  assert.deepEqual(changes({...base,entries:[{sourceId:'a',sessionId:'s',operation:'invalidate'},{sourceId:'a',sessionId:'s',operation:'remove'}]},'db','c1').entries,[{sourceId:'a',sessionId:'s',operation:'remove'}]);
 });
-for(const kind of ['json','sqlite'])test(kind+': unopened history stays on demand, empty feed batches advance only results cursor',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': unopened history stays on demand, empty feed batches advance only results cursor',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,r}=f,s=server(f);await settled(p);assert(!s.calls.some(x=>x.includes('/laps/')));p.localEventCursor='car-notification';s.change();await settled(p);assert.equal((await p.historySyncState()).cursor,s.cursor);assert.equal(p.localEventCursor,'car-notification');assert.equal((await p.historyRead({kind:'hint'})).history.pending,false);
  const n=s.calls.length;await sync(p);assert.equal(s.calls.length,n+1);assert.equal(await p.storage.historyCacheGet(H.key(r.p.databaseId,H.route(opts(f,s)))),null);
 });
-test('JSON failed cache transaction rolls back only history roots, retaining unrelated writes',async (t: any)=>{
+test('JSON failed cache transaction rolls back only history roots, retaining unrelated writes',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'json'),{p,db}=f,s=server(f,1);await p.historyRead(opts(f,s));const saved=structuredClone(db.data.paddockHistoryCache),commit=p.storage.commit.bind(p.storage);p.storage.commit=async()=>{db.data.drivers.push({id:'unrelated',name:'Retained'});throw Error('Disk full');};await sync(p);assert.match(p.historySyncError,/Disk full/);assert.deepEqual(db.data.paddockHistoryCache,saved);assert.equal(db.data.paddockHistorySync,undefined);assert.equal(db.data.paddockHistoryStage,undefined);assert.equal(db.data.drivers[0].name,'Retained');p.storage.commit=commit;await settled(p);
 });
-test('SQLite actual disk-full and post-write failure roll back staged data and cursor; exact retries remain safe',async (t: any)=>{
+test('SQLite actual disk-full and post-write failure roll back staged data and cursor; exact retries remain safe',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),{p,r}=f,s=server(f,1);await p.historyRead(opts(f,s));const inputs: any[]=[],original=p.storage.historySyncChange.bind(p.storage);
  p.storage.historySyncChange=async (input: any)=>{inputs.push(structuredClone(input));return original(input);};await settled(p);
- await f.worker.close();const {WorkingStore}=require('../sqlite-working');let fail=false;const store=new WorkingStore(path.join(f.dir,'work'),{checkpoint:(phase: any)=>{if(fail&&phase==='domain-written')throw Error('Injected commit failure');}});
+ await f.worker.close();const {WorkingStore}=require('../sqlite-working');let fail=false;const store=new WorkingStore(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected commit failure');}});
  try{
   const S=require('../paddock-history-sync-store'),read=()=>S.read(S.sqlAdapter(store),{kind:'state',databaseId:r.p.databaseId});
   // Start another job, then refuse its first staged page with real SQLITE_FULL.
@@ -113,7 +113,7 @@ test('SQLite actual disk-full and post-write failure roll back staged data and c
  }finally{store.close();}
 });
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
-test('real protected Paddock change feed: automatic refresh, correction, withdrawal and restored epoch', {skip:!fs.existsSync(path.join(source,'src/local-library.cjs'))},async (t: any)=>{
+test('real protected Paddock change feed: automatic refresh, correction, withdrawal and restored epoch', {skip:!fs.existsSync(path.join(source,'src/local-library.cjs'))},async (t: import('node:test').TestContext)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-sync-host-')),profile=path.join(dir,'host');fs.mkdirSync(profile);
  const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs')),T=require(path.join(source,'src/timing-integration.cjs'));
  const f=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(),store=new Store(path.join(profile,'database.json'));store.replace(f.store.snapshot());T.receive(store,f.normal);
@@ -126,35 +126,35 @@ test('real protected Paddock change feed: automatic refresh, correction, withdra
  const old=await p.historySyncState();await store.restoreAsync(store.snapshot(),store.data.revision);await settled(p);assert.notEqual((await p.historySyncState()).cursor,old.cursor);assert.equal(await p.storage.historyCacheGet(H.key(f.normal.databaseId,lapRoute)),null);
  T.receive(store,f.withdrawal);await settled(p);const now=await p.storage.historyCacheGet(H.key(f.normal.databaseId,'/v1/shared-history/sessions?limit=50'));p.code='';assert.equal((await p.historyRead(options(now.value.results[0]))).value.payload.state,'withdrawn');assert.equal(db.data.sessions.length,0);assert.equal(db.data.laps.length,0);
 });
-for(const kind of ['json','sqlite'])test(kind+': multi-batch feed survives final-list failure and keeps catalogue cursor independent',async (t: any)=>{
+for(const kind of ['json','sqlite'])test(kind+': multi-batch feed survives final-list failure and keeps catalogue cursor independent',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),{p,r}=f;server(f,1);await settled(p);const original=p.call;let finalFail=true;const seen: any[]=[];
- p.call=async (route: any)=>{
+ p.call=async (route: string)=>{
   if(route.includes('/changes?')){const from=new URL('http://localhost'+route).searchParams.get('cursor');seen.push(from);return {version:1,databaseId:r.p.databaseId,kind:'results',cursor:from==='c1'?'c2':'c3',more:from==='c1',resetRequired:false,entries:[]};}
   if(route===ROOT&&finalFail)throw Error('List temporarily offline');return original(route);
  };
  await sync(p);assert.equal((await p.historySyncState()).cursor,'c1');assert.equal((await p.historySyncState()).work.target,'c2');finalFail=false;await sync(p);assert.equal((await p.historySyncState()).cursor,'c2');assert.equal(p.historySyncPending,true);await sync(p);assert.equal((await p.historySyncState()).cursor,'c3');assert.deepEqual(seen,['c1','c2']);assert.equal(p.historySyncPending,false);
  // An invalid/ahead cursor requests a fresh baseline rather than looping forever.
- p.call=async (route: any)=>{if(route.includes('/changes?'))throw Object.assign(Error('Invalid cursor'),{code:'INVALID_CURSOR'});return original(route);};await settled(p);assert.equal((await p.historySyncState()).cursor,'c1');
+ p.call=async (route: string)=>{if(route.includes('/changes?'))throw Object.assign(Error('Invalid cursor'),{code:'INVALID_CURSOR'});return original(route);};await settled(p);assert.equal((await p.historySyncState()).cursor,'c1');
 });
-test('SQLite legacy export and conversion preserve an unfinished sync job without modifying race history',async (t: any)=>{
+test('SQLite legacy export and conversion preserve an unfinished sync job without modifying race history',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),{p,r}=f,s=server(f);await p.historyRead(opts(f,s));await sync(p);const state=await p.historySyncState();assert(state.work.active);const exported=path.join(f.dir,'cache-export.json');await f.worker.exportLegacy(exported);
  const payload=JSON.parse(fs.readFileSync(exported)).data;assert.equal(payload.paddockHistoryStage.length,3);assert.equal(payload.paddockHistorySync[0].version,state.version);assert.equal(payload.sessions.length,0);assert.equal(payload.laps.length,0);
  const restored=require('../sqlite-bulk').restoreLegacy(exported,path.join(f.dir,'restored-package'));const worker=new Client();await worker.openWorking(restored.destination);
  const storage=p.storage;try{p.storage=new SqlitePaddockStorage(new Repo(worker));assert.deepEqual(await p.historySyncState(),state);await settled(p);assert.equal((await p.historySyncState()).cursor,s.cursor);assert.equal((await p.historyRead({...opts(f,s,'laps'),participantId:r.p.participants[0].id,offset:500})).value.laps.length,101);}finally{p.storage=storage;await worker.close();}
 });
-test('incomplete participant count metadata cannot publish a complete cache',async (t: any)=>{
+test('incomplete participant count metadata cannot publish a complete cache',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'json'),{p,r}=f,s=server(f,1);await p.historyRead(opts(f,s));r.heads.lapCounts=[];await sync(p);assert.match(p.historySyncError,/Invalid central history/);assert.equal((await p.historySyncState()).cursor,null);
 });
 
-test('variable-length lap pages publish as a complete contiguous session',async (t: any)=>{
+test('variable-length lap pages publish as a complete contiguous session',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),{p,r}=f,s=server(f,300),call=p.call;
- p.call=async (route: any)=>{const v=await call(route);if(route.includes('/laps/')){const offset=Number(new URL('http://localhost'+route).searchParams.get('offset'));v.laps=v.laps.slice(0,90);v.nextOffset=offset+v.laps.length===v.total?null:offset+v.laps.length;}return v;};
+ p.call=async (route: string)=>{const v=await call(route);if(route.includes('/laps/')){const offset=Number(new URL('http://localhost'+route).searchParams.get('offset'));v.laps=v.laps.slice(0,90);v.nextOffset=offset+v.laps.length===v.total?null:offset+v.laps.length;}return v;};
  await p.historyRead(opts(f,s));await settled(p);for(const [offset,length]of [[0,90],[90,90],[180,90],[270,30]]){const route=H.route({...opts(f,s,'laps'),participantId:r.p.participants[0].id,offset});assert.equal((await p.storage.historyCacheGet(H.key(r.p.databaseId,route))).value.laps.length,length);}
 });
 
-test('large removal batches yield after bounded cache work instead of monopolising the connection',async (t: any)=>{
+test('large removal batches yield after bounded cache work instead of monopolising the connection',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),{p,r}=f,s=server(f,1);await settled(p);const entries: any[]=[];
  for(let i=0;i<12;i++){const sessionId='removed-'+i,route=H.route({...opts(f,s),sessionId});await p.storage.historyCachePut(H.cacheRow(r.p.databaseId,route,{...s.head(),payload:{...s.head().payload,sessionId}}));entries.push({sourceId:r.p.source.id,sessionId,operation:'remove'});}
- const call=p.call;p.call=async (route: any)=>route.includes('/changes?')?{version:1,databaseId:r.p.databaseId,kind:'results',cursor:'c2',more:false,resetRequired:false,entries}:call(route);
+ const call=p.call;p.call=async (route: string)=>route.includes('/changes?')?{version:1,databaseId:r.p.databaseId,kind:'results',cursor:'c2',more:false,resetRequired:false,entries}:call(route);
  await sync(p);assert.equal((await p.historySyncState()).work.next,8);assert.equal((await p.historySyncState()).cursor,'c1');await settled(p);assert.equal((await p.historySyncState()).cursor,'c2');assert.deepEqual(await p.storage.historySyncRead({kind:'tracked',databaseId:r.p.databaseId}),[]);
 });

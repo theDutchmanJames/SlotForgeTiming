@@ -12,7 +12,7 @@ const PaddockHistorical = (() => {
       }
     }
   }
-  const esc = (x: any) =>
+  const esc = (x?: string | null) =>
     String(x ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const missingLabel = {
     'crossing-times': 'lap crossing timestamps',
@@ -34,7 +34,8 @@ const PaddockHistorical = (() => {
   const notice =
     'Received is not accepted. Only an approved decision from Paddock Review confirms acceptance. Pending imports do not add laps, mileage, wins or records to the collection. Your original Timing results remain unchanged.';
   // (2.4.0, SlotForgeRestyle.md "Review Sheet") the race as a head, the notice as a callout, the drivers with a tag each, what is missing as chips, the fine print folded away
-  const tone = (s: any) => (s === 'approved' ? 'good' : s === 'rejected' || s === 'conflict' ? 'bad' : s === 'cancelled' ? 'off' : 'wait');
+  const tone = (s: string) =>
+    s === 'approved' ? 'good' : s === 'rejected' || s === 'conflict' ? 'bad' : s === 'cancelled' ? 'off' : 'wait';
   function previewHtml(p: any) {
     const who = (v: any) =>
       v.kind === 'virtual'
@@ -46,7 +47,7 @@ const PaddockHistorical = (() => {
       .map((v: any) => `<li><b>${esc(v.name)}</b><span class="hr-laps">${v.laps} ${v.laps === 1 ? 'lap' : 'laps'}</span>${who(v)}</li>`)
       .join(
         ''
-      )}</ul><p class="hr-missing"><strong>Missing or not mapped:</strong> ${p.missing.map((k: any) => `<span class="hr-tag off">${esc((missingLabel as any)[k] || k)}</span>`).join(' ')}</p><details class="hr-fine"><summary>What is sent, and the limits</summary><p class="muted">Saved overall/class results and identifiable heat/final results accompany the lap evidence. Championship awards without saved values and virtual replay summaries stay in Timing’s original evidence. Unknown values stay unknown. No current car configuration or track length is substituted. One session per submission, up to 50,000 laps and 8 MiB. Large transfers resume after interruptions when Paddock supports them; delivery still only means awaiting review.</p></details><button class="btn primary" data-historical-submit>Submit evidence for review</button>`;
+      )}</ul><p class="hr-missing"><strong>Missing or not mapped:</strong> ${p.missing.map((k: string) => `<span class="hr-tag off">${esc((missingLabel as any)[k] || k)}</span>`).join(' ')}</p><details class="hr-fine"><summary>What is sent, and the limits</summary><p class="muted">Saved overall/class results and identifiable heat/final results accompany the lap evidence. Championship awards without saved values and virtual replay summaries stay in Timing’s original evidence. Unknown values stay unknown. No current car configuration or track length is substituted. One session per submission, up to 50,000 laps and 8 MiB. Large transfers resume after interruptions when Paddock supports them; delivery still only means awaiting review.</p></details><button class="btn primary" data-historical-submit>Submit evidence for review</button>`;
   }
   function rowHtml(r: any, controls = true) {
     return `<article class="card hr-row"><div class="hr-rhead"><h4>${esc(r.name)}</h4>${r.state === 'blocked' ? '<span class="hr-pill bad"><strong>Needs attention — automatic retry stopped</strong></span>' : r.cancelRequested && r.state !== 'complete' ? '<span class="hr-pill wait">Cancellation requested — awaiting confirmation</span>' : ''}</div>${r.items.map((i: any) => `<p class="hr-item">${r.items.length > 1 ? '<span class="hr-sess">Session ' + esc(i.sessionId) + '</span>' : ''}<span class="hr-pill ${tone(i.status)}"><strong>${esc((label as any)[i.status] || 'Unsupported decision — needs review')}</strong></span>${i.message ? ' · ' + esc(i.message) : ''}${i.status === 'approved' ? '<br><small>Accepted at revision 1. This receipt does not confirm the current state: check Collection race history for later corrections or withdrawal.</small>' : ''}</p>`).join('')}<p class="muted hr-ids">${esc(r.databaseId)} · ${esc(r.sessionId)}${r.checkedAt ? ' · Checked ' + esc(new Date(r.checkedAt).toLocaleString()) : ''}</p>${r.error ? `<p role="alert">${esc(r.error)}</p>` : ''}${r.state === 'blocked' ? '<p>Original evidence and request identity are retained. Compare this submission in Paddock Review before any manual reconciliation; Timing will not redirect or recreate it after a restore.</p>' : r.state === 'complete' || !controls ? '' : `<div class="row"><button class="btn" data-review-refresh="${esc(r.id)}">Check status / retry</button><button class="btn" data-review-cancel="${esc(r.id)}" ${r.cancelRequested ? 'disabled' : ''}>Cancel pending submission</button></div>`}</article>`;

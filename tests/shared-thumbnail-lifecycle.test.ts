@@ -6,7 +6,7 @@ const turn=()=>new Promise(r=>setImmediate(r));
 
 test('queued thumbnail requests retain the submitted car, hash and nested snapshot token',async()=>{
  const entered: any=deferred(),release: any=deferred(),reads: any[]=[];
- const client=thumbnails(async(_method: any,input: any)=>{reads.push(structuredClone(input));if(reads.length===1){entered.resolve!();await release.promise;}return {data:'preview'};});
+ const client=thumbnails(async(_method: string,input: any)=>{reads.push(structuredClone(input));if(reads.length===1){entered.resolve!();await release.promise;}return {data:'preview'};});
  const first=client.get({carId:'first'});await entered.promise;
  const input={carId:'second',expectedHash:'a'.repeat(64),token:{id:'library',epoch:'epoch',revision:2}};
  const next=client.get(input);input.carId='wrong';input.expectedHash='b'.repeat(64);input.token.revision=99;
@@ -16,7 +16,7 @@ test('queued thumbnail requests retain the submitted car, hash and nested snapsh
 
 test('thumbnail admission is bounded, duplicates share work, and overflow does not prevent shutdown',async()=>{
  const entered: any=deferred(),reads=[];
- const client=thumbnails(async(_method: any,input: any)=>{reads.push(input);entered.resolve!();return {data:'preview'};});
+ const client=thumbnails(async(_method: string,input: any)=>{reads.push(input);entered.resolve!();return {data:'preview'};});
  // All requests enter before the promise queue begins running.
  const jobs=Array.from({length:128},(_,i)=>client.get({carId:'car-'+i}));
  const duplicate=client.get({carId:'car-0'});
@@ -28,7 +28,7 @@ test('thumbnail admission is bounded, duplicates share work, and overflow does n
 
 test('closing cancels an active encoder and queued jobs and releases its lease',async()=>{
  const entered: any=deferred(),encoding: any=deferred(),writes: any[]=[];
- const client=thumbnails(async(method: any,input: any)=>{if(method==='thumbnailStore'){writes.push(input);return {stored:true};}return {key:'key',lease:'lease',source:'original'};},()=>{entered.resolve!();return encoding.promise;});
+ const client=thumbnails(async(method: string,input: any)=>{if(method==='thumbnailStore'){writes.push(input);return {stored:true};}return {key:'key',lease:'lease',source:'original'};},()=>{entered.resolve!();return encoding.promise;});
  const first=client.get({carId:'one'}),second=client.get({carId:'two'});
  const checked=[assert.rejects(first,{code:'LIBRARY_CLOSED'}),assert.rejects(second,{code:'LIBRARY_CLOSED'})];
  await entered.promise;await client.close();await Promise.all(checked);
@@ -45,7 +45,7 @@ test('closing cancels a competing lease wait rather than returning a missing pho
 
 test('a stalled encoder times out, releases its lease and allows the next preview',async()=>{
  const writes: any[]=[];let stalled=true;
- const client=thumbnails(async(method: any,input: any)=>{if(method==='thumbnailStore'){writes.push(input);return {stored:true};}return {key:'key',lease:'lease',source:'original'};},()=>stalled?new Promise(()=>{}):'preview',{timeout:25});
+ const client=thumbnails(async(method: string,input: any)=>{if(method==='thumbnailStore'){writes.push(input);return {stored:true};}return {key:'key',lease:'lease',source:'original'};},()=>stalled?new Promise(()=>{}):'preview',{timeout:25});
  await assert.rejects(client.get({carId:'one'}),{code:'THUMBNAIL_TIMEOUT'});
  stalled=false;assert.equal(await client.get({carId:'one'}),'preview');await client.close();
  assert.deepEqual(writes.map(w=>w.data),[null,'preview']);
@@ -58,11 +58,11 @@ function workerHarness(){
  class Worker extends EventEmitter{
   constructor(){super();worker=this;this.sent=[];}
   postMessage(message: any){this.sent.push(structuredClone(message));if(['open','close'].includes(message.method))queueMicrotask(()=>this.reply(message.id,{}));}
-  reply(id: any,value: any){this.emit('message',{id,value});}
+  reply(id: number,value: any){this.emit('message',{id,value});}
   terminate(){this.emit('exit',0);return Promise.resolve(0);}
  }
  const filename=require.resolve('../vendor/slotforge-library/index.cjs'),module={exports:{}};
- vm.runInNewContext(fs.readFileSync(filename,'utf8'),{module,__dirname:path.dirname(filename),structuredClone,require:(id: any)=>id==='node:worker_threads'?{Worker}:id==='./thumbnail-client.cjs'?thumbnails:require(id)});
+ vm.runInNewContext(fs.readFileSync(filename,'utf8'),{module,__dirname:path.dirname(filename),structuredClone,require:(id: string)=>id==='node:worker_threads'?{Worker}:id==='./thumbnail-client.cjs'?thumbnails:require(id)});
  return {open:(module as any).exports.open,get worker(){return worker;}};
 }
 

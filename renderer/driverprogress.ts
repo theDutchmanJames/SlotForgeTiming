@@ -1,10 +1,11 @@
 // Driver progress on the card of a driver (2.3.0): per track, a line of the best and the average lap per month, the table of the months,
 // and in words how much faster and steadier the driver got. The figures come from the main process (driver-progress.js). Pure: it only builds HTML.
 const DriverProgressLib = (function (root: any) {
-  const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
-  const secs = (ms: any) => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–');
+  const esc = (s: string | number | null | undefined) =>
+    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const secs = (ms: number) => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–');
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthText = (m: any) => {
+  const monthText = (m: string) => {
     const [y, mo] = String(m).split('-');
     return MONTHS[Number(mo) - 1] ? MONTHS[Number(mo) - 1] + ' ' + y : m;
   };
@@ -12,7 +13,7 @@ const DriverProgressLib = (function (root: any) {
   function changeText(t: any) {
     const c = t.change;
     if (!c) return 'One month so far: the trend shows from the second month on.';
-    const by = (ms: any, what: any) =>
+    const by = (ms: number, what: string) =>
       Math.abs(ms) < 1 ? `${what} is the same` : `${what} is ${secs(Math.abs(ms))} s ${ms > 0 ? 'faster' : 'slower'}`;
     const steady =
       c.consistency === null || c.consistency === 0
@@ -30,16 +31,16 @@ const DriverProgressLib = (function (root: any) {
       lo = Math.min(...vals),
       hi = Math.max(...vals),
       span = hi - lo || 1;
-    const x = (i: any) => P + (i * (W - 2 * P)) / (months.length - 1),
-      y = (v: any) => P + ((v - lo) / span) * (Hh - 2 * P); // (a smaller time is higher up: y grows downwards)
-    const line = (key: any) => months.map((m: any, i: any) => `${x(i).toFixed(1)},${y(m[key]).toFixed(1)}`).join(' ');
-    return `<svg class="dp-chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Best and average lap per month, faster is higher"><polyline points="${line('avg')}" class="dp-avg"/><polyline points="${line('best')}" class="dp-best"/>${months.map((m: any, i: any) => `<circle cx="${x(i).toFixed(1)}" cy="${y(m.best).toFixed(1)}" r="2.5" class="dp-dot"><title>${esc(monthText(m.month))}: best ${secs(m.best)} s</title></circle>`).join('')}</svg>`;
+    const x = (i: number) => P + (i * (W - 2 * P)) / (months.length - 1),
+      y = (v: number) => P + ((v - lo) / span) * (Hh - 2 * P); // (a smaller time is higher up: y grows downwards)
+    const line = (key: string) => months.map((m: any, i: number) => `${x(i).toFixed(1)},${y(m[key]).toFixed(1)}`).join(' ');
+    return `<svg class="dp-chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Best and average lap per month, faster is higher"><polyline points="${line('avg')}" class="dp-avg"/><polyline points="${line('best')}" class="dp-best"/>${months.map((m: any, i: number) => `<circle cx="${x(i).toFixed(1)}" cy="${y(m.best).toFixed(1)}" r="2.5" class="dp-dot"><title>${esc(monthText(m.month))}: best ${secs(m.best)} s</title></circle>`).join('')}</svg>`;
   }
   // the trend of a track as chips: the best lap, the average, the consistency; up (better) or down (worse)
   function chips(t: any) {
     const c = t.change;
     if (!c) return '';
-    const time = (ms: any, what: any) =>
+    const time = (ms: number, what: string) =>
       Math.abs(ms) < 1
         ? `<span class="dp-chip">${what} the same</span>`
         : `<span class="dp-chip ${ms > 0 ? 'up' : 'down'}">${what} ${secs(Math.abs(ms))} s ${ms > 0 ? 'faster' : 'slower'}</span>`;
@@ -53,7 +54,7 @@ const DriverProgressLib = (function (root: any) {
   function html(d: any) {
     if (!d || !d.tracks || !d.tracks.length)
       return '<p class="muted">No laps yet: the progress shows after the first race on this computer.</p>';
-    const tile = (n: any, what: any) => `<span class="dp-tile"><b>${esc(n)}</b><small>${what}</small></span>`;
+    const tile = (n: number, what: string) => `<span class="dp-tile"><b>${esc(n)}</b><small>${what}</small></span>`;
     return (
       `<div class="dp-sum">${tile(d.laps, 'clean laps')}${tile(d.sessions, d.sessions === 1 ? 'session' : 'sessions')}${tile(d.tracks.length, d.tracks.length === 1 ? 'track' : 'tracks')}</div>` +
       `<p class="muted dp-note">Average and consistency count the laps that are no slower than 130% of the month's best, so a crash does not count as pace. Consistency: 100% = every lap exactly the same.</p>` +

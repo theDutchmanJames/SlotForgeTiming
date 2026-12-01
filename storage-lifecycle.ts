@@ -59,7 +59,7 @@ class SqliteLifecycleBackend {
   async settings() {
     return (await this.client.snapshot('@meta', 'settings', true)).record?.value || { theme: 'dark' };
   }
-  async saveSettings(patch: any, id: any) {
+  async saveSettings(patch: any, id: string) {
     const snapshot = await this.client.snapshot('@meta', 'settings');
     await this.client.command({ id, type: 'setSettings', patch, expectedRevision: snapshot.revision });
     return this.settings();
@@ -68,15 +68,15 @@ class SqliteLifecycleBackend {
     const record = (await this.client.snapshot('@meta', 'raceResume', true)).record;
     return validResume(record?.value) ? record.value : null;
   }
-  async writeResume(snapshot: any, id: any) {
+  async writeResume(snapshot: any, id: string) {
     const before = await this.client.snapshot('@meta', 'raceResume');
     await this.client.command({ id, type: 'setRaceResume', snapshot, expectedRevision: before.revision });
     return true;
   }
-  saveResume(snapshot: any, id: any) {
+  saveResume(snapshot: any, id: string) {
     return this.writeResume(snapshot, id);
   }
-  clearResume(id: any) {
+  clearResume(id: string) {
     return this.writeResume(null, id);
   }
   pending() {
@@ -122,7 +122,7 @@ class StorageLifecycle {
     if (!this.cached) throw Error('Storage settings are not ready.');
     return copy(this.cached);
   }
-  queue(kind: any, fn: any) {
+  queue(kind: string, fn: any) {
     if (this.stopping) return Promise.reject(Error('Storage is shutting down.'));
     if (this.pendingCount >= 32) return Promise.reject(Error('Storage queue is full. Wait for pending saves.'));
     this.pendingCount++;

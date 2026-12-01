@@ -2,9 +2,9 @@
 // and what the engine does with it: fuel use per lap, refuelling speed and tank size per car, the three modes, the Race Director's buttons, the race log.
 const B = require('../renderer/bop.js'), E = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
+const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 
 // ---- the settings ----
 { const D = B.settingsOf({});
@@ -21,7 +21,7 @@ const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
   ok('it goes off at half of the difference that switches it on, unless it is set; it can never be more than that difference', B.settingsOf({ bopApply: 1 }).remove === 0.5 && B.settingsOf({ bopApply: 1, bopRemove: '' }).remove === 0.5 && B.settingsOf({ bopApply: 1, bopRemove: 0.2 }).remove === 0.2 && B.settingsOf({ bopApply: 1, bopRemove: 5 }).remove === 1 && B.settingsOf({ bopApply: 1, bopRemove: -1 }).remove === 0 && B.settingsOf({ bopApply: 1, bopRemove: 0 }).remove === 0 && B.settingsOf({ bopApply: 1, bopRemove: null }).remove === 0.5);
   ok('the switches (lanes, fuel use, refuelling, tank) are true or false; text and numbers 1 and 0 are understood, anything else is the standard', B.settingsOf({ bopUse: 'false' }).use === false && B.settingsOf({ bopUse: 0 }).use === false && B.settingsOf({ bopTank: 'true' }).tank === true && B.settingsOf({ bopTank: 1 }).tank === true && B.settingsOf({ bopRate: 'maybe' }).rate === true && B.settingsOf({ bopTank: 'maybe' }).tank === false && B.settingsOf({ bopLanes: undefined }).lanes === true);
   ok('lane factors are kept when they are numbers above zero (anything else counts as 1)', same(B.clean({ laneFactors: [1.1, 0, 'x', -2, 0.9, Infinity] }).laneFactors, [1.1, 1, 1, 1, 0.9, 1]) && B.clean({ laneFactors: 'x' }).laneFactors === undefined && B.clean({}).laneFactors === undefined);
-  ok('the lists of choices are there for the page (each has a standard)', [B.MODES, B.WHO, B.GRADE, B.SCALE, B.MEASURE].every(l => l.length >= 2 && l.every((x: any) => x.length === 2)) && B.MODES[0][0] === 'manual' && B.WHO[0][0] === 'both' && B.GRADE[0][0] === 'extremes' && B.SCALE[0][0] === 'fixed' && B.MEASURE[0][0] === 'median'); }
+  ok('the lists of choices are there for the page (each has a standard)', [B.MODES, B.WHO, B.GRADE, B.SCALE, B.MEASURE].every(l => l.length >= 2 && l.every((x: string[]) => x.length === 2)) && B.MODES[0][0] === 'manual' && B.WHO[0][0] === 'both' && B.GRADE[0][0] === 'extremes' && B.SCALE[0][0] === 'fixed' && B.MEASURE[0][0] === 'median'); }
 
 // ---- the lengths of the lanes ----
 { const c = B.engineConfig({}, [10, 12, 14]);
@@ -30,7 +30,7 @@ const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
   ok('...and the rest of the settings are the settings', B.engineConfig({ bopPercent: 40 }, [10, 12]).percent === 40 && B.engineConfig({ bopMode: 'auto' }).mode === 'auto'); }
 
 // ---- the fuel factors ----
-{ const f = (p: any, c?: any) => B.factors(p, c), S = B.settingsOf({});
+{ const f = (p?: string | number, c?: any) => B.factors(p, c), S = B.settingsOf({});
   ok('hindered by 20%: 20% more fuel per lap, 20% slower refuelling, the tank stays (the tank is off)', same(f(-20, S), { use: 1.2, rate: 0.8, tank: 1 }));
   ok('helped by 20%: 20% less fuel per lap, 20% faster refuelling', near(f(20, S).use, 0.8) && near(f(20, S).rate, 1.2) && f(20, S).tank === 1);
   ok('with the tank switched on a hindered car has a smaller tank and a helped car a bigger one', near(f(-30, { ...S, tank: true }).tank, 0.7) && near(f(30, { ...S, tank: true }).tank, 1.3));
@@ -72,7 +72,7 @@ const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
   ok('the percentage is the one that is set: 35', same(pl([10000, 14000], { percent: 35 }).pct, [-35, 35]) && pl([10000, 14000], { percent: 35 }).percent === 35);
   ok('scaled: the strength grows with the difference up to the full strength at "full" (1 s): 0.5 s gives half, 1 s and more give all', same(pl([10000, 10500], { scale: 'scaled' }).pct, [-10, 10]) && pl([10000, 10500], { scale: 'scaled' }).percent === 10 && same(pl([10000, 11000], { scale: 'scaled' }).pct, [-20, 20]) && same(pl([10000, 15000], { scale: 'scaled' }).pct, [-20, 20]) && same(pl([10000, 10500], { scale: 'scaled', full: 2 }).pct, [-5, 5]));
   ok('...a strength that rounds to nothing is nothing, but it is still on (the cars are looked at again after the next lap)', same(pl([10000, 10300], { scale: 'scaled', full: 100 }).pct, [0, 0]) && pl([10000, 10300], { scale: 'scaled', full: 100 }).active === true);
-  ok('percentages are whole numbers and never -0', same(pl([10000, 10400], { scale: 'scaled', percent: 33 }).pct, [-13, 13]) && pl([10000, 14000], { who: 'help' }).pct.every((v: any) => !Object.is(v, -0)) && pl([10000, 14000], { who: 'hinder' }).pct.every((v: any) => !Object.is(v, -0)) && pl([10000, 12000, 14000], { grade: 'graded' }).pct.every((v: any) => !Object.is(v, -0)));
+  ok('percentages are whole numbers and never -0', same(pl([10000, 10400], { scale: 'scaled', percent: 33 }).pct, [-13, 13]) && pl([10000, 14000], { who: 'help' }).pct.every((v: number) => !Object.is(v, -0)) && pl([10000, 14000], { who: 'hinder' }).pct.every((v: number) => !Object.is(v, -0)) && pl([10000, 12000, 14000], { grade: 'graded' }).pct.every((v: number) => !Object.is(v, -0)));
   ok('the plan does not change what it is given', (() => { const p = [10000, 14000, null]; B.plan(p, S, false); return same(p, [10000, 14000, null]); })()); }
 
 // ---- the words ----
@@ -88,9 +88,9 @@ ok('the short text for a widget: an arrow down for hindered, up for helped', B.s
 
 // ---- the engine ----
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
-const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
+const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 const race = (bop: any, o: any = {}) => { const r = E.createRace({ type: 'race', laps: 40, endRule: 'all', entries: entries(o.cars || 2), fuel: fuel(o.fuel), bop: bop === null ? undefined : { mode: 'manual', ...(bop || {}) }, ...(o.cfg || {}) }); r.start(0); return r; };
-const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: any, ms: any) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); }; // (one clock for each car of a race, which goes on where it was)
+const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); }; // (one clock for each car of a race, which goes on where it was)
 
 ok('without Balance of Power in the setup nothing is there: no settings, no changes, no tank change', (() => { const r = race(null); return r.bop === null && r.bopSet(0, -20, 0) === false && r.cars[0].bop === 0 && r.tankOf(0) === 100 && r.bopPress(0, 'hinder', 0) === false; })());
 ok('...it needs fuel (the percentages work through the fuel rules)', (() => { const r = race({}, { fuel: { on: false } }); return r.bop === null && r.bopSet(0, -20, 0) === false; })());
@@ -147,7 +147,7 @@ ok('cars start with no Balance of Power, no hold, no suggestion', (() => { const
   ok('Accept and Auto with nothing to take over do nothing; a lane that is not there, or something else, does nothing', r.bopPress(1, 'accept', 0) === false && r.bopPress(1, 'auto', 0) === false && r.bopPress(9, 'hinder', 0) === false && r.bopPress(0, 'dance', 0) === false && r.bopPress(0, undefined, 0) === false && r.cars[1].bop === 0); }
 
 // the measure, the three modes
-const drive = (r: any, pace: any, laps: any) => { const go = clock(r); for (let n = 0; n < laps; n++) pace.forEach((ms: any, i: any) => go(i, ms)); };
+const drive = (r: any, pace: number[], laps: number) => { const go = clock(r); for (let n = 0; n < laps; n++) pace.forEach((ms: number, i: number) => go(i, ms)); };
 { const r = race({ mode: 'manual' }); drive(r, [10000, 14500], 6);
   ok('manual: the cars are never looked at (no suggestion, no percentage, nothing active)', r.cars.every((c: any) => c.bop === 0 && c.bopTo === null) && r.bopActive === false && r.bopSpread === 0); }
 { const r = race({ mode: 'suggest' }); drive(r, [10000, 14500], 2);
@@ -211,7 +211,7 @@ ok('a stand-in race of a test (no cars list, no notes) gives rows with no note',
 
 // the fuel rules of a car of the live page: an engine built from the same settings and the car fields that are sent
 { const r = race({ tank: true }), go = clock(r); r.bopSet(0, -20, 0); go(0, 10000);
-  const copy = E.createRace(JSON.parse(JSON.stringify(r.cfg))); copy.cars.forEach((c: any, i: any) => { c.bop = r.cars[i].bop; c.fuel = r.cars[i].fuel; });
+  const copy = E.createRace(JSON.parse(JSON.stringify(r.cfg))); copy.cars.forEach((c: any, i: number) => { c.bop = r.cars[i].bop; c.fuel = r.cars[i].fuel; });
   ok('an engine built from the same settings (as a viewer does) has the same tank and the same settings', copy.bop && copy.bop.tank === true && copy.tankOf(0) === 80 && copy.tankOf(1) === 100 && same(copy.bop, r.bop)); }
 
 // ---- 1.3.0: in words, and what the lane controls show ----
@@ -272,13 +272,13 @@ ok('what a percentage does, in words: hindered, helped, only what is switched on
   ok('a result row says what Balance of Power did, or nothing', St.bopText({ bopNote: 'hindered 20% (from the start to lap 12)' }) === 'Balance of Power: hindered 20% (from the start to lap 12)' && St.bopText({}) === '' && St.bopText(null) === '' && St.bopText({ bopNote: '' }) === ''); }
 
 // ---- 1.3.0: found by the mutation check ----
-{ const S = B.settingsOf({}), car = (laps: any, x = {}) => ({ laps, bad: [], invalid: [], removed: [], pitLaps: [], ...x }), S5 = { ...S, minLaps: 5 }, laps = [10000, 10000, 50000, 10000, 10000];
+{ const S = B.settingsOf({}), car = (laps: number[], x = {}) => ({ laps, bad: [], invalid: [], removed: [], pitLaps: [], ...x }), S5 = { ...S, minLaps: 5 }, laps = [10000, 10000, 50000, 10000, 10000];
   ok('one lane length that is no good means no correction at all (not a correction with the lanes that are left)', B.engineConfig({}, [10, 0, 12]).laneFactors === undefined && B.engineConfig({}, [10, 'x', 12]).laneFactors === undefined && B.engineConfig({}, [10, 12, 14]).laneFactors !== undefined);
   ok('the lane factors are rounded to six decimals (10, 11, 12 m: 0.909091, 1, 1.090909)', same(B.engineConfig({}, [10, 11, 12]).laneFactors, [0.909091, 1, 1.090909]));
   ok('each kind of lap that does not count is left out on its own: too slow, invalid, taken out, with a pit stop (5 laps, one of them 50 s, a pace needs 5)',
     B.paceOf(car(laps), S5) === 10000 && B.paceOf(car(laps, { bad: [false, false, true, false, false] }), S5) === null && B.paceOf(car(laps, { invalid: [2] }), S5) === null
     && B.paceOf(car(laps, { removed: [2] }), S5) === null && B.paceOf(car(laps, { pitLaps: [2] }), S5) === null && B.paceOf(car(laps, { bad: [false, false, true, false, false] }), S) === 10000);
-  const pl = (p: any, c: any = {}, w = false) => B.plan(p, { ...S, ...c }, w), sc = pl([10000, 11000], { scale: 'scaled', full: 3, percent: 20 });
+  const pl = (p: number[], c: any = {}, w = false) => B.plan(p, { ...S, ...c }, w), sc = pl([10000, 11000], { scale: 'scaled', full: 3, percent: 20 });
   ok('a scaled percentage is a whole number too (20% at a third of the full difference is 7%, for the cars and for the strength)', sc.percent === 7 && same(sc.pct, [-7, 7]) && Number.isInteger(sc.percent));
   // what the controls show, with an engine that is made up
   const fake = (cars: any, x: any = {}) => ({ bop: { mode: 'auto', percent: 20, apply: 0.3 }, bopActive: true, bopSpread: 4.537, status: 'running', cars, ...x }), row = (c: any, mode = 'auto') => B.view(fake([{ lane: 0, bop: 0, ...c }], { bop: { mode, percent: 20, apply: 0.3 } }), [0], 'running').rows[0];

@@ -88,7 +88,7 @@ test('the button of the main menu and its drop-down', () => {
 
 test('the Setup Sheet: six kinds, the Race card is one race, Heats and Endurance are kinds; the sections of the rail; Track Call and the lights together', () => {
   assert.deepEqual(
-    SW.PICKER.kinds.map((k: any) => k[0]),
+    SW.PICKER.kinds.map((k: string[]) => k[0]),
     ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens', 'solo']
   ); // (2.5.2: and Solo)
   assert.deepEqual(SW.pick({ sessionType: 'heats' }, { kind: 'race' }), { sessionType: 'race' }, 'Race on a heat setup is one race now');
@@ -99,7 +99,7 @@ test('the Setup Sheet: six kinds, the Race card is one race, Heats and Endurance
     S.rail.map((r: any) => r.id + ':' + r.groups.join('+')),
     ['race:session+length', 'heats:heats+scoring', 'start:lights+start+call', 'endurance:endurance', 'rules:rules', 'screens:screens', 'service:service', 'advanced:trackmate+box']
   );
-  const groupOf = (k: any) => S.fields.find((f: any) => f.key === k).group;
+  const groupOf = (k: string) => S.fields.find((f: any) => f.key === k).group;
   assert.deepEqual(['lightsMin', 'lightsMax'].map(groupOf), ['lights', 'lights']);
   assert.deepEqual(['trackCallAction', 'trackCallYellowPower', 'trackCallRedPower', 'trackcallWindow'].map(groupOf), ['call', 'call', 'call', 'call']);
   assert.deepEqual(['points', 'countBy', 'finals'].map(groupOf), ['scoring', 'scoring', 'scoring'], 'the scoring of heats is with the heats');

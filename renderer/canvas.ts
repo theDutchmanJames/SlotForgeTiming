@@ -52,7 +52,7 @@ const LiveCanvas = (() => {
       n.raf = null;
     }
   }
-  function build(canvas: any, layout: any, lanes: any, o: any = {}) {
+  function build(canvas: any, layout: any, lanes: number, o: any = {}) {
     dispose(mounted.get(canvas));
     const nodes: any[] = [];
     mounted.set(canvas, nodes);
@@ -83,7 +83,7 @@ const LiveCanvas = (() => {
   }
   // (audit 2026-11, speed) drawNode writes; what it returns measures and fits. paint() writes every widget first and fits them all after, so the
   // page is laid out once for the fitting, not once per widget. The theme is read once per paint.
-  function drawNode(n: any, S: any, tm: any, theme: any) {
+  function drawNode(n: any, S: any, tm: any, theme: string | null | undefined) {
     const t0 = tm ? tm.now() : 0,
       L = n.last;
     const inputKey = n.w.designRules?.length ? null : Timing.contentKey?.(n.w, S);
@@ -171,7 +171,7 @@ const LiveCanvas = (() => {
   // The fullscreen view: only the widgets of the layout, as large as the window allows, without the buttons (the race is run with the keys).
   // A small bar with a way out appears when the pointer moves (or the screen is touched) and goes away again after a moment. Esc closes the view.
   // o.onClose runs once, when the view is closed (by the button, Esc or close()). Returns { nodes, root, close }: paint the nodes like those of build().
-  function fullView(layout: any, lanes: any, o: any = {}) {
+  function fullView(layout: any, lanes: number, o: any = {}) {
     const root = document.createElement('div'),
       canvas = document.createElement('div'),
       bar = document.createElement('div'),

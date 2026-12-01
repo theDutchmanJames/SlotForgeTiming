@@ -1,5 +1,5 @@
 const assert=require('assert/strict'), E=require('../renderer/engine'), S=require('../renderer/racesystems'), T=require('../renderer/tyrewear'), D=require('../renderer/damage'), W=require('../renderer/weather');
-let groups=0;const test=(n: any,f: any)=>{f();groups++;console.log('ok   '+n)};
+let groups=0;const test=(n: string,f: any)=>{f();groups++;console.log('ok   '+n)};
 const mk=(extra?: any)=>{const r=E.createRace({type:'race',laps:100,duration:10,entries:[{lane:0,tyre:'S'},{lane:1,tyre:'M'}],fuel:{on:true,tank:100,rate:10,perLap:2,pitHold:1000},...extra});r.start(0);return r};
 test('saved switches retain references and only configured systems can be enabled',()=>{
  const a={fuelRules:'fuel1',disabledSystems:''};a.disabledSystems=S.toggle(a.disabledSystems,'fuel',false);assert.equal(a.fuelRules,'fuel1');assert.deepEqual(S.raceConfig(a),{systemsDisabled:['fuel']});assert.equal(S.toggle(a.disabledSystems,'fuel',true),'');assert.deepEqual(S.clean(['fuel','fuel','bogus']),['fuel']);

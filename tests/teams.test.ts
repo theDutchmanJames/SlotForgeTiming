@@ -2,11 +2,11 @@
 // and teams can be exported and imported with their drivers.
 const fs = require('fs'), os = require('os'), path = require('path');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
-let fails = 0; const ok = (n: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
+let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
 const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'));
 
 // ---- the schema ----
-{ const s = schema.teams, f = (k: any) => s.fields.find((x: any) => x.key === k);
+{ const s = schema.teams, f = (k: string) => s.fields.find((x: any) => x.key === k);
   ok('Teams is a database item with a name as its title and a picture', s && s.label === 'Team' && s.plural === 'Teams' && s.title.join() === 'name' && s.image === 'picture' && f('picture').type === 'image');
   ok('...with a list of drivers, in order, that links to the Drivers', f('drivers').type === 'members' && f('drivers').ref === 'drivers' && /order/.test(f('drivers').hint) && /more than one team/.test(f('drivers').hint));
   ok('...and the form has two folders: Basics (open) and Picture', s.groups.map((g: any) => g.id).join() === 'basics,picture' && s.groups[0].open === true && !s.groups[1].open && f('name').group === 'basics' && f('drivers').group === 'basics' && f('picture').group === 'picture');
@@ -34,7 +34,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
   ok('what a team uses is listed as a dependency, not required', (dp => dp.drivers.length === 2 && dp.drivers.every((x: any) => x.required === false) && !dp.teams)(T.dependencies(a.data, { teams: [team.id] })));
   ok('teams are checked, described and ordered after the drivers', T.check(withDeps).ok && T.check(withDeps).summary.teams.names[0] === 'Red' && Object.keys(withDeps.items).join() === 'drivers,teams');
   const b = tmp(); const counts = T.apply(b, JSON.parse(JSON.stringify(withDeps)));
-  const names = (ids: any) => ids.map((id: any) => b.list('drivers').find((d: any) => d.id === id).name).join();
+  const names = (ids: string[]) => ids.map((id: string) => b.list('drivers').find((d: any) => d.id === id).name).join();
   ok('imported, the team has copies of its drivers, in the same order', counts.teams === 1 && counts.drivers === 2 && b.list('teams')[0].name === 'Red' && names(b.list('teams')[0].drivers) === 'Sam,Alex' && b.list('teams')[0].picture === 'data:y');
   const c = tmp(); c.add('teams', { name: 'Red', drivers: [] }); T.apply(c, JSON.parse(JSON.stringify(withDeps)));
   ok('a team with a name that is there already gets "(imported)"', c.list('teams').map((t: any) => t.name).sort().join() === 'Red,Red (imported)');
@@ -52,7 +52,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 
 // ---- who drives a heat (Heats.driversForHeat) ----
 { const H = require('../renderer/heats.js');
-  const one = (o: any, p: any) => H.driversForHeat(o).picks[p];
+  const one = (o: any, p: number) => H.driversForHeat(o).picks[p];
   const rost = { 0: ['a', 'b', 'c'], 1: ['x', 'y'], 2: ['b', 'x'] };
   ok('in turn: the drivers of a team take turns in the order of the roster, one per heat the team races', [[], ['a'], ['a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'c', 'a']].map(history => one({ rosters: rost, heat: [0], rule: 'order', history: { 0: history } }, 0)).join() === 'a,b,c,a,b');
   ok('...the turn goes on after the driver who drove last (also when the Race Director chose him), and from the first driver again after the last one', one({ rosters: rost, heat: [0], rule: 'order', history: { 0: ['b'] } }, 0) === 'c' && one({ rosters: rost, heat: [0], rule: 'order', history: { 0: ['a', 'c'] } }, 0) === 'a' && one({ rosters: rost, heat: [0], rule: 'order', history: { 0: ['c', 'c'] } }, 0) === 'a');
@@ -108,8 +108,8 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 { const { createRace } = require('../renderer/engine.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js');
   const people = [{ lane: 0, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'Car1', teamId: 'T1', teamName: 'Red <Bulls>', teamPicture: 'data:image/png;base64,RED' }, { lane: 1, driverId: 'd2', carId: 'c2', driverName: 'Sam', carName: 'Car2' }];
   const eng = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); eng.start(0); eng.cross(0, 5000);
-  const S = (over: any = {}) => { const st = eng.standings(); return { eng, now: 6000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() }, ...over }; };
-  const C = (type: any, lane: any, opt: any, over?: any) => Tm.content({ type, lane, opt }, S(over));
+  const S = (over: any = {}) => { const st = eng.standings(); return { eng, now: 6000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() }, ...over }; };
+  const C = (type: string, lane: number, opt: any, over?: any) => Tm.content({ type, lane, opt }, S(over));
   ok('Team Name shows the team of the lane (written safely), and nothing for a lane without a team', C('teamname', 0, {}).html === 'Red &lt;Bulls&gt;' && C('teamname', 1, {}).html === '');
   ok('Team Picture shows the picture of the team of the lane in its frame, and nothing for a lane without a team', C('teampicture', 0, {}).html.includes('src="data:image/png;base64,RED"') && C('teampicture', 0, {}).html.includes('class="avframe"') && C('teampicture', 1, {}).html === '');
   ok('...the position and zoom of the picture are the settings of the widget', C('teampicture', 0, { frame: { x: 10, y: 20, zoom: 1.5 } }).html.includes('transform:') && C('teampicture', 0, { frame: { x: 10, y: 20, zoom: 1.5 } }).html !== C('teampicture', 0, {}).html);
@@ -117,12 +117,12 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
   ok('a team chosen in the widget is always shown, whatever team the lane has', C('teamname', 0, { team: 'T9' }, { teams }).html === 'Gold Gang' && C('teampicture', 1, { team: 'T9' }, { teams }).html.includes('data:image/png;base64,GOLD'));
   ok('...even on a lane where no car races (the widget needs no car)', C('teamname', 5, { team: 'T9' }, { teams }).html === 'Gold Gang' && C('teampicture', 5, { team: 'T9' }, { teams }).html.includes('GOLD') && C('teamname', 5, {}, { teams }).html === '');
   ok('...a team without a picture shows no picture, a team that is gone shows nothing', C('teampicture', 0, { team: 'T8' }, { teams }).html === '' && C('teamname', 0, { team: 'T8' }, { teams }).html === 'No Picture' && C('teamname', 0, { team: 'gone' }, { teams }).html === '' && C('teamname', 0, { team: 'T9' }, {}).html === '');
-  const d = (k: any) => Wd.def(k);
+  const d = (k: string) => Wd.def(k);
   ok('both are Team and Swaps widgets, one per lane, and each has the choice of the team (the picture also has its frame)', d('teamname').group === 'Team and Swaps' && d('teampicture').group === 'Team and Swaps' && d('teamname').perLane && d('teampicture').perLane && d('teamname').options.map((o: any) => o.key).join() === 'team' && d('teampicture').options.map((o: any) => o.key).join() === 'team,frame' && d('teamname').options[0].type === 'team' && d('teampicture').options[1].from === 'team');
   ok('the preview shows the team name, and an unset team picture stays empty like live timing', Wd.sampleOf(d('teamname'), 0, { opt: {} }) !== undefined && Wd.sampleOf(d('teampicture'), 1, { opt: {} }) === '');
-  ok('a custom text can use {team}: it is listed with the other variables, and filled in (and written safely)', Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'team') && C('textlane', 0, { text: 'Go {team}!' }).html === 'Go Red &lt;Bulls&gt;!' && C('textlane', 1, { text: 'Go {team}!' }).html === 'Go !');
+  ok('a custom text can use {team}: it is listed with the other variables, and filled in (and written safely)', Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'team') && C('textlane', 0, { text: 'Go {team}!' }).html === 'Go Red &lt;Bulls&gt;!' && C('textlane', 1, { text: 'Go {team}!' }).html === 'Go !');
   const ch = { on: true, list: [10, 8], done: new Map([['d1', 4], ['T1', 20]]) };
-  ok('the championship points of a car are those of its driver; of a team that races as a team they are those of the team', C('champpoints', 0, { live: false }, { champ: ch }).html === '4' && (() => { const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: [{ ...people[0], asTeam: true }, people[1]] }); e2.start(0); return Tm.content({ type: 'champpoints', lane: 0, opt: { live: false } }, { ...S({ champ: ch }), eng: e2, carByLane: (l: any) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => e2.standings().find((r: any) => r.car === c) }).html === '20'; })());
+  ok('the championship points of a car are those of its driver; of a team that races as a team they are those of the team', C('champpoints', 0, { live: false }, { champ: ch }).html === '4' && (() => { const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: [{ ...people[0], asTeam: true }, people[1]] }); e2.start(0); return Tm.content({ type: 'champpoints', lane: 0, opt: { live: false } }, { ...S({ champ: ch }), eng: e2, carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => e2.standings().find((r: any) => r.car === c) }).html === '20'; })());
 }
 
 // ---- the Team column and the drivers who drove, in the results and the PDF ----

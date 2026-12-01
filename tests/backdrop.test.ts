@@ -1,7 +1,7 @@
 // The background picture of a timing page and its filters (renderer/backdrop.js)
 const B = require('../renderer/backdrop.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const PIC = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
 
 // the picture

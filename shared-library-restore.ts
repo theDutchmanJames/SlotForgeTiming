@@ -7,8 +7,8 @@ const fs = require('node:fs'),
   A = require('./storage-activation'),
   B = require('./shared-library-backup');
 const FORMAT = 'slotforge-shared-library-restore',
-  marker = (profile: any) => path.join(profile, 'shared-library-restore.json');
-function read(profile: any) {
+  marker = (profile: string) => path.join(profile, 'shared-library-restore.json');
+function read(profile: string) {
   let value;
   try {
     const file = marker(profile),
@@ -75,7 +75,7 @@ async function prepare({ client, profile, directory, backend, privateBackup, bef
   A.publish(marker(root), journal);
   return journal;
 }
-async function run(client: any, profile: any) {
+async function run(client: any, profile: string) {
   const j = read(profile);
   if (!j || ['complete', 'held'].includes(j.phase)) return null;
   if (j.sourceId !== client.installationId) throw Error('This restore belongs to another Timing installation.');
@@ -95,7 +95,7 @@ async function run(client: any, profile: any) {
   A.publish(marker(profile), { ...j, phase: 'restored', result });
   return result;
 }
-async function complete(client: any, profile: any) {
+async function complete(client: any, profile: string) {
   const j = read(profile);
   if (!j || j.phase === 'complete') return;
   if (j.phase !== 'restored') throw Error('The restore has not been acknowledged.');

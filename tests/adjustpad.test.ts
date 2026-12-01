@@ -4,11 +4,11 @@ const fs = require('fs'),
   path = require('path');
 const A = require('../renderer/adjustpad.js');
 let fails = 0;
-const ok = (name: any, cond: any) => {
+const ok = (name: string, cond: boolean) => {
   console.log((cond ? 'ok   ' : 'FAIL ') + name);
   if (!cond) fails++;
 };
-const R = (f: any) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 // ---- the groups ----
 ok(
@@ -92,7 +92,7 @@ ok(
 );
 
 // ---- the colours ----
-const hsl = (h: any) => {
+const hsl = (h: string) => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255),
     mx = Math.max(r, g, b),
     mn = Math.min(r, g, b),
@@ -167,7 +167,7 @@ ok(
 );
 
 // ---- the markup of a pad ----
-const cnt = (h: any, re: any) => (h.match(re) || []).length;
+const cnt = (h: string, re: RegExp) => (h.match(re) || []).length;
 let h = A.html({ group: 'time', values: [5, 10, 30], layout: 'h' });
 ok(
   'a pad has a title, the colours of its group, and one column per value plus one for any other amount',
@@ -253,7 +253,7 @@ ok(
 );
 
 // ---- a click ----
-const btn = (d: any, typed?: any) => ({ dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) });
+const btn = (d: any, typed?: string | null) => ({ dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) });
 ok(
   'a + button reads as a positive amount of its group, a − button as a negative one',
   JSON.stringify(A.read(btn({ padDo: 'time', v: '10', sign: '1' }))) === '{"group":"time","amount":10}' &&
@@ -288,7 +288,7 @@ ok(
 // ---- Undo ----
 {
   const val = {};
-  const get = (l: any, g: any) => (`${l}:${g}` in val ? (val as any)[`${l}:${g}`] : null);
+  const get = (l: number, g: string) => (`${l}:${g}` in val ? (val as any)[`${l}:${g}`] : null);
   const h = A.history(5, 1000);
   ok(
     'a new history has nothing to undo and says so',
@@ -445,8 +445,8 @@ ok(
 ok(
   'the special penalties and the damage buttons of the Director page have the same look: yellow and red, with the darker and greyer minus (the colours are the ones of the pads)',
   (() => {
-    const m = (c: any) => A.minusOf(c).toLowerCase(),
-      t = (c: any) => A.textOn(c);
+    const m = (c: string) => A.minusOf(c).toLowerCase(),
+      t = (c: string) => A.textOn(c);
     return (
       css.includes(
         `.dir-yellow .btn[data-cmd="penalty"][data-n="1"],.dir-yellow .btn[data-cmd="assign"]{background:#f2b705;color:${t('#f2b705')}`

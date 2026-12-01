@@ -21,8 +21,8 @@ function read(source: any, value: any) {
   const o = options(value);
   if (o.revision !== undefined && o.revision !== source.revision()) throw require('./catalogue-read').stale();
   const setup = E.effective(o.setup),
-    one = (entity: any, id: any) => (typeof id === 'string' && id ? source.get(entity, id) : null),
-    selected = (entity: any, ids: any) => [...new Set<any>(ids)].map(id => one(entity, id)).filter(Boolean);
+    one = (entity: string, id?: unknown) => (typeof id === 'string' && id ? source.get(entity, id) : null),
+    selected = (entity: string, ids: any) => [...new Set<any>(ids)].map(id => one(entity, id)).filter(Boolean);
   const teams = source.meta('teams'),
     rosters = new Set<any>(o.rows.flatMap((r: any) => teams.find((t: any) => t.id === r.teamId)?.drivers || [])),
     drivers = new Set<any>([...rosters, ...o.rows.map((r: any) => r.driverId)]);
@@ -62,8 +62,8 @@ function jsonSource(db: any) {
   return {
     ...D.jsonSource(db),
     revision: () => require('./catalogue-read').jsonRevision(db),
-    get: (e: any, id: any) => db.getRecord(e, id),
-    meta: (e: any) => db.list(e).map((r: any) => R.project(e, r.id, (p: any) => p.reduce((x: any, k: any) => x?.[k], r)))
+    get: (e: string, id: string) => db.getRecord(e, id),
+    meta: (e: string) => db.list(e).map((r: any) => R.project(e, r.id, (p: string[]) => p.reduce((x: any, k: string) => x?.[k], r)))
   };
 }
 module.exports = { options, read, jsonSource };

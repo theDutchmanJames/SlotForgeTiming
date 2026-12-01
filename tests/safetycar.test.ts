@@ -4,7 +4,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), T = require('../renderer/tyrewear.js'), Dm = require('../renderer/damage.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
 const Database = require('../db.js'), Tr = require('../transfer.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---- the rules and the words ----
@@ -22,7 +22,7 @@ ok('the log says when it came out and went in, and after which lap', Sc.eventTex
 ok('seconds in words (one decimal)', Sc.secText(15000) === '15 s' && Sc.secText(12500) === '12.5 s' && Sc.secText(7550) === '7.6 s');
 
 // ---- the record (the form) and the field of the race setup ----
-{ const sys = S.safetycarsystems, f = (k: any) => sys.fields.find((x: any) => x.key === k), setup = (k: any) => S.racesetups.fields.find((x: any) => x.key === k), g = sys.groups.map((x: any) => x.id);
+{ const sys = S.safetycarsystems, f = (k: string) => sys.fields.find((x: any) => x.key === k), setup = (k: string) => S.racesetups.fields.find((x: any) => x.key === k), g = sys.groups.map((x: any) => x.id);
   const shown = (fld: any, rec: any) => !fld.showIf || fld.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
   ok('the safety car systems are a table of the database, with a name and cards that show the limit and the pit work', sys && sys.label === 'Safety car system' && sys.plural === 'Safety car systems' && same(sys.title, ['name']) && same(sys.list, ['name', 'target', 'pitPercent']) && same(sys.card, ['target', 'pitPercent']) && sys.extra === false);
   ok('...the form has (2.4.0) the target pace, its penalty points and the pit work as three groups and sections, and the random flags (1.59.0), which are three groups in one section that starts closed', same(g, ['behind', 'scpoints', 'scpit', 'random', 'when', 'ends']) && sys.groups.every((x: any) => x.title && x.note) && sys.groups.find((x: any) => x.id === 'random').open === false && sys.groups.find((x: any) => x.id === 'behind').title === 'Target pace' && same(sys.rail.map((x: any) => x.id), ['behind', 'scpoints', 'scpit', 'flags']) && sys.rail.find((x: any) => x.id === 'flags').groups.join() === 'random,when,ends' && !sys.rail.find((x: any) => x.id === 'flags').open);
@@ -30,14 +30,14 @@ ok('seconds in words (one decimal)', Sc.secText(15000) === '15 s' && Sc.secText(
   ok('...the hints say what a lap that is too fast is, that a lap that began before the Safety Car does not count, that a penalty system is needed for points, and what is not made shorter', /too fast/.test(f('target').hint) && /partly before the Safety Car came out does not count/.test(f('target').hint) && /penalty system/.test(f('points').hint) && /Driver swaps/.test(f('pitPercent').hint) && /Fixed when a car comes in/.test(f('pitPercent').hint));
   ok('a race setup has a Safety car system field in the rules, a choice of the systems, "No safety car" to begin with, for the sessions that race', setup('safetyCar') && setup('safetyCar').group === 'rules' && setup('safetyCar').type === 'ref' && setup('safetyCar').ref === 'safetycarsystems' && setup('safetyCar').blank === 'No safety car' && same(setup('safetyCar').showIf, setup('tyreWear').showIf));
   ok('...it sits with the other systems and its hint says it replaces the Yellow flag settings', setup('safetyCar').group === 'rules' && /replaces the Yellow flag settings/.test(setup('safetyCar').hint));
-  const race = { sessionType: 'race' }, ses = (k: any) => ({ sessionType: k });
+  const race = { sessionType: 'race' }, ses = (k: string) => ({ sessionType: k });
   ok('the retired Yellow flag fields are no longer separately configured: a Safety Car rule now applies to every yellow flag', !setup('yellowTarget') && !setup('yellowPoints') && !S.racesetups.groups.some((x: any) => x.id === 'yellow') && !shown(setup('safetyCar'), ses('rotation')) && shown(setup('safetyCar'), race));
   ok('the form includes its pace and pit toggles, the optional Track reference and every setting that clean() reads', same(sys.fields.filter((x: any) => x.type !== 'sctimeline').map((x: any) => x.key).sort(), ['name', 'safetyTrack', 'targetOn', 'target', 'pointsOn', 'points', 'pitOn', 'pitPercent', 'rndOn', 'rndPitExit', 'rndNote', 'rndChance', 'rndMode', 'rndMin', 'rndMax', 'rndMore', 'rndEnd', 'rndLenMode', 'rndLen', 'rndLenMax', 'rndFrom', 'rndTo', 'rndGap', 'rndFree', 'rndWarn'].sort()) && sys.fields.filter((x: any) => x.type === 'sctimeline').length === 1); }
 
 // ---- the race engine ----
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 0.5, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const PEN = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [{ name: 'SG10', kind: 'stopgo', seconds: 10, cost: 0, extra: 0, unserved: 0 }], fuelPoints: 0 };
-const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
+const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 // rec: the record of the Safety Car System (null: none); o: { cars, laps, type, fuel (false: none), penalty (false: none), cfg }
 const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: o.laps || 20, duration: 30, endRule: 'all', entries: entries(o.cars || 2), fuel: o.fuel === false ? undefined : fuel(), penalty: o.penalty === false ? undefined : PEN,
@@ -104,7 +104,7 @@ const fast = (rec: any, o: any = {}) => {
   ok('...it is the Safety Car that is out that counts: a new one starts again with a new start of the laps (the lap that ends at 48 s began at 40 s, after the second one went out at 10 s: too fast)', evs(k, 'yellowfast').map((e: any) => e.lap).join() === '1,4' && k.cars[0].points === 2); }
 
 // the work in a stop
-const stopTyres = (rec: any, scOut: any) => {
+const stopTyres = (rec: any, scOut: boolean) => {
   const r = race(rec, { fuel: false, cfg: { tyrewear: T.clean({ changeSeconds: 10, setsMode: 'none' }) } }); r.cross(0, 10000); if (scOut) r.setFlag('yellow', 11000);
   r.block(0, 12000); r.tick(14100); return r;
 };
@@ -117,7 +117,7 @@ const stopTyres = (rec: any, scOut: any) => {
   const f = stopTyres({ pitPercent: 50 }, false); f.setFlag('yellow', 13000);
   ok('...and one that comes out during the stop does not make it shorter', f.scOut() === true && f.cars[0].scf === 1 && f.twOf(0, 12000).fitLeft === 10000);
   ok('...the factor is made at each arrival: the next stop of the car with the Safety Car in is the usual one, the one after that, with it out again, is short again', (a.unblock(0, 20000), a.setFlag('yellow', 21000), a.cross(0, 30000), a.block(0, 32000), a.cars[0].scf === 1 && (a.unblock(0, 40000), a.setFlag('yellow', 41000), a.cross(0, 50000), a.block(0, 52000), a.cars[0].scf === 0.5))); }
-const stopFuel = (rec: any, scOut: any) => {
+const stopFuel = (rec: any, scOut: boolean) => {
   const r = race(rec); r.cross(0, 10000); r.cars[0].fuel = 50; if (scOut) r.setFlag('yellow', 11000);
   r.block(0, 12000); r.tick(14010); return r;
 };
@@ -125,7 +125,7 @@ const stopFuel = (rec: any, scOut: any) => {
   ok('refuelling goes twice as fast under the Safety Car with 50% (the tank fills at twice the rate: 50 litres take 2.5 s, not 5 s)', a.cars[0].scf === 0.5 && a.cars[0].pit.rate === 20 && a.fuelOf(0, 14000 + 2500) > 99 && b.fuelOf(0, 14000 + 2500) < 76 && b.fuelOf(0, 14000 + 5000) > 99 && a.fuelOf(0, 14000 + 5000) === 100);
   ok('...a stop with the Safety Car in is as it was, and so is 0% shorter', b.cars[0].scf === 1 && b.cars[0].pit.rate === undefined && d.cars[0].scf === 1 && d.cars[0].pit.rate === undefined && d.fuelOf(0, 14000 + 2500) < 76);
   ok('...90% shorter is ten times as fast', z.cars[0].scf === 0.1 && z.cars[0].pit.rate === 100 && z.fuelOf(0, 14000 + 600) > 99); }
-const stopRepair = (rec: any, scOut: any, ex: any = {}) => {
+const stopRepair = (rec: any, scOut: boolean, ex: any = {}) => {
   const r = race(rec, { fuel: false, cfg: { damage: Dm.clean({ ...Dm.defaults() }, 0), ...ex } }); r.cross(0, 10000); r.addDamage(0, 3, 10500, 'hit'); if (scOut) r.setFlag('yellow', 11000);
   r.block(0, 12000); r.tick(14100); [4000, 5000, 9000, 10000, 11000].forEach(d => r.tick(12000 + d)); return r;
 };
@@ -158,7 +158,7 @@ const stopRepair = (rec: any, scOut: any, ex: any = {}) => {
   ok('...a car that was in the pits keeps the short stop that it came in with', st2.cars[0].scf === 0.5 && st2.twOf(0, 15000).fitLeft === 2000); }
 { const r = race({ target: 15, points: 2, pitPercent: 40 }); r.cross(0, 9000); r.setFlag('yellow', 10000); r.block(0, 12000); r.tick(14100);
   const wire = (m: any) => JSON.parse(JSON.stringify(m)), base = { personal: new Map(), track: Infinity, trackName: '' };
-  const cx = (t: any) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
+  const cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
   const V = LS.viewer(); V.feedStatic(wire(LS.packStatic({ raceId: 'x', eng: r, base }))); const fed = V.feedDynamic(wire(LS.packDynamic(cx(15000))), 15000);
   ok('a viewer (a phone, the Race Director page) builds an engine that has the same Safety Car System, with it out, and the short stop of the car in the pits', fed === true && same(V.engine().safetyCar, r.safetyCar) && V.engine().scOut() === true && V.engine().cars[0].scf === 0.6 && V.engine().cars[1].scf === undefined);
   r.setFlag('yellow', 16000); const fed2 = V.feedDynamic(wire(LS.packDynamic(cx(16000))), 16000);

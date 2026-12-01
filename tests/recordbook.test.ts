@@ -6,7 +6,7 @@ const test = require('node:test'),
 const R = require('../renderer/recordbook.js');
 const { code, has } = require('./source.cjs');
 
-const S = (id: any, date: any, type: any, trackId: any, rows: any, o: any = {}) => ({
+const S = (id: string, date: string, type: string, trackId: string, rows: any, o: any = {}) => ({
   id,
   date,
   sessionType: type,
@@ -16,7 +16,7 @@ const S = (id: any, date: any, type: any, trackId: any, rows: any, o: any = {}) 
   standings: rows,
   ...o
 });
-const row = (pos: any, driverId: any, best: any, o: any = {}) => ({
+const row = (pos: number, driverId: string, best: number, o: any = {}) => ({
   pos,
   driverId,
   driverName: ({ a: 'Anna', b: 'Bjorn', c: 'Chris' } as any)[driverId],
@@ -200,7 +200,7 @@ test("(2.5.4) a driver's page: shares, average place, laps and distance, first w
     { trackId: 't2', driverId: 'b', carId: 'cb', time: 6800 }
   ];
   const personal = [{ trackId: 't2', driverId: 'a', carId: 'cx', time: 6900, id: 'pb2' }];
-  const p = R.profile(ss, 'a', { records, personal, lenOf: (t: any, lane: any) => (t === 't1' ? (lane === null ? 10.5 : 10 + lane) : null) });
+  const p = R.profile(ss, 'a', { records, personal, lenOf: (t: string, lane: number | null) => (t === 't1' ? (lane === null ? 10.5 : 10 + lane) : null) });
   assert.equal(p.races, 5);
   assert.equal(p.racing, 4);
   assert.equal(p.wins, 3);

@@ -8,7 +8,7 @@ const test = require('node:test'),
   path = require('node:path'),
   crypto = require('node:crypto');
 const { code, has } = require('./source.cjs');
-const temp = (t: any) => {
+const temp = (t: import('node:test').TestContext) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-main-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -50,7 +50,7 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
   assert.equal(standings[0].stints[0].driverId, 'a', 'the old objects are not changed in place (a failed merge puts them back)');
 });
 
-test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', (t: any) => {
+test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', (t: import('node:test').TestContext) => {
   const Database = require('../db'),
     dir = temp(t),
     file = path.join(dir, 'x.json');
@@ -133,7 +133,7 @@ test('F7: a network server that could not start is closed again', async () => {
   assert(has(code('main.js'), 'server.close().catch(() => {});'));
 });
 
-test('F8: a backup of another kind asked for during a run is made after it, and idle() waits for both', async (t: any) => {
+test('F8: a backup of another kind asked for during a run is made after it, and idle() waits for both', async (t: import('node:test').TestContext) => {
   const A = require('../auto-backup'),
     dir = temp(t),
     made: any[] = [];
@@ -143,7 +143,7 @@ test('F8: a backup of another kind asked for during a run is made after it, and 
     settings: () => ({ autoBackup: { folder: dir } }),
     defaultFolder: dir,
     stateFile: path.join(dir, 'state.json'),
-    make: async (target: any) => {
+    make: async (target: string) => {
       made.push(path.basename(target).split('-')[2]);
       if (made.length === 1) await gate;
       fs.writeFileSync(target, '{}');
@@ -167,7 +167,7 @@ test('F9: every PDF export has a temporary file of its own', () => {
   assert(has(code('main.js'), "`slotforge-timing-${require('node:crypto').randomUUID()}.html`"));
 });
 
-test('F10: a restore that could not be staged leaves no copy of the backup', async (t: any) => {
+test('F10: a restore that could not be staged leaves no copy of the backup', async (t: import('node:test').TestContext) => {
   const Activation = require('../storage-activation'),
     profile = temp(t),
     generation = crypto.randomUUID(),
@@ -190,13 +190,13 @@ test('F10: a restore that could not be staged leaves no copy of the backup', asy
     /busy now/
   );
   assert.deepEqual(
-    fs.readdirSync(path.join(profile, 'sqlite')).filter((n: any) => n.startsWith('restore-input-')),
+    fs.readdirSync(path.join(profile, 'sqlite')).filter((n: string) => n.startsWith('restore-input-')),
     []
   );
   assert(has(code('storage-activation.js'), 'fs.rmSync(target, { recursive: true, force: true });'));
 });
 
-test('F11: the backup index is written whole, and a backup note reads the index only after counting', (t: any) => {
+test('F11: the backup index is written whole, and a backup note reads the index only after counting', (t: import('node:test').TestContext) => {
   const BI = require('../backup-index'),
     dir = temp(t),
     file = path.join(dir, 'sub', 'backup-index.json');

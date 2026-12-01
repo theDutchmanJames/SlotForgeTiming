@@ -11,7 +11,7 @@ const ViewSetLib = (function (root: any) {
     return d.length ? d : cols.slice(0, 1).map((c: any) => c.key);
   }
   // The overrides after turning one column on or off. The last column that is shown cannot be turned off. An override that says what the default says is dropped.
-  function set(saved: any, cols: any, key: any, on: any) {
+  function set(saved: any, cols: any, key: string, on: boolean) {
     const col = cols.find((c: any) => c.key === key);
     if (!col) return { ...(saved || {}) };
     const next = { ...(saved || {}) };
@@ -21,12 +21,12 @@ const ViewSetLib = (function (root: any) {
     return next;
   }
   // settings.viewSettings[a][b]...: read without failing when a step is missing
-  const get = (all: any, path: any) => path.reduce((o: any, k: any) => (o && typeof o === 'object' ? o[k] : undefined), all) || {};
+  const get = (all: any, path: string[]) => path.reduce((o: any, k: string) => (o && typeof o === 'object' ? o[k] : undefined), all) || {};
   // a copy of all with value at path (the steps on the way are copied too, the rest is shared)
-  function put(all: any, path: any, value: any) {
+  function put(all: any, path: string[], value: any) {
     const root = { ...(all || {}) };
     let o = root;
-    path.slice(0, -1).forEach((k: any) => {
+    path.slice(0, -1).forEach((k: string) => {
       o[k] = { ...(o[k] && typeof o[k] === 'object' ? o[k] : {}) };
       o = o[k];
     });

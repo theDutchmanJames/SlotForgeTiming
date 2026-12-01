@@ -7,25 +7,25 @@ const CarStats = require('./renderer/carstats');
 const Cascades = require('./record-cascades');
 const { COPY_FIELDS } = require('./paddock');
 
-function entity(name: any, history = false) {
+function entity(name: string, history = false) {
   if (!Object.hasOwn(schema, name) || (!history && ['laps', 'sessions'].includes(name)))
     throw Error('Use a supported record type or a dedicated history command.');
 }
-function revision(value: any) {
+function revision(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid expected revision.');
 }
-function expectMeta(s: any, id: any, expected: any) {
+function expectMeta(s: any, id: string, expected: number) {
   revision(expected);
   if (s.revision('@meta', id) !== expected) throw Error('Metadata revision conflict. Reload before saving.');
 }
-function ensureMeta(s: any, id: any) {
+function ensureMeta(s: any, id: string) {
   if (!s.get('@meta', id)) s.replace('@meta', id, {});
 }
 
 // Replace just one subtree, including its media. Other BLOBs are never read or rewritten.
-function setPath(s: any, table: any, id: any, parts: any, value: any, remove = false) {
+function setPath(s: any, table: string, id: string, parts: string[], value: any, remove = false) {
   const row = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(table, id);
-  if (!row || !parts.length || parts.some((p: any) => typeof p !== 'string')) throw Error('Invalid record field path.');
+  if (!row || !parts.length || parts.some((p: unknown) => typeof p !== 'string')) throw Error('Invalid record field path.');
   const shape = JSON.parse(row.shape);
   let node = shape;
   for (const key of parts.slice(0, -1)) {
@@ -45,9 +45,9 @@ function setPath(s: any, table: any, id: any, parts: any, value: any, remove = f
   const key = parts.at(-1),
     index = node[1].findIndex(([k]: any) => k === key);
   if (remove && index < 0) return;
-  const matches = (encoded: any) => {
+  const matches = (encoded: string) => {
     const path = JSON.parse(encoded);
-    return parts.every((p: any, i: any) => path[i] === p);
+    return parts.every((p: string, i: number) => path[i] === p);
   };
   const previous = s
     .statement('SELECT path FROM fields WHERE entity=? AND id=?')
@@ -75,7 +75,7 @@ function setPath(s: any, table: any, id: any, parts: any, value: any, remove = f
     for (const [path, a] of encoded.assets)
       s.statement('INSERT INTO assets VALUES(?,?,?,?,?,?,?)').run(table, id, path, a.mime, a.bytes, a.digest, a.original);
   }
-  for (const path of new Set<any>([...previous, ...leaves.map((l: any) => l[0])]))
+  for (const path of new Set<any>([...previous, ...leaves.map((l: string[]) => l[0])]))
     s.statement('INSERT INTO field_versions VALUES(?,?,?,1) ON CONFLICT(entity,id,path) DO UPDATE SET version=version+1').run(
       table,
       id,
@@ -84,10 +84,10 @@ function setPath(s: any, table: any, id: any, parts: any, value: any, remove = f
   s.statement('UPDATE records SET shape=? WHERE entity=? AND id=?').run(JSON.stringify(shape), table, id);
   s.touch(table, id);
 }
-function patchRecord(s: any, table: any, id: any, patch: any) {
+function patchRecord(s: any, table: string, id: string, patch: any) {
   for (const [key, value] of Object.entries(patch)) if (key !== 'id') setPath(s, table, id, [key], value);
 }
-function trackPatch(table: any, patch: any) {
+function trackPatch(table: string, patch: any) {
   return table === 'tracks' && Object.hasOwn(patch, 'trackDesign')
     ? { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) }
     : patch;
@@ -133,11 +133,11 @@ function setSettings(s: any, { patch, expectedRevision }: any) {
   for (const [key, value] of Object.entries(patch)) setPath(s, '@meta', 'settings', [key], value);
   return { revision: s.revision('@meta', 'settings') };
 }
-function definitions(s: any, table: any) {
+function definitions(s: any, table: string) {
   entity(table);
   return s.field('@meta', 'customFields', [table]).value || [];
 }
-function group(table: any, value: any) {
+function group(table: string, value: unknown) {
   return typeof value === 'string' && schema[table].groups?.some((g: any) => g.id === value) ? value : '';
 }
 function addCustomDefinition(s: any, { entity: table, field, expectedRevision }: any) {

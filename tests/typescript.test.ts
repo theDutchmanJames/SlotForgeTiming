@@ -7,8 +7,8 @@ const test = require('node:test'),
   path = require('node:path'),
   { spawnSync } = require('node:child_process');
 const root = path.join(__dirname, '..'),
-  read = (rel: any) => fs.readFileSync(path.join(root, rel), 'utf8'),
-  json = (rel: any) => JSON.parse(read(rel));
+  read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8'),
+  json = (rel: string) => JSON.parse(read(rel));
 const B = require('../tools/build.cts');
 
 test('npm run typecheck: the main process, the renderer and the picture worker pass tsc', () => {
@@ -44,7 +44,7 @@ test('stripping: the types become spaces, so every line and column stays; TypeSc
   const js = B.strip(ts, 'speed.ts');
   assert.equal(js.length, ts.length);
   assert.deepEqual(
-    js.split('\n').map((l: any) => l.length),
+    js.split('\n').map((l: string) => l.length),
     ts.split('\n').map(l => l.length)
   );
   assert.match(js, /^function lap\(ms\s+, o\s+\)\s+\{$/m);
@@ -86,7 +86,7 @@ test('the build: app/ holds what the installer packs (package.json build.files),
   assert.ok(!names.some(n => /\.d\.(c|m)?ts$/.test(n)), 'types only: not in the app');
   // every file pattern of the installer has its files in app/ (electron-builder reads them there: build.directories.app)
   const pkg = json('package.json');
-  for (const p of pkg.build.files.filter((p: any) => !p.startsWith('!'))) {
+  for (const p of pkg.build.files.filter((p: string) => !p.startsWith('!'))) {
     const hit =
       p === '*.js'
         ? names.some(n => !n.includes('/') && n.endsWith('.js'))

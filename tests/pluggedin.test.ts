@@ -23,7 +23,7 @@ test('a new device: why it asks, the three answers (the likely one first), the D
 });
 
 test('a remembered device: what races use now, and when it was last used', () => {
-  const ctx = { chosen: 'trackmate', chosenOn: false, names: { trackmate: 'Trackmate Interface' }, lastUsed: (id: any) => (id === 'arduino' ? '12 Nov' : '') };
+  const ctx = { chosen: 'trackmate', chosenOn: false, names: { trackmate: 'Trackmate Interface' }, lastUsed: (id: string) => (id === 'arduino' ? '12 Nov' : '') };
   const r = HD.reason({ ...arduino, action: 'switch', hw: 'arduino' }, ctx);
   assert.deepEqual(r.chips, ['Races use: Trackmate Interface (not connected)', 'Arduino box last used 12 Nov']);
   const html = HD.homeHtml([{ ...arduino, action: 'switch', hw: 'arduino' }], ctx);

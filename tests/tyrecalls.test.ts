@@ -1,11 +1,11 @@
 // 1.42.0: Tyre Wear release 3: the audio calls of the group "Tyre wear" (the wear levels, worn out, new tyres, the last set, queued, left too early), the tyre stints of every car, and how the results and the PDF show them.
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), A = require('../renderer/announcer.js'), So = require('../renderer/sound.js'), ST = require('../renderer/stats.js'), R = require('../renderer/report.js'), S = require('../schema.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 0.5, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
-const entries = (n: any, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
+const entries = (n: number, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
 // rec: the record of the Tyre Wear System (changeSeconds 0 unless it says otherwise); o: { cars, tyres, ctx (laneLen, disp), type }
 const race = (rec: any = {}, o: any = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: 80, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.tyres), fuel: fuel(), tyrewear: T.clean({ changeSeconds: 0, setsMode: 'none', ...rec }, o.ctx) });
@@ -13,9 +13,9 @@ const race = (rec: any = {}, o: any = {}) => {
 };
 const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
 // n laps of car i (10 seconds each)
-const drive = (r: any, i: any, n: any) => { for (let k = 0; k < n; k++) { r.__t += 10000; r.cross(i, r.__t); } };
+const drive = (r: any, i: number, n: number) => { for (let k = 0; k < n; k++) { r.__t += 10000; r.cross(i, r.__t); } };
 // one stop with no time for the tyres: the car stops on the sensor, the stop starts after the hold, the car leaves 3 s later
-const stop = (r: any, i: any) => { const tb = r.__t + 1000; r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); r.__t = tb + 3000; };
+const stop = (r: any, i: number) => { const tb = r.__t + 1000; r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); r.__t = tb + 3000; };
 const SETS = (n: any, mode = 'car') => ({ setsMode: mode, sets: { H: 2, M: 2, S: 2, SS: 1, INT: 2, W: 2, ...n } });
 
 // ---- the levels of the Tyre Wear System ----
@@ -23,7 +23,7 @@ ok('a new system calls at 50, 25 and 10 percent of life left', same(T.clean({}).
 ok('a record from before 1.42.0 (no levels in it) has the same three levels', same(T.cleanCalls({ name: 'old', warn: 25, crit: 10 }), [50, 25, 10]));
 ok('a box that is left empty is no call at that level', same(T.clean({ call1: '', call2: 30, call3: '' }).calls, [30]) && same(T.clean({ call1: '', call2: '', call3: '' }).calls, []) && same(T.clean({ call1: null, call2: '  ', call3: 5 }).calls, [5]));
 ok('the levels are whole numbers from 1 to 99, highest first, and the same level is only called once', same(T.clean({ call1: 10, call2: 50, call3: 25 }).calls, [50, 25, 10]) && same(T.clean({ call1: 25, call2: 25.4, call3: '25' }).calls, [25]) && same(T.clean({ call1: 0, call2: 100, call3: 99 }).calls, [99]) && same(T.clean({ call1: -5, call2: 'x', call3: 150 }).calls, []));
-{ const t = S.tyrewearsystems, g = t.groups.find((x: any) => x.id === 'warn'), f = (k: any) => t.fields.find((x: any) => x.key === k);
+{ const t = S.tyrewearsystems, g = t.groups.find((x: any) => x.id === 'warn'), f = (k: string) => t.fields.find((x: any) => x.key === k);
   ok('the form has the three levels in the folder Warnings (the colours and the audio), each from 1 to 99, with the standard levels', g.title === 'Warnings' && /audio/.test(g.note) && ['call1', 'call2', 'call3'].every(k => f(k) && f(k).group === 'warn' && f(k).type === 'number' && f(k).min === 1 && f(k).max === 99) && f('call1').default === 50 && f('call2').default === 25 && f('call3').default === 10);
   ok('...and the first one says what the calls are and that an empty box is no call', /once for every set/.test(f('call1').hint) && /Empty = no call/.test(f('call1').hint)); }
 
@@ -31,7 +31,7 @@ ok('the levels are whole numbers from 1 to 99, highest first, and the same level
 { const g = A.CALLS.filter((c: any) => c.group === 'Tyre wear');
   ok('the group Tyre wear has six calls, in the order of the design', same(g.map((c: any) => c.id), ['tyrelevel', 'tyreworn', 'tyrenew', 'tyrelast', 'tyrequeued', 'tyreearly']));
   ok('...each is on in a new set and has two sentences that take turns', g.every((c: any) => c.defaultOn !== false && c.lines.length === 2) && So.defaultSet().calls.tyrelevel.on === true && So.defaultSet().calls.tyreearly.lines.length === 2);
-  ok('...every sentence only uses words the call has (or the words every call about a driver has)', g.every((c: any) => c.lines.every((l: any) => (l.match(/\{(\w+)\}/g) || []).every((m: any) => c.vars.includes(m.slice(1, -1)) || A.EVERY_DRIVER.includes(m.slice(1, -1)) || A.EVERY_CALL.includes(m.slice(1, -1))))));
+  ok('...every sentence only uses words the call has (or the words every call about a driver has)', g.every((c: any) => c.lines.every((l: string) => (l.match(/\{(\w+)\}/g) || []).every((m: string) => c.vars.includes(m.slice(1, -1)) || A.EVERY_DRIVER.includes(m.slice(1, -1)) || A.EVERY_CALL.includes(m.slice(1, -1))))));
   ok('...the words: the wear level call has the percent and what is left, the new tyres call has the sets', g[0].vars.includes('percent') && g[0].vars.includes('left') && g[2].vars.includes('sets') && g[5].vars.includes('percent') && 'sets' in A.VARS && A.SAMPLE.sets === '1' && /tyre wear/.test(A.VARS.percent) && /tyre/.test(A.VARS.left));
   ok('...the group comes after Weather in the audio editor', A.CALLS.findIndex((c: any) => c.group === 'Tyre wear') === A.CALLS.findIndex((c: any) => c.id === 'tyrepenalty') + 1); }
 
@@ -134,14 +134,14 @@ ok('the levels are whole numbers from 1 to 99, highest first, and the same level
   ok('a car that leaves before the tyres are changed: said with the life it still has', c.filter((x: any) => x.call === 'tyreearly').length === 1 && c.find((x: any) => x.call === 'tyreearly').vars.percent === T.shownLife(100 - 4 * 4.5) && c.find((x: any) => x.call === 'tyreearly').vars.tyre === 'Soft' && !c.some((x: any) => x.call === 'tyrenew')); }
 { const r = race({ call1: 4, call2: '', call3: '' }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 22); const c = an.observe(r, { phase: 'running' }).find((x: any) => x.call === 'tyrelevel');
   ok('the last lap of tyre says "1 lap" (singular)', c && c.vars.percent === 1 && c.vars.left === '1 lap'); }
-{ const mk = (disp: any) => { const r = race({ unit: 'distance', call1: 50, call2: '', call3: '', tyres: { ...T.defaults().tyres, S: { ...T.defaults().tyres.S, wear: 30 } } }, { ctx: { laneLen: [20, 20], disp } }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 9); return an.observe(r, { phase: 'running' }).find((x: any) => x.call === 'tyrelevel'); };
+{ const mk = (disp: string) => { const r = race({ unit: 'distance', call1: 50, call2: '', call3: '', tyres: { ...T.defaults().tyres, S: { ...T.defaults().tyres.S, wear: 30 } } }, { ctx: { laneLen: [20, 20], disp } }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 9); return an.observe(r, { phase: 'running' }).find((x: any) => x.call === 'tyrelevel'); };
   const m = mk('m'), f = mk('ft');
   ok('in a Distance Race the level call says metres ("40 metres" of tyre left), or feet when the app counts in feet', m && /^\d+ metres$/.test(m.vars.left) && f && /^\d+ feet$/.test(f.vars.left)); }
 { const r = race({ call1: 50, call2: '', call3: '' }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 13);
   ok('only while the race is on: no tyre call is said in the review after the race', !an.observe(r, { phase: 'review' }).some((x: any) => /^tyre/.test(x.call)));
   const r2 = race({ call1: 50, call2: '', call3: '' }), a2 = A.create({}); a2.observe(r2, { phase: 'running' }); drive(r2, 0, 13);
   ok('...and the same events are said when the race is on', a2.observe(r2, { phase: 'running' }).some((x: any) => x.call === 'tyrelevel')); }
-{ const set = So.defaultSet(), say = (id: any, vars: any) => So.choose(set, id, vars, () => 0);
+{ const set = So.defaultSet(), say = (id: string, vars: any) => So.choose(set, id, vars, () => 0);
   ok('the words of the calls are filled in', say('tyrelevel', { driver: 'Alex', percent: 24, left: '5 laps', tyre: 'Soft' }).text === 'Alex, tyres at 24 percent' && say('tyreworn', { driver: 'Alex' }).text === 'Alex\'s tyres are gone, box box' && say('tyrenew', { driver: 'Alex', tyre: 'Hard' }).text === 'Alex, fresh Hard tyres fitted' && say('tyrelast', { driver: 'Alex', tyre: 'Hard' }).text === 'Alex is on the last set of Hard' && say('tyrequeued', { driver: 'Alex', tyre: 'Hard' }).text === 'Alex, Hard tyres for the next stop' && say('tyreearly', { driver: 'Alex' }).text === 'Alex left too early, still on the old tyres');
   ok('...the second sentence of each call too', So.choose(set, 'tyrelevel', { driver: 'Alex', left: '5 laps' }, () => 0.99).text === 'Alex has 5 laps of tyre left');
   const old = { name: 'old', calls: { newleader: { on: true, lines: [{ text: 'x', file: '' }] } } };
@@ -150,8 +150,8 @@ ok('the levels are whole numbers from 1 to 99, highest first, and the same level
   ok('...a call that is switched off is not said', So.choose(off, 'tyrelast', { driver: 'Sam', tyre: 'Soft' }, () => 0) === null); }
 
 // ---- the results: the Tyres column and the stints ----
-const row = (name: any, tyres: any, extra: any = {}) => ({ pos: 1, driverName: name, carName: 'c', laps: 24, best: 5000, total: 120000, ...(tyres ? { tyres } : {}), ...extra });
-const ty = (stints: any, o: any = {}) => ({ unit: 'lap', warn: 25, crit: 10, stops: stints.length - 1, ms: (stints.length - 1) * 4000, worn: stints.reduce((n: any, q: any) => n + (q.worn || 0), 0), last: stints[stints.length - 1].tyre, stints, ...o });
+const row = (name: string, tyres: any, extra: any = {}) => ({ pos: 1, driverName: name, carName: 'c', laps: 24, best: 5000, total: 120000, ...(tyres ? { tyres } : {}), ...extra });
+const ty = (stints: any, o: any = {}) => ({ unit: 'lap', warn: 25, crit: 10, stops: stints.length - 1, ms: (stints.length - 1) * 4000, worn: stints.reduce((n: number, q: any) => n + (q.worn || 0), 0), last: stints[stints.length - 1].tyre, stints, ...o });
 const sess = { setupName: 'Sunday', sessionType: 'race', trackName: 'Living room', date: '2026-10-19T10:00:00Z', standings: [
   row('Dutch', ty([{ tyre: 'S', laps: 9, m: 0, life: 18, worn: 0 }, { tyre: 'M', laps: 15, m: 0, life: 31, worn: 0 }])),
   row('Maria', ty([{ tyre: 'M', laps: 12, m: 0, life: 3, worn: 0 }, { tyre: 'H', laps: 12, m: 0, life: 52, worn: 0 }])),
@@ -172,7 +172,7 @@ const sess = { setupName: 'Sunday', sessionType: 'race', trackName: 'Living room
   const custom = ST.tyreStints({ standings: [row('X', ty([{ tyre: 'S', laps: 5, m: 0, life: 40, worn: 0 }], { warn: 50, crit: 45 }))] }, 'm');
   ok('...and by the levels of that system when they are not the standard ones (warn 50, crit 45: 40% is red)', custom[0].groups[0].stints[0].cls === 'crit');
   ok('...the figures at the end of the line: the stops, the tyre time (4.0 s, a dash when it took no time) and the laps on worn out tyres', L[0].stops === 1 && L[0].msText === '4.0 s' && L[2].stops === 2 && L[2].msText === '8.0 s' && L[2].worn === 1 && L[0].worn === 0 && ST.tyreStints({ standings: [row('Z', ty([{ tyre: 'S', laps: 3, m: 0, life: 80, worn: 0 }]))] }, 'm')[0].msText === '–'); }
-{ const at = (life: any) => ST.tyreStints({ standings: [row('X', ty([{ tyre: 'S', laps: 5, m: 0, life, worn: 0 }]))] }, 'm')[0].groups[0].stints[0].cls;
+{ const at = (life: number) => ST.tyreStints({ standings: [row('X', ty([{ tyre: 'S', laps: 5, m: 0, life, worn: 0 }]))] }, 'm')[0].groups[0].stints[0].cls;
   ok('the colours change at the level of the system and at the level itself (10% is red, 11% and 25% amber, 26% green, 0% red)', at(10) === 'crit' && at(11) === 'warn' && at(25) === 'warn' && at(26) === 'ok' && at(0) === 'crit'); }
 { const dist = { standings: [row('Dist', ty([{ tyre: 'S', laps: 8, m: 120, life: 40, worn: 0 }, { tyre: 'H', laps: 5, m: 80, life: 70, worn: 0 }], { unit: 'distance' }))] };
   const m = ST.tyreStints(dist, 'm')[0].groups[0], f = ST.tyreStints(dist, 'ft')[0].groups[0];

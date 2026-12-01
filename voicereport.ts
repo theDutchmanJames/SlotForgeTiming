@@ -17,8 +17,8 @@ const PS =
   "[Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices | ForEach-Object { $_.DisplayName + ' | ' + $_.Language + ' | ' + $_.Id }";
 
 // the names of the sub keys that "reg query KEY" lists (its lines are full paths: KEY\name)
-function tokensOf(text: any, key: any) {
-  const norm = (x: any) =>
+function tokensOf(text: string | null | undefined, key: string) {
+  const norm = (x: string) =>
       String(x)
         .replace(/^HKLM\\/i, 'HKEY_LOCAL_MACHINE\\')
         .toLowerCase(),
@@ -34,17 +34,17 @@ function tokensOf(text: any, key: any) {
     )
   ];
 }
-const linesOf = (text: any) =>
+const linesOf = (text: string | null | undefined) =>
   String(text || '')
     .split(/\r?\n/)
     .map(l => l.trim())
     .filter(Boolean);
 
 // run(exec, file, args) -> { out } or { error }
-const run = (exec: any, file: any, args: any) =>
+const run = (exec: any, file: string, args: string[]) =>
   new Promise(res => {
     try {
-      exec(file, args, { timeout: 20000, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 20 }, (err: any, out: any) =>
+      exec(file, args, { timeout: 20000, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 20 }, (err: any, out: string) =>
         res(err ? { error: err.killed ? 'it took too long' : String((err && err.message) || err).split('\n')[0] } : { out: String(out) })
       );
     } catch (e) {

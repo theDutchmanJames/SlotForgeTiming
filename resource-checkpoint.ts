@@ -1,8 +1,8 @@
 'use strict';
 // Shared pure ledger transition; persistence and serialization belong to each backend.
 const { isDeepStrictEqual } = require('node:util');
-const own = (map: any, key: any) => (Object.hasOwn(map, key) ? map[key] : undefined);
-const put = (map: any, key: any, value: any) =>
+const own = (map: any, key: string) => (Object.hasOwn(map, key) ? map[key] : undefined);
+const put = (map: any, key: string, value: any) =>
   Object.defineProperty(map, key, { value, enumerable: true, configurable: true, writable: true });
 const record = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
 function applyCheckpoint(ledger: any, snap: any) {

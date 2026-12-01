@@ -2,7 +2,7 @@
 const C = require('./catalogue-read'),
   schema = require('./schema');
 const { randomUUID } = require('node:crypto');
-function read(s: any, entity: any, id: any, parts: any) {
+function read(s: any, entity: string, id: string, parts: any) {
   // Scalar leaves are selected directly; framed objects are reconstructed only when requested.
   const path = JSON.stringify(parts),
     leaf = s.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, path);
@@ -25,7 +25,7 @@ function read(s: any, entity: any, id: any, parts: any) {
   return result;
 }
 // (audit 2026-11, speed) several top-level fields of one record in one query, each as read() gives it (undefined when it is not there)
-function readFields(s: any, entity: any, id: any, keys: any) {
+function readFields(s: any, entity: string, id: string, keys: string[]) {
   const want = new Set<any>(keys),
     leaves = new Map<any, any>(),
     trees = new Map<any, any>();
@@ -59,10 +59,10 @@ function readFields(s: any, entity: any, id: any, keys: any) {
   }
   return out;
 }
-function index(s: any, entity: any, id: any) {
+function index(s: any, entity: string, id: string) {
   s.statement('DELETE FROM catalogue_index WHERE entity=? AND id=?').run(entity, id);
   if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(entity, id)) return;
-  const name = C.label(entity, (p: any) => read(s, entity, id, p));
+  const name = C.label(entity, (p: string[]) => read(s, entity, id, p));
   const linked =
     entity === 'slotcars' &&
     (s
@@ -114,13 +114,13 @@ function revision(s: any) {
   );
 }
 // t is a collection, or [collection, id] for one record (for '@meta', of which other records change during every race)
-function touches(c: any, t: any) {
+function touches(c: any, t: string | string[]) {
   if (typeof t === 'string') return Object.hasOwn(c.counts, t);
   if (!Object.hasOwn(c.counts, t[0])) return false;
   return c.requiresRefresh !== false || !Array.isArray(c.records) || c.records.some((r: any) => !r || (r.entity === t[0] && r.id === t[1]));
 }
 // Whether none of these collections changed since that revision (2.2.5: a page cursor or a picture is not stale because laps were saved meanwhile).
-function unchangedSince(store: any, tables: any, since: any) {
+function unchangedSince(store: any, tables: (string | string[])[] | string[][], since: unknown) {
   const now = revision(store);
   if (now === since) return true;
   if (typeof since !== 'string') return false;
@@ -139,11 +139,11 @@ function unchangedSince(store: any, tables: any, since: any) {
     } catch {
       return false;
     }
-    if (!c || typeof c.counts !== 'object' || c.counts === null || tables.some((t: any) => touches(c, t))) return false;
+    if (!c || typeof c.counts !== 'object' || c.counts === null || tables.some((t: string | string[]) => touches(c, t))) return false;
   }
   return true;
 }
-function page(s: any, entity: any, options: any) {
+function page(s: any, entity: string, options: any) {
   const o = C.options(entity, options);
   return s.transaction(() => {
     const rev = revision(s);
@@ -163,7 +163,7 @@ function page(s: any, entity: any, options: any) {
       .all(...args, o.limit + 1);
     const custom = read(s, '@meta', 'customFields', [entity]) || [];
     const items = rows.slice(0, o.limit).map((r: any) => ({
-      record: C.summary(entity, r.id, (p: any) => read(s, entity, r.id, p), custom),
+      record: C.summary(entity, r.id, (p: string[]) => read(s, entity, r.id, p), custom),
       hasPicture:
         !!s
           .statement('SELECT 1 FROM assets WHERE entity=? AND id=? AND path=?')
@@ -184,7 +184,7 @@ function page(s: any, entity: any, options: any) {
     };
   });
 }
-function picture(s: any, entity: any, id: any, expected: any) {
+function picture(s: any, entity: string, id: string, expected: string) {
   C.check(entity);
   return s.transaction(() => {
     if (!unchangedSince(s, [entity], expected)) throw C.stale();

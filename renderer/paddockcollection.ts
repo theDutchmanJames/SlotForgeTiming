@@ -1,6 +1,6 @@
 (function (root: any) {
   'use strict';
-  const esc = (v: any) =>
+  const esc = (v: string | null | undefined) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const sum = (g: any) => Object.values<any>(g || {}).reduce((a, b) => a + b, 0);
   function progress(p: any) {

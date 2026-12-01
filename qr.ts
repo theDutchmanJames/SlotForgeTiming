@@ -3,7 +3,7 @@
 const QRCode = require('./vendor/QRCode'),
   QRErrorCorrectLevel = require('./vendor/QRCode/QRErrorCorrectLevel');
 
-function matrix(text: any) {
+function matrix(text: string) {
   const q = new QRCode(-1, QRErrorCorrectLevel.M);
   q.addData(String(text));
   q.make();
@@ -11,7 +11,7 @@ function matrix(text: any) {
   return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c)));
 }
 // quiet = the white border (in modules); a QR code needs at least 4
-function svg(text: any, quiet = 4) {
+function svg(text: string, quiet = 4) {
   const m = matrix(text),
     n = m.length,
     size = n + quiet * 2;

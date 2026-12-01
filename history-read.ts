@@ -18,8 +18,8 @@ const TRACK = [
   'deslotTime'
 ];
 const CAR = ['id', 'brand', 'manufacturer', 'model', 'scale', 'serviceDate', 'paddock'];
-const pick = (value: any, keys: any) =>
-  Object.fromEntries(keys.filter((k: any) => Object.hasOwn(value || {}, k)).map((k: any) => [k, value[k]]));
+const pick = (value: any, keys: string[]) =>
+  Object.fromEntries(keys.filter((k: string) => Object.hasOwn(value || {}, k)).map((k: string) => [k, value[k]]));
 function noMedia(value: any): any {
   if (typeof value === 'string' && /^data:[^;,]+;base64,/.test(value)) return null;
   if (Array.isArray(value)) return value.map(noMedia);
@@ -35,7 +35,7 @@ function summary(s: any) {
     historySummary: true
   };
 }
-function options(pool: any, value: any = {}) {
+function options(pool: string, value: any = {}) {
   if (!['racing', 'tokens'].includes(pool) || !value || typeof value !== 'object') throw Error('Invalid history query.');
   const result = {};
   for (const section of ['sessions', 'tracks', 'personal']) {
@@ -54,10 +54,10 @@ function options(pool: any, value: any = {}) {
   }
   return result;
 }
-function checkRevision(expected: any, actual: any) {
+function checkRevision(expected: string | null | undefined, actual: string) {
   if (expected !== undefined && expected !== actual) throw C.stale();
 }
-function page(rows: any, offset: any, limit: any, pool: any, section: any, revision: any) {
+function page(rows: any, offset: number, limit: number, pool: string, section: string, revision: string) {
   const items = rows.slice(offset, offset + limit);
   return { items, next: rows.length > offset + limit ? { pool, section, revision, offset: offset + limit } : null };
 }
@@ -102,7 +102,7 @@ function referenceRequest(rows: any) {
 function jsonReferences(db: any, rows: any) {
   return noMedia(referenceRequest(rows).map(r => jsonGet(db, r.entity, r.id, r.entity === 'tracks' ? TRACK : CAR)));
 }
-function carDetails(car: any, laps: any, trackOf: any, dateOf: any, wins: any) {
+function carDetails(car: any, laps: any, trackOf: any, dateOf: any, wins: number) {
   const tracks = new Map<any, any>(),
     sessions = new Set<any>(),
     mileage = { laps: 0, distance: null },
@@ -160,17 +160,17 @@ function carDetails(car: any, laps: any, trackOf: any, dateOf: any, wins: any) {
     tracks: rows
   };
 }
-function jsonGet(db: any, entity: any, id: any, keys: any) {
+function jsonGet(db: any, entity: string, id: string, keys: string[]) {
   const row = db.data[entity]?.find((x: any) => x.id === id);
   if (!row) return null;
   const out = pick(
     row,
-    keys.filter((k: any) => k !== 'paddock')
+    keys.filter((k: string) => k !== 'paddock')
   );
   if (keys.includes('paddock') && row.paddock?.name !== undefined) out.paddock = { name: row.paddock.name };
   return out;
 }
-function jsonPage(db: any, pool: any, value: any) {
+function jsonPage(db: any, pool: string, value: any) {
   const opts: any = options(pool, value),
     revision = C.jsonRevision(db),
     token = pool === 'tokens';
@@ -178,7 +178,7 @@ function jsonPage(db: any, pool: any, value: any) {
   // (audit 2026-11) by the date of the race, newest first (an imported old race is not the newest); added later first within the same moment
   const sessions = db.data.sessions
     .filter((s: any) => (s.sessionType === 'tokens') === token)
-    .map((s: any, i: any) => [summary(s), i, String(s.date || '')])
+    .map((s: any, i: number) => [summary(s), i, String(s.date || '')])
     .sort((a: any, b: any) => (a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : b[1] - a[1]))
     .map((x: any) => x[0]);
   const maps = { tracks: new Map<any, any>(), personal: new Map<any, any>() };
@@ -222,7 +222,7 @@ function sessionValue(s: any) {
     standings: Array.isArray(s.standings) ? s.standings : []
   });
 }
-function jsonSession(db: any, pool: any, id: any, value: any) {
+function jsonSession(db: any, pool: string, id: string, value: any) {
   options(pool);
   const o = detailOptions(value),
     revision = C.jsonRevision(db);
@@ -243,7 +243,7 @@ function jsonSession(db: any, pool: any, id: any, value: any) {
     refs: related
   };
 }
-function jsonCar(db: any, id: any) {
+function jsonCar(db: any, id: string) {
   const car = db.data.slotcars.find((c: any) => c.id === id);
   if (!car) return null;
   const dates = new Map<any, any>(db.data.sessions.map((s: any) => [s.id, s.date])),
@@ -252,8 +252,8 @@ function jsonCar(db: any, id: any) {
   return carDetails(
     car,
     db.data.laps,
-    (tid: any) => tracks.get(tid),
-    (sid: any) => dates.get(sid),
+    (tid: string) => tracks.get(tid),
+    (sid: string) => dates.get(sid),
     wins
   );
 }

@@ -10,7 +10,7 @@ const { SqliteStore, hash } = require('./sqlite-store');
 const MAX_TRANSFER = 48 * 1024 * 1024,
   MAX_LEGACY = require('./sqlite-migration').MAX_JSON_BYTES;
 const FORMAT = 'slotforge-timing-sqlite-backup';
-function digest(file: any) {
+function digest(file: string) {
   const fd = fs.openSync(file, 'r'),
     bytes = Buffer.alloc(65536),
     h = crypto.createHash('sha256');
@@ -22,14 +22,14 @@ function digest(file: any) {
   }
   return h.digest('hex');
 }
-function readJson(file: any, limit: any) {
+function readJson(file: string, limit: number) {
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > limit) throw Error('Expected a regular file within the legacy size limit.');
   const bytes = fs.readFileSync(file);
   if (bytes.length > limit) throw Error('File grew beyond the legacy size limit.');
   return JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
 }
-function sync(file: any) {
+function sync(file: string) {
   const fd = fs.openSync(file, 'r+');
   try {
     fs.fsyncSync(fd);
@@ -37,7 +37,7 @@ function sync(file: any) {
     fs.closeSync(fd);
   }
 }
-function writeNew(file: any, value: any) {
+function writeNew(file: string, value: string | Buffer) {
   const fd = fs.openSync(file, 'wx');
   try {
     fs.writeFileSync(fd, value);
@@ -46,7 +46,7 @@ function writeNew(file: any, value: any) {
     fs.closeSync(fd);
   }
 }
-function verify(file: any) {
+function verify(file: string) {
   const store = new SqliteStore(file);
   try {
     if (!['1', '2', '3', '4', '5', '6'].includes(store.statement("SELECT value FROM info WHERE key='workingFormat'").get()?.value))
@@ -95,7 +95,7 @@ function verify(file: any) {
 // (2.4.0, speed) The copy of a backup: the write log is moved into the database file and the file copied, a few seconds for 1.2 GB.
 // VACUUM INTO (still used when the log cannot be emptied) rebuilt every index: 54 s, while Timing could not read or save anything.
 // A database with much free space (more than a tenth of its pages) is still copied with VACUUM INTO, so a backup stays compact.
-function copyInto(store: any, staging: any) {
+function copyInto(store: any, staging: string) {
   const free = store.statement('PRAGMA freelist_count').get().freelist_count,
     pages = store.statement('PRAGMA page_count').get().page_count;
   const done = free * 10 <= pages ? store.statement('PRAGMA wal_checkpoint(TRUNCATE)').get() : null;
@@ -109,7 +109,7 @@ function copyInto(store: any, staging: any) {
     }
   } else store.db.prepare('VACUUM INTO ?').run(staging); // Includes committed WAL contents, not just the main file.
 }
-function begin(store: any, destination: any) {
+function begin(store: any, destination: string) {
   // Exclusive directory: errors or worker cancellation leave an unpublished staging copy.
   require('./storage-space').check(
     destination,
@@ -121,7 +121,7 @@ function begin(store: any, destination: any) {
   copyInto(store, staging);
   return staging;
 }
-function snapshot(store: any, destination: any, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
+function snapshot(store: any, destination: string, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
   const staging = begin(store, destination);
   checkpoint('snapshot-written');
   sync(staging);
@@ -141,7 +141,14 @@ async function snapshotAside(store: any, destination: any, info: any = {}) {
   });
   return publish(destination, staging, checked.counts, checked.sha256, info);
 }
-function publish(destination: any, staging: any, counts: any, sha256: any, info: any, checkpoint: (...args: any[]) => any = () => {}) {
+function publish(
+  destination: string,
+  staging: string,
+  counts: any,
+  sha256: string,
+  info: any,
+  checkpoint: (...args: any[]) => any = () => {}
+) {
   const file = path.join(destination, 'snapshot.sqlite');
   fs.renameSync(staging, file);
   checkpoint('before-publish');
@@ -158,7 +165,7 @@ function publish(destination: any, staging: any, counts: any, sha256: any, info:
   fs.renameSync(path.join(destination, 'manifest.pending'), path.join(destination, 'manifest.json'));
   return { destination, ...manifest };
 }
-function restore(source: any, destination: any, checkpoint: (...args: any[]) => any = () => {}) {
+function restore(source: string, destination: string, checkpoint: (...args: any[]) => any = () => {}) {
   const manifest = readJson(path.join(source, 'manifest.json'), 65536),
     file = path.join(source, 'snapshot.sqlite');
   if (
@@ -192,7 +199,7 @@ function restore(source: any, destination: any, checkpoint: (...args: any[]) => 
 function reader(store: any) {
   let size = 0;
   const cache = new Map<any, any>();
-  const findRecord = (entity: any, id: any) => {
+  const findRecord = (entity: string, id: string) => {
     const key = JSON.stringify([entity, id]);
     if (cache.has(key)) return cache.get(key);
     const row = store.get(entity, id, true)?.value;
@@ -207,7 +214,7 @@ function reader(store: any) {
   return {
     findRecord,
     customFields: store.get('@meta', 'customFields', true)?.value || {},
-    *lapsFor(id: any) {
+    *lapsFor(id: string) {
       for (const row of store
         .statement(
           "SELECT r.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? ORDER BY r.ordinal"
@@ -215,7 +222,7 @@ function reader(store: any) {
         .iterate(id))
         yield findRecord('laps', row.id);
     },
-    *tyresFor(compound: any) {
+    *tyresFor(compound: string) {
       for (const row of store.statement("SELECT id FROM records WHERE entity='tyrewearsystems' ORDER BY ordinal").iterate()) {
         if (
           store.field('tyrewearsystems', row.id, ['tyres', compound, 'name']).present ||
@@ -244,10 +251,10 @@ function importItems(store: any, { bundle }: any) {
     if (bundle.items?.[entity]?.length && !['sessions', 'laps'].includes(entity))
       for (const row of store.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').iterate(entity))
         (data as any)[entity].push(
-          Object.fromEntries((schema[entity].title || []).map((key: any) => [key, store.field(entity, row.id, [key]).value]))
+          Object.fromEntries((schema[entity].title || []).map((key: string) => [key, store.field(entity, row.id, [key]).value]))
         );
   }
-  const lengths = Object.fromEntries(Transfer.ORDER.map((e: any) => [e, (data as any)[e].length]));
+  const lengths = Object.fromEntries(Transfer.ORDER.map((e: string) => [e, (data as any)[e].length]));
   const counts = Transfer.apply({ data, saveNow() {} }, bundle);
   for (const entity of Transfer.ORDER) for (const row of (data as any)[entity].slice(lengths[entity])) store.insert(entity, row);
   if (Object.keys(bundle.customFields || {}).length) store.replace('@meta', 'customFields', data.customFields);
@@ -260,19 +267,19 @@ function importFile(store: any, file: any, commandId: any, expectedHash: any) {
   if (actual !== expectedHash) throw Error('Import file changed since review. Review it again.');
   return store.command({ id: commandId, type: 'importItems', bundle });
 }
-function inspect(file: any) {
+function inspect(file: string) {
   const bundle = readJson(file, MAX_TRANSFER),
     result = Transfer.check(bundle);
   if (!result.ok) throw Error(result.error);
   return { ...result, sha256: hash(JSON.stringify(bundle)) };
 }
-function exportLegacy(store: any, file: any, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
+function exportLegacy(store: any, file: string, info: any = {}, checkpoint: (...args: any[]) => any = () => {}) {
   // Write one record at a time within one snapshot. No database-sized IPC or JSON string.
   if (fs.existsSync(file)) throw Error('Choose a new export filename; existing files are not overwritten.');
   const temp = file + '.' + crypto.randomUUID() + '.pending',
     fd = fs.openSync(temp, 'wx');
   let bytes = 0;
-  const write = (text: any) => {
+  const write = (text: string) => {
     bytes += Buffer.byteLength(text);
     if (bytes > MAX_LEGACY) throw Error('Legacy backup exceeds the runtime JSON size limit. Use a native SQLite backup.');
     fs.writeFileSync(fd, text);
@@ -318,7 +325,7 @@ function exportLegacy(store: any, file: any, info: any = {}, checkpoint: (...arg
   }
   return { file, bytes };
 }
-function restoreLegacy(file: any, destination: any) {
+function restoreLegacy(file: string, destination: string) {
   const bundle = readJson(file, MAX_LEGACY),
     check = Backup.check(bundle);
   if (!check.ok) throw Error(check.error);

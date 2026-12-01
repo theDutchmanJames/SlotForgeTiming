@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 require('../vendor/slotforge-library'); const {SharedLibraryClient}=require('../shared-library-client');
 const {Store}=require('../vendor/slotforge-library/engine/src/store.cjs');
-async function fixture(t: any,backend: any){
+async function fixture(t: import('node:test').TestContext,backend: string){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-wishlist-')),profile=path.join(root,'private');fs.mkdirSync(profile);
  const db=new(require('../db'))(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'timing-wishlist'};db.data.slotcars=[{id:'original',model:'Existing car',damageFactor:1.3}];
  db.data.sessions=[{id:'old-session',sessionType:'practice',date:'2026-10-01T12:00:00Z',trackId:'track',standings:[{carId:'original',laps:1}]}];db.data.laps=[{id:'old-lap',sessionId:'old-session',carId:'original',trackId:'track',lane:1,lapNumber:1,time:8000}];db.saveNow();const original=fs.readFileSync(db.file);
@@ -48,20 +48,20 @@ for(const backend of ['json','sqlite']){
   const purchased=await client.status();await store.restoreAsync(checkpoint,store.data.revision);
   assert.equal((await client.handle.changes({after:purchased.changeCursor})).resetRequired,true);
   assert.equal((await client.catalogue()).total,count);await assert.rejects(client.prepare([wish]),(e: any)=>e.code==='CAR_WISHLIST');
-  const blocked=await client.handle.carWrite({databaseId:purchased.databaseId,recoveryId:purchased.recoveryId,operationId:'unsafe-old-write',action:'patch',carId:wish,expectedRevision:2,set:{name:'Wrong'}}).catch((e: any)=>e);assert.equal(blocked.code,'RECOVERY_CHANGED');
+  const blocked=await client.handle.carWrite({databaseId:purchased.databaseId,recoveryId:purchased.recoveryId,operationId:'unsafe-old-write',action:'patch',carId:wish,expectedRevision:2,set:{name:'Wrong'}}).catch((e: Error)=>e);assert.equal(blocked.code,'RECOVERY_CHANGED');
   assert.equal(client.canonicalId('original'),canonical);const restored=await client.handle.historyRead({kind:'sessions'});
   assert.notEqual(restored.entries[0].resultToken,history.entries[0].resultToken); // Restore invalidates tokens, not evidence.
   const evidence=(entries: any)=>entries.map(({resultToken,...row}: any)=>row);assert.deepEqual(evidence(restored.entries),evidence(history.entries));
   store.transact((db: any)=>{db.cars.find((car: any)=>car.id===canonical).collectionStatus='wishlist';});
   assert.deepEqual((await client.handle.historyRead({kind:'sessions'})).entries,restored.entries,'current membership never hides accepted history');
  });
- test(backend+': a rejected wishlist save is retained and not automatically retried',async (t: any)=>{
+ test(backend+': a rejected wishlist save is retained and not automatically retried',async (t: import('node:test').TestContext)=>{
   const {client,storage}=await fixture(t,backend),s=await client.status();let calls=0;
   client.handle.carWrite=async()=>{calls++;throw Object.assign(Error('This car is on the Wishlist. Mark it purchased in Paddock before retrying.'),{code:'CAR_WISHLIST'});};
   const row=await client.save({...s,action:'create',set:{name:'Retained draft'}});assert.equal(row.state,'blocked');assert.equal(row.code,'CAR_WISHLIST');
   await client.recoverSaves();assert.equal(calls,1);assert.deepEqual((await storage.sharedRead({kind:'get',id:row.id})).request,row.request);
  });
- test(backend+': wishlist result rejection retains exact evidence until deliberate retry',async (t: any)=>{
+ test(backend+': wishlist result rejection retains exact evidence until deliberate retry',async (t: import('node:test').TestContext)=>{
   const {client,base,records,db,worker,store}=await fixture(t,backend),outbox=worker||new(require('../json-delivery-store'))(db),pump=new(require('../shared-library-delivery'))(client,outbox);
   t.after(()=>pump.close());const e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),capture=await client.prepare(['original']);
   e.session.paddockJournal.captures.local=capture.captures.original;e.session.paddockJournal.sharedLibrary=capture.sharedLibrary;

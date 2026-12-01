@@ -1,8 +1,8 @@
 const { createRace, fmtTime, fuelConfig, fuelUse, penaltyConfig } = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i }));
-const lap = (R: any, i: any, times: any) => times.forEach((t: any) => R.cross(i, t));
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i }));
+const lap = (R: any, i: number, times: number[]) => times.forEach((t: number) => R.cross(i, t));
 
 // calls from a lane: the yellow flag goes up and the Race Director decides
 {
@@ -260,7 +260,7 @@ lap(RP, 0, [4000, 5000]);
 ok('fuel penalty: the car carries on, every lap on empty adds the points', RP.cars[0].laps.length === 5 && !RP.cars[0].retired && RP.cars[0].points === 4 && RP.cars[1].points === 0);
 ok('...and the events say so', RP.events.filter((e: any) => e.type === 'penalty').length === 2 && RP.events.some((e: any) => e.type === 'outoffuel'));
 ok('...the points turn into time through the penalty system (4 points = none yet, 5 = 5 s)', RP.penMs(RP.cars[0]) === 0 && (lap(RP, 0, [6000]), RP.cars[0].points === 6 && RP.penMs(RP.cars[0]) === 5000));
-{ const mk = (endRule: any) => { const r = createRace({ type: 'race', laps: 4, endRule, minLap: 100, fuel: fcfg({ fuelEmpty: 'warn' }), penalty: penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 1, fuelPoints: 1 }), entries: E(2) }); r.start(0); lap(r, 0, [1000, 2000, 3000, 4000]); return r; };
+{ const mk = (endRule: string) => { const r = createRace({ type: 'race', laps: 4, endRule, minLap: 100, fuel: fcfg({ fuelEmpty: 'warn' }), penalty: penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 1, fuelPoints: 1 }), entries: E(2) }); r.start(0); lap(r, 0, [1000, 2000, 3000, 4000]); return r; };
   const rl = mk('leader'), ra = mk('all');
   ok('a car disqualified by fuel points on its last lap has not finished: no place, and the race does not end as "lead car finished"', rl.cars[0].dq && rl.cars[0].place === 0 && rl.finished === 0 && rl.status === 'running' && ra.cars[0].place === 0 && ra.finished === 0 && rl.cars[0].laps.length === 4); }
 let RN = frp({ fuelEmpty: 'warn' }, null); lap(RN, 0, [1000, 2000, 3000, 4000, 5000]);
@@ -407,10 +407,10 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
 {
   const { buildSchedule, createHeatRace, createRace } = require('../renderer/engine.js');
   let fails2 = 0;
-  const ok2 = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails2++; };
-  const seeded = (seed: any) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const ok2 = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails2++; };
+  const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const pairs = (sched: any) => { const s = new Set(); sched.forEach((h: any) => { for (let a = 0; a < h.length; a++) for (let b = a + 1; b < h.length; b++) s.add(Math.min(h[a].p, h[b].p) + '-' + Math.max(h[a].p, h[b].p)); }); return s; };
-  const n = (c: any) => c * (c - 1) / 2;
+  const n = (c: number) => c * (c - 1) / 2;
 
   // round robin, 6 drivers, 2 lanes: everyone meets everyone, exactly 15 heats
   let s = buildSchedule({ count: 6, lanes: 2, plan: 'roundrobin', rnd: seeded(1) });
@@ -433,7 +433,7 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
 
   // a track with one lane: nobody meets anybody. This used to loop forever, so it runs in a separate process that is stopped after 5 seconds
   {
-    const run1 = (count: any, lanes: any) => require('child_process').spawnSync(process.execPath, ['-e', `const {buildSchedule}=require(${JSON.stringify(require.resolve('../renderer/engine.js'))});console.log(JSON.stringify(buildSchedule({count:${count},lanes:${JSON.stringify(lanes)},plan:'roundrobin'})))`], { timeout: 5000, encoding: 'utf8' });
+    const run1 = (count: string | number, lanes: string | number) => require('child_process').spawnSync(process.execPath, ['-e', `const {buildSchedule}=require(${JSON.stringify(require.resolve('../renderer/engine.js'))});console.log(JSON.stringify(buildSchedule({count:${count},lanes:${JSON.stringify(lanes)},plan:'roundrobin'})))`], { timeout: 5000, encoding: 'utf8' });
     const one = run1(4, 1), got = one.status === 0 ? JSON.parse(one.stdout) : [];
     ok2('round robin on a 1-lane track ends, with one heat per driver', one.status === 0 && got.length === 4 && got.every((h: any) => h.length === 1 && h[0].lane === 0) && new Set(got.map((h: any) => h[0].p)).size === 4);
     ok2('a track saved with 0, negative or fractional lanes still gives a schedule', [[3, 0], [3, -2], [3, 'x'], [4, 2.5]].every(([c, l]) => { const r = run1(c, l); return r.status === 0 && JSON.parse(r.stdout).length > 0; }));
@@ -456,7 +456,7 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
   const people = ['A', 'B', 'C'].map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x, carName: 'car' + x }));
   const plan = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
   const H = createHeatRace({ participants: people, schedule: plan, resultBy: 'points', points: [10, 8, 6] });
-  const runHeat = (finishOrder: any) => { // finishOrder: car index that wins; 2 laps each, winner faster
+  const runHeat = (finishOrder: number) => { // finishOrder: car index that wins; 2 laps each, winner faster
     const R = createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() }); R.start(0);
     const [w, l] = finishOrder === 0 ? [0, 1] : [1, 0];
     R.cross(w, 5000); R.cross(w, 10000); R.cross(l, 6000); R.cross(l, 12000);

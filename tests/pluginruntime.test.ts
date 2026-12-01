@@ -2,9 +2,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const P=require('../pluginpackage'),{Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime');
 const temp=path.resolve(__dirname,'../.tmp-test');fs.mkdirSync(temp,{recursive:true});
 const root=fs.mkdtempSync(path.join(temp,'plugins-runtime-'));const store=new Store(root,'1.99.2');
-const make=(id: any,code: any)=>({format:P.FORMAT,apiVersion:1,manifest:{id,name:id,version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'run',label:'Run'}]},entry:'index.cjs',files:{'index.cjs':Buffer.from(code).toString('base64')}});
+const make=(id: string,code: string)=>({format:P.FORMAT,apiVersion:1,manifest:{id,name:id,version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'run',label:'Run'}]},entry:'index.cjs',files:{'index.cjs':Buffer.from(code).toString('base64')}});
 const launch=(init: any)=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: any)=>c.send(m);return c;};
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  const host=new Runtime(store,launch,{startMs:1800,heartbeatMs:900,commandMs:700,stopMs:100});
  try{

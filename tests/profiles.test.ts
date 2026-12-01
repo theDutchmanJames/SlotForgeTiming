@@ -17,7 +17,7 @@ test('a profile holds the same keys as the settings, so the same readers read bo
   assert.equal(s.percent, 12);
   assert.deepEqual(P.copyOf('tokens', { tokenWarnSeconds: 30, bopMode: 'auto' }), { tokenWarnSeconds: 30 });
   assert(
-    P.BOP_KEYS.every((k: any) => Object.values(Bop.KEYS).includes(k)),
+    P.BOP_KEYS.every((k: string) => Object.values(Bop.KEYS).includes(k)),
     'every key of the Balance of Power settings'
   );
 });
@@ -46,7 +46,7 @@ test('a profile name', () => {
 
 test('the schema: two profile kinds, and a race setup chooses one', () => {
   assert(schema.bopsystems && schema.tokensystems);
-  const f = (k: any) => schema.racesetups.fields.find((x: any) => x.key === k);
+  const f = (k: string) => schema.racesetups.fields.find((x: any) => x.key === k);
   assert.equal(f('bopSystem').ref, 'bopsystems');
   assert.equal(f('bopSystem').blank, 'Club default');
   assert.deepEqual(f('bopSystem').showIf, [{ sessionType: ['race', 'heats', 'endurance'], bop: ['on'] }]);

@@ -163,7 +163,7 @@ test('nothing typed: Recent and Do; ">" only the things to do', () => {
 });
 
 test('the actions of each kind: Enter is the first', () => {
-  const ids = (k: any) => F.actionsOf(items.find((x: any) => x.key === k)).map((a: any) => a.id);
+  const ids = (k: string) => F.actionsOf(items.find((x: any) => x.key === k)).map((a: any) => a.id);
   assert.deepEqual(ids('track:t'), ['edit', 'races', 'book']);
   assert.deepEqual(ids('driver:a'), ['edit', 'races', 'book']);
   assert.deepEqual(ids('race:s1'), ['open', 'again']);

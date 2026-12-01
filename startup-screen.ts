@@ -13,7 +13,7 @@ function waitForScreen({ win, ipcMain, app, timeout = 180000 }: any) {
       win.webContents.removeListener('render-process-gone', onGone);
       win.webContents.removeListener('preload-error', onPreloadError);
     };
-    finish = (error: any) => {
+    finish = (error?: Error) => {
       if (settled) return;
       settled = true;
       clean();
@@ -24,7 +24,7 @@ function waitForScreen({ win, ipcMain, app, timeout = 180000 }: any) {
     };
     const onQuit = () => finish();
     const onGone = () => finish(Error('The application screen stopped before it could open.'));
-    const onPreloadError = (_event: any, _file: any, error: any) =>
+    const onPreloadError = (_event: any, _file: string, error: Error | null | undefined) =>
       finish(Error('The application screen could not connect to Timing. ' + String(error?.message || error)));
     const timer = setTimeout(() => finish(Error('The first screen is taking too long to open. Close Timing and try again.')), timeout);
     ipcMain.on('startup:ready', onReady);

@@ -12,7 +12,7 @@ const { open } = require('../vendor/slotforge-library/index.cjs'),
 const identity = (s: any) => ({ databaseId: s.databaseId, recoveryId: s.recoveryId });
 const names = async (h: any) => (await h.catalogue()).cars.map((c: any) => c.fields.name).sort();
 
-test('a handle opened before the move follows the library, and a write made after it lands in the new file', async (t: any) => {
+test('a handle opened before the move follows the library, and a write made after it lands in the new file', async (t: import('node:test').TestContext) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-move-')),
     root = path.join(base, 'registration'),
     opts = { application: 'SlotForge Timing', installationId: 'Timing', sharedRoot: root, legacyProfiles: [] };

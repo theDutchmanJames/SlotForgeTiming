@@ -2,7 +2,7 @@
 // Only reads qualified rich history. Unknown historical values stay unknown;
 // neither this adapter nor its renderer authorises richer writes or approval.
 const schema = require('./paddock-rich-schema');
-const check = (ok: any) => {
+const check = (ok: boolean) => {
   if (!ok) throw Object.assign(Error('Invalid rich history response. Previous cached data was retained.'), { code: 'HISTORY_INVALID' });
 };
 function shape(v: any, s: any) {
@@ -63,7 +63,7 @@ function head(v: any) {
   unique(c.classes);
   unique(c.teams);
   check(r.name.trim() && r.participants.length && v.body.provenance.evidence.trim());
-  unique(v.body.provenance.missing.map((id: any) => ({ id })));
+  unique(v.body.provenance.missing.map((id: string) => ({ id })));
   const interval = (x: any) => check(x.startedAtMs === null || x.endedAtMs === null || x.endedAtMs >= x.startedAtMs);
   check(r.startedAt === null || r.endedAt === null || r.endedAt >= r.startedAt);
   r.heats.forEach(interval);
@@ -71,7 +71,7 @@ function head(v: any) {
     r.participants.filter((p: any) => p.carId !== null),
     'carId'
   );
-  const has = (xs: any, id: any) => xs.some((x: any) => x.id === id);
+  const has = (xs: any, id: string) => xs.some((x: any) => x.id === id);
   for (const p of r.participants) {
     unique(p.drivers);
     unique(p.stints);
@@ -96,17 +96,17 @@ function head(v: any) {
     if (['final', 'championship-award'].includes(a.scope)) check(a.scopeId !== null);
     check(a.position !== 1 || a.status === 'finished');
     check((a.score === null) === (a.scoreUnit === null));
-    unique(a.countedHeatIds.map((id: any) => ({ id })));
-    unique(a.droppedHeatIds.map((id: any) => ({ id })));
+    unique(a.countedHeatIds.map((id: string) => ({ id })));
+    unique(a.droppedHeatIds.map((id: string) => ({ id })));
     check(
       [...a.countedHeatIds, ...a.droppedHeatIds].every(id => has(r.heats, id)) &&
-        !a.countedHeatIds.some((id: any) => a.droppedHeatIds.includes(id))
+        !a.countedHeatIds.some((id: string) => a.droppedHeatIds.includes(id))
     );
   }
   check(v.accepted.state === 'active' && v.lapCounts.length === r.participants.length);
   unique(v.lapCounts, 'participantId');
   check(v.lapCounts.every((x: any) => has(r.participants, x.participantId)));
-  check(v.lapCounts.reduce((n: any, x: any) => n + x.count, 0) <= 50000);
+  check(v.lapCounts.reduce((n: number, x: any) => n + x.count, 0) <= 50000);
   // The small common view is only for shared paging and car-selection controls.
   // Classification and laps are rendered from their original rich shape.
   return {

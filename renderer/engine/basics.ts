@@ -78,7 +78,7 @@ const RaceEngineBasicsLib = (function (root: any) {
   }
   // Retained only for a Fuel System saved before 1.87. New systems use a fixed amount;
   // Push & Save applies its own multiplier when it is enabled.
-  const fuelUse = (F: any, lapMs: any) => {
+  const fuelUse = (F: any, lapMs: number) => {
     if (!F.target || !(lapMs > 0)) return F.perLap;
     const factor = Math.min(1 + (F.extra || 0), Math.max(1 - (F.saving || 0), F.target / lapMs));
     return Math.round(F.perLap * factor * 1e6) / 1e6;
@@ -88,7 +88,8 @@ const RaceEngineBasicsLib = (function (root: any) {
   // system: a penalty system record (or nothing). Points turn into time by "every X points add Y seconds" or by a steps table.
   function penaltyConfig(system: any) {
     const s = system || {},
-      n = (v: any, d: any) => (v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Number(v));
+      n = (v: string | number | null | undefined, d: number) =>
+        v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Number(v);
     if (!system)
       return { on: false, mode: 'every', every: 5, seconds: 5, steps: [], rules: null, dq: 0, dqUnserved: false, types: [], fuelPoints: 0 };
     // special penalties (Drivethrough, Stop-and-Go...): what they cost in points, how long to stand still, what leaving early and never serving add
@@ -146,7 +147,7 @@ const RaceEngineBasicsLib = (function (root: any) {
   }
   // New ladders use the highest reached row as the total consequence. This is deliberately
   // separate from the legacy time rule above, so existing saved championships do not change.
-  const penaltyEffects = (P: any, points: any) => {
+  const penaltyEffects = (P: any, points: number) => {
     const out = { time: 0, laps: 0, pit: 0, from: 0 };
     if (!P || !P.on || !Array.isArray(P.rules)) return out;
     P.rules.forEach((r: any) => {
@@ -154,7 +155,7 @@ const RaceEngineBasicsLib = (function (root: any) {
     });
     return out;
   };
-  const penaltyMs = (P: any, points: any) => {
+  const penaltyMs = (P: any, points: number) => {
     if (!P || !P.on || points <= 0) return 0;
     if (Array.isArray(P.rules)) return penaltyEffects(P, points).time * 1000;
     if (P.mode === 'steps') {
@@ -168,11 +169,11 @@ const RaceEngineBasicsLib = (function (root: any) {
   };
 
   // lap times without the ones over the track's maximum lap time
-  const goodLaps = (c: any) => c.laps.filter((_: any, n: any) => !(c.bad || [])[n] && !(c.invalid || []).includes(n));
+  const goodLaps = (c: any) => c.laps.filter((_: number, n: number) => !(c.bad || [])[n] && !(c.invalid || []).includes(n));
   // the laps the live average and median are made of: as in the saved result, without the laps with a stop in the pits and the laps that were taken out of the records
   const averageLaps = (c: any) =>
     c.laps.filter(
-      (_: any, n: any) =>
+      (_: number, n: number) =>
         !(c.bad || [])[n] && !(c.invalid || []).includes(n) && !(c.pitLaps || []).includes(n) && !(c.removed || []).includes(n)
     );
   // 1.67.0: what a leaderboard that counts over all heats remembers of a participant after a heat: the lap times that count (the average and the median are made of them, in ms rounded to 3 decimals),
@@ -203,10 +204,10 @@ const RaceEngineBasicsLib = (function (root: any) {
         ].join(':')
       )
       .join('|');
-  const memoStep = (a: any, c: any, m: any) => {
+  const memoStep = (a: any, c: any, m: number) => {
     const p = a || { laps: [], dist: 0, dn: 0, n: 0 };
     return {
-      laps: p.laps.concat(averageLaps(c).map((t: any) => Math.round(t * 1000) / 1000)),
+      laps: p.laps.concat(averageLaps(c).map((t: number) => Math.round(t * 1000) / 1000)),
       dist: p.dist + (Number.isFinite(m) ? m : 0),
       dn: p.dn + (Number.isFinite(m) ? 1 : 0),
       n: p.n + 1

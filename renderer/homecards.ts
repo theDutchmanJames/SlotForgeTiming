@@ -8,7 +8,7 @@
 // (TypeScript, phase 2) d (what Home gives a card) and the board are typed when landing.js is converted: until then the cards take them untyped
 const HomeCardsLib = (function (root: any) {
   const G = typeof module !== 'undefined' ? require!('./homegrid.js') : root.HomeGrid;
-  const esc = (s: any) =>
+  const esc = (s: string | number) =>
     String(s === null || s === undefined ? '' : s).replace(
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]
@@ -18,10 +18,10 @@ const HomeCardsLib = (function (root: any) {
   const wxw = () => (typeof module !== 'undefined' ? require!('./weatherwidgets.js') : root.WxW),
     wx = () => (typeof module !== 'undefined' ? require!('./weather.js') : root.Wx);
   const SAFE = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([0-9 ,.%/]+\))$/i; // (a colour goes into a style: only plain colour text does)
-  const tag = (t: any) => (t ? `<span class="hm-tag">${esc(t)}</span>` : '');
-  const card = (cls: any, title: any, tagText: any, inner: any) =>
+  const tag = (t: string) => (t ? `<span class="hm-tag">${esc(t)}</span>` : '');
+  const card = (cls: string, title: string, tagText: string, inner: string) =>
     `<section class="card ${cls}"><h3>${esc(title)}${tag(tagText)}</h3>${inner}</section>`;
-  const initials = (name: any) =>
+  const initials = (name: string) =>
     String(name || '')
       .trim()
       .split(/\s+/)
@@ -46,14 +46,14 @@ const HomeCardsLib = (function (root: any) {
   };
   // ---- 2.4.0: every card has an idea of its own (a result board, an odometer, a race log, a timing tower, a wall of tracks, a hall of fame, a race brief, a launch pad,
   // the sky, sidewalls, a race control board, odometers per car, a pit wall), and seven new cards. Drivers on the grid carry the colour of their lane (d.laneOf). ----
-  const colorOf = (c: any) => (SAFE.test(String(c || '').trim()) ? String(c).trim() : '');
-  const laneStyle = (d: any, driverId: any) => {
+  const colorOf = (c: string) => (SAFE.test(String(c || '').trim()) ? String(c).trim() : '');
+  const laneStyle = (d: any, driverId?: string) => {
     const l = d.laneOf && driverId && d.laneOf[driverId];
     const c = l && colorOf(l.color);
     return c ? ` style="--c:${esc(c)}"` : '';
   };
-  const secs = (ms: any) => (Number(ms) / 1000).toFixed(3);
-  const foot = (t: any) => (t ? `<p class="hm-foot">${t}</p>` : '');
+  const secs = (ms: number) => (Number(ms) / 1000).toFixed(3);
+  const foot = (t: string) => (t ? `<p class="hm-foot">${t}</p>` : '');
   // (small drawn pictures: this file is also used without a screen, where Icons is not there)
   const ICON = {
     flag: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
@@ -70,7 +70,7 @@ const HomeCardsLib = (function (root: any) {
     team: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M21 20a5 5 0 0 0-4-5"/>',
     dot: '<circle cx="12" cy="12" r="4"/>'
   };
-  const icon = (n: any) => `<svg viewBox="0 0 24 24" aria-hidden="true">${(ICON as any)[n] || ICON.dot}</svg>`;
+  const icon = (n: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${(ICON as any)[n] || ICON.dot}</svg>`;
 
   // Last race: a result board. The winner as a lower third, the others with what they drove, the fastest lap as a purple pill.
   const last = (d: any) => {
@@ -94,7 +94,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // At a glance: an odometer. Rolling digits for the races and the laps, the distance and the driver with the most wins beside them, and a bar for the races of every week.
-  const digits = (n: any) => {
+  const digits = (n: number) => {
     const t = String(Math.max(0, Math.floor(Number(n) || 0)));
     return t.length <= 6
       ? `<span class="hm-odo">${t
@@ -114,7 +114,7 @@ const HomeCardsLib = (function (root: any) {
       <div class="hm-tile"><div class="v">${g.distance === null ? '–' : esc(d.fmtDist(g.distance))}</div><div class="l">distance</div></div>
       <div class="hm-tile"><div class="v">${g.wins ? esc(g.wins.name) : '–'}</div><div class="l">${g.wins ? `most wins (${g.wins.count})` : 'most wins'}</div></div></div>${
         weeks.length && weeks.some(Boolean)
-          ? `<div class="hm-spark" role="img" aria-label="Races a week, the last ${weeks.length} weeks: ${weeks.join(', ')}">${weeks.map((v: any) => `<i style="height:${Math.max(4, Math.round((v / max) * 100))}%"${v ? '' : ' class="z"'}></i>`).join('')}</div><div class="hm-sparkcap"><span>${weeks.length} weeks ago</span><span>races a week</span><span>this week</span></div>`
+          ? `<div class="hm-spark" role="img" aria-label="Races a week, the last ${weeks.length} weeks: ${weeks.join(', ')}">${weeks.map((v: number) => `<i style="height:${Math.max(4, Math.round((v / max) * 100))}%"${v ? '' : ' class="z"'}></i>`).join('')}</div><div class="hm-sparkcap"><span>${weeks.length} weeks ago</span><span>races a week</span><span>this week</span></div>`
           : ''
       }</section>`;
   };
@@ -142,7 +142,7 @@ const HomeCardsLib = (function (root: any) {
             (t: any) =>
               `${all ? `<h4 class="hm-h4">${esc(t.trackName)}</h4>` : ''}<ol class="hm-rank hm-tower">${t.rows
                 .map(
-                  (r: any, i: any) =>
+                  (r: any, i: number) =>
                     `<li${laneStyle(d, r.driverId)}><span class="n">${i + 1}</span><i class="hm-stripe" aria-hidden="true"></i><span class="w">${esc(r.driver)}</span><strong${i ? '' : ' class="pb"'}>${esc(r.text)}</strong><span class="g">${i && Number.isFinite(r.time) && Number.isFinite(t.rows[0].time) ? '+' + secs(r.time - t.rows[0].time) : ''}</span></li>`
                 )
                 .join('')}</ol>`
@@ -187,7 +187,7 @@ const HomeCardsLib = (function (root: any) {
       `<div class="hm-fame"><span class="hm-rec-avatar" aria-hidden="true">${esc(initials(first.name))}</span><strong>${esc(first.name)}</strong><span class="hm-famen"><b>${first.count}</b><small>${first.count === 1 ? 'win' : 'wins'}</small></span></div>` +
         rest
           .map(
-            (w: any, i: any) =>
+            (w: any, i: number) =>
               `<div class="hm-bar"><span class="p">${i + 2}</span><span class="w">${esc(w.name)}</span><span class="b"><i style="width:${Math.max(4, Math.round((w.count / max) * 100))}%"></i></span><b>${w.count}</b></div>`
           )
           .join('')
@@ -205,7 +205,7 @@ const HomeCardsLib = (function (root: any) {
       const c = String(b.color || '').trim();
       return SAFE.test(c) ? c : '#98a0ab';
     };
-    const col = (b: any, i: any) => {
+    const col = (b: any, i: number) => {
       const l = d.laneOf && d.laneOf[b.driverId],
         pic = d.avatarOf ? d.avatarOf(b.driverId) : '',
         isRec = ok(b) && rec && Number(b.time) === Number(rec.time) && (!rec.driverId || rec.driverId === b.driverId), // (the holder only: not a lap taken out of the records, nor a tie of someone else's record)
@@ -246,7 +246,7 @@ const HomeCardsLib = (function (root: any) {
                   // (2.4.0) a timing tower: the drivers in order of pace (a driver with no lap yet last), the fastest of the grid in purple, the others with their gap
                   const ok = (b: any) => b.time !== null && Number.isFinite(b.time) && b.time > 0,
                     order = d.bests
-                      .map((b: any, i: any) => ({ b, i }))
+                      .map((b: any, i: number) => ({ b, i }))
                       .sort((x: any, y: any) => (ok(x.b) ? (ok(y.b) ? x.b.time - y.b.time : -1) : ok(y.b) ? 1 : x.i - y.i)),
                     best = order.length && ok(order[0].b) ? order[0].b.time : null,
                     rec = d.rec && d.rec.record;
@@ -322,7 +322,7 @@ const HomeCardsLib = (function (root: any) {
       'Shortcuts',
       '',
       list.length
-        ? `<div class="hm-go2">${list.map((s: any, i: any) => `<button type="button" class="btn${i ? '' : ' main'}" data-go="${esc(s.key)}">${icon((GO_ICON as any)[s.key] || 'dot')}<span>${esc(s.label)}</span></button>`).join('')}</div>`
+        ? `<div class="hm-go2">${list.map((s: any, i: number) => `<button type="button" class="btn${i ? '' : ' main'}" data-go="${esc(s.key)}">${icon((GO_ICON as any)[s.key] || 'dot')}<span>${esc(s.label)}</span></button>`).join('')}</div>`
         : '<p class="muted">No shortcut is switched on. Open Customize and tick the pages you want here.</p>'
     );
   };
@@ -331,7 +331,7 @@ const HomeCardsLib = (function (root: any) {
   const weather = (d: any, board: any) => {
     const W = wxw(),
       X = wx(),
-      o = (k: any) => G.optionOf(board, k),
+      o = (k: string) => G.optionOf(board, k),
       img = d.images || {},
       state = o('state');
     const c = { units: o('units'), state, track: o('track'), air: o('air'), wind: o('wind'), dir: o('dir') },
@@ -358,7 +358,7 @@ const HomeCardsLib = (function (root: any) {
       list = G.tyresOf(board),
       count = G.optionOf(board, 'showCount'),
       img = d.images || {};
-    const pips = (n: any) =>
+    const pips = (n: number) =>
       n > 8 || n < 1
         ? `<strong class="c">× ${n}</strong>`
         : `<span class="hm-pips" aria-label="${n} ${n === 1 ? 'set' : 'sets'}">${'<i></i>'.repeat(n)}</span>`;
@@ -374,7 +374,7 @@ const HomeCardsLib = (function (root: any) {
 
   // 1.28.0 Notes (2.4.0: a race control board): more than one line becomes numbered points; one line stays as it was typed
   const notes = (_d: any, board: any) => {
-    const o = (k: any) => G.optionOf(board, k),
+    const o = (k: string) => G.optionOf(board, k),
       text = o('text'),
       title = o('showTitle') ? o('title') || 'Notes' : '';
     const lines = String(text || '')
@@ -392,7 +392,7 @@ const HomeCardsLib = (function (root: any) {
   // 1.28.0 Car Mileage: the slotcars with the most laps (d.mileage, the cars that are shown), the laps and the distance, a bar and the picture of the car, as the settings of the card say
   const PIC = /^data:image\//i; // (only a picture that is in the file itself goes into the page)
   const mileage = (d: any, board: any) => {
-    const o = (k: any) => G.optionOf(board, k),
+    const o = (k: string) => G.optionOf(board, k),
       show = o('show'),
       list = d.mileage || [],
       year = o('period') === 'year',
@@ -425,14 +425,14 @@ const HomeCardsLib = (function (root: any) {
   // d.serviceTotal = how many cars there are before the list was cut, d.serviceSet = how many cars have a service interval). With a bar or a picture a car is a row like Car Mileage has;
   // with neither it is one line with a dot. A click on a car opens its card (data-car).
   // (2.4.0) the gauge of a car on the pit wall: the laps since the service against the interval; red past it
-  const gauge = (r: any, cls: any) => {
+  const gauge = (r: any, cls: string) => {
     const p = Math.max(0.02, Math.min(1, r.since / Math.max(1, r.interval))),
       pct = Math.round((r.since / Math.max(1, r.interval)) * 100);
     return `<svg class="hm-svg ${cls}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(163.4 * p).toFixed(1)} 163.4" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle">${pct}%</text></svg>`;
   };
-  const lapsText = (n: any) => `${Number(n).toLocaleString('en-US')} ${Number(n) === 1 ? 'lap' : 'laps'}`;
+  const lapsText = (n: number) => `${Number(n).toLocaleString('en-US')} ${Number(n) === 1 ? 'lap' : 'laps'}`;
   const service = (d: any, board: any) => {
-    const o = (k: any) => G.optionOf(board, k),
+    const o = (k: string) => G.optionOf(board, k),
       list = d.service || [],
       total = Math.max(list.length, Number(d.serviceTotal) || 0),
       dueOnly = o('show') === 'due';
@@ -471,8 +471,8 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // ---- 2.4.0: the new cards ----
-  const laneHue = (d: any, i: any) => colorOf(typeof d.laneColor === 'function' ? d.laneColor(i) : '') || '#98a0ab';
-  const laneChip = (d: any, i: any) => `<span class="hm-lane" style="--c:${esc(laneHue(d, i))}">${i + 1}</span>`;
+  const laneHue = (d: any, i: number) => colorOf(typeof d.laneColor === 'function' ? d.laneColor(i) : '') || '#98a0ab';
+  const laneChip = (d: any, i: number) => `<span class="hm-lane" style="--c:${esc(laneHue(d, i))}">${i + 1}</span>`;
 
   // Lane balance: the best lap of every lane as a bar in its colour (the fastest the longest: a bar loses its length with every per cent it is slower)
   const lanes = (d: any) => {
@@ -494,7 +494,7 @@ const HomeCardsLib = (function (root: any) {
         return `<div class="hm-lbrow">${laneChip(d, r.lane - 1)}<span class="hm-lbbar"><i style="--c:${esc(laneHue(d, r.lane - 1))};width:${w}%"></i></span><strong${r.time === best ? ' class="pb"' : ''}>${esc(r.text)}</strong></div>`;
       })
       .join('');
-    const laps = list.reduce((a: any, r: any) => a + r.laps, 0);
+    const laps = list.reduce((a: number, r: any) => a + r.laps, 0);
     return card(
       'hm-lanes',
       'Lane balance',
@@ -506,9 +506,9 @@ const HomeCardsLib = (function (root: any) {
   // Grid form: the drivers in the lanes, the places of their last races as squares in podium colours; a few drivers: the last ten and a line about their form
   const placeSq = (p: any) => `<i class="${p === 'dq' ? 'dq' : p <= 3 ? 'p' + p : ''}">${p === 'dq' ? 'DQ' : p}</i>`;
   const formLine = (f: any) => {
-    const p = f.places.filter((x: any) => x !== 'dq');
+    const p = f.places.filter((x: string | number) => x !== 'dq');
     if (!f.races) return 'No race yet';
-    const w4 = f.places.slice(0, 4).filter((x: any) => x === 1).length;
+    const w4 = f.places.slice(0, 4).filter((x: string | number) => x === 1).length;
     if (w4 >= 2) return `Won ${w4} of the last ${Math.min(4, f.places.length)}`;
     if (p.length >= 3 && p.slice(0, 5).every((x: any) => x <= 3)) return `On the podium in each of the last ${Math.min(5, p.length)}`;
     if (f.places[0] === 1) return 'Won the last race';
@@ -537,7 +537,7 @@ const HomeCardsLib = (function (root: any) {
     const h = d.h2h,
       k = h ? h.ids.length : 0;
     if (k < 2) return card('hm-h2h', 'Head to head', '', '<p class="muted">Put two or more drivers in the lanes to compare them here.</p>');
-    const col = (i: any) => {
+    const col = (i: number) => {
       const l = d.laneOf && d.laneOf[h.ids[i]];
       return l ? laneHue(d, l.lane - 1) : '#98a0ab';
     };
@@ -549,26 +549,26 @@ const HomeCardsLib = (function (root: any) {
         met = h.met[0][1],
         pod = [h.podiums ? h.podiums[0][1] : 0, h.podiums ? h.podiums[1][0] : 0],
         run = [h.run ? h.run[0][1] : 0, h.run ? h.run[1][0] : 0];
-      const colour = (i: any) => {
+      const colour = (i: number) => {
         const c = String(col(i)).trim();
         return SAFE.test(c) ? c : '#98a0ab';
       };
       // (review: data-avatar-driver: a driver's own picture that is still being read is painted in here too when it comes, as in the lanes)
-      const side = (i: any) => {
+      const side = (i: number) => {
         const l = d.laneOf && d.laneOf[h.ids[i]],
           pic = d.avatarOf ? d.avatarOf(h.ids[i]) : '';
         return `<div class="hm-fns s${i}">${pic ? `<span class="hm-fnh" data-avatar-driver="${esc(h.ids[i])}"><img src="${esc(pic)}" alt=""></span>` : `<span class="hm-fnh none">${esc(initials(h.names[i]))}</span>`}<strong>${esc(h.names[i])}</strong>${l ? `<small>Lane ${esc(l.lane)}</small>` : ''}</div>`;
       };
       const say = a === b ? 'All square' : `${esc(h.names[a > b ? 0 : 1])} leads`;
       // a row of the tape: the value of each, the bar of each as a share of the larger (a time: the faster is the whole bar)
-      const tape = (label: any, x: any, y: any, o: { time?: boolean } = {}) => {
+      const tape = (label: string, x: number, y: number, o: { time?: boolean } = {}) => {
         const nx = Number(x) || 0,
           ny = Number(y) || 0,
           has = o.time ? nx > 0 && ny > 0 : nx + ny > 0,
           wx = !has ? 0 : o.time ? Math.round((Math.min(nx, ny) / nx) * 100) : Math.round((nx / Math.max(nx, ny)) * 100),
           wy = !has ? 0 : o.time ? Math.round((Math.min(nx, ny) / ny) * 100) : Math.round((ny / Math.max(nx, ny)) * 100),
-          txt = (v: any) => (o.time ? (Number(v) > 0 ? secs(v) : '–') : String(v || 0)),
-          fast = (v: any) => (o.time && has && v === Math.min(nx, ny) ? ' fast' : '');
+          txt = (v: number) => (o.time ? (Number(v) > 0 ? secs(v) : '–') : String(v || 0)),
+          fast = (v: number) => (o.time && has && v === Math.min(nx, ny) ? ' fast' : '');
         return `<div class="hm-fnt"><b class="v${fast(nx)}">${esc(txt(x))}</b><i class="l" style="width:${wx}%"></i><span>${esc(label)}</span><i class="r" style="width:${wy}%"></i><b class="v r${fast(ny)}">${esc(txt(y))}</b></div>`;
       };
       return `<section class="card hm-h2h hm-fn" style="--a:${esc(colour(0))};--b:${esc(colour(1))}"><h3>Head to head${tag(met ? `${met} ${met === 1 ? 'race' : 'races'}${h.last[0][1] ? ' · last ' + d.fmtShort(h.last[0][1]) : ''}` : 'No race together yet')}</h3><div class="hm-fnv">${side(0)}<div class="hm-fnsc"><b>${a}<span>–</span>${b}</b><small>${met ? say : 'Not met yet'}</small></div>${side(1)}</div><div class="hm-fntape">${
@@ -580,12 +580,12 @@ const HomeCardsLib = (function (root: any) {
           : '<p class="muted">They have not raced each other yet. The tape fills in after their first race together.</p>'
       }</div></section>`;
     }
-    const head = h.ids.map((_: any, i: any) => `<th style="color:${esc(col(i))}">${esc(initials(h.names[i]))}</th>`).join('');
+    const head = h.ids.map((_: string, i: number) => `<th style="color:${esc(col(i))}">${esc(initials(h.names[i]))}</th>`).join('');
     const body = h.ids
       .map(
-        (_: any, r: any) =>
+        (_: string, r: number) =>
           `<tr><th class="r"><i style="background:${esc(col(r))}"></i>${esc(h.names[r])}</th>${h.ids
-            .map((__: any, c: any) => {
+            .map((__: string, c: number) => {
               if (r === c) return '<td class="x"></td>';
               const w = h.wins[r][c],
                 l = h.wins[c][r];
@@ -619,7 +619,7 @@ const HomeCardsLib = (function (root: any) {
     const table = rows.length
       ? rows
           .map(
-            (r: any, i: any) =>
+            (r: any, i: number) =>
               `<div class="hm-chrow"${laneStyle(d, r.id)}><span class="p">${esc(r.pos || i + 1)}</span><i class="hm-stripe" aria-hidden="true"></i><strong>${esc(r.name)}</strong><b>${esc(r.total)}</b><span class="g">${i ? '−' + esc(lead - (Number(r.total) || 0)) : ''}</span></div>`
           )
           .join('')
@@ -654,7 +654,7 @@ const HomeCardsLib = (function (root: any) {
 
   // Countdown: the days, hours and minutes to an event you type; at zero it says so for twelve hours
   const countdown = (d: any, board: any) => {
-    const o = (k: any) => G.optionOf(board, k),
+    const o = (k: string) => G.optionOf(board, k),
       when = String(o('when') || ''),
       m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(when),
       title = o('title') || 'Club night',
@@ -681,7 +681,7 @@ const HomeCardsLib = (function (root: any) {
     const days = Math.floor(left / 864e5),
       hours = Math.floor((left % 864e5) / 36e5),
       mins = Math.floor((left % 36e5) / 6e4);
-    const cell = (v: any, l: any) => `<div><b>${String(v).padStart(2, '0')}</b><span>${l}</span></div>`;
+    const cell = (v: number, l: string) => `<div><b>${String(v).padStart(2, '0')}</b><span>${l}</span></div>`;
     return card(
       'hm-count',
       'Countdown',
@@ -692,7 +692,7 @@ const HomeCardsLib = (function (root: any) {
 
   // Milestones: the next round numbers of the drivers and cars on the grid, the nearest first; gold when it is the next race
   const MS_WORD = { races: ['race', 'races'], wins: ['win', 'wins'], laps: ['lap', 'laps'] };
-  const ordinal = (n: any) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const milestones = (d: any, board: any) => {
     const n = Math.max(1, Number(G.optionOf(board, 'count')) || 3),
       list = (d.milestones || []).slice(0, n);
@@ -724,7 +724,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // The card for a key, from the figures d (and the board, for the options of the card). Start a race is not made here.
-  function html(key: any, d: any, board: any) {
+  function html(key: string, d: any, board: any) {
     switch (key) {
       case 'record':
         return record(d);

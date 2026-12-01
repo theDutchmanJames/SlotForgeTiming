@@ -55,16 +55,16 @@ const LayoutTry = (() => {
   }
   // (2.4.0) the numbers of a widget changed, nothing else (most frames of the sample race): the new numbers are written into the widget as it stands, so the
   // sizes its last fit set are kept and it is not measured again. -> false when anything else changed (then it is drawn and fitted afresh)
-  const shapeOf = (h: any) => h.replace(/\d/g, '0');
+  const shapeOf = (h: string) => h.replace(/\d/g, '0');
   const nodesOf = (root: any) => {
     const out = [],
       walk = root.ownerDocument.createTreeWalker(root, 5); // (elements and text)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n);
     return out;
   };
-  function patchDigits(val: any, last: any, html: any) {
+  function patchDigits(val: any, last: unknown, html: string) {
     if (typeof last !== 'string' || last.length !== html.length || shapeOf(last) !== shapeOf(html)) return false;
-    const parse = (h: any) => {
+    const parse = (h: string) => {
       const t = val.ownerDocument.createElement('template');
       t.innerHTML = h;
       return nodesOf(t.content);

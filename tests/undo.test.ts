@@ -1,11 +1,11 @@
 // Undo and redo: the list of steps of an editor (renderer/undo.js)
 const U = require('../renderer/undo.js');
-let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // a stand-in for an editor: a state object, and a timer that only runs when the test says so
 const make = (over: any = {}): any => {
   const st = { v: { n: 0, list: [] } }, timers: any[] = [], applied: any[] = []; let changes = 0;
-  const h = U.create({ get: () => st.v, apply: (s: any) => { st.v = s; applied.push(s); }, setTimer: (f: any) => { timers.push(f); return timers.length; }, clearTimer: (id: any) => { timers[id - 1] = null; }, onchange: () => { changes++; }, ...over });
+  const h = U.create({ get: () => st.v, apply: (s: any) => { st.v = s; applied.push(s); }, setTimer: (f: any) => { timers.push(f); return timers.length; }, clearTimer: (id: number) => { timers[id - 1] = null; }, onchange: () => { changes++; }, ...over });
   const quiet = () => { const fs = timers.splice(0).filter(Boolean); fs.forEach(f => f()); };
   return { st, h, quiet, applied, changes: () => changes, change: (fn: any) => { fn(st.v); h.touch(); } };
 };
@@ -27,7 +27,7 @@ const make = (over: any = {}): any => {
 // a deleted thing comes back
 {
   const e = make(); e.st.v.list = ['a', 'b', 'c']; const h2 = U.create({ get: () => e.st.v, apply: (s: any) => { e.st.v = s; }, setTimer: () => 0, clearTimer: () => {} });
-  e.st.v.list = e.st.v.list.filter((x: any) => x !== 'b'); h2.touch(); h2.commit();
+  e.st.v.list = e.st.v.list.filter((x: string) => x !== 'b'); h2.touch(); h2.commit();
   ok('a deleted item is restored, in its place', e.st.v.list.join() === 'a,c' && h2.undo() && e.st.v.list.join() === 'a,b,c' && h2.redo() && e.st.v.list.join() === 'a,c');
 }
 
@@ -130,7 +130,7 @@ const make = (over: any = {}): any => {
 // the timer
 {
   const timers: any[] = []; let cleared = 0; const st = { v: { n: 0 } };
-  const h = U.create({ get: () => st.v, apply: (s: any) => { st.v = s; }, setTimer: (f: any, ms: any) => { timers.push([f, ms]); return timers.length; }, clearTimer: () => { cleared++; }, wait: 450 });
+  const h = U.create({ get: () => st.v, apply: (s: any) => { st.v = s; }, setTimer: (f: any, ms: number) => { timers.push([f, ms]); return timers.length; }, clearTimer: () => { cleared++; }, wait: 450 });
   st.v.n = 1; h.touch(); st.v.n = 2; h.touch();
   ok('every change restarts the quiet moment (it is the time since the last change)', timers.length === 2 && cleared >= 1 && timers.every(t => t[1] === 450));
   h.dispose(); ok('dispose stops the timer and forgets the steps', cleared >= 2 && !h.canUndo() && h.stats().undo === 0);

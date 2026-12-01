@@ -19,7 +19,7 @@ const TyreWearLib = (function (root: any) {
   const contexts = new WeakMap();
   function create(Wx: any) {
     const CODES = Wx.TYRES.map((t: any) => t.code);
-    const STATE_KEYS = Wx.STATES.map((s: any) => s[0]);
+    const STATE_KEYS = Wx.STATES.map((s: string[]) => s[0]);
     const CLASSES = Wx.CLASSES;
     const NUMS = [
       ['wear', 'Wear per lap (%)'],
@@ -32,7 +32,7 @@ const TyreWearLib = (function (root: any) {
     const FT = 0.3048;
 
     // my defaults (a Hard tyre lasts long and gives nothing, a Supersoft is fast and gone in 14 laps)
-    const row = (wear: any, bonus: any, cliff: any, hind: any) => ({ wear, bonus, cliff, hind });
+    const row = (wear: number, bonus: number, cliff: number, hind: number) => ({ wear, bonus, cliff, hind });
     const PRESETS = {
       standard: {
         name: 'Standard',
@@ -81,7 +81,7 @@ const TyreWearLib = (function (root: any) {
     PRESET_KEYS.forEach(k => {
       Object.assign((PRESETS as any)[k].tyres, (HISTORICAL as any)[k]);
       (PRESETS as any)[k].tyres = Object.fromEntries(
-        CODES.map((code: any) => [code, (PRESETS as any)[k].tyres[code] || { ...(PRESETS as any)[k].tyres[Wx.tyreOf(code).icon] }])
+        CODES.map((code: string) => [code, (PRESETS as any)[k].tyres[code] || { ...(PRESETS as any)[k].tyres[Wx.tyreOf(code).icon] }])
       );
     });
     const sameJson = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
@@ -146,14 +146,14 @@ const TyreWearLib = (function (root: any) {
       const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v;
       return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
     };
-    const pick = (v: any, list: any, d: any) => (list.includes(v) ? v : d);
-    const r1 = (n: any) => Math.round(n * 10) / 10;
+    const pick = (v: any, list: string[], d: any) => (list.includes(v) ? v : d);
+    const r1 = (n: number) => Math.round(n * 10) / 10;
     const clone = (x: any) => JSON.parse(JSON.stringify(x));
 
     // the table of tyres of a record, cleaned: every tyre has the four numbers (a number that is missing, or is not a number, is the default of the Standard system)
     function cleanTyres(t: any) {
       const out = {};
-      CODES.forEach((code: any) => {
+      CODES.forEach((code: string) => {
         const src = (t && typeof t === 'object' && t[code]) || {},
           d = (DEFAULT_TYRES as any)[code];
         const definition = Wx.tyreOf(code);
@@ -173,7 +173,7 @@ const TyreWearLib = (function (root: any) {
     // the sets of a record, cleaned: every tyre has a whole number from 0 to 99 (missing: the default)
     function cleanSets(sets: any) {
       const out = {};
-      CODES.forEach((code: any) => {
+      CODES.forEach((code: string) => {
         (out as any)[code] = Math.round(num(sets && typeof sets === 'object' ? sets[code] : undefined, (DEFAULT_SETS as any)[code], 0, 99));
       });
       return out;
@@ -181,9 +181,9 @@ const TyreWearLib = (function (root: any) {
     // the weather table of a record, cleaned: x0 to x20
     function cleanMult(m: any) {
       const out = {};
-      STATE_KEYS.forEach((s: any) => {
+      STATE_KEYS.forEach((s: string) => {
         (out as any)[s] = {};
-        CLASSES.forEach((c: any) => {
+        CLASSES.forEach((c: string) => {
           (out as any)[s][c] = Math.round(num(m && m[s] && m[s][c], (MULT as any)[s][c], 0, 20) * 100) / 100;
         });
       });
@@ -212,7 +212,9 @@ const TyreWearLib = (function (root: any) {
         on: true,
         unit,
         disp: c.disp === 'ft' ? 'ft' : 'm',
-        laneLen: (Array.isArray(c.laneLen) ? c.laneLen : []).map((n: any) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0)),
+        laneLen: (Array.isArray(c.laneLen) ? c.laneLen : []).map((n: string | number) =>
+          Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0
+        ),
         practice: rec.practice === 'on',
         qualifying: rec.qualifying === 'on',
         tyres: cleanTyres(rec.tyres),
@@ -261,7 +263,7 @@ const TyreWearLib = (function (root: any) {
     }
     // Has a car kept the rule? stops: the stops it made for tyres (a stop counts when tyres were fitted); used: the tyres it drove laps on. Two different dry tyres are kept by two dry kinds,
     // and by any Intermediate or Wet tyre (a wet race is not held to the rule, as in Formula 1). missed: what was not kept ('stops', 'tyres').
-    function mandCheck(mand: any, stops: any, used: any) {
+    function mandCheck(mand: any, stops: number, used: any) {
       const dry = new Set();
       let wet = false;
       (Array.isArray(used) ? used : []).forEach(code => {
@@ -279,8 +281,8 @@ const TyreWearLib = (function (root: any) {
         missed: [...(stopsOk ? [] : ['stops']), ...(tyresOk ? [] : ['tyres'])]
       };
     }
-    const secText = (n: any) => `${Math.round(n * 10) / 10} s`;
-    const pointsText = (n: any) => `${n} penalty point${n === 1 ? '' : 's'}`;
+    const secText = (n: number) => `${Math.round(n * 10) / 10} s`;
+    const pointsText = (n: number) => `${n} penalty point${n === 1 ? '' : 's'}`;
     // the rule in words, for the form, the Home tab and the Help
     function mandText(m: any) {
       if (!m) return '';
@@ -308,7 +310,7 @@ const TyreWearLib = (function (root: any) {
       return out.join(', ');
     }
     // what a car that did not keep the rule is told, from the 'mandatory' events of the race (empty when it kept it, or was not judged)
-    function mandNote(events: any, car: any) {
+    function mandNote(events: any, car: number) {
       const out: any[] = [];
       (events || []).forEach((e: any) => {
         if (!e || e.type !== 'mandatory' || e.car !== car || e.ok) return;
@@ -330,7 +332,7 @@ const TyreWearLib = (function (root: any) {
     }
 
     // ---- the numbers ----
-    const tyreOf = (cfg: any, code: any) => cfg.tyres[Wx.cleanTyre(code)];
+    const tyreOf = (cfg: any, code: string) => cfg.tyres[Wx.cleanTyre(code)];
     const unitM = (cfg: any) => (cfg.disp === 'ft' ? 100 * FT : 100); // the distance the wear is counted over, in metres: 100 m, or 100 ft
     // the % of life a tyre loses in one lap: its wear, times how much more or less it wears in this weather (a system that counts per distance: for the length of the lane of the car, in metres; without a length the lap counts as the distance)
     function wearPerLap(cfg: any, code: any, state: any, laneM: any) {
@@ -342,16 +344,16 @@ const TyreWearLib = (function (root: any) {
       return per * (laneM > 0 ? laneM / unitM(cfg) : 1);
     }
     // how many percent a car is helped (+) or hindered (-) by its tyre at this life (0 to 100): +bonus when new, 0 at the cliff, -hindrance when worn out
-    function effectPct(cfg: any, code: any, life: any) {
+    function effectPct(cfg: any, code: string, life: string | number) {
       const t = tyreOf(cfg, code),
         L = Math.max(0, Math.min(100, Number(life) || 0));
       if (L > t.cliff) return (t.bonus * (L - t.cliff)) / (100 - t.cliff);
       return t.cliff > 0 ? (-t.hind * (t.cliff - L)) / t.cliff : L <= 0 ? -t.hind : 0;
     }
     // the whole percentage the fuel levers get (a car is never helped or hindered by more than 90%)
-    const effectLever = (cfg: any, code: any, life: any) => Math.max(-MAXP, Math.min(MAXP, Math.round(effectPct(cfg, code, life))));
+    const effectLever = (cfg: any, code: string, life: number) => Math.max(-MAXP, Math.min(MAXP, Math.round(effectPct(cfg, code, life))));
     // the colour of the life: ok, warn (the warning level and below), crit (the critical level and below), out (0%)
-    function levelOf(cfg: any, life: any) {
+    function levelOf(cfg: any, life: number) {
       const L = Number(life) || 0;
       return L <= 0 ? 'out' : L <= cfg.crit ? 'crit' : L <= cfg.warn ? 'warn' : 'ok';
     }
@@ -365,19 +367,19 @@ const TyreWearLib = (function (root: any) {
       return { laps, dist };
     }
     // what a new set lasts (the "Lasts about" of the form): laps, or metres (feet) when the record counts per distance
-    function lasts(rec: any, code: any) {
+    function lasts(rec: any, code: string) {
       const t = (cleanTyres(rec && rec.tyres) as any)[Wx.cleanTyre(code)];
       if (!(t.wear > 0)) return Infinity;
       return 100 / t.wear;
     }
     // The form edits a useful target lifetime, then keeps the proven stored representation
     // (percentage wear) underneath. A 50 lap target is 2% wear; 1,000 laps is 0.1%.
-    function wearForLife(unit: any, _disp: any, life: any) {
+    function wearForLife(unit: string, _disp: string, life: number) {
       const n = Number(life);
       if (!(n > 0)) return 0;
       return Math.max(0, Math.min(100, Math.round(((unit === 'distance' ? 10000 : 100) / n) * 1e6) / 1e6));
     }
-    function lifeForWear(unit: any, _disp: any, wear: any) {
+    function lifeForWear(unit: string, _disp: string, wear: number) {
       const w = Number(wear);
       return w > 0 ? (unit === 'distance' ? 10000 : 100) / w : Infinity;
     }
@@ -398,7 +400,7 @@ const TyreWearLib = (function (root: any) {
         Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
       return Ps.benchmark(p.benchmark, history, p.trackTarget, p.pacePolicy);
     }
-    function paceMultiplier(cfg: any, history: any, lapMs: any) {
+    function paceMultiplier(cfg: any, history: any, lapMs: number) {
       const reference = paceReference(cfg, history);
       if (!cfg || !cfg.pace || !cfg.pace.on || !Number.isFinite(Number(lapMs)) || Number(lapMs) <= 0 || !(reference > 0))
         return { multiplier: 1, median: reference || median(history), ready: false };
@@ -418,7 +420,7 @@ const TyreWearLib = (function (root: any) {
     }
 
     // what a new set lasts, in words (the "Lasts about" column of the form): "50 laps", or "333 m" ("1094 ft") when the system counts per distance (the wear is then per 100 m / 100 ft: 100 / wear of them)
-    function lastsText(unit: any, disp: any, wear: any) {
+    function lastsText(unit: string, disp: string, wear: number) {
       const w = Number(wear);
       if (!(w > 0)) return 'no wear';
       if (unit === 'distance') return `${Math.round(10000 / w)} ${disp === 'ft' ? 'ft' : 'm'}`;
@@ -438,8 +440,8 @@ const TyreWearLib = (function (root: any) {
         B = 40,
         top = Math.max(10, Math.ceil(bonus / 10) * 10),
         bot = -Math.max(10, Math.ceil(hind / 10) * 10);
-      const X = (life: any) => L + ((100 - life) / 100) * (W - L - R),
-        Y = (v: any) => T + ((top - v) / (top - bot)) * (H - T - B);
+      const X = (life: number) => L + ((100 - life) / 100) * (W - L - R),
+        Y = (v: number) => T + ((top - v) / (top - bot)) * (H - T - B);
       const grid = [];
       for (let v = bot; v <= top; v += 10)
         grid.push(
@@ -451,11 +453,11 @@ const TyreWearLib = (function (root: any) {
             `<text x="${X(l).toFixed(1)}" y="${H - B + 16}" text-anchor="${l === 100 ? 'start' : l === 0 ? 'end' : 'middle'}" font-size="11" fill="#98a0ab">${l}%</text>`
         )
         .join('');
-      const p = (l: any, v: any) => `${X(l).toFixed(1)},${Y(v).toFixed(1)}`;
+      const p = (l: number, v: number) => `${X(l).toFixed(1)},${Y(v).toFixed(1)}`;
       const up = bonus > 0 ? `<polygon points="${p(100, 0)} ${p(100, bonus)} ${p(cliff, 0)}" fill="rgba(62,207,142,.28)"/>` : '';
       const down = hind > 0 ? `<polygon points="${p(cliff, 0)} ${p(0, -hind)} ${p(0, 0)}" fill="rgba(229,72,77,.32)"/>` : '';
-      const dot = (l: any, v: any, c: any) => `<circle cx="${X(l).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4.5" fill="${c}"/>`;
-      const lab = (l: any, v: any, text: any, c: any, anchor: any, dy: any) =>
+      const dot = (l: number, v: number, c: string) => `<circle cx="${X(l).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4.5" fill="${c}"/>`;
+      const lab = (l: number, v: number, text: string, c: string, anchor: string, dy: number) =>
         `<text x="${X(l).toFixed(1)}" y="${(Y(v) + dy).toFixed(1)}" text-anchor="${anchor}" font-size="12" font-weight="700" fill="${c}">${text}</text>`;
       return (
         `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Grip curve: ${effectText(bonus)} when new, 0% at ${cliff}% life left, ${effectText(-hind)} at 0% life" style="max-width:100%;height:auto">${grid.join('')}${up}${down}` +
@@ -469,32 +471,32 @@ const TyreWearLib = (function (root: any) {
     // Which set goes on at a stop. pool: the sets that are left in the box ({ H: 2, ... }), or null when there is no limit; ask: the tyre that is wanted (the weather's, the one the Race Director queued, or the same tyre);
     // own: the tyre the car races on; forced: the weather asks for it (Intermediate or Wet), so there is nothing else to take; anyTyre: the race has no weather, so every tyre can be fitted.
     // Gives { code } (and asked: the tyre that was wanted, when another one goes on because there is no set of it left), or null: no set can go on, the car keeps its worn tyres.
-    function pickFit(pool: any, ask: any, own: any, forced: any, anyTyre: any) {
+    function pickFit(pool: any, ask: string, own: string, forced: boolean, anyTyre: boolean) {
       const want = Wx.cleanTyre(ask);
       if (!pool) return { code: want };
-      const has = (c: any) => (Number(pool[c]) || 0) > 0;
+      const has = (c: string) => (Number(pool[c]) || 0) > 0;
       if (has(want)) return { code: want };
       if (forced) return null; // (no Intermediate or Wet set: the car stays on the tyres it has)
-      const order = [Wx.cleanTyre(own)].concat(CODES.filter((c: any) => anyTyre || Wx.classOf(c) === 'dry'));
+      const order = [Wx.cleanTyre(own)].concat(CODES.filter((c: string) => anyTyre || Wx.classOf(c) === 'dry'));
       const code = order.find(c => c !== want && has(c));
       return code ? { code, asked: want } : null;
     }
     // how many sets are left in all (a pool, or null for no limit)
-    const setsTotal = (pool: any) => (pool ? CODES.reduce((n: any, c: any) => n + Math.max(0, Number(pool[c]) || 0), 0) : null);
+    const setsTotal = (pool: any) => (pool ? CODES.reduce((n: number, c: string) => n + Math.max(0, Number(pool[c]) || 0), 0) : null);
     // what the sets of a system say in words (the Help, the Home tab)
     function setsText(cfg: any) {
       if (!cfg || !cfg.sets || cfg.sets.mode === 'none') return 'no limit on the sets';
-      const n = CODES.filter((c: any) => cfg.sets.n[c] > 0)
-        .map((c: any) => `${cfg.sets.n[c]} ${Wx.tyreOf(c).name}`)
+      const n = CODES.filter((c: string) => cfg.sets.n[c] > 0)
+        .map((c: string) => `${cfg.sets.n[c]} ${Wx.tyreOf(c).name}`)
         .join(', ');
       return `sets ${cfg.sets.mode === 'team' ? 'shared by the team' : 'per car'}: ${n || 'none'}`;
     }
 
     // The choices of the "Next stop" list of a car in the Tyre Change folder: "Same (the tyre it races on)" first, then the tyres with their sets. row: a row of view(); weather: the race has weather
     // (the rain's tyres come from the weather, so only dry tyres can be queued). A tyre with no sets left can not be picked (but a tyre that is queued stays in the list); the tyre the car races on is the first choice, so it is left out.
-    function nextChoices(row: any, weather: any) {
+    function nextChoices(row: any, weather: boolean) {
       const lim = !!(row && row.sets),
-        nm = (n: any) => `${n} ${n === 1 ? 'set' : 'sets'}`,
+        nm = (n: number | null) => `${n} ${n === 1 ? 'set' : 'sets'}`,
         own = (row && row.own) || Wx.DEFAULT_TYRE;
       const out = [
         {
@@ -527,12 +529,12 @@ const TyreWearLib = (function (root: any) {
 
     // ---- words ----
     const MINUS = '−';
-    const lapsWord = (n: any) => `${n} ${n === 1 ? 'lap' : 'laps'}`;
-    const effectText = (pct: any) => {
+    const lapsWord = (n: number) => `${n} ${n === 1 ? 'lap' : 'laps'}`;
+    const effectText = (pct: number) => {
       const n = Math.round(Number(pct) || 0);
       return n > 0 ? `+${n}%` : n < 0 ? `${MINUS}${-n}%` : '0%';
     };
-    const shownLife = (life: any) => {
+    const shownLife = (life: number) => {
       const L = Number(life) || 0;
       return L <= 0 ? 0 : Math.max(1, Math.min(100, Math.round(L)));
     };
@@ -572,11 +574,11 @@ const TyreWearLib = (function (root: any) {
     // ---- what the screens show (the Tyre Change folder, the widgets, the grids) ----
     // eng: the engine (the race window's, or the one a viewer follows); lanes: the lane numbers (0...); t: the clock of the screen (as performance.now()).
     // Gives { on, cfg, rows: [{ lane, who, code, tyre, color, life, shown, level, effect, effectText, leftText, lapsLeft, fitting, fitText, stops }] }.
-    function view(eng: any, lanes: any, t: any) {
+    function view(eng: any, lanes: number[], t: number) {
       const cfg = eng && eng.tyrewear;
       if (!cfg) return { on: false, cfg: null, rows: [] };
       const rows: any[] = [];
-      (lanes || []).forEach((l: any) => {
+      (lanes || []).forEach((l: number) => {
         const i = eng.cars.findIndex((c: any) => c.lane === l);
         if (i < 0) return;
         const c = eng.cars[i],

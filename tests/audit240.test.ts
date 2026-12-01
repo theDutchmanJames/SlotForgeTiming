@@ -5,7 +5,7 @@ const test = require('node:test'),
   os = require('os'),
   path = require('path');
 const { createRace, penaltyConfig, createHeatRace } = require('../renderer/engine.js');
-const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, participant: i }));
+const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, participant: i }));
 
 test('a race by laps ends at its laps, even when the setup also keeps a time', () => {
   const r = createRace({ type: 'race', laps: 3, duration: 1, entries: E(1) });
@@ -64,7 +64,7 @@ test('a penalty given before a crash can still disqualify the car after the race
 });
 
 test('a yellow flag raised during a pause starts when the race goes on', () => {
-  const run = (inPause: any) => {
+  const run = (inPause: boolean) => {
     const r = createRace({ type: 'race', laps: 50, entries: E(1), penalty: penaltyConfig({}), yellow: { target: 8000, points: 1 } });
     r.start(0);
     r.cross(0, 5000);
@@ -80,7 +80,7 @@ test('a yellow flag raised during a pause starts when the race goes on', () => {
 
 test('a car lifted off the pit sensor during a pause does not get the pause as pit time', () => {
   const fuel = { on: true, tank: 100, perLap: 10, rate: 10, empty: 'retire', pitHold: 2000 };
-  const run = (inPause: any) => {
+  const run = (inPause: boolean) => {
     const r = createRace({ type: 'race', laps: 50, entries: E(1), fuel });
     r.start(0);
     r.cross(0, 5000);
@@ -110,7 +110,7 @@ test('the Arduino gives a reinstated car its lane power back, and tells a reboot
   const link = B.createLink({ now: () => 1000 }),
     sent: any[] = [];
   link.setConnected(true);
-  link.setSender((b: any) => sent.push(String.fromCharCode(...b).trim()));
+  link.setSender((b: Uint8Array) => sent.push(String.fromCharCode(...b).trim()));
   const cars: any = [{ lane: 0 }, { lane: 1 }, { lane: 2 }];
   const bound = AR.bind({ link, cars: () => cars, crossCar() {}, blockCar() {}, unblockCar() {}, actions: {}, trackcall() {}, phase: () => 'running', lights: () => 0, flag: () => '', setup: {}, keepalive: false });
   cars[1].dq = cars[1].retired = true;
@@ -136,7 +136,7 @@ test('two automatic backups in the same second keep each other', async () => {
     stateFile: path.join(dir, 's', 'state.json'),
     now: () => Date.parse('2026-11-18T10:00:00Z'),
     folderKind: () => true,
-    make: async (t: any) => {
+    make: async (t: string) => {
       fs.mkdirSync(t); // (exclusive, as the shared library backup is)
       fs.writeFileSync(path.join(t, 'x'), '1');
     }
@@ -153,7 +153,7 @@ test('races per week count by the Monday of their own week (daylight saving and 
   (global as any).window = global;
   require('../renderer/stats.js');
   const H = require('../renderer/homestats.js');
-  const s = (d: any) => ({ sessionType: 'race', date: d.toISOString() });
+  const s = (d: Date) => ({ sessionType: 'race', date: d.toISOString() });
   const now = new Date(2026, 10, 4, 12);
   assert.deepEqual(H.racesPerWeek([s(new Date(2026, 10, 2, 0, 0))], now, 3), [0, 0, 1], 'Monday 00:00 is this week');
   assert.deepEqual(H.racesPerWeek([s(new Date(2026, 10, 1, 23, 59))], now, 3), [0, 1, 0], 'Sunday night is last week');

@@ -3,7 +3,7 @@
 // recoverable race evidence. Never uses a network connection or activation gate.
 const { randomUUID } = require('node:crypto');
 const R = require('./paddock-rich-delivery');
-const id = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
+const id = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
 function context(s: any) {
   const c = s.paddockJournal?.sharedLibrary;
   if (c?.version !== 1 || !['databaseId', 'recoveryId', 'sourceId'].every(k => id(c[k])))
@@ -166,7 +166,7 @@ function revise(db: any, s: any) {
     db
   );
 }
-function withdraw(db: any, s: any, reason: any) {
+function withdraw(db: any, s: any, reason: string) {
   const blocked = s.paddockDelivery;
   if (!blocked || blocked.status === 'withdrawn') return;
   const old = before(blocked);

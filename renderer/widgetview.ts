@@ -1,8 +1,8 @@
 // One presentation/layout contract for live widgets, previews and embedded cells.
 // Adapters own content layout, Frame owns appearance and safe text geometry.
 const WidgetViewLib = (function (root: any) {
-  const get = (name: any) => root[name];
-  const esc = (value: any) =>
+  const get = (name: string) => root[name];
+  const esc = (value: string | null | undefined) =>
     String(value ?? '').replace(
       /[&<>"']/g,
       c =>
@@ -41,7 +41,7 @@ const WidgetViewLib = (function (root: any) {
     const radius = row ? '' : F.corner(w, l, U);
     return `left:${(w.x / U) * 100}%;top:${(w.y / H) * 100}%;width:${(w.w / U) * 100}%;height:${(w.h / H) * 100}%;font-size:${(w.textSize || d.textSize) / 10}cqw;color:${W.cssVal(c.color) || 'var(--ink)'};${F.css(c.bg, w, 'var(--line)', l, U)};--wf:${F.solidity(w, l)};${radius ? 'border-radius:' + radius + ';' : ''}${stripe?.css || ''}`;
   }
-  function html(w: any, l: any, content: any, { row = false, extraClass = '', attributes = '', decoration = '' } = {}) {
+  function html(w: any, l: any, content: string, { row = false, extraClass = '', attributes = '', decoration = '' } = {}) {
     const W = get('Widgets'),
       F = get('Frame'),
       stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);

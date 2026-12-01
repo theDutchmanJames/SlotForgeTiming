@@ -24,7 +24,7 @@ class ResourceStore {
   async idle() {
     await this.tail.catch(() => {});
   }
-  begin(profileId: any, context: any) {
+  begin(profileId: string, context: any) {
     context = structuredClone(context);
     return this.queue(async () => (await this.backend.begin(profileId, context)).state);
   }

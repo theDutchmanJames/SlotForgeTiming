@@ -1,14 +1,14 @@
 // 1.67.0: a leaderboard that counts over all heats ("Count over: All heats so far"): the overall standings with the heat that is racing counted as it stands (H.preview, H.overall(extra)),
 // every participant on the board, and the columns that remember the heats before (total time, laps, best lap, average and median lap, points, distance), also on another screen (the live link).
 const E = require('../renderer/engine.js'), T = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Rows = require('../renderer/rows.js'); require('../renderer/boardorder.js'); const LS = require('../renderer/liveshare.js');
-let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 const names = ['Alex', 'Sam', 'Kim'];
 const people = [0, 1, 2].map(i => ({ driverId: 'd' + i, carId: 'c' + i, driverName: names[i], nickname: 'N' + names[i], callsign: 'C' + i, flag: i === 0 ? 'NL' : '', avatar: i === 1 ? 'data:avatar' : '', carName: 'car' + i, carPicture: '', carScale: '', ...(i === 2 ? { teamId: 't1', teamName: 'Reds', teamPicture: '' } : {}) }));
 const sched = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
 const heatRace = (o: any = {}) => E.createHeatRace({ participants: people, schedule: sched, resultBy: 'laps', points: [], lanes: 2, finals: 'none', ...o });
 const heatEngine = (H: any) => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries().map((e: any) => ({ ...e })) }); q.start(100000); return q; };
-const finish = (q: any, list: any) => list.forEach(([i, ...at]: any) => at.forEach((a: any) => q.cross(i, 100000 + a))); // (the crossings of car i, the race clock in ms after the start)
+const finish = (q: any, list: number[][]) => list.forEach(([i, ...at]: any) => at.forEach((a: number) => q.cross(i, 100000 + a))); // (the crossings of car i, the race clock in ms after the start)
 
 // what race.js keeps and sends (the same rules, written out here), to build the state of a screen from
 const memo = new Map();
@@ -41,12 +41,12 @@ const heat3 = () => { const q = heatEngine(H); finish(q, [[0, 4000]]); return q;
 const q3 = heat3();
 const NOW = 100000 + 9000;
 const heatInfo = (more: any = {}) => ({ idx: H.idx, count: H.count, by: 'laps', order: orderOf(H, q3), ovBy: 'laps', list: [], before: H.spentBy(), ...more });
-const mkS = (eng: any, over: any = {}) => { const st = eng.standings(); return { eng, now: NOW, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: heatInfo(), roster, prior: priorOf(H), standings: () => st, carByLane: (l: any) => eng.cars.find((c: any) => c.lane === l) || null,
+const mkS = (eng: any, over: any = {}) => { const st = eng.standings(); return { eng, now: NOW, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: heatInfo(), roster, prior: priorOf(H), standings: () => st, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null,
   rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), distUnit: 'm', champ: { on: false, list: [], done: new Map() }, ...over }; };
-const strip = (h: any) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const show = (S: any, type: any, driver: any, opt?: any) => { const O = T.overallState(S), c = O.standings().find((x: any) => x.car.driverName === driver).car; return T.content({ type, lane: c.lane, opt: opt || {} }, O).html; };
+const strip = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const show = (S: any, type: string, driver: string, opt?: any) => { const O = T.overallState(S), c = O.standings().find((x: any) => x.car.driverName === driver).car; return T.content({ type, lane: c.lane, opt: opt || {} }, O).html; };
 
-ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 1 in the heat that runs), Alex 2', JSON.stringify(heatInfo().order.map((x: any) => x[0])) === JSON.stringify([1, 2, 0]));
+ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 1 in the heat that runs), Alex 2', JSON.stringify(heatInfo().order.map((x: number[]) => x[0])) === JSON.stringify([1, 2, 0]));
 { const S = mkS(q3), O = T.overallState(S), rows = O.standings();
   ok('the overall state lists every participant in that order, with the places 1 to 3', rows.map((x: any) => x.car.driverName).join() === 'Sam,Kim,Alex' && rows.map((x: any) => x.pos).join() === '1,2,3');
   ok('...a driver who is racing now is the car on track (lane 0 for Kim), one who is not has a lane of his own beyond the track', O.carByLane(0) === rows[1].car && rows[1].car.real === q3.cars.find((c: any) => c.participant === 2) && rows[0].car.real === null && rows[0].car.lane >= 1000);
@@ -64,7 +64,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   ok('...without penalties it leaves the penalties out', show(S, 'totaltime', 'Sam', { penalties: 'without' }) === '26.500');
   ok('what cannot be added up is the car on track: the lap that runs for Kim (9 s since the start of the heat, no lap in the lap clock of a car that has crossed once)', show(S, 'laptime', 'Kim') === T.content({ type: 'laptime', lane: 0, opt: {} }, S).html);
   ok('...and a dash for a driver who is not racing', show(S, 'laptime', 'Sam') === '–' && show(S, 'fuel', 'Sam') === '–' && show(S, 'penalty', 'Sam') === '–');
-  ok('Personal Best Lap of a driver who is not racing is his own (the best is from the database, not from the heats)', show(mkS(q3, { personalBest: (id: any) => (id === 'd1' ? 5300 : Infinity) }), 'recordlap', 'Sam') === '5.300');
+  ok('Personal Best Lap of a driver who is not racing is his own (the best is from the database, not from the heats)', show(mkS(q3, { personalBest: (id: string) => (id === 'd1' ? 5300 : Infinity) }), 'recordlap', 'Sam') === '5.300');
   ok('without points in the race (the heats are counted by laps) Championship Points is a dash', show(S, 'champpoints', 'Sam') === '–');
   ok('a state that is not a heat race, or has no roster, no prior list or no order, has no overall view (the board shows the race as it was)', T.overallState(mkS(q3, { heat: null })) === null && T.overallState(mkS(q3, { roster: null })) === null && T.overallState(mkS(q3, { heat: heatInfo({ order: [] }) })) === null && T.overallState(mkS(q3, { heat: heatInfo({ order: undefined }) })) === null);
   ok('...a missing prior list is the same as no heat done: the drivers have the laps of the heat that runs only', (() => { const O2 = T.overallState(mkS(q3, { prior: undefined })), c = O2.standings().find((x: any) => x.car.driverName === 'Sam').car; return c.lapsAll === 0 && c.best === null; })());
@@ -92,7 +92,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
 }
 
 // ---- the times of the drivers who are not racing, and the order values ----
-{ const S = mkS(q3), O = T.overallState(S), v = (key: any, driver: any) => T.orderValue(key, O.standings().find((x: any) => x.car.driverName === driver).car, O, NOW);
+{ const S = mkS(q3), O = T.overallState(S), v = (key: string, driver: string) => T.orderValue(key, O.standings().find((x: any) => x.car.driverName === driver).car, O, NOW);
   ok('the values a board is ordered by: laps (all heats), best lap, average and median lap', v('laps', 'Sam') === 4 && v('best', 'Kim') === 4000 && v('avg', 'Sam') === 6625 && v('median', 'Sam') === 6500);
   ok('...total time of all heats: a driver who is not racing has his heats (Sam 26.5 s), a car that is still racing has none yet (Kim, Alex), so it stays below', v('totaltimeall', 'Sam') === 26500 && v('totaltimeall', 'Kim') === null && v('totaltimeall', 'Alex') === null && v('totaltime', 'Sam') === 26500);
   ok('...a value that only the car on track has is its own (the lane), and nothing for a driver who is not on track', v('lane', 'Kim') === 0 && v('lane', 'Sam') === null && v('pits', 'Sam') === null && v('penpoints', 'Sam') === null);
@@ -113,14 +113,14 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   ok('...Championship Points is the sum: the points of the heats that are done and what the place in the heat that runs is worth (Sam 6 + 10 for the first place = 16; Alex, who is not on track, has his 10)', show(S, 'champpoints', 'Sam') === '16' && show(S, 'champpoints', 'Alex') === '10');
   ok('...a driver whose first heat is the one that runs has the points of his place (Kim, second: 6), and with the points of the place now switched off only the heats that are done count (Sam 6, Kim 0)', show(S, 'champpoints', 'Kim') === '6' && show(S, 'champpoints', 'Sam', { live: false }) === '6' && show(S, 'champpoints', 'Kim', { live: false }) === '0');
   ok('...the gap is in points (the leader has none; the others are behind by what the leader has more: Alex 6, Kim 10)', O.standings().map((x: any) => x.gap).join('|') === '|\u22126|\u221210');
-  ok('Order by championship points has the same sum as its value', (() => { const v = (k: any) => T.orderValue('champ', O.standings().find((x: any) => x.car.driverName === k).car, O, NOW); return v('Sam') === 16 && v('Alex') === 10 && v('Kim') === 6; })());
+  ok('Order by championship points has the same sum as its value', (() => { const v = (k: string) => T.orderValue('champ', O.standings().find((x: any) => x.car.driverName === k).car, O, NOW); return v('Sam') === 16 && v('Alex') === 10 && v('Kim') === 6; })());
   const t = mkS(b, { heat: { ...info, ovBy: 'time', order: [[1, 20000], [0, 30000], [2, null]] } }), Ot = T.overallState(t);
   ok('heats counted by time: the gap is a time (+10.000)', Ot.standings().map((x: any) => x.gap).join('|') === '|+10.000|');
   const m = mkS(b, { heat: { ...info, ovBy: 'distance', order: [[1, 60], [0, 41.5], [2, 0]] } }), Om = T.overallState(m);
   ok('heats counted by distance: the gap is a distance in the unit of the app (18.5 m behind is +19 m)', Om.standings()[1].gap === '+19 m');
   ok('...in feet (+61 ft)', T.overallState(mkS(b, { distUnit: 'ft', heat: { ...info, ovBy: 'distance', order: [[1, 60], [0, 41.5]] } })).standings()[1].gap === '+61 ft');
   const dm = mkS(b, { track: { id: 't', lanes: 2, length: 10, laneModifier: 'measured', laneLengths: '10, 10' }, heat: { ...info, ovBy: 'laps', order: [[1, 4], [0, 2], [2, 1]] }, prior: mem.map(x => ({ ...x, dist: x.laps * 10 })) });
-  ok('Distance Driven adds up the metres of the heats that are done and the heat that runs (lanes of 10 m): Sam 20 m before + 20 m now = 40 m, Kim 0 + 20 m = 20 m, Alex (not on track) 20 m', (() => { const dist = (k: any, S: any) => T.content({ type: 'distance', lane: T.overallState(S).standings().find((x: any) => x.car.driverName === k).car.lane, opt: { update: 'exact' } }, T.overallState(S)).html; return dist('Sam', dm) === '40 m' && dist('Kim', dm) === '20 m' && dist('Alex', dm) === '20 m'; })());
+  ok('Distance Driven adds up the metres of the heats that are done and the heat that runs (lanes of 10 m): Sam 20 m before + 20 m now = 40 m, Kim 0 + 20 m = 20 m, Alex (not on track) 20 m', (() => { const dist = (k: string, S: any) => T.content({ type: 'distance', lane: T.overallState(S).standings().find((x: any) => x.car.driverName === k).car.lane, opt: { update: 'exact' } }, T.overallState(S)).html; return dist('Sam', dm) === '40 m' && dist('Kim', dm) === '20 m' && dist('Alex', dm) === '20 m'; })());
   const dn = mkS(b, { track: { id: 't', lanes: 2, length: 10, laneModifier: 'measured', laneLengths: '10, 10' }, heat: { ...info, ovBy: 'laps', order: [[1, 4], [0, 2], [2, 1]] }, prior: mem }), On = T.overallState(dn);
   ok('...a heat without metres: the total cannot be added up, so the cell is a dash (not a wrong sum)', T.content({ type: 'distance', lane: On.standings()[0].car.lane, opt: { update: 'exact' } }, On).html === '\u2013');
 }
@@ -142,14 +142,14 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
 
 // ---- the setting ----
 { const d = Wd.def('leaderboard'), o = d.options.find((x: any) => x.key === 'countOver');
-  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so a layout from before looks as it did) or all heats and rounds so far', !!o && o.type === 'select' && o.default === 'heat' && o.choices.map((c: any) => c[0]).join() === 'heat,all' && o.choices[0][1] === 'This race or heat' && o.choices[1][1] === 'All heats and rounds so far');
+  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so a layout from before looks as it did) or all heats and rounds so far', !!o && o.type === 'select' && o.default === 'heat' && o.choices.map((c: string[]) => c[0]).join() === 'heat,all' && o.choices[0][1] === 'This race or heat' && o.choices[1][1] === 'All heats and rounds so far');
   ok('...with a hint that says what it remembers and what it does not', o.hint.includes('total time') && o.hint.includes('best lap') && o.hint.includes('average') && o.hint.includes('points') && o.hint.includes('dash'));
   ok('...it is not a setting of the classic table only: it shows for a row design and for the classic table alike', !o.classic && !o.rowsOnly);
   ok('...and the widget starts with it at the standard', Wd.newWidget('leaderboard', null, 0, 0).opt === undefined || (Wd.newWidget('leaderboard', null, 0, 0).opt || {}).countOver === undefined);
 }
 
 // ---- more corners: what the first checks did not pin down ----
-{ const Sx = mkS(q3); T.overallState(Sx); const carOf = (O_: any, n: any) => O_.standings().find((x: any) => x.car.driverName === n).car;
+{ const Sx = mkS(q3); T.overallState(Sx); const carOf = (O_: any, n: string) => O_.standings().find((x: any) => x.car.driverName === n).car;
   // the laps that do not count in the heat that runs sit behind the laps of the heats before: Kim has 7.000 and 7.000 from heat 2, then 4.000 and 5.000
   const avgKim = (fn: any) => { const q = heatEngine(H); finish(q, [[0, 4000, 9000]]); fn(q.cars[0]); return show(mkS(q), 'avglap', 'Kim'); };
   ok('a lap that does not count (removed, invalid, a pit lap or a bad lap) of the heat that runs is left out at its own place, behind the laps of the heats before: 7.000 7.000 4.000 = 6.000, not 5.750', avgKim(() => {}) === '5.750' && avgKim((c: any) => { c.removed = [1]; }) === '6.000');
@@ -166,7 +166,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   ok('...a car on track is ordered by its total time only when it has finished, and not when it is also out', Number.isFinite(T.orderValue('totaltime', carOf(Of, 'Kim'), Of, NOW)) && (() => { qf.cars.find((c: any) => c.participant === 2).retired = true; return T.orderValue('totaltime', carOf(Of, 'Kim'), Of, NOW) === null; })());
   // championship points
   const champ = { on: true, list: [10, 6, 3], done: new Map([['d0', 3], ['d1', 8], ['d2', 10], ['t1', 5]]) };
-  const pts = (over: any, who: any, opt?: any) => show(mkS(q3, { champ, ...over }), 'champpoints', who, opt);
+  const pts = (over: any, who: string, opt?: any) => show(mkS(q3, { champ, ...over }), 'champpoints', who, opt);
   ok('Championship Points: the points of the heats that are done, and what the place in the heat that runs is worth now (Kim leads: 10 + 10, Alex second: 3 + 6; Sam is not racing: 8)', pts({}, 'Kim') === '20' && pts({}, 'Alex') === '9' && pts({}, 'Sam') === '8');
   ok('...the heat in its pause or its review counts as well, a heat that is over does not, and neither does "live" switched off', pts({ phase: 'review' }, 'Kim') === '20' && pts({ phase: 'paused' }, 'Kim') === '20' && pts({ phase: 'between' }, 'Kim') === '10' && pts({ phase: 'finished' }, 'Kim') === '10' && pts({}, 'Kim', { live: false }) === '10');
   ok('...a heat where nobody has driven a lap has no points yet', show(mkS(heatEngine(H), { champ }), 'champpoints', 'Kim') === '10');
@@ -196,7 +196,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   const dprior = (f: any) => priorOf(H).map((x: any) => (x.p === 1 ? f(x) : x));
   ok('Distance of a driver who is not on track: a dash when he has not raced, a dash when his heats had no metres, the total when they had', show(mkS(q3, { prior: priorOf(H).filter((x: any) => x.p !== 1) }), 'distance', 'Sam') === '–' && show(mkS(q3), 'distance', 'Sam') === '–' && /^25(\.0+)? m$/.test(show(mkS(q3, { prior: dprior((x: any) => ({ ...x, dist: 25 })) }), 'distance', 'Sam')));
   // 1.68.0: what the rounds of a championship left behind (past) is added to what the heats left behind
-  const pastS = { p: 1, laps: 5, best: 5000, valid: [5000, 5100], t0: 10500, t1: 10100, dist: 40 }, { dist: _d, ...pastNoDist } = pastS, noBefore = heatInfo({ before: H.spentBy().filter((x: any) => x[0] !== 1) });
+  const pastS = { p: 1, laps: 5, best: 5000, valid: [5000, 5100], t0: 10500, t1: 10100, dist: 40 }, { dist: _d, ...pastNoDist } = pastS, noBefore = heatInfo({ before: H.spentBy().filter((x: number[]) => x[0] !== 1) });
   ok('Total time of a driver who is not on track: the heats before and the rounds (26.500 + 10.500 with the penalties and the extra time of the rounds, 26.500 + 10.100 without), the heats alone when he took part in no round', show(mkS(q3, { past: [pastS] }), 'totaltime', 'Sam') === '37.000' && show(mkS(q3, { past: [pastS] }), 'totaltime', 'Sam', { penalties: 'without' }) === '36.600' && show(mkS(q3, { past: [] }), 'totaltime', 'Sam') === '26.500');
   ok('...a driver who raced in no heat yet but in the rounds has the time of the rounds, one who raced in neither has a dash', show(mkS(q3, { past: [pastS], heat: noBefore }), 'totaltime', 'Sam') === '10.500' && show(mkS(q3, { heat: noBefore }), 'totaltime', 'Sam') === '–');
   ok('Distance of a driver who is not on track adds up the heats and the rounds (25 m + 40 m), the rounds alone when he raced in no heat; a dash when the heats or the rounds have no metres', /^65(\.0+)? m$/.test(show(mkS(q3, { prior: dprior((x: any) => ({ ...x, dist: 25 })), past: [pastS] }), 'distance', 'Sam')) && /^40(\.0+)? m$/.test(show(mkS(q3, { prior: priorOf(H).filter((x: any) => x.p !== 1), past: [pastS] }), 'distance', 'Sam'))
@@ -227,7 +227,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   Ht.record(q);
   ok('...once the heat is recorded the car that did not finish counts with its laps as before (the rule is for the heat that runs only)', Ht.overall().find((x: any) => x.participant === 1).laps === 1); }
 { const Hs = heatRace(), q = () => heatEngine(Hs), base = Hs.stamp(q());
-  const changes = (_name: any, fn: any) => { const x = q(); fn(x.cars[0]); return Hs.stamp(x) !== base; };
+  const changes = (_name: string, fn: any) => { const x = q(); fn(x.cars[0]); return Hs.stamp(x) !== base; };
   ok('the stamp of a race that is racing changes with a lap, a finish, a time, a disqualification, a retirement and a penalty', changes('lap', (c: any) => c.laps.push(5000)) && changes('done', (c: any) => { c.done = true; }) && changes('total', (c: any) => { c.total = 5000; }) && changes('dq', (c: any) => { c.dq = true; }) && changes('retired', (c: any) => { c.retired = true; }) && changes('points', (c: any) => { c.points = 3; }));
   ok('...with what the Race Director corrects in the review (time, laps, points, removed and invalid laps, extra time)', changes('adjMs', (c: any) => { c.adjMs = 500; }) && changes('adjLaps', (c: any) => { c.adjLaps = 1; }) && changes('adjPoints', (c: any) => { c.adjPoints = 2; }) && changes('removed', (c: any) => { c.removed.push(0); }) && changes('invalid', (c: any) => { c.invalid.push(0); }) && changes('extraMs', (c: any) => { c.extraMs = 100; }));
   ok('...with the sector of a car and its order in the sector, and with the best lap', changes('sector', (c: any) => { c.sector = 2; }) && changes('secOrder', (c: any) => { c.secOrder = 1; }) && changes('best', (c: any) => { c.best = 1234; }));

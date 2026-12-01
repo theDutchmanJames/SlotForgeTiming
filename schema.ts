@@ -23,7 +23,7 @@ const Ps = require('./renderer/pushsave.js'); // the standard numbers and the re
 // the 12 numbers of the hindrance table of a weather system: the weather state by the kind of tyre
 const WX_TABLE: any[] = [];
 Wx.STATES.forEach(([state, stateName]: any) =>
-  Wx.CLASSES.forEach((cls: any) =>
+  Wx.CLASSES.forEach((cls: string) =>
     WX_TABLE.push({
       key: Wx.HKEYS[state + '/' + cls],
       group: 'hinder',

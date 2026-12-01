@@ -1,7 +1,7 @@
 // Deterministic, isolated preview races. Use the production engine/formatter for
 // stateful options instead of maintaining a second set of display rules.
 const WidgetPreviewLib = (function (root: any) {
-  const dep = (file: any, name: any) => (typeof module !== 'undefined' ? require!('./' + file + '.js') : root[name]);
+  const dep = (file: string, name: string) => (typeof module !== 'undefined' ? require!('./' + file + '.js') : root[name]);
   const TYPES = new Set(
     dep('widgets', 'Widgets')
       .REGISTRY.filter((d: any) => !d.button)
@@ -86,7 +86,7 @@ const WidgetPreviewLib = (function (root: any) {
       for (let lap = 1; lap <= (history ? 90 : 5); lap++)
         for (let lane = 0; lane < 8; lane++)
           eng.cross(lane, lap * (10000 + lane * 73) + (history ? Math.round(Math.sin(lap * 2.4 + lane) * 160) : 0));
-    eng.cars.forEach((car: any, lane: any) => {
+    eng.cars.forEach((car: any, lane: number) => {
       car.bop = [-20, 0, 15][lane % 3];
       if (lane % 4 && !playing) eng.addDamage(lane, [0, 3, 9, 10][lane % 4], history ? 949000 : 60000);
     });
@@ -111,7 +111,7 @@ const WidgetPreviewLib = (function (root: any) {
         c.twLife = 9;
       });
     if (scenario === 'pit') {
-      eng.cars.forEach((_c: any, i: any) => {
+      eng.cars.forEach((_c: any, i: number) => {
         eng.pitSensor(i, true, 78000);
         eng.block(i, 78000);
       });
@@ -188,7 +188,7 @@ const WidgetPreviewLib = (function (root: any) {
       preview: true,
       layout,
       now: base.now + (options.offset || 0),
-      laneColorsOf: (lane: any) => {
+      laneColorsOf: (lane: number) => {
         const lc = layout.laneColors?.[lane] || {};
         return { bg: lc.bg || '', color: lc.text || '' };
       }
@@ -223,7 +223,7 @@ const WidgetPreviewLib = (function (root: any) {
     if (!TYPES.has(w.type)) return null;
     return dep('timing', 'Timing').content({ ...w, lane: w.lane ?? 0 }, state(w, options));
   }
-  function values(scope: any, scenario = 'race', lane = 0) {
+  function values(scope: string, scenario = 'race', lane = 0) {
     const S = state({}, { scenario }),
       T = dep('timing', 'Timing'),
       v = T.composeValues(S, scope === 'lane' ? S.carByLane(lane) : null, S.now);

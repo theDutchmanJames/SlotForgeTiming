@@ -54,7 +54,7 @@ function options(o: any = {}) {
     o.grid.length > 512 ||
     !Array.isArray(o.driverIds) ||
     o.driverIds.length > 512 ||
-    o.driverIds.some((x: any) => typeof x !== 'string') ||
+    o.driverIds.some((x: unknown) => typeof x !== 'string') ||
     o.grid.some((x: any) => !x || typeof x.driverId !== 'string' || typeof x.color !== 'string') ||
     !Number.isFinite(Date.parse(o.now))
   )
@@ -100,9 +100,9 @@ function home(source: any, value: any) {
     driverIds: o.driverIds,
     grid: o.grid,
     now,
-    driverName: (id: any) => drivers.get(id) || '',
-    carName: (id: any) => cars.get(id) || '',
-    trackName: (id: any) => (tracks.has(id) ? tracks.get(id).name || '(unnamed)' : '(deleted)')
+    driverName: (id: string) => drivers.get(id) || '',
+    carName: (id: string) => cars.get(id) || '',
+    trackName: (id: string) => (tracks.has(id) ? tracks.get(id).name || '(unnamed)' : '(deleted)')
   };
   const { rec, personal, weekly, mile, distances, trackOrder, lastLap, valid, compact, lanes } = source.homeSummary
     ? source.homeSummary(o, { last, dates, tracks, cars, now })
@@ -228,7 +228,7 @@ function navigation(source: any, o: any) {
   for (const s of [latest, latestWithRows]) if (s && !out.some(x => x.id === s.id)) out.push(session(s));
   return out;
 }
-function records(laps: any, trackId: any, token: any) {
+function records(laps: any, trackId: string, token: boolean) {
   const personal = new Map<any, any>(),
     pace = new Map<any, any>();
   let track = Infinity,
@@ -249,7 +249,7 @@ function records(laps: any, trackId: any, token: any) {
 // and the same track, cards, last race, week and year are asked for: 150-250 ms of the main process for a big database, on every visit to Home
 const summaryCache = new WeakMap();
 function jsonSource(db: any) {
-  const src: any = { meta: (e: any) => db.list(e), sessions: () => db.list('sessions'), laps: () => db.list('laps') };
+  const src: any = { meta: (e: string) => db.list(e), sessions: () => db.list('sessions'), laps: () => db.list('laps') };
   src.homeSummary = (o: any, ctx: any) => {
     let rev = null;
     try {

@@ -25,7 +25,7 @@ const PitLaneLib = (function (root: any) {
     [/finish the race/i, 'It waits until the race is over.'],
     [/locked|busy|SQLITE_BUSY/i, 'The shared library was busy. It tries again by itself.']
   ];
-  function reason(text: any) {
+  function reason(text: string | null | undefined) {
     const t = String(text || '').replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
     if (!t) return '';
     const hit = REASONS.find(([re]) => re.test(t));
@@ -53,13 +53,13 @@ const PitLaneLib = (function (root: any) {
       return 'Waiting for the Dealership (it is offline). It is sent by itself when it is back.';
     return d.error ? reason(d.error) + ' It is sent again by itself.' : `Waiting to be sent to ${where(d)}.`;
   }
-  const pad = (n: any) => String(n).padStart(2, '0');
+  const pad = (n: number) => String(n).padStart(2, '0');
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  function clock(iso: any) {
+  function clock(iso: string) {
     const d: any = new Date(iso); // (isNaN of a Date: its time)
     return isNaN(d) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
-  function when(iso: any) {
+  function when(iso: string) {
     const d: any = new Date(iso); // (isNaN of a Date: its time)
     return isNaN(d) ? '' : `${d.getDate()} ${MONTHS[d.getMonth()]} · ${clock(iso)}`;
   }
@@ -95,7 +95,7 @@ const PitLaneLib = (function (root: any) {
     }
     return [...out.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
-  const count = (list: any, kind: any) => list.filter((r: any) => r.kind === kind).length;
+  const count = (list: any, kind: string) => list.filter((r: any) => r.kind === kind).length;
 
   // the whole page: { tone ('ok' | 'fix' | 'off'), kicker, headline, line, pills, cards, rows, counts, fix: the steps of Fix it }
   function summary(input: any) {
@@ -203,7 +203,7 @@ const PitLaneLib = (function (root: any) {
       fix
     };
   }
-  const hostOf = (a: any) => {
+  const hostOf = (a: string) => {
     try {
       return new URL(a).hostname;
     } catch {
@@ -245,7 +245,7 @@ const PitLaneLib = (function (root: any) {
 
   // the Dealerships found on the network: one card per Paddock (it answers on every network adapter), on its most likely address
   function hosts(found: any) {
-    const score = (a: any) =>
+    const score = (a: string) =>
       /\/\/192\.168\./.test(a) ? 0 : /\/\/10\./.test(a) ? 1 : /\/\/172\./.test(a) ? 2 : /\/\/(127\.|localhost)/.test(a) ? 4 : 3;
     const best = new Map();
     for (const h of Array.isArray(found) ? found : []) {

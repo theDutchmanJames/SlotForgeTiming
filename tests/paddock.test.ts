@@ -1,15 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const Database=require('../db'),Records=require('../paddockrecords'),{Paddock,address,privateIP,request}=require('../paddock'),Journal=require('../renderer/paddockrace'),Engine=require('../renderer/engine');
-const fixture=(name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures',name+'.json'),'utf8'));
-function database(t: any){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-paddock-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return new Database(path.join(dir,'database.json'));}
+const fixture=(name: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures',name+'.json'),'utf8'));
+function database(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-paddock-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return new Database(path.join(dir,'database.json'));}
 function sessionData(){const p=fixture('profile-car-a');return {setupName:'Test race',sessionType:'race',trackId:'track',trackName:'Club',standings:[{carId:'local-a',pos:1,laps:2,total:21000}],paddockJournal:{captures:{'local-a':{name:p.car.name,configuration:p.configuration}},lanes:[20,21],heats:[{id:'1',name:'Heat 1',startedAt:100000,endedAt:130000,entries:[{carId:'local-a',driverId:'d',driverName:'Driver',lane:1,laps:[{number:1,time:10000,at:110000,driverId:'d',driverName:'Driver',valid:true,pit:false},{number:2,time:11000,at:121000,driverId:'d',driverName:'Driver',valid:true,pit:false}]}]}]}};}
 test('LAN addresses reject external hosts, credentials, redirects and missing ports',()=>{for(const s of ['https://192.168.1.2:44','8.8.8.8:80','example.com:80','http://user@127.0.0.1:9','127.0.0.1','127.0.0.1:44/path'])assert.throws(()=>address(s));assert.equal(address('192.168.1.2:5678'),'http://192.168.1.2:5678');assert.equal(privateIP('172.31.1.2'),true);assert.equal(privateIP('172.32.1.2'),false);});
-test('saved results and pending delivery persist together, corrections increment and deletion withdraws',async (t: any)=>{let db=database(t);const data=sessionData();const rows=[{carId:'local-a',driverId:'d',lane:1,lapNumber:1,time:10000},{carId:'local-a',driverId:'d',lane:1,lapNumber:2,time:11000}];const id=await db.saveSessionAsync(data,rows);db=new Database(db.file);const s: any=db.data.sessions.find((s: any)=>s.id===id);assert.equal(s.paddockDelivery.status,'pending');assert.equal(s.paddockDelivery.payload.participants[0].laps.length,2);db.update('laps',db.data.laps[0].id,{noTrackRecord:true});assert.equal(s.paddockDelivery.payload.revision,2);assert.equal(s.paddockDelivery.payload.participants[0].laps[0].recordEligible,false);db.removeSession(id);db=new Database(db.file);assert.equal(db.data.sessions.length,0);assert.equal(db.data.paddock.withdrawals[0].payload.revision,3);assert.equal(db.data.paddock.withdrawals[0].payload.state,'withdrawn');});
-test('incomplete legacy timing remains local with a useful delivery error',(t: any)=>{const db=database(t),s=sessionData();delete (s.paddockJournal.heats[0].entries[0].laps[0] as any).at;const id=db.saveSession(s,[]);assert.equal(db.data.sessions.find((s: any)=>s.id===id).paddockDelivery.status,'attention');assert.match(db.data.sessions[0].paddockDelivery.error,/timestamp/);});
+test('saved results and pending delivery persist together, corrections increment and deletion withdraws',async (t: import('node:test').TestContext)=>{let db=database(t);const data=sessionData();const rows=[{carId:'local-a',driverId:'d',lane:1,lapNumber:1,time:10000},{carId:'local-a',driverId:'d',lane:1,lapNumber:2,time:11000}];const id=await db.saveSessionAsync(data,rows);db=new Database(db.file);const s: any=db.data.sessions.find((s: any)=>s.id===id);assert.equal(s.paddockDelivery.status,'pending');assert.equal(s.paddockDelivery.payload.participants[0].laps.length,2);db.update('laps',db.data.laps[0].id,{noTrackRecord:true});assert.equal(s.paddockDelivery.payload.revision,2);assert.equal(s.paddockDelivery.payload.participants[0].laps[0].recordEligible,false);db.removeSession(id);db=new Database(db.file);assert.equal(db.data.sessions.length,0);assert.equal(db.data.paddock.withdrawals[0].payload.revision,3);assert.equal(db.data.paddock.withdrawals[0].payload.state,'withdrawn');});
+test('incomplete legacy timing remains local with a useful delivery error',(t: import('node:test').TestContext)=>{const db=database(t),s=sessionData();delete (s.paddockJournal.heats[0].entries[0].laps[0] as any).at;const id=db.saveSession(s,[]);assert.equal(db.data.sessions.find((s: any)=>s.id===id).paddockDelivery.status,'attention');assert.match(db.data.sessions[0].paddockDelivery.error,/timestamp/);});
 test('engine journal captures real crossings, pauses, removed laps and recovery',()=>{let at=100000;const j: any={captures:{},heats:[]};const make=()=>Journal.attach(Engine.createRace({type:'practice',minLap:100,entries:[{carId:'a',driverId:'d',driverName:'Driver',lane:0}]}),j,'1',()=>at);let e=make();e.start(0);at+=10000;e.cross(0,10000);e.pause(10000);at+=60000;e.resume(70000);at+=10000;e.cross(0,80000);const snap=e.snapshot(80000);e=make();assert.equal(e.restore(snap),true);at+=60000;e.resume(140000);at+=10000;e.cross(0,150000);e.stop(150000);e.paddockReview();const laps=j.heats[0].entries[0].laps;assert.equal(laps.length,3);assert.equal(laps[1].at-laps[0].at,70000);assert.equal(laps[1].time,10000);assert.equal(laps[2].at,250000);});
 test('stint boundaries retain captured driver change time',()=>{const s: any=sessionData();s.id='test';const entry: any=s.paddockJournal.heats[0].entries[0];entry.changes=[{at:115000,driverId:'d2',driverName:'Second'}];entry.laps[1].driverId='d2';const p=Records.build({paddock:{sourceId:'source'}},s,[]);assert.equal(p.participants[0].stints[0].endedAtMs,15000);assert.equal(p.participants[0].stints[1].startedAtMs,15000);assert.equal(p.participants[0].laps[1].stintId,'stint-1');});
-test('source identity persists; credentials never enter database',async (t: any)=>{const db=database(t),client=new Paddock(db);t.after(()=>client.stop());await client.storage.commit();const source=db.data.paddock.sourceId;client.code='temporary-secret';assert.equal(new Database(db.file).data.paddock.sourceId,source);assert.ok(!fs.readFileSync(db.file,'utf8').includes('temporary-secret'));});
-test('failed result save leaves neither session nor delivery in memory',async (t: any)=>{const db=database(t);db.commit=()=>{throw Error('disk full');};await assert.rejects(db.saveSessionAsync(sessionData(),[]),/disk full/);assert.equal(db.data.sessions.length,0);});
+test('source identity persists; credentials never enter database',async (t: import('node:test').TestContext)=>{const db=database(t),client=new Paddock(db);t.after(()=>client.stop());await client.storage.commit();const source=db.data.paddock.sourceId;client.code='temporary-secret';assert.equal(new Database(db.file).data.paddock.sourceId,source);assert.ok(!fs.readFileSync(db.file,'utf8').includes('temporary-secret'));});
+test('failed result save leaves neither session nor delivery in memory',async (t: import('node:test').TestContext)=>{const db=database(t);db.commit=()=>{throw Error('disk full');};await assert.rejects(db.saveSessionAsync(sessionData(),[]),/disk full/);assert.equal(db.data.sessions.length,0);});
 
 const paddockSource=(process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE);
 test('actual Paddock HTTP: link, offline race, duplicate delivery, correction, withdrawal and restart',{skip:!paddockSource},async (t: any)=>{
@@ -35,7 +35,7 @@ test('actual Paddock HTTP: link, offline race, duplicate delivery, correction, w
 
 test('delayed sensor delivery retains measured crossing timestamps',()=>{
   const j: any={heats:[]};let now=100000;
-  const e=Journal.attach(Engine.createRace({type:'practice',minLap:100,entries:[{carId:'a',driverId:'d',lane:0}]}),j,'1',()=>now,(t: any)=>100000+t);
+  const e=Journal.attach(Engine.createRace({type:'practice',minLap:100,entries:[{carId:'a',driverId:'d',lane:0}]}),j,'1',()=>now,(t: number)=>100000+t);
   e.start(0);now=110080;e.cross(0,10000);now=120010;e.cross(0,20000);e.stop(20000);e.paddockReview();
   assert.deepEqual(j.heats[0].entries[0].laps.map((l: any)=>l.at),[110000,120000]);
 });
@@ -50,18 +50,18 @@ test('oversize sessions report a terminal payload limit before opening a connect
 test('repaired corrections advance beyond the retained revision',()=>{
   const db={paddock:{sourceId:'source',withdrawals:[]},laps:[]},s: any=sessionData();s.id='corrected';Records.prepare(db,s,[]);const lap=s.paddockJournal.heats[0].entries[0].laps[0];delete lap.at;Records.revise(db,s);lap.at=110000;Records.revise(db,s);assert.equal(s.paddockDelivery.status,'pending');assert.equal(s.paddockDelivery.payload.revision,2);
 });
-test('ordinary exports and imports cannot clone a live Paddock link or outbox',(t: any)=>{
+test('ordinary exports and imports cannot clone a live Paddock link or outbox',(t: import('node:test').TestContext)=>{
   const T=require('../transfer'),db=database(t),car=db.add('slotcars',{model:'Linked',paddock:{databaseId:'host',carId:'remote'}}),sid=db.saveSession({...sessionData(),standings:[{carId:car.id,pos:1,laps:2,total:21000}]},[]);
   const bundle=T.collect(db.data,{slotcars:[car.id],sessions:[sid]},false);assert.equal(bundle.items.slotcars[0].paddock,undefined);assert.equal(bundle.items.sessions[0].paddockJournal,undefined);assert.equal(bundle.items.sessions[0].paddockDelivery,undefined);
   bundle.items.slotcars[0].paddock={databaseId:'other',carId:'remote'};bundle.items.sessions[0].paddockDelivery={payload:{}};const before=db.data.slotcars.length;T.apply(db,bundle);assert.equal(db.data.slotcars[before].paddock,undefined);assert.equal(db.data.sessions.at(-1).paddockDelivery,undefined);assert.ok(db.data.slotcars[0].paddock);
 });
-test('connection changes cannot interleave with an active catalogue or capture operation',async (t: any)=>{
+test('connection changes cannot interleave with an active catalogue or capture operation',async (t: import('node:test').TestContext)=>{
   const client=new Paddock(database(t));t.after(()=>client.stop());let release;const pending=client.exclusive(()=>new Promise(r=>release=r));await assert.rejects(client.disconnect(),/Wait for/);await assert.rejects(client.browse(),/Wait for/);release!();await pending;assert.equal(client.busy,false);
 });
 
-test('one physical Paddock car cannot race as two entries at once',async (t: any)=>{const db=database(t);const car=db.add('slotcars',{model:'Linked',paddock:{databaseId:'host',carId:'remote'}}),client=new Paddock(db);t.after(()=>client.stop());await assert.rejects(client.prepare([car.id,car.id]),/one entry/);});
+test('one physical Paddock car cannot race as two entries at once',async (t: import('node:test').TestContext)=>{const db=database(t);const car=db.add('slotcars',{model:'Linked',paddock:{databaseId:'host',carId:'remote'}}),client=new Paddock(db);t.after(()=>client.stop());await assert.rejects(client.prepare([car.id,car.id]),/one entry/);});
 
-test('an unsaved correction or withdrawal is never uploaded after a disk failure',async (t: any)=>{const db=database(t);await db.saveSessionAsync(sessionData(),[]);const client=new Paddock(db);t.after(()=>client.stop());client.storage.state().connection={databaseId:'paddock-demo'};client.code='test';let posted=0;client.call=async(route: any)=>{if(route==='/v1/status')return {id:'paddock-demo',permissions:{timingResults:true}};posted++;throw Error('Should not upload');};db.commit=()=>{throw Error('disk full');};await client.flush();assert.equal(posted,0);assert.match(client.error,/disk full/);});
+test('an unsaved correction or withdrawal is never uploaded after a disk failure',async (t: import('node:test').TestContext)=>{const db=database(t);await db.saveSessionAsync(sessionData(),[]);const client=new Paddock(db);t.after(()=>client.stop());client.storage.state().connection={databaseId:'paddock-demo'};client.code='test';let posted=0;client.call=async(route: string)=>{if(route==='/v1/status')return {id:'paddock-demo',permissions:{timingResults:true}};posted++;throw Error('Should not upload');};db.commit=()=>{throw Error('disk full');};await client.flush();assert.equal(posted,0);assert.match(client.error,/disk full/);});
 
 test('credentials preserve case and repeated spaces, reject invalid header text and support generated codes',()=>{
   const {credential}=require('../paddock');
@@ -76,9 +76,9 @@ test('Retry-After supports seconds and dates with a safe fallback for missing or
   assert.equal(retryDelay('0',now),1000);assert.equal(retryDelay('999999999999',now),86400000);
 });
 
-test('HTTP 429 protects all client requests, survives disconnect and preserves queued results',async (t: any)=>{
+test('HTTP 429 protects all client requests, survives disconnect and preserves queued results',async (t: import('node:test').TestContext)=>{
   const http=require('node:http');let hits=0,blocked=false;
-  const host=http.createServer((req: any,res: any)=>{hits++;res.setHeader('Content-Type','application/json');if(blocked){res.writeHead(429,{'Retry-After':'120'});res.end('temporarily unavailable');}else if(req.url==='/v1/status')res.end(JSON.stringify({id:'paddock-demo',name:'Test',permissions:{timingResults:true}}));else res.end(JSON.stringify({id:'paddock-demo',revision:1,cars:[]}));});
+  const host=http.createServer((req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{hits++;res.setHeader('Content-Type','application/json');if(blocked){res.writeHead(429,{'Retry-After':'120'});res.end('temporarily unavailable');}else if(req.url==='/v1/status')res.end(JSON.stringify({id:'paddock-demo',name:'Test',permissions:{timingResults:true}}));else res.end(JSON.stringify({id:'paddock-demo',revision:1,cars:[]}));});
   await new Promise(r=>host.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>host.close(r)));
   const base='127.0.0.1:'+host.address().port,db=database(t),client=new Paddock(db);t.after(()=>client.stop());
   await client.connect({address:base,code:'Club  Timing #42'});await db.saveSessionAsync(sessionData(),[]);
@@ -91,9 +91,9 @@ test('HTTP 429 protects all client requests, survives disconnect and preserves q
   client.cooldowns.set('127.0.0.1',Date.now()-1);blocked=false;await client.connect({address:base,code:'New password'});assert.equal((await client.status()).cooldowns.length,0);assert.equal(hits,count+1);
 });
 
-test('failed initial pairing records a cooldown even before any host is saved',async (t: any)=>{
+test('failed initial pairing records a cooldown even before any host is saved',async (t: import('node:test').TestContext)=>{
   const http=require('node:http');let hits=0;
-  const host=http.createServer((_req: any,res: any)=>{hits++;res.writeHead(429,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'AUTH_RATE_LIMITED',error:'Wait'}));});
+  const host=http.createServer((_req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{hits++;res.writeHead(429,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'AUTH_RATE_LIMITED',error:'Wait'}));});
   await new Promise(r=>host.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>host.close(r)));
   const client=new Paddock(database(t));t.after(()=>client.stop());const input={address:'127.0.0.1:'+host.address().port,code:'Club password'};
   await assert.rejects(client.connect(input),(e: any)=>e.httpStatus===429);assert.ok((await client.status()).cooldowns[0].until>Date.now()+55000);assert.equal((await client.status()).connection,null);
@@ -126,9 +126,9 @@ test('actual Paddock JSON export imports independent cars, images and shared cla
   assert.ok(reopened.data.slotcars.slice(2).every((c: any)=>c.raceClass!==cl&&reopened.data.raceclasses.some((x: any)=>x.id===c.raceClass)&&!c.paddock));
 });
 
-test('four-character Dealership password reaches HTTP pairing unchanged and is not persisted',async (t: any)=>{
+test('four-character Dealership password reaches HTTP pairing unchanged and is not persisted',async (t: import('node:test').TestContext)=>{
   const http=require('node:http');let authorization;
-  const host=http.createServer((req: any,res: any)=>{authorization=req.headers.authorization;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({id:'dealership',name:'Club dealership',permissions:{browse:true,timingResults:true},capabilities:{timing:{versions:[1]},club:1}}));});
+  const host=http.createServer((req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{authorization=req.headers.authorization;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({id:'dealership',name:'Club dealership',permissions:{browse:true,timingResults:true},capabilities:{timing:{versions:[1]},club:1}}));});
   await new Promise(r=>host.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>host.close(r)));
   const db=database(t),client=new Paddock(db);t.after(()=>client.stop());
   await client.connect({address:'127.0.0.1:'+host.address().port,code:'A  b'});

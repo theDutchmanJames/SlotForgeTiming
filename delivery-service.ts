@@ -22,7 +22,7 @@ class DeliveryService {
   stopped() {
     return this.isRacing() || this.isStopped();
   }
-  async checkReceipt(deliveryKey: any) {
+  async checkReceipt(deliveryKey: string) {
     if (this.busy || this.stopped()) throw Error('Finish the race or current delivery operation first.');
     this.busy = true;
     try {
@@ -75,7 +75,7 @@ class DeliveryService {
       this.busy = false;
     }
   }
-  async retry(databaseId: any) {
+  async retry(databaseId: string) {
     if (this.busy || this.stopped()) throw Error('Finish the race or current delivery operation first.');
     this.busy = true;
     try {
@@ -106,7 +106,7 @@ class DeliveryService {
       this.busy = false;
     }
   }
-  async flush(databaseId: any) {
+  async flush(databaseId: string) {
     if (this.busy || this.stopped()) return { deferred: true, sent: 0 };
     this.busy = true;
     let sent = 0;
@@ -148,7 +148,7 @@ class DeliveryService {
               snapshot.guard || snapshot.guardBlocked
                 ? await require('./paddock-history-write').send(this.call, snapshot, () => this.stopped(), {
                     capability: this.historyCapability(),
-                    prepare: async (operationId: any, replaceUploadId: any) =>
+                    prepare: async (operationId: string, replaceUploadId?: string) =>
                       this.client.command({
                         id: randomUUID(),
                         type: 'prepareDeliveryUpload',

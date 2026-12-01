@@ -21,7 +21,7 @@ const rejectCodes = new Set<any>([
   'PAYLOAD_TOO_LARGE',
   'RECEIPT_MISMATCH'
 ]);
-const fail = (code: any, message: any) => Object.assign(Error(message), { code });
+const fail = (code: string, message: string) => Object.assign(Error(message), { code });
 // (2.4.0 review) the blocked outcomes that Save history can acknowledge (paddock-shared-store.js "resolve")
 const REVIEWABLE = [
   'RECOVERY_CHANGED',
@@ -103,7 +103,7 @@ class SharedLibraryClient {
       throw e;
     }
   }
-  constructor(handle: any, installationId: any, storage: any) {
+  constructor(handle: any, installationId: string, storage: any) {
     this.handle = handle;
     this.installationId = installationId;
     this.storage = storage;
@@ -158,21 +158,21 @@ class SharedLibraryClient {
         if (e.code !== 'QUERY_CHANGED' || attempt === 2) throw e;
       }
   }
-  canonicalId(id: any) {
+  canonicalId(id: string) {
     return this.aliases.get(id) || id;
   }
-  localId(id: any) {
+  localId(id: string) {
     return this.reverse.get(id) || id;
   }
-  async car(id: any, options?: any) {
+  async car(id: string, options?: any) {
     return this.handle.car(this.canonicalId(id), options);
   }
-  async currentCar(id: any, options?: any) {
+  async currentCar(id: string, options?: any) {
     if (!this.merges) return this.car(id, options);
     const binding = await this.merges.binding(id);
     return this.handle.car(binding.carId, options);
   }
-  async currentSettings(id: any) {
+  async currentSettings(id: string) {
     return this.merges ? this.merges.binding(id) : null;
   }
   async contributions(options: any) {
@@ -191,7 +191,7 @@ class SharedLibraryClient {
     await this.merges?.refresh();
     return this.handle.catalogue(options);
   }
-  async original(id: any, options: any = {}) {
+  async original(id: string, options: any = {}) {
     return this.handle.extensionRead({
       namespace: 'timing.carExtras',
       sourceId: this.installationId,
@@ -199,10 +199,10 @@ class SharedLibraryClient {
       ...options
     });
   }
-  async profile(id: any, includePicture = false) {
+  async profile(id: string, includePicture = false) {
     return this.handle.profile({ carId: this.canonicalId(id), includePicture });
   }
-  async editor(id: any, tyreSystems = []) {
+  async editor(id: string, tyreSystems = []) {
     const schema = await this.schema(),
       car = id ? await this.currentCar(id) : null,
       binding = car ? await this.currentSettings(car.id) : null;
@@ -244,7 +244,7 @@ class SharedLibraryClient {
       }
     };
   }
-  async prepare(ids: any) {
+  async prepare(ids: unknown) {
     if (this.paused) throw Error('The shared library is preparing to restart.');
     if (!Array.isArray(ids) || ids.length > 32 || ids.some(id => typeof id !== 'string')) throw Error('Choose the cars for this race.');
     const unique = ids.filter(Boolean);
@@ -406,7 +406,7 @@ class SharedLibraryClient {
       return this.send(request.operationId);
     });
   }
-  retry(id: any) {
+  retry(id: string) {
     return this.exclusive(() => this.send(id));
   }
   // (audit 2.2.5, #14) Retry for race results; its error is the one App Settings shows
@@ -421,7 +421,7 @@ class SharedLibraryClient {
       throw e;
     }
   }
-  stateSave(method: any, input: any) {
+  stateSave(method: string, input: any) {
     return this.exclusive(async () => {
       if (this.paused) throw Error('The shared library is preparing to restart.');
       if (!['serviceWrite', 'customDefinitionWrite', 'timingSettingsWrite'].includes(method))
@@ -455,7 +455,7 @@ class SharedLibraryClient {
       return this.send(request.operationId);
     });
   }
-  async send(id: any) {
+  async send(id: string) {
     const row = await this.storage.sharedRead({ kind: 'get', id });
     if (!row || row.transport !== 'engine') throw Error('Not a direct shared-library operation.');
     if (row.state !== 'pending') return row;

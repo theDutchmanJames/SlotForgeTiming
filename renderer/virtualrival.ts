@@ -1,7 +1,7 @@
 // Recorded opponents run on the race clock, never through physical lane input.
 const VirtualRivalLib = (function (root: any) {
   const copy = (x: any) => JSON.parse(JSON.stringify(x)),
-    text = (x: any) => String(x || '').slice(0, 160),
+    text = (x?: string | null) => String(x || '').slice(0, 160),
     num = (v: any, d: any, min: any, max: any) => (Number.isFinite(Number(v)) && v !== '' ? Math.max(min, Math.min(max, Number(v))) : d);
   const MAX_LAPS = 100000;
   function clean(v: any = {}) {
@@ -40,7 +40,7 @@ const VirtualRivalLib = (function (root: any) {
       .filter((l: any) => !l.invalid && (p.includePits || !l.pit) && l.lap >= p.from && l.lap <= p.to)
       .map((l: any) => ({ ...l, time: (l.time * 100) / p.speed }));
   };
-  function capture(session: any, laps: any, driverId: any, heat: any) {
+  function capture(session: any, laps: any, driverId: string, heat: string | number | null | undefined) {
     const s = session || {},
       rows = (laps || [])
         .filter(
@@ -64,7 +64,7 @@ const VirtualRivalLib = (function (root: any) {
       trackName: s.trackName || '',
       carName: who.carName || '',
       from: 1,
-      to: rows.reduce((n: any, l: any) => Math.max(n, Number(l.lapNumber) || 1), 1),
+      to: rows.reduce((n: number, l: any) => Math.max(n, Number(l.lapNumber) || 1), 1),
       recording: rows.map((l: any) => ({
         lap: Number(l.lapNumber) || 1,
         time: l.time,
@@ -73,7 +73,7 @@ const VirtualRivalLib = (function (root: any) {
       }))
     };
   }
-  function issues(profile: any, trackId?: any) {
+  function issues(profile: any, trackId?: string) {
     const p = clean(profile);
     return [
       !p.trackId ? 'Choose a saved recording with a track.' : '',
@@ -86,7 +86,7 @@ const VirtualRivalLib = (function (root: any) {
   // default replay for this race setup without changing the database driver.
   const selection = (raw: any) =>
     typeof raw === 'string' ? { driverId: raw, profileId: '' } : { driverId: text(raw?.driverId), profileId: text(raw?.profileId) };
-  function entries(ids: any, drivers: any, profiles: any, trackId: any) {
+  function entries(ids: any, drivers: any, profiles: any, trackId?: string) {
     const out: any[] = [],
       errors = [];
     const seen = new Set(),
@@ -130,7 +130,7 @@ const VirtualRivalLib = (function (root: any) {
     return { entries: out, errors };
   }
   const isDriver = (row: any, drivers: any) => drivers.some((d: any) => d.id === row?.driverId && d.driverType === 'virtual');
-  function gridEntries(rows: any, drivers: any, profiles: any, trackId: any) {
+  function gridEntries(rows: any, drivers: any, profiles: any, trackId?: string) {
     const result = entries(
       rows
         .filter((r: any) => !r.absent && isDriver(r, drivers))
@@ -155,7 +155,7 @@ const VirtualRivalLib = (function (root: any) {
     });
     return { entries: physical, virtualRivals };
   }
-  function makeCar(entry: any, i: any) {
+  function makeCar(entry: any, i: number) {
     return {
       driverId: entry.driverId,
       driverName: entry.driverName + ' · Virtual',
@@ -207,7 +207,7 @@ const VirtualRivalLib = (function (root: any) {
       return;
     }
     const sequences = specs.map((e: any) => sequence(e.profile));
-    const next = (c: any, k: any) => {
+    const next = (c: any, k: number) => {
       const a = sequences[k],
         p = c.profile,
         n = c.laps.length;
@@ -237,10 +237,10 @@ const VirtualRivalLib = (function (root: any) {
           : 0;
     // Only elapsed race time is authoritative. The profile is frozen in cfg;
     // restore and remote viewers can reconstruct exactly without wall-clock drift.
-    R.syncRivals = (elapsed: any, allowFinish = false) => {
+    R.syncRivals = (elapsed: number, allowFinish = false) => {
       const el = Math.max(0, Number(elapsed) || 0);
       let finishAt = Infinity;
-      R.rivals.forEach((c: any, k: any) => {
+      R.rivals.forEach((c: any, k: number) => {
         if (el < c.total) {
           R.rivals[k] = c = makeCar(specs[k], k);
         }
@@ -269,23 +269,23 @@ const VirtualRivalLib = (function (root: any) {
       pause = R.pause,
       stop = R.stop,
       restore = R.restore;
-    R.start = (t: any): any => {
+    R.start = (t: number): any => {
       if (start(t) === false) return false;
       R.rivals = specs.map(makeCar);
     };
-    R.tick = (t: any) => {
+    R.tick = (t: number) => {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), true);
       tick(t);
     };
-    R.cross = (i: any, t: any, o: any) => {
+    R.cross = (i: number, t: number, o: any) => {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), true);
       return cross(i, t, o);
     };
-    R.pause = (t: any) => {
+    R.pause = (t: number) => {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), true);
       pause(t);
     };
-    R.stop = (t: any) => {
+    R.stop = (t: number) => {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), false);
       stop(t);
     };
@@ -299,13 +299,13 @@ const VirtualRivalLib = (function (root: any) {
   function classify(R: any, physical: any) {
     if (!R.rivals?.length) return physical;
     const best = R.type === 'practice' || R.type === 'qualifying',
-      all = physical.concat(R.rivals.map((car: any, i: any) => ({ car, index: -1 - i, pos: 0, gap: '' }))),
+      all = physical.concat(R.rivals.map((car: any, i: number) => ({ car, index: -1 - i, pos: 0, gap: '' }))),
       comp = all.filter((x: any) => !x.car.comparisonOnly);
     const laps = (c: any) => R.lapsOf(c),
       time = (c: any) => R.timeOf(c),
-      sum = (c: any, n: any) =>
-        c.laps.slice(0, n).reduce((a: any, b: any) => a + b, 0) +
-        (c.total - c.laps.reduce((a: any, b: any) => a + b, 0)) +
+      sum = (c: any, n: number) =>
+        c.laps.slice(0, n).reduce((a: number, b: number) => a + b, 0) +
+        (c.total - c.laps.reduce((a: number, b: number) => a + b, 0)) +
         time(c) -
         c.total;
     // Preserve physical order (including sector/review decisions). Virtual rivals
@@ -352,7 +352,7 @@ const VirtualRivalLib = (function (root: any) {
     // If the physical leader is unchanged, retain the engine's precise gap
     // calculations, including distance interpolation and review adjustments.
     return sorted
-      .map((x: any, i: any) => ({
+      .map((x: any, i: number) => ({
         ...x,
         pos: i + 1,
         physicalPos: x.car.virtualRival ? null : x.pos,
@@ -401,7 +401,7 @@ const VirtualRivalLib = (function (root: any) {
       .filter(Boolean);
   }
   function historyHtml(session: any) {
-    const escape = (s: any) =>
+    const escape = (s: string | number | null | undefined) =>
       String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
     const rows = session.rivalClassification?.length
       ? savedStandings(session)

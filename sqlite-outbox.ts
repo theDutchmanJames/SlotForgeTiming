@@ -11,7 +11,7 @@ const SCHEMA = `CREATE TABLE delivery_outbox(
   CREATE INDEX delivery_ready ON delivery_outbox(databaseId,current,status,nextAttemptAt,leaseUntil,sequence);
   CREATE INDEX delivery_owner ON delivery_outbox(owner,current);`;
 const { keyOf } = require('./delivery-key');
-function index(s: any, owner: any, delivery: any) {
+function index(s: any, owner: string, delivery: any) {
   const p = delivery?.payload,
     key = keyOf(p);
   if (!key) {
@@ -55,7 +55,7 @@ function index(s: any, owner: any, delivery: any) {
     delivery.receiptCheckError || ''
   );
 }
-function syncSession(s: any, id: any) {
+function syncSession(s: any, id: string) {
   const owner = 'session:' + id;
   s.statement('UPDATE delivery_outbox SET current=0 WHERE owner=?').run(owner);
   const delivery = s.get('sessions', id, true)?.value?.paddockDelivery;
@@ -86,13 +86,13 @@ function syncChanges(s: any) {
     if (change.entity === '@meta' && change.id === 'paddock') syncWithdrawals(s);
   }
 }
-function get(s: any, key: any) {
+function get(s: any, key: unknown) {
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) throw Error('Invalid delivery identity.');
   const row = s.statement('SELECT * FROM delivery_outbox WHERE key=?').get(key);
   if (!row) throw Error('Delivery not found.');
   return row;
 }
-function page(s: any, databaseId: any, { after = 0, limit = 50, status = 'all' } = {}) {
+function page(s: any, databaseId: unknown, { after = 0, limit = 50, status = 'all' } = {}) {
   if (
     typeof databaseId !== 'string' ||
     !databaseId ||
@@ -111,13 +111,13 @@ function page(s: any, databaseId: any, { after = 0, limit = 50, status = 'all' }
     )
     .all(databaseId, after, status, status, limit);
 }
-function payload(s: any, key: any, token: any) {
+function payload(s: any, key: string, token: string) {
   const row = get(s, key);
   if (!row.current || row.status !== 'pending' || row.attemptToken !== token || row.leaseUntil <= s.clock())
     throw Error('Delivery attempt expired or was superseded.');
   return JSON.parse(row.payload);
 }
-function snapshot(s: any, key: any, options: any = {}) {
+function snapshot(s: any, key: string, options: any = {}) {
   const row = get(s, key);
   return {
     key: row.key,

@@ -1,6 +1,6 @@
 // Read-only widget compositions. No scripts, race commands, or nested custom widgets.
 const WidgetComposeLib = (function (root: any) {
-  const esc = (v: any) =>
+  const esc = (v: string | null | undefined) =>
     String(v ?? '').replace(
       /[&<>"']/g,
       c =>
@@ -14,7 +14,8 @@ const WidgetComposeLib = (function (root: any) {
           }) as any
         )[c]
     );
-  const num = (v: any, d: any, min: any, max: any) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : d);
+  const num = (v: number | undefined, d: number, min: number, max: number) =>
+    Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : d;
   const widgets = () => (typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets);
   const Free = typeof module !== 'undefined' ? require!('./widgetfree.js') : root.WidgetFree;
   const KINDS = [
@@ -106,7 +107,7 @@ const WidgetComposeLib = (function (root: any) {
     trackrecord: 's',
     yellowtarget: 's'
   };
-  const group = (k: any) =>
+  const group = (k: string) =>
     /^(name|nickname|callsign|team|car|lane)$/.test(k)
       ? 'Driver & car'
       : /^(fuel)/.test(k)
@@ -152,7 +153,7 @@ const WidgetComposeLib = (function (root: any) {
     raw = object(raw) ? raw : {};
     let count = 0;
     const ids = new Set();
-    function walk(n: any, depth: any): any {
+    function walk(n: any, depth: number): any {
       if (!object(n) || depth > 6 || count >= 80) return null;
       count++;
       let id = String(n.id || 'b' + count)
@@ -226,12 +227,12 @@ const WidgetComposeLib = (function (root: any) {
       )
     };
   }
-  function components(scope: any) {
+  function components(scope?: string) {
     return widgets().REGISTRY.filter(
       (d: any) => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
     );
   }
-  const decode = (v: any) =>
+  const decode = (v: string) =>
     String(v ?? '')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
@@ -271,7 +272,7 @@ const WidgetComposeLib = (function (root: any) {
         (r.match === 'any' ? r.conditions.some((c: any) => test(c, values)) : r.conditions.every((c: any) => test(c, values)))
     );
   }
-  function format(key: any, v: any, n: any = {}, meta: any) {
+  function format(key: string, v: string | number | null | undefined, n: any = {}, meta: any) {
     if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '—';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (typeof v !== 'number') return String(v);
@@ -283,7 +284,7 @@ const WidgetComposeLib = (function (root: any) {
   function render(raw: any, values: any = {}, o: any = {}) {
     const doc = clean(raw),
       meta = catalog(o.scope),
-      fmt = (k: any, n: any) => format(k, values[k], n, meta);
+      fmt = (k: string, n: any) => format(k, values[k], n, meta);
     function draw(n: any) {
       const rule = matched(n, values);
       if (rule?.action === 'hide' && !o.edit) return '';
@@ -331,7 +332,7 @@ const WidgetComposeLib = (function (root: any) {
     }
     return `<div class="wc-root" data-wc-scope="${o.scope || 'lane'}">${draw(doc.root)}</div>`;
   }
-  function sampleValues(scope: any, scenario = 'racing', lane = 0) {
+  function sampleValues(scope: string, scenario = 'racing', lane = 0) {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.values(scope, scenario, lane);
   }
@@ -351,8 +352,8 @@ const WidgetComposeLib = (function (root: any) {
   }
   function template(kind = 'lane') {
     let id = 0;
-    const b = (kind: any, p: any = {}) => ({ id: 'b' + ++id, kind, ...p });
-    const val = (key: any, label: any, role = 'value') => b('value', { key, label, role });
+    const b = (kind: string, p: any = {}) => ({ id: 'b' + ++id, kind, ...p });
+    const val = (key: string, label: string, role = 'value') => b('value', { key, label, role });
     let children;
     if (kind === 'timing')
       children = [
@@ -395,7 +396,7 @@ const WidgetComposeLib = (function (root: any) {
     return clean({ root: b('column', { children }) });
   }
   function freeTemplate(kind = 'lane') {
-    const value = (id: any, key: any, label: any, frame: any, role = 'value') => ({
+    const value = (id: string, key: string, label: string, frame: any, role = 'value') => ({
       id,
       kind: 'value',
       key,

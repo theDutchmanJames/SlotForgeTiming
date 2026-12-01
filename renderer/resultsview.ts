@@ -20,10 +20,10 @@ const ResultsView = (() => {
   const COMPARE_METRICS = METRICS.filter(([key]) => key !== 'gap');
   const KEYS = new Set(METRICS.map(x => x[0])),
     COMPARE_KEYS = new Set(COMPARE_METRICS.map(x => x[0]));
-  const escText = (s: any) =>
+  const escText = (s: string | null | undefined) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const cleanKey = (v: any, d: any, keys = KEYS) => (keys.has(v) ? v : d);
-  const cleanFact = (v: any, d: any, optional?: any) => (optional && v === 'none' ? 'none' : cleanKey(v, d));
+  const cleanKey = (v: any, d: string, keys = KEYS) => (keys.has(v) ? v : d);
+  const cleanFact = (v: string | undefined, d: string, optional?: boolean) => (optional && v === 'none' ? 'none' : cleanKey(v, d));
   const clean = (v: any) => {
     const x = v && typeof v === 'object' ? v : {},
       summary = Array.isArray(x.summary) ? x.summary : [];
@@ -47,29 +47,31 @@ const ResultsView = (() => {
       winner: true
     };
   };
-  const label = (k: any) => (METRICS.find(x => x[0] === k) || ['', k])[1];
+  const label = (k: string) => (METRICS.find(x => x[0] === k) || ['', k])[1];
   const average = (c: any) => {
     const a = RaceEngine.averageLaps(c);
-    return a.length ? a.reduce((n: any, t: any) => n + t, 0) / a.length : null;
+    return a.length ? a.reduce((n: number, t: number) => n + t, 0) / a.length : null;
   }; // (pit laps are left out, as Help and Statistics say)
   const spread = (c: any) => Statistics.consistency(RaceEngine.averageLaps(c));
   const number = (v: any) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
-  const shortNumber = (v: any) => {
+  const shortNumber = (v: string | number | null) => {
     const n = number(v);
     return n === null ? '–' : String(Math.round(n * 100) / 100);
   };
-  const pointsFrom = (source: any, c: any, kind: any) => {
+  const pointsFrom = (source: any, c: any, kind: string) => {
     if (!source || typeof source !== 'object') return null;
     if (kind === 'championship') {
-      const r = (Array.isArray(source.pts) ? source.pts : []).find((x: any) => Array.isArray(x) && Number(x[0]) === Number(c.participant));
+      const r = (Array.isArray(source.pts) ? source.pts : []).find(
+        (x: number[]) => Array.isArray(x) && Number(x[0]) === Number(c.participant)
+      );
       return r ? number(r[1]) : null;
     }
     const list = Array.isArray(source.done) ? source.done : source.done instanceof Map ? [...source.done] : [],
       id = c.asTeam ? c.teamId : c.driverId,
-      r = list.find((x: any) => Array.isArray(x) && x[0] === id);
+      r = list.find((x: (string | number)[]) => Array.isArray(x) && x[0] === id);
     return r ? number(r[1]) : null;
   };
-  function value(eng: any, c: any, key: any, ctx: any = {}, row = null) {
+  function value(eng: any, c: any, key: string, ctx: any = {}, row = null) {
     if (c.resultStats && Object.prototype.hasOwnProperty.call(c.resultStats, key)) return c.resultStats[key];
     if (key === 'laps') return eng.lapsOf(c);
     if (key === 'total') return typeof eng.timeOf === 'function' ? number(eng.timeOf(c)) : number(c.total);
@@ -85,8 +87,8 @@ const ResultsView = (() => {
     if (key === 'pit') return (c.pitLaps || []).length;
     return null;
   }
-  const timeMetric = (key: any) => ['total', 'best', 'average', 'consistency'].includes(key);
-  const show = (key: any, v: any, row: any) =>
+  const timeMetric = (key: string) => ['total', 'best', 'average', 'consistency'].includes(key);
+  const show = (key: string, v: string | number | null, row: any) =>
     key === 'gap'
       ? row && row.pos === 1
         ? 'Leader'
@@ -96,7 +98,7 @@ const ResultsView = (() => {
           ? '–'
           : RaceEngine.fmtTime(v)
         : shortNumber(v);
-  const lowWins = (key: any) => ['total', 'best', 'average', 'consistency', 'penalties', 'invalid', 'pit'].includes(key);
+  const lowWins = (key: string) => ['total', 'best', 'average', 'consistency', 'penalties', 'invalid', 'pit'].includes(key);
   const avatar = (c: any) => {
     const own = typeof c.avatar === 'string' ? c.avatar : '',
       fallback =
@@ -120,11 +122,12 @@ const ResultsView = (() => {
       max: hi,
       zero: (-min / span) * 100,
       ticks: [min, min + span / 2, hi],
-      bar: (v: any) => ({ left: ((Math.min(0, v) - min) / span) * 100, width: (Math.abs(v) / span) * 100 })
+      bar: (v: number) => ({ left: ((Math.min(0, v) - min) / span) * 100, width: (Math.abs(v) / span) * 100 })
     };
   }
-  const axisUnit = (key: any) => (timeMetric(key) ? 'Seconds' : key === 'laps' || key === 'invalid' || key === 'pit' ? 'Laps' : 'Points');
-  const axisNumber = (key: any, value: any) => String(Number((timeMetric(key) ? value / 1000 : value).toFixed(6)));
+  const axisUnit = (key: string) =>
+    timeMetric(key) ? 'Seconds' : key === 'laps' || key === 'invalid' || key === 'pit' ? 'Laps' : 'Points';
+  const axisNumber = (key: string, value: number) => String(Number((timeMetric(key) ? value / 1000 : value).toFixed(6)));
   function html(eng: any, settings: any, o: any = {}) {
     const MC = typeof module !== 'undefined' ? require!('./multiclass.js') : typeof MultiClass !== 'undefined' ? MultiClass : null;
     const eventRows = o.phase === 'finished' && eng.multiclass && o.heat?.resultRows;
@@ -156,9 +159,9 @@ const ResultsView = (() => {
           ''
         )}</div>${c.dq ? '<p class="result-state">Disqualified</p>' : c.retired ? '<p class="result-state">Did not finish</p>' : ''}</article>`;
     };
-    const placeWord = (n: any) => (n === 1 ? 'Winner' : n === 2 ? 'Second place' : 'Third place');
-    const podiumTone = (n: any) => (n === 1 ? 'gold' : n === 2 ? 'silver' : 'bronze');
-    const spotlight = (x: any, n: any, featured: any) => {
+    const placeWord = (n: number) => (n === 1 ? 'Winner' : n === 2 ? 'Second place' : 'Third place');
+    const podiumTone = (n: number) => (n === 1 ? 'gold' : n === 2 ? 'silver' : 'bronze');
+    const spotlight = (x: any, n: number, featured: boolean) => {
       const c = x.car,
         lane = (o.layout && o.layout.laneColors && o.layout.laneColors[c.lane]) || {},
         colour = /^#[0-9a-f]{3,8}$/i.test(lane.bg || '') ? lane.bg : '#4c9aff',

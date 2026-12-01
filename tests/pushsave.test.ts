@@ -4,16 +4,16 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const E = require('../renderer/engine.js'), Ps = require('../renderer/pushsave.js'), T = require('../renderer/tyrewear.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
 const Database = require('../db.js'), Tr = require('../transfer.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
-const r2 = (n: any) => Math.round(n * 100) / 100;
+const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---- the rules and the words ----
 ok('a new system starts with normal pace at the best lap +3%, the most saving at +8%, the effect from lap 3 and laps over 150% as usual, yellow laps saving, and the numbers of the Standard preset',
   same(Ps.DEFAULTS, { mode: 'median', normal: 3, pushAt: 3, saveAt: 8, from: 3, slow: 150, yellowSave: 'on', tyres: 'on', tyreExtra: 40, tyreSave: 30, fuel: 'on', fuelExtra: 25, fuelSave: 20 }) && same(Ps.defaults(), Ps.DEFAULTS) && Ps.defaults() !== Ps.DEFAULTS);
 ok('three ready-made systems, in this order, that only change the four wear numbers (Standard is the starting value of the form)', same(Ps.PRESET_KEYS, ['standard', 'gentle', 'strong'])
-  && Ps.PRESET_KEYS.every((k: any) => same(Object.keys(Ps.PRESETS[k].values), ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave']) && Ps.PRESETS[k].name && Ps.PRESETS[k].note)
+  && Ps.PRESET_KEYS.every((k: string) => same(Object.keys(Ps.PRESETS[k].values), ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave']) && Ps.PRESETS[k].name && Ps.PRESETS[k].note)
   && same(Ps.PRESETS.standard.values, { tyreExtra: 40, tyreSave: 30, fuelExtra: 25, fuelSave: 20 }) && Ps.PRESETS.gentle.values.tyreExtra < 40 && Ps.PRESETS.strong.values.tyreExtra > 40);
 ok('no record, no system (and a record that is not a record is none either)', Ps.clean(null) === null && Ps.clean(undefined) === null && Ps.clean('x') === null && Ps.clean(5) === null);
 ok('an empty record gets the standard numbers', same(Ps.clean({}), { mode: 'legacy', benchmark: 'median', trackTarget: 0, normal: 3, pushAt: 3, saveAt: 8, from: 3, slow: 150, yellowSave: true, tyres: { on: true, extra: 40, save: 30 }, fuel: { on: true, extra: 25, save: 20 } }));
@@ -38,13 +38,13 @@ ok('the pace of a lap is how many percent it is slower than the reference lap: 0
   ok('small asymmetric median thresholds survive cleaning without changing the record', c.pushAt === 0.1 && c.saveAt === 2.3 && JSON.stringify(record) === before);
   const shared = JSON.parse(JSON.stringify(c)), viewer = E.createRace({type:'race',laps:10,entries:[{lane:0}],pushsave:shared});
   ok('median thresholds survive engine and shared config reconstruction', same(Ps.fromConfig(shared), c) && viewer.pushSave.saveAt === 2.3 && viewer.pushSave.pushAt === 0.1);
-  const effect = (ms: any) => Ps.lapEffect(viewer.pushSave, {lapMs:ms,ref:10000,lapNo:5});
+  const effect = (ms: number) => Ps.lapEffect(viewer.pushSave, {lapMs:ms,ref:10000,lapNo:5});
   ok('the actual full-save boundary is 10.230 for a 10-second benchmark', near(effect(10230).tyres,0.7) && near(effect(10230).fuel,0.8) && effect(10230).kind==='save');
   ok('median and full-push boundaries keep their own effects', effect(10000).tyres===1 && effect(10000).fuel===1 && near(effect(9990).tyres,1.4) && near(effect(9990).fuel,1.25));
   ok('median zero thresholds clamp to 0.1, while legacy saving stays above normal', Ps.clean({...record,pushAt:0,saveAt:0}).saveAt===0.1 && Ps.fromConfig({...c,saveAt:0}).saveAt===0.1 && Ps.clean({...record,mode:'legacy'}).saveAt===4 && Ps.fromConfig({...c,mode:'legacy'}).saveAt===4);
 }
 // the numbers of the wear at a pace (the Standard system), as they are on the mock-up
-{ const c = Ps.clean({}), m = (what: any, p: any) => r2(Ps.mult(c, what, p));
+{ const c = Ps.clean({}), m = (what: string, p: number) => r2(Ps.mult(c, what, p));
   ok('flat out (the reference lap) wears the tyres 40% and the fuel 25% more', m('tyres', 0) === 1.4 && m('fuel', 0) === 1.25);
   ok('...between flat out and normal pace the wear goes down in a straight line: +0.4% is x1.35 and x1.22, +1.3% x1.23 and x1.14', m('tyres', 0.4) === 1.35 && m('fuel', 0.4) === 1.22 && m('tyres', 1.3) === 1.23 && m('fuel', 1.3) === 1.14 && m('tyres', 1.5) === 1.2 && m('fuel', 1.5) === 1.13);
   ok('...the number is kept to four decimals (+0.7% is x1.3067), so a lap of many hundredths is not rounded to a whole percent', Ps.mult(c, 'tyres', 0.7) === 1.3067 && Ps.mult(c, 'fuel', 0.7) === 1.1917);
@@ -78,7 +78,7 @@ ok('why a lap wears as usual, and where the reference lap comes from', Ps.whyTex
   && Ps.sourceText('record') === 'record' && Ps.sourceText('race') === 'this race' && Ps.sourceText('') === '');
 
 // ---- the record (the form) and the field of the race setup ----
-{ const sys = S.pushsavesystems, f = (k: any) => sys.fields.find((x: any) => x.key === k), setup = (k: any) => S.racesetups.fields.find((x: any) => x.key === k), g = sys.groups.map((x: any) => x.id);
+{ const sys = S.pushsavesystems, f = (k: string) => sys.fields.find((x: any) => x.key === k), setup = (k: string) => S.racesetups.fields.find((x: any) => x.key === k), g = sys.groups.map((x: any) => x.id);
   const shown = (fld: any, rec: any) => !fld.showIf || fld.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(rec[k] ?? '')));
   ok('the push and save systems are a table of the database, with a name and cards that show the two paces', sys && sys.label === 'Push and save system' && sys.plural === 'Push and save systems' && same(sys.title, ['name']) && same(sys.list, ['name', 'pushAt', 'saveAt']) && same(sys.card, ['pushAt', 'saveAt']) && sys.extra === false && sys.linked === false);
   ok('...the form has four folders: Basics, Pace, Wear and Which laps count', same(g, ['basics', 'pace', 'wear', 'laps']) && sys.groups.every((x: any) => x.title && x.note));
@@ -96,17 +96,17 @@ ok('why a lap wears as usual, and where the reference lap comes from', Ps.whyTex
 
 // ---- the race engine ----
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
-const entries = (n: any, rec: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: 'S', ...(rec && rec[i] ? { psRec: rec[i] } : {}) }));
+const entries = (n: number, rec?: number[]) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: 'S', ...(rec && rec[i] ? { psRec: rec[i] } : {}) }));
 // rec: the record of the Push and Save System (null: none); o: { cars, laps, rec: [the record lap (ms) of every driver], fuel (false: none), tyres (false: no Tyre Wear), cfg }
 const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: 'race', laps: o.laps || 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.rec), fuel: o.fuel === false ? undefined : fuel(o.fuel), tyrewear: o.tyres === false ? undefined : T.clean({}),
     pushsave: rec === null ? undefined : Ps.clean(rec), ...(o.cfg || {}) });
   r.start(0); r.cars.forEach((c: any) => { c.started = true; }); return r;
 };
-const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: any, ms: any) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
-const lapsOf = (r: any, i: any, times: any) => { const go = clock(r); times.forEach((ms: any) => go(i, ms)); };
-const lit = (r: any, i: any) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
-const life = (r: any, i: any) => r.cars[i].twLife;
+const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
+const lapsOf = (r: any, i: number, times: number[]) => { const go = clock(r); times.forEach((ms: number) => go(i, ms)); };
+const lit = (r: any, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
+const life = (r: any, i: number) => r.cars[i].twLife;
 const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the standard system)
 
 // no system: nothing changes
@@ -209,9 +209,9 @@ const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the 
   ok('an interrupted race comes back with the pace of every lap (and the reference lap of the entry), and the wear it had', ok2 && same(q.cars[0].ps, r.cars[0].ps) && q.cars[0].psNow.k === 'push' && near(life(q, 0), life(r, 0)) && q.psRef(q.cars[0]).ms === 10000);
   ok('...the entry holds the record of the driver (it is not in the snapshot), the pace of the laps is', snap.cars[0].psRec === undefined && Array.isArray(snap.cars[0].ps) && snap.cars[0].ps.length === 5);
   const before = r.cars[0].ps.map((x: any) => x.k).join(); r.removeLap(0, 3, true);
-  ok('a lap taken out of the race (recalculated) takes its pace with it: the list stays as long as the laps, and the other laps keep theirs', r.cars[0].laps.length === 4 && r.cars[0].ps.length === 4 && r.cars[0].ps.map((x: any) => x.k).join() === before.split(',').filter((_: any, i: any) => i !== 3).join() && r.cars[0].ps[3].p === 0.4);
+  ok('a lap taken out of the race (recalculated) takes its pace with it: the list stays as long as the laps, and the other laps keep theirs', r.cars[0].laps.length === 4 && r.cars[0].ps.length === 4 && r.cars[0].ps.map((x: any) => x.k).join() === before.split(',').filter((_: string, i: number) => i !== 3).join() && r.cars[0].ps[3].p === 0.4);
   const wire = (m: any) => JSON.parse(JSON.stringify(m)), base = { personal: new Map(), track: Infinity, trackName: '' };
-  const cx = (t: any) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
+  const cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
   const V = LS.viewer(); V.feedStatic(wire(LS.packStatic({ raceId: 'x', eng: r, base }))); const fed = V.feedDynamic(wire(LS.packDynamic(cx(70000))), 70000), w = V.engine();
   ok('a viewer (a phone, the Race Director page) builds an engine that has the same Push and Save System, the reference laps, the pace of every lap and the same numbers', fed === true && same(w.pushSave, r.pushSave) && same(w.cars[0].ps, r.cars[0].ps) && w.psRef(w.cars[0]).ms === 10000 && same({ ...w.psInfo(w.cars[0]), tyreLaps: 0, fuelLaps: 0 }, { ...r.psInfo(r.cars[0]), tyreLaps: 0, fuelLaps: 0 }) && near(w.psInfo(w.cars[0]).tyreLaps, r.psInfo(r.cars[0]).tyreLaps, 0.01) && near(w.psInfo(w.cars[0]).fuelLaps, r.psInfo(r.cars[0]).fuelLaps, 0.01) && w.cars[1].ps.length === 0); }
 
@@ -249,7 +249,7 @@ const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the 
   ok('...the numbers are read as the race reads them (typed as text, with a space, empty = the standard, wrong = the standard), and the other settings do not matter', Ps.presetOf({ tyreExtra: '20', tyreSave: ' 15 ', fuelExtra: '12', fuelSave: 10 }) === 'gentle' && Ps.presetOf({}) === 'standard' && Ps.presetOf({ tyreExtra: '', tyreSave: 'x' }) === 'standard' && Ps.presetOf({ ...P.gentle.values, normal: 5, saveAt: 20, from: 9, yellowSave: 'off' }) === 'gentle');
   ok('...a record that is empty, null or a text is the standard system, never an error', Ps.presetOf() === 'standard' && Ps.presetOf(null) === 'standard' && Ps.presetOf('abc') === 'standard' && Ps.presetOf(42) === 'standard');
   ok('...a side that is switched off keeps its numbers (the race keeps them too), so the system is still the ready-made one', Ps.presetOf({ ...P.gentle.values, tyres: 'off' }) === 'gentle' && Ps.presetOf({ ...P.strong.values, fuel: 'off', tyres: 'off' }) === 'strong');
-  ok('every ready-made system is found back by its own numbers, and is only found once (no two systems have the same four numbers)', Ps.PRESET_KEYS.every((k: any) => Ps.presetOf({ ...P[k].values }) === k) && new Set(Ps.PRESET_KEYS.map((k: any) => JSON.stringify(P[k].values))).size === Ps.PRESET_KEYS.length);
+  ok('every ready-made system is found back by its own numbers, and is only found once (no two systems have the same four numbers)', Ps.PRESET_KEYS.every((k: string) => Ps.presetOf({ ...P[k].values }) === k) && new Set(Ps.PRESET_KEYS.map((k: string) => JSON.stringify(P[k].values))).size === Ps.PRESET_KEYS.length);
 }
 
 if (fails) { console.log(`\n${fails} PUSH AND SAVE TESTS FAILED`); process.exit(1); } else console.log('\nPUSH AND SAVE TESTS PASSED');

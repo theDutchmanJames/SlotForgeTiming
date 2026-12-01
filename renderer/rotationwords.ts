@@ -10,12 +10,12 @@
 const RotWordsLib = (function (root: any) {
   const rot = () => (typeof module !== 'undefined' ? require!('./rotation.js') : root.Rot);
 
-  const plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
-  const T = (t: any) => ({ t: String(t) }),
-    B = (t: any) => ({ t: String(t), b: true });
-  const entry = (text: any, state: any) => ({ rail: text, row: text, state }); // (the note on the rail and the line of a closed section say the same)
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const T = (t: string) => ({ t: String(t) }),
+    B = (t: string) => ({ t: String(t), b: true });
+  const entry = (text: string, state: string) => ({ rail: text, row: text, state }); // (the note on the rail and the line of a closed section say the same)
   // a list of words in a sentence: "P7", "P7 and P8", "P5, P6 and P7", "P1, P2, P3, P4 and 3 more"
-  const joinAnd = (items: any, max = 4) =>
+  const joinAnd = (items: string[], max = 4) =>
     items.length <= 1
       ? items.join('')
       : items.length <= max
@@ -34,10 +34,12 @@ const RotWordsLib = (function (root: any) {
     const teams = R.isTeams(d),
       n = d.participants,
       lanes = d.lanes;
-    const named = (Array.isArray(d.names) ? d.names.slice(0, n) : []).filter((x: any) => String(x || '').trim()).length;
+    const named = (Array.isArray(d.names) ? d.names.slice(0, n) : []).filter((x: string | null | undefined) =>
+      String(x || '').trim()
+    ).length;
     const min = counts.length ? Math.min(...counts) : 0,
       max = counts.length ? Math.max(...counts) : 0;
-    const spread = per.reduce((m: any, x: any) => (x.heats ? Math.max(m, Math.max(...x.lanes) - Math.min(...x.lanes)) : m), 0);
+    const spread = per.reduce((m: number, x: any) => (x.heats ? Math.max(m, Math.max(...x.lanes) - Math.min(...x.lanes)) : m), 0);
     return {
       R,
       d,
@@ -47,10 +49,10 @@ const RotWordsLib = (function (root: any) {
       who: teams ? 'teams' : 'drivers',
       heats,
       full: full.length,
-      cars: full.reduce((m: any, h: any) => Math.max(m, h.places.length), 0),
-      empty: heats.map((h: any, i: any) => (h.places.length ? 0 : i + 1)).filter(Boolean),
-      locked: heats.map((h: any, i: any) => (h.locked ? i + 1 : 0)).filter(Boolean),
-      idle: per.map((x: any, p: any) => (x.heats ? '' : R.shortOf(d, p))).filter(Boolean),
+      cars: full.reduce((m: number, h: any) => Math.max(m, h.places.length), 0),
+      empty: heats.map((h: any, i: number) => (h.places.length ? 0 : i + 1)).filter(Boolean),
+      locked: heats.map((h: any, i: number) => (h.locked ? i + 1 : 0)).filter(Boolean),
+      idle: per.map((x: any, p: number) => (x.heats ? '' : R.shortOf(d, p))).filter(Boolean),
       min,
       max,
       spread,
@@ -60,7 +62,7 @@ const RotWordsLib = (function (root: any) {
       groups: Array.isArray(d.groups) ? d.groups : []
     };
   }
-  const heatWord = (list: any, one: any, many: any) =>
+  const heatWord = (list: number[], one: string, many: string) =>
     list.length === 1 ? `${one} ${list[0]}` : `${many} ${joinAnd(list.map(String), 8)}`;
 
   function describe(d: any) {
@@ -120,8 +122,8 @@ const RotWordsLib = (function (root: any) {
         ]);
     }
     if (f.groups.length) {
-      const one = (g: any, k: any) =>
-        `${String(g.name || '').trim() || 'Group ' + (k + 1)} (${g.members.length ? joinAnd(g.members.map((p: any) => R.shortOf(d, p))) : 'nobody yet'})`;
+      const one = (g: any, k: number) =>
+        `${String(g.name || '').trim() || 'Group ' + (k + 1)} (${g.members.length ? joinAnd(g.members.map((p: number) => R.shortOf(d, p))) : 'nobody yet'})`;
       s.push(
         f.groups.length === 1
           ? [B(one(f.groups[0], 0)), T(' can be put in a heat in one go.')]
@@ -147,9 +149,9 @@ const RotWordsLib = (function (root: any) {
   function rail(d: any, ctx: any) {
     const f = facts(d),
       c = ctx || {},
-      has = (k: any) => f.warns.some((w: any) => w.kind === k);
+      has = (k: string) => f.warns.some((w: any) => w.kind === k);
     const plan = (PLAN_NAME as any)[c.plan] || PLAN_NAME.manual,
-      count = (k: any) => Math.floor(Number(c[k])) || 0;
+      count = (k: string) => Math.floor(Number(c[k])) || 0;
     const planNote =
       c.plan === 'perdriver'
         ? count('each') > 0

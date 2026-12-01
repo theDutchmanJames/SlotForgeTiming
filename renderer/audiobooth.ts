@@ -5,7 +5,7 @@
 // announcer.js say the names.
 const AudioBoothLib = (function (root: any) {
   'use strict';
-  const esc = (v: any) =>
+  const esc = (v: string | null | undefined) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const PRESETS = [
     ['Essential', 'Only the start, the flags and the finish. Quiet for practice nights.'],
@@ -14,13 +14,13 @@ const AudioBoothLib = (function (root: any) {
   ];
   // what every preset would do to this set: how many calls it has on, how many switch on or off, and which preset the set is closest to
   // profile(set, name) is Sound.profile; ids: the ids of the calls
-  function presets(set: any, profile: any, ids: any) {
-    const onNow = (id: any) => (set.calls[id] || {}).on !== false;
+  function presets(set: any, profile: any, ids: string[]) {
+    const onNow = (id: string) => (set.calls[id] || {}).on !== false;
     const list = PRESETS.map(([name, text]) => {
       const p = profile(set, name),
-        on = ids.filter((id: any) => (p.calls[id] || {}).on !== false);
-      const comeOn = ids.filter((id: any) => (p.calls[id] || {}).on !== false && !onNow(id)).length,
-        goOff = ids.filter((id: any) => (p.calls[id] || {}).on === false && onNow(id)).length;
+        on = ids.filter((id: string) => (p.calls[id] || {}).on !== false);
+      const comeOn = ids.filter((id: string) => (p.calls[id] || {}).on !== false && !onNow(id)).length,
+        goOff = ids.filter((id: string) => (p.calls[id] || {}).on === false && onNow(id)).length;
       return { name, text, on: on.length, comeOn, goOff, differ: comeOn + goOff };
     });
     const closest = list.reduce((a, b) => (b.differ < a.differ ? b : a));
@@ -45,13 +45,13 @@ const AudioBoothLib = (function (root: any) {
   // ---- how a driver's name is said ----
   // names: the set's { driverId: { say, file, fileName, name } }; the name as the voice says it, or a mark ⟦id⟧ where the recording plays
   const MARK = /⟦([^⟧]+)⟧/g;
-  function spoken(names: any, id: any, name: any) {
+  function spoken(names: any, id: string | null | undefined, name: string | null | undefined) {
     const n = names && id !== undefined && id !== null ? names[id] : null;
     if (n && n.file) return '⟦' + id + '⟧';
     return (n && String(n.say || '').trim()) || name || '';
   }
   // a sentence in pieces: [{ text }] and [{ file, id }] where a recorded name is said (a recording that is gone says the written name)
-  function pieces(text: any, names: any) {
+  function pieces(text: string | null | undefined, names: any) {
     const out = [];
     let last = 0;
     const s = String(text || '');
@@ -65,7 +65,7 @@ const AudioBoothLib = (function (root: any) {
     if (last < s.length) out.push({ text: s.slice(last) });
     return out.filter((p: any) => p.file || String(p.text).trim());
   }
-  const plainText = (text: any, names: any) =>
+  const plainText = (text: string | null | undefined, names: any) =>
     String(text || '').replace(MARK, (_m, id) => {
       const n = (names && names[id]) || {};
       return n.say || n.name || '';
@@ -89,7 +89,7 @@ const AudioBoothLib = (function (root: any) {
   // drivers: [{ id, name }]; returns [{ at (seconds), id (call), title, vars }]
   function sampleRace(drivers: any, o: any = {}) {
     const d = drivers.slice(0, 4),
-      nm = (i: any) => (d[i] ? spoken(o.names, d[i].id, d[i].name) : ['Alex', 'Sam', 'Kim', 'Jo'][i]);
+      nm = (i: number) => (d[i] ? spoken(o.names, d[i].id, d[i].name) : ['Alex', 'Sam', 'Kim', 'Jo'][i]);
     const track = o.track || 'Club Oval';
     return [
       { at: 0, id: 'prerace', title: 'Before the start', vars: { track } },
@@ -106,7 +106,7 @@ const AudioBoothLib = (function (root: any) {
       { at: 58, id: 'winner', title: 'Winner', vars: { driver: nm(0), name: nm(0), leader: nm(0), track } }
     ];
   }
-  function sampleHtml(steps: any, _now: any, said: any, o: any = {}) {
+  function sampleHtml(steps: any, _now: number, said: any, o: any = {}) {
     const shown = steps.filter((s: any) => s.title);
     return `<div class="ab-tl" role="list">${shown
       .map((s: any) => {

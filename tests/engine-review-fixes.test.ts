@@ -2,7 +2,7 @@
 // a failure keeps its rules when its level is gone, bad Arduino frames are dropped, fmtTime never prints "-0.000".
 const E = require('../renderer/engine.js'), Tw = require('../renderer/tyrewear.js'), Fl = require('../renderer/failures.js'), AB = require('../renderer/arduinobox.js'); require('../renderer/heats.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // 1. the mandatory stops disqualify: penalty points do not bring the car back
 {
@@ -23,9 +23,9 @@ const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + 
 // 2. heats by total time with a driver who races more heats
 {
   const parts = [0, 1, 2].map(i => ({ driverId: 'd' + i, driverName: 'D' + i })), pace = [1200, 1000, 1100];
-  const run = (schedule: any, countBy: any) => {
+  const run = (schedule: any, countBy: string) => {
     const H = E.createHeatRace({ participants: parts, schedule, lanes: 2, resultBy: 'time', countBy });
-    while (H.hasNext()) { const ents = H.entries(), R = E.createRace({ type: 'race', laps: 3, entries: ents }); R.start(0); const t = ents.map(() => 0); for (let k = 0; k < 3; k++) ents.forEach((e: any, i: any) => { t[i] += pace[e.participant]; R.cross(i, t[i]); }); H.record(R); }
+    while (H.hasNext()) { const ents = H.entries(), R = E.createRace({ type: 'race', laps: 3, entries: ents }); R.start(0); const t = ents.map(() => 0); for (let k = 0; k < 3; k++) ents.forEach((e: any, i: number) => { t[i] += pace[e.participant]; R.cross(i, t[i]); }); H.record(R); }
     return H.overall();
   };
   const uneven = [[{ p: 1, lane: 0 }, { p: 0, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }]];

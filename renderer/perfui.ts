@@ -8,7 +8,7 @@ const PerfUI: any = (() => {
     observer: any = null,
     loafObserver: any = null;
   const mon = () => monitor || (monitor = Perf.createMonitor());
-  const frame = (t: any) => {
+  const frame = (t: number) => {
     mon().frame(t);
     if (typeof Quiet !== 'undefined') mon().skipped(Quiet.skipped(), t);
     raf = watchers > 0 && typeof requestAnimationFrame === 'function' ? requestAnimationFrame(frame) : null;
@@ -71,7 +71,7 @@ const PerfUI: any = (() => {
   }
   // the race screen tells how long an update took (only measured while somebody is looking)
   const active = () => watchers > 0;
-  const noteUpdate = (ms: any) => {
+  const noteUpdate = (ms: number) => {
     if (watchers > 0) mon().update(ms);
   };
   // (1.60.1) where the time of a screen update goes. p = PerfUI.phases(); ...; p('widgets'); ...; p('panels'): the time since the last call is put on that name. Null while nobody looks.
@@ -79,7 +79,7 @@ const PerfUI: any = (() => {
   const phases = () => {
     if (watchers <= 0) return null;
     let last = pnow();
-    return (name: any) => {
+    return (name: string) => {
       const t = pnow();
       mon().part(name, t - last);
       last = t;
@@ -90,12 +90,12 @@ const PerfUI: any = (() => {
     watchers > 0
       ? {
           now: pnow,
-          add: (type: any, drawMs: any, writeMs: any, fitMs: any) => mon().widget(type, drawMs, writeMs, fitMs),
-          note: (type: any, what: any) => mon().delta(type, what)
+          add: (type: string, drawMs: number, writeMs: number, fitMs: number) => mon().widget(type, drawMs, writeMs, fitMs),
+          note: (type: string | undefined, what: any) => mon().delta(type, what)
         }
       : null;
   // (1.60.5) a Delta Timer badge was measured because its widget or the window changed size (canvas.js): only counted while somebody looks
-  const deltaNote = (type: any, what: any) => {
+  const deltaNote = (type: string | number, what: any) => {
     if (watchers > 0) {
       try {
         mon().delta(type, what);
@@ -105,7 +105,7 @@ const PerfUI: any = (() => {
     }
   };
   // something that happened, for the report ("Live Race window opened"); the race starting also starts the worst figures and the rows of the report again
-  const mark = (txt: any) => {
+  const mark = (txt: string | null) => {
     try {
       mon().mark(txt);
     } catch (x) {
@@ -157,7 +157,7 @@ const PerfUI: any = (() => {
       return null;
     }
   };
-  const timer = (f: any, ms: any) => {
+  const timer = (f: any, ms: number) => {
     const id = setInterval(f, ms);
     return () => clearInterval(id);
   };
@@ -190,7 +190,8 @@ const PerfUI: any = (() => {
       // (2.4.0) the same figures as gauges for the eye (the line stays for a screen reader)
       const vis = typeof document !== 'undefined' && document.getElementById ? document.getElementById('perfvis') : null;
       if (vis && Perf.gauges) {
-        const esc = (s: any) => String(s).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]),
+        const esc = (s: string) =>
+            String(s).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]),
           html = Perf.gauges(snap, main)
             .map(
               x =>

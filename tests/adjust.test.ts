@@ -3,13 +3,13 @@
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
 (global as any).Icons = require('../renderer/icons.js');
-(global as any).esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+(global as any).esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 (global as any).AdjustPad = require('../renderer/adjustpad.js');
 const { createRace, createHeatRace } = RaceEngine, Review = require('../renderer/review.js'), S = Stats;
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const names = ['A', 'B', 'C'];
-const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: names[i], carName: 'car' + names[i] }));
+const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: names[i], carName: 'car' + names[i] }));
 // a race of 2 laps in which A is faster: A finishes at 10 s, B at 12 s
 const race = (o: any = {}) => { const r = createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(o.cars || 2), ...o }); r.start(0); r.cross(0, 5000); r.cross(0, 10000); r.cross(1, 6000); r.cross(1, 12000); return r; };
 const order = (r: any) => r.standings().map((x: any) => x.index).join('');
@@ -76,7 +76,7 @@ ok('a change that did nothing is not logged', (() => { const q = race(); q.adjus
 // ---- a heat race: the heat result carries the adjustment ----
 const people = names.map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x, carName: 'car' + x }));
 const plan = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
-const heat = (resultBy: any, extra: any = {}) => createHeatRace({ participants: people, schedule: plan, resultBy, points: resultBy === 'points' ? [10, 8, 6] : [], ...extra });
+const heat = (resultBy: string, extra: any = {}) => createHeatRace({ participants: people, schedule: plan, resultBy, points: resultBy === 'points' ? [10, 8, 6] : [], ...extra });
 const run = (H: any) => { const q = createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() }); q.start(0); q.cross(0, 5000); q.cross(0, 10000); q.cross(1, 6000); q.cross(1, 12000); return q; };
 { const H = heat('points'), q = run(H); const plain = JSON.stringify(H.record(run(heat('points'))).rows);
   ok('a heat without adjustments has the rows it always had (no adjustment fields)', !/adj/.test(plain));
@@ -140,7 +140,7 @@ ok('text in the panel is safe', (() => { const q = race(); q.cars[1].driverName 
 
 // the clicks
 const sent: any[] = [], redraws = [];
-const click = (d: any, typed?: any) => { const b = { dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) }; (root as any).onclick({ target: { closest: () => b } }); }; // (a button of a pad; typed: what is in the field "other" of its pad)
+const click = (d: any, typed?: string | null) => { const b = { dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) }; (root as any).onclick({ target: { closest: () => b } }); }; // (a button of a pad; typed: what is in the field "other" of its pad)
 const root = {};
 Review.bind(root, (c: any) => sent.push(c), () => redraws.push(1));
 Review.ui.adjust.clear();

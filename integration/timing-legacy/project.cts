@@ -16,7 +16,7 @@ function car(raw: any, { raceClasses = [], databaseId }: any = {}) {
     scale: String(raw.scale || ''),
     technical: {}
   };
-  const text = (value: any) => (value === undefined || value === null ? '' : String(value).trim());
+  const text = (value?: string | number | null) => (value === undefined || value === null ? '' : String(value).trim());
   for (const k of ['number', 'livery']) if (raw[k] !== undefined) data[k] = text(raw[k]);
   data.technical.motor = text(raw.motor);
   data.technical.rearTyres = text(raw.tyres);
@@ -29,7 +29,7 @@ function car(raw: any, { raceClasses = [], databaseId }: any = {}) {
   if (grams && Number(grams[1].replace(',', '.')) <= 100000) data.technical.weight = grams[1].replace(',', '.');
   // Unsupported values remain intact in rawOriginal; never guess units or ratios.
   if (Array.isArray(raw.extraPictures) && raw.extraPictures.length)
-    data.photos = raw.extraPictures.map((image: any, i: any) => ({
+    data.photos = raw.extraPictures.map((image: string, i: number) => ({
       id:
         'timing-photo-' +
         require('node:crypto')

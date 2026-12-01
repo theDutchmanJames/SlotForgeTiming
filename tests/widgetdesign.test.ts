@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const F=require('../renderer/frame'),D=require('../renderer/widgetdesign'),W=require('../renderer/widgets'),A=require('../renderer/allinone'),P=require('../renderer/widgetpreview'),T=require('../renderer/timing');
-const text=(html: any)=>html.replace(/<[^>]+>/g,'');
+const text=(html: string)=>html.replace(/<[^>]+>/g,'');
 assert.equal(text(D.formatValue('10.423',{digits:2})), '10.42');
 assert.equal(text(D.formatValue('00:59.999',{digits:2})), '01:00.00');
 assert.equal(text(D.formatValue('01:59:59.999',{digits:2})), '02:00:00.00');

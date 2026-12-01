@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const { has } = require('./source.cjs');
 const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-let fails = 0; const ok = (n: any, c: any) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
+let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const patterns = (pkg.build && pkg.build.files) || [];
 const covered = (rel: any) => patterns.some((p: any) => p === rel || (p === '*.js' && !rel.includes('/') && rel.endsWith('.js')) || (p.endsWith('/**') && rel.startsWith(p.slice(0, -2))));
 // every local file the main process loads, followed from main.js
@@ -40,12 +40,12 @@ ok('the data folder is fixed (the same for npm start, the installed app and the 
 const bat = fs.existsSync(path.join(root, 'build-windows.bat')) ? fs.readFileSync(path.join(root, 'build-windows.bat'), 'utf8') : '';
 ok('build-windows.bat exists, uses Windows line endings and runs the build', /npm run dist/.test(bat) && /\r\n/.test(bat) && /npm install --save-dev electron electron-builder/.test(bat));
 const batQuick = fs.existsSync(path.join(root, 'build-windows-quick.bat')) ? fs.readFileSync(path.join(root, 'build-windows-quick.bat'), 'utf8') : '';
-ok('build-windows-quick.bat exists, uses Windows line endings and only starts build-windows.bat with quick', /\r\n/.test(batQuick) && !/(?<!\r)\n/.test(batQuick) && batQuick.split('\r\n').filter((l: any) => l.trim() && !/^(@echo off|rem )/i.test(l)).length === 1 && /^call "%~dp0build-windows\.bat" quick$/m.test(batQuick.replace(/\r/g, '')) && !/\bnpm\b.*\b(test|install)\b/.test(batQuick.replace(/^rem .*$/gim, '')));
+ok('build-windows-quick.bat exists, uses Windows line endings and only starts build-windows.bat with quick', /\r\n/.test(batQuick) && !/(?<!\r)\n/.test(batQuick) && batQuick.split('\r\n').filter((l: string) => l.trim() && !/^(@echo off|rem )/i.test(l)).length === 1 && /^call "%~dp0build-windows\.bat" quick$/m.test(batQuick.replace(/\r/g, '')) && !/\bnpm\b.*\b(test|install)\b/.test(batQuick.replace(/^rem .*$/gim, '')));
 ok('build-windows.bat has the quick way: it skips the check of the app (npm test), and the building blocks when all three are already here', /if \/i "%~1"=="quick"/.test(bat) && /if \/i "%~1"=="\/quick"/.test(bat) && /if \/i "%~1"=="--quick"/.test(bat) && /if not "%QUICK%"=="1" goto getblocks/.test(bat) && ['electron', 'electron-builder', 'flag-icons'].every(b => bat.includes('if not exist "node_modules\\' + b + '\\package.json" goto getblocks')) && /if "%QUICK%"=="1" goto skipcheck/.test(bat));
 { // the order of the steps in build-windows.bat, followed like the command prompt does: which commands run in a normal build, and in a quick one with and without the blocks
-  const lines = bat.split('\r\n'), labels = {}; lines.forEach((l: any, i: any) => { const m = /^:(\w+)/.exec(l); if (m) (labels as any)[m[1]] = i; });
-  const walk = (quick: any, haveBlocks: any) => {
-    const ran = [], exists = (f: any) => haveBlocks && /^node_modules\\(electron|electron-builder|flag-icons)\\package\.json$/.test(f); let i = 0, guard = 0, depth = 0;
+  const lines = bat.split('\r\n'), labels = {}; lines.forEach((l: string, i: number) => { const m = /^:(\w+)/.exec(l); if (m) (labels as any)[m[1]] = i; });
+  const walk = (quick: boolean, haveBlocks: boolean) => {
+    const ran = [], exists = (f: string) => haveBlocks && /^node_modules\\(electron|electron-builder|flag-icons)\\package\.json$/.test(f); let i = 0, guard = 0, depth = 0;
     while (i < lines.length && guard++ < 500) {
       const l = lines[i].trim(); i++;
       if (/^exit \/b/.test(l) && depth === 0) { ran.push('exit'); break; }
@@ -64,7 +64,7 @@ ok('build-windows.bat has the quick way: it skips the check of the app (npm test
     }
     return ran;
   };
-  const B = ['npm install --save-dev electron electron-builder', 'npm install flag-icons'], cmds = (r: any) => r.filter((x: any) => !x.startsWith('say ')), said = (r: any) => r.filter((x: any) => x.startsWith('say ')).join(' | ');
+  const B = ['npm install --save-dev electron electron-builder', 'npm install flag-icons'], cmds = (r: string[]) => r.filter((x: string) => !x.startsWith('say ')), said = (r: string[]) => r.filter((x: string) => x.startsWith('say ')).join(' | ');
   ok('normal build (also with everything here): the blocks, the check and the build, and not a word about being quick', JSON.stringify(cmds(walk(false, true))) === JSON.stringify([...B, 'npm test', 'npm run dist', 'exit']) && JSON.stringify(cmds(walk(false, false))) === JSON.stringify([...B, 'npm test', 'npm run dist', 'exit']) && said(walk(false, true)) === '' && said(walk(false, false)) === '');
   ok('quick build with the blocks here: only the build, and it says what it skipped; without them: the blocks once and the build, never the check', JSON.stringify(cmds(walk(true, true))) === JSON.stringify(['npm run dist', 'exit']) && JSON.stringify(cmds(walk(true, false))) === JSON.stringify([...B, 'npm run dist', 'exit']) && /Quick: they are already here/.test(said(walk(true, true))) && /check is skipped/.test(said(walk(true, true))) && /not all here yet/.test(said(walk(true, false))) && /check is skipped/.test(said(walk(true, false))) && !/Quick: they are already here/.test(said(walk(true, false))));
 }
@@ -72,7 +72,7 @@ ok('the flag icons (stylesheet and the flag pictures) are in the installer, and 
 ok('the app icon exists as a square picture of at least 256 pixels', (() => { const b = fs.existsSync(path.join(root, 'build', 'icon.png')) ? fs.readFileSync(path.join(root, 'build', 'icon.png')) : Buffer.alloc(0); return b.length > 24 && b.readUInt32BE(16) >= 256 && b.readUInt32BE(16) === b.readUInt32BE(20); })());
 { // The approved family icon (2.4.1): a rounded red tile with two crossed chequered flags, in red and white only.
   const zlib = require('zlib');
-  const decode = (b: any) => { // an 8-bit picture with colour and see-through (RGBA), not interlaced: what the icon is made as
+  const decode = (b: Buffer) => { // an 8-bit picture with colour and see-through (RGBA), not interlaced: what the icon is made as
     if (b.length < 33 || b.readUInt32BE(0) !== 0x89504e47) return null;
     const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
     if (b[24] !== 8 || b[25] !== 6 || b[28] !== 0) return null;
@@ -85,7 +85,7 @@ ok('the app icon exists as a square picture of at least 256 pixels', (() => { co
         out[y * stride + x] = (line[x] + (f === 0 ? 0 : f === 1 ? a : f === 2 ? up : f === 3 ? ((a + up) >> 1) : (pa <= pb && pa <= pc ? a : pb <= pc ? up : c))) & 255;
       }
     }
-    return { w, h, alpha: (x: any, y: any) => out[y * stride + x * 4 + 3], colour: (x: any, y: any) => [...out.subarray(y * stride + x * 4, y * stride + x * 4 + 3)] };
+    return { w, h, alpha: (x: number, y: number) => out[y * stride + x * 4 + 3], colour: (x: number, y: number) => [...out.subarray(y * stride + x * 4, y * stride + x * 4 + 3)] };
   };
   // Check the rounded tile at every resolution, allowing for antialiased edges.
   const roundedTile = (pic: any) => {
@@ -102,8 +102,8 @@ ok('the app icon exists as a square picture of at least 256 pixels', (() => { co
   };
   const icon = decode(fs.readFileSync(path.join(root, 'build', 'icon.png')));
   ok('the app icon has a solid rounded tile and transparent outer corners', roundedTile(icon) && icon!.w >= 256);
-  const sample = (x: any, y: any) => icon!.colour(Math.floor(icon!.w * x / 256), Math.floor(icon!.h * y / 256));
-  const red = (c: any) => c.join() === '229,72,77', white = (c: any) => c.every((v: any) => v === 255);
+  const sample = (x: number, y: number) => icon!.colour(Math.floor(icon!.w * x / 256), Math.floor(icon!.h * y / 256));
+  const red = (c: number[]) => c.join() === '229,72,77', white = (c: number[]) => c.every((v: number) => v === 255);
   ok('two crossed chequered flags in white on the SlotForge red tile: red and white squares on both flags, the poles white where they cross', red(sample(128, 30)) && red(sample(44, 101)) && white(sample(60, 96)) && red(sample(68, 114)) && red(sample(212, 101)) && white(sample(196, 96)) && white(sample(128, 141)));
   ok('the window icon is included in the packaged application', covered('build/icon.png'));
   const ico = fs.readFileSync(path.join(root, 'build', 'icon.ico')), count = ico.readUInt16LE(4), entries = Array.from({ length: count }, (_, i) => { const o = 6 + i * 16; return { size: ico[o] || 256, bytes: ico.readUInt32LE(o + 8), at: ico.readUInt32LE(o + 12) }; });
@@ -127,8 +127,8 @@ ok('the new name is used everywhere and the old exports still import', pkg.build
     const live: any = { stat: null, dyn: null }, relayed: any[] = [], broadcast: any[] = [], handlers: any = {}, asked: any[] = [], net = { server: { broadcast: (a: any, b: any) => broadcast.push([a, b]) } };
     if (m) new Function('ipcMain', 'live', 'LiveShare', 'relay', 'net', 'safe', m[0])({ on: (n: any, f: any) => { handlers[n] = f; } }, live, LS, (...a: any[]) => relayed.push(a), net, (_name: any, f: any) => f); // (safe: main.js wraps the handlers so that an exception is logged and not shown as a dialog)
     const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i })), r = RE.createRace({ type: 'practice', entries, minLap: 800 }); r.start(0);
-    const S = LS.sender(), cx = (t: any) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
-    const e = { sender: { send: (c: any) => asked.push(c) } }, push = (t: any) => { const msg = S.pack(cx(t), t); if (msg) handlers['live:push'](e, JSON.parse(JSON.stringify(msg))); return msg; };
+    const S = LS.sender(), cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
+    const e = { sender: { send: (c: any) => asked.push(c) } }, push = (t: number) => { const msg = S.pack(cx(t), t); if (msg) handlers['live:push'](e, JSON.parse(JSON.stringify(msg))); return msg; };
     r.cross(0, 6000); r.cross(1, 6100); push(6200); r.cross(0, 12000); push(12100); r.cross(0, 18000); r.cross(1, 18200); push(18300);
     ok('main.js (its own handler, run here) keeps the whole state: the laps of all the messages, as a whole list', !!m && !!live.dyn && live.dyn.cars[0].laps.length === 3 && live.dyn.cars[1].laps.length === 2 && live.dyn.seq === 3 && asked.length === 0);
     ok('...and passes every message on as it came (windows and phones put them together themselves)', relayed.length === 3 && relayed.every(x => x[0] === 'live:push' && x[2] === e.sender) && relayed[1][1].cars[0].laps.from === 1 && broadcast.length === 3 && broadcast[2][0] === 'push' && broadcast[2][1].seq === 3);

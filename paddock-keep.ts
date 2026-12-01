@@ -12,7 +12,7 @@ class PaddockKeep {
   declare crypt: any;
   declare file: any;
   // file: where it is kept; crypt: { available(), encrypt(text) -> Buffer, decrypt(Buffer) -> text }
-  constructor(file: any, crypt: any) {
+  constructor(file: string, crypt: any) {
     this.file = file;
     this.crypt = crypt;
   }
@@ -32,7 +32,7 @@ class PaddockKeep {
     }
   }
   // the remembered password of this Paddock database ('' when there is none)
-  code(databaseId: any) {
+  code(databaseId: string) {
     const v = this.read();
     if (!v || (databaseId && v.databaseId !== databaseId) || !this.available()) return '';
     try {
@@ -41,11 +41,11 @@ class PaddockKeep {
       return '';
     }
   }
-  has(databaseId: any) {
+  has(databaseId?: string) {
     const v = this.read();
     return !!v && (!databaseId || v.databaseId === databaseId);
   }
-  remember(connection: any, code: any) {
+  remember(connection: any, code: string) {
     if (!connection?.databaseId || !code || !this.available()) return false;
     const secret = Buffer.from(this.crypt.encrypt(String(code))).toString('base64');
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
@@ -93,7 +93,7 @@ async function reconnect(paddock: any, keep: any, discover: any) {
     return { tried: true, ok: false, reason: 'not-found' };
   }
   // (Paddock answers on every network adapter: the address on the home network first, virtual adapters and this computer last)
-  const score = (a: any) =>
+  const score = (a: string) =>
     /\/\/192\.168\./.test(a) ? 0 : /\/\/10\./.test(a) ? 1 : /\/\/172\./.test(a) ? 2 : /\/\/(127\.|localhost)/.test(a) ? 4 : 3;
   const host = found
     .filter((h: any) => h.id === c.databaseId && h.address !== c.address)

@@ -8,9 +8,9 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 
 const KEYS = ['drivers', 'tracks', 'slotcars', 'racesetups', 'sessions'];
-const idOf = (p: any) => crypto.createHash('sha1').update(path.resolve(p).toLowerCase()).digest('hex').slice(0, 16);
+const idOf = (p: string) => crypto.createHash('sha1').update(path.resolve(p).toLowerCase()).digest('hex').slice(0, 16);
 
-function read(file: any) {
+function read(file: string) {
   try {
     const x = JSON.parse(fs.readFileSync(file, 'utf8'));
     return { items: x && typeof x.items === 'object' && x.items ? x.items : {} };
@@ -18,7 +18,7 @@ function read(file: any) {
     return { items: {} };
   }
 }
-function write(file: any, index: any) {
+function write(file: string, index: any) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // (2.4.0 review) written whole to a file of its own, then renamed over the index: a cut leaves the earlier index, never half of one
   const tmp = file + '.' + crypto.randomUUID() + '.tmp';
@@ -31,7 +31,7 @@ function write(file: any, index: any) {
   }
 }
 // a backup that was made: its kind, note, counts and date; outside: a backup saved outside the backup folder (it is listed by its path)
-function record(index: any, p: any, { kind = 'hand', note = '', counts = null, date = new Date().toISOString(), outside = false } = {}) {
+function record(index: any, p: string, { kind = 'hand', note = '', counts = null, date = new Date().toISOString(), outside = false } = {}) {
   index.items[idOf(p)] = {
     path: path.resolve(p),
     kind: ['auto', 'hand', 'safety'].includes(kind) ? kind : 'hand',
@@ -44,7 +44,7 @@ function record(index: any, p: any, { kind = 'hand', note = '', counts = null, d
 }
 // the list: the backups in the folder (auto-backup.js list) with what the index knows of them, and the ones saved elsewhere that still exist,
 // newest first. exists(p) -> true when it is still there. -> [{ id, path, name, kind, date, note, counts, folder }]
-function entries(index: any, folderList: any, exists = (p: any) => fs.existsSync(p)) {
+function entries(index: any, folderList: any, exists = (p: string) => fs.existsSync(p)) {
   const seen = new Set<any>(),
     out = [];
   for (const b of folderList || []) {
@@ -78,12 +78,12 @@ function entries(index: any, folderList: any, exists = (p: any) => fs.existsSync
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 // the backups the index knows that are gone are forgotten (the automatic ones the app removed, a file someone deleted)
-function tidy(index: any, exists = (p: any) => fs.existsSync(p)) {
+function tidy(index: any, exists = (p: string) => fs.existsSync(p)) {
   for (const [id, x] of Object.entries<any>(index.items || {})) if (!exists(x.path)) delete index.items[id];
   return index;
 }
 // are two paths on the same drive (the backups next to the data do not survive a broken disk)
-const sameDrive = (a: any, b: any) =>
+const sameDrive = (a: string, b: string) =>
   !!a && !!b && path.parse(path.resolve(a)).root.toLowerCase() === path.parse(path.resolve(b)).root.toLowerCase();
 
 module.exports = { KEYS, idOf, read, write, record, entries, tidy, sameDrive };

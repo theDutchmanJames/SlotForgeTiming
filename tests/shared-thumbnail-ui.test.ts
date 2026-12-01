@@ -15,7 +15,7 @@ test('thumbnail bridge accepts only the main window and rejects interrupted jobs
 function manager(){
  const text=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
  const source=text.slice(text.search(/const managerLoads\s*=/),text.indexOf('async function mountManagerPage'));
- const jobs: any[]=[],context=vm.createContext({subRun:0,esc:(x: any)=>String(x),mountManagerPage:()=>{context.subRun++;return new Promise((resolve,reject)=>jobs.push({resolve,reject}));}});
+ const jobs: any[]=[],context=vm.createContext({subRun:0,esc:(x: string)=>String(x),mountManagerPage:()=>{context.subRun++;return new Promise((resolve,reject)=>jobs.push({resolve,reject}));}});
  vm.runInContext(source,context);return {context,jobs,mount:context.mountManager};
 }
 test('catalogue loading coalesces repeat requests and offers a working retry after failure',async()=>{

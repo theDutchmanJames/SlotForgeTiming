@@ -19,8 +19,8 @@ function race() {
       laps.push({ driverId: id, lapNumber: k + 1, lane: d + 1, time });
     })
   );
-  const total = (id: any) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0),
-    best = (id: any) => laps.filter(l => l.driverId === id).reduce((m, l) => Math.min(m, l.time), Infinity);
+  const total = (id: string) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0),
+    best = (id: string) => laps.filter(l => l.driverId === id).reduce((m, l) => Math.min(m, l.time), Infinity);
   const standings = [
     { driverId: 'd0', driverName: 'Anna', carName: 'NSR Corvette #7', lane: 0, laps: 12 },
     { driverId: 'd1', driverName: 'Bjorn', carName: 'NSR Mosler', lane: 1, laps: 12 },
@@ -49,8 +49,8 @@ test('the figures of a race: the rows with their gaps, the fastest lap, the lead
   assert.deepEqual(f.record, { before: 4950, now: 4850, by: 'Anna' }, 'faster than the record before the race: a new track record');
   assert.equal(f.changes, 2, 'Bjorn takes the lead, Anna takes it back');
   const texts = f.moments.map((m: any) => `${m.lap}: ${m.text}`);
-  assert(texts.some((t: any) => /Bjorn passes Anna for the lead/.test(t)) && texts.some((t: any) => /Anna passes Bjorn for the lead/.test(t)));
-  assert(texts.some((t: any) => /^\d+: Anna leads the last \d+ laps$/.test(t)));
+  assert(texts.some((t: string) => /Bjorn passes Anna for the lead/.test(t)) && texts.some((t: string) => /Anna passes Bjorn for the lead/.test(t)));
+  assert(texts.some((t: string) => /^\d+: Anna leads the last \d+ laps$/.test(t)));
   assert(texts.includes('9: 4.850: new track record on Club Oval'));
   assert.deepEqual(
     f.moments.map((m: any) => m.lap),

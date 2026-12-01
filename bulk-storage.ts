@@ -12,8 +12,8 @@ class JsonBulkStorage {
   constructor(db: any) {
     this.db = db;
   }
-  assertExportTarget(file: any) {
-    const normalized = (x: any) => (process.platform === 'win32' ? path.resolve(x).toLowerCase() : path.resolve(x));
+  assertExportTarget(file: string) {
+    const normalized = (x: string) => (process.platform === 'win32' ? path.resolve(x).toLowerCase() : path.resolve(x));
     if ([this.db.file, this.db.settingsPath, this.db.resumeFile()].some(x => normalized(x) === normalized(file)))
       throw Error('Choose a separate export file, not an active database or recovery file.');
   }
@@ -30,7 +30,7 @@ class JsonBulkStorage {
     await this.db.fileIdle();
     return Transfer.apply(this.db, bundle);
   }
-  async backup(file: any, info: any = {}) {
+  async backup(file: string, info: any = {}) {
     this.assertExportTarget(file);
     await this.db.writesIdle();
     Database.writeChunksSync(file, this.backupChunks(info));
@@ -74,7 +74,7 @@ class SqliteBulkStorage {
   dependencies(picks: any) {
     return this.client.bulkDependencies(picks);
   }
-  async createPack(picks: any, manifest: any, themes: any, version: any) {
+  async createPack(picks: any, manifest: any, themes: any, version: string) {
     const Packs = require('./contentpacks');
     if (!picks || Object.keys(picks).some(e => !Packs.ENTITIES.includes(e))) throw Error('Unsupported content type.');
     const bundle = await this.collect(picks, true);

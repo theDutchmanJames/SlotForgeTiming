@@ -2,8 +2,8 @@
 const DsTimingLib = (function (root: any) {
   'use strict';
   const Protocol = typeof module !== 'undefined' ? require!('./dsprotocol') : root.DsProtocol;
-  const supported = (model: any) => model === 'ds200' || model === 'ds300';
-  const lanes = (model: any) => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
+  const supported = (model: string) => model === 'ds200' || model === 'ds300';
+  const lanes = (model: string) => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
   function createLink(options: any = {}) {
     const now = options.now || (() => performance.now()),
       events = new Set(),
@@ -40,7 +40,7 @@ const DsTimingLib = (function (root: any) {
       statuses.add(f);
       return () => statuses.delete(f);
     };
-    link.setConnected = (on: any, model = link.model) => {
+    link.setConnected = (on: boolean, model = link.model) => {
       link.model = model;
       link.connected = !!on && supported(model);
       parser = link.connected ? new Protocol.FrameStream(model) : null;
@@ -97,7 +97,7 @@ const DsTimingLib = (function (root: any) {
     const offBeforeFeed = link.beforeFeed(sync);
     const active = () => ['running', 'countdown'].includes(o.phase());
     // A fault stops a running race; while Timing is already paused (or not racing) it is reported instead of being dropped without a trace.
-    const fault = (message: any) => {
+    const fault = (message: string) => {
       for (const v of seen.values()) v.last = null;
       if (active()) o.onFault(message);
       else if (o.onNotice) o.onNotice(message);

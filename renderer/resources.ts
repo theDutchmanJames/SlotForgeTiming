@@ -54,14 +54,14 @@ const ResourcesLib = (function (root: any) {
           `${c.teamName || c.driverName || 'Entry'} needs a ${p.owner === 'car' ? 'slotcar' : p.owner} for its resource allocation.`
       );
   }
-  const prefix = (s: any, heat: any) =>
+  const prefix = (s: any, heat: number) =>
     JSON.stringify([
       s.profile.id,
       s.profile.scope,
       s.profile.scope === 'championship' ? s.champId : s.runId,
       s.profile.scope === 'race' ? String(heat) : ''
     ]);
-  const key = (s: any, c: any, heat: any) => prefix(s, heat) + '/' + JSON.stringify([s.profile.owner, owner(s.profile, c)]);
+  const key = (s: any, c: any, heat: number) => prefix(s, heat) + '/' + JSON.stringify([s.profile.owner, owner(s.profile, c)]);
   function limits(p: any) {
     const r: any = {};
     if (p.tyresOn) for (const [code, n] of Object.entries(p.tyres)) r['tyre:' + code] = n;
@@ -69,7 +69,7 @@ const ResourcesLib = (function (root: any) {
     if (p.componentsOn) r.component = p.components;
     return r;
   }
-  function account(s: any, c: any, heat: any) {
+  function account(s: any, c: any, heat: number) {
     const id = owner(s.profile, c);
     if (!id) throw Error('Missing resource owner.');
     const k = key(s, c, heat);
@@ -92,12 +92,12 @@ const ResourcesLib = (function (root: any) {
       };
     return s.accounts[k];
   }
-  function available(s: any, c: any, heat: any, kind: any) {
+  function available(s: any, c: any, heat: number, kind: string) {
     if (!owner(s.profile, c)) return 0;
     const a = account(s, c, heat);
     return count(a.balance[kind]);
   }
-  function spend(s: any, c: any, heat: any, cost: any, reason: any, at = 0) {
+  function spend(s: any, c: any, heat: number, cost: any, reason: string, at = 0) {
     const a = account(s, c, heat),
       items = Object.entries<any>(cost).filter(([, n]) => n > 0);
     if (items.some(([k, n]) => !Number.isInteger(n) || available(s, c, heat, k) < n)) return false;
@@ -114,7 +114,7 @@ const ResourcesLib = (function (root: any) {
     s.revision++;
     return true;
   }
-  function adjust(s: any, c: any, heat: any, kind: any, n: any, reason: any, at = 0) {
+  function adjust(s: any, c: any, heat: number, kind: string, n: number, reason: string | null | undefined, at = 0) {
     if (!Number.isInteger(n) || !n || Math.abs(n) > 100000 || !String(reason || '').trim()) return false;
     if (!(kind in limits(s.profile))) return false;
     const a = account(s, c, heat);
@@ -138,12 +138,12 @@ const ResourcesLib = (function (root: any) {
       p = s.profile;
     R.resourceHeat = heat;
     R.resourceBalance = (c: any) => (owner(p, c) ? { ...account(s, c, heat).balance } : {});
-    R.resourceAdjust = (i: any, k: any, n: any, reason: any, t: any) => {
+    R.resourceAdjust = (i: number, k: string, n: number, reason: string, t?: number) => {
       const c = R.cars[i];
       return !!c && !!owner(p, c) && adjust(s, c, heat, k, n, reason, t);
     };
     // A correction edits the recorded fit; a real pit change spends the current driver's stock.
-    R.resourceCorrectTyre = (c: any, was: any, to: any, t: any) => {
+    R.resourceCorrectTyre = (c: any, was: string, to: string, t: number) => {
       const a = s.accounts[c.resourceTyreAccount];
       if (!a) {
         R.resourceError = 'The fitted set has no recorded supplying account. Make a normal tyre change instead.';
@@ -163,7 +163,7 @@ const ResourcesLib = (function (root: any) {
       s.revision++;
       return true;
     };
-    R.resourceCost = (c: any, job: any, t: any) => {
+    R.resourceCost = (c: any, job: string, t: number) => {
       if (!owner(p, c)) {
         R.resourceError = validate(p, [c]).join(' ');
         return false;

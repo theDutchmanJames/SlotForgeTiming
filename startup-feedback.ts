@@ -23,7 +23,7 @@ function create({ BrowserWindow, quit }: any) {
   const ready = new Promise(resolve => {
     resolveReady = resolve;
   });
-  const settle = (value: any) => {
+  const settle = (value: boolean) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
@@ -59,7 +59,7 @@ function create({ BrowserWindow, quit }: any) {
   // style from outside (the newest replaces the one before), and the title is the window's own.
   let shownCss: any = null,
     shownText = '';
-  const status = (text: any) => {
+  const status = (text: unknown) => {
     if (disposed || win.isDestroyed() || typeof text !== 'string' || text === shownText) return;
     shownText = text;
     win.setTitle(text ? 'Opening SlotForge Timing · ' + text : 'Opening SlotForge Timing');
@@ -70,7 +70,7 @@ function create({ BrowserWindow, quit }: any) {
     if (css)
       win.webContents
         .insertCSS(css)
-        .then((key: any) => {
+        .then((key: number) => {
           if (disposed || win.isDestroyed() || shownText !== text) return win.webContents.removeInsertedCSS(key).catch(() => {});
           shownCss = key;
         })

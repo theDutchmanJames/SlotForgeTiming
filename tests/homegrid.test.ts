@@ -4,9 +4,9 @@ const fs = require('fs');
 const G = require('../renderer/homegrid.js');
 require('../renderer/livegrid.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const board = (card: any, c: any, r: any, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt: { card, ...opt } });
+const board = (card: string, c: number, r: number, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt: { card, ...opt } });
 const cards = (g: any) => g.boards.map(G.cardOf).join();
 const spots = (g: any) => g.boards.map((b: any) => `${G.cardOf(b)}@${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');
 
@@ -97,7 +97,7 @@ ok('...and the places exist: the tabs of the app and the pages of the Database',
 
 // ---- 1.26.0: the Weather card and the Tyres Available card (for show: set by hand under Customize) ----
 const W = require('../renderer/weather.js');
-const mk = (card: any, opt: any = {}) => ({ c: 1, r: 1, w: 1, h: 1, opt: { card, ...opt } }), o = (b: any, k: any) => G.optionOf(b, k);
+const mk = (card: string, opt: any = {}) => ({ c: 1, r: 1, w: 1, h: 1, opt: { card, ...opt } }), o = (b: any, k: string) => G.optionOf(b, k);
 ok('the tyre rows are the tyres of the weather system, in its order, with its names', same(G.TYRE_PRESETS, W.TYRES.map((t: any) => [t.code, t.name])));
 ok('the states of the weather are those of the weather system', same(G.WEATHER_STATES, W.STATES));
 ok('the Weather card has the weather, a line, the units, the four numbers, five ticks, the way to put them and two picture sets', G.info('weather').options.map((x: any) => x.key).join() === 'state,line,units,track,air,wind,dir,showTrack,showAir,showWind,showDir,showDegrees,layout,weatherSet,condSet');
@@ -130,7 +130,7 @@ ok('...the same sums as weather.js (a temperature, a speed)', o(mk('weather', { 
 
 // Tyres Available: a row for every tyre of the weather system
 ok('the Tyres Available card has a row of three options for every tyre (a tick, your name, how many), then how many to show, the way to put the tyres and a picture set',
-  G.info('tyres').options.length === 9 * 3 + 3 && G.info('tyres').options.slice(0, 27).every((x: any, k: any) => x.row === G.TYRE_PRESETS[Math.floor(k / 3)][0]) && G.info('tyres').options.slice(27).map((x: any) => x.key).join() === 'showCount,layout,tyreSet');
+  G.info('tyres').options.length === 9 * 3 + 3 && G.info('tyres').options.slice(0, 27).every((x: any, k: number) => x.row === G.TYRE_PRESETS[Math.floor(k / 3)][0]) && G.info('tyres').options.slice(27).map((x: any) => x.key).join() === 'showCount,layout,tyreSet');
 ok('...the keys of a row are on_, name_ and count_ with the code of the tyre', G.info('tyres').options.slice(0, 3).map((x: any) => x.key).join() === 'on_H,name_H,count_H' && G.info('tyres').options.slice(24, 27).map((x: any) => x.key).join() === 'on_W,name_W,count_W');
 ok('...to begin with the Hard, Medium and Soft tyres are ticked, with their own names, 4 of each, no counts and in a column', same(G.tyresOf(mk('tyres')), [{ code: 'H', preset: 'Hard', name: 'Hard', count: 4 }, { code: 'M', preset: 'Medium', name: 'Medium', count: 4 }, { code: 'S', preset: 'Soft', name: 'Soft', count: 4 }]) && o(mk('tyres'), 'showCount') === false && o(mk('tyres'), 'layout') === 'column');
 { const t = G.tyresOf(mk('tyres', { on_H: false, on_SS: true, on_W: true, name_S: ' Grippy ', name_W: 'Rain tyres', count_S: '6', count_W: 2, count_SS: 120, name_M: '' }));
@@ -141,7 +141,7 @@ ok('a tick of a tyre is yes or no (text is not a tick)', o(mk('tyres', { on_SS: 
 { const g = G.add(G.resize(G.DEFAULT, 4, 3), 4, 1, 'tyres'), i = g.boards.findIndex((b: any) => G.cardOf(b) === 'tyres');
   const g2 = G.setOpt(G.setOpt(g, i, { name_S: 'Grippy' }), i, { count_S: '7', layout: 'row', showCount: true, nonsense: 1 }).boards[i];
   ok('Customize changes one option at a time and keeps the others; a key the card does not have is not kept', g2.opt.name_S === 'Grippy' && o(g2, 'count_S') === 7 && o(g2, 'layout') === 'row' && o(g2, 'showCount') === true && !('nonsense' in g2.opt) && g2.opt.card === 'tyres');
-  ok('...the card is in the grid once: a second one is not added, and the card can be taken away and put back (its settings start again)', cards(G.add(g, 4, 3, 'tyres')).split(',').filter((x: any) => x === 'tyres').length === 1);
+  ok('...the card is in the grid once: a second one is not added, and the card can be taken away and put back (its settings start again)', cards(G.add(g, 4, 3, 'tyres')).split(',').filter((x: string) => x === 'tyres').length === 1);
   const gone = G.remove(g, i); ok('...taken away, the card and its settings are gone', !cards(gone).includes('tyres') && same(G.tyresOf(G.add(gone, 4, 1, 'tyres').boards.find((b: any) => G.cardOf(b) === 'tyres')), G.tyresOf(mk('tyres')))); }
 ok('both cards are offered for a cell, and a card that is in the grid is not offered again', G.available(G.DEFAULT, 0).some((c: any) => c.key === 'weather') && G.available(G.DEFAULT, 0).some((c: any) => c.key === 'tyres')
   && !G.available(G.add(G.resize(G.DEFAULT, 4, 3), 4, 1, 'weather'), 1).some((c: any) => c.key === 'weather') && G.available(G.add(G.resize(G.DEFAULT, 4, 3), 4, 1, 'weather'), 1).some((c: any) => c.key === 'tyres'));

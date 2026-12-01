@@ -2,7 +2,7 @@
 // and how a championship lives in the database (cleaning up after a deleted driver, team or track) and in an export file.
 const fs = require('fs'), os = require('os'), path = require('path');
 const C = require('../renderer/championship.js'), Database = require('../db.js'), T = require('../transfer.js');
-let fails = 0; const ok = (n: any, c: any) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
+let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'));
 const json = (x: any) => JSON.parse(JSON.stringify(x)), same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -93,7 +93,7 @@ ok('roundLabel is "Round 2" or "Round 1 · Season opener"', C.roundLabel(full(),
 const champ = C.clean({ id: 'c1', name: 'Club Cup 2026', rounds: [
   { id: 'r1', sessions: [{ id: 'a1', setup: 'sp' }, { id: 'a2', setup: 'sq' }, { id: 'a3', setup: 'sr' }] }, { id: 'r2', sessions: [{ id: 'b1', setup: 'sp' }, { id: 'b2', setup: 'sq' }, { id: 'b3', setup: 'sr', share: 50 }] },
   { id: 'r3', sessions: [] }, { id: 'r4', sessions: [{ id: 'd1', setup: 'sr' }] }] }, true);
-const drove = (round: any, sess: any, date: any, id = 'c1') => ({ id: 'x' + round + sess + date, date, champ: { id, roundId: round, sessionId: sess } });
+const drove = (round: string, sess: string, date: string, id = 'c1') => ({ id: 'x' + round + sess + date, date, champ: { id, roundId: round, sessionId: sess } });
 { const p0 = C.progress(champ, []);
   ok('nothing driven: round 1 is next, at its first session; the empty round is "empty"; the others are to do', p0.next.round === 0 && p0.next.session === 0 && p0.rounds.map((r: any) => r.state).join() === 'next,todo,empty,todo' && p0.driven === 0 && p0.total === 7 && !p0.complete);
   const p1 = C.progress(champ, [drove('r1', 'a1', '2026-10-01'), drove('r1', 'a2', '2026-10-01')]);
@@ -115,7 +115,7 @@ ok('...no race setup, a race setup that was deleted, a Time Token Session and no
   && /its race setup was deleted/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'gone' }] }] }), 0, 0, ctx)[0]) && /Time Token Session, which can not be part of a championship/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'sk' }] }] }), 0, 0, ctx)[0])
   && /Round 1, session 1 has no track/.test(C.sessionProblems(C.clean({ rounds: [{ sessions: [{ setup: 'sh' }] }] }), 0, 0, ctx)[0]) && C.sessionProblems(C.clean({ rounds: [{ track: 't2', sessions: [{ setup: 'sh' }] }] }), 0, 0, ctx).length === 0 && C.sessionProblems(champ, 5, 0, ctx).length === 1);
 { const bad = C.problems(champ, ctx);
-  ok('the list of problems: an empty round is one, and a round with a deleted track says it falls back on the race setup', bad.length === 1 && /Round 3 has no sessions/.test(bad[0]) && C.problems(C.clean({ rounds: [{ track: 'gone', sessions: [{ setup: 'sr' }] }] }), ctx).some((t: any) => /its track was deleted/.test(t)) && C.problems(C.clean({}), ctx)[0] === 'It has no rounds yet.'); }
+  ok('the list of problems: an empty round is one, and a round with a deleted track says it falls back on the race setup', bad.length === 1 && /Round 3 has no sessions/.test(bad[0]) && C.problems(C.clean({ rounds: [{ track: 'gone', sessions: [{ setup: 'sr' }] }] }), ctx).some((t: string) => /its track was deleted/.test(t)) && C.problems(C.clean({}), ctx)[0] === 'It has no rounds yet.'); }
 
 // ---------- the tag ----------
 { const tag = C.tagOf(champ, 1, 2, ctx);
@@ -175,7 +175,7 @@ ok('...no race setup, a race setup that was deleted, a Time Token Session and no
 { const a = tmp(), tr = a.add('tracks', { name: 'Ring', lanes: 2 }), d1 = a.add('drivers', { name: 'Anna' }), su = a.add('racesetups', { name: 'Race', sessionType: 'race', track: tr.id });
   const rules = { points: [10, 8, 6.5], pointsMode: 'table', pointsRest: 1, bonusFast: 1, bonusFastTop: 3, bonusPole: 2, bonusStart: 0.5, drops: 1, teamMode: 'all', teamBest: 3, tie: 'qual', sprintRound: 'down', guestRule: false };
   const ch = a.add('championships', C.clean({ name: 'Cup', rounds: [{ name: 'One', track: tr.id, sessions: [{ setup: su.id }] }, { name: 'Two', track: tr.id, sessions: [{ setup: su.id }] }], roster: [{ driver: d1.id, team: '' }], ...rules }));
-  const cc = C.clean(ch, true), tag = (ri: any, extra: any) => ({ ...C.tagOf(cc, ri, 0, { setups: a.data.racesetups }), ...extra });
+  const cc = C.clean(ch, true), tag = (ri: number, extra: any) => ({ ...C.tagOf(cc, ri, 0, { setups: a.data.racesetups }), ...extra });
   a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-02', champ: tag(0, { awarded: '2026-10-02T20:00:00.000Z' }), standings: [{ driverId: d1.id, carId: '' }] }, []);
   a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-09', champ: tag(1, { off: true }), standings: [{ driverId: d1.id, carId: '' }] }, []);
   const out = T.collect(a.data, { sessions: a.data.sessions.map((x: any) => x.id), championships: [ch.id] }, true), b = tmp(); T.apply(b, json(out));

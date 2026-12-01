@@ -54,7 +54,7 @@ const DamageLib = (function (root: any) {
       .filter((l: any) => l && l.from >= 1)
       .sort((a: any, b: any) => a.from - b.from)
       .filter((l: any) => (seen.has(l.from) ? false : (seen.add(l.from), true)))
-      .map((l: any, i: any) => ({ ...l, name: l.name || 'Level ' + (i + 1), ms: Math.round(l.seconds * 1000) }));
+      .map((l: any, i: number) => ({ ...l, name: l.name || 'Level ' + (i + 1), ms: Math.round(l.seconds * 1000) }));
     const incidents = (Array.isArray(s.incidents) ? s.incidents : [])
       .filter((x: any) => x && String(x.name || '').trim() && Math.floor(num(x.points, 0)) >= 1)
       .map((x: any) => ({ name: String(x.name).trim(), points: Math.floor(num(x.points, 0)) }));
@@ -153,11 +153,11 @@ const DamageLib = (function (root: any) {
     if (!car || !(car.dmgTotal > 0 || car.dmgOut)) return '';
     const out = [],
       fixed = (car.repairs || []).filter((r: any) => !r.out),
-      mine = (type: any) => (events || []).filter(e => e.car === i && e.type === type).length;
+      mine = (type: string) => (events || []).filter(e => e.car === i && e.type === type).length;
     if (car.dmgTotal > 0) out.push(plural(car.dmgTotal, 'damage point'));
     if (fixed.length)
       out.push(
-        `${plural(fixed.length, 'repair')} (${secText(Math.round(fixed.reduce((n: any, r: any) => n + r.ms, 0) / 100) / 10)} in the pits)`
+        `${plural(fixed.length, 'repair')} (${secText(Math.round(fixed.reduce((n: number, r: any) => n + r.ms, 0) / 100) / 10)} in the pits)`
       );
     if (car.dmg > 0 && !car.dmgOut) out.push(`${plural(car.dmg, 'damage point')} not repaired`);
     const late = mine('damagelate'),
@@ -181,7 +181,7 @@ const DamageLib = (function (root: any) {
         .filter(Boolean)
         .join(' ');
     };
-    const sum = (k: any) => mine.reduce((n, r) => n + (Number(r[k]) || 0), 0),
+    const sum = (k: string) => mine.reduce((n, r) => n + (Number(r[k]) || 0), 0),
       pts = sum('damagePoints'),
       rep = sum('repairs'),
       ms = sum('repairMs'),

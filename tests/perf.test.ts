@@ -3,7 +3,7 @@
 const Perf = require('../renderer/perf.js');
 let fails = 0;
 const ok: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const near = (a: any, b: any, d: any) => typeof a === 'number' && Math.abs(a - b) <= d;
+const near = (a: unknown, b: number, d: number) => typeof a === 'number' && Math.abs(a - b) <= d;
 
 // ---- the monitor ----
 { const M = Perf.createMonitor({ now: () => 0 });
@@ -75,16 +75,16 @@ const R0 = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, u
   ok('...without the window figures only the core part', Perf.line(null, M0).startsWith('app CPU 24%') && !Perf.line(null, M0).includes('frames'));
   ok('...in the first moments it says it is measuring, and has no race save to tell about', Perf.line({ ...R0, fps: null, slowest: null, updateAvg: null }, Perf.cleanMain({})) === 'measuring... · app CPU 0% (window 0, graphics 0, core 0)');
   ok('...with nothing at all it is empty', Perf.line(null, null) === ''); }
-{ const g = Perf.gauges(R0, M0), by = (k: any) => g.find((x: any) => x.key === k);
+{ const g = Perf.gauges(R0, M0), by = (k: string) => g.find((x: any) => x.key === k);
   ok('2.4.0 Performance Gauges: the same figures as the line, each with how healthy it is (58 frames good, 41 ms slowest good, update 0.6 ms of 10/s, CPU 24% with its parts, 14 ms stall, race save 3.4 ms)', g.map((x: any) => x.key).join() === 'fps,slowest,update,cpu,stall,save' && by('fps').value === '58/s' && by('fps').tone === 'good' && by('slowest').value === '41 ms' && by('update').value === '0.6 ms' && by('update').sub === '10/s' && by('cpu').value === '24%' && by('cpu').sub === 'window 14 · graphics 7 · core 3' && by('stall').value === '14 ms' && by('save').value === '3.4 ms' && g.every((x: any) => x.tone === 'good'));
-  const bad = Perf.gauges({ ...R0, fps: 22, slowest: 240, updateAvg: 12 }, Perf.cleanMain({ metrics: [{ type: 'Tab', cpu: 60 }, { type: 'GPU', cpu: 30 }], lag: { max10: 140 }, save: { writes: 1, lastMs: 90 } })), t = (k: any) => bad.find((x: any) => x.key === k).tone;
+  const bad = Perf.gauges({ ...R0, fps: 22, slowest: 240, updateAvg: 12 }, Perf.cleanMain({ metrics: [{ type: 'Tab', cpu: 60 }, { type: 'GPU', cpu: 30 }], lag: { max10: 140 }, save: { writes: 1, lastMs: 90 } })), t = (k: string) => bad.find((x: any) => x.key === k).tone;
   ok('...a slow screen is warned about: 22 frames and a 240 ms frame bad, a 12 ms update and a 90 ms save a warning, 90% CPU and a 140 ms stall bad', t('fps') === 'bad' && t('slowest') === 'bad' && t('update') === 'warn' && t('save') === 'warn' && t('cpu') === 'bad' && t('stall') === 'bad');
   ok('...while it measures the frames say so (no colour yet), and with nothing there are no gauges', Perf.gauges({ ...R0, fps: null }, null)[0].tone === 'wait' && Perf.gauges({ ...R0, fps: null }, null)[0].value === 'measuring…' && Perf.gauges(null, null).length === 0); }
 
 // ---- the notes ----
 { const hot = Perf.cleanMain({ gpuStatus: { gpu_compositing: 'enabled_on', rasterization: 'enabled_on' }, thermal: { tempC: 55, mhz: 2400, maxMhz: 2400 }, lag: { max10: 5 }, save: { maxMs: 10 }, os: { cpus: 4, memoryMB: 8000, freeMB: 4000 }, metrics: [{ type: 'Tab', cpu: 20 }] });
   ok('when all is well there is nothing to note', Perf.notes(R0, hot).length === 0 && Perf.notes(null, null).length === 0);
-  const has = (r: any, m: any, re: any) => Perf.notes(r, m).some((x: any) => re.test(x));
+  const has = (r: any, m: any, re: RegExp) => Perf.notes(r, m).some((x: string) => re.test(x));
   ok('software drawing of the window is noted, with what it usually means on a Raspberry Pi', has(R0, Perf.cleanMain({ gpuStatus: { gpu_compositing: 'disabled_software' } }), /drawn in software.*Raspberry Pi/));
   ok('...the card drawing the window but not what is in it is noted', has(R0, Perf.cleanMain({ gpuStatus: { gpu_compositing: 'enabled_on', rasterization: 'disabled_software' } }), /not what is in it/));
   ok('...a hot processor (80 °C and over)', has(R0, Perf.cleanMain({ thermal: { tempC: 82 } }), /hot \(82 °C\)/) && !has(R0, Perf.cleanMain({ thermal: { tempC: 79.9 } }), /hot/));
@@ -113,32 +113,32 @@ const R0 = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, u
 
 // ---- 1.60.3: the look of the page in the report (the depth and the layers of the widgets), and the slow frames of a hidden window
 { const m = Perf.cleanMain({ metrics: [{ type: 'Tab', cpu: 14.2, memMB: 300 }] });
-  const lines = (x: any) => Perf.report(R0, m, x).split('\n'), at = (L: any, re: any) => L.findIndex((l: any) => re.test(l));
+  const lines = (x: any) => Perf.report(R0, m, x).split('\n'), at = (L: string[], re: RegExp) => L.findIndex((l: string) => re.test(l));
   const soft = lines({ race: { name: 'Club race', widgets: 41, lanes: 4 }, look: { depth: 'Soft lift (35)', layers: true } });
   ok('the report has a Look line: the depth, and whether the changing text of the widgets is on layers of their own', soft.includes('Look: depth Soft lift (35), widgets on their own layers: on'));
   ok('...it comes right before the race screen line (the two are read together)', at(soft, /^Look:/) >= 0 && at(soft, /^Look:/) + 1 === at(soft, /^Race screen:/));
   ok('...and with the tickbox off it says off, with Flat it says Flat', lines({ look: { depth: 'Flat', layers: false } }).includes('Look: depth Flat, widgets on their own layers: off'));
-  ok('...a window that does not know its look (an older page, an error) gives no Look line at all', !lines({}).some((l: any) => /^Look:/.test(l)) && !lines({ look: null }).some((l: any) => /^Look:/.test(l)));
-  ok('...a depth without a name is "unknown", and a long or odd one is cut (it is text of the page)', lines({ look: { depth: '', layers: true } }).includes('Look: depth unknown, widgets on their own layers: on') && lines({ look: { depth: 'x'.repeat(500), layers: true } }).find((l: any) => /^Look:/.test(l)).length < 120);
+  ok('...a window that does not know its look (an older page, an error) gives no Look line at all', !lines({}).some((l: string) => /^Look:/.test(l)) && !lines({ look: null }).some((l: string) => /^Look:/.test(l)));
+  ok('...a depth without a name is "unknown", and a long or odd one is cut (it is text of the page)', lines({ look: { depth: '', layers: true } }).includes('Look: depth unknown, widgets on their own layers: on') && lines({ look: { depth: 'x'.repeat(500), layers: true } }).find((l: string) => /^Look:/.test(l)).length < 120);
   ok('...a report without figures (the core did not answer) still has it', Perf.report(null, null, { look: { depth: 'Soft lift (35)', layers: true } }).includes('Look: depth Soft lift (35)')); }
 // ---- 1.60.6: the report says whether the big pictures of the widgets go to the page as short links
 { const m = Perf.cleanMain({ metrics: [{ type: 'Tab', cpu: 14.2, memMB: 300 }] });
-  const lines = (x: any) => Perf.report(R0, m, x).split('\n'), at = (L: any, re: any) => L.findIndex((l: any) => re.test(l));
+  const lines = (x: any) => Perf.report(R0, m, x).split('\n'), at = (L: string[], re: RegExp) => L.findIndex((l: string) => re.test(l));
   const on = lines({ race: { name: 'Club race', widgets: 41, lanes: 4 }, look: { depth: 'Soft lift (35)', layers: true }, links: { on: true, count: 10, bytes: 4087519 } });
   ok('the report says that the big pictures go to the page as short links, how many are kept and how much they hold', on.includes('Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB'));
   ok('...it comes between the Look line and the race screen line', at(on, /^Big pictures/) === at(on, /^Look:/) + 1 && at(on, /^Race screen:/) === at(on, /^Big pictures/) + 1);
   ok('...switched off it says off and nothing more', lines({ links: { on: false, count: 0, bytes: 0 } }).includes('Big pictures in the widgets as short links (1.60.6): off'));
-  ok('...a window that does not know (an older page, an error) gives no such line', !lines({}).some((l: any) => /^Big pictures/.test(l)) && !lines({ links: null }).some((l: any) => /^Big pictures/.test(l)) && !lines({ links: 'on' }).some((l: any) => /^Big pictures/.test(l)));
+  ok('...a window that does not know (an older page, an error) gives no such line', !lines({}).some((l: string) => /^Big pictures/.test(l)) && !lines({ links: null }).some((l: string) => /^Big pictures/.test(l)) && !lines({ links: 'on' }).some((l: string) => /^Big pictures/.test(l)));
   ok('...odd figures do not break the line', lines({ links: { on: true, count: 'x', bytes: 'y' } }).includes('Big pictures in the widgets as short links (1.60.6): on, – kept, 0 MB'));
   ok('...a report without figures (the core did not answer) still has it', Perf.report(null, null, { links: { on: true, count: 2, bytes: 2e6 } }).includes('short links (1.60.6): on, 2 kept, 2 MB'));
   // 1.60.8: and the pictures that were made ready before they were needed
-  const rd: (...args: any[]) => any = r => lines({ links: { on: true, count: 10, bytes: 4087519, ready: r } }).find((l: any) => /^Big pictures/.test(l));
+  const rd: (...args: any[]) => any = r => lines({ links: { on: true, count: 10, bytes: 4087519, ready: r } }).find((l: string) => /^Big pictures/.test(l));
   ok('the pictures made ready ahead of time (the start lights, when the race screen was built) are counted in the same line, with the time it took', rd({ made: 10, left: 0, waiting: 0, ms: 62.34 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 10 (62.3 ms)', rd({ made: 10, left: 0, waiting: 0, ms: 62.34 }));
   ok('...pictures that had no room, and pictures that still wait, are said too', rd({ made: 3, left: 2, waiting: 5, ms: 9 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 3 (9 ms), 2 without room, 5 still waiting', rd({ made: 3, left: 2, waiting: 5, ms: 9 }));
   ok('...nothing made ready (a race with no lights set), a window that does not know, odd figures: no such part', rd({ made: 0, left: 0, waiting: 0, ms: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB' && rd(undefined) === rd(null) && rd(5) === rd({}) && !String(rd({ made: 'x', left: 'y', waiting: null, ms: 'z' })).includes('ready'));
   ok('...nothing made yet but pictures that had no room, or that still wait: said too (the figure for "made" is 0, not left out)', rd({ made: 0, left: 2, waiting: 0, ms: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 0 (0 ms), 2 without room' && rd({ made: 0, left: 0, waiting: 4, ms: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 0 (0 ms), 4 still waiting', rd({ made: 0, left: 0, waiting: 4, ms: 0 }));
   ok('...a time that is not a number counts as 0 ms (never "NaN" or "undefined" in the text)', rd({ made: 2, left: 0, waiting: 0, ms: 'z' }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 2 (0 ms)' && rd({ made: 2, left: 0, waiting: 0 }) === 'Big pictures in the widgets as short links (1.60.6): on, 10 kept, 4.1 MB; made ready ahead of time: 2 (0 ms)', rd({ made: 2, left: 0, waiting: 0, ms: 'z' }));
-  ok('...switched off, nothing about it', lines({ links: { on: false, count: 0, bytes: 0, ready: { made: 4, left: 0, waiting: 0, ms: 3 } } }).find((l: any) => /^Big pictures/.test(l)) === 'Big pictures in the widgets as short links (1.60.6): off'); }
+  ok('...switched off, nothing about it', lines({ links: { on: false, count: 0, bytes: 0, ready: { made: 4, left: 0, waiting: 0, ms: 3 } } }).find((l: string) => /^Big pictures/.test(l)) === 'Big pictures in the widgets as short links (1.60.6): off'); }
 { const M = Perf.createMonitor({ now: () => 0, wall: () => 5000 }); M.newRace(1000, 7000);
   M.loaf({ dur: 150, script: 1, render: 1, forced: 0 }, 1700); M.loaf({ dur: 5000, script: 0, render: 0, forced: 0 }, 1800); M.loaf({ dur: 2001, script: 0, render: 0, forced: 0 }, 1850); M.loaf({ dur: 2000, script: 0, render: 0, forced: 0 }, 1900);
   const s = M.snapshot(2000);
@@ -149,7 +149,7 @@ const R0 = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, u
 
 
 // ---- the edges (found by breaking the figures on purpose) ----
-{ const clean = Perf.cleanMain, has = (r: any, m: any, re: any) => Perf.notes(r, m).some((x: any) => re.test(x));
+{ const clean = Perf.cleanMain, has = (r: any, m: any, re: RegExp) => Perf.notes(r, m).some((x: string) => re.test(x));
   const R = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, updateLoad: 0.6, longCount: 0, longMax: 0, skipped: 900, seconds: 10 };
   ok('notes: graphics that the core did not tell about are not "software" (nothing is noted)', Perf.notes(R, clean({})).length === 0 && !has(R, clean({ gpuStatus: { gpu_compositing: 'enabled_on' } }), /not what is in it/) && !has(R, clean({ gpuStatus: { rasterization: 'enabled_on' } }), /software/));
   ok('notes: exactly 80 °C is hot; exactly 70% of the top speed is not slow, one MHz less is', has(R, clean({ thermal: { tempC: 80 } }), /hot \(80 °C\)/) && !has(R, clean({ thermal: { tempC: 50, mhz: 1680, maxMhz: 2400 } }), /MHz/) && has(R, clean({ thermal: { tempC: 50, mhz: 1679, maxMhz: 2400 } }), /MHz/));
@@ -177,18 +177,18 @@ const R0 = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, u
   ok('...and the average time of an update is rounded to hundredths (0.33 ms)', s.updateAvg === 0.33 && s.updateMax === 0.33); }
 
 // =========================================================== 1.60.1: where the time goes, the worst of the race, the rows, the marks ===========================================================
-const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f(i * 100); }; // (n updates, one every 100 ms)
+const fillUpdates = (_M: any, n: number, f: any) => { for (let i = 0; i < n; i++) f(i * 100); }; // (n updates, one every 100 ms)
 
 // ---- the parts of an update and the widgets ----
 { const M = Perf.createMonitor({ now: () => 0 });
   M.frame(0);
-  fillUpdates(M, 20, (t: any) => { M.update(50, t); M.part('state', 10, t); M.part('widgets', 30, t); M.part('panels', 5, t); M.widget('leaderboard', 2, 6, 20, t); M.widget('clock', 1, 1, 0, t); });
+  fillUpdates(M, 20, (t: number) => { M.update(50, t); M.part('state', 10, t); M.part('widgets', 30, t); M.part('panels', 5, t); M.widget('leaderboard', 2, 6, 20, t); M.widget('clock', 1, 1, 0, t); });
   const s = M.snapshot(2000);
   ok('the parts of an update: the average per update, the biggest first (widgets 30, state 10, panels 5)', s.parts.map((x: any) => x.name).join() === 'widgets,state,panels' && s.parts[0].avg === 30 && s.parts[1].avg === 10 && s.parts[2].avg === 5);
   ok('the widgets: text, page and fit apart, the total per update, the slowest first (leaderboard 28 = 2 + 6 + 20)', s.widgets.length === 2 && s.widgets[0].type === 'leaderboard' && s.widgets[0].avg === 28 && s.widgets[0].draw === 2 && s.widgets[0].write === 6 && s.widgets[0].fit === 20 && s.widgets[1].type === 'clock' && s.widgets[1].avg === 2);
   ok('...and how many of that type were drawn in an update (one each)', s.widgets[0].count === 1 && s.widgets[1].count === 1);
   const T = Perf.createMonitor({ now: () => 0 }); T.frame(0);
-  fillUpdates(T, 10, (t: any) => { T.update(10, t); T.widget('leaderboard', 1, 1, 1, t); T.widget('leaderboard', 1, 1, 1, t); T.widget('leaderboard', 1, 1, 1, t); });
+  fillUpdates(T, 10, (t: number) => { T.update(10, t); T.widget('leaderboard', 1, 1, 1, t); T.widget('leaderboard', 1, 1, 1, t); T.widget('leaderboard', 1, 1, 1, t); });
   const st = T.snapshot(1000);
   ok('three widgets of one type in an update are one line: x3, the times added (9 ms)', st.widgets.length === 1 && st.widgets[0].count === 3 && st.widgets[0].avg === 9 && st.widgets[0].draw === 3); }
 
@@ -366,7 +366,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   ok('an answer without windows, stalls or marks (an older app) gives empty lists', none.windows.length === 0 && none.stalls.length === 0 && none.marks.length === 0);
   const bad = Perf.cleanMain({ windows: 'x', stalls: 5, marks: { a: 1 } });
   ok('...and a wrong kind of answer too', bad.windows.length === 0 && bad.stalls.length === 0 && bad.marks.length === 0);
-  const junk = Perf.cleanMain({ windows: [null, 'x', 5, { title: 'ok', pid: 1 }].concat(Array.from({ length: 20 }, (_, i) => ({ title: 'w' + i, pid: 100 + i }))), stalls: [null, { at: 1 }, { ms: 1 }, { at: 'x', ms: 5 }, { at: 1, ms: 'x' }].concat((Array as any).from({ length: 20 }, (_: any, i: any) => ({ at: i, ms: 100 + i }))), marks: [null, { at: 1 }, { text: 'x' }, { at: 1, text: '' }, { at: 1, text: '  ' }, { at: 'a', text: 'b' }].concat(Array.from({ length: 30 }, (_, i) => ({ at: i, text: 'm' + i }))) });
+  const junk = Perf.cleanMain({ windows: [null, 'x', 5, { title: 'ok', pid: 1 }].concat(Array.from({ length: 20 }, (_, i) => ({ title: 'w' + i, pid: 100 + i }))), stalls: [null, { at: 1 }, { ms: 1 }, { at: 'x', ms: 5 }, { at: 1, ms: 'x' }].concat((Array as any).from({ length: 20 }, (_: any, i: number) => ({ at: i, ms: 100 + i }))), marks: [null, { at: 1 }, { text: 'x' }, { at: 1, text: '' }, { at: 1, text: '  ' }, { at: 'a', text: 'b' }].concat(Array.from({ length: 30 }, (_, i) => ({ at: i, text: 'm' + i }))) });
   ok('windows: rubbish is skipped and at most 8 are given', junk.windows.length === 8 && junk.windows[0].title === 'ok');
   ok('stalls: rubbish is skipped and at most the last 10 are given', junk.stalls.length === 10 && junk.stalls[9].ms === 119 && junk.stalls[0].ms === 110);
   ok('marks: rubbish is skipped and at most the last 20 are given', junk.marks.length === 20 && junk.marks[19].text === 'm29' && junk.marks[0].text === 'm10');
@@ -383,13 +383,13 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   const m = Perf.cleanMain({ metrics: [{ type: 'Tab', pid: 11, cpu: 20, memMB: 900 }, { type: 'Tab', pid: 12, cpu: 25, memMB: 700 }], windows: [{ title: 'SlotForge Timing', pid: 11, visible: true }, { title: 'Live Race', pid: 12, live: true, visible: true, focused: true }],
     stalls: [{ at: 1760970061000, ms: 1468 }], marks: [{ at: 1760970060500, text: 'Live Race window opened (1460 ms in the core)' }] });
   const rep = Perf.report(r, m, { when: 'x', race: { name: 'T', widgets: 57, lanes: 2 } }), lines = rep.split('\n');
-  const at = (s: any) => lines.findIndex((x: any) => x.includes(s));
+  const at = (s: string) => lines.findIndex((x: string) => x.includes(s));
   ok('the report says where a screen update spends its time: the parts, the biggest first, with milliseconds', at('Where a screen update spends its time') >= 0 && lines[at('Where a screen update spends its time') + 1] === '  widgets 40 ms · state 12 ms');
   ok('...the slowest widgets with text, page and fit', lines[at('Slowest widgets') + 1] === '  leaderboard: 27 ms (text 2, page 5, fit 20)');
   ok('...the slow frames: how many, the average, the longest, what script, what page, what forced', rep.includes('Slow frames (over 50 ms) in the last 10 seconds: 100, 120 ms on average, the longest 120 ms. On average: scripts 60 ms (of which the page measuring itself 9 ms), drawing the page 55 ms'));
   ok('...and the slowest scripts', rep.includes('  slowest scripts: update race.js 41 ms'));
   ok('...the worst of the race with the time it started and how long ago', /Worst since the race started \(\d\d:\d\d:\d\d, 2 min 5 s ago\): slowest frame 100 ms, longest screen update 70 ms, longest stuck 0 ms, longest slow frame 120 ms, fewest frames \d+ a second, busiest \d+% of the time on updates/.test(rep));
-  const rows = lines.filter((x: any) => /^ {2}\d+:\d\d {2}/.test(x));
+  const rows = lines.filter((x: string) => /^ {2}\d+:\d\d {2}/.test(x));
   ok('...the rows of the history: 5 rows of 30 seconds (0:00 to 2:00 in steps of half a minute)', rows.length === 5 && rows[0].startsWith('  0:00') && rows[1].startsWith('  0:30') && rows[4].startsWith('  2:00'));
   ok('...each row with the frames, the update, the load, the memory of the app and the page, the elements and the CPU', /^ {2}2:00 {2}\d+ frames\/s · update 70 ms \(\d+% of the time, slowest 70\) · app \d+ MB · page \d+ MB · \d+ elements · window CPU 20%$/.test(rows[4]));
   ok('...the windows with their own CPU and memory', rep.includes('Windows (2 open):') && rep.includes('  SlotForge Timing: CPU 20%, 900 MB') && rep.includes('  Live Race: CPU 25%, 700 MB, in front'));
@@ -405,20 +405,20 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 { const M = Perf.createMonitor({ now: () => 0 }); M.newRace(0, 1760970000000); M.frame(0);
   for (let i = 0; i < 100; i++) M.sample({ fps: 30, updateAvg: i, updateMax: i, updateLoad: i }, null, {}, i * 30000);
-  const rep = Perf.report(M.snapshot(3000000), null, {}), rows = rep.split('\n').filter((x: any) => /^ {2}\d+:\d\d {2}/.test(x));
+  const rep = Perf.report(M.snapshot(3000000), null, {}), rows = rep.split('\n').filter((x: string) => /^ {2}\d+:\d\d {2}/.test(x));
   ok('a long race: at most 24 rows are in the report, and the first and the last of the race are among them', rows.length === 24 && rows[0].startsWith('  0:00') && rows[23].startsWith('  49:30'));
   const M2 = Perf.createMonitor({ now: () => 0 }); M2.newRace(0, 1); for (let i = 0; i < 24; i++) M2.sample({ fps: 30, updateAvg: i, updateMax: i, updateLoad: i }, null, {}, i * 30000);
-  ok('...24 rows are all given', Perf.report(M2.snapshot(1e9), null, {}).split('\n').filter((x: any) => /^ {2}\d+:\d\d {2}/.test(x)).length === 24); }
+  ok('...24 rows are all given', Perf.report(M2.snapshot(1e9), null, {}).split('\n').filter((x: string) => /^ {2}\d+:\d\d {2}/.test(x)).length === 24); }
 
 { const M = Perf.createMonitor({ now: () => 0 }); M.frame(0); M.update(5, 0);
   M.mark('a'); const r = M.snapshot(100);
   const m = Perf.cleanMain({ marks: [{ at: 1, text: 'from the core' }, { at: 5e12, text: 'late' }] });
-  const rep = Perf.report(r, m, {}), ev = rep.split('\n').filter((x: any) => /^ {2}\d\d:\d\d:\d\d {2}/.test(x));
+  const rep = Perf.report(r, m, {}), ev = rep.split('\n').filter((x: string) => /^ {2}\d\d:\d\d:\d\d {2}/.test(x));
   ok('what happened: the marks of the window and of the core are put in the order of the clock', ev.length === 3 && ev[0].includes('from the core') && ev[1].includes(' a') && ev[2].includes('late'));
   const many = Perf.cleanMain({ marks: Array.from({ length: 30 }, (_, i) => ({ at: i + 1, text: 'e' + i })) });
-  const rep2 = Perf.report(null, many, {}).split('\n').filter((x: any) => /^ {2}\d\d:\d\d:\d\d {2}/.test(x));
+  const rep2 = Perf.report(null, many, {}).split('\n').filter((x: string) => /^ {2}\d\d:\d\d:\d\d {2}/.test(x));
   ok('...at most the last 24 are in the report (1.61.1: room for the saves and the lists sent), and the core is given at most 20 of them', rep2.length === 20 && rep2[19].includes('e29') && rep2[0].includes('e10'));
-  const mixed = Perf.report({ marks: Array.from({ length: 10 }, (_, i) => ({ at: 100 + i * 2, text: 'w' + i })) }, Perf.cleanMain({ marks: Array.from({ length: 20 }, (_, i) => ({ at: 101 + i * 2, text: 'c' + i })) }), {}).split('\n').filter((x: any) => /^ {2}\d\d:\d\d:\d\d {2}/.test(x));
+  const mixed = Perf.report({ marks: Array.from({ length: 10 }, (_, i) => ({ at: 100 + i * 2, text: 'w' + i })) }, Perf.cleanMain({ marks: Array.from({ length: 20 }, (_, i) => ({ at: 101 + i * 2, text: 'c' + i })) }), {}).split('\n').filter((x: string) => /^ {2}\d\d:\d\d:\d\d {2}/.test(x));
   ok('...with the notes of the window and of the core together the last 24 are in the report, in the order of the clock', mixed.length === 24 && mixed[23].includes('c19') && mixed[0].includes('w3') && mixed[1].includes('c3') && mixed[2].includes('w4')); }
 
 { const rep = Perf.report(null, Perf.cleanMain({ windows: [{ title: 'Race', pid: 11 }, { title: 'Live Race', pid: 12, live: true, visible: false, minimized: true }, { title: 'Other', pid: 13, live: true }, { title: '', pid: 14 }], metrics: [{ type: 'Tab', pid: 12, cpu: 5, memMB: 50 }] }), {});
@@ -428,8 +428,8 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- the notes ----
 { const base = { fps: 60, updateAvg: 20, updates: 10, updateLoad: 5, updateMax: 25, longCount: 0, longMax: 0, widgets: [], parts: [], loaf: null, history: [] };
-  const has = (r: any, m: any, s: any) => Perf.notes(r, m).some((x: any) => x.includes(s));
-  const w = (avg: any, over: any = {}) => ({ ...base, updateAvg: 20, widgets: [{ type: 'leaderboard', avg, draw: 1, write: 1, fit: 1, count: 1, ...over }] });
+  const has = (r: any, m: any, s: string) => Perf.notes(r, m).some((x: string) => x.includes(s));
+  const w = (avg: number, over: any = {}) => ({ ...base, updateAvg: 20, widgets: [{ type: 'leaderboard', avg, draw: 1, write: 1, fit: 1, count: 1, ...over }] });
   ok('a widget that takes 7 ms of a 20 ms update (35% but under 8 ms) is not named', !has(w(7), null, 'The widget'));
   ok('...8 ms of a 40 ms update (20%) is not named, and 8 ms of 23 ms (34.8%) is not either', !has({ ...w(8), updateAvg: 40 }, null, 'The widget') && !has({ ...w(8), updateAvg: 23 }, null, 'The widget'));
   ok('...8 ms of a 22 ms update (36%) is named', has({ ...w(8), updateAvg: 22 }, null, 'The widget "leaderboard" takes 8 ms of every update, 36% of it'));
@@ -445,7 +445,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   ok('...forced layout: 5 ms and a quarter of the script is named', has({ ...base, loaf: { count: 3, avg: 100, max: 120, script: 20, render: 5, forced: 5, top: [] } }, null, 'the page measuring itself again and again'));
   ok('...4.9 ms is not', !has({ ...base, loaf: { count: 3, avg: 100, max: 120, script: 20, render: 5, forced: 4.9, top: [] } }, null, 'measuring itself'));
   ok('...5 ms of 40 ms script (under a quarter) is not', !has({ ...base, loaf: { count: 3, avg: 100, max: 120, script: 40, render: 5, forced: 5, top: [] } }, null, 'measuring itself'));
-  const row = (at: any, o: any = {}) => ({ at, fps: 30, update: 70, updateMax: 80, load: 50, memMB: 1000, winCpu: 20, heapMB: 100, dom: 3000, ...o });
+  const row = (at: number, o: any = {}) => ({ at, fps: 30, update: 70, updateMax: 80, load: 50, memMB: 1000, winCpu: 20, heapMB: 100, dom: 3000, ...o });
   const hist = (a: any, b: any, n = 3) => ({ ...base, history: [a, ...Array.from({ length: n - 2 }, (_, i) => row(30 + i * 5)), b] });
   ok('an update that took 70 ms and now takes 98 ms (x1.4) after a minute: "it gets slower during the race"', has(hist(row(0), row(60, { update: 98 })), null, 'it gets slower during the race') && has(hist(row(0), row(60, { update: 98 })), null, 'took 70 ms at 0:00 of the race and 98 ms at 1:00: it gets slower'));
   ok('...x1.39 is not', !has(hist(row(0), row(60, { update: 97.5 })), null, 'gets slower'));
@@ -500,10 +500,10 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- the notes at their edges ----
 { const base = { fps: 60, updateAvg: 20, updates: 10, updateLoad: 5, updateMax: 25, longCount: 0, longMax: 0, widgets: [], parts: [], loaf: null, history: [] };
-  const has = (r: any, m: any, s: any) => Perf.notes(r, m).some((x: any) => x.includes(s));
-  const w = (avg: any, over: any = {}) => ({ ...base, updateAvg: 20, widgets: [{ type: 'leaderboard', avg, draw: 1, write: 1, fit: 1, count: 1, ...over }] });
-  const loaf = (script: any, forced: any) => ({ ...base, loaf: { count: 3, avg: 100, max: 120, script, render: 5, forced, top: [] } });
-  const row = (at: any, o: any = {}) => ({ at, fps: 30, update: 70, updateMax: 80, load: 50, memMB: 1000, winCpu: 20, heapMB: 100, dom: 3000, ...o });
+  const has = (r: any, m: any, s: string) => Perf.notes(r, m).some((x: string) => x.includes(s));
+  const w = (avg: number, over: any = {}) => ({ ...base, updateAvg: 20, widgets: [{ type: 'leaderboard', avg, draw: 1, write: 1, fit: 1, count: 1, ...over }] });
+  const loaf = (script: number, forced: number) => ({ ...base, loaf: { count: 3, avg: 100, max: 120, script, render: 5, forced, top: [] } });
+  const row = (at: number, o: any = {}) => ({ at, fps: 30, update: 70, updateMax: 80, load: 50, memMB: 1000, winCpu: 20, heapMB: 100, dom: 3000, ...o });
   ok('two windows and none of them is the Live Race window: no note about it', !has(null, Perf.cleanMain({ windows: [{ title: 'Race', pid: 1 }, { title: 'Other', pid: 2 }] }), 'Live Race window is open'));
   ok('a widget whose page part is exactly half of its time is "mostly in putting it in the page" (10 of 20, the fit being less)', has(w(20, { fit: 5, draw: 5, write: 10 }), null, 'mostly in putting it in the page') && !has(w(20, { fit: 5, draw: 6, write: 9 }), null, 'mostly'));
   ok('slow frames: forced layout is named from 5 ms and a quarter of the script, not under 5 ms of a small script (4.9 of 10), not under a quarter of a big one (24.9 of 100)', has(loaf(100, 25), null, 'measuring itself') && !has(loaf(100, 24.9), null, 'measuring itself') && !has(loaf(10, 4.9), null, 'measuring itself') && has(loaf(10, 5), null, 'measuring itself'));
@@ -516,13 +516,13 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- 1.60.2: the note about drawing the page needs figures the browser really gave ----
 { const base = { fps: 60, updateAvg: 20, updates: 10, updateLoad: 5, updateMax: 25, longCount: 0, longMax: 0, widgets: [], parts: [], loaf: null, history: [] };
-  const has = (r: any, s: any) => Perf.notes(r, null).some((x: any) => x.includes(s));
-  const lo = (script: any, render: any, avg = 100) => ({ ...base, loaf: { count: 3, avg, max: 120, script, render, forced: 0, top: [] } });
+  const has = (r: any, s: string) => Perf.notes(r, null).some((x: string) => x.includes(s));
+  const lo = (script: number, render: number, avg = 100) => ({ ...base, loaf: { count: 3, avg, max: 120, script, render, forced: 0, top: [] } });
   ok('slow frames with 0 ms of scripts and 0 ms of drawing (the browser gave no detail) do not say the page is drawn too slowly', !has(lo(0, 0), 'drawing the page'));
   ok('...nor does a little drawing (4.9 ms) that is more than the scripts', !has(lo(0, 4.9), 'drawing the page') && !has(lo(1, 4.9), 'drawing the page'));
   ok('...5 ms of drawing that is more than the scripts is named', has(lo(0, 5), 'drawing the page') && has(lo(4, 5), 'drawing the page'));
   ok('...drawing that is not more than the scripts is not named', !has(lo(5, 5), 'drawing the page') && !has(lo(60, 30), 'drawing the page'));
-  const rep = (script: any, render: any, avg: any) => { const M = Perf.createMonitor({ now: () => 0 }); M.loaf({ dur: avg, script, render, forced: 0 }, 100); return Perf.report(M.snapshot(200), Perf.cleanMain({}), { when: 'x' }); };
+  const rep = (script: number, render: number, avg: number) => { const M = Perf.createMonitor({ now: () => 0 }); M.loaf({ dur: avg, script, render, forced: 0 }, 100); return Perf.report(M.snapshot(200), Perf.cleanMain({}), { when: 'x' }); };
   ok('the report says so when the browser does not tell where the time of the slow frames went (scripts and drawing together under a quarter)', rep(0, 0, 100).includes('drawing the page 0 ms (the browser does not say where the rest of the time went)') && rep(10, 14, 100).includes('(the browser does not say'));
   ok('...and does not when it does (a quarter or more)', !rep(10, 15, 100).includes('the browser does not say') && !rep(60, 30, 120).includes('the browser does not say'));
   ok('the table of the widgets says that making the text includes seeing whether it changed', Perf.report({ ...base, seconds: 20, widgets: [{ type: 'clock', avg: 2, draw: 2, write: 0, fit: 0, count: 1 }], parts: [] }, Perf.cleanMain({}), { when: 'x' }).includes('making the text and seeing whether it changed')); }
@@ -542,7 +542,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   ok('slow frames without a named script have no line of slowest scripts', rq.includes('Slow frames (over 50 ms)') && !rq.includes('slowest scripts'));
   const T = Perf.createMonitor({ now: () => 0 }); T.newRace(0, wall); T.frame(0);
   for (let i = 0; i < 100; i++) T.sample({ fps: 30, updateAvg: i, updateMax: i, updateLoad: i }, null, {}, i * 30000);
-  const rows = Perf.report(T.snapshot(3000000), null, {}).split('\n').filter((x: any) => /^ {2}\d+:\d\d {2}/.test(x));
+  const rows = Perf.report(T.snapshot(3000000), null, {}).split('\n').filter((x: string) => /^ {2}\d+:\d\d {2}/.test(x));
   ok('a long race: the rows that are left are spread over the race (the 3rd one is the 10th of 100: 4:30)', rows[1].startsWith('  2:00') && rows[2].startsWith('  4:30') && rows[22].startsWith('  47:30'));
   const none = Perf.report(null, Perf.cleanMain({ metrics: [] }), {});
   ok('a core that tells no windows and no stalls has no list of them in the report', !none.includes('Windows (') && !none.includes('stuck for over'));
@@ -551,7 +551,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- 1.60.4: the longest update of the race says which parts it spent its time on, and when ----
 { const M = Perf.createMonitor({ now: () => 0 }); M.newRace(1000, 1760970000000);
-  const upd = (parts: any, total: any, t: any) => { parts.forEach(([n, v]: any) => M.part(n, v, t)); M.update(total, t); };
+  const upd = (parts: ((string | number)[])[], total: number, t: number) => { parts.forEach(([n, v]: any) => M.part(n, v, t)); M.update(total, t); };
   upd([['save point', 0.3], ['widgets', 4.6], ['panels', 0.2]], 5, 2000);
   let r = M.snapshot(2000);
   ok('the longest update keeps its parts of at least a millisecond (the small ones are left out) and when it was, in seconds from the start of the race', r.race.update === 5 && r.race.updateAt === 1 && r.race.updateParts.length === 1 && r.race.updateParts[0].name === 'widgets' && r.race.updateParts[0].ms === 4.6, JSON.stringify(r.race));
@@ -561,7 +561,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   upd([['widgets', 90]], 100, 7000); upd([['widgets', 90]], 169, 7500); r = M.snapshot(7500);
   ok('...a shorter update after it (or an equal one) does not take its place', r.race.update === 169 && r.race.updateAt === 5 && r.race.updateParts[0].name === 'save point');
   const rep = Perf.report(r, null, {});
-  ok('...the report says it: the figure, then (at the time of the race: the parts)', rep.includes('longest screen update 169 ms (at 0:05: save point 151 ms, widgets 14 ms, panels 3 ms), longest stuck'), rep.split('\n').find((x: any) => x.includes('Worst since')));
+  ok('...the report says it: the figure, then (at the time of the race: the parts)', rep.includes('longest screen update 169 ms (at 0:05: save point 151 ms, widgets 14 ms, panels 3 ms), longest stuck'), rep.split('\n').find((x: string) => x.includes('Worst since')));
   const N = Perf.createMonitor({ now: () => 0 }); N.newRace(0, 1); N.update(60, 1000); N.part('b', 80, 2000); N.update(90, 2000);
   ok('...the parts of the update before are not in the next one, and the parts of one name are added up', N.snapshot(2000).race.updateParts.length === 1 && N.snapshot(2000).race.updateParts[0].name === 'b');
   const S = Perf.createMonitor({ now: () => 0 }); S.newRace(0, 1); S.part('widgets', 10, 100); S.part('widgets', 15, 100); S.part('state', 2, 100); S.update(30, 100);
@@ -579,7 +579,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- 1.60.5: the longest update also names its slowest widgets; a row says what its slowest update was; the Delta Timer badges are counted ----
 { const M = Perf.createMonitor({ now: () => 0 }); M.newRace(1000, 1760970000000);
-  const wid: any = (list: any, t: any) => list.forEach(([ty, d, w, f]: any) => M.widget(ty, d, w, f, t));
+  const wid: any = (list: any, t?: number) => list.forEach(([ty, d, w, f]: any) => M.widget(ty, d, w, f, t));
   wid([['laptime', 0.1, 0.2, 0], ['clock', 0.1, 0.2, 0]], 2000); M.part('widgets', 4, 2000); M.update(5, 2000);
   let r = M.snapshot(2000);
   ok('the longest update keeps the widgets that took a millisecond or more (the small ones are left out), by type, with text, page and fit apart', r.race.updateWidgets.length === 0 && r.race.update === 5);
@@ -590,7 +590,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   ok('...the figures are rounded to a tenth: text, page, fit and the total', w[0].ms === 63.8 && w[0].draw === 1.3 && w[0].write === 1.7 && w[0].fit === 60.8 && w[1].fit === 59.4, JSON.stringify(w[0]));
   wid([['x', 0, 0, 90]], 7000); M.update(100, 7000); wid([['y', 0, 0, 90]], 7500); M.update(160.34, 7500); r = M.snapshot(7500);
   ok('...a shorter update after it, or an equal one, does not take its place', r.race.updateWidgets[0].type === 'dsessionrecord' && r.race.update === 160.3);
-  const rep = Perf.report(r, null, {}).split('\n'), at = rep.findIndex((x: any) => x.startsWith('Worst since the race started'));
+  const rep = Perf.report(r, null, {}).split('\n'), at = rep.findIndex((x: string) => x.startsWith('Worst since the race started'));
   ok('...the report says it on a line under the worst figures: type x count: ms (text, page, fit), the biggest first', rep[at + 1] === '  The widgets in that update: dsessionrecord x2: 63.8 ms (text 1.3, page 1.7, fit 60.8) · dlaptime: 60.3 ms (text 0.4, page 0.5, fit 59.4) · carpicture: 5.5 ms (text 5.5, page 0, fit 0) · avatar: 1.2 ms (text 1.2, page 0, fit 0)', rep[at + 1]);
   const N = Perf.createMonitor({ now: () => 0 }); N.newRace(0, 1); wid.call(null, []); N.widget('a', 0, 0, 80, 100); N.update(90, 100); N.widget('b', 0, 0, 50, 200); N.update(95, 200);
   ok('...the widgets of the update before are not in the next one', N.snapshot(200).race.updateWidgets.length === 1 && N.snapshot(200).race.updateWidgets[0].type === 'b');
@@ -613,7 +613,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   const snap = M.snapshot(2100); M.sample(snap, null, {}, 2100);
   const h = M.snapshot(2100).history[0];
   ok('the first row has the update from before the race clock started: a race that starts with a slow update (the screen being built) says what it was', h.slow && h.slow.ms === 369 && h.slow.parts[0].name === 'widgets' && h.slow.widgets.map((x: any) => x.type).join() === 'dlaptime,avatar', JSON.stringify(h));
-  const rows = Perf.report(M.snapshot(2100), null, {}).split('\n'), at = rows.findIndex((x: any) => /^ {2}0:00 /.test(x));
+  const rows = Perf.report(M.snapshot(2100), null, {}).split('\n'), at = rows.findIndex((x: string) => /^ {2}0:00 /.test(x));
   ok('...and the report puts it under the row: the slowest update, its parts, its widgets', at > 0 && rows[at + 1] === '        its slowest update (369 ms): widgets 330 ms · dlaptime: 200 ms (text 0, page 0, fit 200) · avatar: 100 ms (text 100, page 0, fit 0)', rows[at + 1]);
   const Q = Perf.createMonitor({ now: () => 0 }); Q.newRace(0, 1); Q.part('widgets', 10, 100); Q.update(15, 100); Q.sample(Q.snapshot(200), null, {}, 200);
   ok('a row whose slowest update is under 20 ms has nothing to say about it (null, and no extra line)', Q.snapshot(200).history[0].slow === null && !Perf.report(Q.snapshot(200), null, {}).includes('its slowest update'));
@@ -646,14 +646,14 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   ok('...a resize is counted on its own (the widget or the window changed size), and is not one of the looks of an update', d[0].resize === 1 && d[0].calls === 6);
   ok('...the last measure is kept (rounded to a tenth), and the last change of shape with what it was before', JSON.stringify(d[0].last) === JSON.stringify({ m: { boxW: 59, boxH: 97, w: 62.3, h: 40, row: true }, how: 'tight', steps: 0, from: '▼ -0.00|dlt-badge down|', to: '▲ +0.00|dlt-badge up|' }), JSON.stringify(d[0].last));
   ok('...a type that was only left alone has nothing measured to show', d[1].last === null && d[1].skipped === 1);
-  const R = Perf.report(M.snapshot(2000), null, {}).split('\n'), at = R.findIndex((x: any) => x.startsWith('Delta Timer badges'));
+  const R = Perf.report(M.snapshot(2000), null, {}).split('\n'), at = R.findIndex((x: string) => x.startsWith('Delta Timer badges'));
   ok('the report has a part for the Delta Timer badges, with the counts that are not zero in plain words', at >= 0 && R[at + 1] === '  dlaptime: 6 badges looked at in the last 1 s, 4 measured, 2 left alone; the widget or the window changed size 1 time(s) (each time every badge is measured again)' &&
     R[at + 2] === '    why measured: 1 for the first time, 1 the text changed shape (signs, number of figures, class or style), 1 the regular check (every 30th time), 1 it did not fit with room to spare the last time' &&
     R[at + 3] === '    how it came out: 1 fitted with room to spare, 2 had to be made smaller (1.5 steps on average), 1 fitted, but without room to spare' &&
     R[at + 4] === '    last measured: badge box 59 x 97 px, text 62.3 x 40 px, value and badge side by side' && R[at + 5] === '    last change of shape: "▼ -0.00|dlt-badge down|" -> "▲ +0.00|dlt-badge up|"' && R[at + 6] === '  dbestlap: 1 badge looked at in the last 1 s, 0 measured, 1 left alone', JSON.stringify(R.slice(at, at + 8)));
   { const C = Perf.createMonitor({ now: () => 0 }); C.delta('col', { why: 'first', how: 'shrunk', steps: 1, m: { ...m, row: false } }, 1000); C.delta('odd', { why: 'first', how: 'unknown', steps: 0, m: { ...m, row: undefined } }, 1000);
-    const T2 = Perf.report(C.snapshot(2000), null, {}); const lm = T2.split('\n').filter((x: any) => x.includes('last measured'));
-    ok('...a badge below the value, or one whose layout is not known, says so; one that could not be measured says that', lm.length === 2 && lm.some((x: any) => x.endsWith('badge below the value')) && lm.some((x: any) => x.endsWith('layout not known')) && T2.includes('1 could not be measured (not on the screen yet)'), lm.join(' | ')); }
+    const T2 = Perf.report(C.snapshot(2000), null, {}); const lm = T2.split('\n').filter((x: string) => x.includes('last measured'));
+    ok('...a badge below the value, or one whose layout is not known, says so; one that could not be measured says that', lm.length === 2 && lm.some((x: string) => x.endsWith('badge below the value')) && lm.some((x: string) => x.endsWith('layout not known')) && T2.includes('1 could not be measured (not on the screen yet)'), lm.join(' | ')); }
   const W = Perf.createMonitor({ now: () => 0 }); W.delta('a', { why: 'first', how: 'roomy', steps: 0, m }, 1000);
   ok('the figures are for the last ten seconds: after that they are forgotten (the last measure is kept for the type)', W.snapshot(20000).delta.length === 0);
   const B = Perf.createMonitor({ now: () => 0 });
@@ -673,8 +673,8 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   ok('...and a type that never changed shape has no such line, but has its last measure', !Perf.report(Z2.snapshot(200), null, {}).includes('last change of shape') && Perf.report(Z2.snapshot(200), null, {}).includes('last measured: badge box 59 x 97 px'));
   const Z3 = Perf.createMonitor({ now: () => 0 }); for (let i = 0; i < 10; i++) Z3.delta('quiet', { why: 'skip' }, 100); Z3.delta('busy', { why: 'first', how: 'roomy', steps: 0, m }, 100); Z3.delta('busy', { why: 'again', how: 'roomy', steps: 0, m }, 100);
   ok('the types are ordered by what was measured, not by how often they were looked at', Z3.snapshot(200).delta.map((x: any) => x.type).join() === 'busy,quiet');
-  const rz = Perf.report(Z3.snapshot(200), null, {}).split('\n'), qz = rz.findIndex((x: any) => x.startsWith('  quiet:'));
-  ok('...a type that was only left alone has no "why measured" and no "how it came out"', qz > 0 && !rz.slice(qz, qz + 3).some((x: any) => x.includes('why measured') || x.includes('how it came out')));
+  const rz = Perf.report(Z3.snapshot(200), null, {}).split('\n'), qz = rz.findIndex((x: string) => x.startsWith('  quiet:'));
+  ok('...a type that was only left alone has no "why measured" and no "how it came out"', qz > 0 && !rz.slice(qz, qz + 3).some((x: string) => x.includes('why measured') || x.includes('how it came out')));
   const Z4 = Perf.createMonitor({ now: () => 0 }); Z4.delta('r', { why: 'resize' }, 100); Z4.delta('r', { why: 'resize' }, 100);
   ok('a type that was only resized (no update looked at it) is in the report with that', Z4.snapshot(200).delta.length === 1 && Z4.snapshot(200).delta[0].calls === 0 && Z4.snapshot(200).delta[0].resize === 2 && Perf.report(Z4.snapshot(200), null, {}).includes('r: 0 badges looked at in the last 0 s, 0 measured, 0 left alone; the widget or the window changed size 2 time(s)'));
   const Z5 = Perf.createMonitor({ now: () => 0 }); Z5.delta('a', { why: 'shape', how: 'roomy', steps: 0, key: 'new', prev: 'old' }, 100); Z5.reset(); Z5.delta('a', { why: 'skip' }, 200);
@@ -688,11 +688,11 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
   const d = K.snapshot(2000).delta;
   ok('a badge that is left alone with the smaller size found before is counted as left alone, and as "kept" (a part of the left-alone ones)', d.length === 1 && d[0].calls === 7 && d[0].skipped === 6 && d[0].kept === 5 && d[0].measured === 1, JSON.stringify(d));
   ok('...it is not a measure: how it came out and the steps are not touched, and the last measure stays what it was', d[0].shrunk === 1 && d[0].steps === 2 && d[0].roomy === 0 && d[0].unknown === 0 && d[0].last && d[0].last.how === 'shrunk' && d[0].last.steps === 2 && d[0].last.m.boxW === 59);
-  const R = Perf.report(K.snapshot(2000), null, {}).split('\n'), at = R.findIndex((x: any) => x.startsWith('Delta Timer badges'));
+  const R = Perf.report(K.snapshot(2000), null, {}).split('\n'), at = R.findIndex((x: string) => x.startsWith('Delta Timer badges'));
   ok('the report says it in plain words, after the left-alone count', R[at + 1] === '  dlaptime: 7 badges looked at in the last 1 s, 1 measured, 6 left alone (5 of them put at the smaller size that was found before)', R[at + 1]);
   ok('...and the heading tells that a badge that had to be made smaller is put at the size found before', R[at].includes('one that had to be made smaller is put at the size found before'));
   const N = Perf.createMonitor({ now: () => 0 }); N.delta('a', { why: 'first', how: 'roomy', steps: 0, m }, 1000); N.delta('a', { why: 'skip' }, 1100);
-  const Rn = Perf.report(N.snapshot(2000), null, {}).split('\n'), an = Rn.findIndex((x: any) => x.startsWith('Delta Timer badges'));
+  const Rn = Perf.report(N.snapshot(2000), null, {}).split('\n'), an = Rn.findIndex((x: string) => x.startsWith('Delta Timer badges'));
   ok('without any kept the line is as before (no clause)', Rn[an + 1] === '  a: 2 badges looked at in the last 1 s, 1 measured, 1 left alone' && N.snapshot(2000).delta[0].kept === 0, Rn[an + 1]);
   const O = Perf.createMonitor({ now: () => 0 }); O.delta('a', { why: 'first', how: 'kept', steps: 0, m }, 1000); O.delta('a', { why: 'resize', how: 'kept' }, 1000); O.delta('a', { why: 'recheck', how: 'kept', steps: 1 }, 1100);
   ok('"kept" only means something on a badge that was left alone: on a measure it is an odd answer, counted as unknown; on a resize it is nothing', O.snapshot(2000).delta[0].kept === 0 && O.snapshot(2000).delta[0].unknown === 2 && O.snapshot(2000).delta[0].resize === 1);
@@ -705,7 +705,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- 1.61.0: the database in the report ----
 { const DB = { file: { bytes: 147200000, saves: 12, lastMs: 913.46, maxMs: 1210.4, textMs: 402.2, fileMs: 511.3, failed: 0 }, settings: { bytes: 5120, writes: 9, lastMs: 1.84, maxMs: 6.2, failed: 0 }, tables: [{ name: 'drivers', bytes: 91000000 }, { name: 'laps', bytes: 41500000 }, { name: 'audioSets', bytes: 9300000 }, { name: 'cars', bytes: 800000 }, { name: 'tracks', bytes: 412000 }, { name: 'sixth', bytes: 1 }], total: 147200000 };
-  const m = Perf.cleanMain({ database: DB }), rep = Perf.report(R0, m, {}), L = rep.split('\n'), at = (re: any) => L.findIndex((x: any) => re.test(x)), has = (r: any, mm: any, re: any) => Perf.notes(r, mm).some((x: any) => re.test(x));
+  const m = Perf.cleanMain({ database: DB }), rep = Perf.report(R0, m, {}), L = rep.split('\n'), at = (re: RegExp) => L.findIndex((x: string) => re.test(x)), has = (r: any, mm: any, re: RegExp) => Perf.notes(r, mm).some((x: string) => re.test(x));
   ok('1.61.0: the report tells the database file: its size, the saves since the start, the last, the time of the text and of the file, the slowest, the failed', rep.includes('Database file (1.61.0): 147.2 MB, 12 saved since the app started (saving in the background is off), last 913.5 ms (making the text 402.2, writing the file 511.3), slowest 1210.4 ms in the core, 0 failed'));
   ok('...the settings file: size, written, last, slowest, failed', rep.includes('Settings file: 5.1 KB, 9 written, last 1.8 ms, slowest 6.2 ms, 0 failed'));
   ok('...and the biggest parts, five of them, counted (the sixth is left out)', rep.includes('Biggest parts of the database (counted, about): drivers 91 MB, laps 41.5 MB, audioSets 9.3 MB, cars 800 KB, tracks 412 KB') && !rep.includes('sixth'));
@@ -724,7 +724,7 @@ const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f
 
 // ---- 1.61.2: the database saved in the background, in the report ----
 { const base = { bytes: 154900000, saves: 6, lastMs: 12.44, maxMs: 374.6, textMs: 12.44, fileMs: 480.23, failed: 0 };
-  const mk = (f: any) => Perf.cleanMain({ database: { file: { ...base, ...f }, settings: { bytes: 5120, writes: 1 }, tables: [] } }), line = (m: any) => Perf.report(R0, m, {}).split('\n').find((x: any) => x.startsWith('Database file')), has = (m: any, re: any) => Perf.notes(R0, m).some((x: any) => re.test(x));
+  const mk = (f: any) => Perf.cleanMain({ database: { file: { ...base, ...f }, settings: { bytes: 5120, writes: 1 }, tables: [] } }), line = (m: any) => Perf.report(R0, m, {}).split('\n').find((x: string) => x.startsWith('Database file')), has = (m: any, re: RegExp) => Perf.notes(R0, m).some((x: string) => re.test(x));
   ok('1.61.2: the last save was in the background: the line says how long the core was busy (the text) and that the file was written in the background, and how many of the saves were', line(mk({ background: true, on: true, bgSaves: 5, bgMaxMs: 12.44 })) === 'Database file (1.61.0): 154.9 MB, 6 saved since the app started, 5 of them in the background, last 12.4 ms in the core (making the text 12.4; the file was written in the background in 480.2 ms), slowest 374.6 ms in the core, 0 failed');
   ok('...switched on but nothing saved in the background yet (only the start): the line says it is on', line(mk({ on: true })) === 'Database file (1.61.0): 154.9 MB, 6 saved since the app started (saving in the background is on), last 12.4 ms (making the text 12.4, writing the file 480.2), slowest 374.6 ms in the core, 0 failed');
   ok('...switched off: the line says it is off', line(mk({ on: false })).includes('(saving in the background is off)') && line(mk({})).includes('(saving in the background is off)'));

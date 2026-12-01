@@ -177,13 +177,13 @@ function bopCommand(c: any) {
 }
 // The corrections of the review (renderer/review.js apply, and the stints of a Time Token Session): only the known ones, each with only its own fields, all of the right kind.
 // A car, a lap, a penalty (k) and a stint (sid) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
-const own = (o: any, k: any) => Object.prototype.hasOwnProperty.call(o, k);
-const KEY = (k: any) =>
+const own = (o: any, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+const KEY = (k: unknown) =>
   typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
 const IDX = (v: any) => Number.isSafeInteger(v) && v >= 0,
-  OPT = (f: any) => (v: any) => v === undefined || f(v),
-  BOOL = OPT((v: any) => typeof v === 'boolean'),
-  NUM = (max: any) => (v: any) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+  OPT = (f: any) => (v?: string | number | boolean | null) => v === undefined || f(v),
+  BOOL = OPT((v: unknown) => typeof v === 'boolean'),
+  NUM = (max: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const DAY_MS = 864e5,
   CAR = { car: IDX };
 const REVIEW_OPS = {
@@ -198,11 +198,11 @@ const REVIEW_OPS = {
   adjustreset: CAR,
   forgive: { car: IDX, k: IDX },
   addtime: { car: IDX, ms: (v: any) => NUM(DAY_MS)(v) && v > 0 },
-  adjust: { car: IDX, ms: OPT((v: any) => Number.isInteger(v) && NUM(DAY_MS)(v)), laps: OPT(NUM(100000)), points: OPT(NUM(100000)) },
+  adjust: { car: IDX, ms: OPT((v: unknown) => Number.isInteger(v) && NUM(DAY_MS)(v)), laps: OPT(NUM(100000)), points: OPT(NUM(100000)) },
   invalid: { car: IDX, lap: IDX, on: BOOL },
   removelap: { car: IDX, lap: IDX, recalc: BOOL },
   sector: { car: IDX, sector: (v: any) => v === undefined || v === null || (Number.isInteger(v) && v >= 0 && v <= 1000) },
-  sectormove: { car: IDX, dir: (v: any) => v === -1 || v === 1 },
+  sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 },
   tkinvalid: { sid: IDX, lap: IDX, on: BOOL },
   tkremove: { sid: IDX, lap: IDX, recalc: BOOL }
 };
@@ -278,7 +278,7 @@ function cleanCommand(c: any) {
 // o: { root (the renderer folder), appRoot (holds node_modules), schema, getSettings(), list(entity), customFields(entity), getLive() -> {stat, dyn}, onCommand(cmd) }
 // The live pages are for this computer and the local network. A browser must reach them by an IP address, localhost or a local name
 // (this computer's own name, alone or with a home-network suffix: .local, .lan, .home.arpa, .home, .internal, .localdomain or a FRITZ!Box router's .fritz.box); any other name could be a public web address pointing here, and is refused (DNS rebinding).
-function localHost(host: any) {
+function localHost(host?: string | null) {
   const net = require('net');
   let h = String(host || '')
     .trim()
@@ -299,8 +299,9 @@ function localHost(host: any) {
   );
 }
 // A POST must say it is JSON (a page on another site cannot send that without asking first), and a browser that names the page it comes from must come from this one.
-const jsonPost = (req: any) => /^application\/json\s*(;|$)/i.test(String(req.headers['content-type'] || ''));
-const sameOrigin = (req: any) => {
+const jsonPost = (req: import('node:http').IncomingMessage) =>
+  /^application\/json\s*(;|$)/i.test(String(req.headers['content-type'] || ''));
+const sameOrigin = (req: import('node:http').IncomingMessage) => {
   const o = req.headers.origin;
   if (o === undefined) return true;
   try {
@@ -309,9 +310,9 @@ const sameOrigin = (req: any) => {
     return false;
   }
 };
-const loopback = (a: any) => /^(127\.|::1$|::ffff:127\.)/.test(String(a || ''));
+const loopback = (a: string) => /^(127\.|::1$|::ffff:127\.)/.test(String(a || ''));
 // what other devices see of a record: a driver's date of birth stays on this computer
-function publicList(entity: any, rows: any) {
+function publicList(entity: string, rows: any) {
   if (entity !== 'drivers' || !Array.isArray(rows)) return rows;
   return rows.map(r => {
     if (!r || typeof r !== 'object' || !('dateOfBirth' in r)) return r;
@@ -332,13 +333,13 @@ function createServer(o: any) {
   const pairs = new Map<any, any>(), // code -> { pw, at }
     PAIR_MS = o.pairMs ?? 10 * 60e3,
     MAX_PAIRS = 8;
-  const issueToken = (pw: any) => {
+  const issueToken = (pw: string) => {
     const token = crypto.randomBytes(24).toString('hex');
     tokens.set(token, { pw, at: Date.now() });
     for (const [t, e] of tokens) if (tokens.size > MAX_TOKENS || Date.now() - e.at > TOKEN_MS) tokens.delete(t); // (the oldest go first)
     return token;
   };
-  const tokenOk = (t: any, pw: any) => {
+  const tokenOk = (t: string | null | undefined, pw: string) => {
     const e = typeof t === 'string' && tokens.get(t);
     if (!e) return false;
     if (Date.now() - e.at > TOKEN_MS) {
@@ -360,12 +361,12 @@ function createServer(o: any) {
     LOCK_MS = o.lockMs ?? 2000,
     LOCK_MAX = o.lockMaxMs ?? 15 * 60e3,
     FORGET_MS = 3600e3;
-  const lockOf = (r: any, after: any) => {
+  const lockOf = (r: any, after: number) => {
     r.n++;
     r.last = Date.now();
     if (r.n >= after) r.until = r.last + Math.min(LOCK_MAX, LOCK_MS * 2 ** Math.min(30, r.n - after));
   };
-  const recOf = (addr: any) => {
+  const recOf = (addr: string) => {
     let r = AUTH.by.get(addr);
     if (r && Date.now() - r.last > FORGET_MS) r = null;
     if (!r) {
@@ -379,23 +380,23 @@ function createServer(o: any) {
   // (2.4.0) the lock for all devices does not shut out this computer or a device that already logged in: twenty wrong guesses from
   // somewhere on the wifi must not keep the Race Director out for the whole race (each device still has its own lock)
   const trusted = new Set<any>(),
-    trust = (addr: any) => {
+    trust = (addr: string) => {
       trusted.delete(addr);
       if (trusted.size >= 64) trusted.delete(trusted.values().next().value);
       trusted.add(addr);
     },
-    allUntil = (addr: any) => (loopback(addr) || trusted.has(addr) ? 0 : AUTH.all.until);
+    allUntil = (addr: string) => (loopback(addr) || trusted.has(addr) ? 0 : AUTH.all.until);
   const MAX_PER_ADDR = o.maxPerAddress ?? 8;
-  const send = (res: any, code: any, body: any, type = 'application/json') => {
+  const send = (res: import('node:http').ServerResponse, code: number, body: any, type = 'application/json') => {
     res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
   const password = () => String((o.getSettings() || {}).netPassword || '');
-  const body = (req: any) =>
+  const body = (req: import('node:http').IncomingMessage) =>
     new Promise((resolve, reject) => {
       let n = 0;
       const parts: any[] = [];
-      req.on('data', (c: any) => {
+      req.on('data', (c: Buffer) => {
         n += c.length;
         if (n > 1e6) {
           reject(new Error('too big'));
@@ -435,19 +436,19 @@ function createServer(o: any) {
   };
   const ping = setInterval(() => clients.forEach(c => deliver(c, ': ping\n\n')), o.pingMs ?? 25000);
   if (ping.unref) ping.unref();
-  const same = (a: any, b: any) => {
+  const same = (a: string, b: string) => {
     const x = crypto.createHash('sha256').update(a).digest(),
       y = crypto.createHash('sha256').update(b).digest();
     return crypto.timingSafeEqual(x, y);
   };
 
-  function serveFile(res: any, file: any) {
+  function serveFile(res: import('node:http').ServerResponse, file: string) {
     return fs.promises.readFile(file).then(
-      (data: any) => send(res, 200, data, (MIME as any)[path.extname(file).toLowerCase()] || 'application/octet-stream'),
+      (data: Buffer) => send(res, 200, data, (MIME as any)[path.extname(file).toLowerCase()] || 'application/octet-stream'),
       () => send(res, 404, { error: 'not found' })
     );
   }
-  function inside(base: any, rel: any) {
+  function inside(base: string, rel: string) {
     const f = path.resolve(base, '.' + path.sep + rel),
       b = path.resolve(base);
     return f === b || f.startsWith(b + path.sep) ? f : null;
@@ -609,7 +610,7 @@ function createServer(o: any) {
     }
   }
 
-  const server = http.createServer((req: any, res: any) => {
+  const server = http.createServer((req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
     if (work.closing) {
       res.setHeader('Retry-After', '2');
       send(res, 503, { error: 'Timing is closing', code: 'APP_CLOSING' });
@@ -630,7 +631,7 @@ function createServer(o: any) {
     for (const req of requests) if (!req.complete) req.destroy();
   }
   return {
-    listen: (port: any, host = '0.0.0.0') =>
+    listen: (port: number, host = '0.0.0.0') =>
       new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, host, () => {
@@ -650,7 +651,7 @@ function createServer(o: any) {
         });
       })()),
     // tell every connected browser: event 'static' or 'push'
-    broadcast: (event: any, data: any) => {
+    broadcast: (event: string, data: any) => {
       if (!clients.size) return;
       const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
       clients.forEach(c => deliver(c, msg));

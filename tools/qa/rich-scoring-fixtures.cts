@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'../../tests/fixtures/paddock-rich-history');
 const base=()=>JSON.parse(fs.readFileSync(path.join(root,'create.json')));
 function cases(){
  const fixtures: any[]=[];
- const add=(name: any,edit: any,timingEvidence: any,expected: any={overallWins:1,classWins:0})=>{
+ const add=(name: string,edit: any,timingEvidence: any,expected: any={overallWins:1,classWins:0})=>{
   const operation=base();operation.operationId='fixture-'+name;operation.sessionId='fixture-'+name;operation.bundle.race.name='Qualification · '+name;
   operation.bundle.context.classification=operation.bundle.context.classification.filter((a: any)=>a.scope==='overall');operation.bundle.context.classes=[];
   edit(operation.bundle);fixtures.push({name,qualificationOnly:true,timingEvidence,operation,expected});

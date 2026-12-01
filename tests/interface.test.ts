@@ -31,8 +31,8 @@ test('every ready-made theme has readable text: normal, quiet, in the accent col
   const all = themes();
   assert.deepEqual(
     Object.keys(all).sort(),
-    Theme.THEMES.map((t: any) => t[0])
-      .filter((t: any) => t !== 'custom')
+    Theme.THEMES.map((t: string[]) => t[0])
+      .filter((t: string) => t !== 'custom')
       .sort()
   );
   for (const [name, c] of Object.entries<any>(all)) {
@@ -52,7 +52,7 @@ test('every ready-made theme has readable text: normal, quiet, in the accent col
   }
 });
 test('the accent as a text colour and as the fill behind button text go through their own colours', () => {
-  for (const name of fs.readdirSync(R).filter((n: any) => n.endsWith('.css'))) {
+  for (const name of fs.readdirSync(R).filter((n: string) => n.endsWith('.css'))) {
     const s = fs.readFileSync(path.join(R, name), 'utf8');
     assert(!/(^|[;{\s])color:var\(--accent\)/.test(s), name + ': text in the accent colour uses --accent-text');
     for (const rule of s.match(/\{[^{}]*color:var\(--on-accent\)[^{}]*\}/g) || [])
@@ -75,11 +75,11 @@ test('the settings search finds a setting by a few words in any order, with its 
   assert(SI.search('e', 99).length <= 99);
 });
 test('every word of the settings search is still on its page (a renamed setting is noticed: refresh the index with tools/settings-index)', () => {
-  const read = (d: any) =>
+  const read = (d: string) =>
     fs
       .readdirSync(d)
-      .filter((n: any) => /\.(js|ts|html)$/.test(n) && !n.endsWith('.d.ts') && n !== 'settingsindex.js') // (a screen that became .ts too: TypeScript, phase 4)
-      .map((n: any) => fs.readFileSync(path.join(d, n), 'utf8'))
+      .filter((n: string) => /\.(js|ts|html)$/.test(n) && !n.endsWith('.d.ts') && n !== 'settingsindex.js') // (a screen that became .ts too: TypeScript, phase 4)
+      .map((n: string) => fs.readFileSync(path.join(d, n), 'utf8'))
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
   const composed = new Set([
@@ -109,9 +109,9 @@ function serve(settings: any) {
     failDelay: 1,
     lockMs: 1
   });
-  return s.listen(0, '127.0.0.1').then((port: any) => ({ s, port }));
+  return s.listen(0, '127.0.0.1').then((port: number) => ({ s, port }));
 }
-const post = (port: any, p: any, data: any): Promise<any> =>
+const post = (port: number, p: string, data: any): Promise<any> =>
   new Promise((resolve, reject) => {
     const body = JSON.stringify(data);
     const req = http.request(
@@ -127,9 +127,9 @@ const post = (port: any, p: any, data: any): Promise<any> =>
           Origin: 'http://127.0.0.1:' + port
         }
       },
-      (res: any) => {
+      (res: import('node:http').IncomingMessage) => {
         let t = '';
-        res.on('data', (c: any) => (t += c));
+        res.on('data', (c: Buffer) => (t += c));
         res.on('end', () => resolve({ code: res.statusCode, body: JSON.parse(t || '{}') }));
       }
     );

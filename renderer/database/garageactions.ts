@@ -19,7 +19,7 @@ const GarageLooks = {
     else delete cars[id];
     state.settings = await api.setSettings({ garage: { ...g, cars } });
   },
-  async log(id: any, entry: any) {
+  async log(id: string, entry: any) {
     await GarageLooks.set(id, { log: Garage.logAdd(GarageLooks.of(id).log, { date: new Date().toISOString(), ...entry }) });
   }
 };

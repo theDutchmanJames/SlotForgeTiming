@@ -1,10 +1,11 @@
 // Optional presentation tools. Never write to the timing engine or race data.
 const WidgetDesignLib = (function (root: any) {
   const frame = () => root.Frame || (typeof require === 'function' ? require('./frame.js') : null);
-  const esc = (v: any) =>
+  const esc = (v: string | number | null | undefined) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const finite = (v: any) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
-  const num = (v: any, min: any, max: any, fallback: any) => (finite(v) ? Math.min(max, Math.max(min, Number(v))) : fallback);
+  const num = (v: number | undefined, min: number, max: number, fallback: number) =>
+    finite(v) ? Math.min(max, Math.max(min, Number(v))) : fallback;
   const FORMAT_TYPES = new Set([
     'laptime',
     'lastlap',
@@ -51,7 +52,7 @@ const WidgetDesignLib = (function (root: any) {
       clock: raw.clock === true
     };
   }
-  function formatValue(text: any, raw: any = {}): any {
+  function formatValue(text: string, raw: any = {}): any {
     const f = formatOptions(raw);
     const ratio = /^(\d+)\/(\d+)$/.exec(String(text).trim());
     if (ratio) return formatValue(ratio[1], { ...f, clock: false }) + ' / ' + formatValue(ratio[2], { ...f, sign: false, clock: false });
@@ -304,7 +305,7 @@ const WidgetDesignLib = (function (root: any) {
     if (linked) w.appearanceStyle = s.id;
     else delete w.appearanceStyle;
   }
-  function saveStyle(l: any, w: any, name: any) {
+  function saveStyle(l: any, w: any, name: string) {
     const styles = cleanStyles(l.widgetStyles),
       id = 'style-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     if (styles.length >= 50) return null;
@@ -319,7 +320,7 @@ const WidgetDesignLib = (function (root: any) {
     l.widgetStyles = [...styles, s];
     return s;
   }
-  function updateStyle(l: any, w: any, id: any) {
+  function updateStyle(l: any, w: any, id: string) {
     const styles = cleanStyles(l.widgetStyles),
       s = styles.find(s => s.id === id);
     if (!s) return false;
@@ -328,13 +329,13 @@ const WidgetDesignLib = (function (root: any) {
     for (const widget of l.widgets || []) if (widget.appearanceStyle === id) applyStyle(widget, s, true);
     return true;
   }
-  function deleteStyle(l: any, id: any) {
+  function deleteStyle(l: any, id: string) {
     l.widgetStyles = cleanStyles(l.widgetStyles).filter(s => s.id !== id);
     for (const w of l.widgets || []) if (w.appearanceStyle === id) delete w.appearanceStyle;
   }
-  const select = (data: any, value: any, choices: any) =>
+  const select = (data: string, value: string | number, choices: (string | number)[][] | string[][]) =>
     `<select ${data}>${choices.map(([v, n]: any) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-  const field = (label: any, body: any) => `<label class="ws-control"><span>${label}</span>${body}</label>`;
+  const field = (label: string, body: string) => `<label class="ws-control"><span>${label}</span>${body}</label>`;
   function panels(w: any, l: any) {
     const f = formatOptions(w.numberFormat),
       styles = cleanStyles(l?.widgetStyles),

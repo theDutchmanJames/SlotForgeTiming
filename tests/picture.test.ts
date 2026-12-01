@@ -1,13 +1,13 @@
 // What happens to an uploaded picture (picture.js): kept as it is, or shrunk, and in which kind it is saved again.
 const P = require('../renderer/picture.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const MB = 1024 * 1024;
 const f: (...args: any[]) => any = (type, size) => ({ type, size });
-const d = (width: any, height: any) => ({ width, height });
+const d = (width: number, height: number) => ({ width, height });
 
 ok('the standard quality is Original, an unknown value is Original too', P.DEFAULT_LEVEL === 'original' && P.levelOf(undefined) === 'original' && P.levelOf('banana') === 'original' && P.levelOf('high') === 'high' && P.levelOf('standard') === 'standard');
-ok('the three qualities are offered in this order', P.LEVELS.map((l: any) => l[0]).join() === 'original,high,standard');
+ok('the three qualities are offered in this order', P.LEVELS.map((l: string[]) => l[0]).join() === 'original,high,standard');
 
 // original
 ok('original: a picture that fits is saved exactly as it came (JPEG, PNG, WebP, GIF)', ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].every(t => P.plan(f(t, 3 * MB), d(3000, 2000), 'original', 512).keep === true));
@@ -32,10 +32,10 @@ ok('missing or zero sizes never give a picture of 0 px', (() => { const p = P.pl
 ok('the note under the picture sets points to the setting', P.NOTE.includes('App Settings') && P.NOTE.includes('Pictures'));
 
 // load: the whole way from the chosen file to the address that is kept, with a stand-in for the page
-const world = (naturalWidth: any, naturalHeight: any, broken?: any) => { const log: any = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
+const world = (naturalWidth: number, naturalHeight: number, broken?: boolean) => { const log: any = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
   const env = { url: { create: () => 'blob:x', revoke: () => { log.revoked++; } },
-    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(_v: any) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
-    newCanvas: (w: any, h: any) => ({ getContext: () => ({ set fillStyle(v: any) { log.fill = v; }, fillRect() {}, drawImage: (_i: any, _x: any, _y: any, dw: any, dh: any) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: any, q: any) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
+    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(_v: string) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
+    newCanvas: (w: number, h: number) => ({ getContext: () => ({ set fillStyle(v: string) { log.fill = v; }, fillRect() {}, drawImage: (_i: any, _x: number, _y: number, dw: number, dh: number) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: string, q: number) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
     read: async (f: any) => { log.read++; return 'data:' + f.type + ';base64,ORIGINAL'; } };
   return { env, log }; };
 (async () => {

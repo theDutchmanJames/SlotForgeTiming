@@ -17,7 +17,7 @@ const PitHoldLib = (function (root: any) {
     });
     return s.serviceStop !== 'on' || s.sessionType === 'tokens' ? {} : { pitControl: c };
   };
-  const begin = (start: any, covered: any) => ({
+  const begin = (start: number, covered?: unknown) => ({
     start,
     covered: typeof covered === 'boolean' ? covered : null,
     removed: covered === false,
@@ -35,7 +35,7 @@ const PitHoldLib = (function (root: any) {
       tyres = (j.tyreAdd ? Math.max(fuel, repair) : 0) + Math.max(0, j.tyres || 0);
     return Object.fromEntries(Object.entries({ fuel, repair, tyres }).map(([k, n]) => [k, Number.isFinite(n) ? n : null]));
   }
-  function advance(h: any, c: any, at: any) {
+  function advance(h: any, c: any, at: number) {
     const end = c.mode === 'auto' ? due(h, c) : c.mode === 'driver' ? h.departureAt : null;
     return end != null && at >= end ? Math.max(end, h.releaseNotBefore || 0) : null;
   }
@@ -45,7 +45,7 @@ const PitHoldLib = (function (root: any) {
     h.returned = false;
     h.departureAt = null;
   }
-  function observe(h: any, _c: any, at: any, on: any) {
+  function observe(h: any, _c: any, at: number, on: boolean) {
     if (at < h.observedAt) return;
     const previous = h.covered;
     h.observedAt = at;
@@ -55,7 +55,7 @@ const PitHoldLib = (function (root: any) {
       h.removed = true;
     } else if (on === true && previous === false && h.removed) h.returned = true;
   }
-  function view(h: any, c: any, at: any) {
+  function view(h: any, c: any, at: number) {
     if (!h) return null;
     const remaining = Math.max(0, due(h, c) - at);
     const text =

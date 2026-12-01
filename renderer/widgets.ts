@@ -8,7 +8,7 @@ const WidgetsLib = (function (root: any) {
   const MIN = 5; // smallest widget size (one grid step: 0.5% of the width; it was 40 before 1.34.1)
 
   const PM = typeof module !== 'undefined' ? require!('./picmemo.js') : root.PicMemo; // the text of a picture is built once (1.60.2)
-  const link = (src: any) => (PM && typeof PM.link === 'function' ? PM.link(src) : src); // a big picture as a short link, once the app has switched that on (1.60.6, picmemo.js): the page is not given the picture itself
+  const link = (src: string) => (PM && typeof PM.link === 'function' ? PM.link(src) : src); // a big picture as a short link, once the app has switched that on (1.60.6, picmemo.js): the page is not given the picture itself
   const SITE_AV = PM.site(),
     SITE_IMG = PM.site(),
     SITE_FLAG = PM.site(),
@@ -24,7 +24,7 @@ const WidgetsLib = (function (root: any) {
   const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
   const Stw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
   const Pcw = typeof module !== 'undefined' ? require!('./pitwidgets.js') : root.PitWidgets;
-  const T = (type: any, label: any, group: any, o: any) => ({
+  const T = (type: string, label: string, group: string, o: any) => ({
     type,
     label,
     group,
@@ -39,14 +39,15 @@ const WidgetsLib = (function (root: any) {
   });
   const TIME_OPTIONS = [{ key: 'holdSeconds', label: 'Show finished lap for (seconds)', type: 'number', default: 3 }];
 
-  const esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const esc = (x?: string | number | null) =>
+    String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
   // A colour that is put into a style: only plain colour text (#fa0, rgb(1,2,3), var(--accent), a name) gets through, so a damaged or imported file can never add anything else to the page.
-  const cssVal = (v: any) => {
+  const cssVal = (v?: string) => {
     const t = String(v ?? '').trim();
     return /^[#\w\s.,%()-]{1,60}$/.test(t) && !/url|expression|import|@/i.test(t) ? t : '';
   };
   const frameModule = () => (typeof module !== 'undefined' ? require!('./frame.js') : root.Frame);
-  const clampInt = (v: any, lo: any, hi: any, dflt: any) => {
+  const clampInt = (v: string | number | undefined, lo: number, hi: number, dflt: number) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
   };
@@ -81,7 +82,7 @@ const WidgetsLib = (function (root: any) {
     }
   ];
   // items: lap times as text, or { n: lap number, t: text }
-  function lapListHtml(items: any, perColumn: any, columns: any, numbers = true, opt: any = {}) {
+  function lapListHtml(items: any, perColumn: number | undefined, columns?: number, numbers = true, opt: any = {}) {
     const per = clampInt(perColumn, 1, 30, 1),
       cols = clampInt(columns, 1, 3, 1),
       shown = items.slice(0, per * cols);
@@ -100,7 +101,7 @@ const WidgetsLib = (function (root: any) {
       chunks.push(
         `<span class="llcol">${rest
           .slice(i, i + rows)
-          .map((it: any, j: any) => row(it, !spotlight && emphasis === 'row' && i + j === 0))
+          .map((it: any, j: number) => row(it, !spotlight && emphasis === 'row' && i + j === 0))
           .join('')}</span>`
       );
     return `<span class="ll ll-layout${opt.columnDivider === false ? '' : ' ll-dividers'}" style="--ll-gap:${gap};--ll-column-gap:${columnGap};--ll-cols:${chunks.length || 1}">${spotlight ? `<span class="ll-latest"><small>Latest lap</small>${row(shown[0])}</span>` : ''}<span class="ll-columns">${chunks.join('')}</span></span>`;
@@ -173,18 +174,18 @@ const WidgetsLib = (function (root: any) {
   ];
   const TEXT_LANE_DEFAULT = '{position}. {name}  {best}',
     TEXT_RACE_DEFAULT = '{timeleft} left';
-  const fillText = (text: any, vars: any) =>
+  const fillText = (text: string, vars: any) =>
     esc(String(text ?? '')).replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] ?? '') : m));
-  const textOpts = (vars: any, dflt: any) => [
+  const textOpts = (vars: string[][], dflt: string) => [
     { key: 'text', label: 'Text, with {variables}', type: 'text', default: dflt },
-    { key: 'vars', label: 'Variables: ' + vars.map((v: any) => '{' + v[0] + '} ' + v[1]).join(', '), type: 'note' }
+    { key: 'vars', label: 'Variables: ' + vars.map((v: string[]) => '{' + v[0] + '} ' + v[1]).join(', '), type: 'note' }
   ];
 
   // The start lights: five circles drawn as one picture that scales to the widget, so they stay round at any size or shape.
   // pics: { on, off } pictures from a picture set (a light without a picture is drawn as a plain circle)
   // pics: { on, off } (one lit and one unlit picture for all five lights), or { pick(i, lit) } that gives the picture of light i (0 to 4), as the picture grid of a set does
-  const lightsHtml = (on: any, pics: any, color: any) => {
-    const lit = (i: any) => i < on,
+  const lightsHtml = (on: number, pics: any, color?: string) => {
+    const lit = (i: number) => i < on,
       srcs = [0, 1, 2, 3, 4].map(i =>
         pics ? (typeof pics.pick === 'function' ? pics.pick(i, lit(i)) : lit(i) ? pics.on : pics.off) : undefined
       ); // (what picture each light has, looked at before the text is made: 1.60.2)
@@ -232,21 +233,22 @@ const WidgetsLib = (function (root: any) {
         ? 'text'
         : 'flags';
   };
-  const r2 = (n: any) => Math.round(n * 100) / 100;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   const chequeredStates = ['between', 'finished'],
-    isChequered = (st: any) => chequeredStates.includes(st),
-    fillOf = (st: any) => (isChequered(st) ? '#fff' : (FLAG_COLORS as any)[st] || FLAG_COLORS.ready);
-  const svg = (label: any, inner: any) =>
+    isChequered = (st: string) => chequeredStates.includes(st),
+    fillOf = (st: string) => (isChequered(st) ? '#fff' : (FLAG_COLORS as any)[st] || FLAG_COLORS.ready);
+  const svg = (label: string, inner: string) =>
     `<svg class="flagsvg" viewBox="2.5 2 17 21" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const flagGeometry = (() => {
     const X0 = 5.5,
       X1 = 18.5,
       Y0 = 4.5,
       H = 9,
-      wave = (x: any) => -1.3 * Math.sin((2 * Math.PI * (x - X0)) / (X1 - X0));
-    const pt = (x: any, y: any) => `${r2(x)} ${r2(y + wave(x))}`,
-      edge = (xa: any, xb: any, y: any, n: any) => Array.from({ length: n + 1 }, (_, i) => pt(xa + ((xb - xa) * i) / n, y)).join('L');
-    const cell = (i: any, j: any, cols: any, rows: any) => {
+      wave = (x: number) => -1.3 * Math.sin((2 * Math.PI * (x - X0)) / (X1 - X0));
+    const pt = (x: number, y: number) => `${r2(x)} ${r2(y + wave(x))}`,
+      edge = (xa: number, xb: number, y: number, n: number) =>
+        Array.from({ length: n + 1 }, (_, i) => pt(xa + ((xb - xa) * i) / n, y)).join('L');
+    const cell = (i: number, j: number, cols: number, rows: number) => {
       const xa = X0 + ((X1 - X0) * i) / cols,
         xb = X0 + ((X1 - X0) * (i + 1)) / cols,
         ya = Y0 + (H * j) / rows,
@@ -258,7 +260,7 @@ const WidgetsLib = (function (root: any) {
     return { cloth: `M${edge(X0, X1, Y0, 26)}L${edge(X1, X0, Y0 + H, 26)}Z`, dark };
   })();
   // o.mirror: the pole on the right and the flag flying to the left (mirrored around the middle of the picture)
-  const flagHtml = (state: any, o: any) => {
+  const flagHtml = (state: string, o: any) => {
     const chequered = isChequered(state),
       inner =
         `<path d="M5.5 21.5V3"/><path d="M3.5 21.5h4"/><path d="${flagGeometry.cloth}" fill="${fillOf(state)}"/>` +
@@ -273,8 +275,8 @@ const WidgetsLib = (function (root: any) {
       R = 5.6,
       N = 64,
       circle = Array.from({ length: N }, (_, i) => [CX + R * Math.cos((2 * Math.PI * i) / N), CY + R * Math.sin((2 * Math.PI * i) / N)]);
-    const cross = (a: any, b: any, p: any) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-    const clip = (subject: any) => {
+    const cross = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    const clip = (subject: number[][]) => {
       // Sutherland-Hodgman: the part of a polygon inside the (convex, counter-clockwise) circle
       let out: any = subject;
       for (let i = 0; i < circle.length && out.length; i++) {
@@ -282,7 +284,7 @@ const WidgetsLib = (function (root: any) {
           b = circle[(i + 1) % circle.length],
           input = out;
         out = [];
-        input.forEach((p: any, k: any) => {
+        input.forEach((p: number[], k: number) => {
           const q = input[(k + 1) % input.length],
             pin = cross(a, b, p) >= 0,
             qin = cross(a, b, q) >= 0;
@@ -295,7 +297,7 @@ const WidgetsLib = (function (root: any) {
       }
       return out;
     };
-    const poly = (pts: any) => (pts.length ? `M${pts.map((p: any) => `${r2(p[0])} ${r2(p[1])}`).join('L')}Z` : '');
+    const poly = (pts: number[][]) => (pts.length ? `M${pts.map((p: number[]) => `${r2(p[0])} ${r2(p[1])}`).join('L')}Z` : '');
     let dark = '';
     const n = 4,
       step = (2 * R) / n;
@@ -315,7 +317,7 @@ const WidgetsLib = (function (root: any) {
         }
     return { CX, CY, R, dark };
   })();
-  const ledHtml = (state: any) => {
+  const ledHtml = (state: string) => {
     const g: any = ledGeometry,
       chequered = isChequered(state),
       colour = fillOf(state);
@@ -342,15 +344,15 @@ const WidgetsLib = (function (root: any) {
     ['>=', 'is at least']
   ];
   // a number in the text of a variable: "30", "30 °C", "10 km/h", "84 m", "+2 s", "50%", "1:05.123" (a time is worth its seconds); anything else is not a number
-  const numOf = (x: any) => {
+  const numOf = (x: string) => {
     const t = String(x ?? '').trim();
     let m = /^([-+]?)(\d+):(\d{1,2}(?:[.,]\d+)?)$/.exec(t);
     if (m) return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + parseFloat(m[3].replace(',', '.')));
     m = /^[-+]?\d+(?:[.,]\d+)?(?=\s*(?:%|°\s?[A-Za-z]?|[A-Za-z]{1,6}(?:\/[A-Za-z]{1,4})?)?$)/.exec(t);
     return m ? parseFloat(m[0].replace(',', '.')) : NaN;
   };
-  const pureNum = (t: any) => /^[-+]?\d+(?:[.,]\d+)?$/.test(t);
-  const unesc = (t: any) =>
+  const pureNum = (t: string) => /^[-+]?\d+(?:[.,]\d+)?$/.test(t);
+  const unesc = (t: string) =>
     t
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
@@ -389,13 +391,13 @@ const WidgetsLib = (function (root: any) {
     return hit ? hit.image : (opt && opt.image) || '';
   };
   // a picture of the Race flag widget (a picture set): mirror flips it left to right
-  const flagImgHtml = (src: any, alt: any, mirror: any) =>
+  const flagImgHtml = (src: string, alt: string, mirror: boolean) =>
     PM.once(
       SITE_FLAG,
       [src, alt || '', !!mirror],
       () => `<img class="flagimg" src="${esc(link(src))}" alt="${esc(alt || '')}"${mirror ? ' style="transform:scaleX(-1)"' : ''}>`
     );
-  const imageHtml = (src: any, fit: any) =>
+  const imageHtml = (src: string | undefined, fit?: string) =>
     src
       ? PM.once(
           SITE_IMG,
@@ -415,7 +417,7 @@ const WidgetsLib = (function (root: any) {
     ['yellow', 'Yellow flag'],
     ['red', 'Red flag']
   ];
-  const SET_OPTION = (kind: any) => ({
+  const SET_OPTION = (kind: string) => ({
     key: 'imageSet',
     label: 'Picture set (made under Customization > Picture sets)',
     type: 'imageset',
@@ -441,23 +443,23 @@ const WidgetsLib = (function (root: any) {
   // The rows are Lights off, Countdown (the row that used to be called Light on) and one per race state (the same states as the Race flag widget). A set made before the grid (only `on` and `off`) is a grid with two rows filled in.
   const LIGHT_ROWS = [['off', 'Lights off'], ['on', 'Countdown'], ...FLAG_STATES];
   const LIGHT_COLS = [['', 'All lights'], ...[1, 2, 3, 4, 5].map(n => [String(n), 'Light ' + n])];
-  const lightKey = (row: any, n: any) => (n ? row + '_' + n : row);
+  const lightKey = (row: string, n: string) => (n ? row + '_' + n : row);
   // The keys to look at, best first, for light i (0 to 4) of the Start lights in race state `state`: lit or not.
   // A lit light in a race state looks for that state's picture of the light, then of all lights, and nowhere else: every row stands on its own, so a Countdown picture is only used for the countdown (1.28.1; before, a state with no picture borrowed the Countdown one).
   // The countdown (and a state with no row of its own) uses Countdown. A light that is not lit uses Lights off.
-  const lightKeys = (state: any, i: any, lit: any) => {
+  const lightKeys = (state: string, i: number, lit: boolean) => {
     const n = i + 1;
     if (!lit) return ['off_' + n, 'off'];
     return LIGHT_STATES.some(([k]) => k === state) ? [state + '_' + n, state] : ['on_' + n, 'on'];
   };
-  const lightPic = (images: any, state: any, i: any, lit: any) => {
+  const lightPic = (images: any, state: string, i: number, lit: boolean) => {
     const im = images || {};
     for (const k of lightKeys(state, i, lit)) if (im[k]) return im[k];
     return '';
   };
   // Which key would a cell of the grid use if it had no picture of its own (so the editor can show it dimmed)? '' when nothing is behind it.
   // A cell of one light uses the picture of all lights of its own row (every row stands on its own, 1.28.1); a cell of all lights has nothing behind it.
-  const lightBehind = (images: any, key: any) => {
+  const lightBehind = (images: any, key: string) => {
     const im = images || {},
       m = /^([a-z]+)(?:_([1-5]))?$/.exec(key);
     if (!m) return '';
@@ -472,8 +474,8 @@ const WidgetsLib = (function (root: any) {
     yellow: '#ffd400',
     red: '#d62828'
   };
-  const lightColor = (opt: any, st: any) => (opt && opt['lightcol_' + st]) || (LIGHT_COLORS as any)[st] || '#4c9aff';
-  const lightCount = (opt: any, st: any) => clampInt(opt && opt['lights_' + st], 0, 5, 0);
+  const lightColor = (opt: any, st: string) => (opt && opt['lightcol_' + st]) || (LIGHT_COLORS as any)[st] || '#4c9aff';
+  const lightCount = (opt: any, st: string) => clampInt(opt && opt['lights_' + st], 0, 5, 0);
   const LIGHTS_OPTIONS = [
     SET_OPTION('lights'),
     {
@@ -534,7 +536,7 @@ const WidgetsLib = (function (root: any) {
     finished: ['FINISHED', 'CHEQUERED FLAG'],
     between: ['FINISHED', 'CHEQUERED FLAG']
   };
-  function clockHtml(w: any, time: any, state = 'running', remaining = false) {
+  function clockHtml(w: any, time: string, state = 'running', remaining = false) {
     const style = clockStyleOf(w);
     if (style === 'classic') return esc(time);
     const label = (CLOCK_STATES as any)[state] || CLOCK_STATES.ready;
@@ -628,7 +630,7 @@ const WidgetsLib = (function (root: any) {
       default: 'position',
       rerender: true,
       choices: Bo.CHOICES,
-      hintOf: (v: any) => Bo.hintOf(v)
+      hintOf: (v: string) => Bo.hintOf(v)
     },
     {
       key: 'orderDir',
@@ -705,13 +707,13 @@ const WidgetsLib = (function (root: any) {
       default: false
     }
   ];
-  const optOf = (o: any, key: any) => {
+  const optOf = (o: any, key: string) => {
     const d = LEADER_OPTIONS.find(x => x.key === key);
     return o && o[key] !== undefined ? o[key] : d!.default;
   };
   // rows: [{ pos, flag, name, nickname, callsign, laps, best, last, current, gap, color, bg }] (already formatted text)
   function leaderHtml(rows: any, opt: any) {
-    const on = (k: any) => optOf(opt, k),
+    const on = (k: string) => optOf(opt, k),
       by = on('driverBy');
     const cols = [
       ['Pos', 'pos', true],
@@ -728,7 +730,7 @@ const WidgetsLib = (function (root: any) {
       ['Pace', 'pace', on('colPace')],
       ['Gap', 'gap', on('colGap')]
     ].filter(c => c[2]);
-    const cell = (r: any, k: any) =>
+    const cell = (r: any, k: string) =>
       k === 'flag'
         ? r.flag
           ? `<span class="fi fi-${esc(String(r.flag).toLowerCase())}"></span>`
@@ -782,12 +784,12 @@ const WidgetsLib = (function (root: any) {
     { key: 'lanes', label: 'Lane numbers in front of the drivers', type: 'checkbox', default: true },
     { key: 'figures', label: 'Points, laps or time next to the names of the result', type: 'checkbox', default: true }
   ];
-  const hlOn = (o: any, k: any) => {
+  const hlOn = (o: any, k: string) => {
     const d = HEATLIST_OPTIONS.find(x => x.key === k);
     return o && o[k] !== undefined ? o[k] : d!.default;
   };
-  const timeText = (ms: any) => Re.fmtTime(ms);
-  const hlFigure = (r: any, by: any) =>
+  const timeText = (ms: number) => Re.fmtTime(ms);
+  const hlFigure = (r: any, by: string) =>
     by === 'points'
       ? String(r.points || 0)
       : by === 'time'
@@ -797,13 +799,13 @@ const WidgetsLib = (function (root: any) {
             ? 'DNF'
             : ''
         : `${r.laps}`;
-  function heatListHtml(heat: any, phase: any, opt: any) {
+  function heatListHtml(heat: any, phase: string, opt: any) {
     const all = (heat && heat.list) || [];
     if (!all.length) return '\u2013';
     const racing = ['countdown', 'running', 'paused', 'review'].includes(phase),
       idx = Math.max(0, heat.idx || 0),
       by = heat.by || 'laps';
-    const items = all.map((x: any, i: any) => ({ ...x, state: i < idx ? 'done' : i === idx ? (racing ? 'current' : 'next') : 'later' }));
+    const items = all.map((x: any, i: number) => ({ ...x, state: i < idx ? 'done' : i === idx ? (racing ? 'current' : 'next') : 'later' }));
     const show = hlOn(opt, 'show'),
       start = show === 'all' ? 0 : Math.max(0, Math.min(idx, items.length - (show === 'near' ? 3 : 1)));
     const shown = show === 'all' ? items : show === 'near' ? items.slice(start, start + 3) : items.slice(start);
@@ -856,18 +858,18 @@ const WidgetsLib = (function (root: any) {
       hint: 'Shown with the next heat while the race counts down to its start (a break set in the Race Setup).'
     }
   ];
-  const nhOn = (o: any, k: any) => {
+  const nhOn = (o: any, k: string) => {
     const d = NEXTHEAT_OPTIONS.find(x => x.key === k);
     return o && o[k] !== undefined ? o[k] : d!.default;
   };
-  const clockSecs = (s: any) => {
+  const clockSecs = (s: number) => {
     const n = Math.max(0, Math.round(Number(s) || 0)),
       h = Math.floor(n / 3600),
       m = Math.floor((n % 3600) / 60),
       x = String(n % 60).padStart(2, '0');
     return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
   };
-  function nextHeatHtml(heat: any, phase: any, opt: any) {
+  function nextHeatHtml(heat: any, phase: string, opt: any) {
     const all = (heat && heat.list) || [];
     if (!all.length) return '–';
     const racing = ['countdown', 'running', 'paused', 'review'].includes(phase),
@@ -879,7 +881,7 @@ const WidgetsLib = (function (root: any) {
       line = nhOn(opt, 'layout') === 'line';
     const count = Number(heat.count) || 0,
       left = Number(heat.breakLeft) || 0;
-    const blocks = all.slice(first, first + many).map((x: any, k: any) => {
+    const blocks = all.slice(first, first + many).map((x: any, k: number) => {
       const i = first + k,
         ds = (x.drivers || []).slice().sort((a: any, b: any) => (a.lane < 0 ? 1e6 : a.lane) - (b.lane < 0 ? 1e6 : b.lane) || 0);
       const name = esc(x.name) + (count && i < count ? ` of ${count}` : ''),
@@ -887,7 +889,7 @@ const WidgetsLib = (function (root: any) {
       const who = ds.map((d: any) => `${withNums && d.lane >= 0 ? d.lane + 1 + ': ' : ''}${esc(d.name)}`);
       const body = line
         ? `<div class="nhw-d">${who.join(' · ')}</div>`
-        : `<div class="nhw-d nhw-list">${who.map((w: any) => `<div>${w}</div>`).join('')}</div>`;
+        : `<div class="nhw-d nhw-list">${who.map((w: string) => `<div>${w}</div>`).join('')}</div>`;
       const note = k === 0 && heat.picking && i === idx ? '<div class="nhw-c">The lanes are picked before the start</div>' : '';
       const clock =
         k === 0 && phase === 'between' && left > 0 && nhOn(opt, 'countdown') !== false
@@ -928,7 +930,7 @@ const WidgetsLib = (function (root: any) {
   // v: { heat, all } in milliseconds (a missing or not finite one is a dash)
   function totalTimeHtml(v: any, opt: any) {
     const sc = ttScope(opt),
-      text = (x: any) => Re.fmtTime(x); // (a time that is not a number is a dash)
+      text = (x: number) => Re.fmtTime(x); // (a time that is not a number is a dash)
     return sc === 'all'
       ? text(v && v.all)
       : sc === 'both'
@@ -945,19 +947,19 @@ const WidgetsLib = (function (root: any) {
   const frameTransform = (f: any) => {
     const g: any = frameOf(f),
       k = ((g.zoom - 1) / 2) * 100,
-      r = (v: any) => Math.round(v * 100) / 100;
+      r = (v: number) => Math.round(v * 100) / 100;
     return `translate(${r(g.x * k)}%, ${r(g.y * k)}%) scale(${r(g.zoom)})`;
   };
   // dx, dy: how far the pointer moved, as a fraction of the frame's width / height
-  const panFrame = (f: any, dx: any, dy: any) => {
+  const panFrame = (f: any, dx: number, dy: number) => {
     const g: any = frameOf(f),
       k = (g.zoom - 1) / 2;
     return k <= 0 ? g : frameOf({ zoom: g.zoom, x: g.x + dx / k, y: g.y + dy / k });
   };
-  const zoomFrame = (f: any, zoom: any) => frameOf({ ...frameOf(f), zoom });
+  const zoomFrame = (f: any, zoom: number) => frameOf({ ...frameOf(f), zoom });
   // A picture set chosen in a widget stands in for the pictures that were uploaded in the widget itself. A set that no longer exists is ignored.
   // A Logo widget without a picture of its own shows the club logo from App Settings (`clubLogo`); a picture of its own wins.
-  function resolveOpt(w: any, sets: any, clubLogo?: any) {
+  function resolveOpt(w: any, sets: any, clubLogo?: string) {
     const o = (w && w.opt) || {};
     if (w && w.type === 'logo' && !o.image && clubLogo) return { ...o, image: clubLogo };
     if (!o.imageSet) return o;
@@ -986,7 +988,7 @@ const WidgetsLib = (function (root: any) {
     const im = images || {},
       out: any[] = [],
       seen = new Set(),
-      add = (x: any) => {
+      add = (x: string | number) => {
         if (typeof x === 'string' && x && !seen.has(x)) {
           seen.add(x);
           out.push(x);
@@ -1021,7 +1023,7 @@ const WidgetsLib = (function (root: any) {
     }
   }; // (making pictures ready is never worth a failure of the race screen)
   // an avatar or a slotcar picture in its round (or square) frame, with the position and zoom of the widget; mirror flips the picture left to right inside the frame
-  const avatarHtml = (src: any, opt: any) => {
+  const avatarHtml = (src: string, opt: any) => {
     const ft = frameTransform(opt && opt.frame),
       mirror = !!(opt && opt.avatarMirror);
     return PM.once(
@@ -1270,17 +1272,17 @@ const WidgetsLib = (function (root: any) {
     { key: 'critAt', label: 'Critical colour below (% of tank)', type: 'number', default: 10, min: 0, max: 100, step: 1 },
     { key: 'critColor', label: 'Critical colour', type: 'color', default: '#d62828' }
   ]; // pictures come from a picture set (Customization > Picture sets)
-  const fuelOpt = (o: any, k: any) => (o && o[k] !== undefined ? o[k] : FUEL_OPTIONS.find((x: any) => x.key === k).default);
+  const fuelOpt = (o: any, k: string) => (o && o[k] !== undefined ? o[k] : FUEL_OPTIONS.find((x: any) => x.key === k).default);
   function fuelIsBar(o: any) {
     const m = fuelOpt(o, 'mode');
     return m === 'bar' || m === 'both';
   } // (the direction and the thickness only matter for a bar)
   // which of n pictures (0 = full ... n-1 = empty) belongs to a fraction of the tank
-  const fuelStep = (frac: any, n: any) => Math.max(0, Math.min(n - 1, n - Math.ceil(Math.max(0, Math.min(1, frac)) * n - 1e-9)));
+  const fuelStep = (frac: number, n: number) => Math.max(0, Math.min(n - 1, n - Math.ceil(Math.max(0, Math.min(1, frac)) * n - 1e-9)));
   // Fuel is a quantity, not a theme accent: blend full -> warning -> critical.
   // Keep saved warning colours/thresholds; number and picture modes retain theirs.
-  function fuelBarColour(pct: any, opt: any) {
-    const threshold = (key: any, fallback: any) => {
+  function fuelBarColour(pct: number, opt: any) {
+    const threshold = (key: string, fallback: number) => {
       const n = Number(fuelOpt(opt, key));
       return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
     };
@@ -1289,10 +1291,10 @@ const WidgetsLib = (function (root: any) {
     const green = '#2fb86a',
       yellow = cssVal(fuelOpt(opt, 'lowColor')) || '#ffd400',
       red = cssVal(fuelOpt(opt, 'critColor')) || '#d62828';
-    const blend = (from: any, to: any, amount: any) => {
+    const blend = (from: string, to: string, amount: number) => {
       if (amount <= 0) return from;
       if (amount >= 1) return to;
-      const rgb = (colour: any) => {
+      const rgb = (colour: string) => {
         const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(colour);
         if (!hex) return null;
         const full =
@@ -1363,7 +1365,7 @@ const WidgetsLib = (function (root: any) {
       percent = `${size}%`;
     const main = format === 'litres' ? txt : percent,
       detail = format === 'both' ? `${Math.floor(litres * 10 + 1e-9) / 10} / ${capacity}` : '';
-    const limit = (k: any, d: any) => {
+    const limit = (k: string, d: number) => {
       const n = Number(fuelOpt(opt, k));
       return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : d;
     };
@@ -1429,7 +1431,7 @@ const WidgetsLib = (function (root: any) {
       ? `<span class="fg-values${detail ? '' : ' fg-single'}"><strong class="fg-value">${main}</strong>${detail ? `<span class="fg-detail">${detail}</span>` : ''}</span>`
       : '';
     if (placement === 'overlay') meter = meter.replace(/<\/span>$/, values + '</span>');
-    return `<span class="${tyre ? 'tyre-gauge ' : ''}fuel-gauge fg-${style}${vert ? ' fg-vertical' : ''}" ${placement ? `data-fuel-placement="${placement}"` : ''} style="--th:${th};--fuel:${colour};--amount:${size}%;--reserve:${warning}%" role="img" aria-label="${esc(label)}">${placement === 'above' ? values : ''}${header}${message ? `<span class="fg-warning">${message}</span>` : ''}<span class="fg-meter-space">${meter}${style === 'scale' ? `<span class="fg-scale-labels">${scaleLabels.map((x: any) => `<span>${esc(x)}</span>`).join('')}</span>` : ''}</span>${!placement ? values : ''}</span>`;
+    return `<span class="${tyre ? 'tyre-gauge ' : ''}fuel-gauge fg-${style}${vert ? ' fg-vertical' : ''}" ${placement ? `data-fuel-placement="${placement}"` : ''} style="--th:${th};--fuel:${colour};--amount:${size}%;--reserve:${warning}%" role="img" aria-label="${esc(label)}">${placement === 'above' ? values : ''}${header}${message ? `<span class="fg-warning">${message}</span>` : ''}<span class="fg-meter-space">${meter}${style === 'scale' ? `<span class="fg-scale-labels">${scaleLabels.map((x: string) => `<span>${esc(x)}</span>`).join('')}</span>` : ''}</span>${!placement ? values : ''}</span>`;
   }
 
   // Speed: average speed over a lap from the track length. Real = the car's actual speed; scaled = as if the car were full size (1:1).
@@ -1533,7 +1535,7 @@ const WidgetsLib = (function (root: any) {
     }
   ];
 
-  const runtimeSample = (type: any) => (lane: any, widget: any) => {
+  const runtimeSample = (type: string) => (lane: number | null, widget: any) => {
     const preview = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return preview.content({ ...widget, type, lane: lane || 0 }).html;
   };
@@ -1752,7 +1754,7 @@ const WidgetsLib = (function (root: any) {
   };
   // All content previews use the same formatter as the live race. Controls keep
   // their static labels; they have no simulated hardware action.
-  const sampleOf = (d: any, lane: any, widget: any) => {
+  const sampleOf = (d: any, lane: number | null, widget: any) => {
     if (!d) return '';
     if (d.button) return d.sample || d.label;
     return runtimeSample(d.type)(lane, widget);
@@ -1762,7 +1764,7 @@ const WidgetsLib = (function (root: any) {
   // A layout as a page without buttons shows it (the Live Race pages, the fullscreen view): the control widgets (Start, Pause, Stop, the flags) are left out,
   // and widgets of lanes the track does not have too. When the controls sat at the bottom, the empty strip they leave is cut off, with the same margin below the
   // widgets as there is above them, so the widgets fill the page. { layout, cut }: the layout to build (the proportions changed when something was cut) and how many units were cut.
-  const withoutControls = (layout: any, lanes: any) => {
+  const withoutControls = (layout: any, lanes: number) => {
     const H = heightOf(layout),
       has = (w: any) => {
         const d = def(w.type);
@@ -1780,7 +1782,7 @@ const WidgetsLib = (function (root: any) {
   // ---- geometry ----
   // Snap a position (or a moving edge): pull to a nearby edge of another widget, otherwise to the grid.
   // snap: false = free (whole units), true = the grid and the magnets, 'grid' = the grid only (hold Ctrl while dragging).
-  function snapMove(pos: any, size: any, targets: any, snap: any) {
+  function snapMove(pos: number, size: number, targets: number[], snap: string | boolean) {
     if (!snap) return Math.round(pos);
     if (snap === 'grid') return Math.round(pos / GRID) * GRID;
     let best = null;
@@ -1788,7 +1790,7 @@ const WidgetsLib = (function (root: any) {
       for (const d of [t - pos, t - (pos + size)]) if (Math.abs(d) <= MAG && (best === null || Math.abs(d) < Math.abs(best))) best = d;
     return best === null ? Math.round(pos / GRID) * GRID : Math.round((pos + best) * 100) / 100; // (a hundredth of a unit: no 96.99999999999999 in a saved layout)
   }
-  function snapEdge(v: any, targets: any, snap: any) {
+  function snapEdge(v: number, targets: number[], snap: string | boolean) {
     if (!snap) return Math.round(v);
     if (snap === 'grid') return Math.round(v / GRID) * GRID;
     let best = null;
@@ -1798,17 +1800,27 @@ const WidgetsLib = (function (root: any) {
     }
     return best === null ? Math.round(v / GRID) * GRID : v + best; // (v + (t - v) is exactly t, so no rounding is needed here)
   }
-  const edgesX = (others: any, W: any, g: any) => [0, W, ...((g && g.v) || []), ...others.flatMap((o: any) => [o.x, o.x + o.w])];
-  const edgesY = (others: any, H: any, g: any) => [0, H, ...((g && g.h) || []), ...others.flatMap((o: any) => [o.y, o.y + o.h])];
-  const clamp = (v: any, lo: any, hi: any) => Math.max(lo, Math.min(hi, v));
+  const edgesX = (others: any, W: number, g: any) => [0, W, ...((g && g.v) || []), ...others.flatMap((o: any) => [o.x, o.x + o.w])];
+  const edgesY = (others: any, H: number, g: any) => [0, H, ...((g && g.h) || []), ...others.flatMap((o: any) => [o.y, o.y + o.h])];
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-  function moveWidget(w: any, dx: any, dy: any, others: any, W: any, H: any, snap: any, guides: any) {
+  function moveWidget(w: any, dx: number, dy: number, others: any, W: number, H: number, snap: string | boolean, guides: any) {
     const x = snapMove(w.x + dx, w.w, edgesX(others, W, guides), snap),
       y = snapMove(w.y + dy, w.h, edgesY(others, H, guides), snap);
     return { x: clamp(x, 0, W - w.w), y: clamp(y, 0, H - w.h) };
   }
   // handle: 'nw' | 'ne' | 'sw' | 'se' (the corner being dragged)
-  function resizeWidget(w: any, handle: any, dx: any, dy: any, others: any, W: any, H: any, snap: any, guides: any) {
+  function resizeWidget(
+    w: any,
+    handle: string,
+    dx: number,
+    dy: number,
+    others: any,
+    W: number,
+    H: number,
+    snap: string | boolean,
+    guides: any
+  ) {
     let l = w.x,
       r = w.x + w.w,
       t = w.y,
@@ -1834,10 +1846,10 @@ const WidgetsLib = (function (root: any) {
 
   // The lines to draw while dragging: where an edge of the box lines up exactly with an edge of another widget or a guideline
   // (the page's own edges are left out). { v: [x...], h: [y...] }
-  function snapLines(box: any, others: any, W: any, H: any, guides: any) {
-    const near = (a: any, b: any) => Math.abs(a - b) < 0.01,
-      hit = (edges: any, mine: any) => [
-        ...new Set(mine.filter((m: any) => edges.some((e: any) => near(e, m))).map((m: any) => Math.round(m * 100) / 100))
+  function snapLines(box: any, others: any, W: number, H: number, guides: any) {
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.01,
+      hit = (edges: any, mine: number[]) => [
+        ...new Set(mine.filter((m: number) => edges.some((e: number) => near(e, m))).map((m: number) => Math.round(m * 100) / 100))
       ];
     const ex = edgesX(others, W, guides).filter(e => e > 0 && e < W),
       ey = edgesY(others, H, guides).filter(e => e > 0 && e < H);
@@ -1845,8 +1857,8 @@ const WidgetsLib = (function (root: any) {
   }
   // Tidy to the grid: every edge goes to the nearest grid line (or the page's edge when that is closer), so widgets that touched still touch.
   // Returns the new { x, y, w, h } for each widget in the list, in the same order.
-  function tidy(list: any, W: any, H: any) {
-    const edge = (v: any, max: any) => {
+  function tidy(list: any, W: number, H: number) {
+    const edge = (v: number, max: number) => {
       const g: any = clamp(Math.round(v / GRID) * GRID, 0, max);
       return Math.abs(max - v) < Math.abs(g - v) ? max : g;
     };
@@ -1870,7 +1882,7 @@ const WidgetsLib = (function (root: any) {
   // ---- arranging several widgets (1.47.0) ----
   // Each of these takes the widgets (anything with x, y, w, h) and gives back the new { x, y, w, h } for each one, in the same order. Nothing is changed in place.
   // where: 'left' | 'center' | 'right' (across) or 'top' | 'middle' | 'bottom' (down); to: the box they line up with ({ x, y, w, h }: the selection's box, or the page for one widget)
-  function alignRects(list: any, where: any, to: any) {
+  function alignRects(list: any, where: string, to: any) {
     return list.map((g: any) => {
       const q = { x: g.x, y: g.y, w: g.w, h: g.h };
       if (where === 'left') q.x = to.x;
@@ -1884,27 +1896,27 @@ const WidgetsLib = (function (root: any) {
   }
   // The same gap between neighbours: the first and the last (by place) stay, the ones between spread out. axis: 'x' (across) or 'y' (down).
   // Gives null when the widgets are wider together than the room between the outer ones (there would be no gap).
-  function distributeRects(list: any, axis: any) {
+  function distributeRects(list: any, axis: string) {
     const pos = axis === 'x' ? 'x' : 'y',
       size = axis === 'x' ? 'w' : 'h';
-    const order = list.map((_g: any, i: any) => i).sort((a: any, b: any) => list[a][pos] - list[b][pos] || a - b);
+    const order = list.map((_g: any, i: number) => i).sort((a: number, b: number) => list[a][pos] - list[b][pos] || a - b);
     if (order.length < 3) return list.map((g: any) => ({ x: g.x, y: g.y, w: g.w, h: g.h }));
     const first = list[order[0]],
       last = list[order[order.length - 1]];
     const span = last[pos] + last[size] - first[pos],
-      used = order.reduce((n: any, i: any) => n + list[i][size], 0),
+      used = order.reduce((n: number, i: number) => n + list[i][size], 0),
       gap = (span - used) / (order.length - 1);
     if (gap < 0) return null;
     const out: any = list.map((g: any) => ({ x: g.x, y: g.y, w: g.w, h: g.h }));
     let at = first[pos];
-    order.forEach((i: any) => {
+    order.forEach((i: number) => {
       out[i][pos] = r2(at);
       at += list[i][size] + gap;
     });
     return out;
   }
   // Mirrored places. kind: 'sel-x' left to right inside the box of the list, 'page-x' around the middle of the page, 'sel-y' top to bottom inside the box of the list
-  function mirrorRects(list: any, kind: any, W: any, _H: any) {
+  function mirrorRects(list: any, kind: string, W: number, _H: number) {
     const b = bbox(list);
     return list.map((g: any) => {
       const q = { x: g.x, y: g.y, w: g.w, h: g.h };
@@ -1920,7 +1932,7 @@ const WidgetsLib = (function (root: any) {
   function mirrorSettings(w: any) {
     const d = def(w.type),
       out: any = {},
-      swap = (a: any) => (a === 'left' ? 'right' : a === 'right' ? 'left' : a);
+      swap = (a: string | undefined) => (a === 'left' ? 'right' : a === 'right' ? 'left' : a);
     if (!d.button) {
       const t = titleAlignOf(w);
       if (t !== 'center') out.titleAlign = swap(t);
@@ -1940,11 +1952,11 @@ const WidgetsLib = (function (root: any) {
   }
   // Resizing several widgets at once: the box that held them (box0) became nb; every widget keeps its place in it (its edges scale with the box).
   // An edge that was the edge of the box goes exactly where the box's edge went (so a magnet or a guideline stays exact); the others go to the grid when snapping (snap is true or 'grid') or to whole units.
-  function scaleGroup(from: any, box0: any, nb: any, snap: any, W: any, H: any) {
+  function scaleGroup(from: any, box0: any, nb: any, snap: string | boolean, W: number, H: number) {
     const sx = box0.w > 0 ? nb.w / box0.w : 1,
       sy = box0.h > 0 ? nb.h / box0.h : 1;
     // (2.4.0 review) the axis is named: with the same scale across and down, the bottom edge was taken for a right edge
-    const edge = (v: any, lo: any, newLo: any, scale: any, across: any) => {
+    const edge = (v: number, lo: number, newLo: number, scale: number, across: boolean) => {
       if (v === lo) return newLo;
       if (v === lo + (across ? box0.w : box0.h)) return newLo + (across ? nb.w : nb.h);
       if (scale === 1) return newLo + (v - lo); // (this way is not resized: the widgets are not moved to the grid)
@@ -1997,7 +2009,7 @@ const WidgetsLib = (function (root: any) {
     return def(w.type)?.layout || 'text';
   }
 
-  const newWidget = (type: any, lane?: any, x?: any, y?: any): any => {
+  const newWidget = (type: string | number, lane?: number | null, x?: number | string, y?: number | string): any => {
     const d = def(type);
     return {
       id: uid(),
@@ -2064,7 +2076,7 @@ const WidgetsLib = (function (root: any) {
     ['center', 'Center'],
     ['right', 'Right']
   ];
-  const alignOf = (v: any, standard: any) => (ALIGNS.some(a => a[0] === v) ? v : standard);
+  const alignOf = (v: string | undefined, standard: string) => (ALIGNS.some(a => a[0] === v) ? v : standard);
   const titleAlignOf = (w: any) => alignOf(w && w.titleAlign, 'left'),
     valueAlignOf = (w: any) =>
       w && w.type === 'leaderboard' ? 'center' : alignOf(w && w.valueAlign, Pcw.TYPES.has(w?.type) ? 'left' : 'center');
@@ -2074,8 +2086,8 @@ const WidgetsLib = (function (root: any) {
   const titleOf = (w: any) => (w.title && w.title.trim()) || def(w.type).title || def(w.type).label;
   const showTitleOf = (w: any) => w.showTitle !== false && !def(w.type).button;
   // dir: 'vertical' | 'horizontal' | 'both'; count lanes give count - 1 evenly spaced lines
-  function guidesFor(count: any, dir: any, W: any, H: any) {
-    const at = (len: any, i: any) => Math.round(((len * i) / count) * 100) / 100,
+  function guidesFor(count: number, dir: string, W: number, H: number) {
+    const at = (len: number, i: number) => Math.round(((len * i) / count) * 100) / 100,
       v = [],
       h = [];
     for (let i = 1; i < count; i++) {
@@ -2085,7 +2097,7 @@ const WidgetsLib = (function (root: any) {
     return { v, h };
   }
   // Copies of the selection for the next lane, one step away (default: just below the group).
-  function duplicateWidgets(sel: any, step: any, W: any, H: any) {
+  function duplicateWidgets(sel: any, step: any, W: number, H: number) {
     const box = bbox(sel),
       s = step || { x: 0, y: box.h + 2 * GRID };
     let dx = clamp(s.x, -box.x, W - box.x - box.w),
@@ -2112,7 +2124,7 @@ const WidgetsLib = (function (root: any) {
   // The saved order is the paint order: later widgets appear in front of earlier
   // ones, including their shadows. Move a selection by one neighbouring layer or
   // all the way to either edge without changing its internal order.
-  function stackWidgets(list: any, selected: any, where: any) {
+  function stackWidgets(list: any, selected: any, where: string) {
     const all = Array.isArray(list) ? [...list] : [],
       pick = new Set(selected || []);
     if (!pick.size || !['front', 'forward', 'backward', 'back'].includes(where)) return all;
@@ -2133,7 +2145,7 @@ const WidgetsLib = (function (root: any) {
   // window and the second screen leave out: the Race Control bar has them, 2.4.0).
   function defaultLayout() {
     const L: any = { id: 'default', name: 'Default layout', ratioW: 16, ratioH: 9, widgets: [], guides: { v: [], h: [] }, laneColors: [] };
-    const add = (type: any, x: any, y: any, w: any, h: any, lane?: any) => {
+    const add = (type: string | number, x: number | string, y: number | string, w: number | string, h: number, lane?: number) => {
       const g: any = newWidget(type, lane, x, y);
       g.w = w;
       g.h = h;
@@ -2188,7 +2200,7 @@ const WidgetsLib = (function (root: any) {
       guides: { v: [], h: [] },
       laneColors: []
     };
-    const add = (type: any, x: any, y: any, w: any, h: any, lane?: any, opt?: any) => {
+    const add = (type: string, x: number, y: number, w: number, h: number, lane?: number, opt?: any) => {
       const g = newWidget(type, lane, x, y);
       g.w = w;
       g.h = h;

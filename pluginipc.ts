@@ -43,7 +43,7 @@ function register({
     if (isRacing() || timing.reservation) throw Error('Finish the race and finalise its results before changing or running plugins.');
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
-  const handle = (name: any, fn: any, mutation = false) =>
+  const handle = (name: string, fn: any, mutation = false) =>
     ipcMain.handle('plugins:' + name, async (e: any, ...args: any[]) => {
       const win = getMain();
       if (!win || win.isDestroyed() || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame)
@@ -105,7 +105,7 @@ function register({
   );
   handle(
     'start',
-    async (_e: any, id: any, digest: any, trust: any) => {
+    async (_e: any, id: string, digest: string, trust: boolean) => {
       P.ok(trust === true, 'Confirm that you trust this plugin to run with your operating-system access.');
       P.ok(store.get(id).current.digest === digest, 'Plugin changed. Review it again.');
       return runtime.start(id);
@@ -140,7 +140,7 @@ function register({
   );
   handle(
     'remove',
-    async (_e: any, id: any, deleteData: any) => {
+    async (_e: any, id: string, deleteData: unknown) => {
       P.ok(typeof deleteData === 'boolean', 'Choose whether to remove saved plugin data.');
       await runtime.stop(id);
       idle();

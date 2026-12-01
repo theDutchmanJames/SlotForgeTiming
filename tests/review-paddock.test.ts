@@ -11,7 +11,7 @@ const { code, has } = require('./source.cjs');
 test('F1: a refused service save does not lock the car for later saves', async () => {
   const S = require('../paddock-shared-store'),
     rows = new Map(),
-    a = { get: (id: any) => rows.get(id), put: (r: any) => rows.set(r.id, structuredClone(r)), policy() {} },
+    a = { get: (id: string) => rows.get(id), put: (r: any) => rows.set(r.id, structuredClone(r)), policy() {} },
     storage = {
       sharedRead: async (o: any) => (o.kind === 'get' ? structuredClone(rows.get(o.id) || null) : [...rows.values()].map(S.summary)),
       sharedChange: async (i: any) => S.change(a, i)
@@ -83,7 +83,7 @@ test('F3: a value hashes the same before and after it is saved as JSON; plain JS
               .join(',') +
             '}'
           : JSON.stringify(x);
-  const sha = (t: any) => require('node:crypto').createHash('sha256').update(t).digest('hex');
+  const sha = (t: string) => require('node:crypto').createHash('sha256').update(t).digest('hex');
   assert.equal(H(plain), sha(old(plain)));
   assert.equal(P(plain), sha(old(plain)));
 });
@@ -145,17 +145,17 @@ test('F7: racing a car while its transfer is reviewed is no conflict; an edit of
   const a = {
     connection: () => ({ mode: 'local', databaseId: 'db' }),
     sourceId: () => 'src',
-    car: (id: any) => (id === car.id ? car : null),
+    car: (id: string) => (id === car.id ? car : null),
     revision: () => null,
     className: () => '',
     linked: () => null,
-    get: (id: any) => rows.get(id) || null,
+    get: (id: string) => rows.get(id) || null,
     list: () => [...rows.values()].map(x => x.summary),
-    put: (id: any, x: any) => rows.set(id, { id, ...x }),
-    part: (id: any, key: any, x: any) => (rows.get(id)[key] = x),
+    put: (id: string, x: any) => rows.set(id, { id, ...x }),
+    part: (id: string, key: string, x: any) => (rows.get(id)[key] = x),
     link: () => (linked = true)
   };
-  const approve = (id: any) => {
+  const approve = (id: string) => {
     rows.get(id).receipt = { cars: [{ status: 'approved', present: true, archived: false, paddockCarId: 'pcar' }] };
   };
   const profile = {
@@ -194,7 +194,7 @@ test('F9: an approved car that is already linked elsewhere needs attention inste
   assert(has(local, "'LINK_CONFLICT' ].includes(e.code) || /already (has a link|linked)/.test(e.message || '');"));
 });
 
-test('F10: a held restore whose staging folder was removed does not block reading the journal', (t: any) => {
+test('F10: a held restore whose staging folder was removed does not block reading the journal', (t: import('node:test').TestContext) => {
   const R = require('../shared-library-restore');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'review-paddock-')),
     id = randomUUID();

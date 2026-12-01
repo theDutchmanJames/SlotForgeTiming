@@ -5,9 +5,10 @@
 const DeltaLib = (function (root: any) {
   const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
   const MAX_LANES = 8;
-  const esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
-  const mean = (a: any) => a.reduce((x: any, y: any) => x + y, 0) / a.length;
-  const median = (a: any) => {
+  const esc = (x: string | null | undefined) =>
+    String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  const mean = (a: number[]) => a.reduce((x: number, y: number) => x + y, 0) / a.length;
+  const median = (a: number[]) => {
     const s = [...a].sort((x, y) => x - y),
       m = s.length >> 1;
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
@@ -20,7 +21,7 @@ const DeltaLib = (function (root: any) {
     return c.laps.length + '|' + sum + '|' + marks(c.bad) + '|' + marks(c.invalid) + '|' + marks(c.pitLaps) + '|' + marks(c.removed);
   };
   const medianCache = new WeakMap();
-  const medianOf = (c: any, kind: any, laps: any) => {
+  const medianOf = (c: any, kind: string, laps: number[]) => {
     const key = kind + '#' + lapKey(c);
     const hit = medianCache.get(c);
     if (hit && hit.key === key) return hit.value;
@@ -29,14 +30,14 @@ const DeltaLib = (function (root: any) {
     return value;
   };
   // black or white text, whichever reads better on a colour (#rrggbb)
-  const onColor = (hex: any) => {
+  const onColor = (hex: string) => {
     const n = parseInt(String(hex).slice(1), 16) || 0;
     return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#000' : '#fff';
   };
   const DEFAULTS = { fasterColor: '#2ee57f', slowerColor: '#d62828', equalColor: '#6b7380' };
   // only a plain #rrggbb gets into a style: a damaged or imported file can never add anything else to the page
-  const colorOf = (opt: any, key: any) => (opt && /^#[0-9a-fA-F]{6}$/.test(String(opt[key] ?? '')) ? opt[key] : (DEFAULTS as any)[key]);
-  const fin = (v: any) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const colorOf = (opt: any, key: string) => (opt && /^#[0-9a-fA-F]{6}$/.test(String(opt[key] ?? '')) ? opt[key] : (DEFAULTS as any)[key]);
+  const fin = (v: number | null) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
   // ---- what a car's number is ----
   const lastLap = (c: any) => (c && c.laps.length ? fin(c.laps[c.laps.length - 1]) : null);
@@ -53,12 +54,12 @@ const DeltaLib = (function (root: any) {
     },
     bestlap: (c: any) => fin(c.best),
     recordlap: (c: any, S: any) => fin(S.personalBest(c.driverId)),
-    pitstop: (c: any, S: any, t: any) => {
+    pitstop: (c: any, S: any, t: number) => {
       const p = S.eng.pitTime(S.eng.cars.indexOf(c), t);
       return p ? fin(p.ms) : null;
     }
   };
-  const recordTime = (which: any, S: any) => {
+  const recordTime = (which: string, S: any) => {
     const r = which === 'session' ? S.sessionRecord && S.sessionRecord() : S.trackRecord && S.trackRecord();
     return r ? fin(r.time) : null;
   };
@@ -178,8 +179,8 @@ const DeltaLib = (function (root: any) {
       words: { static: "This lane's personal best against the track record", live: "This lane's last lap against the track record" }
     }
   };
-  const isDelta = (type: any) => Object.prototype.hasOwnProperty.call(KINDS, type);
-  const baseOf = (type: any) => (isDelta(type) ? (KINDS as any)[type].base : null);
+  const isDelta = (type: string) => Object.prototype.hasOwnProperty.call(KINDS, type);
+  const baseOf = (type: string) => (isDelta(type) ? (KINDS as any)[type].base : null);
   const TARGET_WORDS = {
     lane: 'A chosen lane',
     leader: 'The leader',
@@ -192,14 +193,14 @@ const DeltaLib = (function (root: any) {
   const compareOf = (k: any, opt: any) => (opt && k.targets.includes(opt.compare) ? opt.compare : 'lane');
 
   // the number of the car itself
-  const mineOf = (k: any, measure: any, car: any, S: any, t: any) => {
+  const mineOf = (k: any, measure: string, car: any, S: any, t: number) => {
     if (measure !== 'static') return lastLap(car);
     if (k.record === 'session') return fin(car.best);
     if (k.record === 'track') return STAT.recordlap(car, S);
     return (STAT as any)[k.stat](car, S, t);
   };
   // what it is compared with: { time, who } or { why }
-  function referenceOf(k: any, measure: any, opt: any, car: any, S: any, t: any) {
+  function referenceOf(k: any, measure: string, opt: any, car: any, S: any, t: number) {
     if (k.record) {
       const r = recordTime(k.record, S);
       return r === null ? { why: 'ref' } : { time: r, who: `the ${k.record} record`, record: k.record };
@@ -220,7 +221,7 @@ const DeltaLib = (function (root: any) {
     let other = null,
       who = '';
     if (mode === 'lane') {
-      const lanes = S.eng.cars.map((c: any) => c.lane).sort((a: any, b: any) => a - b);
+      const lanes = S.eng.cars.map((c: any) => c.lane).sort((a: number, b: number) => a - b);
       const own =
         opt && opt.targetLane !== undefined && opt.targetLane !== ''
           ? Number(opt.targetLane) - 1
@@ -253,7 +254,7 @@ const DeltaLib = (function (root: any) {
 
   // type: a delta widget; opt: its settings; car: the lane's car; S: the shared race state; t: the race time.
   // Gives { ms } (this lane's number minus the other: negative is faster) and who it was compared with, or { ms: null, why } when there is nothing to show.
-  function compute(type: any, opt: any, car: any, S: any, t: any) {
+  function compute(type: string, opt: any, car: any, S: any, t: number) {
     const k = (KINDS as any)[type];
     if (!k || !car) return { ms: null, why: 'mine' };
     const measure = measureOf(k, opt),
@@ -269,7 +270,7 @@ const DeltaLib = (function (root: any) {
   const leftShowsOf = (opt: any) => (opt && opt.leftShows === 'ref' ? 'ref' : 'own');
   // res: what compute gave. null: show the lane's own value as usual. { blank: true }: there is nothing to show yet.
   // Otherwise { type, car, who, record }: draw the ordinary widget "type" for that car (a record widget needs no car); who is what the value belongs to.
-  function leftOf(type: any, opt: any, car: any, res: any) {
+  function leftOf(type: string, opt: any, car: any, res: any) {
     const k = (KINDS as any)[type];
     if (!k || k.record || k.steady || leftShowsOf(opt) === 'own' || !res || !res.ref) return null; // (the record widgets already show their record on the left)
     const r = res.ref;
@@ -287,7 +288,7 @@ const DeltaLib = (function (root: any) {
     return Number.isFinite(n) ? Math.max(1, Math.min(3, n)) : 3;
   };
   // the size of a difference as text with the chosen number of decimals ("0.456", "1:02.30"); equal when it rounds to nothing
-  function format(ms: any, decimals: any) {
+  function format(ms: number, decimals?: string | number) {
     const d = decimalsOf({ decimals }),
       unit = Math.pow(10, 3 - d),
       r = Math.round(Math.abs(ms) / unit) * unit;
@@ -375,11 +376,11 @@ const DeltaLib = (function (root: any) {
   }
   // the widget: the ordinary widget's content on the left, the badge on the right (or the content on top and the badge below it)
   // from: whose value the left side shows when it is not the lane's own (a tooltip)
-  const wrap = (baseHtml: any, res: any, opt: any, from?: any) =>
+  const wrap = (baseHtml: string, res: any, opt: any, from?: any) =>
     `<span class="dlt${layoutOf(opt) === 'column' ? ' dlt-col' : ''}"><span class="dlt-val"${from ? ` title="${esc('Shows ' + from)}"` : ''}>${baseHtml}</span>${badge(res, opt)}</span>`;
   // the palette and the editor: lane 1 is faster, lane 2 slower, and so on
   const SAMPLE_MS = [-45, 321, -12, 87, 0, -230, 1204, -8];
-  const sample = (baseHtml: any, lane: any, opt: any) =>
+  const sample = (baseHtml: string, lane: number, opt: any) =>
     wrap(baseHtml, { ms: SAMPLE_MS[(lane || 0) % SAMPLE_MS.length], who: 'what it is compared with' }, opt);
 
   // ---- the arrow and the number fit the badge (1.18.1) ----
@@ -523,7 +524,7 @@ const DeltaLib = (function (root: any) {
 
   // ---- the settings of a widget in the layout editor ----
   // show(opt): the setting only appears when it is of use; rerender: changing it redraws the settings
-  function optionsFor(type: any) {
+  function optionsFor(type: string) {
     const k = (KINDS as any)[type],
       out = [],
       ownMode = (o: any) => measureOf(k, o) === 'self';
@@ -533,9 +534,9 @@ const DeltaLib = (function (root: any) {
         label: 'What is compared',
         type: 'select',
         default: k.measures[0],
-        choices: k.measures.map((m: any) => [m, k.words[m]]),
+        choices: k.measures.map((m: string) => [m, k.words[m]]),
         rerender: true,
-        hintOf: (v: any) => k.words[k.measures.includes(v) ? v : k.measures[0]] + '.'
+        hintOf: (v: string) => k.words[k.measures.includes(v) ? v : k.measures[0]] + '.'
       });
     else if (!k.record) out.push({ key: 'measurenote', type: 'note', label: k.words[k.measures[0]] + '.' });
     if (k.targets.length) {
@@ -546,7 +547,10 @@ const DeltaLib = (function (root: any) {
         default: 'lane',
         rerender: true,
         show: (o: any) => !ownMode(o),
-        choices: k.targets.map((m: any) => [m, m === 'fastest' && k.stat === 'pitstop' ? 'The fastest pit stop' : (TARGET_WORDS as any)[m]])
+        choices: k.targets.map((m: string) => [
+          m,
+          m === 'fastest' && k.stat === 'pitstop' ? 'The fastest pit stop' : (TARGET_WORDS as any)[m]
+        ])
       });
       out.push({
         key: 'targetLane',
@@ -571,7 +575,7 @@ const DeltaLib = (function (root: any) {
           ['own', "This lane's own value"],
           ['ref', 'The value it is compared with']
         ],
-        hintOf: (v: any) =>
+        hintOf: (v: string) =>
           v === 'ref'
             ? "The left side shows the lane (or the leader, the fastest, the record, its own best) it is compared with, for example lane 2's time. The badge still says how far this lane is from it."
             : "The left side shows this lane's own value. The badge says how far it is from what it is compared with."
@@ -586,7 +590,7 @@ const DeltaLib = (function (root: any) {
         ['row', 'Left and right: the value on the left, the badge on the right'],
         ['column', 'Top and bottom: the value on top, the badge below']
       ],
-      hintOf: (v: any) =>
+      hintOf: (v: string) =>
         v === 'column'
           ? 'The value and the badge share the height of the widget, so give it room: make the widget taller, or the text smaller. The badge is as wide as the widget; "Size of the badge" makes it narrower. The arrow and the number shrink when the badge is too small for them.'
           : 'The badge fills the height of the widget, beside the value. The arrow and the number shrink when the badge is too small for them.'
@@ -612,7 +616,7 @@ const DeltaLib = (function (root: any) {
         ['filled', 'Filled (a solid block)'],
         ['outlined', 'Outlined (only the outline and the text)']
       ],
-      hintOf: (v: any) =>
+      hintOf: (v: string) =>
         v === 'outlined'
           ? 'Only the outline and the text have the colour, the inside is empty.'
           : 'The whole block has the colour; the text turns black or white to be readable on it.'

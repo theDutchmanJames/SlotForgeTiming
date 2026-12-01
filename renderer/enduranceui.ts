@@ -9,7 +9,7 @@ const EndurancePanel = (() => {
     box.innerHTML = `<div class="bophead"><strong>Endurance: driver swaps</strong><span class="muted" data-en="info"></span></div>
       <div class="wrap"><table class="fields entable"><thead><tr><th>Lane</th><th>Team</th><th>At the wheel</th><th>Swap</th><th>Next driver</th><th></th></tr></thead><tbody>${o.lanes
         .map(
-          (l: any) => `<tr data-lane="${l}">
+          (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-en="team"></td><td><span data-en="driver"></span> <span class="muted" data-en="stint"></span></td>
         <td><span class="enchip en-ok" data-en="chip"></span> <span class="muted" data-en="why"></span></td>
         <td><select data-en="next" aria-label="Next driver for lane ${l + 1}" hidden></select><span data-en="nextname"></span></td>
@@ -17,8 +17,8 @@ const EndurancePanel = (() => {
         <tr data-lane2="${l}"><td></td><td colspan="5" class="muted" data-en="totals"></td></tr>`
         )
         .join('')}</tbody></table></div>`;
-    const row = (l: any) => box.querySelector(`tr[data-lane="${l}"]`),
-      row2 = (l: any) => box.querySelector(`tr[data-lane2="${l}"]`);
+    const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`),
+      row2 = (l: number) => box.querySelector(`tr[data-lane2="${l}"]`);
     const sel = (tr: any) => tr.querySelector('[data-en="next"]');
     box.onclick = (ev: any) => {
       const b = ev.target.closest && ev.target.closest('button[data-en="swap"]');
@@ -35,7 +35,7 @@ const EndurancePanel = (() => {
       const tr = s.closest('tr');
       if (tr && s.value) o.send(Number(tr.dataset.lane), 'next', s.value);
     };
-    const set = (el: any, text: any) => {
+    const set = (el: any, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -44,7 +44,7 @@ const EndurancePanel = (() => {
       if (!v.on) return;
       set(box.querySelector('[data-en="info"]'), v.info);
       const shown = new Set(v.rows.map(r => r.lane));
-      o.lanes.forEach((l: any) => {
+      o.lanes.forEach((l: number) => {
         const tr = row(l),
           t2 = row2(l);
         if (tr) tr.hidden = !shown.has(l);
@@ -54,7 +54,7 @@ const EndurancePanel = (() => {
         const tr = row(r.lane),
           t2 = row2(r.lane);
         if (!tr) return;
-        const q = (s: any) => tr.querySelector(`[data-en="${s}"]`);
+        const q = (s: string) => tr.querySelector(`[data-en="${s}"]`);
         set(q('team'), r.team);
         set(q('driver'), r.driver);
         set(q('stint'), r.stint);

@@ -1,15 +1,15 @@
 const assert=require('node:assert/strict');
 const E=require('../renderer/engine'),A=require('../renderer/announcer'),C=A.catalogue,S=require('../renderer/sound'),Tw=require('../renderer/tyrewear');
-let count=0;function test(name: any,fn: any){S.stop();S.resetCool();fn();count++;console.log('ok '+name);}
+let count=0;function test(name: string,fn: any){S.stop();S.resetCool();fn();count++;console.log('ok '+name);}
 const entries=[{lane:0,driverId:'a',driverName:'Alex',nickname:'Ace',tyre:'S'},{lane:1,driverId:'b',driverName:'Sam',tyre:'M'}];
 const race=(cfg={})=>{const r=E.createRace({type:'race',laps:100,entries,...cfg});r.start(0);r.cars.forEach((c: any)=>c.started=true);return r;};
 const opts=(...ids: any[])=>({calls:Object.fromEntries(ids.map(id=>[id,{on:true}]))});
-const watch=(r: any,o: any)=>{const a=A.create(o);a.observe(r,{phase:'running',now:0});return (t: any,phase='running',extra={})=>a.observe(r,{phase,now:t,...extra});};
-const has=(es: any,id: any)=>es.filter((e: any)=>e.call===id);
+const watch=(r: any,o: any)=>{const a=A.create(o);a.observe(r,{phase:'running',now:0});return (t: number,phase='running',extra={})=>a.observe(r,{phase,now:t,...extra});};
+const has=(es: any,id: string)=>es.filter((e: any)=>e.call===id);
 test('new calls are unique, documented and quiet in new and old audio sets',()=>{
  assert.equal(C.definitions.length,42);assert.equal(new Set(A.CALLS.map((c: any)=>c.id)).size,A.CALLS.length);
  C.definitions.forEach(([id]: any)=>{assert.equal(S.defaultSet().calls[id].on,false);assert.equal(S.choose({calls:{}},id,A.SAMPLE),null);});
- A.CALLS.forEach((c: any)=>c.lines.forEach((t: any)=>assert.deepEqual(C.inspect(t,c,A.SAMPLE),{unknown:[],missing:[]})));
+ A.CALLS.forEach((c: any)=>c.lines.forEach((t: string)=>assert.deepEqual(C.inspect(t,c,A.SAMPLE),{unknown:[],missing:[]})));
 });
 test('normalisation preserves recordings, custom wording, conditions and settings',()=>{
  const old={id:'old',name:'Club',futureOption:42,calls:{tyrenew:{on:false,lines:[{text:'Custom tyres!',file:'data:audio/wav;base64,AA',only:{driver:'a'}}]},winner:{on:true,lines:[{text:'{driver} wins the race!'}]}}};
@@ -55,7 +55,7 @@ test('ready announcements allow departure without claiming unfinished work is co
 });
 
 test('hardware connection calls are edges, named per interface, with no invented initial reconnect',()=>{
- const r=race(),w=watch(r,opts('hardwarelost','hardwareback')),hw=(id: any,connected: any)=>({hardware:{id,name:id,connected}});
+ const r=race(),w=watch(r,opts('hardwarelost','hardwareback')),hw=(id: string,connected: boolean)=>({hardware:{id,name:id,connected}});
  assert.equal(has(w(1,'running',hw('parallel',true)),'hardwareback').length,0);
  assert.equal(has(w(2,'running',hw('parallel',false)),'hardwarelost').length,1);assert.equal(has(w(3,'running',hw('parallel',false)),'hardwarelost').length,0);
  assert.equal(has(w(4,'running',hw('parallel',true)),'hardwareback')[0].vars.interface,'parallel');
@@ -108,17 +108,17 @@ test('final results and championship calls use saved classification and awarded 
  let out=C.champCalls(view);assert.equal(has(out,'roundpoints')[0].vars.championshippoints,43);assert.equal(has(out,'champleader').length,1);assert.equal(has(out,'champwinner').length,0);view.decided=2;assert.equal(has(C.champCalls(view),'champwinner').length,1);
 });
 test('sound then speech completes in order; expired commentary cannot displace a service call',()=>{
- const d=S.defaultSet(),played: any[]=[],pending: any[]=[];let clock=0;S.state.now=()=>clock;S.state.backend={stop(){},file(_u: any,_o: any,done: any){played.push('file');pending.push(done);},speak(t: any,_o: any,done: any){played.push(t);pending.push(done);}};
+ const d=S.defaultSet(),played: any[]=[],pending: any[]=[];let clock=0;S.state.now=()=>clock;S.state.backend={stop(){},file(_u: string,_o: any,done: any){played.push('file');pending.push(done);},speak(t: string,_o: any,done: any){played.push(t);pending.push(done);}};
  d.calls.newleader.lines=[{text:'{driver}',file:'data:audio/wav;base64,AA',mode:'both'}];S.say(d,'newleader',{driver:'Alex'});assert.deepEqual(played,['file']);pending.shift()();assert.deepEqual(played,['file','Alex']);
  S.say(d,'overtake',{driver:'Sam',other:'Alex',position:'first'});d.calls.serviceready.on=true;S.say(d,'serviceready',{driver:'Alex'});clock=20000;pending.shift()();assert.match(played.at(-1),/you may leave the pits/);pending.shift()();assert.equal(played.length,3);assert.ok(S.diagnostics.some((x: any)=>x.why==='Expired while waiting'));S.state.now=()=>Date.now();
 });
 test('loop red-flag fade respects opt-in and resumes without starting duplicate players',()=>{
  const d=S.defaultSet();d.calls.ambcrowd={on:true,lines:[{file:'data:audio/wav;base64,AA'}],redPause:true,fadeIn:0,fadeOut:0};let players=0,vol;
- S.state.ambBackend={play(){players++;return{stop(){},volume(v: any){vol=v;}};}};S.ambientFor(d,'lightsout',{});S.ambientFor(d,'redflag',{});assert.equal(vol,0);S.ambientFor(d,'greenflag',{});assert.ok(vol!>0);assert.equal(players,1);
+ S.state.ambBackend={play(){players++;return{stop(){},volume(v: number){vol=v;}};}};S.ambientFor(d,'lightsout',{});S.ambientFor(d,'redflag',{});assert.equal(vol,0);S.ambientFor(d,'greenflag',{});assert.ok(vol!>0);assert.equal(players,1);
 });
 test('results finalisation preserves heat-point announcements already waiting',()=>{
  const d=S.defaultSet(),played: any[]=[],next: any[]=[];['heatpoints','resultsfinal','finalwinner'].forEach(id=>d.calls[id].on=true);
- S.state.backend={stop(){},speak(t: any,_o: any,done: any){played.push(t);next.push(done);}};
+ S.state.backend={stop(){},speak(t: string,_o: any,done: any){played.push(t);next.push(done);}};
  S.say(d,'heatpoints',{driver:'Alex',heatpoints:10});S.say(d,'heatpoints',{driver:'Sam',heatpoints:8});S.say(d,'resultsfinal',{});S.say(d,'finalwinner',{driver:'Alex'});
  while(next.length)next.shift()();assert.deepEqual(played,['Alex, 10 heat points.','Sam, 8 heat points.','The results are now final.','The confirmed winner is Alex.']);
 });

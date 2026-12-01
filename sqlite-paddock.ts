@@ -29,7 +29,7 @@ function setSharedLibraryGuard(s: any, { guard }: any) {
   setPath(s, '@meta', 'paddock', ['sharedLibraryGuard'], g);
   return { changed: true };
 }
-function connected(s: any, databaseId: any) {
+function connected(s: any, databaseId: string) {
   if (!databaseId || s.field('@meta', 'paddock', ['connection', 'databaseId']).value !== databaseId)
     throw Error('Paddock database identity changed.');
 }

@@ -41,27 +41,27 @@ const ORDER = [
 ];
 const clone = (x: any) => JSON.parse(JSON.stringify(x));
 // the group of a form that an extra field is shown in: a group of that form in this version, otherwise '' (More)
-const groupOf = (e: any, g: any) => (typeof g === 'string' && (schema[e].groups || []).some((x: any) => x.id === g) ? g : '');
+const groupOf = (e: string, g?: unknown) => (typeof g === 'string' && (schema[e].groups || []).some((x: any) => x.id === g) ? g : '');
 
 // Every link from one row to another: { entity: what it points to, get(), set(id) }
-function refsOf(entity: any, row: any) {
+function refsOf(entity: string, row: any) {
   const out = [],
-    field = (key: any, target: any) => {
+    field = (key: string, target: string) => {
       if (row[key] !== undefined && row[key] !== '' && row[key] !== null)
         out.push({
           entity: target,
           get: () => row[key],
-          set: (v: any) => {
+          set: (v: string) => {
             row[key] = v;
           }
         });
     };
-  const field2 = (o: any, key: any, target: any) => {
+  const field2 = (o: any, key: string, target: string) => {
     if (o && o[key])
       out.push({
         entity: target,
         get: () => o[key],
-        set: (v: any) => {
+        set: (v: string) => {
           o[key] = v;
         }
       });
@@ -80,7 +80,7 @@ function refsOf(entity: any, row: any) {
     };
     walk(doc?.root);
   };
-  const widgets = (list: any, withDesign: any) =>
+  const widgets = (list: any, withDesign: boolean) =>
     (list || []).forEach((w: any) => {
       const o = w && w.opt;
       if (!o) return;
@@ -130,7 +130,7 @@ function refsOf(entity: any, row: any) {
     out.push({
       entity: 'tracks',
       get: () => row.paceTrack,
-      set: (v: any) => {
+      set: (v: string) => {
         row.paceTrack = v;
         if (!v) row.paceSource = 'constant';
       }
@@ -161,7 +161,7 @@ function refsOf(entity: any, row: any) {
           out.push({
             entity: 'drivers',
             get: () => l.only.driver,
-            set: (v: any) => {
+            set: (v: string) => {
               l.only.driver = v || 'gone';
             }
           });
@@ -179,12 +179,12 @@ function refsOf(entity: any, row: any) {
     });
   }
   if (entity === 'teams')
-    (Array.isArray(row.drivers) ? row.drivers : []).forEach((id: any, i: any) => {
+    (Array.isArray(row.drivers) ? row.drivers : []).forEach((id: string, i: number) => {
       if (id)
         out.push({
           entity: 'drivers',
           get: () => row.drivers[i],
-          set: (v: any) => {
+          set: (v: string) => {
             row.drivers[i] = v;
           }
         });
@@ -202,7 +202,7 @@ function refsOf(entity: any, row: any) {
         out.push({
           entity: 'drivers',
           get: () => s.driverId,
-          set: (v: any) => {
+          set: (v: string) => {
             s.driverId = v;
           }
         });
@@ -210,7 +210,7 @@ function refsOf(entity: any, row: any) {
         out.push({
           entity: 'slotcars',
           get: () => s.carId,
-          set: (v: any) => {
+          set: (v: string) => {
             s.carId = v;
           }
         });
@@ -218,7 +218,7 @@ function refsOf(entity: any, row: any) {
         out.push({
           entity: 'teams',
           get: () => s.teamId,
-          set: (v: any) => {
+          set: (v: string) => {
             s.teamId = v;
           }
         });
@@ -246,17 +246,17 @@ function refsOf(entity: any, row: any) {
 // picks: { entity: [ids] }. withDeps: also take what the picked items use. Sessions always take theirs and their laps.
 function collect(data: any, picks: any, withDeps = true, info: any = {}) {
   // Storage readers can resolve only the selected records, without loading the catalogue.
-  const find = (e: any, id: any) =>
+  const find = (e: string, id: string) =>
     typeof data.findRecord === 'function' ? data.findRecord(e, id) : (data[e] || []).find((r: any) => r.id === id);
-  const laps = (id: any) =>
+  const laps = (id: string) =>
     typeof data.lapsFor === 'function' ? data.lapsFor(id) : (data.laps || []).filter((l: any) => l.sessionId === id);
-  const tyres = (compound: any) =>
+  const tyres = (compound: string) =>
     typeof data.tyresFor === 'function'
       ? data.tyresFor(compound)
       : (data.tyrewearsystems || []).filter((s: any) => s.tyres && s.tyres[compound]);
   const have = {},
     queue: any[] = [];
-  const take = (entity: any, row: any, deps: any) => {
+  const take = (entity: string, row: any, deps: boolean) => {
     const s = (have as any)[entity] || ((have as any)[entity] = new Map<any, any>());
     if (s.has(row.id)) return;
     s.set(row.id, row);
@@ -264,7 +264,7 @@ function collect(data: any, picks: any, withDeps = true, info: any = {}) {
   };
   Object.entries<any>(picks || {}).forEach(([entity, ids]) => {
     if (!Object.hasOwn(schema, entity)) return;
-    (ids || []).forEach((id: any) => {
+    (ids || []).forEach((id: string) => {
       const row = find(entity, id);
       if (row) take(entity, row, withDeps || entity === 'sessions');
     });
@@ -337,12 +337,12 @@ function dependencies(data: any, picks: any) {
   return out;
 }
 
-const titleOf = (entity: any, row: any) => {
+const titleOf = (entity: string, row: any) => {
   const k = schema[entity] && schema[entity].title;
   return k
     ? k
-        .map((x: any) => row[x])
-        .filter((x: any) => x !== undefined && x !== '')
+        .map((x: string) => row[x])
+        .filter((x?: string | number) => x !== undefined && x !== '')
         .join(' ')
     : '';
 };
@@ -419,7 +419,7 @@ function apply(db: any, bundle: any) {
       savedKey =
         typeof d.savedKey === 'function'
           ? d.savedKey
-          : (k: any) => d.sessions.some((x: any) => x.saveKey === k) || (d.deletedSaveKeys || []).includes(k);
+          : (k: string) => d.sessions.some((x: any) => x.saveKey === k) || (d.deletedSaveKeys || []).includes(k);
     for (const e of ORDER) {
       for (const src of bundle.items[e] || []) {
         if (e === 'sessions' && typeof src.rescueKey === 'string' && src.rescueKey && savedKey(src.rescueKey)) {
@@ -460,7 +460,9 @@ function apply(db: any, bundle: any) {
         } else row.custom = {};
         // a clash of titles (the whole title: a car is brand + make + model) is marked on the last part that has text
         const parts =
-            e === 'sessions' || e === 'laps' ? [] : (schema[e].title || []).filter((k: any) => typeof row[k] === 'string' && row[k] !== ''),
+            e === 'sessions' || e === 'laps'
+              ? []
+              : (schema[e].title || []).filter((k: string) => typeof row[k] === 'string' && row[k] !== ''),
           title = parts.length ? titleOf(e, row) : '';
         if (title && d[e].some((x: any) => titleOf(e, x) === title)) row[parts[parts.length - 1]] += ' (imported)';
         d[e].push(row);
@@ -506,7 +508,7 @@ function apply(db: any, bundle: any) {
 
 // (2.4.0, SlotForgeRestyle.md "Backup Vault") Import: which items of a file are already here. existing: { entity: [{ id, ...the keys of its title }] }
 // -> [{ e, id, title, match: { id, title } | null, how: 'id' | 'name' }]: the same identity (a file made from this database), or else the same name
-const MATCHED = (e: any) => e !== 'laps';
+const MATCHED = (e: string) => e !== 'laps';
 function matches(bundle: any, existing: any) {
   const out = [];
   for (const e of ORDER) {

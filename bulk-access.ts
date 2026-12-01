@@ -5,7 +5,7 @@ module.exports = function createBulkAccess({ ipcMain, getMain, isRacing }: any) 
   const idle = () => {
     if (isRacing()) throw Error('Finish the race and finalise its results before importing or restoring data.');
   };
-  function handle(name: any, fn: any) {
+  function handle(name: string, fn: any) {
     const mutation = [
       'transfer:open',
       'transfer:apply',

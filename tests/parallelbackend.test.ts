@@ -1,7 +1,7 @@
 // The real compiled helper runs with in-memory ports. These checks never open a hardware driver.
 const assert = require('assert/strict'), path = require('path'), fs = require('fs'), { spawn } = require('child_process');
 const { createController } = require('../parallelport'), P = require('../renderer/parallel');
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 // (2.4.0) wait for a state, not a fixed time: a busy Windows machine needs longer than a few milliseconds for the helper
 const waitFor = async (f: any, ms = 3000) => { const end = Date.now() + ms; while (!f() && Date.now() < end) await wait(15); };
 const binary = path.join(__dirname, '../native/parallel/SlotForgeParallel.exe');
@@ -11,7 +11,7 @@ assert(fs.existsSync(binary), 'The native helper must be included in the release
   const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'), start = main.indexOf('  parallelOwner ='), end = main.indexOf('\n}\n', start), handlers: any = {}, called: any[] = [];
   const frame = {}, contents = { mainFrame: frame }, mainWin = { webContents: contents, isDestroyed: () => false }, owner = { sender: contents, senderFrame: frame };
   const methods = ['state', 'check', 'open', 'close', 'armTests', 'test', 'setRace', 'outputs'], port = Object.fromEntries(methods.map(name => [name, (...args: any[]) => { called.push([name, ...args]); return {}; }]));
-  let choice = 'parallel'; new Function('ipcMain', 'mainWin', 'parallel', 'lifecycle', 'let parallelOwner;\n' + main.slice(start, end))({ handle: (name: any, fn: any) => { handlers[name] = fn; } }, mainWin, port, { settings: () => ({ timingHw: choice }) });
+  let choice = 'parallel'; new Function('ipcMain', 'mainWin', 'parallel', 'lifecycle', 'let parallelOwner;\n' + main.slice(start, end))({ handle: (name: string, fn: any) => { handlers[name] = fn; } }, mainWin, port, { settings: () => ({ timingHw: choice }) });
   for (const fn of Object.values(handlers)) { assert.throws(() => (fn as any)({ sender: {}, senderFrame: frame }), /main app window/); assert.throws(() => (fn as any)({ sender: contents, senderFrame: {} }), /main app window/); }
   assert.equal(called.length, 0); handlers['parallel:check'](owner, P.defaults()); assert.equal(called[0][0], 'check'); choice = 'arduino'; assert.throws(() => handlers['parallel:race'](owner, true, 4), /not the timing hardware/); assert.throws(() => handlers['parallel:outputs'](owner, {}), /not the timing hardware/);
   console.log('ok  production IPC refuses other windows, subframes and output writes for another timing source');
@@ -42,7 +42,7 @@ assert(fs.existsSync(binary), 'The native helper must be included in the release
   } finally { await c.shutdown(); }
   // Explicit shutdown, masked writes and watchdog are exercised on the compiled helper directly.
   const raw = launch(), lines: any[] = []; let buffer = '';
-  raw.stdout.on('data', (b: any) => { buffer += b; let i; while ((i = buffer.indexOf('\n')) >= 0) { const s = buffer.slice(0, i).trim(); buffer = buffer.slice(i + 1); if (s) lines.push(JSON.parse(s)); } });
+  raw.stdout.on('data', (b: Buffer) => { buffer += b; let i; while ((i = buffer.indexOf('\n')) >= 0) { const s = buffer.slice(0, i).trim(); buffer = buffer.slice(i + 1); if (s) lines.push(JSON.parse(s)); } });
   const until = async (predicate: any, tries = 150) => { for (let i = 0; i < tries && !predicate(); i++) await wait(20); assert(predicate(), 'Native helper response timed out: ' + JSON.stringify(lines.slice(-3))); };
   try {
     await until(() => lines.some(e => e.type === 'hello')); raw.stdin.write('START 888 1 3 32 2 0\nO 1 0\nSNAP\n'); await until(() => lines.some(e => e.type === 'snapshot')); assert.equal(lines.find(e => e.type === 'snapshot').data, 1);

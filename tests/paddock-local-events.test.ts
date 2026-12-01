@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
 const methods=require('../paddock-local');
-const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 test('re-establishing a stream requires catch-up even when its first cursor repeats',async()=>{
  const d={key:'selected',databaseId:'db',instanceId:'restarted',token:'secret',address:'http://127.0.0.1:12345'};
  const status={id:'db',name:'Library',localInstanceId:d.instanceId,permissions:{browse:true},capabilities:{localLibrary:{version:1,imports:'/v1/local-library/imports'}}};
@@ -11,8 +11,8 @@ test('re-establishing a stream requires catch-up even when its first cursor repe
  p.localDirty=false;await p.ensureLocal({mode:'local',localKey:'selected',databaseId:'db'});assert.equal(p.localDirty,false);
 });
 async function until(check: any){for(let i=0;i<100;i++){if(check())return;await wait(10);}throw Error('Timed out waiting for local notification');}
-test('local event stream authenticates, coalesces unchanged hints and rejects another database',async (t: any)=>{
- let response: any,headers;const server=http.createServer((req: any,res: any)=>{headers=req.headers;response=res;res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('data: '+JSON.stringify({version:1,databaseId:'db',cursor:'initial'})+'\n\n');});
+test('local event stream authenticates, coalesces unchanged hints and rejects another database',async (t: import('node:test').TestContext)=>{
+ let response: any,headers;const server=http.createServer((req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{headers=req.headers;response=res;res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('data: '+JSON.stringify({version:1,databaseId:'db',cursor:'initial'})+'\n\n');});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const p={...methods,localDescriptor:{address:'http://127.0.0.1:'+server.address().port,token:'secret',instanceId:'instance',databaseId:'db'}};
  t.after(async()=>{p.closeLocalEvents();response?.destroy();await new Promise(r=>server.close(r));});
  p.openLocalEvents({capabilities:{scalable:{events:'/v1/scalable/events'}}});await until(()=>p.localDirty);
@@ -21,8 +21,8 @@ test('local event stream authenticates, coalesces unchanged hints and rejects an
  response!.write('data: '+JSON.stringify({version:1,databaseId:'db',cursor:'next'})+'\n\n');await until(()=>p.localDirty);assert.equal(p.localEventCursor,'next');
  response!.write('data: '+JSON.stringify({version:1,databaseId:'wrong',cursor:'bad'})+'\n\n');await until(()=>!p.localStream);assert.equal(p.localEventCursor,'next');
 });
-test('unterminated or oversized event frames are bounded',async (t: any)=>{
- const server=http.createServer((_req: any,res: any)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.end('data: '+'x'.repeat(33000));});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+test('unterminated or oversized event frames are bounded',async (t: import('node:test').TestContext)=>{
+ const server=http.createServer((_req: import('node:http').IncomingMessage,res: import('node:http').ServerResponse)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.end('data: '+'x'.repeat(33000));});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const p={...methods,localDescriptor:{address:'http://127.0.0.1:'+server.address().port,token:'secret',instanceId:'instance',databaseId:'db'}};t.after(async()=>{p.closeLocalEvents();await new Promise(r=>server.close(r));});
  p.openLocalEvents({capabilities:{scalable:{events:'/v1/scalable/events'}}});await until(()=>!p.localStream);assert.equal(p.localDirty,undefined);
 });

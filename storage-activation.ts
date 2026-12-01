@@ -5,10 +5,10 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 const FORMAT = 'slotforge-storage-selection',
   REQUEST = 'slotforge-sqlite-activation';
-const selectionFile = (p: any) => path.join(p, 'storage-backend.json');
-const requestFile = (p: any) => path.join(p, 'sqlite-activation-request.json');
-const uuid = (v: any) => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
-function read(file: any) {
+const selectionFile = (p: string) => path.join(p, 'storage-backend.json');
+const requestFile = (p: string) => path.join(p, 'sqlite-activation-request.json');
+const uuid = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+function read(file: string) {
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid storage metadata.');
@@ -18,7 +18,7 @@ function read(file: any) {
     throw Error('Storage selection cannot be read. Keep the profile intact and recover from its verified backup.');
   }
 }
-function publish(file: any, value: any) {
+function publish(file: string, value: any) {
   const temp = file + '.' + crypto.randomUUID() + '.pending',
     fd = fs.openSync(temp, 'wx');
   try {
@@ -38,7 +38,7 @@ function publish(file: any, value: any) {
     }
   }
 }
-function selected(profile: any) {
+function selected(profile: string) {
   const value = read(selectionFile(profile));
   if (!value) return null;
   if (value.format !== FORMAT || value.version !== 1 || value.backend !== 'sqlite' || !uuid(value.generation))
@@ -54,7 +54,7 @@ function selected(profile: any) {
     throw Error('The selected SQLite database is missing or redirected. JSON fallback is disabled.');
   return { ...value, directory };
 }
-function request(profile: any) {
+function request(profile: string) {
   if (selected(profile)) throw Error('SQLite is already active.');
   if (!fs.statSync(path.join(profile, 'slotforge-timing.json')).isFile()) throw Error('No legacy database to convert.');
   const existing = read(requestFile(profile));
@@ -69,22 +69,22 @@ function request(profile: any) {
 function validateRequest(v: any) {
   if (v.format !== REQUEST || v.version !== 1 || !uuid(v.id)) throw Error('Invalid SQLite activation request. No database was selected.');
 }
-function requestNew(profile: any) {
+function requestNew(profile: string) {
   require('./storage-rollout').assertFresh(profile);
   const value = { format: REQUEST, version: 1, id: crypto.randomUUID(), kind: 'new', createdAt: new Date().toISOString() };
   publish(requestFile(profile), value);
   return value;
 }
-function assertNoLegacy(profile: any) {
-  if (fs.readdirSync(profile).some((name: any) => /^slotforge-timing(?:\.|$)|^race-resume(?:\.|$)/i.test(name)))
+function assertNoLegacy(profile: string) {
+  if (fs.readdirSync(profile).some((name: string) => /^slotforge-timing(?:\.|$)|^race-resume(?:\.|$)/i.test(name)))
     throw Error('Legacy files appeared during new database creation. No empty database was selected.');
 }
-async function digest(file: any) {
+async function digest(file: string) {
   const hash = crypto.createHash('sha256');
   for await (const block of fs.createReadStream(file)) hash.update(block);
   return hash.digest('hex');
 }
-async function requestRestore(profile: any, file: any, sha256: any, { beforePublish = () => {} } = {}) {
+async function requestRestore(profile: string, file: string, sha256: string, { beforePublish = () => {} } = {}) {
   const active = selected(profile);
   if (!active) throw Error('SQLite must be active before staging this restore.');
   const value = { format: REQUEST, version: 1, id: crypto.randomUUID(), kind: 'restore', baseGeneration: active.generation, sha256 };
@@ -107,7 +107,7 @@ async function requestRestore(profile: any, file: any, sha256: any, { beforePubl
   publish(requestFile(profile), value);
   return value;
 }
-async function requestNativeRestore(profile: any, source: any, { beforePublish = () => {} } = {}) {
+async function requestNativeRestore(profile: string, source: string, { beforePublish = () => {} } = {}) {
   const active = selected(profile);
   if (!active) throw Error('SQLite must be active before staging this restore.');
   const manifestFile = path.join(source, 'manifest.json'),
@@ -159,7 +159,7 @@ async function requestNativeRestore(profile: any, source: any, { beforePublish =
   publish(requestFile(profile), value);
   return value;
 }
-function canCancel(profile: any) {
+function canCancel(profile: string) {
   try {
     const pending = read(requestFile(profile));
     if (!pending || pending.kind === 'new') return false;
@@ -170,11 +170,11 @@ function canCancel(profile: any) {
     return false;
   }
 }
-function cancel(profile: any) {
+function cancel(profile: string) {
   if (!canCancel(profile)) throw Error('No safely cancellable storage request.');
   fs.unlinkSync(requestFile(profile));
 }
-async function startup(profile: any, { checkpoint = () => {} }: any = {}) {
+async function startup(profile: string, { checkpoint = () => {} }: any = {}) {
   const active = selected(profile),
     pending = read(requestFile(profile));
   const restoring = pending && ['restore', 'restore-native'].includes(pending.kind);

@@ -4,7 +4,7 @@ function fixture(load=()=>Promise.resolve()){
  let win: any,quits=0;
  class Window extends EventEmitter{ declare file: any; declare destroyed: any; declare emit: any; declare shows: any; declare webContents: any; declare open: any; declare options: any;
   constructor(options: any){super();win=this;this.options=options;this.webContents=new EventEmitter();this.webContents.setWindowOpenHandler=(fn: any)=>this.open=fn;this.shows=0;}
-  loadFile(file: any){this.file=file;return load();}show(){this.shows++;}isVisible(){return this.shows>0;}setTitle(title: any){this.title=title;}isDestroyed(){return !!this.destroyed;}destroy(){this.destroyed=true;this.emit('closed');}
+  loadFile(file: string){this.file=file;return load();}show(){this.shows++;}isVisible(){return this.shows>0;}setTitle(title: string){this.title=title;}isDestroyed(){return !!this.destroyed;}destroy(){this.destroyed=true;this.emit('closed');}
  }
  const feedback=require('../startup-feedback').create({BrowserWindow:Window,quit:()=>quits++});
  return {win,feedback,quits:()=>quits};
@@ -25,7 +25,7 @@ test('a Windows launcher hiding the first show request gets a visible second sho
  const {win,feedback}=fixture();win!.isVisible=()=>win!.shows>1;win!.emit('ready-to-show');
  assert.equal(await feedback.ready,true);assert.equal(win!.shows,2);feedback.dispose();
 });
-test('a platform that never paints feedback cannot block startup indefinitely',async (t: any)=>{
+test('a platform that never paints feedback cannot block startup indefinitely',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});const {feedback,win}=fixture();t.mock.timers.tick(5000);assert.equal(await feedback.ready,false);assert.equal(win!.shows,0);feedback.dispose();
 });
 function screen(){const win=new EventEmitter();win.webContents=new EventEmitter();win.webContents.mainFrame={};return {win,ipcMain:new EventEmitter(),app:new EventEmitter()};}
@@ -46,7 +46,7 @@ test('main handoff waits for its own first render and removes listeners',async()
 test('quitting or cancelling while the first screen loads cannot deadlock shutdown',async()=>{
  for(const event of ['quit','closed','cancel']){const c=screen(),w=require('../startup-screen').waitForScreen(c);if(event==='quit')c.app.emit('before-quit');else if(event==='closed')c.win.emit('closed');else w.cancel();await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);}
 });
-test('renderer crash and missing first-render signal produce an opening error',async (t: any)=>{
+test('renderer crash and missing first-render signal produce an opening error',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});
  const c=screen(),w=require('../startup-screen').waitForScreen(c),gone=assert.rejects(w.ready,/stopped/);c.win.webContents.emit('render-process-gone');await gone;
  const other=screen(),timeout=require('../startup-screen').waitForScreen({...other,timeout:10}),failed=assert.rejects(timeout.ready,/too long/);t.mock.timers.tick(10);await failed;assert.equal(other.ipcMain.listenerCount('startup:ready'),0);

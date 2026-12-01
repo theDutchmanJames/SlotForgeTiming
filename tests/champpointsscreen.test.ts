@@ -10,8 +10,8 @@ process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
 const els = {};
-const keyListeners = new Set(); const document = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -24,8 +24,8 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); const row = { ...JSON.parse(JSON.stringify(s)), id: 'S' + (store.sessions.length + 1) }; store.sessions.push(row); return row.id; }, exportPdf: async (html: any, name: any) => { pdfs.push([html, name]); return { saved: true, path: '/docs/' + name }; }, add: async (e: any, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); const row = { ...JSON.parse(JSON.stringify(s)), id: 'S' + (store.sessions.length + 1) }; store.sessions.push(row); return row.id; }, exportPdf: async (html: string, name: string) => { pdfs.push([html, name]); return { saved: true, path: '/docs/' + name }; }, add: async (e: any, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
@@ -33,11 +33,11 @@ for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'raceover.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };const C = require(R + 'renderer/championship.js');
@@ -51,14 +51,14 @@ store.racesetups = [SPR, SQU, SRA, STO];
 // a store that remembers what is added, changed and deleted (the stand-in of the other tests only notes it down)
 const nid = (() => { let n = 0; return (e: any) => e + '-' + (++n); })();
 const real = { add: async (e: any, rec: any) => { const row = { ...JSON.parse(JSON.stringify(rec)), id: nid(e) }; (store[e] = store[e] || []).push(row); added.push([e, rec]); return row; },
-  update: async (e: any, id: any, rec: any) => { const row = store[e].find((r: any) => r.id === id); Object.assign(row, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
+  update: async (e: string, id: string, rec: any) => { const row = store[e].find((r: any) => r.id === id); Object.assign(row, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
   remove: async (e: any, id: any) => { store[e] = store[e].filter((r: any) => r.id !== id); removed.push([e, id]); } };
 for (const k of Object.keys(real)) api[k] = (...x: any[]) => { x.forEach(v => structuredClone(v)); return (real as any)[k](...x); };
 api.saveResume = async (s: any) => { resumes.push(JSON.parse(JSON.stringify(s))); return true; }; api.clearResume = async () => {}; api.getResume = async () => (ctx.__resume ? JSON.parse(JSON.stringify(ctx.__resume)) : null);
 const mgr = () => E('setupmgr'), view = () => E('view');
-const btn = (d: any) => ({ target: { id: d.id || '', dataset: d, closest: (sel: any) => (sel === 'button' ? { id: d.id || '', dataset: d } : null) } });
-const click = (d: any) => mgr().onclick(btn(d)), change = (d: any, value: any, id = '') => mgr().onchange({ target: { dataset: d, value, id } });
-const homeClick = (d: any) => view().onclick(btn(d)), homeChange = (id: any, value: any, d: any = {}) => view().onchange({ target: { id, value, dataset: d } });
+const btn = (d: any) => ({ target: { id: d.id || '', dataset: d, closest: (sel: string) => (sel === 'button' ? { id: d.id || '', dataset: d } : null) } });
+const click = (d: any) => mgr().onclick(btn(d)), change = (d: any, value: string, id = '') => mgr().onchange({ target: { dataset: d, value, id } });
+const homeClick = (d: any) => view().onclick(btn(d)), homeChange = (id: string, value: string, d: any = {}) => view().onchange({ target: { id, value, dataset: d } });
 const home = async () => { run("state.tab = 'home'"); await run('render()'); await wait(150); return view().innerHTML; };
 const champPanelsFor = (...x: any[]) => run('champPanelsFor')(...x);
 const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'championships'"); await run('render()'); await wait(80); };
@@ -71,15 +71,15 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     { id: 'r2', name: 'Final', track: '', date: 'Sat 10 Oct', sessions: [{ id: 'b1', setup: 's-prac' }, { id: 'b2', setup: 's-race' }] }],
     roster: [{ driver: 'd1', team: 'tm1' }, { driver: 'd2', team: 'tm1' }, { driver: 'd3', team: 'tm2' }, { driver: 'd4', team: 'tm2' }], ...(over || {}) }, true);
   const put = (over?: any) => { store.championships = [JSON.parse(JSON.stringify(CHX(over)))]; };
-  const rw = (pos: any, d: any, name: any, best: any, ex?: any) => ({ pos, driverId: d, carId: 'c' + d.slice(1), driverName: name, carName: 'Car', laps: 2, best, total: 11000, ...(ex || {}) });
+  const rw = (pos: number, d: string, name: string, best: number, ex?: any) => ({ pos, driverId: d, carId: 'c' + d.slice(1), driverName: name, carName: 'Car', laps: 2, best, total: 11000, ...(ex || {}) });
   const NAMES = { d1: 'Alex', d2: 'Sam', d3: 'Kim', d4: 'Lee' };
   const field = (...ids: any[]) => ids.map((d, i) => rw(i + 1, d, (NAMES as any)[d], 5000 + 100 * i));
-  const sess = (id: any, date: any, ri: any, si: any, rows: any, o: any) => { o = o || {}; const base = CHX(o.champ);
+  const sess = (id: string, date: string, ri: number, si: number, rows: any, o: any) => { o = o || {}; const base = CHX(o.champ);
     return { id, date, setupName: 'x', sessionType: o.type || 'race', trackId: 't4', trackName: 'Big track', endedBy: 'laps', standings: rows, champ: { ...C.tagOf(base, ri, si, { setups: store.racesetups }), ...(o.awarded ? { awarded: '2026-10-03T21:00:00.000Z' } : {}), ...(o.off ? { off: true } : {}) } }; };
-  const R1 = (awarded: any) => sess('R1', '2026-10-03T12:00:00.000Z', 0, 2, field('d1', 'd2', 'd3', 'd4'), { awarded });
-  const R2 = (awarded: any) => sess('R2', '2026-10-10T12:00:00.000Z', 1, 1, field('d1', 'd3', 'd2', 'd4'), { awarded });
-  const tabClick = (el: any, id: any) => el.onclick({ target: { closest: () => ({ dataset: { id } }) } });
-  const cp = (box: any, act: any, sid: any) => box.onclick({ target: { closest: () => ({ dataset: { cp: act, sid } }) } });
+  const R1 = (awarded: boolean) => sess('R1', '2026-10-03T12:00:00.000Z', 0, 2, field('d1', 'd2', 'd3', 'd4'), { awarded });
+  const R2 = (awarded: boolean) => sess('R2', '2026-10-10T12:00:00.000Z', 1, 1, field('d1', 'd3', 'd2', 'd4'), { awarded });
+  const tabClick = (el: any, id: string) => el.onclick({ target: { closest: () => ({ dataset: { id } }) } });
+  const cp = (box: any, act: string, sid: string) => box.onclick({ target: { closest: () => ({ dataset: { cp: act, sid } }) } });
 
   // ---------- the Points section of the editor ----------
   put(); store.sessions = []; await setup(); await click({ edit: 'ch1' });
@@ -160,7 +160,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('Open standings goes to Results and Records, Championships, at this championship (Drivers)', run('state.resultsSub') === 'champs' && run('state.tab') === 'database' && run('state.sub') === 'results' && run('champView.id') === 'ch1' && run('champView.which') === 'drivers'); }
   await cp(box, 'undo', 'R1'); await wait(30);
   say('Undo takes the points out again (no time in the tag) and the panel offers to award them', !('awarded' in store.sessions[0].champ) && box.innerHTML.includes('Award these points') && box.innerHTML.includes('Not awarded yet'));
-  { const asked: any[] = []; ctx.confirm = (m: any) => { asked.push(m); return false; };
+  { const asked: any[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     await cp(box, 'off', 'R1'); await wait(30);
     say('Do not count this race asks first; "Cancel" changes nothing', asked.length === 1 && asked[0].includes('stays in the results') && !('off' in store.sessions[0].champ)); ctx.confirm = () => true; }
   await cp(box, 'off', 'R1'); await wait(30);
@@ -184,11 +184,11 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('a practice says there is nothing to award; a qualifying says it is the grid, and that this championship has no pole bonus', p.innerHTML.includes('Practice: nothing to award') && !p.innerHTML.includes('data-cp="award"') && q.innerHTML.includes('Qualifying: the grid for the race of this round.') && q.innerHTML.includes('no bonus for pole position'));
     put({ bonusPole: 2 }); await champPanelsFor([q]);
     say('...with a pole bonus the qualifying says who is on pole and what it is worth', q.innerHTML.includes('Pole position: Kim. 2 bonus points if he starts the race.')); }
-  { const sp = { dataset: { cpbox: 'R2' }, innerHTML: '', hidden: true }; put({ rounds: CHX().rounds.map((r: any, i: any) => (i ? { ...r, sessions: r.sessions.map((s: any) => (s.id === 'b2' ? { ...s, share: 50 } : s)) } : r)) });
+  { const sp = { dataset: { cpbox: 'R2' }, innerHTML: '', hidden: true }; put({ rounds: CHX().rounds.map((r: any, i: number) => (i ? { ...r, sessions: r.sessions.map((s: any) => (s.id === 'b2' ? { ...s, share: 50 } : s)) } : r)) });
     store.sessions = [sess('R2', '2026-10-10T12:00:00.000Z', 1, 1, field('d1', 'd3', 'd2', 'd4'), { champ: { rounds: JSON.parse(JSON.stringify(store.championships[0].rounds)) } })];
     await champPanelsFor([sp]);
     say('a sprint (a race at 50%) shows its points halved (25 becomes 13), and says how the points are rounded', sp.innerHTML.includes('Race points (at 50%)') && /<b>Alex<\/b><\/td>\s*<td class="r">13<\/td>/.test(sp.innerHTML) && sp.innerHTML.includes('This race counts at 50%') && sp.innerHTML.includes('rounded to the nearest point'));
-    const no = { dataset: { cpbox: 'R2' }, innerHTML: '', hidden: true }; put({ rounds: CHX().rounds.map((r: any, i: any) => (i ? { ...r, sessions: r.sessions.map((s: any) => (s.id === 'b2' ? { ...s, share: 0 } : s)) } : r)) }); await champPanelsFor([no]);
+    const no = { dataset: { cpbox: 'R2' }, innerHTML: '', hidden: true }; put({ rounds: CHX().rounds.map((r: any, i: number) => (i ? { ...r, sessions: r.sessions.map((s: any) => (s.id === 'b2' ? { ...s, share: 0 } : s)) } : r)) }); await champPanelsFor([no]);
     say('a race that counts for nothing (0%) says so and has nothing to award', no.innerHTML.includes('counts for no points') && !no.innerHTML.includes('data-cp="award"')); }
   { put(); const gone = { dataset: { cpbox: 'X1' }, innerHTML: 'old', hidden: false };
     store.sessions = [{ ...R1(false), id: 'X1', champ: { ...R1(false).champ, roundId: 'nope' } }]; await champPanelsFor([gone]);
@@ -199,7 +199,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     const qual = sess('Q1', '2026-10-03T11:00:00.000Z', 0, 1, [rw(1, 'd3', 'Kim', 4000), rw(2, 'd1', 'Alex', 4100)], { type: 'qualifying' });
     store.sessions = [qual, sess('R1', '2026-10-03T12:00:00.000Z', 0, 2, [rw(1, 'd1', 'Alex', 4300), rw(2, 'd2', 'Sam', 4200), rw(3, 'd3', 'Kim', 4500), rw(4, 'd4', 'Lee', 9000, { retired: true })], {})];
     await champPanelsFor([bx]); const h = bx.innerHTML;
-    const c = h.replace(/>\s+</g, '><'), row = (n: any) => (c.match(new RegExp('<b>' + n + '</b></td>(.*?)</tr>')) || [])[1] || '';
+    const c = h.replace(/>\s+</g, '><'), row = (n: string) => (c.match(new RegExp('<b>' + n + '</b></td>(.*?)</tr>')) || [])[1] || '';
     say('with bonuses the panel has their columns: the fastest lap, the pole and the start (a race of drivers: the first column is "Driver")', h.includes('<th>Driver</th>') && !h.includes('Driver or team') && h.includes('Fastest lap</th>') && h.includes('Pole</th>') && h.includes('Start</th>'));
     say('...Sam has the fastest lap (18 + 1 + 1 for the start = 20 this round, the lap time beside the bonus), Kim is on pole (15 + 3 + 1 = 19), Alex 25 + 1 = 26', row('Sam').includes('<b class="fl">+1</b><span class="muted">4.200</span>') && /<b>20<\/b>/.test(row('Sam')) && row('Kim').includes('<b class="fl">+3</b>') && /<b>19<\/b>/.test(row('Kim')) && /<b>26<\/b>/.test(row('Alex')));
     say('...Lee retired: no place ("Out"), no race points, only the point for starting', c.includes('<tr class="chout"><td>Out</td><td><b>Lee</b>') && /<td class="r">0<\/td>/.test(row('Lee')) && /<b>1<\/b>/.test(row('Lee')) && row('Lee').includes('+1'));
@@ -214,7 +214,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   { put({ bonusFast: 1, bonusStart: 1 }); const tb = { dataset: { cpbox: 'T1' }, innerHTML: '', hidden: true };
     const trow = (pos: any, tid: any, name: any, ds: any, ex?: any) => ({ pos, driverId: '', carId: 'x', driverName: name, asTeam: true, teamId: tid, teamName: name, laps: ds.reduce((a: any, d: any) => a + d[1], 0), best: 4000 + pos, total: null, bestBy: ds[0][0], drivers: ds.map(([id, laps]: any) => ({ driverId: id, driverName: (NAMES as any)[id], laps })), ...(ex || {}) });
     const teamRace = (o?: any) => sess('T1', '2026-10-03T12:00:00.000Z', 0, 2, [trow(1, 'tm1', 'Foxes', [['d1', 6], ['d2', 4]]), trow(2, 'tm2', 'Arrows', [['d3', 5], ['d4', 5]], { best: 3900, bestBy: 'd4' })], o || {});
-    store.sessions = [teamRace()]; await champPanelsFor([tb]); const h = tb.innerHTML, c = h.replace(/>\s+</g, '><'), row = (n: any) => (c.match(new RegExp('<b>' + n + '</b>(?:<span class="muted">team</span>)?</td>(.*?)</tr>')) || [])[1] || '', mrow = (n: any) => (c.match(new RegExp('<span class="chmem">' + n + '</span>(.*?)</tr>')) || [])[1] || '';
+    store.sessions = [teamRace()]; await champPanelsFor([tb]); const h = tb.innerHTML, c = h.replace(/>\s+</g, '><'), row = (n: string) => (c.match(new RegExp('<b>' + n + '</b>(?:<span class="muted">team</span>)?</td>(.*?)</tr>')) || [])[1] || '', mrow = (n: string) => (c.match(new RegExp('<span class="chmem">' + n + '</span>(.*?)</tr>')) || [])[1] || '';
     say('a race of teams has a panel (it said "driven by teams, no points" before 1.57.0): the teams in the table, the drivers who drove under their team', !h.includes('driven by teams') && h.includes('Not awarded yet') && c.includes('<th>Driver or team</th>') && c.includes('<tr class="chteam"><td>1</td><td><b>Foxes</b><span class="muted">team</span></td>') && (c.match(/<tr class="chmember">/g) || []).length === 4 && c.includes('<tr class="chmember"><td></td><td><span class="chmem">Alex</span>'));
     say('...the drivers show their laps: Alex 6 laps, Sam 4 laps, and the points of the team: Foxes 25 + 1 for starting = 26, and so does every driver who drove for it', mrow('Alex').includes('6 laps') && mrow('Sam').includes('4 laps') && /<b>26<\/b>/.test(row('Foxes')) && /<b>26<\/b>/.test(mrow('Alex')) && /<b>26<\/b>/.test(mrow('Sam')));
     say('...the fastest lap is the one of Arrows, set by Lee: the bonus is in the row of the team and in the row of Lee, not in the row of Kim (Arrows 18 + 1 + 1 = 20, Kim 19, Lee 20)', row('Arrows').includes('<b class="fl">+1</b>') && mrow('Lee').includes('<b class="fl">+1</b>') && !mrow('Kim').includes('class="fl"') && /<b>20<\/b>/.test(row('Arrows')) && /<b>19<\/b>/.test(mrow('Kim')) && /<b>20<\/b>/.test(mrow('Lee')));
@@ -312,7 +312,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('while no race is awarded there is no leader in the lines of the championship', !h.includes('hs-clead')); }
   { run("state.champHomeWhich = 'teams'"); put({ teamMode: 'none' }); store.sessions = [R1(true)]; const h = await home();
     say('a championship without team standings: Home (2.4.0) shows the leader in the lines of the championship and no standings table, also with a choice of Teams left over', h.includes('class="hs-clead">') && h.includes('Alex leads') && !h.includes('id="chstand"') && !h.includes('data-chst=')); run("state.champHomeWhich = 'drivers'"); put(); }
-  { const more = [5, 6, 7]; store.drivers.push(...more.map(n => ({ id: 'd' + n, name: 'Pat' + n }))); const ids = [1, 2, 3, 4, 5, 6, 7], nm = (n: any) => (n < 5 ? (NAMES as any)['d' + n] : 'Pat' + n);
+  { const more = [5, 6, 7]; store.drivers.push(...more.map(n => ({ id: 'd' + n, name: 'Pat' + n }))); const ids = [1, 2, 3, 4, 5, 6, 7], nm = (n: number) => (n < 5 ? (NAMES as any)['d' + n] : 'Pat' + n);
     put({ roster: ids.map(n => ({ driver: 'd' + n, team: n < 5 ? 'tm1' : 'tm2' })) }); store.sessions = [sess('H1', '2026-10-03T12:00:00.000Z', 0, 2, ids.map(n => rw(n, 'd' + n, nm(n), 5000 + 100 * n)), { awarded: true })];
     const all = await home(), h = all.slice(all.indexOf('id="chstand"'), all.indexOf('class="hs-sub"'));
     say('with seven drivers Home still shows only who leads (2.4.0: the standings are on the Championships page)', all.includes('class="hs-clead">') && !all.includes('id="chstand"') && !h.includes('Pat6'));
@@ -332,7 +332,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   // stopped checking anything since then, without saying so)
   { await until(() => /Title fight/.test(E('raceover').innerHTML) && typeof (store.sessions[0] && store.sessions[0].champ && store.sessions[0].champ.awarded) === 'string', 6000);
     const h = String(E('raceover').innerHTML);
-    const roAct = (act: any) => E('raceover').onclick({ target: { closest: () => ({ dataset: { ro: act } }) } });
+    const roAct = (act: string) => E('raceover').onclick({ target: { closest: () => ({ dataset: { ro: act } }) } });
     say('when the race is saved, the after-race screen has the title fight of the championship: its name, the round and the four drivers', saved.length === 1 && h.includes('Title fight') && h.includes('Club Cup 2026') && h.includes('after Round 1') && ['Alex', 'Sam', 'Kim', 'Lee'].every(n => h.includes('<b>' + n + '</b>')));
     say('...the points follow the places (+25, +18, +15, +12), and they are in the standings at once, with Undo', ['+25', '+18', '+15', '+12'].every(x => h.includes('>' + x + '<')) && h.includes('The points of this race are in the standings') && h.includes('data-ro="champ-undo"') && typeof store.sessions[0].champ.awarded === 'string');
     roAct('champ-undo'); await until(() => !store.sessions[0].champ.awarded, 3000); await wait(60);

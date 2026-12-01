@@ -36,8 +36,8 @@ const ArduinoBoxLib = (function (root: any) {
     [1, 'LED strip (WS2812) on D6'],
     [2, 'Plain LEDs on D7..D13']
   ];
-  const lightChoices = (board: any) => LIGHTS.map(([v, label]) => [v, v === 2 && board === 'mega' ? 'Plain LEDs on D30..D36' : label]);
-  function outputConflict(options: any, key: any, value: any, board: any) {
+  const lightChoices = (board?: string) => LIGHTS.map(([v, label]) => [v, v === 2 && board === 'mega' ? 'Plain LEDs on D30..D36' : label]);
+  function outputConflict(options: any, key: string, value: number, board: string) {
     if (board === 'mega') return '';
     const n = Number(value),
       lights = (options.lights || [1])[0],
@@ -47,8 +47,8 @@ const ArduinoBoxLib = (function (root: any) {
       return 'On a Nano, plain LEDs and lane relays share D7–D13. Disable one before enabling the other, or use an LED strip.';
     return '';
   }
-  const cmd = (text: any) => H.cmd(text); // text + LF, as the Trackmate commands are sent
-  function optionError(options: any, key: any, value: any, board: any) {
+  const cmd = (text: string) => H.cmd(text); // text + LF, as the Trackmate commands are sent
+  function optionError(options: any, key: string, value: string | number, board: string) {
     const range = (
       {
         blackout: [0, 5000],
@@ -76,7 +76,7 @@ const ArduinoBoxLib = (function (root: any) {
   // (audit 2.2.5) What came before a CR, as clock ticks. A tick is "digits LF". When a CR got lost on the way, two ticks arrive as one ("200 LF 200 LF CR"):
   // each counts, so the clock stays right. Anything that cannot be a clock step (no digits, more than 4 digits, over 5 s) is not a tick: counting it would
   // jump the clock and make every sensor that is covered let go at once (a car on the pit sensor would leave and count a lap).
-  function ticksOf(cur: any) {
+  function ticksOf(cur: number[]) {
     const parts = [];
     let digits = [],
       raw = []; // (raw: the bytes as they came, for the monitor)
@@ -155,7 +155,7 @@ const ArduinoBoxLib = (function (root: any) {
     };
   }
   // "[P2+]" -> { tag: 'P', n: 2, sign: '+' }; "[T1 123]" -> { tag: 'T', n: 1, args: [123] }; "[V 1.0.0 nano 8]" -> { tag: 'V', args: ['1.0.0','nano','8'] }
-  function parseExt(text: any) {
+  function parseExt(text: string) {
     const m = /^([A-Z!])(\d*)([+-]?)\s*(.*)$/.exec(text);
     if (!m) return null;
     return { tag: m[1], n: m[2] === '' ? null : Number(m[2]), sign: m[3] || '', args: m[4] ? m[4].split(/\s+/) : [] };
@@ -170,7 +170,7 @@ const ArduinoBoxLib = (function (root: any) {
           : m.type === 'ext'
             ? describeExt(m.text)
             : '';
-  function describeExt(text: any) {
+  function describeExt(text: string) {
     const e = parseExt(text);
     if (!e) return text;
     return (
@@ -194,19 +194,19 @@ const ArduinoBoxLib = (function (root: any) {
     version: () => cmd('V'),
     keepalive: () => cmd('!'),
     trackmateMode: () => cmd('G'),
-    lights: (c: any) => cmd('L' + c), // '0'..'5', 'G', 'S', 'Y'
-    beep: (n: any) => cmd('B' + Math.max(1, Math.min(3, n | 0))),
-    mainPower: (on: any) => cmd('M' + (on ? 1 : 0)),
-    lanePower: (lane0: any, on: any) => cmd('Q' + (lane0 + 1) + (on ? 1 : 0)),
-    lanePixel: (lane0: any, hex: any) => cmd('N' + (lane0 + 1) + ' ' + String(hex).replace('#', '')),
+    lights: (c: string) => cmd('L' + c), // '0'..'5', 'G', 'S', 'Y'
+    beep: (n: number) => cmd('B' + Math.max(1, Math.min(3, n | 0))),
+    mainPower: (on: boolean) => cmd('M' + (on ? 1 : 0)),
+    lanePower: (lane0: number, on: boolean) => cmd('Q' + (lane0 + 1) + (on ? 1 : 0)),
+    lanePixel: (lane0: number, hex: string) => cmd('N' + (lane0 + 1) + ' ' + String(hex).replace('#', '')),
     calibrate: () => cmd('X'),
-    thresholds: (pin: any, arm: any, trig: any) => cmd(`H${pin} ${arm | 0} ${trig | 0}`),
-    pinRole: (pin: any, role: any, index: any, kind: any) =>
+    thresholds: (pin: number, arm: number, trig: number) => cmd(`H${pin} ${arm | 0} ${trig | 0}`),
+    pinRole: (pin: number, role: string, index: number, kind: number) =>
       cmd(`P${pin} ${role === 'L' || role === 'P' ? role + index : role} ${kind | 0}`), // role: 'L' | 'P' | 'K' | 'N'
-    option: (key: any, value: any) => cmd(`O ${key} ${value}`),
+    option: (key: string, value: string | number) => cmd(`O ${key} ${value}`),
     save: () => cmd('W'),
     list: () => cmd('?'),
-    readings: (on: any) => cmd('Z' + (on ? 1 : 0)),
+    readings: (on: boolean) => cmd('Z' + (on ? 1 : 0)),
     trackmateInit: (o: any) => H.trackmateInit(o) // the Trackmate setup the box also understands
   };
 
@@ -257,7 +257,7 @@ const ArduinoBoxLib = (function (root: any) {
           /* a listener problem never stops the stream */
         }
       });
-    const toPc = (h: any) => (offset === null ? clock() : h + offset);
+    const toPc = (h: number) => (offset === null ? clock() : h + offset);
     const relativeB = () => {
       const v = L.version && String(L.version.version).split('.').map(Number);
       return !v || v.length < 3 || v[0] > 1 || v[1] > 0 || v[2] >= 5;
@@ -271,21 +271,21 @@ const ArduinoBoxLib = (function (root: any) {
       statusSubs.add(f);
       return () => statusSubs.delete(f);
     };
-    L.setConnected = (on: any) => {
+    L.setConnected = (on: boolean) => {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
     };
-    L.setPower = (on: any) => {
+    L.setPower = (on: boolean) => {
       L.power = on;
       statusSubs.forEach(f => f(L.connected));
     };
-    L.setMap = (saved: any) => {
+    L.setMap = (saved: number[]) => {
       L.map = TM.laneMap(saved);
     };
-    L.setPitMap = (saved: any) => {
+    L.setPitMap = (saved: number[] | null) => {
       L.pitMap = pitMap(saved);
     };
     L.reset = () => {
@@ -311,7 +311,7 @@ const ArduinoBoxLib = (function (root: any) {
     L.setSender = (f: any) => {
       sender = f;
     };
-    L.send = (bytes: any) => {
+    L.send = (bytes: Uint8Array) => {
       if (sender && L.connected) {
         try {
           sender(bytes);
@@ -395,7 +395,7 @@ const ArduinoBoxLib = (function (root: any) {
     return L;
   }
   // the check lights beside the sensors, as on the Trackmate page
-  const ledsOn = (litAt: any, now: any, hold = 1000, count = 8) => TM.ledsOn(litAt, now, hold, count);
+  const ledsOn = (litAt: null[], now: number, hold = 1000, count = 8) => TM.ledsOn(litAt, now, hold, count);
 
   const api = {
     parser,

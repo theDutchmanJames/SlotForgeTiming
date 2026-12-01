@@ -1,10 +1,10 @@
 // Display API 1. Data only: this module never evaluates plugin HTML, CSS or JS.
 const PluginDisplayLib = (function (root: any) {
-  const fail = (m: any) => {
+  const fail = (m: string) => {
       throw Error(m);
     },
     obj = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
-  const check = (v: any, m: any) => {
+  const check = (v: any, m: string) => {
     if (!v) fail(m);
   };
   const keys = (v: any, allowed: any) => {
@@ -14,11 +14,11 @@ const PluginDisplayLib = (function (root: any) {
       'Unsupported display field.'
     );
   };
-  const text = (v: any, max = 200) => {
+  const text = (v: unknown, max = 200) => {
     check(typeof v === 'string' && v.length <= max && !/[\x00-\x08\x0b-\x1f]/.test(v), 'Invalid display text.');
     return v;
   };
-  const id = (v: any) => {
+  const id = (v: unknown) => {
     check(
       typeof v === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(v) && !['constructor', 'prototype', '__proto__'].includes(v),
       'Invalid contribution ID.'
@@ -52,7 +52,7 @@ const PluginDisplayLib = (function (root: any) {
       return n;
     });
   }
-  function value(f: any, v: any) {
+  function value(f: any, v: unknown) {
     if (f.type === 'text') return text(v, 200);
     if (f.type === 'number') return num(v, f.min, f.max);
     if (f.type === 'boolean') {
@@ -100,7 +100,7 @@ const PluginDisplayLib = (function (root: any) {
   const tones = ['normal', 'muted', 'green', 'amber', 'red', 'blue', 'purple', 'lane'];
   function view(raw: any) {
     let count = 0;
-    function visit(n: any, depth: any) {
+    function visit(n: any, depth: number) {
       check(++count <= 64 && depth <= 6, 'Display is too complex.');
       keys(n, ['kind', 'text', 'label', 'value', 'min', 'max', 'tone', 'children', 'points']);
       check(['text', 'metric', 'bar', 'row', 'column', 'line'].includes(n.kind), 'Unknown display block.');
@@ -131,7 +131,7 @@ const PluginDisplayLib = (function (root: any) {
     check(JSON.stringify(result).length <= 16000, 'Display is too large.');
     return result;
   }
-  const esc = (s: any) =>
+  const esc = (s?: string | number | null) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   function html(raw: any) {
     const draw = (n: any) => {
@@ -213,7 +213,7 @@ const PluginDisplayLib = (function (root: any) {
               lapStartIndex: Math.max(0, (c.laps || []).length - 100),
               lapTimesMs: (c.laps || []).slice(-100),
               invalidLapIndices: (c.invalid || [])
-                .filter((i: any) => i >= Math.max(0, (c.laps || []).length - 100) && i < (c.laps || []).length)
+                .filter((i: number) => i >= Math.max(0, (c.laps || []).length - 100) && i < (c.laps || []).length)
                 .slice(-100)
             }
           : null;
@@ -251,7 +251,7 @@ const PluginDisplayLib = (function (root: any) {
       scalars(l.values);
       for (const k of ['lapTimesMs', 'invalidLapIndices']) {
         check(Array.isArray(l[k]) && l[k].length <= 100, 'Invalid lap samples.');
-        l[k].forEach((n: any) => {
+        l[k].forEach((n: number) => {
           num(n, 0, 1e15);
           if (k === 'invalidLapIndices')
             check(

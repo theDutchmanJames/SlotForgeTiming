@@ -13,26 +13,26 @@
 const ChampWordsLib = (function (root: any) {
   const champ = () => (typeof module !== 'undefined' ? require!('./championship.js') : root.Champ);
 
-  const plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
-  const T = (t: any) => ({ t: String(t) }),
-    B = (t: any) => ({ t: String(t), b: true });
-  const entry = (text: any, state: any) => ({ rail: text, row: text, state }); // (the note on the rail and the line of a closed section say the same)
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const T = (t: string) => ({ t: String(t) }),
+    B = (t: string) => ({ t: String(t), b: true });
+  const entry = (text: string, state: string) => ({ rail: text, row: text, state }); // (the note on the rail and the line of a closed section say the same)
   // a list of words in a sentence: "25", "25 and 18", "25, 18 and 15", "25, 18, 15, 12 and 3 more"
-  const joinAnd = (items: any, max = 4) =>
+  const joinAnd = (items: string[], max = 4) =>
     items.length <= 1
       ? items.join('')
       : items.length <= max
         ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
         : `${items.slice(0, max).join(', ')} and ${items.length - max} more`;
-  const pts = (v: any) => String(v);
-  const unit = (v: any) => (Number(v) === 1 ? 'point' : 'points');
-  const points = (v: any) => `${pts(v)} ${unit(v)}`;
+  const pts = (v: number) => String(v);
+  const unit = (v: number) => (Number(v) === 1 ? 'point' : 'points');
+  const points = (v: number) => `${pts(v)} ${unit(v)}`;
 
   const context = (ctx: any) => {
     const c = ctx || {};
     return { setups: c.setups || [], tracks: c.tracks || [], sessions: c.sessions || [], id: c.id, saved: c.saved !== false };
   };
-  const setupOf = (c: any, id: any) => c.setups.find((s: any) => s.id === id) || null;
+  const setupOf = (c: any, id: string) => c.setups.find((s: any) => s.id === id) || null;
 
   // the rounds that have a race in them that counts for points (a share above 0): they are what "the best 4 of 5 rounds" counts
   function raceRounds(d: any, setups: any) {
@@ -64,14 +64,14 @@ const ChampWordsLib = (function (root: any) {
     const Champ = champ(),
       c = context(ctx);
     return d.rounds.map(
-      (r: any, i: any) =>
+      (r: any, i: number) =>
         !r.sessions.length ||
-        r.sessions.some((_: any, k: any) => Champ.sessionProblems(d, i, k, { setups: c.setups, tracks: c.tracks }).length > 0) ||
+        r.sessions.some((_: any, k: number) => Champ.sessionProblems(d, i, k, { setups: c.setups, tracks: c.tracks }).length > 0) ||
         !!(r.track && !c.tracks.some((t: any) => t.id === r.track))
     );
   }
   // the pill of a round: Needs a look wins over where the round stands
-  function roundPill(state: any, look: any) {
+  function roundPill(state: string, look: boolean) {
     if (look) return { text: 'Needs a look', tone: 'warn' };
     return state === 'done'
       ? { text: 'Done', tone: 'done' }
@@ -87,7 +87,7 @@ const ChampWordsLib = (function (root: any) {
     const Champ = champ(),
       c = context(ctx),
       prog = Champ.progress({ ...d, id: c.id }, c.sessions);
-    const sessions = d.rounds.reduce((a: any, r: any) => a + r.sessions.length, 0),
+    const sessions = d.rounds.reduce((a: number, r: any) => a + r.sessions.length, 0),
       teams = new Set(d.roster.map((x: any) => x.team).filter(Boolean)).size;
     const sprint = d.rounds.some((r: any) => r.sessions.some((s: any) => s.share === 50 && Champ.kindOf(setupOf(c, s.setup)) === 'race'));
     return {

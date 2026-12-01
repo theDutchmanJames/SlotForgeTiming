@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..'),
   file = path.join(root, 'types', 'renderer', 'api-generated.d.ts');
 
 // the methods of the api: [{ name, params: [name, optional], kind: 'invoke' | 'send' | 'other', channel }]
-function methods(src: any) {
+function methods(src: string) {
   const ast = espree.parse(src, { ecmaVersion: 'latest', sourceType: 'script', range: true });
   let obj: any = null;
   const visit = (n: any) => {
@@ -33,7 +33,7 @@ function methods(src: any) {
     const name = p.key.name || p.key.value,
       fn = p.value;
     if (!/Function/.test(fn.type)) throw new Error(`preload.js: api.${name} is not a function`);
-    const params = fn.params.map((q: any, i: any) => {
+    const params = fn.params.map((q: any, i: number) => {
       if (q.type === 'Identifier') return [q.name, false];
       if (q.type === 'AssignmentPattern' && q.left.type === 'Identifier') return [q.left.name, true];
       if (q.type === 'RestElement' && q.argument.type === 'Identifier') return ['...' + q.argument.name, false];
@@ -45,7 +45,7 @@ function methods(src: any) {
     if (body.type === 'CallExpression') {
       const c = body.callee,
         callee = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' ? (c.object.name || '') + '.' + c.property.name : '';
-      const lit = (i: any) => (body.arguments[i] && body.arguments[i].type === 'Literal' ? body.arguments[i].value : '');
+      const lit = (i: number) => (body.arguments[i] && body.arguments[i].type === 'Literal' ? body.arguments[i].value : '');
       if (callee === 'call' || callee === 'catalogueCall' || callee === 'ipcRenderer.invoke') ((kind = 'invoke'), (channel = lit(0)));
       else if (callee === 'editorSave') ((kind = 'invoke'), (channel = lit(1)));
       else if (callee === 'ipcRenderer.send') ((kind = 'send'), (channel = lit(0)));
@@ -64,7 +64,7 @@ function guarded() {
   const files = fs
     .readdirSync(dir, { recursive: true })
     .map(String)
-    .filter((f: any) => /\.(js|ts)$/.test(f) && !/^(fonts|assets|avatars)[\/]/.test(f));
+    .filter((f: string) => /\.(js|ts)$/.test(f) && !/^(fonts|assets|avatars)[\/]/.test(f));
   const patterns = [
     /\bapi\.(\w+)\s*&&/g,
     /\bapi\.(\w+)\s*\?(?![.?])/g,
@@ -134,7 +134,7 @@ function render(list: any, optional = new Set()) {
 
 // the channels preload.js uses, by kind: invoke (an answer is awaited: the main process must handle it) and send (no answer: the main process must
 // listen with on or once). Every route counts, also outside the api object.
-function channels(preloadSrc: any) {
+function channels(preloadSrc: string) {
   const invoke = new Set(),
     send = new Set();
   for (const m of preloadSrc.matchAll(/\b(?:call|catalogueCall|ipcRenderer\.invoke)\(\s*'([^']+)'/g)) invoke.add(m[1]);
@@ -146,7 +146,7 @@ function channels(preloadSrc: any) {
 function handled() {
   const handle = new Set(),
     on = new Set();
-  for (const f of fs.readdirSync(root).filter((f: any) => /\.(c?js|c?ts)$/.test(f))) {
+  for (const f of fs.readdirSync(root).filter((f: string) => /\.(c?js|c?ts)$/.test(f))) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of src.matchAll(/\b(?:ipcMain|bulkAccess)\.handle\(\s*'([^']+)'/g)) handle.add(m[1]);
     for (const m of src.matchAll(/\bipcMain\.(?:on|once)\(\s*'([^']+)'/g)) on.add(m[1]);

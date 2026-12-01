@@ -18,7 +18,7 @@ class RuleHost {
         version: p.manifest.version
       }));
   }
-  async prepare(id: any, saved: any) {
+  async prepare(id: unknown, saved: any) {
     P.ok(typeof id === 'string' && P.id(id), 'Choose a valid rule plugin.');
     const r = this.runtime.store.get(id),
       current = r.current;

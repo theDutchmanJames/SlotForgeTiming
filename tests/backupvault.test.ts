@@ -25,8 +25,8 @@ test('backups by hand and for safety: their own names, listed with the automatic
     stateFile: path.join(dir, 'state.json'),
     busy: () => 'an import or restore is running',
     now: () => t,
-    make: async (target: any) => fs.writeFileSync(target, '{}'),
-    afterMake: async (target: any, o: any) => made.push([path.basename(target).split('-')[2], o.kind, o.note])
+    make: async (target: string) => fs.writeFileSync(target, '{}'),
+    afterMake: async (target: string, o: any) => made.push([path.basename(target).split('-')[2], o.kind, o.note])
   });
   assert.deepEqual(await ab.run('scheduled'), { skipped: 'an import or restore is running' }, 'an automatic backup waits for an import');
   const r = await ab.run('by hand', { kind: 'hand', note: 'Before club night' });
@@ -135,7 +135,7 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
 });
 
 test('the page: how safe the backups are, what a restore loses, the file name', () => {
-  (global as any).esc = (s: any) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+  (global as any).esc = (s: string | null | undefined) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
   const T = require('../renderer/transferui.js');
   const now = Date.parse('2026-11-20T21:30:00');
   const list = [{ date: new Date(2026, 10, 20, 21, 4).toISOString() }];

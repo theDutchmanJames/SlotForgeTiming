@@ -3,8 +3,8 @@ const dry='C_1234567890ABCDEF',wet='C_1234567890ABCDE0';
 const tyres={...T.defaults().tyres,[dry]:{...T.defaults().tyres.S,name:'Club slick',icon:'S',cls:'dry',wear:.125},[wet]:{...T.defaults().tyres.W,name:'Club rain',icon:'W',cls:'wet',wear:2}};
 const cfg=()=>({type:'race',laps:99,entries:[{lane:0,driverName:'Alex',tyre:dry}],fuel:{on:true,tank:100,perLap:.5,rate:10,pitHold:2000},tyrewear:T.clean({tyres,paceWear:'off',effect:'off',changeSeconds:0,setsMode:'car',sets:{[dry]:3,[wet]:2}}),weather:W.clean({startMode:'manual'})});
 const race=()=>{const r=E.createRace(cfg());r.start(0);r.cross(0,10000);return r;};
-const stop=(r: any,t: any)=>{r.block(0,t);r.tick(t+2500);r.unblock(0,t+3000);};
-let n=0;const test=(name: any,fn: any)=>{fn();n++;console.log('ok '+name);};
+const stop=(r: any,t: number)=>{r.block(0,t);r.tick(t+2500);r.unblock(0,t+3000);};
+let n=0;const test=(name: string,fn: any)=>{fn();n++;console.log('ok '+name);};
 test('custom definitions retain precise wear, icons and category without leaking to other races',()=>{
  const c=T.clean({tyres}),local=W.withTyres(c.tyres);assert.equal(c.tyres[dry].wear,.125);assert.equal(local.tyreName(dry),'Club slick');assert.equal(local.classOf(wet),'wet');assert.equal(W.tyreOf(dry),null);
  const r=race(),old=r.rulesSnapshot();tyres[dry].name='Renamed slick';assert.equal(T.view(r,[0],10000).rows[0].tyre,'Club slick');assert.equal(old.config.tyrewear.tyres[dry].name,'Club slick');assert.equal(W.withTyres(tyres).tyreName(dry),'Renamed slick');tyres[dry].name='Club slick';

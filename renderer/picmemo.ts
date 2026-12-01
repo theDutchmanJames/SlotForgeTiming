@@ -9,14 +9,14 @@ const PicMemoLib = (function (root: any) {
   const MAX_ENTRIES = 16; // the pictures remembered by one place that builds text
   const MAX_CHARS = 128e6; // and the most text it holds on to (a few big pictures); beyond that the oldest are let go
   const site = () => ({ list: [], chars: 0 });
-  const same = (a: any, b: any) => {
+  const same = (a: (string | number)[], b: any) => {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
   };
-  const isBig = (v: any) => typeof v === 'string' && v.length >= BIG;
+  const isBig = (v: unknown) => typeof v === 'string' && v.length >= BIG;
   // deps: everything the text is made from, in a fixed order (strings, numbers, booleans). build(): makes the text.
-  function once(s: any, deps: any, build: any) {
+  function once(s: any, deps: (string | number | boolean)[], build: any) {
     if (!s || !deps.some(isBig)) return build();
     const L = s.list;
     for (let i = 0; i < L.length; i++) {
@@ -52,7 +52,7 @@ const PicMemoLib = (function (root: any) {
   const MAX_LINK_BYTES = 256e6; // and the most bytes they hold on to; beyond that the oldest is let go
   const links = { on: false, map: new Map(), bytes: 0, gen: 0 }; // (gen: changes whenever a link is let go or the links are switched, so text made with the old ones is made again, 1.60.8)
   const DATA_HEAD = /^data:([^;,]*)(;base64)?,/;
-  const bytesOf = (b64: any) => {
+  const bytesOf = (b64: string) => {
     if (typeof (Uint8Array as any).fromBase64 === 'function') return (Uint8Array as any).fromBase64(b64); // (not in the ES2023 types yet)
     const bin = atob(b64),
       u = new Uint8Array(bin.length);
@@ -66,7 +66,7 @@ const PicMemoLib = (function (root: any) {
       /* it is gone either way */
     }
   };
-  function link(src: any) {
+  function link(src: string) {
     if (!links.on || !isBig(src)) return src;
     const kept = links.map.get(src);
     if (kept) return kept.url;
@@ -93,7 +93,7 @@ const PicMemoLib = (function (root: any) {
     }
     return e.url;
   }
-  function setLinks(on: any) {
+  function setLinks(on: boolean) {
     const was = links.on;
     links.on = !!on;
     if (!on) clearLinks();
@@ -123,9 +123,9 @@ const PicMemoLib = (function (root: any) {
       return fn();
     }
   };
-  const roomFor = (src: any) =>
+  const roomFor = (src: string) =>
     links.map.size + 1 <= api.MAX_LINKS * READY_SHARE && links.bytes + Math.ceil(src.length * 0.75) <= api.MAX_LINK_BYTES * READY_SHARE;
-  function warm(url: any) {
+  function warm(url: string) {
     // (the browser decodes the picture now, not at the first light; what comes of it is up to the browser)
     try {
       if (typeof Image === 'function') {
@@ -146,7 +146,7 @@ const PicMemoLib = (function (root: any) {
     ready.set.clear();
     ready.busy = false;
   }
-  function readyStep(g: any) {
+  function readyStep(g: number) {
     if (g !== ready.gen) return;
     const src: any = ready.queue.shift();
     if (src === undefined) {

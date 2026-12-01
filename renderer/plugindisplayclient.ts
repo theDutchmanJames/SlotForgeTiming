@@ -65,7 +65,7 @@ const PluginDisplayClient = (() => {
         if (r) read(r, S);
       }
   }
-  function raceViews(id: any) {
+  function raceViews(id: string) {
     const out = {};
     for (const [k, v] of cache)
       if (k.startsWith(id + '|') && demands.get(k)?.req.kind === 'widgets') (out as any)[k.slice(id.length + 1)] = v;

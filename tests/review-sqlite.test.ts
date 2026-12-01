@@ -14,7 +14,7 @@ const Database = require('../db'),
   Catalogue = require('../sqlite-catalogue');
 const { migrateCopy } = require('../sqlite-migration'),
   { forkCopy, WorkingStore } = require('../sqlite-working');
-async function fixture(t: any, mutate: any = () => {}) {
+async function fixture(t: import('node:test').TestContext, mutate: any = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-sqlite-')),
     db = new Database(path.join(dir, 'source.json'));
   (mutate as any)(db.data);
@@ -43,13 +43,13 @@ const resume = (s: any) =>
     snapshot: { v: 1, race: { name: 'x' }, eng: { v: 1 } },
     expectedRevision: s.revision('@meta', 'raceResume')
   });
-const names = (s: any, e: any) =>
+const names = (s: any, e: string) =>
   s
     .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
     .all(e)
     .map((r: any) => s.get(e, r.id).value.name);
 
-test('S1: a shared-library private import marks a clash with a local name, as JSON storage does', async (t: any) => {
+test('S1: a shared-library private import marks a clash with a local name, as JSON storage does', async (t: import('node:test').TestContext) => {
   const f = await fixture(t, (d: any) => (d.drivers = [{ id: 'local', name: 'Ann', custom: {} }]));
   const s = f.open(),
     facade = { customFields: {} };
@@ -66,7 +66,7 @@ test('S1: a shared-library private import marks a clash with a local name, as JS
   assert.deepEqual(names(s, 'drivers'), ['Ann', 'Ann (imported)']);
 });
 
-test('S2: reference, history and Paddock car revisions survive unrelated writes and go stale on their own', async (t: any) => {
+test('S2: reference, history and Paddock car revisions survive unrelated writes and go stale on their own', async (t: import('node:test').TestContext) => {
   const f = await fixture(t, (d: any) => {
     d.tracks = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} }));
     d.drivers = Array.from({ length: 3 }, (_, i) => ({ id: 'd' + i, name: 'Driver ' + i, custom: {} }));
@@ -103,7 +103,7 @@ test('S2: reference, history and Paddock car revisions survive unrelated writes 
   assert.throws(() => s.referencePage('drivers', { cursor: page.next, limit: 1 }), { code: 'CATALOGUE_CHANGED' });
 });
 
-test('S3: after a native restore an old revision is stale, even once the journal numbers come back', async (t: any) => {
+test('S3: after a native restore an old revision is stale, even once the journal numbers come back', async (t: import('node:test').TestContext) => {
   const f = await fixture(t);
   const s = f.open();
   for (let i = 0; i < 3; i++) s.command({ id: id(), type: 'addRecord', entity: 'drivers', item: { name: 'D' + i } });
@@ -121,7 +121,7 @@ test('S3: after a native restore an old revision is stale, even once the journal
   assert.equal(Catalogue.unchangedSince(r, ['drivers'], now.replace(/:\d+$/, ':' + (Number(now.split(':').pop()) + 5))), false);
 });
 
-test('S4: a request waiting behind another is timed from when the worker begins it', async (t: any) => {
+test('S4: a request waiting behind another is timed from when the worker begins it', async (t: import('node:test').TestContext) => {
   const client = new Client({ timeoutMs: 60000 });
   t.after(() => client.close().catch(() => {}));
   const first = client.get('drivers', 'a'),
@@ -137,7 +137,7 @@ test('S4: a request waiting behind another is timed from when the worker begins 
   await assert.rejects(timed.page('drivers'), /timed out/);
 });
 
-test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async (t: any) => {
+test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async (t: import('node:test').TestContext) => {
   const f = await fixture(t, (d: any) => {
     d.tracks = [
       { id: 'a', name: 'A' },
@@ -157,7 +157,7 @@ test('S5: Home orders tracks by their first lap of any kind, as JSON storage doe
   assert.deepEqual([...result.trackOrder.keys()], ['a', 'b']);
 });
 
-test('S6: a new record of a collection joins its collection root; the field lookup index exists', async (t: any) => {
+test('S6: a new record of a collection joins its collection root; the field lookup index exists', async (t: import('node:test').TestContext) => {
   const f = await fixture(t);
   const s = f.open();
   s.transaction(() => {

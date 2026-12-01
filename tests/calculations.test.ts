@@ -2,10 +2,10 @@
 const Ps = require('../renderer/pushsave.js');
 const RaceEngine = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const near = (a: any, b: any) => Math.abs(a - b) < 1e-9;
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-ok('the calculation page offers every named, safe pace benchmark', Ps.BENCHMARKS.map((x: any) => x[0]).join(',') === 'median,average,weighted,trimmed,last,best,track'
+ok('the calculation page offers every named, safe pace benchmark', Ps.BENCHMARKS.map((x: string[]) => x[0]).join(',') === 'median,average,weighted,trimmed,last,best,track'
   && Ps.benchmarkOf('not-a-method') === 'median');
 ok('median, average, previous valid lap, best lap and a saved track target each produce their stated reference',
   Ps.benchmark('median', [10000, 10100, 20000, 10200]) === 10150
@@ -17,7 +17,7 @@ ok('rolling methods wait for three clean laps; last and best are available after
   Ps.benchmark('median', [10000, 10100]) === 0 && Ps.benchmark('average', [10000, 10100]) === 0
   && Ps.benchmark('last', [10000]) === 10000 && Ps.benchmark('best', [10000]) === 10000);
 
-const config = (benchmark: any) => ({ type: 'race', laps: 20, endRule: 'all', entries: [{ lane: 0, driverName: 'Alex' }], pushsave: { ...Ps.clean({ mode: 'median' }), benchmark } });
+const config = (benchmark: string) => ({ type: 'race', laps: 20, endRule: 'all', entries: [{ lane: 0, driverName: 'Alex' }], pushsave: { ...Ps.clean({ mode: 'median' }), benchmark } });
 const averageRace = RaceEngine.createRace(config('average'));
 averageRace.start(0); averageRace.cars[0].started = true;
 [10000, 20100, 30400].forEach(t => averageRace.cross(0, t));
@@ -86,7 +86,7 @@ ok('response and estimate choices clean invalid imported numbers and retain defa
   && Ps.estimatePolicy({fuelWindow:1}).fuelWindow===3
   && Ps.calculationSettings().response.combine==='pushsave');
 require('../renderer/safetycar'); const Strategy = require('../renderer/strategywidgets'), Timing = require('../renderer/timing');
-function responseRace(combine: any='both', custom: any=false) {
+function responseRace(combine: string='both', custom: boolean=false) {
   const response=Ps.responsePolicy({combine,custom,strength:2,minimum:.75,maximum:1.3});
   const cfg={type:'race',laps:100,entries:[{lane:0,driverName:'A'}],fuel:{on:true,tank:100,perLap:2,rate:5},
     pushsave:{...Ps.clean({...Ps.defaults(),from:1}),benchmark:'track',trackTarget:10000},

@@ -42,7 +42,7 @@ function descriptor(v: any) {
   if (!u.port || Number(u.port) > 65535 || u.origin !== v.address) throw Error('Invalid local Paddock endpoint.');
   return v;
 }
-async function windowsPermissions(folder: any, names: any) {
+async function windowsPermissions(folder: string, names: string[]) {
   const script = `$ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $folder=$env:SLOTFORGE_CHECK_DIRECTORY
@@ -71,7 +71,7 @@ ConvertTo-Json -InputObject $valid -Compress`;
         maxBuffer: 16384,
         env: { ...process.env, SLOTFORGE_CHECK_DIRECTORY: folder, SLOTFORGE_CHECK_FILES: JSON.stringify(names) }
       },
-      (e: any, out: any) => {
+      (e: any, out: string) => {
         const failure = () =>
           reject(Error('Local Paddock discovery permissions could not be verified. Enable Local library access again in Paddock.'));
         if (e) return failure();
@@ -107,7 +107,7 @@ async function scan({
   const privateStat = (s: any) => s.uid === uid && (s.mode & 0o077) === 0;
   if (!stat.isDirectory() || (platform !== 'win32' && !privateStat(stat)))
     throw Error('Local Paddock discovery is not private to this user.');
-  const names = (await fs.readdir(folder)).filter((n: any) => KEY.test(n)).sort();
+  const names = (await fs.readdir(folder)).filter((n: string) => KEY.test(n)).sort();
   if (names.length > 64) throw Error('Too many local Paddock descriptors.');
   const permitted = platform === 'win32' ? await checkWindows(folder, names) : names;
   const found = [];

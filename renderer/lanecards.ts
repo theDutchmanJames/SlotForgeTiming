@@ -18,12 +18,12 @@ const LaneCards = (() => {
 
   // the setting: the cards are the standard, 'folders' brings the old folders back
   const on = (settings: any) => !(settings && settings.directorView === 'folders');
-  const racingOf = (phase: any) => phase === 'running' || phase === 'paused';
-  const kindOf = (k: any) => (k === 'red' || k === 'out' ? 'red' : k === 'amber' || k === 'minor' ? 'amber' : 'ok');
-  const fmt = (n: any) => AdjustPad.fmt(n);
-  const secText = (s: any) => `+${Number.isInteger(s) ? s : s.toFixed(1)} s`;
+  const racingOf = (phase: string) => phase === 'running' || phase === 'paused';
+  const kindOf = (k: string) => (k === 'red' || k === 'out' ? 'red' : k === 'amber' || k === 'minor' ? 'amber' : 'ok');
+  const fmt = (n: number) => AdjustPad.fmt(n);
+  const secText = (s: number) => `+${Number.isInteger(s) ? s : s.toFixed(1)} s`;
   // the number on the card: points are plain numbers; time, laps and championship points say whether they were added (+) or taken off (−)
-  function valueText(g: any, n: any) {
+  function valueText(g: string, n: number) {
     if (g === 'points' || g === 'damage') return String(n);
     const zero = Math.abs(n) < 0.0005;
     return g === 'time'
@@ -35,7 +35,7 @@ const LaneCards = (() => {
         : `${n > 0 ? '+' : '−'}${fmt(Math.abs(n))}`;
   }
   // which of the two buttons of a pad do not work now (the same rules as the Adjust folder)
-  function padOff(g: any, c: any, drow: any, racing: any) {
+  function padOff(g: string, c: any, drow: any, racing: boolean) {
     if (!racing || !c) return { plus: true, minus: true };
     if (g === 'points') return { plus: !!c.dq, minus: !!c.dq || c.points <= 0 };
     if (g === 'damage') return { plus: !drow || !drow.give, minus: !drow || !drow.take };
@@ -71,7 +71,7 @@ const LaneCards = (() => {
         ? dv.incidents.map((x: any) => ({ name: x.name, points: x.points }))
         : [{ name: '', points: 1 }]
       : [];
-    const rows = lanes.map((lane: any) => {
+    const rows = lanes.map((lane: number) => {
       const c = eng.cars.find((x: any) => x.lane === lane);
       if (!c) return { lane, show: false };
       const drow = dv.on ? dv.rows.find(r => r.lane === lane) || null : null,
@@ -112,7 +112,7 @@ const LaneCards = (() => {
           pen && types.length
             ? {
                 off: !racing || !!c.dq,
-                items: types.map((ty: any, ti: any) => ({
+                items: types.map((ty: any, ti: number) => ({
                   ti,
                   name: ty.name,
                   cost: ty.cost,
@@ -174,23 +174,23 @@ const LaneCards = (() => {
     });
     return el;
   };
-  const set = (el: any, text: any) => {
+  const set = (el: any, text: string) => {
     if (el && el.textContent !== text) el.textContent = text;
   };
-  const flag = (el: any, name: any, v: any) => {
+  const flag = (el: any, name: string, v: string | boolean) => {
     const s = String(v);
     if (el.getAttribute(name) !== s) el.setAttribute(name, s);
   };
-  const btn = (cls: any, text: any, attrs: any) => h('button', cls, { type: 'button', text, ...(attrs || {}) });
+  const btn = (cls: string, text: string, attrs: any) => h('button', cls, { type: 'button', text, ...(attrs || {}) });
   // the pop-up of a pad: the amounts of the list as + and − buttons, and a field for any other amount (Give / Take back)
-  function amountsPop(g: any, vals: any) {
+  function amountsPop(g: string, vals: number[]) {
     const gr = AdjustPad.byId(g),
-      row = (sign: any) =>
+      row = (sign: number) =>
         h(
           'div',
           'lc-poprow',
           null,
-          vals.map((v: any) =>
+          vals.map((v: number) =>
             btn(`lc-pb ${sign > 0 ? 'lc-pp' : 'lc-pm'}`, `${sign > 0 ? '+' : '−'}${fmt(v)}`, {
               'data-pad-do': g,
               'data-sign': sign,
@@ -248,7 +248,7 @@ const LaneCards = (() => {
       ui: any = null,
       logKey: any = null,
       lastView: any = null;
-    const cardOf = (lane: any) => cards.find(x => x.lane === lane);
+    const cardOf = (lane: number | null) => cards.find(x => x.lane === lane);
 
     function draw() {
       const s = S(),
@@ -276,7 +276,7 @@ const LaneCards = (() => {
       ui.wxSeg = h('div', 'lc-seg', { role: 'group', 'aria-label': 'Weather' });
       ui.wx.appendChild(ui.wxLabel);
       ui.wx.appendChild(ui.wxSeg);
-      lanes.forEach((lane: any) => {
+      lanes.forEach((lane: number) => {
         const sb = h('button', 'lc-stripb', { type: 'button', 'data-lc-pick': lane, 'aria-pressed': 'false', hidden: true }),
           dot = h('i', 'lc-dot'),
           sn = h('b', null, { text: String(lane + 1) }),
@@ -422,7 +422,7 @@ const LaneCards = (() => {
     }
 
     // the texts that name the driver (labels for a screen reader, the titles of the pop-ups)
-    function names(cd: any, who: any) {
+    function names(cd: any, who: string) {
       ORDER.forEach(g => {
         const p = cd.pad[g],
           u = AdjustPad.unitText(g, p.step);
@@ -516,7 +516,7 @@ const LaneCards = (() => {
       if (mem.pick === null || !shown.some((r: any) => r.lane === mem.pick)) mem.pick = shown.length ? shown[0].lane : null;
       if (!v.racing) mem.pop = null; // (the controls are off: nothing stays open)
       lists(v);
-      hist.settle((l: any, g: any) => AdjustPanel.valueOf(eng, l, g), when());
+      hist.settle((l: number, g: string) => AdjustPanel.valueOf(eng, l, g), when());
       set(ui.last, !v.racing ? 'The controls work while the race is running or paused.' : hist.line());
       ui.undo.disabled = !v.racing || !hist.canUndo();
       // the weather: the state buttons stand in the bar (the folder keeps the tyres of the cars)
@@ -530,7 +530,7 @@ const LaneCards = (() => {
             return x;
           });
         }
-        v.wx.buttons.forEach((b: any, i: any) => {
+        v.wx.buttons.forEach((b: any, i: number) => {
           ui.wxBtns[i].disabled = !!b.disabled;
           flag(ui.wxBtns[i], 'aria-pressed', !!b.on);
           set(ui.wxBtns[i], b.text);
@@ -581,7 +581,7 @@ const LaneCards = (() => {
         if (r.pen) {
           cd.penB.disabled = r.pen.off;
           set(cd.penNow, `${r.points} points`);
-          r.pen.items.forEach((x: any, i: any) => {
+          r.pen.items.forEach((x: any, i: number) => {
             if (cd.penItems[i]) cd.penItems[i].disabled = x.off;
           });
           set(cd.penPend, r.pen.pending.length ? `Not served yet: ${r.pen.pending.join(', ')}` : '');
@@ -839,7 +839,7 @@ const LaneCards = (() => {
   }
 
   // open a folder of the page and bring it into view (the tyre button of a card opens Tyre Change)
-  function reveal(root: any, id: any) {
+  function reveal(root: any, id: string) {
     if (!root || !root.querySelector) return false;
     const f = root.querySelector(`details[data-dirf="${id}"]`);
     if (!f) return false;

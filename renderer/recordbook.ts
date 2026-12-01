@@ -20,7 +20,7 @@ const RecordBookLib = (function (root: any) {
   const DAY = 864e5;
   // (2.4.0 review, speed) one date formatter per pattern: a new one on every row made long lists slow to draw
   const FMT = {},
-    fmt = (k: any, o: any) => (FMT as any)[k] || ((FMT as any)[k] = new Intl.DateTimeFormat('en-GB', o));
+    fmt = (k: string, o: any) => (FMT as any)[k] || ((FMT as any)[k] = new Intl.DateTimeFormat('en-GB', o));
   const day = (iso: string): string => {
     const t = Date.parse(iso);
     return Number.isFinite(t) ? fmt('day', { day: 'numeric', month: 'short' }).format(t) : '';
@@ -245,7 +245,7 @@ const RecordBookLib = (function (root: any) {
     }
     for (const { x } of oldRacing) streak = Math.max(streak, (run = place(x) === 1 ? run + 1 : 0));
     const win = oldRacing.find(r => place(r.x) === 1);
-    const recOf = (t: any) => records.find(l => l.trackId === t) || null,
+    const recOf = (t: string) => records.find(l => l.trackId === t) || null,
       held = records.filter(l => l.driverId === id);
     // by car: the races, wins, podiums and laps with it, when it was first and last raced, its best lap on every track (fastest first)
     const cars = new Map();

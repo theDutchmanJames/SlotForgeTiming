@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
 const Help = require(path.join(root, 'renderer/help.js'));
-const plain = (html: any) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-const source = (file: any) => fs.readFileSync(path.join(root, file), 'utf8');
-const folders = Help.folders(), folder = (id: any) => folders.find((x: any) => x.id === id);
-const words = (id: any) => plain(folder(id).body);
+const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const source = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
+const folders = Help.folders(), folder = (id: string) => folders.find((x: any) => x.id === id);
+const words = (id: string) => plain(folder(id).body);
 
 assert.equal(Help.SECTIONS.length, 4, 'Help keeps its four top-level sections');
 assert.equal(new Set(folders.map((x: any) => x.id)).size, folders.length, 'every Help folder has a unique id');

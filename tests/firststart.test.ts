@@ -39,15 +39,15 @@ test('the laps of a race, a driver or a track are found through the lap index fi
     addLap.run('lap' + i, 's' + (i % 300), 'd' + (i % 40));
   }
   db.exec('COMMIT;ANALYZE');
-  const plan = (sql: any) =>
+  const plan = (sql: string) =>
     db
       .prepare('EXPLAIN QUERY PLAN ' + sql)
       .all('s7', -1, 101)
       .map((r: any) => r.detail)[0];
-  const q = (j: any) =>
+  const q = (j: string) =>
     `SELECT r.id,r.ordinal FROM lap_index l ${j} records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?`;
   assert.match(plan(q('CROSS JOIN')), /^SEARCH l USING COVERING INDEX lap_session/);
-  const rows = (j: any) => db.prepare(q(j)).all('s7', -1, 101);
+  const rows = (j: string) => db.prepare(q(j)).all('s7', -1, 101);
   assert.deepEqual(rows('CROSS JOIN'), rows('JOIN'), 'the same laps in the same order');
   assert.equal(rows('CROSS JOIN').length, 20);
 });
@@ -98,11 +98,11 @@ test('the opening screen shows a new status line and title, the newest replacing
       win = this;
       this.webContents = new EventEmitter();
       this.webContents.setWindowOpenHandler = () => {};
-      this.webContents.insertCSS = async (css: any) => {
+      this.webContents.insertCSS = async (css: string) => {
         inserted.set(++key, css);
         return key;
       };
-      this.webContents.removeInsertedCSS = async (k: any) => inserted.delete(k);
+      this.webContents.removeInsertedCSS = async (k: number) => inserted.delete(k);
     }
     loadFile() {
       return Promise.resolve();
@@ -111,7 +111,7 @@ test('the opening screen shows a new status line and title, the newest replacing
     isVisible() {
       return true;
     }
-    setTitle(t: any) {
+    setTitle(t: string) {
       this.title = t;
     }
     isDestroyed() {

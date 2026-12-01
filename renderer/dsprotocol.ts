@@ -9,7 +9,7 @@ const DsProtocolLib = (function (root: any) {
     for (let i = 1; i < 18; i++) sum += bytes[i];
     return sum & 255;
   }
-  function bcd(byte: any) {
+  function bcd(byte: number) {
     const hi = byte >>> 4,
       lo = byte & 15;
     if (hi > 9 || lo > 9) throw new Error('Invalid BCD');
@@ -51,7 +51,7 @@ const DsProtocolLib = (function (root: any) {
     declare model: any;
     declare pending: any;
     declare rejectedCandidates: any;
-    constructor(model: any) {
+    constructor(model: string) {
       if (!['ds200', 'ds300'].includes(model)) throw new Error('Unsupported DS timing model');
       this.model = model;
       this.pending = [];

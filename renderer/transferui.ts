@@ -75,8 +75,9 @@ const ORDER_DEPS = [
   'championships',
   'sessions'
 ];
-const trLabel = (e: any, r: any) => (e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r));
-const trKind = (e: any, n: any) => ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
+const trLabel = (e: string, r: any) =>
+  e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r);
+const trKind = (e: string, n: any) => ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
 
 const TR_FOLDERS = ['backups', 'export', 'import', 'storage'];
 // ---- words of the backups (pure, for the tests too) ----
@@ -96,11 +97,11 @@ const bvHolds = (c: any) =>
         .join(' · ')
     : '';
 // "Today, 21:04", "Yesterday, 08:32", "Tue 17 Nov, 08:32" (now: the moment it is said)
-function bvWhen(iso: any, now = Date.now()) {
+function bvWhen(iso: string, now = Date.now()) {
   const d: any = new Date(iso);
   if (!iso || isNaN(d)) return '–';
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    day = (x: any) => new Date(x).toDateString(),
+    day = (x: number | Date) => new Date(x).toDateString(),
     n: any = new Date(now);
   if (day(d) === day(n)) return 'Today, ' + t;
   if (day(d) === day(n - 864e5)) return 'Yesterday, ' + t;
@@ -161,7 +162,7 @@ function bvLost(backupCounts: any, now: any, lost: any) {
   return bits.length ? bits.join(', ') + '.' : 'Nothing that the backup does not have, as far as the app can tell.';
 }
 // the export file's name: the first ticked item, and how many more
-function trFileName(first: any, n: any) {
+function trFileName(first: string, n: number) {
   const base =
     String(first || 'SlotForge items')
       .replace(/[\\/:*?"<>|]/g, ' ')
@@ -189,7 +190,7 @@ function bvScheduleHtml(st: any) {
     <div class="bv-foot">Never during a race. Only its own automatic backups are removed when there are more than ${esc(st.keep)}; backups made by hand stay.</div></div>`;
 }
 function bindAutoBackup(box: any) {
-  const $ = (id: any) => box.querySelector('#' + id),
+  const $ = (id: string) => box.querySelector('#' + id),
     redraw = () => renderTransferSettings(box);
   if (!$('ab-on')) return;
   const set: any = async (patch: any) => {
@@ -276,15 +277,15 @@ async function renderTransferSettings(box: any) {
     if (set.size) (chosen as any)[e] = [...set];
   });
   const deps = Object.keys(chosen).length ? await api.exportDeps!(chosen) : {};
-  const labelOf = (e: any, id: any) => {
+  const labelOf = (e: string, id: string) => {
     const r = (lists[e] || []).find((x: any) => x.id === id);
     return r ? trLabel(e, r) : '(missing)';
   };
   const picked = () => Object.values<any>(trState.picks).reduce((n, s) => n + s.size, 0);
-  const sel = (e: any) => trState.picks[e] || (trState.picks[e] = new Set());
+  const sel = (e: string) => trState.picks[e] || (trState.picks[e] = new Set());
   const pending = trState.pending,
     bk = trState.bk;
-  const tf = (id: any, title: any, note: any, body: any) =>
+  const tf = (id: string, title: string, note: string, body: string) =>
     folderHtml('transfer', id, title, note, `<div class="fbody"><div class="bv">${body}</div></div>`); // (.bv: the settings sheet leaves it as it is)
   const bv = await bvJob,
     abSt = bv ? bv.status : api.autoBackupStatus ? await api.autoBackupStatus().catch(() => null) : null,
@@ -342,14 +343,14 @@ async function renderTransferSettings(box: any) {
   const kinds = TR_GROUPS.map(([name, es]) => ({
     name,
     es,
-    n: es.reduce((a: any, e: any) => a + (lists[e] || []).length, 0),
-    ticked: es.reduce((a: any, e: any) => a + sel(e).size, 0)
+    n: es.reduce((a: number, e: string) => a + (lists[e] || []).length, 0),
+    ticked: es.reduce((a: number, e: string) => a + sel(e).size, 0)
   }));
   if (!trState.exKind || !kinds.some(k => k.name === trState.exKind)) trState.exKind = (kinds.find(k => k.n) || kinds[0]).name;
   const kind = kinds.find(k => k.name === trState.exKind),
     q = trState.exQ.trim().toLowerCase(),
     rows: any[] = [];
-  kind!.es.forEach((e: any) =>
+  kind!.es.forEach((e: string) =>
     (lists[e] || []).forEach((r: any) => {
       if (!q || trLabel(e, r).toLowerCase().includes(q)) rows.push({ e, r });
     })
@@ -377,7 +378,9 @@ async function renderTransferSettings(box: any) {
     <div class="bv-card tr-file"><span class="bv-k">Your file</span><h3>${picked() ? esc(fileName.replace(/\.json$/, '')) : 'Nothing ticked yet'}</h3>
     <ul class="tr-sum">${kinds
       .flatMap(k =>
-        k.es.filter((e: any) => sel(e).size).map((e: any) => `<li><span>${esc(state.schema[e].plural)}</span><b>${sel(e).size}</b></li>`)
+        k.es
+          .filter((e: string) => sel(e).size)
+          .map((e: string) => `<li><span>${esc(state.schema[e].plural)}</span><b>${sel(e).size}</b></li>`)
       )
       .join('')}${depList
       .map(e => {
@@ -518,20 +521,20 @@ async function renderTransferSettings(box: any) {
   if (stor && typeof settingsStorageBind === 'function') settingsStorageBind();
   if (typeof TransferViews !== 'undefined') TransferViews.attach(box, 'items');
   folderWire(box);
-  const $ = (id: any) => document.getElementById(id),
-    msg = (t: any) => {
+  const $ = (id: string) => document.getElementById(id),
+    msg = (t: string) => {
       trState.msg = t;
       const m = $('tr-msg');
       if (m) m.textContent = t;
     };
-  const bmsg = (t: any) => {
+  const bmsg = (t: string) => {
     trState.bkMsg = t;
     const m = $('bk-msg');
     if (m) m.textContent = t;
   };
   const redraw = () => renderTransferSettings(box);
   // a backup that keeps what there is now, before a restore or an import (false when it could not be made)
-  const safety = async (note: any) => {
+  const safety = async (note: string) => {
     if (!api.backupMake) return true;
     const r = await api.backupMake({ kind: 'safety', note });
     if (r && r.skipped) {
@@ -767,7 +770,7 @@ async function renderTransferSettings(box: any) {
         Promise.resolve(api.exportDeps({ [e]: [id] }))
           .then(dd => {
             const words = ORDER_DEPS.filter(x => dd && dd[x] && dd[x].length)
-              .map(x => dd[x].map((d: any) => labelOf(x, d.id)).filter((n: any) => n !== '(missing)'))
+              .map(x => dd[x].map((d: any) => labelOf(x, d.id)).filter((n: string) => n !== '(missing)'))
               .flat();
             trState.uses[ds.item] = words.length
               ? 'uses ' + words.slice(0, 3).join(', ') + (words.length > 3 ? ` +${words.length - 3}` : '')

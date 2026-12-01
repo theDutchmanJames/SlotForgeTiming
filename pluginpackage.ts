@@ -3,23 +3,23 @@ const crypto = require('node:crypto');
 const FORMAT = 'slotforge-code-plugin',
   API = 1,
   MAX_BYTES = 32 * 1024 * 1024;
-const ok = (condition: any, message: any) => {
+const ok = (condition: string | boolean | null, message: string) => {
   if (!condition) throw Error(message);
 };
 const object = (x: any) => !!x && typeof x === 'object' && !Array.isArray(x);
 const clone = (x: any) => JSON.parse(JSON.stringify(x));
-const version = (x: any) => typeof x === 'string' && /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(x);
-const compare = (a: any, b: any) => {
+const version = (x: unknown) => typeof x === 'string' && /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(x);
+const compare = (a: string, b: string) => {
   const x = a.split('.').map(Number),
     y = b.split('.').map(Number);
   return Math.sign(x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
 };
-const id = (x: any) => typeof x === 'string' && /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(x) && x.length <= 80;
-function keys(value: any, allowed: any, label: any) {
+const id = (x: unknown) => typeof x === 'string' && /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(x) && x.length <= 80;
+function keys(value: any, allowed: any, label: string) {
   ok(object(value), 'Invalid ' + label + '.');
   for (const k of Object.keys(value)) ok(allowed.includes(k), 'Unsupported ' + label + ' field: ' + k);
 }
-function text(value: any, label: any, max = 200, optional = false) {
+function text(value: any, label: string, max = 200, optional = false) {
   if (optional && value === undefined) return '';
   ok(
     typeof value === 'string' && value.length <= max && (optional || value.trim()) && !/[<>\x00-\x1f]/.test(value),
@@ -27,12 +27,14 @@ function text(value: any, label: any, max = 200, optional = false) {
   );
   return value.trim();
 }
-function relative(file: any) {
+function relative(file: string) {
   ok(typeof file === 'string' && file.length <= 200 && /^[a-zA-Z0-9_./-]+$/.test(file), 'Invalid package path.');
   const parts = file.split('/');
   ok(
     parts.length <= 8 &&
-      parts.every((p: any) => p && p !== '.' && p !== '..' && !p.endsWith('.') && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(p)),
+      parts.every(
+        (p: string) => p && p !== '.' && p !== '..' && !p.endsWith('.') && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(p)
+      ),
     'Unsafe package path: ' + file
   );
   ok(
@@ -92,7 +94,7 @@ function manifest(raw: any) {
     'Too many commands or settings.'
   );
   const identifiers = new Set<any>();
-  const fieldId = (v: any, prefix: any) => {
+  const fieldId = (v: string, prefix: string) => {
     ok(
       typeof v === 'string' &&
         /^[a-z][a-z0-9_-]{0,39}$/.test(v) &&
@@ -146,7 +148,7 @@ function manifest(raw: any) {
     ...(raw.rules === undefined ? {} : { rules: require('./renderer/ruleplugin').descriptor(raw.rules) })
   };
 }
-function setting(field: any, value: any) {
+function setting(field: any, value: string | number | boolean) {
   if (field.type === 'text') return text(value, 'setting ' + field.id, 1000, true);
   if (field.type === 'boolean') {
     ok(typeof value === 'boolean', 'Setting ' + field.id + ' must be on or off.');
@@ -170,14 +172,14 @@ function settings(m: any, raw: any = {}) {
   );
   return Object.fromEntries(m.settings.map((f: any) => [f.id, setting(f, raw[f.id] === undefined ? f.default : raw[f.id])]));
 }
-function compatible(m: any, appVersion: any, platform = process.platform, arch = process.arch) {
+function compatible(m: any, appVersion: string, platform = process.platform, arch = process.arch) {
   ok(
     compare(appVersion, m.minAppVersion) >= 0 && (!m.maxAppVersion || compare(appVersion, m.maxAppVersion) <= 0),
     'Plugin is incompatible with this SlotForge version.'
   );
   ok(m.platforms.includes(platform) && m.architectures.includes(arch), 'Plugin does not support this platform and architecture.');
 }
-function validate(raw: any, appVersion: any) {
+function validate(raw: any, appVersion?: string) {
   ok(Buffer.byteLength(JSON.stringify(raw) || '') <= MAX_BYTES, 'Plugin exceeds 32 MB.');
   keys(raw, ['format', 'apiVersion', 'manifest', 'entry', 'files'], 'plugin package');
   ok(

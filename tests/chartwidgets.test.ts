@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path');
 const C=require('../renderer/chartwidgets'),E=require('../renderer/engine'),Share=require('../renderer/liveshare'),W=require('../renderer/widgets'),T=require('../renderer/timing'),DB=require('../db'),Transfer=require('../transfer');
-let passed=0;const test=(name: any,fn: any)=>{fn();passed++;console.log('ok  '+name);};
+let passed=0;const test=(name: string,fn: any)=>{fn();passed++;console.log('ok  '+name);};
 const state=(laps=[10000,12000,8000,11000]): any=>({eng:{cars:[{lane:0,driverId:'a',driverName:'James',laps,bad:[],invalid:[],removed:[],pitLaps:[]}]},track:{targetLap:10},layout:{},personalBest:()=>9000,trackRecord:()=>({time:8500})});
 const last=(d: any,S: any)=>C.model(d,S).series[0].latest;
 test('registered in a separate Charts folder, with a saved design selector',()=>{const d=W.def('racechart');assert.equal(d.group,'Charts');assert.equal(d.perLane,false);assert.equal(d.options[0].type,'chartdesign');assert.match(W.sampleOf(d,0,{}),/Choose a saved design/);});

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const Quiet = require(R + 'renderer/quiet.js');
 let fails = 0;
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- a window like a browser's, where every write that is done is counted ----
 const writes = [];
@@ -25,8 +25,8 @@ class Element_ extends Node_ {
   declare attrs: any;
   constructor() { super(1); this.attrs = {}; this._class = ''; }
   get className() { return this._class; } set className(v) { writes.push('className'); this._class = String(v); }
-  setAttribute(n: any, v: any) { writes.push('setAttribute'); this.attrs[n] = String(v); }
-  getAttribute(n: any) { return n in this.attrs ? this.attrs[n] : null; }
+  setAttribute(n: string, v: string | number | boolean) { writes.push('setAttribute'); this.attrs[n] = String(v); }
+  getAttribute(n: string) { return n in this.attrs ? this.attrs[n] : null; }
 }
 class HTMLElement_ extends Element_ {
   // (TypeScript: the fields the methods set, type-only; typed later)
@@ -45,9 +45,9 @@ class CSSStyleDeclaration_ {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare p: any;
   constructor() { this.p = {}; }
-  setProperty(n: any, v: any, pr?: any) { writes.push('setProperty'); if (v === null || v === '') delete this.p[n]; else this.p[n] = [String(v), pr || '']; }
-  getPropertyValue(n: any) { return this.p[n] ? this.p[n][0] : ''; }
-  getPropertyPriority(n: any) { return this.p[n] ? this.p[n][1] : ''; }
+  setProperty(n: string, v: string | null | undefined, pr?: string | null) { writes.push('setProperty'); if (v === null || v === '') delete this.p[n]; else this.p[n] = [String(v), pr || '']; }
+  getPropertyValue(n: string) { return this.p[n] ? this.p[n][0] : ''; }
+  getPropertyPriority(n: string) { return this.p[n] ? this.p[n][1] : ''; }
 }
 const win = { Node: Node_, Element: Element_, HTMLElement: HTMLElement_, HTMLButtonElement: HTMLButtonElement_, HTMLInputElement: HTMLInputElement_, HTMLSelectElement: HTMLSelectElement_, HTMLTextAreaElement: HTMLTextAreaElement_, CSSStyleDeclaration: CSSStyleDeclaration_ };
 
@@ -117,7 +117,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
 
 // ---- on the page: it puts itself in place (only in a window with classes and a document) ----
 { const vm = require('vm'), code = fs.readFileSync(R + 'renderer/quiet.js', 'utf8');
-  const page = (withDocument: any) => {
+  const page = (withDocument: boolean) => {
     let n = 0; const ctx = vm.createContext({}); ctx.window = ctx; if (withDocument) ctx.document = {};
     ctx.Node = class { declare firstChild: any; declare nodeType: any; constructor() { this.nodeType = 1; this.firstChild = null; } get textContent() { return ''; } set textContent(_v) { n++; } };
     vm.runInContext(code, ctx);
@@ -130,7 +130,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
 
 // ---- the page loads it first ----
 { const html = fs.readFileSync(R + 'renderer/index.html', 'utf8'), tags = html.match(/<script src="[^"]+"><\/script>/g) || [];
-  const at = (n: any) => tags.findIndex((t: any) => t.includes('"' + n + '"'));
+  const at = (n: string) => tags.findIndex((t: string) => t.includes('"' + n + '"'));
   say('index.html loads quiet.js, right after webapi.js and before every other script of the app', at('webapi.js') === 0 && at('quiet.js') === 1 && at('listnum.js') === 2); }
 
 // ---- a widget whose text changes is not given the same colours again ----
@@ -139,7 +139,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   (globalThis as any).Timing = { content: () => out };
   (globalThis as any).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(){}, style: () => { styleCalls++; return { background: 'x' }; }, solidity: () => { solid++; return 1; } };
-  const sets: any[] = []; const style = new Proxy({}, { set: (t, k, v) => { sets.push(k); (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: any, b: any) => { sets.push(a); (t as any)[a] = b; } : (t as any)[k]) });
+  const sets: any[] = []; const style = new Proxy({}, { set: (t, k, v) => { sets.push(k); (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { sets.push(a); (t as any)[a] = b; } : (t as any)[k]) });
   const n = { w: {}, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, innerHTML: '' }, base: {}, last: null };
   const paint = () => LiveCanvas.paint([n], {});
   paint();
@@ -167,7 +167,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   globalThis.Frame = { present(){}, fit(el: any,w: any){if(w.layoutKind==="rows")(globalThis as any).Rows.fitText(el);}, style: () => { T += 2; return {}; }, solidity: () => 1 };
   (globalThis as any).Rows = { fitText: () => { T += 11; } };
   (globalThis as any).WxW = { fit: () => { T += 13; } };
-  const mkNode = (type: any) => { const style = new Proxy({}, { set: (t, k, v) => { (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: any, b: any) => { (t as any)[a] = b; } : (t as any)[k]) });
+  const mkNode = (type: string) => { const style = new Proxy({}, { set: (t, k, v) => { (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as any)[a] = b; } : (t as any)[k]) });
     return { w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, _h: '', set innerHTML(v) { T += 7; this._h = v; }, get innerHTML() { return this._h; }, querySelectorAll: () => [] }, base: {}, last: null }; };
   const n = mkNode('laptime');
   LiveCanvas.paint([n], {}, tm);
@@ -181,7 +181,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   tm.adds.length = 0; out = { boom: true }; const b: any = mkNode('lastlap'); b.failed = true; LiveCanvas.paint([b], {}, tm);
   say('...a widget that fails says nothing (and the others go on)', tm.adds.length === 0);
   out = { html: '1', color: '', bg: '' }; tm.adds.length = 0; LiveCanvas.paint([mkNode('a'), mkNode('b'), mkNode('c')], {}, tm);
-  say('...every widget says its own type, in order', tm.adds.map((a: any) => a[0]).join() === 'a,b,c');
+  say('...every widget says its own type, in order', tm.adds.map((a: (string | number)[]) => a[0]).join() === 'a,b,c');
   nowCalls = 0; LiveCanvas.paint([mkNode('d')], {}); LiveCanvas.paint([mkNode('d')], {}, null); LiveCanvas.paint([mkNode('d')], {}, undefined);
   say('without a timer nothing is measured (the clock is not read at all)', nowCalls === 0);
   const n2 = mkNode('e'); LiveCanvas.paint([n2], {}); LiveCanvas.paint([n2], {}, tm);
@@ -194,7 +194,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   (globalThis as any).Timing = { content: () => { contentCalls++; T += 3; return out; } };
   (globalThis as any).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(){}, style: () => ({}), solidity: () => 1 };
-  const style = new Proxy({}, { set: (t, k, v) => { (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: any, b: any) => { (t as any)[a] = b; } : (t as any)[k]) });
+  const style = new Proxy({}, { set: (t, k, v) => { (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as any)[a] = b; } : (t as any)[k]) });
   const n = { w: { type: 'x' }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, set innerHTML(v) { writes++; (this as any)._h = v; }, get innerHTML(): any { return (this as any)._h; } }, base: {}, last: null };
   const paint: (...args: any[]) => any = tm => LiveCanvas.paint([n], {}, tm);
   paint(); say('the first paint writes the widget', writes === 1 && n.val.innerHTML === 'a');
@@ -223,9 +223,9 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   (globalThis as any).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(){}, style: () => ({}), solidity: () => 1 };
   (globalThis as any).Delta = { fitQuick: (root: any, measure: any, note: any) => { calls.push(['quick', root, measure, note]); if (note) note({ why: 'first' }); }, fit: (root: any) => calls.push(['fit', root]) };
-  const style = new Proxy({}, { set: (t, k, v) => { (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: any, b: any) => { (t as any)[a] = b; } : (t as any)[k]) });
-  const mk = (type: any) => ({ w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, innerHTML: '', id: type }, base: {}, last: null });
-  const heard: any[] = []; const tm = { now: () => T, add: () => {}, note: (type: any, what: any) => heard.push([type, what]) };
+  const style = new Proxy({}, { set: (t, k, v) => { (t as any)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as any)[a] = b; } : (t as any)[k]) });
+  const mk = (type: string) => ({ w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, innerHTML: '', id: type }, base: {}, last: null });
+  const heard: any[] = []; const tm = { now: () => T, add: () => {}, note: (type: string, what: any) => heard.push([type, what]) };
   const a = mk('dlaptime');
   LiveCanvas.paint([a], {}, tm);
   say('a widget with a Delta badge is fitted with fitQuick, given its own value box, no measure of its own, and a note', calls.length === 1 && calls[0][0] === 'quick' && calls[0][1] === a.val && calls[0][2] === undefined && typeof calls[0][3] === 'function');

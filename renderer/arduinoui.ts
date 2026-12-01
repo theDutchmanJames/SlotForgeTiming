@@ -31,7 +31,7 @@ function abMayConfigure() {
   abMsg('Finish or leave the race before changing the box or testing outputs.');
   return false;
 }
-async function abDiagnostic(bytes: any, note: any) {
+async function abDiagnostic(bytes: Uint8Array, note?: string) {
   return abMayConfigure() ? abSend(bytes, note) : false;
 }
 function abLockControls(box: any) {
@@ -50,7 +50,7 @@ async function abTestLights() {
   const token = ++abTestRun,
     writer = ab.writer;
   const current = () => token === abTestRun && writer === ab.writer && ab.open && !abLocked();
-  const send = async (bytes: any, note?: any) => current() && (await abDiagnostic(bytes, note));
+  const send = async (bytes: Uint8Array, note?: string) => current() && (await abDiagnostic(bytes, note));
   for (const c of ['1', '2', '3', '4', '5']) {
     if (!(await send(ArduinoBox.C.lights(c), 'lights ' + c))) return;
     if (!(await send(ArduinoBox.C.beep(1)))) return;
@@ -69,12 +69,12 @@ const abSettings = () => {
   return { auto: s.abAuto !== false, device: s.abDevice || null, virtual: s.abVirtual === true, laneMap: ArduinoBox.laneMap(s.abLaneMap) };
 };
 const AB_LED_HOLD = 1000;
-const abLog = (dir: any, bytes: any, note: any) => {
+const abLog = (dir: string, bytes: Uint8Array, note: string) => {
   ab.lines.push(Hardware.line(performance.now() - (ab.t0 || 0), dir, bytes, note));
   if (ab.lines.length > 3000) ab.lines.splice(0, 500);
   abShow();
 };
-const abNote = (text: any) => {
+const abNote = (text: string) => {
   ab.lines.push('          ' + text);
   abShow();
 };
@@ -91,7 +91,7 @@ const abShow = () => {
     }
   }, 100);
 };
-const abMsg = (t: any) => {
+const abMsg = (t: string) => {
   const m = document.getElementById('ab-msg');
   if (m) m.textContent = t;
 };
@@ -126,7 +126,7 @@ function abWatchPage() {
 }
 const abLeds = () => {
   const on = ArduinoBox.ledsOn(ab.lit, performance.now(), AB_LED_HOLD);
-  on.forEach((v: any, i: any) => {
+  on.forEach((v: boolean, i: number) => {
     const el = document.getElementById('ab-led-' + i);
     if (el) el.classList.toggle('on', v);
   });
@@ -138,7 +138,7 @@ const abLed = (i: any) => {
   ab.ledTimers[i] = setTimeout(abLeds, AB_LED_HOLD + 30);
 };
 
-async function abSend(bytes: any, note?: any) {
+async function abSend(bytes: Uint8Array, note?: string | null) {
   if (!ab.open || !ab.writer) return false;
   try {
     await ab.writer.write(bytes);
@@ -391,7 +391,7 @@ function abDrawPick() {
     el.onclick = null;
     return;
   }
-  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${p.list.length ? p.list.map((d: any, i: any) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
+  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${p.list.length ? p.list.map((d: any, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
   el.onclick = (ev: any) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
@@ -419,7 +419,7 @@ function renderArduinoSettings(box: any) {
     v = L.version,
     n = (v && v.pins) || 8,
     opt = L.options;
-  const sel = (id: any, list: any, cur: any, attrs = '') =>
+  const sel = (id: string, list: (string | number)[][] | string[][], cur: string | number, attrs = '') =>
     `<select${id ? ` id="${id}"` : ''} ${attrs}>${list.map(([val, label]: any) => `<option value="${val}"${String(cur) === String(val) ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
   const pinRows = Array.from({ length: n }, (_, i) => {
     const p = L.pins[i] || { role: 'N', index: 0, kind: 0, arm: 0, trig: 0 },
@@ -521,7 +521,7 @@ function renderArduinoSettings(box: any) {
       'afterbegin',
       '<p class="ab-lock" role="status" data-ab-lock hidden>The race owns this interface. Finish or leave the race to change its configuration or test outputs. Power off remains available.</p>'
     );
-  const $ = (id: any) => document.getElementById(id),
+  const $ = (id: string) => document.getElementById(id),
     save = (patch: any) =>
       api.setSettings(patch).then(s => {
         state.settings = s;
@@ -531,7 +531,7 @@ function renderArduinoSettings(box: any) {
   abPinsRefresh();
   abLeds();
   if (api.onHwChoose)
-    api.onHwChoose(async (_kind: any, list: any) => {
+    api.onHwChoose(async (_kind: string, list: any) => {
       api.hwChosen(await abChoose(list));
     }); // (the last page drawn answers the main process)
   abDrawPick();
@@ -631,7 +631,7 @@ function renderArduinoSettings(box: any) {
       renderArduinoSettings(box);
     }
   };
-  const optChange = (id: any, key: any, read: any) => {
+  const optChange = (id: string, key: string, read: any) => {
     const el = $(id);
     if (el) el.onchange = (e: any) => setOptionFromControl(e.target, key, read(e.target));
   };

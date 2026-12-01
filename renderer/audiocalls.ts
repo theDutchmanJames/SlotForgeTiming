@@ -389,7 +389,7 @@ const AudioCallsLib = (function (root: any) {
       ...(c?.vars?.includes('driver') ? (c.group === 'Time tokens' || c.tokens ? tokenVars : DRIVER) : [])
     ])
   ];
-  const inspect = (text: any, c: any, vars: any) => {
+  const inspect = (text: string | null | undefined, c: any, vars: any) => {
     const keys = [...new Set([...String(text || '').matchAll(/\{(\w+)\}/g)].map(m => m[1]))],
       allowed = variablesFor(c);
     return {
@@ -417,7 +417,7 @@ const AudioCallsLib = (function (root: any) {
       sample[k] = value;
     });
   }
-  const on = (s: any, id: any) => !!(s?.calls?.[id] && s.calls[id].on !== false);
+  const on = (s: any, id: string) => !!(s?.calls?.[id] && s.calls[id].on !== false);
   const number = (n: any) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : '');
   function raceValues(e: any, o: any = {}, ctx: any = {}) {
     const at = Number.isFinite(ctx.now) ? ctx.now : (e.endAt ?? e.pausedAt ?? e.t0),
@@ -444,10 +444,10 @@ const AudioCallsLib = (function (root: any) {
       next = rows[pos + 1]?.car,
       nextGap = next ? (ctx.audioGaps || e.gapInfo())[e.cars.indexOf(next)] : null;
     const laps = E.averageLaps(c),
-      sorted = laps.slice().sort((a: any, b: any) => a - b),
+      sorted = laps.slice().sort((a: number, b: number) => a - b),
       mid = Math.floor(sorted.length / 2),
-      time = (ms: any) => (Number.isFinite(ms) ? A.speakTime(ms, o.spokenDecimals) : '');
-    const active = (k: any) => !e.systemOn || e.systemOn(k),
+      time = (ms?: unknown) => (Number.isFinite(ms) ? A.speakTime(ms, o.spokenDecimals) : '');
+    const active = (k: string) => !e.systemOn || e.systemOn(k),
       fuel = active('fuel') && e.fuel?.on ? (e.fuelOf ? e.fuelOf(i, at) : c.fuel) : null,
       tank = e.tankOf ? e.tankOf(i) : e.fuel?.tank;
     const samples = (c.fuelSamples || [])
@@ -462,10 +462,11 @@ const AudioCallsLib = (function (root: any) {
           !c.pitLaps?.includes(x.lap)
       )
       .slice(-Math.round(numeric(o.fuelSamples, 5, 3, 20)));
-    const range = samples.length >= 3 && fuel != null ? fuel / (samples.reduce((n: any, x: any) => n + x.used, 0) / samples.length) : null,
+    const range =
+        samples.length >= 3 && fuel != null ? fuel / (samples.reduce((n: number, x: any) => n + x.used, 0) / samples.length) : null,
       ps = active('pushsave') && e.psInfo ? e.psInfo(c) : null;
     const hold = e.pitHoldOf ? e.pitHoldOf(i, at) : null,
-      pen = (c.pending || []).reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0),
+      pen = (c.pending || []).reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0),
       total = e.pitControl && c.pitHold ? e.pitControl.seconds * 1000 + (c.pitHold.extraMs || 0) : null;
     const limit = e.limitOf ? e.limitOf(c) : o.lapLimit,
       done = e.lapsOf ? e.lapsOf(c) : c.laps.length,
@@ -485,7 +486,7 @@ const AudioCallsLib = (function (root: any) {
       lapsremaining: limit > 0 ? Math.max(0, limit - done) : '',
       validlaps: laps.length,
       lastlap: time(c.laps.at(-1)),
-      averagelap: time(laps.length ? laps.reduce((a: any, b: any) => a + b, 0) / laps.length : null),
+      averagelap: time(laps.length ? laps.reduce((a: number, b: number) => a + b, 0) / laps.length : null),
       medianlap: time(sorted.length ? (sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2) : null),
       benchmark: time(ps?.ref > 0 ? ps.ref : null),
       gapleader: pos === 0 ? 'leader' : Number.isFinite(g.lead) ? A.speakGap(g.lead) : '',
@@ -520,7 +521,7 @@ const AudioCallsLib = (function (root: any) {
       const live = ['running', 'paused'].includes(ctx.phase),
         running = ctx.phase === 'running',
         review = ctx.phase === 'review';
-      const emit = (id: any, v: any) => {
+      const emit = (id: string, v: any) => {
         if (enabled(id)) ev(id, v);
       };
       if (running && e.multiclass?.announcements && e.classStandings) {
@@ -578,7 +579,7 @@ const AudioCallsLib = (function (root: any) {
             ...v(),
             resourcejob: x.job === 'damage' ? 'Damage repair' : x.job === 'failure' ? 'Failure repair' : 'Tyre change',
             resource: (x.missing || [])
-              .map((k: any) =>
+              .map((k: string) =>
                 k === 'repair' ? 'repair credits' : k === 'component' ? 'replacement components' : tyreName(e, k.slice(5)) + ' tyre sets'
               )
               .join(' and '),
@@ -605,7 +606,7 @@ const AudioCallsLib = (function (root: any) {
           });
         if (x.type === 'penalty' && x.delta > 0) {
           const pending = c.pending?.filter((p: any) => p.ladderTier) || [],
-            stop = pending.reduce((n: any, p: any) => n + (p.seconds || 0), 0);
+            stop = pending.reduce((n: number, p: any) => n + (p.seconds || 0), 0);
           emit('penaltyconsequence', {
             ...v(),
             pointsadded: x.delta,
@@ -640,7 +641,7 @@ const AudioCallsLib = (function (root: any) {
         if (review && classification !== null && key !== classification) emit('resultcorrected', {});
         classification = key;
       }
-      e.cars.forEach((c: any, i: any) => {
+      e.cars.forEach((c: any, i: number) => {
         let m = memory.get(c);
         if (!m) {
           m = {
@@ -667,12 +668,12 @@ const AudioCallsLib = (function (root: any) {
           invalid.forEach(n => {
             if (!m.invalid.has(n)) emit('lapinvalid', { ...v(), lap: n + 1 });
           });
-          m.invalid.forEach((n: any) => {
+          m.invalid.forEach((n: number) => {
             if (!invalid.has(n)) emit('laprestored', { ...v(), lap: n + 1 });
           });
         }
         m.invalid = invalid;
-        const automatic = (c.pending || []).filter((p: any) => p.ladderTier).reduce((n: any, p: any) => n + (p.seconds || 0), 0);
+        const automatic = (c.pending || []).filter((p: any) => p.ladderTier).reduce((n: number, p: any) => n + (p.seconds || 0), 0);
         if (live && m.automatic > 0 && automatic > m.automatic) emit('penaltyupgrade', { ...v(), requiredstop: span(automatic * 1000) });
         m.automatic = automatic;
         if (c.done && !c.retired && !c.dq && c.laps.length > m.laps) {

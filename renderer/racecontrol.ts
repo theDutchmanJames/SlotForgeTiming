@@ -3,9 +3,9 @@
 // layout has), the timing status and Tools. Under it the track call that waits for a decision, the order of the race as a timing tower, and the race
 // screen (the layout) as a monitor at a size you choose. Pure: it builds HTML; race.js gives it what it knows and wires the buttons (data-rc="...").
 const RaceControlLib = (function (root: any) {
-  const esc = (s: any) =>
+  const esc = (s: string | number | null | undefined) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const s3 = (ms: any) => (Number.isFinite(ms) && ms > 0 ? (ms / 1000).toFixed(3) : '–');
+  const s3 = (ms: number) => (Number.isFinite(ms) && ms > 0 ? (ms / 1000).toFixed(3) : '–');
   const COLOR = {
     ready: '#8a93a0',
     countdown: '#f2b705',
@@ -57,8 +57,14 @@ const RaceControlLib = (function (root: any) {
   // the controls for that state: one main action, the flags outlined in their colour (filled while out), Stop as red text
   function controlsOf(st: any, o: any = {}) {
     const k = st.key,
-      b = (act: any, label: any, key: any, cls?: any, dis?: any) => ({ act, label, key, cls: cls || '', disabled: !!dis });
-    const flags = (on: any) => [
+      b = (act: string, label: string, key: string, cls?: string | null, dis?: boolean) => ({
+        act,
+        label,
+        key,
+        cls: cls || '',
+        disabled: !!dis
+      });
+    const flags = (on?: string) => [
       b('yellow', 'Yellow', 'Y', 'rc-yellow' + (on === 'yellow' ? ' on' : ''), !['green', 'yellow'].includes(k)),
       b('red', 'Red', 'R', 'rc-redf' + (on === 'red' ? ' on' : ''), !['green', 'yellow', 'red', 'paused'].includes(k))
     ];
@@ -73,7 +79,7 @@ const RaceControlLib = (function (root: any) {
   // the bar: o = { state, clock, clockNote, race, controls, hw: { text, tone }, sim, tools (html of the Tools menu) }
   // The bar is a frame drawn once (shell) with parts that are drawn again when they change: the state, the clock, the controls, the pills. The status
   // line of the race (#msg) and the Tools menu (the tool bar of before) are moved into the frame by race.js and stay there.
-  const shell = (race: any) =>
+  const shell = (race: string | null | undefined) =>
     `<div class="rc-flag" aria-hidden="true"></div><div class="rc-in"><div class="rc-state"><span class="rc-dot" aria-hidden="true"></span><div class="rc-words"><div class="rc-race">${esc(race || '')}</div><div data-rc-part="state" role="status" aria-live="polite"></div><div class="rc-msg" data-rc-msg></div></div></div><div class="rc-clock" data-rc-part="clock"></div><div class="rc-ctl" role="group" aria-label="Race controls" data-rc-part="ctl"></div><div class="rc-more"><span class="rc-pills" data-rc-part="pills"></span><details class="rc-tools" data-rc-tools><summary class="btn">Tools</summary><div class="rc-menu" data-rc-menu></div></details></div></div>`;
   const parts = (o: any) => ({
     state: `<div class="rc-k">${esc(o.state.kicker)}</div><div class="rc-t">${esc(o.state.title)}</div>${o.state.sub ? `<div class="rc-s">${esc(o.state.sub)}</div>` : ''}`,
@@ -128,9 +134,9 @@ const RaceControlLib = (function (root: any) {
     ['m', 'M'],
     ['l', 'L']
   ];
-  const sizeOf = (v: any) => (SIZES.some(x => x[0] === v) ? v : 'm');
+  const sizeOf = (v?: string) => (SIZES.some(x => x[0] === v) ? v : 'm');
   // the head of the race screen monitor: ON SCREEN, the name of the layout, the sizes, full screen
-  function monitorHead(size: any, layoutName: any) {
+  function monitorHead(size: string, layoutName: string | null | undefined) {
     return `<span class="rc-live"><i></i>On screen</span><b>Race screen</b><small>${esc(layoutName || '')}</small><span class="rc-seg" role="group" aria-label="Size of the race screen">${SIZES.map(([k, t]) => `<button type="button" data-rc-size="${k}" aria-pressed="${k === sizeOf(size)}" class="${k === sizeOf(size) ? 'on' : ''}">${t}</button>`).join('')}</span><button type="button" class="btn rc-fs" data-rc="fullscreen" title="Full screen: only the race screen, as large as the window allows (F). Esc closes it." aria-label="Full screen">⛶</button>`;
   }
 

@@ -3,7 +3,7 @@
   else root.TableShape = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  function shape(raw: any, l: any, w: any) {
+  function shape(raw: any, l: number, w: number) {
     if (raw === undefined) return undefined;
     if (
       !raw ||

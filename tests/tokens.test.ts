@@ -1,7 +1,7 @@
 const Tokens = require('../renderer/tokens.js');
 const { createRace } = require('../renderer/engine.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const MIN = 60000, SEC = 1000;
 const guest = { driverId: '', driverName: 'Guest', carId: 'c1', carName: 'Ford' };
 const alex = { driverId: 'd1', driverName: 'Alex', carId: 'c1', carName: 'Ford' };

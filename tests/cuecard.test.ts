@@ -5,7 +5,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('fs'),
   path = require('path');
-const R = (f: any) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const studio = R('renderer/audiostudio.js'),
   css = R('renderer/styles.css');
 
@@ -37,11 +37,11 @@ test('"Sounds like" only when a line has a race value, and what is wrong when it
   (global as any).Announcer = {
     CALLS: [{ id: 'newleader', vars: ['driver'] }],
     SAMPLE: { driver: 'Alex' },
-    fill: (t: any, s: any) => t.replace('{driver}', s.driver)
+    fill: (t: string, s: any) => t.replace('{driver}', s.driver)
   };
   (global as any).AudioCalls = {
     variablesFor: (c: any) => c.vars,
-    inspect: (t: any, c: any) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: any) => x.slice(1, -1)).filter((k: any) => !c.vars.includes(k)), missing: [] })
+    inspect: (t: string, c: any) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: string) => x.slice(1, -1)).filter((k: string) => !c.vars.includes(k)), missing: [] })
   };
   const src = studio.slice(0, studio.indexOf('function audioFolder('));
   new Function(src + '\nglobal.__preview = audioPreview;')();

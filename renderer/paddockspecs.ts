@@ -106,9 +106,9 @@
   ];
   const labels = Object.fromEntries(groups.flatMap(g => g[3])),
     PAGE = 50;
-  const esc = (v: any) =>
+  const esc = (v: string | null | undefined) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const publicText = (v: any) => (typeof v === 'string' ? v : '');
+  const publicText = (v?: unknown) => (typeof v === 'string' ? v : '');
   function model(item: any) {
     const link = item?.paddock;
     if (!link) return null;
@@ -162,7 +162,7 @@
         }))
     };
   }
-  function componentHtml(m: any, page: any) {
+  function componentHtml(m: any, page: number) {
     const rows = m.components.slice(page * PAGE, (page + 1) * PAGE);
     return `<ul class="pcs-parts">${rows.map((x: any) => `<li><strong>${esc(x.name)}</strong><span>Quantity: ${x.quantity}</span>${x.field || x.position ? `<span class="muted">${esc([x.field, x.position].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>${m.components.length > PAGE ? `<div class="pcs-pages"><button type="button" class="btn" data-pcs-page="${page - 1}" ${page === 0 ? 'disabled' : ''}>Previous components</button><span>Page ${page + 1} of ${Math.ceil(m.components.length / PAGE)}</span><button type="button" class="btn" data-pcs-page="${page + 1}" ${(page + 1) * PAGE >= m.components.length ? 'disabled' : ''}>Next components</button></div>` : ''}`;
   }

@@ -7,15 +7,15 @@ const { stale } = require('./catalogue-read');
 const PAGE_ROWS = 64,
   PAGE_BYTES = 4 * 1024 * 1024,
   MAX_RECORD_BYTES = 64 * 1024 * 1024;
-function entity(value: any) {
+function entity(value: unknown) {
   if (typeof value !== 'string' || !Object.hasOwn(schema, value)) throw Error('Unknown item type.');
 }
-function identity(value: any) {
+function identity(value: unknown) {
   if (typeof value !== 'string') throw Error('Invalid record identity.');
 }
 // (audit 2.2.5) Is a cursor of this collection still good? Only changes to this collection make it stale: a race saves its recovery point every
 // few seconds, and a list that needs more than one page must still be read during a race. The journal says which collections a change touched.
-function page(store: any, table: any, options: any = {}) {
+function page(store: any, table: string, options: any = {}) {
   entity(table);
   const { cursor = null, mode = 'full' } = options;
   if (!['full', 'choices', 'cars', 'transfer'].includes(mode)) throw Error('Invalid compatibility projection.');
@@ -57,7 +57,7 @@ function page(store: any, table: any, options: any = {}) {
           ? {
               id: row.id,
               ...Object.fromEntries(
-                transferKeys.map((k: any) => [k, Catalogue.read(store, table, row.id, [k])]).filter(([, v]: any) => v !== undefined)
+                transferKeys.map((k: string) => [k, Catalogue.read(store, table, row.id, [k])]).filter(([, v]: any) => v !== undefined)
               )
             }
           : mode === 'cars'
@@ -85,7 +85,7 @@ function page(store: any, table: any, options: any = {}) {
     return { items, bytes, revision, next: more ? { entity: table, mode, ordinal: last.ordinal, revision } : null };
   });
 }
-function read(store: any, kind: any, table: any, value: any) {
+function read(store: any, kind: string, table: string, value: any) {
   entity(table);
   if (kind === 'page') return page(store, table, value);
   if (kind === 'get') {

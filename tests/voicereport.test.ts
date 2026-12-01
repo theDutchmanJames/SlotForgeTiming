@@ -2,9 +2,9 @@
 const fs = require('fs'), path = require('path');
 const V = require('../voicereport.js'), Sound = require('../renderer/sound.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const [K1, K2] = V.KEYS.map((k: any) => k[1]);
-const full = (k: any) => k.replace(/^HKLM/, 'HKEY_LOCAL_MACHINE');
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const [K1, K2] = V.KEYS.map((k: string[]) => k[1]);
+const full = (k: string) => k.replace(/^HKLM/, 'HKEY_LOCAL_MACHINE');
 
 // ---- the sub keys of a registry list ----
 { const out = `\r\n${full(K1)}\\MSTTS_V110_enUS_DavidM\r\n${full(K1)}\\MSTTS_V110_enUS_AndrewM\r\n${full(K1)}\\MSTTS_V110_nlNL_FrankM\r\n`;
@@ -13,9 +13,9 @@ const full = (k: any) => k.replace(/^HKLM/, 'HKEY_LOCAL_MACHINE');
   ok('...a voice is listed once, also when its attributes (a deeper key) are listed too', V.tokensOf(`${full(K1)}\\A\r\n${full(K1)}\\A\\Attributes\r\n${full(K1)}\\B`, K1).join() === 'A,B'); }
 
 // ---- the two lists and the Windows Runtime voices, asked from Windows ----
-const stub = (answers: any) => { const calls: any[] = []; const exec = (file: any, args: any, o: any, cb: any) => { calls.push({ file, args, o }); const r = answers(file, args); r.error ? cb(r.error, '') : cb(null, r.out); }; return { exec, calls }; };
+const stub = (answers: any) => { const calls: any[] = []; const exec = (file: string, args: string[], o: any, cb: any) => { calls.push({ file, args, o }); const r = answers(file, args); r.error ? cb(r.error, '') : cb(null, r.out); }; return { exec, calls }; };
 (async () => {
-  { const s = stub((file: any, args: any) => file === 'reg' ? { out: `${full(args[1])}\\MSTTS_V110_enUS_DavidM\r\n${args[1] === K1 ? full(args[1]) + '\\MSTTS_V110_enUS_AndrewM\r\n' : ''}` } : { out: 'Microsoft David Mobile | en-US | HKEY_X\\David\r\nMicrosoft Andrew (HD) | en-US | HKEY_X\\Andrew\r\n' });
+  { const s = stub((file: string, args: string[]) => file === 'reg' ? { out: `${full(args[1])}\\MSTTS_V110_enUS_DavidM\r\n${args[1] === K1 ? full(args[1]) + '\\MSTTS_V110_enUS_AndrewM\r\n' : ''}` } : { out: 'Microsoft David Mobile | en-US | HKEY_X\\David\r\nMicrosoft Andrew (HD) | en-US | HKEY_X\\Andrew\r\n' });
     const r = await V.collect({ platform: 'win32', release: '10.0.26220', exec: s.exec });
     ok('on Windows the report has the two registry lists and the Windows Runtime voices, in that order', r.windows === true && r.os === 'win32 10.0.26220' && r.parts.length === 3 && r.parts[0].title.includes('Speech_OneCore') && r.parts[1].title.includes('classic SAPI 5') && r.parts[2].title.includes('Windows Runtime'));
     ok('...with their voices', r.parts[0].lines.join() === 'MSTTS_V110_enUS_DavidM,MSTTS_V110_enUS_AndrewM' && r.parts[1].lines.join() === 'MSTTS_V110_enUS_DavidM' && r.parts[2].lines.join() === 'Microsoft David Mobile | en-US | HKEY_X\\David,Microsoft Andrew (HD) | en-US | HKEY_X\\Andrew');
@@ -23,9 +23,9 @@ const stub = (answers: any) => { const calls: any[] = []; const exec = (file: an
     const cmd = s.calls[2].args.join(' '), all = s.calls.map(c => c.file + ' ' + c.args.join(' ')).join('\n');
     ok('...it only reads: no command that adds, changes, removes, installs or downloads (reg add/delete/import/copy, Set-, Remove-, New-, Install, Invoke-, Start-)', !/\b(add|delete|import|copy|save|restore|load|unload)\b/i.test(s.calls[0].args.join(' ') + ' ' + s.calls[1].args.join(' ')) && !/\b(Set|Remove|New|Install|Invoke|Start|Add|Out-File|Export|Import)-/i.test(cmd) && !/https?:|curl|wget|WebClient/i.test(all) && cmd.includes('AllVoices') && cmd.includes('NonInteractive'));
     ok('...the PowerShell command is the static text of this file (nothing from outside is put in it)', s.calls[2].args[s.calls[2].args.length - 1] === V.PS && /^\[Console\]::OutputEncoding/.test(V.PS)); }
-  { const r = await V.collect({ platform: 'win32', exec: stub((file: any, _args: any) => file === 'reg' ? { out: '' } : { out: '\r\n' }).exec });
+  { const r = await V.collect({ platform: 'win32', exec: stub((file: string, _args: string[]) => file === 'reg' ? { out: '' } : { out: '\r\n' }).exec });
     ok('a list that is empty says (none)', r.parts.every((p: any) => p.lines.join() === '(none)')); }
-  { const r = await V.collect({ platform: 'win32', exec: stub((file: any, args: any) => file === 'reg' && args[1] === K2 ? { error: { message: 'ERROR: The system was unable to find the specified registry key or value.\nmore', killed: false } } : file === 'powershell.exe' ? { error: { killed: true, message: 'timed out' } } : { out: `${full(K1)}\\A` }).exec });
+  { const r = await V.collect({ platform: 'win32', exec: stub((file: string, args: string[]) => file === 'reg' && args[1] === K2 ? { error: { message: 'ERROR: The system was unable to find the specified registry key or value.\nmore', killed: false } } : file === 'powershell.exe' ? { error: { killed: true, message: 'timed out' } } : { out: `${full(K1)}\\A` }).exec });
     ok('a command that fails is told in words, and the others go on (a missing list, a PowerShell that takes too long)', r.parts[0].lines.join() === 'A' && r.parts[1].lines.join() === '(could not be read: ERROR: The system was unable to find the specified registry key or value.)' && r.parts[2].lines.join() === '(could not be read: it took too long)'); }
   { const r = await V.collect({ platform: 'win32', exec: () => { throw new Error('spawn failed'); } });
     ok('a command that cannot even start is told in words too', r.parts.every((p: any) => p.lines[0] === '(could not be read: spawn failed)')); }
@@ -44,7 +44,7 @@ const stub = (answers: any) => { const calls: any[] = []; const exec = (file: an
     ok('...no voices at all is said (none), and a Windows that could not be asked, or no Windows, is said too', Sound.reportText({ ua: '', voices: [], host: null }).includes('Voices the app is offered (0):\n  (none)') && Sound.reportText({ voices: [] }).includes('could not be asked') && Sound.reportText({ voices: [], host: { windows: false, os: 'linux 6.1' } }).includes('not running Windows') && Sound.reportText().includes('Voices the app is offered (0)')); }
 
   // ---- the pieces that carry it to the screen ----
-  { const root = path.join(__dirname, '..'), read = (f: any) => fs.readFileSync(path.join(root, f), 'utf8');
+  { const root = path.join(__dirname, '..'), read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
     ok('the preload script has voiceReport and main.js has its handler (the channel test of package.test.js checks the pair)', /voiceReport: \(\) => call\('voices:report'\)/.test(read('preload.js')) && /ipcMain\.handle\('voices:report', \(\) => require\('\.\/voicereport'\)\.collect\(\)\)/.test(read('main.js')));
     ok('the file is in the app (the installer takes every .js file of the main folder) and in the zip list', /"\*\.js"/.test(read('package.json')) && fs.existsSync(path.join(root, 'voicereport.js'))); }
 

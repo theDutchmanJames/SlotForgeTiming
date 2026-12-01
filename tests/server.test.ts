@@ -2,20 +2,20 @@
 const http = require('http'), path = require('path');
 const { createServer } = require('../server.js'), QR = require('../qr.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const R = path.join(__dirname, '..');
 let settings = { theme: 'midnight', netPassword: 'secret', rules: 'Be kind.' };
 const live = { stat: { raceId: 'r1', title: 'Test' }, dyn: { raceId: 'r1', phase: 'running' } };
 const cmds: any[] = [];
-const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: { tracks: { label: 'Track' } }, getSettings: () => settings, list: (e: any) => [{ id: 'x', entity: e }], customFields: () => [], getLive: () => live, onCommand: (c: any) => cmds.push(c), failDelay: 10 });
-const call = (port: any, method: any, url: any, data?: any): Promise<any> => new Promise((resolve, reject) => {
-  const req = http.request({ host: '127.0.0.1', port, path: url, method, headers: data ? { 'Content-Type': 'application/json' } : {} }, (res: any) => {
-    const parts: any[] = []; res.on('data', (c: any) => parts.push(c)); res.on('end', () => { const t = Buffer.concat(parts).toString(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } resolve({ code: res.statusCode, type: res.headers['content-type'], text: t, json: j }); });
+const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: { tracks: { label: 'Track' } }, getSettings: () => settings, list: (e: string) => [{ id: 'x', entity: e }], customFields: () => [], getLive: () => live, onCommand: (c: any) => cmds.push(c), failDelay: 10 });
+const call = (port: number, method: string, url: string, data?: any): Promise<any> => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port, path: url, method, headers: data ? { 'Content-Type': 'application/json' } : {} }, (res: import('node:http').IncomingMessage) => {
+    const parts: any[] = []; res.on('data', (c: Buffer) => parts.push(c)); res.on('end', () => { const t = Buffer.concat(parts).toString(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } resolve({ code: res.statusCode, type: res.headers['content-type'], text: t, json: j }); });
   }); req.on('error', reject); if (data) req.write(JSON.stringify(data)); req.end();
 });
 
 (async () => {
-  const port = await srv.listen(0, '127.0.0.1'), get = (u: any) => call(port, 'GET', u), post = (u: any, d: any) => call(port, 'POST', u, d);
+  const port = await srv.listen(0, '127.0.0.1'), get = (u: string) => call(port, 'GET', u), post = (u: string, d: any) => call(port, 'POST', u, d);
   let r: any = await get('/');
   ok('the app page is served', r.code === 200 && r.type.includes('text/html') && r.text.includes('<main id="view">'));
   r = await get('/engine.js'); ok('its scripts are served', r.code === 200 && r.type.includes('javascript') && r.text.includes('createRace'));
@@ -64,7 +64,7 @@ const call = (port: any, method: any, url: any, data?: any): Promise<any> => new
   await new Promise<void>(resolve => {
     const req = http.get({ host: '127.0.0.1', port, path: '/events' }, (res: any) => {
       ok('live updates are a stream', res.headers['content-type'].includes('text/event-stream'));
-      res.on('data', (c: any) => { got.push(c.toString()); });
+      res.on('data', (c: Buffer) => { got.push(c.toString()); });
       setTimeout(() => { srv.broadcast('static', { raceId: 'r2' }); srv.broadcast('push', { raceId: 'r2', n: 1 }); }, 50);
       setTimeout(() => { req.destroy(); resolve(); }, 250);
     });

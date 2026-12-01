@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const Database=require('../db'),Repository=require('../data-repository'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),UI=require('../renderer/editordata');
 const picture='data:image/png;base64,AQID',gallery='data:image/png;base64,BAUG';
-function fixture(t: any){
+function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-editor-read-')),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=[{id:'empty',name:'No photo'},{id:'driver',name:'Driver',avatar:picture,gallery:[gallery]}];
  db.data.slotcars=[{id:'car',model:'Car',picture,gallery:[gallery],paddock:{capture:{private:'unused'}}}];
@@ -14,35 +14,35 @@ function fixture(t: any){
  t.after(async()=>{store.close();await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),before);fs.rmSync(dir,{recursive:true,force:true});});return {db,store,repo,dir};
 }
 const plain=(p: any)=>{p=structuredClone(p);delete p.revision;if(p.next)delete p.next.revision;return p;};
-test('editor metadata pages match JSON/SQLite without loading layouts, gallery or imported geometry',(t: any)=>{
+test('editor metadata pages match JSON/SQLite without loading layouts, gallery or imported geometry',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t);store.get=()=>{throw Error('Full record requested');};
  for(const entity of ['layouts','tracks','teams','imagesets']){
   let a=null,b=null,total=0;do{const x: any=repo.editorRead('page',entity,{cursor:a}),y: any=store.editorRead('page',entity,{cursor:b});assert.deepEqual(plain(x),plain(y));assert(!JSON.stringify(y).includes('base64'));total+=y.items.length;a=x.next;b=y.next;}while(a);assert.equal(total,entity==='layouts'?203:entity==='imagesets'?2:1);
  }
  assert.equal(store.editorRead('page','tracks').items[0].hasTrackDesign,true);assert.equal(store.editorRead('page','layouts').items[0].widgetCount,1);
 });
-test('targeted framing samples and track preserve needed media, arrays and empty objects without whole-record reads',(t: any)=>{
+test('targeted framing samples and track preserve needed media, arrays and empty objects without whole-record reads',(t: import('node:test').TestContext)=>{
  const {repo,store}=fixture(t);store.get=()=>{throw Error('Full record requested');};
  for(const entity of ['drivers','slotcars','teams'])assert.deepEqual(store.editorRead('sample',entity),repo.editorRead('sample',entity));
  const track=store.editorRead('track','tracks','track');assert.deepEqual(track,repo.editorRead('track','tracks','track'));assert.equal(track.trackDesign.artwork.image,picture);assert(!('picture'in track));assert.deepEqual(track.trackDesign.empty,{});assert.equal(store.editorRead('track','tracks','deleted'),null);
 });
-test('oversized unrelated media reproduces compatibility error but cannot prevent layout choices or editor data loading',async (t: any)=>{
+test('oversized unrelated media reproduces compatibility error but cannot prevent layout choices or editor data loading',async (t: import('node:test').TestContext)=>{
  const {store}=fixture(t),bytes=Buffer.alloc(34*1024*1024,7),digest=crypto.createHash('sha256').update(bytes).digest('hex');
  // A valid large shared blob, referenced only by unrelated galleries/backgrounds.
  store.statement('INSERT INTO media_blobs(digest,bytes) VALUES(?,?)').run(digest,bytes);
  store.statement('UPDATE asset_refs SET digest=?,original=NULL WHERE digest=?').run(digest,crypto.createHash('sha256').update(Buffer.from([4,5,6])).digest('hex'));
  assert.throws(()=>store.compatibilityRead('page','slotcars',{}),/too large for a compatibility list/);
  assert.throws(()=>store.compatibilityRead('page','layouts',{}),/too large for a compatibility list/);
- const api={editorRead:(...a: any[])=>Promise.resolve(store.editorRead(...a)),list:(e: any)=>{assert(['raceclasses','rowdesigns','chartdesigns','customwidgets'].includes(e));return [];},getRecord:()=>{throw Error('Unneeded full record');}};
+ const api={editorRead:(...a: any[])=>Promise.resolve(store.editorRead(...a)),list:(e: string)=>{assert(['raceclasses','rowdesigns','chartdesigns','customwidgets'].includes(e));return [];},getRecord:()=>{throw Error('Unneeded full record');}};
  const ed: any={draft:{widgets:[]}};await UI.load(api,ed);assert.equal(ed.cars[0].picture,picture);assert.equal(ed.previewTracks[0].name,'Track');assert(!ed.previewTracks[0].trackDesign);assert.equal((await UI.choices(api,'layouts')).length,203);assert.equal(store.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
 });
-test('editor cursors reject wrong collections and changed revisions; invalid reads are refused',(t: any)=>{
+test('editor cursors reject wrong collections and changed revisions; invalid reads are refused',(t: import('node:test').TestContext)=>{
  const {store}=fixture(t),page=store.editorRead('page','layouts');assert.throws(()=>store.editorRead('page','tracks',{cursor:page.next}),/cursor/);
  assert.throws(()=>store.editorRead('page','layouts',{cursor:{...page.next,revision:'old'}}),(e: any)=>e.code==='CATALOGUE_CHANGED');
  for(const args of [['page','laps'],['sample','layouts'],['track','drivers','driver'],['track','tracks',3],['bad','tracks']])assert.throws(()=>store.editorRead(...args));
 });
 test('preview fetches only referenced sets and selected tracks, follows nested rows, caches and retries failed loads',async()=>{
- const calls: any[]=[],api={editorRead:async(_k: any,_e: any,id: any)=>{calls.push(id);return {id,trackDesign:{document:{}}};},getRecord:async(_e: any,id: any)=>{calls.push(id);return {id,images:[picture]};}};
+ const calls: any[]=[],api={editorRead:async(_k: string,_e: string,id: string)=>{calls.push(id);return {id,trackDesign:{document:{}}};},getRecord:async(_e: string,id: string)=>{calls.push(id);return {id,images:[picture]};}};
  const ed: any={draft:{widgets:[{type:'leaderboard',opt:{design:'row'}}]},rowDesigns:[{id:'row',widgets:[{type:'textlane',opt:{composition:{root:{kind:'component',component:'fuel',options:{imageSet:'fuel'}}}}}]}],chartDesigns:[{id:'chart',style:'track'}],imageSets:[{id:'fuel'},{id:'unused'}],previewTracks:[{id:'track'},{id:'other'}],previewTrackId:'track'};
  assert(await UI.refresh(api,ed));assert.deepEqual(calls,['fuel']);assert.equal(await UI.refresh(api,ed),false);
  ed.draft.widgets.push({type:'racechart',opt:{chartDesign:'chart'}});assert(await UI.refresh(api,ed));ed.previewTrackId='other';await UI.refresh(api,ed);assert.deepEqual(calls,['fuel','track','other']);

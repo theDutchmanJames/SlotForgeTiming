@@ -16,7 +16,7 @@ const pp: any = {
 };
 const ppSettings = () => ParallelPort.config(state.settings.parallelPort);
 const ppNotify = () => pp.listeners.forEach((f: any) => f());
-const ppLog = (text: any) => {
+const ppLog = (text: string) => {
   pp.logs.push(text);
   if (pp.logs.length > 1000) pp.logs.splice(0, 200);
   ppNotify();

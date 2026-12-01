@@ -3,14 +3,14 @@ const assert = require('assert/strict'), fs = require('fs'), os = require('os'),
 const E = require('../renderer/engine'), Ps = require('../renderer/pushsave'), Tw = require('../renderer/tyrewear'), Pw = require('../renderer/pacewidgets');
 const Results = require('../renderer/resultsview'), Review = require('../renderer/review'), DB = require('../db');
 global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as any).Icons=require('../renderer/icons');
-(global as any).esc=(s: any)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as any)[c]);
+(global as any).esc=(s: string | null | undefined)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as any)[c]);
 let groups = 0;
-const test = (name: any, fn: any) => { fn(); groups++; console.log('ok ' + name); };
+const test = (name: string, fn: any) => { fn(); groups++; console.log('ok ' + name); };
 const config = () => ({ type: 'race', laps: 100, entries: [{ lane: 0, driverName: 'Alex', tyre: 'S' }],
   fuel: { on: true, tank: 100, perLap: 1, rate: 5 }, tyrewear: Tw.clean({ paceWear: 'on', effect: 'off' }), pushsave: Ps.clean(Ps.defaults()) });
 const make = () => { const r = E.createRace(config()); r.start(0); r.cars[0].started = true; return r; };
-const drive = (r: any, times: any) => { let at = r.cars[0].last; times.forEach((dt: any) => r.cross(0, at += dt)); return at; };
-const near = (a: any, b: any) => assert(Math.abs(a - b) < .00001, `${a} != ${b}`);
+const drive = (r: any, times: number[]) => { let at = r.cars[0].last; times.forEach((dt: number) => r.cross(0, at += dt)); return at; };
+const near = (a: number, b: number) => assert(Math.abs(a - b) < .00001, `${a} != ${b}`);
 
 test('live corrections change future consumption, never rewrite consumed fuel or wear', () => {
   const r = make(), at = drive(r, [10000,10000,10000,6000,6000,6000]), c = r.cars[0], fuel = c.fuel, life = c.twLife;

@@ -13,20 +13,20 @@ const SetupWordsLib = (function (root: any) {
     ['tokens', 'Time Token Session'],
     ['solo', 'Solo']
   ];
-  const num = (v: any) => {
+  const num = (v?: string | number | null) => {
     const t = String(v === undefined || v === null ? '' : v)
       .trim()
       .replace(',', '.');
     const n = Number(t);
     return t !== '' && Number.isFinite(n) ? n : null;
   };
-  const pos = (v: any) => {
+  const pos = (v?: string | number) => {
     const n = num(v);
     return n !== null && n > 0 ? n : null;
   };
-  const plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
-  const inOr = (v: any, list: any, d: any) => (list.includes(v) ? v : d);
-  const cap = (x: any) => x.charAt(0).toUpperCase() + x.slice(1);
+  const plural = (n: number | null, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const inOr = (v: any, list: string[], d: any) => (list.includes(v) ? v : d);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
   // the name of the kind of session for the eyebrow of a card and the first pill: a heat-based race and an Endurance Race are races
   function kindOf(s: any) {
@@ -38,7 +38,7 @@ const SetupWordsLib = (function (root: any) {
     return 'Race';
   }
   // how a race is limited, in words: '10 laps', '5 minutes', '100 m'; '' when the number is not typed (yet). dist(n) says a distance in the unit of the person (metres or feet).
-  function lim(by: any, s: any, ctx: any, fields?: any) {
+  function lim(by: string, s: any, ctx: any, fields?: any) {
     const f = fields || { laps: 'laps', duration: 'duration', distance: 'distance' };
     if (by === 'time') {
       const m = pos(s[f.duration]);
@@ -68,7 +68,7 @@ const SetupWordsLib = (function (root: any) {
       .join(', ');
 
   // the sentences about a race or a heat that ends by itself: say = a sentence of the plain words, card = the end of the line "Ends" of a card (it comes after "After 10 laps")
-  function endsOne(by: any, s: any) {
+  function endsOne(by: string, s: any) {
     const leader = s.endRule === 'leader';
     if (by === 'time')
       return {
@@ -105,7 +105,7 @@ const SetupWordsLib = (function (root: any) {
     };
   }
   // who wins a race (one race, not heats)
-  function winsOne(by: any, s: any, laps: any) {
+  function winsOne(by: string, s: any, laps: string | undefined) {
     if (by === 'time')
       return s.compareBy === 'distance'
         ? 'The car that drove the furthest wins (laps times the length of its lane); with equal distance, the shortest total time.'
@@ -114,7 +114,7 @@ const SetupWordsLib = (function (root: any) {
     return `The first car to finish ${laps || 'the laps'} wins.`;
   }
   // who wins the heats: the overall result the setup chooses
-  function winsHeats(s: any, hb: any, nn: any) {
+  function winsHeats(s: any, hb: string, nn: string[]) {
     const r =
       hb === 'time'
         ? inOr(s.resultByTime, ['lapstime', 'laps', 'points'], 'lapstime')
@@ -135,7 +135,7 @@ const SetupWordsLib = (function (root: any) {
     return { result: r, text: w + final };
   }
   // how the heats are planned, in a sentence
-  function planText(s: any, nn: any) {
+  function planText(s: any, nn: string[]) {
     const one = nn ? nn[0] : 'driver',
       many = nn ? nn[1] : 'drivers';
     if (s.rotation) return null; // (the rotation setup plans them: the caller names it)
@@ -153,7 +153,7 @@ const SetupWordsLib = (function (root: any) {
       ? `There are ${plural(n, 'heat', 'heats')} and the ${many} are spread over them.`
       : `The ${many} are spread over a number of heats you choose.`;
   }
-  const seedText = (s: any, nn: any) =>
+  const seedText = (s: any, nn: string[]) =>
     s.rotation || !['manual', 'perdriver'].includes(inOr(s.heatPlan, ['manual', 'perdriver', 'roundrobin', 'rotation'], 'manual'))
       ? ''
       : s.heatSeeding === 'mixed'
@@ -161,7 +161,7 @@ const SetupWordsLib = (function (root: any) {
         : s.heatSeeding === 'speed'
           ? `The fastest ${(nn || ['driver', 'drivers'])[1]} race together, the best heat last.`
           : `The ${(nn || ['driver', 'drivers'])[1]} are shuffled.`;
-  const countText = (s: any, nn: any) => {
+  const countText = (s: any, nn: string[]) => {
     const c = inOr(s.countBy, ['total', 'average', 'best'], 'total'),
       b = pos(s.bestHeats);
     return (
@@ -196,7 +196,7 @@ const SetupWordsLib = (function (root: any) {
     const c = {
       track: ctx.track || null,
       rotation: ctx.rotation || '',
-      dist: typeof ctx.dist === 'function' ? ctx.dist : (n: any) => `${n} m`
+      dist: typeof ctx.dist === 'function' ? ctx.dist : (n: number) => `${n} m`
     };
     const t = inOr(
       s.sessionType,
@@ -206,7 +206,7 @@ const SetupWordsLib = (function (root: any) {
     const tn = c.track && String(c.track.name || '').trim(),
       lanes = c.track ? pos(c.track.lanes) : null;
     const say: any[] = [],
-      add = (x: any, b?: any) => {
+      add = (x: string, b?: boolean) => {
         if (x) say.push({ t: x, b: !!b });
       };
     const heated = t === 'heats' || (t === 'endurance' && raceLimitBy(s) === 'heats');
@@ -459,8 +459,8 @@ const SetupWordsLib = (function (root: any) {
     ['trackmate', 'Timing hardware', 'timing hardware', ['startPower']],
     ['box', 'Arduino Sketch', 'Arduino Sketch', ['boxPit', 'boxLanePower', 'boxBeeps', 'boxLaneLights']]
   ];
-  const text = (v: any) => (v === undefined || v === null ? '' : String(v));
-  const cleanParts = (list: any) => list.filter(Boolean);
+  const text = (v?: string | number | null) => (v === undefined || v === null ? '' : String(v));
+  const cleanParts = (list: string[]) => list.filter(Boolean);
   function rail(s: any, ctx: any) {
     s = s || {};
     ctx = ctx || {};
@@ -472,8 +472,8 @@ const SetupWordsLib = (function (root: any) {
     const shown = typeof ctx.shown === 'function' ? ctx.shown : () => true,
       defs = ctx.defaults || {};
     // changed from the standard: shown, typed, and not the standard value (an empty field uses the standard, so it is not a change)
-    const changed = (keys: any) =>
-      keys.filter((k: any) => shown(k) && text(s[k]).trim() !== '' && text(s[k]).trim() !== text(defs[k]).trim());
+    const changed = (keys: string[]) =>
+      keys.filter((k: string) => shown(k) && text(s[k]).trim() !== '' && text(s[k]).trim() !== text(defs[k]).trim());
     const t = inOr(
         s.sessionType,
         KINDS.map(k => k[0]),
@@ -483,7 +483,7 @@ const SetupWordsLib = (function (root: any) {
     const heated = p.kind === 'race' && p.format === 'heats',
       swaps = p.swaps;
     const out: any = {};
-    const make = (rail: any, row: any, state: any) => ({ rail: rail.join(' · '), row: cap(row.join(', ')), state });
+    const make = (rail: any, row: any, state: string) => ({ rail: rail.join(' · '), row: cap(row.join(', ')), state });
     // Session: the kind, the format and the swaps (a race), and the track
     const kindName = ({ practice: 'Free practice', qualifying: 'Qualifying', tokens: 'Time tokens', solo: 'Solo', race: 'Race' } as any)[
       p.kind
@@ -688,9 +688,9 @@ const SetupWordsLib = (function (root: any) {
     // (2.4.0, Setup Sheet) the sections of the rail now: The race (the session and its length), Heats (with how they are added up), Start and flags
     // (the lights, the first lap, a red flag, Track Call). Session and Race Settings stay in the answer for whoever reads them.
     {
-      const join = (a: any, b: any) => [a, b].filter(Boolean).join(' · ');
+      const join = (a: string, b: string) => [a, b].filter(Boolean).join(' · ');
       const heatScore = heated ? out.length : null;
-      const st = (s: any) => (s === 'todo' ? 'todo' : 'ok');
+      const st = (s: string) => (s === 'todo' ? 'todo' : 'ok');
       out.race = {
         rail: join(out.session.rail, heated ? '' : out.length.rail.replace(/ · lights [^·]*$/, '')),
         row: cap([out.session.row, heated ? '' : out.length.row.replace(/, lights out after.*$/, '')].filter(Boolean).join('; ')),

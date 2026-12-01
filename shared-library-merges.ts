@@ -1,10 +1,10 @@
 'use strict';
 // Private client qualification only. Original aliases and historical evidence
 // stay in SharedLibraryClient; this projection is for current cars/settings.
-const fault = (code: any, message: any) => Object.assign(Error(message), { code });
-const id = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
-const hash = (v: any) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
-const number = (v: any) => Number.isSafeInteger(v) && v >= 0;
+const fault = (code: string, message: string) => Object.assign(Error(message), { code });
+const id = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
+const hash = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+const number = (v: number) => Number.isSafeInteger(v) && v >= 0;
 const FIELDS = ['tyreCompound', 'damageFactor', 'failureFactor', 'serviceInterval'];
 function validFields(fields: any, complete = false) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.keys(fields).some(k => !FIELDS.includes(k))) return false;
@@ -112,7 +112,7 @@ class MergeView {
         if (!['QUERY_CHANGED', 'SNAPSHOT_CHANGED'].includes(e.code) || attempt === 2) throw e;
       }
   }
-  resolve(carId: any, edges = this.edges) {
+  resolve(carId: string, edges = this.edges) {
     const seen = new Set<any>();
     while (edges.has(carId)) {
       if (seen.has(carId)) throw fault('MERGE_LINEAGE_CONFLICT', 'Cyclic merge mapping.');
@@ -121,7 +121,7 @@ class MergeView {
     }
     return carId;
   }
-  async binding(id: any) {
+  async binding(id: string) {
     await this.refresh();
     const carId = this.resolve(this.client.canonicalId(id));
     return settings(await this.client.handle.timingSettings({ sourceId: this.client.installationId, carId }), {
@@ -130,7 +130,7 @@ class MergeView {
       carId
     });
   }
-  async assertCurrent(id: any) {
+  async assertCurrent(id: string) {
     await this.refresh();
     const requested = this.client.canonicalId(id),
       canonical = this.resolve(requested);

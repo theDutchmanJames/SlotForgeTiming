@@ -4,28 +4,28 @@
 // Pure: it makes text and numbers only, so it can be tested without a screen. renderer/app.js (renderHardwareArea) draws it and wires the buttons.
 const HwDeskLib = (function (root: any) {
   'use strict';
-  const esc = (v: any) =>
+  const esc = (v: string | number | null | undefined) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const LANES = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
   const LETTERS = 'ABCDEFGH';
-  const ic = (d: any, s = 18) =>
+  const ic = (d: string, s = 18) =>
     `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
-    trackmate: (d: any) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
-    arduino: (d: any) =>
+    trackmate: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
+    arduino: (d: number) =>
       ic('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', d),
-    parallel: (d: any) =>
+    parallel: (d: number) =>
       ic(
         '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11h.01M10 11h.01M13 11h.01M16 11h.01M8.5 14h.01M11.5 14h.01M14.5 14h.01"/>',
         d
       ),
-    ds: (d: any) => ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M7 14h10M15 9h2"/>', d),
-    plugin: (d: any) => ic('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>', d),
-    oxigen: (d: any) => ic('<path d="M2 12h3l2-6 4 12 3-9 2 3h6"/>', d),
-    none: (d: any) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
-    check: (d: any) => ic('<path d="m5 12 5 5 9-10"/>', d),
-    bolt: (d: any) => ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', d),
-    swap: (d: any) => ic('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', d)
+    ds: (d: number) => ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M7 14h10M15 9h2"/>', d),
+    plugin: (d: number) => ic('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>', d),
+    oxigen: (d: number) => ic('<path d="M2 12h3l2-6 4 12 3-9 2 3h6"/>', d),
+    none: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
+    check: (d: number) => ic('<path d="m5 12 5 5 9-10"/>', d),
+    bolt: (d: number) => ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', d),
+    swap: (d: number) => ic('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', d)
   };
   // the interfaces: id, name, what it is, whether its lanes can be put in order here (a sensor-to-lane map), its developer sections (Diagnostics)
   const DEVICES = [
@@ -35,7 +35,7 @@ const HwDeskLib = (function (root: any) {
     { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] },
     { id: 'plugin', name: 'Plugin', sub: 'From an installed plugin', map: '', diag: [] }
   ];
-  const deviceOf = (id: any) => DEVICES.find(d => d.id === id) || null;
+  const deviceOf = (id: string) => DEVICES.find(d => d.id === id) || null;
   // how an interface stands: { tone: 'use' | 'warn' | 'ready' | 'off', text }
   // ctx: { chosen, connected: { id: bool }, remembered: { id: text }, plugins (a plugin with timing is installed) }
   function standing(id: any, ctx: any = {}) {
@@ -82,7 +82,7 @@ const HwDeskLib = (function (root: any) {
   function laneCardsHtml(T: any, o: any = {}) {
     const n = T ? T.hits.length : o.lanes || 4,
       now = o.now || 0;
-    const ago = (t: any) => {
+    const ago = (t: number | null | undefined) => {
       if (t === null || t === undefined) return '';
       const s = Math.max(0, Math.round((now - t) / 1000));
       return s < 2 ? 'just now' : s < 60 ? s + ' s ago' : Math.round(s / 60) + ' min ago';
@@ -96,19 +96,19 @@ const HwDeskLib = (function (root: any) {
   }
 
   // ---- finding the lane order: drive one car over the sensor of each lane, in order ----
-  function orderStart(lanes: any, map: any) {
+  function orderStart(lanes: number, map: unknown) {
     const n = Math.max(1, Math.min(8, Math.floor(Number(lanes)) || 1));
     return { lanes: n, step: 0, sensors: [], old: Array.isArray(map) ? map.slice() : Array.from({ length: 8 }, (_, i) => i) };
   }
   // a sensor was crossed: it belongs to the lane of this step (a sensor that is already taken, or a step past the end, is not counted)
-  function orderHit(W: any, sensor: any) {
+  function orderHit(W: any, sensor: number) {
     if (!Number.isInteger(sensor) || sensor < 0 || sensor > 7 || W.step >= W.lanes || W.sensors.includes(sensor)) return false;
     W.sensors[W.step] = sensor;
     W.step++;
     return true;
   }
   // do a lane again: that lane and the ones after it
-  function orderRedo(W: any, lane: any) {
+  function orderRedo(W: any, lane: number) {
     W.sensors = W.sensors.slice(0, lane);
     W.step = Math.min(lane, W.sensors.length);
   }
@@ -118,19 +118,19 @@ const HwDeskLib = (function (root: any) {
     while (map.length < 8) map.push(map.length);
     const next = map.slice(),
       taken = new Set();
-    W.sensors.forEach((sensor: any, lane: any) => {
+    W.sensors.forEach((sensor: number, lane: number) => {
       next[sensor] = lane;
       taken.add(sensor);
     });
     // the sensors that were not driven over keep their lanes where they can, and the lanes that are left go to them in order
-    const usedLanes = new Set(W.sensors.map((_: any, lane: any) => lane)),
+    const usedLanes = new Set(W.sensors.map((_: number, lane: number) => lane)),
       free = [];
     for (let l = 0; l < 8; l++) if (!usedLanes.has(l)) free.push(l);
     let k = 0;
     for (let s = 0; s < 8; s++) if (!taken.has(s)) next[s] = free[k++];
-    const sensorOf = (m: any, lane: any) => m.indexOf(lane);
+    const sensorOf = (m: number[], lane: number) => m.indexOf(lane);
     const changes = W.sensors
-      .map((sensor: any, lane: any) => ({ lane, sensor, was: sensorOf(map, lane) }))
+      .map((sensor: number, lane: number) => ({ lane, sensor, was: sensorOf(map, lane) }))
       .filter((c: any) => c.sensor !== c.was);
     return { map: next, changes, done: W.step >= W.lanes };
   }

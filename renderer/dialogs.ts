@@ -11,7 +11,7 @@ const DialogLib = (function (root: any) {
     typeof root.HTMLDialogElement === 'function' &&
     typeof root.HTMLDialogElement.prototype.showModal === 'function' &&
     !!document.body;
-  function paragraphs(text: any) {
+  function paragraphs(text: string | null | undefined) {
     const box = document.createDocumentFragment();
     String(text ?? '')
       .split(/\n\s*\n/)
@@ -26,7 +26,7 @@ const DialogLib = (function (root: any) {
     return box;
   }
   // kind: 'confirm' (two buttons, resolves true/false) or 'alert' (one button, resolves undefined)
-  function show(kind: any, message: any, o: any = {}) {
+  function show(kind: string, message: string, o: any = {}) {
     if (!real()) {
       // (no page to draw on: the browser's own, or a test's stand-in)
       if (kind === 'confirm') return Promise.resolve(typeof root.confirm === 'function' ? !!root.confirm(message) : true);
@@ -61,7 +61,7 @@ const DialogLib = (function (root: any) {
         d.append(title, body, row);
         const before: any = document.activeElement;
         let done = false;
-        const finish = (answer: any) => {
+        const finish = (answer: boolean) => {
           if (done) return;
           done = true;
           d.close();
@@ -187,8 +187,8 @@ const DialogLib = (function (root: any) {
   }
   const api = {
     choose,
-    confirm: (message: any, options: any) => show('confirm', message, options),
-    alert: (message: any, options?: any) => show('alert', message, options),
+    confirm: (message: string, options: any) => show('confirm', message, options),
+    alert: (message: string, options?: any) => show('alert', message, options),
     // how many are open or waiting (tests, and the unsaved-changes check before closing)
     get open() {
       return typeof document !== 'undefined' && document.querySelectorAll ? document.querySelectorAll('dialog.appdlg[open]').length : 0;

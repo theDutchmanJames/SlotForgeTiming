@@ -21,7 +21,7 @@ const AUDIO_SYSTEM_TONE = {
   Safety: 'safetycar',
   'Time tokens': 'tokens'
 };
-const audioSystemTone = (name: any) => (AUDIO_SYSTEM_TONE as any)[name] || (AudioCalls.TONES as any)[name] || '';
+const audioSystemTone = (name: string) => (AUDIO_SYSTEM_TONE as any)[name] || (AudioCalls.TONES as any)[name] || '';
 let audVoiceNote = false; // the answer to "How do I get more voices?" is shown (it stays shown when the editor is drawn again)
 let audOpen = new Set(); // the call groups (folders) that are open in the editor; all closed when a set is opened
 let audSecOpen = new Set(); // the sections (folders) of the Ambient Race Sounds that are open in the editor; all closed when a set is opened
@@ -138,13 +138,13 @@ function drawAudioSetEditor(box: any) {
     g[1].push(c);
   });
   // the "Only if" box of a sentence (conditions the call can have are shown), and the "not again within" row of a call
-  const condHtml = (c: any, l: any, n: any) => {
+  const condHtml = (c: any, l: any, n: number) => {
     const cf = Announcer.conditionsOf(c);
     if (!(cf.driver || cf.top || cf.time || cf.gap)) return '';
     const o = l.only || {},
       key = `${c.id}:${n}`,
       words = condWords(o, audDrivers),
-      at = (k: any) => `data-cond="${k}" data-line="${key}"`;
+      at = (k: string) => `data-cond="${k}" data-line="${key}"`;
     return `<details class="audcond" data-cond-key="${key}"${audCond.has(key) ? ' open' : ''}><summary>Conditions&hellip;${words.length ? ` <span class="muted">(${esc(words.join(', '))})</span>` : ''}</summary><div class="row">
       ${cf.driver ? `<label>the driver is <select ${at('driver')} aria-label="Only for this driver, sentence ${n + 1} of ${esc(c.label)}"><option value="">anyone</option>${audDrivers.map((x: any) => `<option value="${esc(x.id)}"${o.driver === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${o.driver && !audDrivers.some((x: any) => x.id === o.driver) ? `<option value="${esc(o.driver)}" selected>(a driver that is gone)</option>` : ''}</select></label>` : ''}
       ${cf.top ? `<label>the driver is in the top <input type="number" ${at('top')} min="1" max="99" step="1" value="${o.top > 0 ? o.top : ''}" style="width:4.5em" placeholder="any"></label>` : ''}
@@ -167,21 +167,21 @@ function drawAudioSetEditor(box: any) {
         .map(
           (
             l: any,
-            n: any
+            n: number
           ) => `<div class="row audline"><input type="text" class="wide" data-text="${c.id}:${n}" value="${esc(l.text || '')}" aria-label="Sentence ${n + 1} of ${esc(c.label)}" placeholder="What to say">
         <span class="audfile">${l.file ? `<span class="muted">sound file</span> <button class="btn" type="button" data-nofile="${c.id}:${n}">Remove file</button>` : `<input type="file" accept="audio/*" data-file="${c.id}:${n}" aria-label="Sound file for sentence ${n + 1}">`}</span>
         <button class="btn" type="button" data-test="${c.id}:${n}">Test</button> <button class="btn" type="button" data-delline="${c.id}:${n}" aria-label="Delete this sentence">Delete</button></div>${condHtml(c, l, n)}`
         )
         .join('')}
-      <div class="row"><button class="btn" type="button" data-addline="${c.id}">Add a sentence</button>${c.vars.length ? `<span class="muted">You can use ${c.vars.map((v: any) => `{${v}}`).join(' ')}</span>` : ''}</div>${coolHtml(c)}</div></fieldset>`;
+      <div class="row"><button class="btn" type="button" data-addline="${c.id}">Add a sentence</button>${c.vars.length ? `<span class="muted">You can use ${c.vars.map((v: string) => `{${v}}`).join(' ')}</span>` : ''}</div>${coolHtml(c)}</div></fieldset>`;
   };
   // ---- the folder of the Ambient Race Sounds (1.48.0): sound files only, no sentences; they play on their own channel (see sound.js) ----
   const ambOpt = Sound.ambientOf(d),
-    ambFiles = (id: any) => ((d.calls[id] || {}).lines || []).filter((l: any) => l && l.file).length;
+    ambFiles = (id: string) => ((d.calls[id] || {}).lines || []).filter((l: any) => l && l.file).length;
   const ambCallHtml = (def: any) => {
     const cc = d.calls[def.id] || (d.calls[def.id] = { on: true, lines: [] }),
       o = def.opts || [],
-      at = (k: any) => `data-ambopt="${k}:${def.id}"`;
+      at = (k: string) => `data-ambopt="${k}:${def.id}"`;
     const vol = cc.vol === undefined ? '' : cc.vol,
       delay = Number(cc.delay) > 0 ? cc.delay : '';
     return `<fieldset class="audcall ambcall"><legend><label><input type="checkbox" data-on="${def.id}"${cc.on !== false ? ' checked' : ''}> ${esc(def.label)}</label></legend>
@@ -189,7 +189,7 @@ function drawAudioSetEditor(box: any) {
         .map(
           (
             l: any,
-            n: any
+            n: number
           ) => `<div class="row audline"><span class="audfile">${l.file ? `<span class="muted">sound file</span> <button class="btn" type="button" data-nofile="${def.id}:${n}">Remove file</button>` : `<input type="file" accept="audio/*" data-file="${def.id}:${n}" aria-label="Sound file ${n + 1} for ${esc(def.label)}">`}</span>
         <button class="btn" type="button" data-ambtest="${def.id}:${n}"${l.file ? '' : ' disabled'}>Test</button> <button class="btn" type="button" data-delline="${def.id}:${n}" aria-label="Delete this sound file">Delete</button></div>${condHtml(def, l, n)}`
         )
@@ -291,11 +291,11 @@ function drawAudioSetEditor(box: any) {
     mark = U.mark,
     step = U.step;
   if (typeof audioBoothWire === 'function') audioBoothWire(box, d, mark, step, () => renderAudioSetEditor(box)); // (2.4.0: the Commentary Booth)
-  const $ = (id: any) => document.getElementById(id),
-    msg = (t: any) => {
+  const $ = (id: string) => document.getElementById(id),
+    msg = (t: string) => {
       $('au-msg').textContent = t;
     };
-  const ref = (s: any) => {
+  const ref = (s: string) => {
     const [id, n] = s.split(':');
     return d.calls[id].lines[Number(n)];
   };

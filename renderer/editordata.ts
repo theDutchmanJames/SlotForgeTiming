@@ -4,7 +4,7 @@
   else root.EditorData = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   'use strict';
-  async function choices(api: any, entity: any, kind = 'page') {
+  async function choices(api: any, entity: string, kind = 'page') {
     if (!api.editorRead) return api.list(entity);
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -42,7 +42,7 @@
     ed.previewLoads ||= new Map();
     const loads = ed.previewLoads,
       before = ed.previewVersion || 0;
-    const load = async (key: any, fetch: any, apply: any) => {
+    const load = async (key: string, fetch: any, apply: any) => {
       if (loads.has(key)) {
         await loads.get(key);
         return;
@@ -91,7 +91,7 @@
     ed.previewTracks = await choices(api, 'tracks');
     ed.imageSets = await choices(api, 'imagesets');
     ed.teams = await choices(api, 'teams');
-    const sample = (entity: any) => (api.editorRead ? api.editorRead('sample', entity) : api.list(entity));
+    const sample = (entity: string) => (api.editorRead ? api.editorRead('sample', entity) : api.list(entity));
     ed.drivers = await sample('drivers');
     ed.cars = await sample('slotcars');
     const teams = await sample('teams');
@@ -105,7 +105,7 @@
     ed.previewLoads = new Map();
     await refresh(api, ed);
   }
-  async function setupHistory(api: any, kind: any, options: any = {}) {
+  async function setupHistory(api: any, kind: string, options: any = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         let cursor = null,

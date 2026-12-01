@@ -8,8 +8,8 @@ process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
 const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -22,7 +22,7 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify((store as any)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  list: async (e: string) => JSON.parse(JSON.stringify((store as any)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async () => ({}), update: async () => ({}), remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
@@ -31,11 +31,11 @@ for (const k of Object.keys(api)) { const f = (api as any)[k]; if (typeof f === 
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
-const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };
@@ -58,7 +58,7 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
     say('...every choice names what it does, and the three modes are there', ['Manual: the Race Director decides', 'Suggest: the app proposes, the Race Director accepts', 'Automatic: the app applies and removes it', 'Hinder the fastest car and help the slowest car', 'Only hinder the fastest car', 'Only help the slowest car', 'Only the fastest and the slowest car', 'Every car, by how far it is from the middle of the field', 'Median lap', 'Average lap'].every(t => page.includes(t)));
     say('...it says it needs a fuel system and is for fine-tuning, and has a way back to the standard settings', page.includes('It needs a Fuel System') && page.includes('fine-tunes') && page.includes('id="bop-reset"'));
     say('...with nothing about the full percentage while the strength is fixed; the example says what 20% does', !page.includes('id="bop-full"') && E('bop-example').textContent === 'At 20%, a hindered car uses 20% more fuel per lap and refuels 20% slower. A helped car gets the opposite.'); }
-  const set = async (id: any, value: any, extra: any = {}) => { E(id).onchange({ target: { value, ...extra } }); await wait(30); };
+  const set = async (id: string, value: string, extra: any = {}) => { E(id).onchange({ target: { value, ...extra } }); await wait(30); };
   await set('bop-mode', 'auto'); say('a mode is kept, and the page is drawn again with it', settings().bopMode === 'auto' && E('setupmgr').innerHTML.includes('<option value="auto" selected>') && !E('setupmgr').innerHTML.includes('(not used in Manual mode)'));
   await set('bop-mode', 'nonsense'); say('...a mode that is not one is the standard (manual) when it is used', Bop_().settingsOf(settings()).mode === 'manual');
   await set('bop-mode', 'suggest'); await set('bop-who', 'hinder'); await set('bop-grade', 'graded'); await set('bop-measure', 'average');
@@ -133,8 +133,8 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
 
   // ---------- the field in the race setup ----------
   { const F = run('state.schema.racesetups.fields'), isShown = run('isShown'), f = F.find((x: any) => x.key === 'bop');
-    const shown = (type: any) => isShown(f, (k: any) => ({ sessionType: type } as any)[k]);
-    say('a race setup has a Balance of Power field in the rules, off to start with, that says what it needs', f && f.group === 'rules' && f.default === 'off' && f.options.map((o: any) => o[0]).join() === 'off,on' && f.hint.includes('Fuel System') && f.type === 'select');
+    const shown = (type: string) => isShown(f, (k: string) => ({ sessionType: type } as any)[k]);
+    say('a race setup has a Balance of Power field in the rules, off to start with, that says what it needs', f && f.group === 'rules' && f.default === 'off' && f.options.map((o: string[]) => o[0]).join() === 'off,on' && f.hint.includes('Fuel System') && f.type === 'select');
     say('...it is asked for a race (also one limited by a time) and a heat race, and not for practice, qualifying or a Time Token Session', ['race', 'heats'].every(shown) && ['practice', 'qualifying', 'tokens'].every(t => !shown(t)));
     const keys = F.map((x: any) => x.key); say('...it comes last after Push & Save', keys.indexOf('bop') === keys.indexOf('pushSave') + 1); }
 
@@ -157,7 +157,7 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
     run("state.settings.bopLanes = false"); await openRace(setupOn, tr, rows(1, 2)); await wait(30);
     say('...unless that is switched off', !eng().bop.laneFactors); run("state.settings.bopLanes = true"); }
   await openRace(setupOn, store.tracks[0], rows(1, 2)); await wait(50);
-  const car = (i: any) => eng().cars[i], lap = async () => { key('1'); key('2'); await wait(80); key('1'); key('2'); await wait(80); }; // two laps for each car
+  const car = (i: number) => eng().cars[i], lap = async () => { key('1'); key('2'); await wait(80); key('1'); key('2'); await wait(80); }; // two laps for each car
   say('before the start nothing has been given to anybody, and the buttons of the controls can be pressed (a hinder can be set before the start)', car(0).bop === 0 && car(1).bop === 0 && phase() === 'ready');
   run('live.actions.bop')(0, 'hinder');
   say('a press on Hinder gives the car on that lane the percentage of the settings (25%) and holds it', car(0).bop === -25 && car(0).bopHold === true && car(1).bop === 0 && eng().tankOf(0) === 75);
@@ -180,12 +180,12 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
   await lap();
   say('laps go on as before, with the fuel of the car that has it: the hindered car started with the 75 litres of its smaller tank and uses 2.5 litres a lap, the helped car 1.5 (it was helped after the start, so it still has the 100 litres it started with)', car(0).laps.length === 2 && car(1).laps.length === 2 && Math.abs(car(0).fuel - 70) < 1e-6 && Math.abs(car(1).fuel - 97) < 1e-6);
   { // pressing the buttons of the controls (the panel is one built with the real code; the page's own box is a stand-in that does not keep its parts)
-    const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }; run('BopPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), send: (l: any, h: any) => calls.push([l, h]) });
-    const press = (lane: any, how: any, disabled = false) => box.onclick!({ target: { closest: () => ({ disabled, dataset: { bop: how }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
+    const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }; run('BopPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), send: (l: number, h: string) => calls.push([l, h]) });
+    const press = (lane: number, how: string, disabled = false) => box.onclick!({ target: { closest: () => ({ disabled, dataset: { bop: how }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
     press(1, 'hinder'); press(0, 'off'); press(0, 'accept', true); box.onclick!({ target: { closest: () => null } }); box.onclick!({ target: {} });
     say('a press on a button of the controls says which lane and which button; a button that is off, and a click on something else, do nothing', same_(calls, [[1, 'hinder'], [0, 'off']]) && box.hidden === false); }
   key('s'); await until(() => phase() === 'finished', 3000); await wait(150);
-  { const s = saved.at(-1) && saved.at(-1)[0], rowOf = (n: any) => s.standings.find((x: any) => x.driverName === n);
+  { const s = saved.at(-1) && saved.at(-1)[0], rowOf = (n: string) => s.standings.find((x: any) => x.driverName === n);
     say('the result that is saved says what Balance of Power did to each car: the helped one from the start, the one that was hindered and then freed', s && rowOf('Sam').bopNote === 'helped 25% (from the start)' && rowOf('Alex').bopNote === 'hindered 25% (from the start)');
     say('...the review had the same words (the log of the race)', eng().bopNoteOf(1) === 'helped 25% (from the start)'); }
 
@@ -202,7 +202,7 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
     const host = document.createElement('div'); await run('LiveView.mount')(host, {}); await wait(50); run('LiveView.go')('director'); await wait(80);
     const html = E('lv-body').innerHTML, bop = E('dir-bop').innerHTML;
     say('the Race Director page has the Balance of Power controls in a folder of their own, with the buttons of each lane', html.includes('id="dir-bop"') && bop.includes('Balance of Power') && bop.includes('data-lane="0"') && bop.includes('aria-label="Off lane 2"') && bop.includes('aria-label="Accept lane 1"'));
-    const before = cmds.length, press = (lane: any, how: any) => E('dir-bop').onclick({ target: { closest: () => ({ disabled: false, dataset: { bop: how }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
+    const before = cmds.length, press = (lane: number, how: string) => E('dir-bop').onclick({ target: { closest: () => ({ disabled: false, dataset: { bop: how }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
     press(1, 'hinder'); await wait(60);
     say('a press there is sent to the race window as a command with the lane and the button, and the race window carries it out', cmds.length === before + 1 && same_(cmds.at(-1), { type: 'bop', lane: 1, how: 'hinder' }) && car(1).bop === -25);
     await wait(1300);
@@ -216,9 +216,9 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
     run('LiveView.unmount')(); key('s'); await until(() => phase() === 'finished', 3000); await wait(100); }
 
   // ---------- the lane controls: what they show ----------
-  const fakeBop = () => { const part = (k: any) => ({ dataset: { bop: k }, hidden: false, disabled: false, textContent: '', className: '', attrs: {}, getAttribute(n: any) { return (this.attrs as any)[n]; }, setAttribute(n: any, v: any) { (this.attrs as any)[n] = v; } });
-    const rowsOf = {}; [0, 1, 2].forEach(l => { const r: any = { hidden: l === 2 ? false : true, parts: {} }; ['who', 'now', 'held', 'to', 'hinder', 'help', 'off', 'auto', 'accept'].forEach(k => { r.parts[k] = part(k); }); r.querySelector = (sel: any) => r.parts[/data-bop="(\w+)"/.exec(sel)![1]]; (rowsOf as any)[l] = r; });
-    const info = part('info'), box = { hidden: true, innerHTML: '', querySelector: (sel: any) => (/tr\[data-lane="(\d+)"\]/.test(sel) ? (rowsOf as any)[/"(\d+)"/.exec(sel)![1]] : info) };
+  const fakeBop = () => { const part = (k: string) => ({ dataset: { bop: k }, hidden: false, disabled: false, textContent: '', className: '', attrs: {}, getAttribute(n: string) { return (this.attrs as any)[n]; }, setAttribute(n: string, v: string) { (this.attrs as any)[n] = v; } });
+    const rowsOf = {}; [0, 1, 2].forEach(l => { const r: any = { hidden: l === 2 ? false : true, parts: {} }; ['who', 'now', 'held', 'to', 'hinder', 'help', 'off', 'auto', 'accept'].forEach(k => { r.parts[k] = part(k); }); r.querySelector = (sel: string) => r.parts[/data-bop="(\w+)"/.exec(sel)![1]]; (rowsOf as any)[l] = r; });
+    const info = part('info'), box = { hidden: true, innerHTML: '', querySelector: (sel: string) => (/tr\[data-lane="(\d+)"\]/.test(sel) ? (rowsOf as any)[/"(\d+)"/.exec(sel)![1]] : info) };
     return { rowsOf, info, box }; };
   { const { rowsOf, info, box } = fakeBop(); let ph = 'running';
     const E2 = ctx.RaceEngine.createRace({ type: 'race', laps: 20, endRule: 'all', entries: [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam'][i], carName: 'car' })), fuel: { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 }, bop: { mode: 'suggest', percent: 20 } }); E2.start(0);

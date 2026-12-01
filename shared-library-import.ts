@@ -8,8 +8,8 @@ const fs = require('node:fs'),
   hash = require('./paddock-value-hash'),
   A = require('./storage-activation'),
   schema = require('./schema');
-const file = (profile: any) => path.join(profile, 'shared-library-import.json');
-function read(profile: any) {
+const file = (profile: string) => path.join(profile, 'shared-library-import.json');
+function read(profile: string) {
   try {
     const s = fs.lstatSync(file(profile));
     if (!s.isFile() || s.isSymbolicLink() || s.size > 64 * 1024 * 1024) throw Error('Invalid retained import journal.');
@@ -27,7 +27,7 @@ function read(profile: any) {
     throw e;
   }
 }
-async function prepare(client: any, profile: any, bundle: any) {
+async function prepare(client: any, profile: string, bundle: any) {
   const prior = read(profile),
     inputHash = hash(bundle);
   if (prior?.phase === 'prepared') {
@@ -65,7 +65,7 @@ async function prepare(client: any, profile: any, bundle: any) {
   A.publish(file(profile), j);
   return j;
 }
-async function resume(client: any, base: any, profile: any) {
+async function resume(client: any, base: any, profile: string) {
   const j = read(profile);
   if (!j) return null;
   if (j.phase === 'complete') return j.counts;
@@ -176,7 +176,9 @@ function applyPrivate(data: any, items: any) {
       const row = structuredClone(src);
       if (row.custom) row.custom = Object.fromEntries(Object.entries(row.custom).map(([k, v]) => [fieldMap[e][k] || k, v]));
       const parts =
-          e === 'sessions' || e === 'laps' ? [] : (schema[e].title || []).filter((k: any) => typeof row[k] === 'string' && row[k] !== ''),
+          e === 'sessions' || e === 'laps'
+            ? []
+            : (schema[e].title || []).filter((k: string) => typeof row[k] === 'string' && row[k] !== ''),
         title = parts.length ? T.titleOf(e, row) : '';
       if (title && placed.some((x: any) => T.titleOf(e, x) === title)) row[parts.at(-1)] += ' (imported)';
       const old = data[e].find((x: any) => x.id === row.id);

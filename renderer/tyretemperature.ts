@@ -26,14 +26,15 @@
       tyres: Object.fromEntries(codes.map(k => [k, compound(x.tyres?.[k])]))
     };
   }
-  const settings = (cfg: any, code: any) => compound(cfg?.tyres?.[code]);
-  const ambient = (cfg: any, weather: any) => cfg?.ambient?.[weather] ?? (AMBIENT as any)[weather] ?? AMBIENT.dry;
-  const approach = (v: any, target: any, step: any) => v + Math.sign(target - v) * Math.min(Math.abs(target - v), Math.max(0, step));
-  function cool(cfg: any, code: any, value: any, seconds: any, weather: any) {
+  const settings = (cfg: any, code: string) => compound(cfg?.tyres?.[code]);
+  const ambient = (cfg: any, weather: string) => cfg?.ambient?.[weather] ?? (AMBIENT as any)[weather] ?? AMBIENT.dry;
+  const approach = (v: number, target: number, step: number) =>
+    v + Math.sign(target - v) * Math.min(Math.abs(target - v), Math.max(0, step));
+  function cool(cfg: any, code: string, value: number, seconds: number, weather: string) {
     const s = settings(cfg, code);
     return approach(n(value, s.start, -20, 180), ambient(cfg, weather), (s.cool * Math.max(0, seconds)) / 60);
   }
-  function lap(cfg: any, code: any, value: any, kind = 'normal', weather = 'dry') {
+  function lap(cfg: any, code: string, value: number, kind = 'normal', weather = 'dry') {
     const s = settings(cfg, code),
       mid = (s.low + s.high) / 2,
       span = s.high - s.low;
@@ -42,7 +43,7 @@
     const target = Math.max(-20, Math.min(180, mid + intensity * 0.75 * span + (ambient(cfg, weather) - ambient(cfg, 'dry')) * 0.5));
     return approach(n(value, s.start, -20, 180), target, s.warm);
   }
-  function view(cfg: any, code: any, value: any) {
+  function view(cfg: any, code: string, value: number) {
     const s = settings(cfg, code),
       temp = n(value, s.start, -20, 180),
       state = temp < s.low ? 'cold' : temp > s.high ? 'hot' : 'working';

@@ -6,11 +6,11 @@ const fixture=()=>JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../tests
 function evidence(type='race'){
  const configuration=fixture().bundle.race.participants[0].configuration;
  const j: any={captures:{local:{name:'Captured car',configuration}},lanes:[20],heats:[]};let wall=100000;
- const e=Journal.attach(Engine.createRace({type:'race',laps:50,minLap:100,entries:[{carId:'local',driverId:'driver',driverName:'Driver',lane:0}]}),j,'1',()=>wall,(t: any)=>100000+t);
+ const e=Journal.attach(Engine.createRace({type:'race',laps:50,minLap:100,entries:[{carId:'local',driverId:'driver',driverName:'Driver',lane:0}]}),j,'1',()=>wall,(t: number)=>100000+t);
  e.start(0);wall=110000;e.cross(0,10000);wall=121000;e.cross(0,21000);e.stop(21000);e.paddockReview();
  j.classifiedTimes={local:e.spentOf(e.cars[0],e.endAt,true)};
  const session: any={id:'real-session',setupName:'Saved '+type,sessionType:type,trackId:'track',trackName:'Club',date:'2026-11-09T10:00:00.000Z',paddockJournal:j,standings:[{carId:'local',driverId:'driver',driverName:'Driver',pos:1,laps:2,total:21000,best:10000}]};
- const laps=j.heats[0].entries[0].laps.map((l: any,i: any)=>({id:'saved-'+i,sessionId:session.id,carId:'local',driverId:'driver',driverName:'Driver',lane:1,lapNumber:l.number,time:l.time,valid:true,pit:false}));
+ const laps=j.heats[0].entries[0].laps.map((l: any,i: number)=>({id:'saved-'+i,sessionId:session.id,carId:'local',driverId:'driver',driverName:'Driver',lane:1,lapNumber:l.number,time:l.time,valid:true,pit:false}));
  return {session,laps};
 }
 function heatEvidence(){
@@ -25,7 +25,7 @@ function heatEvidence(){
 
 function cases(){
  const list: any[]=[];
- const add=(name: any,e: any,edit: any=()=>{})=>{edit(e);list.push({name,evidence:e,historical:name==='historical-unknowns'});};
+ const add=(name: string,e: any,edit: any=()=>{})=>{edit(e);list.push({name,evidence:e,historical:name==='historical-unknowns'});};
  add('race',evidence());add('qualifying',evidence('qualifying'));
  add('endurance',evidence('endurance'),(e: any)=>{const entry=e.session.paddockJournal.heats[0].entries[0];entry.changes=[{at:110500,driverId:'relief',driverName:'Relief'}];entry.laps[1].driverId='relief';e.laps[1].driverId='relief';Object.assign(e.session.standings[0],{asTeam:true,teamId:'team-a',teamName:'Endurance team'});});
  add('classes',evidence(),(e: any)=>{e.session.classStandings=[{...e.session.standings[0],classPos:1,raceClass:'gt3',className:'GT3',classPoints:20}];});

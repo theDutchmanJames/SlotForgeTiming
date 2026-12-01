@@ -17,7 +17,7 @@ class JsonResources {
   async read() {
     return { ledger: copy(this.ledger()), revision: this.revision() };
   }
-  async begin(id: any, context: any) {
+  async begin(id: string, context: any) {
     const { ledger, revision } = await this.read();
     if (ledger.checkpoint) throw Error('Resume or discard the unfinished resource race first.');
     return {
@@ -29,7 +29,7 @@ class JsonResources {
       revision
     };
   }
-  async write(next: any, expectedRevision: any) {
+  async write(next: any, expectedRevision: string) {
     if (expectedRevision !== this.revision()) throw Error('Resource ledger changed. Reload the saved race before continuing.');
     const old = this.db.data.resourceLedger;
     this.db.data.resourceLedger = next;
@@ -43,7 +43,7 @@ class JsonResources {
   async checkpoint(snapshot: any, { expectedRevision }: any) {
     await this.write(require('./resource-checkpoint').applyCheckpoint(this.ledger(), snapshot), expectedRevision);
   }
-  async clear(runId: any, { expectedRevision }: any) {
+  async clear(runId: string, { expectedRevision }: any) {
     const next = copy(this.ledger());
     if (next.checkpoint?.race?.resources?.runId !== runId) throw Error('Resource checkpoint belongs to another run or is already closed.');
     const run = Object.hasOwn(next.runs, runId) && next.runs[runId];
@@ -71,13 +71,13 @@ class SqliteResources {
   read() {
     return this.repo.resources();
   }
-  begin(id: any, context: any) {
+  begin(id: string, context: any) {
     return this.repo.beginResources(id, context);
   }
   checkpoint(snapshot: any, options: any) {
     return this.repo.checkpoint(snapshot, options);
   }
-  clear(id: any, options: any) {
+  clear(id: string, options: any) {
     return this.repo.clearResources(id, options);
   }
   async finalize(session: any, laps: any, { expectedRevision, commandId }: any) {

@@ -70,7 +70,7 @@ test('what a race does with the power, read from the race setup', () => {
     'The interface is lost in a race: OFF'
   ]);
   assert(r({ trackCallAction: 'power' }).includes('The Trackcall button: BUTTON'));
-  assert(!r({ trackCallAction: 'none' }).some((x: any) => /flag/.test(x)), 'no button: no flag rules');
+  assert(!r({ trackCallAction: 'none' }).some((x: string) => /flag/.test(x)), 'no button: no flag rules');
   const h = M.powerHtml({ power: true, at: '18:24', relayNC: false, open: true, setupName: 'QA heats' });
   assert(h.includes('<h3>Power on</h3>') && h.includes('Switched on at 18:24 · relay normally open'));
   assert(h.includes('In a race the app switches it · QA heats'));

@@ -1,13 +1,13 @@
 // The frame of the Race Setup form with a rail (1.71.0, renderer/railform.js): the header, the rail with a note and a dot for every section, the sections that fold, the box Used by and the bar with Cancel and Save.
 // Pure functions that make HTML and draw the notes and the dots, so they are tested here without a screen. The settings in the sections are not part of it: the form passes them in as HTML.
 const R = require('../renderer/railform.js'), Icons = require('../renderer/icons.js'), schema = require('../schema.js');
-let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const icon = (n: any) => '<svg data-icon="' + n + '"></svg>';
+let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const icon = (n: string) => '<svg data-icon="' + n + '"></svg>';
 const IDS = 'session,heats,length,endurance,start,rules,screens,advanced'.split(',');
 const secs = IDS.map((id, i) => ({ id, title: 'T' + id, ask: 'Q ' + id + '?', icon: 'rules', open: i < 3, optional: id === 'advanced', body: `<div class="fgrid"><input data-key="k${id}"></div>` }));
 const base = { eyebrow: 'Add race setup', tile: '<svg></svg>', name: '<input id="f-name" data-key="name">', sections: secs, icon, used: null, say: '<p>A race.</p>', cls: 'setupform ss-race' };
 const html = R.shell(base);
-const count = (s: any, sub: any) => s.split(sub).length - 1;
+const count = (s: string, sub: string) => s.split(sub).length - 1;
 
 // ---- the frame ----
 ok('the frame is one form (id frm) with the classes it is given, a header, a body with the rail and the main part, and a footer, in that order', html.startsWith('<form id="frm" class="rsform setupform ss-race">') && html.endsWith('</form>')
@@ -45,9 +45,9 @@ ok('three states: green (filled in or changed), amber (something is missing), an
   && R.STATES.ok[2] === 'Set' && R.STATES.todo[2] === 'Missing' && R.STATES.plain[2] === ''); // (2.4.0: the dot is a word now)
 
 // ---- drawing the notes and the dots into the form ----
-const mkEl = () => { const el = { textContent: '', className: '', title: '', hidden: false, attrs: {}, on: false, classList: { toggle: (c: any, f: any) => { if (c === 'on') el.on = !!f; } }, setAttribute: (k: any, v: any) => { (el.attrs as any)[k] = v; }, removeAttribute: (k: any) => { delete (el.attrs as any)[k]; } }; return el; };
+const mkEl = () => { const el = { textContent: '', className: '', title: '', hidden: false, attrs: {}, on: false, classList: { toggle: (c: string, f: boolean) => { if (c === 'on') el.on = !!f; } }, setAttribute: (k: string, v: string) => { (el.attrs as any)[k] = v; }, removeAttribute: (k: string) => { delete (el.attrs as any)[k]; } }; return el; };
 const els = {}; IDS.forEach(id => ['rs-note-', 'rs-row-', 'rs-dot-', 'rs-state-', 'rs-rail-'].forEach(p => { (els as any)[p + id] = mkEl(); })); (els as any)['rs-optional'] = mkEl();
-const byId = (k: any) => (els as any)[k] || null;
+const byId = (k: string) => (els as any)[k] || null;
 const info = {}; IDS.forEach(id => { (info as any)[id] = { rail: 'note ' + id, row: 'Row ' + id, state: id === 'session' ? 'ok' : id === 'heats' ? 'todo' : 'plain' }; });
 R.sync(byId, info, null, 'heats');
 ok('the note goes into the rail, the longer line into the closed section, and the dot gets its colour and its words (hover and screen reader)', IDS.every(id => (els as any)['rs-note-' + id].textContent === 'note ' + id && (els as any)['rs-row-' + id].textContent === 'Row ' + id)
@@ -61,7 +61,7 @@ R.sync(byId, info, { heats: false, advanced: false }, 'session');
 ok('a section with nothing to show now is hidden in the rail, and the others stay (Advanced takes its heading "Only if you need it" with it)', (els as any)['rs-rail-heats'].hidden === true && (els as any)['rs-rail-advanced'].hidden === true && (els as any)['rs-optional'].hidden === true && (els as any)['rs-rail-session'].hidden === false && (els as any)['rs-rail-length'].hidden === false);
 R.sync(byId, info, { heats: true, advanced: true }, 'session');
 ok('...and comes back when it has something to show again', (els as any)['rs-rail-heats'].hidden === false && (els as any)['rs-rail-advanced'].hidden === false && (els as any)['rs-optional'].hidden === false);
-ok('a form that has no rail (or only some of the elements, or nothing at all) is no problem', (() => { try { R.sync(() => null, info, null, 'session'); R.sync((k: any) => (k === 'rs-note-session' ? (els as any)[k] : null), info, { session: true }, 'session'); R.sync(byId, null, null, 'x'); R.sync(byId, undefined); R.sync(byId, {}); R.sync((_k: any) => ({ textContent: '', classList: {} }), info, null, 'session'); return true; } catch (x) { console.log(x); return false; } })());
+ok('a form that has no rail (or only some of the elements, or nothing at all) is no problem', (() => { try { R.sync(() => null, info, null, 'session'); R.sync((k: string) => (k === 'rs-note-session' ? (els as any)[k] : null), info, { session: true }, 'session'); R.sync(byId, null, null, 'x'); R.sync(byId, undefined); R.sync(byId, {}); R.sync((_k: string) => ({ textContent: '', classList: {} }), info, null, 'session'); return true; } catch (x) { console.log(x); return false; } })());
 
 // ---- the rail of the schema and the pictures ----
 { const rail = schema.racesetups.rail, gids = schema.racesetups.groups.map((g: any) => g.id);
@@ -80,11 +80,11 @@ ok('a form that has no rail (or only some of the elements, or nothing at all) is
   ok('...Used by shows the picture before every name, and says what the form says when nothing uses it', sys.includes('class="rsunic"') && sys.includes('Club race 10 laps') && R.used([], { usedNone: 'Not used yet.' }).includes('Not used yet.') && R.used([], {}).includes('No championship uses it yet') && R.used(null) === '' && R.used('x') === '');
   ok('...and no more than four names, and a count of the others', (R.used(['a', 'b', 'c', 'd', 'e', 'f']).match(/class="rsun"/g) || []).length === 4 && R.used(['a', 'b', 'c', 'd', 'e', 'f']).includes('and 2 more') && !R.used(['a', 'b', 'c', 'd']).includes('more'));
   ok('...a section that asks for it has a place for a note under its settings (hidden to begin with, a status for a screen reader), the others have none', count(sys, 'id="rs-live-') === 1 && /id="rs-live-session" role="status" hidden/.test(sys) && !html.includes('rs-live-'));
-  const els = {}; const byId = (id: any) => ((els as any)[id] = (els as any)[id] || { hidden: true, className: '', innerHTML: '' });
+  const els = {}; const byId = (id: string) => ((els as any)[id] = (els as any)[id] || { hidden: true, className: '', innerHTML: '' });
   const info = { session: {}, heats: {} }, notes = { session: { tone: 'info', parts: [{ t: '12 points are ', b: false }, { t: '10 seconds', b: true }, { t: '<i>', b: false }] } };
-  R.live(byId, info, notes, (n: any) => '<svg data-icon="' + n + '"></svg>');
+  R.live(byId, info, notes, (n: string) => '<svg data-icon="' + n + '"></svg>');
   ok('a note is drawn with its picture and its parts, the bold ones in bold, words escaped; a section with no note now hides its place', (els as any)['rs-live-session'].hidden === false && (els as any)['rs-live-session'].className === 'rsnote info' && (els as any)['rs-live-session'].innerHTML.includes('<b>10 seconds</b>') && (els as any)['rs-live-session'].innerHTML.includes('data-icon="info"') && (els as any)['rs-live-session'].innerHTML.includes('&lt;i&gt;') && !(els as any)['rs-live-session'].innerHTML.includes('<i>') && (els as any)['rs-live-heats'].hidden === true && (els as any)['rs-live-heats'].innerHTML === '');
-  R.live(byId, info, { session: { tone: 'warn', parts: [{ t: 'x' }] } }, (n: any) => n);
+  R.live(byId, info, { session: { tone: 'warn', parts: [{ t: 'x' }] } }, (n: string) => n);
   ok('...a warning has the picture of an alert, and a note that goes away is hidden again', (els as any)['rs-live-session'].className === 'rsnote warn' && (els as any)['rs-live-session'].innerHTML.includes('>alert<') && (R.live(byId, info, {}, (n: any) => n), (els as any)['rs-live-session'].hidden === true && (els as any)['rs-live-session'].className === 'rsnote'));
   ok('...a form with no place for notes, or nothing to draw, is no problem', (() => { try { R.live(() => null, info, notes, (n: any) => n); R.live(byId, null, null); R.live(byId, info, null); R.live(byId, info, notes); return true; } catch (e) { return false; } })());
   const SW = require('../renderer/systemwords.js'), d = SW.describe('damagesystems', { name: 'x', levels: [{ name: 'Light', from: 3, seconds: 10 }, { name: 'Heavy', from: 9, seconds: 20 }], incidents: [], failures: [] }).strip, st = R.strip(d);
@@ -93,7 +93,7 @@ ok('a form that has no rail (or only some of the elements, or nothing at all) is
   ok('...a long number far to the right (a last level, "12 damage points") ends at the edge of the bar instead of running out of it; a short one stays under its level', (x => x.includes('right:0">') && x.includes('left:27.27%') && !/left:81\.82%/.test(x))(R.strip({ parts: [{ name: 'a', left: 0, width: 100, step: 1, of: 3 }], ticks: [{ at: 27.27, label: '3', show: true }, { at: 81.82, label: '9 damage points', show: true }], text: 't' })));
   ok('...a number that would sit on the one before it is left out (show is false), and the others are drawn', (x => !x.includes('>6<') && x.includes('>3<') && x.includes('>9 damage points<'))(R.strip({ parts: [{ name: 'a', left: 0, width: 100, step: 1, of: 3 }], ticks: [{ at: 27, label: '3', show: true }, { at: 30, label: '6', show: false }, { at: 60, label: '9 damage points', show: true }], text: 't' })));
   ok('...nothing to show is no bar', R.strip(null) === '' && R.strip({}) === '' && R.strip({ parts: [] }) === '' && R.strip(undefined) === '');
-  const e2 = {}; const by2 = (id: any) => ((e2 as any)[id] = (e2 as any)[id] || { textContent: '', hidden: false, className: '', classList: { remove() {}, add() {}, toggle() {} }, setAttribute() {} });
+  const e2 = {}; const by2 = (id: string) => ((e2 as any)[id] = (e2 as any)[id] || { textContent: '', hidden: false, className: '', classList: { remove() {}, add() {}, toggle() {} }, setAttribute() {} });
   R.sync(by2, { basics: { rail: 'Every 5 points add 5 s', row: '', state: 'ok' }, steps: { rail: 'Out at 10 L, 25 % off, 5 seconds', row: '', state: 'ok' } }, null, 'basics');
   ok('on a narrow row of the rail a number stays with its short unit ("5 s", "10 L", "25 %"), and a word that only starts with one is left alone', (e2 as any)['rs-note-basics'].textContent === 'Every 5 points add 5 s' && (e2 as any)['rs-note-steps'].textContent === 'Out at 10 L, 25 % off, 5 seconds');
 }
@@ -119,8 +119,8 @@ ok('a form that has no rail (or only some of the elements, or nothing at all) is
   ok('a part of a section without a title or a line is only a block with its settings (the section already says what it is); three to a row when it is asked', bare === '<section class="rssub" data-fg="random"><div class="fgrid c3"><i></i></div></section>' && !bare.includes('<h4') && !bare.includes('<p'));
   ok('...a title and a line are drawn as before, two columns are the standard, and the title and the line are escaped', R.sub('a', 'T', 'N', '<i></i>') === '<section class="rssub" data-fg="a"><h4 class="rssubt">T</h4><p class="muted hint rssubn">N</p><div class="fgrid"><i></i></div></section>' && R.sub('a', 'T', 'N', '<i></i>', 2).includes('<div class="fgrid">') && R.sub('a', 'T', '', '<i></i>', 3).includes('<div class="fgrid c3">') && (x => !x.includes('<b>') && x.includes('&lt;b&gt;'))(R.sub('a', '<b>', '<b>', '', 3)));
   ok('...only 3 gives three columns (2 and 4 give two), with or without a title', R.sub('r', '', '', '<i></i>', 4) === '<section class="rssub" data-fg="r"><div class="fgrid"><i></i></div></section>' && R.sub('r', '', '', '<i></i>', 2).includes('<div class="fgrid">') && R.sub('r', 'T', 'N', '<i></i>', 3).includes('<div class="fgrid c3">') && !R.sub('r', 'T', 'N', '<i></i>', 4).includes('c3'));
-  const els = {}; const byId = (id: any) => ((els as any)[id] = (els as any)[id] || { hidden: true, className: '', innerHTML: '' });
-  R.live(byId, { basics: {} }, { basics: { tone: 'good', parts: [{ t: 'A full tank lasts 60 laps', b: true }, { t: ' at the target lap time.' }] } }, (n: any) => '<svg data-icon="' + n + '"></svg>');
+  const els = {}; const byId = (id: string) => ((els as any)[id] = (els as any)[id] || { hidden: true, className: '', innerHTML: '' });
+  R.live(byId, { basics: {} }, { basics: { tone: 'good', parts: [{ t: 'A full tank lasts 60 laps', b: true }, { t: ' at the target lap time.' }] } }, (n: string) => '<svg data-icon="' + n + '"></svg>');
   ok('a good note (a full tank lasts 60 laps) has the picture of a check and its own class (the style sheet colours it green)', (els as any)['rs-live-basics'].hidden === false && (els as any)['rs-live-basics'].className === 'rsnote good' && (els as any)['rs-live-basics'].innerHTML.includes('data-icon="check"') && (els as any)['rs-live-basics'].innerHTML.includes('<b>A full tank lasts 60 laps</b>') && !(els as any)['rs-live-basics'].innerHTML.includes('data-icon="info"'));
   const e = R.strip({ parts: [{ name: 'a', left: 0, width: 100, kind: 'flags', step: 1, of: 2 }], ticks: [{ at: 0, label: '0%', show: true }, { at: 100, label: '100%', show: true, end: true }], text: 't' });
   ok('the last number of a bar (100%) can be told to stand at the edge: it ends at the right edge instead of running out of the bar, the first stays at the left', e.includes('<span style="right:0">100%</span>') && e.includes('<span style="left:0%">0%</span>') && !e.includes('left:100%'));

@@ -13,7 +13,7 @@
     FREEFORM_CONTRACT = '1.0.0-draft.8',
     ELEVATION_CONTRACT = '1.0.0-draft.9',
     SHAPES_CONTRACT = '1.0.0-draft.10';
-  const compare = (a: any, b: any) => (a < b ? -1 : a > b ? 1 : 0);
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   function canonical(v: any): any {
     if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
     if (v && typeof v === 'object')
@@ -29,7 +29,7 @@
     return JSON.stringify(v);
   }
   // Synchronous SHA-256 keeps offline browser autosave and Node exports identical.
-  function hash(text: any) {
+  function hash(text: string) {
     const primes: any[] = [];
     for (let n = 2; primes.length < 64; n++) if (!primes.some(p => p * p <= n && n % p === 0)) primes.push(n);
     const h = primes.slice(0, 8).map(p => ((Math.sqrt(p) % 1) * 2 ** 32) | 0),
@@ -42,7 +42,7 @@
     const view = new DataView(b.buffer);
     view.setUint32(size - 8, Math.floor(bytes.length / 2 ** 29));
     view.setUint32(size - 4, (bytes.length * 8) >>> 0);
-    const rotr = (x: any, n: any) => (x >>> n) | (x << (32 - n)),
+    const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n)),
       w = new Int32Array(64);
     for (let offset = 0; offset < size; offset += 64) {
       for (let i = 0; i < 16; i++) w[i] = view.getInt32(offset + 4 * i);
@@ -215,7 +215,7 @@
         : [];
     });
   }
-  function atTravel(route: any, distance: any, offset = 0, direction = 1) {
+  function atTravel(route: any, distance: number, offset = 0, direction = 1) {
     const q = F.at(route, offset + direction * distance);
     return { ...q, heading: q.heading + (direction === -1 ? 180 : 0), curvature: q.curvature * direction };
   }
@@ -224,7 +224,7 @@
     const sections = [],
       segments = [];
     let total = 0;
-    const order = direction === 1 ? route.sections.map((_s: any, i: any) => i) : route.sections.map((_s: any, i: any) => i).reverse();
+    const order = direction === 1 ? route.sections.map((_s: any, i: number) => i) : route.sections.map((_s: any, i: number) => i).reverse();
     for (const i of order) {
       const s = route.sections[i],
         old = route.segments[i],
@@ -236,13 +236,13 @@
           seg.distancesMm = seg.distancesMm
             .slice()
             .reverse()
-            .map((d: any) => seg.lengthMm - d);
+            .map((d: number) => seg.lengthMm - d);
           seg.referenceFractions = seg.referenceFractions
             .slice()
             .reverse()
-            .map((v: any) => 1 - v);
-          seg.headingsDeg = seg.headingsDeg.reverse().map((a: any) => a + 180);
-          seg.curvaturesPerMm = seg.curvaturesPerMm.reverse().map((k: any) => -k);
+            .map((v: number) => 1 - v);
+          seg.headingsDeg = seg.headingsDeg.reverse().map((a: number) => a + 180);
+          seg.curvaturesPerMm = seg.curvaturesPerMm.reverse().map((k: number) => -k);
         } else {
           seg.startAngleDeg += seg.sweepDeg;
           seg.sweepDeg = -seg.sweepDeg;
@@ -253,7 +253,7 @@
       total += s.lengthMm;
     }
     const speed = F.speedPlan({ ...route, sections, segments }, profile);
-    return (d: any) => speed(d + direction * offset);
+    return (d: number) => speed(d + direction * offset);
   }
   function compatibility(pieces: any, defs: any, net: any, startFinish: any) {
     const issues: any[] = [],
@@ -277,7 +277,7 @@
         }
       }
     }
-    const add = (code: any, severity: any, message: any) => issues.push({ code, severity, message });
+    const add = (code: string, severity: string, message: string) => issues.push({ code, severity, message });
     if (!roads.length) add('empty-layout', 'error', 'Add road pieces before using Live Tracker.');
     if (con.open.length) add('open-circuit', 'error', 'Unconnected road ends: no usable lap lengths are exported.');
     if (components > 1) add('disconnected-circuits', 'error', 'This integration supports one connected circuit only.');
@@ -433,7 +433,7 @@
           ...new Set<number>(pieces.map((p: any) => defs[p.definitionId].geometry.lanePaths.length).filter(Boolean))
         ].sort((a, b) => a - b),
         validClosedRouteCount: net.routes.length,
-        lanes: net.routes.map((r: any, i: any) => ({ id: r.id, label: s.routeLabels[r.id] || 'Lane ' + (i + 1), lengthMm: r.lengthMm }))
+        lanes: net.routes.map((r: any, i: number) => ({ id: r.id, label: s.routeLabels[r.id] || 'Lane ' + (i + 1), lengthMm: r.lengthMm }))
       }
     };
     if (withGeometry)

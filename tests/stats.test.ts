@@ -1,15 +1,15 @@
 const S = require('../renderer/stats.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const near = (a: any, b: any, e = 1e-6) => Math.abs(a - b) < e;
-const lap = (time: any, extra?: any) => ({ driverId: 'd1', carId: 'c1', trackId: 't1', time, ...extra });
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e;
+const lap = (time: string | number | null, extra?: any) => ({ driverId: 'd1', carId: 'c1', trackId: 't1', time, ...extra });
 const track = { id: 't1', name: 'Living room', length: 10, lanes: 2, scale: '1:32', laneModifier: 'none' };
 
 // ---- the columns ----
 const keys = (list: any) => list.map((c: any) => c.key);
 ok('every list of columns has unique keys and a label', [S.SESSION_COLUMNS, S.STINT_COLUMNS, S.RECORD_COLUMNS].every(l => new Set(keys(l)).size === l.length && l.every((c: any) => c.label && typeof c.on === 'boolean')));
-ok('the worked-out columns are all in the session table', S.FIGURE_KEYS.every((k: any) => keys(S.SESSION_COLUMNS).includes(k)));
-ok('the old columns come first, in their old order (the Team column of 1.8.0 is next to the Driver)', keys(S.SESSION_COLUMNS).filter((k: any) => k !== 'team').slice(0, 9).join() === 'pos,driver,car,laps,points,result,final,best,total' && keys(S.SESSION_COLUMNS)[2] === 'team');
+ok('the worked-out columns are all in the session table', S.FIGURE_KEYS.every((k: string) => keys(S.SESSION_COLUMNS).includes(k)));
+ok('the old columns come first, in their old order (the Team column of 1.8.0 is next to the Driver)', keys(S.SESSION_COLUMNS).filter((k: string) => k !== 'team').slice(0, 9).join() === 'pos,driver,car,laps,points,result,final,best,total' && keys(S.SESSION_COLUMNS)[2] === 'team');
 ok('the stint table keeps its old columns first', keys(S.STINT_COLUMNS).slice(0, 8).join() === 'driver,car,lane,bought,laps,late,best,total');
 ok('the record table keeps its old columns (track, driver, lap time, car) and the date', keys(S.RECORD_COLUMNS).slice(0, 4).join() === 'track,driver,time,car' && keys(S.RECORD_COLUMNS).includes('date'));
 
@@ -74,7 +74,7 @@ ok('...a heat race has no Total time, and Result and Final only when it has them
 
 // ---- the notes under a table ----
 ok('notes explain the lap figures and consistency, only when they are in the table', S.notes(['avg']).length === 1 && S.notes(['spread']).length === 2 && S.notes(['pos', 'driver']).length === 0);
-ok('...and the speeds', S.notes(['speed']).some((n: any) => n.includes('length of the lane')) && S.notes(['scalespeed']).some((n: any) => n.includes('full size')) && !S.notes(['speed']).some((n: any) => n.includes('full size')));
+ok('...and the speeds', S.notes(['speed']).some((n: string) => n.includes('length of the lane')) && S.notes(['scalespeed']).some((n: string) => n.includes('full size')) && !S.notes(['speed']).some((n: string) => n.includes('full size')));
 
 // ---- one lap (a record) ----
 const cars2 = [{ id: 'c1', scale: '1:24' }];
@@ -83,7 +83,7 @@ ok('the speed of a record lap: its lane length over its time, and at scale', nea
 sp = S.lapSpeed({ trackId: 'gone', carId: 'x', time: 4000 }, [track], []);
 ok('...a deleted track or car gives nothing instead of an error', sp.speed === null && sp.scalespeed === null);
 // 1.2.0: who gets the winner's cup
-{ const win = (type: any, row: any) => S.isWinner({ sessionType: type }, row);
+{ const win = (type: string | undefined, row: any) => S.isWinner({ sessionType: type }, row);
   ok('the first of a race, a timed race or a heat race is the winner', win('race', { pos: 1, laps: 10 }) && win('timed', { pos: 1, laps: 3 }) && win('heats', { pos: '1', laps: 20 }));
   ok('the others are not (second, last, a string that is not a position)', !win('race', { pos: 2, laps: 10 }) && !win('race', { pos: 0, laps: 10 }) && !win('race', { pos: 'x', laps: 10 }) && !win('race', {}));
   ok('practice, qualifying and a Time Token Session have fastest laps, not winners', !win('practice', { pos: 1, laps: 10 }) && !win('qualifying', { pos: 1, laps: 10 }) && !win('tokens', { pos: 1, laps: 10 }) && !win(undefined, { pos: 1, laps: 10 }));

@@ -8,7 +8,8 @@ const PRESETS = [
 let editorKeyHandler: any = null;
 // The widget list and the settings panel stand beside the canvas, stay at the top of the window while the page scrolls, and scroll inside themselves when they are long.
 // Their height is what the window has left from where they start (1.29.1): a panel as tall as the whole window that starts below the top bar would push the whole page past the bottom of the window, and the app got a scrollbar of its own.
-const panelRoom = (windowH: any, top: any, below: any) => Math.max(160, Math.floor(windowH - Math.max(8, top) - Math.max(8, below || 0))); // top: where the panels start in the window; below: the room the page keeps under them (its padding)
+const panelRoom = (windowH: number, top: number, below: number | null | undefined) =>
+  Math.max(160, Math.floor(windowH - Math.max(8, top) - Math.max(8, below || 0))); // top: where the panels start in the window; below: the room the page keeps under them (its padding)
 let panelFitWired = false;
 function fitEditorWidgets(elements?: any) {
   if (!state.editing) return;
@@ -140,8 +141,8 @@ const typingIn = (t: any) =>
 // Called every time the editor is drawn (after its HTML is in place): the steps themselves stay in ed.history, so they survive the redraws. p is the start of the
 // ids of its buttons: p-undo, p-redo and p-msg. Returns mark() for a change that goes on (typing: a quiet moment ends the step) and step() for a single action.
 let draftKeyHandler: any = null;
-function draftUndo(ed: any, p: any, redraw: any) {
-  const byId = (id: any) => document.getElementById(id);
+function draftUndo(ed: any, p: string, redraw: any) {
+  const byId = (id: string) => document.getElementById(id);
   const hist =
     ed.history ||
     (ed.history = Undo.create({
@@ -162,11 +163,11 @@ function draftUndo(ed: any, p: any, redraw: any) {
     if (u) u.disabled = !hist.canUndo();
     if (r) r.disabled = !hist.canRedo();
   };
-  const say = (t: any) => {
+  const say = (t: string) => {
     const m = byId(p + '-msg');
     if (m) m.textContent = t;
   };
-  const go = (redo: any) => {
+  const go = (redo: boolean) => {
     if (!(redo ? hist.redo() : hist.undo())) {
       say(redo ? 'Nothing to redo.' : 'Nothing to undo.');
       return false;
@@ -210,7 +211,7 @@ function draftUndoEnd(ed: any) {
   draftKeyHandler = null;
   if (ed && ed.history) ed.history.dispose();
 }
-const undoButtons = (p: any) =>
+const undoButtons = (p: string) =>
   `<button class="btn" id="${p}-undo" title="Undo the last change (Ctrl+Z)" disabled>Undo</button><button class="btn" id="${p}-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>`;
 
 // The sub-tabs of the Race Setup tab: Race Setups leads, then the race systems in
@@ -265,7 +266,7 @@ const SETUP_FIELD = {
 };
 const SETUP_BASIC = ['fuel', 'penalties', 'damage', 'rotation', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
-  const all = SETUP_GROUPS.flatMap(g => g[1].map((t: any) => t[0]));
+  const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
   return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden.filter((id: any) => all.includes(id)) : [];
 };
 // the race setup fields of the hidden systems (the form leaves them out unless the setup uses one)
@@ -305,7 +306,7 @@ function chooseSetupTabs() {
   d.showModal();
   all.length && d.querySelector('[data-sstab]').focus();
 }
-const setupColorOf = (id: any) => {
+const setupColorOf = (id?: string) => {
   const all = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id);
   return all ? all[3] : 'race';
 };
@@ -313,12 +314,12 @@ const setupColorOf = (id: any) => {
 // The icons are plain; the one of the section that is open takes its colour (the colour of its folder on the race screen). A dot marks a system that a race setup
 // uses (used: the ids, filled in by renderSetup once the race setups are read). The buttons keep role "tab" and data-id, as every tab in the app does.
 const SETUP_HEADINGS = { Systems: 'Race systems', Setups: 'Events', Extras: 'More' };
-const setupTabsHtml = (current: any, used = new Set()) => {
+const setupTabsHtml = (current: string, used = new Set()) => {
   const [hid, hlabel, hicon] = SETUP_HERO;
   const chip = ([id, label, icon, c]: any) =>
     `<button type="button" class="sstab ss-${c}" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icon, { size: 16, stroke: 1.8, cls: 'ssico' })}<span class="sstext">${esc(label)}</span>${used.has(id) ? '<i class="ssuse" title="Used by a race setup"></i>' : ''}</button>`;
   const hidden = setupShowHidden ? [] : setupHidden(),
-    shown = (items: any) => items.filter((t: any) => !hidden.includes(t[0]) || t[0] === current),
+    shown = (items: string[][]) => items.filter((t: string[]) => !hidden.includes(t[0]) || t[0] === current),
     n = setupHidden().length;
   // (2.4.0) a clear button at the end of the list, with what it does in its name (it hides tabs: a race setup that uses a system keeps it)
   const tools = `<div class="sstools"><button type="button" class="sstool" data-sschoose title="Choose which systems have a tab here and a choice in the race setup form. Nothing is deleted.">${Icons.svg('sliders', { size: 16, stroke: 1.8 })}<span class="sstext">Hide unused systems…</span></button>${n ? `<button type="button" class="sstool" data-ssall aria-pressed="${setupShowHidden}">${Icons.svg(setupShowHidden ? 'up' : 'down', { size: 16, stroke: 1.8 })}<span class="sstext">${setupShowHidden ? 'Hide the ' + n + ' unused again' : 'Show ' + n + ' hidden'}</span></button>` : ''}</div>`;
@@ -328,7 +329,7 @@ const setupTabsHtml = (current: any, used = new Set()) => {
       ? `<div class="ssgroup"><span class="sslabel">${esc((SETUP_HEADINGS as any)[name] || name)}</span>${items.map(chip).join('')}</div>`
       : '';
   }).join('');
-  return `<div class="ssrailtitle">Race Setup</div><button type="button" class="ssbig" role="tab" aria-selected="${hid === current}" data-id="${hid}"><span class="ssbigico">${Icons.svg(hicon, { size: 18, stroke: 1.8 })}</span><span class="sstext">${esc(hlabel)}</span></button>${groups}${[...used].some(id => SETUP_GROUPS.some(g => g[1].some((t: any) => t[0] === id && !hidden.includes(id)))) ? '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>' : ''}${tools}`;
+  return `<div class="ssrailtitle">Race Setup</div><button type="button" class="ssbig" role="tab" aria-selected="${hid === current}" data-id="${hid}"><span class="ssbigico">${Icons.svg(hicon, { size: 18, stroke: 1.8 })}</span><span class="sstext">${esc(hlabel)}</span></button>${groups}${[...used].some(id => SETUP_GROUPS.some(g => g[1].some((t: string[]) => t[0] === id && !hidden.includes(id)))) ? '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>' : ''}${tools}`;
 };
 // (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
 const SETUP_NOTES = {
@@ -408,7 +409,7 @@ const SETUP_NOTES = {
     'Choose one in a race setup (Rules and Systems).'
   ]
 };
-function setupNote(box: any, sub: any) {
+function setupNote(box: any, sub: string) {
   if (!box) return;
   const [lead, more, use] = (SETUP_NOTES as any)[sub] || SETUP_NOTES.racesetups;
   const tab = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === sub) || SETUP_HERO;
@@ -417,7 +418,7 @@ function setupNote(box: any, sub: any) {
 // (2.4.0) a race system as a card, the same as the cards of the other system pages (database/manager.js, sysCard): for the pages that draw their own list
 // (Virtual Rival, Multi-Class, Resource Systems). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
 const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 'race setup', empty, actions }: any) => {
-  const f = facts.filter((x: any) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
+  const f = facts.filter((x: string[]) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
   return `<article class="rscard syscard ss-${look}"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(icon, { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(eyebrow)}</div><div class="rsname">${esc(String(name || '').trim() || '(unnamed)')}</div></div></div>
     <div class="rsfacts sysfacts">${f.map(([k, v]: any) => `<div class="gd"><span class="muted">${esc(k)}</span> ${esc(v)}</div>`).join('') || '<p class="muted">The standard settings.</p>'}</div></div>
     <section class="rslinked" aria-label="What uses ${esc(name)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + ' ' + what + (used.length === 1 ? '' : 's') : 'Not used yet'}</span></div>${
@@ -430,7 +431,7 @@ const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 
     }</section><div class="row rsactions">${actions}</div></article>`;
 };
 // the title of the page of a section
-const setupTitleOf = (id: any) => ([SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id) || SETUP_HERO)[1];
+const setupTitleOf = (id: string) => ([SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id) || SETUP_HERO)[1];
 
 // Race Setup tab: the race setups you can pick on the Home tab, and the penalty systems they can use
 async function renderSetup() {
@@ -464,7 +465,7 @@ async function renderSetup() {
     const sub = state.setupSub;
     // (the window goes on while a question is open: still on this page, with this same editor open?)
     const here = () => state.tab === 'setup' && state.setupSub === sub && strip.isConnected !== false;
-    const discard = async (ed: any, message: any) =>
+    const discard = async (ed: any, message: string) =>
       !ed.dirty || ((await Dialog.confirm(message, { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) && here());
     // the rotation setup editor is closed by another tab: ask first when there are changes that are not saved
     if (rotEd && id !== 'rotation') {
@@ -603,7 +604,7 @@ const CUSTOM_NOTES = {
     'Install plugins and switch them on in App Settings › Plugins.'
   ]
 };
-function customNote(box: any, sub: any) {
+function customNote(box: any, sub: string) {
   if (!box) return;
   const [lead, more, use] = (CUSTOM_NOTES as any)[sub] || CUSTOM_NOTES.layouts;
   const tab = CUSTOM_TABS.find(t => t[0] === sub) || CUSTOM_TABS[0];
@@ -626,7 +627,7 @@ async function renderCustom() {
     tabsEl,
     CUSTOM_TABS.map(([id, label]) => [id, label]),
     state.customSub,
-    async (id: any) => {
+    async (id: string) => {
       // the picture set, widget and chart editors are closed by another tab: ask first when there are changes that are not saved
       // (the audio set editor, audEd, is kept open with its draft when you change tab and comes back with the Audio Settings tab, so nothing is lost here; closing the window asks about it, see unsavedDrafts)
       const sub = state.customSub,
@@ -639,7 +640,7 @@ async function renderCustom() {
         imgEd === was[0] &&
         wbEd === was[1] &&
         (typeof chartEd !== 'undefined' ? chartEd : null) === was[2];
-      const discard = async (ed: any, message: any) =>
+      const discard = async (ed: any, message: string) =>
         !(ed && ed.dirty) || ((await Dialog.confirm(message, { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) && here());
       if (!(await discard(imgEd, 'Discard your unsaved changes to this picture set?'))) return;
       if (!(await discard(wbEd, 'Discard your unsaved changes to this widget?'))) return;
@@ -666,7 +667,7 @@ async function renderCustom() {
   });
   const box = document.getElementById('setupbox');
   // (a heading of the section that only repeats the title of the page is left out of sight)
-  const titled = (p: any) =>
+  const titled = (p: Promise<unknown>) =>
     Promise.resolve(p).then(() => {
       const t = document.getElementById('customtitle'),
         h = box.querySelector?.('h2,h3');
@@ -881,7 +882,7 @@ async function renderImageSets(box: any) {
   const sets = await EditorData.choices(api, 'imagesets', 'media');
   // (2.4.0) every set is a card: a few of its pictures, what it is for, and how many of its pictures it has
   const pics = (r: any) =>
-    (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter((x: any) => typeof x === 'string' && x).slice(0, 6);
+    (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter((x: string) => typeof x === 'string' && x).slice(0, 6);
   box.innerHTML =
     `<div class="row"><button class="btn primary" id="newset">New picture set</button></div>` +
     (sets.length
@@ -890,7 +891,7 @@ async function renderImageSets(box: any) {
             const have = setCount(r),
               all = setSlots(r).length,
               p = pics(r);
-            return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map((src: any) => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc((SET_KINDS.find(k => k[0] === r.kind) || [0, r.kind])[1])}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
+            return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map((src: string) => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc((SET_KINDS.find(k => k[0] === r.kind) || [0, r.kind])[1])}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
           })
           .join('')}</div>`
       : '<p class="muted">No picture sets yet.</p>');
@@ -945,7 +946,7 @@ async function renderImageSets(box: any) {
 // The grid of a Start lights set. A cell with no picture of its own shows, dimmed, the picture it will use instead (see Widgets.lightBehind); a plain circle when there is none.
 function lightsGridHtml(d: any) {
   const im = d.images || {};
-  const cell = (key: any, label: any) => {
+  const cell = (key: string, label: string) => {
     const own = im[key],
       behind = own ? '' : Widgets.lightBehind(im, key);
     return `<td class="lgcell"><label class="lgpick${own ? '' : behind ? ' behind' : ' none'}" title="${esc(label + (own ? '' : behind ? ': uses the ' + ((Widgets.LIGHT_ROWS.find(r => r[0] === behind.split('_')[0]) || [])[1] || behind) + ' picture' + (behind.includes('_') ? ' of light ' + behind.split('_')[1] : '') : ': a plain round light'))}">${own ? `<img src="${esc(own)}" alt="">` : behind ? `<img src="${esc(im[behind])}" alt="">` : '<span class="lgcircle" aria-hidden="true"></span>'}<input type="file" accept="image/*" aria-label="Picture for ${esc(label)}" data-slot="${key}"></label>${own ? `<button class="lgx" type="button" data-clear="${key}" aria-label="Remove the picture for ${esc(label)}" title="Remove">\u00d7</button>` : ''}</td>`;
@@ -958,7 +959,7 @@ function lightsPreviewHtml(d: any) {
   const st = LIGHT_PREVIEWS.some(([k]) => k === imgEd.preview) ? imgEd.preview : 'countdown',
     im = d.images || {};
   return `<div class="lgprev"><label>Preview: <select id="is-prev">${LIGHT_PREVIEWS.map(([k, t]) => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-    <div class="lgprevbox" id="is-prevbox">${Widgets.lightsHtml(3, { pick: (i: any, lit: any) => Widgets.lightPic(im, st, i, lit) }, Widgets.lightColor({}, st))}</div><span class="muted">Three lights on, two off.</span></div>`;
+    <div class="lgprevbox" id="is-prevbox">${Widgets.lightsHtml(3, { pick: (i: number, lit: boolean) => Widgets.lightPic(im, st, i, lit) }, Widgets.lightColor({}, st))}</div><span class="muted">Three lights on, two off.</span></div>`;
 }
 
 const PS_KIND_NAMES = {
@@ -990,7 +991,7 @@ function renderImageSetEditor(box: any) {
     ([k, t]) =>
       `<label class="ps-kind${k === d.kind ? ' on' : ''}" title="${esc(t)}"><input type="radio" name="is-kind" value="${k}"${k === d.kind ? ' checked' : ''}${imgEd.id ? ' disabled' : ''}><span class="ps-kico">${Icons.svg((PS_KIND_ICONS as any)[k] || 'square', { size: 18, stroke: 1.8 })}</span><b>${esc((PS_KIND_NAMES as any)[k] || t)}</b></label>`
   ).join('')}</div></fieldset>`;
-  const tile = ([k, label]: any, i: any) => {
+  const tile = ([k, label]: any, i: number) => {
     const img = (d.images || {})[k],
       std =
         d.kind === 'avatars'
@@ -1021,10 +1022,10 @@ function renderImageSetEditor(box: any) {
         img = (d.images || [])[stepNo];
       return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : `<span class="ps-none">No picture ${stepNo + 1}: the widget shows the fuel number here.</span>`}</div><input type="range" id="is-fuelpct" min="0" max="100" value="${pct}" aria-label="Fuel left"><div class="ps-scale"><span>Empty</span><b>${pct}% left · picture ${stepNo + 1}</b><span>Full</span></div>`;
     }
-    const keys = slots.map((x: any) => x[0]),
+    const keys = slots.map((x: string[]) => x[0]),
       cur = keys.includes(imgEd.pvSlot) ? imgEd.pvSlot : keys[0],
       img = (d.images || {})[cur],
-      label = (slots.find((x: any) => x[0] === cur) || [0, ''])[1];
+      label = (slots.find((x: string[]) => x[0] === cur) || [0, ''])[1];
     const std =
       d.kind === 'avatars'
         ? `<img class="ps-bigstd" src="${esc(Avatars.STANDARD[Number(cur) - 1])}" alt="">`
@@ -1053,7 +1054,7 @@ function renderImageSetEditor(box: any) {
   const U = draftUndo(imgEd, 'is', () => renderImageSetEditor(box)),
     mark = U.mark,
     step = U.step;
-  const $ = (id: any) => document.getElementById(id);
+  const $ = (id: string) => document.getElementById(id);
   $('is-name').oninput = (e: any) => {
     d.name = e.target.value;
     mark();
@@ -1254,7 +1255,7 @@ async function renderRowList(box: any) {
       leaderBg: l.leaderBg,
       leaderText: l.leaderText
     });
-  const open = (draft: any, id: any) => {
+  const open = (draft: any, id: string | null) => {
     state.editing = {
       id,
       kind: 'row',
@@ -1301,7 +1302,7 @@ async function renderLayoutList(box: any) {
   const prop = (l: any) => `${l.ratioW}:${l.ratioH}`;
   // (2.4.0) every layout is a card with a sketch of its page: the boxes of its widgets, drawn once the layout is read (the list itself does not carry them)
   // (2.4.0, "Try It") usedId: the race setups that use the layout come in under it
-  const card = (key: any, name: any, note: any, ratio: any, count: any, actions: any, builtIn = false, usedId = '') =>
+  const card = (key: string, name: string, note: string, ratio: string, count: number, actions: string, builtIn = false, usedId = '') =>
     `<div class="card lcard"><div class="lsketch" style="aspect-ratio:${ratio.replace(':', ' / ')}" data-sketch="${esc(key)}"></div><div class="lbody"><h3>${esc(name)}${builtIn ? ' <span class="ltag">Built in</span>' : ''}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="lmeta"><span>${esc(ratio)}</span><span>${count} widgets</span></div>${usedId ? `<div class="lt-usedline" data-lt-used="${esc(usedId)}"></div>` : ''}</div><div class="lactions">${actions}</div></div>`;
   box.innerHTML =
     `<div class="row"><button class="btn primary" id="newl">New layout</button></div>
@@ -1373,7 +1374,7 @@ async function renderLayoutList(box: any) {
   }
 
   if (typeof LayoutTry !== 'undefined' && box.querySelector) LayoutTry.cards(box, layouts).catch(() => {});
-  const open = (draft: any, id: any, tryIt = false) => {
+  const open = (draft: any, id: string | null, tryIt = false) => {
     state.editing = {
       id,
       draft: { guides: { v: [], h: [] }, laneColors: [], note: '', ...draft, widgets: knownWidgets(draft.widgets) },
@@ -1484,7 +1485,7 @@ function previewOf(def: any, w: any) {
   return Widgets.sampleOf(def, w.lane, { ...w, previewContext: editorPreviewContext(state.editing) });
 }
 const TINY = 60; // a widget narrower or lower than this many units (6% of the width) is small on the screen
-function widgetHtml(w: any, sel: any, single: any, d: any) {
+function widgetHtml(w: any, sel: boolean, single: boolean, d: any) {
   const def = Widgets.def(w.type),
     row = d.kind === 'row',
     tiny = single && (w.w < TINY || w.h < TINY);
@@ -1508,7 +1509,7 @@ function widgetHtml(w: any, sel: any, single: any, d: any) {
 }
 
 // is the picture set with this id one that exists (and fits the widget)? does the widget carry pictures of its own?
-const setIn = (id: any, def: any) =>
+const setIn = (id: string, def: any) =>
   !!id &&
   (state.editing.imageSets || []).some(
     (r: any) =>
@@ -1529,7 +1530,7 @@ const ownPictures = (w: any) =>
       : false;
 
 // (2.4.0, "Editor Panels") the arrange tools as small pictures: a box against a line for Align, the box in a stack for Layer
-const ARR_SVG = (body: any) =>
+const ARR_SVG = (body: string) =>
   `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
 const ARR_ICON = {
   'align-left': ARR_SVG(
@@ -1579,7 +1580,7 @@ function sideHtml() {
   const sel = state.editing.sel;
   // The settings are grouped like folders (Title, Text, Background and border, the widget's own options); they start closed, and a folder stays as you left it
   const opened = state.sideOpen || (state.sideOpen = new Set()); // (1.29.1: the folders start closed; the ones you open stay open for the next widget)
-  const group = (name: any, label: any, inner: any) =>
+  const group = (name: string, label: string, inner: string) =>
     inner.trim()
       ? `<details class="sidegroup" data-side="${name}"${opened.has(name) ? ' open' : ''}><summary>${typeof WidgetSettings !== 'undefined' ? WidgetSettings.folderHeading(name, label) : esc(label)}</summary>${inner}</details>`
       : '';
@@ -1598,7 +1599,7 @@ function sideHtml() {
     const v = get(w0);
     return sel.every((w: any) => get(w) === v) ? v : undefined;
   };
-  const color = (key: any, label: any) => {
+  const color = (key: string, label: string) => {
     const v = common((w: any) => w[key]);
     return `<div class="field"><label>${label}</label><div class="inline"><input type="color" data-color="${key}" value="${esc(v || '#888888')}" aria-label="${label}">
       <label><input type="checkbox" data-theme="${key}" ${v === '' ? 'checked' : ''}> Theme default</label></div></div>`;
@@ -1698,14 +1699,14 @@ function sideHtml() {
           })
           .join('');
   const slider = (
-    id: any,
-    label: any,
-    v: any,
-    min: any,
-    max: any,
-    step: any,
-    hint: any,
-    off: any
+    id: string,
+    label: string,
+    v: number,
+    min: number,
+    max: number,
+    step: number,
+    hint: string,
+    off: boolean
   ) => `<div class="field"><label for="${id}">${label} <output id="${id}-v">${v}%</output></label>
     <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}"${off ? ' disabled' : ''}>${hint ? `<span class="muted hint">${hint}</span>` : ''}</div>`;
   const rad = common((w: any) => Frame.cornerPct(w.radius) ?? '');
@@ -1715,7 +1716,7 @@ function sideHtml() {
     bwidth = common((w: any) => Frame.widthOf(w) ?? ''),
     trans = common((w: any) => Frame.transparency(w, state.editing.draft)),
     followsLayout = common((w: any) => Frame.ownTransparency(w) === null);
-  const alignSelect = (id: any, label: any, v: any) =>
+  const alignSelect = (id: string, label: string, v: string | undefined) =>
     `<div class="field"><label for="${id}">${label}</label><select id="${id}">${v === undefined ? '<option value="" selected>(different)</option>' : ''}${Widgets.ALIGNS.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
   const titleBox = defs.some((d: any) => !d.button)
     ? [
@@ -1800,12 +1801,12 @@ function sideHtml() {
     sameType && d0.type === 'clock'
       ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background.</p></div>`
       : '';
-  const abtn = (k: any, t: any, tip?: any) =>
+  const abtn = (k: string, t: string, tip?: string) =>
       (ARR_ICON as any)[k]
         ? `<button type="button" class="arr-i" data-arr="${k}" title="${esc(tip || t)}" aria-label="${esc(t)}">${(ARR_ICON as any)[k]}</button>`
         : `<button type="button" class="arr-t" data-arr="${k}"${tip ? ` title="${esc(tip)}"` : ''}>${t}</button>`,
     many = sel.length > 1;
-  const sizeIn = (k: any, label: any) => {
+  const sizeIn = (k: string, label: string) => {
     const v = common((w: any) => w[k]);
     return `<label>${label} <input type="number" data-size="${k}" min="${Widgets.MIN}" step="1" value="${v === undefined ? '' : esc(v)}" placeholder="${v === undefined ? 'different' : ''}"></label>`;
   };
@@ -1874,8 +1875,8 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
   const drawDecorations = () => {
     const H = Hh();
     const lines =
-      d.guides.v.map((x: any) => `<i class="gl gl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
-      d.guides.h.map((y: any) => `<i class="gl gl-h" style="top:${(y / H) * 100}%"></i>`).join('');
+      d.guides.v.map((x: number) => `<i class="gl gl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
+      d.guides.h.map((y: number) => `<i class="gl gl-h" style="top:${(y / H) * 100}%"></i>`).join('');
     const gbox =
       ed.sel.length > 1
         ? (b =>
@@ -1884,8 +1885,8 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
           )
         : ''; // (the frame round several selected widgets, with a handle in each corner, 1.47.0)
     const sl = ed.snapLines
-      ? ed.snapLines.v.map((x: any) => `<i class="snapl snapl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
-        ed.snapLines.h.map((y: any) => `<i class="snapl snapl-h" style="top:${(y / H) * 100}%"></i>`).join('')
+      ? ed.snapLines.v.map((x: number) => `<i class="snapl snapl-v" style="left:${(x / U) * 100}%"></i>`).join('') +
+        ed.snapLines.h.map((y: number) => `<i class="snapl snapl-h" style="top:${(y / H) * 100}%"></i>`).join('')
       : ''; // (the pink lines while you drag: an edge lines up)
     return lines + gbox + sl;
   };
@@ -1980,7 +1981,7 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
   const refreshAssets = () => {
     if (typeof EditorData === 'undefined') return;
     EditorData.refresh(api, ed)
-      .then((changed: any) => {
+      .then((changed: boolean) => {
         if (changed && state.editing === ed && ed.paintVersion === paintVersion && $('canvas')) {
           mounted?.invalidate();
           drawCanvas();
@@ -2007,7 +2008,7 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
 }
 // adding widgets; saving, going back, removing and duplicating
 function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
-  window.editorAddCustom = (id: any) => {
+  window.editorAddCustom = (id: string) => {
     // a saved widget from the Widget Builder: add its kind, then give the copy its text, size and look
     const r = (ed.customWidgets || []).find((x: any) => x.id === id);
     if (!r) return;
@@ -2028,7 +2029,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
     step();
     redraw();
   };
-  window.editorAdd = (type: any, preset: any) => {
+  window.editorAdd = (type: string, preset: any) => {
     const g = addWidget(type);
     // (2.4.0) a ready-made look of a widget: the Fuel Strip is the Fuel widget with its strip style (SlotForgeRestyle.md "Widget Workshop")
     if (g && preset === 'fuelstrip') {
@@ -2042,7 +2043,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
     }
     hist.commit();
   };
-  const addWidget = (type: any) => {
+  const addWidget = (type: string) => {
     const def = Widgets.def(type),
       H = Hh();
     const lane = !def.perLane ? null : row ? 0 : Math.min(Widgets.LANES - 1, d.widgets.filter((w: any) => w.type === type).length);
@@ -2054,7 +2055,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
       g.h = Math.min(g.h, Math.max(40, H - 10));
       g.textSize = 30;
     }
-    const free = (x: any, y: any) => !d.widgets.some((o: any) => x < o.x + o.w && o.x < x + g.w && y < o.y + o.h && o.y < y + g.h);
+    const free = (x: number, y: number) => !d.widgets.some((o: any) => x < o.x + o.w && o.x < x + g.w && y < o.y + o.h && o.y < y + g.h);
     outer: for (let y = 10; y + g.h <= H; y += 10)
       for (let x = 10; x + g.w <= U; x += 10)
         if (free(x, y)) {
@@ -2130,7 +2131,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
       savingP = null;
     }));
   // Undo and redo: the editor is drawn again from the remembered state
-  const goBack = (redo: any) => {
+  const goBack = (redo: boolean) => {
     ed.cancelGesture?.();
     if (!(redo ? hist.redo() : hist.undo())) {
       $('e-msg').textContent = redo ? 'Nothing to redo.' : 'Nothing to undo.';
@@ -2166,7 +2167,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
 // arranging and tidying the selection
 function edArranging({ $, Hh, U, d, ed, mark, redraw, step }: any) {
   // Arrange (1.47.0): line up, spread out, mirror. Each is one step for Undo.
-  const arrange = (kind: any) => {
+  const arrange = (kind: string) => {
     const list = ed.sel;
     if (!list.length) return;
     const H = Hh(),
@@ -2210,12 +2211,12 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }: any) {
           ? `Flipped ${words} top to bottom.`
           : `Mirrored ${words} ${kind === 'mirror-sel' ? 'in the selection' : 'across the page'}.`;
     } else return;
-    const moved = list.filter((g: any, i: any) => g.x !== nb[i].x || g.y !== nb[i].y).length;
+    const moved = list.filter((g: any, i: number) => g.x !== nb[i].x || g.y !== nb[i].y).length;
     if (!moved && !mirrorX) {
       $('e-msg').textContent = 'They were already there.';
       return;
     }
-    list.forEach((g: any, i: any) => {
+    list.forEach((g: any, i: number) => {
       Object.assign(g, nb[i]);
       if (mirrorX) Object.assign(g, Widgets.mirrorSettings(g));
     });
@@ -2227,9 +2228,9 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }: any) {
   const tidySel = () => {
     const list = ed.sel.length ? ed.sel : d.widgets,
       nb = Widgets.tidy(list, U, Hh());
-    const changed = list.filter((g: any, i: any) => g.x !== nb[i].x || g.y !== nb[i].y || g.w !== nb[i].w || g.h !== nb[i].h).length;
+    const changed = list.filter((g: any, i: number) => g.x !== nb[i].x || g.y !== nb[i].y || g.w !== nb[i].w || g.h !== nb[i].h).length;
     if (changed) {
-      list.forEach((g: any, i: any) => Object.assign(g, nb[i]));
+      list.forEach((g: any, i: number) => Object.assign(g, nb[i]));
       step();
       redraw();
     }
@@ -2280,9 +2281,9 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
     };
     $('e-rowcolors').onclick = () => {
       const c = Rows.settings(d),
-        pair = (k: any, t: any) =>
+        pair = (k: string, t: string) =>
           `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc((c as any)[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc((c as any)[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td></tr>`;
-      const theme = (k: any, t: any, v: any) =>
+      const theme = (k: string, t: string, v: string) =>
         `<tr><td>${t}</td><td><input type="color" id="rc-${k}" value="${esc(v || '#333333')}" aria-label="${t}"> <label><input type="checkbox" id="rc-${k}-th" ${v ? '' : 'checked'}> Theme</label></td></tr>`;
       dlg.innerHTML = `<form id="rcform"><h3>Row colours</h3>
         <table class="fields"><tr><th>Row</th><th>Colour</th></tr>${theme('rowText', 'Text', c.rowText)}${theme('rowBg', 'Background', c.rowBg)}${theme('altBg', 'Every second row', c.altBg)}${theme('headerText', 'Header text', c.headerText)}${theme('headerBg', 'Header background', c.headerBg)}</table>
@@ -2310,7 +2311,7 @@ function edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, st
       dlg.showModal();
     };
   }
-  const setRatio = (w: any, h: any) => {
+  const setRatio = (w: number | string, h: number | string) => {
     d.ratioW = w;
     d.ratioH = h;
     const H = Hh();
@@ -2458,7 +2459,7 @@ function edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step }
   // lane colours: a text and background colour per lane, inherited by that lane's widgets unless they have their own
   if (!row)
     $('e-lanecolors').onclick = () => {
-      const row = (i: any) => {
+      const row = (i: number) => {
         const c = (d.laneColors || [])[i] || {};
         return `<tr><td>Lane ${i + 1}</td><td><input type="color" id="lc-t-${i}" value="${esc(c.text || '#ffffff')}" aria-label="Lane ${i + 1} text colour"> <label><input type="checkbox" id="lc-tt-${i}" ${c.text ? '' : 'checked'}> Theme</label></td>
         <td><input type="color" id="lc-b-${i}" value="${esc(c.bg || '#333333')}" aria-label="Lane ${i + 1} background colour"> <label><input type="checkbox" id="lc-bt-${i}" ${c.bg ? '' : 'checked'}> Theme</label></td></tr>`;
@@ -2565,7 +2566,15 @@ function edAppearance({ $, d, redraw, row, step }: any) {
 function edGrid({ $, U, d, drawCanvas, hist, mark, row }: any) {
   if (!row)
     $('e-background').onclick = () => {
-      const slider = (id: any, label: any, v: any, min: any, max: any, hint: any, always?: any) =>
+      const slider = (
+        id: string,
+        label: string | number | null | undefined,
+        v: number | null | undefined,
+        min: number,
+        max: number,
+        hint: string,
+        always?: boolean
+      ) =>
         `<div class="field"><label for="${id}">${label} <output id="${id}-v">${v}%</output></label><input id="${id}" type="range" min="${min}" max="${max}" step="1" value="${v}"${always || Backdrop.has(d) ? '' : ' disabled'}>${hint ? `<span class="muted hint">${hint}</span>` : ''}</div>`;
       const preview = () => {
         const sample = Frame.css('', {}, 'var(--muted)', d);
@@ -2587,7 +2596,7 @@ function edGrid({ $, U, d, drawCanvas, hist, mark, row }: any) {
         ${slider('bg-wtrans', 'Widget transparency', Frame.layoutTransparency(d), 0, 100, 'The look of all widgets of this layout, also the ones you add later. Fades the widget background and border, not the text. A widget can have its own setting (Background and border) that wins.', true)}
         <p class="error" id="bg-err" role="alert"></p>
         <div class="row"><button class="btn" type="button" id="bg-reset">Reset filters</button><button class="btn primary" type="submit">Done</button></div></form>`;
-        const again = (single: any) => {
+        const again = (single?: boolean) => {
           mark();
           drawCanvas();
           if (single) hist.commit();
@@ -2721,7 +2730,7 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
         .querySelectorAll('.lw')
         .forEach((el: any) => el.classList.toggle('sel', ed.sel.includes(d.widgets[Number(el.dataset.i)])));
     };
-    const up = (draw: any) => {
+    const up = (draw: boolean) => {
       if (m.remove) m.remove();
       if (!moved && !e.shiftKey) ed.sel = [];
       if (draw) redraw();
@@ -2729,7 +2738,7 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
     gesture(e, move, up);
   };
   // resizing the selection: a corner of the frame round several widgets. The box that holds them is resized (snapping like a single widget does); every widget scales with it.
-  const groupResize = (e: any, handle: any) => {
+  const groupResize = (e: any, handle: string) => {
     const rect = $('canvas').getBoundingClientRect(),
       k = U / rect.width,
       H = Hh();
@@ -2744,13 +2753,13 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
     const move = (ev: any) => {
       const mode = !ed.snap ? false : ev.ctrlKey || ev.metaKey ? 'grid' : true;
       const nb = Widgets.resizeWidget(box0, handle, (ev.clientX - sx) * k, (ev.clientY - sy) * k, others, U, H, mode, d.guides);
-      Widgets.scaleGroup(from, box0, nb, mode, U, H).forEach((q: any, i: any) => Object.assign(group[i], q));
+      Widgets.scaleGroup(from, box0, nb, mode, U, H).forEach((q: any, i: number) => Object.assign(group[i], q));
       ed.snapLines = Widgets.snapLines(Widgets.bbox(group), others, U, H, d.guides);
       moved = true;
       mark();
       drawGeometry(group);
     };
-    const up = (draw: any) => {
+    const up = (draw: boolean) => {
       ed.snapLines = null;
       if (draw && moved) {
         drawGeometry(group);
@@ -2823,7 +2832,7 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
       mark();
       drawGeometry(group);
     };
-    const up = (draw: any) => {
+    const up = (draw: boolean) => {
       ed.snapLines = null;
       if (draw && moved) {
         drawGeometry(group);
@@ -3368,8 +3377,9 @@ function edKeys({ d, ed, redraw, removeSel }: any) {
 // under it, whether it is saved, Undo / Redo and Save. Under it: the tools in named groups. Ids stay those of each editor (o.backId…).
 const PB_BACK =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-const pbIcon = (name: any) => (typeof Icons !== 'undefined' ? Icons.svg(name, { size: 16, stroke: 1.8 }) : '');
-const pbGroup = (label: any, html: any) => `<div class="pb-grp">${label ? `<span class="pb-gl">${esc(label)}</span>` : ''}${html}</div>`;
+const pbIcon = (name: string) => (typeof Icons !== 'undefined' ? Icons.svg(name, { size: 16, stroke: 1.8 }) : '');
+const pbGroup = (label: string, html: string) =>
+  `<div class="pb-grp">${label ? `<span class="pb-gl">${esc(label)}</span>` : ''}${html}</div>`;
 function pitBoard(o: any) {
   const undo = o.undoId
     ? `<button class="btn ghost icon" type="button" id="${o.undoId}" title="Undo the last change (Ctrl+Z)" aria-label="Undo" disabled>${pbIcon('undo')}</button><button class="btn ghost icon" type="button" id="${o.redoId}" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>${pbIcon('redo')}</button>`
@@ -3431,7 +3441,7 @@ function renderEditor() {
   // the widget list: each group is a folder that can be opened and closed (it stays as you left it)
   state.palOpen = state.palOpen || new Set();
   // (2.4.0, SlotForgeRestyle.md "Editor Panels") a folder: its name in Barlow, how many widgets it holds, a chevron; the widgets as quiet rows with a + on hover
-  const folder = (name: any, buttons: any) =>
+  const folder = (name: string, buttons: string) =>
     `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;
   const palette = () =>
     groups
@@ -3454,7 +3464,7 @@ function renderEditor() {
   const hasGuides = () => d.guides.v.length + d.guides.h.length > 0;
   const S = row ? Rows.settings(d) : null;
   // (2.4.0) the Pit Board: back, the name and the note, Undo / Redo / Save on top; the tools in groups below; the settings of the page in one panel
-  const field = (label: any, html: any, title = '') =>
+  const field = (label: string, html: string, title = '') =>
     `<label class="pb-field"${title ? ` title="${esc(title)}"` : ''}><span>${label}</span>${html}</label>`;
   const pageSettings = row
     ? field('Row height', `<input type="number" id="e-rowh" min="20" max="400" value="${esc(S!.rowH)}">`) +
@@ -3488,7 +3498,7 @@ function renderEditor() {
         'Lane colour style',
         `<select id="e-lanestyle">${Frame.LANE_STYLES.map(([key, label]) => `<option value="${key}"${key === Frame.layoutLaneStyle(d) ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       );
-  const toggle = (id: any, on: any, icon: any, label: any, title: any) =>
+  const toggle = (id: string, on: boolean, icon: string, label: string, title: string) =>
     `<label class="pb-tool pb-toggle" title="${esc(title)}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${pbIcon(icon)}<span>${label}</span></label>`;
   const tools =
     pbGroup(
@@ -3530,7 +3540,7 @@ function renderEditor() {
     <div class="ed-main"><aside class="ed-pal" aria-label="Widgets"><div class="pal-search"><input type="search" id="e-palsearch" placeholder="Find a widget" aria-label="Find a widget"></div><div class="pal-cap">Widgets</div>${palette()}</aside>
       <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, in the pits, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
       <aside class="ed-side" id="side"></aside></div>`;
-  const $ = (id: any) => document.getElementById(id);
+  const $ = (id: string) => document.getElementById(id);
   // the steps for Undo and Redo: mark() says something changed (a drag or a typed word becomes one step after a quiet moment); step() ends the step now, for a single action
   const hist =
     ed.history ||

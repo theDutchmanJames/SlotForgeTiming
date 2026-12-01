@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const Tw=require('../renderer/tyrewear'),Ps=require('../renderer/pushsave'),Engine=require('../renderer/engine');
-const close=(a: any,b: any)=>assert(Math.abs(a-b)<.00001,`${a} != ${b}`);
+const close=(a: number,b: number)=>assert(Math.abs(a-b)<.00001,`${a} != ${b}`);
 function race({combine='both',push=true,enabled=true,thermal=false}={}){
  const record={paceWear:'on',paceStrength:'strong',effect:'off',zero:'none',setsMode:'none',tempOn:thermal?'on':'off',tyres:{M:{wear:2}}};
  const tyre=Tw.clean(record,{laneLen:[20],pace:{benchmark:'track',trackTarget:10000,response:{combine,custom:true,strength:3,minimum:.1,maximum:3}}});

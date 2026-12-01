@@ -7,7 +7,7 @@
 // starts (how many flags, when, how long), kept in the snapshot, and engine.js raises and lifts the flags by it. The red flag is not part of it (parked).
 // This file holds the rules and the words and nothing else (no screen, no clock), so they can be tested on their own; engine.js uses it.
 const SafetyCarLib = (function (root: any) {
-  const num = (v: any, d: any, lo: any, hi: any) => {
+  const num = (v: string | number | null | undefined, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : Math.min(hi, Math.max(lo, n));
   };
@@ -48,7 +48,7 @@ const SafetyCarLib = (function (root: any) {
     free: 20,
     warn: 0
   };
-  const pick = (v: any, list: any, d: any) => (list.some((x: any) => x[0] === v) ? v : d);
+  const pick = (v: string | undefined, list: string[][], d: string) => (list.some((x: string[]) => x[0] === v) ? v : d);
   // The random flags of a record (null: off). Times in milliseconds: lenMin, lenMax (never below lenMin), gap, warn, free (the minutes of a free practice that has no end). from <= to (typed the other way round, they swap).
   function cleanRandom(rec: any) {
     if (!rec || typeof rec !== 'object' || rec.rndOn !== 'on') return null;
@@ -138,8 +138,8 @@ const SafetyCarLib = (function (root: any) {
     const lens = Array.from({ length: n }, () =>
       rn.lenMax > rn.lenMin ? Math.round((rn.lenMin + rnd() * (rn.lenMax - rn.lenMin)) / 100) * 100 : rn.lenMin
     );
-    const width = (i: any) => (unit === 'laps' ? 1 : lens[i] + rn.gap),
-      need = (k: any) => {
+    const width = (i: number) => (unit === 'laps' ? 1 : lens[i] + rn.gap),
+      need = (k: number) => {
         let w = 0;
         for (let i = 0; i < k - 1; i++) w += width(i);
         return w;
@@ -204,8 +204,8 @@ const SafetyCarLib = (function (root: any) {
   }
   // how long the work in a stop takes, as a part of the usual time (1 = as usual): 50% less is 0.5
   const factor = (sc: any) => (sc && sc.pit > 0 ? Math.round((100 - Math.min(MAX_PIT, sc.pit)) * 100) / 10000 : 1);
-  const secText = (ms: any) => `${Math.round(ms / 100) / 10} s`;
-  const pointsText = (n: any) => `${n} penalty point${n === 1 ? '' : 's'}`;
+  const secText = (ms: number) => `${Math.round(ms / 100) / 10} s`;
+  const pointsText = (n: number) => `${n} penalty point${n === 1 ? '' : 's'}`;
   // the rules in one line (the Rules of this race card, the race log): "Safety Car: laps slower than 15 s (1 penalty point for a faster lap), pit work 50% shorter"
   function rulesText(sc: any) {
     if (!sc) return '';

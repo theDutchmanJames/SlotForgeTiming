@@ -6,9 +6,9 @@ const crypto = require('node:crypto');
 const schema = require('./schema');
 const FORMAT = 1,
   APP_ID = 0x5346544d;
-const hash = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
+const hash = (value: string | Buffer | Uint8Array) => crypto.createHash('sha256').update(value).digest('hex');
 const object = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const set = (target: any, key: any, value: any) =>
+const set = (target: any, key: string | number, value: string) =>
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
 function media(value: any) {
   if (typeof value !== 'string') return null;
@@ -49,7 +49,7 @@ class SqliteStore {
   declare db: any;
   declare file: any;
   declare statements: any;
-  constructor(file: any, { create = false, writable = false } = {}) {
+  constructor(file: string, { create = false, writable = false } = {}) {
     if (create && writable) throw Error('Create a verified copy before forking a writable database.');
     this.file = file;
     this.db = null;
@@ -111,7 +111,7 @@ class SqliteStore {
       throw error;
     }
   }
-  statement(sql: any) {
+  statement(sql: string) {
     if (!this.statements.has(sql)) this.statements.set(sql, this.db.prepare(sql));
     return this.statements.get(sql);
   }
@@ -130,7 +130,7 @@ class SqliteStore {
       throw error;
     }
   }
-  putRecord(entity: any, id: any, ordinal: any, value: any) {
+  putRecord(entity: string, id: string, ordinal: number, value: any) {
     const { shape, leaves, assets } = encode(value, entity);
     this.statement('INSERT INTO records VALUES(?,?,?,?)').run(entity, id, ordinal, JSON.stringify(shape));
     const field = this.statement('INSERT INTO fields VALUES(?,?,?,?)');
@@ -188,7 +188,7 @@ class SqliteStore {
             ids.add(row.id);
             this.putRecord(key, row.id, i, row);
             if (key === 'laps') {
-              const text = (v: any) => (typeof v === 'string' ? v : null);
+              const text = (v?: unknown) => (typeof v === 'string' ? v : null);
               this.statement('INSERT INTO lap_index VALUES(?,?,?,?,?,?,?,?,?)').run(
                 row.id,
                 'laps',
@@ -207,7 +207,7 @@ class SqliteStore {
       }
     });
   }
-  get(entity: any, id: any, includeMedia = false) {
+  get(entity: string, id: string, includeMedia = false) {
     if (typeof includeMedia !== 'boolean') throw Error('Invalid media selection.');
     const record = this.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!record) return null;
@@ -247,7 +247,7 @@ class SqliteStore {
       }
     return { value, assets };
   }
-  field(entity: any, id: any, parts: any) {
+  field(entity: string, id: string, parts: unknown) {
     if (!Array.isArray(parts) || parts.some(p => typeof p !== 'string')) throw Error('Invalid field path.');
     const row = this.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, JSON.stringify(parts));
     if (!row) return { present: false };
@@ -257,7 +257,7 @@ class SqliteStore {
       .filter((a: any) => parts.every((p, i) => a.path[i] === p));
     return { present: true, value: JSON.parse(row.json), ...(assets.length ? { assets } : {}) };
   }
-  page(entity: any, after = -1, limit = 50) {
+  page(entity: string, after = -1, limit = 50) {
     if (
       !Object.hasOwn(schema, entity) ||
       !Number.isSafeInteger(after) ||
@@ -269,14 +269,14 @@ class SqliteStore {
       throw Error('Invalid page query.');
     return this.statement('SELECT id,ordinal FROM records WHERE entity=? AND ordinal>? ORDER BY ordinal LIMIT ?').all(entity, after, limit);
   }
-  sessionLaps(sessionId: any, after = -1, limit = 100) {
+  sessionLaps(sessionId: unknown, after = -1, limit = 100) {
     if (typeof sessionId !== 'string' || !Number.isSafeInteger(after) || after < -1 || !Number.isInteger(limit) || limit < 1 || limit > 200)
       throw Error('Invalid lap query.');
     return this.statement(
       "SELECT r.id,r.ordinal FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?"
     ).all(sessionId, after, limit);
   }
-  asset(entity: any, id: any, parts: any) {
+  asset(entity: string, id: string, parts: string[]) {
     const a = this.statement('SELECT mime,bytes,digest FROM assets WHERE entity=? AND id=? AND path=?').get(
       entity,
       id,
@@ -298,7 +298,7 @@ class SqliteStore {
       } else {
         const ids = this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(root.key);
         if (ids.length !== data[root.key].length) throw Error('Collection count mismatch.');
-        ids.forEach((row: any, i: any) => {
+        ids.forEach((row: any, i: number) => {
           if (JSON.stringify(this.get(root.key, row.id, true)?.value) !== JSON.stringify(data[root.key][i]))
             throw Error(`Record verification failed: ${root.key}/${row.id}`);
           records++;

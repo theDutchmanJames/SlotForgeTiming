@@ -75,7 +75,7 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
     stateFile,
     busy: () => busy,
     now: () => t,
-    make: async (target: any) => {
+    make: async (target: string) => {
       fs.writeFileSync(target, fail ? 'half' : '{"app":"slotforge-timing-backup"}');
       if (fail) throw Error('Disk full');
     },
@@ -134,7 +134,7 @@ test('a faster record of a race that did not reach the library replaces the libr
 });
 
 test('only the sessions of this computer that the library does not have (or has an older copy of) count', async () => {
-  const lap = (id: any, sessionId: any, time: any, trackId = 't1', driverId = 'a') => ({ id, sessionId, time, trackId, driverId });
+  const lap = (id: string, sessionId: string, time: number, trackId = 't1', driverId = 'a') => ({ id, sessionId, time, trackId, driverId });
   const base = {
     historyPage: async () => ({
       revision: 'r1',
@@ -145,7 +145,7 @@ test('only the sessions of this computer that the library does not have (or has 
       personal: { items: [lap('5', 'held', 4500, 't2')], next: null },
       refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
     }),
-    historySession: async (_pool: any, id: any) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as any)[id] || null })
+    historySession: async (_pool: string, id: string) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as any)[id] || null })
   };
   const rows = { sent: { state: 'active' }, held: { state: 'active' }, gone: { state: 'withdrawn' } };
   const client = {
@@ -200,7 +200,7 @@ test('the CSV has the results table as the PDF has it, safe for a spreadsheet', 
   assert.match(lines[4], /^2,"'=Sam, ""the rocket""",Slot\.it Porsche,2,5\.600/, 'quoted, and a leading = is not run as a formula');
   const t = R.sessionTable({ session, laps });
   assert.equal(t.rows.length, 2);
-  assert(!t.rows.flat().some((c: any) => /<|&amp;/.test(c)), 'plain text, no HTML');
+  assert(!t.rows.flat().some((c: string) => /<|&amp;/.test(c)), 'plain text, no HTML');
 });
 
 test('the text for a chat has the podium, the laps and the fastest valid lap', () => {
@@ -229,7 +229,7 @@ test('the web page is the report, readable on a phone, and the PDF report did no
 
 // ---- driver progress ----
 test('driver progress: per track and month, the best, the average of the real pace, the consistency and the change', () => {
-  const L = (time: any, date: any, more: any = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
+  const L = (time: number, date: string, more: any = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
   const laps = [
     L(5400, '2026-09-05T19:00:00Z'),
     L(5500, '2026-09-05T19:01:00Z'),
@@ -243,8 +243,8 @@ test('driver progress: per track and month, the best, the average of the real pa
     { trackId: 't2', time: 7000, sessionId: 'x' } // (the date comes from the session)
   ];
   const p = DP.progress(laps, {
-    dateOf: (sid: any) => (sid === 'x' ? '2026-10-10T18:00:00Z' : ''),
-    trackName: (id: any) => ({ t1: 'Club oval', t2: 'Garage' } as any)[id]
+    dateOf: (sid: string) => (sid === 'x' ? '2026-10-10T18:00:00Z' : ''),
+    trackName: (id: string) => ({ t1: 'Club oval', t2: 'Garage' } as any)[id]
   });
   assert.equal(p.laps, 8);
   assert.equal(p.sessions, 3);

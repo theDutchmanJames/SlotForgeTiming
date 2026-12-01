@@ -20,7 +20,7 @@ const ArduinoRaceLib = (function (root: any) {
   const C = B.C;
 
   // the lights for a phase: '0'..'5' during the countdown (the app's own countdown, random lights-out included), G running, Y yellow, S red / paused / over
-  function lightsFor(phase: any, lights: any, flag: any) {
+  function lightsFor(phase: string, lights: number, flag: string) {
     if (phase === 'countdown') return String(Math.max(0, Math.min(5, lights | 0)));
     if (phase === 'running') return flag === 'red' ? 'S' : flag === 'yellow' ? 'Y' : 'G';
     if (phase === 'paused') return 'S';
@@ -32,7 +32,7 @@ const ArduinoRaceLib = (function (root: any) {
     const L = o.link,
       setup = { ...DEFAULTS, ...(o.setup || {}) },
       pitBySensor = setup.boxPit !== 'button';
-    const carOf = (lane: any) => {
+    const carOf = (lane: number) => {
       const cars = o.cars() || [];
       return cars.findIndex((c: any) => c && c.lane === lane);
     };
@@ -134,7 +134,7 @@ const ArduinoRaceLib = (function (root: any) {
     sync();
     return {
       sync,
-      power: (on: any) => {
+      power: (on: boolean) => {
         wantPower = !!on;
         L.send(C.mainPower(wantPower));
         L.setPower(wantPower);

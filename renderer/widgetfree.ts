@@ -1,8 +1,8 @@
 // Geometry uses percentages of a parent canvas; editing never changes race data.
 const WidgetFreeLib = (function (root: any) {
-  const clamp = (v: any, a: any, b: any) => Math.max(a, Math.min(b, v));
+  const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
   const number = (v: any, d: any) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Number(v) : d);
-  const round = (v: any) => Math.round(v * 10000) / 10000;
+  const round = (v: number) => Math.round(v * 10000) / 10000;
   function rect(raw: any = {}) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const w = clamp(number(raw.w, 45), 1, 100),
@@ -15,13 +15,13 @@ const WidgetFreeLib = (function (root: any) {
       y = Math.min(...a.map((r: any) => r.y));
     return { x, y, w: Math.max(...a.map((r: any) => r.x + r.w)) - x, h: Math.max(...a.map((r: any) => r.y + r.h)) - y };
   }
-  function move(frames: any, dx: any, dy: any) {
+  function move(frames: any, dx: number, dy: number) {
     const b = bounds(frames);
     dx = clamp(dx, -b.x, 100 - b.x - b.w);
     dy = clamp(dy, -b.y, 100 - b.y - b.h);
     return frames.map((r: any) => ({ ...r, x: round(r.x + dx), y: round(r.y + dy) }));
   }
-  function resize(r: any, handle: any, dx: any, dy: any, minW = 1, minH = 1) {
+  function resize(r: any, handle: string, dx: number, dy: number, minW = 1, minH = 1) {
     let l = r.x,
       t = r.y,
       right = r.x + r.w,
@@ -66,7 +66,7 @@ const WidgetFreeLib = (function (root: any) {
     }
     return { frame: rect(out), guides };
   }
-  function group(parent: any, ids: any, id: any) {
+  function group(parent: any, ids: string[], id: string) {
     const nodes = parent.children.filter((n: any) => ids.includes(n.id));
     if (nodes.length < 2 || nodes.some((n: any) => n.locked)) return null;
     const b = bounds(nodes),
@@ -106,7 +106,7 @@ const WidgetFreeLib = (function (root: any) {
     parent.children.splice(k, 1, ...kids);
     return kids;
   }
-  function align(nodes: any, how: any) {
+  function align(nodes: any, how: string) {
     if (!nodes.length || nodes.some((n: any) => n.locked)) return;
     const b = nodes.length === 1 ? { x: 0, y: 0, w: 100, h: 100 } : bounds(nodes);
     for (const n of nodes) {

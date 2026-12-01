@@ -71,7 +71,7 @@ class DisplayHost {
           try {
             const views = await this.runtime.display(id, { snapshot: clean, requests: items });
             if (!Array.isArray(views) || views.length !== items.length) throw Error('Plugin returned an incomplete display.');
-            items.forEach((r: any, i: any) => {
+            items.forEach((r: any, i: number) => {
               try {
                 (result as any)[r.key] = { view: D.view(views[i]) };
               } catch (e: any) {

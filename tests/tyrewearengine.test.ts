@@ -2,24 +2,24 @@
 // the rule at 0%, a pit stop that gives a fresh set (with a time to change, at the same time as the other work or after it), the pause and the snapshot, and: lap times are never touched.
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), Bp = require('../renderer/bop.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: number[], b: number[]) => JSON.stringify(a) === JSON.stringify(b);
+const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const pen = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
-const entries = (n: any, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
+const entries = (n: number, tyres = ['S', 'M', 'H', 'W']) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: tyres[i] }));
 // rec: the record of the Tyre Wear System; o: { type, cars, tyres, noFuel, noPenalty, ctx (lane lengths...), weather (a weather record), bop, fuel }
 const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.tyres), fuel: o.noFuel ? undefined : fuel(o.fuel), penalty: o.noPenalty ? undefined : pen,
     tyrewear: rec === null ? undefined : T.clean(rec, o.ctx), weather: o.weather ? W.clean(o.weather, 1) : undefined, bop: o.bop, ...(o.cfg || {}) });
   r.start(0); return r;
 };
-const at = (r: any, i: any, t: any) => r.cross(i, t), pit = (r: any, i: any, tb: any, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
+const at = (r: any, i: number, t: number) => r.cross(i, t), pit = (r: any, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
 const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
-const lit = (r: any, i: any) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
-const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: any, ms: any) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
-const drive = (r: any, laps: any, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_: any, i: any) => go(i, ms)); };
+const lit = (r: any, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
+const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
+const drive = (r: any, laps: number, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_: any, i: number) => go(i, ms)); };
 const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { wear: 50 } } }; // two laps to nothing (only the tyres that a test drives are given)
 
 // ---- when it is there ----

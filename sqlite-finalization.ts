@@ -25,7 +25,7 @@ function upgrade(s: any) {
     }
   });
 }
-function saved(s: any, key: any) {
+function saved(s: any, key?: unknown) {
   return typeof key === 'string' ? s.statement('SELECT sessionId FROM session_finalizations WHERE saveKey=?').get(key) : null;
 }
 function tokenSettings(s: any, all: any) {
@@ -38,7 +38,7 @@ function tokenSettings(s: any, all: any) {
   }
   return next;
 }
-function complete(s: any, key: any, id: any) {
+function complete(s: any, key: unknown, id: string) {
   if (typeof key !== 'string' || !key || key.length > 200) throw Error('Invalid finalization identity.');
   s.statement('INSERT INTO session_finalizations VALUES(?,?)').run(key, id);
   reconcile(s);

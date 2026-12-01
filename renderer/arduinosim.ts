@@ -10,7 +10,7 @@ const ArduinoSimLib = (function (root: any) {
     { lane: 3, lapMs: 5650, noise: 250, coverMs: 42, pitEvery: 14, pitMs: 3800 },
     { lane: 4, lapMs: 6400, noise: 500, coverMs: 55, pitEvery: 8, pitMs: 5000 }
   ];
-  const text = (s: any) => Uint8Array.from(Array.from<any, number>(s, c => c.charCodeAt(0)));
+  const text = (s: string) => Uint8Array.from(Array.from<any, number>(s, c => c.charCodeAt(0)));
 
   function createSim(o: any = {}) {
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
@@ -62,18 +62,18 @@ const ArduinoSimLib = (function (root: any) {
       subs.add(f);
       return () => subs.delete(f);
     };
-    const out = (s: any) => subs.forEach(f => f(text(s)));
-    const tick = (now: any) => {
+    const out = (s: string) => subs.forEach(f => f(text(s)));
+    const tick = (now: number) => {
       out(String(Math.round(now - lastTick)) + '\n\r');
       lastTick = now;
     };
-    const ev = (now: any, s: any) => {
+    const ev = (now: number, s: string) => {
       if (S.slotforge) {
         tick(now);
         out('[' + s + ']');
       }
     };
-    const laneOf = (l: any) => pins.find(p => p.role === 'L' && p.index === l);
+    const laneOf = (l: number) => pins.find(p => p.role === 'L' && p.index === l);
     S.start = () => {
       S.running = true;
       const now = clock();
@@ -89,7 +89,7 @@ const ArduinoSimLib = (function (root: any) {
     };
 
     // ---- lines from the PC ----
-    const handle = (line: any, now: any) => {
+    const handle = (line: string, now: number) => {
       lastFromPc = now;
       if (S.away) {
         S.away = false;
@@ -168,7 +168,7 @@ const ArduinoSimLib = (function (root: any) {
         if (S.slotforge) out('[!]');
       }
     };
-    S.write = (bytes: any) => {
+    S.write = (bytes: Uint8Array) => {
       Array.from<any>(bytes).forEach(b => {
         const ch = String.fromCharCode(b);
         if (ch === '\n' || ch === '\r') {
@@ -264,7 +264,7 @@ const ArduinoSimLib = (function (root: any) {
       tick(now);
       out('W');
     };
-    S.pressLaneButton = (lane: any) => ev(clock(), `K${lane}`);
+    S.pressLaneButton = (lane: number) => ev(clock(), `K${lane}`);
     S.reboot = () => {
       S.slotforge = false;
       S.readings = false;
@@ -291,7 +291,7 @@ const ArduinoSimLib = (function (root: any) {
           port.readable = new ReadableStream({
             start(c) {
               ctrl = c;
-              off = S.onData((b: any) => {
+              off = S.onData((b: Uint8Array) => {
                 try {
                   ctrl.enqueue(b);
                 } catch (x) {

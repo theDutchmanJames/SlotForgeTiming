@@ -1,34 +1,34 @@
 // Soft lift (1.46.0): the Depth setting (renderer/depth.js) and the depth layer of the style sheet (the part "Soft lift" at the end of renderer/styles.css).
 const fs = require('fs'), path = require('path');
 const D = require('../renderer/depth.js'), T = require('../renderer/theme.js'), { has } = require('./source.cjs');
-let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const R = path.join(__dirname, '..', 'renderer'), read = (f: any) => fs.readFileSync(path.join(R, f), 'utf8');
+let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const R = path.join(__dirname, '..', 'renderer'), read = (f: string) => fs.readFileSync(path.join(R, f), 'utf8');
 
 // ---- the levels
-ok('there are four levels: Flat, Soft lift (the standard), Medium, Thick card', D.LEVELS.map((l: any) => l[0]).join() === '0,35,55,75' && /^Flat/.test(D.LEVELS[0][1]) && /^Soft lift.*standard/.test(D.LEVELS[1][1]) && /^Medium/.test(D.LEVELS[2][1]) && /^Thick card/.test(D.LEVELS[3][1]) && D.DEFAULT === 35);
+ok('there are four levels: Flat, Soft lift (the standard), Medium, Thick card', D.LEVELS.map((l: (string | number)[]) => l[0]).join() === '0,35,55,75' && /^Flat/.test(D.LEVELS[0][1]) && /^Soft lift.*standard/.test(D.LEVELS[1][1]) && /^Medium/.test(D.LEVELS[2][1]) && /^Thick card/.test(D.LEVELS[3][1]) && D.DEFAULT === 35);
 ok('nothing saved yet is the standard (Soft lift)', D.levelOf(undefined) === 35 && D.levelOf(null) === 35 && D.levelOf('') === 35 && D.levelOf('  ') === 35 && D.factorOf(undefined) === 0.35);
-ok('every level is kept as it is, also when it was saved as text', D.LEVELS.every((l: any) => D.levelOf(l[0]) === l[0] && D.levelOf(String(l[0])) === l[0]) && D.levelOf(' 55 ') === 55);
+ok('every level is kept as it is, also when it was saved as text', D.LEVELS.every((l: (string | number)[]) => D.levelOf(l[0]) === l[0] && D.levelOf(String(l[0])) === l[0]) && D.levelOf(' 55 ') === 55);
 ok('Flat (0) is a real choice and is not turned into the standard', D.levelOf(0) === 0 && D.levelOf('0') === 0 && D.factorOf(0) === 0 && D.factorOf('0') === 0);
 ok('a level that is not offered becomes the standard', [1, 34, 36, 100, -35, 35.5, 54.9, 76, '35.5', 'thick', NaN, Infinity].every(v => D.levelOf(v) === 35));
 ok('...also something that is not a number or a text (false must not become Flat)', [false, true, {}, [], [0], [35], () => 0, Symbol('x')].every(v => D.levelOf(v) === 35));
 ok('the factor is the level divided by 100, what the style sheet gets as --depth', D.LEVELS.every((l: any) => D.factorOf(l[0]) === l[0] / 100) && D.factorOf(75) === 0.75 && D.factorOf(35) === 0.35);
 
 // ---- the style sheet
-const split = (v: any, ch: any) => { const out = []; let depth = 0, cur = ''; for (const c of v) { if (c === '(') depth++; if (c === ')') depth--; if (c === ch && depth === 0) { out.push(cur); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); };
+const split = (v: string, ch: string) => { const out = []; let depth = 0, cur = ''; for (const c of v) { if (c === '(') depth++; if (c === ')') depth--; if (c === ch && depth === 0) { out.push(cur); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); };
 const css = read('styles.css'), from = css.indexOf('/* ---- Soft lift (1.46.0)'), until = css.indexOf('/* Race Results:', from), layer = from > 0 && until > from ? css.slice(from, until) : '';
 ok('the style sheet has the Soft lift part, after the base styles, bounded before the Race Results styles', from > 0 && until > from && layer.length > 2000);
 const rules: any[] = []; for (const m of layer.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) rules.push({ sel: m[1].trim().replace(/\s+/g, ' '), body: m[2].trim().replace(/\s+/g, ' ') });
-const decls = (body: any) => split(body, ';').map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(':'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
+const decls = (body: string) => split(body, ';').map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(':'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
 ok('the part holds only custom properties, box-shadow and transform: no colour, background, border or size of anything is changed', rules.length >= 13 && rules.every(r => decls(r.body).every(([k]) => k.startsWith('--') || k === 'box-shadow' || k === 'transform')));
 ok('...and it never adds a part (no content, no pseudo element, no position)', !/::?(before|after)|content:|position:|background|border|outline|filter/.test(layer.replace(/\/\*[\s\S]*?\*\//g, '')));
-const ruleOf = (sel: any) => rules.find(r => r.sel === sel);
+const ruleOf = (sel: string) => rules.find(r => r.sel === sel);
 const root = ruleOf('html');
 ok('the standard depth in the style sheet is the standard level of the Depth (0.35), as --depth, and --d follows it', !!root && /--depth:\.35;/.test(root.body) && /--d:var\(--depth\)/.test(root.body) && D.factorOf(undefined) === 0.35);
 ok('...with the light white from above, the black shadow and the full strength (--k:1) on a dark page', /--k:1;/.test(root.body) && /--hl:255,255,255;/.test(root.body) && /--sh:0,0,0;/.test(root.body));
 const light = ruleOf('[data-theme="light"],[data-theme="ocean"],[data-tone="light"]');
 ok('a light page (Light, Ocean, and a Custom theme with light panels) has softer shadows in the colour of its text (--k .6)', !!light && /--k:\.6;/.test(light.body) && /--sh:29,34,41;/.test(light.body) && /--lipa:\.18/.test(light.body));
 // which ready-made themes are light is decided by their panels; the style sheet names the same ones
-{ const sheet = {}; for (const m of css.matchAll(/^\[data-theme="(\w+)"\]\{([^}]*)\}/gm)) (sheet as any)[m[1]] = Object.fromEntries(m[2].split(';').filter(Boolean).map((x: any) => x.split(':')).map(([k, v]: any) => [k.replace(/^--/, ''), v]));
+{ const sheet = {}; for (const m of css.matchAll(/^\[data-theme="(\w+)"\]\{([^}]*)\}/gm)) (sheet as any)[m[1]] = Object.fromEntries(m[2].split(';').filter(Boolean).map((x: string) => x.split(':')).map(([k, v]: any) => [k.replace(/^--/, ''), v]));
   const lightOnes = Object.keys(sheet).filter(k => T.isLight((sheet as any)[k].panel)).sort().join(), named = [...(light ? light.sel : '').matchAll(/data-theme="(\w+)"/g)].map(m => m[1]).sort().join();
   ok('...and those are exactly the ready-made themes whose panels are light', lightOnes === 'light,ocean' && named === lightOnes);
   ok('the Custom theme is told apart the same way: light panels are light, dark panels and rubbish are not', T.isLight('#ffffff') && T.isLight('#f1efea') && T.isLight('#e8f1f6') && !T.isLight('#222831') && !T.isLight('#000') && !T.isLight('#1e1e1e') && !T.isLight('red') && !T.isLight(undefined) && !T.isLight('') && Object.keys(sheet).every(k => T.isLight((sheet as any)[k].panel) === (k === 'light' || k === 'ocean'))); }
@@ -55,13 +55,13 @@ ok('the bar at the top throws a short shadow on the page', !!header && /^box-sha
 ok('the full screen view of a race still has no ring and no shadow on its canvas (a rule with more weight than the one above)', /\.fullview \.canvas\.live\{margin:0;box-shadow:none\}/.test(css.slice(0, from)));
 
 // ---- Flat draws nothing: with --depth 0 every layer of every shadow is invisible (no colour, or no size at all), except the ring of the canvas and the small press of the lane buttons
-const calc = (expr: any, d: any, k: any) => { const e = expr.replace(/var\(--d\)/g, String(d)).replace(/var\(--k\)/g, String(k)).replace(/var\(--lipa\)/g, '.5').replace(/calc/g, '').replace(/(\d|\))px/g, '$1').replace(/\bmax\b/g, 'Math.max'); return Function('return (' + e + ')')(); };
-const layers = (value: any, d: any, k: any) => split(value.replace(/var\(--hl\)/g, '255,255,255').replace(/var\(--sh\)/g, '0,0,0'), ',').map(layer => {
+const calc = (expr: string, d: number, k: number) => { const e = expr.replace(/var\(--d\)/g, String(d)).replace(/var\(--k\)/g, String(k)).replace(/var\(--lipa\)/g, '.5').replace(/calc/g, '').replace(/(\d|\))px/g, '$1').replace(/\bmax\b/g, 'Math.max'); return Function('return (' + e + ')')(); };
+const layers = (value: string, d: number, k: number) => split(value.replace(/var\(--hl\)/g, '255,255,255').replace(/var\(--sh\)/g, '0,0,0'), ',').map(layer => {
   const ci = layer.search(/rgba\(|var\(--line\)|color-mix\(/), lens = split(layer.slice(0, ci).replace(/^inset\s+/, ''), ' ').map(x => calc(x, d, k)), colour = layer.slice(ci);
   const alpha = colour.startsWith('rgba(') ? calc(split(colour.slice(5, -1), ',')[3], d, k) : 1;
   return { inset: /^inset/.test(layer), lens, alpha, colour };
 });
-const visible = (l: any) => l.alpha > 0 && !(!l.inset && l.lens.every((x: any) => x === 0));
+const visible = (l: any) => l.alpha > 0 && !(!l.inset && l.lens.every((x: number) => x === 0));
 let shown = 0, everyLayer = 0;
 for (const r of rules) for (const [k, v] of decls(r.body)) if (k === 'box-shadow') for (const kk of [1, 0.6]) {
   const ls = layers(v, 0, kk); everyLayer += ls.length;

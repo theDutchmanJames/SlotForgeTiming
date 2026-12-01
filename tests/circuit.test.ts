@@ -1,9 +1,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const D=require('../renderer/trackdesign'),I=require('../renderer/trackbuilder/integration'),C=require('../renderer/chartwidgets');
-const read=(dir: any,name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',dir,name+'.slotforge.json'),'utf8'));
+const read=(dir: string,name: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',dir,name+'.slotforge.json'),'utf8'));
 const examples=['closed-routed-oval','closed-flowing-track','closed-tabletop-track','closed-freeform-circuit','l-table-with-squeeze'];
-function configured(name: any,direction=1){
+function configured(name: string,direction=1){
   let doc=D.normalize(read('circuit',name));
   doc=I.prepare(doc,{...I.readState(doc),direction,startFinish:doc.timing.startFinish||{pieceId:doc.pieces[0].id,fraction:.27}},false);
   return D.configure(doc,doc.track.lanes.map((l: any)=>l.id),true);
@@ -15,7 +15,7 @@ test('all 15 legacy fixtures preserve geometry, identities and timing offsets',(
     if(want.reject){assert.throws(()=>D.normalize(raw));continue;}
     const doc=D.normalize(raw);
     assert.equal(doc.track.lanes.length,want.lengthsMm.length,name);
-    doc.track.lanes.forEach((l: any,i: any)=>assert(Math.abs(l.lengthMm-want.lengthsMm[i])<1e-6,name));
+    doc.track.lanes.forEach((l: any,i: number)=>assert(Math.abs(l.lengthMm-want.lengthsMm[i])<1e-6,name));
     if(!want.newDesignIdOnImport){assert.equal(doc.design.id,want.designId);assert.equal(doc.design.revision,want.revision);assert.equal(doc.timing.routeMappingRevision,want.routeMappingRevision);assert.deepEqual(doc.track.lanes.map((l: any)=>l.id),want.routeIds);assert.deepEqual(doc.timing.startFinishOffsets,want.timingOffsets);}
   }
 });
@@ -33,12 +33,12 @@ for(const name of examples)test(name+': import, save/reopen, tuning and both app
     assert.equal(a.design,b.design);assert(a.design);
     const plain=C.html(a,640,400),art=C.html(b,640,400);
     assert.match(plain,/data-track-lane/);assert(!art.includes('data-track-lane'));assert(!/NaN|Infinity/.test(plain+art));
-    const positions=(html: any)=>[...html.matchAll(/data-track-marker="\d+" transform="([^"]+)"/g)].map(x=>x[1]);
+    const positions=(html: string)=>[...html.matchAll(/data-track-marker="\d+" transform="([^"]+)"/g)].map(x=>x[1]);
     sameWorldPositions(plain,art);assert.equal(positions(plain).length,n);
   }
   for(let lane=0;lane<n;lane++){
     const p=rt.plans[lane],a=D.pose(rt,lane,0),z=D.pose(rt,lane,1);assert(Math.hypot(a.x-z.x,a.y-z.y)<1e-5);
-    assert(p.total>0&&p.times.every((v: any,i: any)=>!i||v>p.times[i-1]));
+    assert(p.total>0&&p.times.every((v: number,i: number)=>!i||v>p.times[i-1]));
     for(let f=0;f<=1;f+=.03125){const q=D.pose(rt,lane,f);assert([q.x,q.y,q.heading,q.curvature].every(Number.isFinite));}
   }
   const reverse=D.runtime(configured(name,-1),n),a=D.pose(rt,0,0),b=D.pose(reverse,0,0);
@@ -51,7 +51,7 @@ test('FreeForm timing fractions use the reference path, not fraction times lane 
   assert(offsets.some((o: any)=>Math.abs(o.offsetMm-doc.track.lanes.find((l: any)=>l.id===o.routeId).lengthMm*.27)>.5));
   for(const route of doc.preparedGeometry.routes){
     const seg=route.segments[0],f=doc.timing.startFinish.fraction;
-    const i=seg.referenceFractions.findIndex((x: any)=>x>=f),lo=i-1;
+    const i=seg.referenceFractions.findIndex((x: number)=>x>=f),lo=i-1;
     const expected=seg.distancesMm[lo]+(seg.distancesMm[i]-seg.distancesMm[lo])*(f-seg.referenceFractions[lo])/(seg.referenceFractions[i]-seg.referenceFractions[lo]);
     assert(Math.abs(offsets.find((o: any)=>o.routeId===route.id).offsetMm-expected)<1e-5);
   }
@@ -93,8 +93,8 @@ test('import guidance omits already-satisfied runtime requirements but retains r
 test('new FreeForm paths survive second-display transfer without repeating geometry on each update',()=>{
   const Share=require('../renderer/liveshare'),E=require('../renderer/engine');
   const saved=configured('l-table-with-squeeze');
-  const eng=E.createRace({type:'practice',entries:saved.laneRoutes.map((_: any,lane: any)=>({lane,driverId:'d'+lane}))});
-  eng.start(0);eng.cars.forEach((_: any,i: any)=>eng.cross(i,10000));eng.pause(11500);
+  const eng=E.createRace({type:'practice',entries:saved.laneRoutes.map((_: string,lane: number)=>({lane,driverId:'d'+lane}))});
+  eng.start(0);eng.cars.forEach((_: any,i: number)=>eng.cross(i,10000));eng.pause(11500);
   const ctx={eng,now:11500,raceId:'circuit-share',layout:{},track:{lanes:4,targetLap:10,trackDesign:saved},phase:'paused',setup:{},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity};
   const dynamic=Share.packDynamic(ctx),viewer=Share.viewer();assert(!JSON.stringify(dynamic).includes('trackDesign'));
   viewer.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));assert(viewer.feedDynamic(JSON.parse(JSON.stringify(dynamic)),25000));
@@ -108,11 +108,11 @@ function worldPositions(html: any){
   const frame=html.match(/<g transform="translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)">/).slice(1).map(Number);
   return [...html.matchAll(/data-track-marker="\d+" transform="translate\(([-\d.e]+) ([-\d.e]+)\)/g)].map(m=>[(Number(m[1])-frame[0])/frame[2],(Number(m[2])-frame[1])/frame[2]]);
 }
-function sameWorldPositions(a: any,b: any){const x=worldPositions(a),y=worldPositions(b);assert.equal(x.length,y.length);x.forEach((p,i)=>assert(Math.hypot(p[0]-y[i][0],p[1]-y[i][1])<1e-5));}
+function sameWorldPositions(a: string,b: string){const x=worldPositions(a),y=worldPositions(b);assert.equal(x.length,y.length);x.forEach((p,i)=>assert(Math.hypot(p[0]-y[i][0],p[1]-y[i][1])<1e-5));}
 test('coloured lanes fit their own paths, independently of invisible table dimensions',()=>{
   const raw=read('circuit','closed-freeform-circuit');raw.workspace.spaceGuide.lengthMm=40000;raw.workspace.spaceGuide.widthMm=40000;
   const doc=D.normalize(raw),rt=D.runtime(D.configure(doc,doc.track.lanes.map((l: any)=>l.id),true),6);
-  const points=(coloured: any)=>Array.from({length:201},(_,i)=>D.point(rt,0,i/200,600,400,coloured));
+  const points=(coloured: boolean)=>Array.from({length:201},(_,i)=>D.point(rt,0,i/200,600,400,coloured));
   const width=(ps: any)=>Math.max(...ps.map((p: any)=>p.x))-Math.min(...ps.map((p: any)=>p.x));
   assert(width(points(false))<20,'artwork retains the full large table');
   assert(width(points(true))>300,'coloured lanes use the available widget space');

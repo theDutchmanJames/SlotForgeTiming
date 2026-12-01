@@ -15,7 +15,7 @@ const EditorCanvasLib = (function (root: any) {
       fn(v);
     };
     return {
-      push(v: any) {
+      push(v: number) {
         value = v;
         pending = true;
         if (ticket === null) ticket = request(run);

@@ -31,7 +31,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
   stop() {
     this.stopping = true;
   }
-  version(entity: any, id: any) {
+  version(entity: string, id: string) {
     return this.client.revision(entity, id);
   }
   editorScope() {
@@ -54,7 +54,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return { ok: true, value };
     });
   }
-  add(entity: any, value: any) {
+  add(entity: string, value: any) {
     const item = json(value),
       commandId = randomUUID();
     return this.queue(async () => {
@@ -62,7 +62,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return this.get(entity, result.recordId);
     });
   }
-  update(entity: any, id: any, value: any) {
+  update(entity: string, id: string, value: any) {
     const patch = json(value),
       commandId = randomUUID();
     return this.queue(async () => {
@@ -90,7 +90,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
     const commandId = randomUUID();
     return this.queue(async () => (await this.commands.execute(commandId, 'libraryResult', { sessionId, action }))?.changed === true);
   }
-  remove(entity: any, id: any) {
+  remove(entity: string, id: string) {
     const commandId = randomUUID();
     return this.queue(async () => {
       const before = await this.client.snapshot(entity, id);
@@ -98,7 +98,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       await this.commands.remove(entity, id, { commandId, expectedRevision: before.revision });
     });
   }
-  mergeDrivers(fromId: any, intoId: any) {
+  mergeDrivers(fromId: string, intoId: string) {
     const commandId = randomUUID();
     return this.queue(async () => {
       const [from, into] = await Promise.all([this.client.snapshot('drivers', fromId), this.client.snapshot('drivers', intoId)]);
@@ -109,10 +109,10 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       });
     });
   }
-  removeSession(id: any) {
+  removeSession(id: string) {
     return this.remove('sessions', id);
   }
-  affectedSharedSessions(entity: any, id: any) {
+  affectedSharedSessions(entity: string, id: string) {
     return this.client.request('affectedSharedSessions', entity, id);
   }
   attachSharedHistory(input: any) {
@@ -134,7 +134,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return id;
     });
   }
-  addCustomField(entity: any, value: any) {
+  addCustomField(entity: string, value: any) {
     const field = json(value),
       commandId = randomUUID();
     return this.queue(
@@ -143,7 +143,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
           .field
     );
   }
-  setCustomFieldGroup(entity: any, id: any, group: any) {
+  setCustomFieldGroup(entity: string, id: string, group: string) {
     const commandId = randomUUID();
     return this.queue(
       async () =>
@@ -155,7 +155,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
         ).field
     );
   }
-  removeCustomField(entity: any, id: any) {
+  removeCustomField(entity: string, id: string) {
     const commandId = randomUUID();
     return this.queue(async () => {
       await this.commands.removeCustomField(entity, id, { commandId, expectedRevision: await this.version('@meta', 'customFields') });

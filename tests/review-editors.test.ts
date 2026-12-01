@@ -141,7 +141,7 @@ test('F13: a number of heats that is not a whole number in range is said', () =>
   const ro = code('renderer/rotationui.js');
   assert(has(ro, "if (gen.plan === 'manual' && !whole(gen.heats, Rot.LIMITS.maxHeats))"));
   assert(has(ro, "if (gen.plan === 'perdriver' && !whole(gen.each, 50))"));
-  const whole = (v: any, hi: any) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= hi && String(v).trim() !== '';
+  const whole = (v: string | number, hi: number) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= hi && String(v).trim() !== '';
   assert.deepEqual(
     ['-3', '0', '', 'abc', '2.5', '999', '4', 4].map(v => whole(v, 200)),
     [false, false, false, false, false, false, true, true]

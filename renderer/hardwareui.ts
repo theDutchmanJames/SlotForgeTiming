@@ -47,15 +47,15 @@ const tmLeds = () => {
   return on;
 };
 // (2.4.0, SlotForgeRestyle.md "Sensor Bench") the Live monitor: a lane is lit while one of its sensors is; drawn again on a pass, and every second for "2 s ago"
-const tmMonLit = (on: any) => {
+const tmMonLit = (on: boolean[]) => {
   const map = Trackmate.laneMap((typeof state !== 'undefined' && state.settings && state.settings.tmLaneMap) || null),
     lit = Array(9).fill(false);
-  on.forEach((v: any, i: any) => {
+  on.forEach((v: boolean, i: number) => {
     if (v) lit[i === 8 ? 8 : map[i]] = true;
   });
   return lit;
 };
-function tmMonLeds(on: any) {
+function tmMonLeds(on: boolean[]) {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
   const lit = tmMonLit(on);
   document.querySelectorAll('[data-tmx-led]').forEach(el => el.classList.toggle('on', !!lit[Number(el.dataset.tmxLed)]));
@@ -86,7 +86,7 @@ function tmMonTick() {
   }, 1000);
   if (hw.monTimer && typeof hw.monTimer.unref === 'function') hw.monTimer.unref();
 }
-const tmLed = (i: any) => {
+const tmLed = (i: number) => {
   hw.lit[i] = performance.now();
   tmLeds();
   clearTimeout(hw.ledTimers[i]);
@@ -98,15 +98,15 @@ const tmClearLeds = () => {
   hw.lit.fill(null);
   tmLeds();
 };
-Trackmate.link.onStatus((connected: any) => {
+Trackmate.link.onStatus((connected: boolean) => {
   if (!connected) tmClearLeds();
 });
-const tmLog = (dir: any, bytes: any, note?: any) => {
+const tmLog = (dir: string, bytes: number[] | Uint8Array, note?: string) => {
   hw.lines.push(Hardware.line(performance.now() - (hw.t0 || 0), dir, bytes, note));
   if (hw.lines.length > 3000) hw.lines.splice(0, 500);
   tmShow();
 };
-const tmNote = (text: any) => {
+const tmNote = (text: string) => {
   hw.lines.push('          ' + text);
   tmShow();
 };
@@ -132,7 +132,7 @@ const tmShow = () => {
     }
   }, 100);
 };
-const tmMsg = (t: any) => {
+const tmMsg = (t: string) => {
   const m = document.getElementById('hw-msg');
   if (m) m.textContent = t;
 };
@@ -140,10 +140,10 @@ const tmRedraw = () => {
   const b = document.getElementById('hwbox');
   if (b && document.getElementById('hw-log') && typeof renderHardwareSettings === 'function') renderHardwareSettings(b);
 };
-const tmSleep = (ms: any) => new Promise(r => setTimeout(r, ms));
+const tmSleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // send commands to the device, one after the other
-async function tmSend(list: any) {
+async function tmSend(list: Uint8Array[]) {
   for (const b of list) {
     try {
       await hw.writer.write(b);
@@ -157,7 +157,7 @@ async function tmSend(list: any) {
   return true;
 }
 // switch the track power through the interface's relay
-async function tmPower(on: any) {
+async function tmPower(on: boolean) {
   const ok = await tmSend([Hardware.trackmatePower(on, tmSettings().relayNC)]);
   if (ok) {
     Trackmate.link.setPower(on);
@@ -192,7 +192,7 @@ async function tmPowerLoad() {
 }
 // the setup the Trackmate needs before it reports sensors: number of lanes, sensor type, debounce, start
 let tmRaceLanes = 0; // the lanes of the race that is open: a reconnect or "Send setup now" during that race tells the interface those, not the Lanes of the settings
-const tmUseLanes = (n: any) => {
+const tmUseLanes = (n: number) => {
   tmRaceLanes = Number(n) > 0 ? Number(n) : 0;
 };
 const tmSetup: (lanes?: any) => any = lanes => {
@@ -201,7 +201,7 @@ const tmSetup: (lanes?: any) => any = lanes => {
 };
 
 // bytes from the port -> whole messages for the monitor, and race events through Trackmate.link
-function tmReceive(bytes: any) {
+function tmReceive(bytes: Uint8Array) {
   Trackmate.link.feed(bytes).forEach((e: any) => {
     if (e.type === 'lane' && hw.mon && typeof TmMonitor !== 'undefined') {
       const t = tmSettings();
@@ -437,7 +437,7 @@ function tmDrawPick() {
     el.onclick = null;
     return;
   }
-  el.innerHTML = `<div class="card"><strong>Choose a device</strong>${p.list.length ? p.list.map((d: any, i: any) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.deviceName || d.portName || d.productName || 'Device')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No devices found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
+  el.innerHTML = `<div class="card"><strong>Choose a device</strong>${p.list.length ? p.list.map((d: any, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.deviceName || d.portName || d.productName || 'Device')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No devices found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
   el.onclick = (ev: any) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
@@ -499,7 +499,7 @@ function renderHardwareSettings(box: any) {
       <div class="row"><label>Send bytes (hex, e.g. 01 02 FF) <input type="text" id="hw-send" style="width:14em"></label><button class="btn" id="hw-sendbtn" ${hw.open ? '' : 'disabled'}>Send</button>
         <label class="inline"><input type="checkbox" id="hw-hide" ${hw.hide === false ? '' : 'checked'}> Hide the steady 200 ms ticks</label><span id="hw-ticks" class="muted"></span>
         <button class="btn" id="hw-copy">Copy log</button><button class="btn" id="hw-save">Save log</button><button class="btn" id="hw-clear">Clear</button></div><pre id="hw-log" class="hwlog tm-log" tabindex="0" aria-label="Data received from the device"></pre></div></details></main></div></div></section>`;
-  const $ = (id: any) => document.getElementById(id),
+  const $ = (id: string) => document.getElementById(id),
     save = (patch: any) =>
       api.setSettings(patch).then(s => {
         state.settings = s;
@@ -531,7 +531,7 @@ function renderHardwareSettings(box: any) {
     });
   tmDrawPick();
   if (api.onHwChoose)
-    api.onHwChoose(async (_kind: any, list: any) => {
+    api.onHwChoose(async (_kind: string, list: any) => {
       const id = await choose(list);
       if (id !== null) api.hwChosen(id); // (null: an older question the main process already dropped)
     });
@@ -712,7 +712,7 @@ function renderHardwareSettings(box: any) {
 // connection state, serial traffic and settings remain owned by their pages.
 const HardwarePage = (() => {
   const views = new Map();
-  function view(key: any) {
+  function view(key: string) {
     if (!views.has(key)) views.set(key, { active: 'connection', open: {} });
     return views.get(key);
   }
@@ -730,9 +730,9 @@ const HardwarePage = (() => {
           `<details class="tm-section" id="${o.key}-${s.id}-section" data-interface-section="${s.id}"${(v.open[s.id] ?? s.open ?? false) ? ' open' : ''}><summary><i aria-hidden="true">${s.icon}</i><strong>${esc(s.title)}</strong><span>${esc(s.note)}</span><b aria-hidden="true">⌄</b></summary><div class="tm-content">${s.body}</div></details>`
       )
       .join('');
-    return `<section class="tm-setup interface-setup ${o.key}-setup" aria-label="${esc(o.title)} setup"><div class="tm-frame"><header class="tm-header"><div class="tm-tile" aria-hidden="true">${o.icon}</div><div class="tm-heading"><div class="tm-eyebrow">${esc(o.eyebrow || 'Timing interface')}</div><h2>${esc(o.title)}</h2><div class="tm-pills">${o.pills.map((p: any) => `<span>${esc(p)}</span>`).join('')}</div></div><div class="tm-headerstate" role="status"><i class="tm-dot${o.connected ? ' on' : ''}" aria-hidden="true"></i>${esc(o.status)}</div></header><div class="tm-body"><nav class="tm-rail" aria-label="${esc(o.title)} sections"><div class="tm-railcap">${esc(o.railTitle || 'Set up the interface')}</div>${nav}<aside class="tm-railhelp"><b>${esc(o.helpTitle)}</b><p>${esc(o.help)}</p></aside></nav><main class="tm-main"><div class="tm-say"><i aria-hidden="true">▸</i><div><div class="tm-eyebrow">In plain words</div><p>${o.description}</p></div></div>${sections}</main></div>${o.footer ? `<footer class="interface-footer">${o.footer}</footer>` : ''}</div></section>`;
+    return `<section class="tm-setup interface-setup ${o.key}-setup" aria-label="${esc(o.title)} setup"><div class="tm-frame"><header class="tm-header"><div class="tm-tile" aria-hidden="true">${o.icon}</div><div class="tm-heading"><div class="tm-eyebrow">${esc(o.eyebrow || 'Timing interface')}</div><h2>${esc(o.title)}</h2><div class="tm-pills">${o.pills.map((p: string) => `<span>${esc(p)}</span>`).join('')}</div></div><div class="tm-headerstate" role="status"><i class="tm-dot${o.connected ? ' on' : ''}" aria-hidden="true"></i>${esc(o.status)}</div></header><div class="tm-body"><nav class="tm-rail" aria-label="${esc(o.title)} sections"><div class="tm-railcap">${esc(o.railTitle || 'Set up the interface')}</div>${nav}<aside class="tm-railhelp"><b>${esc(o.helpTitle)}</b><p>${esc(o.help)}</p></aside></nav><main class="tm-main"><div class="tm-say"><i aria-hidden="true">▸</i><div><div class="tm-eyebrow">In plain words</div><p>${o.description}</p></div></div>${sections}</main></div>${o.footer ? `<footer class="interface-footer">${o.footer}</footer>` : ''}</div></section>`;
   }
-  function bind(box: any, key: any) {
+  function bind(box: any, key: string) {
     const v = view(key),
       sections: any[] = [],
       buttons: any[] = [];

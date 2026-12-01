@@ -19,7 +19,7 @@ const HomeStatsLib = (function (root: any) {
 
   const okTime = (l: any) => Number.isFinite(Number(l && l.time)) && Number(l.time) > 0;
   const racing = (l: any) => !!l && !l.token; // (a lap of a Time Token Session is in the other pool)
-  const plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   // ---- the record to beat ----
   // the fastest lap on a track that counts for the track record (a lap that was removed from the records, an invalid or a too slow lap, does not)
@@ -47,7 +47,7 @@ const HomeStatsLib = (function (root: any) {
   // -> null when the setup has no track; else { record: null | { time, text, driver, car, date, setupName }, line }
   function recordCard(ctx: any) {
     const { laps, sessions, trackId, driverIds } = ctx,
-      nameOf = (id: any) => (ctx.driverName && ctx.driverName(id)) || (id ? '(deleted)' : 'Guest');
+      nameOf = (id: string | undefined) => (ctx.driverName && ctx.driverName(id)) || (id ? '(deleted)' : 'Guest');
     if (!trackId) return null;
     const rec = trackRecord(laps, trackId);
     if (!rec) return { record: null, line: '' };
@@ -181,7 +181,7 @@ const HomeStatsLib = (function (root: any) {
       if (!name) return;
       let laps = 0,
         distance: any = null;
-      byTrack.forEach((list: any, trackId: any) => {
+      byTrack.forEach((list: any, trackId: string) => {
         laps += list.length;
         const d = S.figures(list, (ctx.tracks || []).find((t: any) => t.id === trackId) || {}, '').distance;
         if (d !== null) distance = (distance || 0) + d;
@@ -226,11 +226,11 @@ const HomeStatsLib = (function (root: any) {
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d;
   }
-  const yearStart = (now: any) => {
+  const yearStart = (now: Date) => {
     const d = new Date(now);
     return new Date(d.getFullYear(), 0, 1);
   };
-  const whole = (v: any, lo: any, hi: any, d: any) => {
+  const whole = (v: string | number | undefined, lo: number, hi: number, d: number) => {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
   };
@@ -248,7 +248,7 @@ const HomeStatsLib = (function (root: any) {
   function recent(ctx: any) {
     const n = whole(ctx.count, 1, 20, 5);
     return (ctx.sessions || [])
-      .map((s: any, i: any) => ({ s, i }))
+      .map((s: any, i: number) => ({ s, i }))
       .filter((x: any) => x.s && x.s.sessionType !== 'tokens')
       .sort((a: any, b: any) => String(b.s.date || '').localeCompare(String(a.s.date || '')) || b.i - a.i)
       .slice(0, n)
@@ -410,7 +410,7 @@ const HomeStatsLib = (function (root: any) {
         // (1.35.1: swaps by distance; the lengths are kept in metres, n.distUnit says how to show them)
         const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance,
           at = setup.swapWhere === 'anywhere' ? ', anywhere on the track' : ', at the line',
-          one = (v: any) =>
+          one = (v: number) =>
             Ds.text(
               v,
               n.distUnit,
@@ -541,7 +541,7 @@ const HomeStatsLib = (function (root: any) {
   };
   // how many places are ready, with the words for it: "3 of 4 lanes are ready". A participant that is not here today (a rotation) is not counted.
   // blocked: something else stops the race (a driver on two lanes, a team without drivers...): then a full grid is "filled in", not "ready".
-  function lights(rows: any, mode: any, noun: any, blocked: any) {
+  function lights(rows: any, mode: any, noun: string | undefined, blocked?: boolean) {
     const list = (rows || []).filter((r: any) => !(r && r.absent)),
       ok = list.map((r: any) => mode?.ready?.(r) ?? rowReady(r, mode)),
       n = ok.filter(Boolean).length,
@@ -621,13 +621,13 @@ const HomeStatsLib = (function (root: any) {
     const n = whole(ctx.count, 1, 20, 10),
       list = races(ctx.sessions);
     return [...new Set((ctx.driverIds || []).filter(Boolean))].map(id => {
-      const all = list.map((s: any) => placeOf(s, id)).filter((p: any) => p !== null);
+      const all = list.map((s: any) => placeOf(s, id)).filter((p: string | number | null | undefined) => p !== null);
       return {
         driverId: id,
         name: (ctx.driverName && ctx.driverName(id)) || '',
         places: all.slice(0, n),
         races: all.length,
-        wins: all.filter((p: any) => p === 1).length
+        wins: all.filter((p: string | number) => p === 1).length
       };
     });
   }
@@ -676,16 +676,16 @@ const HomeStatsLib = (function (root: any) {
     wins: [1, 5, 10, 25, 50, 75, 100, 150, 200, 300, 500],
     laps: [500, 1000, 2000, 2500, 5000, 7500, 10000, 15000, 20000, 25000, 50000, 100000]
   };
-  const nextStep = (kind: any, v: any) => (STEPS as any)[kind].find((x: any) => x > v) || null;
+  const nextStep = (kind: string, v: number) => (STEPS as any)[kind].find((x: number) => x > v) || null;
   function milestones(ctx: any) {
     const list = races(ctx.sessions),
       out: any[] = [];
     [...new Set((ctx.driverIds || []).filter(Boolean))].forEach(id => {
       const name = (ctx.driverName && ctx.driverName(id)) || '';
       if (!name) return;
-      const places = list.map((s: any) => placeOf(s, id)).filter((p: any) => p !== null),
+      const places = list.map((s: any) => placeOf(s, id)).filter((p: string | number | null | undefined) => p !== null),
         n = places.length,
-        w = places.filter((p: any) => p === 1).length;
+        w = places.filter((p: string | number) => p === 1).length;
       const r = nextStep('races', n);
       if (r) out.push({ kind: 'races', name, at: r, now: n, left: r - n, tonight: r - n === 1 });
       const v = nextStep('wins', w);

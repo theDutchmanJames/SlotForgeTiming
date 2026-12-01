@@ -8,13 +8,13 @@ function source(s: any) {
   return {
     revision: () => C.revision(s),
     homeSummary: (o: any, context: any) => require('./sqlite-home').summary(s, o, context),
-    meta(entity: any) {
+    meta(entity: string) {
       return s
         .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
         .all(entity)
         .map((r: any) => R.project(s, entity, r.id));
     },
-    get: (entity: any, id: any) => s.get(entity, id, true)?.value ?? null,
+    get: (entity: string, id: string) => s.get(entity, id, true)?.value ?? null,
     *sessions() {
       for (const { id } of s.statement('SELECT id FROM history_sessions ORDER BY ordinal').iterate())
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)
@@ -27,11 +27,11 @@ function source(s: any) {
         .iterate(o.trackId, o.champId, o.champId))
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)
     },
-    navigationSession: (id: any) => {
+    navigationSession: (id: string) => {
       const row = s.get('sessions', id, false)?.value;
       return row ? H.sessionValue(row) : null;
     },
-    *laps(trackId: any) {
+    *laps(trackId?: string | null) {
       const rows =
         trackId === undefined
           ? s
@@ -51,20 +51,20 @@ function source(s: any) {
 const home = (s: any, o: any) => s.transaction(() => D.home(source(s), o));
 const navigation = (s: any, o: any) => s.transaction(() => D.navigation(source(s), o));
 const race = (s: any, o: any) => s.transaction(() => Race.read(source(s), o));
-const charts = (s: any, ids: any) => s.transaction(() => require('./display-read').charts(source(s), ids));
+const charts = (s: any, ids: string[]) => s.transaction(() => require('./display-read').charts(source(s), ids));
 const season = (s: any, o: any) =>
   s.transaction(() => {
     const H = require('./sqlite-history');
     return require('./season-read').read(
       {
-        championship: (id: any) => s.get('championships', id, false)?.value,
-        *sessions(id: any) {
+        championship: (id: string) => s.get('championships', id, false)?.value,
+        *sessions(id: string) {
           for (const row of s
             .statement("SELECT id FROM history_sessions WHERE json_extract(summary,'$.champ.id')=? ORDER BY ordinal")
             .iterate(id))
             yield H.sessionValue(s, row.id);
         },
-        *laps(id: any, p: any) {
+        *laps(id: string, p: any) {
           for (const row of s
             .statement(
               "SELECT f.json FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]' WHERE l.sessionId=? AND (?=1 OR l.driverId=?) ORDER BY r.ordinal"
@@ -74,7 +74,7 @@ const season = (s: any, o: any) =>
             if (p.asTeam ? lap.teamId === p.teamId : lap.driverId === p.driverId) yield lap;
           }
         },
-        track: (id: any) => H.selected(s, 'tracks', id, require('./history-read').TRACK)
+        track: (id: string) => H.selected(s, 'tracks', id, require('./history-read').TRACK)
       },
       o
     );

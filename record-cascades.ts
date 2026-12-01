@@ -2,7 +2,7 @@
 // Shared domain deletion rules; each backend supplies its transaction and lap/counter removal.
 const PaddockRecords = require('./paddockrecords');
 const schema = require('./schema');
-function dependencies(entity: any) {
+function dependencies(entity: string) {
   const special = {
     tracks: ['sessions', 'fuelrules', 'championships', 'virtualrivalsystems'],
     drivers: ['sessions', 'teams', 'championships', 'multiclasssystems'],
@@ -21,7 +21,7 @@ function dependencies(entity: any) {
     ])
   ];
 }
-function remove(d: any, entity: any, id: any, removeLapsWhere: any) {
+function remove(d: any, entity: string, id: string, removeLapsWhere: any) {
   if (['tracks', 'drivers', 'slotcars', 'laps'].includes(entity))
     for (const s of d.sessions) {
       const key = entity === 'drivers' ? 'driverId' : 'carId';
@@ -87,7 +87,7 @@ function remove(d: any, entity: any, id: any, removeLapsWhere: any) {
       if (Array.isArray(p.driverClasses)) p.driverClasses = p.driverClasses.filter((a: any) => a.driverId !== id);
     });
     d.teams.forEach((t: any) => {
-      if (Array.isArray(t.drivers)) t.drivers = t.drivers.filter((x: any) => x !== id);
+      if (Array.isArray(t.drivers)) t.drivers = t.drivers.filter((x: string) => x !== id);
     });
     removeLapsWhere((l: any) => l.driverId === id);
     d.sessions.forEach((s: any) => {
@@ -108,7 +108,7 @@ function remove(d: any, entity: any, id: any, removeLapsWhere: any) {
 }
 // (2.4) One driver merged into another: the kept driver takes over every lap, result, team place, roster place and class of the duplicate,
 // then the duplicate is removed. relabelLapsWhere(pred, patch) lets the backend change the laps so its own caches stay right.
-function merge(d: any, fromId: any, intoId: any, relabelLapsWhere: any) {
+function merge(d: any, fromId: unknown, intoId: unknown, relabelLapsWhere: any) {
   if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw new Error('Choose two drivers to merge.');
   if (fromId === intoId) throw new Error('A driver cannot be merged into itself.');
   const from = (d.drivers || []).find((r: any) => r.id === fromId),
@@ -126,7 +126,7 @@ function merge(d: any, fromId: any, intoId: any, relabelLapsWhere: any) {
   const named = (e: any) => e.driverId === fromId || (e.changes || []).some((change: any) => change.driverId === fromId);
   // (2.4.0 review) every driver link of a result (team members, stints, best lap by, class and heat rows, virtual rivals), as an export follows them
   const T = require('./transfer'),
-    linked = (entity: any, row: any) => T.refsOf(entity, row).filter((r: any) => r.entity === 'drivers' && r.get() === fromId);
+    linked = (entity: string, row: any) => T.refsOf(entity, row).filter((r: any) => r.entity === 'drivers' && r.get() === fromId);
   for (const s of d.sessions || []) {
     const affected =
       (d.laps || []).some((l: any) => l.sessionId === s.id && l.driverId === fromId) ||
@@ -166,7 +166,7 @@ function merge(d: any, fromId: any, intoId: any, relabelLapsWhere: any) {
   (d.teams || []).forEach((t: any) => {
     if (!Array.isArray(t.drivers) || !t.drivers.includes(fromId)) return;
     const out: any[] = [];
-    for (const x of t.drivers.map((x: any) => (x === fromId ? intoId : x))) if (x !== intoId || !out.includes(x)) out.push(x);
+    for (const x of t.drivers.map((x: string) => (x === fromId ? intoId : x))) if (x !== intoId || !out.includes(x)) out.push(x);
     t.drivers = out;
   });
   (d.championships || []).forEach((c: any) => {

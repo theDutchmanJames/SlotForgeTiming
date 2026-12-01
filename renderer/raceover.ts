@@ -50,7 +50,7 @@ const RaceOverLib = (function (root: any) {
     let changes = 0;
     if (S) {
       const names = F.per.map((p: any) => (p.x.asTeam && p.x.teamName) || p.x.driverName),
-        leaderAt = (k: any) => S.pos.findIndex((a: any) => a[k] === 1);
+        leaderAt = (k: number) => S.pos.findIndex((a: number[]) => a[k] === 1);
       let lead = leaderAt(0),
         lastChange = 0;
       for (let k = 1; k < S.K; k++) {
@@ -145,8 +145,8 @@ const RaceOverLib = (function (root: any) {
       B = 20,
       pw = W - L - 10,
       ph = H - T - B;
-    const x = (k: any) => L + (S.K === 1 ? 0 : (k * pw) / (S.K - 1)),
-      y = (p: any) => T + (n === 1 ? 0 : ((p - 1) * ph) / (n - 1));
+    const x = (k: number) => L + (S.K === 1 ? 0 : (k * pw) / (S.K - 1)),
+      y = (p: number) => T + (n === 1 ? 0 : ((p - 1) * ph) / (n - 1));
     const step = S.K > 150 ? 25 : S.K > 60 ? 10 : 5;
     let svg = `<svg class="ro-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="The place of every driver after every lap">`;
     for (let p = 1; p <= n; p++)
@@ -154,16 +154,16 @@ const RaceOverLib = (function (root: any) {
     for (let k = 0; k < S.K; k++)
       if (k === 0 || (k + 1) % step === 0) svg += `<text class="ro-xl" x="${x(k).toFixed(1)}" y="${H - 4}">${k + 1}</text>`;
     const colours = f.per.map(
-      (_p: any, i: any) => colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
+      (_p: any, i: number) => colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
     );
     for (let i = S.pos.length - 1; i >= 0; i--) {
-      const pts = S.pos[i].map((r: any, k: any) => (r ? `${x(k).toFixed(1)},${y(r).toFixed(1)}` : '')).filter(Boolean);
+      const pts = S.pos[i].map((r: number, k: number) => (r ? `${x(k).toFixed(1)},${y(r).toFixed(1)}` : '')).filter(Boolean);
       if (pts.length)
         svg += `<polyline class="ro-ln${i === 0 ? ' win' : ''}" points="${pts.join(' ')}" style="stroke:${esc(colours[i])}"/>`;
     }
     svg += '</svg>';
     const names = f.per.map((p: any) => (p.x.asTeam && p.x.teamName) || p.x.driverName);
-    const legend = `<div class="ro-legend">${names.map((nm: any, i: any) => `<span style="--c:${esc(colours[i])}">${esc(nm)}</span>`).join('')}</div>`;
+    const legend = `<div class="ro-legend">${names.map((nm: string, i: number) => `<span style="--c:${esc(colours[i])}">${esc(nm)}</span>`).join('')}</div>`;
     const moments = f.moments.length
       ? `<ul class="ro-mom">${f.moments.map((m: any) => `<li class="${esc(m.kind || '')}"><span class="lap">Lap ${esc(m.lap)}</span><i style="--c:${esc(colours[m.who] || 'var(--muted)')}"></i><span>${esc(m.text)}</span></li>`).join('')}</ul>`
       : '';
@@ -233,7 +233,7 @@ const RaceOverLib = (function (root: any) {
       )
       .join('');
     // (a big roster: everyone with points (at least three rows); the drivers without a point are one line)
-    const shown = after.filter((d: any, i: any) => i < 3 || (gain.get(d.id) && gain.get(d.id).change) || Number(d.total) > 0),
+    const shown = after.filter((d: any, i: number) => i < 3 || (gain.get(d.id) && gain.get(d.id).change) || Number(d.total) > 0),
       zero = after.length - shown.length;
     const table = `<table class="ro-st"><thead><tr><th>Pos</th><th>Driver</th><th class="c">Move</th><th class="r">This race</th><th class="r">Total</th></tr></thead><tbody>${shown
       .map(
@@ -246,7 +246,9 @@ const RaceOverLib = (function (root: any) {
     const award = o.awarded
       ? `<div class="ro-aw" role="status"><span>✓ The points of this race are in the standings</span>${btn('champ-undo', 'Undo')}<button type="button" class="btn ro-quietdanger" data-ro="champ-off">Do not count this race</button></div>`
       : `<div class="ro-aw wait" role="status"><span>These points are not in the standings yet</span>${btn('champ-award', 'Award these points', true)}<button type="button" class="btn ro-quietdanger" data-ro="champ-off">Do not count this race</button></div>`;
-    const notes = (view.notes || []).length ? `<div class="ro-notes">${view.notes.map((n: any) => `<p>${esc(n)}</p>`).join('')}</div>` : '';
+    const notes = (view.notes || []).length
+      ? `<div class="ro-notes">${view.notes.map((n: string) => `<p>${esc(n)}</p>`).join('')}</div>`
+      : '';
     return card(
       'Title fight',
       `${esc(view.name)} · after ${esc(view.roundLabel || 'round ' + view.round)} of ${esc(rounds)}`,
@@ -259,7 +261,7 @@ const RaceOverLib = (function (root: any) {
       return `<section class="ro-next done"><div><div class="ro-k">${esc(name)}</div><h3 class="ro-nh">The season is complete</h3><p class="ro-sub">Every round is driven. The final standings are in Database › Results › Championships.</p></div></section>`;
     return `<section class="ro-next"><div><div class="ro-k">Next in ${esc(name)}</div><h3 class="ro-nh">${esc(next.label)}${next.track ? ' · ' + esc(next.track) : ''}</h3><p class="ro-sub">${[next.date, next.lanes ? plural(next.lanes, 'lane', 'lanes') : ''].filter(Boolean).map(esc).join(' · ')}</p>${
       (next.sessions || []).length
-        ? `<div class="ro-ses">${next.sessions.map((s: any) => `<span>${esc(s)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`
+        ? `<div class="ro-ses">${next.sessions.map((s: string) => `<span>${esc(s)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`
         : ''
     }</div><p class="ro-sub ro-nhint">${esc(next.goLabel || 'Go to the next round')} opens Home with its first session loaded.</p></section>`;
   }
@@ -273,10 +275,10 @@ const RaceOverLib = (function (root: any) {
       w = rows[0];
     if (!p || rows.length < 2 || !w || !Number.isFinite(w.total) || w.out) return '';
     const lens = (Array.isArray(p.lens) ? p.lens : []).map(Number),
-      anyLen = lens.find((x: any) => x > 0) || null,
+      anyLen = lens.find((x: number) => x > 0) || null,
       lenOf = (x: any): number | null => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen);
     const ft = p.unit === 'ft',
-      dist = (m: any) =>
+      dist = (m: number) =>
         ft
           ? m < 0.3048
             ? Math.round(m * 39.3701) + ' in'
@@ -289,7 +291,7 @@ const RaceOverLib = (function (root: any) {
     const raw = (x: any) => (Number.isFinite(x.raw) ? x.raw : x.total),
       wr = raw(w);
     if (rows.some((x: any) => x !== w && !x.out && x.laps === w.laps && Number.isFinite(raw(x)) && raw(x) < wr)) return '';
-    const at = rows.map((x: any, i: any) => {
+    const at = rows.map((x: any, i: number) => {
       if (i === 0) return { x, gap: 0, m: 0, on: true };
       if (x.out || x.laps !== w.laps || !Number.isFinite(raw(x))) return { x, on: false };
       const gap = raw(x) - wr,
@@ -323,7 +325,7 @@ const RaceOverLib = (function (root: any) {
           rows
             .map(lenOf)
             .filter((x: any) => x > 0)
-            .map((x: any) => Math.round(x * 100) / 100)
+            .map((x: number) => Math.round(x * 100) / 100)
         )
       ],
       lapText = !used.length
@@ -412,11 +414,11 @@ const RaceOverLib = (function (root: any) {
   // rows: [{ pos, name, lane, heats: [pts|null per heat], final, add, move, total }]; o.byPoints, o.heatNames, o.showAdd, o.showMove
   function heatStandings(rows: any[], o: ROOptions = {}) {
     const names = o.heatNames || [],
-      tops = names.map((_: any, k: any) =>
+      tops = names.map((_: string, k: number) =>
         rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && r.heats[k] > m ? r.heats[k] : m), -Infinity)
       ),
       top = rows.reduce((m, r) => (Number.isFinite(r.total) && r.total > m ? r.total : m), 0);
-    const head = `<tr><th>Pos</th><th>Driver</th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: any) => `<th class="c">${esc(n)}</th>`).join('')}${o.finals ? '<th class="c">Final</th>' : ''}${o.showAdd ? '<th class="r">This heat</th>' : ''}<th class="r">${o.byPoints ? 'Points' : 'Laps'}</th></tr>`;
+    const head = `<tr><th>Pos</th><th>Driver</th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c">${esc(n)}</th>`).join('')}${o.finals ? '<th class="c">Final</th>' : ''}${o.showAdd ? '<th class="r">This heat</th>' : ''}<th class="r">${o.byPoints ? 'Points' : 'Laps'}</th></tr>`;
     const body = rows
       .map(r => {
         const c = colorOf(o, r.lane),
@@ -424,7 +426,7 @@ const RaceOverLib = (function (root: any) {
             ? ''
             : `<td class="c">${r.move > 0 ? `<span class="ro-mv up">▲ ${r.move}</span>` : r.move < 0 ? `<span class="ro-mv dn">▼ ${-r.move}</span>` : '<span class="ro-mv eq">–</span>'}</td>`;
         return `<tr><td><span class="ro-pos sm p${esc(r.pos)}">${esc(r.pos)}</span></td><td${c ? ` style="--c:${esc(c)}"` : ''}><span class="ro-dot"></span><b>${esc(r.name)}</b></td>${mv}${names
-          .map((_: any, k: any) => {
+          .map((_: string, k: number) => {
             const v = r.heats[k];
             return `<td class="h${!Number.isFinite(v) ? ' no' : o.byPoints && v === tops[k] && v > 0 ? ' top' : ''}">${Number.isFinite(v) ? esc(num(v)) : '–'}</td>`;
           })
@@ -466,7 +468,7 @@ const RaceOverLib = (function (root: any) {
     const runs = (a && a.runs) || [];
     return `<div class="ro-aside">${runs
       .map(
-        (r: any, i: any) =>
+        (r: any, i: number) =>
           `<p>${runs.length > 1 ? `Run ${i + 1}` : 'The first run'} is set aside: <s>${esc(r.result)}</s>${r.changes ? ` <small>(with ${r.changes} ${r.changes === 1 ? 'change' : 'changes'} made in its review)</small>` : ''}</p>`
       )
       .join('')}<p>When ${esc(
@@ -481,7 +483,7 @@ const RaceOverLib = (function (root: any) {
     const nx = o.next || { name: 'The next heat', drivers: [] };
     const tiles = nx.drivers.length
       ? `<div class="ro-lu" aria-label="The line-up of ${esc(nx.name)}">${nx.drivers
-          .map((d: any, i: any) => {
+          .map((d: any, i: number) => {
             // (a final before the lanes are chosen: no lane yet, so a helmet in grey)
             const c = colorOf(o, d.lane),
               noLane = !Number.isInteger(d.lane),

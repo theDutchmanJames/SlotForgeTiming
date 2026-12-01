@@ -8,7 +8,7 @@ const BannerLib = (function (root: any) {
   };
 
   // The part of the picture that stays in view when it is cropped: x and y in percent, from 0 (the left / top of the picture) to 100 (the right / bottom). 50 and 50 is the middle.
-  const percent = (v: any) => {
+  const percent = (v?: unknown) => {
     const n = typeof v === 'string' && !v.trim() ? NaN : Number(v);
     return (typeof v === 'number' || typeof v === 'string') && Number.isFinite(n)
       ? Math.round(Math.min(100, Math.max(0, n)) * 10) / 10
@@ -81,9 +81,9 @@ const BannerLib = (function (root: any) {
   };
 
   // The position after the picture is dragged dx, dy pixels from where it was at `from`. The picture follows the pointer, so dragging right shows more of its left side.
-  const drag = (box: any, natural: any, from: any, dx: any, dy: any) => {
+  const drag = (box: any, natural: any, from: any, dx: number, dy: number) => {
     const o = overflow(box, natural),
-      move = (at: any, d: any, room: any) => (room < 1 ? at : percent(at - (d / room) * 100));
+      move = (at: number, d: number, room: number) => (room < 1 ? at : percent(at - (d / room) * 100));
     return { x: move(from.x, dx, o.x), y: move(from.y, dy, o.y) };
   };
 

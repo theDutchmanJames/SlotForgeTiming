@@ -38,7 +38,7 @@ function register({
   const idle = () => {
     if (isRacing()) throw Error('Finish the race and finalise its results before changing content packs.');
   };
-  const handle = (name: any, fn: any, mutation = false) =>
+  const handle = (name: string, fn: any, mutation = false) =>
     ipcMain.handle('packs:' + name, async (e: any, ...args: any[]) => {
       owner(e);
       if (mutation) {
@@ -100,13 +100,13 @@ function register({
     true
   );
   handle('enable', (_e: any, id: any, on: any) => store.enable(id, on), true);
-  handle('remove', (_e: any, id: any) => store.remove(id), true);
+  handle('remove', (_e: any, id: string) => store.remove(id), true);
   handle('rollback', (_e: any, id: any) => store.rollback(id), true);
   handle('disableAll', () => store.disableAll(), true);
   handle('recover', () => store.recover(), true);
   handle(
     'copy',
-    async (_e: any, id: any) => {
+    async (_e: any, id: string) => {
       await waitStorage();
       idle();
       const p = store.available(id);

@@ -1,7 +1,7 @@
 // The frame of a widget: border shade, a border colour of your own, border thickness, no border, transparency (renderer/frame.js)
 const F = require('../renderer/frame.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // the three settings, with what happens to rubbish
 ok('no setting at all: the theme\'s own border, a quarter white, solid', F.mode({}) === '' && F.shade({}) === 37.5 && F.transparency({}) === 0);

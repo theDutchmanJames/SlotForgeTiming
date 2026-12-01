@@ -50,7 +50,7 @@ test('which layouts use a chart design or a picture set', () => {
 });
 
 test('the suggestions for a word a text does not know', () => {
-  const sug = (type: any, text: any) => C.unknownWords({ type, opt: { text } }).map((u: any) => [u.word, u.suggest]);
+  const sug = (type: string, text: string) => C.unknownWords({ type, opt: { text } }).map((u: any) => [u.word, u.suggest]);
   assert.deepEqual(sug('textrace', '{racename} {racedist}'), [
     ['racename', 'session'],
     ['racedist', 'racedistance']

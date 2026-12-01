@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const source=fs.readFileSync(path.join(__dirname,'../renderer/plugindisplayclient.js'),'utf8');
 let now=0,calls: any[]=[],settle;
 const c: any={console,Date,performance:{now:()=>now},document:{hidden:true},setInterval:()=>1,PluginDisplay:{snapshot:(S: any)=>({session:S.raceId})},api:{pluginDisplayCatalog:async()=>[],pluginDisplayRender:async(s: any,req: any)=>{calls.push({s,req});return Object.fromEntries(req.map((r: any)=>[r.key,{view:{kind:'text',text:r.key}}]));}}};c.window=c;vm.createContext(c);vm.runInContext(source,c);const client=c.PluginDisplayClient;
-const req=(key: any,kind='widgets')=>({key,kind,plugin:'test.views',item:'view',lane:0,settings:{}}),state={raceId:'race-1'};
+const req=(key: string,kind='widgets')=>({key,kind,plugin:'test.views',item:'view',lane:0,settings:{}}),state={raceId:'race-1'};
 (async()=>{
  for(let i=0;i<100;i++)client.read(req('same'),state);await client.tick();assert.equal(calls.length,1);assert.equal(calls[0].req.length,1,'100 identical widgets share one worker request');
  client.read(req('private-page','pages'),state);now=500;await client.tick();assert(!Object.hasOwn(client.raceViews('race-1'),'private-page'),'Page output is never broadcast as race widgets');

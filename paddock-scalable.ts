@@ -5,12 +5,12 @@ const { createHash } = require('node:crypto');
 const ROOT = '/v1/scalable',
   MAX = 8 * 1024 * 1024,
   PHOTO = 12 * 1024 * 1024;
-const id = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
-const cursor = (x: any) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
-function check(ok: any) {
+const id = (x: unknown) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
+const cursor = (x: unknown) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(x);
+function check(ok: boolean) {
   if (!ok) throw Error('Invalid Paddock scalable response; the previous catalogue was kept.');
 }
-function media(value: any, carId: any) {
+function media(value: any, carId: string) {
   if (value === null) return null;
   check(
     value &&
@@ -43,8 +43,8 @@ class Scalable {
   declare databaseId: any;
   declare pending: any;
   declare photos: any;
-  constructor(call: any, databaseId: any) {
-    this.call = (route: any) => call(route, undefined, MAX);
+  constructor(call: any, databaseId: string) {
+    this.call = (route: string) => call(route, undefined, MAX);
     this.databaseId = databaseId;
     this.photos = new Map<any, any>();
     this.bytes = 0;
@@ -96,7 +96,7 @@ class Scalable {
     }
     throw Error('Paddock catalogue exceeds the supported page count.');
   }
-  async changes(applied: any) {
+  async changes(applied: string) {
     check(cursor(applied));
     const entries = new Map<any, any>();
     let next = applied;
@@ -123,7 +123,7 @@ class Scalable {
     // backlog only grew and every refresh failed
     return { reset: true };
   }
-  async profile(carId: any) {
+  async profile(carId: string) {
     check(id(carId));
     const v = await this.call(ROOT + '/cars/' + carId + '/profile'),
       p = v?.profile;

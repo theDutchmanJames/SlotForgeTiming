@@ -6,7 +6,7 @@ const {migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite
 const seed=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
 function photo(text='a'.repeat(300000)){const picture='data:image/png;base64,'+Buffer.from(text).toString('base64'),hash=crypto.createHash('sha256').update(picture).digest('hex');return {picture,ref:{hash,size:Buffer.byteLength(picture),mime:'image/png',encoding:'utf8-data-uri',url:'/v1/scalable/cars/car-a/media/'+hash}};}
 function remote(){const p=seed();p.car.picture='';const pic=photo();let cursor='initial',changes: any[]=[],reset=false;const requests: any[]=[];
- const call=async (route: any)=>{requests.push(route);const base={version:1,databaseId:p.databaseId};
+ const call=async (route: string)=>{requests.push(route);const base={version:1,databaseId:p.databaseId};
   if(route==='/v1/status')return {id:p.databaseId,name:'Scalable test host',revision:1,permissions:{timingResults:true},capabilities:{timing:{versions:[1]},scalable:{version:1,root:'/v1/scalable'}}};
   if(route.startsWith('/v1/scalable/changes'))return {...base,kind:'cars',resetRequired:reset,reason:reset?'configuration-dependency':null,cursor,entries:changes,more:false};
   if(route==='/v1/scalable/cars')return {...base,snapshot:cursor,cursor,cars:[car({...p.car,revision:p.configuration.carRevision,media:pic.ref})],nextOffset:null};
@@ -16,17 +16,17 @@ function remote(){const p=seed();p.car.picture='';const pic=photo();let cursor='
  };
  return {p,pic,requests,call,change(operation='invalidate'){cursor='next';changes=[{carId:'car-a',operation}];},reset(){reset=true;cursor='reset';}};
 }
-async function setup(t: any,kind: any){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-scalable-')),file=path.join(dir,'source.json'),db=new Database(file);db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any;const work=path.join(dir,'work');
+async function setup(t: import('node:test').TestContext,kind: string){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-scalable-')),file=path.join(dir,'source.json'),db=new Database(file);db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any;const work=path.join(dir,'work');
  if(kind==='sqlite'){migrateCopy({source:file,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),work);worker=new Client();await worker.openWorking(work);repo=new Repo(worker);}
- const client=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db),r: any=remote();client.hostRequest=(_b: any,route: any)=>r.call(route);await client.connect({address:'127.0.0.1:5001',code:'test'});clearTimeout(client.timer);
+ const client=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db),r: any=remote();client.hostRequest=(_b: string,route: string)=>r.call(route);await client.connect({address:'127.0.0.1:5001',code:'test'});clearTimeout(client.timer);
  t.after(async()=>{client.stop();await client.idle();await worker?.close();await db.writesIdle();if(repo)assert.deepEqual(fs.readFileSync(file),original);fs.rmSync(dir,{recursive:true,force:true});});
- return {client,r,db,worker,work,get:async (id: any)=>repo?(await repo.get('slotcars',id,true)).record.value:db.data.slotcars.find((c: any)=>c.id===id)};
+ return {client,r,db,worker,work,get:async (id: string)=>repo?(await repo.get('slotcars',id,true)).record.value:db.data.slotcars.find((c: any)=>c.id===id)};
 }
 for(const kind of ['json','sqlite']){
- test(kind+': wishlist capability forces a full legacy-cache refresh without a revision bump, then normal deltas resume',async (t: any)=>{
+ test(kind+': wishlist capability forces a full legacy-cache refresh without a revision bump, then normal deltas resume',async (t: import('node:test').TestContext)=>{
   const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'),pinned=await client.prepare([linked.id]);
   const old=await client.storage.cache(),call=r.call;let purchased: any=false,fail=true;
-  r.call=async (route: any)=>{const v=await call(route);if(route==='/v1/status')return {...v,capabilities:{...v.capabilities,wishlist:1}};if(route==='/v1/scalable/cars'){if(fail)throw Error('interrupted membership refresh');return {...v,cars:purchased?v.cars:[]};}return v;};
+  r.call=async (route: string)=>{const v=await call(route);if(route==='/v1/status')return {...v,capabilities:{...v.capabilities,wishlist:1}};if(route==='/v1/scalable/cars'){if(fail)throw Error('interrupted membership refresh');return {...v,cars:purchased?v.cars:[]};}return v;};
   let v=await client.catalogue(true,false);assert.match(v.error,/interrupted/);assert.equal(v.cars.length,0);assert.deepEqual(await client.storage.cache(),old);assert.equal((await client.connection()).connection.wishlistFiltering,1);
   const restarted=new Paddock(null,{storage:client.storage,deliveryStore:client.deliveryStore});
   try{assert.equal((await restarted.catalogueView(false)).cars.length,0);await assert.rejects(restarted.prepare([linked.id]),/membership has not been verified/);}finally{restarted.stop();await restarted.idle();}
@@ -36,75 +36,75 @@ for(const kind of ['json','sqlite']){
   const before=r.requests.length;await client.catalogue(true,false);assert(!r.requests.slice(before).includes('/v1/scalable/cars'));
   r.change('remove');v=await client.catalogue(true,false);assert.equal(v.cars.length,0);assert.equal((await get(linked.id)).paddock.archived,true);
  });
- test(kind+': explicit wishlist rejection cannot become an offline race capture',async (t: any)=>{
+ test(kind+': explicit wishlist rejection cannot become an offline race capture',async (t: import('node:test').TestContext)=>{
   const {client,r}=await setup(t,kind);const linked=await client.link('car-a'),call=r.call;
-  r.call=(route: any)=>{if(route.endsWith('/profile'))throw Object.assign(Error('This car is on the Wishlist. Mark it purchased in Paddock.'),{code:'CAR_WISHLIST'});return call(route);};
+  r.call=(route: string)=>{if(route.endsWith('/profile'))throw Object.assign(Error('This car is on the Wishlist. Mark it purchased in Paddock.'),{code:'CAR_WISHLIST'});return call(route);};
   await assert.rejects(client.prepare([linked.id]),(e: any)=>e.code==='CAR_WISHLIST');
  });
- test(kind+': legacy linked photo survives extension upgrade without crossing the catalogue write boundary',async (t: any)=>{
-  const {client,r,get}=await setup(t,kind);const old=client.scalable;client.scalable=null;const request=client.hostRequest;client.hostRequest=async(_b: any,route: any)=>route.startsWith('/v1/timing/cars/')?{...structuredClone(r.p),car:{...r.p.car,picture:r.pic.picture}}:r.call(route);
+ test(kind+': legacy linked photo survives extension upgrade without crossing the catalogue write boundary',async (t: import('node:test').TestContext)=>{
+  const {client,r,get}=await setup(t,kind);const old=client.scalable;client.scalable=null;const request=client.hostRequest;client.hostRequest=async(_b: string,route: string)=>route.startsWith('/v1/timing/cars/')?{...structuredClone(r.p),car:{...r.p.car,picture:r.pic.picture}}:r.call(route);
   const linked=await client.link('car-a');assert.equal((await get(linked.id)).paddock.mediaHash,undefined);client.scalable=old;client.hostRequest=request;
   const write=client.storage.catalogue.bind(client.storage);client.storage.catalogue=(...args: any[])=>{assert(!JSON.stringify(args).includes(r.pic.picture));return write(...args);};await client.catalogue(true,false);client.code='';client.scalable=null;
   const view=await client.catalogue(false,false);assert.equal((await get(linked.id)).paddock.mediaHash,r.pic.ref.hash);assert.equal(await client.picture('car-a',view.cars[0].pictureKey),r.pic.picture);
  });
- test(kind+': metadata-only snapshot, lazy chunks, incremental invalidation and offline pinned captures',async (t: any)=>{
-  const {client,r,get}=await setup(t,kind);let v=await client.catalogue(true,false);assert.equal(v.error,'');assert.equal(v.cars.length,1);assert(!r.requests.some((x: any)=>x.includes('/media/')));assert(!JSON.stringify(await client.storage.cache()).includes(r.pic.picture));
-  assert.equal(await client.picture('car-a',v.cars[0].pictureKey),r.pic.picture);assert.equal(r.requests.filter((x: any)=>x.includes('/media/')).length,2);
+ test(kind+': metadata-only snapshot, lazy chunks, incremental invalidation and offline pinned captures',async (t: import('node:test').TestContext)=>{
+  const {client,r,get}=await setup(t,kind);let v=await client.catalogue(true,false);assert.equal(v.error,'');assert.equal(v.cars.length,1);assert(!r.requests.some((x: string)=>x.includes('/media/')));assert(!JSON.stringify(await client.storage.cache()).includes(r.pic.picture));
+  assert.equal(await client.picture('car-a',v.cars[0].pictureKey),r.pic.picture);assert.equal(r.requests.filter((x: string)=>x.includes('/media/')).length,2);
   const linked=await client.link('car-a'),race=await client.prepare([linked.id]),pinned=structuredClone(race);const before=r.requests.length;
-  r.p.car.name='Renamed';r.p.configuration.technical.motor='New motor';r.change();v=await client.catalogue(true,false);assert.equal(v.error,'');assert.equal(v.cars[0].name,'Renamed');assert(!r.requests.slice(before).some((x: any)=>x==='/v1/scalable/cars'||x.includes('/media/')));assert.equal((await get(linked.id)).motor,'New motor');assert.deepEqual(race,pinned);
+  r.p.car.name='Renamed';r.p.configuration.technical.motor='New motor';r.change();v=await client.catalogue(true,false);assert.equal(v.error,'');assert.equal(v.cars[0].name,'Renamed');assert(!r.requests.slice(before).some((x: string)=>x==='/v1/scalable/cars'||x.includes('/media/')));assert.equal((await get(linked.id)).motor,'New motor');assert.deepEqual(race,pinned);
   r.p.configuration.technical.motor='Reset motor';r.reset();await client.catalogue(true,false);assert.equal((await get(linked.id)).motor,'Reset motor');
   client.code='';client.scalable=null;v=await client.catalogue(false,false);assert.equal(await client.picture('car-a',v.cars[0].pictureKey),r.pic.picture);assert.equal((await client.prepare([linked.id])).warnings.length,1);
  });
- test(kind+': failed transaction retains cursor and linked data; replay succeeds then removal archives',async (t: any)=>{
+ test(kind+': failed transaction retains cursor and linked data; replay succeeds then removal archives',async (t: import('node:test').TestContext)=>{
   const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'),cache=await client.storage.cache(),old=await get(linked.id);r.change();r.p.car.name='Retry change';const write=client.storage.catalogue.bind(client.storage);client.storage.catalogue=async()=>{throw Error('disk full');};
   let view=await client.catalogue(true,false);assert.match(view.error,/disk full/);assert.deepEqual(await client.storage.cache(),cache);assert.deepEqual(await get(linked.id),old);client.storage.catalogue=write;
   view=await client.catalogue(true,false);assert.equal(view.error,'');assert.equal((await client.storage.cache()).scalableCursor,'next');assert.equal((await get(linked.id)).paddock.name,'Retry change');
   r.change('remove');await client.catalogue(true,false);assert.equal((await get(linked.id)).paddock.archived,true);assert.equal((await client.storage.cache()).cars.length,0);await assert.rejects(client.prepare([linked.id]),/no longer available/);
  });
- test(kind+': metadata refresh stays photo-free; interrupted selection preserves offline image',async (t: any)=>{
-  const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'); await client.storage.cache();Object.assign(r.pic,photo('changed'.repeat(50000)));r.change();const call=r.call;r.call=async (route: any)=>{if(route.includes('/media/')&&route.includes('offset=262144'))throw Error('connection lost');return call(route);};
+ test(kind+': metadata refresh stays photo-free; interrupted selection preserves offline image',async (t: import('node:test').TestContext)=>{
+  const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'); await client.storage.cache();Object.assign(r.pic,photo('changed'.repeat(50000)));r.change();const call=r.call;r.call=async (route: string)=>{if(route.includes('/media/')&&route.includes('offset=262144'))throw Error('connection lost');return call(route);};
   const view=await client.catalogue(true,false);assert.equal(view.error,'');assert.equal((await client.storage.cache()).scalableCursor,'next');await assert.rejects(client.link('car-a'),/connection lost/);assert.notEqual((await get(linked.id)).picture,r.pic.picture);
   r.call=call;await client.link('car-a');assert.equal((await get(linked.id)).picture,r.pic.picture);
  });
 }
 test('chunk integrity, exact offsets, size and origin are enforced',async()=>{
  const r=remote();for(const mutate of [(v: any)=>({...v,offset:1}),(v: any)=>({...v,hash:'0'.repeat(64)}),(v: any)=>({...v,nextOffset:0}),(v: any)=>({...v,data:Buffer.alloc(262144).toString('base64')})]){
-  const api=new Scalable(async (route: any)=>mutate(await r.call(route)),r.p.databaseId);await assert.rejects(api.picture(r.pic.ref),/Invalid Paddock/);assert.equal(api.photos.size,0);
+  const api=new Scalable(async (route: string)=>mutate(await r.call(route)),r.p.databaseId);await assert.rejects(api.picture(r.pic.ref),/Invalid Paddock/);assert.equal(api.photos.size,0);
  }
  assert.throws(()=>media({...r.pic.ref,url:'http://external.invalid/image'},'car-a'),/Invalid/);assert.throws(()=>media({...r.pic.ref,size:13*1024*1024},'car-a'),/Invalid/);
 });
 test('snapshot restart is bounded and partial pages are discarded',async()=>{
  const r=remote();let calls=0;const api=new Scalable(async()=>{calls++;if(calls===2)throw Object.assign(Error('changed'),{code:'SNAPSHOT_CHANGED'});const base=await r.call('/v1/scalable/cars');return {...base,nextOffset:calls===1?1:null};},r.p.databaseId);assert.equal((await api.listing()).cars.length,1);assert.equal(calls,3);
 });
-test('SQLite restart resumes the applied cursor, keeps offline photos and does not rewrite unchanged data',async (t: any)=>{
+test('SQLite restart resumes the applied cursor, keeps offline photos and does not rewrite unchanged data',async (t: import('node:test').TestContext)=>{
  const f=await setup(t,'sqlite');await f.client.catalogue(true,false);const linked=await f.client.link('car-a');f.client.stop();await f.worker.close();
  const worker=new Client();await worker.openWorking(f.work);const client=new Paddock(null,{storage:new SqlitePaddockStorage(new Repo(worker)),deliveryStore:worker});
  try{let view=await client.catalogue(false,false);assert.equal(await client.picture('car-a',view.cars[0].pictureKey),f.r.pic.picture);assert.equal((await client.prepare([linked.id])).warnings.length,1);
-  client.hostRequest=(_b: any,route: any)=>f.r.call(route);await client.connect({address:'127.0.0.1:5001',code:'test'});clearTimeout(client.timer);const before=await client.storage.cache(),revision=(await client.connection()).revision,n=f.r.requests.length;
+  client.hostRequest=(_b: string,route: string)=>f.r.call(route);await client.connect({address:'127.0.0.1:5001',code:'test'});clearTimeout(client.timer);const before=await client.storage.cache(),revision=(await client.connection()).revision,n=f.r.requests.length;
   await client.catalogue(true,false);assert.deepEqual(await client.storage.cache(),before);assert.equal((await client.connection()).revision,revision);assert.deepEqual(f.r.requests.slice(n),['/v1/status','/v1/scalable/changes?kind=cars&cursor=initial']);
  }finally{client.stop();await client.idle();await worker.close();}
 });
-test('archive hides selection, unarchive restores it, and race-time refresh sends no requests',async (t: any)=>{
+test('archive hides selection, unarchive restores it, and race-time refresh sends no requests',async (t: import('node:test').TestContext)=>{
  const {client,r,get}=await setup(t,'json');await client.catalogue(true,false);const linked=await client.link('car-a');r.p.car.archived=true;r.change();let view=await client.catalogue(true,false);assert.equal(view.error,'');assert.equal(view.cars.length,0);assert.equal((await get(linked.id)).paddock.archived,true);
  r.p.car.archived=false;view=await client.catalogue(true,false);assert.equal(view.cars.length,1);assert.equal((await get(linked.id)).paddock.archived,false);const n=r.requests.length;client.isRacing=()=>true;await client.catalogue(true,false);await client.picture('car-a',view.cars[0].pictureKey);assert.equal(r.requests.length,n);
 });
-test('old and unsaved hosts retain the original catalogue protocol',async (t: any)=>{
+test('old and unsaved hosts retain the original catalogue protocol',async (t: import('node:test').TestContext)=>{
  const {client,r}=await setup(t,'json');const legacy={id:r.p.databaseId,revision:1,cars:[{...r.p.car,picture:r.pic.picture}],nextOffset:null};
- for(const advertised of [false,true]){client.hostRequest=async(_b: any,route: any)=>{if(route==='/v1/status'){const status=await r.call(route);if(!advertised)delete status.capabilities.scalable;return status;}if(route.startsWith('/v1/scalable'))throw Object.assign(Error('Save host first'),{code:'STORAGE_REQUIRED',httpStatus:409});if(route==='/v1/collection')return legacy;throw Error(route);};const view=await client.catalogue(true,false);assert.equal(view.error,'');assert.equal(view.cars.length,1);assert.equal(await client.picture('car-a',view.cars[0].pictureKey),r.pic.picture);}
+ for(const advertised of [false,true]){client.hostRequest=async(_b: string,route: string)=>{if(route==='/v1/status'){const status=await r.call(route);if(!advertised)delete status.capabilities.scalable;return status;}if(route.startsWith('/v1/scalable'))throw Object.assign(Error('Save host first'),{code:'STORAGE_REQUIRED',httpStatus:409});if(route==='/v1/collection')return legacy;throw Error(route);};const view=await client.catalogue(true,false);assert.equal(view.error,'');assert.equal(view.cars.length,1);assert.equal(await client.picture('car-a',view.cars[0].pictureKey),r.pic.picture);}
 });
 
-test('explicit browse safely falls back when scalable support disappears and remembers wishlist filtering',async (t: any)=>{
+test('explicit browse safely falls back when scalable support disappears and remembers wishlist filtering',async (t: import('node:test').TestContext)=>{
  const {client,r}=await setup(t,'json');const call=r.call;
- r.call=async (route: any)=>{if(route==='/v1/status'){const s: any=await call(route);delete s.capabilities.scalable;s.capabilities.wishlist=1;return s;}if(route==='/v1/collection')return {id:r.p.databaseId,revision:1,cars:[],nextOffset:null};return call(route);};
+ r.call=async (route: string)=>{if(route==='/v1/status'){const s: any=await call(route);delete s.capabilities.scalable;s.capabilities.wishlist=1;return s;}if(route==='/v1/collection')return {id:r.p.databaseId,revision:1,cars:[],nextOffset:null};return call(route);};
  assert.deepEqual(await client.browse(),[]);assert.equal(client.scalable,null);assert.equal((await client.connection()).connection.wishlistFiltering,1);assert.equal((await client.storage.cache()).wishlistFiltering,1);
 });
-test('database mismatch and malformed pages keep the last complete cache',async (t: any)=>{
- const {client,r}=await setup(t,'json');await client.catalogue(true,false);const before=await client.storage.cache(),call=r.call;r.call=async (route: any)=>route.includes('/changes')?{version:1,databaseId:'other'}:call(route);const view=await client.catalogue(true,false);assert.match(view.error,/identity changed/);assert.equal(client.code,'');assert.deepEqual(await client.storage.cache(),before);
+test('database mismatch and malformed pages keep the last complete cache',async (t: import('node:test').TestContext)=>{
+ const {client,r}=await setup(t,'json');await client.catalogue(true,false);const before=await client.storage.cache(),call=r.call;r.call=async (route: string)=>route.includes('/changes')?{version:1,databaseId:'other'}:call(route);const view=await client.catalogue(true,false);assert.match(view.error,/identity changed/);assert.equal(client.code,'');assert.deepEqual(await client.storage.cache(),before);
  const api=new Scalable(async()=>({version:1,databaseId:r.p.databaseId,snapshot:'x',cursor:'x',cars:[car({...r.p.car,revision:1,media:null})],nextOffset:100}),r.p.databaseId);await assert.rejects(api.listing(),/Invalid/);
 });
-test('SQLite catalogue failure rolls back profile, class, photo hash and cursor atomically',async (t: any)=>{
+test('SQLite catalogue failure rolls back profile, class, photo hash and cursor atomically',async (t: import('node:test').TestContext)=>{
  const f=await setup(t,'sqlite');await f.client.catalogue(true,false);const linked=await f.client.link('car-a'),before=await f.get(linked.id),cache=await f.client.storage.cache();await f.worker.close();
- const {WorkingStore}=require('../sqlite-working'),store=new WorkingStore(f.work,{checkpoint:(p: any)=>{if(p==='catalogue-written')throw Error('simulated disk full');}});
+ const {WorkingStore}=require('../sqlite-working'),store=new WorkingStore(f.work,{checkpoint:(p: string)=>{if(p==='catalogue-written')throw Error('simulated disk full');}});
  try{const profile={...structuredClone(f.r.p),media:f.r.pic.ref};profile.car.name='Unsaved';profile.car.raceClass='Unsaved class';const revision=store.revision('slotcars',linked.id);
   assert.throws(()=>store.command({id:'failed-scalable',type:'applyPaddockCatalogue',databaseId:f.r.p.databaseId,expectedRevision:store.revision('@meta','paddock'),cache:{...cache,scalableCursor:'unsaved'},updates:[{recordId:linked.id,expectedRevision:revision,profile,preservePicture:true}]}),/disk full/);
   assert.deepEqual(store.get('slotcars',linked.id,true).value,before);assert.deepEqual(store.paddockRead('cache'),cache);assert.equal(store.statement("SELECT count(*) n FROM fields WHERE entity='raceclasses' AND json=?").get(JSON.stringify('Unsaved class')).n,0);

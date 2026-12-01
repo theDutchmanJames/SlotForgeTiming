@@ -203,7 +203,7 @@ const TransferViews = (() => {
   async function render(box: any) {
     return current === 'packs' ? ContentPacksPage.render(box) : renderTransferSettings(box);
   }
-  function attach(box: any, mode: any) {
+  function attach(box: any, mode: string) {
     if (!box || box.nodeType !== 1) return;
     select(mode);
     box.querySelector(':scope > .transfer-views')?.remove();

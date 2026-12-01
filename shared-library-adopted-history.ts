@@ -27,7 +27,7 @@ function attach(session: any, laps: any, input: any) {
   out.paddockDelivery = { transport: 'engine', status: 'adopted', baseline: b, name: out.setupName || 'Adopted session', payload: null };
   return out;
 }
-async function prepare(base: any, client: any, id: any) {
+async function prepare(base: any, client: any, id: string) {
   const session = await base.get('sessions', id);
   if (!session || session.paddockDelivery?.transport === 'engine') return;
   const sourceId = client.installationId,

@@ -23,7 +23,7 @@ function race() {
       laps.push(lap);
     }
   });
-  const total = (id: any) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0);
+  const total = (id: string) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0);
   const standings = names
     .map((n, d) => ({ driverId: 'd' + d, driverName: n, carName: 'Car ' + n, lane: d + 1, laps: 30, total: total('d' + d), best: Math.min(...laps.filter(l => l.driverId === 'd' + d && !l.invalid && !l.pit).map(l => l.time)) }))
     .sort((a, b) => a.total - b.total)

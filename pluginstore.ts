@@ -4,13 +4,13 @@ const fs = require('node:fs'),
 const P = require('./pluginpackage'),
   Database = require('./db');
 // All host-managed paths stay inside this root. Never follow package symlinks.
-function within(root: any, ...parts: any[]) {
+function within(root: string, ...parts: any[]) {
   const file = path.resolve(root, ...parts),
     prefix = path.resolve(root) + path.sep;
   P.ok(file.startsWith(prefix), 'Path escapes plugin storage.');
   return file;
 }
-function noLinks(file: any) {
+function noLinks(file: string) {
   let p = path.resolve(file);
   while (true) {
     if (fs.existsSync(p)) P.ok(!fs.lstatSync(p).isSymbolicLink(), 'Symbolic links are not allowed in plugin storage.');
@@ -19,15 +19,15 @@ function noLinks(file: any) {
     p = parent;
   }
 }
-function safeFile(file: any) {
+function safeFile(file: string) {
   noLinks(file);
   P.ok(fs.statSync(file).isFile(), 'Expected a regular plugin file.');
 }
-function removeTree(root: any, target: any) {
+function removeTree(root: string, target: string) {
   const file = within(root, path.relative(root, target));
   noLinks(file);
   if (!fs.existsSync(file)) return;
-  const inspect = (p: any) => {
+  const inspect = (p: string) => {
     P.ok(!fs.lstatSync(p).isSymbolicLink(), 'Refusing to remove a linked plugin directory.');
     if (fs.statSync(p).isDirectory()) for (const n of fs.readdirSync(p)) inspect(path.join(p, n));
   };
@@ -41,7 +41,7 @@ class Store {
   declare file: any;
   declare root: any;
   declare state: any;
-  constructor(root: any, appVersion: any) {
+  constructor(root: string, appVersion: string) {
     this.root = path.resolve(root);
     this.appVersion = appVersion;
     this.file = within(this.root, 'library.json');
@@ -84,7 +84,7 @@ class Store {
       P.ok(r.previous.manifest.id === r.current.manifest.id, 'Invalid rollback identity.');
     }
   }
-  get(id: any) {
+  get(id: string) {
     P.ok(!this.error, this.error);
     const r = this.state.plugins.find((r: any) => r.current.manifest.id === id);
     P.ok(r, 'Plugin not found.');
@@ -161,7 +161,7 @@ class Store {
     );
     P.settings(p.manifest, s.settings);
     const expected = new Set<any>([...Object.keys(p.files), 'bundle.slotforge-plugin']);
-    const walk = (folder: any, prefix = '') => {
+    const walk = (folder: string, prefix = '') => {
       noLinks(folder);
       for (const name of fs.readdirSync(folder)) {
         const f = path.join(folder, name),
@@ -183,7 +183,7 @@ class Store {
     P.ok(!expected.size, 'Plugin files are missing.');
     return { dir, p };
   }
-  verify(id: any) {
+  verify(id: string) {
     const s = this.get(id).current,
       { dir, p } = this.verifySnapshot(s);
     const data = within(this.root, 'data', id);
@@ -191,7 +191,7 @@ class Store {
     fs.mkdirSync(data, { recursive: true });
     return { entry: path.join(dir, p.entry), dataDir: data, manifest: P.clone(s.manifest), settings: P.clone(s.settings) };
   }
-  enable(id: any, on: any) {
+  enable(id: string, on: unknown) {
     this.get(id);
     P.ok(typeof on === 'boolean', 'Invalid enabled state.');
     this.mutate((s: any) => {
@@ -201,14 +201,14 @@ class Store {
   disableAll() {
     this.mutate((s: any) => s.plugins.forEach((r: any) => (r.enabled = false)));
   }
-  saveSettings(id: any, values: any) {
+  saveSettings(id: string, values: any) {
     const r = this.get(id),
       clean = P.settings(r.current.manifest, values);
     this.mutate((s: any) => {
       s.plugins.find((r: any) => r.current.manifest.id === id).current.settings = clean;
     });
   }
-  rollback(id: any) {
+  rollback(id: string) {
     const r = this.get(id);
     P.ok(r.previous, 'No previous version available.');
     P.compatible(r.previous.manifest, this.appVersion);
@@ -218,7 +218,7 @@ class Store {
       x.enabled = false;
     });
   }
-  remove(id: any, deleteData = false) {
+  remove(id: string, deleteData = false) {
     P.ok(P.id(id), 'Invalid plugin identity.');
     this.get(id);
     this.mutate((s: any) => {

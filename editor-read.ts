@@ -5,7 +5,7 @@ const C = require('./catalogue-read');
 const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH'], tracks: ['name'], teams: ['name'], imagesets: ['name', 'kind'] };
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
 const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap', 'trackDesign'];
-function read(source: any, kind: any, entity: any, value: any = {}) {
+function read(source: any, kind: string, entity: string, value: any = {}) {
   if (kind === 'media') {
     require('./media-set-read').check(entity);
     const { cursor = null } = value || {},
@@ -73,20 +73,20 @@ function read(source: any, kind: any, entity: any, value: any = {}) {
   throw Error('Unsupported editor read.');
 }
 function jsonSource(db: any) {
-  const row = (e: any, id: any) => db.list(e).find((r: any) => r.id === id);
+  const row = (e: string, id: string) => db.list(e).find((r: any) => r.id === id);
   return {
     revision: () => C.jsonRevision(db),
-    mediaSummary: (e: any, id: any) => require('./media-set-read').summary(e, row(e, id)),
-    rows: (e: any, after: any, limit: any) =>
+    mediaSummary: (e: string, id: string) => require('./media-set-read').summary(e, row(e, id)),
+    rows: (e: string, after: number, limit: number) =>
       db
         .list(e)
-        .map((r: any, ordinal: any) => ({ id: r.id, ordinal }))
+        .map((r: any, ordinal: number) => ({ id: r.id, ordinal }))
         .slice(after + 1, after + 1 + limit),
-    exists: (e: any, id: any) => !!row(e, id),
-    field: (e: any, id: any, key: any) => structuredClone(row(e, id)?.[key]),
-    count: (e: any, id: any, key: any) => (Array.isArray(row(e, id)?.[key]) ? row(e, id)[key].length : 0),
-    has: (e: any, id: any, key: any) => !!row(e, id)?.[key],
-    firstPicture: (e: any, key: any) => db.list(e).find((r: any) => r[key])?.id
+    exists: (e: string, id: string) => !!row(e, id),
+    field: (e: string, id: string, key: string) => structuredClone(row(e, id)?.[key]),
+    count: (e: string, id: string, key: string) => (Array.isArray(row(e, id)?.[key]) ? row(e, id)[key].length : 0),
+    has: (e: string, id: string, key: string) => !!row(e, id)?.[key],
+    firstPicture: (e: string, key: string) => db.list(e).find((r: any) => r[key])?.id
   };
 }
 module.exports = { read, jsonSource };

@@ -1,12 +1,12 @@
 const H = require('../renderer/homestats.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 const track = { id: 't1', name: 'Living room', length: 10, lanes: 2, scale: '1:32', laneModifier: 'none' };
 const track2 = { id: 't2', name: 'Garage', length: 25, lanes: 2, scale: '1:32', laneModifier: 'none' };
-const lap = (time: any, extra?: any) => ({ id: 'l' + Math.random(), driverId: 'd1', carId: 'c1', trackId: 't1', sessionId: 's1', lane: 1, time, date: '2026-10-01T10:00:00.000Z', ...extra });
+const lap = (time: number, extra?: any) => ({ id: 'l' + Math.random(), driverId: 'd1', carId: 'c1', trackId: 't1', sessionId: 's1', lane: 1, time, date: '2026-10-01T10:00:00.000Z', ...extra });
 const names = { d1: 'Dutch', d2: 'Sam', d3: 'Mila' }, cars = { c1: 'Porsche 917', c2: 'Ford GT40' };
-const driverName = (id: any) => (names as any)[id] || '', carName = (id: any) => (cars as any)[id] || '';
+const driverName = (id: string) => (names as any)[id] || '', carName = (id: string) => (cars as any)[id] || '';
 
 // ---- lane colours ----
 ok('a lane takes the colour the layout gives it on the race screen', H.laneColor({ laneColors: [{ bg: '#112233' }, { bg: 'rgb(1, 2, 3)' }, { bg: 'hsl(10 50% 50%)' }] }, 0) === '#112233' && H.laneColor({ laneColors: [{ bg: '#112233' }, { bg: 'rgb(1, 2, 3)' }] }, 1) === 'rgb(1, 2, 3)');
@@ -33,7 +33,7 @@ ok('...a track without a lap has no record yet, and a setup without a track has 
 ok('...a driver or a car that was deleted is said so (a Guest has no driver at all)', (() => { const r = H.recordCard({ laps: [lap(4000, { driverId: 'gone', carId: 'gone' })], sessions: [], trackId: 't1', driverName, carName }).record; return r.driver === '(deleted)' && r.car === '' && r.setupName === ''; })() && H.recordCard({ laps: [lap(4000, { driverId: '' })], sessions: [], trackId: 't1', driverName, carName }).record.driver === 'Guest');
 
 // ---- the last race ----
-const std = (pos: any, driverId: any, laps: any, extra?: any) => ({ pos, driverId, driverName: (names as any)[driverId], carId: 'c1', laps, best: 5000 + pos * 100, ...extra });
+const std = (pos: number, driverId: string, laps: number, extra?: any) => ({ pos, driverId, driverName: (names as any)[driverId], carId: 'c1', laps, best: 5000 + pos * 100, ...extra });
 const race = { id: 's1', setupName: 'Club race', sessionType: 'race', trackName: 'Living room', date: '2026-10-10T18:00:00.000Z', standings: [std(2, 'd1', 20), std(1, 'd2', 20), std(3, 'd3', 19), std(4, 'd4', 3)] };
 const older = { id: 's0', setupName: 'Old', sessionType: 'race', date: '2026-09-01T18:00:00.000Z', standings: [std(1, 'd1', 10)] };
 const tok = { id: 'st', setupName: 'Tokens', sessionType: 'tokens', date: '2026-10-15T18:00:00.000Z', standings: [std(1, 'd1', 5)] };
@@ -87,13 +87,13 @@ ok('...when something else still stops the race (blocked) a full grid is filled 
 ok('...a participant who is not here today is not counted; the word follows the race', H.lights([{ driverId: 'a', carId: 'b' }, { absent: true }], null, 'participant').text === 'The participant is ready.' && H.lights([{ teamId: 't', carId: 'c' }, {}], { byTeam: true }, 'team').text === '1 of 2 teams is ready.');
 
 // ---- 1.25.0: the figures of the new cards ----
-const NOW = new Date(2026, 9, 16, 19, 0), at = (d: any, h = 12) => new Date(2026, 9, d, h, 0).toISOString(); // (Friday 16 October 2026, local time; the Monday of that week is the 12th)
-const ymd = (d: any) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join('-');
+const NOW = new Date(2026, 9, 16, 19, 0), at = (d: number, h = 12) => new Date(2026, 9, d, h, 0).toISOString(); // (Friday 16 October 2026, local time; the Monday of that week is the 12th)
+const ymd = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join('-');
 ok('the week starts on Monday at midnight, local time: from a Friday, from a Sunday night, from the Monday itself, and one moment before it', ymd(H.weekStart(NOW)) === '2026-10-12-0-0' && ymd(H.weekStart(new Date(2026, 9, 18, 23, 59))) === '2026-10-12-0-0' && ymd(H.weekStart(new Date(2026, 9, 12, 0, 0))) === '2026-10-12-0-0' && ymd(H.weekStart(new Date(2026, 9, 11, 23, 59))) === '2026-10-5-0-0');
 ok('...it does not change the date it was given, and a week can start in the month before (1 November 2026 is a Sunday)', (() => { const d = new Date(2026, 10, 1, 8, 0); const w = H.weekStart(d); return ymd(d) === '2026-11-1-8-0' && ymd(w) === '2026-10-26-0-0'; })());
 ok('the year starts on 1 January', ymd(H.yearStart(NOW)) === '2026-1-1-0-0');
 
-const win = (id: any, driverId: any, date: any, extra?: any) => ({ id, setupName: 'R' + id, sessionType: 'race', date, standings: [std(1, driverId, 10), std(2, driverId === 'd1' ? 'd2' : 'd1', 9)], ...extra });
+const win = (id: string, driverId: string, date: string, extra?: any) => ({ id, setupName: 'R' + id, sessionType: 'race', date, standings: [std(1, driverId, 10), std(2, driverId === 'd1' ? 'd2' : 'd1', 9)], ...extra });
 const W = [win('w1', 'd2', at(14)), win('w2', 'd1', at(15)), win('w3', 'd1', new Date(2025, 5, 1).toISOString()), win('w4', 'd3', at(10), { sessionType: 'tokens' }), win('w5', 'd2', new Date(2025, 6, 1).toISOString())];
 ok('who won most: the one with the most wins first; a Time Token Session never counts', H.winners({ sessions: W, driverName }).map((w: any) => w.name + w.count).join() === 'Dutch2,Sam2');
 ok('...a tie goes to the one who won last (here Dutch, on the 15th)', H.winners({ sessions: W, driverName })[0].name === 'Dutch' && H.winners({ sessions: W, driverName })[0].count === 2);
@@ -111,8 +111,8 @@ ok('...the name is the name of the race setup, else the kind of session; the kin
 ok('...how many: 3 gives three; nothing, a word or 0 give the usual 5 or 1; never more than 20', H.recent({ sessions: RS, count: 3 }).length === 3 && H.recent({ sessions: RS }).length === 5 && H.recent({ sessions: RS, count: 'x' }).length === 5 && H.recent({ sessions: RS, count: 0 }).length === 1 && H.recent({ sessions: Array.from({ length: 30 }, (_, i) => win('r' + i, 'd1', at(1))), count: 99 }).length === 20);
 ok('...nothing raced, or only tokens: nothing', H.recent({ sessions: [] }).length === 0 && H.recent({}).length === 0 && H.recent({ sessions: [RS[3]] }).length === 0);
 
-const wl = (time: any, extra?: any) => lap(time, { date: at(14), ...extra });
-const trackName = (id: any) => (({ t1: 'Living room', t2: 'Garage' } as any)[id] || '');
+const wl = (time: number, extra?: any) => lap(time, { date: at(14), ...extra });
+const trackName = (id: string) => (({ t1: 'Living room', t2: 'Garage' } as any)[id] || '');
 const FL = [wl(5500), wl(5300, { driverId: 'd2' }), wl(5100, { driverId: 'd2' }), wl(5900, { driverId: 'd3' }), wl(5000, { driverId: 'd1', date: at(11, 23) }), // (Sunday night: last week)
   wl(4000, { invalid: true }), wl(4100, { tooSlow: true }), wl(4200, { late: true }), wl(3000, { token: true }), wl(4300, { driverId: '' }),
   wl(8800, { trackId: 't2', driverId: 'd3' }), wl(8900, { trackId: 't2', driverId: 'd1' }), wl(5200, { driverId: 'd1', date: undefined, sessionId: 'sw' })];
@@ -150,7 +150,7 @@ ok('...1.40.0: the Tyre wear row names the system a race has; a practice or a qu
 ok('...1.53.0: the Safety car row names the system a race has, last; a setup that has none (most of them) has no row, a Time Token Session never', rl({ sessionType: 'race' }, { tyreWear: 'Club tyres', safetyCar: 'GP' }).endsWith('Tyre wear: Club tyres | Safety car: GP') && !rl({ sessionType: 'race' }, { tyreWear: 'Club tyres' }).includes('Safety car') && rl({ sessionType: 'practice' }, { safetyCar: 'GP' }).endsWith('Fuel: Off | Safety car: GP') && rl({ sessionType: 'qualifying' }, { safetyCar: 'GP' }).includes('Safety car: GP') && rl({ sessionType: 'timed', duration: 5 }, { safetyCar: 'GP' }).includes('Safety car: GP') && !rl({ sessionType: 'tokens' }, { safetyCar: 'GP' }).includes('Safety car') && !rl({ sessionType: 'rotation' }, { safetyCar: 'GP' }).includes('Safety car'));
 
 // ---- 1.28.0: car mileage ----
-{ const names2 = { c1: 'Porsche 917', c2: 'Ford GT40', c3: 'Lola T70', c4: 'Alpine A110' }, pics = { c1: 'data:image/png;base64,AAA' }, cn2 = (id: any) => (names2 as any)[id] || '', cp = (id: any) => (pics as any)[id] || '';
+{ const names2 = { c1: 'Porsche 917', c2: 'Ford GT40', c3: 'Lola T70', c4: 'Alpine A110' }, pics = { c1: 'data:image/png;base64,AAA' }, cn2 = (id: string) => (names2 as any)[id] || '', cp = (id: string) => (pics as any)[id] || '';
   const ml = [lap(5000), lap(5000), lap(5000, { pit: true }), lap(5000, { trackId: 't2' }), lap(5000, { invalid: true }), lap(5000, { tooSlow: true }), lap(5000, { late: true }), lap(5000, { token: true }),
     lap(5000, { carId: '' }), lap(5000, { carId: 'c9' }), lap(5000, { carId: 'c2' }), lap(5000, { carId: 'c2', date: '2025-06-01T10:00:00.000Z' }), lap(0, { carId: 'c2' }), lap(5000, { carId: 'c2', trackId: 't2' }),
     lap(5000, { carId: 'c3', trackId: 'tX' }), lap(5000, { carId: 'c3', trackId: 'tX' })];
@@ -164,7 +164,7 @@ ok('...1.53.0: the Safety car row names the system a race has, last; a setup tha
   ok('...since a date only the laps from then on count (the Ford has 2 laps, 35 m, since the lap of 2025 is out), and a car with no lap then is not in it', y.map((x: any) => x.name + ' ' + x.laps).join() === 'Porsche 917 4,Ford GT40 2,Lola T70 2' && y[1].distance === 35 && H.mileage({ laps: ml, tracks: [track, track2], carName: cn2, since: new Date('2027-01-01') }).length === 0);
   ok('...a tie in the laps goes to the car with more distance, and then to A to Z', H.mileage({ laps: [lap(5000, { carId: 'c4' }), lap(5000, { carId: 'c2', trackId: 't2' }), lap(5000, { carId: 'c1' })], tracks: [track, track2], carName: cn2 }).map((x: any) => x.name).join() === 'Ford GT40,Alpine A110,Porsche 917');
   const all = H.mileage({ laps: ml.filter(l => l.carId), tracks: [track, track2], carName: cn2 }), g2 = H.glance({ sessions: [], laps: ml.filter(l => l.carId && ['c1', 'c2', 'c3'].includes(l.carId)), tracks: [track, track2], driverName });
-  ok('...the cars add up to the laps of At a glance (a lap with a car that is in the database)', all.reduce((n: any, x: any) => n + x.laps, 0) === g2.laps);
+  ok('...the cars add up to the laps of At a glance (a lap with a car that is in the database)', all.reduce((n: number, x: any) => n + x.laps, 0) === g2.laps);
   { const edge: any = new Date('2026-03-01T10:00:00.000Z'); // a lap at the very moment the period starts counts; a lap without a car never counts, even when a function names every id
     ok('...a lap at the very moment the period starts counts, one a moment before does not', H.mileage({ laps: [lap(5000, { carId: 'c1', date: edge.toISOString() })], tracks: [track], carName: cn2, since: edge }).length === 1 && H.mileage({ laps: [lap(5000, { carId: 'c1', date: new Date(edge - 1).toISOString() })], tracks: [track], carName: cn2, since: edge }).length === 0);
     ok('...a lap with no car is no car, even when the naming function gives every id a name', H.mileage({ laps: [lap(5000, { carId: '' }), lap(5000, { carId: undefined }), lap(5000, { carId: 'c1' })], tracks: [track], carName: () => 'Some car' }).map((x: any) => x.carId + x.laps).join() === 'c11'); }
@@ -172,14 +172,14 @@ ok('...1.53.0: the Safety car row names the system a race has, last; a setup tha
 
 
 // ---- 2.4.0: the figures of the new cards ----
-{ const st = (p: any, id: any, o = {}) => ({ pos: p, driverId: id, driverName: id.toUpperCase(), carName: 'Car ' + id, laps: 10, best: 8000 + p * 10, ...o });
+{ const st = (p: number, id: string, o = {}) => ({ pos: p, driverId: id, driverName: id.toUpperCase(), carName: 'Car ' + id, laps: 10, best: 8000 + p * 10, ...o });
   const ss = [
     { id: 'a', date: '2026-11-10T20:00:00Z', sessionType: 'race', standings: [st(1, 'x'), st(2, 'y'), st(3, 'z')] },
     { id: 'b', date: '2026-11-17T20:00:00Z', sessionType: 'heats', resultBy: 'points', setupName: 'Club', standings: [st(1, 'y', { points: 40 }), st(2, 'x', { points: 35 }), st(3, 'z', { dq: true })] },
     { id: 'q', date: '2026-11-18T20:00:00Z', sessionType: 'qualifying', standings: [st(1, 'z')] },
     { id: 't', date: '2026-11-18T21:00:00Z', sessionType: 'race', standings: [st(1, 'x', { asTeam: true, teamName: 'Team' })] }
   ];
-  const dn = (id: any) => id.toUpperCase();
+  const dn = (id: string) => id.toUpperCase();
   const gf = H.gridForm({ sessions: ss, driverIds: ['x', 'y', 'x', ''], driverName: dn });
   ok('2.4.0 grid form: each driver of the grid once, his places of the races (newest first, not qualifying, not as a team), races and wins', JSON.stringify(gf) === JSON.stringify([{ driverId: 'x', name: 'X', places: [2, 1], races: 2, wins: 1 }, { driverId: 'y', name: 'Y', places: [1, 2], races: 2, wins: 1 }]));
   ok('...a disqualification is a place of its own', JSON.stringify(H.gridForm({ sessions: ss, driverIds: ['z'], driverName: dn })[0].places) === '["dq",3]');

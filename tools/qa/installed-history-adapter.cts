@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-function isolateBootstrap(code: any){
+function isolateBootstrap(code: string){
  const protocol='app.setAsDefaultProtocolClient=()=>false;app.removeAsDefaultProtocolClient=()=>false;';
  if(!code.includes(protocol)){
   assert(code.includes('app.disableHardwareAcceleration();'),'Unknown packaged bootstrap startup');
@@ -11,7 +11,7 @@ function isolateBootstrap(code: any){
  if(!code.includes(window+paint))code=code.replace(window,window+paint);
  return code;
 }
-function strictVerification(code: any){
+function strictVerification(code: string){
  // Every published version is supported: the two compact .cjs ones and the formatted .cts (Paddock 2026-12, one statement over several
  // lines). Timing qualification never permits the exploratory candidate exception, even if --candidate was supplied: the branch is cut
  // from its `else if` up to the `else throw` that follows, which then takes its place.

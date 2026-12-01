@@ -13,7 +13,7 @@ const WeatherPanel = (() => {
       ${buttons ? `<div class="tkbtns wxbtns" role="group" aria-label="Weather">${Wx.STATES.map(([s, t]: any) => `<button class="btn" type="button" data-wx="${s}" aria-pressed="false">${(ICON as any)[s]} ${t}</button>`).join('')}</div>` : ''}
       <div class="wrap"><table class="fields boptable wxtable"><thead><tr><th>Lane</th><th>Driver</th><th>Tyres</th><th>To do</th><th>Hindered</th></tr></thead><tbody>${o.lanes
         .map(
-          (l: any) => `<tr data-lane="${l}">
+          (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-wx="who"></td><td><span class="tyrechip" data-wx="tyre"></span></td><td data-wx="todo"></td><td data-wx="hinder"></td></tr>`
         )
         .join('')}</tbody></table></div>`;
@@ -23,7 +23,7 @@ const WeatherPanel = (() => {
       if (b.blur) b.blur();
       o.send(b.dataset.wx);
     };
-    const set = (el: any, text: any) => {
+    const set = (el: any, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -42,7 +42,7 @@ const WeatherPanel = (() => {
       v.rows.forEach((r: any) => {
         const tr = box.querySelector(`tr[data-lane="${r.lane}"]`);
         if (!tr) return;
-        const q = (s: any) => tr.querySelector(`[data-wx="${s}"]`);
+        const q = (s: string) => tr.querySelector(`[data-wx="${s}"]`);
         set(q('who'), r.who);
         set(q('todo'), r.todo);
         set(q('hinder'), r.hinderText);

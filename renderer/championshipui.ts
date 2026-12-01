@@ -33,7 +33,7 @@ async function renderChampionships(box: any) {
       Champ.describe(c)
     )
       .split(' · ')
-      .map((x: any) => `<span class="rspill">${esc(x)}</span>`)
+      .map((x: string) => `<span class="rspill">${esc(x)}</span>`)
       .join('')}</div></div>
       <section class="rslinked"><div class="rslinked-head"><strong>Driven</strong><span>${p.total ? `${p.driven} of ${p.total} sessions driven${p.complete ? ' · finished' : ''}` : 'nothing to drive yet'}</span></div><div class="chprog${p.complete ? ' full' : ''}"><i style="width:${pct}%"></i></div>${bad.length ? `<ul class="issues">${bad.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>
       <div class="row rsactions"><button class="btn" data-edit="${esc(raw.id)}">Edit</button><button class="btn" data-dup="${esc(raw.id)}">Duplicate</button><button class="btn danger" data-del="${esc(raw.id)}">Delete</button></div></article>`;
@@ -153,19 +153,19 @@ const CH_SPRINT_HINT = { nearest: '12.5 becomes 13', up: '12.2 becomes 13', down
 function renderChampionshipEditor(box: any) {
   const d = chEd.draft,
     L = chEd.lists,
-    $ = (id: any) => document.getElementById(id);
+    $ = (id: string) => document.getElementById(id);
   if (!chEd.sections) chEd.sections = chOpenAtStart(d); // (the sections that are open; what you open or close is kept while you edit)
   if (!chEd.rail) chEd.rail = 'rounds'; // (the row of the rail that is marked: the section that was opened last)
-  const I = (name: any, size?: any) => Icons.svg(name, { size: size || 16, stroke: 2 });
+  const I = (name: string, size?: number) => Icons.svg(name, { size: size || 16, stroke: 2 });
   const kindWord = Champ.KIND_LABEL;
-  const setupOf = (id: any) => L.setups.find((s: any) => s.id === id) || null;
+  const setupOf = (id: string) => L.setups.find((s: any) => s.id === id) || null;
   const wctx = () => ({ setups: L.setups, tracks: L.tracks, sessions: L.sessions, id: chEd.id, saved: !!chEd.id });
   const prog = () => Champ.progress({ ...d, id: chEd.id }, L.sessions);
-  const nameOf = (list: any, e: any, id: any) => {
+  const nameOf = (list: any, e: string, id: string) => {
     const x: any = list.find((r: any) => r.id === id);
     return x ? titleOf(e, x) || '(unnamed)' : '';
   };
-  const note = (tone: any, html: any) =>
+  const note = (tone: string, html: string) =>
     `<div class="rsnote ${tone}"><span class="rsnic">${Icons.svg(tone === 'warn' ? 'alert' : tone === 'good' ? 'check' : 'info', { size: 18, stroke: 1.8 })}</span><span>${html}</span></div>`;
 
   // ---- the rounds, the sessions and the roster ----
@@ -182,7 +182,7 @@ function renderChampionshipEditor(box: any) {
         : '')
     );
   };
-  const sessionHtml = (r: any, i: any, s: any, k: any) => {
+  const sessionHtml = (r: any, i: number, s: any, k: number) => {
     const setup = setupOf(s.setup),
       kind = Champ.kindOf(setup),
       last = r.sessions.length - 1;
@@ -199,7 +199,7 @@ function renderChampionshipEditor(box: any) {
       <span class="chkind${kind ? ' k-' + kind : ''}">${kind ? esc(kindWord[kind]) : '–'}</span><span class="chpts">${pts}</span>
       <span class="chbtns"><button type="button" class="ib" data-sup="${i}:${k}" aria-label="Move session ${k + 1} of round ${i + 1} up" title="Move up"${k === 0 ? ' disabled' : ''}>${I('up')}</button><button type="button" class="ib" data-sdown="${i}:${k}" aria-label="Move session ${k + 1} of round ${i + 1} down" title="Move down"${k === last ? ' disabled' : ''}>${I('down')}</button><button type="button" class="ib" data-sdel="${i}:${k}" aria-label="Remove session ${k + 1} of round ${i + 1}" title="Remove this session">${I('x')}</button></span></div>`;
   };
-  const roundHtml = (r: any, i: any, p: any, looks: any) => {
+  const roundHtml = (r: any, i: number, p: any, looks: boolean[]) => {
     const st = p.rounds[i],
       pill = ChampWords.roundPill(st.state, looks[i]),
       open = chEd.open.has(r.id);
@@ -212,7 +212,7 @@ function renderChampionshipEditor(box: any) {
         <div class="field"><label for="ch-rt-${i}">Track</label><select id="ch-rt-${i}" data-rf="${i}:track"><option value="">(the track of the race setup)</option>${L.tracks.map((t: any) => `<option value="${esc(t.id)}"${t.id === r.track ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select></div>
         <div class="field"><label for="ch-rd-${i}">Date (optional)</label><input type="date" id="ch-rd-${i}" data-rf="${i}:date" value="${esc(Champ.dateOf(r.date))}">${r.date && !Champ.dateOf(r.date) ? `<span class="hint chdatewas">Written before as “${esc(r.date)}”: choose the date.</span>` : ''}</div></div>
         <h4>Sessions of this round, in the order you drive them</h4>
-        ${r.sessions.length ? `<div class="chses chh" aria-hidden="true"><span></span><span>Race setup</span><span>Kind</span><span>Points</span><span></span></div>${r.sessions.map((s: any, k: any) => sessionHtml(r, i, s, k)).join('')}` : '<p class="muted">No sessions yet. Add a practice, a qualifying or a race.</p>'}
+        ${r.sessions.length ? `<div class="chses chh" aria-hidden="true"><span></span><span>Race setup</span><span>Kind</span><span>Points</span><span></span></div>${r.sessions.map((s: any, k: number) => sessionHtml(r, i, s, k)).join('')}` : '<p class="muted">No sessions yet. Add a practice, a qualifying or a race.</p>'}
         <div class="row"><button type="button" class="btn" data-sadd="${i}"${r.sessions.length >= Champ.LIMITS.sessions ? ' disabled' : ''}>${I('plus')} Add a session</button>
           <button type="button" class="btn" data-rup="${i}"${i === 0 ? ' disabled' : ''}>${I('up')} Move this round up</button><button type="button" class="btn" data-rdown="${i}"${i === d.rounds.length - 1 ? ' disabled' : ''}>${I('down')} Move this round down</button>
           <span class="chgrow"></span><button type="button" class="btn danger" data-rdel="${i}">${I('trash')} Delete this round</button></div></div></details>`
@@ -222,12 +222,12 @@ function renderChampionshipEditor(box: any) {
     const p = prog(),
       looks = ChampWords.looks(d, wctx());
     return d.rounds.length
-      ? d.rounds.map((r: any, i: any) => roundHtml(r, i, p, looks)).join('')
+      ? d.rounds.map((r: any, i: number) => roundHtml(r, i, p, looks)).join('')
       : '<p class="muted">No rounds yet. Add the first round.</p>';
   };
   const remarksHtml = () =>
     ChampWords.remarks(d, wctx())
-      .map((t: any) => note('warn', esc(t)))
+      .map((t: string) => note('warn', esc(t)))
       .join('');
   const rosterHtml = () => {
     const have = new Set(d.roster.map((x: any) => x.driver)),
@@ -250,22 +250,22 @@ function renderChampionshipEditor(box: any) {
   };
 
   // ---- the points: the table, the bonuses, the dropped results, the teams and the ties ----
-  const ordinal = (n: any) => {
+  const ordinal = (n: number) => {
     const m = n % 100,
       k = n % 10;
     return n + (m >= 11 && m <= 13 ? 'th' : k === 1 ? 'st' : k === 2 ? 'nd' : k === 3 ? 'rd' : 'th');
   };
-  const numIn = (key: any, id: any) => `<input type="number" step="any" min="0" id="${id}" data-pf="rule:${key}" value="${d[key]}">`;
-  const question = (id: any, text: any, small?: any) =>
+  const numIn = (key: string, id: string) => `<input type="number" step="any" min="0" id="${id}" data-pf="rule:${key}" value="${d[key]}">`;
+  const question = (id: string, text: string, small?: string) =>
     `<span class="fu-q" id="${id}">${esc(text)}${small ? ` <small class="muted">${esc(small)}</small>` : ''}</span>`;
-  const cards = (key: any, list: any) =>
+  const cards = (key: string, list: string[][]) =>
     `<div class="fu-cards fu-c3" role="group" aria-labelledby="ch-q-${key}">${list.map(([v, title, line]: any) => `<button type="button" class="fu-card${d[key] === v ? ' on' : ''}" aria-pressed="${d[key] === v}" data-pick="${key}" data-val="${v}"><span class="fu-ct"><b>${esc(title)}</b></span>${line ? `<span class="fu-cd">${esc(line)}</span>` : ''}<span class="fu-ck" aria-hidden="true">${Icons.svg('check', { size: 14, stroke: 3 })}</span></button>`).join('')}</div>`;
 
   // (2.4.0, SlotForgeRestyle.md "Season Calendar") the season on a line: a dot per round with a date (filled when driven, ringed when next), today
   const seasonHtml = () => {
     const p = prog(),
       dated = d.rounds
-        .map((r: any, i: any) => ({ r, i, iso: Champ.dateOf(r.date), st: (p.rounds[i] || {}).state }))
+        .map((r: any, i: number) => ({ r, i, iso: Champ.dateOf(r.date), st: (p.rounds[i] || {}).state }))
         .filter((x: any) => x.iso);
     if (!dated.length) return '<p class="muted chseason-none">Give the rounds a date to see the season here.</p>';
     const t = (x: any) => Date.parse(x + 'T12:00:00'),
@@ -321,7 +321,7 @@ function renderChampionshipEditor(box: any) {
       ${question('ch-q-preset', 'Start from a ready-made table', 'You can change every number.')}<div class="row" id="ch-presets" role="group" aria-labelledby="ch-q-preset">${presets}</div></div>
       ${
         table
-          ? `<div class="field full"><div class="chplaces">${d.points.map((v: any, i: any) => `<div class="field"><label for="ch-pl-${i}">${ordinal(i + 1)}</label><input type="number" step="any" min="0" max="${Champ.LIMITS.points}" id="ch-pl-${i}" data-pf="place:${i}" value="${v}"></div>`).join('')}</div>
+          ? `<div class="field full"><div class="chplaces">${d.points.map((v: number, i: number) => `<div class="field"><label for="ch-pl-${i}">${ordinal(i + 1)}</label><input type="number" step="any" min="0" max="${Champ.LIMITS.points}" id="ch-pl-${i}" data-pf="place:${i}" value="${v}"></div>`).join('')}</div>
         <div class="row"><button type="button" class="btn" data-padd="1"${n >= Champ.LIMITS.places ? ' disabled' : ''}>${I('plus')} Add a place</button><button type="button" class="btn" data-prem="1"${n <= 1 ? ' disabled' : ''}>Remove the last place</button></div></div>
         <div class="field"><label for="ch-p-pointsRest">Every finisher after ${ordinal(n)} gets (points)</label>${numIn('pointsRest', 'ch-p-pointsRest')}</div>`
           : `<div class="field full"><p class="muted">A finisher gets one point for every car that finished behind him or is out. With 4 cars the winner gets 3 points, the second 2, the third 1 and the last 0.</p></div>`
@@ -390,7 +390,7 @@ function renderChampionshipEditor(box: any) {
     formId: 'ch-form',
     eyebrow: `${chEd.id ? 'Edit' : 'Add'} championship`,
     cls: 'setupform ss-ch',
-    icon: (n: any) => Icons.svg(n, { size: 20, stroke: 1.7 }),
+    icon: (n: string) => Icons.svg(n, { size: 20, stroke: 1.7 }),
     tile: Icons.svg('championship', { size: 26, stroke: 1.6 }),
     navLabel: 'The sections of this championship',
     caption: 'This championship',
@@ -428,7 +428,7 @@ function renderChampionshipEditor(box: any) {
     if (sayBox) sayBox.innerHTML = sayHtml(w.say);
     if (used) used.innerHTML = drivenHtml(w.driven);
     if (remarks) remarks.innerHTML = remarksHtml();
-    RailForm.sync((id: any) => document.getElementById(id), info, null, chEd.rail);
+    RailForm.sync((id: string) => document.getElementById(id), info, null, chEd.rail);
   };
   frame();
   if (chEd.msg) {
@@ -440,7 +440,7 @@ function renderChampionshipEditor(box: any) {
   const U = draftUndo(chEd, 'ch', () => renderChampionshipEditor(box)),
     mark = U.mark,
     step = U.step;
-  const say = (t: any) => {
+  const say = (t: string) => {
     const m = $('ch-msg');
     if (m) m.textContent = t;
   };
@@ -453,14 +453,14 @@ function renderChampionshipEditor(box: any) {
   const redraw = () => {
     const a: any = typeof document !== 'undefined' ? document.activeElement : null,
       ds = (a && a.dataset) || {},
-      k = KEYS.find((x: any) => ds[x] !== undefined),
+      k = KEYS.find((x: string) => ds[x] !== undefined),
       id = a && a.id;
     scrolled(() => renderChampionshipEditor(box));
     const n = k ? box.querySelector(`[data-${k}="${ds[k]}"]`) : id ? $(id) : null;
     if (n && n.focus) n.focus();
   };
   // a change from championship.js: { rec } goes into the draft (one step to undo), { error } is said. quiet: the page is not drawn again (a number or a team that was typed or chosen: nothing else on the page depends on it)
-  const apply = (res: any, quiet?: any) => {
+  const apply = (res: any, quiet?: boolean) => {
     if (res.error) {
       say(res.error);
       return false;
@@ -475,7 +475,7 @@ function renderChampionshipEditor(box: any) {
   // how many saved sessions were driven in a round or a session (they stay in the results, but are no longer part of the championship when it goes)
   const drivenIn = (r: any, s?: any) =>
     r.sessions.filter((x: any) => (!s || x.id === s.id) && prog().done.has(Champ.keyOf(r.id, x.id))).length;
-  const idx = (v: any) => String(v).split(':').map(Number);
+  const idx = (v: string) => String(v).split(':').map(Number);
 
   // (2.4.0) fill the dates of the rounds that have none; the calendar as a file
   if (box._chCal && box.removeEventListener) box.removeEventListener('click', box._chCal); // (the editor is drawn again after a change: one listener, of this drawing)
@@ -836,12 +836,12 @@ function champPanelHtml(c: any, v: any, s: any) {
   const F = ChampPts.fmt,
     id = esc(s.id),
     name = esc(c.name || 'Championship'),
-    head = (t: any) => `<div class="chphead"><b>${t}</b></div>`;
-  const btn = (act: any, label: any, cls?: any) =>
+    head = (t: string) => `<div class="chphead"><b>${t}</b></div>`;
+  const btn = (act: string, label: string, cls?: string) =>
     `<button type="button" class="btn${cls ? ' ' + cls : ''}" data-cp="${act}" data-sid="${id}">${label}</button>`;
-  const wrap = (h: any, body: any, buttons?: any) =>
+  const wrap = (h: string, body: string, buttons?: string) =>
     `<div class="chpanel">${h}${body}${buttons ? `<div class="chpbtns">${buttons}</div>` : ''}</div>`;
-  const note = (t: any) => `<p class="chpnote muted">${t}</p>`;
+  const note = (t: string) => `<p class="chpnote muted">${t}</p>`;
   const title = `Championship points: ${name}, Round ${v.round}`;
   if (v.state === 'notfound')
     return wrap(
@@ -870,10 +870,10 @@ function champPanelHtml(c: any, v: any, s: any) {
   const cols = [c.bonusFast > 0 && 'fast', c.bonusPole > 0 && 'pole', c.bonusStart > 0 && 'start'].filter(Boolean),
     sprint = v.share !== 100,
     anyTeam = v.rows.some((x: any) => x.kind === 'team');
-  const lapText = (ms: any) => esc(RaceEngine.fmtTime(ms));
+  const lapText = (ms: number) => esc(RaceEngine.fmtTime(ms));
   const dash = '<span class="muted">–</span>';
   // a line of the table: a driver, a team that raced as a team (1.57.0), or a driver under the team he drove for
-  const lineHtml = (x: any, member: any) => {
+  const lineHtml = (x: any, member: boolean) => {
     const nopts = member && (x.noPoints || x.short),
       cls = x.guest ? 'chguest' : member ? 'chmember' : x.out ? 'chout' : x.kind === 'team' ? 'chteam' : '';
     const first = member ? '' : x.guest ? 'guest' : x.out ? esc(x.outText) : x.place;
@@ -1049,7 +1049,7 @@ const champTableHtml = (t: any, src: any) => {
       Math.max(0, ...src.map((r: any) => (r.cells[k].state === 'score' && !r.cells[k].dropped ? r.cells[k].pts : 0)))
     ),
     most = src ? Math.max(0, ...src.map((r: any) => r.total)) : 0;
-  const extra = (ri: any, i: any) => {
+  const extra = (ri: number, i: number) => {
     const row = src && src[ri],
       k = i - first;
     if (!row) return '';
@@ -1060,15 +1060,15 @@ const champTableHtml = (t: any, src: any) => {
     return '';
   };
   const ptsAt = t.columns.findIndex((c: any) => c.label === 'Points'); // (2.4.0: an Adj. column can stand before it)
-  const bar = (ri: any, i: any) =>
+  const bar = (ri: number, i: number) =>
     src && src[ri] && i === (ptsAt >= 0 ? ptsAt : first + n) && most > 0
       ? `<i class="chbar" style="--w:${Math.round((src[ri].total / most) * 100)}%"></i>`
       : '';
   return (
     `<div class="wrap chwrap"><table class="fields chtable"><thead><tr>${t.columns.map((c: any) => `<th${c.r ? ' class="r"' : ''}${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${t.rows
       .map(
-        (r: any, ri: any) =>
-          `<tr${r.lead ? ' class="lead"' : ''}${r.hidden ? ' hidden' : ''}>${r.cells.map((c: any, i: any) => `<td class="${[(t.columns[i] || {}).r ? 'r' : '', c.cls, extra(ri, i)].filter(Boolean).join(' ')}"${c.title ? ` title="${esc(c.title)}"` : ''}>${c.b ? `<b${c.big ? ' class="big"' : ''}>${esc(c.t)}</b>` : esc(c.t)}${bar(ri, i)}</td>`).join('')}</tr>`
+        (r: any, ri: number) =>
+          `<tr${r.lead ? ' class="lead"' : ''}${r.hidden ? ' hidden' : ''}>${r.cells.map((c: any, i: number) => `<td class="${[(t.columns[i] || {}).r ? 'r' : '', c.cls, extra(ri, i)].filter(Boolean).join(' ')}"${c.title ? ` title="${esc(c.title)}"` : ''}>${c.b ? `<b${c.big ? ' class="big"' : ''}>${esc(c.t)}</b>` : esc(c.t)}${bar(ri, i)}</td>`).join('')}</tr>`
       )
       .join('')}</tbody></table></div>` +
     (t.legend && t.legend.length
@@ -1219,7 +1219,7 @@ async function renderChampStandings(box: any) {
         ? `<div class="chpod">${src
             .slice(0, 3)
             .map(
-              (r: any, i: any) =>
+              (r: any, i: number) =>
                 `<div class="chp chp${i + 1}"><span class="chp-pl">${r.pos}</span><span class="chp-w"><b>${esc(r.name)}</b><small>${esc(which === 'teams' ? r.drivers.join(', ') : [r.teamName, r.wins ? r.wins + (r.wins === 1 ? ' win' : ' wins') : ''].filter(Boolean).join(' · '))}</small></span><span class="chp-pts"><strong>${esc(ChampPts.fmt(r.total))}</strong><small>${i ? esc(ChampPts.signed(r.behind)) : 'points'}</small></span></div>`
             )
             .join('')}</div>`
@@ -1236,7 +1236,7 @@ async function renderChampStandings(box: any) {
     byId('chs-which'),
     [['drivers', 'Drivers'], ...(st.teams ? [['teams', 'Teams']] : []), ['rounds', 'Rounds']],
     which,
-    (id: any) => {
+    (id: string) => {
       champView.which = id;
       renderChampStandings(box);
     }

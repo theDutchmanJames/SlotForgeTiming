@@ -42,7 +42,7 @@ const FailuresLib = (function (root: any) {
   // saved (f.rules: { urgent, within, action }), so "Engine Failure, Box to Retire" still retires the car; only a failure that never had a level asks the least: pit whenever you can, no deadline, a repair.
   function clean(raw: any, levels: any[] | null | undefined): { on: true; from: number; to: number; max: number; list: FailRule[] } | null {
     if (!raw || typeof raw !== 'object' || !(raw.on === true || raw.on === 'on')) return null;
-    const find = (name: any) => {
+    const find = (name?: string | null) => {
       const n = String(name || '')
         .trim()
         .toLowerCase();
@@ -57,7 +57,7 @@ const FailuresLib = (function (root: any) {
     };
     const list = (Array.isArray(raw.list) ? raw.list : [])
       .filter((f: any) => f && typeof f === 'object')
-      .map((f: any, i: any) => {
+      .map((f: any, i: number) => {
         const lv = find(f.level),
           seconds = round2(num(f.seconds, 0)),
           was = String(f.level || '').trim() && f.rules && typeof f.rules === 'object' ? f.rules : null,
@@ -142,7 +142,7 @@ const FailuresLib = (function (root: any) {
   const toneOf = (f: FailRule | null | undefined, late?: boolean): 'ok' | 'out' | 'red' | 'amber' =>
     !f ? 'ok' : f.action !== 'repair' ? 'out' : late || f.urgent ? 'red' : 'amber';
   // what a failure asks, short, for the Car Failure widget and the texts: "Pit whenever you can", "Pit in 2 laps", "Pit now", "Pit now, 1 lap late"
-  const whenText = (f: any, lapsLeft: any) =>
+  const whenText = (f: any, lapsLeft?: number | null) =>
     lapsLeft === null || lapsLeft === undefined
       ? f && f.urgent
         ? 'Pit as fast as you can'
@@ -164,7 +164,7 @@ const FailuresLib = (function (root: any) {
   // car: the car of the engine (failN, failures, fail, failOut); events: the log of the race; i: the number of the car in it. '' for a car that had no failure.
   function noteOf(car: FailCar, events: any[] | null | undefined, i: number): string {
     if (!car || !(car.failN > 0 || car.failOut)) return '';
-    const mine = (type: any) => (events || []).filter(e => e.car === i && e.type === type).length,
+    const mine = (type: string) => (events || []).filter(e => e.car === i && e.type === type).length,
       out: string[] = [];
     (car.failures || []).forEach((r: any) => {
       const how = r.cleared ? 'cleared by the Race Director' : r.out ? (OUT as any)[r.out] || 'out' : 'repaired';
@@ -193,7 +193,7 @@ const FailuresLib = (function (root: any) {
         .filter(Boolean)
         .join(' ');
     };
-    const sum = (k: any) => mine.reduce((n, r) => n + (Number(r[k]) || 0), 0),
+    const sum = (k: string) => mine.reduce((n, r) => n + (Number(r[k]) || 0), 0),
       n = sum('failures'),
       rep = sum('failureRepairs'),
       ms = sum('failureMs'),
@@ -245,7 +245,7 @@ const FailuresLib = (function (root: any) {
         clear: racing && can.clear
       });
     });
-    return { on: true, info: rulesText(cfg), failures: cfg.list.map((f: any, k: any) => ({ k, name: f.name, chance: f.chance })), rows };
+    return { on: true, info: rulesText(cfg), failures: cfg.list.map((f: any, k: number) => ({ k, name: f.name, chance: f.chance })), rows };
   }
 
   // the rules a failure borrows from its level, kept with the failure when the system is saved (raw levels of the form, or cleaned ones; null: no such level)

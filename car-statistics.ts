@@ -81,7 +81,7 @@ function merge(parts: any) {
   out.tracks = [...tracks.values()].sort((a, b) => a.first - b.first);
   return out;
 }
-function details(value: any, nameOf: any, wins: any) {
+function details(value: any, nameOf: any, wins: number) {
   const rows = value.tracks
     .map((r: any) => ({
       trackId: r.trackId,
@@ -108,7 +108,7 @@ function details(value: any, nameOf: any, wins: any) {
 // Preserve its existing best-lap behavior through the derived JSON cache.
 const encode = (value: any) =>
   JSON.stringify(value, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? { nonfinite: String(v) } : v));
-const decode = (value: any) =>
+const decode = (value: string) =>
   JSON.parse(value, (_k, v) => (v && typeof v === 'object' && Object.keys(v).length === 1 && v.nonfinite ? Number(v.nonfinite) : v));
 module.exports = { empty, contribution, merge, details, encode, decode };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

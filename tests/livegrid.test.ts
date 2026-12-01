@@ -3,10 +3,10 @@
 const G = require('../renderer/livegrid.js');
 const Rows = require('../renderer/rows.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const spots = (g: any) => g.boards.map((b: any) => `${b.c}.${b.r}:${b.w}x${b.h}`).join(' ');
-const board = (c: any, r: any, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt });
+const board = (c: number, r: number, w = 1, h = 1, opt: any = {}) => ({ c, r, w, h, opt });
 
 // ---- a grid that holds together ----
 ok('nothing at all is a grid of one cell without a board', same(G.clean(null), { cols: 1, rows: 1, boards: [] }) && same(G.clean('x'), { cols: 1, rows: 1, boards: [] }));
@@ -30,7 +30,7 @@ ok('a saved grid that is not a grid (a number, a list) is not used: the old boar
 
 // ---- what is where ----
 const four = G.clean({ cols: 4, rows: 1, boards: [board(1, 1), board(2, 1), board(3, 1), board(4, 1)] });
-ok('4 boards side by side: each cell has its board', four.boards.length === 4 && G.cells(four).every((x: any, i: any) => x.board && x.index === i && x.c === i + 1 && x.r === 1));
+ok('4 boards side by side: each cell has its board', four.boards.length === 4 && G.cells(four).every((x: any, i: number) => x.board && x.index === i && x.c === i + 1 && x.r === 1));
 { const g = G.clean({ cols: 3, rows: 2, boards: [board(1, 1, 2, 2), board(3, 1)] }), cs = G.cells(g);
   ok('a board that covers more cells is drawn once, at its corner; the cells it covers are not drawn on their own', cs.length === 3 && same(cs.map((x: any) => (x.board ? 'B' + x.index : 'e') + x.c + '.' + x.r), ['B01.1', 'B13.1', 'e3.2']));
   ok('...a cell without a board is empty', cs[2].empty === true && !cs[2].board);
@@ -78,7 +78,7 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
 // ---- 1.67.0: the board can count over all heats ----
 { const W = require('../renderer/widgets.js'), G = require('../renderer/livegrid.js'), fs = require('fs'), view = fs.readFileSync(__dirname + '/../renderer/liveview.js', 'utf8');
   const co = W.def('leaderboard').options.find((x: any) => x.key === 'countOver');
-  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so every layout stays as it was) or all heats so far', !!co && co.type === 'select' && co.default === 'heat' && co.choices.map((c: any) => c[0]).join() === 'heat,all' && /heat/i.test(co.choices[0][1]) && /all heats/i.test(co.choices[1][1]));
+  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so every layout stays as it was) or all heats so far', !!co && co.type === 'select' && co.default === 'heat' && co.choices.map((c: string[]) => c[0]).join() === 'heat,all' && /heat/i.test(co.choices[0][1]) && /all heats/i.test(co.choices[1][1]));
   ok('...it is not one of the classic-only settings (the board settings have their own choice for it, so it is not shown twice)', !co.classic);
   ok('...the board settings of the Live Race page have the choice, once, and a change is saved with the board (data-lb="countOver")', (view.match(/data-lb="countOver"/g) || []).length === 1 && /id="lb-over"/.test(view));
   const g0 = G.gridOf({ liveGrid: { cols: 1, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { from: 2, to: 4 } }] } }), g1 = G.gridOf({ liveGrid: G.setOpt(g0, 0, { countOver: 'all' }) });

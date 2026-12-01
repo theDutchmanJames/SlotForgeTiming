@@ -1,6 +1,6 @@
 // Digital level processing shared by timing plugins. No native hardware dependency.
 const DigitalInputsLib = (function (root: any) {
-  const key = (address: any) => (typeof address === 'string' ? address : '');
+  const key = (address: string) => (typeof address === 'string' ? address : '');
   const sensor = () => ({ address: null, active: true });
   function config(v: any = {}) {
     return {
@@ -16,8 +16,8 @@ const DigitalInputsLib = (function (root: any) {
     };
   }
   function assignments(c: any) {
-    const a = c.lap.slice(0, c.lanes).map((s: any, lane: any) => ({ ...s, kind: 'lap', lane }));
-    if (c.pitMode === 'separate') a.push(...c.pit.slice(0, c.lanes).map((s: any, lane: any) => ({ ...s, kind: 'pit', lane })));
+    const a = c.lap.slice(0, c.lanes).map((s: any, lane: number) => ({ ...s, kind: 'lap', lane }));
+    if (c.pitMode === 'separate') a.push(...c.pit.slice(0, c.lanes).map((s: any, lane: number) => ({ ...s, kind: 'pit', lane })));
     if (c.trackcall) a.push({ ...c.call, kind: 'call' });
     return a;
   }
@@ -30,7 +30,7 @@ const DigitalInputsLib = (function (root: any) {
       hold = 2000,
       last = -Infinity;
     const L: any = { connected: false, power: null, config: c, counts: Array(8).fill(0), total: 0, lastAt: null };
-    const publish = (set: any, e: any) =>
+    const publish = (set: Set<unknown>, e: any) =>
       set.forEach((f: any) => {
         try {
           f(e);
@@ -48,7 +48,7 @@ const DigitalInputsLib = (function (root: any) {
       sensors.clear();
       last = -Infinity;
     };
-    L.setConnected = (v: any) => {
+    L.setConnected = (v: boolean) => {
       v = !!v;
       if (v === L.connected) return;
       L.connected = v;
@@ -57,12 +57,12 @@ const DigitalInputsLib = (function (root: any) {
       last = -Infinity;
       publish(statuses, v);
     };
-    L.setPower = (v: any) => {
+    L.setPower = (v: boolean) => {
       if (L.power === !!v) return;
       L.power = !!v;
       publish(statuses, L.connected);
     };
-    L.setHold = (ms: any) => {
+    L.setHold = (ms: number) => {
       hold = Number.isFinite(ms) ? Math.max(0, ms) : 2000;
     };
     L.rearm = (options: any = {}) => {
@@ -90,8 +90,8 @@ const DigitalInputsLib = (function (root: any) {
           value: sensors.get(key(a.address))?.value ?? null,
           type: 'digital'
         }));
-    const presence = (a: any, on: any, at: any) => publish(observers, { lane: a.lane, kind: a.kind, on, at });
-    L.tick = (at: any) => {
+    const presence = (a: any, on: boolean, at: number) => publish(observers, { lane: a.lane, kind: a.kind, on, at });
+    L.tick = (at: number) => {
       if (!L.connected || !Number.isFinite(at)) return;
       for (const a of assignments(c)) {
         const st = sensors.get(key(a.address));

@@ -19,16 +19,16 @@ const SoundLib = (function (root: any) {
     'finalend',
     'hardwarelost'
   ];
-  const num = (v: any, d: any, lo: any, hi: any) => {
+  const num = (v: string | number | null | undefined, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return Number.isFinite(n) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, n)) : d;
   };
 
   // a new set starts with every call on and its default sentences
-  function defaultSet(name?: any) {
+  function defaultSet(name?: string) {
     const calls = {};
     A.CALLS.forEach((c: any) => {
-      (calls as any)[c.id] = { on: c.defaultOn !== false, lines: c.lines.map((text: any) => ({ text, file: '' })) };
+      (calls as any)[c.id] = { on: c.defaultOn !== false, lines: c.lines.map((text: string) => ({ text, file: '' })) };
     });
     return {
       name: name || 'New audio set',
@@ -78,7 +78,7 @@ const SoundLib = (function (root: any) {
     delete d.id;
     return d;
   }
-  function profile(set: any, name: any) {
+  function profile(set: any, name: string) {
     const d = normalize(set),
       essential = new Set([
         'prerace',
@@ -119,7 +119,7 @@ const SoundLib = (function (root: any) {
     return d;
   }
   const diagnostics: any[] = [];
-  const note = (call: any, why: any) => {
+  const note = (call: string, why: string) => {
     diagnostics.push({ call, why });
     if (diagnostics.length > 80) diagnostics.shift();
   };
@@ -139,14 +139,14 @@ const SoundLib = (function (root: any) {
   }
   // what to play for a call: the chosen line (random among those that have something), with its words filled in. null = say nothing
   // A sentence with conditions that hold is chosen before the sentences without conditions; when no sentence has conditions that hold, one without conditions is chosen.
-  function choose(set: any, callId: any, vars: any, rnd: any, facts: any) {
+  function choose(set: any, callId: string, vars: any, rnd: any, facts: any) {
     if (callId === 'distance' && set && set.calls && !set.calls.distance && set.calls.halfway)
       set = { ...set, calls: { ...set.calls, distance: set.calls.halfway } }; // sets from before the distance call
     const def = A.CALLS.find((x: any) => x.id === callId); // a call the set does not know yet (added in a later version) uses its ready-made sentences
     const c =
       set &&
       set.calls &&
-      (set.calls[callId] || (def && { on: def.defaultOn !== false, lines: def.lines.map((text: any) => ({ text, file: '' })) }));
+      (set.calls[callId] || (def && { on: def.defaultOn !== false, lines: def.lines.map((text: string) => ({ text, file: '' })) }));
     if (!c || c.on === false) return null;
     const lines = (c.lines || []).filter((l: any) => {
       if (!l) return false;
@@ -175,7 +175,7 @@ const SoundLib = (function (root: any) {
   }
 
   // '25, 50 75' -> [25, 50, 75]; nothing filled in = 50; empty text = none
-  const distances = (v: any) =>
+  const distances = (v?: string | null) =>
     v === undefined || v === null
       ? [50]
       : String(v)
@@ -183,7 +183,7 @@ const SoundLib = (function (root: any) {
           .map(Number)
           .filter(n => n > 0 && n < 100);
   // '5, 3' -> [3, 5] whole numbers from 1 up; a set that does not have the setting yet uses `fallback`; empty text = none
-  const counts = (v: any, fallback: any) =>
+  const counts = (v: string | null | undefined, fallback: number[]) =>
     v === undefined || v === null
       ? fallback
       : [
@@ -195,7 +195,7 @@ const SoundLib = (function (root: any) {
           )
         ].sort((a, b) => a - b);
   // a number from lo to hi; a set that does not have the setting yet (or text that is no number) uses `fallback`
-  const bounded = (v: any, fallback: any, lo: any, hi: any) => {
+  const bounded = (v: string | number | null | undefined, fallback: number, lo: number, hi: number) => {
     const n = Number(v);
     return v !== undefined && v !== null && v !== '' && Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
   };
@@ -222,7 +222,7 @@ const SoundLib = (function (root: any) {
   };
   // (2.4.0) a sentence with a recorded driver name (the announcer marks it ⟦driverId⟧): the words, the recording, the words
   const MARK = /⟦([^⟧]+)⟧/g;
-  function piecesOf(text: any, names: any) {
+  function piecesOf(text: string | null | undefined, names: any) {
     const s = String(text || ''),
       out = [];
     let last = 0;
@@ -246,7 +246,7 @@ const SoundLib = (function (root: any) {
     };
     return {
       voices: () => (root.speechSynthesis ? root.speechSynthesis.getVoices() : []),
-      speak(text: any, o: any, done: any) {
+      speak(text: string, o: any, done: any) {
         if (!root.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return done();
         const u = new SpeechSynthesisUtterance(text);
         u.rate = o.rate;
@@ -262,7 +262,7 @@ const SoundLib = (function (root: any) {
         u.onend = u.onerror = () => end(c);
         root.speechSynthesis.speak(u);
       },
-      file(url: any, o: any, done: any) {
+      file(url: string, o: any, done: any) {
         try {
           const a = new root.Audio(url);
           a.volume = o.volume;
@@ -330,11 +330,11 @@ const SoundLib = (function (root: any) {
     };
     if (it.set.sink !== undefined) sink(it.set.sink);
     // the words, with a recorded name played where the announcer marked it
-    const speakText = (text: any, then: any) => {
+    const speakText = (text: string | null | undefined, then: any) => {
       if (!MARK.test(String(text || ''))) return be().speak(text, o, then);
       MARK.lastIndex = 0;
       const parts = piecesOf(text, it.set.names);
-      const go = (i: any) => {
+      const go = (i: number) => {
         if (i >= parts.length || gen !== S.gen) return then();
         const p: any = parts[i];
         if (p.file) be().file(p.file, o, () => go(i + 1));
@@ -352,7 +352,7 @@ const SoundLib = (function (root: any) {
     else speakText(it.what.text, done);
   }
   // "not again within N seconds": a call of the set (call.cooldown, call.coolFor 'driver' = counted for each driver) that was said lately is not said again; a call that is held back does not start a new wait
-  function cooling(set: any, callId: any, vars: any, facts: any) {
+  function cooling(set: any, callId: string, vars: any, facts: any) {
     const c = set && set.calls && set.calls[callId],
       secs = num(c && c.cooldown, 0, 0, 3600);
     if (!(secs > 0)) return false;
@@ -374,14 +374,14 @@ const SoundLib = (function (root: any) {
     level: num(set && set.ambDuckLevel, 35, 0, 100) / 100,
     max: Math.round(num(set && set.ambMax, 6, 1, 16))
   });
-  const ambVol = (set: any, call: any, ducked: any) => {
+  const ambVol = (set: any, call: any, ducked: boolean) => {
     const o = ambOf(set);
     return Math.max(0, Math.min(1, ((o.volume * num(call && call.vol, 100, 0, 100)) / 100) * (ducked && o.duck ? o.level : 1)));
   };
   // the browser's own player (replaced in tests): play(url, volume, ended, { loop }) returns { stop(), volume(v) }
   function ambientBrowser() {
     return {
-      play(url: any, vol: any, ended: any, o: any) {
+      play(url: string, vol: number, ended: any, o: any) {
         try {
           const a = new root.Audio(url);
           a.volume = vol;
@@ -399,7 +399,7 @@ const SoundLib = (function (root: any) {
                 /* it is gone */
               }
             },
-            volume(v: any) {
+            volume(v: number) {
               try {
                 a.volume = v;
               } catch (e) {
@@ -440,13 +440,13 @@ const SoundLib = (function (root: any) {
       /* it is gone */
     }
   };
-  function ambDuck(on: any) {
+  function ambDuck(on: boolean) {
     if (S.amb.duck === on) return;
     S.amb.duck = on;
     S.amb.items.forEach(ambApply);
   }
   // fade a sound (a loop) to a volume factor (1 = full, 0 = silent) in some seconds, in steps of a tenth of a second; done: called when it has got there
-  function ambFade(it: any, to: any, secs: any, done?: any) {
+  function ambFade(it: any, to: number, secs: number, done?: any) {
     if (it.fadeTimer !== null && it.fadeTimer !== undefined) {
       S.unlater(it.fadeTimer);
       it.fadeTimer = null;
@@ -474,7 +474,7 @@ const SoundLib = (function (root: any) {
   // which car an event is about (the pit stop that ends is the one that began): the lane, else the driver
   const ambKey = (vars: any, facts: any) =>
     String(vars && vars.lane !== undefined && vars.lane !== '' ? vars.lane : (vars && vars.driver) || (facts && facts.driverId) || '');
-  function ambStart(set: any, id: any, call: any, file: any, key: any, loop?: any) {
+  function ambStart(set: any, id: string, call: any, file: string, key: string, loop?: boolean) {
     const max = ambOf(set).max,
       items = S.amb.items,
       fin = num(call && call.fadeIn, 2, 0, 30);
@@ -497,7 +497,7 @@ const SoundLib = (function (root: any) {
   }
   // an event cuts a sound that has not ended (or has not started: the delay is waiting) for the same car
   // (a loop fades out first, and is gone when it has)
-  function ambCut(id: any, key: any) {
+  function ambCut(id: string, key: string) {
     S.amb.pending = S.amb.pending.filter((p: any) => {
       if (p.id === id && p.key === key) {
         S.unlater(p.timer);
@@ -523,7 +523,7 @@ const SoundLib = (function (root: any) {
       if (c.who === 'leader' && f.place !== 1) return null;
       if (c.who === 'close') {
         const lim = num(c.near, 3, 0.1, 60) * 1000,
-          near = (x: any) => typeof x === 'number' && x >= 0 && x < lim;
+          near = (x?: unknown) => typeof x === 'number' && x >= 0 && x < lim;
         if (!near(f.gap) && !near(f.behind)) return null;
       } // (the car is close to the one in front or the one behind)
     }
@@ -559,7 +559,7 @@ const SoundLib = (function (root: any) {
     return { id: def.id, file: what.file };
   }
   // an event of the race (the id of the call about to be said, or lapdone): the ambient sounds that end because of it, then the ones that start because of it
-  function ambientFor(set: any, event: any, vars: any, facts: any, rnd: any) {
+  function ambientFor(set: any, event: string, vars: any, facts: any, rnd: any) {
     if (!set || !set.calls) return [];
     if (event === 'redflag' || event === 'greenflag' || event === 'lightsout') {
       S.amb.redPaused = event === 'redflag';
@@ -571,10 +571,10 @@ const SoundLib = (function (root: any) {
       events = [event]; // (the conditions of the weather come with a state: weatherconditions:wet is "the conditions are said, and it is wet")
     if (event === 'weatherconditions' && vars && vars.weather) events.push('weatherconditions:' + vars.weather);
     A.AMBIENT.forEach((def: any) => {
-      if ((def.stop || []).some((e: any) => events.includes(e)) && (set.calls[def.id] || {}).cut !== false)
+      if ((def.stop || []).some((e: string) => events.includes(e)) && (set.calls[def.id] || {}).cut !== false)
         ambCut(def.id, def.loop ? 'loop' : key);
     });
-    return A.AMBIENT.filter((def: any) => def.on.some((e: any) => events.includes(e)))
+    return A.AMBIENT.filter((def: any) => def.on.some((e: string) => events.includes(e)))
       .map((def: any) => ambPlay(set, def, vars, facts, rnd))
       .filter(Boolean);
   }
@@ -591,7 +591,7 @@ const SoundLib = (function (root: any) {
     S.amb.redPaused = false;
   }
   // a sound of the set played at once (the Test button of the audio editor): with the volume of the set and of the call
-  function ambientTest(set: any, id: any, file: any) {
+  function ambientTest(set: any, id: string, file: string) {
     if (!file || !String(file).startsWith('data:')) return false;
     try {
       ambStart(set, id, (set.calls && set.calls[id]) || {}, file, 'test');
@@ -605,7 +605,7 @@ const SoundLib = (function (root: any) {
     S.cool = new Map();
   };
   // say a call now (or as soon as the earlier ones are done); returns what was played, or null. after: called once when it has been said (or could not be played)
-  function say(set: any, callId: any, vars: any, rnd?: any, after?: any, facts?: any) {
+  function say(set: any, callId: string, vars: any, rnd?: any, after?: any, facts?: any) {
     try {
       ambientFor(set, callId, vars, facts, rnd);
     } catch (e) {
@@ -676,7 +676,7 @@ const SoundLib = (function (root: any) {
   function reportText(o: any) {
     o = o || {};
     const ua = String(o.ua || ''),
-      pick = (re: any, label: any) => {
+      pick = (re: RegExp, label: string) => {
         const m = re.exec(ua);
         return m ? `${label} ${m[1]}` : '';
       },
@@ -694,7 +694,7 @@ const SoundLib = (function (root: any) {
     ];
     if (!host) lines.push('', 'The voice lists of Windows could not be asked.');
     else if (!host.windows) lines.push('', 'This computer is not running Windows, so there are no Windows voice lists to show.');
-    else (host.parts || []).forEach((p: any) => lines.push('', `${p.title}:`, ...(p.lines || []).map((l: any) => `  ${l}`)));
+    else (host.parts || []).forEach((p: any) => lines.push('', `${p.title}:`, ...(p.lines || []).map((l: string) => `  ${l}`)));
     return lines.join('\n');
   }
 

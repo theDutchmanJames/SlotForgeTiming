@@ -33,17 +33,17 @@ const race=Engine.createRace({type:'race',laps:5000,entries:[{lane:0,driverName:
 const state={eng:race,now:10000,phase:'running',setup:{sessionType:'race',laps:5000},carByLane:()=>race.cars[0],rowOf:()=>({pos:1}),personalBest:()=>Infinity,flashOf:()=>null};
 for(const length of [0,1,9,1000])for(const columns of [1,2,3])for(const per of [1,7,30]){
  race.cars[0].laps=Array.from({length},(_,i)=>8000+i);
- const opt={columns,lapsPerColumn:per};const expected=Widgets.lapListHtml(race.cars[0].laps.map((t: any,i: any)=>({n:i+1,t:Engine.fmtTime(t)})).reverse(),per,columns);
+ const opt={columns,lapsPerColumn:per};const expected=Widgets.lapListHtml(race.cars[0].laps.map((t: number,i: number)=>({n:i+1,t:Engine.fmtTime(t)})).reverse(),per,columns);
  assert.equal(Timing.content({type:'lastlap',lane:0,opt},state).html,expected);
 }
-const fmt=Engine.fmtTime;let formatted=0;Engine.fmtTime=(t: any)=>{formatted++;return fmt(t);};
+const fmt=Engine.fmtTime;let formatted=0;Engine.fmtTime=(t: number)=>{formatted++;return fmt(t);};
 try{Timing.content({type:'lastlap',lane:0,opt:{columns:2,lapsPerColumn:7}},state);assert.equal(formatted,14);}finally{Engine.fmtTime=fmt;}
 
 let now=0,fitError=false,formatError=false,colour='white',text='8.402',calls=0,created=0,disconnected=0,fits=0;
 let nextRAF=0;const callbacks=new Map();
 const el=()=>({style:{setProperty(){}},classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},isConnected:true});
 const ctx=vm.createContext({console:{error(){}},performance:{now:()=>now},
- requestAnimationFrame:(fn: any)=>{callbacks.set(++nextRAF,fn);return nextRAF;},cancelAnimationFrame:(id: any)=>callbacks.delete(id),
+ requestAnimationFrame:(fn: any)=>{callbacks.set(++nextRAF,fn);return nextRAF;},cancelAnimationFrame:(id: number)=>callbacks.delete(id),
  ResizeObserver:class{ declare fn: any;constructor(fn: any){created++;this.fn=fn;}observe(){}disconnect(){disconnected++;}},
  LapHighlights:require('../renderer/laphighlights'),Backdrop:{node:()=>null},Frame:{themeKey:()=>'',style:()=>({}),solidity:()=>1},Widgets:{def:()=>({})},
  Timing:{beginFrame:(s: any)=>s,content:(w: any)=>{calls++;if(formatError&&w.id===1)throw Error('formatter');return {html:text,color:colour};}},

@@ -3,12 +3,12 @@
 // In the app itself window.api already exists, so nothing here runs.
 (function () {
   if (typeof window === 'undefined' || window.api) return;
-  const getJson = async (u: any) => {
+  const getJson = async (u: string) => {
     const r = await fetch(u, { cache: 'no-store' });
     if (!r.ok) throw new Error(r.statusText);
     return r.json();
   };
-  const postJson = async (u: any, data: any) => {
+  const postJson = async (u: string, data: any) => {
     const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -18,7 +18,7 @@
     }
     return j;
   };
-  const store = (k: any, v?: any) => {
+  const store = (k: string, v?: string | null) => {
     try {
       if (v === undefined) return JSON.parse(sessionStorage.getItem(k) || 'null');
       if (v === null) sessionStorage.removeItem(k);
@@ -52,7 +52,7 @@
   // (audit 2026-11) whether the live stream is up, for a "Reconnecting" sign: { connected, since }
   const link = { connected: false, since: Date.now() },
     linkLists = new Set<any>();
-  const setLink = (on: any) => {
+  const setLink = (on: boolean) => {
     if (link.connected === on) return;
     link.connected = on;
     link.since = Date.now();
@@ -152,7 +152,7 @@
       return { ...base, ...local() };
     },
     ownSettings: () => local(), // what this device chose itself (the Driver stats page tells a layout of its own from the computer's)
-    list: (e: any) => getJson('/api/list/' + encodeURIComponent(e)),
+    list: (e: string) => getJson('/api/list/' + encodeURIComponent(e)),
     customFields: (e: any) => getJson('/api/custom/' + encodeURIComponent(e)),
     linkedLaps: async () => 0,
     dbPath: async () => '',
@@ -194,7 +194,7 @@
     startPage: () => (pairCode ? 'director' : ''),
     pairing: () => paired,
     pairError: () => pairError,
-    directorLogin: async (password: any) => {
+    directorLogin: async (password: string) => {
       const r = await postJson('/api/auth', { password });
       token = r.token;
       store('slt-token', token);

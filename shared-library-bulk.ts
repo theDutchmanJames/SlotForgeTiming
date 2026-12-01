@@ -1,6 +1,6 @@
 'use strict';
 const T = require('./transfer');
-function wrap(bulk: any, records: any, client: any, profile: any) {
+function wrap(bulk: any, records: any, client: any, profile: string) {
   async function collect(picks: any, deps = true, info: any = {}) {
     const data: any = { customFields: {} },
       queue = [],
@@ -10,7 +10,7 @@ function wrap(bulk: any, records: any, client: any, profile: any) {
       data[e] = [];
       data.customFields[e] = await records.customFields(e);
     }
-    const add = async (e: any, id: any, follow: any) => {
+    const add = async (e: string, id: string, follow: boolean) => {
       const key = JSON.stringify([e, id]);
       if (seen.has(key)) return;
       seen.add(key);

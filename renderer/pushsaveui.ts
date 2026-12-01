@@ -5,10 +5,10 @@
 const PushSavePanel = (() => {
   const PS = typeof PushSave !== 'undefined' ? PushSave : null;
   const SHOWN = 10; // laps in the lap by lap list
-  const fixed1 = (n: any) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  const fixed1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
   // the line above the table: the rules of the system
   const rulesLine = (cfg: any) => `Push and Save: ${PS!.rulesText(cfg)}${cfg.from > 1 ? `. The pace counts from lap ${cfg.from}` : ''}.`;
-  const lapsText = (n: any) => `${n} lap${n === 1 ? '' : 's'}`;
+  const lapsText = (n: number) => `${n} lap${n === 1 ? '' : 's'}`;
   // the words of one row of the table, for car c of engine e (settings cfg): { who, kind, pill, pct, last, ref, tmult, fmult, tnow, fnow, tlaps }
   function rowTexts(e: any, c: any, cfg: any) {
     const v = e.psInfo(c),
@@ -51,15 +51,15 @@ const PushSavePanel = (() => {
     box.innerHTML = `<div class="psrules" data-ps="rules"></div>
       <div class="wrap"><table class="fields boptable pstable"><thead><tr><th>Lane</th><th>Driver</th><th>Pace</th><th>Last lap</th><th>Reference lap</th><th>Tyres now</th><th>Fuel now</th><th>Lasts at this pace</th></tr></thead><tbody>${o.lanes
         .map(
-          (l: any) => `<tr data-lane="${l}">
+          (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-ps="who"></td><td><span class="pspill" data-ps="pill"></span><small class="pssub" data-ps="pct"></small></td><td data-ps="last"></td><td data-ps="ref"></td>
         <td><b data-ps="tmult"></b><small class="pssub" data-ps="tnow"></small></td><td><b data-ps="fmult"></b><small class="pssub" data-ps="fnow"></small></td><td data-ps="tlaps"></td></tr>`
         )
         .join('')}</tbody></table></div>
-      <div class="psbylap"><label class="inline">Lap by lap for <select data-ps-lane aria-label="Lane for the lap by lap list">${o.lanes.map((l: any) => `<option value="${l}">Lane ${l + 1}</option>`).join('')}</select></label>
+      <div class="psbylap"><label class="inline">Lap by lap for <select data-ps-lane aria-label="Lane for the lap by lap list">${o.lanes.map((l: number) => `<option value="${l}">Lane ${l + 1}</option>`).join('')}</select></label>
         <div class="wrap"><table class="fields boptable pslaps"><thead><tr><th>Lap</th><th>Time</th><th>Over the reference</th><th>Pace</th><th>Tyres</th><th>Fuel</th></tr></thead><tbody data-ps="laps"></tbody></table></div></div>
       <p class="muted hint">PUSH: faster than normal pace, tyres and fuel wear more. NORMAL: the usual wear. SAVE: slower than normal pace, they last longer. A Fuel System with a Track or Manual reference supplies it here; otherwise the driver's track record, then their best lap in this race, is used. Lap times and grip are never changed.</p>`;
-    const set = (el: any, text: any) => {
+    const set = (el: any, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -68,11 +68,11 @@ const PushSavePanel = (() => {
       box.hidden = !cfg;
       if (box.hidden) return;
       set(box.querySelector('[data-ps="rules"]'), rulesLine(cfg));
-      o.lanes.forEach((l: any) => {
+      o.lanes.forEach((l: number) => {
         const tr = box.querySelector(`tr[data-lane="${l}"]`),
           c = e.cars.find((x: any) => x.lane === l);
         if (!tr || !c) return;
-        const q = (s: any) => tr.querySelector(`[data-ps="${s}"]`),
+        const q = (s: string) => tr.querySelector(`[data-ps="${s}"]`),
           t = rowTexts(e, c, cfg);
         ['who', 'pct', 'last', 'ref', 'tmult', 'fmult', 'tnow', 'fnow', 'tlaps'].forEach(k => set(q(k), (t as any)[k]));
         const pill = q('pill');

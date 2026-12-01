@@ -1,6 +1,6 @@
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const E=require('../renderer/engine'),M=require('../renderer/multiclass'),R=require('../renderer/resources'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),LS=require('../renderer/liveshare'),En=require('../renderer/endurance'),Store=require('../resource-store'),C=require('../renderer/championship'),CP=require('../renderer/champpoints'),Transfer=require('../transfer'),schema=require('../schema');
-let n=0;const test=async(name: any,fn: any)=>{await fn();console.log('ok '+name);n++;};
+let n=0;const test=async(name: string,fn: any)=>{await fn();console.log('ok '+name);n++;};
 const entry=(i=0)=>({lane:i,participant:i,driverId:'d'+i,driverName:'Driver '+i,carId:'c'+i,tyre:'M',raceClass:'gt'});
 const mc=M.clean({classes:[{id:'gt',name:'GT3'}]});
 const heat=(mode='laps',extra={})=>E.createHeatRace({participants:[entry(),entry(1)],schedule:[[{p:0,lane:0},{p:1,lane:1}],[{p:0,lane:0},{p:1,lane:1}],[{p:0,lane:0},{p:1,lane:1}]],lanes:2,resultBy:mode,points:[10,8],fastestBonus:2,multiclass:mc,...extra});

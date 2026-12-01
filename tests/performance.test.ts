@@ -26,7 +26,7 @@ function fakeLibrary(cars: any, revision = 1) {
         token: { id: 'db', revision: client.revision, epoch: 'e' }
       };
     },
-    async currentSettings(id: any) {
+    async currentSettings(id: string) {
       calls.settings++;
       return { localCarId: 'local-' + id, effective: { tyreCompound: 'M' }, bindingToken: 'b-' + id, revision: 1, mergeRevision: 1 };
     },
@@ -42,7 +42,7 @@ function fakeLibrary(cars: any, revision = 1) {
   const base = { list: async () => [], referencePage: async () => ({ items: [] }) };
   return { client, base, calls };
 }
-const car = (id: any, revision = 1) => ({
+const car = (id: string, revision = 1) => ({
   id,
   revision,
   archived: false,
@@ -94,7 +94,7 @@ test('records of races not yet in the library come from the delivery list; with 
   let pages = 0,
     asked = 0;
   const read: any[] = [];
-  const lap = (id: any, sessionId: any, trackId: any) => ({ id, sessionId, trackId, driverId: 'd', time: 4000 });
+  const lap = (id: string, sessionId: string, trackId: string) => ({ id, sessionId, trackId, driverId: 'd', time: 4000 });
   const base = {
     historyPage: async () => (
       pages++,
@@ -105,7 +105,7 @@ test('records of races not yet in the library come from the delivery list; with 
         refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
       }
     ),
-    historySession: async (_pool: any, id: any) => (
+    historySession: async (_pool: string, id: string) => (
       read.push(id),
       {
         laps: id === 'held' ? [lap('1', 'held', 't1'), { ...lap('4', 'held', 't1'), time: 4500 }] : [lap('2', 'sent', 't2')],

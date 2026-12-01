@@ -3,9 +3,9 @@
 const E = require('../renderer/engine.js'), H = require('../renderer/heats.js'), R = require('../renderer/report.js'), Wd = require('../renderer/widgets.js');
 const Ann = require('../renderer/announcer.js');
 let fails = 0;
-const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const people = (n: any) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim', 'Lee', 'Max'][i] || 'D' + i, nickname: 'N' + i, callsign: 'C' + i }));
-const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: any) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.time ?? null, best: r.best ?? null, fin: !!r.fin, time: r.time ?? null, estimate: null } })), finishedLaps: (c: any) => c.fin, timeOf: (c: any) => c.time, estimateOf: (c: any) => c.estimate });
+const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim', 'Lee', 'Max'][i] || 'D' + i, nickname: 'N' + i, callsign: 'C' + i }));
+const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: number) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.time ?? null, best: r.best ?? null, fin: !!r.fin, time: r.time ?? null, estimate: null } })), finishedLaps: (c: any) => c.fin, timeOf: (c: any) => c.time, estimateOf: (c: any) => c.estimate });
 const sched3 = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }, { p: 1, lane: 2 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }, { p: 0, lane: 2 }]];
 const make = (cfg: any = {}, sched = sched3, n = 3) => E.createHeatRace({ participants: people(n), schedule: sched, resultBy: 'points', points: [10, 8, 6], lanes: 3, ...cfg });
 const P = people(3);
@@ -131,7 +131,7 @@ const P = people(3);
 
 // ---- the announcer ----
 { const call = Ann.CALLS.find((c: any) => c.id === 'lineup');
-  ok('there is a line-up call, off in a new set, that has the heat and the line-up as variables', call && call.defaultOn === false && call.vars.includes('lineup') && call.vars.includes('heat') && call.lines.every((l: any) => l.includes('{lineup}')));
+  ok('there is a line-up call, off in a new set, that has the heat and the line-up as variables', call && call.defaultOn === false && call.vars.includes('lineup') && call.vars.includes('heat') && call.lines.every((l: string) => l.includes('{lineup}')));
   const mk = (over: any = {}) => Ann.create({ trackName: 'Living room', ...over });
   const eng = E.createRace({ type: 'race', laps: 3, entries: [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 's', driverName: 'Sam' }] });
   const names = (ev: any) => ev.map((e: any) => e.call).join();

@@ -9,10 +9,10 @@ const { code, has } = require('./source.cjs');
 const LT = require('../renderer/layouttry.js');
 
 // a small stand-in for the page: elements, text, a template that reads simple markup, and a walker over elements and text
-function node(type: any, props: any) {
+function node(type: number, props: any) {
   return { nodeType: type, childNodes: [], attributes: [], ...props };
 }
-function parse(html: any, doc: any) {
+function parse(html: string, doc: any) {
   const root = node(11, { ownerDocument: doc }),
     stack = [root];
   for (const m of html.matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
@@ -24,11 +24,11 @@ function parse(html: any, doc: any) {
       const el = node(1, {
         nodeName: m[2].toUpperCase(),
         attributes: attrs,
-        getAttribute(n: any) {
+        getAttribute(n: string) {
           const a = this.attributes.find((x: any) => x.name === n);
           return a ? a.value : null;
         },
-        setAttribute(n: any, v: any) {
+        setAttribute(n: string, v: string) {
           const a = this.attributes.find((x: any) => x.name === n);
           if (a) a.value = v;
           else this.attributes.push({ name: n, value: v });
@@ -42,7 +42,7 @@ function parse(html: any, doc: any) {
 }
 const doc = {
   createElement: () => ({
-    set innerHTML(h: any) {
+    set innerHTML(h: string) {
       (this as any).content = parse(h, doc);
     }
   }),
@@ -54,7 +54,7 @@ const doc = {
     return { nextNode: () => list[++i] || null };
   }
 };
-const live = (html: any) => Object.assign(parse(html, doc), { ownerDocument: doc });
+const live = (html: string) => Object.assign(parse(html, doc), { ownerDocument: doc });
 const texts = (n: any) => n.childNodes.map((c: any) => (c.nodeType === 3 ? c.data : texts(c))).join('');
 
 test('only the numbers moved: they are written into the widget as it stands, and the sizes a fit set are kept', () => {
