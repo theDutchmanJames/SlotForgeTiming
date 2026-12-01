@@ -1,4 +1,5 @@
 const RaceSystemsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const ITEMS = [
     { key: 'fuel', label: 'Fuel', setup: 'fuelRules' },
     { key: 'penalty', label: 'Penalties', setup: 'penaltySystem' },
@@ -11,17 +12,22 @@ const RaceSystemsLib = (function (root: any) {
   ];
   const KEYS = ITEMS.map(x => x.key),
     esc = (x: string | null | undefined) =>
-      String(x == null ? '' : x).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
-  const clean = (value: any) => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).filter(k => KEYS.includes(k)))];
+      String(x == null ? '' : x).replace(
+        /[&<>"]/g,
+        c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]
+      );
+  const clean = (value: unknown) => [
+    ...new Set((Array.isArray(value) ? value : String(value || '').split(',')).filter(k => KEYS.includes(k)))
+  ];
   const toggle = (value: string, key: string, on: boolean) =>
     clean(on ? clean(value).filter(k => k !== key) : [...clean(value), key]).join(',');
-  const configured = (s: any, item: any) =>
+  const configured = (s: Partial<SF.RaceSetup>, item: (typeof ITEMS)[number]) =>
     item.key === 'bop' ? s.bop === 'on' : item.key === 'fuel' ? !!s.fuelRules || s.fuel === 'on' : !!s[item.setup];
-  const raceConfig = (s: any) => {
+  const raceConfig = (s: Partial<SF.RaceSetup>) => {
     const list = clean(s.disabledSystems);
     return list.length && s.sessionType !== 'tokens' ? { systemsDisabled: list } : {};
   };
-  function lockControls(host: any, r: any) {
+  function lockControls(host: ParentNode | null | undefined, r: SF.Race) {
     if (!host || !host.querySelectorAll || !r.systemEnabled) return;
     for (const [key, folders] of [
       ['penalty', ['penalties']],
@@ -30,7 +36,7 @@ const RaceSystemsLib = (function (root: any) {
       ['weather', ['weather']]
     ] as [string, string[]][]) {
       folders.forEach(id =>
-        host.querySelectorAll(`[data-dirf="${id}"] .df-body`).forEach((el: any) => {
+        host.querySelectorAll(`[data-dirf="${id}"] .df-body`).forEach((el: HTMLElement) => {
           const off = !r.systemEnabled(key);
           el.inert = off;
           el.classList.toggle('system-is-off', off);
@@ -39,7 +45,7 @@ const RaceSystemsLib = (function (root: any) {
       );
     }
   }
-  function setupHtml(s: any, o: any = {}) {
+  function setupHtml(s: Partial<SF.RaceSetup>, o: { compact?: boolean; overview?: boolean; id?: string } = {}) {
     const off = clean(s.disabledSystems),
       items = ITEMS.filter(x => !o.compact || configured(s, x));
     if (!items.length) return '';
@@ -64,12 +70,15 @@ const RaceSystemsLib = (function (root: any) {
       })
       .join('')}</div>`;
   }
-  function build(host: any, o: any) {
+  function build(
+    host: HTMLElement | null | undefined,
+    o: { eng: () => SF.Race | null | undefined; send: (key: string, on: boolean) => unknown }
+  ) {
     if (!host) return null;
     host.innerHTML =
       '<p class="muted">Switch selected systems on or off for this race. Values are retained; schedules pause while off. Pit work already underway and penalties already issued remain in force. Saved setups are unchanged.</p><div class="system-switches"></div>';
     const grid = host.querySelector('.system-switches'),
-      rows = new Map();
+      rows = new Map<string, HTMLButtonElement>();
     const update = () => {
       const r = o.eng();
       if (!r || !r.systemsOf) return;
@@ -85,7 +94,7 @@ const RaceSystemsLib = (function (root: any) {
           b.className = 'btn system-switch';
           b.dataset.systemKey = item.key;
           b.setAttribute('role', 'switch');
-          b.onclick = () => o.send(item.key, !o.eng().systemEnabled(item.key));
+          b.onclick = () => o.send(item.key, !o.eng()!.systemEnabled(item.key));
           grid.appendChild(b);
           rows.set(item.key, b);
         }
@@ -104,7 +113,7 @@ const RaceSystemsLib = (function (root: any) {
         b.classList.toggle('ss-need', state.enabled && !state.effective);
         b.disabled = !ready;
       });
-      host.hidden = !Object.values<any>(data).some(x => x.available);
+      host.hidden = !Object.values(data).some(x => x.available);
     };
     update();
     return { update };

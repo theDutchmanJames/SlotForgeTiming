@@ -4,17 +4,21 @@
 // sheet). Colour or Monochrome: the page is white either way, colour is only in thin lines and pale tints; Monochrome uses no colour at all.
 // Pure: it only builds HTML. report.js puts its own tables (the classification, the heats, the swaps, the tyres) inside it.
 const RaceReportLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
   const ST = typeof module !== 'undefined' ? require!('./stats.js') : root.Stats;
   const IC = typeof module !== 'undefined' ? require!('./icons.js') : root.Icons;
-  const esc = (s: string | number) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+  const esc = (s: unknown) =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const PALETTE = ['#e5484d', '#3b82f6', '#f5c211', '#3ecf8e', '#a855f7', '#f97316', '#14b8a6', '#ec4899']; // (the lane colours of the app, HomeStats)
   const laneColor = (n: number) => PALETTE[(Math.max(1, Math.round(Number(n) || 1)) - 1) % PALETTE.length]; // n: lane 1, 2 ...
-  const t = (ms: any) => (Number.isFinite(ms) && ms > 0 ? E.fmtTime(ms) : '–');
-  const s3 = (ms: any) => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–');
+  const t = (ms: any) => (Number.isFinite(ms) && ms > 0 ? E.fmtTime(ms) : '–'); // any: a time that may be missing or not a number: Number.isFinite checks it before the arithmetic
+  const s3 = (ms: any) => (Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '–'); // any: a time that may be missing or not a number: Number.isFinite checks it
   const ico = (name: string, size = 12) => (IC && IC.svg ? IC.svg(name, { size, stroke: 1.8 }) : '');
-  const median = (a: any) => {
+  const median = (a: number[]) => {
     if (!a.length) return NaN;
     const b = [...a].sort((x, y) => x - y),
       m = b.length >> 1;
@@ -29,19 +33,19 @@ const RaceReportLib = (function (root: any) {
   // ---- the figures (pure, tested) ----
   // the laps of one row of the standings, in order; a lap that counts (clean) is valid, not too slow, not late, not a pit lap; an off is a clean lap
   // slower than 1.6 times the median of the clean laps (a deslot or a crash, as Scrutineering marks it)
-  function driverLaps(session: any, x: any, laps: any) {
+  function driverLaps(session: SF.Session, x: SF.Standing, laps: SF.ReportLapIn[] | null) {
     const mine = (laps || [])
       .filter(
-        (l: any) =>
+        l =>
           (l.sessionId === undefined || l.sessionId === session.id) &&
           (x.asTeam ? !!x.teamId && l.teamId === x.teamId : l.driverId === x.driverId)
       )
-      .sort((a: any, b: any) => (a.heat || 0) - (b.heat || 0) || (a.lapNumber || 0) - (b.lapNumber || 0));
-    const ok = (l: any) => Number(l.time) > 0 && !l.invalid && !l.tooSlow && !l.late;
-    const pace = mine.filter((l: any) => ok(l) && !l.pit).map((l: any) => Number(l.time)),
+      .sort((a, b) => (a.heat || 0) - (b.heat || 0) || (a.lapNumber || 0) - (b.lapNumber || 0));
+    const ok = (l: SF.ReportLapIn) => Number(l.time) > 0 && !l.invalid && !l.tooSlow && !l.late;
+    const pace = mine.filter(l => ok(l) && !l.pit).map(l => Number(l.time)),
       med = median(pace),
       offAt = Number.isFinite(med) ? med * 1.6 : Infinity;
-    const list = mine.map((l: any, i: number) => ({
+    const list = mine.map((l, i: number) => ({
       n: i + 1,
       time: Number(l.time),
       lane: Math.round(Number(l.lane)) || 0,
@@ -53,10 +57,10 @@ const RaceReportLib = (function (root: any) {
     return { list, med };
   }
   // the clean laps (no pit, no off, not bad)
-  const clean = (list: any) => list.filter((l: any) => !l.bad && !l.pit && !l.off);
-  function lanesOf(list: any) {
-    const by = new Map();
-    list.forEach((l: any) => {
+  const clean = (list: SF.ReportLap[]) => list.filter(l => !l.bad && !l.pit && !l.off);
+  function lanesOf(list: SF.ReportLap[]) {
+    const by = new Map<number, { lane: number; laps: number; times: number[] }>();
+    list.forEach(l => {
       if (!l.lane) return;
       const g = by.get(l.lane) || { lane: l.lane, laps: 0, times: [] };
       if (!l.bad) g.laps++;
@@ -68,22 +72,23 @@ const RaceReportLib = (function (root: any) {
       .map(g => ({ lane: g.lane, laps: g.laps, best: g.times.length ? minOf(g.times) : NaN, avg: mean(g.times) }));
   }
   // the race in three parts: the average of the clean laps of each part, and how much faster the end was than the start (ms a lap, + = faster)
-  function thirds(list: any) {
+  function thirds(list: SF.ReportLap[]) {
     const c = clean(list);
     if (c.length < 6) return null;
     const k = Math.ceil(c.length / 3),
       parts = [c.slice(0, k), c.slice(k, 2 * k), c.slice(2 * k)].map(p => ({
-        avg: mean(p.map((l: any) => l.time)),
-        best: minOf(p.map((l: any) => l.time))
+        avg: mean(p.map(l => l.time)),
+        best: minOf(p.map(l => l.time))
       }));
     return { parts, gain: parts[0].avg - parts[2].avg };
   }
   // the gap of a row to the winner, in words: "+2 laps", "+4.120 s", "+3 pts"
-  function gapText(session: any, rows: any, i: number) {
+  function gapText(session: Pick<SF.Session, 'sessionType' | 'resultBy'>, rows: any, i: number) {
+    // any: standings rows, whose number fields (Num or null) are checked with Number.isFinite before the arithmetic
     if (!i) return '';
     const a = rows[0],
       b = rows[i];
-    if (['practice', 'qualifying'].includes(session.sessionType))
+    if (['practice', 'qualifying'].includes(session.sessionType!))
       return Number(a.best) > 0 && Number(b.best) > 0 ? `+${s3(b.best - a.best)} s` : '';
     if (session.resultBy === 'points' && Number.isFinite(a.points) && Number.isFinite(b.points))
       return `−${Math.round((a.points - b.points) * 100) / 100} pts`;
@@ -95,12 +100,12 @@ const RaceReportLib = (function (root: any) {
     return '';
   }
   // everything page one says about the race, from the standings and the laps
-  function facts(session: any, laps: any, figs: any) {
-    const rows = session.standings || [],
-      per = rows.map((x: any) => ({ x, ...driverLaps(session, x, laps) }));
-    let fastest: any = null;
-    per.forEach((p: any) =>
-      clean(p.list).forEach((l: any) => {
+  function facts(session: SF.Session, laps: SF.ReportLapIn[] | null, figs: (SF.ReportFigures | null)[] | null) {
+    const rows: any[] = session.standings || [], // any: standings rows, whose number fields (Num or null) are checked with Number.isFinite before the arithmetic
+      per = rows.map(x => ({ x, ...driverLaps(session, x, laps) }));
+    let fastest = null as { name: string; time: number; lane: number; n: number } | null;
+    per.forEach(p =>
+      clean(p.list).forEach(l => {
         if (!fastest || l.time < fastest.time) fastest = { name: p.x.driverName, time: l.time, lane: l.lane, n: l.n };
       })
     );
@@ -117,15 +122,15 @@ const RaceReportLib = (function (root: any) {
         close = { a: a.driverName, b: b.driverName, pos: i, ms: NaN, laps: 1 };
     }
     // the steadiest: the smallest spread (standard deviation of the valid laps), five laps or more
-    let steady: any = null;
-    (figs || []).forEach((f: any, i: number) => {
+    let steady = null as { name: string; spread: number } | null;
+    (figs || []).forEach((f, i: number) => {
       if (f && f.count >= 5 && Number.isFinite(f.spread) && (!steady || f.spread < steady.spread))
         steady = { name: rows[i].driverName, spread: f.spread };
     });
     // the fastest lane: the lowest median of all clean laps on it (two lanes or more)
-    const byLane = new Map();
-    per.forEach((p: any) =>
-      clean(p.list).forEach((l: any) => {
+    const byLane = new Map<number, { lane: number; times: number[]; best: { time: number; name: string } | null }>();
+    per.forEach(p =>
+      clean(p.list).forEach(l => {
         if (!l.lane) return;
         const g = byLane.get(l.lane) || { lane: l.lane, times: [], best: null };
         g.times.push(l.time);
@@ -138,42 +143,42 @@ const RaceReportLib = (function (root: any) {
       .map(g => ({ lane: g.lane, med: median(g.times), best: g.best, laps: g.times.length }));
     const fastLane = lanes.length > 1 ? [...lanes].sort((a, b) => a.med - b.med)[0] : null;
     // the strongest finish: the biggest gain from the first to the last third
-    let finish: any = null;
-    per.forEach((p: any) => {
+    let finish = null as { name: string; gain: number } | null;
+    per.forEach(p => {
       const th = thirds(p.list);
       if (th && th.gain > 0 && (!finish || th.gain > finish.gain)) finish = { name: p.x.driverName, gain: th.gain };
     });
-    const offs = per.map((p: any) => ({ name: p.x.driverName, n: p.list.filter((l: any) => l.off).length })).filter((o: any) => o.n);
-    return { per, fastest, close, steady, lanes, fastLane, finish, offs, offTotal: offs.reduce((a: number, o: any) => a + o.n, 0) };
+    const offs = per.map(p => ({ name: p.x.driverName, n: p.list.filter(l => l.off).length })).filter(o => o.n);
+    return { per, fastest, close, steady, lanes, fastLane, finish, offs, offTotal: offs.reduce((a: number, o) => a + o.n, 0) };
   }
 
   // ---- the race lap by lap: the place of every driver after every lap, and the gap to the leader (a race of laps, without heats) ----
-  function story(session: any, F: any) {
+  function story(session: SF.Session, F: ReturnType<typeof facts>): SF.ReportStory | null {
     if (session.heatResults || !lapRace(session) || F.per.length < 2) return null;
-    const cum = F.per.map((p: any) => {
+    const cum = F.per.map(p => {
       let sum = 0;
-      return p.list.map((l: any) => (sum += l.time));
+      return p.list.map(l => (sum += l.time));
     });
-    const K = maxOf(cum.map((c: any) => c.length));
+    const K = maxOf(cum.map(c => c.length));
     if (K < 3) return null;
-    const pos = F.per.map(() => []),
-      gap = F.per.map(() => []);
+    const pos = F.per.map((): number[] => []),
+      gap = F.per.map((): number[] => []);
     for (let k = 0; k < K; k++) {
       const at = cum
         .map((c: number[], i: number) => ({ i, t: c[k] }))
-        .filter((z: any) => Number.isFinite(z.t))
-        .sort((a: any, b: any) => a.t - b.t);
-      at.forEach((z: any, r: number) => {
+        .filter(z => Number.isFinite(z.t))
+        .sort((a, b) => a.t - b.t);
+      at.forEach((z, r: number) => {
         pos[z.i][k] = r + 1;
         gap[z.i][k] = z.t - at[0].t;
       });
     }
-    return { K, pos, gap, n: F.per.length, led: pos.map((a: any) => a.filter((v: number) => v === 1).length) };
+    return { K, pos, gap, n: F.per.length, led: pos.map(a => a.filter((v: number) => v === 1).length) };
   }
   const DASH = ['', '5 2.5', '1.6 2.2', '7 2.5 1.6 2.5', '3 3', '9 3', '1.6 4', '5 2 5 6'];
-  const driverColor = (x: any, i: number) => (Math.round(Number(x.lane)) > 0 ? laneColor(x.lane) : PALETTE[i % PALETTE.length]);
+  const driverColor = (x: SF.Standing, i: number) => (Math.round(Number(x.lane)) > 0 ? laneColor(x.lane!) : PALETTE[i % PALETTE.length]);
   // page one: a line for every driver, the place after every lap (first on top), the name at the end
-  function storyChart(S: any, F: any, mono: boolean) {
+  function storyChart(S: SF.ReportStory, F: ReturnType<typeof facts>, mono: boolean) {
     const W = 760,
       rowH = Math.max(13, Math.min(22, 150 / S.n)),
       T = 8,
@@ -193,7 +198,7 @@ const RaceReportLib = (function (root: any) {
       (k + 1) % step === 0 || k === 0 ? `<text class="rc-xl" x="${x(k).toFixed(1)}" y="${H - 3}">${k + 1}</text>` : ''
     ).join('');
     const lines = S.pos
-      .map((a: any, i: number) => {
+      .map((a: number[], i: number) => {
         const pts = a.map((r: number, k: number) => (r ? `${x(k).toFixed(1)},${y(r).toFixed(1)}` : '')).filter(Boolean);
         if (!pts.length) return '';
         const c = mono ? '#15181d' : driverColor(F.per[i].x, i),
@@ -203,17 +208,17 @@ const RaceReportLib = (function (root: any) {
       .join('');
     return `<svg class="rp-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="The place of every driver after every lap">${grid}${lines}${xl}</svg>`;
   }
-  function storyHtml(session: any, F: any, mono: boolean) {
+  function storyHtml(session: SF.Session, F: ReturnType<typeof facts>, mono: boolean) {
     const S = story(session, F);
     if (!S) return '';
     const leaders = F.per
-      .map((p: any, i: number) => ({ name: p.x.driverName, n: S.led[i] }))
-      .filter((z: any) => z.n)
-      .sort((a: any, b: any) => b.n - a.n);
-    return `<section class="rp-section rp-story"><div class="dp-bh"><h2 class="rp-h">The race lap by lap</h2><span class="dp-legend">Led: ${leaders.map((z: any) => `${esc(z.name)} ${z.n} ${z.n === 1 ? 'lap' : 'laps'}`).join(' · ')}</span></div>${storyChart(S, F, mono)}</section>`;
+      .map((p, i: number) => ({ name: p.x.driverName, n: S.led[i] }))
+      .filter(z => z.n)
+      .sort((a, b) => b.n - a.n);
+    return `<section class="rp-section rp-story"><div class="dp-bh"><h2 class="rp-h">The race lap by lap</h2><span class="dp-legend">Led: ${leaders.map(z => `${esc(z.name)} ${z.n} ${z.n === 1 ? 'lap' : 'laps'}`).join(' · ')}</span></div>${storyChart(S, F, mono)}</section>`;
   }
   // a driver page: the place after every lap, and the gap to the leader (seconds), as two small charts
-  function miniPlace(S: any, i: number, mono: boolean) {
+  function miniPlace(S: SF.ReportStory, i: number, mono: boolean) {
     const W = 360,
       H = 92,
       L = 22,
@@ -235,18 +240,18 @@ const RaceReportLib = (function (root: any) {
       .join(' ');
     return `<svg class="rp-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="The place after every lap">${lbl}<polyline class="st-line" points="${pts}" style="stroke:${mono ? '#15181d' : '#3b82f6'}"/></svg>`;
   }
-  function miniGap(S: any, i: number, mono: boolean) {
+  function miniGap(S: SF.ReportStory, i: number, mono: boolean) {
     const W = 360,
       H = 92,
       L = 30,
       R = 6,
       T = 6,
       B = 14,
-      a = S.gap[i].map((v: unknown) => (Number.isFinite(v) ? v : null)),
+      a = S.gap[i].map((v: number) => (Number.isFinite(v) ? v : null)),
       top = Math.max(1, maxOf(a.filter((v: number | null) => v !== null)));
     const x = (k: number) => L + (S.K === 1 ? 0 : (k * (W - L - R)) / (S.K - 1)),
       y = (v: number) => T + (v / top) * (H - T - B);
-    const pts = a.map((v: number, k: number) => (v === null ? '' : `${x(k).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean);
+    const pts = a.map((v: number | null, k: number) => (v === null ? '' : `${x(k).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean);
     const area = pts.length ? `M${x(0).toFixed(1)},${y(0)} L${pts.join(' L')} L${x(a.length - 1).toFixed(1)},${y(0)} Z` : '';
     const lbl = [0, top]
       .map(
@@ -260,7 +265,7 @@ const RaceReportLib = (function (root: any) {
   // ---- the lap chart (the chart of Scrutineering, on paper) ----
   // every lap left to right; the time on a scale from the fastest to the slow end of the clean laps (an off is drawn on top, a pit lap at the bottom);
   // the best lap a purple dot, the median a dashed line, the lane of every lap as a strip along the bottom
-  function chart(list: any, o: any = {}) {
+  function chart(list: SF.ReportLap[], o: { h?: number } = {}) {
     const W = 760,
       H = o.h || 210,
       L = 40,
@@ -268,9 +273,9 @@ const RaceReportLib = (function (root: any) {
       T = 10,
       B = 34;
     if (list.length < 2) return '<p class="rp-none">Not enough laps for a chart.</p>';
-    const c = clean(list).map((l: any) => l.time),
-      lo = c.length ? minOf(c) : minOf(list.map((l: any) => l.time)),
-      sorted = [...(c.length ? c : list.map((l: any) => l.time))].sort((a, b) => a - b),
+    const c = clean(list).map(l => l.time),
+      lo = c.length ? minOf(c) : minOf(list.map(l => l.time)),
+      sorted = [...(c.length ? c : list.map(l => l.time))].sort((a, b) => a - b),
       hi0 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.97))],
       hi = Math.max(hi0, lo + 50),
       pad = (hi - lo) * 0.08,
@@ -288,19 +293,19 @@ const RaceReportLib = (function (root: any) {
       )
       .join('');
     const offCols = list
-      .map((l: any, i: number) =>
+      .map((l, i: number) =>
         l.off || l.bad
           ? `<rect class="${l.off ? 'rc-off' : 'rc-bad'}" x="${(x(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}"/>`
           : ''
       )
       .join('');
     const path = list
-      .map((l: any, i: number) => ({ l, i }))
-      .filter((p: any) => !p.l.bad && !p.l.off && !p.l.pit)
-      .map((p: any, k: number) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)} ${y(p.l.time).toFixed(1)}`)
+      .map((l, i: number) => ({ l, i }))
+      .filter(p => !p.l.bad && !p.l.off && !p.l.pit)
+      .map((p, k: number) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)} ${y(p.l.time).toFixed(1)}`)
       .join('');
     const dots = list
-      .map((l: any, i: number) =>
+      .map((l, i: number) =>
         l.bad || l.off
           ? `<path class="rc-x" d="M${(x(i) - 2.6).toFixed(1)} ${T + 3}l5.2 5.2m0 -5.2l-5.2 5.2"/>`
           : l.pit
@@ -313,8 +318,8 @@ const RaceReportLib = (function (root: any) {
       )
       .join('');
     // the lane of every lap, as a strip (segments of the same lane joined), with the lane number where there is room
-    const strip: any[] = [];
-    list.forEach((l: any, i: number) => {
+    const strip: { lane: number; from: number; to: number }[] = [];
+    list.forEach((l, i: number) => {
       const last = strip[strip.length - 1];
       if (last && last.lane === l.lane) last.to = i;
       else strip.push({ lane: l.lane, from: i, to: i });
@@ -331,15 +336,15 @@ const RaceReportLib = (function (root: any) {
         .join('');
     const step = list.length > 150 ? 25 : list.length > 60 ? 10 : 5;
     const xl = list
-      .map((_l: any, i: number) =>
+      .map((_l, i: number) =>
         (i + 1) % step === 0 || i === 0 ? `<text class="rc-xl" x="${x(i).toFixed(1)}" y="${H - 2}">${i + 1}</text>` : ''
       )
       .join('');
     return `<svg class="rp-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Every lap: the time of each lap, the best lap, the offs and the pit stops">${ticks}${offCols}${Number.isFinite(med) ? `<line class="rc-med" x1="${L}" x2="${W - R}" y1="${y(med).toFixed(1)}" y2="${y(med).toFixed(1)}"/>` : ''}<path class="rc-line" d="${path}"/>${dots}${stripSvg}${xl}</svg>`;
   }
   // the spread of the clean laps: how many fell in each slice from the best to the slow end
-  function histogram(list: any) {
-    const c = clean(list).map((l: any) => l.time);
+  function histogram(list: SF.ReportLap[]) {
+    const c = clean(list).map(l => l.time);
     if (c.length < 5) return '<p class="rp-none">Not enough clean laps.</p>';
     const lo = minOf(c),
       hi = maxOf(c),
@@ -351,11 +356,11 @@ const RaceReportLib = (function (root: any) {
     return `<div class="rp-hist">${bins.map((b, i) => `<i style="height:${Math.max(3, Math.round((b / most) * 100))}%"${i === 0 ? ' class="hb-best"' : ''} title="${b}"></i>`).join('')}</div><div class="rp-histx"><span>${s3(lo)}</span><span>${s3(hi)}</span></div>`;
   }
   // the lap sheet: every lap in columns, the best purple, an off struck, a pit lap in italics; at most 240 laps (more: the best and the slowest ten)
-  function lapSheet(list: any) {
+  function lapSheet(list: SF.ReportLap[]) {
     if (!list.length) return '<p class="rp-none">No laps were recorded.</p>';
     const c = clean(list),
-      best = c.length ? minOf(c.map((l: any) => l.time)) : NaN;
-    const cell = (l: any) =>
+      best = c.length ? minOf(c.map(l => l.time)) : NaN;
+    const cell = (l: SF.ReportLap) =>
       `<span class="ls-c${l.time === best && !l.bad && !l.off && !l.pit ? ' ls-best' : ''}${l.off ? ' ls-off' : ''}${l.bad ? ' ls-bad' : ''}${l.pit ? ' ls-pit' : ''}"><small>${l.n}</small>${l.bad || l.off ? `<s>${s3(l.time)}</s>` : l.pit ? `<i>${s3(l.time)}</i>` : s3(l.time)}</span>`;
     if (list.length <= 240) {
       const cols = list.length <= 40 ? 4 : list.length <= 90 ? 6 : list.length <= 150 ? 8 : 12,
@@ -366,26 +371,44 @@ const RaceReportLib = (function (root: any) {
     return `<p class="rp-none">${list.length} laps: the ten fastest and the ten slowest clean laps.</p><div class="ls-grid" style="grid-template-rows:repeat(10,auto);grid-template-columns:repeat(2,minmax(0,1fr))">${[...by.slice(0, 10), ...by.slice(-10)].map(cell).join('')}</div>`;
   }
 
-  const lapRace = (session: any) => !['practice', 'qualifying'].includes(session.sessionType);
+  const lapRace = (session: SF.Session) => !['practice', 'qualifying'].includes(session.sessionType!);
   // ---- the parts of the pages ----
-  const disc = (lane: number, big?: any) =>
+  const disc = (lane: number, big?: boolean) =>
     lane ? `<span class="ln${big ? ' ln-big' : ''}" style="--c:${laneColor(lane)}">${lane}</span>` : '';
-  function head({ session, label: _label, dateText: _dateText, kicker, title, sub, right }: any) {
-    const d: any = session && session.date ? new Date(session.date) : null; // (isNaN of a Date: its time)
+  function head({
+    session,
+    label: _label,
+    dateText: _dateText,
+    kicker,
+    title,
+    sub,
+    right
+  }: {
+    session?: SF.Session | null;
+    label?: string;
+    dateText?: string;
+    kicker: string;
+    title: string;
+    sub: string;
+    right?: string;
+  }) {
+    const d: any = session && session.date ? new Date(session.date) : null; // any: a Date or null (isNaN of a Date: its time)
     return `<header class="rp-head"><div class="rp-ht"><span class="rp-k">${esc(kicker)}</span><h1>${esc(title)}</h1><p class="rp-meta">${sub}</p></div><div class="rp-hr">${right || ''}${
       d && !isNaN(d)
         ? `<span class="rp-date"><b>${d.getDate()}</b><small>${esc(d.toLocaleString('en-GB', { month: 'short' }))} ${d.getFullYear()}</small></span>`
         : ''
     }</div></header><div class="rp-check" aria-hidden="true"></div>`;
   }
-  function podium(session: any, rows: any, _figs: any) {
+  function podium(session: SF.Session, rows: any, _figs: unknown) {
+    // any: standings rows, whose number fields (Num or null) are checked with Number.isFinite before the arithmetic
     const top = rows.slice(0, 3);
     if (!top.length) return '';
-    const card = (x: any, i: number) =>
+    const card = (x: SF.Standing, i: number) =>
       `<div class="pd pd${i + 1}"><span class="pd-pl">${esc(x.pos ?? i + 1)}</span><div class="pd-w"><small>${i ? (i === 1 ? 'Second' : 'Third') : lapRace(session) ? 'Winner' : 'Fastest'}</small><b>${esc(x.driverName)}</b><span>${esc(x.carName || '')}</span></div><div class="pd-f"><b>${esc(x.laps ?? '–')}<small> laps</small></b><span>${i ? esc(gapText(session, rows, i)) || '&nbsp;' : 'Best ' + esc(t(x.best))}</span></div></div>`;
     return `<section class="rp-podium">${[top[1], top[0], top[2]].map((x, k) => (x ? card(x, [1, 0, 2][k]) : '<div></div>')).join('')}</section>`;
   }
-  function notes(F: any, rows: any, session: any) {
+  function notes(F: ReturnType<typeof facts>, rows: any, session: SF.Session) {
+    // any: standings rows, whose number fields (Num or null) are checked with Number.isFinite before the arithmetic
     const items = [];
     if (F.fastest)
       items.push([
@@ -419,7 +442,7 @@ const RaceReportLib = (function (root: any) {
         'timing',
         'Fastest lane',
         `${disc(F.fastLane.lane)} Lane ${F.fastLane.lane}`,
-        `median ${s3(F.fastLane.med)} s · best ${esc(t(F.fastLane.best.time))} ${esc(F.fastLane.best.name)}`
+        `median ${s3(F.fastLane.med)} s · best ${esc(t(F.fastLane.best!.time))} ${esc(F.fastLane.best!.name)}`
       ]);
     if (F.finish) items.push(['up', 'Strongest finish', esc(F.finish.name), `${s3(F.finish.gain)} s a lap faster at the end`]);
     if (F.offTotal)
@@ -428,28 +451,28 @@ const RaceReportLib = (function (root: any) {
         'Offs',
         `<b>${F.offTotal}</b> in the race`,
         F.offs
-          .sort((a: any, b: any) => b.n - a.n)
+          .sort((a, b) => b.n - a.n)
           .slice(0, 3)
-          .map((o: any) => `${esc(o.name)} ${o.n}`)
+          .map(o => `${esc(o.name)} ${o.n}`)
           .join(' · ')
       ]);
-    const out = rows.filter((x: any) => ST.outText(x)).map((x: any) => `${esc(x.driverName)}: ${esc(ST.outText(x))}`);
+    const out = rows.filter((x: SF.Standing) => ST.outText(x)).map((x: SF.Standing) => `${esc(x.driverName)}: ${esc(ST.outText(x))}`);
     if (out.length) items.push(['ban', 'Out of the race', out.join(' · '), '']);
     if (!items.length) return '';
     return `<section class="rp-notes"><h2 class="rp-h">Race notes</h2><div class="rn-grid">${items.map(([i, k, v, s]) => `<div class="rn"><span class="rn-i">${ico(i, 13)}</span><div><small>${esc(k)}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div></div>`).join('')}</div></section>`;
   }
   // laps per lane: a row per driver, a column per lane (laps and the best on it), the fastest on every lane lit
-  function lanesGrid(F: any) {
-    const lanes = F.lanes.map((l: any) => l.lane);
+  function lanesGrid(F: ReturnType<typeof facts>) {
+    const lanes = F.lanes.map(l => l.lane);
     if (lanes.length < 2) return '';
-    const rows = F.per.map((p: any) => ({ p, by: new Map(lanesOf(p.list).map(g => [g.lane, g])) }));
+    const rows = F.per.map(p => ({ p, by: new Map(lanesOf(p.list).map(g => [g.lane, g])) }));
     return `<section class="rp-lanes"><h2 class="rp-h">Laps per lane</h2><table class="rp-tbl rp-lt"><thead><tr><th>Driver</th>${lanes.map((l: number) => `<th class="r">${disc(l)} Lane ${l}</th>`).join('')}</tr></thead><tbody>${rows
       .map(
-        ({ p, by }: any) =>
+        ({ p, by }) =>
           `<tr><td><b>${esc(p.x.driverName)}</b></td>${lanes
             .map((l: number) => {
               const g = by.get(l),
-                lane = F.lanes.find((z: any) => z.lane === l);
+                lane = F.lanes.find(z => z.lane === l);
               return g
                 ? `<td class="r"><b>${g.laps}</b> <span class="${lane && lane.best && lane.best.time === g.best && lane.best.name === p.x.driverName ? 'rp-best' : 'rp-mut'}">${esc(t(g.best))}</span></td>`
                 : '<td class="r rp-mut">–</td>';
@@ -458,31 +481,52 @@ const RaceReportLib = (function (root: any) {
       )
       .join(
         ''
-      )}</tbody><tfoot><tr><td>Lane best</td>${F.lanes.map((l: any) => `<td class="r"><span class="rp-best">${esc(t(l.best && l.best.time))}</span></td>`).join('')}</tr></tfoot></table></section>`;
+      )}</tbody><tfoot><tr><td>Lane best</td>${F.lanes.map(l => `<td class="r"><span class="rp-best">${esc(t(l.best && l.best.time))}</span></td>`).join('')}</tr></tfoot></table></section>`;
   }
 
-  function middle(F: any, rows: any, session: any, mono: boolean) {
+  function middle(F: ReturnType<typeof facts>, rows: any, session: SF.Session, mono: boolean) {
+    // any: standings rows, whose number fields (Num or null) are checked with Number.isFinite before the arithmetic
     const lanes = lanesGrid(F),
       wide = F.lanes.length > 4;
     return `<div class="rp-cols${lanes && !wide ? '' : ' rp-one'}">${notes(F, rows, session)}${wide ? '' : lanes}</div>${wide ? lanes : ''}${storyHtml(session, F, mono)}`;
   }
   // ---- a page for one driver ----
-  function driverPage({ session, x, i, rows, fig, F, count, raceTitle, mono }: any) {
+  function driverPage({
+    session,
+    x,
+    i,
+    rows,
+    fig,
+    F,
+    count,
+    raceTitle,
+    mono
+  }: {
+    session: SF.Session;
+    x: any; // any: a standings row (its number fields, Num or null, are checked with Number.isFinite before the arithmetic)
+    i: number;
+    rows: any; // any: the standings rows (their number fields, Num or null, are checked with Number.isFinite before the arithmetic)
+    fig: SF.ReportFigures | null;
+    F: ReturnType<typeof facts> & { story?: SF.ReportStory | null };
+    count: number;
+    raceTitle: string;
+    mono: boolean;
+  }) {
     const p = F.per[i],
       list = p.list,
       lanes = lanesOf(list),
       th = thirds(list),
       c = clean(list),
       best3 = [...c].sort((a, b) => a.time - b.time).slice(0, 3),
-      offs = list.filter((l: any) => l.off),
-      pits = list.filter((l: any) => l.pit),
+      offs = list.filter(l => l.off),
+      pits = list.filter(l => l.pit),
       bestLap = best3[0],
       mainLane = lanes.length === 1 ? lanes[0].lane : Math.round(Number(x.lane)) || 0,
       S = F.story === undefined ? (F.story = story(session, F)) : F.story;
     const tile = (k: string, v: string, s: string, cls = '') =>
       `<div class="dt${cls}"><small>${esc(k)}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
     const tiles = [
-      tile('Laps', esc(x.laps ?? list.filter((l: any) => !l.bad).length), ST.sectorText(x) ? '+ ' + esc(ST.sectorText(x)) : ''),
+      tile('Laps', esc(x.laps ?? list.filter(l => !l.bad).length), ST.sectorText(x) ? '+ ' + esc(ST.sectorText(x)) : ''),
       tile(
         'Best lap',
         `<span class="rp-best">${esc(t(x.best || (bestLap && bestLap.time)))}</span>`,
@@ -503,7 +547,7 @@ const RaceReportLib = (function (root: any) {
       best3.length ? `Best laps: ${best3.map(l => `<b>${s3(l.time)}</b> (lap ${l.n})`).join(' · ')}` : '',
       offs.length
         ? `${offs.length} ${offs.length === 1 ? 'off' : 'offs'}: lap ${offs
-            .map((l: any) => l.n)
+            .map(l => l.n)
             .slice(0, 12)
             .join(', ')}${offs.length > 12 ? '…' : ''}`
         : 'No offs',
@@ -518,8 +562,12 @@ const RaceReportLib = (function (root: any) {
         : ''
     ].filter(Boolean);
     const heats = (session.heatResults || [])
-      .map((h: any) => ({ h, r: (h.rows || []).find((r: any) => (x.asTeam ? r.teamId === x.teamId : r.driverId === x.driverId)) }))
-      .filter((z: any) => z.r);
+      .map((h): { h: SF.HeatResult; r: any } => ({
+        // any: a heat's row, saved untyped (SF.HeatResult rows are unknown)
+        h,
+        r: (h.rows || []).find((r: any) => (x.asTeam ? r.teamId === x.teamId : r.driverId === x.driverId)) // any: the same row
+      }))
+      .filter(z => z.r);
     const place = x.pos ?? i + 1;
     return `<section class="rp-dpage">
       <header class="dp-head${place <= 3 ? ' dp-p' + place : ''}"><span class="dp-pos"><small>${place <= 3 ? ['Winner', 'Second', 'Third'][place - 1] : 'Place'}</small><b>${esc(place)}</b></span>
@@ -546,7 +594,7 @@ const RaceReportLib = (function (root: any) {
         <section class="dp-box"><h2 class="rp-h">Lap spread</h2>${histogram(list)}</section>
       </div>
       ${S ? `<div class="dp-row dp-row2"><section class="dp-box"><div class="dp-bh"><h2 class="rp-h">Place lap by lap</h2><span class="dp-legend">${S.led[i] ? `led ${S.led[i]} ${S.led[i] === 1 ? 'lap' : 'laps'}` : 'never led'}</span></div>${miniPlace(S, i, mono)}</section><section class="dp-box"><div class="dp-bh"><h2 class="rp-h">Gap to the leader</h2><span class="dp-legend">${Number.isFinite(maxOf(S.gap[i].filter(Number.isFinite))) ? 'up to +' + (maxOf(S.gap[i].filter(Number.isFinite)) / 1000).toFixed(1) + ' s' : ''}</span></div>${miniGap(S, i, mono)}</section></div>` : ''}
-      ${heats.length ? `<section class="dp-box dp-heats"><h2 class="rp-h">Heats</h2><div class="dh-grid">${heats.map(({ h, r }: any) => `<div><small>${esc(h.name || (h.final ? 'Final ' + h.final : 'Heat ' + h.heat))}</small><b>${esc(ordinal(Number(r.pos) || 0))}</b><span>${esc(r.laps ?? '')} laps${r.lane ? ' · lane ' + esc(r.lane) : ''}</span></div>`).join('')}</div></section>` : ''}
+      ${heats.length ? `<section class="dp-box dp-heats"><h2 class="rp-h">Heats</h2><div class="dh-grid">${heats.map(({ h, r }) => `<div><small>${esc(h.name || (h.final ? 'Final ' + h.final : 'Heat ' + h.heat))}</small><b>${esc(ordinal(Number(r.pos) || 0))}</b><span>${esc(r.laps ?? '')} laps${r.lane ? ' · lane ' + esc(r.lane) : ''}</span></div>`).join('')}</div></section>` : ''}
       <p class="dp-notes">${noteBits.join('<span class="sep">·</span>')}</p>
       <section class="dp-box dp-sheet"><div class="dp-bh"><h2 class="rp-h">Lap sheet</h2><span class="dp-legend"><b class="rp-best">best</b> · <s>off</s> · <i>pit</i></span></div>${lapSheet(list)}</section>
       <footer class="rp-foot"><span>${esc(raceTitle)} · ${esc(x.driverName)}</span><span class="rp-mark"><!--SF-PDF-WORDMARK--></span></footer>
@@ -684,7 +732,19 @@ const RaceReportLib = (function (root: any) {
 
   // ---- the other prints (2.4.0, SlotForgeRestyle.md "Race Report PDF"): the heat list, the standings, the racing rules, the QR code of Live Race ----
   // the same page: the style sheet of the race report, Colour or Monochrome, portrait or landscape, and the print's own rules (extra)
-  function printDoc({ title, mono, landscape, body, extra = '' }: any) {
+  function printDoc({
+    title,
+    mono,
+    landscape,
+    body,
+    extra = ''
+  }: {
+    title: string;
+    mono?: boolean;
+    landscape?: boolean;
+    body: string;
+    extra?: string;
+  }) {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>
       ${css(mono)}
       ${landscape ? '@page { size: A4 landscape; margin: 10mm 12mm; }' : ''}

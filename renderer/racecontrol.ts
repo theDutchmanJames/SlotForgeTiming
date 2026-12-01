@@ -3,9 +3,13 @@
 // layout has), the timing status and Tools. Under it the track call that waits for a decision, the order of the race as a timing tower, and the race
 // screen (the layout) as a monitor at a size you choose. Pure: it builds HTML; race.js gives it what it knows and wires the buttons (data-rc="...").
 const RaceControlLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const esc = (s: string | number | null | undefined) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const s3 = (ms: number) => (Number.isFinite(ms) && ms > 0 ? (ms / 1000).toFixed(3) : '–');
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  const s3 = (ms: number | null | undefined) => (Number.isFinite(ms) && ms! > 0 ? (ms! / 1000).toFixed(3) : '–');
   const COLOR = {
     ready: '#8a93a0',
     countdown: '#f2b705',
@@ -19,7 +23,7 @@ const RaceControlLib = (function (root: any) {
 
   // what the race is doing, in words: { key, kicker, title, sub } from what race.js knows
   // o = { phase, flag, restarting, calls: [{ lane, name, at }], lapLine, leader, picking }
-  function stateOf(o: any) {
+  function stateOf(o: SF.RaceControlInput) {
     const call = (o.calls || [])[0],
       more = (o.calls || []).length > 1 ? ` (and ${(o.calls || []).length - 1} more)` : '';
     if (o.phase === 'ready')
@@ -55,7 +59,7 @@ const RaceControlLib = (function (root: any) {
     return { key: 'done', kicker: 'Race over', title: 'Chequered flag', sub: '' };
   }
   // the controls for that state: one main action, the flags outlined in their colour (filled while out), Stop as red text
-  function controlsOf(st: any, o: any = {}) {
+  function controlsOf(st: ReturnType<typeof stateOf>, o: { flag?: string; picking?: boolean } = {}) {
     const k = st.key,
       b = (act: string, label: string, key: string, cls?: string | null, dis?: boolean) => ({
         act,
@@ -81,12 +85,22 @@ const RaceControlLib = (function (root: any) {
   // line of the race (#msg) and the Tools menu (the tool bar of before) are moved into the frame by race.js and stay there.
   const shell = (race: string | null | undefined) =>
     `<div class="rc-flag" aria-hidden="true"></div><div class="rc-in"><div class="rc-state"><span class="rc-dot" aria-hidden="true"></span><div class="rc-words"><div class="rc-race">${esc(race || '')}</div><div data-rc-part="state" role="status" aria-live="polite"></div><div class="rc-msg" data-rc-msg></div></div></div><div class="rc-clock" data-rc-part="clock"></div><div class="rc-ctl" role="group" aria-label="Race controls" data-rc-part="ctl"></div><div class="rc-more"><span class="rc-pills" data-rc-part="pills"></span><details class="rc-tools" data-rc-tools><summary class="btn">Tools</summary><div class="rc-menu" data-rc-menu></div></details></div></div>`;
-  const parts = (o: any) => ({
+  const parts = (o: {
+    state: ReturnType<typeof stateOf>;
+    clock?: string;
+    clockNote?: string;
+    race?: string;
+    controls?: ReturnType<typeof controlsOf>;
+    sim?: boolean;
+    hw?: { text: string; tone?: string } | null;
+    fix?: { busy?: boolean } | null;
+    cp?: { text: string; tone?: string; title?: string } | null;
+  }) => ({
     state: `<div class="rc-k">${esc(o.state.kicker)}</div><div class="rc-t">${esc(o.state.title)}</div>${o.state.sub ? `<div class="rc-s">${esc(o.state.sub)}</div>` : ''}`,
     clock: `<b>${esc(o.clock || '0:00')}</b>${o.clockNote ? `<small>${esc(o.clockNote)}</small>` : ''}`,
     ctl: (o.controls || [])
       .map(
-        (x: any) =>
+        x =>
           `<button type="button" class="btn ${esc(x.cls)}" data-rc="${esc(x.act)}"${x.disabled ? ' disabled' : ''}><span>${esc(x.label)}</span>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button>`
       )
       .join(''),
@@ -102,16 +116,19 @@ const RaceControlLib = (function (root: any) {
         : '')
   });
   // the whole bar at once (the tests, and a first look)
-  function barHtml(o: any) {
+  function barHtml(o: Parameters<typeof parts>[0]) {
     const p = parts(o);
-    return shell(o.race).replace(/(data-rc-part="(state|clock|ctl|pills)"[^>]*>)/g, (_m, open, k) => open + (p as any)[k]);
+    return shell(o.race).replace(
+      /(data-rc-part="(state|clock|ctl|pills)"[^>]*>)/g,
+      (_m, open, k) => open + (p as Record<string, string>)[k]
+    );
   }
   // the calls that wait: the lane in its colour, who called, when, how long it waits, and the decisions; o.penalty: a penalty system is on
-  function callsHtml(calls: any, o: any = {}) {
+  function callsHtml(calls: SF.RaceControlCall[] | null | undefined, o: { penalty?: boolean } = {}) {
     if (!calls || !calls.length) return '';
     return calls
       .map(
-        (c: any) =>
+        c =>
           `<div class="rc-call" style="--c:${esc(c.color || '#f5c518')}"><span class="rc-cl-lane">${esc(c.lane + 1)}</span><div class="rc-cl-w"><h3>Track call · lane ${esc(c.lane + 1)} · ${esc(c.name)}</h3><p>Called${c.at ? ' at ' + esc(c.at) : ''}${c.lap ? ', lap ' + esc(c.lap) : ''}. The yellow flag is out: the clock runs, the cars hold their places.</p></div><span class="rc-cl-t">${c.waited ? 'waiting ' + esc(c.waited) : ''}</span><div class="rc-cl-acts"><button type="button" class="btn primary" data-call="resume" data-id="${esc(c.id)}">Resume racing</button>${
             o.penalty && !c.dq ? `<button type="button" class="btn" data-call="penalty" data-id="${esc(c.id)}">Penalty point</button>` : ''
           }<button type="button" class="btn" data-call="lapplus" data-id="${esc(c.id)}">Give a lap</button><button type="button" class="btn" data-call="lapminus" data-id="${esc(c.id)}">Take a lap</button><button type="button" class="btn rc-redb" data-call="red" data-id="${esc(c.id)}">Red flag</button><input type="text" maxlength="120" data-call-note="${esc(c.id)}" aria-label="What happened" placeholder="What happened (goes in the log): deslot, crash, lane change…"></div></div>`
@@ -119,12 +136,12 @@ const RaceControlLib = (function (root: any) {
       .join('');
   }
   // the order of the race: rows = [{ pos, name, car, lane, color, laps, last, best, gap, chips: [{ text, kind }] }]; o.fastest: the best lap of all
-  function towerHtml(rows: any, o: any = {}) {
+  function towerHtml(rows: SF.RaceControlRow[] | null | undefined, o: { fastest?: number | null } = {}) {
     if (!rows || !rows.length) return '<p class="muted rc-empty">The order shows here once the race is on.</p>';
     return `<div class="rc-tw" role="table" aria-label="The order of the race">${rows
       .map(
-        (r: any) =>
-          `<div class="rc-tr" role="row"${r.color ? ` style="--c:${esc(r.color)}"` : ''}><span class="rc-p p${esc(r.pos)}" role="cell">${esc(r.pos)}</span><span class="rc-strp" aria-hidden="true"></span><span class="rc-n" role="cell"><b>${esc(r.name)}</b><small>${Number.isInteger(r.lane) ? 'lane ' + (r.lane + 1) : ''}${r.car ? ' · ' + esc(r.car) : ''}</small></span><span class="rc-chips" role="cell">${(r.chips || []).map((x: any) => `<span class="rc-chip ${esc(x.kind || '')}">${esc(x.text)}</span>`).join('')}</span><span class="rc-v" role="cell">${esc(r.laps)}<small>laps</small></span><span class="rc-v" role="cell">${esc(s3(r.last))}<small>last</small></span><span class="rc-v${o.fastest && r.best === o.fastest ? ' fl' : ''}" role="cell">${esc(s3(r.best))}<small>best</small></span><span class="rc-g${r.pos === 1 ? ' lead' : ''}" role="cell">${esc(r.pos === 1 ? 'Leader' : r.gap || '–')}</span></div>`
+        r =>
+          `<div class="rc-tr" role="row"${r.color ? ` style="--c:${esc(r.color)}"` : ''}><span class="rc-p p${esc(r.pos)}" role="cell">${esc(r.pos)}</span><span class="rc-strp" aria-hidden="true"></span><span class="rc-n" role="cell"><b>${esc(r.name)}</b><small>${Number.isInteger(r.lane) ? 'lane ' + (r.lane + 1) : ''}${r.car ? ' · ' + esc(r.car) : ''}</small></span><span class="rc-chips" role="cell">${(r.chips || []).map(x => `<span class="rc-chip ${esc(x.kind || '')}">${esc(x.text)}</span>`).join('')}</span><span class="rc-v" role="cell">${esc(r.laps)}<small>laps</small></span><span class="rc-v" role="cell">${esc(s3(r.last))}<small>last</small></span><span class="rc-v${o.fastest && r.best === o.fastest ? ' fl' : ''}" role="cell">${esc(s3(r.best))}<small>best</small></span><span class="rc-g${r.pos === 1 ? ' lead' : ''}" role="cell">${esc(r.pos === 1 ? 'Leader' : r.gap || '–')}</span></div>`
       )
       .join('')}</div>`;
   }

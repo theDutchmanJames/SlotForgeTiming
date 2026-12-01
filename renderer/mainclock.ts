@@ -5,15 +5,16 @@
 // a main-process time into this window's performance.now() time. Before a sync (or without the main process, as in a browser) it does what it did
 // before: subtract this window's timeOrigin.
 const MainClockLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
   const perf = () => root.performance || (typeof performance !== 'undefined' ? performance : null);
-  let offset: any = null,
-    pending: any = null;
-  async function measure(api: any, tries: number) {
+  let offset: number | null = null,
+    pending: Promise<number | null> | null = null;
+  async function measure(api: { mainClock?: () => unknown }, tries: number) {
     const p = perf();
     let best = null;
     for (let i = 0; i < tries; i++) {
       const t0 = p.now(),
-        m = Number(await api.mainClock()),
+        m = Number(await api.mainClock!()),
         t1 = p.now();
       if (!Number.isFinite(m)) return null;
       if (!best || t1 - t0 < best.rtt) best = { rtt: t1 - t0, off: m - (t0 + t1) / 2 };
@@ -21,7 +22,7 @@ const MainClockLib = (function (root: any) {
     return best;
   }
   // -> the offset (main clock minus this window's performance.now()), or null when it can not be measured
-  function sync(api: any, tries = 5) {
+  function sync(api: { mainClock?: () => unknown } | null | undefined, tries = 5) {
     if (!api || typeof api.mainClock !== 'function' || !perf()) return Promise.resolve(offset);
     if (!pending)
       pending = measure(api, tries)

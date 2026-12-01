@@ -15,7 +15,7 @@ const SUB_GROUPS = { slotcars: 'Your club', results: 'Racing' };
 const XTYPES = { text: 'Text', number: 'Number', date: 'Date', list: 'Pick-list' };
 const dlg = document.getElementById('dlg');
 const byId = (id: string) => document.getElementById(id);
-let manager: any = null; // the list currently on screen: { box, e }
+let manager: any = null; // any: the list currently on screen, { box, e, act }: database/manager.ts and the system pages set it and read it in callbacks unchecked
 let subRun = 0; // numbers the drawings of the lists and of the results: an answer that comes in late never paints over the page that was asked for after it
 
 // Copy saved configurations, never results or live state. Other system editors
@@ -31,20 +31,20 @@ const COPY_SETUP_ENTITIES = new Set([
   'pushsavesystems'
 ]);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
-const databaseOrdered = (entity: string, items: any) =>
+const databaseOrdered = <T>(entity: string, items: T[]) =>
   ['tracks', 'drivers', 'slotcars'].includes(entity)
     ? [...items].sort((a, b) => databaseNameOrder.compare(titleOf(entity, a).trim(), titleOf(entity, b).trim()))
     : items;
-function setupCopyData(source: any, siblings: any) {
+function setupCopyData(source: SF.RecordBase, siblings: SF.RecordBase[]) {
   const data = JSON.parse(JSON.stringify(source));
   delete data.id;
   const base = String(source.name || 'Untitled setup').trim();
   let n = 1,
-    name: any;
+    name: string;
   do {
     name = base + (n === 1 ? ' (copy)' : ` (copy ${n})`);
     n++;
-  } while (siblings.some((x: any) => databaseNameOrder.compare(String(x.name || '').trim(), name) === 0));
+  } while (siblings.some(x => databaseNameOrder.compare(String(x.name || '').trim(), name) === 0));
   data.name = name;
   return data;
 }
@@ -67,8 +67,8 @@ const COUNTRIES = (() => {
     }
   return out.sort((x, y) => x[1].localeCompare(y[1]));
 })();
-const countryName = (c: any) => (COUNTRIES.find(x => x[0] === c) || [, c])[1];
-const flagHtml = (c: any) => (c ? `<span class="fi fi-${esc(c.toLowerCase())}"></span>` : '');
+const countryName = (c: string) => (COUNTRIES.find(x => x[0] === c) || [, c])[1];
+const flagHtml = (c: string | null | undefined) => (c ? `<span class="fi fi-${esc(c.toLowerCase())}"></span>` : '');
 
 dlg.onclose = () => {
   dlg.oninput = null;
@@ -86,7 +86,7 @@ async function drawSub() {
     byId('subtabs'),
     SUBS,
     state.sub,
-    (id: any) => {
+    (id: string) => {
       if (state.sub === id) return;
       state.sub = id;
       drawSub();
@@ -109,14 +109,14 @@ async function drawSub() {
 
 // 1.27.0: the distance unit (App Settings, General, Display). A field with a unit in the schema is typed in feet or inches when the unit is feet and miles; what is kept stays in metres or millimetres.
 const dUnit = () => Speed.distUnitOf(state.settings);
-const fl = (f: any) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.label),
-  fh = (f: any) => (f.hintFt && dUnit() === 'ft' ? f.hintFt : f.hint);
+const fl = (f: SF.DbField) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.label),
+  fh = (f: SF.DbField) => (f.hintFt && dUnit() === 'ft' ? f.hintFt : f.hint);
 // (2.4.0) the label in the form itself: a field can have a shorter one for the form (formLabel, 'Name · one short line'); lists, cards and columns keep the label
-const ffl = (f: any) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.formLabel || f.label);
+const ffl = (f: SF.DbField) => (f.labelFt && dUnit() === 'ft' ? f.labelFt : f.formLabel || f.label);
 // the text of the value of a field with a unit as it is shown and typed in feet or inches; null when the field is shown as it is kept
-function typedText(f: any, v?: string | number | string[] | null) {
+function typedText(f: SF.DbField, v?: string | number | string[] | null) {
   if (!f.unit || dUnit() !== 'ft') return null;
-  const one = (x: any) => (f.unit === 'mm' ? Speed.smallTyped(x, 'ft') : Speed.lengthTyped(x, 'ft'));
+  const one = (x: SF.Num) => (f.unit === 'mm' ? Speed.smallTyped(x, 'ft') : Speed.lengthTyped(x, 'ft'));
   if (f.type === 'numberlist')
     return String(v ?? '')
       .split(',')
@@ -125,19 +125,19 @@ function typedText(f: any, v?: string | number | string[] | null) {
       .join(', ');
   if (f.type === 'tracklength' || f.type === 'number') {
     const p = f.type === 'tracklength' ? Speed.parseLength(v) : v;
-    return p === '' || p === undefined || p === null ? '' : String(one(p));
+    return p === '' || p === undefined || p === null ? '' : String(one(p as SF.Num));
   }
   return null;
 }
 // the attributes that let the form give back exactly what was kept when the text was not touched (feet are rounded, so the metres would drift at every save)
-const unitAttrs = (f: any, v?: string | number | null) => {
+const unitAttrs = (f: SF.DbField, v?: string | number | null) => {
   const t = typedText(f, v);
   return t === null
     ? ''
     : ` data-du="ft" data-shown="${esc(t)}" data-keep="${esc(f.type === 'tracklength' ? Speed.parseLength(v) : (v ?? ''))}"`;
 };
 // the value to keep for a field that was typed in feet or inches: the text that was not changed gives back what was saved, the rest is converted (a lane length one at a time)
-function keptValue(f: any, el: any) {
+function keptValue(f: SF.DbField, el: HTMLInputElement) {
   const txt = String(el.value).trim(),
     shown = String(el.dataset.shown ?? '').trim(),
     keep = el.dataset.keep ?? '';
@@ -162,10 +162,11 @@ function keptValue(f: any, el: any) {
 }
 
 const plainDate = (iso?: string) => {
-  const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
+  const d: any = iso ? new Date(iso) : null; // any: a Date or null (isNaN of a Date: its time)
   return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }; // (a day, as in the Last Serviced of a slotcar)
-function cell(f: any, v: any) {
+function cell(f: SF.DbField, v: any) {
+  // any: a record's value of any field type, read by the field's type
   if (f.blank && (v === undefined || v === null || v === '')) return `<span class="muted">${esc(f.blank)}</span>`;
   if (v === undefined || v === null || v === '') return '';
   if (f.type === 'image') return v?._cataloguePicture ? catalogueImage(v, 'thumb') : `<img class="thumb" src="${esc(v)}" alt="">`;
@@ -186,17 +187,17 @@ function cell(f: any, v: any) {
   if (f.type === 'country') return flagHtml(v) + ' ' + esc(countryName(v));
   if (f.type === 'longtext') return esc(String(v).slice(0, 60));
   if (f.type === 'datetime') return esc(plainDate(v));
-  if (f.type === 'select') return esc((f.options.find((o: string[]) => o[0] === v) || [, v])[1]);
+  if (f.type === 'select') return esc((f.options!.find((o: string[]) => o[0] === v) || [, v])[1]);
   if (f.type === 'ref') {
-    const r = (state.refs[f.ref] || []).find((x: any) => x.id === v);
-    return r ? esc(titleOf(f.ref, r)) : '<span class="muted">(deleted)</span>';
+    const r = (state.refs[f.ref!] || []).find(x => x.id === v);
+    return r ? esc(titleOf(f.ref!, r)) : '<span class="muted">(deleted)</span>';
   }
   if (f.type === 'members')
     return Array.isArray(v) && v.length
       ? v
           .map(id => {
-            const r = (state.refs[f.ref] || []).find((x: any) => x.id === id);
-            return r ? esc(titleOf(f.ref, r)) : '<span class="muted">(deleted)</span>';
+            const r = (state.refs[f.ref!] || []).find(x => x.id === id);
+            return r ? esc(titleOf(f.ref!, r)) : '<span class="muted">(deleted)</span>';
           })
           .join(', ')
       : '';
@@ -204,22 +205,26 @@ function cell(f: any, v: any) {
 }
 
 // ---- picture framing (used by the item forms here and by the Avatar widget's settings in the layout editor) ----
-const frameInner = (src: string | null | undefined, frame: any, aspect: string, round: boolean) => {
+const frameInner = (src: string | null | undefined, frame: unknown, aspect: string, round: boolean) => {
   const f = Widgets.frameOf(frame);
   return `<div class="framebox${round ? ' round' : ''}" style="aspect-ratio:${aspect}">${src ? `<img src="${esc(src)}" alt="" style="transform:${Widgets.frameTransform(f)}">` : '<span class="muted">Pick a picture to adjust it</span>'}</div>
     <label class="inline">Zoom <input class="framezoom" type="range" min="1" max="4" step="0.05" value="${f.zoom}" aria-label="Zoom"></label>
     <button type="button" class="btn framereset">Reset</button><span class="muted"> Drag the picture to move it.</span>`;
 };
 // Wires every .frame inside root. get(key) / set(key, frame) read and store the frame; the preview picture follows live.
-function attachFrames(root: any, get: any, set: any) {
-  root.querySelectorAll('.frame').forEach((box: any) => {
+function attachFrames(
+  root: ParentNode,
+  get: (key: string) => unknown,
+  set: (key: string, frame: ReturnType<typeof Widgets.frameOf>) => void
+) {
+  root.querySelectorAll('.frame').forEach((box: HTMLElement) => {
     const key = box.dataset && box.dataset.frame;
     if (!key) return;
     const pic = box.querySelector('.framebox'),
       img = box.querySelector('.framebox img'),
       zoom = box.querySelector('.framezoom'),
       reset = box.querySelector('.framereset');
-    const show = (f: any) => {
+    const show = (f: ReturnType<typeof Widgets.frameOf>) => {
       if (img) img.style.transform = Widgets.frameTransform(f);
       if (zoom) zoom.value = f.zoom;
     };
@@ -236,12 +241,12 @@ function attachFrames(root: any, get: any, set: any) {
         show(f);
       };
     if (pic)
-      pic.onpointerdown = (ev: any) => {
+      pic.onpointerdown = (ev: PointerEvent) => {
         const r = pic.getBoundingClientRect();
         if (!r.width || !r.height) return;
         let lx = ev.clientX,
           ly = ev.clientY;
-        const move = (m: any) => {
+        const move = (m: PointerEvent) => {
           const f = Widgets.panFrame(get(key), (m.clientX - lx) / r.width, (m.clientY - ly) / r.height);
           lx = m.clientX;
           ly = m.clientY;
@@ -260,9 +265,9 @@ function attachFrames(root: any, get: any, set: any) {
 }
 
 // What a list/card column shows: a schema field, or a worked-out one written '@name'.
-const limitText = (i: any) => {
-  const laps = (n: string | number) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
-    mins = (n: number) => `${n} min`,
+const limitText = (i: SF.RaceSetup) => {
+  const laps = (n: unknown) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
+    mins = (n: unknown) => `${n} min`,
     dist = () => (i.distance === '' || i.distance === undefined ? '' : Distance.text(Number(i.distance), Speed.distUnitOf(state.settings))); // (1.35.0: a distance, in metres or feet)
   switch (i.sessionType) {
     case 'race':
