@@ -14,7 +14,7 @@ const VERSION = 1;
 // 1.86.0: Track Call used to combine its action and its power behaviour in one
 // value. Race Settings now keeps those choices separately, so a setup is easier
 // to read and every timing interface can use the same rule.
-const legacyTrackCall = (value: any) => {
+const legacyTrackCall = (value: unknown) => {
   const old = String(value || 'yellowred');
   const table = {
     yellowred: ['yellowred', 'on', 'on'],
@@ -26,7 +26,7 @@ const legacyTrackCall = (value: any) => {
     power: ['power', 'on', 'on'],
     none: ['none', 'on', 'on']
   };
-  const [trackCallAction, trackCallYellowPower, trackCallRedPower] = (table as any)[old] || table.yellowred;
+  const [trackCallAction, trackCallYellowPower, trackCallRedPower] = (table as Record<string, string[]>)[old] || table.yellowred;
   return { trackCallAction, trackCallYellowPower, trackCallRedPower };
 };
 
@@ -39,7 +39,12 @@ async function renameAsyncWithRetry(from: string, to: string) {
       await fs.promises.rename(from, to);
       return;
     } catch (x) {
-      if (!x || !['EPERM', 'EACCES', 'EBUSY'].includes((x as any).code) || attempt === RENAME_RETRY_DELAYS.length) throw x;
+      if (
+        !x ||
+        !(['EPERM', 'EACCES', 'EBUSY'] as unknown[]).includes((x as NodeJS.ErrnoException).code) ||
+        attempt === RENAME_RETRY_DELAYS.length
+      )
+        throw x;
       await new Promise(resolve => setTimeout(resolve, RENAME_RETRY_DELAYS[attempt]));
     }
   }
@@ -54,7 +59,7 @@ function renameSyncWithRetry(from: string, to: string) {
       return;
     } catch (x) {
       // (the core waits here, so at most five short tries: under a second in all)
-      if (!x || !['EPERM', 'EACCES', 'EBUSY'].includes((x as any).code) || attempt === 5) {
+      if (!x || !(['EPERM', 'EACCES', 'EBUSY'] as unknown[]).includes((x as NodeJS.ErrnoException).code) || attempt === 5) {
         try {
           fs.unlinkSync(from);
         } catch {
@@ -146,7 +151,7 @@ function writeChunksSync(file: string, chunks: string[]) {
 // The pieces written in the background, by the system's helper threads. The file gets a name of its own while it is written ('.bg.tmp'), so a save in the program's own time can never
 // write into it. The last step, the rename over the old file, is done by the helper threads too (the system frees the old file's space in that call: about 65 ms for a file of 150 MB,
 // too long for the core). Right before it the question 'is this still the newest?' (current()) is asked, and renaming(true/false) tells while the rename is on its way.
-async function writeChunksAsync(file: string, chunks: string[], current: any, renaming: any) {
+async function writeChunksAsync(file: string, chunks: string[], current: () => boolean, renaming: (on: boolean) => void) {
   const tmp = file + '.bg.tmp',
     fh = await fs.promises.open(tmp, 'w');
   let done = false;
@@ -189,12 +194,12 @@ async function writeChunksAsync(file: string, chunks: string[], current: any, re
 // state), and everyone who asked for a write that was replaced is answered when the newer text is on the disk (or told that it could not be written). Used for the settings file.
 class LatestWriter {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare file: any;
-  declare idle: any;
-  declare next: any;
-  declare running: any;
-  declare stats: any;
-  declare written: any;
+  declare file: string;
+  declare idle: ((value?: unknown) => void)[];
+  declare next: SF.DbWriteJob | null;
+  declare running: boolean;
+  declare stats: SF.DbWriteStats;
+  declare written: string | null;
   constructor(file: string) {
     this.file = file;
     this.running = false;
@@ -243,10 +248,10 @@ class LatestWriter {
         err = x || new Error('The file could not be written.');
         this.stats.failed++;
       }
-      job.waiters.forEach((w: any) => (err ? w.reject(err) : w.resolve(true)));
+      job.waiters.forEach((w: SF.DbWriteWaiter) => (err ? w.reject(err) : w.resolve(true)));
     }
     this.running = false;
-    this.idle.splice(0).forEach((r: any) => r());
+    this.idle.splice(0).forEach((r: (value?: unknown) => void) => r());
   }
   // resolves when nothing is being written or waiting to be
   whenIdle() {
@@ -255,7 +260,7 @@ class LatestWriter {
 }
 
 // 1.61.0: about how many characters a piece of data takes in the file, found by adding up the lengths of its texts (a picture is one text: no copying, no turning it into text)
-function approxSize(v: any) {
+function approxSize(v: unknown): number {
   if (typeof v === 'string') return v.length + 2;
   if (typeof v === 'number') return 8;
   if (typeof v === 'boolean') return 5;
@@ -267,7 +272,7 @@ function approxSize(v: any) {
   }
   if (typeof v === 'object') {
     let n = 2;
-    for (const k in v) n += k.length + 5 + approxSize(v[k]);
+    for (const k in v) n += k.length + 5 + approxSize((v as Record<string, unknown>)[k]);
     return n;
   }
   return 0;
@@ -279,33 +284,33 @@ const settingsFileOf = (file: string) => String(file).replace(/\.json$/, '') + '
 
 class Database {
   // (TypeScript: the helpers set on the class below it, type-only)
-  declare static writeAtomic: any;
-  declare static writeChunksSync: any;
-  declare static renameSyncWithRetry: any;
-  declare static LatestWriter: any;
-  declare static approxSize: any;
-  declare static settingsFileOf: any;
-  declare static slicesOf: any;
+  declare static writeAtomic: typeof writeAtomic;
+  declare static writeChunksSync: typeof writeChunksSync;
+  declare static renameSyncWithRetry: typeof renameSyncWithRetry;
+  declare static LatestWriter: typeof LatestWriter;
+  declare static approxSize: typeof approxSize;
+  declare static settingsFileOf: typeof settingsFileOf;
+  declare static slicesOf: typeof slicesOf;
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare bg: any;
-  declare catalogueEpoch: any;
-  declare data: any;
-  declare file: any;
-  declare fsave: any;
-  declare lastSave: any;
-  declare lastUndo: any;
-  declare onSave: any;
-  declare opSeq: any;
-  declare rewriting: any;
-  declare rq: any;
-  declare settingsPath: any;
-  declare sizes: any;
-  declare stats: any;
-  declare sw: any;
-  declare syncGen: any;
-  declare texts: any;
-  declare undo: any;
-  declare undoing: any;
+  declare bg: boolean;
+  declare catalogueEpoch: number | undefined;
+  declare data: SF.DatabaseFile;
+  declare file: string;
+  declare fsave: SF.DbFileSave;
+  declare lastSave: Promise<unknown> | null;
+  declare lastUndo: (() => void) | null;
+  declare onSave: ((report: SF.DbSaveReport) => void) | null;
+  declare opSeq: number | undefined;
+  declare rewriting: boolean | undefined;
+  declare rq: SF.DbResumeQueue | undefined;
+  declare settingsPath: string;
+  declare sizes: SF.DbTableSizes;
+  declare stats: SF.DbSaveStats;
+  declare sw: LatestWriter;
+  declare syncGen: number;
+  declare texts: WeakMap<object, string>;
+  declare undo: Map<string, () => void>;
+  declare undoing: boolean | undefined;
   constructor(file: string) {
     this.file = file;
     this.settingsPath = settingsFileOf(file);
@@ -320,7 +325,7 @@ class Database {
     this.fsave = { running: false, again: false, renaming: false, waiters: [], idle: [] };
     this.syncGen = 0; // counts the saves in the program's own time: a background write that started before one of them must not replace its file
     this.lastSave = null; // the answer of the newest change that is written in the background (saved() gives it)
-    this.undo = new Map<any, any>(); // how to take a finished race out again when it could not be written in the background (see saveSessionAsync)
+    this.undo = new Map<string, () => void>(); // how to take a finished race out again when it could not be written in the background (see saveSessionAsync)
     try {
       fs.unlinkSync(file + '.bg.tmp');
     } catch {
@@ -343,10 +348,10 @@ class Database {
     try {
       text = fs.readFileSync(this.settingsPath, 'utf8');
     } catch (x) {
-      if (x && (x as any).code === 'ENOENT') return;
+      if (x && (x as NodeJS.ErrnoException).code === 'ENOENT') return;
       throw new Error(
         'The settings file cannot be read (' +
-          ((x && (x as any).code) || x) +
+          ((x && (x as NodeJS.ErrnoException).code) || x) +
           '): ' +
           this.settingsPath +
           '. Close other programs that use it and start SlotForge Timing again. Nothing was changed.'
@@ -367,7 +372,7 @@ class Database {
     } catch (x) {
       throw new Error(
         'The settings file is damaged and a copy of it could not be kept (' +
-          ((x && (x as any).code) || x) +
+          ((x && (x as NodeJS.ErrnoException).code) || x) +
           '): ' +
           this.settingsPath +
           '. Nothing was changed.'
@@ -382,11 +387,11 @@ class Database {
     try {
       text = fs.readFileSync(this.file, 'utf8');
     } catch (x) {
-      if (x && (x as any).code === 'ENOENT') return {}; // no file yet: a fresh start
+      if (x && (x as NodeJS.ErrnoException).code === 'ENOENT') return {}; // no file yet: a fresh start
       // The file is there but cannot be read right now (locked by a virus scanner or a backup program, no permission): starting "fresh" would overwrite it with an empty database on the next save
       throw new Error(
         'The database file cannot be read (' +
-          ((x && (x as any).code) || x) +
+          ((x && (x as NodeJS.ErrnoException).code) || x) +
           '): ' +
           this.file +
           '. Close other programs that use it and start SlotForge Timing again. Nothing was changed.'
@@ -404,7 +409,7 @@ class Database {
     } catch (x) {
       throw new Error(
         'The database file is damaged and a copy of it could not be kept (' +
-          ((x && (x as any).code) || x) +
+          ((x && (x as NodeJS.ErrnoException).code) || x) +
           '): ' +
           this.file +
           '. Nothing was changed.'
@@ -473,7 +478,7 @@ class Database {
     for (const c of d.slotcars) if (!Number.isFinite(c.lapsSinceService)) c.lapsSinceService = CarStats.sinceOf(c);
   }
   // 1.61.2: say that an item was changed in place (its text in the file has to be made again), or that anything may have been changed (every text is made again)
-  touch(item: any) {
+  touch(item: object) {
     this.catalogueEpoch = (this.catalogueEpoch || 0) + 1;
     this.texts.delete(item);
   } // (a WeakMap says 'no' to anything that is not an object)
@@ -488,7 +493,7 @@ class Database {
     const d = this.data,
       texts = this.texts,
       out = ['{'],
-      isObj = (x: any) => x !== null && typeof x === 'object';
+      isObj = (x: unknown) => x !== null && typeof x === 'object';
     let first = true,
       chars = 1;
     const push = (s: string) => {
@@ -583,7 +588,7 @@ class Database {
     this.noteSave({ text: t1 - t0, file: t2 - t1, chars, background: false });
   }
   // the numbers of a full save (the Performance report shows them). ms = how long the core was busy: all of it in the program's own time, only the making of the text in the background
-  noteSave({ text, file, chars, background }: any) {
+  noteSave({ text, file, chars, background }: SF.DbSaveNote) {
     const ms = (d: bigint) => Math.round(Number(d) / 1e5) / 10,
       st = this.stats;
     st.saves++;
@@ -624,7 +629,7 @@ class Database {
         const batch = f.waiters.splice(0),
           gen = this.syncGen,
           st = this.stats;
-        let err: any = null;
+        let err: Error | null = null;
         try {
           const t0 = process.hrtime.bigint(),
             { chunks, chars } = this.fileChunks(),
@@ -640,7 +645,7 @@ class Database {
             t2 = process.hrtime.bigint();
           if (renamed) this.noteSave({ text: t1 - t0, file: t2 - t1, chars, background: true });
         } catch (x) {
-          err = x || new Error('The database file could not be written.');
+          err = (x as Error) || new Error('The database file could not be written.');
           st.failed++;
           console.error('[database]', (err && err.message) || err);
         }
@@ -648,21 +653,21 @@ class Database {
           batch
             .slice()
             .reverse()
-            .forEach((w: any) => w.reject(err));
-        else batch.forEach((w: any) => w.resolve(true)); // (2.2.5: the latest change is taken back first)
+            .forEach((w: SF.DbWriteWaiter) => w.reject(err));
+        else batch.forEach((w: SF.DbWriteWaiter) => w.resolve(true)); // (2.2.5: the latest change is taken back first)
         if (err && f.again) await new Promise(r => setImmediate(r)); // (and the undos run before the next write makes its text)
       }
     } finally {
       f.running = false;
-      f.idle.splice(0).forEach((r: any) => r());
+      f.idle.splice(0).forEach((r: (value?: unknown) => void) => r());
     }
   }
   filePending() {
     return this.fsave.running || !!this.rewriting;
   } // (a change that asks for another round while a write is running is picked up by that same run)
   // resolves when no change is on its way to the database file
-  fileIdle(): any {
-    if (this.rewriting) return new Promise(r => setImmediate(r)).then((): any => this.fileIdle());
+  fileIdle(): Promise<unknown> {
+    if (this.rewriting) return new Promise(r => setImmediate(r)).then((): Promise<unknown> => this.fileIdle());
     return this.fsave.running ? new Promise(r => this.fsave.idle.push(r)) : Promise.resolve();
   } // (a write after an undo that is about to start counts too)
   check(entity: string) {
@@ -676,14 +681,14 @@ class Database {
   // a future indexed backend can replace it without sending a whole list to UI.
   getRecord(entity: string, id: string) {
     this.check(entity);
-    const row = this.data[entity].find((r: any) => r.id === id);
+    const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     return row === undefined ? null : structuredClone(row);
   }
   isPaddockLinkedCar(id: string) {
-    return !!this.data.slotcars.find((row: any) => row.id === id)?.paddock;
+    return !!this.data.slotcars.find((row: SF.Slotcar) => row.id === id)?.paddock;
   }
   localCarSummaries() {
-    return this.data.slotcars.map((row: any) => ({
+    return this.data.slotcars.map((row: SF.Slotcar & { paddock?: { databaseId: string; carId: string } }) => ({
       id: row.id,
       brand: row.brand,
       manufacturer: row.manufacturer,
@@ -694,7 +699,7 @@ class Database {
   // (audit 2.2.5) A change whose write fails is taken back, as saveSession does: at once when the file is written in the program's own time, or by
   // takeUndo() when a background write fails (DataRepository does that). Undoing never overwrites what was changed again since: per field,
   // or for a removal only when nothing at all was changed after it.
-  guard(undo: any) {
+  guard(undo: (unchanged: boolean) => void) {
     let p;
     try {
       p = this.commit();
@@ -737,21 +742,24 @@ class Database {
   // a row keeps holding the real one; small tables of settings are copied whole. Laps are only ever taken out, never changed: the list is enough.
   tablesNow(names: string[]) {
     const out = {};
-    for (const n of new Set<any>(names)) {
+    for (const n of new Set<string>(names)) {
       const t = this.data[n];
-      if (t === undefined) (out as any)[n] = { missing: true };
-      else if (n === 'laps') (out as any)[n] = { list: t.slice() };
+      if (t === undefined) (out as Record<string, SF.DbSavedTable>)[n] = { missing: true };
+      else if (n === 'laps') (out as Record<string, SF.DbSavedTable>)[n] = { list: t.slice() };
       else if (n === 'slotcars' || n === 'sessions')
-        (out as any)[n] = {
+        (out as Record<string, SF.DbSavedTable>)[n] = {
           list: t.slice(),
-          rows: t.map((r: any) => [r, { ...r, ...(r.paddockDelivery ? { paddockDelivery: { ...r.paddockDelivery } } : {}) }])
+          rows: t.map((r: Record<string, unknown> & { paddockDelivery?: object }) => [
+            r,
+            { ...r, ...(r.paddockDelivery ? { paddockDelivery: { ...r.paddockDelivery } } : {}) }
+          ])
         };
-      else (out as any)[n] = { copy: structuredClone(t) };
+      else (out as Record<string, SF.DbSavedTable>)[n] = { copy: structuredClone(t) };
     }
     return out;
   }
-  putBack(saved: any) {
-    for (const [n, s] of Object.entries<any>(saved)) {
+  putBack(saved: Record<string, SF.DbSavedTable>) {
+    for (const [n, s] of Object.entries<SF.DbSavedTable>(saved)) {
       if (s.missing) {
         delete this.data[n];
         continue;
@@ -767,7 +775,7 @@ class Database {
       }
     }
   }
-  untilChanged(saved: any) {
+  untilChanged(saved: Record<string, SF.DbSavedTable>) {
     return (unchanged: boolean) => {
       if (unchanged) this.putBack(saved);
     };
@@ -780,7 +788,7 @@ class Database {
       ...(entity === 'raceclasses' ? ['slotcars', 'drivers', 'teams'] : [])
     ];
   }
-  add(entity: string, item: any) {
+  add(entity: string, item: Record<string, unknown>) {
     this.check(entity);
     if (entity === 'tracks' && Object.hasOwn(item, 'trackDesign'))
       item = { ...item, trackDesign: TrackDesign.validateSaved(item.trackDesign) };
@@ -793,18 +801,19 @@ class Database {
     });
     return row;
   }
-  update(entity: string, id: string, patch: any) {
+  update(entity: string, id: string, patch: Record<string, unknown>) {
     this.check(entity);
     if (entity === 'tracks' && Object.hasOwn(patch, 'trackDesign'))
       patch = { ...patch, trackDesign: TrackDesign.validateSaved(patch.trackDesign) };
-    const row = this.data[entity].find((r: any) => r.id === id);
+    const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     if (!row) throw new Error('Not found');
     const keys = Object.keys(patch).filter(k => k !== 'id'),
       before = Object.fromEntries(keys.map(k => [k, Object.hasOwn(row, k) ? { v: row[k] } : null]));
     Object.assign(row, patch, { id });
     const after = Object.fromEntries(keys.map(k => [k, row[k]]));
     this.touch(row);
-    const session = entity === 'laps' ? this.data.sessions.find((s: any) => s.id === row.sessionId) : entity === 'sessions' ? row : null,
+    const session =
+        entity === 'laps' ? this.data.sessions.find((s: SF.Session) => s.id === row.sessionId) : entity === 'sessions' ? row : null,
       delivery = session ? session.paddockDelivery : undefined;
     if (entity === 'laps') {
       if (session) {
@@ -830,12 +839,12 @@ class Database {
     return row;
   }
   // Laps are removed together with whatever they belong to; cars' laps-driven counters follow.
-  removeLapsWhere(pred: any) {
+  removeLapsWhere(pred: (lap: SF.Lap) => boolean) {
     const gone = this.data.laps.filter(pred),
-      sessionDate = new Map<any, any>(this.data.sessions.map((s: any) => [s.id, s.date]));
-    this.data.laps = this.data.laps.filter((l: any) => !pred(l));
+      sessionDate = new Map<string, string | undefined>(this.data.sessions.map((s: SF.Session) => [s.id, s.date]));
+    this.data.laps = this.data.laps.filter((l: SF.Lap) => !pred(l));
     for (const l of gone) {
-      const car = this.data.slotcars.find((c: any) => c.id === l.carId);
+      const car = this.data.slotcars.find((c: SF.Slotcar) => c.id === l.carId);
       if (car) {
         if (CarStats.afterService(car, l, sessionDate.get(l.sessionId))) car.lapsSinceService = Math.max(0, CarStats.sinceOf(car) - 1); // (a lap from before the last service was not in that count)
         car.lapsDriven = Math.max(0, (car.lapsDriven || 0) - 1);
@@ -844,14 +853,14 @@ class Database {
     }
   }
   linkedLaps(entity: string, id: string) {
-    const key = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId' } as any)[entity];
-    return key ? this.data.laps.filter((l: any) => l[key] === id).length : 0;
+    const key = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId' } as Record<string, string>)[entity];
+    return key ? this.data.laps.filter((l: SF.Lap) => l[key] === id).length : 0;
   }
   // (2.4.0) App Settings > Shared Library: prepare a race whose conversion failed again ('reconvert'), or take one that never reached the library
   // off the list ('remove'). Returns whether the race changed.
   libraryResult(sessionId: string, action: string) {
     const H = require('./shared-library-history'),
-      s = this.data.sessions.find((r: any) => r.id === sessionId);
+      s = this.data.sessions.find((r: SF.Session) => r.id === sessionId);
     if (!s) throw new Error('Not found');
     const delivery = s.paddockDelivery;
     if (action === 'remove') H.dismiss(s);
@@ -866,7 +875,7 @@ class Database {
     this.check(entity);
     const saved = this.tablesNow(this.removalTables(entity));
     try {
-      require('./record-cascades').remove(this.data, entity, id, (pred: any) => this.removeLapsWhere(pred));
+      require('./record-cascades').remove(this.data, entity, id, (pred: (lap: SF.Lap) => boolean) => this.removeLapsWhere(pred));
     } catch (x) {
       this.putBack(saved);
       this.touchAll();
@@ -881,15 +890,20 @@ class Database {
     const saved = this.tablesNow(this.removalTables('drivers'));
     let laps = 0;
     try {
-      require('./record-cascades').merge(this.data, fromId, intoId, (pred: any, patch: any) => {
-        this.data.laps = this.data.laps.map((l: any) => {
-          if (!pred(l)) return l;
-          laps++;
-          const next = { ...l, driverId: patch.driverId };
-          if (Object.hasOwn(l, 'driverName') && Object.hasOwn(patch, 'driverName')) next.driverName = patch.driverName;
-          return next;
-        });
-      });
+      require('./record-cascades').merge(
+        this.data,
+        fromId,
+        intoId,
+        (pred: (lap: SF.Lap) => boolean, patch: { driverId: string; driverName?: string }) => {
+          this.data.laps = this.data.laps.map((l: SF.Lap) => {
+            if (!pred(l)) return l;
+            laps++;
+            const next: SF.Lap = { ...l, driverId: patch.driverId };
+            if (Object.hasOwn(l, 'driverName') && Object.hasOwn(patch, 'driverName')) next.driverName = patch.driverName;
+            return next;
+          });
+        }
+      );
     } catch (x) {
       this.putBack(saved);
       this.touchAll();
@@ -900,27 +914,27 @@ class Database {
     return { merged: true, fromId, intoId, laps };
   }
   // One finished session with all of its laps, saved in a single write.
-  saveSession(session: any, laps: any) {
+  saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
     if (session.saveKey !== undefined) {
       if (typeof session.saveKey !== 'string' || !session.saveKey || session.saveKey.length > 200)
         throw Error('Invalid finalization identity.');
-      const prior = this.data.sessions.find((s: any) => s.saveKey === session.saveKey);
+      const prior = this.data.sessions.find((s: SF.Session) => s.saveKey === session.saveKey);
       if (prior) return prior.id;
       // (audit 2026-11) as SQLite does: a race that was saved and then deleted is not saved again from old recovery data
       if ((this.data.deletedSaveKeys || []).includes(session.saveKey))
         throw Error('This race was already finalized and its result deleted.');
     }
     const s = { ...session, id: crypto.randomUUID() },
-      before = new Map<any, any>(),
-      added: any[] = [];
-    const storedRows = laps.map((l: any) => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
+      before = new Map<SF.Slotcar, { since: SF.Num | undefined; driven: SF.Num | undefined }>(),
+      added: SF.Lap[] = [];
+    const storedRows = laps.map((l: SF.NewLap) => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
     PaddockRecords.prepare(this.data, s, storedRows);
     this.data.sessions.push(s);
     for (const l of storedRows) {
       const row = l;
       this.data.laps.push(row);
       added.push(row);
-      const car = this.data.slotcars.find((c: any) => c.id === l.carId);
+      const car = this.data.slotcars.find((c: SF.Slotcar) => c.id === l.carId);
       if (car) {
         if (!before.has(car)) before.set(car, { since: car.lapsSinceService, driven: car.lapsDriven });
         if (CarStats.afterService(car, l, s.date)) car.lapsSinceService = CarStats.sinceOf(car) + 1; // (sinceOf is every lap driven for a car that was never counted that way)
@@ -930,9 +944,9 @@ class Database {
     }
     // The disk would not take it (full, locked): take the session out again, so that saving it once more does not leave two copies, and the counters stay true
     const takeOut = () => {
-      const gone = new Set<any>(added);
-      this.data.laps = this.data.laps.filter((l: any) => !gone.has(l));
-      this.data.sessions = this.data.sessions.filter((q: any) => q !== s);
+      const gone = new Set<SF.Lap>(added);
+      this.data.laps = this.data.laps.filter((l: SF.Lap) => !gone.has(l));
+      this.data.sessions = this.data.sessions.filter((q: SF.Session) => q !== s);
       for (const [car, b] of before) {
         car.lapsSinceService = b.since;
         car.lapsDriven = b.driven;
@@ -950,7 +964,7 @@ class Database {
     return s.id;
   }
   // 1.61.2: the same, answered when the file has it. A write in the background that fails takes the session out again, as the write in the program's own time does.
-  async saveSessionAsync(session: any, laps: any) {
+  async saveSessionAsync(session: SF.NewSession, laps: SF.NewLap[]) {
     const id = this.saveSession(session, laps);
     try {
       await this.saved();
@@ -965,7 +979,7 @@ class Database {
   }
   removeSession(id: string) {
     const saved = this.tablesNow(['laps', 'slotcars', 'sessions', 'paddock']);
-    const session = this.data.sessions.find((s: any) => s.id === id);
+    const session = this.data.sessions.find((s: SF.Session) => s.id === id);
     if (session) {
       try {
         PaddockRecords.withdraw(this.data, session, 'Session deleted in Timing.');
@@ -975,8 +989,8 @@ class Database {
         throw x;
       }
     }
-    this.removeLapsWhere((l: any) => l.sessionId === id);
-    this.data.sessions = this.data.sessions.filter((s: any) => s.id !== id);
+    this.removeLapsWhere((l: SF.Lap) => l.sessionId === id);
+    this.data.sessions = this.data.sessions.filter((s: SF.Session) => s.id !== id);
     if (session && typeof session.saveKey === 'string' && session.saveKey)
       this.data.deletedSaveKeys = [...(this.data.deletedSaveKeys || []), session.saveKey].slice(-500); // (audit 2026-11)
     this.touchAll();
@@ -987,10 +1001,10 @@ class Database {
     return this.data.customFields[entity];
   }
   // The group of the form a field is shown in: one of the groups of that form, or '' for More (also when the group is not known).
-  groupOf(entity: string, group: any) {
-    return typeof group === 'string' && (schema[entity].groups || []).some((g: any) => g.id === group) ? group : '';
+  groupOf(entity: string, group: unknown) {
+    return typeof group === 'string' && (schema[entity].groups || []).some((g: { id: string }) => g.id === group) ? group : '';
   }
-  addCustomField(entity: string, { label, type, options, group }: any) {
+  addCustomField(entity: string, { label, type, options, group }: SF.DbCustomFieldInput) {
     this.check(entity);
     const field = { id: crypto.randomUUID().slice(0, 8), label, type, options: options || [], group: this.groupOf(entity, group) };
     this.data.customFields[entity].push(field);
@@ -1003,7 +1017,7 @@ class Database {
   }
   setCustomFieldGroup(entity: string, id: string, group: string) {
     this.check(entity);
-    const field = this.data.customFields[entity].find((f: any) => f.id === id);
+    const field = this.data.customFields[entity].find((f: SF.DbCustomField) => f.id === id);
     if (!field) throw new Error('Unknown extra field');
     const was = field.group;
     field.group = this.groupOf(entity, group);
@@ -1016,11 +1030,13 @@ class Database {
   removeCustomField(entity: string, id: string) {
     this.check(entity);
     const fields = this.data.customFields[entity],
-      values = this.data[entity].filter((row: any) => row.custom && Object.hasOwn(row.custom, id)).map((row: any) => [row, row.custom[id]]);
-    this.data.customFields[entity] = this.data.customFields[entity].filter((f: any) => f.id !== id);
+      values = this.data[entity]
+        .filter((row: { custom?: Record<string, unknown> }) => row.custom && Object.hasOwn(row.custom, id))
+        .map((row: { custom: Record<string, unknown> }) => [row, row.custom[id]]);
+    this.data.customFields[entity] = this.data.customFields[entity].filter((f: SF.DbCustomField) => f.id !== id);
     for (const row of this.data[entity]) if (row.custom) delete row.custom[id];
     this.touchAll();
-    this.guard((unchanged: any) => {
+    this.guard((unchanged: boolean) => {
       if (!unchanged) return;
       this.data.customFields[entity] = fields;
       for (const [row, v] of values) {
@@ -1030,7 +1046,7 @@ class Database {
     });
   }
   // Restoring a backup: everything is replaced by the data from the file (missing parts get their defaults).
-  replaceAll(data: any) {
+  replaceAll(data: unknown) {
     const old = this.data;
     let wrote = false;
     try {
@@ -1046,7 +1062,7 @@ class Database {
         try {
           this.saveNow();
         } catch (y) {
-          console.error('[restore] could not put the earlier database back:', (y && (y as any).message) || y);
+          console.error('[restore] could not put the earlier database back:', (y && (y as Error).message) || y);
         }
       }
       throw x;
@@ -1058,16 +1074,16 @@ class Database {
   // The settings file gets the settings as they are now: at once when nothing is being written to it, else after what is on its way (the newest text is the last one written).
   putSettings() {
     const text = this.settingsText();
-    if (!this.sw.writeNow(text)) this.sw.write(text).catch((x: any) => console.error('[settings]', (x && x.message) || x));
+    if (!this.sw.writeNow(text)) this.sw.write(text).catch((x: Error) => console.error('[settings]', (x && x.message) || x));
   }
   // A setting is changed in the settings file only (1.61.0), in the background: the program does not wait for the disk. The answer comes when the file is written (or with the
   // reason it could not be); the settings in memory are changed at once.
-  setSettingsAsync(patch: any) {
+  setSettingsAsync(patch: SF.Settings) {
     Object.assign(this.data.settings, patch);
     return this.sw.write(this.settingsText()).then(() => this.data.settings);
   }
   // The same, in the program's own time (tests, and anything that cannot wait): the settings file is written before this returns, unless a write is on its way, then after it.
-  setSettings(patch: any) {
+  setSettings(patch: SF.Settings) {
     Object.assign(this.data.settings, patch);
     this.putSettings();
     return this.data.settings;
@@ -1086,7 +1102,9 @@ class Database {
       return null;
     }
   }
-  setResume(snap: any) {
+  setResume(
+    snap: any // any: untrusted IPC payload (the race screen's snapshot, checked here)
+  ) {
     if (!snap || typeof snap !== 'object' || snap.v !== 1) return false;
     writeAtomic(this.resumeFile(), JSON.stringify(snap));
     return true;
@@ -1103,7 +1121,9 @@ class Database {
   // When a newer save or clear comes while one is being written, only the newest is done after it (the file only ever holds the latest state), and the ones it replaced
   // are answered when it is done. A save that was asked before a clear can never bring the file back after it.
   // The answer of a save is true when it was written (false: it is not a snapshot, or the writing failed).
-  saveResumeAsync(snap: any) {
+  saveResumeAsync(
+    snap: any // any: untrusted IPC payload (the race screen's snapshot, checked here)
+  ) {
     if (!snap || typeof snap !== 'object' || snap.v !== 1) return Promise.resolve(false);
     let text;
     try {
@@ -1116,20 +1136,20 @@ class Database {
   clearResumeAsync() {
     return this.queueResume({ op: 'clear' });
   }
-  queueResume(job: any) {
+  queueResume(job: SF.DbResumeJob) {
     const q =
       this.rq || (this.rq = { running: false, next: null, waiters: [], idle: [], stats: { writes: 0, lastMs: 0, maxMs: 0, failed: 0 } });
     return new Promise(resolve => {
       if (q.next) {
         job.waiters = q.next.waiters;
       } else job.waiters = [];
-      job.waiters.push(resolve);
+      job.waiters!.push(resolve);
       q.next = job;
       if (!q.running) this.runResume();
     });
   }
   async runResume() {
-    const q = this.rq;
+    const q = this.rq!;
     q.running = true;
     while (q.next) {
       const job = q.next;
@@ -1146,19 +1166,19 @@ class Database {
         } else {
           try {
             await fs.promises.unlink(this.resumeFile());
-          } catch (error: any) {
-            if (error.code !== 'ENOENT') throw error;
+          } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
           }
         }
       } catch (x) {
         ok = false;
         q.stats.failed++;
-        console.error('[race save]', (x && (x as any).message) || x);
+        console.error('[race save]', (x && (x as Error).message) || x);
       }
-      job.waiters.forEach((r: any) => r(ok));
+      job.waiters!.forEach((r: (ok: boolean) => void) => r(ok));
     }
     q.running = false;
-    q.idle.splice(0).forEach((r: any) => r());
+    q.idle.splice(0).forEach((r: (value?: unknown) => void) => r());
   }
   resumePending() {
     const q = this.rq;
@@ -1166,7 +1186,7 @@ class Database {
   }
   // resolves when nothing is being written or waiting to be (a read of the file waits for this, so it never sees a file that is half way)
   resumeIdle() {
-    return this.resumePending() ? new Promise(r => this.rq.idle.push(r)) : Promise.resolve();
+    return this.resumePending() ? new Promise(r => this.rq!.idle.push(r)) : Promise.resolve();
   }
   // 1.61.0: anything on its way to a file in the background (the race save, the settings file; since 1.61.2 the database file too): closing the program waits for it
   writesPending() {

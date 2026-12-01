@@ -2,7 +2,7 @@
 const path = require('node:path');
 // Script-free, no preload and no application IPC. It exists only while the
 // asynchronous storage/bootstrap work prepares the real application window.
-function create({ BrowserWindow, quit }: any) {
+function create({ BrowserWindow, quit }: { BrowserWindow: typeof import('electron').BrowserWindow; quit: () => void }) {
   const win = new BrowserWindow({
     width: 460,
     height: 270,
@@ -19,7 +19,7 @@ function create({ BrowserWindow, quit }: any) {
   });
   let disposed = false,
     settled = false,
-    resolveReady: any;
+    resolveReady: (value: boolean) => void;
   const ready = new Promise(resolve => {
     resolveReady = resolve;
   });
@@ -31,7 +31,7 @@ function create({ BrowserWindow, quit }: any) {
   };
   // A feedback-page failure must not leave database startup waiting forever.
   const timer = setTimeout(() => settle(false), 5000);
-  win.on('close', (event: any) => {
+  win.on('close', (event: import('electron').Event) => {
     if (!disposed) {
       event.preventDefault();
       win.setTitle('Finishing database preparation…');
@@ -39,7 +39,7 @@ function create({ BrowserWindow, quit }: any) {
     }
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event: any) => event.preventDefault());
+  win.webContents.on('will-navigate', (event: import('electron').Event) => event.preventDefault());
   win.once('ready-to-show', () => {
     if (disposed || win.isDestroyed()) return;
     win.show();
@@ -57,7 +57,7 @@ function create({ BrowserWindow, quit }: any) {
   win.loadFile(path.join(__dirname, 'renderer', 'startup.html')).catch(() => settle(false));
   // (2.4.0) a long step says how far it is: the status line and the window title. The page stays script-free: the words are set with a
   // style from outside (the newest replaces the one before), and the title is the window's own.
-  let shownCss: any = null,
+  let shownCss: string | null = null,
     shownText = '';
   const status = (text: unknown) => {
     if (disposed || win.isDestroyed() || typeof text !== 'string' || text === shownText) return;
@@ -70,7 +70,7 @@ function create({ BrowserWindow, quit }: any) {
     if (css)
       win.webContents
         .insertCSS(css)
-        .then((key: number) => {
+        .then((key: string): Promise<void> | void => {
           if (disposed || win.isDestroyed() || shownText !== text) return win.webContents.removeInsertedCSS(key).catch(() => {});
           shownCss = key;
         })

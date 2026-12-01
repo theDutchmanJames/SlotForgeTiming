@@ -1,11 +1,11 @@
 'use strict';
 // Settings and recovery are storage operations, not renderer-owned cached database objects.
 const { randomUUID } = require('node:crypto');
-const copy = (value: any) => structuredClone(value);
-const plain = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const validResume = (value: any) =>
+const copy = <T>(value: T) => structuredClone(value);
+const plain = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validResume = (value: unknown) =>
   plain(value) && value.v === 1 && plain(value.race) && (plain(value.eng) || (plain(value.heat) && plain(value.heat.state)));
-function settingsPatch(value: any) {
+function settingsPatch(value: unknown) {
   if (!plain(value) || !Object.keys(value).every(k => !['__proto__', 'constructor', 'prototype'].includes(k)))
     throw Error('Invalid settings patch.');
   const normalized = JSON.parse(JSON.stringify(value));
@@ -14,14 +14,14 @@ function settingsPatch(value: any) {
 }
 class JsonLifecycleBackend {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any;
-  constructor(db: any) {
+  declare db: SF.LifecycleDatabase;
+  constructor(db: SF.LifecycleDatabase) {
     this.db = db;
   }
   settings() {
     return copy(this.db.getSettings());
   }
-  async saveSettings(patch: any) {
+  async saveSettings(patch: SF.Settings) {
     await this.db.sw.whenIdle();
     const next = { ...this.db.getSettings(), ...patch };
     // Publish to memory only after the sidecar is durable. A rejected edit remains rejected on screen.
@@ -33,7 +33,7 @@ class JsonLifecycleBackend {
     await this.db.resumeIdle();
     return copy(this.db.getResume());
   }
-  saveResume(snapshot: any) {
+  saveResume(snapshot: unknown) {
     return this.db.saveResumeAsync(snapshot);
   }
   async clearResume() {
@@ -52,14 +52,14 @@ class JsonLifecycleBackend {
 }
 class SqliteLifecycleBackend {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any;
-  constructor(client: any) {
+  declare client: SF.LifecycleSqliteClient;
+  constructor(client: SF.LifecycleSqliteClient) {
     this.client = client;
   }
   async settings() {
     return (await this.client.snapshot('@meta', 'settings', true)).record?.value || { theme: 'dark' };
   }
-  async saveSettings(patch: any, id: string) {
+  async saveSettings(patch: SF.Settings, id: string) {
     const snapshot = await this.client.snapshot('@meta', 'settings');
     await this.client.command({ id, type: 'setSettings', patch, expectedRevision: snapshot.revision });
     return this.settings();
@@ -68,12 +68,12 @@ class SqliteLifecycleBackend {
     const record = (await this.client.snapshot('@meta', 'raceResume', true)).record;
     return validResume(record?.value) ? record.value : null;
   }
-  async writeResume(snapshot: any, id: string) {
+  async writeResume(snapshot: unknown, id: string) {
     const before = await this.client.snapshot('@meta', 'raceResume');
     await this.client.command({ id, type: 'setRaceResume', snapshot, expectedRevision: before.revision });
     return true;
   }
-  saveResume(snapshot: any, id: string) {
+  saveResume(snapshot: unknown, id: string) {
     return this.writeResume(snapshot, id);
   }
   clearResume(id: string) {
@@ -97,15 +97,15 @@ class SqliteLifecycleBackend {
 }
 class StorageLifecycle {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare backend: any;
-  declare cached: any;
-  declare closing: any;
-  declare pendingCount: any;
-  declare resources: any;
-  declare resumeTail: any;
-  declare settingsTail: any;
-  declare stopping: any;
-  constructor(backend: any, { resources = null } = {}) {
+  declare backend: SF.LifecycleBackend;
+  declare cached: SF.Settings | null;
+  declare closing: Promise<void> | null;
+  declare pendingCount: number;
+  declare resources: SF.LifecycleResources | null;
+  declare resumeTail: Promise<unknown>;
+  declare settingsTail: Promise<unknown>;
+  declare stopping: boolean;
+  constructor(backend: SF.LifecycleBackend, { resources = null }: { resources?: SF.LifecycleResources | null } = {}) {
     this.backend = backend;
     this.resources = resources;
     this.settingsTail = Promise.resolve();
@@ -122,18 +122,18 @@ class StorageLifecycle {
     if (!this.cached) throw Error('Storage settings are not ready.');
     return copy(this.cached);
   }
-  queue(kind: string, fn: any) {
+  queue<T>(kind: 'settingsTail' | 'resumeTail', fn: () => T | PromiseLike<T>) {
     if (this.stopping) return Promise.reject(Error('Storage is shutting down.'));
     if (this.pendingCount >= 32) return Promise.reject(Error('Storage queue is full. Wait for pending saves.'));
     this.pendingCount++;
-    const job = (this as any)[kind]
+    const job = this[kind]
       .catch(() => {})
       .then(fn)
       .finally(() => this.pendingCount--);
-    (this as any)[kind] = job;
+    this[kind] = job;
     return job;
   }
-  updateSettings(value: any) {
+  updateSettings(value: unknown) {
     const patch = settingsPatch(value),
       id = randomUUID();
     return this.queue('settingsTail', async () => {
@@ -154,7 +154,7 @@ class StorageLifecycle {
       return copy(ledger?.checkpoint || (await this.backend.resume()));
     });
   }
-  saveResume(value: any) {
+  saveResume(value: unknown) {
     if (!validResume(value)) return Promise.resolve(false);
     let snapshot;
     try {

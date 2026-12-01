@@ -16,7 +16,9 @@ function directory(platform = process.platform, env = process.env, home = os.hom
   if (!base || !path.isAbsolute(base)) throw Error('A private user directory is required for the local Paddock library.');
   return path.join(base, platform === 'linux' ? 'slotforge' : 'SlotForge', 'local-libraries', 'v1');
 }
-function descriptor(v: any) {
+function descriptor(
+  v: any // any: parsed JSON (a discovery file, checked here)
+): SF.PaddockLocalDescriptor {
   const keys = ['format', 'version', 'instanceId', 'pid', 'address', 'token', 'databaseId', 'name'];
   if (
     !v ||
@@ -61,7 +63,7 @@ $valid=@(foreach($name in (ConvertFrom-Json $env:SLOTFORGE_CHECK_FILES)){
  try{Assert-Private (Join-Path $folder $name);$name}catch{}
 })
 ConvertTo-Json -InputObject $valid -Compress`;
-  return new Promise((resolve, reject) =>
+  return new Promise<string[]>((resolve, reject) =>
     execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
@@ -71,7 +73,7 @@ ConvertTo-Json -InputObject $valid -Compress`;
         maxBuffer: 16384,
         env: { ...process.env, SLOTFORGE_CHECK_DIRECTORY: folder, SLOTFORGE_CHECK_FILES: JSON.stringify(names) }
       },
-      (e: any, out: string) => {
+      (e: import('node:child_process').ExecFileException | null, out: string) => {
         const failure = () =>
           reject(Error('Local Paddock discovery permissions could not be verified. Enable Local library access again in Paddock.'));
         if (e) return failure();
@@ -92,6 +94,12 @@ async function scan({
   uid = process.getuid?.(),
   checkWindows = windowsPermissions,
   validate = descriptor
+}: {
+  folder?: string;
+  platform?: string;
+  uid?: number;
+  checkWindows?: (folder: string, names: string[]) => Promise<string[]>;
+  validate?: (v: unknown, name: string) => SF.PaddockLocalDescriptor | Promise<SF.PaddockLocalDescriptor>;
 } = {}) {
   try {
     for (let p = folder; ; p = path.dirname(p)) {
@@ -99,12 +107,12 @@ async function scan({
       if (s.isSymbolicLink()) throw Error('Local Paddock discovery cannot use redirected paths.');
       if (p === path.dirname(p)) break;
     }
-  } catch (e: any) {
-    if (e.code === 'ENOENT') return [];
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw e;
   }
   const stat = await fs.lstat(folder);
-  const privateStat = (s: any) => s.uid === uid && (s.mode & 0o077) === 0;
+  const privateStat = (s: import('node:fs').Stats) => s.uid === uid && (s.mode & 0o077) === 0;
   if (!stat.isDirectory() || (platform !== 'win32' && !privateStat(stat)))
     throw Error('Local Paddock discovery is not private to this user.');
   const names = (await fs.readdir(folder)).filter((n: string) => KEY.test(n)).sort();
@@ -138,7 +146,7 @@ async function scan({
       } catch {
         throw Error('Invalid local Paddock discovery information.');
       }
-      found.push({ ...(await (validate as any)(v, name)), key: name });
+      found.push({ ...(await validate(v, name)), key: name });
       // Reject an unsafe/stale entry, not every other valid library in this folder.
     } catch {
     } finally {
@@ -149,8 +157,11 @@ async function scan({
 }
 // (audit 2.2.5) Whether the descriptor of a library found before is still there, unchanged: a plain read of that one file (no PowerShell). The
 // library that was found by a full scan is only asked again while Paddock still offers it in the private folder; otherwise a full scan follows.
-async function still(d: any, { folder = directory(), platform = process.platform, uid = process.getuid?.() } = {}) {
-  const mine = (x: any) => platform === 'win32' || (x.uid === uid && (x.mode & 0o077) === 0);
+async function still(
+  d: (SF.PaddockLocalDescriptor & { key: string }) | null | undefined,
+  { folder = directory(), platform = process.platform, uid = process.getuid?.() } = {}
+) {
+  const mine = (x: import('node:fs').Stats) => platform === 'win32' || (x.uid === uid && (x.mode & 0o077) === 0);
   if (!d || !KEY.test(d.key || '')) return false;
   let handle;
   try {
@@ -164,7 +175,7 @@ async function still(d: any, { folder = directory(), platform = process.platform
       { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     if (bytesRead > 8192) return false;
     const v = JSON.parse(buffer.subarray(0, bytesRead).toString('utf8'));
-    return ['instanceId', 'token', 'address', 'databaseId', 'pid'].every(k => v?.[k] === d[k]);
+    return (['instanceId', 'token', 'address', 'databaseId', 'pid'] as const).every(k => v?.[k] === d[k]);
   } catch {
     return false;
   } finally {

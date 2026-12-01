@@ -23,7 +23,7 @@ function check(target: string, bytes: number, operation = 'Storage operation', p
   const required = Math.min(Number.MAX_SAFE_INTEGER, bytes + RESERVE),
     free = probe(target);
   if (free !== null && free < required) {
-    const error: any = Error(
+    const error: Error & { code?: string } = Error(
       `${operation} needs an estimated ${Math.ceil(required / 1048576)} MiB of free space; ${Math.floor(free / 1048576)} MiB is available. Free space and retry. Existing source data is unchanged.`
     );
     error.code = 'ENOSPC';

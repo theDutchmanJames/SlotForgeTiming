@@ -15,16 +15,18 @@ function rendererGlobals() {
   const files = fs
     .readdirSync(R, { recursive: true })
     .map(String)
-    .filter((f: any) => /\.(js|ts)$/.test(f) && !/\.d\.ts$/.test(f) && !/^(fonts|assets|avatars)[\\/]/.test(f)); // (a file that became TypeScript still declares its names)
+    .filter((f: string) => /\.(js|ts)$/.test(f) && !/\.d\.ts$/.test(f) && !/^(fonts|assets|avatars)[\\/]/.test(f)); // (a file that became TypeScript still declares its names)
   const espree = require('espree'); // (ESLint's own parser)
-  const bindings = (pattern: any) => {
+  const bindings = (pattern: import('estree').Node | null | undefined): string[] => {
     // every name a declaration binds, also in destructuring
     if (!pattern) return [];
     if (pattern.type === 'Identifier') return [pattern.name];
     if (pattern.type === 'ObjectPattern')
-      return pattern.properties.flatMap((p: any) => bindings(p.type === 'RestElement' ? p.argument : p.value));
+      return pattern.properties.flatMap((p: import('estree').AssignmentProperty | import('estree').RestElement) =>
+        bindings(p.type === 'RestElement' ? p.argument : p.value)
+      );
     if (pattern.type === 'ArrayPattern')
-      return pattern.elements.flatMap((e: any) => bindings(e && e.type === 'RestElement' ? e.argument : e));
+      return pattern.elements.flatMap((e: import('estree').Pattern | null) => bindings(e && e.type === 'RestElement' ? e.argument : e));
     if (pattern.type === 'AssignmentPattern') return bindings(pattern.left);
     return [];
   };
@@ -40,7 +42,8 @@ function rendererGlobals() {
     // top-level declarations
     for (const n of ast.body) {
       if ((n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration') && n.id) names.add(n.id.name);
-      if (n.type === 'VariableDeclaration') n.declarations.forEach((d: any) => bindings(d.id).forEach((x: any) => names.add(x)));
+      if (n.type === 'VariableDeclaration')
+        n.declarations.forEach((d: import('estree').VariableDeclarator) => bindings(d.id).forEach((x: string) => names.add(x)));
     }
     // modules that hang themselves on the window: root.X = / window.X = / globalThis.X =
     for (const m of src.matchAll(/\b(?:root|window|globalThis|self)\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)) names.add(m[1]);
@@ -107,13 +110,13 @@ module.exports = [
     files: ['**/*.ts', '**/*.cts'],
     ignores: ['**/*.d.ts', '**/*.d.cts', 'types/**'],
     processor: {
-      preprocess: (text: any, filename: any) => [
+      preprocess: (text: string, filename: string) => [
         {
           text: require('./tools/quiet-strip.cts')(text, { mode: 'strip' }),
           filename: path.basename(filename).replace(/\.(c?)ts$/, '.$1js')
         }
       ],
-      postprocess: (messages: any) => messages.flat(),
+      postprocess: (messages: unknown[][]) => messages.flat(),
       supportsAutofix: false
     }
   },

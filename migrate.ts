@@ -25,8 +25,8 @@ function migrate(appData: string, { strict = false } = {}) {
       fs.renameSync(temporary, target);
     }
     return true;
-  } catch (error: any) {
-    if (strict) throw new Error('Legacy database migration could not finish. Your old database is retained. ' + error.message);
+  } catch (error: unknown) {
+    if (strict) throw new Error('Legacy database migration could not finish. Your old database is retained. ' + (error as Error).message);
     return false;
   }
 }

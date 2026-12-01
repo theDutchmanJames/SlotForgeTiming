@@ -5,17 +5,22 @@ const { randomUUID } = require('node:crypto'),
 const fault = (code: string, message: string) => Object.assign(Error(message), { code });
 const O = require('./shared-library-original-history');
 // (audit 2.2.5) A delivery that keeps failing waits longer each time: 1, 2, 4, 8 minutes, then every 15 minutes (attempts: the tries before this one).
-const retryAfter = (attempts: any) =>
-  Math.min(15 * 60000, 60000 * 2 ** Math.min(4, Math.max(0, Number.isSafeInteger(attempts) ? attempts : 0)));
+const retryAfter = (
+  attempts: any // any: the count of tries as the outbox saved it, of any kind (Number.isSafeInteger checks it but does not narrow it)
+) => Math.min(15 * 60000, 60000 * 2 ** Math.min(4, Math.max(0, Number.isSafeInteger(attempts) ? attempts : 0)));
 // Uses the existing JSON/SQLite durable outbox but never the HTTP sender.
 class SharedLibraryDelivery {
-  declare closed: any;
+  declare closed: boolean;
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any;
-  declare isRacing: any;
-  declare running: any;
-  declare store: any;
-  constructor(client: any, store: any, { isRacing = () => false } = {}) {
+  declare client: SF.SharedLibraryReadClient;
+  declare isRacing: () => boolean;
+  declare running: Promise<{ deferred?: boolean; sent: number }> | null;
+  declare store: any; // any: the delivery outbox, one of two storages with the same methods (JSON or SQLite), no shared interface yet
+  constructor(
+    client: SF.SharedLibraryReadClient,
+    store: SharedLibraryDelivery['store'],
+    { isRacing = () => false }: { isRacing?: () => boolean } = {}
+  ) {
     this.client = client;
     this.store = store;
     this.isRacing = isRacing;
@@ -51,8 +56,8 @@ class SharedLibraryDelivery {
             databaseId: state.databaseId,
             transport: 'engine'
           });
-        } catch (e: any) {
-          if (e.code === 'DELIVERY_NOT_READY') continue;
+        } catch (e: unknown) {
+          if ((e as SF.CodedFailure).code === 'DELIVERY_NOT_READY') continue;
           throw e;
         }
         try {
@@ -72,8 +77,8 @@ class SharedLibraryDelivery {
             let r;
             try {
               r = await this.client.handle.receipt({ operationId: op.operationId, databaseId: op.databaseId, recoveryId: op.recoveryId });
-            } catch (e: any) {
-              if (e.code !== 'OPERATION_NOT_FOUND') throw e;
+            } catch (e: unknown) {
+              if ((e as SF.CodedFailure).code !== 'OPERATION_NOT_FOUND') throw e;
             }
             if (!r) {
               const rawOriginal = snap.engineOriginals?.[op.operationId];
@@ -95,14 +100,14 @@ class SharedLibraryDelivery {
             checkError: original ? '' : H.notice(receipt)
           });
           if (applied.applied) sent++;
-        } catch (e: any) {
+        } catch (e: unknown) {
           await this.store.command({
             id: randomUUID(),
             type: 'failDelivery',
             deliveryKey: row.key,
             attemptToken: attempt.attemptToken,
-            code: String(e.code || '').slice(0, 100),
-            message: String(e.message).slice(0, 2000),
+            code: String((e as SF.CodedFailure).code || '').slice(0, 100),
+            message: String((e as SF.CodedFailure).message).slice(0, 2000),
             retryAfterMs: retryAfter(row.attempts)
           });
           failed ??= e;
@@ -127,13 +132,17 @@ class SharedLibraryDelivery {
         if (!['attention', 'pending'].includes(row.status)) continue;
         const snap = await this.store.deliverySnapshot(row.key);
         if (snap.transport !== 'engine' || snap.guardBlocked) continue;
-        if ((snap.guard?.operations || []).some((op: any) => op.databaseId !== state.databaseId || op.recoveryId !== state.recoveryId))
+        if (
+          (snap.guard?.operations || []).some(
+            (op: { databaseId?: unknown; recoveryId?: unknown }) => op.databaseId !== state.databaseId || op.recoveryId !== state.recoveryId
+          )
+        )
           continue; // (held: written for a library before a restore, or for another library)
         try {
           await this.store.command({ id: randomUUID(), type: 'retryDelivery', deliveryKey: row.key, expectedHash: row.payloadHash });
           offered++;
-        } catch (e: any) {
-          if (e.code !== 'DELIVERY_NOT_READY') throw e;
+        } catch (e: unknown) {
+          if ((e as SF.CodedFailure).code !== 'DELIVERY_NOT_READY') throw e;
         }
       }
       after = rows.at(-1).sequence;

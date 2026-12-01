@@ -57,11 +57,11 @@ function repository(homepage: string | null | undefined) {
   return `${m[1]}/${m[2]}`;
 }
 
-function pageUrl(repo: string, tag: string) {
+function pageUrl(repo: string | null, tag: string) {
   return `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
-function fileUrl(repo: string, tag: string, name: string) {
+function fileUrl(repo: string | null, tag: string, name: string) {
   return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 }
 
@@ -106,7 +106,7 @@ function whatsNew(body?: string | null) {
 }
 
 /** Keeps only well-formed, short notes (also for notes read back from the settings file). */
-function clean(notes: any) {
+function clean(notes: unknown) {
   if (!Array.isArray(notes)) return [];
   const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
   return notes
@@ -120,7 +120,7 @@ function clean(notes: any) {
 }
 
 /** The release's downloads for this version: a safe name, a size and (when GitHub has one) a SHA-256. */
-function assets(list: any, version: string, prefix = PREFIX) {
+function assets(list: unknown, version: string, prefix = PREFIX) {
   if (!Array.isArray(list)) return [];
   const named = new RegExp(`^${prefix}-${version.replace(/\./g, '\\.')}-[A-Za-z0-9_-]+\\.[A-Za-z0-9.]+$`);
   return list
@@ -132,7 +132,10 @@ function assets(list: any, version: string, prefix = PREFIX) {
 }
 
 /** Validates GitHub's "latest release" answer and keeps only what the app shows. */
-function release(json: any, prefix = PREFIX) {
+function release(
+  json: any, // any: wire data (GitHub's answer, checked here)
+  prefix = PREFIX
+): SF.UpdateRelease {
   if (!json || typeof json !== 'object') throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
   if (json.draft || json.prerelease) throw fault('GitHub sent an unpublished release.', 'BAD_RESPONSE');
   const tag = String(json.tag_name || '');
@@ -153,7 +156,7 @@ function release(json: any, prefix = PREFIX) {
  * edition: { platform, arch, portable, appImage } (portable: the Windows portable app,
  * appImage: a Linux AppImage; otherwise the installer or the .deb).
  */
-function kindOf(edition: any = {}) {
+function kindOf(edition: SF.UpdateEdition = {}) {
   const { platform, portable, appImage } = edition;
   if (platform === 'win32') return portable ? 'portable' : 'setup';
   if (platform === 'darwin') return 'mac';
@@ -167,20 +170,20 @@ const KIND_LABEL = {
   appimage: 'Linux · AppImage',
   deb: 'Linux · .deb package',
 };
-function fileFor(latest: any, edition: any = {}, prefix = PREFIX) {
+function fileFor(latest: SF.UpdateRelease | null, edition: SF.UpdateEdition = {}, prefix = PREFIX) {
   if (!latest) return null;
   const arch = edition.arch || 'x64';
-  const kind: any = kindOf(edition);
-  const wanted: any = ({
+  const kind: any = kindOf(edition); // any: the kind of copy, or null on another platform: used as a key (null finds nothing)
+  const wanted: string[] | undefined = ({
     setup: [`Setup-${arch}.exe`],
     portable: [`Portable-${arch}.exe`],
     mac: ['mac-universal.dmg', `mac-${arch}.dmg`],
     appimage: [`linux-${arch === 'x64' ? 'x86_64' : arch}.AppImage`],
     deb: [`linux-${arch === 'x64' ? 'amd64' : arch}.deb`],
-  } as any)[kind];
+  } as Record<string, string[]>)[kind];
   if (!wanted) return null;
   for (const end of wanted) {
-    const found = latest.assets.find((a: any) => a.name === `${prefix}-${latest.version}-${end}`);
+    const found = latest.assets.find(a => a.name === `${prefix}-${latest.version}-${end}`);
     if (found) return found;
   }
   return null;
@@ -188,25 +191,25 @@ function fileFor(latest: any, edition: any = {}, prefix = PREFIX) {
 
 class UpdateCheck {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare agent: any;
-  declare app: any;
-  declare automatic: any;
-  declare checking: any;
-  declare controller: any;
-  declare current: any;
-  declare download: any;
-  declare downloadController: any;
-  declare downloads: any;
-  declare edition: any;
-  declare fetch: any;
-  declare file: any;
-  declare now: any;
-  declare onChange: any;
-  declare prefix: any;
-  declare repo: any;
-  declare state: any;
-  declare stopped: any;
-  declare unavailable: any;
+  declare agent: string;
+  declare app: string;
+  declare automatic: boolean;
+  declare checking: Promise<unknown> | null;
+  declare controller: AbortController | null;
+  declare current: string;
+  declare download: SF.UpdateDownload;
+  declare downloadController: AbortController | null;
+  declare downloads: string | null;
+  declare edition: SF.UpdateEdition;
+  declare fetch: SF.UpdateCheckOptions['fetch'];
+  declare file: string;
+  declare now: () => number;
+  declare onChange: () => void;
+  declare prefix: string;
+  declare repo: string | null;
+  declare state: SF.UpdateCheckState;
+  declare stopped: boolean;
+  declare unavailable: string | undefined;
   /**
    * @param {object} o
    * @param {string} o.profile          Profile folder that holds update-check.json.
@@ -222,7 +225,7 @@ class UpdateCheck {
    * @param {() => void} [o.onChange]
    * @param {() => number} [o.now]
    */
-  constructor(o: any) {
+  constructor(o: SF.UpdateCheckOptions) {
     this.file = path.join(o.profile, FILE);
     this.current = o.current;
     this.app = o.appName || 'Circuit';
@@ -230,9 +233,9 @@ class UpdateCheck {
     this.agent = `${o.userAgent || 'SlotForge-Circuit'}/${o.current}`;
     try {
       this.repo = repository(o.homepage);
-    } catch (e: any) {
+    } catch (e: unknown) {
       this.repo = null; // Never stop the app from opening over this; Settings explains it.
-      this.unavailable = e.message;
+      this.unavailable = (e as Error).message;
     }
     this.fetch = o.fetch;
     this.automatic = o.automatic !== false;
@@ -248,7 +251,7 @@ class UpdateCheck {
     this.state = this.load();
   }
 
-  load() {
+  load(): SF.UpdateCheckState {
     let saved = null;
     try {
       saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -270,7 +273,7 @@ class UpdateCheck {
         );
         latest.notes = clean(saved.latest.notes);
         latest.assets = assets(
-          (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map((a: any) => ({
+          (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map((a: { sha256?: string } | null) => ({
             ...a,
             digest: a?.sha256 ? `sha256:${a.sha256}` : undefined,
           })),
@@ -301,13 +304,13 @@ class UpdateCheck {
     const { enabled, lastCheck, latest, skipped, lastError } = this.state;
     const newer = !!latest && compare(latest.version, this.current) > 0;
     const file = newer ? fileFor(latest, this.edition, this.prefix) : null;
-    const kind: any = kindOf(this.edition);
+    const kind: any = kindOf(this.edition); // any: the kind of copy, or null on another platform: used as a key (null finds nothing)
     return {
       enabled,
       automatic: this.automatic && !!this.repo,
       current: this.current,
       kind,
-      kindLabel: (KIND_LABEL as any)[kind] || null,
+      kindLabel: (KIND_LABEL as Record<string, string>)[kind] || null,
       latest: newer ? { version: latest.version, publishedAt: latest.publishedAt, notes: latest.notes, file } : null,
       upToDate: !!latest && !newer,
       // The pop-up: only once the file for this copy is attached to the release (the macOS and
@@ -332,7 +335,7 @@ class UpdateCheck {
 
   /** Resolves with the status after the check has finished (checking is false by then). */
   check() {
-    if (!this.repo) return Promise.reject(fault(this.unavailable, 'NO_REPOSITORY'));
+    if (!this.repo) return Promise.reject(fault(this.unavailable!, 'NO_REPOSITORY'));
     if (this.stopped) return Promise.reject(fault(`${this.app} is closing.`));
     if (!this.checking) {
       this.checking = this.request().finally(() => {
@@ -385,8 +388,8 @@ class UpdateCheck {
         throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
       }
       found = release(json, this.prefix);
-    } catch (e: any) {
-      this.state.lastError = e.message;
+    } catch (e: unknown) {
+      this.state.lastError = (e as Error).message;
       try {
         this.persist();
       } catch {
@@ -432,10 +435,10 @@ class UpdateCheck {
   /** The release page: built from the repository and the validated version tag only. */
   releaseUrl() {
     if (!this.status().latest) throw fault('There is no newer version to download.');
-    return pageUrl(this.repo, this.state.latest.tag);
+    return pageUrl(this.repo, this.state.latest!.tag);
   }
 
-  setDownload(next: any) {
+  setDownload(next: SF.UpdateDownload) {
     this.download = next;
     this.onChange();
   }
@@ -455,7 +458,7 @@ class UpdateCheck {
     const part = target + '.part';
     const controller = new AbortController();
     this.downloadController = controller;
-    let stall: any = null;
+    let stall: any = null; // any: a timer, or null before the first; given to clearTimeout (whose Node type takes no null)
     const watch = () => {
       clearTimeout(stall);
       stall = setTimeout(() => controller.abort(), STALL_MS);
@@ -472,7 +475,7 @@ class UpdateCheck {
       watch();
       let response;
       try {
-        response = await this.fetch(fileUrl(this.repo, this.state.latest.tag, file.name), {
+        response = await this.fetch(fileUrl(this.repo, this.state.latest!.tag, file.name), {
           headers: { 'User-Agent': this.agent },
           signal: controller.signal,
         });
@@ -515,15 +518,15 @@ class UpdateCheck {
       fs.renameSync(part, target);
       this.setDownload({ state: 'done', version: s.latest!.version, name: file.name, file: target, total: file.size });
       return this.status();
-    } catch (e: any) {
+    } catch (e: unknown) {
       const cancelled = controller.signal.aborted && this.download.cancelled;
       const message = cancelled
         ? 'Download cancelled.'
         : controller.signal.aborted && !this.stopped
           ? 'The download stopped. Check the internet connection and try again.'
-          : e.message;
+          : (e as SF.CodedFailure).message;
       this.setDownload({ state: cancelled ? 'idle' : 'failed', name: file.name, error: cancelled ? null : message });
-      throw fault(message, cancelled ? 'CANCELLED' : e.code);
+      throw fault(message, cancelled ? 'CANCELLED' : (e as SF.CodedFailure).code);
     } finally {
       clearTimeout(stall);
       if (out !== null)

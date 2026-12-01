@@ -2,15 +2,15 @@
 const { JsonResources, commandId } = require('./resource-backends');
 class ResourceStore {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare backend: any;
-  declare pending: any;
-  declare tail: any;
-  constructor(db: any, { backend }: any = {}) {
+  declare backend: any; // any: one of two backends with the same methods (resource-backends.ts JsonResources or the SQLite one), no shared interface yet
+  declare pending: number;
+  declare tail: Promise<unknown>;
+  constructor(db: unknown, { backend }: { backend?: ResourceStore['backend'] } = {}) {
     this.backend = backend || new JsonResources(db);
     this.tail = Promise.resolve();
     this.pending = 0;
   }
-  queue(fn: any) {
+  queue<T>(fn: () => T | PromiseLike<T>) {
     this.pending++;
     const p = this.tail
       .catch(() => {})
@@ -24,14 +24,14 @@ class ResourceStore {
   async idle() {
     await this.tail.catch(() => {});
   }
-  begin(profileId: string, context: any) {
+  begin(profileId: string, context: unknown) {
     context = structuredClone(context);
     return this.queue(async () => (await this.backend.begin(profileId, context)).state);
   }
   read() {
     return this.queue(async () => (await this.backend.read()).ledger);
   }
-  save(snap: any) {
+  save(snap: unknown) {
     snap = structuredClone(snap);
     const id = commandId();
     return this.queue(async () => {
@@ -40,7 +40,7 @@ class ResourceStore {
       return true;
     });
   }
-  saveSession(session: any, laps: any) {
+  saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
     session = structuredClone(session);
     laps = structuredClone(laps);
     const id = commandId();

@@ -15,8 +15,8 @@ function read(profile: string) {
       s = fs.lstatSync(file);
     if (!s.isFile() || s.isSymbolicLink() || s.size > 65536) throw Error('Invalid restore journal.');
     value = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (e: any) {
-    if (e.code === 'ENOENT') return null;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw e;
   }
   if (
@@ -36,7 +36,21 @@ function read(profile: string) {
     throw Error('Restore input was redirected. Nothing was restored.');
   return value;
 }
-async function prepare({ client, profile, directory, backend, privateBackup, beforePublish = () => {} }: any) {
+async function prepare({
+  client,
+  profile,
+  directory,
+  backend,
+  privateBackup,
+  beforePublish = () => {}
+}: {
+  client: SF.SharedLibraryReadClient;
+  profile: string;
+  directory: string;
+  backend: unknown;
+  privateBackup: unknown;
+  beforePublish?: () => unknown;
+}) {
   const existing = read(profile);
   if (existing && !['complete', 'held'].includes(existing.phase))
     throw Error('Finish or explicitly hold the previous shared-library restore before preparing another.');
@@ -46,7 +60,7 @@ async function prepare({ client, profile, directory, backend, privateBackup, bef
     folder = path.join(root, 'shared-library-restores', id);
   await fs.promises.mkdir(folder, { recursive: true });
   if (fs.realpathSync(folder) !== folder) throw Error('Restore staging directory was redirected.');
-  const file = manifest.files.find((f: any) => f.path === 'library.sfpbackup'),
+  const file = manifest.files.find((f: { path: string; sha256: string }) => f.path === 'library.sfpbackup'),
     source = path.join(folder, 'source.sfpbackup');
   await fs.promises.copyFile(path.join(directory, 'library.sfpbackup'), source, fs.constants.COPYFILE_EXCL);
   if ((await A.digest(source)) !== file.sha256) throw Error('The selected backup changed. Nothing was scheduled.');
@@ -75,7 +89,7 @@ async function prepare({ client, profile, directory, backend, privateBackup, bef
   A.publish(marker(root), journal);
   return journal;
 }
-async function run(client: any, profile: string) {
+async function run(client: SF.SharedLibraryReadClient, profile: string) {
   const j = read(profile);
   if (!j || ['complete', 'held'].includes(j.phase)) return null;
   if (j.sourceId !== client.installationId) throw Error('This restore belongs to another Timing installation.');
@@ -95,7 +109,7 @@ async function run(client: any, profile: string) {
   A.publish(marker(profile), { ...j, phase: 'restored', result });
   return result;
 }
-async function complete(client: any, profile: string) {
+async function complete(client: SF.SharedLibraryReadClient, profile: string) {
   const j = read(profile);
   if (!j || j.phase === 'complete') return;
   if (j.phase !== 'restored') throw Error('The restore has not been acknowledged.');
@@ -106,7 +120,7 @@ async function complete(client: any, profile: string) {
   // makes both result and car senders quarantine them instead of recreating data.
   A.publish(marker(profile), { ...j, phase: 'complete', completedAt: new Date().toISOString() });
 }
-function hold(profile: any, error: any) {
+function hold(profile: string, error: Partial<SF.CodedFailure> | null | undefined) {
   const j = read(profile);
   if (!j || j.phase === 'complete') throw Error('No incomplete restore to hold.');
   const held = {

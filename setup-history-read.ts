@@ -23,25 +23,29 @@ const LAP = [
 const RIVAL = ['id', 'setupName', 'date', 'trackId', 'trackName'];
 // JSON is already resident. Retain only eligible session IDs between metadata
 // pages, tied to the same revision used to reject mixed snapshots.
-const sourceIds = new WeakMap();
-function jsonSources(db: any, revision: string) {
+const sourceIds = new WeakMap<SF.JsonDatabaseHandle, { revision: string; laps: SF.Lap[]; ids: Set<string | undefined> }>();
+function jsonSources(db: SF.JsonDatabaseHandle, revision: string) {
   let cached = sourceIds.get(db);
   if (!cached || cached.revision !== revision || cached.laps !== db.data.laps) {
-    const ids = new Set<any>();
+    const ids = new Set<string | undefined>();
     for (const l of db.data.laps) if (!l.virtualRival && !l.token) ids.add(l.sessionId);
     cached = { revision, laps: db.data.laps, ids };
     sourceIds.set(db, cached);
   }
   return cached.ids;
 }
-function options(kind: string, entity: string, value: any = {}) {
+function options(
+  kind: string,
+  entity: string,
+  value: any = {} // any: untrusted IPC payload (the request, checked here)
+) {
   if (!KINDS.includes(kind) || entity !== (kind === 'rival-laps' ? 'laps' : 'sessions') || !value || typeof value !== 'object')
     throw Error('Invalid setup history request.');
   const ids = (key: string) => {
     const rows = value[key] ?? [];
     if (!Array.isArray(rows) || rows.length > 4096 || rows.some(id => typeof id !== 'string' || !id || id.length > 500))
       throw Error('Invalid setup history selection.');
-    return [...new Set<any>(rows)].sort();
+    return [...new Set<string>(rows)].sort();
   };
   const champIds = ids('champIds'),
     sessionIds = ids('sessionIds'),
@@ -53,33 +57,33 @@ function options(kind: string, entity: string, value: any = {}) {
     throw Error('Invalid setup history cursor.');
   return { kind, id, champIds, sessionIds, key, cursor, limit: kind === 'rival-laps' ? 500 : 100 };
 }
-function rivalSession(s: any) {
+function rivalSession(s: SF.Session | null | undefined) {
   if (!s) return null;
-  const who = (row: any) => H.pick(row, ['driverId', 'driverName', 'carName']);
+  const who = (row: SF.Standing | SF.HeatResultRow) => H.pick(row, ['driverId', 'driverName', 'carName']);
   return {
     ...H.pick(s, RIVAL),
     standings: (s.standings || []).map(who),
-    heatResults: (s.heatResults || []).map((h: any) => ({ heat: h.heat, rows: (h.rows || []).map(who) }))
+    heatResults: (s.heatResults || []).map((h: SF.HeatResult) => ({ heat: h.heat, rows: (h.rows || []).map(who) }))
   };
 }
-function result(o: any, revision: string, rows: any, extra: any = {}) {
+function result(o: ReturnType<typeof options>, revision: string, rows: { ordinal: number; value: unknown }[], extra: object = {}) {
   if (o.cursor && o.cursor.revision !== revision) throw C.stale();
   return {
-    items: rows.slice(0, o.limit).map((r: any) => r.value),
+    items: rows.slice(0, o.limit).map(r => r.value),
     revision,
     ...extra,
     next: rows.length > o.limit ? { key: o.key, revision, ordinal: rows[o.limit - 1].ordinal } : null
   };
 }
-function json(db: any, kind: string, entity: string, value: any) {
+function json(db: SF.JsonDatabaseHandle, kind: string, entity: string, value: unknown) {
   const o = options(kind, entity, value),
     revision = C.jsonRevision(db);
   if (o.cursor && o.cursor.revision !== revision) throw C.stale();
   const after = o.cursor?.ordinal ?? -1,
-    rows = [],
+    rows: { ordinal: number; value: unknown }[] = [],
     data = db.data;
   if (kind === 'rival-laps') {
-    const s = data.sessions.find((s: any) => s.id === o.id);
+    const s = data.sessions.find((s: SF.Session) => s.id === o.id);
     if (s)
       for (let i = after + 1; i < data.laps.length && rows.length <= o.limit; i++) {
         const l = data.laps[i];
@@ -94,13 +98,13 @@ function json(db: any, kind: string, entity: string, value: any) {
         : {
             session: rivalSession(s),
             track: H.pick(
-              data.tracks.find((t: any) => t.id === s?.trackId),
+              data.tracks.find((t: SF.Track) => t.id === s?.trackId),
               H.TRACK
             )
           }
     );
   }
-  const ids = new Set<any>(o.champIds);
+  const ids = new Set<unknown>(o.champIds);
   for (const s of data.sessions) if (o.sessionIds.includes(s.id) && typeof s.champ?.id === 'string') ids.add(s.champ.id);
   const sources = kind === 'rival-sources' ? jsonSources(db, revision) : null;
   for (let i = after + 1; i < data.sessions.length && rows.length <= o.limit; i++) {
@@ -114,7 +118,7 @@ function json(db: any, kind: string, entity: string, value: any) {
   }
   return result(o, revision, rows);
 }
-function sqlite(store: any, kind: string, entity: string, value: any) {
+function sqlite(store: SF.SqliteWorkSession, kind: string, entity: string, value: unknown) {
   const o = options(kind, entity, value),
     S = require('./sqlite-history'),
     R = require('./sqlite-catalogue');
@@ -134,11 +138,11 @@ function sqlite(store: any, kind: string, entity: string, value: any) {
               "SELECT r.ordinal,f.json FROM lap_index l INDEXED BY lap_session CROSS JOIN records r ON r.entity='laps' AND r.id=l.id CROSS JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]' WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?"
             )
             .all(o.id, after, o.limit + 1)
-            .map((r: any) => ({ ordinal: r.ordinal, value: H.pick(JSON.parse(r.json), LAP) }))
+            .map((r: { ordinal: number; json: string }) => ({ ordinal: r.ordinal, value: H.pick(JSON.parse(r.json), LAP) }))
         : [];
       if (!o.cursor) extra = { session: rivalSession(s), track: S.selected(store, 'tracks', s?.trackId, H.TRACK) || {} };
     } else {
-      const ids = new Set<any>(o.champIds);
+      const ids = new Set<string>(o.champIds);
       for (const id of o.sessionIds) {
         const champ = R.read(store, 'sessions', id, ['champ', 'id']);
         if (typeof champ === 'string') ids.add(champ);
@@ -157,7 +161,7 @@ function sqlite(store: any, kind: string, entity: string, value: any) {
             "SELECT id,ordinal FROM history_sessions WHERE json_extract(summary,'$.champ.id') IN (SELECT value FROM json_each(?)) AND ordinal>? ORDER BY ordinal LIMIT ?"
           )
           .all(JSON.stringify([...ids]), after, o.limit + 1);
-      rows = rows.map((r: any) => ({
+      rows = rows.map((r: { id: string; ordinal: number }) => ({
         ordinal: r.ordinal,
         value:
           kind === 'champ-sessions'

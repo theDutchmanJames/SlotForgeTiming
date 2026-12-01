@@ -3,7 +3,9 @@ const E = require('./paddock-historical-evidence'),
   { randomUUID } = require('node:crypto');
 const ROOT = 'paddockHistoricalImports',
   BASE = '/v1/shared-history/imports';
-function summary(r: any) {
+function summary(
+  r: any // any: a stored historical submission (paddockHistoricalImports), as the storage gives it back
+) {
   return {
     id: r.id,
     databaseId: r.request.databaseId,
@@ -21,7 +23,7 @@ function summary(r: any) {
     nextAttempt: r.nextAttempt || 0,
     items:
       r.receipt?.items ||
-      r.request.items.map((i: any) => ({
+      r.request.items.map((i: { itemId: string; sourceId: string; sessionId: string }) => ({
         itemId: i.itemId,
         sourceId: i.sourceId,
         sessionId: i.sessionId,
@@ -31,13 +33,20 @@ function summary(r: any) {
       }))
   };
 }
-function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes?: string[] | null) {
+function receipt(
+  r: any, // any: wire data (Paddock's Review receipt, checked here)
+  q: any, // any: the frozen request of a stored submission (as change() made it)
+  requestHash = E.hash(q),
+  bundleHashes?: string[] | null
+) {
   const bad = () => {
     throw Object.assign(Error('Historical Review receipt does not match the frozen submission. Original evidence is retained.'), {
       code: 'RECEIPT_MISMATCH'
     });
   };
-  const tuple = (v: any) =>
+  const tuple = (
+    v: any // any: wire data (an accepted revision of the receipt, checked here)
+  ) =>
     v &&
     typeof v === 'object' &&
     !Array.isArray(v) &&
@@ -57,35 +66,44 @@ function receipt(r: any, q: any, requestHash = E.hash(q), bundleHashes?: string[
     r.items.length !== q.items.length
   )
     bad();
-  r.items.forEach((v: any, n: number) => {
-    const i = q.items[n];
-    if (
-      !v ||
-      ['itemId', 'sourceId', 'sessionId'].some(k => v[k] !== i[k]) ||
-      !['pending', 'approved', 'rejected', 'cancelled', 'conflict'].includes(v.status) ||
-      typeof v.message !== 'string' ||
-      v.message.length > 2000
-    )
-      bad();
-    if (v.status === 'approved') {
-      // Reading a verified owner decision never grants Timing approval authority.
-      // Lightweight journals carry hashes computed from the frozen request at creation.
-      const expected = bundleHashes?.[n] || (i.bundle && E.hash(q) === requestHash ? E.hash(i.bundle) : null);
+  r.items.forEach(
+    (
+      v: any, // any: wire data (Paddock's Review receipt, checked here)
+      n: number
+    ) => {
+      const i = q.items[n];
       if (
-        !expected ||
-        !tuple(v.accepted) ||
-        v.accepted.revision !== 1 ||
-        v.accepted.state !== 'active' ||
-        v.accepted.contentHash !== expected
+        !v ||
+        ['itemId', 'sourceId', 'sessionId'].some(k => v[k] !== i[k]) ||
+        !['pending', 'approved', 'rejected', 'cancelled', 'conflict'].includes(v.status) ||
+        typeof v.message !== 'string' ||
+        v.message.length > 2000
       )
         bad();
-    } else if (v.status === 'conflict') {
-      if (v.accepted !== null && !tuple(v.accepted)) bad();
-    } else if (v.accepted !== null) bad();
-  });
+      if (v.status === 'approved') {
+        // Reading a verified owner decision never grants Timing approval authority.
+        // Lightweight journals carry hashes computed from the frozen request at creation.
+        const expected = bundleHashes?.[n] || (i.bundle && E.hash(q) === requestHash ? E.hash(i.bundle) : null);
+        if (
+          !expected ||
+          !tuple(v.accepted) ||
+          v.accepted.revision !== 1 ||
+          v.accepted.state !== 'active' ||
+          v.accepted.contentHash !== expected
+        )
+          bad();
+      } else if (v.status === 'conflict') {
+        if (v.accepted !== null && !tuple(v.accepted)) bad();
+      } else if (v.accepted !== null) bad();
+    }
+  );
   return structuredClone(r);
 }
-function decision(a: any, row: any, value: any) {
+function decision(
+  a: ReturnType<typeof sqlAdapter>,
+  row: any, // any: a stored historical submission (paddockHistoricalImports), as the storage gives it back
+  value: any // any: wire data (Paddock's Review receipt, checked here)
+) {
   let hashes = row.bundleHashes;
   const bad = (message: string) => {
     throw Object.assign(Error(message), { code: 'RECEIPT_MISMATCH' });
@@ -97,22 +115,22 @@ function decision(a: any, row: any, value: any) {
       hashes.some(h => typeof h !== 'string' || !/^[a-f0-9]{64}$/.test(h)))
   )
     bad('Saved historical bundle hashes changed. Original evidence was retained.');
-  if (Array.isArray(value?.items) && value.items.some((i: any) => i?.status === 'approved') && !hashes) {
+  if (Array.isArray(value?.items) && value.items.some((i: { status?: unknown } | null) => i?.status === 'approved') && !hashes) {
     // Upgrade old journals lazily, from their original frozen request only.
     const full = a.get(row.id, true);
     if (
       !full?.request ||
       !Array.isArray(full.request.items) ||
-      full.request.items.some((i: any) => i.bundle?.format !== 'history-v1') ||
+      full.request.items.some((i: { bundle?: { format?: string } }) => i.bundle?.format !== 'history-v1') ||
       E.hash(full.request) !== row.requestHash
     )
       bad('Saved historical request changed. Approval cannot be verified.');
-    hashes = full.request.items.map((i: any) => E.hash(i.bundle));
+    hashes = full.request.items.map((i: { bundle: unknown }) => E.hash(i.bundle));
   }
   const r = receipt(value, row.request, row.requestHash, hashes);
   if (row.receipt) {
     receipt(row.receipt, row.request, row.requestHash, hashes);
-    r.items.forEach((item: any, n: number) => {
+    r.items.forEach((item: { status: string; accepted: unknown }, n: number) => {
       const prior = row.receipt.items[n];
       if (prior.status !== 'pending' && (item.status !== prior.status || E.hash(item.accepted) !== E.hash(prior.accepted)))
         throw Object.assign(Error('A completed historical decision changed. The original receipt was retained.'), {
@@ -122,7 +140,10 @@ function decision(a: any, row: any, value: any) {
   }
   return { receipt: r, ...(hashes ? { bundleHashes: hashes } : {}) };
 }
-function read(a: any, o: any) {
+function read(
+  a: ReturnType<typeof sqlAdapter>,
+  o: any // any: untrusted IPC payload (the read asked for, checked here)
+) {
   if (o.kind === 'list') return a.list();
   if (o.kind === 'verifyReceipt') {
     if (!E.id(o.id)) throw Error('Invalid historical submission identity.');
@@ -144,7 +165,10 @@ function read(a: any, o: any) {
   }
   throw Error('Invalid historical review read.');
 }
-function change(a: any, o: any) {
+function change(
+  a: ReturnType<typeof sqlAdapter>,
+  o: any // any: untrusted IPC payload (the change asked for, checked here)
+) {
   if (o.action === 'create') {
     const c = a.connection();
     if (
@@ -159,10 +183,10 @@ function change(a: any, o: any) {
     const prior = a
       .list()
       .find(
-        (r: any) =>
+        (r: { databaseId?: string; sessionId?: string; state?: string; originHash?: string; items?: { status?: string }[] }) =>
           r.databaseId === c.databaseId &&
           r.sessionId === o.sessionId &&
-          (r.state !== 'complete' || r.originHash === o.originHash || r.items?.some((i: any) => i.status === 'approved'))
+          (r.state !== 'complete' || r.originHash === o.originHash || r.items?.some(i => i.status === 'approved'))
       );
     if (prior)
       throw Error(
@@ -230,7 +254,13 @@ function change(a: any, o: any) {
     const next = {
       ...row,
       ...(r ? { ...verified, checkedAt: new Date().toISOString() } : {}),
-      state: r ? (r.items.some((i: any) => i.status === 'pending') ? 'pending' : 'complete') : o.blocked ? 'blocked' : row.state,
+      state: r
+        ? r.items.some((i: { status: string }) => i.status === 'pending')
+          ? 'pending'
+          : 'complete'
+        : o.blocked
+          ? 'blocked'
+          : row.state,
       error: String(o.error || '').slice(0, 1500),
       code: o.code || '',
       nextAttempt: Date.now() + 60000
@@ -240,10 +270,10 @@ function change(a: any, o: any) {
   }
   throw Error('Invalid historical review mutation.');
 }
-function sqlAdapter(s: any) {
+function sqlAdapter(s: SF.SqliteWorkSession) {
   const C = require('./sqlite-catalogue');
   return {
-    mappings: (id: any) => {
+    mappings: (id: unknown) => {
       const M = require('./paddock-collection-store');
       return M.mappings(M.sqlAdapter(s), id);
     },
@@ -268,18 +298,18 @@ function sqlAdapter(s: any) {
       if (bytes > 48 * 1024 * 1024) throw Error('The original evidence exceeds the 48 MiB local journal limit.');
       return E.capture(
         s.get('sessions', sessionId, true)?.value,
-        ids.map((r: any) => s.get('laps', r.id, true).value)
+        ids.map((r: { id: string }) => s.get('laps', r.id, true)!.value)
       );
     },
     list: () =>
       s
         .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal DESC')
         .all(ROOT)
-        .map((r: any) => C.read(s, ROOT, r.id, ['summary'])),
+        .map((r: { id: string }) => C.read(s, ROOT, r.id, ['summary'])),
     get: (id: string, full = false) => {
       if (full) return s.get(ROOT, id, true)?.value || null;
       if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(ROOT, id)) return null;
-      const row: any = {};
+      const row: any = {}; // any: a stored historical submission (paddockHistoricalImports), as the storage gives it back
       for (const key of [
         'id',
         'name',
@@ -304,7 +334,9 @@ function sqlAdapter(s: any) {
       row.request = row.identity;
       return row;
     },
-    put: (row: any) => {
+    put: (
+      row: any // any: a historical submission to store, whole or the fields that changed
+    ) => {
       if (row.evidence) return s.insert(ROOT, { ...row, summary: summary(row) });
       for (const key of [
         'bundleHashes',

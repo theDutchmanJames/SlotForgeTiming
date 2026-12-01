@@ -17,7 +17,7 @@ const PREFIX = 'SlotForge-Timing-auto-',
   DAY = 24 * 3600 * 1000,
   SLACK = 3600 * 1000; // (a backup made at 20:05 yesterday is due again at 19:05 today: club nights do not start at the same minute)
 
-function config(settings: any, defaultFolder: string) {
+function config(settings: SF.Settings | null | undefined, defaultFolder: string) {
   const a = (settings && settings.autoBackup) || {},
     keep = Math.floor(Number(a.keep));
   return {
@@ -27,7 +27,7 @@ function config(settings: any, defaultFolder: string) {
     folder: typeof a.folder === 'string' && path.isAbsolute(a.folder) ? a.folder : defaultFolder
   };
 }
-function due(cfg: any, lastAt: string | null | undefined, now: number) {
+function due(cfg: ReturnType<typeof config>, lastAt: string | null | undefined, now: number) {
   if (!cfg.on) return false;
   const last = Date.parse(lastAt || '');
   if (!Number.isFinite(last) || last > now) return true;
@@ -99,13 +99,13 @@ function list(folder: string) {
       };
     })
     .filter(Boolean)
-    .sort((a: any, b: any) => (a.order < b.order ? 1 : a.order > b.order ? -1 : 0))
-    .map(({ order: _o, ...x }: any) => x);
+    .sort((a: any, b: any) => (a.order < b.order ? 1 : a.order > b.order ? -1 : 0)) // any: a backup of the list (filter(Boolean) left out the nulls, which TypeScript does not see); any: the same
+    .map(({ order: _o, ...x }: any) => x); // any: the same
 }
 // removes the oldest automatic backups beyond `keep` (nothing else in the folder is touched) -> the names removed.
 // mine (audit 2026-11): the names this copy of the app made. The standard folder is shared by every copy on the computer (the installed app and the
 // portable one), so only its own are counted and removed; without the list (an older state file) every automatic backup counts, as before.
-function prune(folder: string, keep: number, mine?: any) {
+function prune(folder: string, keep: number, mine?: unknown) {
   const ours = Array.isArray(mine) ? own(folder).filter((n: string) => mine.includes(n)) : own(folder);
   const gone = ours.slice(keep);
   for (const n of gone) fs.rmSync(path.join(folder, n), { recursive: true, force: true });
@@ -115,12 +115,12 @@ function prune(folder: string, keep: number, mine?: any) {
 // o: { settings() -> the app settings, defaultFolder, stateFile, busy() -> a reason not to run now (a race, an import) or '',
 //      make(target, folderKind) -> makes the backup at target, folderKind() -> true when the backup is a folder (the shared library),
 //      now(), onChange(status) }
-function createAutoBackup(o: any) {
+function createAutoBackup(o: SF.AutoBackupOptions) {
   const now = o.now || (() => Date.now());
-  let running: any = null,
+  let running: Promise<unknown> | null = null,
     runningKind = '',
     queued = 0,
-    timer: any = null;
+    timer: ReturnType<typeof setTimeout> | null = null;
   const readState = () => {
     try {
       return JSON.parse(fs.readFileSync(o.stateFile, 'utf8')) || {};
@@ -128,7 +128,7 @@ function createAutoBackup(o: any) {
       return {};
     }
   };
-  const writeState = (s: any) => {
+  const writeState = (s: object) => {
     fs.mkdirSync(path.dirname(o.stateFile), { recursive: true });
     fs.writeFileSync(o.stateFile, JSON.stringify(s));
   };
@@ -148,7 +148,10 @@ function createAutoBackup(o: any) {
   }
   // opts (2.4.0): { kind: 'auto' | 'hand' (Back up now) | 'safety' (before a restore or an import), note }: a backup by hand or for safety is kept
   // (only automatic ones are removed), and is made also while an import is busy (never during a race)
-  async function run(reason = 'scheduled', opts: any = {}) {
+  async function run(
+    reason = 'scheduled',
+    opts: any = {} // any: the kind and the note main.ts passes on from the page (the kind is checked against KINDS)
+  ): Promise<unknown> {
     const kind = KINDS.includes(opts.kind) ? opts.kind : 'auto';
     if (running && runningKind === kind) return running;
     // (2.4.0 review) a backup of another kind asked for during a run (Back up now while the automatic one runs) is made after it, not dropped
@@ -196,7 +199,13 @@ function createAutoBackup(o: any) {
         } catch {
           /* nothing was made */
         }
-        const s = { ...before, ok: false, error: String((e && (e as any).message) || e), failedAt: new Date(now()).toISOString(), reason };
+        const s = {
+          ...before,
+          ok: false,
+          error: String((e && (e as Error).message) || e),
+          failedAt: new Date(now()).toISOString(),
+          reason
+        };
         writeState(s);
         return s;
       }

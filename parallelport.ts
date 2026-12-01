@@ -6,37 +6,45 @@ const P = require('./renderer/parallel');
 const { isDeepStrictEqual } = require('util');
 const clock = () => performance.timeOrigin + performance.now();
 
-function createController(options: any = {}) {
+function createController(
+  options: {
+    helper?: string;
+    spawn?: () => import('node:child_process').ChildProcessWithoutNullStreams;
+    onEvent?: (event: Record<string, unknown>) => void;
+    platform?: string;
+    allowSimulation?: boolean;
+  } = {}
+) {
   const root = __dirname.endsWith('app.asar') ? __dirname + '.unpacked' : __dirname;
   const helper = options.helper || path.join(root, 'native', 'parallel', 'SlotForgeParallel.exe');
   const launch = options.spawn || (() => spawn(helper, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }));
   const notify = options.onEvent || (() => {}),
     platform = options.platform || process.platform;
-  let child: any = null,
-    config: any = null,
+  let child: import('node:child_process').ChildProcessWithoutNullStreams | null = null,
+    config: any = null, // any: the port's configuration (renderer/parallel.ts config(), untyped there)
     connected = false,
     busy = false,
     offset = 0,
     sequence = 0,
-    heartbeat: any = null,
+    heartbeat: any = null, // any: a timer, or null when none runs; given to clearInterval (whose Node type takes no null)
     arm = false,
     race = false,
-    testTimer: any = null,
+    testTimer: any = null, // any: a timer, or null when none runs; given to clearTimeout (whose Node type takes no null)
     stderr = '',
     lineBuffer = '',
     generation = 0,
-    lastSample: any = null;
-  let wants = {},
-    testPin: any = null,
+    lastSample: SF.ParallelSample | null = null;
+  let wants: Record<string, boolean> = {},
+    testPin: number | null = null,
     error = '',
     request = 0,
     raceLease = 0,
     cancellation = 0,
     leaseActive = false,
     aliveAt = clock();
-  const waiters = new Set<any>();
+  const waiters = new Set<SF.ParallelWaiter>();
   const state = () => ({ platform, connected, race, armed: arm, testPin, error, config, clockUncertainty: uncertainty, lastSample });
-  let uncertainty: any = null;
+  let uncertainty: number | null = null;
   const announce = () => notify({ type: 'state', ...state() });
   const send = (text: string) => {
     if (!child || child.killed || child.stdin.destroyed || !child.stdin.writable) throw Error('The parallel-port helper is not running.');
@@ -44,7 +52,7 @@ function createController(options: any = {}) {
   };
   const waiting = (type: string, id?: number, timeout = 4000) =>
     new Promise((resolve, reject) => {
-      const entry: any = { type, id, resolve, reject, timer: null };
+      const entry: SF.ParallelWaiter = { type, id, resolve, reject, timer: null };
       entry.timer = setTimeout(() => {
         waiters.delete(entry);
         reject(Error('The parallel-port helper did not answer.'));
@@ -62,8 +70,8 @@ function createController(options: any = {}) {
     const reply = waiting(type, id);
     try {
       send(command);
-    } catch (x: any) {
-      rejectAll(x.message);
+    } catch (x: unknown) {
+      rejectAll((x as Error).message);
     }
     return reply;
   }
@@ -95,7 +103,9 @@ function createController(options: any = {}) {
     }
     announce();
   }
-  function packet(p: any) {
+  function packet(
+    p: any // any: wire data (a line of the helper's JSON, checked here)
+  ) {
     if (!p || typeof p.type !== 'string') throw Error('Malformed parallel-port helper response.');
     if (p.type === 'error') {
       terminate(String(p.message || 'Parallel-port helper failed.'));
@@ -141,12 +151,12 @@ function createController(options: any = {}) {
     const hello = waiting('hello');
     try {
       child = launch();
-    } catch (x: any) {
-      rejectAll(x.message);
+    } catch (x: unknown) {
+      rejectAll((x as Error).message);
       await hello;
       return;
     }
-    child.stdout.on('data', (bytes: Buffer) => {
+    child!.stdout.on('data', (bytes: Buffer) => {
       if (gen !== generation || !child) return;
       lineBuffer += bytes.toString('utf8');
       try {
@@ -157,20 +167,20 @@ function createController(options: any = {}) {
           lineBuffer = lineBuffer.slice(end + 1);
           if (line) packet(JSON.parse(line));
         }
-      } catch (x: any) {
-        terminate(x.message);
+      } catch (x: unknown) {
+        terminate((x as Error).message);
       }
     });
-    child.stderr.on('data', (bytes: any) => {
+    child!.stderr.on('data', (bytes: Buffer) => {
       stderr = (stderr + bytes.toString()).slice(-1500);
     });
-    child.stdin.on('error', (x: any) => {
+    child!.stdin.on('error', (x: Error) => {
       if (gen === generation && child) terminate('Parallel-port helper input failed: ' + x.message);
     });
-    child.once('error', (x: any) => {
+    child!.once('error', (x: Error) => {
       if (gen === generation && child) terminate('Cannot run the Windows parallel-port helper: ' + x.message);
     });
-    child.once('exit', (code: number | null) => {
+    child!.once('exit', (code: number | null) => {
       if (gen === generation && child) terminate(error || 'Parallel-port helper stopped (' + code + '). ' + stderr);
     });
     await hello;
@@ -209,17 +219,17 @@ function createController(options: any = {}) {
     announce();
     return state();
   }
-  async function exclusive(fn: any) {
+  async function exclusive<T>(fn: () => Promise<T>) {
     if (busy) throw Error('A parallel-port connection operation is already in progress.');
     busy = true;
     const operation = cancellation;
     try {
       return await fn();
-    } catch (x: any) {
+    } catch (x: unknown) {
       await stop();
       // (2.4.0 review) a Disconnect during the connect is no fault of the port: no error is shown for it
       if (operation === cancellation) {
-        error = x.message;
+        error = (x as Error).message;
         announce();
       }
       throw x;
@@ -227,13 +237,13 @@ function createController(options: any = {}) {
       busy = false;
     }
   }
-  function validate(value: any, connectionOnly = false) {
+  function validate(value: unknown, connectionOnly = false) {
     const c = P.config(value),
-      errors = P.validate(c).filter((x: any) => !connectionOnly || x.section === 'connection');
+      errors = P.validate(c).filter((x: { section?: string }) => !connectionOnly || x.section === 'connection');
     if (errors.length) throw Error(errors[0].text);
     return c;
   }
-  async function check(value: any) {
+  async function check(value: unknown) {
     if (race) throw Error('The race owns the parallel port.');
     const c = validate(value, true);
     if (connected && P.addressOf(c) !== P.addressOf(config)) throw Error('Disconnect before checking a different port address.');
@@ -246,7 +256,7 @@ function createController(options: any = {}) {
           message: 'Driver accessible. Verify actual sensor changes in the live monitor.'
         };
       await start();
-      const result: any = await ask('checked', undefined, 'CHECK ' + P.addressOf(c));
+      const result: any = await ask('checked', undefined, 'CHECK ' + P.addressOf(c)); // any: wire data (the helper's answer)
       await stop();
       return {
         accessible: true,
@@ -256,7 +266,7 @@ function createController(options: any = {}) {
       };
     });
   }
-  async function open(value: any) {
+  async function open(value: unknown) {
     if (connected) throw Error(race ? 'The race owns the parallel port.' : 'Disconnect before opening the parallel port again.');
     const c = validate(value);
     if (race && !isDeepStrictEqual(c, config))
@@ -271,7 +281,7 @@ function createController(options: any = {}) {
       for (let i = 0; i < 7; i++) {
         const id = ++request,
           before = clock();
-        const p: any = await ask('clock', id, 'Q ' + id),
+        const p: any = await ask('clock', id, 'Q ' + id), // any: wire data (the helper's clock, checked below)
           after = clock();
         if (!Number.isFinite(p.at)) throw Error('Invalid helper clock.');
         const rtt = after - before;
@@ -290,8 +300,8 @@ function createController(options: any = {}) {
         try {
           if (clock() - aliveAt > 3000) throw Error('Main window stopped responding; parallel-port outputs released.');
           send('P');
-        } catch (x: any) {
-          terminate(x.message);
+        } catch (x: unknown) {
+          terminate((x as Error).message);
         }
       }, 400);
       if (heartbeat.unref) heartbeat.unref();
@@ -305,12 +315,15 @@ function createController(options: any = {}) {
     const out = P.outputBytes(config, wants);
     try {
       send(`O ${out.data} ${out.control}`);
-    } catch (x: any) {
-      terminate(x.message);
+    } catch (x: unknown) {
+      terminate((x as Error).message);
       throw x;
     }
   }
-  function outputs(value: any, lease: number) {
+  function outputs(
+    value: any, // any: untrusted IPC payload (the outputs by role, checked here)
+    lease: number
+  ) {
     if (!race || !leaseActive || lease !== raceLease) throw Error('This race no longer owns the parallel-port outputs.');
     const roles = P.outputRoles(config.lanes).map((r: string[]) => r[0]);
     if (!value || typeof value !== 'object' || Object.keys(value).some(k => !roles.includes(k) || typeof value[k] !== 'boolean'))
@@ -332,7 +345,7 @@ function createController(options: any = {}) {
   }
   function test(pin: number, on: boolean) {
     if (!arm || race || !connected || !config.outputsOn) throw Error('Enable output tests while no race is open.');
-    const a = P.assignments(config).find((a: any) => a.kind === 'out' && a.pin === pin);
+    const a = P.assignments(config).find((a: { kind: string; pin: number; role: string }) => a.kind === 'out' && a.pin === pin);
     if (!a) throw Error('This pin has no assigned output.');
     clearTimeout(testTimer);
     wants = on ? { [a.role]: true } : {};
@@ -346,8 +359,8 @@ function createController(options: any = {}) {
           try {
             write();
             announce();
-          } catch (x: any) {
-            terminate(x.message);
+          } catch (x: unknown) {
+            terminate((x as Error).message);
           }
         }
       }, 1500);
@@ -376,8 +389,8 @@ function createController(options: any = {}) {
     wants = {};
     try {
       write();
-    } catch (x: any) {
-      terminate(x.message);
+    } catch (x: unknown) {
+      terminate((x as Error).message);
       throw x;
     }
     race = true;

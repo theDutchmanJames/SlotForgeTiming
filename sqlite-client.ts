@@ -4,21 +4,21 @@ const path = require('node:path');
 // One persistent worker; synchronous SQLite work stays off the main event loop.
 class SqliteClient {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare closing: any;
-  declare opened: any;
-  declare failure: any;
-  declare onProgress: any;
-  declare pending: any;
-  declare revivals: any;
-  declare reviving: any;
-  declare sequence: any;
-  declare timeoutMs: any;
-  declare worker: any;
-  constructor({ timeoutMs = 600000, onProgress = () => {} }: any = {}) {
+  declare closing: Promise<unknown> | null;
+  declare opened: { operation: string; args: unknown[] } | null;
+  declare failure: unknown;
+  declare onProgress: (progress: unknown) => void;
+  declare pending: Map<number, SF.SqliteJob>;
+  declare revivals: number[] | undefined;
+  declare reviving: Promise<void> | null;
+  declare sequence: number;
+  declare timeoutMs: number;
+  declare worker: import('node:worker_threads').Worker | null;
+  constructor({ timeoutMs = 600000, onProgress = () => {} }: { timeoutMs?: number; onProgress?: (progress: unknown) => void } = {}) {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw Error('Invalid worker timeout.');
     this.timeoutMs = timeoutMs;
     this.onProgress = onProgress;
-    this.pending = new Map<any, any>();
+    this.pending = new Map<number, SF.SqliteJob>();
     this.sequence = 0;
     this.closing = null;
     this.failure = null;
@@ -29,9 +29,9 @@ class SqliteClient {
   spawn() {
     const worker = new Worker(path.join(__dirname, 'sqlite-worker.js'));
     this.worker = worker;
-    worker.on('message', (message: any) => {
+    worker.on('message', (message: SF.SqliteWorkerReply) => {
       if (worker !== this.worker) return;
-      const job: any = this.pending.get(message.id);
+      const job: SF.SqliteJob | undefined = this.pending.get(message.id);
       if (!job) return;
       if (message.started) {
         if (!job.timer) this.arm(job);
@@ -50,7 +50,7 @@ class SqliteClient {
       if (message.error) job.reject(Object.assign(Error(message.error.message), { code: message.error.code }));
       else job.resolve(message.value);
     });
-    worker.on('error', (error: any) => {
+    worker.on('error', (error: Error) => {
       if (worker === this.worker) this.fail(error);
     });
     worker.on('exit', (code: number) => {
@@ -63,7 +63,7 @@ class SqliteClient {
   revive() {
     // (no more than three new workers a minute: a database that keeps failing is reported, not tried for ever)
     const t = Date.now();
-    this.revivals = (this.revivals || []).filter((x: any) => t - x < 60000);
+    this.revivals = (this.revivals || []).filter((x: number) => t - x < 60000);
     if (!this.reviving && this.revivals.length >= 3) return Promise.reject(this.failure);
     if (!this.reviving) this.revivals.push(t);
     if (!this.reviving)
@@ -71,7 +71,7 @@ class SqliteClient {
         const old = this.worker;
         this.worker = null;
         try {
-          await old.terminate();
+          await old!.terminate();
         } catch {
           /* it may be gone already */
         }
@@ -88,7 +88,7 @@ class SqliteClient {
       });
     return this.reviving;
   }
-  arm(job: any) {
+  arm(job: SF.SqliteJob) {
     job.timer = setTimeout(() => {
       this.fail(
         Error(
@@ -106,7 +106,7 @@ class SqliteClient {
     }
     this.pending.clear();
   }
-  request(operation: string, ...args: any[]) {
+  request(operation: string, ...args: unknown[]): Promise<unknown> {
     if (this.closing) return Promise.reject(this.failure || Error('SQLite worker is closing.'));
     if (this.failure || this.reviving) {
       if (operation === 'close') return Promise.reject(this.failure);
@@ -119,7 +119,7 @@ class SqliteClient {
     if (operation === 'open' || operation === 'openWorking') this.opened = { operation, args };
     return this.send(operation, args);
   }
-  send(operation: string, args: any) {
+  send(operation: string, args: unknown[]) {
     if (operation !== 'close' && this.pending.size >= 32) return Promise.reject(Error('SQLite request queue is full.'));
     return new Promise((resolve, reject) => {
       const id = ++this.sequence,
@@ -128,9 +128,9 @@ class SqliteClient {
       if (!this.pending.size) this.arm(job);
       this.pending.set(id, job);
       try {
-        this.worker.postMessage({ id, operation, args });
+        this.worker!.postMessage({ id, operation, args });
       } catch (error) {
-        clearTimeout((job as any).timer);
+        clearTimeout((job as SF.SqliteJob).timer);
         this.pending.delete(id);
         reject(error);
       }
@@ -148,10 +148,10 @@ class SqliteClient {
   openWorking(destination: string) {
     return this.request('openWorking', destination);
   }
-  command(command: any) {
+  command(command: unknown) {
     return this.request('command', command);
   }
-  compatibilityRead(kind: string, entity: string, value: any) {
+  compatibilityRead(kind: string, entity: string, value: unknown) {
     return this.request('compatibilityRead', kind, entity, value);
   }
   lifecycleBarrier() {
@@ -160,10 +160,10 @@ class SqliteClient {
   lifecycleDiagnostics() {
     return this.request('lifecycleDiagnostics');
   }
-  bulkCollect(picks: any, deps = true, info: any = {}) {
+  bulkCollect(picks: unknown, deps = true, info: unknown = {}) {
     return this.request('bulkCollect', picks, deps, info);
   }
-  bulkDependencies(picks: any) {
+  bulkDependencies(picks: unknown) {
     return this.request('bulkDependencies', picks);
   }
   inspectImport(file: string) {
@@ -172,13 +172,13 @@ class SqliteClient {
   bulkImport(file: string, commandId: string, digest: string) {
     return this.request('bulkImport', file, commandId, digest);
   }
-  backupSnapshot(destination: string, info: any = {}) {
+  backupSnapshot(destination: string, info: unknown = {}) {
     return this.request('backupSnapshot', destination, info);
   }
   restoreSnapshot(source: string, destination: string) {
     return this.request('restoreSnapshot', source, destination);
   }
-  exportLegacy(file: string, info: any = {}) {
+  exportLegacy(file: string, info: unknown = {}) {
     return this.request('exportLegacy', file, info);
   }
   restoreLegacy(file: string, destination: string) {
@@ -196,55 +196,55 @@ class SqliteClient {
   fieldVersion(entity: string, id: string, parts: string[]) {
     return this.request('fieldVersion', entity, id, parts);
   }
-  changes(after: any, limit: any) {
+  changes(after: unknown, limit: unknown) {
     return this.request('changes', after, limit);
   }
-  outbox(databaseId: string, options: any) {
+  outbox(databaseId: string, options: unknown) {
     return this.request('outbox', databaseId, options);
   }
-  homeStatistics(options: any) {
+  homeStatistics(options: unknown) {
     return this.request('homeStatistics', options);
   }
-  homeSessions(options: any) {
+  homeSessions(options: unknown) {
     return this.request('homeSessions', options);
   }
-  raceSeason(options: any) {
+  raceSeason(options: unknown) {
     return this.request('raceSeason', options);
   }
   raceCharts(ids: string[]) {
     return this.request('raceCharts', ids);
   }
-  raceInputs(options: any) {
+  raceInputs(options: unknown) {
     return this.request('raceInputs', options);
   }
-  editorRead(kind: string, entity: string, value: any) {
+  editorRead(kind: string, entity: string, value: unknown) {
     return this.request('editorRead', kind, entity, value);
   }
-  referencePage(entity: string, options: any) {
+  referencePage(entity: string, options: unknown) {
     return this.request('referencePage', entity, options);
   }
   referenceDetails(entity: string, ids: string[], revision: string) {
     return this.request('referenceDetails', entity, ids, revision);
   }
-  historyReferences(rows: any) {
+  historyReferences(rows: unknown) {
     return this.request('historyReferences', rows);
   }
-  historyKnown(ids: any) {
+  historyKnown(ids: unknown) {
     return this.request('historyKnown', ids);
   }
-  historyPage(pool: string, options: any) {
+  historyPage(pool: string, options: unknown) {
     return this.request('historyPage', pool, options);
   }
-  historySession(pool: string, id: string, options: any) {
+  historySession(pool: string, id: string, options: unknown) {
     return this.request('historySession', pool, id, options);
   }
   carStatistics(id: string) {
     return this.request('carStatistics', id);
   }
-  driverProgress(id: any) {
+  driverProgress(id: unknown) {
     return this.request('driverProgress', id);
   }
-  catalogue(entity: string, options: any) {
+  catalogue(entity: string, options: unknown) {
     return this.request('catalogue', entity, options);
   }
   cataloguePicture(entity: string, id: string, revision: string) {
@@ -253,19 +253,19 @@ class SqliteClient {
   deliveryPayload(key: string, token: string) {
     return this.request('deliveryPayload', key, token);
   }
-  deliverySnapshot(key: string, options: any) {
+  deliverySnapshot(key: string, options: unknown) {
     return this.request('deliverySnapshot', key, options);
   }
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.request('snapshot', entity, id, includeMedia);
   }
-  paddockRead(kind: string, options: any) {
+  paddockRead(kind: string, options: unknown) {
     return this.request('paddockRead', kind, options);
   }
   resourceState() {
     return this.request('resourceState');
   }
-  resourceBegin(profileId: string, context: any) {
+  resourceBegin(profileId: string, context: unknown) {
     return this.request('resourceBegin', profileId, context);
   }
   get(entity: string, id: string, includeMedia = false) {
@@ -274,16 +274,16 @@ class SqliteClient {
   field(entity: string, id: string, parts: string[]) {
     return this.request('field', entity, id, parts);
   }
-  page(entity: string, after: any, limit: any) {
+  page(entity: string, after: unknown, limit: unknown) {
     return this.request('page', entity, after, limit);
   }
-  sessionLaps(id: string, after: any, limit: any) {
+  sessionLaps(id: string, after: unknown, limit: unknown) {
     return this.request('sessionLaps', id, after, limit);
   }
   asset(entity: string, id: string, parts: string[]) {
     return this.request('asset', entity, id, parts);
   }
-  close() {
+  close(): Promise<unknown> {
     if (this.reviving && !this.closing) return this.reviving.catch(() => {}).then(() => this.close()); // (a new worker is starting: close it when it is there)
     // (audit 2.2.5) After a failure (a time-out, a crash) the worker can not answer any more: closing just stops it. SQLite rolls back whatever it had not
     // committed when the database is opened again, so this is safe, and the app can always quit.
@@ -294,8 +294,8 @@ class SqliteClient {
       );
     if (!this.closing)
       this.closing = this.request('close').then(
-        async (value: boolean) => {
-          await this.worker.terminate();
+        async (value: unknown) => {
+          await this.worker!.terminate();
           return value;
         },
         (error: Error) => {
@@ -311,7 +311,7 @@ class SqliteClient {
         'SQLite worker cancelled; its outcome is uncertain. Reopen and check the command receipt or migration manifest before retrying.'
       )
     );
-    return this.worker.terminate();
+    return this.worker!.terminate();
   }
 }
 module.exports = SqliteClient;

@@ -30,8 +30,8 @@ function read(file: string, optional = false) {
     const bytes = fs.readFileSync(file);
     if (bytes.length > MAX_JSON_BYTES) throw Error('Source grew beyond the migration limit.');
     return { file, bytes, digest: hash(bytes) };
-  } catch (error: any) {
-    if (optional && error.code === 'ENOENT') return null;
+  } catch (error: unknown) {
+    if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   }
 }
@@ -52,7 +52,7 @@ function parse(bytes: Buffer, name: string) {
     throw Error(`${name} is not valid JSON.`);
   }
   if (!object(value)) throw Error(`${name} must contain an object.`);
-  const finite = (v: any) => {
+  const finite = (v: unknown) => {
     if (typeof v === 'number' && !Number.isFinite(v)) throw Error(`${name} contains an unsupported number.`);
     if (v && typeof v === 'object') for (const x of Object.values(v)) finite(x);
   };
@@ -60,9 +60,15 @@ function parse(bytes: Buffer, name: string) {
   return value;
 }
 function migrateCopy(
-  { source, destination, keepEmbeddedResume = false }: any,
-  progress: (...args: any[]) => any = () => {},
-  hooks: any = {}
+  { source, destination, keepEmbeddedResume = false }: any, // any: untrusted IPC payload (the two paths, checked here)
+  progress: (report: { phase: string; records?: number }) => void = () => {},
+  hooks: {
+    beforeImport?: (store: unknown) => void;
+    record?: (count: number) => void;
+    afterImport?: (store: unknown) => void;
+    beforeSourceCheck?: () => void;
+    beforePublish?: () => void;
+  } = {}
 ) {
   if (typeof source !== 'string' || typeof destination !== 'string' || !source.toLowerCase().endsWith('.json'))
     throw Error('Choose a source JSON copy and a new destination directory.');
@@ -78,6 +84,7 @@ function migrateCopy(
     const settings = read(settingsPath, true),
       resume = read(resumePath, true);
     const inputs: [string, any][] = [
+      // any: a source file as read() gives it, or null (the filter of the nulls below is not seen by TypeScript)
       ['source.json', main],
       ['source.settings.json', settings],
       ['race-resume.json', resume]
@@ -116,8 +123,8 @@ function migrateCopy(
       let digest = null;
       try {
         digest = hashFile(original);
-      } catch (error: any) {
-        if (input || error.code !== 'ENOENT') throw error;
+      } catch (error: unknown) {
+        if (input || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
       if (digest !== (input?.digest || null)) throw Error('Source changed during migration. Use a stable offline copy.');
       if (input && hashFile(path.join(destination, name)) !== input.digest) throw Error('Recovery copy verification failed.');
