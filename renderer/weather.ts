@@ -595,7 +595,7 @@ const WxLib = (function (root: any) {
     };
     return api;
   }
-  const api: any = create(); // any: the weather module; withTyres and the wrapped view and tyreView are added below, by name
+  const api = create() as ReturnType<typeof create> & { withTyres(tyres: unknown): ReturnType<typeof create> };
   api.withTyres = (tyres: unknown) => {
     if (!tyres || typeof tyres !== 'object') return api;
     const signature = JSON.stringify(
@@ -611,14 +611,17 @@ const WxLib = (function (root: any) {
     return local;
   };
   for (const key of ['view', 'tyreView']) {
-    const base = api[key];
-    api[key] = (eng: { cfg?: { tyrewear?: { tyres?: unknown } } } | null | undefined, ...args: unknown[]) => {
+    const base = (api as unknown as SF.WxViewsByName)[key];
+    (api as unknown as SF.WxViewsByName)[key] = (
+      eng: { cfg?: { tyrewear?: { tyres?: unknown } } } | null | undefined,
+      ...args: unknown[]
+    ) => {
       const local = api.withTyres(eng?.cfg?.tyrewear?.tyres);
-      return (local === api ? base : local[key])(eng, ...args);
+      return (local === api ? base : (local as unknown as SF.WxViewsByName)[key])(eng, ...args);
     };
   }
   root.Wx = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })(typeof window !== 'undefined' ? window : globalThis);
-declare var Wx: typeof WxLib;
+declare var Wx: any; // any: typed as WxLib above, but editor.ts and database/tables.ts (set r2) still lean on a loose Wx (tyreOf's null, STATES mixed with number slots)

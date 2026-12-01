@@ -147,9 +147,8 @@ async function dscReleasePort(dev: any) {
     await dev.close();
     dsc.needsClose = null;
     return true;
-  } catch (x: any) {
-    // any: a thrown error
-    dscMsg('Could not close the port: ' + x.message + '. Use Retry disconnect before reconnecting.');
+  } catch (x: unknown) {
+    dscMsg('Could not close the port: ' + (x as Error).message + '. Use Retry disconnect before reconnecting.');
     return false;
   }
 }
@@ -189,9 +188,8 @@ async function dscOpenNow() {
     );
     try {
       await dev.setSignals({ dataTerminalReady: c.dtr, requestToSend: c.rts });
-    } catch (x: any) {
-      // any: a thrown error
-      dscError('Could not set DTR/RTS: ' + x.message);
+    } catch (x: unknown) {
+      dscError('Could not set DTR/RTS: ' + (x as Error).message);
     }
     dscPoll();
     dsc.loop = (async () => {
@@ -207,18 +205,16 @@ async function dscOpenNow() {
               if (done) break;
               if (dsc.open && value && value.length) dscReceive(value);
             }
-          } catch (x: any) {
-            // any: a thrown error
-            dscError(x.name ? `${x.name}: ${x.message}` : x.message);
+          } catch (x: unknown) {
+            dscError((x as Error).name ? `${(x as Error).name}: ${(x as Error).message}` : (x as Error).message);
           } finally {
             reader.releaseLock();
             dsc.reader = null;
           }
           if (dev.readable === stream) break;
         }
-      } catch (x: any) {
-        // any: a thrown error
-        dscError('Read failed: ' + x.message);
+      } catch (x: unknown) {
+        dscError('Read failed: ' + (x as Error).message);
       }
       if (dsc.open) {
         dsc.open = false;
@@ -235,8 +231,7 @@ async function dscOpenNow() {
       }
     })();
     return true;
-  } catch (x: any) {
-    // any: a thrown error
+  } catch (x: unknown) {
     dsc.open = false;
     dsc.gen++;
     DsTiming.link.setConnected(false);
@@ -244,7 +239,7 @@ async function dscOpenNow() {
     if (!dsc.needsClose)
       dscMsg(
         'Could not connect: ' +
-          x.message +
+          (x as Error).message +
           ' (is another program using this port? Close PC Lap Counter, Race Coordinator and other timing programs first.)'
       );
     return false;
@@ -262,10 +257,9 @@ async function dscClose() {
     if (dsc.reader) await dsc.reader.cancel().catch(() => {});
     if (dsc.loop) await dsc.loop;
     if (await dscReleasePort(dev)) dscMsg('');
-  } catch (x: any) {
-    // any: a thrown error
+  } catch (x: unknown) {
     dsc.needsClose = dev;
-    dscMsg('Could not close the port: ' + x.message + '. Use Retry disconnect.');
+    dscMsg('Could not close the port: ' + (x as Error).message + '. Use Retry disconnect.');
   } finally {
     dscClosing = false;
     dsc.reader = null;
@@ -322,8 +316,7 @@ function dscDrawPick() {
   }
   const list = p.list;
   el.innerHTML = `<div class="card"><strong>Choose a port</strong>${list.length ? list.map((d: SF.HwPickDevice, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable, or the adapter.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
-  el.onclick = (ev: any) => {
-    // any: a click in the list: its target is read loosely (closest)
+  el.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
     const i = Number(b.dataset.pick);
@@ -472,9 +465,8 @@ function renderDsSettings(box: HTMLElement) {
       dsc.picked = '';
       dscMsg(''); // (the name the person picked, such as COM10, goes into saved captures)
       if (dsc.info.usbVendorId !== undefined) await save({ dsDevice: { vid: dsc.info.usbVendorId, pid: dsc.info.usbProductId } }); // (2.3.0: remembered, so it connects by itself next time)
-    } catch (x: any) {
-      // any: a thrown error
-      dscMsg(x.name === 'NotFoundError' ? 'No port chosen.' : 'Could not find a port: ' + x.message);
+    } catch (x: unknown) {
+      dscMsg((x as Error).name === 'NotFoundError' ? 'No port chosen.' : 'Could not find a port: ' + (x as Error).message);
     } finally {
       dscFinding = false;
       dscRedraw();
@@ -491,9 +483,8 @@ function renderDsSettings(box: HTMLElement) {
     else if (dscType()) await dscOpen();
     dscRedraw();
   };
-  box.onchange = async (ev: any) => {
-    // any: a change in the page: its target is read loosely (name, value)
-    const t = ev.target;
+  box.onchange = async (ev: Event) => {
+    const t = ev.target as SF.FormControl;
     if (
       !dsc.open &&
       !dsc.needsClose &&
@@ -510,9 +501,8 @@ function renderDsSettings(box: HTMLElement) {
       dscRedraw();
       try {
         await save({ dsType: type });
-      } catch (x: any) {
-        // any: a thrown error
-        dscMsg('Could not save model: ' + x.message);
+      } catch (x: unknown) {
+        dscMsg('Could not save model: ' + (x as Error).message);
       } finally {
         dscSaving = false;
         dscRedraw();
@@ -544,9 +534,8 @@ function renderDsSettings(box: HTMLElement) {
       try {
         await dev.setSignals({ dataTerminalReady: cfg.dtr, requestToSend: cfg.rts });
         if (dsc.open && dsc.gen === gen) dscNote(`-- DTR ${cfg.dtr ? 'on' : 'off'}, RTS ${cfg.rts ? 'on' : 'off'} --`);
-      } catch (x: any) {
-        // any: a thrown error
-        if (dsc.open && dsc.gen === gen) dscMsg('Could not set the signals: ' + x.message);
+      } catch (x: unknown) {
+        if (dsc.open && dsc.gen === gen) dscMsg('Could not set the signals: ' + (x as Error).message);
       }
     }
   };
@@ -593,9 +582,8 @@ function renderDsSettings(box: HTMLElement) {
     try {
       await navigator.clipboard.writeText(text());
       dscMsg('Copied.');
-    } catch (x: any) {
-      // any: a thrown error
-      dscMsg('Could not copy: ' + x.message);
+    } catch (x: unknown) {
+      dscMsg('Could not copy: ' + (x as Error).message);
     }
   };
   $('ds-save').onclick = () => {
@@ -620,9 +608,8 @@ function renderDsSettings(box: HTMLElement) {
       const result = H.dsInspectCapture(await file.text());
       if (request !== checkRequest || !output.isConnected) return;
       output.textContent = `${result.bytes} byte(s) in ${result.chunks} receive row(s), ${result.sessions} connection marker(s). ${result.chunks ? 'Hex data and byte counts agree.' : 'No received data to check.'}${result.omitted ? ` Incomplete capture: ${result.omitted} log lines were omitted.` : ''} This is not a protocol or hardware validation.`;
-    } catch (x: any) {
-      // any: a thrown error
-      if (request === checkRequest && output.isConnected) output.textContent = 'Could not check capture: ' + x.message;
+    } catch (x: unknown) {
+      if (request === checkRequest && output.isConnected) output.textContent = 'Could not check capture: ' + (x as Error).message;
     }
   };
 }

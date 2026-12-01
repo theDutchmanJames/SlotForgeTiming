@@ -442,18 +442,6 @@ declare namespace SF {
 }
 // The Multi-Class System page (multiclassui.ts)
 declare namespace SF {
-  /** a Multi-Class System being edited: multiclass.ts clean() made it, and the form writes its fields by name (multiclassui.ts) */
-  interface MultiClassDraft {
-    name: string;
-    classes: { id: string; name?: string; color?: string; icon?: string; points: number[] }[];
-    assignment: string;
-    driverClasses: MultiClassDriverClass[];
-    heats: string;
-    pointsMode: string;
-    display: string;
-    announcements: boolean;
-    [field: string]: unknown;
-  }
   /** a Race Class label in the editor: changed in the form, or new and not saved yet (multiclassui.ts) */
   interface MultiClassDef extends RaceClass {
     changed?: boolean;
@@ -462,7 +450,12 @@ declare namespace SF {
   /** the Multi-Class System page while a system is open (multiclassui.ts multiEditor; editor.ts asks it before leaving) */
   interface MultiClassEditor {
     id?: string;
-    draft: MultiClassDraft;
+    /** the system being edited: multiclass.ts clean made it (MultiClassProfile, types/renderer/r5.d.ts), a class added here has only its
+     * id and points until saved, and the form writes the fields by name */
+    draft: Omit<MultiClassProfile, 'classes'> & {
+      classes: (Partial<MultiClassProfileClass> & { id: string; points: number[] })[];
+      [field: string]: unknown;
+    };
     defs: MultiClassDef[];
     dirty: boolean;
     badPoints?: boolean;
@@ -691,10 +684,8 @@ declare namespace SF {
     to: RotDragTo;
     el: HTMLElement;
   }
-  /** the rotation being edited, as a drag reads it: the places of every heat (rotationdrag.ts plan) */
-  interface RotDragRotation {
-    heats: { places: HeatPlace[] }[];
-  }
+  /** the rotation being edited, as a drag reads it: the places of every heat (rotationdrag.ts plan; RotationRec: types/renderer/r7.d.ts) */
+  type RotDragRotation = RotationRec;
   /** what the Rotation Editor gives a drag: the rotation, where the pointer is, what a drop does, and what happens after (rotationdrag.ts attach) */
   interface RotDragOptions {
     d: RotDragRotation | (() => RotDragRotation);

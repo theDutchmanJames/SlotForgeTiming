@@ -136,7 +136,7 @@ const PenaltyPanel = (() => {
       const h = logHtml(eng);
       if (log && log.innerHTML !== h) log.innerHTML = h;
     }
-    if (o.bind !== false) box.onclick = (ev: any) => click(ev.target); // any: a click in the panel: its target is handed to click
+    if (o.bind !== false) box.onclick = (ev: MouseEvent) => click(ev.target as HTMLElement);
     draw();
     update();
     return { update, click, draw };

@@ -278,11 +278,10 @@ async function renderBopSettings(box: HTMLElement & { bopPage?: unknown }, page?
         if (y !== null && window.scrollTo) window.scrollTo(0, y);
         const again = id && el(id);
         if (again && again.focus) again.focus({ preventScroll: true });
-      } catch (x: any) {
-        // any: a thrown error (its message is read)
+      } catch (x: unknown) {
         if (active()) {
           status('Could not save', true);
-          el('bop-msg').textContent = 'Could not save: ' + (x.message || x);
+          el('bop-msg').textContent = 'Could not save: ' + ((x as Error).message || x);
         }
       }
     });
@@ -324,9 +323,8 @@ async function renderBopSettings(box: HTMLElement & { bopPage?: unknown }, page?
     await save(Bop.standardSettings());
     if (active() && el('rsready').textContent !== 'Could not save') el('bop-msg').textContent = 'Back to the standard settings.';
   };
-  box.onclick = (ev: any) => {
-    // any: a click; its target is read as an element
-    const b = ev.target.closest && ev.target.closest('button');
+  box.onclick = (ev: MouseEvent) => {
+    const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button');
     if (!b) return;
     const ds = b.dataset || {};
     if (
@@ -390,9 +388,8 @@ const BopPanel = (() => {
         )
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
-    box.onclick = (ev: any) => {
-      // any: a click; its target is read as an element
-      const b = ev.target.closest && ev.target.closest('button[data-bop]');
+    box.onclick = (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement).closest && (ev.target as HTMLElement).closest('button[data-bop]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
       const tr = b.closest('tr');

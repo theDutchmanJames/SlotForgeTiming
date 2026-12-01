@@ -107,8 +107,7 @@ function openView(e: string, item: any) {
       showLarge(false);
     }
   }; // (Escape closes the large picture first, then the card)
-  dlg.onclick = (ev: any) => {
-    // any: a click; its target is read as an element
+  dlg.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     if (large) return showLarge(false);
     const b = ev.target.closest('button');
     if (!b) return;

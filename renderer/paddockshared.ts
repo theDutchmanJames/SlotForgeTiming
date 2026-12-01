@@ -35,7 +35,7 @@
         continue;
       }
       if (f.type === 'select') {
-        if (!f.options.some(([v]: [unknown, string]) => v === raw)) throw Error('Check ' + f.label + '.');
+        if (!f.options.some(([v]: string[]) => v === raw)) throw Error('Check ' + f.label + '.');
         (patch as Record<string, unknown>)[f.key] = raw;
       } else {
         const value = Number(raw);
@@ -89,7 +89,8 @@
           throw Error('Check ' + ((labels as Record<string, string>)[key] || key) + '.');
         (set as Record<string, unknown>)[key] = v;
       } else {
-        if (raw.length > rule.maxLength) throw Error(((labels as Record<string, string>)[key] || key) + ' is too long.');
+        // (a rule without maxLength compares false here: no limit)
+        if (raw.length > (rule.maxLength as number)) throw Error(((labels as Record<string, string>)[key] || key) + ' is too long.');
         (set as Record<string, unknown>)[key] = raw;
       }
     }
@@ -320,7 +321,7 @@
               const value = loaded.timing.values[f.key] ?? f.default ?? '';
               const input =
                 f.type === 'select'
-                  ? `<select id="bs-t-${f.key}" data-timing="${f.key}">${f.options.map(([v, label]: [unknown, string]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`
+                  ? `<select id="bs-t-${f.key}" data-timing="${f.key}">${f.options.map(([v, label]: string[]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`
                   : `<input id="bs-t-${f.key}" data-timing="${f.key}" type="number" min="${f.min}" step="${f.step}" value="${esc(value)}">`;
               return `<div class="bs-f s3"><label for="bs-t-${f.key}">${esc(f.label.replace(/\s*\(for .*\)$/, ''))}</label>${input}<small>${esc(f.hint)}</small></div>`;
             })
@@ -439,10 +440,12 @@
             [...d.querySelectorAll('[data-field]')].some((x: HTMLInputElement) => String(car.fields[x.dataset.field!] ?? '') !== x.value) ||
             timingChanges(
               loaded.timing,
-              Object.fromEntries([...d.querySelectorAll('[data-timing]')].map((x: HTMLInputElement) => [x.dataset.timing, x.value]))
+              Object.fromEntries(
+                [...d.querySelectorAll('[data-timing]')].map((x: HTMLInputElement | HTMLSelectElement) => [x.dataset.timing, x.value])
+              )
             ) ||
             [...d.querySelectorAll('[data-custom]')].some(
-              (x: HTMLInputElement) => String(loaded.custom.values[x.dataset.custom!] ?? '') !== x.value
+              (x: HTMLInputElement | HTMLSelectElement) => String(loaded.custom.values[x.dataset.custom!] ?? '') !== x.value
             )
           )
             throw Error('Save your car edits first. The maintenance draft is retained.');
@@ -512,7 +515,9 @@
             ),
             extras = timingChanges(
               loaded.timing,
-              Object.fromEntries([...d.querySelectorAll('[data-timing]')].map((x: HTMLInputElement) => [x.dataset.timing, x.value]))
+              Object.fromEntries(
+                [...d.querySelectorAll('[data-timing]')].map((x: HTMLInputElement | HTMLSelectElement) => [x.dataset.timing, x.value])
+              )
             );
           if (extras) delta[loaded.timing.binding ? 'timingSettings' : 'timingExtras'] = extras;
           const customValues: { set: Record<string, string>; clear: string[] } = { set: {}, clear: [] };
@@ -581,9 +586,8 @@
       d.querySelectorAll('button,input,select').forEach(x => (x.disabled = true));
       try {
         await fn();
-      } catch (e: any) {
-        // any: a thrown error
-        q('[data-status]').textContent = e.message;
+      } catch (e: unknown) {
+        q('[data-status]').textContent = (e as Error).message;
       } finally {
         busy = false;
         d.querySelectorAll('button,input,select').forEach(x => (x.disabled = false));
@@ -619,9 +623,8 @@
           )
           .join('') || '<p>No saves yet.</p>';
     }
-    d.onclick = async (e: any) => {
-      // any: a click in the dialog: its target is read loosely (closest, dataset)
-      const b = e.target.closest('[data-retry],[data-open],[data-resolve]');
+    d.onclick = async (e: MouseEvent) => {
+      const b = (e.target as HTMLElement).closest('[data-retry],[data-open],[data-resolve]');
       if (!b) return;
       b.disabled = true;
       try {
@@ -645,9 +648,8 @@
             await updated();
             await draw();
           });
-      } catch (e: any) {
-        // any: a thrown error
-        d.querySelector('[data-error]').textContent = e.message;
+      } catch (e: unknown) {
+        d.querySelector('[data-error]').textContent = (e as Error).message;
       } finally {
         b.disabled = false;
       }

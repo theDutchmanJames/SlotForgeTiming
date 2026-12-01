@@ -2,8 +2,15 @@
 // the races of the club grouped by month with their winner and podium, filters, a driver's personal bests and form, a driver's race history, a result
 // corrected after it was saved, and the list as a CSV file.
 // Pure: it makes text and numbers only, so it can be tested without a screen. renderer/database/recordbookview.js draws it and wires the buttons.
-// (TypeScript, phase 2) the options a caller passes (helmet, trackSvg, now, ...): read by name, typed when the pages that pass them are converted
-type RBOptions = Record<string, any>;
+/** the options the Record Book's cards are drawn with (database/recordbookview.ts): the drawings and icons as HTML, and the time now (ISO) */
+type RBOptions = {
+  now?: string;
+  trackSvg?: (lanes: SF.Num) => string;
+  helmet?: (driverId: string | undefined) => string;
+  icon?: string;
+  more?: string;
+  champName?: (champ: SF.ChampTag | undefined) => string;
+};
 /** a row of a session's standings, with the session it is in (RecordBook.driver) */
 type RBRow = { s: SF.Session; x: SF.Standing };
 /** a row of the standings while a result is corrected: with its place and index before the correction (not saved) */
@@ -91,11 +98,12 @@ const RecordBookLib = (function (root: any) {
   }
   // the card of a track record: the track drawn, its name and lanes, the time, the holder with their helmet, set and stood, how often it was beaten
   function recordCard(r: { history: ReturnType<typeof history>; track: SF.Track; races: number }, o: RBOptions = {}): string {
+    // (a track without lanes is drawn with one: Garage.trackSvg takes anything, though recordbookview.ts types it SF.Num)
     const cur = r.history[r.history.length - 1],
       beaten = r.history.length - 1,
       now = o.now || new Date().toISOString(),
       fresh = cur.date && daysBetween(cur.date, now) < 3;
-    return `<article class="rb-rec" data-rec="${esc(r.track.id)}" tabindex="0" aria-label="The record of ${esc(r.track.name)}: ${esc(lap(cur.time))} by ${esc(cur.name)}">${fresh ? '<span class="rb-new">New</span>' : ''}<div class="rb-rtop">${o.trackSvg ? o.trackSvg(r.track.lanes) : ''}<div><b>${esc(r.track.name || 'Track')}</b><small>${r.track.lanes ? esc(r.track.lanes) + ' lanes · ' : ''}${r.races} ${r.races === 1 ? 'race' : 'races'}</small></div></div>
+    return `<article class="rb-rec" data-rec="${esc(r.track.id)}" tabindex="0" aria-label="The record of ${esc(r.track.name)}: ${esc(lap(cur.time))} by ${esc(cur.name)}">${fresh ? '<span class="rb-new">New</span>' : ''}<div class="rb-rtop">${o.trackSvg ? o.trackSvg(r.track.lanes as SF.Num) : ''}<div><b>${esc(r.track.name || 'Track')}</b><small>${r.track.lanes ? esc(r.track.lanes) + ' lanes · ' : ''}${r.races} ${r.races === 1 ? 'race' : 'races'}</small></div></div>
 <div class="rb-rmid"><div class="rb-time">${esc(lap(cur.time))}</div><div class="rb-who">${o.helmet ? o.helmet(cur.driverId) : ''}<span><b>${esc(cur.name || 'Unknown')}</b><small>${esc(cur.car)}</small></span></div></div>
 <div class="rb-rbot"><span${cur.date ? ` title="Stood ${daysBetween(cur.date, now)} days"` : ''}>${cur.date ? `Set ${esc(day(cur.date))}` : ''}</span><button type="button" class="rb-link" data-rec-history="${esc(r.track.id)}">${o.icon || ''}${beaten ? `Beaten ${beaten}×` : 'History'}</button><button type="button" class="btn sm ghost icon rb-more" data-rec-more="${esc(r.track.id)}" aria-haspopup="menu" aria-label="More for the record of ${esc(r.track.name)}" title="More">${o.more || '⋯'}</button></div></article>`;
   }

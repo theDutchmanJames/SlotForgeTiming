@@ -376,10 +376,9 @@
         span.lengthMm = span.geometry.reference.lengthMm;
         refTotal += span.lengthMm;
         referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map((p: number[]) => add(p, origin)));
-      } catch (e: any) {
-        // any: a thrown error (its message is read)
+      } catch (e: unknown) {
         span.geometry = null;
-        fail('geometry', 'Curve ' + (i + 1) + ': ' + e.message, { nodeId: span.id });
+        fail('geometry', 'Curve ' + (i + 1) + ': ' + (e as Error).message, { nodeId: span.id });
         for (let j = i ? 1 : 0; j <= 32; j++) {
           try {
             referencePoints.push(add(S.evaluate(local, j / 32).p, origin));
@@ -564,9 +563,8 @@
               (hit.gapMm !== undefined ? ' Gap ' + hit.gapMm.toFixed(1) + ' mm; ' + hit.requiredMm + ' mm required.' : ''),
             hit
           );
-      } catch (e: any) {
-        // any: a thrown error (its message is read)
-        fail('complexity', e.message);
+      } catch (e: unknown) {
+        fail('complexity', (e as Error).message);
       }
       for (const bridge of bridges)
         warnings.push({

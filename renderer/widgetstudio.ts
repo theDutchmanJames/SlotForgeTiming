@@ -21,9 +21,9 @@ const WidgetStudio = (() => {
     divider: 'lines',
     spacer: 'more'
   };
-  const choice = (attr: string, list: any, value: unknown) =>
-    // any: [value, text] pairs, the value a string or a number (esc reads it as text)
-    `<select ${attr}>${list.map(([v, t]: any) => `<option value="${E(v)}"${String(v) === String(value) ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>`; // any: a pair of the list above
+  const choice = (attr: string, list: (string | number)[][], value: unknown) =>
+    // [value, text] pairs, the value a string or a number (esc writes a number as text too, String(v ?? ''))
+    `<select ${attr}>${list.map(([v, t]) => `<option value="${E(v as string)}"${String(v) === String(value) ? ' selected' : ''}>${E(t as string)}</option>`).join('')}</select>`;
   const control = (label: string, body: string, hint = '') =>
     `<label class="ws-control"><span>${label}</span>${body}${hint ? `<small>${hint}</small>` : ''}</label>`;
   const folder = (name: string, body: string, tone: string, open = true) =>
@@ -565,19 +565,19 @@ const WidgetStudio = (() => {
     $('wc-snap').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
       ui.snap = e.target.checked;
     };
-    $('wc-grid').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('wc-grid').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       ui.grid = Number(e.target.value);
     };
     $('wc-name').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
       d.name = e.target.value;
       changed(false, true);
     };
-    $('wc-scope').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('wc-scope').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       d.type = e.target.value;
       ui.overrides = {};
       changed(true);
     };
-    $('wc-template').onchange = async (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('wc-template').onchange = async (e: SF.DomEventOn<HTMLSelectElement>) => {
       const template = e.target.value;
       if (!template) return;
       if (
@@ -610,16 +610,16 @@ const WidgetStudio = (() => {
       ui.multi = [ui.selected];
       changed(true);
     };
-    $('wc-theme').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('wc-theme').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       ui.theme = e.target.value;
       preview();
     };
-    $('wc-scenario').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('wc-scenario').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       ui.scenario = e.target.value;
       ui.overrides = {};
       edit(box);
     };
-    $('wc-lane').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('wc-lane').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       ui.lane = Number(e.target.value);
       preview();
     };

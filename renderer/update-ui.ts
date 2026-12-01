@@ -68,12 +68,12 @@
 
   // Opens by itself once per version and session, when nothing else is open (the welcome
   // screen on a first start, for example); it waits until that window is closed.
-  let waiting: any = null; // any: a timer, or null (cleared with clearTimeout, whose DOM type takes no null)
+  let waiting: ReturnType<typeof setTimeout> | null = null;
   function maybeOpen() {
     const s = state;
     if (!s?.notify || !s.latest || dismissed.has(s.latest.version) || dialog()?.open) return;
     if (document.querySelector('dialog[open]')) {
-      clearTimeout(waiting);
+      clearTimeout(waiting as ReturnType<typeof setTimeout>); // (null: nothing to clear; the DOM type takes no null)
       waiting = setTimeout(maybeOpen, 1500);
       return;
     }
@@ -208,8 +208,8 @@
     try {
       state = await call('download');
       show();
-    } catch (e: any) { // any: a thrown error
-      say(e.message, true);
+    } catch (e: unknown) {
+      say((e as Error).message, true);
       load();
     }
   }
@@ -217,8 +217,8 @@
   async function cancel() {
     try {
       state = await call('cancel');
-    } catch (e: any) { // any: a thrown error
-      say(e.message, true);
+    } catch (e: unknown) {
+      say((e as Error).message, true);
     }
     load();
   }
@@ -226,8 +226,8 @@
   async function reveal() {
     try {
       await call('show');
-    } catch (e: any) { // any: a thrown error
-      say(e.message, true);
+    } catch (e: unknown) {
+      say((e as Error).message, true);
       load();
     }
   }
@@ -235,8 +235,8 @@
   async function open() {
     try {
       await call('open');
-    } catch (e: any) { // any: a thrown error
-      say(e.message, true);
+    } catch (e: unknown) {
+      say((e as Error).message, true);
     }
   }
 
@@ -248,8 +248,8 @@
       dialog()?.close();
       show();
       say(`${app} ${version} skipped. You will hear about the next version; Settings → Updates still has this one.`);
-    } catch (e: any) { // any: a thrown error
-      say(e.message, true);
+    } catch (e: unknown) {
+      say((e as Error).message, true);
       load();
     }
   }
@@ -278,8 +278,8 @@
     try {
       state = await call('enable', { enabled: !state?.enabled });
       show();
-    } catch (e: any) { // any: a thrown error
-      say(e.message, true);
+    } catch (e: unknown) {
+      say((e as Error).message, true);
       show(); // put the switch back
     }
   }

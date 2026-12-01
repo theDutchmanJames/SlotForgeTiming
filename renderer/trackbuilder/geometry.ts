@@ -148,7 +148,7 @@
     let outline,
       paths = [],
       bounds,
-      connectors: SF.PieceConnector[] = [];
+      connectors: SF.RoutedConnector[] = []; // (lanes are added below, when the slots are known)
     const w = p.widthMm;
     if (!isCurve) {
       outline = `M 0 0 H ${p.lengthMm} V ${w} H 0 Z`;
@@ -196,7 +196,7 @@
         ];
       }
     }
-    for (const c of connectors) c.lanes = paths.map((l: SF.PieceLanePath) => ({ pathId: l.id, position: c.id === 'a' ? l.start : l.end }));
+    for (const c of connectors) c.lanes = paths.map((l: SF.TrackLanePath) => ({ pathId: l.id, position: c.id === 'a' ? l.start : l.end }));
     return {
       outlineSvgPath: outline,
       boundsMm: bounds,

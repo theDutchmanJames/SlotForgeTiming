@@ -104,17 +104,17 @@ const abConnected = () => !!(ab.open && ArduinoBox.link.connected); // (the test
 // The app has no "page closed" hook, so a watcher looks every half second whether the page is still there and switches the stream accordingly.
 const abShown = () => !!document.getElementById('ab-log');
 let abStreamOn = false,
-  abWatch: any = null; // any: a timer, or null (cleared with clearInterval, whose DOM type takes no null)
+  abWatch: ReturnType<typeof setInterval> | null = null;
 async function abStream(on: boolean) {
   if (!ab.open || on === abStreamOn) return;
   abStreamOn = on;
   await abSend(ArduinoBox.C.readings(on), on ? 'readings on (page shown)' : 'readings off');
 }
 function abWatchPage() {
-  clearInterval(abWatch);
+  clearInterval(abWatch as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
   abWatch = setInterval(() => {
     if (!ab.open) {
-      clearInterval(abWatch);
+      clearInterval(abWatch as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
       abWatch = null;
       abStreamOn = false;
       return;
@@ -144,9 +144,8 @@ async function abSend(bytes: Uint8Array, note?: string | null) {
     await ab.writer.write(bytes);
     if (ab.hide === false || note) abLog('->', bytes, note || '');
     return true;
-  } catch (x: any) {
-    // any: a thrown error
-    abMsg('Could not send: ' + x.message);
+  } catch (x: unknown) {
+    abMsg('Could not send: ' + (x as Error).message);
     return false;
   }
 }
@@ -216,9 +215,8 @@ async function abOpenNow() {
             if (done) break;
             if (ab.open && ab.gen === gen && value && value.length) abReceive(value); // (2.4.0 review: bytes read after Disconnect are not race events)
           }
-        } catch (x: any) {
-          // any: a thrown error
-          ab.lines.push(`${((performance.now() - ab.t0) / 1000).toFixed(3).padStart(9)}  ERROR  ${x.message}`);
+        } catch (x: unknown) {
+          ab.lines.push(`${((performance.now() - ab.t0) / 1000).toFixed(3).padStart(9)}  ERROR  ${(x as Error).message}`);
           abShow();
         } finally {
           try {
@@ -230,7 +228,7 @@ async function abOpenNow() {
       }
       if (ab.open && ab.gen === gen) {
         ab.open = false;
-        clearInterval(ab.keep);
+        clearInterval(ab.keep as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
         L.setConnected(false);
         abNote('-- the box went away --');
         try {
@@ -253,7 +251,7 @@ async function abOpenNow() {
       abStreamOn = false;
       abWatchPage();
     }, 2500); // (an Arduino resets when the port opens and takes up to 2 s to boot; the readings follow the page from here)
-    clearInterval(ab.keep);
+    clearInterval(ab.keep as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
     ab.keep = setInterval(async () => {
       await abSend(ArduinoBox.C.keepalive());
       // the box answers every keep-alive with [!]; three missed answers while it was in SlotForge mode = it rebooted (a brown-out when a relay switched, say): set it up again
@@ -268,19 +266,18 @@ async function abOpenNow() {
     }, ArduinoBox.KEEPALIVE_MS);
     abRedraw();
     return true;
-  } catch (x: any) {
-    // any: a thrown error
+  } catch (x: unknown) {
     ab.open = false;
     L.setConnected(false);
-    abMsg('Could not connect: ' + x.message + ' (is another program using this port?)');
+    abMsg('Could not connect: ' + (x as Error).message + ' (is another program using this port?)');
     return false;
   }
 }
 async function abClose() {
   abCancelTests();
-  clearInterval(ab.keep);
+  clearInterval(ab.keep as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
   ab.keep = null;
-  clearInterval(abWatch);
+  clearInterval(abWatch as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
   abWatch = null;
   abStreamOn = false;
   // the box is told to stop the readings and to go back to Trackmate mode while the port still counts as open (abSend sends nothing otherwise); a port that no longer answers does not hold the Disconnect up
@@ -398,8 +395,7 @@ function abDrawPick() {
     return;
   }
   el.innerHTML = `<div class="card"><strong>Choose a port</strong>${p.list.length ? p.list.map((d: SF.HwPickDevice, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
-  el.onclick = (ev: any) => {
-    // any: a click in the list: its target is read loosely (closest)
+  el.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
     const i = Number(b.dataset.pick),
@@ -554,9 +550,8 @@ function renderArduinoSettings(box: HTMLElement) {
       if (ab.info.usbVendorId !== undefined)
         await save({ abDevice: { vid: ab.info.usbVendorId, pid: ab.info.usbProductId }, abVirtual: false });
       renderArduinoSettings(box);
-    } catch (x: any) {
-      // any: a thrown error
-      abMsg(x.name === 'NotFoundError' ? 'No box chosen.' : 'Could not find a box: ' + x.message);
+    } catch (x: unknown) {
+      abMsg((x as Error).name === 'NotFoundError' ? 'No box chosen.' : 'Could not find a box: ' + (x as Error).message);
     }
   };
   $('ab-conn').onclick = async () => {
@@ -583,12 +578,12 @@ function renderArduinoSettings(box: HTMLElement) {
   };
   $('ab-download').onclick = abDownloadSketch;
   $('ab-calib').onclick = () => abDiagnostic(C.calibrate(), 'calibrate');
-  async function setOptionFromControl(el: HTMLInputElement, key: string, value: string | number) {
+  async function setOptionFromControl(el: HTMLInputElement | HTMLSelectElement, key: string, value: string | number) {
     if (el.type === 'number' && (el.value === '' || !el.reportValidity())) {
       abMsg('Enter a whole number within the shown limits.');
       return;
     }
-    if (el.type === 'number') value = el.valueAsNumber; // Send decimal integers even when the browser accepts exponent notation.
+    if (el.type === 'number') value = (el as HTMLInputElement).valueAsNumber; // Send decimal integers even when the browser accepts exponent notation.
     const problem = ArduinoBox.optionError(L.options, key, value, L.version?.board);
     if (problem) {
       renderArduinoSettings(box);
@@ -598,10 +593,9 @@ function renderArduinoSettings(box: HTMLElement) {
     if (await abDiagnostic(C.option(key, value), key)) await abSend(C.list());
   }
   $('ab-blackout').onchange = (e: SF.DomEventOn<HTMLInputElement>) => setOptionFromControl(e.target, 'blackout', e.target.value);
-  box.onchange = async (ev: any) => {
-    // any: a change in the page: its target is read loosely (dataset, value)
+  box.onchange = async (ev: Event) => {
     // pins, thresholds, the lane map
-    const el = ev.target;
+    const el = ev.target as SF.FormControl;
     if (!el || !el.dataset) return;
     const d = el.dataset;
     if (!['pinrole', 'pinindex', 'pinkind', 'arm', 'trig', 'sensor'].some(k => d[k] !== undefined) || !abMayConfigure()) return;
@@ -640,18 +634,18 @@ function renderArduinoSettings(box: HTMLElement) {
       renderArduinoSettings(box);
     }
   };
-  const optChange = (id: string, key: string, read: (el: HTMLInputElement) => string | number) => {
+  const optChange = <T extends HTMLInputElement | HTMLSelectElement>(id: string, key: string, read: (el: T) => string | number) => {
     const el = $(id);
-    if (el) el.onchange = (e: SF.DomEventOn<HTMLInputElement>) => setOptionFromControl(e.target, key, read(e.target));
+    if (el) el.onchange = (e: SF.DomEventOn<T>) => setOptionFromControl(e.target, key, read(e.target));
   };
-  optChange('ab-lights', 'lights', (e: HTMLInputElement) => e.value);
+  optChange('ab-lights', 'lights', (e: HTMLSelectElement) => e.value);
   optChange('ab-pixels', 'pixels', (e: HTMLInputElement) => e.value);
   optChange('ab-bright', 'bright', (e: HTMLInputElement) => e.value);
   optChange('ab-lanepix', 'lanepix', (e: HTMLInputElement) => (e.checked ? 1 : 0));
-  optChange('ab-relaync', 'relaync', (e: HTMLInputElement) => e.value);
+  optChange('ab-relaync', 'relaync', (e: HTMLSelectElement) => e.value);
   optChange('ab-lanerelays', 'lanerelays', (e: HTMLInputElement) => e.value);
-  optChange('ab-lanerelaysnc', 'lanerelaysnc', (e: HTMLInputElement) => e.value);
-  optChange('ab-safeoff', 'safeoff', (e: HTMLInputElement) => e.value);
+  optChange('ab-lanerelaysnc', 'lanerelaysnc', (e: HTMLSelectElement) => e.value);
+  optChange('ab-safeoff', 'safeoff', (e: HTMLSelectElement) => e.value);
   optChange('ab-buzzer', 'buzzer', (e: HTMLInputElement) => (e.checked ? 1 : 0));
   optChange('ab-ladder', 'ladder', (e: HTMLInputElement) => (e.checked ? 1 : 0));
   $('ab-lighttest').onclick = abTestLights;
@@ -677,9 +671,8 @@ function renderArduinoSettings(box: HTMLElement) {
     try {
       await navigator.clipboard.writeText(ab.lines.join('\n'));
       abMsg('Copied.');
-    } catch (x: any) {
-      // any: a thrown error
-      abMsg('Could not copy: ' + x.message);
+    } catch (x: unknown) {
+      abMsg('Could not copy: ' + (x as Error).message);
     }
   };
   $('ab-save-log').onclick = () => {

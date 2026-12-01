@@ -189,8 +189,8 @@ const SettingsOverview = (() => {
     const S = (typeof state !== 'undefined' && state.settings) || {};
     box.innerHTML = html(tiles(S, {}));
     const ticket = ((render as typeof render & { n?: number }).n = ((render as typeof render & { n?: number }).n || 0) + 1); // (a count kept on the function: the last drawing wins)
-    box.onclick = (ev: any) => { // any: a click on the page: its target is read loosely (closest)
-      const b = ev.target && ev.target.closest ? ev.target.closest('[data-so-go]') : null;
+    box.onclick = (ev: MouseEvent) => {
+      const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-so-go]') : null;
       if (!b) return;
       state.settingsSub = b.dataset.soGo;
       renderSettings();

@@ -976,11 +976,11 @@ const WidgetsLib = (function (root: any) {
   const zoomFrame = (f: SF.PictureFrame | null | undefined, zoom: number) => frameOf({ ...frameOf(f), zoom });
   // A picture set chosen in a widget stands in for the pictures that were uploaded in the widget itself. A set that no longer exists is ignored.
   // A Logo widget without a picture of its own shows the club logo from App Settings (`clubLogo`); a picture of its own wins.
-  function resolveOpt(w: SF.Widget, sets: SF.WidgetPictureSet[] | null | undefined, clubLogo?: string) {
+  function resolveOpt(w: SF.Widget, sets: SF.ImageSet[] | null | undefined, clubLogo?: string) {
     const o = (w && w.opt) || {};
     if (w && w.type === 'logo' && !o.image && clubLogo) return { ...o, image: clubLogo };
     if (!o.imageSet) return o;
-    const set = (sets || []).find((x: SF.WidgetPictureSet) => x.id === o.imageSet);
+    const set = (sets || []).find((x: SF.ImageSet) => x.id === o.imageSet);
     if (!set) return o;
     if (w.type === 'fuel' && set.kind === 'fuel') return { ...o, mode: 'images', steps: set.steps, stepImages: set.images || [] };
     if (w.type === 'lights' && set.kind === 'lights')
@@ -1018,7 +1018,7 @@ const WidgetsLib = (function (root: any) {
     Object.keys(im).forEach(k => add(im[k]));
     return out;
   };
-  const lightPictures = (layout: SF.WidgetLayout | null | undefined, sets: SF.WidgetPictureSet[] | null | undefined) => {
+  const lightPictures = (layout: SF.WidgetLayout | null | undefined, sets: SF.ImageSet[] | null | undefined) => {
     const out: string[] = [],
       seen = new Set();
     ((layout && layout.widgets) || []).forEach((w: SF.Widget) => {
@@ -1032,7 +1032,7 @@ const WidgetsLib = (function (root: any) {
     });
     return out;
   };
-  const prepareLights = (layout: SF.WidgetLayout | null | undefined, sets: SF.WidgetPictureSet[] | null | undefined) => {
+  const prepareLights = (layout: SF.WidgetLayout | null | undefined, sets: SF.ImageSet[] | null | undefined) => {
     try {
       return PM && typeof PM.prepare === 'function' ? PM.prepare(lightPictures(layout, sets)) : 0;
     } catch (x) {
@@ -2059,8 +2059,8 @@ const WidgetsLib = (function (root: any) {
     return def(w.type)?.layout || 'text';
   }
 
-  const newWidget = (type: string | number, lane?: number | null, x?: number | string, y?: number | string): any => {
-    // any: a widget, as the built-in layouts change it (they pass the type, x and y from a loose table)
+  const newWidget = (type: string, lane?: number | null, x?: number, y?: number): any => {
+    // any: an SF.Widget, but editor.ts (set r2) still reads its x, y and lane as plain numbers (typing it surfaces 4 errors there)
     const d = def(type);
     return {
       id: uid(),
@@ -2208,8 +2208,8 @@ const WidgetsLib = (function (root: any) {
       guides: { v: [], h: [] },
       laneColors: []
     };
-    const add = (type: string | number, x: number | string, y: number | string, w: number | string, h: number, lane?: number) => {
-      const g: any = newWidget(type, lane, x, y); // any: a new widget (newWidget), given its size
+    const add = (type: string, x: number, y: number, w: number, h: number, lane?: number) => {
+      const g = newWidget(type, lane, x, y);
       g.w = w;
       g.h = h;
       L.widgets.push(g);
@@ -2219,7 +2219,7 @@ const WidgetsLib = (function (root: any) {
     add('flag', 560, 10, 200, 60);
     add('lights', 770, 10, 220, 60);
     // (2.4.0) eight lanes; the names of the columns once, as a header row, so a cell has no title of its own over its value
-    const COLS = [
+    const COLS: [string, number, number, string][] = [
       ['position', 30, 60, 'Pos'],
       ['name', 95, 255, 'Driver'],
       ['lap', 355, 95, 'Lap'],
@@ -2231,7 +2231,7 @@ const WidgetsLib = (function (root: any) {
     COLS.forEach(([, x, w, text]) => {
       add('textrace', x, 78, w, 22);
       const g = L.widgets[L.widgets.length - 1];
-      (g as any).opt = { text }; // any: the column's text comes from a loose table (a string or a number)
+      g.opt = { text };
       g.textSize = '9';
       g.textColor = '#98a0ab';
     });

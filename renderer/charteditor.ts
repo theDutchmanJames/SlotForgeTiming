@@ -56,9 +56,8 @@ async function renderChartEditor(box: HTMLElement) {
         el.innerHTML = '<span class="muted">No preview</span>';
       }
     });
-  box.onclick = async (ev: any) => {
-    // any: a click; its target is read as an element
-    const b = ev.target.closest('button');
+  box.onclick = async (ev: MouseEvent) => {
+    const b = (ev.target as HTMLElement).closest('button');
     if (!b) return;
     try {
       if (b.id === 'chart-new') {
@@ -85,9 +84,8 @@ async function renderChartEditor(box: HTMLElement) {
         if (chartEd || box.isConnected === false) return; // (the list was left while the question was open)
       }
       return renderChartEditor(box);
-    } catch (e: any) {
-      // any: a thrown error (its message is read)
-      box.querySelector('#chart-list-message').textContent = 'Could not save: ' + e.message;
+    } catch (e: unknown) {
+      box.querySelector('#chart-list-message').textContent = 'Could not save: ' + (e as Error).message;
     }
   };
 }
@@ -280,9 +278,8 @@ function renderChartForm(box: HTMLElement) {
         'Compare recorded crossing order on the race clock. Every counted crossing contributes to progress, including laps excluded from best-lap records. This is not the penalty-adjusted result.';
     paint();
   };
-  box.oninput = (ev: any) => {
-    // any: an input event; its target is read as a field
-    const t = ev.target,
+  box.oninput = (ev: Event) => {
+    const t = ev.target as SF.FormControl,
       k = t.dataset.chartField;
     if (t.id === 'chart-track-preview') {
       ed.previewTrack = t.value;
@@ -290,23 +287,26 @@ function renderChartForm(box: HTMLElement) {
       return;
     }
     if (t.id === 'chart-narrow') {
-      ed.narrow = t.checked;
+      ed.narrow = (t as HTMLInputElement).checked;
       preview.classList.toggle('narrow', ed.narrow);
       paint();
       return;
     }
     if (t.dataset.chartLane !== undefined) {
       const i = +t.dataset.chartLane;
-      ed.draft.lanes = t.checked ? [...new Set([...ed.draft.lanes, i])] : ed.draft.lanes.filter((n: number) => n !== i);
-    } else if (k) ed.draft[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' || k === 'lane' ? Number(t.value) : t.value;
+      ed.draft.lanes = (t as HTMLInputElement).checked
+        ? [...new Set([...ed.draft.lanes, i])]
+        : ed.draft.lanes.filter((n: number) => n !== i);
+    } else if (k)
+      ed.draft[k] =
+        t.type === 'checkbox' ? (t as HTMLInputElement).checked : t.type === 'number' || k === 'lane' ? Number(t.value) : t.value;
     else return;
     ed.dirty = true;
     message.textContent = 'Unsaved changes';
     refresh();
   };
-  box.onclick = (ev: any) => {
-    // any: a click; its target is read as an element
-    const b = ev.target.closest('[data-chart-style]');
+  box.onclick = (ev: MouseEvent) => {
+    const b = (ev.target as HTMLElement).closest('[data-chart-style]');
     if (!b) return;
     ed.draft.style = b.dataset.chartStyle;
     if (ed.draft.style === 'delta' && ed.draft.reference === 'none') ed.draft.reference = 'track';
@@ -360,9 +360,8 @@ function renderChartForm(box: HTMLElement) {
       ed.dirty = JSON.stringify(ed.draft) !== token;
       await refreshRaceCharts();
       message.textContent = ed.dirty ? 'New changes still need saving.' : 'Saved. Every widget using this design is updated.';
-    } catch (e: any) {
-      // any: a thrown error (its message is read)
-      message.textContent = 'Could not save: ' + e.message;
+    } catch (e: unknown) {
+      message.textContent = 'Could not save: ' + (e as Error).message;
     } finally {
       button.disabled = false;
     }

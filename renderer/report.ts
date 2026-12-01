@@ -28,14 +28,14 @@ const ReportLib = (function (root: any) {
   const dateText = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' }) : '');
 
   // laps of one session, grouped (one group, or one per heat), each as columns of lap times per driver
-  function lapGroups(session: any, laps: any) {
-    // any: the saved session (see SF.ReportSessionArgs); any: its laps (a heat race's carry their heat and final), read loosely
+  function lapGroups(session: SF.Session, laps: SF.LapFields[]) {
     const heatNumbers = [...new Set<number>(laps.map((l: SF.LapFields) => l.heat || 0))].sort((a, b) => a - b);
     return heatNumbers
       .map(h => {
         const mine = laps.filter((l: SF.LapFields) => (l.heat || 0) === h);
-        const cols = session.standings
-          .filter((s: SF.Standing) => ST.ownLaps(s, mine).length)
+        // (read without the "|| []" that sessionHtml's rows use: a session without standings would throw here)
+        const cols = session
+          .standings!.filter((s: SF.Standing) => ST.ownLaps(s, mine).length)
           .map((s: SF.Standing) => ({
             s,
             laps: ST.ownLaps(s, mine).sort((a: { lapNumber: number }, b: { lapNumber: number }) => a.lapNumber - b.lapNumber)
@@ -101,7 +101,7 @@ const ReportLib = (function (root: any) {
     const pts = session.resultBy === 'points',
       isHeats = ST.heated(session);
     const fin = isHeats && !!session.finals,
-      finArg = { finalMode: fin ? session.finals.finalMode : 'places', byPoints: pts, unit: distUnit };
+      finArg = { finalMode: fin ? (session.finals as { finalMode?: string }).finalMode : 'places', byPoints: pts, unit: distUnit };
     const figs = ST.forSession(session, laps, tracks, cars),
       want = new Set(opt.columns || ST.SESSION_COLUMNS.filter((c: { on?: boolean }) => c.on).map((c: { key: string }) => c.key));
     const cols = ST.sessionColumns(session, figs).filter((c: { key: string }) => want.has(c.key));
@@ -111,7 +111,8 @@ const ReportLib = (function (root: any) {
       !opt.results || !cols.length
         ? ''
         : `<table${cols.length > 8 ? ' class="wide"' : ''}><thead><tr>${cols.map((c: { label: string }) => `<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>` +
-          session.standings
+          session
+            .standings! // (unchecked here too, as in lapGroups)
             .map(
               (x: SF.Standing, i: number) =>
                 `<tr${RR && Math.round(Number(x.lane)) > 0 ? ` style="--c:${RR.laneColor(x.lane)}"` : ''}>${cols.map((c: { key: string }) => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`
@@ -205,7 +206,7 @@ const ReportLib = (function (root: any) {
               .map((x: SF.Standing, i: number) => ({ x, i }))
               .filter(({ x, i }: { x: SF.Standing; i: number }) => !x.virtual && F.per[i] && F.per[i].list.length)
           : [];
-    const meta = `${esc((LABEL as Record<string, string>)[session.sessionType] || '')} &middot; ${esc(session.trackName || '')} &middot; ${esc(dateText(session.date))}${session.endedBy ? ' &middot; ' + esc(session.endedBy) : ''}${rows.length ? ` &middot; ${rows.length} ${rows.length === 1 ? 'driver' : 'drivers'}` : ''}`;
+    const meta = `${esc((LABEL as Record<string, string>)[session.sessionType as string] || '')} &middot; ${esc(session.trackName || '')} &middot; ${esc(dateText(session.date))}${session.endedBy ? ' &middot; ' + esc(session.endedBy) : ''}${rows.length ? ` &middot; ${rows.length} ${rows.length === 1 ? 'driver' : 'drivers'}` : ''}`;
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(session.setupName)}</title><style>
       ${RR ? RR.css(mono) : '@page { size: A4; margin: 15mm; } thead { display: table-header-group; } .page2 { page-break-before: always; }'}
       .tys-row { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; border-bottom: 1px solid #ccc; page-break-inside: avoid; } .tys-head { color: #666; font-size: 8pt; padding-bottom: 2px; }
@@ -216,9 +217,9 @@ const ReportLib = (function (root: any) {
       .tys-end { font-size: 8pt; color: #555; text-align: right; white-space: nowrap; } .tys-ok { color: #1c7d52; } .tys-warn { color: #a36a00; } .tys-crit, .tys-bad { color: #c0262d; font-weight: bold; }
       .tys-sum { flex: none; width: 170px; display: grid; grid-template-columns: 34px 52px 1fr; gap: 2px 6px; font-size: 9pt; text-align: right; padding-top: 4px; } .tys-head .tys-sum { padding-top: 0; } .tys-head .tys-sum b { font-weight: normal; white-space: nowrap; }
     </style></head><body class="${mono ? 'pdf-mono' : 'pdf-colour'}">${RR ? RR.defs(mono) : ''}
-      <main class="rp-page1">${RR ? RR.head({ session, kicker: 'Race report' + ((LABEL as Record<string, string>)[session.sessionType] ? ' · ' + (LABEL as Record<string, string>)[session.sessionType] : ''), title: session.setupName || 'Race', sub: meta, right: '<span class="rp-mark"><!--SF-PDF-WORDMARK--></span>' }) : `<h1>${esc(session.setupName)}</h1><p class="meta">${meta}</p>`}
+      <main class="rp-page1">${RR ? RR.head({ session, kicker: 'Race report' + ((LABEL as Record<string, string>)[session.sessionType as string] ? ' · ' + (LABEL as Record<string, string>)[session.sessionType as string] : ''), title: session.setupName || 'Race', sub: meta, right: '<span class="rp-mark"><!--SF-PDF-WORDMARK--></span>' }) : `<h1>${esc(session.setupName)}</h1><p class="meta">${meta}</p>`}
       ${racing && opt.results ? RR.podium(session, rows, figs) : ''}
-      ${standings ? '<section class="rp-class"><h2>' + (session.virtualRivals?.length ? 'Physical-field standings' : 'Results') + '</h2>' + standings + '</section>' : ''}
+      ${standings ? '<section class="rp-class"><h2>' + ((session.virtualRivals as unknown[] | undefined)?.length ? 'Physical-field standings' : 'Results') + '</h2>' + standings + '</section>' : ''}
       ${racing && opt.results ? RR.middle(F, rows, session, mono) : ''}
       <div class="rp-extra">${opt.results && VR ? VR.historyHtml(session) : ''}${opt.results ? (typeof module !== 'undefined' ? require!('./multiclass.js') : MultiClass).resultsHtml(session.classStandings || [], session.multiclass) : ''}${heatSummary ? `<section class="rp-heats">${heatSummary}</section>` : ''}${soloSheet && opt.results ? `<section class="rp-section">${soloSheet}</section>` : ''}${stintSheet ? `<section class="rp-section">${stintSheet}</section>` : ''}${tyreSheet ? `<section class="rp-section">${tyreSheet}</section>` : ''}</div>
       <footer class="rp-foot"><span>Made with SlotForge Timing</span><span>${drivers.length ? `Page 1 · a page for every driver follows (${drivers.length})` : ''}</span></footer></main>
@@ -424,7 +425,7 @@ const ReportLib = (function (root: any) {
   function sessionTable({ session, laps, tracks, cars, columns, unit, distUnit }: SF.ReportSessionArgs) {
     const pts = session.resultBy === 'points',
       fin = ST.heated(session) && !!session.finals,
-      finArg = { finalMode: fin ? session.finals.finalMode : 'places', byPoints: pts, unit: distUnit },
+      finArg = { finalMode: fin ? (session.finals as { finalMode?: string }).finalMode : 'places', byPoints: pts, unit: distUnit },
       figs = ST.forSession(session, laps || [], tracks || [], cars || []),
       want = new Set(columns || ST.SESSION_COLUMNS.filter((c: { on?: boolean }) => c.on).map((c: { key: string }) => c.key)),
       cols = ST.sessionColumns(session, figs).filter((c: { key: string }) => want.has(c.key)),
@@ -444,7 +445,7 @@ const ReportLib = (function (root: any) {
     const t = sessionTable(o),
       s = o.session;
     const lines = [
-      [s.setupName || 'Session', (LABEL as Record<string, string>)[s.sessionType] || '', s.trackName || '', dateText(s.date)]
+      [s.setupName || 'Session', (LABEL as Record<string, string>)[s.sessionType as string] || '', s.trackName || '', dateText(s.date)]
         .map(csvCell)
         .join(','),
       '',

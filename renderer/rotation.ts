@@ -150,14 +150,14 @@ const RotLib = (function (root: any) {
     next.heats = rec.heats.map(h => ({
       ...h,
       places: h.places
-        .filter((e: SF.RotationPlace) => {
+        .filter((e: SF.HeatSlot) => {
           if (e.p === p) {
             dropped++;
             return false;
           }
           return true;
         })
-        .map((e: SF.RotationPlace) => ({ p: up(e.p), lane: e.lane }))
+        .map((e: SF.HeatSlot) => ({ p: up(e.p), lane: e.lane }))
     }));
     next.groups = rec.groups.map(g => ({ ...g, members: g.members.filter((m: number) => m !== p).map(up) }));
     return { rec: clean(next, true), dropped };
@@ -169,40 +169,38 @@ const RotLib = (function (root: any) {
   const locked = (i: number) => ({ error: `Heat ${i + 1} is locked. Unlock it first to change it.` });
 
   // Puts participant p in a place (and takes p out of any other lane of that heat). p = null empties the place.
-  function place(rec: any, heat: number, lane: number, p: number | null) {
-    // any: the rotation being edited (rotationdrag.ts gives it as SF.RotDragRotation, which names only its heats)
+  function place(rec: SF.RotationRec, heat: number, lane: number, p: number | null) {
     const h = heatAt(rec, heat);
     if (!h || !laneOk(rec, lane)) return { error: 'That place is not in the rotation.' };
     if (h.locked) return locked(heat);
     if (p !== null && !(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec),
       x = next.heats[heat];
-    x.places = x.places.filter((e: SF.RotationPlace) => e.lane !== lane && e.p !== p);
+    x.places = x.places.filter((e: SF.HeatSlot) => e.lane !== lane && e.p !== p);
     if (p !== null) x.places.push({ p, lane });
     return done(next);
   }
   // Two places swap (a and b are { heat, lane }); a place can be empty, then the participant of the other place moves there.
-  function swap(rec: any, a: SF.RotationSpot, b: SF.RotationSpot) {
-    // any: the rotation being edited (as place above)
+  function swap(rec: SF.RotationRec, a: SF.RotationSpot, b: SF.RotationSpot) {
     const ha = a && heatAt(rec, a.heat),
       hb = b && heatAt(rec, b.heat);
     if (!ha || !hb || !laneOk(rec, a.lane) || !laneOk(rec, b.lane)) return { error: 'That place is not in the rotation.' };
     if (a.heat === b.heat && a.lane === b.lane) return { error: 'Those are the same place.' };
     if (ha.locked) return locked(a.heat);
     if (hb.locked) return locked(b.heat);
-    const at = (h: SF.RotationHeat, l: number) => h.places.find((e: SF.RotationPlace) => e.lane === l) || null,
+    const at = (h: SF.RotationHeat, l: number) => h.places.find((e: SF.HeatSlot) => e.lane === l) || null,
       ea = at(ha, a.lane),
       eb = at(hb, b.lane);
     if (!ea && !eb) return { error: 'Both places are empty.' };
     const next = clone(rec),
       xa = next.heats[a.heat],
       xb = next.heats[b.heat];
-    xa.places = xa.places.filter((e: SF.RotationPlace) => e.lane !== a.lane);
-    xb.places = xb.places.filter((e: SF.RotationPlace) => e.lane !== b.lane);
+    xa.places = xa.places.filter((e: SF.HeatSlot) => e.lane !== a.lane);
+    xb.places = xb.places.filter((e: SF.HeatSlot) => e.lane !== b.lane);
     if (ea) xb.places.push({ p: ea.p, lane: b.lane });
     if (eb) xa.places.push({ p: eb.p, lane: a.lane });
     for (const x of new Set([xa, xb]))
-      if (new Set(x.places.map((e: SF.RotationPlace) => e.p)).size !== x.places.length)
+      if (new Set(x.places.map((e: SF.HeatSlot) => e.p)).size !== x.places.length)
         return { error: 'That would put a participant in the same heat twice.' };
     return done(next);
   }
@@ -330,9 +328,9 @@ const RotLib = (function (root: any) {
     return mapHeats(rec, hs => {
       hs.forEach(h => {
         if (h.locked || h.places.length < 2) return;
-        const lanes = h.places.map((e: SF.RotationPlace) => e.lane),
+        const lanes = h.places.map((e: SF.HeatSlot) => e.lane),
           mix = shuffled(
-            h.places.map((e: SF.RotationPlace) => e.p),
+            h.places.map((e: SF.HeatSlot) => e.p),
             rnd
           );
         h.places = lanes.map((l: number, n: number) => ({ p: mix[n], lane: l }));
@@ -344,11 +342,11 @@ const RotLib = (function (root: any) {
   function evenLanes(rec: SF.RotationRec, seed?: number) {
     const idx = rec.heats.map((h, i: number) => (h.locked || !h.places.length ? -1 : i)).filter((i: number) => i >= 0);
     if (!idx.length) return { error: 'There are no heats to change.' };
-    const groups = idx.map((i: number) => rec.heats[i].places.map((e: SF.RotationPlace) => e.p)),
+    const groups = idx.map((i: number) => rec.heats[i].places.map((e: SF.HeatSlot) => e.p)),
       out = Heats.assignLanes(groups, rec.lanes, Heats.makeRng(seed || Heats.newSeed()));
     return mapHeats(rec, hs => {
       idx.forEach((i: number, n: number) => {
-        hs[i].places = out[n].map((e: SF.RotationPlace) => ({ p: e.p, lane: e.lane }));
+        hs[i].places = out[n].map((e: SF.HeatSlot) => ({ p: e.p, lane: e.lane }));
       });
       return hs;
     });
@@ -421,13 +419,13 @@ const RotLib = (function (root: any) {
     return { schedule, keep, labels, heatNos };
   }
   const lanesUsed = (rec: SF.RotationRec) =>
-    rec.heats.reduce((m: number, h: SF.RotationHeat) => h.places.reduce((n: number, e: SF.RotationPlace) => Math.max(n, e.lane + 1), m), 0);
+    rec.heats.reduce((m: number, h: SF.RotationHeat) => h.places.reduce((n: number, e: SF.HeatSlot) => Math.max(n, e.lane + 1), m), 0);
   // A key for the plan: the same key means the same heats (the Home tab keeps the changes you made by hand only for the same key).
   const signature = (rec: SF.RotationRec, absent: number[] | null | undefined) =>
     JSON.stringify([
       rec.participants,
       rec.lanes,
-      rec.heats.map(h => h.places.map((e: SF.RotationPlace) => e.p + ':' + e.lane).join(',')),
+      rec.heats.map(h => h.places.map((e: SF.HeatSlot) => e.p + ':' + e.lane).join(',')),
       (absent || []).slice().sort((a: number, b: number) => a - b)
     ]);
 

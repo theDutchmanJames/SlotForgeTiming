@@ -1798,7 +1798,7 @@ async function openExtra(e: string) {
      ${grouped ? `<div class="field"><label for="xg">Group in the form</label><select id="xg">${groupChoices(e, '')}</select><span class="muted hint">Where the field appears. You can change it later in the list above.</span></div>` : ''}
      <p class="error" id="err" role="alert"></p>
      <div class="row"><button class="btn primary" id="xadd">Add field</button><button class="btn" id="xclose">Close</button></div></div>`;
-  dlg.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
+  dlg.onchange = async (ev: SF.DomEventOn<HTMLInputElement | HTMLSelectElement>) => {
     const t = ev.target;
     if (t.id === 'xt') byId('xow').hidden = t.value !== 'list';
     if (t.dataset && t.dataset.grp) {

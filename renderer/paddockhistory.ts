@@ -275,10 +275,9 @@ const PaddockHistory = (() => {
                     lapsHtml(page, head);
                   lapBox.querySelector('[data-lap-prev]').onclick = () => laps(Math.max(0, at - 250));
                   lapBox.querySelector('[data-lap-next]').onclick = () => laps(page.nextOffset);
-                } catch (e: any) {
-                  // any: a thrown error (its message is read)
+                } catch (e: unknown) {
                   if (generation === lapSeq && run === seq)
-                    lapBox.innerHTML = `<p role="alert">${escape(e.message)} Reopen or refresh history to try again.</p>`;
+                    lapBox.innerHTML = `<p role="alert">${escape((e as Error).message)} Reopen or refresh history to try again.</p>`;
                 }
               }
               select.onchange = () => {
@@ -303,17 +302,15 @@ const PaddockHistory = (() => {
                     box.innerHTML = response.value
                       ? status(response) + statisticsHtml(response.value, e.displayName)
                       : escape(response.warning || 'Statistics are not available from this library.');
-                  } catch (error: any) {
-                    // any: a thrown error (its message is read)
-                    if (select.value === selected) box.textContent = error.message;
+                  } catch (error: unknown) {
+                    if (select.value === selected) box.textContent = (error as Error).message;
                   }
                 };
               await laps();
-            } catch (e: any) {
-              // any: a thrown error (its message is read)
+            } catch (e: unknown) {
               if (run === seq && card.isConnected) {
                 loaded = false;
-                body.innerHTML = `<p role="alert">${escape(e.message)} Refresh history to load the current revision.</p>`;
+                body.innerHTML = `<p role="alert">${escape((e as Error).message)} Refresh history to load the current revision.</p>`;
               }
             }
           };
@@ -335,10 +332,9 @@ const PaddockHistory = (() => {
           previous = [];
           void load();
         };
-      } catch (e: any) {
-        // any: a thrown error (its message is read)
+      } catch (e: unknown) {
         if (run !== seq || !root.isConnected) return;
-        root.innerHTML = `<p role="alert">Could not load collection history: ${busy(e) ? 'The collection is busy. Try Refresh history shortly.' : escape(e.message)}</p><button class="btn">Refresh history</button>`;
+        root.innerHTML = `<p role="alert">Could not load collection history: ${busy(e) ? 'The collection is busy. Try Refresh history shortly.' : escape((e as Error).message)}</p><button class="btn">Refresh history</button>`;
         root.querySelector('button').onclick = () => {
           offset = 0;
           page = null;

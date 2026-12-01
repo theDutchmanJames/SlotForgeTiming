@@ -990,7 +990,8 @@ declare namespace SF {
     carId?: string;
     best?: number;
     spentPen?: number;
-    total?: number;
+    /** (null: a row without a time yet, engine/heats.ts tally) */
+    total?: number | null;
   }
 }
 // The virtual DS box (dssim.ts)

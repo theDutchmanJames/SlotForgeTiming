@@ -58,14 +58,8 @@ declare namespace SF {
     s: ChampSession;
   }
 
-  /** a card in the grid of Home (homegrid.ts, livegrid.ts): its corner cell (from 1), the cells it covers, and its options (opt.card: which card) */
-  interface HomeGridBoard {
-    c: number;
-    r: number;
-    w: number;
-    h: number;
-    opt: Record<string, unknown>;
-  }
+  /** a card in the grid of Home (homegrid.ts, livegrid.ts; GridBoard: types/renderer/r7.d.ts): opt.card says which card */
+  type HomeGridBoard = GridBoard<{ card?: string; [option: string]: unknown }>;
   /** a cell of the grid as Customize draws it (livegrid.ts cells): a board at its corner, or an empty cell */
   type HomeGridCell =
     | { board: HomeGridBoard; index: number; empty?: undefined; c: number; r: number }

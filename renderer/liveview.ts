@@ -42,7 +42,7 @@ const LiveView = (() => {
     dmPanel: ReturnType<typeof DamagePanel.build> | null = null,
     flPanel: ReturnType<typeof FailurePanel.build> | null = null,
     lane: number | null = null,
-    ticker: any = null, // any: an interval id, or null (clearInterval is given either)
+    ticker: ReturnType<typeof setInterval> | null = null,
     offs: (() => void)[] = [],
     second = false,
     lapsHtml = '',
@@ -51,7 +51,7 @@ const LiveView = (() => {
     resultsFollowed = '',
     followedFrom: string | null = null, // (2.4.0 review: the page the second screen showed before it followed the results)
     followBuilt: number | null = null, // (2.5.2: the followed lane the timing page was built for)
-    homeTimer: any = null, // any: a timer, or null (clearTimeout is given either); // (2.5.0: the second screen's Home is drawn again a moment after the race computer's Home changed)
+    homeTimer: ReturnType<typeof setTimeout> | null = null, // (2.5.0: the second screen's Home is drawn again a moment after the race computer's Home changed)
     mountN = 0; // (2.4.0 review: counts mount and unmount, so a mount that waits knows it is still the one)
 
   const $ = (id: string) => document.getElementById(id);
@@ -229,7 +229,7 @@ const LiveView = (() => {
       .catch(() => {});
   }
   const homeAgain = () => {
-    clearTimeout(homeTimer);
+    clearTimeout(homeTimer as ReturnType<typeof setTimeout>); // (null: nothing to clear; the DOM type takes no null)
     homeTimer = setTimeout(() => {
       if (page === 'home' && $('lv-body')) drawHome($('lv-body'));
     }, 500);
@@ -404,14 +404,13 @@ const LiveView = (() => {
       try {
         await api.directorLogin!($('lv-pass').value);
         draw(true);
-      } catch (e: any) {
-        // any: a thrown error, read for its code and message
+      } catch (e: unknown) {
         $('lv-loginmsg').textContent =
-          e.code === 'wrong'
+          (e as Error & { code?: string }).code === 'wrong'
             ? 'Wrong password.'
-            : e.code === 'nopassword'
+            : (e as Error & { code?: string }).code === 'nopassword'
               ? 'No password is set on the main computer.'
-              : 'Could not log in: ' + e.message;
+              : 'Could not log in: ' + (e as Error & { code?: string }).message;
       }
     };
   }
@@ -447,11 +446,11 @@ const LiveView = (() => {
       }
     }
   };
-  let revealT: any = null; // any: a timer, or null (clearTimeout is given either)
+  let revealT: ReturnType<typeof setTimeout> | null = null;
   const reveal = () => {
     if (!host || !host.classList) return;
     host.classList.add('lv-show');
-    clearTimeout(revealT);
+    clearTimeout(revealT as ReturnType<typeof setTimeout>); // (null: nothing to clear; the DOM type takes no null)
     revealT = setTimeout(() => {
       if (host && host.classList) host.classList.remove('lv-show');
     }, 2500);
@@ -1557,10 +1556,10 @@ const LiveView = (() => {
     if (second && api.onHomeChanged) offs.push(api.onHomeChanged(homeAgain));
     if (second && api.onSettingsChanged) {
       // (audit 2026-11) a theme, depth or layer change on the race computer shows here at once (debounced: the settings are written often)
-      let lookT: any = null; // any: a timer, or null (clearTimeout is given either)
+      let lookT: ReturnType<typeof setTimeout> | null = null;
       offs.push(
         api.onSettingsChanged(() => {
-          clearTimeout(lookT);
+          clearTimeout(lookT as ReturnType<typeof setTimeout>); // (null: nothing to clear; the DOM type takes no null)
           lookT = setTimeout(async () => {
             try {
               state.settings = await api.getSettings();
@@ -1599,7 +1598,7 @@ const LiveView = (() => {
   }
   function unmount() {
     mountN++; // (2.4.0 review)
-    clearTimeout(homeTimer);
+    clearTimeout(homeTimer as ReturnType<typeof setTimeout>); // (null: nothing to clear; the DOM type takes no null)
     boardHighlights.forEach(n => LapHighlights.dispose(n));
     boardHighlights = [];
     if (host) {
@@ -1610,14 +1609,14 @@ const LiveView = (() => {
         host.classList.remove('lv-show');
       }
     }
-    clearTimeout(revealT);
+    clearTimeout(revealT as ReturnType<typeof setTimeout>); // (null: nothing to clear; the DOM type takes no null)
     if (keyOff) {
       document.removeEventListener('keydown', keyOff);
       keyOff = null;
     }
     offs.forEach(f => f());
     offs = [];
-    clearInterval(ticker);
+    clearInterval(ticker as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
     ticker = null;
     host = null;
     V = null;
