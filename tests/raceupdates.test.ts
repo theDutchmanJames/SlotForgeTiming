@@ -1,6 +1,6 @@
 const assert=require('assert/strict'),E=require('../renderer/engine'),C=require('../renderer/championship'),W=require('../renderer/weather'),T=require('../renderer/tyrewear'),WW=require('../renderer/weatherwidgets'),Server=require('../server');
-let groups=0;const test=(n: string,f: any)=>{f();groups++;console.log('ok   '+n)};
-const race=(extra?: any)=>{const r=E.createRace({type:'race',laps:20,entries:[{lane:0,driverName:'A'},{lane:1,driverName:'B'}],...extra});r.start(0);return r};
+let groups=0;const test=(n: string,f: () => void)=>{f();groups++;console.log('ok   '+n)};
+const race=(extra?: Partial<SF.Race['cfg']>)=>{const r=E.createRace({type:'race',laps:20,entries:[{lane:0,driverName:'A'},{lane:1,driverName:'B'}],...extra});r.start(0);return r};
 test('red-flag coasting laps count for distance but cannot become live bests or records',()=>{
  const r=race();r.cross(0,10000);r.setFlag('red',14000);assert.equal(r.cross(0,15000),false);r.setFlag('red',114000);assert.equal(r.cross(0,116000),true);
  assert.deepEqual(r.cars[0].laps,[10000,6000]);assert.deepEqual(r.cars[0].invalid,[1]);assert.deepEqual(r.cars[0].redLaps,[1]);assert.equal(r.cars[0].best,10000);assert.deepEqual(r.goodLaps(r.cars[0]),[10000]);assert.equal(r.lapsOf(r.cars[0]),2);assert.equal(r.setInvalid(0,1,false),false);

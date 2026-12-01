@@ -46,7 +46,7 @@ test('a profile name', () => {
 
 test('the schema: two profile kinds, and a race setup chooses one', () => {
   assert(schema.bopsystems && schema.tokensystems);
-  const f = (k: string) => schema.racesetups.fields.find((x: any) => x.key === k);
+  const f = (k: string) => schema.racesetups.fields.find((x: SF.SchemaFieldDef) => x.key === k);
   assert.equal(f('bopSystem').ref, 'bopsystems');
   assert.equal(f('bopSystem').blank, 'Club default');
   assert.deepEqual(f('bopSystem').showIf, [{ sessionType: ['race', 'heats', 'endurance'], bop: ['on'] }]);

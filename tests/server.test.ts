@@ -6,22 +6,31 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 const R = path.join(__dirname, '..');
 let settings = { theme: 'midnight', netPassword: 'secret', rules: 'Be kind.' };
 const live = { stat: { raceId: 'r1', title: 'Test' }, dyn: { raceId: 'r1', phase: 'running' } };
-const cmds: any[] = [];
-const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: { tracks: { label: 'Track' } }, getSettings: () => settings, list: (e: string) => [{ id: 'x', entity: e }], customFields: () => [], getLive: () => live, onCommand: (c: any) => cmds.push(c), failDelay: 10 });
-const call = (port: number, method: string, url: string, data?: any): Promise<any> => new Promise((resolve, reject) => {
+/** a command a remote page sent the race (server.js hands it to onCommand once it is checked), the fields the test reads */
+interface RemoteCommand { type: string; lane?: number; how?: string }
+/** the server's reply to a request of the test (call below) */
+interface ServerReply {
+  code: number | undefined;
+  type: string | undefined;
+  text: string;
+  json: any; // any: parsed JSON (each address answers in its own shape), read by the checks
+}
+const cmds: RemoteCommand[] = [];
+const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: { tracks: { label: 'Track' } }, getSettings: () => settings, list: (e: string) => [{ id: 'x', entity: e }], customFields: () => [], getLive: () => live, onCommand: (c: RemoteCommand) => cmds.push(c), failDelay: 10 });
+const call = (port: number, method: string, url: string, data?: unknown): Promise<ServerReply> => new Promise((resolve, reject) => {
   const req = http.request({ host: '127.0.0.1', port, path: url, method, headers: data ? { 'Content-Type': 'application/json' } : {} }, (res: import('node:http').IncomingMessage) => {
-    const parts: any[] = []; res.on('data', (c: Buffer) => parts.push(c)); res.on('end', () => { const t = Buffer.concat(parts).toString(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } resolve({ code: res.statusCode, type: res.headers['content-type'], text: t, json: j }); });
+    const parts: Buffer[] = []; res.on('data', (c: Buffer) => parts.push(c)); res.on('end', () => { const t = Buffer.concat(parts).toString(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } resolve({ code: res.statusCode, type: res.headers['content-type'], text: t, json: j }); });
   }); req.on('error', reject); if (data) req.write(JSON.stringify(data)); req.end();
 });
 
 (async () => {
-  const port = await srv.listen(0, '127.0.0.1'), get = (u: string) => call(port, 'GET', u), post = (u: string, d: any) => call(port, 'POST', u, d);
-  let r: any = await get('/');
-  ok('the app page is served', r.code === 200 && r.type.includes('text/html') && r.text.includes('<main id="view">'));
-  r = await get('/engine.js'); ok('its scripts are served', r.code === 200 && r.type.includes('javascript') && r.text.includes('createRace'));
-  r = await get('/styles.css'); ok('...and styles', r.code === 200 && r.type.includes('css'));
+  const port = await srv.listen(0, '127.0.0.1'), get = (u: string) => call(port, 'GET', u), post = (u: string, d: unknown) => call(port, 'POST', u, d);
+  let r = await get('/');
+  ok('the app page is served', r.code === 200 && r.type!.includes('text/html') && r.text.includes('<main id="view">'));
+  r = await get('/engine.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('createRace'));
+  r = await get('/styles.css'); ok('...and styles', r.code === 200 && r.type!.includes('css'));
   for (const asset of ['inter/Inter[opsz,wght].ttf','barlowcondensed/BarlowCondensed-Black.ttf','robotomono/RobotoMono[wght].ttf']) {
-    r = await get('/fonts/'+encodeURI(asset)); ok('bundled widget font reaches remote displays: '+asset, r.code === 200 && r.type.includes('font/') && r.text.length > 1000);
+    r = await get('/fonts/'+encodeURI(asset)); ok('bundled widget font reaches remote displays: '+asset, r.code === 200 && r.type!.includes('font/') && r.text.length > 1000);
   }
   r = await get('/widgetfonts.css'); ok('offline font declarations are served with the app', r.code === 200 && r.text.includes('@font-face'));
   r = await get('/../db.js'); ok('files outside the app pages are not served', r.code !== 200 && !r.text.includes('class Database'));
@@ -60,10 +69,10 @@ const call = (port: number, method: string, url: string, data?: any): Promise<an
   settings = { ...settings, netPassword: 'secret' };
 
   // live updates
-  const got: any[] = [];
+  const got: string[] = [];
   await new Promise<void>(resolve => {
-    const req = http.get({ host: '127.0.0.1', port, path: '/events' }, (res: any) => {
-      ok('live updates are a stream', res.headers['content-type'].includes('text/event-stream'));
+    const req = http.get({ host: '127.0.0.1', port, path: '/events' }, (res: import('node:http').IncomingMessage) => {
+      ok('live updates are a stream', res.headers['content-type']!.includes('text/event-stream'));
       res.on('data', (c: Buffer) => { got.push(c.toString()); });
       setTimeout(() => { srv.broadcast('static', { raceId: 'r2' }); srv.broadcast('push', { raceId: 'r2', n: 1 }); }, 50);
       setTimeout(() => { req.destroy(); resolve(); }, 250);

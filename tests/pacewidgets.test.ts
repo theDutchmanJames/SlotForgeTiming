@@ -2,9 +2,9 @@
 const Pw = require('../renderer/pacewidgets.js'), Ps = require('../renderer/pushsave.js'), Wd = require('../renderer/widgets.js'), E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const cfg = Ps.clean({});
-const info = (p: number, o: any = {}) => { const e = Ps.lapEffect(cfg, { lapMs: 10000 * (1 + p / 100), ref: 10000, lapNo: 5 }); return { kind: e.kind, p: e.p, why: e.why, tyres: e.tyres, fuel: e.fuel, ref: 10000, src: 'record', ...o }; };
+const info = (p: number, o: Record<string, unknown> = {}) => { const e = Ps.lapEffect(cfg, { lapMs: 10000 * (1 + p / 100), ref: 10000, lapNo: 5 }); return { kind: e.kind, p: e.p, why: e.why, tyres: e.tyres, fuel: e.fuel, ref: 10000, src: 'record', ...o }; };
 
 ok('four looks to choose from, the badge first (the cell look is not one to choose)', same(Pw.LOOKS.map((l: string[]) => l[0]), ['badge', 'gauge', 'bar', 'wear']) && Pw.OPTIONS[0].key === 'look' && Pw.OPTIONS[0].default === 'badge' && Pw.OPTIONS[0].rerender === true && Pw.look({ look: 'cell' }) === 'cell' && Pw.look({ look: 'nonsense' }) === 'badge' && Pw.look({}) === 'badge' && Pw.look(null) === 'badge');
 ok('the options: the gauge size, the percentage, the wear and the reference lap (off to begin with), the three colours', same(Pw.OPTIONS.map((o: SF.WidgetOptionSpec) => o.key), ['look', 'gaugeScale', 'showPct', 'showWear', 'showRef', 'pushColor', 'normalColor', 'saveColor']) && Pw.DEFAULTS.gaugeScale === 55 && Pw.gaugeScale({}) === 55 && Pw.gaugeScale({ gaugeScale: 2 }) === 20 && Pw.gaugeScale({ gaugeScale: 99 }) === 80 && Pw.OPTIONS.find((o: SF.WidgetOptionSpec) => o.key === 'gaugeScale').show({ look: 'gauge' }) && !Pw.OPTIONS.find((o: SF.WidgetOptionSpec) => o.key === 'gaugeScale').show({ look: 'badge' }) && Pw.DEFAULTS.showPct === true && Pw.DEFAULTS.showWear === true && Pw.DEFAULTS.showRef === false && Pw.OPTIONS.every((o: SF.WidgetOptionSpec) => o.label && o.type));

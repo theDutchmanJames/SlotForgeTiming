@@ -3,12 +3,12 @@
 const En = require('../renderer/endurance.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 const MIN = 60000;
 const roster = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-const setup = (over: any) => ({ sessionType: 'endurance', ...over });
-const car = (over: any, start?: string) => { const cfg = En.clean(setup(over)); return { cfg, st: En.newCar(cfg, roster, start) }; };
+const setup = (over: Record<string, unknown>) => ({ sessionType: 'endurance', ...over });
+const car = (over: Record<string, unknown>, start?: string) => { const cfg = En.clean(setup(over)); return { cfg, st: En.newCar(cfg, roster, start) }; };
 
 // ---- the settings ----
 ok('only an Endurance Race setup has the rules (any other session type gives nothing)', En.clean({ sessionType: 'race' }) === null && En.clean({ sessionType: 'heats' }) === null && En.clean(null) === null && En.clean(undefined) === null && En.clean({}) === null);
@@ -57,7 +57,7 @@ ok('...no text, or none that makes sense, gives none', same(En.parseMoments('', 
   ok('...and the laps keep counting (the standard)', st.lost === false); }
 { const { cfg, st } = car({ swapEvery: 30, swapGrace: 0 });
   const e = En.step(cfg, st, 30 * MIN, 12);
-  ok('a grace time of 0: the swap is overdue the moment it is due, with the "due" call and the penalty together', same(e.events.map((x: any) => x.type), ['due', 'late']) && e.look.state === 'overdue'); }
+  ok('a grace time of 0: the swap is overdue the moment it is due, with the "due" call and the penalty together', same(e.events.map((x: { type: string }) => x.type), ['due', 'late']) && e.look.state === 'overdue'); }
 { const { cfg, st } = car({ swapEvery: 30, swapGrace: 10, swapRepeat: 20 });
   En.step(cfg, st, 30 * MIN, 12); // due
   const a = En.step(cfg, st, 30 * MIN + 10000, 12), b = En.step(cfg, st, 30 * MIN + 29000, 12), c = En.step(cfg, st, 30 * MIN + 30000, 12), d = En.step(cfg, st, 30 * MIN + 90000, 12);
@@ -110,7 +110,7 @@ ok('...no text, or none that makes sense, gives none', same(En.parseMoments('', 
   ok('...what was due or owed is over: no due moment, no penalties, no lost laps, no warning given, and a swap is counted', st.due === null && st.pen === 0 && st.lost === false && st.warned === false && st.swaps === 1 && st.nextId === '');
   ok('...the driver has his total (31 minutes, 15 laps) and the new stint starts counting from zero', same(st.tot.a, { ms: 31 * MIN, laps: 15, m: 0 }) && En.look(cfg, st, 36 * MIN, 17).stintMs === 5 * MIN && En.look(cfg, st, 36 * MIN, 17).stintLaps === 2 && En.look(cfg, st, 36 * MIN, 17).state === 'ok');
   const r2 = En.swap(cfg, st, { el: 62 * MIN, laps: 30, by: 'button', roster }), r3 = En.swap(cfg, st, { el: 93 * MIN, laps: 45, by: 'button', roster });
-  ok('...in turn: a, b, c, a (round the roster)', r2.to === 'c' && r3.to === 'a' && st.swaps === 3 && st.stints.map((s: any) => s.d).join('') === 'abca'); }
+  ok('...in turn: a, b, c, a (round the roster)', r2.to === 'c' && r3.to === 'a' && st.swaps === 3 && st.stints.map((s: { d: string }) => s.d).join('') === 'abca'); }
 { const { cfg, st } = car({ swapEvery: 30 }, 'a');
   ok('a swap that nobody can make (a team with one driver) is refused', En.swap(cfg, st, { el: 31 * MIN, laps: 15, by: 'button', roster: [{ id: 'a' }] }).ok === false && En.swap(cfg, st, { el: 31 * MIN, laps: 15, by: 'button', roster: [] }).error === 'nobody to step in' && st.d === 'a' && st.stints.length === 1); }
 { const { cfg, st } = car({ swapEvery: 30 }, 'a');
@@ -171,18 +171,18 @@ ok('...no text, or none that makes sense, gives none', same(En.parseMoments('', 
   En.swap(cfg, st, { el: 31 * MIN, laps: 15, by: 'sensor', roster });
   En.swap(cfg, st, { el: 65 * MIN, laps: 33, by: 'button', roster });
   const list = En.stints(st, 70 * MIN, 36);
-  ok('the stints so far: who, from when to when, the time and the laps, how the swap was made, and which one goes on', list.length === 3 && same(list.map((s: any) => s.d), ['a', 'b', 'c']) && list[0].ms === 31 * MIN && list[0].laps === 15 && list[0].by === 'sensor' && list[1].ms === 34 * MIN && list[1].laps === 18 && list[1].by === 'button' && list[2].now === true && list[2].ms === 5 * MIN && list[2].laps === 3 && list[2].ms1 === 70 * MIN && list[0].now === false);
+  ok('the stints so far: who, from when to when, the time and the laps, how the swap was made, and which one goes on', list.length === 3 && same(list.map((s: { d: string }) => s.d), ['a', 'b', 'c']) && list[0].ms === 31 * MIN && list[0].laps === 15 && list[0].by === 'sensor' && list[1].ms === 34 * MIN && list[1].laps === 18 && list[1].by === 'button' && list[2].now === true && list[2].ms === 5 * MIN && list[2].laps === 3 && list[2].ms1 === 70 * MIN && list[0].now === false);
   const tot = En.totals(st, roster, 70 * MIN, 36);
-  ok('the totals: per driver of the roster, in order, the stint that goes on included, and who is at the wheel', same(tot.map((x: any) => x.id), ['a', 'b', 'c']) && tot[0].ms === 31 * MIN && tot[1].laps === 18 && tot[2].ms === 5 * MIN && tot[2].now === true && tot[0].now === false);
-  ok('...a driver who is not in the roster any more, but did drive, is in the totals after the others', same(En.totals(st, [{ id: 'a' }, { id: 'b' }], 70 * MIN, 36).map((x: any) => x.id), ['a', 'b', 'c']));
+  ok('the totals: per driver of the roster, in order, the stint that goes on included, and who is at the wheel', same(tot.map((x: { id: string }) => x.id), ['a', 'b', 'c']) && tot[0].ms === 31 * MIN && tot[1].laps === 18 && tot[2].ms === 5 * MIN && tot[2].now === true && tot[0].now === false);
+  ok('...a driver who is not in the roster any more, but did drive, is in the totals after the others', same(En.totals(st, [{ id: 'a' }, { id: 'b' }], 70 * MIN, 36).map((x: { id: string }) => x.id), ['a', 'b', 'c']));
   ok('the driver of a lap: the laps before a swap are the driver who left (laps 0 to 14 are a, 15 to 32 b, 33 on c)', En.driverAtLap(st, 0) === 'a' && En.driverAtLap(st, 14) === 'a' && En.driverAtLap(st, 15) === 'b' && En.driverAtLap(st, 32) === 'b' && En.driverAtLap(st, 33) === 'c' && En.driverAtLap(st, 500) === 'c' && En.driverAtLap(st, -1) === 'a'); }
 { const { cfg, st } = car({ swapEvery: 30, totalMin: 40 }, 'a');
   En.swap(cfg, st, { el: 31 * MIN, laps: 15, by: 'button', roster });
   const s = En.short(cfg, st, roster, 70 * MIN, 36);
-  ok('the shortest total: at the end the drivers who drove less than 40 minutes (a 31, b 39, c did not drive: all three)', same(s.map((x: any) => x.id), ['a', 'b', 'c']) && s[1].ms === 39 * MIN);
+  ok('the shortest total: at the end the drivers who drove less than 40 minutes (a 31, b 39, c did not drive: all three)', same(s.map((x: { id: string }) => x.id), ['a', 'b', 'c']) && s[1].ms === 39 * MIN);
   ok('...nobody is short when everybody drove enough, or when there is no shortest total', En.short(cfg, st, roster, 200 * MIN, 36).length === 2 && En.short(En.clean(setup({})), st, roster, 70 * MIN, 36).length === 0);
   const l = car({ swapUnit: 'laps', totalMin: 10 }, 'a'); En.swap(l.cfg, l.st, { el: 5 * MIN, laps: 12, by: 'button', roster });
-  ok('...by laps it counts laps (a drove 12 laps, b 3 laps so far)', same(En.short(l.cfg, l.st, roster, 9 * MIN, 15).map((x: any) => x.id), ['b', 'c'])); }
+  ok('...by laps it counts laps (a drove 12 laps, b 3 laps so far)', same(En.short(l.cfg, l.st, roster, 9 * MIN, 15).map((x: { id: string }) => x.id), ['b', 'c'])); }
 
 // ---- boundaries and details ----
 { const { cfg, st } = car({ swapEvery: 30 }, 'a');
@@ -210,15 +210,15 @@ ok('...no text, or none that makes sense, gives none', same(En.parseMoments('', 
 { const { cfg, st } = car({ swapEvery: 30, totalMin: 40 }, 'a');
   En.swap(cfg, st, { el: 40 * MIN, laps: 20, by: 'button', roster });
   const s = En.short(cfg, st, roster, 70 * MIN, 35);
-  ok('the shortest total is a total of exactly 40 minutes or more: a drove exactly 40, he is not short', !s.some((x: any) => x.id === 'a') && s.some((x: any) => x.id === 'b') && s.some((x: any) => x.id === 'c'));
+  ok('the shortest total is a total of exactly 40 minutes or more: a drove exactly 40, he is not short', !s.some((x: { id: string }) => x.id === 'a') && s.some((x: { id: string }) => x.id === 'b') && s.some((x: { id: string }) => x.id === 'c'));
   const st2 = En.newCar(cfg, roster, 'a'); En.swap(cfg, st2, { el: 10 * MIN, laps: 5, by: 'button', roster: [{ id: 'a' }, { id: 'b' }, { id: 'x' }], to: 'x' });
-  ok('...a driver who is not in the roster is not short, however little he drove', !En.short(cfg, st2, [{ id: 'a' }, { id: 'b' }], 20 * MIN, 8).some((x: any) => x.id === 'x') && En.short(cfg, st2, [{ id: 'a' }, { id: 'b' }], 20 * MIN, 8).length === 2); }
+  ok('...a driver who is not in the roster is not short, however little he drove', !En.short(cfg, st2, [{ id: 'a' }, { id: 'b' }], 20 * MIN, 8).some((x: { id: string }) => x.id === 'x') && En.short(cfg, st2, [{ id: 'a' }, { id: 'b' }], 20 * MIN, 8).length === 2); }
 { const { cfg, st } = car({ swapEvery: 30 }, 'a');
   En.swap(cfg, st, { el: 31 * MIN, laps: 15, by: 'button', roster });
   ok('close: at the end of the race the stint at the wheel ends too, and its time is in the total of the driver', En.close(cfg, st, 60 * MIN, 30) === true && st.stints[1].ms1 === 60 * MIN && st.stints[1].l1 === 30 && st.stints[1].by === 'end' && same(st.tot.b, { ms: 29 * MIN, laps: 15, m: 0 }));
-  ok('...closing again changes nothing, and the totals are not counted twice', En.close(cfg, st, 90 * MIN, 45) === false && same(st.tot.b, { ms: 29 * MIN, laps: 15, m: 0 }) && En.totals(st, roster, 90 * MIN, 45).find((x: any) => x.id === 'b').ms === 29 * MIN);
+  ok('...closing again changes nothing, and the totals are not counted twice', En.close(cfg, st, 90 * MIN, 45) === false && same(st.tot.b, { ms: 29 * MIN, laps: 15, m: 0 }) && En.totals(st, roster, 90 * MIN, 45).find((x: { id: string }) => x.id === 'b').ms === 29 * MIN);
   const list = En.stints(st, 90 * MIN, 45);
-  ok('...the stints after the end: the last one is not "now" any more, and ends where the race ended', list[1].now === false && list[1].ms1 === 60 * MIN && list[1].ms === 29 * MIN && list[0].now === false && En.totals(st, roster, 90 * MIN, 45).every((x: any) => x.now === false) === false); }
+  ok('...the stints after the end: the last one is not "now" any more, and ends where the race ended', list[1].now === false && list[1].ms1 === 60 * MIN && list[1].ms === 29 * MIN && list[0].now === false && En.totals(st, roster, 90 * MIN, 45).every((x: { now: boolean }) => x.now === false) === false); }
 { const { cfg, st } = car({ swapNext: 'random', swapEvery: 30 }, 'a');
   ok('plan by lot with a picked driver: the pick stays, also before the swap is due', (En.pick(cfg, st, roster, 'c', []), En.plan(cfg, st, roster, [], 10 * MIN, 5, () => 0)) === 'c' && st.picked === true);
   ok('...and when he cannot (busy), the pick goes: nobody is drawn before the swap is due', En.plan(cfg, st, roster, ['c'], 10 * MIN, 5, () => 0) === '' && st.picked === false); }

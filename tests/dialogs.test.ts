@@ -5,49 +5,51 @@ const { test } = require('node:test'),
   assert = require('node:assert/strict');
 
 test('without a page the stand-ins answer, through a Promise', async () => {
-  const seen: any[] = [];
-  (globalThis as any).confirm = (m: string) => (seen.push(['confirm', m]), false);
-  (globalThis as any).alert = (m: string) => seen.push(['alert', m]);
+  const seen: [string, string][] = [];
+  (globalThis as Record<string, unknown>).confirm = (m: string) => (seen.push(['confirm', m]), false);
+  (globalThis as Record<string, unknown>).alert = (m: string) => seen.push(['alert', m]);
   delete require.cache[require.resolve('../renderer/dialogs.js')];
   const D = require('../renderer/dialogs.js');
   assert.equal(await D.confirm('Delete it?', { danger: true }), false);
-  (globalThis as any).confirm = () => true;
+  (globalThis as Record<string, unknown>).confirm = () => true;
   assert.equal(await D.confirm('Again?'), true);
   assert.equal(await D.alert('Done.'), undefined);
   assert.deepEqual(seen, [['confirm', 'Delete it?'], ['alert', 'Done.']]);
-  delete (globalThis as any).confirm;
-  delete (globalThis as any).alert;
+  delete (globalThis as Record<string, unknown>).confirm;
+  delete (globalThis as Record<string, unknown>).alert;
 });
 
 // a small stand-in page with <dialog>: enough to see what the module builds and how it answers
 function page() {
-  const made: any[] = [];
+  const made: any[] = []; // any: test fake (the elements dialogs.js made, read without a check: the test expects to find them)
   class El {
-    // (TypeScript: the fields the methods set, type-only; typed later)
-    declare attrs: any;
-    declare children: any;
-    declare isConnected: any;
-    declare listeners: any;
-    declare open: any;
-    declare textContent: any;
+    // (TypeScript: the fields the methods set, type-only)
+    declare tag: string;
+    declare className: string;
+    declare attrs: Record<string, string>;
+    declare children: (El | { text: string })[];
+    declare isConnected: boolean;
+    declare listeners: Record<string, (e: { preventDefault(): void }) => void>;
+    declare open: boolean;
+    declare textContent: string;
     constructor(tag: string) {
       Object.assign(this, { tag, children: [], attrs: {}, listeners: {}, className: '', textContent: '', isConnected: true, open: false });
     }
-    append(...c: any[]) {
+    append(...c: (El | { text: string })[]) {
       this.children.push(...c);
     }
-    appendChild(c: any) {
+    appendChild(c: El | { text: string }) {
       this.children.push(c);
       return c;
     }
     setAttribute(k: string, v: string) {
       this.attrs[k] = v;
     }
-    addEventListener(t: string, f: any) {
+    addEventListener(t: string, f: (e: { preventDefault(): void }) => void) {
       this.listeners[t] = f;
     }
     focus() {
-      (doc as any).activeElement = this;
+      doc.activeElement = this;
     }
     showModal() {
       this.open = true;
@@ -58,12 +60,12 @@ function page() {
     remove() {
       this.isConnected = false;
     }
-    get text() {
-      return [this.textContent, ...this.children.map((c: any) => (c.text !== undefined ? c.text : ''))].join(' ').trim();
+    get text(): string {
+      return [this.textContent, ...this.children.map((c) => (c.text !== undefined ? c.text : ''))].join(' ').trim();
     }
   }
   const doc = {
-    activeElement: null,
+    activeElement: null as El | null,
     body: new El('body'),
     createElement: (t: string) => {
       const e = new El(t);
@@ -79,8 +81,8 @@ function page() {
 
 test('with a page: named buttons, focus on Cancel for a dangerous action, one dialog at a time, Escape cancels', async () => {
   const { doc, made, El } = page();
-  (globalThis as any).document = doc;
-  (globalThis as any).HTMLDialogElement = El;
+  (globalThis as Record<string, unknown>).document = doc;
+  (globalThis as Record<string, unknown>).HTMLDialogElement = El;
   delete require.cache[require.resolve('../renderer/dialogs.js')];
   const D = require('../renderer/dialogs.js');
   const first = D.confirm('Delete the driver?\n\nLaps stay.', { ok: 'Delete', danger: true }),
@@ -93,7 +95,7 @@ test('with a page: named buttons, focus on Cancel for a dangerous action, one di
   assert.match(d.className, /appdlg-danger/);
   const shown = made.find(e => /appdlg-buttons/.test(e.className)).children; // (the buttons as the dialog shows them)
   assert.deepEqual(
-    shown.map((b: any) => b.textContent),
+    shown.map((b: { textContent: string }) => b.textContent),
     ['Cancel', 'Delete']
   );
   assert.equal(doc.activeElement, shown[0], 'Cancel has the focus for a dangerous action');
@@ -108,8 +110,8 @@ test('with a page: named buttons, focus on Cancel for a dangerous action, one di
   assert.equal(ok.textContent, 'OK');
   ok.onclick();
   assert.equal(await second, undefined);
-  delete (globalThis as any).document;
-  delete (globalThis as any).HTMLDialogElement;
+  delete (globalThis as Record<string, unknown>).document;
+  delete (globalThis as Record<string, unknown>).HTMLDialogElement;
 });
 
 test('index.html loads dialogs.js before the screens, and screen tests get it too', () => {

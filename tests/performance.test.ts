@@ -10,13 +10,13 @@ const { test } = require('node:test'),
 const SR = require('../shared-library-reads.js'),
   Records = require('../shared-library-records.js');
 
-function fakeLibrary(cars: any, revision = 1) {
+function fakeLibrary(cars: unknown[], revision = 1) {
   const calls = { catalogue: 0, settings: 0, custom: 0, service: 0 };
   const client = {
     installationId: 'me',
     merges: { binding: async () => null, refresh: async () => {} },
     revision,
-    async catalogue(o: any = {}) {
+    async catalogue(o: { offset?: number; limit?: number } = {}) {
       calls.catalogue++;
       const off = o.offset || 0,
         lim = o.limit || 200;
@@ -30,8 +30,8 @@ function fakeLibrary(cars: any, revision = 1) {
       calls.settings++;
       return { localCarId: 'local-' + id, effective: { tyreCompound: 'M' }, bindingToken: 'b-' + id, revision: 1, mergeRevision: 1 };
     },
-    localId: (id: any) => 'local-' + id,
-    canonicalId: (id: any) => id,
+    localId: (id: string) => 'local-' + id,
+    canonicalId: (id: unknown) => id,
     handle: {
       customRead: async () => (calls.custom++, { definitions: [], values: {} }),
       serviceRead: async () => (calls.service++, { service: { lastServicedAt: '', servicesDone: 0, lapsDriven: 42, lapsSinceService: 7 } }),
@@ -93,7 +93,7 @@ test('the details are kept in a file for the next start, and only used for the s
 test('records of races not yet in the library come from the delivery list; with nothing waiting, local records are not even read', async () => {
   let pages = 0,
     asked = 0;
-  const read: any[] = [];
+  const read: string[] = [];
   const lap = (id: string, sessionId: string, trackId: string) => ({ id, sessionId, trackId, driverId: 'd', time: 4000 });
   const base = {
     historyPage: async () => (
@@ -125,11 +125,11 @@ test('records of races not yet in the library come from the delivery list; with 
   };
   const r = await SR.undeliveredRecords(base, client, 'racing', 'tok');
   assert.deepEqual(
-    r.tracks.map((x: any) => x.id),
+    r.tracks.map((x: { id: string }) => x.id),
     ['1']
   );
   assert.deepEqual(
-    r.personal.map((x: any) => x.id),
+    r.personal.map((x: { id: string }) => x.id),
     ['1']
   );
   assert.deepEqual(read, ['held'], 'only the race that waits is read');

@@ -1,65 +1,67 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
+/** The records of the api stand-in, by kind. */
+type FakeStore = Record<string, { id: string }[]>;
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0, reachedEnd = false;
 process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL the test stopped before its end (something waited for ever)'); process.exitCode = 1; } });
-process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack || e.message); process.exit(1); });
+process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
 // (the stand-in does not read html: when the whole editor is drawn again, the parts inside it are given the html that the real page would have, as the real page does)
 const parts = ['ro-pool', 'ro-hold', 'ro-grid', 'ro-remarks', 'ro-names', 'ro-groups', 'ro-how', 'ro-genopts', 'ro-msg'];
-const syncParts = (html: any) => parts.forEach(id => {
+const syncParts = (html: string) => parts.forEach(id => {
   const open = html.indexOf(`id="${id}"`); if (open < 0) return;
   const start = html.indexOf('>', open) + 1, tag = /<(\w+)/.exec(html.slice(html.lastIndexOf('<', open)))![1], re = new RegExp(`<(/?)${tag}\\b`, 'g'); re.lastIndex = start;
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
-  const el = (els as any)[id] || ((els as any)[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
+  const el = (els)[id] || ((els)[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
 const mk = (id?: string) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
-const els = {};
-const keyListeners = new Set(); const document = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
+const els: Record<string, SF.ScreenTestElement> = {};
+const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els)[id] || ((els)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av1' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved = [], writes = [];
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: SF.ScreenTestListener[]; dyn: SF.ScreenTestListener[]; cmd: SF.ScreenTestListener[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live share's messages, as JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
-  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.', timingHw: 'arduino' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: string) => JSON.parse(JSON.stringify((store as any)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); },
-  add: async (e: any, item: any) => { const row = { ...item, id: 'N' + ((store as any)[e].length + 1) }; (store as any)[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
-  update: async (e: any, id: any, p: any) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = (store as any)[e].find((x: any) => x.id === id); Object.assign(r, p); return r; },
-  remove: async (e: any, id: any) => { writes.push(['remove', e, id]); (store as any)[e] = (store as any)[e].filter((x: any) => x.id !== id); } };
+const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface the page calls: its members are wrapped and added by name below)
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.', timingHw: 'arduino' }), setSettings: async (p: Record<string, unknown>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
+  list: async (e: string) => JSON.parse(JSON.stringify((store as FakeStore)[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  saveSession: async (s: unknown, l: unknown) => { saved.push([s, l]); },
+  add: async (e: string, item: Record<string, unknown>) => { const row = { ...item, id: 'N' + ((store as FakeStore)[e].length + 1) }; (store as FakeStore)[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
+  update: async (e: string, id: unknown, p: Record<string, unknown>) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = (store as FakeStore)[e].find((x) => x.id === id)!; Object.assign(r, p); return r; },
+  remove: async (e: string, id: unknown) => { writes.push(['remove', e, id]); (store as FakeStore)[e] = (store as FakeStore)[e].filter((x) => x.id !== id); } };
 // the file that keeps a race that is running (the main program writes it next to the database)
 const kept = { snap: null, saves: 0, clears: 0 };
-api.saveResume = async (snap: any) => { kept.snap = JSON.parse(JSON.stringify(snap)); kept.saves++; return true; }; api.getResume = async () => (kept.snap ? JSON.parse(JSON.stringify(kept.snap)) : null); api.clearResume = async () => { kept.snap = null; kept.clears++; return true; };
+api.saveResume = async (snap: unknown) => { kept.snap = JSON.parse(JSON.stringify(snap)); kept.saves++; return true; }; api.getResume = async () => (kept.snap ? JSON.parse(JSON.stringify(kept.snap)) : null); api.clearResume = async () => { kept.snap = null; kept.clears++; return true; };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
-const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
+const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && (x as Error).stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
-for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
-const timers = new Set(); // (every timer of the app: a race that is dropped by the test, without finishing, would keep its timer)
-const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: any, ms: number) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
+for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
+const timers = new Set<ReturnType<typeof setInterval>>(); // (every timer of the app: a race that is dropped by the test, without finishing, would keep its timer)
+const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: () => void, ms: number) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'arduinobox.js', 'arduinorace.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean, extra?: string) => { console.log((c ? 'ok   ' : 'FAIL ') + m + (!c && extra ? '  [' + extra + ']' : '')); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run('live.phase');
-const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
-const eng = () => run('live.engine()');
+const until = async (cond: () => unknown, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
+const key = (k: string) => run<{ key(e: object): unknown }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const phase = () => run<string>('live.phase');
+const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const openRace = async (setup: Record<string, unknown>, track: unknown, r: unknown, extra: Record<string, unknown> = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
+const eng = () => run<SF.Race>('live.engine()');
 
 
 (async () => {
   await wait(50);
   store.tracks = [{ id: 't1', name: 'Two lanes', lanes: 2 }];
-  const tx: any[] = []; ctx.__tx = tx;
+  const tx: string[] = []; ctx.__tx = tx;
   const sentNow = () => tx.splice(0).join(' ');
   const hit = (lane: number) => run(`ArduinoBox.link.emit({ type: 'hit', lane: ${lane}, at: performance.now() })`);
   const lapsOf = () => JSON.stringify(eng().cars.map((c: SF.Car) => c.laps.length));
@@ -123,7 +125,7 @@ const eng = () => run('live.engine()');
   const reopened = sentNow();
   say('a race opened over another one lets go of the first one\'s box binding (the lights go to STOP, then the new race sets its own)', /\bLS\b.*\bL0\b/.test(reopened), reopened);
   run('live.leave && live.leave()'); await wait(20);
-  say('the form values: Yes means true and No means false for the box, a setup from before the box has the defaults', run("(s => ({ b: s.boxBeeps !== 'no', l: s.boxLaneLights === 'yes' }))({})").b === true && run("(s => s.boxLaneLights === 'yes')({ boxLaneLights: 'yes' })") === true);
+  say('the form values: Yes means true and No means false for the box, a setup from before the box has the defaults', run<{ b: boolean; l: boolean }>("(s => ({ b: s.boxBeeps !== 'no', l: s.boxLaneLights === 'yes' }))({})").b === true && run("(s => s.boxLaneLights === 'yes')({ boxLaneLights: 'yes' })") === true);
 
   // ---- 1.39.0: one timing hardware at a time. The box is connected, but the Trackmate (or nothing) was chosen: the race does not bind to the box and does not touch it ----
   for (const other of ['trackmate', 'none']) {
@@ -137,7 +139,7 @@ const eng = () => run('live.engine()');
     run('live.leave && live.leave()'); await wait(20);
   }
   run("state.settings.timingHw = 'arduino'"); sentNow();
-  const marks: any[] = []; E('tmstatus').classList = { add() {}, remove() {}, toggle: (c: string, on: boolean) => marks.push(c + ':' + on) }; // (the page of the test only records the class)
+  const marks: string[] = []; E('tmstatus').classList = { add() {}, remove() {}, toggle: (c: string, on: boolean) => marks.push(c + ':' + on) }; // (the page of the test only records the class)
   await openRace(setup, store.tracks[0], rows(1, 2));
   say('...and with the Arduino Sketch chosen it is bound again', run('live.box') !== undefined && run('live.box') !== null);
   say('...its status line has no red mark while the box is connected', marks.length > 0 && marks[marks.length - 1] === 'hwwarn:false', marks.join());
@@ -204,7 +206,7 @@ const eng = () => run('live.engine()');
   run('live.leave && live.leave()'); await wait(20);
   run("state.settings.timingHw = 'arduino'");
 
-  timers.forEach((t: any) => clearInterval(t));
+  timers.forEach((t) => clearInterval(t));
   reachedEnd = true;
   console.log(fails ? 'FAILED' : 'ALL BOX SCREEN TESTS PASSED'); process.exit(fails ? 1 : 0);
 })();

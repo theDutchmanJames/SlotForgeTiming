@@ -1,11 +1,15 @@
 // 1.63.0: the Total Time widget (how long a driver has been racing, in this race or heat and over the heats, with or without penalties) and "Total time" in the Order by of a leaderboard.
 const E = require('../renderer/engine.js'), T = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Bo = require('../renderer/boardorder.js');
+/** A row of a leaderboard in the order its Order by gives (timing.js ordered): a standings row with its place on the board. */
+type OrderedRow = SF.RaceStanding & { byOrder?: boolean; racePos?: number };
+/** A heat race as heatInfo below reads it (engine/heats.ts createHeatRace): the heat now, how many, the results so far and the time each driver spent. */
+interface TotalTimeHeats { idx: number; count: number; results: unknown[]; spentBy(): number[][] }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 const names = ['Alex', 'Sam', 'Kim'];
 const people = [0, 1, 2].map(i => ({ driverId: 'd' + i, carId: 'c' + i, driverName: names[i], nickname: '', flag: '', avatar: '', carName: 'car' + i }));
 const entries = (list = [0, 1, 2]) => list.map((p, lane) => ({ ...people[p], lane, participant: p }));
-const race = (o: any = {}) => { const r = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(), ...o }); r.start(0); return r; };
+const race = (o: Record<string, unknown> = {}) => { const r = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(), ...o }); r.start(0); return r; };
 
 // ---- the engine: the time a car has been racing ----
 { const r = race();
@@ -46,8 +50,8 @@ const race = (o: any = {}) => { const r = E.createRace({ type: 'race', laps: 2, 
 // ---- the heat race: the time of every driver in the heats that are done ----
 const sched = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
 const heatRace = () => E.createHeatRace({ participants: people, schedule: sched, resultBy: 'laps', points: [], lanes: 2, finals: 'none' });
-const heatEngine = (H: any) => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries().map((e: any) => ({ ...e })) }); q.start(100000); return q; };
-const finish = (q: SF.Race, times: number[][]) => times.forEach(([i, a, b]: any) => { q.cross(i, 100000 + a); q.cross(i, 100000 + b); }); // (two laps: the finish times are b)
+const heatEngine = (H: { entries(): SF.RaceEntry[] }) => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries().map((e) => ({ ...e })) }); q.start(100000); return q; };
+const finish = (q: SF.Race, times: number[][]) => times.forEach(([i, a, b]) => { q.cross(i, 100000 + a); q.cross(i, 100000 + b); }); // (two laps: the finish times are b)
 const H = heatRace();
 let q1 = heatEngine(H); finish(q1, [[0, 5000, 11000], [1, 6000, 13000]]); q1.addTime(1, 2000);
 const rec1 = H.record(q1);
@@ -62,7 +66,7 @@ ok('...in the order the participants first raced', H.spentBy().map((x: number[])
 ok('a heat race that has not raced yet has nothing', heatRace().spentBy().length === 0);
 { const n = race(); n.cars[0].done = true; n.cars[0].total = NaN; n.cars[1].done = true; n.cars[1].total = 9000; n.stop(12000);
   const H0 = heatRace(), rec = H0.record(n);
-  ok('a time that is not a number is not put in the result: the row has no figures, and the heat race leaves it out of the sum', !('spent' in rec.rows.find((x: any) => x.participant === 0)) && rec.rows.find((x: any) => x.participant === 1).spent === 9000 && JSON.stringify(H0.spentBy().sort((a: number[], b: number[]) => a[0] - b[0])) === JSON.stringify([[1, 9000, 9000], [2, 12000, 12000]]));
+  ok('a time that is not a number is not put in the result: the row has no figures, and the heat race leaves it out of the sum', !('spent' in rec.rows.find((x: SF.HeatResultRow) => x.participant === 0)) && rec.rows.find((x: SF.HeatResultRow) => x.participant === 1).spent === 9000 && JSON.stringify(H0.spentBy().sort((a: number[], b: number[]) => a[0] - b[0])) === JSON.stringify([[1, 9000, 9000], [2, 12000, 12000]]));
 }
 { const A = heatRace(); // results of before 1.63.0 (a heat race that was interrupted and carried on) have no such figures: the race time counts, the correction of the review is taken off for the time on the clock
   A.restore({ v: 1, schedule: sched, idx: 1, results: [{ heat: 1, rows: [{ participant: 0, pos: 1, laps: 2, total: 12000, adjMs: 1000, best: 5000, points: 0 }, { participant: 1, pos: 2, laps: 2, total: 13000, best: 5000, points: 0 }] }], finalPlan: null, picks: {} });
@@ -77,15 +81,15 @@ ok('a heat race that has not raced yet has nothing', heatRace().spentBy().length
 }
 
 // ---- the widget ----
-const mkS = (eng: SF.Race, over: any = {}) => {
+const mkS = (eng: SF.Race, over: Record<string, unknown> = {}) => {
   const st = eng.standings();
   return { eng, now: 100000 + 20000, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r) => r.car === c),
     flashOf: () => null, personalBest: () => Infinity, ...over };
 };
-const heatInfo = (h: any, more: any = {}) => ({ idx: h.idx, count: h.count, by: 'laps', list: [], ...(h.results.length ? { before: h.spentBy() } : {}), ...more });
-const show = (type: string, lane: number, S: any, opt?: any) => T.content({ type, lane, opt: opt || {} }, S).html;
+const heatInfo = (h: TotalTimeHeats, more: Record<string, unknown> = {}) => ({ idx: h.idx, count: h.count, by: 'laps', list: [], ...(h.results.length ? { before: h.spentBy() } : {}), ...more });
+const show = (type: string, lane: number, S: unknown, opt?: Record<string, unknown>) => T.content({ type, lane, opt: opt || {} }, S).html;
 { // heat 3: participant 2 on lane 0 and participant 0 on lane 1; heats 1 and 2 are done (above)
-  const q3 = heatEngine(H), S = (o: any = {}, now = 105000) => mkS(q3, { now, phase: 'running', heat: heatInfo(H), ...o });
+  const q3 = heatEngine(H), S = (o: Record<string, unknown> = {}, now = 105000) => mkS(q3, { now, phase: 'running', heat: heatInfo(H), ...o });
   ok('the widget is in the folder Lap Times and Records, for one driver (a lane), with the settings for the time of and the penalties', (() => { const d = Wd.def('totaltime'); return !!d && d.label === 'Total Time' && d.group === 'Lap Times and Records' && d.perLane === true && d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'scope,penalties'; })());
   ok('...next to the Current Lap Time widget', (() => { const l = Wd.REGISTRY.filter((x: SF.WidgetKind) => x.group === 'Lap Times and Records').map((x: SF.WidgetKind) => x.type); return l.indexOf('totaltime') === l.indexOf('laptime') + 1; })());
   ok('in this heat it shows the time the driver has been racing in this heat (5 s after the start)', show('totaltime', 0, S()) === '5.000' && show('totaltime', 1, S()) === '5.000');
@@ -135,16 +139,16 @@ const show = (type: string, lane: number, S: any, opt?: any) => T.content({ type
 // ---- Order by: Total time ----
 { const r = race();
   r.cross(0, 4000); r.cross(0, 12000); r.cross(1, 5000); r.cross(1, 9000); // lane 1 finishes first, lane 0 second, lane 2 is still racing
-  const list = r.standings(), S = mkS(r, { now: 100000, heat: null }), by = (key: string, dir?: string) => T.ordered(list, { orderBy: key, orderDir: dir }, S).map((x: any) => x.car.driverName).join();
+  const list = r.standings(), S = mkS(r, { now: 100000, heat: null }), by = (key: string, dir?: string) => T.ordered(list, { orderBy: key, orderDir: dir }, S).map((x: SF.RaceStanding) => x.car.driverName).join();
   ok('"Total time" is in the Order by list, twice: for this race or heat and for all heats so far, the shortest time is the best', Bo.KEYS.length === 18 && ['totaltime', 'totaltimeall'].every(k => Bo.info(k).best === 'low' && Bo.CHOICES.some((c: string[]) => c[0] === k)) && Bo.info('totaltime').label === 'Total time (this race or heat)' && Bo.info('totaltimeall').label === 'Total time (all heats so far)');
   ok('...with a hint that says only a car that has finished has a time', /Only a car that has finished/.test(Bo.hintOf('totaltime')) && /Only a car that has finished/.test(Bo.hintOf('totaltimeall')) && !/Only a car/.test(Bo.hintOf('best')));
   ok('the shortest total time comes first; the car that is still racing stays below the cars that finished', by('totaltime') === 'Sam,Alex,Kim');
   ok('...Worst first turns the finished cars round, and the car that is still racing is still last', by('totaltime', 'worst') === 'Alex,Sam,Kim');
-  ok('...the Position column counts the rows of the board (1, 2, 3) and the rows know their race place', (() => { const o = T.ordered(list, { orderBy: 'totaltime' }, S); return o.map((x: any) => x.pos).join() === '1,2,3' && o.every((x: any) => x.byOrder) && o[0].racePos === 1 && T.ordered(list, { orderBy: 'totaltime', orderDir: 'worst' }, S)[0].racePos === 2; })());
+  ok('...the Position column counts the rows of the board (1, 2, 3) and the rows know their race place', (() => { const o = T.ordered(list, { orderBy: 'totaltime' }, S); return o.map((x: OrderedRow) => x.pos).join() === '1,2,3' && o.every((x: OrderedRow) => x.byOrder) && o[0].racePos === 1 && T.ordered(list, { orderBy: 'totaltime', orderDir: 'worst' }, S)[0].racePos === 2; })());
   ok('a time penalty counts: 5 s for the car that finished first puts it behind the other', (() => { r.addTime(1, 5000); const b = by('totaltime'); r.cars[1].extraMs = 0; return b === 'Alex,Sam,Kim'; })());
   ok('a correction of the review counts too', (() => { r.adjust(0, { ms: -4000 }); const b = by('totaltime'); r.adjust(0, { ms: 4000 }); return b === 'Alex,Sam,Kim'; })());
-  ok('nobody has finished yet: nobody has a value and the board follows the race', (() => { const n = race(); n.cross(0, 4000); n.cross(1, 5000); const L = n.standings(); return T.ordered(L, { orderBy: 'totaltime' }, mkS(n, { heat: null })).map((x: any) => x.car.driverName).join() === L.map((x: any) => x.car.driverName).join(); })());
-  ok('a car that is out of the race (retired, disqualified) has no total time, and stays below', (() => { const n = race(); n.cross(0, 4000); n.cross(0, 12000); n.cross(1, 5000); n.cross(1, 9000); n.setDq(1, true); const L = n.standings(); return T.ordered(L, { orderBy: 'totaltime' }, mkS(n, { heat: null })).map((x: any) => x.car.driverName)[0] === 'Alex'
+  ok('nobody has finished yet: nobody has a value and the board follows the race', (() => { const n = race(); n.cross(0, 4000); n.cross(1, 5000); const L = n.standings(); return T.ordered(L, { orderBy: 'totaltime' }, mkS(n, { heat: null })).map((x: SF.RaceStanding) => x.car.driverName).join() === L.map((x: SF.RaceStanding) => x.car.driverName).join(); })());
+  ok('a car that is out of the race (retired, disqualified) has no total time, and stays below', (() => { const n = race(); n.cross(0, 4000); n.cross(0, 12000); n.cross(1, 5000); n.cross(1, 9000); n.setDq(1, true); const L = n.standings(); return T.ordered(L, { orderBy: 'totaltime' }, mkS(n, { heat: null })).map((x: SF.RaceStanding) => x.car.driverName)[0] === 'Alex'
     && T.orderValue('totaltime', n.cars[1], mkS(n, { heat: null }), 20000) === null && T.orderValue('totaltime', n.cars[0], mkS(n, { heat: null }), 20000) === 12000 && (n.cars[2].retired = true, T.orderValue('totaltime', n.cars[2], mkS(n, { heat: null }), 20000) === null); })());
   ok('a car that retired, and a car that is disqualified, each have no total time even when the other flag is not set', (() => { const n = race(); n.cross(0, 4000); n.cross(0, 12000); n.cross(1, 5000); n.cross(1, 9000); const s = mkS(n, { heat: null });
     const base = T.orderValue('totaltime', n.cars[0], s, 20000); n.cars[0].retired = true; const r = T.orderValue('totaltime', n.cars[0], s, 20000); n.cars[0].retired = false; n.cars[0].dq = true; const d = T.orderValue('totaltime', n.cars[0], s, 20000);
@@ -155,8 +159,8 @@ const show = (type: string, lane: number, S: any, opt?: any) => T.content({ type
   const Hy = twoDone(), q3 = heatEngine(Hy); finish(q3, [[0, 4000, 7000], [1, 6000, 8000]]); // lane 0 = participant 2 (14 s before), lane 1 = participant 0 (11 s before): this heat 7 s and 8 s, in all 21 s and 19 s
   const L3 = q3.standings(), S3 = mkS(q3, { now: 100000 + 50000, phase: 'review', heat: heatInfo(Hy) });
   ok('the value of this heat and of all heats so far are different things (7 s and 8 s in this heat, 21 s and 19 s in all)', T.orderValue('totaltime', q3.cars[0], S3, 150000) === 7000 && T.orderValue('totaltime', q3.cars[1], S3, 150000) === 8000 && T.orderValue('totaltimeall', q3.cars[0], S3, 150000) === 21000 && T.orderValue('totaltimeall', q3.cars[1], S3, 150000) === 19000);
-  ok('...the board of this heat has the driver who was quicker in this heat first (participant 2), the board of all heats the driver with the shortest sum (participant 0)', T.ordered(L3, { orderBy: 'totaltime' }, S3).map((x: any) => x.car.participant).join() === '2,0' && T.ordered(L3, { orderBy: 'totaltimeall' }, S3).map((x: any) => x.car.participant).join() === '0,2');
-  ok('...and Worst first turns that round', T.ordered(L3, { orderBy: 'totaltimeall', orderDir: 'worst' }, S3).map((x: any) => x.car.participant).join() === '2,0');
+  ok('...the board of this heat has the driver who was quicker in this heat first (participant 2), the board of all heats the driver with the shortest sum (participant 0)', T.ordered(L3, { orderBy: 'totaltime' }, S3).map((x: SF.RaceStanding) => x.car.participant).join() === '2,0' && T.ordered(L3, { orderBy: 'totaltimeall' }, S3).map((x: SF.RaceStanding) => x.car.participant).join() === '0,2');
+  ok('...and Worst first turns that round', T.ordered(L3, { orderBy: 'totaltimeall', orderDir: 'worst' }, S3).map((x: SF.RaceStanding) => x.car.participant).join() === '2,0');
   ok('a car that is still racing in a later heat has no value in either list', (() => { const q = heatEngine(Hy); finish(q, [[1, 4000, 9000]]); const s = mkS(q, { now: 100000 + 12000, heat: heatInfo(Hy) }); return T.orderValue('totaltimeall', q.cars[0], s, 112000) === null && T.orderValue('totaltimeall', q.cars[1], s, 112000) === 20000; })());
 }
 

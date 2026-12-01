@@ -79,12 +79,12 @@ test('the worker answers a request that finishes later, and the backup is publis
 test("Timing's part and the library's part of a backup run side by side, and either failing leaves no finished backup", async (t: import('node:test').TestContext) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-backupboth-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const events: any[] = [];
+  const events: string[] = [];
   const client = {
     installationId: 'timing-test',
     status: async () => ({ databaseId: 'db', recoveryId: 'rc', revision: 3 }),
     handle: {
-      backup: async (input: any) => {
+      backup: async (input: { destination: string }) => {
         events.push('library start');
         fs.writeFileSync(input.destination, 'library');
         events.push('library done');

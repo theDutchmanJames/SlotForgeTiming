@@ -1,11 +1,11 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert/strict'), P = require('../renderer/parallel'), H = require('../renderer/hardware');
-function fixture(settings: any = {}) {
-  let receive: any, opens = 0, closes = 0, failing = false;
+function fixture(settings: Partial<SF.Settings> = {}) {
+  let receive: (e: unknown) => void, opens = 0, closes = 0, failing = false;
   const link = P.createLink(), state = { settings: { timingHw: 'parallel', ...settings } };
-  const api = { onParallel: (f: any) => { receive = f; }, parallelOpen: async (c: any) => { opens++; if (failing) throw Error('Driver unavailable'); receive({ type: 'sample', seq: 1, at: 100100, status: 128, control: 11, gap: 1 }); return { connected: true, config: c, clockUncertainty: 0.01 }; }, parallelClose: async () => { closes++; await new Promise(r => setImmediate(r)); receive({ type: 'state', connected: false }); } };
+  const api = { onParallel: (f: (e: unknown) => void) => { receive = f; }, parallelOpen: async (c: unknown) => { opens++; if (failing) throw Error('Driver unavailable'); receive({ type: 'sample', seq: 1, at: 100100, status: 128, control: 11, gap: 1 }); return { connected: true, config: c, clockUncertainty: 0.01 }; }, parallelClose: async () => { closes++; await new Promise(r => setImmediate(r)); receive({ type: 'state', connected: false }); } };
   const context = vm.createContext({ ParallelPort: { ...P, link }, Hardware: H, state, api, performance: { now: () => 100, timeOrigin: 100000 }, console });
   vm.runInContext(fs.readFileSync(require('path').join(__dirname, '../renderer/parallelclient.js'), 'utf8'), context);
-  return { run: (code: string) => vm.runInContext(code, context), state, link, emit: (e: any) => receive(e), opens: () => opens, closes: () => closes, fail: () => { failing = true; } };
+  return { run: <T = unknown>(code: string): T => vm.runInContext(code, context), state, link, emit: (e: unknown) => receive(e), opens: () => opens, closes: () => closes, fail: () => { failing = true; } };
 }
 (async () => {
   const f = fixture(); await f.run('ppConnect()'); assert(f.link.connected); assert.equal(f.link.samples, 1);

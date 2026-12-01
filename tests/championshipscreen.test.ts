@@ -1,45 +1,51 @@
 // 1.55.0: championships on screen: the Championships page in Race Setup (list, editor with rounds, sessions and roster, undo, save), the card with the next session on Home and loading it,
 // the tag on the race screen, in the saved race, in the snapshot of a race that comes back and in the results, against a stand-in for the app window.
 const vm = require('vm'), fs = require('fs'), path = require('path');
+/** A session of a championship's round, as the record keeps it (championship.ts clean). */
+interface ChampSessionRef { id: string; setup: string; share?: number }
+/** The race that is open on screen (state.race), as far as the checks read it. */
+interface ChampRaceOnScreen { champ?: SF.ChampTag; track: SF.Track; setup: SF.RaceSetup }
+/** The draft of the championship editor (chEd.draft, championship.ts clean), as far as the checks read it. */
+interface ChampEditorDraft { teamMode: string; tie: string; sprintRound: string; guestRule: boolean; roster: unknown[]; rounds: { name: string; sessions: ChampSessionRef[] }[] }
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
-process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack || e.message); process.exit(1); });
+process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
-const els = {};
-const keyListeners = new Set(); const document = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
-const store: any = {
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } });
+const els: Record<string, SF.ScreenTestElement> = {};
+const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els)[id] || ((els)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const store: any = { // any: test fake (the records the page lists and saves, read back deeply by the checks: championships with renderer-only types)
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i })), racesetups: [], weathersystems: [], fuelrules: [], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
-const saved: any[] = [], added: any[] = [], updated: any[] = [];
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const saved: [SF.NewSession, SF.NewLap[]][] = [], added: [string, any][] = [], updated: [string, string, any][] = []; // any: a record the page adds (a championship: renderer-only types, read deeply); any: the record of an update (the same)
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: SF.ScreenTestListener[]; dyn: SF.ScreenTestListener[]; cmd: SF.ScreenTestListener[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live share's messages, as JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
-const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
-  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
+const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
+const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface the page calls: its members are wrapped and added by name below)
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Record<string, unknown>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: any, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  saveSession: async (s: SF.NewSession, l: SF.NewLap[]) => { saved.push([s, l]); }, add: async (e: string, rec: unknown) => { added.push([e, rec]); return {}; }, update: async (e: string, id: string, rec: unknown) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
-const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
+const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && (x as Error).stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
-for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
+for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
-const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
+const say = (m: string, c: unknown) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
-const phase = () => run('live.phase');
-const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };const C = require(R + 'renderer/championship.js');
-const resumes: any[] = [], removed = [];
+const until = async (cond: () => unknown, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
+const key = (k: string) => run<{ key(e: object): unknown }>('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const phase = () => run<string>('live.phase');
+const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
+const openRace = async (setup: Record<string, unknown>, track: unknown, r: unknown, extra: Record<string, unknown> = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };const C = require(R + 'renderer/championship.js');
+const resumes: { race: { champ?: SF.ChampTag } }[] = [], removed = [];
 store.teams = [{ id: 'tm1', name: 'Foxes', drivers: ['d1', 'd2'] }, { id: 'tm2', name: 'Arrows', drivers: ['d3'] }];
 store.layouts = [{ id: 'L1', name: 'Plain', ratioW: 16, ratioH: 9, widgets: [] }];
 store.championships = [];
@@ -48,15 +54,15 @@ const SRA = { id: 's-race', name: 'Club Night heat', sessionType: 'race', track:
 store.racesetups = [SPR, SQU, SRA, STO];
 // a store that remembers what is added, changed and deleted (the stand-in of the other tests only notes it down)
 const nid = (() => { let n = 0; return (e: string) => e + '-' + (++n); })();
-const real = { add: async (e: string, rec: any) => { const row = { ...JSON.parse(JSON.stringify(rec)), id: nid(e) }; (store[e] = store[e] || []).push(row); added.push([e, rec]); return row; },
-  update: async (e: string, id: string, rec: any) => { const row = store[e].find((r: any) => r.id === id); Object.assign(row, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
-  remove: async (e: string, id: string) => { store[e] = store[e].filter((r: any) => r.id !== id); removed.push([e, id]); } };
-for (const k of Object.keys(real)) api[k] = (...x: any[]) => { x.forEach(v => structuredClone(v)); return (real as any)[k](...x); };
-api.saveResume = async (s: any) => { resumes.push(JSON.parse(JSON.stringify(s))); return true; }; api.clearResume = async () => {}; api.getResume = async () => (ctx.__resume ? JSON.parse(JSON.stringify(ctx.__resume)) : null);
+const real = { add: async (e: string, rec: unknown) => { const row = { ...JSON.parse(JSON.stringify(rec)), id: nid(e) }; (store[e] = store[e] || []).push(row); added.push([e, rec]); return row; },
+  update: async (e: string, id: string, rec: unknown) => { const row = store[e].find((r: { id: string }) => r.id === id); Object.assign(row, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
+  remove: async (e: string, id: string) => { store[e] = store[e].filter((r: { id: string }) => r.id !== id); removed.push([e, id]); } };
+for (const k of Object.keys(real)) api[k] = (...x: unknown[]) => { x.forEach(v => structuredClone(v)); return (real as any)[k](...x); }; // any: dynamic key (each method of real by its name, given what the page passed)
+api.saveResume = async (s: unknown) => { resumes.push(JSON.parse(JSON.stringify(s))); return true; }; api.clearResume = async () => {}; api.getResume = async () => (ctx.__resume ? JSON.parse(JSON.stringify(ctx.__resume)) : null);
 const mgr = () => E('setupmgr'), view = () => E('view');
-const btn = (d: any) => ({ target: { id: d.id || '', dataset: d, closest: (sel: string) => (sel === 'button' ? { id: d.id || '', dataset: d } : null) } });
-const click = (d: any) => mgr().onclick(btn(d)), change = (d: any, value: string, id = '') => mgr().onchange({ target: { dataset: d, value, id } });
-const homeClick = (d: any) => view().onclick(btn(d)), homeChange = (id: string, value: string, d: any = {}) => view().onchange({ target: { id, value, dataset: d } });
+const btn = (d: Record<string, string>) => ({ target: { id: d.id || '', dataset: d, closest: (sel: string) => (sel === 'button' ? { id: d.id || '', dataset: d } : null) } });
+const click = (d: Record<string, string>) => mgr().onclick(btn(d)), change = (d: Record<string, string>, value: string, id = '') => mgr().onchange({ target: { dataset: d, value, id } });
+const homeClick = (d: Record<string, string>) => view().onclick(btn(d)), homeChange = (id: string, value: string, d: Record<string, string> = {}) => view().onchange({ target: { id, value, dataset: d } });
 const home = async () => { run("state.tab = 'home'"); await run('render()'); await wait(150); return view().innerHTML; };
 const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'championships'"); await run('render()'); await wait(80); };
 
@@ -96,7 +102,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('...and the order is kept (it was Practice, Qualifying, Race; moving the first down and then the second up gives the same order again)', kinds === 'practice,qualifying,race'); }
   await change({ sf: '0:2:share' }, '50');
   say('the points of a race are changed to 50% (a sprint), and to 100% again', run('chEd.draft.rounds[0].sessions[2].share') === 50 && (await change({ sf: '0:2:share' }, '100'), run('chEd.draft.rounds[0].sessions[2].share') === 100));
-  const spy: any = { sel: '', node: {} }; mgr().querySelector = (sel: string) => { spy.sel = sel; return spy.node; };
+  const spy: { sel: string; node: { textContent?: string } } = { sel: '', node: {} }; mgr().querySelector = (sel: string) => { spy.sel = sel; return spy.node; };
   await change({ rf: '0:track' }, 't4'); mgr().oninput({ target: { dataset: { rf: '0:date' }, value: 'Sat 3 Oct' } }); mgr().oninput({ target: { dataset: { rf: '0:name' }, value: 'Opener' } }); /* (2.4.0: the date also shows in the line of the round, so it is typed first here) */ await change({ rf: '0:name' }, 'Opener');
   say('a round gets a track, a name and a date', run('chEd.draft.rounds[0].track') === 't4' && run('chEd.draft.rounds[0].name') === 'Opener' && run('chEd.draft.rounds[0].date') === 'Sat 3 Oct');
   say('...the name shows in the line of the round at once (the page is not drawn again, so typing keeps its place)', spy.sel === '[data-round="0"] .chrname' && spy.node.textContent === 'Opener');
@@ -126,7 +132,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   say('a driver is taken out of the roster', run('chEd.draft.roster.map(x => x.driver).join()') === 'd1,d2,d3');
 
   // ---------- undo, save, back ----------
-  { const before = run('chEd.draft.roster.length'); E('ch-undo').onclick(); await wait(10);
+  { const before = run<number>('chEd.draft.roster.length'); E('ch-undo').onclick(); await wait(10);
     say('Undo takes the last change back (the driver is in the roster again)', run('chEd.draft.roster.length') === before + 1); E('ch-redo').onclick(); await wait(10);
     say('...and Redo does it again', run('chEd.draft.roster.length') === before); }
   E('ch-name').oninput({ target: { value: '   ' } }); added.length = 0;
@@ -135,7 +141,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   E('ch-name').oninput({ target: { value: '  Club Cup 2026  ' } });
   await E('ch-save').onclick();
   { const rec = (added[0] || [])[1] || {};
-    say('Save adds the championship to the database: the name, the rounds with their sessions (race setup and share), the roster', added.length === 1 && added[0][0] === 'championships' && rec.name === 'Club Cup 2026' && rec.rounds.length === 2 && rec.rounds[0].name === 'Opener' && rec.rounds[0].track === 't4' && rec.rounds[0].sessions.map((s: any) => s.setup).join() === 's-prac,s-qual,s-race' && rec.roster.length === 3 && rec.roster[2].from === 2);
+    say('Save adds the championship to the database: the name, the rounds with their sessions (race setup and share), the roster', added.length === 1 && added[0][0] === 'championships' && rec.name === 'Club Cup 2026' && rec.rounds.length === 2 && rec.rounds[0].name === 'Opener' && rec.rounds[0].track === 't4' && rec.rounds[0].sessions.map((s: ChampSessionRef) => s.setup).join() === 's-prac,s-qual,s-race' && rec.roster.length === 3 && rec.roster[2].from === 2);
     say('...it says "Saved." and the second save is an update of the same championship, not another one', E('ch-msg').textContent === 'Saved.' && (await E('ch-save').onclick(), added.length === 1 && updated.length === 1 && updated[0][0] === 'championships'));
     say('...nothing about the screen is saved with it (no id inside, no draft state), the name without the spaces around it, also when it is an update', !('id' in rec) && !('id' in updated[0][2]) && updated[0][2].name === 'Club Cup 2026' && Object.keys(rec).sort().join() === 'bonusFast,bonusFastTop,bonusPole,bonusStart,drops,guestRule,name,points,pointsMode,pointsRest,roster,rounds,sprintRound,teamBest,teamMin,teamMode,teamRace,tie'); }
   await E('ch-back').onclick(); await wait(30);
@@ -146,16 +152,16 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   // ---------- editing, copying, deleting ----------
   await click({ edit: CH.id });
   say('Edit opens the championship as it was saved, with the round that is next open', run('chEd.id') === CH.id && /<details class="chround next" data-round="0" open>/.test(mgr().innerHTML) && /id="ch-name" value="Club Cup 2026"/.test(mgr().innerHTML) && mgr().innerHTML.includes('chpill next">Next'));
-  { const asked = []; ctx.confirm = (m: any) => { asked.push(m); return true; }; await E('ch-back').onclick(); await wait(50); ctx.confirm = () => true;
+  { const asked = []; ctx.confirm = (m: string) => { asked.push(m); return true; }; await E('ch-back').onclick(); await wait(50); ctx.confirm = () => true;
     say('Back with nothing changed does not ask, and is the list again', asked.length === 0 && run('chEd') === null && mgr().innerHTML.includes('id="newch"')); }
   await click({ dup: CH.id }); await wait(30);
   { const cp = store.championships[1];
-    say('Duplicate makes a copy: "(copy)" after the name, and new ids for the rounds and the sessions (so races of the first one never count for the copy)', store.championships.length === 2 && cp.name === 'Club Cup 2026 (copy)' && cp.rounds.length === 2 && cp.rounds[0].id !== CH.rounds[0].id && cp.rounds[0].sessions.every((s: any) => !CH.rounds[0].sessions.some((o: any) => o.id === s.id)) && cp.roster.length === 3); }
-  { const asked: any[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
+    say('Duplicate makes a copy: "(copy)" after the name, and new ids for the rounds and the sessions (so races of the first one never count for the copy)', store.championships.length === 2 && cp.name === 'Club Cup 2026 (copy)' && cp.rounds.length === 2 && cp.rounds[0].id !== CH.rounds[0].id && cp.rounds[0].sessions.every((s: ChampSessionRef) => !CH.rounds[0].sessions.some((o: ChampSessionRef) => o.id === s.id)) && cp.roster.length === 3); }
+  { const asked: string[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     await click({ del: store.championships[1].id }); say('Delete asks first, and "Cancel" keeps the championship', store.championships.length === 2 && asked.length === 1 && asked[0].includes('stay in Results and Records'));
     ctx.confirm = () => true; await click({ del: store.championships[1].id }); await wait(30);
     say('...after OK it is gone, and the list is drawn again', store.championships.length === 1 && mgr().innerHTML.includes('Club Cup 2026') && !mgr().innerHTML.includes('(copy)')); }
-  { const asked: any[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
+  { const asked: string[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     await click({ edit: CH.id }); await click({ sdel: '0:0' });
     say('removing a session of a round that was not driven does not ask', run('chEd.draft.rounds[0].sessions.length') === 2 && asked.length === 0); E('ch-undo').onclick(); await wait(10);
     say('...Undo puts it back', run('chEd.draft.rounds[0].sessions.length') === 3);
@@ -170,7 +176,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('Back with changes that are not saved asks first; "Cancel" stays in the editor', asked.length === 1 && asked[0].includes('Discard your unsaved changes to this championship?') && run('chEd') !== null);
     ctx.confirm = () => true; await E('ch-back').onclick(); await wait(50);
     say('...OK leaves the editor and shows the list', run('chEd') === null && mgr().innerHTML.includes('id="newch"')); }
-  { await setup(); await click({ edit: CH.id }); await click({ sadd: '0' }); const asked: any[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
+  { await setup(); await click({ edit: CH.id }); await click({ sadd: '0' }); const asked: string[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     const strip = (id: string) => E('setuptabs').onclick({ target: { closest: () => ({ dataset: { id } }) } });
     strip('fuel');
     say('another tab of Race Setup asks first while the championship has changes that are not saved; "Cancel" stays on the page', asked.length === 1 && asked[0].includes('Discard your unsaved changes to this championship?') && run('state.setupSub') === 'championships' && run('chEd') !== null);
@@ -189,7 +195,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('...a championship with every session driven says "6 of 6 sessions driven · finished"', mgr().innerHTML.includes('6 of 6 sessions driven · finished'));
     // a round with one session that was driven: only that session asks before it goes
     store.sessions = [dr(0, 0, 0)]; await setup(); await click({ edit: CH.id });
-    const asked: any[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
+    const asked: string[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     await click({ sdel: '0:1' });
     say('removing a session that was not driven does not ask, even when another session of its round was driven', asked.length === 0 && run('chEd.draft.rounds[0].sessions.length') === 2);
     await click({ sdel: '0:0' });
@@ -216,7 +222,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   { const h = await home();
     say('2.4.0: the championship is in the race setup list of Start a race, in a group of its own, and nothing of it is on Home until it is picked', h.includes('<optgroup label="Championships"><option value="champ:ch1">Club Cup 2026</option></optgroup>') && h.indexOf('<optgroup label="Race setups">') < h.indexOf('<optgroup label="Championships">') && !h.includes('id="champsel"') && !h.includes('id="champband"') && !h.includes('Round 1')); }
   await homeChange('setup', 'champ:ch1'); await wait(300);
-  { const h = view().innerHTML, s = run('state.settings');
+  { const h = view().innerHTML, s = run<SF.Settings>('state.settings');
     say('picking it loads its first session by itself: the practice of round 1 is the race setup, the session is remembered, and the championship is the one picked in the list', s.champId === 'ch1' && s.lastSetupId === 's-prac' && s.champTag && s.champTag.champId === 'ch1' && s.champTag.roundId === 'r1' && s.champTag.sessionId === 'a1' && s.champTag.setupId === 's-prac' && /<option value="champ:ch1" selected>Club Cup 2026/.test(h));
     say('...two lines: Now, the practice of round 1 (its race setup and the track of the round), and Up next, the qualifying', h.includes('id="champband"') && nowLine(h, 'Round 1 · Opener · Practice') && h.includes('<span class="muted">Practice 5 min · Big track</span>') && nextLine(h, 'Round 1 · Opener · Qualifying') && h.includes('Qualifying 5 min · Big track'));
     say('...beside them: Skip practice, a choice of another session (every session of every round) and Standings', h.includes('data-chskip="0:0"') && h.includes('>Skip practice<') && h.includes('id="champpick"') && h.includes('Round 2 · Final') && h.includes('Other session…') && h.includes('data-chall="ch1"'));
@@ -225,7 +231,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('...the drivers of the roster come first in the driver boxes (in the order of the roster, Sam before Alex; Kim joins in round 2 and is a guest in round 1), the others after them as guests', (hh => hh.includes('<optgroup label="Club Cup 2026: the roster">') && hh.includes('<optgroup label="Other drivers (they drive as guests)">'))(h)
       && (() => { const o = h.slice(h.indexOf('<optgroup label="Club Cup 2026: the roster">'), h.indexOf('</optgroup>', h.indexOf('<optgroup label="Club Cup 2026: the roster">'))); return o.indexOf('>Sam<') > 0 && o.indexOf('>Sam<') < o.indexOf('>Alex') && !o.includes('Kim'); })()); }
   await homeChange('setup', 's-race'); await wait(200);
-  { const h = view().innerHTML, s = run('state.settings');
+  { const h = view().innerHTML, s = run<SF.Settings>('state.settings');
     say('a race setup from the list makes it a normal race again: the championship and its session are let go, and the lines are gone', s.champTag === null && !s.champId && s.lastSetupId === 's-race' && !h.includes('id="champband"') && !h.includes('<optgroup label="Club Cup 2026: the roster">') && !/<option value="champ:ch1" selected>/.test(h) && /<option value="s-race" selected>/.test(h));
     await homeChange('setup', 'champ:ch1'); await wait(300);
     say('...picking the championship again loads its next session again', run('state.settings.champTag.sessionId') === 'a1' && view().innerHTML.includes('id="champband"')); }
@@ -266,7 +272,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('a session with a Time Token Session says that it can not be part of a championship, and nothing is loaded', h.includes('is a Time Token Session, which can not be part of a championship') && !run('state.settings.champTag'));
     await homeChange('champpick', '0:0'); await wait(100);
     say('...picking it from the choice does not load it: the reason is shown, and the race stays a normal race', view().innerHTML.includes('role="alert"') && run('state.settings.champTag') === null);
-    store.championships = [JSON.parse(JSON.stringify(C.clean({ ...odd, rounds: odd.rounds.map((r: any, i: number) => (i ? r : { ...r, sessions: [{ id: 'a1', setup: 's-prac' }, ...r.sessions.slice(1)] })) }, true)))]; }
+    store.championships = [JSON.parse(JSON.stringify(C.clean({ ...odd, rounds: odd.rounds.map((r: { sessions: ChampSessionRef[] }, i: number) => (i ? r : { ...r, sessions: [{ id: 'a1', setup: 's-prac' }, ...r.sessions.slice(1)] })) }, true)))]; }
   { const keep = store.championships, z = JSON.parse(JSON.stringify(keep[0])); z.rounds[0].sessions = [{ id: 'a1', setup: 's-prac' }, { id: 'a3', setup: 's-race', share: 0 }, { id: 'a4', setup: 's-race', share: 50 }];
     store.championships = [JSON.parse(JSON.stringify(C.clean(z, true)))]; run("state.settings.champTag = null; state.settings.lastSetupId = 's-race'; homeChampAuto = ''");
     await home(); await wait(300); const h = view().innerHTML;
@@ -278,7 +284,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   await homeChange('champpick', '0:2'); await wait(150);
   say('before the start: the race of round 1 is loaded for the four lanes', run('state.settings.champTag.sessionId') === 'a3' && nowLine(view().innerHTML, 'Round 1 · Opener · Race') && /id="start"(?![^>]*disabled)/.test(view().innerHTML));
   run('state.speed = 40'); await homeClick({ id: 'start' }); await wait(150);
-  { const r = run('state.race');
+  { const r = run<ChampRaceOnScreen>('state.race');
     say('Start race takes the tag along: the race that is started counts for the championship (round 1, session 3, a race at 100%)', r && r.champ && r.champ.id === 'ch1' && r.champ.round === 1 && r.champ.roundId === 'r1' && r.champ.sessionId === 'a3' && r.champ.session === 3 && r.champ.kind === 'race' && r.champ.share === 100 && r.champ.name === 'Club Cup 2026');
     say('...on the track of the round (Big track)', r.track.id === 't4' && r.setup.id === 's-race');
     await run('render()'); await wait(150);
@@ -286,7 +292,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('the race screen shows the tag next to the name of the race: "Club Cup 2026 · Round 1 · Race"', host.includes('id="chtag"') && host.includes('Club Cup 2026 · Round 1 · Race') && host.includes('Club Night heat')); }
   saved.length = 0; resumes.length = 0;
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-  say('while the race goes on, the snapshot for a resume carries the tag too', await (async () => { await wait(300); key('1'); await wait(100); await until(() => resumes.length > 0, 4000); return resumes.length > 0 && resumes[resumes.length - 1].race.champ && resumes[resumes.length - 1].race.champ.sessionId === 'a3'; })());
+  say('while the race goes on, the snapshot for a resume carries the tag too', await (async () => { await wait(300); key('1'); await wait(100); await until(() => resumes.length > 0, 4000); return resumes.length > 0 && resumes[resumes.length - 1].race.champ && resumes[resumes.length - 1].race.champ!.sessionId === 'a3'; })());
   for (let n = 0; n < 3; n++) for (const k of ['1', '2', '3', '4']) { key(k); await wait(60); }
   await until(() => phase() !== 'running', 6000); await until(() => saved.length > 0, 6000); await wait(100);
   { const s = saved[0] && saved[0][0];
@@ -302,7 +308,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
 
   // ---------- 1.78.0: the editor with a rail (board 10 in docs/ui-reference/race-systems) ----------
   { const keep = { champs: store.championships, sessions: store.sessions };
-    const SESS = (id: string, round: string, ses: string, over?: any) => ({ id, date: '2026-10-0' + id.slice(-1), standings: [], champ: { id: 'chw', roundId: round, sessionId: ses, ...(over || {}) } });
+    const SESS = (id: string, round: string, ses: string, over?: Record<string, unknown>) => ({ id, date: '2026-10-0' + id.slice(-1), standings: [], champ: { id: 'chw', roundId: round, sessionId: ses, ...(over || {}) } });
     store.championships = [JSON.parse(JSON.stringify(C.clean({ id: 'chw', name: 'Thursday Cup', rounds: [
       { id: 'r1', name: 'Opener', track: 't4', sessions: [{ id: 'a1', setup: 's-prac' }, { id: 'a2', setup: 's-qual' }, { id: 'a3', setup: 's-race' }] },
       { id: 'r2', name: 'Sprint night', track: 't4', sessions: [{ id: 'b1', setup: 's-prac' }, { id: 'b2', setup: 's-qual' }, { id: 'b3', setup: 's-race', share: 50 }] },
@@ -310,7 +316,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
       roster: [{ driver: 'd1', team: 'tm1' }, { driver: 'd2', team: 'tm1' }, { driver: 'd3', team: 'tm2' }, { driver: 'd4', team: '' }], bonusFast: 1, drops: 1 }, true)))];
     store.sessions = [SESS('s1', 'r1', 'a1'), SESS('s2', 'r1', 'a2'), SESS('s3', 'r1', 'a3'), SESS('s4', 'r2', 'b1', { off: true })];
     await setup(); await click({ edit: 'chw' });
-    const h = mgr().innerHTML, draft = () => run('chEd.draft'), open = (id: string) => new RegExp(`id="${id}" open>`).test(mgr().innerHTML);
+    const h = mgr().innerHTML, draft = () => run<ChampEditorDraft>('chEd.draft'), open = (id: string) => new RegExp(`id="${id}" open>`).test(mgr().innerHTML);
     say('the editor is a page with the look of the system forms: Edit championship, the name (ch-name), Undo and Redo as icon buttons, the pink form (ss-ch), and a bar with Back and Save championship', h.includes('>Edit championship</h3>') && /id="ch-name" value="Thursday Cup"/.test(h) && /id="ch-undo"[^>]*aria-label="Undo"/.test(h) && /id="ch-redo"[^>]*aria-label="Redo"/.test(h)
       && h.includes('class="rsform rspage setupform ss-ch"') && h.includes('id="ch-form"') && h.includes('id="ch-back"') && h.includes('id="ch-save"') && h.includes('>Save championship</button>') && h.includes('id="ch-msg"') && h.includes('Nothing is written until you press Save.'));
     say('...the name has its hint for a screen reader, and the picture of a championship is the tile', h.includes('aria-describedby="ch-namehint"') && h.includes('The name shows on the Home tab, on the race screen and in the results of every session of this championship.') && h.includes(run("Icons.PATHS['championship']")));

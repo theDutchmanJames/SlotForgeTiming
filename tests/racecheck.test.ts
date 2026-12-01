@@ -9,14 +9,14 @@ const RC = require('../renderer/racecheck.js'),
   SW = require('../renderer/setupwords.js');
 const { code, has } = require('./source.cjs');
 
-const chips = (o?: any) => HS.chips({ hardware: 'none', netOn: true, hasSetup: true, drivers: 34, cars: 62, tracks: 9, ...o });
-const next = (o?: any) => ({ hasSetup: true, setupName: 'Check race', issues: [], entries: 4, lanes: 4, trackName: 'Club Oval', systems: ['Penalties'], layoutName: 'Default layout', audioName: 'Club voice', names: 'Anna, Bjorn', ...o });
+const chips = (o?: Record<string, unknown>) => HS.chips({ hardware: 'none', netOn: true, hasSetup: true, drivers: 34, cars: 62, tracks: 9, ...o });
+const next = (o?: Record<string, unknown>) => ({ hasSetup: true, setupName: 'Check race', issues: [], entries: 4, lanes: 4, trackName: 'Club Oval', systems: ['Penalties'], layoutName: 'Default layout', audioName: 'Club voice', names: 'Anna, Bjorn', ...o });
 
 test('the next race: what must be fixed first (red, Start stays off), then what is good to know, then what is ready', () => {
   const c = RC.build({ ...next({ issues: ['A car is used more than once.', 'Every heat needs at least one human driver. Adjust the heat plan.'], audioName: '' }), chips: chips() });
-  const race = c.sections.find((s: any) => s.key === 'race');
+  const race = c.sections.find((s: { key: string }) => s.key === 'race');
   assert.deepEqual(
-    race.items.map((x: any) => x.level),
+    race.items.map((x: { level: string }) => x.level),
     ['bad', 'bad', 'warn', 'ok', 'ok', 'ok'],
     'bad first, then warn, then ok'
   );
@@ -27,13 +27,13 @@ test('the next race: what must be fixed first (red, Start stays off), then what 
   assert.equal(race.title, 'Next race · Check race');
   assert.equal(c.ready, false);
   assert.equal(c.lights.race, 'bad');
-  assert(!race.items.some((x: any) => /^Drivers and cars/.test(x.title)), 'a problem with the drivers or cars: no tick for them');
+  assert(!race.items.some((x: { title: string }) => /^Drivers and cars/.test(x.title)), 'a problem with the drivers or cars: no tick for them');
   // all fine: ticks, the audio set, Ready to start
   const ok = RC.build({ ...next(), chips: chips() });
   assert.equal(ok.sections[0].note, 'Ready to start');
   assert.equal(ok.lights.race, 'ok');
   assert.deepEqual(
-    ok.sections[0].items.map((x: any) => x.title),
+    ok.sections[0].items.map((x: { title: string }) => x.title),
     ['Drivers and cars on all 4 lanes', 'Club Oval · 4 lanes', 'Race systems ready', 'Race screen', 'Audio set']
   );
   // no audio set: amber, still ready
@@ -96,10 +96,10 @@ test('the Setup Sheet: six kinds, the Race card is one race, Heats and Endurance
   assert.equal(SW.pick({ sessionType: 'practice' }, { kind: 'endurance' }).sessionType, 'endurance');
   const S = require('../schema.js').racesetups;
   assert.deepEqual(
-    S.rail.map((r: any) => r.id + ':' + r.groups.join('+')),
+    S.rail.map((r: { id: string; groups: string[] }) => r.id + ':' + r.groups.join('+')),
     ['race:session+length', 'heats:heats+scoring', 'start:lights+start+call', 'endurance:endurance', 'rules:rules', 'screens:screens', 'service:service', 'advanced:trackmate+box']
   );
-  const groupOf = (k: string) => S.fields.find((f: any) => f.key === k).group;
+  const groupOf = (k: string) => S.fields.find((f: SF.SchemaFieldDef) => f.key === k).group;
   assert.deepEqual(['lightsMin', 'lightsMax'].map(groupOf), ['lights', 'lights']);
   assert.deepEqual(['trackCallAction', 'trackCallYellowPower', 'trackCallRedPower', 'trackcallWindow'].map(groupOf), ['call', 'call', 'call', 'call']);
   assert.deepEqual(['points', 'countBy', 'finals'].map(groupOf), ['scoring', 'scoring', 'scoring'], 'the scoring of heats is with the heats');
