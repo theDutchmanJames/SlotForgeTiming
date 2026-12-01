@@ -261,3 +261,4 @@ if (require.main === module) {
   fs.writeFileSync(path.join(output, 'geometry.json'), JSON.stringify({ definition: p, geometry: data }, null, 2));
   console.log('Generated piece.svg and geometry.json');
 }
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 5)

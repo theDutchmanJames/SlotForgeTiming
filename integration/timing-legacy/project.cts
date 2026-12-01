@@ -6,8 +6,8 @@ const projectionRoot = fs.existsSync(path.join(__dirname, 'projection'))
   : path.resolve(__dirname, '../..');
 const E = require(path.join(projectionRoot, 'paddock-historical-evidence.js'));
 const PROJECTION_VERSION = 2; // Native omission semantics; no public intake permission.
-function car(raw, { raceClasses = [], databaseId } = {}) {
-  const data = {
+function car(raw, { raceClasses = [], databaseId }: any = {}) {
+  const data: any = {
     name: String(raw.name || [raw.brand, raw.manufacturer, raw.model].filter(Boolean).join(' ') || raw.id),
     maker: raw.brand || '',
     marque: raw.manufacturer || '',
@@ -49,7 +49,7 @@ function car(raw, { raceClasses = [], databaseId } = {}) {
     ...(raw.paddock?.databaseId === databaseId && raw.paddock?.carId ? { existingCarId: raw.paddock.carId } : {})
   };
 }
-function session(raw, laps, { databaseId, carIds = {} } = {}) {
+function session(raw, laps, { databaseId, carIds = {} }: any = {}) {
   const rawOriginal = structuredClone({ session: raw, laps }),
     result = { originalId: raw.id, sessionId: raw.id, rawOriginal };
   // Local adoption preserves every source field. Projection is additional,
@@ -65,3 +65,4 @@ function session(raw, laps, { databaseId, carIds = {} } = {}) {
   }
 }
 module.exports = { car, session, PROJECTION_VERSION };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 5)

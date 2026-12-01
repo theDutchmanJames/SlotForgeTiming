@@ -101,7 +101,7 @@ function discover({ appData }) {
   }
   return [];
 }
-function open({ profile, sourceId } = {}) {
+function open({ profile, sourceId }: any = {}) {
   const descriptor = describe(profile);
   if (!descriptor) fail('No Timing database found.');
   let data,
@@ -173,7 +173,7 @@ function open({ profile, sourceId } = {}) {
     }
     const record = q('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!record) return null;
-    const fields = new Map(
+    const fields: any = new Map(
         q('SELECT path,json FROM fields WHERE entity=? AND id=?')
           .all(entity, id)
           .map(f => [f.path, f.json])
@@ -214,7 +214,7 @@ function open({ profile, sourceId } = {}) {
     fail('Source identity conflicts with the saved Timing installation.');
   }
   const identity = savedSource || sourceId || null;
-  function page(entity, { after = -1, limit = 100, sessionId } = {}) {
+  function page(entity, { after = -1, limit = 100, sessionId }: any = {}) {
     assertOpen();
     if (!entities.has(entity) || !Number.isSafeInteger(after) || after < -1 || !Number.isInteger(limit) || limit < 1 || limit > 200)
       fail('Invalid legacy page.');
@@ -288,9 +288,10 @@ function open({ profile, sourceId } = {}) {
     counts,
     page,
     get,
-    sessionLaps: (id, o = {}) => page('laps', { ...o, sessionId: id }),
+    sessionLaps: (id, o: any = {}) => page('laps', { ...o, sessionId: id }),
     finish,
     close
   };
 }
 module.exports = { VERSION, discover, describe, open, hash };
+export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 5)

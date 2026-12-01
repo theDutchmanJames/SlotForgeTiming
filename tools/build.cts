@@ -28,7 +28,7 @@ const SKIP = rel =>
   rel.startsWith('vendor/slotforge-library/merge-contract/') ||
   (rel.startsWith('vendor/slotforge-library/') && rel.endsWith('.md')) ||
   /(^|\/)\.DS_Store$/.test(rel);
-const TOP = /^[^/]+\.(js|ts)$/; // (the project root: the files of the main process; eslint.config.cjs and the other tools stay out)
+const TOP = /^[^/]+\.(js|ts)$/; // (the project root: the files of the main process; eslint.config.cts and the other tools stay out)
 
 // the name a source has in app/: x.ts is x.js (x.cts x.cjs, x.mts x.mjs)
 const outName = rel =>

@@ -74,7 +74,7 @@ test('the build: app/ holds what the installer packs (package.json build.files),
   if (fs.existsSync(path.join(root, 'node_modules', 'flag-icons')))
     assert.ok(files.has('node_modules/flag-icons/css/flag-icons.min.css'), 'the flag icons the page links to');
   assert.ok(
-    !names.some(n => /^(tests|tools|docs|firmware|dist|app)\//.test(n) || n === 'eslint.config.cjs' || n.startsWith('tsconfig')),
+    !names.some(n => /^(tests|tools|docs|firmware|dist|app)\//.test(n) || n === 'eslint.config.cts' || n.startsWith('tsconfig')),
     'no tools, tests or notes'
   );
   assert.ok(
@@ -112,7 +112,7 @@ test('the app runs from app/: npm start builds first, the installers build first
   for (const s of ['predist', 'predist:linux', 'predist:mac', 'build']) assert.equal(pkg.scripts[s], 'node tools/build.cts', s);
   assert.equal(pkg.scripts.typecheck, 'node tools/typecheck.cts');
   assert.match(read('.gitignore'), /^\/app\/$/m);
-  assert.ok(read('eslint.config.cjs').includes("'app/**',"));
+  assert.ok(read('eslint.config.cts').includes("'app/**',"));
   for (const b of ['build-windows.bat', 'build-linux.sh', 'build-mac.command'])
     assert.match(read(b), /npm run dist/, b + ' makes the installer through npm run dist');
 });
@@ -337,7 +337,7 @@ test('(phase 2) a converted renderer file: its object has a type for the others 
   );
   assert.ok(B.plan().has('renderer/speed.js') && B.plan().get('renderer/speed.js').strip, 'app/ has it as speed.js, its types stripped');
   assert.ok(
-    read('eslint.config.cjs').includes("require('./tools/quiet-strip.cts')(src, { mode: 'strip' })"),
+    read('eslint.config.cts').includes("require('./tools/quiet-strip.cts')(src, { mode: 'strip' })"),
     'the renderer names of a .ts file are collected too'
   );
   assert.match(
@@ -371,7 +371,7 @@ test('(phase 2, review) tools/node-ts.cts: a process a test starts (plain node, 
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.equal(r.stdout.trim(), '42');
     assert.match(read('tools/ts-sources.cts'), /protocol\.handle\('file'/, 'in Electron the page gets a converted file too');
-    assert.ok(read('eslint.config.cjs').includes("files: ['**/*.ts', '**/*.cts']"), 'ESLint lints a .ts file as the JavaScript it becomes');
+    assert.ok(read('eslint.config.cts').includes("files: ['**/*.ts', '**/*.cts']"), 'ESLint lints a .ts file as the JavaScript it becomes');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
