@@ -1,6 +1,7 @@
 // The text of the Racing Rules: a little formatting (bold, italic, underline, strikethrough, size, colour, highlight, alignment, lists, headings, quotes and lines) kept as safe HTML.
 // clean() is used when the rules are saved and again when they are shown, so only these tags and settings ever get through.
 const RichTextLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: the module is set on it by name
   const TAGS = {
     b: 'b',
     strong: 'b',
@@ -39,7 +40,7 @@ const RichTextLib = (function (root: any) {
   };
   // a style="" attribute: only colour, highlight, size, bold, italic, underline, alignment and indent survive
   function styleOf(style: string) {
-    const out: any[] = [];
+    const out: string[] = [];
     style.split(';').forEach((d: string) => {
       const i = d.indexOf(':');
       if (i < 0) return;
@@ -78,7 +79,7 @@ const RichTextLib = (function (root: any) {
         out.push('&lt;');
         continue;
       }
-      const tag = (TAGS as any)[m[2].toLowerCase()];
+      const tag = (TAGS as Record<string, string>)[m[2].toLowerCase()];
       if (!tag) continue; // anything else is dropped (its text stays)
       if (m[1]) {
         // a closing tag: close what is open down to it, ignore it when it was never opened
@@ -100,7 +101,7 @@ const RichTextLib = (function (root: any) {
         if (st) a += ` style="${st}"`;
       }
       out.push(`<${tag}${a}>`);
-      if (!(VOID as any)[tag]) stack.push(tag);
+      if (!(VOID as Record<string, number>)[tag]) stack.push(tag);
     }
     while (stack.length) out.push(`</${stack.pop()}>`);
     return out.join('');

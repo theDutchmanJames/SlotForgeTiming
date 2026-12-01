@@ -2,6 +2,7 @@
 // Every group has its own colour (the minus button is a darker, greyer version of the plus button) and its own list of values, set in App Settings > Race Director.
 // This file holds the rules (the lists, the colours, the text), the markup of one pad and the reading of a click. Pure: no page and no settings store, so it runs in the tests too.
 const AdjustPadLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: its modules are read by name
   'use strict';
   // id: the group; key: the setting that holds its values; whole: only whole numbers; places: decimals that are kept; unit: how an amount is written
   const GROUPS = [
@@ -70,7 +71,7 @@ const AdjustPadLib = (function (root: any) {
   const fmt = (v: number) => String(Math.round(Number(v) * 1000) / 1000);
 
   // One amount made usable: a positive number with the decimals of the group (whole groups: a whole number, at least 1). Anything else is null.
-  function amount(g: any, v: unknown) {
+  function amount(g: NonNullable<ReturnType<typeof byId>>, v: unknown) {
     const x = typeof v === 'string' && v.trim() !== '' ? Number(v.trim()) : v;
     if (typeof x !== 'number' || !Number.isFinite(x) || x <= 0 || x > TOP) return null;
     const f = Math.pow(10, g.places),
@@ -80,7 +81,7 @@ const AdjustPadLib = (function (root: any) {
   // The text of a list ("1, 2, 5" - separated by commas, semicolons or spaces; a dot or a comma for decimals: "0.5" or "0,5") into numbers.
   const parse = (text: string | null) => LN.numbers(text);
   // Any list (from the settings, a field, a mistake) made into a good one: positive numbers, no doubles, smallest first, at most six. Nothing usable gives the standard list.
-  function clean(id: string, list: any) {
+  function clean(id: string, list: unknown) {
     const g = byId(id);
     if (!g) return [];
     const items = typeof list === 'string' ? parse(list) : Array.isArray(list) ? list : [];
@@ -89,7 +90,7 @@ const AdjustPadLib = (function (root: any) {
       .slice(0, MAXV);
     return out.length ? out : g.defaults.slice();
   }
-  const valuesOf = (s: any, id: string) => {
+  const valuesOf = (s: Record<string, unknown> | null | undefined, id: string) => {
     const g = byId(id);
     return g ? clean(id, s && s[g.key]) : [];
   };
@@ -98,25 +99,25 @@ const AdjustPadLib = (function (root: any) {
   // Kept as a small pure helper for older backups and tools. The race UI no
   // longer calls it with a setup: 1.86.0 deliberately uses the App Settings
   // pad values for every race.
-  const ownOf = (setup: any, id: string) => {
+  const ownOf = (setup: Record<string, unknown> | null | undefined, id: string) => {
     const g = byId(id),
       t = g && setup ? setup[g.key] : null;
     if (!g || t === null || t === undefined) return null;
     const items = typeof t === 'string' ? parse(t) : Array.isArray(t) ? t : [];
     return items.some((v: number) => amount(g, v) !== null) ? clean(id, items) : null;
   };
-  const hasOwn = (setup: any) => GROUPS.some(g => ownOf(setup, g.id) !== null);
-  function forSetup(settings: any, setup: any) {
+  const hasOwn = (setup: Record<string, unknown> | null | undefined) => GROUPS.some(g => ownOf(setup, g.id) !== null);
+  function forSetup(settings: Record<string, unknown> | null | undefined, setup: Record<string, unknown> | null | undefined) {
     if (!hasOwn(setup)) return settings;
     const own = {};
     GROUPS.forEach(g => {
       const l = ownOf(setup, g.id);
-      if (l) (own as any)[g.key] = l;
+      if (l) (own as Record<string, number[]>)[g.key] = l;
     });
     return { ...(settings || {}), ...own };
   }
-  const layoutOf = (s: any) => (s && s.padLayout === 'v' ? 'v' : 'h');
-  const signature = (s: any) => JSON.stringify([layoutOf(s), GROUPS.map(g => valuesOf(s, g.id))]); // changes when the layout or a list changes: then a page redraws its pads
+  const layoutOf = (s: { padLayout?: unknown } | null | undefined) => (s && s.padLayout === 'v' ? 'v' : 'h');
+  const signature = (s: Record<string, unknown> | null | undefined) => JSON.stringify([layoutOf(s), GROUPS.map(g => valuesOf(s, g.id))]); // changes when the layout or a list changes: then a page redraws its pads
 
   // ---- colours: the plus button has the colour of the group; the minus button is the same colour, darker and less coloured (mixed with a dark grey) ----
   const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -170,7 +171,15 @@ const AdjustPadLib = (function (root: any) {
   // ---- one pad ----
   // o: { group, values (default: the standard list), layout 'h' or 'v', attrs (more attributes for every button, e.g. the car), who (for the screen reader), disabled, hidden }
   // Horizontal: three rows - the plus buttons, the values, the minus buttons - one column per value. Vertical: one row per value, [+] value [−]. The last column or row is a field for any other amount.
-  function html(o: any) {
+  function html(o: {
+    group: string;
+    values?: number[];
+    layout?: string;
+    attrs?: string;
+    who?: string;
+    disabled?: boolean;
+    hidden?: boolean;
+  }) {
     const g = byId(o && o.group);
     if (!g) return '';
     const vals = o.values && o.values.length ? o.values : g.defaults,
@@ -196,7 +205,10 @@ const AdjustPadLib = (function (root: any) {
     );
   }
   // The pads of the groups that are asked for, in the order of the groups (o.groups: the ids; the lists and the layout come from the settings).
-  const padsHtml = (settings: any, o: any = {}) =>
+  const padsHtml = (
+    settings: Record<string, unknown> | null | undefined,
+    o: { groups?: string[]; attrs?: string; who?: string; disabled?: boolean; hidden?: string[] } = {}
+  ) =>
     GROUPS.filter(g => !o.groups || o.groups.includes(g.id))
       .map(g =>
         html({
@@ -213,7 +225,7 @@ const AdjustPadLib = (function (root: any) {
 
   // A click on a button of a pad: { group, amount } with the sign in the amount (a minus is a negative number), or null when there is nothing to do
   // (the field for another amount is empty, zero, negative or text). scope: where to look for that field (default: the pad of the button).
-  function read(btn: any, scope?: any) {
+  function read(btn: HTMLElement | null | undefined, scope?: HTMLElement | null) {
     if (!btn || !btn.dataset || !btn.dataset.padDo) return null;
     const g = byId(btn.dataset.padDo);
     if (!g) return null;
@@ -233,12 +245,12 @@ const AdjustPadLib = (function (root: any) {
   // The race window does the work, so the page only learns later what really changed (a deduction cannot take penalty points below zero): settle() looks at the numbers it is given
   // and fixes the amount of each entry to what really happened; an entry that changed nothing within `wait` ms is dropped. Undo gives the pad command that takes the last one back.
   function history(limit = 30, wait = 2500) {
-    let list: any[] = [],
+    let list: SF.AdjustEntry[] = [],
       undone = '';
     const near = (a: number, b: number) => Math.abs(a - b) < 0.0005;
     return {
       // x: { lane, group, amount, text, before, at }; when the last press of this pad has not been seen yet, this one starts where that one was meant to end
-      push(x: any) {
+      push(x: Omit<SF.AdjustEntry, 'settled'>) {
         const prev = list
           .slice()
           .reverse()
@@ -255,7 +267,7 @@ const AdjustPadLib = (function (root: any) {
         if (list.length > limit) list.shift();
         undone = '';
       },
-      settle(valueOf: any, now: number) {
+      settle(valueOf: (lane: number, group: string) => unknown, now: number) {
         list = list.filter((e, at, all) => {
           if (e.settled) return true;
           const v = valueOf(e.lane, e.group);
@@ -276,7 +288,7 @@ const AdjustPadLib = (function (root: any) {
       // takes the last entry off the list: the command that undoes it, or null
       undo() {
         if (!this.canUndo()) return null;
-        const e = list.pop();
+        const e = list.pop()!;
         undone = e.text;
         return { lane: e.lane, group: e.group, amount: -e.amount };
       },

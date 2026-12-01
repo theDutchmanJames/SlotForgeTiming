@@ -4,13 +4,13 @@ const PluginDisplayClient = (() => {
   const D = PluginDisplay,
     demands = new Map(),
     cache = new Map();
-  let catalog: any[] = [],
+  let catalog: SF.PluginDisplayEntry[] = [],
     busy = false,
-    timer: any = null,
+    timer: ReturnType<typeof setInterval> | null = null,
     catalogAt = 0,
-    page: any = null;
-  const session = (S: any) => String(S.raceId || (S.preview ? 'preview' : 'race'));
-  function read(req: any, S: any) {
+    page: SF.PluginDisplayPage | null = null;
+  const session = (S: { raceId?: unknown; preview?: unknown }) => String(S.raceId || (S.preview ? 'preview' : 'race'));
+  function read(req: { key: string }, S: { raceId?: unknown; preview?: unknown }) {
     const owner = session(S),
       key = owner + '|' + req.key;
     demands.set(key, { req, S, owner, at: performance.now() });
@@ -25,10 +25,12 @@ const PluginDisplayClient = (() => {
       catalog = [];
     }
   }
-  function options(w: any) {
+  function options(w: { type: string; opt?: { pluginView?: string } }) {
     const scope = w.type === 'pluginlane' ? 'lane' : 'race',
       entries = catalog.flatMap(p =>
-        p.display.widgets.filter((d: any) => d.scope === scope).map((d: any) => ({ p, d, key: p.id + '/' + d.id }))
+        p.display.widgets
+          .filter((d: SF.PluginDisplayView) => d.scope === scope)
+          .map((d: SF.PluginDisplayView) => ({ p, d, key: p.id + '/' + d.id }))
       ),
       selected = entries.find(x => x.key === w.opt?.pluginView),
       choices = [
@@ -46,7 +48,7 @@ const PluginDisplayClient = (() => {
         rerender: true,
         hint: 'Install and start code plugins under App Settings → Plugins. Settings remain saved if a plugin is missing.'
       },
-      ...(selected?.d.settings || []).map((f: any) => ({
+      ...(selected?.d.settings || []).map((f: NonNullable<SF.PluginDisplayView['settings']>[number]) => ({
         key: 'plugin_' + f.id,
         label: f.label,
         type: f.type === 'boolean' ? 'checkbox' : f.type,
@@ -54,11 +56,11 @@ const PluginDisplayClient = (() => {
         min: f.min,
         max: f.max,
         step: 'any',
-        ...(f.choices ? { choices: f.choices.map((v: any) => [v, v]) } : {})
+        ...(f.choices ? { choices: f.choices.map((v: unknown) => [v, v]) } : {})
       }))
     ];
   }
-  function demandLayout(layout: any, S: any) {
+  function demandLayout(layout: { widgets?: SF.Widget[] } | null | undefined, S: { raceId?: unknown; preview?: unknown }) {
     for (const w of layout?.widgets || [])
       if (D.TYPES.has(w.type)) {
         const r = D.request(w);
@@ -68,7 +70,7 @@ const PluginDisplayClient = (() => {
   function raceViews(id: string) {
     const out = {};
     for (const [k, v] of cache)
-      if (k.startsWith(id + '|') && demands.get(k)?.req.kind === 'widgets') (out as any)[k.slice(id.length + 1)] = v;
+      if (k.startsWith(id + '|') && demands.get(k)?.req.kind === 'widgets') (out as Record<string, unknown>)[k.slice(id.length + 1)] = v;
     return out;
   }
   function editor() {
@@ -121,6 +123,7 @@ const PluginDisplayClient = (() => {
             batch.map(x => x.req)
           );
         } catch (e: any) {
+          // any: a thrown error (its message is read)
           result = Object.fromEntries(batch.map(x => [x.req.key, { error: String(e.message || e).slice(0, 300) }]));
         }
         for (const x of batch) {
@@ -149,7 +152,7 @@ const PluginDisplayClient = (() => {
     demandLayout,
     raceViews,
     catalog: () => catalog,
-    setPage: (p: any) => {
+    setPage: (p: SF.PluginDisplayPage | null) => {
       page = p;
     },
     tick

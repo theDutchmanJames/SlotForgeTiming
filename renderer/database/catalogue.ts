@@ -5,23 +5,23 @@ const cataloguePages = new Map();
 let stopCataloguePictures = () => {};
 let cataloguePictureActive = 0,
   cataloguePictureWake = () => {};
-const catalogueImage = (marker: any, cls = '', frame = null) =>
+const catalogueImage = (marker: { id: string }, cls = '', frame = null) =>
   `<img class="${cls}" data-catalogue-picture="${esc(marker.id)}" alt=""${frame ? ` style="transform:${Widgets.frameTransform(frame)}"` : ''}>`;
-function loadCataloguePictures(box: any, entity: any, revision: any, current: any) {
+function loadCataloguePictures(box: HTMLElement, entity: SF.Entity, revision: unknown, current: () => boolean) {
   let stopped = false;
-  const queue: any[] = [],
+  const queue: HTMLImageElement[] = [],
     queued = new Set();
   const observer = new IntersectionObserver(
     entries => {
       for (const entry of entries)
         if (entry.isIntersecting) {
           observer.unobserve(entry.target);
-          enqueue(entry.target);
+          enqueue(entry.target as HTMLImageElement);
         }
     },
     { rootMargin: '100px' }
   );
-  function enqueue(img: any) {
+  function enqueue(img: HTMLImageElement) {
     if (queued.has(img)) return;
     queued.add(img);
     queue.push(img);
@@ -29,15 +29,15 @@ function loadCataloguePictures(box: any, entity: any, revision: any, current: an
   }
   function pump() {
     while (!stopped && current() && cataloguePictureActive < 4 && queue.length) {
-      const img = queue.shift();
+      const img = queue.shift()!;
       cataloguePictureActive++;
       (typeof CatalogueThumbnails === 'undefined'
-        ? api.cataloguePicture!(entity, img.dataset.cataloguePicture, revision)
+        ? api.cataloguePicture!(entity, img.dataset.cataloguePicture!, revision)
         : CatalogueThumbnails.get(JSON.stringify([entity, img.dataset.cataloguePicture, revision]), () =>
-            api.cataloguePicture!(entity, img.dataset.cataloguePicture, revision)
+            api.cataloguePicture!(entity, img.dataset.cataloguePicture!, revision)
           )
       )
-        .then((src: any) => {
+        .then((src: string | null) => {
           if (!stopped && current() && img.isConnected && src) img.src = src;
         })
         .catch(() => {
@@ -50,7 +50,7 @@ function loadCataloguePictures(box: any, entity: any, revision: any, current: an
     }
   }
   cataloguePictureWake = pump;
-  box.querySelectorAll('[data-catalogue-picture]').forEach((img: any) => observer.observe(img));
+  box.querySelectorAll('[data-catalogue-picture]').forEach((img: HTMLImageElement) => observer.observe(img));
   return () => {
     stopped = true;
     queue.length = 0;

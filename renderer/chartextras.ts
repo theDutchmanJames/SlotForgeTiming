@@ -1,31 +1,35 @@
 // Additional chart adapters. Pure statistics; live motion only changes marker attributes.
 (function (root: any) {
+  // any: the page's window or Node's globalThis: its modules are read by name
   const Track = typeof module !== 'undefined' ? require!('./trackdesign.js') : root.TrackDesign;
   const styles = ['track', 'box', 'hist', 'position', 'heat'];
   const esc = (s: string | number | null | undefined) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const quantile = (sorted: any, p: number) => {
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  const quantile = (sorted: number[], p: number) => {
     if (!sorted.length) return null;
     const n = (sorted.length - 1) * p,
       i = Math.floor(n);
     return sorted[i] + (sorted[Math.ceil(n)] - sorted[i]) * (n - i);
   };
-  function spread(values: any, whisker?: string) {
+  function spread(values: number[], whisker?: string) {
     const a = values.slice().sort((a: number, b: number) => a - b);
     if (!a.length) return null;
-    const q1 = quantile(a, 0.25),
-      q3 = quantile(a, 0.75),
-      med = quantile(a, 0.5),
+    const q1 = quantile(a, 0.25)!,
+      q3 = quantile(a, 0.75)!,
+      med = quantile(a, 0.5)!,
       iqr = q3 - q1;
     const inside = whisker === 'iqr' ? a.filter((v: number) => v >= q1 - 1.5 * iqr && v <= q3 + 1.5 * iqr) : a;
     return {
       min: inside[0],
-      max: inside.at(-1),
+      max: inside.at(-1)!,
       q1,
       q3,
       median: med,
       n: a.length,
-      outliers: whisker === 'iqr' ? a.filter((v: number) => v < inside[0] || v > inside.at(-1)) : []
+      outliers: whisker === 'iqr' ? a.filter((v: number) => v < inside[0] || v > inside.at(-1)!) : []
     };
   }
   function histogram(groups: number[][], width: number) {
@@ -54,12 +58,14 @@
       })
     };
   }
-  function eligible(c: any, pits = false) {
+  function eligible(c: SF.ChartCar, pits = false) {
     const no = new Set([...(c.invalid || []), ...(c.removed || []), ...(c.redLaps || []), ...(!pits ? c.pitLaps || [] : [])]);
     return (c.laps || []).filter((v: number, i: number) => v > 0 && Number.isFinite(v) && !no.has(i) && !c.bad?.[i]);
   }
-  function model(d: any, series: any, cars: any, S: any) {
-    const samples = series.map((s: any) => s.points.filter((p: any) => p.value !== null).map((p: any) => p.value));
+  function model(d: SF.ChartExtraDesign, series: SF.ChartSeries[], cars: SF.ChartCar[], S: SF.ChartExtraState) {
+    const samples = series.map((s: SF.ChartSeries) =>
+      s.points.filter((p: SF.ChartPoint) => p.value !== null).map((p: SF.ChartPoint) => p.value as number)
+    );
     if (d.style === 'box') return { spreads: samples.map((a: number[]) => spread(a, d.whisker)) };
     if (d.style === 'hist') return { histogram: histogram(samples, Number(d.bin)) };
     if (d.style === 'heat')
@@ -67,7 +73,7 @@
         baselines: samples.map((a: number[], _i: number) =>
           d.heatReference === 'track'
             ? Number(S.track?.targetLap) > 0
-              ? Number(S.track.targetLap)
+              ? Number(S.track!.targetLap)
               : null
             : quantile(
                 a.slice().sort((a: number, b: number) => a - b),
@@ -83,13 +89,15 @@
           ? !design
             ? 'No imported design on ' + (S.track?.name || 'the selected race track') + ' — choose or import it in Database → Tracks'
             : design.error ||
-              (!cars.every((c: any) => design.config.laneRoutes[c.lane]) ? 'Some displayed drivers have no mapped design route' : '')
+              (!cars.every((c: SF.ChartCar) => design.config.laneRoutes[c.lane])
+                ? 'Some displayed drivers have no mapped design route'
+                : '')
           : '';
       if (reason) design = null;
       return {
         design,
         designNote: reason,
-        track: cars.map((c: any) => {
+        track: cars.map((c: SF.ChartCar) => {
           const a = eligible(c, d.pits).slice(-5),
             p = c.profile;
           let ms =
@@ -113,7 +121,10 @@
               seq[n]?.time ??
               (p.end === 'repeat' ? seq[n % seq.length]?.time : p.end === 'reference' ? (p.reference * 1000 * 100) / p.speed : null);
           }
-          const track: any = { lane: c.lane, ms: Number.isFinite(ms) && ms > 0 ? ms : null };
+          const track: { lane: number; ms: number | null; preview?: ReturnType<typeof progress> } = {
+            lane: c.lane,
+            ms: Number.isFinite(ms) && ms > 0 ? ms : null
+          };
           if (S.preview) track.preview = progress(track, c, S, d);
           return track;
         })
@@ -124,12 +135,12 @@
   // The engine's total contains the formation-lap offset; subtracting lap
   // durations recovers each crossing on the paused-time-free race clock.
   // This is recorded lap-count order, deliberately not a reconstructed verdict.
-  function positions(cars: any, history: string) {
-    const events: any[] = [],
+  function positions(cars: SF.ChartCar[], history: string) {
+    const events: { i: number; time: number; n: number }[] = [],
       counts = cars.map(() => 0),
       last = cars.map(() => Infinity),
-      rows = cars.map(() => []);
-    cars.forEach((c: any, i: number) => {
+      rows = cars.map((): SF.ChartStep[] => []);
+    cars.forEach((c: SF.ChartCar, i: number) => {
       if (c.comparisonOnly) return;
       let time = Math.max(0, (Number(c.total) || 0) - (c.laps || []).reduce((s: number, v: number) => s + v, 0));
       (c.laps || []).forEach((ms: number, n: number) => {
@@ -151,24 +162,24 @@
       }
       if (next > from) {
         const order = cars
-          .map((_: any, i: number) => i)
+          .map((_: SF.ChartCar, i: number) => i)
           .filter((i: number) => !cars[i].comparisonOnly)
           .sort((a: number, b: number) => counts[b] - counts[a] || last[a] - last[b] || a - b);
         order.forEach((i: number, r: number) => {
-          if (!rows[i].length || rows[i].at(-1).rank !== r + 1) rows[i].push({ time: at, rank: r + 1 });
+          if (!rows[i].length || rows[i].at(-1)!.rank !== r + 1) rows[i].push({ time: at, rank: r + 1 });
         });
         end = at;
       }
       k = next;
     }
-    rows.forEach((row: any) => {
-      if (row.length && row.at(-1).time < end) row.push({ time: end, rank: row.at(-1).rank });
+    rows.forEach((row: SF.ChartStep[]) => {
+      if (row.length && row.at(-1)!.time < end) row.push({ time: end, rank: row.at(-1)!.rank });
     });
-    return { rows, start: Math.min(...rows.map((r: any) => r[0]?.time ?? Infinity)), end };
+    return { rows, start: Math.min(...rows.map((r: SF.ChartStep[]) => r[0]?.time ?? Infinity)), end };
   }
-  function thinSteps(row: any, pixels: number) {
+  function thinSteps(row: SF.ChartStep[], pixels: number) {
     const step = Math.max(1, Math.ceil(row.length / Math.max(1, pixels))),
-      out: any[] = [];
+      out: SF.ChartStep[] = [];
     for (let i = 0; i < row.length; i += step) {
       const end = Math.min(row.length, i + step);
       let low = i,
@@ -181,7 +192,7 @@
     }
     return out;
   }
-  function progress(track: any, c: any, S: any, d: any) {
+  function progress(track: { ms: number | null }, c: SF.ChartCar | undefined, S: SF.ChartExtraState, d: { motion?: string }) {
     if (!c) return { p: 0, state: 'Unavailable' };
     if (c.dq || c.retired) return { p: 0, state: c.dq ? 'DQ' : 'Retired' };
     if (c.done) return { p: 0, state: 'Finished' };
@@ -214,7 +225,7 @@
       r = outer - i * gap;
     return { left: inset + r, right: w - inset - r, top: h / 2 - r, r, cy: h / 2 };
   }
-  function point(g: any, p: number, direction: string) {
+  function point(g: ReturnType<typeof geometry>, p: number, direction: string) {
     const { left, right, top, r, cy } = g,
       straight = Math.max(0, right - left),
       length = 2 * straight + 2 * Math.PI * r;
@@ -237,6 +248,7 @@
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${attrs}/>`;
   const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
   function html(m: any, w: number, h: number) {
+    // any: the chart's model (model(), with the chart widget's d, series, from and last), read by style
     const { d, series } = m,
       n = series.length,
       legendRows = d.legend ? Math.ceil(n / Math.max(1, Math.floor(w / 130))) : 0,
@@ -251,7 +263,9 @@
       P = w - L - R,
       parts = [];
     let note = '';
-    const values = series.flatMap((s: any) => s.points.filter((p: any) => p.value !== null).map((p: any) => p.value));
+    const values = series.flatMap((s: SF.ChartSeries) =>
+      s.points.filter((p: SF.ChartPoint) => p.value !== null).map((p: SF.ChartPoint) => p.value)
+    );
     if (!values.length && !['track', 'position'].includes(d.style)) return empty('Waiting for eligible completed laps');
     const axis = (lo: number, hi: number) => {
       [0, 0.5, 1].forEach(k => {
@@ -262,7 +276,7 @@
     if (d.style === 'track') {
       if (H < 100 + n * 9 || w < 180 + n * 14) return empty('Enlarge Live Track or select fewer drivers');
       if (m.design) parts.push(Track.drawing(m.design, w, H, d.trackDrawing === 'design' ? null : series));
-      series.forEach((s: any, i: number) => {
+      series.forEach((s: SF.ChartSeries, i: number) => {
         const g = geometry(w, H, i, n),
           q = m.design
             ? Track.point(m.design, s.lane, m.track[i]?.preview?.p || 0, w, H, d.trackDrawing !== 'design')
@@ -309,7 +323,7 @@
       hi += pad;
       const x = (v: number) => L + ((v - lo) / (hi - lo)) * P;
       axis(lo, hi);
-      m.spreads.forEach((a: any, i: number) => {
+      m.spreads.forEach((a: ReturnType<typeof spread>, i: number) => {
         const y = T + ((i + 0.5) * (B - T)) / n,
           s = series[i];
         parts.push(text(3, y + 4, short(s.name, Math.floor(L / 7))));
@@ -323,7 +337,7 @@
           `<rect x="${x(a.q1)}" y="${y - 8}" width="${Math.max(2, x(a.q3) - x(a.q1))}" height="16" rx="3" fill="${s.color}" fill-opacity=".45"><title>${esc(s.name)}: median ${a.median.toFixed(3)} s; middle 50% ${a.q1.toFixed(3)}–${a.q3.toFixed(3)}; ${a.n} laps</title></rect>`,
           line(x(a.median), y - 11, x(a.median), y + 11, `stroke="${s.color}" stroke-width="2"`)
         );
-        [...new Map(a.outliers.map((v: any) => [Math.round(x(v)), v])).values()].forEach((v: any) =>
+        [...new Map(a.outliers.map((v: number): [number, number] => [Math.round(x(v)), v])).values()].forEach((v: number) =>
           parts.push(`<circle cx="${x(v)}" cy="${y}" r="3" fill="${s.color}"><title>Outlier: ${v.toFixed(3)} s (included)</title></circle>`)
         );
       });
@@ -360,12 +374,12 @@
         count = Math.max(1, m.last - from + 1),
         cell = P / count;
       let span = 0.05;
-      series.forEach((s: any, i: number) =>
-        s.points.forEach((p: any) => {
+      series.forEach((s: SF.ChartSeries, i: number) =>
+        s.points.forEach((p: SF.ChartPoint) => {
           if (p.lap >= from && p.value !== null && m.baselines[i]) span = Math.max(span, Math.abs(p.value - m.baselines[i]));
         })
       );
-      series.forEach((s: any, i: number) => {
+      series.forEach((s: SF.ChartSeries, i: number) => {
         const y = T + (i * (B - T)) / n,
           hh = (B - T) / n - 3,
           base = m.baselines[i];
@@ -393,30 +407,31 @@
         y = (r: number) => T + ((r - 1) / Math.max(1, n - 1)) * (B - T);
       for (let r = 1; r <= n; r++) parts.push(line(L, y(r), w - R, y(r)), text(L - 10, y(r) + 4, r, 'end'));
       [0, 0.5, 1].forEach(k => parts.push(text(L + k * P, B + 19, (p.start + k * (p.end - p.start)).toFixed(1), 'middle')));
-      p.rows.forEach((fullRow: any, i: number) => {
+      p.rows.forEach((fullRow: SF.ChartStep[], i: number) => {
         const row = thinSteps(fullRow, Math.floor(P));
         let path = '',
-          last: any = null;
+          last: SF.ChartStep | null = null;
         const s = series[i];
         row.forEach((v, k) => {
           const px = x(v.time),
             py = y(v.rank);
           if (!k) path = `M${px} ${py}`;
-          else if (v.rank !== last.rank || k === row.length - 1) path += `H${px}V${py}`;
+          else if (v.rank !== last!.rank || k === row.length - 1) path += `H${px}V${py}`;
           last = v;
         });
         if (path)
           parts.push(
             `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${d.thickness}" stroke-dasharray="${d.patterns ? ['', '6 3', '2 3', '10 3 2 3'][i % 4] : ''}"><title>${esc(s.name)}</title></path>`,
-            `<circle cx="${x(row.at(-1).time)}" cy="${y(row.at(-1).rank)}" r="3" fill="${s.color}"/>`
+            `<circle cx="${x(row.at(-1)!.time)}" cy="${y(row.at(-1)!.rank)}" r="3" fill="${s.color}"/>`
           );
       });
       note = 'Race seconds · crossing order · excludes penalties / review / comparison rivals';
     }
-    return `<div class="race-chart chart-extra" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(d.name)}"><title>${esc(d.name)}</title>${parts.join('')}</svg>${d.legend ? `<div class="chart-legend">${series.map((s: any, i: number) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.dq ? ' · DQ' : ''}${d.style === 'track' ? ` <b data-track-status="${i}"></b>` : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
+    return `<div class="race-chart chart-extra" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(d.name)}"><title>${esc(d.name)}</title>${parts.join('')}</svg>${d.legend ? `<div class="chart-legend">${series.map((s: SF.ChartSeries, i: number) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.dq ? ' · DQ' : ''}${d.style === 'track' ? ` <b data-track-status="${i}"></b>` : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
   }
   // Reuses the existing shared LiveCanvas paint loop: no timer per chart.
-  function update(node: any, m: any, S: any) {
+  function update(node: any, m: any, S: SF.ChartExtraState) {
+    // any: the chart widget's node (its elements and the frame it keeps), read by name; any: the chart's model (see html)
     if (node.disposed || S.preview || typeof document === 'undefined' || document.hidden || !node.el.isConnected) return;
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
       d = reduced ? { ...m.d, motion: '0' } : m.d;
@@ -424,7 +439,7 @@
       now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const stamp =
       m.track
-        .map((t: any) => {
+        .map((t: { lane: number }) => {
           const c = cars.find(c => c.lane === t.lane);
           return [c?.laps.length, c?.done, c?.dq, c?.retired, c?.blockAt != null, !!c?.pitHold, c?.started].join(':');
         })
@@ -448,7 +463,7 @@
     const rect = node.el.getBoundingClientRect();
     if (rect.bottom < 0 || rect.right < 0 || rect.top > innerHeight || rect.left > innerWidth) return;
     const [, , w, h] = viewBox.split(' ').map(Number);
-    m.track.forEach((t: any, i: number) => {
+    m.track.forEach((t: { lane: number; ms: number | null }, i: number) => {
       const marker = node.val.querySelector(`[data-track-marker="${i}"]`);
       if (!marker) return;
       const c = cars.find(c => c.lane === t.lane),

@@ -3,8 +3,19 @@
 // o: { eng (the engine, or a function that gives the current one: the race window's, or the one a viewer follows), lanes: [lane numbers (0...)], incidents: [{ name, points }],
 //      phase() (the phase of the race screen), now() (the time of the screen, as performance.now()), send(lane, n) (n: the damage points to give, negative to take back) }
 const DamagePanel = (() => {
-  const esc = (x: string) => String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
-  function build(box: any, o: any) {
+  const esc = (x: string) =>
+    String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[ch]);
+  function build(
+    box: HTMLElement,
+    o: {
+      eng: unknown;
+      lanes: number[];
+      incidents?: { name: string; points: number }[];
+      phase(): string;
+      now(): number;
+      send(lane: number, n: number): void;
+    }
+  ) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       inc = Array.isArray(o.incidents) ? o.incidents : [];
     box.hidden = false;
@@ -13,13 +24,14 @@ const DamagePanel = (() => {
         .map(
           (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-dm="who"></td><td class="num" data-dm="points"></td><td><span class="dmchip dm-ok" data-dm="chip"></span></td><td class="muted" data-dm="note"></td>
-        <td class="actions">${inc.map((x: any, _k: number) => `<button class="btn" type="button" data-dm="give" data-n="${x.points}" aria-label="${esc(x.name)}, ${x.points} damage points on lane ${l + 1}">${esc(x.name)} +${x.points}</button>`).join(' ')}
+        <td class="actions">${inc.map((x: { name: string; points: number }, _k: number) => `<button class="btn" type="button" data-dm="give" data-n="${x.points}" aria-label="${esc(x.name)}, ${x.points} damage points on lane ${l + 1}">${esc(x.name)} +${x.points}</button>`).join(' ')}
           ${inc.length ? '' : `<button class="btn" type="button" data-dm="give" data-n="1" aria-label="One damage point on lane ${l + 1}">+1</button>`}
           <button class="btn" type="button" data-dm="take" data-n="-1" aria-label="Take back one damage point on lane ${l + 1}">−1</button></td></tr>`
         )
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
     box.onclick = (ev: any) => {
+      // any: a click; its target is read as an element
       const b = ev.target.closest && ev.target.closest('button[data-dm]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
@@ -27,7 +39,7 @@ const DamagePanel = (() => {
       if (!tr) return;
       o.send(Number(tr.dataset.lane), Number(b.dataset.n));
     };
-    const set = (el: any, text: string) => {
+    const set = (el: HTMLElement | null, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -51,10 +63,10 @@ const DamagePanel = (() => {
         set(chip, r.chip);
         const cls = 'dmchip dm-' + r.kind;
         if (chip.className !== cls) chip.className = cls;
-        tr.querySelectorAll('button[data-dm="give"]').forEach((b: any) => {
+        tr.querySelectorAll('button[data-dm="give"]').forEach((b: HTMLButtonElement) => {
           b.disabled = !r.give;
         });
-        tr.querySelectorAll('button[data-dm="take"]').forEach((b: any) => {
+        tr.querySelectorAll('button[data-dm="take"]').forEach((b: HTMLButtonElement) => {
           b.disabled = !r.take;
         });
       });
@@ -70,8 +82,19 @@ const DamagePanel = (() => {
 //      send(lane, k) (give the failure k of the list, or -1 for one at random), clear(lane) }
 const FailurePanel = (() => {
   const esc = (x: string | number) =>
-    String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[ch]);
-  function build(box: any, o: any) {
+    String(x).replace(/[&<>"]/g, ch => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[ch]);
+  function build(
+    box: HTMLElement,
+    o: {
+      eng: unknown;
+      lanes: number[];
+      failures?: { k: number; name: string; chance: number }[];
+      phase(): string;
+      now(): number;
+      send(lane: number, k: number): void;
+      clear(lane: number): void;
+    }
+  ) {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       list = Array.isArray(o.failures) ? o.failures : [];
     box.hidden = false;
@@ -80,13 +103,14 @@ const FailurePanel = (() => {
         .map(
           (l: number) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-fl="who"></td><td><span class="dmchip dm-ok" data-fl="chip"></span></td><td class="muted" data-fl="note"></td>
-        <td class="actions"><select data-fl="pick" aria-label="The failure to give on lane ${l + 1}"><option value="-1">At random</option>${list.map((f: any) => `<option value="${f.k}">${esc(f.name)} (${esc(f.chance)}%)</option>`).join('')}</select>
+        <td class="actions"><select data-fl="pick" aria-label="The failure to give on lane ${l + 1}"><option value="-1">At random</option>${list.map((f: { k: number; name: string; chance: number }) => `<option value="${f.k}">${esc(f.name)} (${esc(f.chance)}%)</option>`).join('')}</select>
           <button class="btn" type="button" data-fl="give" aria-label="Give the car on lane ${l + 1} the failure that is chosen">Give</button></td>
         <td class="actions"><button class="btn" type="button" data-fl="clear" aria-label="Clear the failure of the car on lane ${l + 1}">Clear</button></td></tr>`
         )
         .join('')}</tbody></table></div>`;
     const row = (l: number) => box.querySelector(`tr[data-lane="${l}"]`);
     box.onclick = (ev: any) => {
+      // any: a click; its target is read as an element
       const b = ev.target.closest && ev.target.closest('button[data-fl]');
       if (!b || b.disabled) return;
       if (b.blur) b.blur();
@@ -99,7 +123,7 @@ const FailurePanel = (() => {
         o.send(lane, sel ? Number(sel.value) : -1);
       }
     };
-    const set = (el: any, text: string) => {
+    const set = (el: HTMLElement | null, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {

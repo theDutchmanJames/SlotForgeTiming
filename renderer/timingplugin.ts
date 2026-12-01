@@ -1,9 +1,10 @@
 // Shared, data-only timing-plugin contract. DigitalInputs processes sensor levels.
 const TimingPluginLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: the module is set on it by name
   const ok = (v: boolean, m: string) => {
       if (!v) throw Error(m);
     },
-    object = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
+    object = (v: any) => v && typeof v === 'object' && !Array.isArray(v); // any: anything to check (ok() takes the answer as true or false; a falsy value comes back as itself)
   const roles = [
     'master',
     'power',
@@ -15,6 +16,7 @@ const TimingPluginLib = (function (root: any) {
     ...Array.from({ length: 8 }, (_, i) => 'relay' + (i + 1))
   ];
   function descriptor(v: any) {
+    // any: untrusted IPC payload (a plugin's timing contribution), checked here
     ok(
       object(v) && Object.keys(v).every(k => ['api', 'label', 'channels', 'inputs', 'outputs', 'simulation'].includes(k)),
       'Invalid timing contribution.'
@@ -46,6 +48,7 @@ const TimingPluginLib = (function (root: any) {
     };
   }
   function config(v: any = {}) {
+    // any: a saved timing configuration, its fields read with their defaults (validateConfig checks them)
     return {
       id: v.id || '',
       lanes: v.lanes ?? 2,
@@ -60,6 +63,7 @@ const TimingPluginLib = (function (root: any) {
     };
   }
   function validateConfig(raw: any, d: any) {
+    // any: untrusted IPC payload, checked here; any: the plugin's timing contribution, checked by descriptor
     ok(object(raw) && Object.keys(raw).every(k => Object.hasOwn(config(), k)), 'Invalid timing configuration.');
     const c = config(raw);
     d = descriptor(d);
@@ -71,29 +75,31 @@ const TimingPluginLib = (function (root: any) {
         (c.pitMode !== 'separate' || d.inputs.includes('pit')),
       'Plugin does not support the chosen sensors.'
     );
-    for (const k of ['pitAsLap', 'trackcall', 'outputsOn']) ok(typeof (c as any)[k] === 'boolean', 'Invalid ' + k + ' option.');
+    for (const k of ['pitAsLap', 'trackcall', 'outputsOn'])
+      ok(typeof (c as Record<string, unknown>)[k] === 'boolean', 'Invalid ' + k + ' option.');
     ok(!c.outputsOn || d.outputs.length > 0, 'This plugin has no outputs.');
     ok(Number.isFinite(c.rearm) && c.rearm >= 0 && c.rearm <= 1000, 'Clear time must be 0–1000 ms.');
     for (const k of ['lapMap', 'pitMap']) {
       ok(
-        Array.isArray((c as any)[k]) &&
-          (c as any)[k].length === 8 &&
-          (c as any)[k].every((n: number) => Number.isInteger(n) && n >= 0 && n < 8),
+        Array.isArray((c as Record<string, number[]>)[k]) &&
+          (c as Record<string, number[]>)[k].length === 8 &&
+          (c as Record<string, number[]>)[k].every((n: number) => Number.isInteger(n) && n >= 0 && n < 8),
         'Invalid lane mapping.'
       );
       if (k === 'lapMap' || c.pitMode === 'separate')
         ok(
-          (c as any)[k].slice(0, c.lanes).every((n: number) => n < d.channels) && new Set((c as any)[k].slice(0, c.lanes)).size === c.lanes,
+          (c as Record<string, number[]>)[k].slice(0, c.lanes).every((n: number) => n < d.channels) &&
+            new Set((c as Record<string, number[]>)[k].slice(0, c.lanes)).size === c.lanes,
           'Assign each lane a unique supported channel.'
         );
     }
     return JSON.parse(JSON.stringify(c));
   }
   const channelKey = (kind: string, channel: number) => kind + ':' + channel;
-  const channels = (d: any) =>
+  const channels = (d: { inputs: string[]; channels: number }) =>
     d.inputs.flatMap((kind: string) => Array.from({ length: kind === 'call' ? 1 : d.channels }, (_, channel) => ({ kind, channel })));
   const address = (kind: string, channel: number) => channelKey(kind, channel);
-  function sensorConfig(c: any) {
+  function sensorConfig(c: ReturnType<typeof config>) {
     return {
       name: 'Plugin interface',
       lanes: c.lanes,
@@ -108,7 +114,9 @@ const TimingPluginLib = (function (root: any) {
       rearm: c.rearm
     };
   }
-  const provenance = (i: any) =>
+  const provenance = (
+    i: { id: string; version: string; digest: string; settingsDigest: string; configuration: unknown } | null | undefined
+  ) =>
     i
       ? {
           id: i.id,

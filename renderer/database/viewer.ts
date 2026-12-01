@@ -3,6 +3,7 @@
 // The view card of a slotcar, a track or a driver (click its row or card): everything that is filled in, to look at, with nothing to change here.
 // The main picture is on top, then the details, then (slotcars) the other pictures as small ones to click. A click on a picture shows it large; a click on that, or Escape, closes it.
 function openView(e: string, item: any) {
+  // any: a record of the database (a slotcar, a track or a driver), its fields read by the schema's keys
   const s = state.schema[e];
   const getv = (k: string) =>
     e === 'tracks' && k === 'laneModifier'
@@ -15,9 +16,10 @@ function openView(e: string, item: any) {
   const rows = [
     ...s.fields
       .filter(
-        (f: any) => !['image', 'gallery'].includes(f.type) && !(named && s.title.includes(f.key)) && isShown(f, getv) && filled(getv(f.key))
+        (f: { type: string; key: string }) =>
+          !['image', 'gallery'].includes(f.type) && !(named && s.title.includes(f.key)) && isShown(f, getv) && filled(getv(f.key))
       )
-      .map((f: any) => ({
+      .map((f: { type: string; key: string; group?: string }) => ({
         label: fl(f),
         html: f.type === 'longtext' ? esc(getv(f.key)).replace(/\n/g, '<br>') : cell(f, getv(f.key)),
         wide: f.type === 'longtext',
@@ -34,8 +36,8 @@ function openView(e: string, item: any) {
       ? [{ label: 'Progress', html: '<div id="vc_progress">Calculating…</div>', wide: true, sec: 'progress' }]
       : []), // (2.3.0: faster and steadier over time, per track and month)
     ...(state.custom[e] || [])
-      .filter((f: any) => filled((item.custom || {})[f.id]))
-      .map((f: any) => ({ label: f.label, html: esc(item.custom[f.id]), sec: 'details' }))
+      .filter((f: { id: string }) => filled((item.custom || {})[f.id]))
+      .map((f: { id: string; label: string }) => ({ label: f.label, html: esc(item.custom[f.id]), sec: 'details' }))
   ];
   // (2.4.0, SlotForgeRestyle.md "Record Card") the parts of the card: the figures as tiles first, then the service with its meter, the tracks, the details, the progress of a driver last
   const SECS = [
@@ -50,15 +52,17 @@ function openView(e: string, item: any) {
       svcSt && svcSt.interval
         ? `<div class="vcmeter${svcSt.due ? ' due' : ''}" role="img" aria-label="${esc(svcSt.since + ' of ' + svcSt.interval + ' laps since the last service')}"><i style="--p:${Math.min(100, Math.round((svcSt.since / svcSt.interval) * 100))}%"></i><span>${esc(svcSt.since.toLocaleString('en-US'))} / ${esc(svcSt.interval.toLocaleString('en-US'))} laps</span></div>`
         : '';
-  const rowHtml = (r: any) => `<div${r.wide ? ' class="wide"' : ''}><dt>${esc(r.label)}</dt><dd>${r.html}</dd></div>`;
+  const rowHtml = (r: { wide?: boolean; label: string; html: string }) =>
+    `<div${r.wide ? ' class="wide"' : ''}><dt>${esc(r.label)}</dt><dd>${r.html}</dd></div>`;
   const sections = SECS.map(([k, title]) => {
     const mine = rows.filter(r => (r.sec || 'details') === k);
     if (!mine.length) return '';
     return `<section class="vcsec vcsec-${k}">${title ? `<h4 class="vcsechead">${esc(title)}</h4>` : ''}${k === 'service' ? meter : ''}<dl class="vcfields${k === 'stats' ? ' vcstats' : ''}">${mine.map(rowHtml).join('')}</dl></section>`;
   }).join('');
-  const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' } as any)[e] || '';
+  const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' } as Record<string, string>)[e] || '';
   // (2.4.0, "Garage") without a photo: the car drawn in its livery, the driver's helmet, the track with its lanes
   const noPictureDrawn = (e: string, i: any, t: string) =>
+    // any: the record (see openView), handed to the Garage drawings
     typeof Garage === 'undefined'
       ? `<span class="ph" style="background:${hue(t)}">${esc((t.trim()[0] || '?').toUpperCase())}</span>`
       : `<span class="ph vcdrawn">${
@@ -97,13 +101,14 @@ function openView(e: string, item: any) {
     large = on;
     byId('vcbig').hidden = !on;
   };
-  dlg.oncancel = (ev: any) => {
+  dlg.oncancel = (ev: Event) => {
     if (large) {
       ev.preventDefault();
       showLarge(false);
     }
   }; // (Escape closes the large picture first, then the card)
   dlg.onclick = (ev: any) => {
+    // any: a click; its target is read as an element
     if (large) return showLarge(false);
     const b = ev.target.closest('button');
     if (!b) return;
@@ -128,7 +133,7 @@ function openView(e: string, item: any) {
         if (!current()) return;
         const t = carStatTexts(d);
         CAR_STATS.forEach(f => {
-          byId('vc' + f.key).textContent = (t as any)[f.key];
+          byId('vc' + f.key).textContent = (t as Record<string, unknown>)[f.key];
         });
         if (d.fastest && d.fastest.trackName)
           byId('vc_fastest').innerHTML = `${esc(Stats.fmtMs(d.fastest.time))}<small> on ${esc(d.fastest.trackName)}</small>`;

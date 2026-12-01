@@ -1,4 +1,5 @@
-(function (root: any, factory: any) {
+(function (root: any, factory: () => unknown) {
+  // any: the page's window or Node's globalThis: the module is set on it by name
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.TrackElevation = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
@@ -9,6 +10,7 @@
     return n;
   }
   function settings(raw: any, thickness = 10) {
+    // any: imported file (a piece's saved elevation), checked here
     if (raw === undefined) return { version: 1, startMm: 0, endMm: 0, thicknessMm: thickness, clearanceMm: 50 };
     if (
       !raw ||
@@ -23,18 +25,18 @@
       throw Error('Enter a deck thickness of 0.1–500 mm and required clearance of 0–1000 mm.');
     return { version: 1, startMm: raw.startMm, endMm: raw.endMm, thicknessMm: raw.thicknessMm, clearanceMm: raw.clearanceMm };
   }
-  const at = (s: any, t: number) => s.startMm + (s.endMm - s.startMm) * t;
-  const active = (pieces: any, defs: any) =>
+  const at = (s: SF.TrackElevation, t: number) => s.startMm + (s.endMm - s.startMm) * t;
+  const active = (pieces: SF.TrackPlacement[], defs: SF.TrackPieceDefs) =>
     pieces.some(
-      (p: any) =>
+      (p: SF.TrackPlacement) =>
         p.elevation !== undefined ||
         defs[p.definitionId].parameters.freeform?.elevation !== undefined ||
-        defs[p.definitionId].parameters.freeform?.nodes.some((n: any) => n.heightMm !== undefined)
+        defs[p.definitionId].parameters.freeform?.nodes.some((n: SF.TrackFreeformNode) => n.heightMm !== undefined)
     );
-  const cross = (a: any, b: any, c: any) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  function overlap(a: any, b: any) {
-    let polygon = a.map((p: any) => p.slice(0, 2));
-    const sign = Math.sign(cross(...(b as [any, any, any])));
+  const cross = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  function overlap(a: number[][], b: number[][]) {
+    let polygon = a.map((p: number[]) => p.slice(0, 2));
+    const sign = Math.sign(cross(...(b as [number[], number[], number[]])));
     if (!sign) return [];
     for (let i = 0; i < 3 && polygon.length; i++) {
       const u = b[i],
@@ -61,27 +63,28 @@
     }
     return Math.abs(area) > 0.02 ? polygon : [];
   }
-  function z(triangle: any, p: any) {
+  function z(triangle: number[][], p: number[]) {
     const [a, b, c] = triangle,
       den = cross(a, b, c);
     return a[2] + (cross(a, p, c) / den) * (b[2] - a[2]) + (cross(a, b, p) / den) * (c[2] - a[2]);
   }
-  function clearance(a: any, b: any, polygon: any, sa: any, sb: any) {
-    const ds = polygon.map((p: any) => z(a, p) - z(b, p)),
+  function clearance(a: number[][], b: number[][], polygon: number[][], sa: SF.TrackElevation, sb: SF.TrackElevation) {
+    const ds = polygon.map((p: number[]) => z(a, p) - z(b, p)),
       lo = Math.min(...ds),
       hi = Math.max(...ds);
     return lo >= 0 ? lo - sa.thicknessMm : hi <= 0 ? -hi - sb.thicknessMm : -Math.max(sa.thicknessMm, sb.thicknessMm);
   }
-  function strips(p: any, d: any, F: any) {
+  function strips(p: SF.TrackPlacement, d: SF.TrackPieceDef, F: any) {
+    // any: the track builder's core (core.ts, untyped here)
     const q = d.parameters,
       s = settings(p.elevation, q.routed?.boardThicknessMm || 10),
-      rows: any[] = [];
-    const put = (a: any, b: any, t: any) => rows.push([a, b, t]);
+      rows: [number[], number[], number][] = [];
+    const put = (a: number[], b: number[], t: number) => rows.push([a, b, t]);
     if (q.type === 'freeform') return [];
     if (q.type === 'routed-spline') {
-      const outline = d.geometry.sampledOutline,
+      const outline = d.geometry.sampledOutline!,
         n = outline.length / 2;
-      for (let i = 0; i < n; i++) put(outline[i], outline[outline.length - 1 - i], d.geometry.parametersT[i]);
+      for (let i = 0; i < n; i++) put(outline[i], outline[outline.length - 1 - i], d.geometry.parametersT![i]);
     } else if (q.type.startsWith('curve')) {
       const n = Math.max(2, Math.ceil(q.angleDeg / 2));
       for (let i = 0; i <= n; i++) {
@@ -100,7 +103,7 @@
     for (let i = 1; i < rows.length; i++) {
       const prev = rows[i - 1],
         next = rows[i],
-        pt = (r: any, j: any) => [...F.point(r[j], p), at(s, r[2])],
+        pt = (r: [number[], number[], number], j: 0 | 1) => [...F.point(r[j], p), at(s, r[2])],
         a = pt(prev, 0),
         b = pt(prev, 1),
         c = pt(next, 0),
@@ -109,14 +112,15 @@
         [a, b, c],
         [b, e, c]
       ])
-        if (Math.abs(cross(...(triangle as [any, any, any]))) > 0.01) tris.push({ p, triangle, s });
+        if (Math.abs(cross(...(triangle as [number[], number[], number[]]))) > 0.01) tris.push({ p, triangle, s });
     }
     return tris;
   }
   const cache = new Map();
-  function checks(pieces: any, defs: any, F: any) {
+  function checks(pieces: SF.TrackPlacement[], defs: SF.TrackPieceDefs, F: any) {
+    // any: the track builder's core (core.ts, untyped here)
     if (!active(pieces, defs)) return [];
-    const key = JSON.stringify(pieces.map((p: any) => [p, defs[p.definitionId].parameters]));
+    const key = JSON.stringify(pieces.map((p: SF.TrackPlacement) => [p, defs[p.definitionId].parameters]));
     if (cache.has(key)) return structuredClone(cache.get(key));
     const issues = [],
       pairs = new Map(),
@@ -183,7 +187,7 @@
           ' mm required.'
       });
     }
-    const ports = pieces.flatMap((p: any) => F.ports(p, defs));
+    const ports = pieces.flatMap((p: SF.TrackPlacement) => F.ports(p, defs));
     for (let i = 0; i < ports.length; i++)
       for (let j = 0; j < i; j++) {
         const a = ports[i],
@@ -205,7 +209,7 @@
       }
     if (incomplete)
       issues.push({ code: 'height-budget', message: 'Elevation checks are incomplete: this layout exceeds the overlap-check budget.' });
-    if (pieces.some((p: any) => defs[p.definitionId].parameters.type === 'reference'))
+    if (pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'reference'))
       issues.push({
         code: 'height-reference',
         message: 'Reference-piece clearance uses approximate display footprints; verify against the actual pieces.'

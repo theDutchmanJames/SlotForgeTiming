@@ -9,6 +9,7 @@
 // 1.26.0: two cards that are for show, set by hand under Customize: Weather (the weather and the conditions of the track) and Tyres Available (tyres of the weather
 // system with a name of your own). Their options have more kinds than the others: a number, a line of text, a picture set, and rows (a tyre is one row of three options).
 const HomeGridLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: its modules are read by name
   const LG = typeof module !== 'undefined' ? require!('./livegrid.js') : root.LiveGrid;
 
   const yesNo = (key: string, label: string, on: boolean) => ({ key, label, type: 'check', default: on });
@@ -32,7 +33,7 @@ const HomeGridLib = (function (root: any) {
     { key: 'live', label: 'Live Race', on: false, to: null }, // (Live Race opens its own window)
     { key: 'help', label: 'Help', on: true, to: { tab: 'settings', settingsSub: 'help' } }
   ];
-  const CARDS: any[] = [
+  const CARDS: SF.HomeCard[] = [
     // (each card has its own options: typed later)
     {
       key: 'start',
@@ -374,8 +375,8 @@ const HomeGridLib = (function (root: any) {
     }
   );
   const KEYS = CARDS.map(c => c.key);
-  const info = (key: string) => CARDS.find(c => c.key === key) || null;
-  const cardOf = (b: any) => (b && b.opt && typeof b.opt.card === 'string' ? b.opt.card : '');
+  const info = (key: string): any => CARDS.find(c => c.key === key) || null; // any: a card, or null (landing.ts reads a card it knows is there)
+  const cardOf = (b: { opt?: { card?: unknown } } | null | undefined) => (b && b.opt && typeof b.opt.card === 'string' ? b.opt.card : '');
 
   // The usual Home (2.4.0): under Start a race, which runs across the top and is not in the grid, the record, the last race and the totals in one row.
   const DEFAULT = {
@@ -390,12 +391,12 @@ const HomeGridLib = (function (root: any) {
 
   // A grid saved before 2.4.0 has Start a race in it. It is taken out, and the other cards move up and left into the room it leaves, in reading order and
   // each as wide and tall as it was (the first place where it fits, row by row), so nothing is lost and no empty cells are left where it was.
-  function packed(g: any) {
+  function packed(g: SF.HomeGridLayout) {
     const cols = g.cols,
-      boards: any[] = [],
+      boards: SF.HomeBoard[] = [],
       free = (c: number, r: number, w: number, h: number) =>
         !boards.some(o => c < o.c + o.w && o.c < c + w && r < o.r + o.h && o.r < r + h);
-    for (const b of g.boards.filter((x: any) => cardOf(x) !== 'start')) {
+    for (const b of g.boards.filter((x: SF.HomeBoard) => cardOf(x) !== 'start')) {
       const w = Math.min(b.w, cols);
       let at = null;
       for (let r = 1; r + b.h - 1 <= LG.MAXR && !at; r++)
@@ -409,39 +410,42 @@ const HomeGridLib = (function (root: any) {
   // Any grid (from the settings, a file, a mistake) made into one that holds together: only known cards, each once, and the grid rules of livegrid.js.
   // Start a race is never in it (2.4.0): a grid of before that has it is packed (above).
   function tidy(g: any) {
+    // any: a grid from anywhere (the settings, a file, a mistake), checked here
     const seen = new Set();
-    const boards = (g && Array.isArray(g.boards) ? g.boards : []).filter((b: any) => {
+    const boards = (g && Array.isArray(g.boards) ? g.boards : []).filter((b: SF.HomeBoard) => {
       const k = cardOf(b);
       if (!KEYS.includes(k) || seen.has(k)) return false;
       seen.add(k);
       return true;
     });
     const out = LG.clean({ cols: g && g.cols, rows: g && g.rows, boards });
-    return out.boards.some((b: any) => cardOf(b) === 'start') ? LG.clean(packed(out)) : out;
+    return out.boards.some((b: SF.HomeBoard) => cardOf(b) === 'start') ? LG.clean(packed(out)) : out;
   }
-  const gridOf = (s: any) => tidy(s && s.homeGrid && typeof s.homeGrid === 'object' && !Array.isArray(s.homeGrid) ? s.homeGrid : DEFAULT);
-  const same = (a: any, b: any) => JSON.stringify(tidy(a)) === JSON.stringify(tidy(b));
-  const isDefault = (g: any) => same(g, DEFAULT);
+  const gridOf = (s: { homeGrid?: unknown } | null | undefined) =>
+    tidy(s && s.homeGrid && typeof s.homeGrid === 'object' && !Array.isArray(s.homeGrid) ? s.homeGrid : DEFAULT);
+  const same = (a: unknown, b: unknown) => JSON.stringify(tidy(a)) === JSON.stringify(tidy(b));
+  const isDefault = (g: unknown) => same(g, DEFAULT);
 
-  const used = (g: any) => new Set((g && g.boards ? g.boards : []).map(cardOf));
+  const used = (g: SF.HomeGridLayout | null | undefined) => new Set((g && g.boards ? g.boards : []).map(cardOf));
   // The cards a cell can have: the ones that are not in the grid yet (Start a race is never offered, it is across the top of Home), and the card the cell has now.
-  const available = (g: any, i: number) => {
+  const available = (g: SF.HomeGridLayout, i: number) => {
     const u = used(g),
       now = g.boards[i] ? cardOf(g.boards[i]) : '';
     return CARDS.filter(c => !c.fixed && (!u.has(c.key) || c.key === now));
   };
 
   // A number in the other units (1.26.0): a temperature in Celsius or Fahrenheit, a speed in km/h or mph; whole, and inside the limits of the option (the same sums as weather.js).
-  const convert = (o: any, v: number, to: string) => {
+  const convert = (o: SF.HomeCardOption, v: number, to: string) => {
     const n =
       o.unit === 'temp' ? (to === 'imperial' ? (v * 9) / 5 + 32 : ((v - 32) * 5) / 9) : to === 'imperial' ? v * 0.621371 : v / 0.621371;
-    return Math.min(o.max, Math.max(o.min, Math.round(n)));
+    return Math.min(o.max!, Math.max(o.min!, Math.round(n)));
   };
   // The value of an option of a board: what was chosen when it is one of the choices, else the default. A "check" is true or false; a "number" is a whole number
   // inside its limits (its default, in the units of the card, when it was never typed); a "text" is a line of at most `max` characters, a "longtext" the same with new lines kept (1.28.0); a picture set is the id of a set.
-  function optionOf(board: any, name: string): any {
+  function optionOf(board: SF.HomeBoard | null | undefined, name: string): any {
+    // any: the value by the option's type: true or false, a number or a text (callers read it as that)
     const card = info(cardOf(board)),
-      o = card && card.options.find((x: any) => x.key === name);
+      o = card && card.options.find((x: SF.HomeCardOption) => x.key === name);
     if (!o) return undefined;
     const v = board && board.opt ? board.opt[name] : undefined;
     if (o.type === 'check') return typeof v === 'boolean' ? v : o.default;
@@ -450,15 +454,15 @@ const HomeGridLib = (function (root: any) {
     if (o.type === 'imageset') return typeof v === 'string' && v.length <= 64 ? v : '';
     if (o.type === 'number') {
       const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v;
-      if (typeof n === 'number' && Number.isFinite(n)) return Math.min(o.max, Math.max(o.min, Math.round(n)));
-      return o.unit && optionOf(board, 'units') === 'imperial' ? convert(o, o.default, 'imperial') : o.default;
+      if (typeof n === 'number' && Number.isFinite(n)) return Math.min(o.max!, Math.max(o.min!, Math.round(n)));
+      return o.unit && optionOf(board, 'units') === 'imperial' ? convert(o, o.default as number, 'imperial') : o.default;
     }
-    return o.choices.some(([k]: any) => k === String(v)) ? String(v) : o.default;
+    return o.choices!.some(([k]: string[]) => k === String(v)) ? String(v) : o.default;
   }
   // The pages that are on in a Shortcuts card, in the order of the list.
-  const shortcutsOf = (board: any) => SHORTCUTS.filter(s => optionOf(board, 'go_' + s.key));
+  const shortcutsOf = (board: SF.HomeBoard | null | undefined) => SHORTCUTS.filter(s => optionOf(board, 'go_' + s.key));
   // The tyres that are ticked in a Tyres Available card, in the order of the weather system: { code, preset (Soft), name (the name you gave it, else the preset), count }.
-  const tyresOf = (board: any) =>
+  const tyresOf = (board: SF.HomeBoard | null | undefined) =>
     TYRE_PRESETS.filter(([code]) => optionOf(board, 'on_' + code)).map(([code, preset]) => ({
       code,
       preset,
@@ -467,16 +471,16 @@ const HomeGridLib = (function (root: any) {
     }));
 
   // The changes. Each gives a new grid and leaves the old one alone; a change that cannot be made gives the grid back as it was.
-  const resize = (g: any, cols: number, rows: number) => tidy(LG.resize(g, cols, rows));
-  function add(g: any, c: number, r: number, key: string) {
+  const resize = (g: SF.HomeGridLayout, cols: number, rows: number) => tidy(LG.resize(g, cols, rows));
+  function add(g: SF.HomeGridLayout, c: number, r: number, key: string) {
     const card = info(key);
     return !card || card.fixed || used(g).has(key) ? g : tidy(LG.add(g, c, r, { card: key }));
   }
-  function remove(g: any, i: number) {
+  function remove(g: SF.HomeGridLayout, i: number) {
     const b = g.boards[i];
     return !b || cardOf(b) === 'start' ? g : tidy(LG.remove(g, i));
   }
-  function setCard(g: any, i: number, key: string) {
+  function setCard(g: SF.HomeGridLayout, i: number, key: string) {
     const b = g.boards[i],
       card = info(key);
     return !b || cardOf(b) === 'start' || !card || card.fixed || (used(g).has(key) && cardOf(b) !== key)
@@ -485,30 +489,30 @@ const HomeGridLib = (function (root: any) {
         ? g
         : tidy(LG.setOptAll(g, i, { card: key }));
   }
-  function setOpt(g: any, i: number, patch: any) {
+  function setOpt(g: SF.HomeGridLayout, i: number, patch: Record<string, unknown> | null | undefined) {
     // only the options of the card of that board
     const b = g.boards[i],
       card = b && info(cardOf(b));
     if (!card) return g;
-    const keep: any = {};
+    const keep: Record<string, unknown> = {};
     Object.keys(patch || {}).forEach(k => {
-      if (card.options.some((o: any) => o.key === k)) keep[k] = patch[k];
+      if (card.options.some((o: SF.HomeCardOption) => o.key === k)) keep[k] = patch![k];
     });
-    const u = card.options.find((o: any) => o.key === 'units');
+    const u = card.options.find((o: SF.HomeCardOption) => o.key === 'units');
     if (u && keep.units !== undefined) {
       // other units: the numbers that go with them are changed too (31 °C becomes 88 °F), unless the same change brings its own number
       const from = optionOf(b, 'units'),
-        to = u.choices.some(([k]: any) => k === String(keep.units)) ? String(keep.units) : from;
+        to = u.choices!.some(([k]: string[]) => k === String(keep.units)) ? String(keep.units) : from;
       if (to !== from)
         card.options
-          .filter((o: any) => o.unit)
-          .forEach((o: any) => {
+          .filter((o: SF.HomeCardOption) => o.unit)
+          .forEach((o: SF.HomeCardOption) => {
             if (!(o.key in keep)) keep[o.key] = convert(o, optionOf(b, o.key), to);
           });
     }
     return tidy(LG.setOpt(g, i, keep));
   }
-  const setSpan = (g: any, i: number, w: number, h: string | number) => tidy(LG.setSpan(g, i, w, h));
+  const setSpan = (g: SF.HomeGridLayout, i: number, w: number, h: string | number) => tidy(LG.setSpan(g, i, w, h));
 
   const api = {
     CARDS,
