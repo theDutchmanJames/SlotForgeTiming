@@ -350,7 +350,7 @@ declare namespace SF {
    * take a car's index (i) and a time (t, ms on the race's clock: performance.now() in the app). A member of a system is there only when the
    * race uses that system. */
   interface Race {
-    cfg: Record<string, any>; // any: dynamic key (the race config race.ts builds from a race setup; createRace and each system read their own parts by name, some 230 reads)
+    cfg: Record<string, any>; // any: the race config race.ts builds; its many system parts are read by fixed names and not typed one by one
     type: string;
     status: 'ready' | 'running' | 'paused' | 'finished';
     t0: number;
@@ -398,7 +398,7 @@ declare namespace SF {
     /** (null: the race has none, or the Race Director switched it off) */
     safetyCar: SafetyCarSettings | null;
     /** the Random Flags settings of the Safety Car (null: this race has none) */
-    randomFlags: any; // any: its type is SafetyCarSettings['rnd'] | null, but tests/randomflagsscreen.test.ts reads it without a check (that file is typed by the tests' set)
+    randomFlags: NonNullable<SafetyCarSettings['rnd']> | null;
     /** (null: the race has none) */
     endurance: EnduranceSettings | null;
     /** (missing: the race has none) */
@@ -406,7 +406,7 @@ declare namespace SF {
     /** (null: the race has none) */
     distance: DistanceSettings | null;
     /** a timed race whose cars are compared by the distance they drove (distance.ts compare; null: by laps) */
-    compare: { by: string; lanes: { length: number }[] } | null;
+    compare: { by: 'distance'; lanes: { lane: number; length: number }[] } | null;
     resources?: { profile: ResourceSettings; [field: string]: unknown };
     /** the laps of a car that count */
     goodLaps(c: Car): number[];
@@ -633,8 +633,9 @@ declare namespace SF {
     fuelLaps: number | null;
   }
 
-  /** a place in a heat: a participant (p) in a lane (heats.ts, rotation.ts). It covers both a schedule's place ({ p, lane }, both always
-   * there) and a driver of a heat list ({ p?, lane: number | null, name }); the heats batch splits the two. */
+  /** a place in a heat: a participant (p) in a lane, as heats.ts and rotation.ts read it. It covers both a schedule's place ({ p, lane }, both
+   * always there: SF.HeatSlot, as the stored schedules settings.heatEdits and state.race.schedule hold it) and a driver of a heat list
+   * ({ p?, lane: number | null, name }). */
   interface HeatPlace {
     lane: number | null;
     p?: number;
@@ -644,6 +645,25 @@ declare namespace SF {
   interface HeatSlot {
     p: number;
     lane: number;
+  }
+  /** a heat of a rotation (rotation.ts clean): its label, whether it is locked, its places */
+  interface RotationHeat {
+    label: string;
+    locked: boolean;
+    places: HeatSlot[];
+  }
+
+  /** a call of the announcer (announcer.ts CALLS, and the ones audiocalls.ts extend adds): its words, and the values they may use */
+  interface AnnouncerCall {
+    id: string;
+    group: string;
+    label?: string;
+    section?: string;
+    vars?: string[];
+    lines?: string[];
+    tokens?: boolean;
+    defaultOn?: boolean;
+    added?: boolean;
   }
 
   /** a tyre of the weather and the tyre systems (weather.ts TYRES) */

@@ -11,7 +11,7 @@ declare namespace SF {
     settingsSub: string;
     hwSub: string;
     resultsSub?: string;
-    schema: Record<string, any>; // any: untrusted IPC payload (schema.ts's kinds as api.schema() sends them; the Database screens read their many optional parts by name)
+    schema: Record<string, any>; // any: wire data (main sends schema.ts's lists; the Database screens read their many optional parts by name)
     settings: Settings;
     /** the user's own fields, per kind of record (database.ts, database/manager.ts: api.customFields) */
     custom: Record<string, DbCustomField[]>;
@@ -40,8 +40,6 @@ declare namespace SF {
     /** the open groups of the side panel */
     sideOpen?: Set<string>;
     articleOpened?: boolean;
-    /** the Help drawer is over a form (helpdesk.ts): it does not leave the page */
-    locked?: boolean;
     homeCustom?: { open: boolean; sel: number; latest?: unknown; timer?: ReturnType<typeof setTimeout>; typing?: boolean };
     palOpen?: Set<string>;
     /** Home's last look at the next race (landing.ts), for the status lights (mainbar.ts) */
@@ -125,12 +123,12 @@ declare namespace SF {
     laneCars?: string[];
     soloLane?: number;
     byTeam?: boolean;
-    schedule?: HeatPlace[][];
+    schedule?: HeatSlot[][];
     /** a label per heat (the class it is for: landing.ts; "" for none) */
     labels?: string[];
     /** the championship round the race belongs to */
     champ?: ChampTag;
-    resume?: any; // any: parsed JSON (a race saved against a crash, read back from its file: race.ts resumeRace reads it part by part)
+    resume?: any; // any: parsed JSON (a race saved against a crash, read back from its file or from SQLite @meta raceResume; race.ts reads its race part by part, r.resume.race.*)
     carRevision?: string | null;
     catalogueRevision?: string | null;
     /** the rest of a race being set up, read with a check */
@@ -145,6 +143,9 @@ declare namespace SF {
     assignments?: Record<string, HomeLaneRow[]>;
     /** the DS interface's serial settings (dsui.ts; read through hardware.ts serialConfig) */
     dsSerial?: SerialConfig;
+    /** the parallel port timing as parallelui.ts saved what parallel.ts config made (main.ts checks a change with parallel.ts validate; the page
+     * reads it through parallel.ts config, which checks every field) */
+    parallelPort?: Partial<ParallelConfig>;
     /** the Garage: the looks of each car, by its id (database/garageactions.ts) */
     garage?: { cars?: Record<string, CarLookRecord> };
   }

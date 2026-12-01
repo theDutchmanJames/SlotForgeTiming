@@ -26,7 +26,7 @@ interface RotScrRec {
   lanes: number;
   names: string[];
   groups: { name: string; members: number[] }[];
-  heats: SF.RotationTestHeat[];
+  heats: SF.RotationHeat[];
   participantsAre?: string;
 }
 /** A stand-in element for the pointer tests (thing below): the data it carries, its classes, the pointer it holds, what closest() finds. */

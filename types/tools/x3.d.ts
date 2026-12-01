@@ -2,15 +2,11 @@
 // untyped. Only the parts the tests read are here; the renderer's own types (types/renderer) are not visible to the tools project.
 
 declare namespace SF {
-  /** A call of the announcer's list, as the tests read it (renderer/announcer.ts CALLS): every call of the list has its words and values. */
-  interface AnnouncerTestCall {
-    id: string;
-    group: string;
+  /** A call of the announcer's own list (renderer/announcer.ts CALLS), as the tests read it: every call of that list has its label, words and values. */
+  interface AnnouncerTestCall extends AnnouncerCall {
     label: string;
     lines: string[];
     vars: string[];
-    defaultOn?: boolean;
-    added?: boolean;
   }
   /** The announcer a test made with renderer/announcer.ts create: it looks at the race and says what just happened. */
   interface AnnouncerTestHandle {
@@ -30,12 +26,6 @@ declare namespace SF {
   interface ScreenTestLiveNode {
     w: Widget;
     val: ScreenTestElement;
-  }
-  /** A heat of a rotation (renderer/rotation.ts), as the rotation tests build and read it: its name, whether it is locked, and who drives in which lane. */
-  interface RotationTestHeat {
-    label: string;
-    locked: boolean;
-    places: HeatSlot[];
   }
   /** What the words of a form say of one section of its rail (rail() of renderer/setupwords.ts and renderer/systemwords.ts): the note on the
    * rail, the line of the closed section, and its dot ('ok', 'todo', 'plain'). */

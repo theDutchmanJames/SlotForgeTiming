@@ -9,7 +9,7 @@ function openForm(e: string, item?: any, preset?: any) {
   const fields = [
     ...s.fields.map((f: SF.DbField) => ({ ...f, id: f.key, custom: false })),
     ...(e === 'slotcars' ? [...CAR_STATS, CAR_TRACKS] : []),
-    ...(state.custom[e] || []).map((f: any) => ({ ...f, custom: true })) // any: a field of the user's own (state.custom is not typed), so the list of fields is read loosely
+    ...(state.custom[e] || []).map((f: SF.DbCustomField) => ({ ...f, custom: true }))
   ];
   if (e === 'racesetups') {
     const f = fields.find(f => f.key === 'rulePlugin');

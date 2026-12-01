@@ -1822,7 +1822,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
           virtualRivals: rivalSelection.entries,
           ...(byTeam ? { byTeam: true } : {}),
           ...(heatPlan ? { schedule: heatPlan.schedule, ...(heatPlan.labels ? { labels: heatPlan.labels } : {}) } : {}),
-          ...(ch ? { champ: ch.tag as SF.ChampTag } : {}) // (as: a saved championship always has its id; the record types leave it optional)
+          ...(ch ? { champ: ch.tag } : {})
         };
         state.tab = 'race';
         render();

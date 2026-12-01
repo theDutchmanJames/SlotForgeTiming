@@ -653,7 +653,7 @@ const ChampLib = (function (root: any) {
     return out;
   }
   // The tag of a session: what is saved with it, and shown on Home, on the race screen and in the results. The setup is where to load it from.
-  function tagOf(c: SF.ChampRecord, ri: number, si: number, ctx: { setups?: SF.RaceSetup[] | null } | null | undefined) {
+  function tagOf<C extends SF.ChampRecord>(c: C, ri: number, si: number, ctx: { setups?: SF.RaceSetup[] | null } | null | undefined) {
     const r = c.rounds[ri],
       s = r && r.sessions[si];
     if (!s) return null;
@@ -661,7 +661,7 @@ const ChampLib = (function (root: any) {
       kind = kindOf(setup);
     if (!kind) return null;
     return {
-      id: c.id,
+      id: c.id as C['id'],
       name: c.name,
       round: ri + 1,
       roundId: r.id,

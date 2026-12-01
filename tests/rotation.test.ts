@@ -2,7 +2,7 @@
 // what it means for the race (absent participants, the lanes of the track) and what the editor tells you about it.
 const R = require('../renderer/rotation.js'), H = require('../renderer/heats.js'), E = require('../renderer/engine.js');
 /** A rotation in its proper form (rotation.js clean; every change gives a new one). */
-interface RotTestRec { name: string; note: string; participants: number; lanes: number; names: string[]; groups: { name: string; members: number[] }[]; heats: SF.RotationTestHeat[]; participantsAre?: string }
+interface RotTestRec { name: string; note: string; participants: number; lanes: number; names: string[]; groups: { name: string; members: number[] }[]; heats: SF.RotationHeat[]; participantsAre?: string }
 /** A remark of the editor about a rotation (rotation.js check). */
 interface RotTestRemark { level: string; kind: string; text: string; fix?: { kind: string; ps: number[] } }
 /** What one participant races: the heats and the heats per lane (rotation.js perParticipant). */
@@ -12,8 +12,8 @@ interface RotTestHeatEntry { driverName: string; lane: number }
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const grid = (rec: RotTestRec) => rec.heats.map((h: SF.RotationTestHeat) => h.places.map((e: SF.HeatSlot) => e.p + '@' + e.lane).join(' '));
-const order = (rec: RotTestRec) => rec.heats.map((h: SF.RotationTestHeat) => h.label || h.places.map((e: SF.HeatSlot) => e.p).join(''));
+const grid = (rec: RotTestRec) => rec.heats.map((h: SF.RotationHeat) => h.places.map((e: SF.HeatSlot) => e.p + '@' + e.lane).join(' '));
+const order = (rec: RotTestRec) => rec.heats.map((h: SF.RotationHeat) => h.label || h.places.map((e: SF.HeatSlot) => e.p).join(''));
 // a rotation of 8 participants on 4 lanes with 3 heats, written out: heat 1: 0 1 2 3, heat 2: 4 5 6 7, heat 3: 0 2 4 6
 const mk = (extra: Partial<RotTestRec> = {}) => R.clean({ name: 'Club night', participants: 8, lanes: 4, heats: [
   { label: 'A', places: [0, 1, 2, 3].map((p, lane) => ({ p, lane })) }, { label: 'B', places: [4, 5, 6, 7].map((p, lane) => ({ p, lane })) }, { label: 'C', places: [0, 2, 4, 6].map((p, lane) => ({ p, lane })) }], ...extra }, true);
@@ -31,7 +31,7 @@ const err = (r: { error?: string } | null | undefined) => (r && r.error) || '';
   ok('a group without a name is "Group 2" (the second), a rotation without a name is "Rotation"; while it is being edited the empty name stays empty and the spaces stay', R.clean({ groups: [{}, {}] }).groups[1].name === 'Group 2' && R.clean({ name: '' }).name === 'Rotation' && R.clean({ name: '', groups: [{}] }, true).name === '' && R.clean({ name: '', groups: [{}] }, true).groups[0].name === '' && R.clean({ name: 'a b ' }, true).name === 'a b ' && R.clean({ name: 'a b ' }).name === 'a b');
   const bad = R.clean({ participants: 4, lanes: 3, heats: [{ places: [{ p: 0, lane: 0 }, { p: 0, lane: 1 }, { p: 1, lane: 0 }, { p: 9, lane: 1 }, { p: 1, lane: 5 }, { p: -1, lane: 2 }, { p: 1.5, lane: 2 }, null, { p: 3, lane: 2 }] }, null, { places: 'x' }] });
   ok('places that do not exist are thrown away: a participant who is not there, a lane that is not there, a participant twice in a heat (the first counts), a lane twice (the first counts)', same(bad.heats[0].places, [{ p: 0, lane: 0 }, { p: 3, lane: 2 }]) && bad.heats.length === 3 && bad.heats[1].places.length === 0 && bad.heats[2].places.length === 0);
-  ok('the places of a heat are in the order of the lanes, and "locked" is only true when it is true', same(R.clean({ heats: [{ places: [{ p: 3, lane: 2 }, { p: 1, lane: 0 }, { p: 2, lane: 1 }], locked: true }, { locked: 1 }, { locked: 'yes' }, {}] }).heats.map((h: SF.RotationTestHeat) => [h.places.map((e: SF.HeatSlot) => e.lane), h.locked]), [[[0, 1, 2], true], [[], false], [[], false], [[], false]]));
+  ok('the places of a heat are in the order of the lanes, and "locked" is only true when it is true', same(R.clean({ heats: [{ places: [{ p: 3, lane: 2 }, { p: 1, lane: 0 }, { p: 2, lane: 1 }], locked: true }, { locked: 1 }, { locked: 'yes' }, {}] }).heats.map((h: SF.RotationHeat) => [h.places.map((e: SF.HeatSlot) => e.lane), h.locked]), [[[0, 1, 2], true], [[], false], [[], false], [[], false]]));
   const many = R.clean({ heats: Array.from({ length: 250 }, () => ({})), groups: Array.from({ length: 30 }, () => ({})) });
   ok('at most 200 heats and 20 groups are kept', many.heats.length === 200 && many.groups.length === 20);
   const grp = R.clean({ participants: 5, groups: [{ name: 'Pros', members: [4, 1, 1, 9, -1, 2.5, 'x', 0] }] });
@@ -48,31 +48,31 @@ const err = (r: { error?: string } | null | undefined) => (r && r.error) || '';
 
 // ---- a new rotation ----
 { const b = R.blank(20, 4, 'Club');
-  ok('a new rotation lets everybody race once: 20 participants on 4 lanes is 5 heats of 4, in the order of the numbers, lane 1 first', b.name === 'Club' && b.participants === 20 && b.lanes === 4 && b.heats.length === 5 && b.heats.every((h: SF.RotationTestHeat) => h.places.length === 4) && b.heats[0].places.map((e: SF.HeatSlot) => e.p).join() === '0,1,2,3' && b.heats[4].places.map((e: SF.HeatSlot) => e.p).join() === '16,17,18,19' && b.heats[1].places.map((e: SF.HeatSlot) => e.lane).join() === '0,1,2,3');
-  const odd = R.blank(9, 4); ok('...the heats are as even as can be: 9 participants on 4 lanes are 3 heats of 3, not 4 + 4 + 1', odd.heats.map((h: SF.RotationTestHeat) => h.places.length).join() === '3,3,3' && odd.name === 'New rotation');
-  ok('...10 on 4 lanes are 4, 3, 3; 3 on 4 lanes are one heat of 3; 2 on 1 lane are 2 heats of 1', R.blank(10, 4).heats.map((h: SF.RotationTestHeat) => h.places.length).join() === '4,3,3' && R.blank(3, 4).heats.map((h: SF.RotationTestHeat) => h.places.length).join() === '3' && R.blank(2, 1).heats.map((h: SF.RotationTestHeat) => h.places.length).join() === '1,1');
-  ok('...the numbers are kept within the limits, and every participant is in exactly one heat', R.blank(500, 99).participants === 64 && R.blank(500, 99).lanes === 8 && new Set(R.blank(64, 8).heats.flatMap((h: SF.RotationTestHeat) => h.places.map((e: SF.HeatSlot) => e.p))).size === 64 && R.blank(1, 4).participants === 2); }
+  ok('a new rotation lets everybody race once: 20 participants on 4 lanes is 5 heats of 4, in the order of the numbers, lane 1 first', b.name === 'Club' && b.participants === 20 && b.lanes === 4 && b.heats.length === 5 && b.heats.every((h: SF.RotationHeat) => h.places.length === 4) && b.heats[0].places.map((e: SF.HeatSlot) => e.p).join() === '0,1,2,3' && b.heats[4].places.map((e: SF.HeatSlot) => e.p).join() === '16,17,18,19' && b.heats[1].places.map((e: SF.HeatSlot) => e.lane).join() === '0,1,2,3');
+  const odd = R.blank(9, 4); ok('...the heats are as even as can be: 9 participants on 4 lanes are 3 heats of 3, not 4 + 4 + 1', odd.heats.map((h: SF.RotationHeat) => h.places.length).join() === '3,3,3' && odd.name === 'New rotation');
+  ok('...10 on 4 lanes are 4, 3, 3; 3 on 4 lanes are one heat of 3; 2 on 1 lane are 2 heats of 1', R.blank(10, 4).heats.map((h: SF.RotationHeat) => h.places.length).join() === '4,3,3' && R.blank(3, 4).heats.map((h: SF.RotationHeat) => h.places.length).join() === '3' && R.blank(2, 1).heats.map((h: SF.RotationHeat) => h.places.length).join() === '1,1');
+  ok('...the numbers are kept within the limits, and every participant is in exactly one heat', R.blank(500, 99).participants === 64 && R.blank(500, 99).lanes === 8 && new Set(R.blank(64, 8).heats.flatMap((h: SF.RotationHeat) => h.places.map((e: SF.HeatSlot) => e.p))).size === 64 && R.blank(1, 4).participants === 2); }
 
 // ---- starting from a plan ----
 { const base = mk({ names: ['Piet'], groups: [{ name: 'Pros', members: [0, 1] }] });
   const plans = { manual: { plan: 'manual', heats: 4 }, perdriver: { plan: 'perdriver', each: 3 }, roundrobin: { plan: 'roundrobin' }, rotation: { plan: 'rotation' } };
   for (const [k, o] of Object.entries(plans)) {
-    const g = R.generate(base, o, 11), sch = g.rec.heats.map((h: SF.RotationTestHeat) => h.places);
-    ok(`the plan "${k}" fills the rotation with heats that fit (every heat has cars, no participant or lane twice), and the names and groups stay`, !g.error && sch.length > 0 && H.fits(sch, 8, 4) && g.rec.names[0] === 'Piet' && g.rec.groups[0].name === 'Pros' && g.rec.name === 'Club night' && g.rec.heats.every((h: SF.RotationTestHeat) => h.label === '' && h.locked === false));
+    const g = R.generate(base, o, 11), sch = g.rec.heats.map((h: SF.RotationHeat) => h.places);
+    ok(`the plan "${k}" fills the rotation with heats that fit (every heat has cars, no participant or lane twice), and the names and groups stay`, !g.error && sch.length > 0 && H.fits(sch, 8, 4) && g.rec.names[0] === 'Piet' && g.rec.groups[0].name === 'Pros' && g.rec.name === 'Club night' && g.rec.heats.every((h: SF.RotationHeat) => h.label === '' && h.locked === false));
   }
   ok('...a number of heats that you choose is that number of heats; 3 heats each is 6 heats for 8 participants on 4 lanes; lane rotation is one heat per participant', R.generate(base, plans.manual, 1).rec.heats.length === 4 && R.generate(base, plans.perdriver, 1).rec.heats.length === 6 && R.generate(base, plans.rotation, 1).rec.heats.length === 8);
   ok('...the same seed gives the same heats, another seed other heats', same(R.generate(base, plans.manual, 5).rec.heats, R.generate(base, plans.manual, 5).rec.heats) && !same(R.generate(base, plans.manual, 5).rec.heats, R.generate(base, plans.manual, 6).rec.heats));
   ok('...without a seed it still works, and an unknown plan is the plan "manual"', R.generate(base, plans.manual).rec.heats.length === 4 && R.generate(base, { plan: 'nonsense', heats: 2 }, 1).rec.heats.length === 2 && R.generate(base, undefined, 1).rec.heats.length === 3);
   ok('...the same number of heats for everyone in a round robin is passed on', R.generate(R.clean({ participants: 7, lanes: 4 }), { plan: 'roundrobin', even: true }, 3).rec.heats.length >= R.generate(R.clean({ participants: 7, lanes: 4 }), { plan: 'roundrobin', even: false }, 3).rec.heats.length);
-  const locked = mk(); locked.heats[0].locked = true; ok('it replaces all heats, also a locked one', R.generate(locked, plans.manual, 2).rec.heats.every((h: SF.RotationTestHeat) => !h.locked));
+  const locked = mk(); locked.heats[0].locked = true; ok('it replaces all heats, also a locked one', R.generate(locked, plans.manual, 2).rec.heats.every((h: SF.RotationHeat) => !h.locked));
   const huge = R.clean({ participants: 64, lanes: 2 }); ok('more than 200 heats is refused, in words, and nothing is made', err(R.generate(huge, { plan: 'perdriver', each: 10 }, 1)) === 'That makes 320 heats. The most is 200.');
   ok('the rotation that is started from is not touched', grid(base).join('|') === grid(mk()).join('|')); }
 
 // ---- the size changes ----
 { const r = mk();
   const same2 = R.resize(r, 8, 4); ok('the same size changes nothing and drops nothing', same2.dropped === 0 && same(same2.rec.heats, r.heats));
-  const less = R.resize(r, 6, 4); ok('fewer participants take away their places (participants 7 and 8 have 3 places) and say how many went', less.dropped === 3 && less.rec.participants === 6 && less.rec.names.length === 6 && !less.rec.heats.some((h: SF.RotationTestHeat) => h.places.some((e: SF.HeatSlot) => e.p >= 6)));
-  const fewerLanes = R.resize(r, 8, 2); ok('fewer lanes take away the places in the lanes that go (2 in each of the 3 heats), and only the first 2 lanes stay', fewerLanes.dropped === 6 && fewerLanes.rec.lanes === 2 && fewerLanes.rec.heats.every((h: SF.RotationTestHeat) => h.places.length === 2));
+  const less = R.resize(r, 6, 4); ok('fewer participants take away their places (participants 7 and 8 have 3 places) and say how many went', less.dropped === 3 && less.rec.participants === 6 && less.rec.names.length === 6 && !less.rec.heats.some((h: SF.RotationHeat) => h.places.some((e: SF.HeatSlot) => e.p >= 6)));
+  const fewerLanes = R.resize(r, 8, 2); ok('fewer lanes take away the places in the lanes that go (2 in each of the 3 heats), and only the first 2 lanes stay', fewerLanes.dropped === 6 && fewerLanes.rec.lanes === 2 && fewerLanes.rec.heats.every((h: SF.RotationHeat) => h.places.length === 2));
   const more = R.resize(mk({ names: ['Piet'] }), 10, 6); ok('more participants and lanes take nothing away, and the names stay', more.dropped === 0 && more.rec.names.length === 10 && more.rec.names[0] === 'Piet' && more.rec.lanes === 6 && more.rec.participants === 10);
   ok('the numbers are kept within the limits here too', R.resize(r, 1, 0).rec.participants === 2 && R.resize(r, 1, 0).rec.lanes === 1 && R.resize(r, 99, 99).rec.participants === 64);
   const g = mk({ groups: [{ name: 'G', members: [0, 7] }] }); ok('a group loses the participants that go', same(R.resize(g, 5, 4).rec.groups[0].members, [0])); }
@@ -130,22 +130,22 @@ const err = (r: { error?: string } | null | undefined) => (r && r.error) || '';
   ok('...a heat does not move past a locked heat (heat 1 down: heat 2 is locked), and the locked heat does not move', err(R.moveHeat(R.setLocked(r, 1, true).rec, 0, 1)) === 'Heat 2 is locked. Unlock it first to change it.' && err(R.moveHeat(R.setLocked(r, 0, true).rec, 1, -1)) === 'Heat 1 is locked. Unlock it first to change it.'); }
 
 // ---- shuffling the order ----
-{ const big = R.blank(40, 4); big.heats.forEach((h: SF.RotationTestHeat, i: number) => { h.label = 'h' + i; });
-  const names = (rec: RotTestRec) => rec.heats.map((h: SF.RotationTestHeat) => h.label).join();
+{ const big = R.blank(40, 4); big.heats.forEach((h: SF.RotationHeat, i: number) => { h.label = 'h' + i; });
+  const names = (rec: RotTestRec) => rec.heats.map((h: SF.RotationHeat) => h.label).join();
   const a = R.shuffleOrder(big, 7).rec;
-  ok('the order of the heats is shuffled: the same heats, in another order', names(a) !== names(big) && [...a.heats.map((h: SF.RotationTestHeat) => h.label)].sort().join() === [...big.heats.map((h: SF.RotationTestHeat) => h.label)].sort().join() && a.heats.length === 10 && a.heats.every((h: SF.RotationTestHeat) => h.places.length === 4));
+  ok('the order of the heats is shuffled: the same heats, in another order', names(a) !== names(big) && [...a.heats.map((h: SF.RotationHeat) => h.label)].sort().join() === [...big.heats.map((h: SF.RotationHeat) => h.label)].sort().join() && a.heats.length === 10 && a.heats.every((h: SF.RotationHeat) => h.places.length === 4));
   ok('...with the same seed the same order, with another seed another', names(R.shuffleOrder(big, 7).rec) === names(a) && names(R.shuffleOrder(big, 8).rec) !== names(a) && R.shuffleOrder(big).rec.heats.length === 10);
   let lk = R.setLocked(R.setLocked(big, 0, true).rec, 5, true).rec; const b = R.shuffleOrder(lk, 3).rec;
-  ok('...locked heats stay exactly where they are (heat 1 and heat 6), the others take the free positions', b.heats[0].label === 'h0' && b.heats[5].label === 'h5' && b.heats[0].locked && b.heats[5].locked && names(b) !== names(lk) && b.heats.map((h: SF.RotationTestHeat) => h.label).sort().join() === big.heats.map((h: SF.RotationTestHeat) => h.label).sort().join());
-  ok('...with every heat locked, or one heat, nothing changes', names(R.shuffleOrder(R.clean({ ...big, heats: big.heats.map((h: SF.RotationTestHeat) => ({ ...h, locked: true })) }, true), 4).rec) === names(big) && names(R.shuffleOrder(R.blank(4, 4), 1).rec) === names(R.blank(4, 4)));
-  ok('reversing turns the order round', names(R.reverseOrder(big).rec) === big.heats.map((h: SF.RotationTestHeat) => h.label).reverse().join() && names(R.reverseOrder(R.reverseOrder(big).rec).rec) === names(big));
+  ok('...locked heats stay exactly where they are (heat 1 and heat 6), the others take the free positions', b.heats[0].label === 'h0' && b.heats[5].label === 'h5' && b.heats[0].locked && b.heats[5].locked && names(b) !== names(lk) && b.heats.map((h: SF.RotationHeat) => h.label).sort().join() === big.heats.map((h: SF.RotationHeat) => h.label).sort().join());
+  ok('...with every heat locked, or one heat, nothing changes', names(R.shuffleOrder(R.clean({ ...big, heats: big.heats.map((h: SF.RotationHeat) => ({ ...h, locked: true })) }, true), 4).rec) === names(big) && names(R.shuffleOrder(R.blank(4, 4), 1).rec) === names(R.blank(4, 4)));
+  ok('reversing turns the order round', names(R.reverseOrder(big).rec) === big.heats.map((h: SF.RotationHeat) => h.label).reverse().join() && names(R.reverseOrder(R.reverseOrder(big).rec).rec) === names(big));
   const rv = R.reverseOrder(R.setLocked(R.setLocked(big, 0, true).rec, 9, true).rec).rec;
-  ok('...locked heats stay where they are when it is reversed: heat 1 and heat 10 stay, heats 2 to 9 are turned', rv.heats[0].label === 'h0' && rv.heats[9].label === 'h9' && rv.heats.slice(1, 9).map((h: SF.RotationTestHeat) => h.label).join() === big.heats.slice(1, 9).map((h: SF.RotationTestHeat) => h.label).reverse().join()); }
+  ok('...locked heats stay where they are when it is reversed: heat 1 and heat 10 stay, heats 2 to 9 are turned', rv.heats[0].label === 'h0' && rv.heats[9].label === 'h9' && rv.heats.slice(1, 9).map((h: SF.RotationHeat) => h.label).join() === big.heats.slice(1, 9).map((h: SF.RotationHeat) => h.label).reverse().join()); }
 
 // ---- shuffling the lanes and evening them out ----
 { const r = R.blank(8, 4);
   const s = R.shuffleLanes(r, 9).rec;
-  ok('the lanes inside the heats are shuffled: the same participants in every heat, in the same lanes (all four are in use)', s.heats.every((h: SF.RotationTestHeat, i: number) => same(h.places.map((e: SF.HeatSlot) => e.p).sort((x: number, y: number) => x - y), r.heats[i].places.map((e: SF.HeatSlot) => e.p)) && same(h.places.map((e: SF.HeatSlot) => e.lane), [0, 1, 2, 3])) && !same(grid(s), grid(r)));
+  ok('the lanes inside the heats are shuffled: the same participants in every heat, in the same lanes (all four are in use)', s.heats.every((h: SF.RotationHeat, i: number) => same(h.places.map((e: SF.HeatSlot) => e.p).sort((x: number, y: number) => x - y), r.heats[i].places.map((e: SF.HeatSlot) => e.p)) && same(h.places.map((e: SF.HeatSlot) => e.lane), [0, 1, 2, 3])) && !same(grid(s), grid(r)));
   ok('...with the same seed the same lanes', same(R.shuffleLanes(r, 9).rec, s) && !same(R.shuffleLanes(r, 10).rec, s));
   const part = R.clean({ participants: 5, lanes: 4, heats: [{ places: [{ p: 0, lane: 0 }, { p: 1, lane: 2 }, { p: 2, lane: 3 }] }, { places: [{ p: 3, lane: 1 }] }] }, true);
   ok('...a heat uses the lanes it used (heat 1: lanes 1, 3 and 4), a heat with one car stays', R.shuffleLanes(part, 3).rec.heats[0].places.map((e: SF.HeatSlot) => e.lane).join() === '0,2,3' && same(R.shuffleLanes(part, 3).rec.heats[1].places, [{ p: 3, lane: 1 }]));
@@ -153,10 +153,10 @@ const err = (r: { error?: string } | null | undefined) => (r && r.error) || '';
   // 4 participants, 4 heats of the same 4 participants, all in the same lanes: lane 1 for P1 every time
   const unfair = R.clean({ participants: 4, lanes: 4, heats: Array.from({ length: 4 }, () => ({ places: [0, 1, 2, 3].map(p => ({ p, lane: p })) })) }, true);
   const fair = R.evenLanes(unfair, 2).rec;
-  ok('evening out the lanes gives every participant every lane once in 4 heats of 4 (the heats keep their participants)', R.perParticipant(fair).every((x: RotTestPer) => x.lanes.every((n: number) => n === 1)) && fair.heats.every((h: SF.RotationTestHeat) => same(h.places.map((e: SF.HeatSlot) => e.p).sort(), [0, 1, 2, 3])) && R.perParticipant(unfair).every((x: RotTestPer) => x.lanes.filter((n: number) => n === 4).length === 1));
-  ok('...with the same seed the same lanes; the heats and their labels stay', same(R.evenLanes(unfair, 2).rec, fair) && R.evenLanes(mk(), 4).rec.heats.map((h: SF.RotationTestHeat) => h.label).join('') === 'ABC');
+  ok('evening out the lanes gives every participant every lane once in 4 heats of 4 (the heats keep their participants)', R.perParticipant(fair).every((x: RotTestPer) => x.lanes.every((n: number) => n === 1)) && fair.heats.every((h: SF.RotationHeat) => same(h.places.map((e: SF.HeatSlot) => e.p).sort(), [0, 1, 2, 3])) && R.perParticipant(unfair).every((x: RotTestPer) => x.lanes.filter((n: number) => n === 4).length === 1));
+  ok('...with the same seed the same lanes; the heats and their labels stay', same(R.evenLanes(unfair, 2).rec, fair) && R.evenLanes(mk(), 4).rec.heats.map((h: SF.RotationHeat) => h.label).join('') === 'ABC');
   const half = R.setLocked(unfair, 0, true).rec, hf = R.evenLanes(half, 1).rec;
-  ok('...a locked heat is not changed, and the others are given lanes', same(hf.heats[0], half.heats[0]) && hf.heats.length === 4 && hf.heats.slice(1).every((h: SF.RotationTestHeat) => new Set(h.places.map((e: SF.HeatSlot) => e.lane)).size === 4));
+  ok('...a locked heat is not changed, and the others are given lanes', same(hf.heats[0], half.heats[0]) && hf.heats.length === 4 && hf.heats.slice(1).every((h: SF.RotationHeat) => new Set(h.places.map((e: SF.HeatSlot) => e.lane)).size === 4));
   ok('...with nothing to change it says so', err(R.evenLanes(R.clean({ participants: 4 }, true), 1)) === 'There are no heats to change.' && /no heats to change/.test(err(R.evenLanes(R.setLocked(R.blank(4, 4), 0, true).rec, 1))) && !R.evenLanes(R.blank(4, 4)).error); }
 
 // ---- the rotation in a race ----
@@ -278,7 +278,7 @@ const err = (r: { error?: string } | null | undefined) => (r && r.error) || '';
 
 // ---- 1.16.0: a heat moved to another position, and a colour for each participant ----
 { const four = () => R.clean({ name: 'Four', participants: 8, lanes: 4, heats: ['A', 'B', 'C', 'D'].map((label, i) => ({ label, places: [0, 1, 2, 3].map(lane => ({ p: (i + lane) % 8, lane })) })) });
-  const labels = (rec: RotTestRec) => rec.heats.map((h: SF.RotationTestHeat) => h.label).join('');
+  const labels = (rec: RotTestRec) => rec.heats.map((h: SF.RotationHeat) => h.label).join('');
   const r = four();
   ok('moveHeatTo: a heat goes to a later position, the heats in between move up', labels(R.moveHeatTo(r, 0, 2).rec) === 'BCAD');
   ok('...to an earlier position, the heats in between move down', labels(R.moveHeatTo(r, 3, 1).rec) === 'ADBC');
@@ -325,7 +325,7 @@ const err = (r: { error?: string } | null | undefined) => (r && r.error) || '';
   ok('the result is always in the proper form (cleaning it again changes nothing)', same(R.clean(r1.rec, true), r1.rec) && same(R.clean(r0.rec, true), r0.rec) && same(R.clean(a3.rec, true), a3.rec));
   // taking every participant out one after the other, from the front, leaves two, and the heats stay valid the whole way
   let cur = mk(), steps = 0; while (steps < 20 && !R.removeParticipant(cur, 0).error) { cur = R.removeParticipant(cur, 0).rec; steps++; }
-  ok('taking out the first participant again and again stops at 2 (six steps from 8), and the places that are left are all inside the numbers', steps === 6 && cur.participants === 2 && cur.heats.every((h: SF.RotationTestHeat) => h.places.every((e: SF.HeatSlot) => e.p >= 0 && e.p < 2))); }
+  ok('taking out the first participant again and again stops at 2 (six steps from 8), and the places that are left are all inside the numbers', steps === 6 && cur.participants === 2 && cur.heats.every((h: SF.RotationHeat) => h.places.every((e: SF.HeatSlot) => e.p >= 0 && e.p < 2))); }
 
 if (fails) { console.log(fails + ' ROTATION TESTS FAILED'); process.exit(1); }
 console.log('ALL ROTATION TESTS PASSED');

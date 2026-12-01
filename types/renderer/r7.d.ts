@@ -565,12 +565,6 @@ declare namespace SF {
 }
 // Rotation setups (rotation.ts)
 declare namespace SF {
-  /** a heat of a rotation: its label, whether it is locked, its places */
-  interface RotationHeat {
-    label: string;
-    locked: boolean;
-    places: HeatSlot[];
-  }
   /** a group of participants of a rotation, by number */
   interface RotationGroup {
     name: string;
