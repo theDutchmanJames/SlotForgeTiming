@@ -5,9 +5,9 @@ const MainBar = (() => {
   const esc = (s: string | null | undefined) =>
     String(s === null || s === undefined ? '' : s).replace(
       /[&<>"']/g,
-      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
-  const ico = (n: any, size = 16) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
+  const ico = (n: string, size = 16) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
   // the groups, in the order of the tabs: Home (and a race that is kept) on its own, then the club, then the rest
   const GROUPS = [
     ['race', 'home'],
@@ -17,10 +17,11 @@ const MainBar = (() => {
 
   // ---- the bar ----
   function decorate(nav: any) {
+    // any: the tab bar (or nothing): its text length is part of its key
     if (!nav || nav.dataset.mb === String(nav.childElementCount) + nav.textContent.length) return;
     const tabs = [...nav.querySelectorAll(':scope > button.tab, :scope > .mb-grp > button.tab')];
     if (!tabs.length) return;
-    const byId = (id: any) => tabs.find(b => b.dataset.id === id);
+    const byId = (id: string) => tabs.find(b => b.dataset.id === id);
     const grps = GROUPS.map(ids => {
       const g = document.createElement('span');
       g.className = 'mb-grp';
@@ -45,9 +46,10 @@ const MainBar = (() => {
     nav.replaceChildren(...grps, right);
     // (every tab says its name when the bar is so narrow that only the pictures show)
     nav.querySelectorAll('button.tab').forEach((b: any) => {
+      // any: a tab button: its text is its title
       if (!b.title) b.title = b.textContent.trim();
     });
-    nav.querySelector('#mb-find').onclick = (ev: any) => {
+    nav.querySelector('#mb-find').onclick = (ev: MouseEvent) => {
       ev.stopPropagation();
       Find.open();
     };
@@ -60,7 +62,7 @@ const MainBar = (() => {
   function lights() {
     const el = document.getElementById('mb-lights');
     if (!el || typeof HomeStats === 'undefined' || typeof state === 'undefined') return;
-    let list: any[] = [];
+    let list: SF.StatusChip[] = [];
     try {
       const ab = typeof ArduinoBox !== 'undefined' && ArduinoBox.link ? ArduinoBox.link : null;
       list = HomeStats.chips({
@@ -92,7 +94,7 @@ const MainBar = (() => {
               : c.state === 'warn' || c.state === 'bad'
                 ? 'warn'
                 : 'off';
-        const name = c.key === 'library' ? `${waiting} to send` : (NAME as any)[c.key] || 'Timing';
+        const name = c.key === 'library' ? `${waiting} to send` : (NAME as Record<string, string>)[c.key] || 'Timing';
         return `<span class="mb-light ${st}" title="${esc(c.text)}"><i aria-hidden="true"></i><span>${esc(name)}</span></span>`;
       })
       .join('');
@@ -103,7 +105,7 @@ const MainBar = (() => {
       const btn = RaceCheck.lightsHtml(c, statusOpen);
       if (el.innerHTML !== btn) el.innerHTML = btn;
       el.classList.add('mb-lights-one'); // (the button is the pill: the holder of the older lights draws no pill of its own behind it)
-      el.onclick = (ev: any) => {
+      el.onclick = (ev: MouseEvent) => {
         ev.stopPropagation();
         toggleStatus();
       };
@@ -114,7 +116,7 @@ const MainBar = (() => {
   }
   // what the lights know: Home's last look at the next race (state.raceCheckInput, written by landing.js), the hardware and the sharing now
   let statusOpen = false;
-  function statusNow(list: any) {
+  function statusNow(list: SF.StatusChip[]) {
     let full = [];
     try {
       full = HomeStats.chips({
@@ -132,7 +134,7 @@ const MainBar = (() => {
         backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
         unused:
           typeof unusedTimingConnected === 'function' && typeof TIMING_NAMES !== 'undefined'
-            ? unusedTimingConnected(state.settings).map(id => (TIMING_NAMES as any)[id] || id)
+            ? unusedTimingConnected(state.settings).map(id => (TIMING_NAMES as Record<string, string>)[id] || id)
             : []
       });
     } catch {
@@ -140,7 +142,7 @@ const MainBar = (() => {
     }
     return RaceCheck.build({ ...(state.raceCheckInput || {}), raceOn: typeof raceActive === 'function' && raceActive(), chips: full });
   }
-  function drawStatus(c: any) {
+  function drawStatus(c: ReturnType<typeof statusNow>) {
     let box = document.getElementById('mb-status');
     if (!box) {
       box = document.createElement('div');
@@ -150,6 +152,7 @@ const MainBar = (() => {
       box.setAttribute('aria-label', 'Status: the next race, the timing and the sharing');
       document.body.appendChild(box);
       box.onclick = (ev: any) => {
+        // any: a click in the drop-down: its target is read loosely (closest)
         ev.stopPropagation();
         const b = ev.target.closest && ev.target.closest('[data-st-go]');
         if (b) statusGo(b.dataset.stGo);
@@ -170,7 +173,7 @@ const MainBar = (() => {
     lights();
   }
   // a button of the drop-down: the page where it is put right
-  function statusGo(go: any) {
+  function statusGo(go: string) {
     toggleStatus(false);
     if (typeof state === 'undefined' || typeof render !== 'function') return;
     if (go === 'home') state.tab = 'home';
@@ -185,7 +188,8 @@ const MainBar = (() => {
       return;
     } else {
       state.tab = 'settings';
-      state.settingsSub = ({ hardware: 'hardware', connections: 'paddock', qr: 'sharing', backup: 'transfer' } as any)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
+      state.settingsSub =
+        ({ hardware: 'hardware', connections: 'paddock', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
       if (go === 'connections' && typeof connectionsTab !== 'undefined') connectionsTab = 'paddock';
       if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
@@ -198,6 +202,7 @@ const MainBar = (() => {
   // (a click elsewhere, or Escape, closes the drop-down)
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('click', (ev: any) => {
+      // any: a click anywhere: its target is read loosely (closest)
       if (statusOpen && !(ev.target && ev.target.closest && ev.target.closest('#mb-status,#mb-st'))) toggleStatus(false);
     });
     document.addEventListener('keydown', ev => {
@@ -209,7 +214,7 @@ const MainBar = (() => {
   // mb-t1 the names of the lights go, mb-t2 the word Find, mb-t3 the app name beside the logo, mb-t4 the tab names small under their pictures,
   // mb-t5 ON AIR and the lights tighter, mb-t6 everything tighter, mb-t7 (a big Interface size on a small window) only the pictures, the names as tooltips. (The widths in styles.css do the same for a window of a known size; this catches the rest.)
   let fitKey = '';
-  function fit(force?: any) {
+  function fit(force?: boolean) {
     const header = document.querySelector('.app-shell > header'),
       nav = header && header.querySelector('#tabs');
     if (!header || !nav || header.hidden) return;
@@ -253,6 +258,7 @@ const MainBar = (() => {
       el.setAttribute('aria-label', 'The race that is running'); // (2.4.0: no live region: its clock changes all the time)
       header.after(el);
       el.onclick = async (ev: any) => {
+        // any: a click in the strip: its target is read loosely (closest)
         if (ev.target.closest('[data-back]') && (await leave())) {
           state.tab = 'race';
           render();
@@ -261,14 +267,19 @@ const MainBar = (() => {
     }
     if (!el) return;
     el.hidden = false;
-    const clock = (ms: any) => {
+    const clock = (ms: number) => {
       const t = Math.max(0, Math.floor(ms / 100)),
         m = Math.floor(t / 600),
         sec = ((t % 600) / 10).toFixed(1).padStart(4, '0');
       return `${m}:${sec}`;
     };
     const phase =
-      ({ running: '', paused: 'Paused', countdown: 'Starting', between: 'Between heats', review: 'Check the laps' } as any)[s.phase] || '';
+      (
+        { running: '', paused: 'Paused', countdown: 'Starting', between: 'Between heats', review: 'Check the laps' } as Record<
+          string,
+          string
+        >
+      )[s.phase] || '';
     const lap =
       s.laps > 0 && s.leader ? `Lap <b class="mono">${Math.min(s.laps, s.leader.laps + 1)} / ${s.laps}</b>` : s.heat ? esc(s.heat) : '';
     const html =
@@ -285,13 +296,13 @@ const MainBar = (() => {
   // ---- Find (Ctrl K) (2.4.0, SlotForgeRestyle.md "Find Everything"): every kind of thing of the app (findindex.js), the best match first with what is
   // linked to it, a filter chip per kind, a preview of the chosen one with its actions (Enter: the first, Tab: the next), Recent and Do when nothing is typed ----
   const Find = (() => {
-    let box: any = null,
-      index: any[] = [],
-      res = { list: [], counts: {} },
+    let box: any = null, // any: the Find window, made at its first opening
+      index: any[] = [], // any: Find's index (findindex.ts build: its items are not typed yet)
+      res: { list: any[]; counts: Record<string, number> } = { list: [], counts: {} }, // any: as index
       sel = 0,
       act = 0,
       kind = 'all',
-      of: any = null,
+      of: { id: string; kind: string; t: string } | null = null,
       msg = '',
       moved = false, // (the choice was moved by hand: it stays on that one when the lists come in)
       lastBackup = '';
@@ -305,7 +316,7 @@ const MainBar = (() => {
         return [];
       }
     };
-    const keepRecent = (it: any) => {
+    const keepRecent = (it: unknown) => {
       try {
         localStorage.setItem(RECENT_KEY, JSON.stringify(FI()!.remember(readRecent(), it)));
       } catch {
@@ -314,9 +325,14 @@ const MainBar = (() => {
     };
     const pages = () => {
       const out = [];
-      const tabName = (id: any) => ((typeof TABS !== 'undefined' && TABS.find(t => t[0] === id)) || [id, id])[1];
+      const tabName = (id: string) => ((typeof TABS !== 'undefined' && TABS.find(t => t[0] === id)) || [id, id])[1];
       (typeof TABS !== 'undefined' ? TABS : []).forEach(([id, label]) =>
-        out.push({ t: label, w: 'Page', icon: (typeof TAB_ICONS !== 'undefined' && (TAB_ICONS as any)[id]) || 'flag', go: { tab: id } })
+        out.push({
+          t: label,
+          w: 'Page',
+          icon: (typeof TAB_ICONS !== 'undefined' && (TAB_ICONS as Record<string, string>)[id]) || 'flag',
+          go: { tab: id }
+        })
       );
       if (typeof SUBS !== 'undefined')
         SUBS.forEach(([id, label]) => out.push({ t: label, w: tabName('database'), icon: 'database', go: { tab: 'database', sub: id } }));
@@ -324,7 +340,9 @@ const MainBar = (() => {
         out.push({ t: SETUP_HERO[1], w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: SETUP_HERO[0] } });
       if (typeof SETUP_GROUPS !== 'undefined')
         SETUP_GROUPS.forEach(([, list]) =>
-          list.forEach(([id, label]: any) => out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } }))
+          list.forEach(([id, label]: string[]) =>
+            out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } })
+          )
         );
       if (typeof CUSTOM_TABS !== 'undefined')
         CUSTOM_TABS.forEach(([id, label]) =>
@@ -338,7 +356,7 @@ const MainBar = (() => {
     };
     // the things to do: the first three as before, and more
     const actions = () => {
-      const setup = ((state.refs && state.refs.racesetups) || []).find((x: any) => x.id === (state.settings || {}).lastSetupId);
+      const setup = ((state.refs && state.refs.racesetups) || []).find((x: SF.RaceSetup) => x.id === (state.settings || {}).lastSetupId);
       return [
         { id: 'start', t: 'Start the race', w: 'Home', icon: 'lights', sub: setup ? setup.name : '' },
         { id: 'sensors', t: 'Test the sensors', w: 'Home', icon: 'check', sub: 'Lane Check' },
@@ -353,7 +371,7 @@ const MainBar = (() => {
         { id: 'guide', t: 'Run the setup guide again', w: 'Home', icon: 'arrow', words: ['first race', 'start here'] }
       ];
     };
-    const homeThen = async (sel2: any) => {
+    const homeThen = async (sel2: string) => {
       if (!(await leave())) return;
       state.tab = 'home';
       await render();
@@ -364,7 +382,7 @@ const MainBar = (() => {
       }
     };
     // (the Edit button of a card, once the page is drawn)
-    const clickEdit = async (id: any) => {
+    const clickEdit = async (id: string) => {
       for (let i = 0; i < 25; i++) {
         const b = [...document.querySelectorAll('#view [data-edit]')].find(x => x.dataset.edit === id);
         if (b) return (b.click(), true);
@@ -406,14 +424,17 @@ const MainBar = (() => {
     const base = () => ({
       pages: pages(),
       actions: actions(),
-      help: typeof Help !== 'undefined' && Help.folders ? Help.folders().map((h: any) => ({ id: h.id, title: h.title, note: h.note })) : []
+      help:
+        typeof Help !== 'undefined' && Help.folders
+          ? Help.folders().map((h: SF.HelpFolder) => ({ id: h.id, title: h.title, note: h.note }))
+          : []
     });
-    const ctxOf = (D: any) => ({
-      titleOf: (e: any, x: any) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name),
+    const ctxOf = (D: { sessions?: SF.Session[]; drivers?: SF.Driver[]; teams?: SF.Team[] }) => ({
+      titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name),
       unit: typeof Speed !== 'undefined' && Speed.distUnitOf ? Speed.distUnitOf(state.settings) : 'm',
       lengths:
         typeof DbSheet !== 'undefined' && DbSheet.laneRows
-          ? (t: any) => {
+          ? (t: SF.Track) => {
               try {
                 return DbSheet.laneRows(t)
                   .rows.map(r => r.len)
@@ -423,7 +444,7 @@ const MainBar = (() => {
               }
             }
           : null,
-      champ: (c: any) => {
+      champ: (c: unknown) => {
         if (typeof Champ === 'undefined') return {};
         try {
           const cc = Champ.clean(c, true),
@@ -450,13 +471,13 @@ const MainBar = (() => {
       if (!F) return;
       index = F.build(base(), ctxOf({}));
       // (2.4.0 review, speed) drivers, cars, tracks, teams, layouts and sets are read as Home reads them: without their pictures (Find only needs names)
-      const read = (e: any) =>
+      const read = (e: SF.Entity) =>
         typeof referenceList === 'function' && typeof REFERENCE_ENTITIES !== 'undefined' && REFERENCE_ENTITIES.has(e)
           ? Promise.resolve(referenceList(e)).catch(() => [])
           : api.list
             ? Promise.resolve(api.list(e)).catch(() => [])
             : Promise.resolve([]);
-      const names = [
+      const names: SF.Entity[] = [
         'drivers',
         'slotcars',
         'tracks',
@@ -474,14 +495,19 @@ const MainBar = (() => {
       const subs = Object.keys(SYSTEMS);
       const [lists, systems, backups] = await Promise.all([
         Promise.all(names.map(read)),
-        Promise.all(subs.map(s => read((SYSTEMS as any)[s]))),
+        Promise.all(subs.map(s => read((SYSTEMS as Record<string, SF.Entity>)[s]))),
         api.backupList ? Promise.resolve(api.backupList()).catch(() => null) : null
       ]);
       if (my !== gen) return;
       const D = Object.fromEntries(names.map((n, i) => [n, lists[i] || []]));
-      const label = (sub: any) =>
+      const label = (sub: string) =>
         ((typeof SETUP_GROUPS !== 'undefined' ? SETUP_GROUPS.flatMap(g => g[1]) : []).find(t => t[0] === sub) || [sub, sub])[1];
-      D.systems = subs.map((sub, i) => ({ e: (SYSTEMS as any)[sub], sub, label: label(sub).replace(/s$/, ''), list: systems[i] || [] }));
+      D.systems = subs.map((sub, i) => ({
+        e: (SYSTEMS as Record<string, SF.Entity>)[sub],
+        sub,
+        label: label(sub).replace(/s$/, ''),
+        list: systems[i] || []
+      }));
       const last = backups && (backups.items || backups.list || backups)[0];
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
       lastBackup = !(h >= 0)
@@ -491,12 +517,12 @@ const MainBar = (() => {
       index = F.build(D, ctxOf(D));
       if (box && !box.hidden) update(true);
     };
-    const settingsOf = (q: any) => {
+    const settingsOf = (q: string) => {
       const F = FI();
       if (typeof SettingsIndex === 'undefined' || !String(q).trim() || /^\s*>/.test(q)) return [];
       return SettingsIndex.search(q)
         .slice(0, 8)
-        .map((e: any) => {
+        .map((e: { t: string }) => {
           const where = typeof SettingsIndex.where === 'function' ? SettingsIndex.where(e) : 'App Settings';
           const it = F!.prep({
             kind: 'setting',
@@ -512,7 +538,7 @@ const MainBar = (() => {
         });
     };
     // the typed words, marked in a title (at the start of a word)
-    const marked = (t: any, q: any) => {
+    const marked = (t: unknown, q: string) => {
       const words = FI()!.norm(String(q).replace(/^\s*>/, '')).split(' ').filter(Boolean);
       const raw = String(t),
         low = [...raw].map(c => c.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')[0] || c).join(''),
@@ -534,12 +560,12 @@ const MainBar = (() => {
       return out + (on ? '</mark>' : '');
     };
     const query = () => (box ? box.querySelector('input').value : '');
-    const update: (keep?: any) => any = keep => {
+    const update: (keep?: boolean) => void = keep => {
       const F = FI();
       if (!F) return;
-      const was = keep && moved && res.list[sel] ? (res as any).list[sel].key : '';
+      const was = keep && moved && res.list[sel] ? res.list[sel].key : '';
       res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()) });
-      const at = was ? res.list.findIndex((x: any) => x.key === was) : -1;
+      const at = was ? res.list.findIndex((x: any) => x.key === was) : -1; // any: an item of Find (findindex.ts)
       sel = at >= 0 ? at : 0;
       act = 0;
       draw();
@@ -550,10 +576,10 @@ const MainBar = (() => {
       if (of)
         return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">Races of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
       const DEFAULT = ['all', 'driver', 'car', 'track', 'team', 'race', 'setup', 'champ', 'custom', 'help'];
-      return F!.KINDS.filter(([k]) => k === 'all' || k === kind || (typed ? (res.counts as any)[k] : DEFAULT.includes(k)))
+      return F!.KINDS.filter(([k]) => k === 'all' || k === kind || (typed ? res.counts[k] : DEFAULT.includes(k)))
         .map(
           ([k, label]) =>
-            `<button type="button" class="fd-chip${k === kind ? ' on' : ''}" data-chip="${k}" aria-pressed="${k === kind}">${esc(label)}${typed && (res.counts as any)[k] !== undefined ? `<b>${(res.counts as any)[k]}</b>` : ''}</button>`
+            `<button type="button" class="fd-chip${k === kind ? ' on' : ''}" data-chip="${k}" aria-pressed="${k === kind}">${esc(label)}${typed && res.counts[k] !== undefined ? `<b>${res.counts[k]}</b>` : ''}</button>`
         )
         .join('');
     };
@@ -563,27 +589,29 @@ const MainBar = (() => {
         return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a track, a race, a setting or a Help topic.'}</li>`;
       return res.list
         .map((x: any, i) => {
+          // any: an item of Find (findindex.ts)
           const head = x.g !== g ? `<li class="mb-fgh" role="presentation">${esc((g = x.g))}</li>` : '';
           return `${head}<li role="option" id="mb-fo${i}" class="mb-fit${i === sel ? ' sel' : ''}" aria-selected="${i === sel}" data-i="${i}">${ico(x.icon, 16)}<span class="t"><span class="n">${marked(x.t, query())}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span>${x.w ? `<small>${esc(x.w)}</small>` : ''}</li>`;
         })
         .join('');
     };
     const pictureOf = (x: any) => {
+      // any: an item of Find (findindex.ts)
       if (x.kind === 'track' && x.rec && typeof DbSheet !== 'undefined' && DbSheet.trackSvg) return DbSheet.trackSvg(x.rec);
       if (x.kind === 'driver' && x.rec && typeof Garage !== 'undefined' && Garage.helmetOf)
         return `<img src="avatars/Lane${Garage.helmetOf(x.rec)}.png" alt="">`;
       return `<span class="fd-pvico">${ico(x.icon, 34)}</span>`;
     };
     const previewHtml = () => {
-      const x: any = res.list[sel];
+      const x: any = res.list[sel]; // any: an item of Find (findindex.ts)
       if (!x) return '';
       const acts = FI()!.actionsOf(x);
       const big = ['track', 'driver', 'car', 'team', 'race', 'champ'].includes(x.kind);
       return `${big ? `<div class="fd-pic">${pictureOf(x)}</div>` : ''}<span class="fd-k">${esc(x.kicker || x.w || '')}</span><h3>${esc(x.t)}</h3>${!x.facts && x.sub ? `<p class="fd-sub">${esc(x.sub)}</p>` : ''}${
         x.facts
-          ? `<div class="fd-tiles">${x.facts.map(([k, v, c]: any) => `<div class="fd-tile"><small>${esc(k)}</small><b${c ? ` class="${c}"` : ''}>${esc(v)}</b></div>`).join('')}</div>`
+          ? `<div class="fd-tiles">${x.facts.map(([k, v, c]: string[]) => `<div class="fd-tile"><small>${esc(k)}</small><b${c ? ` class="${c}"` : ''}>${esc(v)}</b></div>`).join('')}</div>`
           : ''
-      }${x.lines && x.lines.length ? `<ol class="fd-lines${x.kind === 'team' ? ' plain' : ''}">${x.lines.map((l: any) => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}<div class="fd-acts" role="group" aria-label="Actions">${acts
+      }${x.lines && x.lines.length ? `<ol class="fd-lines${x.kind === 'team' ? ' plain' : ''}">${x.lines.map((l: string) => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}<div class="fd-acts" role="group" aria-label="Actions">${acts
         .map(
           (a, i) =>
             `<button type="button" class="fd-act${i === act ? ' on' : ''}" data-act="${i}">${ico(a.icon, 16)}<span>${esc(a.label)}</span><kbd>${i === act ? 'Enter' : 'Tab'}</kbd></button>`
@@ -607,6 +635,7 @@ const MainBar = (() => {
     };
     // ---- doing it ----
     const go = async (x: any, actIndex = act) => {
+      // any: an item of Find (findindex.ts), read by its kind
       if (!x) return;
       const a = FI()!.actionsOf(x)[actIndex] || { id: 'open' };
       if (a.id === 'races') {
@@ -621,7 +650,7 @@ const MainBar = (() => {
       close();
       if (x.kind === 'do') return doIt(x.id);
       if (!(await leave())) return;
-      const to = async (patch: any) => {
+      const to = async (patch: Partial<SF.AppState>) => {
         Object.assign(state, patch);
         await render();
       };
@@ -671,12 +700,12 @@ const MainBar = (() => {
         return clickEdit(x.id);
       }
     };
-    const raceWith = async (patch: any) => {
+    const raceWith = async (patch: Partial<SF.Settings>) => {
       if (api.setSettings) state.settings = await api.setSettings(patch);
       state.tab = 'home';
       return render();
     };
-    const doIt = async (id: any) => {
+    const doIt = async (id: string) => {
       if (id === 'live') return api.liveOpen && api.liveOpen();
       if (id === 'sensors') return homeThen('#sensortest');
       if (id === 'start') return homeThen('#start');
@@ -713,6 +742,7 @@ const MainBar = (() => {
               : 'Backed up. It is in App Settings, Backups.';
         if (!(r && (r.skipped || r.ok === false))) lastBackup = 'last backup just now';
       } catch (e: any) {
+        // any: a thrown error
         msg = 'Could not make the backup: ' + e.message;
       }
       if (box && !box.hidden) {
@@ -733,7 +763,7 @@ const MainBar = (() => {
           moved = false;
           update();
         };
-        inp.onkeydown = (ev: any) => {
+        inp.onkeydown = (ev: KeyboardEvent) => {
           const n = res.list.length;
           if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
             ev.preventDefault();
@@ -761,6 +791,7 @@ const MainBar = (() => {
           }
         };
         box.onclick = (ev: any) => {
+          // any: a click in the Find window: its target is read loosely (closest)
           if (ev.target!.closest('[data-close]')) return close();
           const chip = ev.target!.closest('[data-chip]');
           if (chip) {
@@ -780,6 +811,7 @@ const MainBar = (() => {
           if (li) go(res.list[Number(li.dataset.i)], 0);
         };
         box.onmousemove = (ev: any) => {
+          // any: a move in the Find window: its target is read loosely (closest)
           const li = ev.target!.closest && ev.target!.closest('[data-i]');
           if (li && Number(li.dataset.i) !== sel) {
             sel = Number(li.dataset.i);
@@ -801,7 +833,7 @@ const MainBar = (() => {
       inp.focus();
       load();
     }
-    let before: any = null;
+    let before: any = null; // any: the element that had the focus (it is given it back)
     function close() {
       const was = box && !box.hidden;
       if (box) box.hidden = true;
@@ -814,7 +846,7 @@ const MainBar = (() => {
       }
       before = null;
     }
-    const search = (q: any) => (FI() ? FI()!.search(index, q, { settings: settingsOf(q) }).list : []);
+    const search = (q: string) => (FI() ? FI()!.search(index, q, { settings: settingsOf(q) }).list : []);
     return { open, close, search };
   })();
 

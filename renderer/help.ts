@@ -39,7 +39,7 @@ const Help = (() => {
   </section>`;
 
   // [group heading, [folders]]; a folder is { id, title, note, body }
-  const SECTIONS = [
+  const SECTIONS: [string, SF.HelpFolder[]][] = [
     [
       'Setting things up',
       [
@@ -1456,7 +1456,7 @@ const Help = (() => {
     ]
   ];
 
-  const folders = () => SECTIONS.reduce((all, [, list]) => all.concat(list), []);
+  const folders = () => SECTIONS.reduce<SF.HelpFolder[]>((all, [, list]) => all.concat(list), []);
   let guide;
   // (2.4.0, "Help Desk") what you read lately and the settings that match a search come from the app (HelpDesk, SettingsIndex) when it runs
   const desk = () => (typeof HelpDesk !== 'undefined' ? HelpDesk : null);
@@ -1466,11 +1466,11 @@ const Help = (() => {
       WELCOME,
       tones: SYSTEM_TONE,
       recent: () => (desk() ? desk()!.recent() : []),
-      read: (id: any) => desk() && desk()!.read(id),
-      settings: (q: any) => (desk() ? desk()!.settings(q) : [])
+      read: (id: string) => desk() && desk()!.read(id),
+      settings: (q: string) => (desk() ? desk()!.settings(q) : [])
     }));
   const html = () => view().html();
-  const render = (box: any, options: any) => view().render(box, options);
+  const render = (box: HTMLElement, options: unknown) => view().render(box, options);
   return { html, render, folders, SECTIONS, WELCOME, view, tones: SYSTEM_TONE };
 })();
 if (typeof module !== 'undefined') module.exports = Help;

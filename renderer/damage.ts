@@ -12,6 +12,7 @@ type DamageCar = any;
 /** a level of damage, cleaned */
 type DamageLevel = { name: string; from: number; seconds: number; urgent: boolean; within: number; action: string; ms: number };
 const DamageLib = (function (root: any) {
+  // any: the page's window (or Node's globalThis), read for the sibling modules by name
   const Fl: typeof FailuresLib = typeof module !== 'undefined' ? require!('./failures.js') : root.Failures; // Car Failures (1.43.0): the random failures of a Damage System (failures.js)
   const num = (v: unknown, d: number): number =>
     v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
@@ -37,11 +38,13 @@ const DamageLib = (function (root: any) {
 
   // The rules of a Damage System record (and of the track: the time over which a lap is a deslot, in seconds, 0 = none). Gives null when there is no record.
   function clean(s: any, deslotSeconds?: unknown) {
+    // any: a Damage System record as saved (an imported file's too), checked as it is read
     if (!s || typeof s !== 'object') return null;
     const seen = new Set<number>();
     const levels = (Array.isArray(s.levels) ? s.levels : [])
       .map(
         (l: any) =>
+          // any: a level as saved
           l && {
             name: String(l.name || '').trim(),
             from: Math.floor(num(l.from, 0)),
@@ -51,13 +54,13 @@ const DamageLib = (function (root: any) {
             action: ACTIONS.includes(l.action) ? l.action : 'repair'
           }
       )
-      .filter((l: any) => l && l.from >= 1)
-      .sort((a: any, b: any) => a.from - b.from)
-      .filter((l: any) => (seen.has(l.from) ? false : (seen.add(l.from), true)))
-      .map((l: any, i: number) => ({ ...l, name: l.name || 'Level ' + (i + 1), ms: Math.round(l.seconds * 1000) }));
+      .filter((l: Omit<DamageLevel, 'ms'>) => l && l.from >= 1)
+      .sort((a: Omit<DamageLevel, 'ms'>, b: Omit<DamageLevel, 'ms'>) => a.from - b.from)
+      .filter((l: Omit<DamageLevel, 'ms'>) => (seen.has(l.from) ? false : (seen.add(l.from), true)))
+      .map((l: Omit<DamageLevel, 'ms'>, i: number) => ({ ...l, name: l.name || 'Level ' + (i + 1), ms: Math.round(l.seconds * 1000) }));
     const incidents = (Array.isArray(s.incidents) ? s.incidents : [])
-      .filter((x: any) => x && String(x.name || '').trim() && Math.floor(num(x.points, 0)) >= 1)
-      .map((x: any) => ({ name: String(x.name).trim(), points: Math.floor(num(x.points, 0)) }));
+      .filter((x: { name?: unknown; points?: unknown }) => x && String(x.name || '').trim() && Math.floor(num(x.points, 0)) >= 1)
+      .map((x: { name?: unknown; points?: unknown }) => ({ name: String(x.name).trim(), points: Math.floor(num(x.points, 0)) }));
     const failures = Fl.clean({ on: s.failuresOn, list: s.failures, from: s.failFrom, to: s.failTo, max: s.failMax }, levels); // (1.43.0: Car Failures; null when they are off)
     return {
       on: true,
@@ -125,16 +128,16 @@ const DamageLib = (function (root: any) {
     const what =
       l.action === 'repair'
         ? `stand still for at least ${secText(l.seconds)}, which repairs the damage`
-        : `${l.seconds > 0 ? `stand still for at least ${secText(l.seconds)} and ` : ''}the car is ${(ACT as any)[l.action]}`;
+        : `${l.seconds > 0 ? `stand still for at least ${secText(l.seconds)} and ` : ''}the car is ${(ACT as Record<string, string>)[l.action]}`;
     return `${l.name} (from ${plural(l.from, 'point')}): pit ${when}${within}; ${what}.`;
   }
   // one line for the Home tab and the Help: the levels in short
-  function rulesText(cfg: any): string {
+  function rulesText(cfg: ReturnType<typeof clean>): string {
     if (!cfg || !cfg.levels.length) return cfg ? 'Damage points are counted, but no level repairs or ends anything.' : '';
     return (
       cfg.levels
         .map(
-          (l: any) =>
+          (l: DamageLevel) =>
             `${l.from} = ${l.name} (${l.action === 'repair' ? secText(l.seconds) : l.action === 'retire' ? 'retires the car' : 'disqualifies the car'})`
         )
         .join('; ') + '.'
@@ -153,15 +156,15 @@ const DamageLib = (function (root: any) {
 
   // ---- the result: what the damage did to a car in a race, in words ("9 damage points, 2 repairs (30 seconds in the pits), late for the pits once, retired by damage") ----
   const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-  function noteOf(car: DamageCar, events: any[] | null | undefined, i: number): string {
+  function noteOf(car: DamageCar, events: SF.RaceEvent[] | null | undefined, i: number): string {
     if (!car || !(car.dmgTotal > 0 || car.dmgOut)) return '';
     const out = [],
-      fixed = (car.repairs || []).filter((r: any) => !r.out),
+      fixed = (car.repairs || []).filter((r: SF.Repair) => !r.out),
       mine = (type: string) => (events || []).filter(e => e.car === i && e.type === type).length;
     if (car.dmgTotal > 0) out.push(plural(car.dmgTotal, 'damage point'));
     if (fixed.length)
       out.push(
-        `${plural(fixed.length, 'repair')} (${secText(Math.round(fixed.reduce((n: number, r: any) => n + r.ms, 0) / 100) / 10)} in the pits)`
+        `${plural(fixed.length, 'repair')} (${secText(Math.round(fixed.reduce((n: number, r: SF.Repair) => n + r.ms, 0) / 100) / 10)} in the pits)`
       );
     if (car.dmg > 0 && !car.dmgOut) out.push(`${plural(car.dmg, 'damage point')} not repaired`);
     const late = mine('damagelate'),
@@ -174,12 +177,14 @@ const DamageLib = (function (root: any) {
   // The damage of a driver in a heat-based race, added up (1.23.0): heats = the rows of the driver in the heats, final = its row in the final (or null), as the heat results give them (damagePoints, repairs, repairMs, damageOut).
   // "9 damage points in 2 heats and the final, 3 repairs (45 seconds in the pits), retired by damage in 1 heat"; '' when the driver had no damage.
   function totalNote(heats: any[] | null | undefined, final: any): string {
-    const has = (r: any) => !!r && (r.damagePoints > 0 || !!r.damageOut),
+    // any: a driver's rows of the heats and the final (heats.ts results), read loosely: a row without damage has none of these fields
+    const has = (r: any) => !!r && (r.damagePoints > 0 || !!r.damageOut), // any: one of them
       fin = has(final) ? final : null,
       mine = (heats || []).filter(has).concat(fin ? [fin] : []);
     if (!mine.length) return '';
     const where = (list: any) => {
-      const h = list.filter((r: any) => r !== fin).length,
+      // any: some of them
+      const h = list.filter((r: any) => r !== fin).length, // any: one of them
         f = !!fin && list.includes(fin);
       return [h ? (h === 1 ? 'in 1 heat' : `in ${h} heats`) : '', f ? (h ? 'and the final' : 'in the final') : '']
         .filter(Boolean)
@@ -207,7 +212,7 @@ const DamageLib = (function (root: any) {
     const cfg = eng && eng.damage;
     if (!cfg) return { on: false, info: '', incidents: [], rows: [] };
     const racing = phase === 'running' || phase === 'paused',
-      rows: any[] = [];
+      rows: SF.DamageViewRow[] = [];
     (lanes || []).forEach(l => {
       const i = eng.cars.findIndex((c: SF.Car) => c.lane === l);
       if (i < 0) return;

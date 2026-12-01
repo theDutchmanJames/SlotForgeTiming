@@ -1,8 +1,12 @@
 // Read-only Pit Stops overviews. Event indexing is incremental and bounded;
 // mounting a widget never creates events, starts timers or changes race rules.
 const PitWidgetsLib = (function (root: any) {
+  // any: the page's window (or Node's globalThis), read for the sibling modules by name
   const esc = (v: string) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const CATEGORIES = [
     ['damage', 'Damage and failures', '#ed777b'],
     ['penalty', 'Penalties', '#edbf45'],
@@ -45,14 +49,16 @@ const PitWidgetsLib = (function (root: any) {
       default: true
     }))
   ];
-  const bound = (v: any, d: number, min: number, max: number) =>
+  const bound = (v: unknown, d: number, min: number, max: number) =>
     Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d;
-  const selected = (lane: number, opt: any) => opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
+  const selected = (lane: number, opt: SF.WidgetOptions) =>
+    opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
   const enabled = (e: SF.Race, key: string, fallback: boolean | SF.DamageSettings | SF.TyreWearSettings | SF.WeatherSettings | null) =>
     e.systemEnabled ? e.systemEnabled(key) : !!fallback;
   const tone = (category: string) => CATEGORIES.find(c => c[0] === category)?.[2] || '#aab3be';
   const tyreName = (e: SF.Race, code: string) => e.cfg?.tyrewear?.tyres?.[code]?.name || code || '';
   const clock = (ms: any) =>
+    // any: a time in ms, or null or nothing (Number.isFinite checks it)
     Number.isFinite(ms)
       ? Math.floor(Math.max(0, ms) / 60000)
           .toString()
@@ -68,9 +74,10 @@ const PitWidgetsLib = (function (root: any) {
     const job = action === 'dq' ? 'disqualification' : action === 'retire' ? 'retirement' : 'repair';
     return laps !== null && laps !== undefined ? (laps <= 0 ? 'Pit now' : 'Pit within ' + laps + ' laps') + ' · ' + job : 'Pit for ' + job;
   };
-  function attention(S: any, opt: any = {}) {
+  function attention(S: any, opt: SF.WidgetOptions = {}) {
+    // any: the timing page's state (timing.ts S): the engine, with the optional parts of every system, and the clock
     const e = S.eng,
-      rows: any[] = [],
+      rows: (SF.PitWidgetRow & { priority: number })[] = [],
       now = e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : S.now;
     if (['ready', 'finished'].includes(e.status)) return { rows, total: 0, flag: '', status: e.status };
     const add = (car: SF.Car, category: string, title: string, detail: string, priority = 1) => {
@@ -95,7 +102,7 @@ const PitWidgetsLib = (function (root: any) {
       // Turning a system off prevents new penalties; assigned stops still apply.
       if ((c.pending || []).length) {
         const pending = c.pending,
-          seconds = pending.reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? Number(p.seconds) || 0 : 0), 0);
+          seconds = pending.reduce((n: number, p: SF.PendingPenalty) => n + (p.kind === 'stopgo' ? Number(p.seconds) || 0 : 0), 0);
         add(
           c,
           'penalty',
@@ -161,7 +168,7 @@ const PitWidgetsLib = (function (root: any) {
           swap.lost
             ? 'Laps no longer count until the swap'
             : swap.next
-              ? 'Next: ' + (c.roster?.find((d: any) => d.id === swap.next)?.name || swap.next)
+              ? 'Next: ' + (c.roster?.find((d: SF.RosterDriver) => d.id === swap.next)?.name || swap.next)
               : 'Choose the next driver',
           swap.overdue ? 3 : swap.due ? 2 : 1
         );
@@ -216,9 +223,10 @@ const PitWidgetsLib = (function (root: any) {
     };
   }
   function describe(event: any, compound = (code: string) => code || '') {
+    // any: an event of the race, read by its type (each type has fields of its own)
     const x = event,
       n = Number(x.points) || 0,
-      seconds = (v: any) => (Number.isFinite(v) ? (v / 1000).toFixed(1) + ' s' : '');
+      seconds = (v: number) => (Number.isFinite(v) ? (v / 1000).toFixed(1) + ' s' : '');
     switch (x.type) {
       case 'damage':
         return ['damage', x.delta < 0 ? 'Damage reduced' : 'Damage recorded', n + ' damage points' + (x.name ? ' · ' + x.name : '')];
@@ -323,7 +331,7 @@ const PitWidgetsLib = (function (root: any) {
               lapminus: 'A lap taken',
               red: 'Red flag',
               resume: 'Racing resumed'
-            } as any
+            } as Record<string, string>
           )[x.how] || 'Dismissed') + (x.note ? ' · ' + x.note : '')
         ]; // (2.4.0: the decisions of Race Control, and what happened in words)
       case 'pitstart':
@@ -381,7 +389,7 @@ const PitWidgetsLib = (function (root: any) {
               weather: 'Weather',
               pushsave: 'Push & Save',
               bop: 'Balance of Power'
-            } as any
+            } as Record<string, string>
           )[x.system] || 'Race system') + (x.enabled ? ' enabled' : ' disabled'),
           'Existing obligations are retained'
         ];
@@ -394,7 +402,8 @@ const PitWidgetsLib = (function (root: any) {
   // One index per engine. Viewers replace arrays but preserve the unchanged prefix.
   // Keep only the newest 50 entries per category/lane, rather than rescanning laps.
   const indexes = new WeakMap();
-  function recent(S: any, opt: any = {}) {
+  function recent(S: any, opt: SF.WidgetOptions = {}) {
+    // any: the timing page's state, as attention
     const e = S.eng,
       events = e.events || [];
     let index = indexes.get(e);
@@ -445,13 +454,13 @@ const PitWidgetsLib = (function (root: any) {
       }
     return { rows, total, status: e.status };
   }
-  function html(type: string, m: any, opt: any = {}) {
+  function html(type: string, m: { rows: SF.PitWidgetRow[]; total: number; status: string; flag?: string }, opt: SF.WidgetOptions = {}) {
     const limit = bound(opt.maxItems, 6, 1, 20),
       rows = m.rows.slice(0, limit),
       events = type === 'recentevents';
     const items = rows
       .map(
-        (row: any) =>
+        (row: SF.PitWidgetRow) =>
           `<div class="pcw-row" style="--pcw-tone:${tone(row.category)}">${events && opt.timestamps !== false ? `<time>${clock(row.raceMs)}</time>` : ''}${opt.laneLabels !== false && row.lane >= 0 ? `<span class="pcw-lane">${row.lane + 1}</span>` : ''}<div class="pcw-message"><strong>${esc(row.name ? row.name + ' · ' : '')}${esc(row.title)}</strong>${opt.details !== false && row.detail ? `<small>${esc(row.detail)}</small>` : ''}</div></div>`
       )
       .join('');
@@ -464,10 +473,11 @@ const PitWidgetsLib = (function (root: any) {
           : 'No active alerts';
     return `<div class="pcw" data-total="${m.total}" role="group" aria-label="${events ? 'Recent Events' : 'Needs Attention'}"><div class="pcw-meta">${!events && m.flag ? `<span class="pcw-flag pcw-${m.flag}">${flagName(m.flag)}</span>` : `<span>${events ? 'Newest first' : m.total + ' active'}</span>`}</div><div class="pcw-rows">${items || `<div class="pcw-empty">${empty}</div>`}</div><small class="pcw-more"${m.total <= rows.length ? ' hidden' : ''}>+${Math.max(0, m.total - rows.length)} more</small></div>`;
   }
-  function content(type: string, S: any, opt: any = {}) {
+  function content(type: string, S: any, opt: SF.WidgetOptions = {}) {
+    // any: the timing page's state, as attention
     return { html: html(type, type === 'needsattention' ? attention(S, opt) : recent(S, opt), opt) };
   }
-  function fit(n: any) {
+  function fit(n: { val: HTMLElement; el: HTMLElement; w: SF.Widget }) {
     const frame = root.Frame,
       box = n.val.querySelector('.pcw');
     if (!box) return;
@@ -475,7 +485,7 @@ const PitWidgetsLib = (function (root: any) {
       more = box.querySelector('.pcw-more'),
       total = Number(box.dataset.total) || 0;
     rows.forEach(row => (row.hidden = false));
-    const update = (count: any) => {
+    const update = (count: number) => {
       more.hidden = total <= count;
       more.textContent = '+' + Math.max(0, total - count) + ' more · enlarge widget to see more';
     };

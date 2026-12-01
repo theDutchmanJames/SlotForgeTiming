@@ -4,6 +4,7 @@
 //  - the number is "0,5" and so on: a list never has a 0 in it, so it can only mean 0.5.
 // A list typed without spaces ("1,3,10") stays a list of 1, 3 and 10.
 const ListNumLib = (function (root: any) {
+  // any: the page's window (or Node's globalThis), where the module is set
   'use strict';
   // the numbers of the text as text, with a dot for the decimals: "0,5, 1, 2,5" -> ['0.5', '1', '2.5']
   function items(text: unknown): string[] {

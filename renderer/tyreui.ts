@@ -7,9 +7,12 @@
 // Built once; update() only changes what changed, so a choice never moves under a finger.
 const TyrePanel = (() => {
   let saveTyre = false; // the tick box "also save it in the Database" is remembered while the app is open (it is a habit more than a choice per race)
-  function build(box: any, o: any) {
+  function build(box: HTMLElement, o: SF.TyrePanelOptions) {
     const esc = (v: string | null | undefined) =>
-      String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+      String(v ?? '').replace(
+        /[&<>"']/g,
+        c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+      );
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng);
     const Wx = globalThis.Wx.withTyres(getE()?.cfg?.tyrewear?.tyres),
       TyreWear = globalThis.TyreWear.withTyres(getE()?.cfg?.tyrewear?.tyres);
@@ -50,6 +53,7 @@ const TyrePanel = (() => {
       <label class="inline wxsave"><input type="checkbox" data-ty-save="1"${saveTyre ? ' checked' : ''}> Also change the tyre choice of the Slotcar in the Database</label><span class="muted hint">Not ticked: the tyre is changed for this race only.</span>`;
     }
     box.onchange = (ev: any) => {
+      // any: a change in the panel: its target is read loosely (dataset, value)
       // the Race Director picks another tyre for a car, or ticks the box that keeps it on the Slotcar too
       const s = ev.target;
       if (!s || !s.dataset) return;
@@ -69,6 +73,7 @@ const TyrePanel = (() => {
       o.setTyre(Number(s.dataset.tyOwn), s.value, saveTyre);
     };
     box.onclick = (ev: any) => {
+      // any: a click in the panel: its target is read loosely (closest)
       // the correction of the Race Director (Tyre Wear): the tyre of a lane is changed now, the life stays
       const b = ev && ev.target && ev.target.closest ? ev.target.closest('[data-ty-fix]') : null;
       if (!b || b.disabled) return;
@@ -76,7 +81,7 @@ const TyrePanel = (() => {
         tyre = box.querySelector('[data-ty-fixtyre]');
       if (lane && tyre && o.setTyre) o.setTyre(Number(lane.value), tyre.value, saveTyre);
     };
-    const set = (el: any, text: string) => {
+    const set = (el: HTMLElement | null, text: string) => {
       if (el && el.textContent !== text) el.textContent = text;
     };
     function update() {
@@ -86,8 +91,9 @@ const TyrePanel = (() => {
       const wv = o.wear
           ? TyreWear.view(getE(), o.lanes, o.now ? o.now() : typeof performance !== 'undefined' ? performance.now() : 0)
           : null,
-        wrow = (l: number) => (wv && wv.rows.find((x: any) => x.lane === l)) || null;
+        wrow = (l: number) => (wv && wv.rows.find((x: SF.TyreRow) => x.lane === l)) || null;
       v.rows.forEach((r: any) => {
+        // any: a row of the tyre view (Wx here is weather.ts withTyres, untyped)
         const tr = box.querySelector(`tr[data-lane="${r.lane}"]`);
         if (!tr) return;
         if (wv) {
@@ -135,7 +141,7 @@ const TyrePanel = (() => {
             const ch = TyreWear.nextChoices(w, o.weather),
               focused = typeof document !== 'undefined' && document.activeElement === nx;
             if (!focused) {
-              Array.from(nx.options).forEach((op: any, k) => {
+              Array.from<HTMLOptionElement>(nx.options).forEach((op: HTMLOptionElement, k: number) => {
                 const c = ch[k];
                 if (!c) return;
                 if (op.textContent !== c.text) op.textContent = c.text;
@@ -164,7 +170,7 @@ const TyrePanel = (() => {
         if (wxn) {
           // the rain asks for its tyres at the next stop
           const names = [
-            ...new Set(wv.rows.filter((r: any) => r.next && r.next.kind === 'weather').map((r: any) => tyreName(r.next.code)))
+            ...new Set(wv.rows.filter((r: any) => r.next && r.next.kind === 'weather').map((r: any) => tyreName(r.next.code))) // any: a row of TyreWear.view with what the weather asks for (withTyres: untyped here); any: the same
           ];
           const text = names.length
             ? `The weather asks for ${names.join(' or ')} tyres: every car changes to them at its next stop, from those sets. A tyre queued below goes on after that.`
@@ -175,9 +181,9 @@ const TyrePanel = (() => {
         const mn = box.querySelector('[data-ty="mandnote"]');
         if (mn) {
           // the mandatory stops (1.52.0): the rule, and where every car stands with it
-          const have = wv.rows.filter((r: any) => r.mand),
+          const have = wv.rows.filter((r: any) => r.mand), // any: a row of TyreWear.view with its mandatory-tyre part (withTyres: untyped here)
             text = have.length
-              ? `${have[0].mand.rule}. ${have.map((r: any) => `Lane ${r.lane + 1}: ${TyreWear.mandStateText(r.mand)}`).join(' · ')}`
+              ? `${have[0].mand.rule}. ${have.map((r: any) => `Lane ${r.lane + 1}: ${TyreWear.mandStateText(r.mand)}`).join(' · ')}` // any: as above
               : '';
           if (mn.textContent !== text) mn.textContent = text;
           mn.hidden = !text;
