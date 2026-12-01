@@ -58,13 +58,56 @@ declare namespace SF {
     label?: string;
     /** a select's options: a value, or [value, label] */
     options?: unknown[];
+    /** the group of the form it is in (one of its kind's groups) */
+    group?: string;
+    /** the line under it in the form */
+    hint?: string;
+    /** the kind of record a reference points to */
+    ref?: string;
+    /** its value in a new record */
+    default?: unknown;
+    /** asked only when one of these matches the form: [{ key: [values] }] */
+    showIf?: Record<string, unknown[]>[];
+    /** a reference's empty choice ('No weather', ...) */
+    blank?: string;
   }
-  /** A kind of record in schema.ts (tracks, slotcars, ...), as tools/types-from-schema.cts reads it. */
+  /** A SchemaFieldDef of a pick-list as the tests read it: its options are [value, label, the line under a card] (only the scale's are numbers). */
+  interface SchemaPickFieldDef extends SchemaFieldDef {
+    options?: string[][];
+  }
+  /** A kind of record in schema.ts (tracks, slotcars, ...), as tools/types-from-schema.cts and the tests read it. */
   interface SchemaKindDef {
     label?: string;
     fields?: SchemaFieldDef[];
     /** the fields that make a record's title */
     title?: string[];
+    /** the collapsible groups of its form, in order */
+    groups?: SchemaGroupDef[];
+    /** the sections of its form's rail (a form drawn as a sheet) */
+    rail?: SchemaRailDef[];
+  }
+  /** A collapsible group of a form in schema.ts (SchemaKindDef.groups). */
+  interface SchemaGroupDef {
+    id: string;
+    title: string;
+    /** the line under its title */
+    note: string;
+    /** open when the form opens */
+    open?: boolean;
+  }
+  /** A section of a form's rail in schema.ts (SchemaKindDef.rail): the groups it holds. */
+  interface SchemaRailDef {
+    id: string;
+    title: string;
+    /** the question under its title */
+    ask: string;
+    groups: string[];
+    open?: boolean;
+    /** it shows a live note */
+    live?: boolean;
+    optional?: boolean;
+    /** settings on a row */
+    cols?: number;
   }
   /** One entry of the settings search (renderer/settingsindex.js), made by tools/settings-index/generate.cts from the harvest of the App Settings pages. */
   interface SettingsIndexEntry {

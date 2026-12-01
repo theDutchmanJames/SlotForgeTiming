@@ -3,27 +3,16 @@ declare namespace SF {
   // The stand-in for the app window that tests/startcard.test.ts and tests/pushsavescreen.test.ts both build (a fake document, the fake
   // app interface and the live link between windows).
 
-  /** a stand-in element of the fake document (mk in the screen tests): what the tests read, and whatever the page sets on it */
-  interface X5FakeEl {
-    innerHTML: string;
-    value: string;
-    hidden: boolean;
-    checked: boolean;
-    disabled: boolean;
-    style: Record<string, string>;
-    dataset: Record<string, string>;
-    [prop: string]: any; // any: test fake (the page sets any handler or property on it, and an unknown name reads as a function)
-  }
   /** the fake document of the screen tests: the page scripts run against it */
   interface X5FakeDocument {
     addEventListener(t: string, f: unknown): void;
     removeEventListener(t: string, f: unknown): void;
-    querySelector(sel: string): X5FakeEl;
-    querySelectorAll(sel: string): X5FakeEl[];
-    getElementById(id: string): X5FakeEl;
+    querySelector(sel: string): ScreenTestElement;
+    querySelectorAll(sel: string): ScreenTestElement[];
+    getElementById(id: string): ScreenTestElement;
     documentElement: { dataset: Record<string, string>; style: { setProperty(k: string, v: string): void } };
     body: { contains(n: unknown): boolean };
-    createElement(tag: string): X5FakeEl;
+    createElement(tag: string): ScreenTestElement;
   }
   /** a call of the fake app interface: a stand-in takes what its app call takes (a method type, so a stand-in with its own parameters fits) */
   type X5FakeApiCall = { call(...args: unknown[]): unknown }['call'];
@@ -31,8 +20,6 @@ declare namespace SF {
   interface X5FakeApi {
     [call: string]: X5FakeApiCall;
   }
-  /** a listener the page hands the fake live link (api.onLive, onLiveStatic, onCommand) */
-  type X5LiveListener = (m: unknown) => void;
   /** what the race window shares with other windows through the fake live link (sent in the screen tests): the static part S and the merged state D, as far as a test reads them */
   interface X5LiveSent<S = unknown, D = unknown> {
     stat: S;
@@ -41,12 +28,6 @@ declare namespace SF {
     last: unknown;
     log: unknown[];
     gaps: number;
-  }
-  /** the listeners of the fake live link, by kind */
-  interface X5LiveListeners {
-    stat: X5LiveListener[];
-    dyn: X5LiveListener[];
-    cmd: X5LiveListener[];
   }
 
   // The SQLite worker and repository that tests/paddock-scalable.test.ts and tests/paddock-history-write.test.ts open.

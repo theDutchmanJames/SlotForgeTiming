@@ -14,6 +14,10 @@ interface HeatScoringRow {
   timeScore?: number;
   measure?: string;
   finalName?: string | null;
+  /** how many heats count */
+  counted: number;
+  /** the heats that do not count (their numbers, in order) */
+  dropped: number[];
 }
 /** An entry of a heat (H.entries() of renderer/engine.js): a participant on a lane, handed to the race of the heat. */
 interface HeatScoringEntry {
@@ -26,10 +30,6 @@ interface HeatScoringRace {
   entries(): HeatScoringEntry[];
   record(race: unknown): unknown;
   overall(): HeatScoringRow[];
-}
-/** A field of the race setup form (schema.js racesetups), with the parts this test reads. */
-interface HeatScoringField extends SF.SchemaFieldDef {
-  showIf?: Record<string, string[]>[];
 }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -119,10 +119,10 @@ const lanes = cmp([10, 12]);
   const run = (over: Record<string, unknown>) => { const H = heatRace(over, [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]]);
     runHeat(H, [ev(6), ev(5)]); runHeat(H, [ev(2), ev(5)]); runHeat(H, [ev(6).map(t => t + 100), ev(5)]); return H; };
   const drop = run({ dropWorst: 'yes' }), best = run({ countBy: 'best', bestHeats: 1 }), avg = run({ countBy: 'average' });
-  const alex = (H: any) => H.overall().find((x: HeatScoringRow) => x.driverName === 'Alex'), sam = (H: any) => H.overall().find((x: HeatScoringRow) => x.driverName === 'Sam'); // any: a heat race of renderer/engine.js, its found row read without a check (a missing driver fails the test); any: the same for Sam
+  const alex = (H: HeatScoringRace) => H.overall().find((x: HeatScoringRow) => x.driverName === 'Alex')!, sam = (H: HeatScoringRace) => H.overall().find((x: HeatScoringRow) => x.driverName === 'Sam')!;
   ok('the worst heat is dropped (Alex: the heat with 2 laps), and with two equal heats the slower one is the worse: the time of Alex is that of the 6 laps of heat 1 and 3, 61 s less the dropped one', alex(drop).score === 12 && alex(drop).counted === 2 && alex(drop).dropped.join() === '2' && alex(drop).timeAll === 30000 + 30100);
   ok('...only the best heat counts: Alex has 6 laps in 30.0 s (heat 1)', alex(best).score === 6 && alex(best).counted === 1 && alex(best).timeAll === 30000 && alex(best).dropped.join() === '2,3');
-  ok('...the average per heat: laps and time are averages (Alex: 14 laps in 3 heats, 70.1 s)', Math.abs(alex(avg).score - 14 / 3) < 1e-9 && Math.abs(alex(avg).timeAll - (30000 + 10000 + 30100) / 3) < 1e-6);
+  ok('...the average per heat: laps and time are averages (Alex: 14 laps in 3 heats, 70.1 s)', Math.abs(alex(avg).score - 14 / 3) < 1e-9 && Math.abs(alex(avg).timeAll! - (30000 + 10000 + 30100) / 3) < 1e-6);
   ok('...and the order follows: Alex 12 laps against Sam 10 laps when the worst heat is dropped', names(drop).startsWith('Alex,Sam') && sam(drop).score === 10); }
 
 // ---- a final that is added ----
@@ -198,9 +198,9 @@ const lanes = cmp([10, 12]);
   ok('the plan on Home says it too', sm.some((l: string) => /the most laps wins; with the same laps the lowest total time wins/.test(l))); }
 
 // ---- the form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: HeatScoringField) => f.key === k);
-const shown = (f: HeatScoringField, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<string[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
-const keys = (vals: Record<string, string>) => F.fields.filter((f: HeatScoringField) => shown(f, vals)).map((f: HeatScoringField) => f.key);
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaFieldDef) => f.key === k);
+const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<unknown[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
+const keys = (vals: Record<string, string>) => F.fields.filter((f: SF.SchemaFieldDef) => shown(f, vals)).map((f: SF.SchemaFieldDef) => f.key);
 { const rt = field('resultByTime'), rb = field('resultBy');
   ok('heats of a time have their own choice: most laps (or the furthest distance), then the lowest total time first (the standard), total laps, points', !!rt && rt.type === 'select' && rt.default === 'lapstime' && rt.options.map((o: string[]) => o[0]).join() === 'lapstime,laps,points' && rt.group === 'scoring' && /then total time/.test(rt.options[0][1]) && /with equal laps, the lowest total time/.test(rt.options[0][2]) && rt.ui === 'cards' && rt.offer.join() === 'points,lapstime,laps'); // (1.70.0: cards, with the longer words in a line under the name; 2.4.0: in Points and finals)
   ok('...it is shown for heats of a time, also those of an Endurance Race, and for no other race', shown(rt, { sessionType: 'heats', heatBy: 'time' }) && shown(rt, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }) && !shown(rt, { sessionType: 'heats', heatBy: 'laps' }) && !shown(rt, { sessionType: 'heats', heatBy: 'distance' })

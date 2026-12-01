@@ -21,7 +21,7 @@ test('without a page the stand-ins answer, through a Promise', async () => {
 
 // a small stand-in page with <dialog>: enough to see what the module builds and how it answers
 function page() {
-  const made: any[] = []; // any: test fake (the elements dialogs.js made, read without a check: the test expects to find them)
+  const made: El[] = []; // (the elements dialogs.js made)
   class El {
     // (TypeScript: the fields the methods set, type-only)
     declare tag: string;
@@ -32,6 +32,8 @@ function page() {
     declare listeners: Record<string, (e: { preventDefault(): void }) => void>;
     declare open: boolean;
     declare textContent: string;
+    /** set by dialogs.js on a button */
+    declare onclick: () => void;
     constructor(tag: string) {
       Object.assign(this, { tag, children: [], attrs: {}, listeners: {}, className: '', textContent: '', isConnected: true, open: false });
     }
@@ -93,7 +95,7 @@ test('with a page: named buttons, focus on Cancel for a dangerous action, one di
   const d = dialogs()[0],
     buttons = made.filter(e => e.tag === 'button');
   assert.match(d.className, /appdlg-danger/);
-  const shown = made.find(e => /appdlg-buttons/.test(e.className)).children; // (the buttons as the dialog shows them)
+  const shown = made.find(e => /appdlg-buttons/.test(e.className))!.children as InstanceType<typeof El>[]; // (the buttons as the dialog shows them: elements, no text)
   assert.deepEqual(
     shown.map((b: { textContent: string }) => b.textContent),
     ['Cancel', 'Delete']
@@ -106,7 +108,7 @@ test('with a page: named buttons, focus on Cancel for a dangerous action, one di
   assert.equal(await first, false);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(dialogs().length, 2, 'now the second one opens');
-  const ok = made.filter(e => e.tag === 'button').pop();
+  const ok = made.filter(e => e.tag === 'button').pop()!;
   assert.equal(ok.textContent, 'OK');
   ok.onclick();
   assert.equal(await second, undefined);

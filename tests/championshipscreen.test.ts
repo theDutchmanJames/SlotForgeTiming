@@ -7,6 +7,8 @@ interface ChampSessionRef { id: string; setup: string; share?: number }
 interface ChampRaceOnScreen { champ?: SF.ChampTag; track: SF.Track; setup: SF.RaceSetup }
 /** The draft of the championship editor (chEd.draft, championship.ts clean), as far as the checks read it. */
 interface ChampEditorDraft { teamMode: string; tie: string; sprintRound: string; guestRule: boolean; roster: unknown[]; rounds: { name: string; sessions: ChampSessionRef[] }[] }
+/** A championship as the stand-in database keeps it (championship.ts clean), as far as the checks read it. */
+interface ChampStored extends SF.Championship { rounds: { id: string; sessions: ChampSessionRef[] }[]; roster: unknown[] }
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
@@ -16,13 +18,13 @@ const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: fals
 const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => (els)[id] || ((els)[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
-const store: any = { // any: test fake (the records the page lists and saves, read back deeply by the checks: championships with renderer-only types)
+const store: Record<string, SF.RecordBase[]> = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i })), racesetups: [], weathersystems: [], fuelrules: [], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [SF.NewSession, SF.NewLap[]][] = [], added: [string, any][] = [], updated: [string, string, any][] = []; // any: a record the page adds (a championship: renderer-only types, read deeply); any: the record of an update (the same)
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: SF.ScreenTestListener[]; dyn: SF.ScreenTestListener[]; cmd: SF.ScreenTestListener[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live share's messages, as JSON). What the race window shares with other windows (as plain text, like the real link)
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live share's messages, as JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface the page calls: its members are wrapped and added by name below)
@@ -55,7 +57,7 @@ store.racesetups = [SPR, SQU, SRA, STO];
 // a store that remembers what is added, changed and deleted (the stand-in of the other tests only notes it down)
 const nid = (() => { let n = 0; return (e: string) => e + '-' + (++n); })();
 const real = { add: async (e: string, rec: unknown) => { const row = { ...JSON.parse(JSON.stringify(rec)), id: nid(e) }; (store[e] = store[e] || []).push(row); added.push([e, rec]); return row; },
-  update: async (e: string, id: string, rec: unknown) => { const row = store[e].find((r: { id: string }) => r.id === id); Object.assign(row, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
+  update: async (e: string, id: string, rec: unknown) => { const row = store[e].find((r: { id: string }) => r.id === id); Object.assign(row!, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
   remove: async (e: string, id: string) => { store[e] = store[e].filter((r: { id: string }) => r.id !== id); removed.push([e, id]); } };
 for (const k of Object.keys(real)) api[k] = (...x: unknown[]) => { x.forEach(v => structuredClone(v)); return (real as any)[k](...x); }; // any: dynamic key (each method of real by its name, given what the page passed)
 api.saveResume = async (s: unknown) => { resumes.push(JSON.parse(JSON.stringify(s))); return true; }; api.clearResume = async () => {}; api.getResume = async () => (ctx.__resume ? JSON.parse(JSON.stringify(ctx.__resume)) : null);
@@ -147,7 +149,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   await E('ch-back').onclick(); await wait(30);
   { const h = mgr().innerHTML;
     say('Back is the list: the championship with its size and how much is driven, and Edit, Duplicate and Delete', h.includes('Club Cup 2026') && h.includes('<span class="rspill">2 rounds</span><span class="rspill">6 sessions</span><span class="rspill">3 drivers</span>') && h.includes('0 of 6 sessions driven') && h.includes('data-edit=') && h.includes('data-dup=') && h.includes('data-del=')); }
-  const CH = store.championships[0];
+  const CH = store.championships[0] as ChampStored;
 
   // ---------- editing, copying, deleting ----------
   await click({ edit: CH.id });
@@ -155,7 +157,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   { const asked = []; ctx.confirm = (m: string) => { asked.push(m); return true; }; await E('ch-back').onclick(); await wait(50); ctx.confirm = () => true;
     say('Back with nothing changed does not ask, and is the list again', asked.length === 0 && run('chEd') === null && mgr().innerHTML.includes('id="newch"')); }
   await click({ dup: CH.id }); await wait(30);
-  { const cp = store.championships[1];
+  { const cp = store.championships[1] as ChampStored;
     say('Duplicate makes a copy: "(copy)" after the name, and new ids for the rounds and the sessions (so races of the first one never count for the copy)', store.championships.length === 2 && cp.name === 'Club Cup 2026 (copy)' && cp.rounds.length === 2 && cp.rounds[0].id !== CH.rounds[0].id && cp.rounds[0].sessions.every((s: ChampSessionRef) => !CH.rounds[0].sessions.some((o: ChampSessionRef) => o.id === s.id)) && cp.roster.length === 3); }
   { const asked: string[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     await click({ del: store.championships[1].id }); say('Delete asks first, and "Cancel" keeps the championship', store.championships.length === 2 && asked.length === 1 && asked[0].includes('stay in Results and Records'));

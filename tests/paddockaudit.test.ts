@@ -7,14 +7,31 @@ type PaddockAuditDescriptor = { format: string; version: number; instanceId: str
 /** A command the delivery sends the store (shared-library-delivery.ts): the fields this test reads. */
 interface PaddockAuditCommand { type: string; deliveryKey?: string; expectedHash?: string; retryAfterMs?: number }
 const saved = '2026-10-25T12:34:56.789Z';
+/** A race of fixture() as the test and the library fill it in: the test gives it its journal (lib()), the library (shared-library-history.ts,
+ * required untyped) its delivery, which a test also sets (adopted()). */
+interface PaddockAuditRace {
+  session: ReturnType<typeof fixture>['session'] & {
+    paddockJournal?: ReturnType<typeof lib>;
+    paddockDelivery?: any; // any: the library's result (its status, guard and operations), read deep by the checks
+  };
+  laps: ReturnType<typeof fixture>['laps'];
+}
+/** A database as the library reads it (db() below): the laps, and the withdrawals H.withdraw adds (the library's results). */
+interface PaddockAuditDb {
+  laps: unknown;
+  paddock: {
+    withdrawals: any[]; // any: the library's results (a withdrawal and its guard), read deep by the checks
+    sharedLibraryGuard?: { version: number; databaseId: string; recoveryId: string; older?: string[] };
+  };
+}
 let groups = 0; const done = (m: string) => { groups++; console.log('ok   ' + m); };
 function fixture(){return {session:{id:'native-race',sessionType:'qualifying',date:saved,setupName:'Qualifying',trackId:'track',trackName:'Club',standings:[{carId:'car',driverId:'driver',driverName:'James',laps:3,best:6795,pos:1}]},laps:[7021,6795,30302].map((time,i)=>({id:'lap-'+i,sessionId:'native-race',carId:'car',driverId:'driver',trackId:'track',lane:2,lapNumber:i+1,time,date:saved,...(i===2?{tooSlow:true,noTrackRecord:true,noPersonalBest:true}:{})}))};}
 const lib = () => ({ sharedLibrary: { version: 1, databaseId: 'library', recoveryId: 'epoch', sourceId: 'source' }, adoptedCarIds: { car: 'canonical-car' } });
 const adopted = () => ({ transport: 'engine', status: 'adopted', baseline: { version: 1, provenance: 'historical', expected: { revision: 1, state: 'active', contentHash: 'a'.repeat(64) } } });
 const db = (e: { laps: unknown }) => ({ laps: e.laps, paddock: { withdrawals: [] } });
-const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1); // any: a database as H.withdraw fills in its withdrawals (shared-library-history.ts, required untyped)
+const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
 { // #12 a withdrawn race stays withdrawn
-  const e: any = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted()); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted());
   assert.equal(e.session.paddockDelivery.status, 'pending', e.session.paddockDelivery.error);
   const d = db(e); H.withdraw(d, e.session, 'Session deleted in Timing.');
   const w = e.session.paddockDelivery; assert.equal(w.status, 'withdrawn'); assert.equal(lastWithdrawal(d).guard.operations.at(-1).action, 'withdraw');
@@ -23,7 +40,7 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1); // any: a datab
   done('a withdrawn shared-library race is not brought back by a later edit');
 }
 { // #13 one failed preparation does not block the race for good
-  const e: any = fixture(); e.session.paddockJournal = lib(); const old = adopted(); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); const old = adopted();
   e.session.paddockJournal.sharedLibrary.recoveryId = 'not valid!'; H.prepare(e.session, e.laps, old);
   const b = e.session.paddockDelivery; assert.equal(b.status, 'attention'); assert.ok(b.guardBlocked); assert.deepEqual(b.prior.baseline, old.baseline);
   H.prepare(e.session, e.laps, b); const b2 = e.session.paddockDelivery; assert.ok(b2.guardBlocked); assert.deepEqual(b2.prior.baseline, old.baseline);
@@ -34,7 +51,7 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1); // any: a datab
   done('...and the next edit prepares the race again from there (the same correction as without the failure)');
 }
 { // #13 a blocked race can still be deleted
-  const e: any = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted()); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted());
   const sent = e.session.paddockDelivery; const ops = sent.guard.operations.length;
   e.session.paddockJournal.sharedLibrary.recoveryId = 'bad id!'; H.revise(db(e), e.session); assert.ok(e.session.paddockDelivery.guardBlocked);
   e.session.paddockJournal.sharedLibrary.recoveryId = 'epoch';
@@ -42,19 +59,19 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1); // any: a datab
   assert.equal(e.session.paddockDelivery.status, 'withdrawn'); const wo = lastWithdrawal(d).guard.operations;
   assert.equal(wo.length, ops + 1); assert.equal(wo.at(-1).action, 'withdraw'); assert.deepEqual(wo.slice(0, ops), sent.guard.operations);
   done('a race with a failed preparation can be withdrawn (deleted); its earlier unsent operation travels along');
-  const f: any = fixture(); f.session.paddockJournal = lib(); f.session.paddockJournal.sharedLibrary.recoveryId = 'bad id!'; H.prepare(f.session, f.laps, undefined); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  const f: PaddockAuditRace = fixture(); f.session.paddockJournal = lib(); f.session.paddockJournal.sharedLibrary.recoveryId = 'bad id!'; H.prepare(f.session, f.laps, undefined);
   assert.ok(f.session.paddockDelivery.guardBlocked); assert.equal(f.session.paddockDelivery.prior, null);
   assert.doesNotThrow(() => H.withdraw(db(f), f.session, 'Session deleted in Timing.'));
   done('...a race whose very first preparation failed was never shared: deleting it needs no withdrawal');
   const g = { transport: 'engine', status: 'attention', guardBlocked: 'Older block', payload: null, previousPayload: null, guard: null };
-  const s: any = fixture().session; s.paddockJournal = lib(); s.paddockDelivery = g; // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  const s: PaddockAuditRace['session'] = fixture().session; s.paddockJournal = lib(); s.paddockDelivery = g;
   assert.throws(() => H.withdraw({ laps: [] }, s, 'x'), /Resolve this shared history save/);
   done('...a block saved by an older version (without its prior delivery) is still refused, as before');
 }
 { // #14 option A: after a restore of the shared library, new changes of older races are written for its current generation
-  const restored = (d: any, older = ['epoch']) => // any: a database as H.withdraw fills in its withdrawals (shared-library-history.ts, required untyped)
+  const restored = (d: PaddockAuditDb, older = ['epoch']): PaddockAuditDb =>
   ({ ...d, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch2', older } } });
-  { const e: any = fixture(); e.session.paddockJournal = lib(); const old = adopted(); e.session.paddockDelivery = old; // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  { const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); const old = adopted(); e.session.paddockDelivery = old;
     H.revise(restored(db(e)), e.session); const d = e.session.paddockDelivery;
     assert.equal(d.status, 'pending', d.error); assert.equal(d.guard.operations.length, 1); assert.equal(d.guard.operations[0].recoveryId, 'epoch2'); assert.deepEqual(d.guard.operations[0].expected, old.baseline.expected);
     assert.equal(e.session.paddockJournal.sharedLibrary.recoveryId, 'epoch');
@@ -62,25 +79,25 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1); // any: a datab
     H.revise(restored(db(e)), e.session); const d2 = e.session.paddockDelivery;
     assert.equal(d2.guard.operations.length, 2); assert.ok(d2.guard.operations.every((o: { recoveryId: string }) => o.recoveryId === 'epoch2'));
     done('...and a second correction travels with the first one, both for the restored library'); }
-  { const e: any = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted()); const waiting = e.session.paddockDelivery; assert.equal(waiting.guard.operations[0].recoveryId, 'epoch'); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  { const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); H.prepare(e.session, e.laps, adopted()); const waiting = e.session.paddockDelivery; assert.equal(waiting.guard.operations[0].recoveryId, 'epoch');
     e.laps[0].noTrackRecord = true; H.revise(restored(db(e)), e.session); const b = e.session.paddockDelivery;
     assert.ok(b.guardBlocked); assert.equal(b.error, H.HELD); assert.deepEqual(b.guard.operations, waiting.guard.operations);
     done('#14: changes from before the restore that were never confirmed stay held, with their own message');
     const r = restored(db(e)); H.withdraw(r, e.session, 'Session deleted in Timing.'); assert.equal(e.session.paddockDelivery.status, 'withdrawn');
     const wo = r.paddock.withdrawals.at(-1).guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every((o: { recoveryId: string }) => o.recoveryId === 'epoch'));
     done('...such a race can still be deleted: its withdrawal stays with the held changes (held too), as before'); }
-  { const e: any = fixture(); e.session.paddockJournal = lib(); e.session.paddockDelivery = adopted(); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  { const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); e.session.paddockDelivery = adopted();
     const other = { laps: e.laps, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'another-library', recoveryId: 'x' } } };
     H.revise(other, e.session); assert.equal(e.session.paddockDelivery.guard.operations[0].recoveryId, 'epoch');
-    const e2: any = fixture(); e2.session.paddockJournal = lib(); e2.session.paddockDelivery = adopted(); H.revise({ laps: e2.laps, paddock: { withdrawals: [] } }, e2.session); assert.equal(e2.session.paddockDelivery.guard.operations[0].recoveryId, 'epoch'); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+    const e2: PaddockAuditRace = fixture(); e2.session.paddockJournal = lib(); e2.session.paddockDelivery = adopted(); H.revise({ laps: e2.laps, paddock: { withdrawals: [] } }, e2.session); assert.equal(e2.session.paddockDelivery.guard.operations[0].recoveryId, 'epoch');
     done('#14: the stored generation of another library, or none, changes nothing');
-    const e3: any = fixture(); e3.session.paddockJournal = lib(); e3.session.paddockJournal.sharedLibrary.recoveryId = 'epoch3'; e3.session.paddockDelivery = adopted(); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+    const e3: PaddockAuditRace = fixture(); e3.session.paddockJournal = lib(); e3.session.paddockJournal.sharedLibrary.recoveryId = 'epoch3'; e3.session.paddockDelivery = adopted();
     H.revise(restored(db(e3)), e3.session); assert.equal(e3.session.paddockDelivery.guard.operations[0].recoveryId, 'epoch3');
     done('#14: a race of a generation that is not known to be older (a restore while Timing runs, a stored value that could not be updated) keeps its own generation'); }
   { // a second restore: the race was corrected for epoch2 (still waiting), then the library was restored again to epoch4
-    const e: any = fixture(); e.session.paddockJournal = lib(); e.session.paddockDelivery = adopted(); H.revise(restored(db(e)), e.session); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+    const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); e.session.paddockDelivery = adopted(); H.revise(restored(db(e)), e.session);
     assert.equal(e.session.paddockDelivery.guard.operations[0].recoveryId, 'epoch2');
-    const again: any = { laps: e.laps, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch4', older: ['epoch', 'epoch2'] } } }; // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+    const again: PaddockAuditDb = { laps: e.laps, paddock: { withdrawals: [], sharedLibraryGuard: { version: 1, databaseId: 'library', recoveryId: 'epoch4', older: ['epoch', 'epoch2'] } } };
     e.laps[0].noTrackRecord = true; H.revise(again, e.session); assert.equal(e.session.paddockDelivery.error, H.HELD);
     H.withdraw(again, e.session, 'Session deleted in Timing.'); assert.equal(e.session.paddockDelivery.status, 'withdrawn');
     const wo = again.paddock.withdrawals.at(-1)!.guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every((o: { recoveryId: string }) => o.recoveryId === 'epoch2'));
@@ -90,7 +107,7 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1); // any: a datab
     assert.deepEqual(P.nextGuard({ version: 1, databaseId: 'library', recoveryId: 'e1', older: ['e0'] }, { databaseId: 'library', recoveryId: 'e2' }, []), { version: 1, databaseId: 'library', recoveryId: 'e2', older: ['e0', 'e1'] });
     assert.deepEqual(P.nextGuard({ version: 1, databaseId: 'other', recoveryId: 'x', older: ['y'] }, { databaseId: 'library', recoveryId: 'e2' }, []), { version: 1, databaseId: 'library', recoveryId: 'e2', older: [] });
     done('#14: the older generations are the earlier stored ones and those of the races found when the library opens (another library starts afresh)'); }
-  { const e: any = fixture(); e.session.paddockJournal = lib(); e.session.sessionType = 'tokens'; H.prepare(e.session, e.laps, undefined, restored(db(e))); // any: test fake (shared-library-history.ts, required untyped, fills in its paddockDelivery and guard as the test goes)
+  { const e: PaddockAuditRace = fixture(); e.session.paddockJournal = lib(); e.session.sessionType = 'tokens'; H.prepare(e.session, e.laps, undefined, restored(db(e)));
     const d = e.session.paddockDelivery; assert.equal(d.status, 'pending', d.error); assert.equal(d.guard.operations[0].recoveryId, 'epoch2');
     done('#14: the original-history path (Time Token sessions) uses the current generation too'); }
 }

@@ -3,17 +3,10 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
-/** a stand-in element of the fake document (mk below): what the tests read, and whatever the page sets on it */
-interface TwFakeEl {
-  innerHTML: string;
-  [prop: string]: any; // any: test fake (the page sets any handler or property on it, and an unknown name reads as a function)
-}
 /** the fake app interface: a stand-in for every api call the page makes; the tests add some */
 interface TwFakeApi {
   [call: string]: (...args: any[]) => any; // any: test fake (a stand-in takes what its app call takes); any: test fake (and returns what it returns)
 }
-/** a handler the page gives the fake link to the other windows */
-type TwListener = (m: unknown) => void;
 /** what the race window shares with other windows (as plain text, like the real link) */
 interface TwSent {
   stat: { cfg: SF.Race['cfg'] } | null;
@@ -77,19 +70,8 @@ interface TwEngine {
   block(i: number, t: number): boolean;
   unblock(i: number, t: number): boolean;
 }
-/** a field of a kind of record (state.schema.<kind>.fields): the parts these tests read (hint and options only of fields that have them) */
-interface TwSchemaField {
-  key: string;
-  type: string;
-  group: string;
-  ref?: string;
-  blank?: string;
-  hint: string;
-  default?: unknown;
-  options: string[][];
-}
 /** isShown (editor.ts): whether a field of a form is asked, given the values of the others */
-type TwIsShown = (f: TwSchemaField, get: (k: string) => unknown) => boolean;
+type TwIsShown = (f: SF.SchemaPickFieldDef, get: (k: string) => unknown) => boolean;
 /** a part of a row of the Tyre Change folder (the fakes below) */
 interface TwPart {
   textContent: string;
@@ -129,9 +111,9 @@ interface TwResume {
 }
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-const mk = (): TwFakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+const mk = (): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as Record<PropertyKey, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; } });
-const els: Record<string, TwFakeEl> = {};
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, SF.RecordBase[]> = {
@@ -140,11 +122,11 @@ const store: Record<string, SF.RecordBase[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [TwSavedSession, unknown][] = [], added: [string, TwSavedSystem][] = [], updated = [];
-const sent: TwSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: TwListener[]; dyn: TwListener[]; cmd: TwListener[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: TwSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api: TwFakeApi = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: TwListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: TwListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: TwListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: SF.Settings) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: TwSavedSession, l: unknown) => { saved.push([s, l]); }, add: async (e: string, rec: TwSavedSystem) => { added.push([e, rec]); return {}; }, update: async (e: string, id: unknown, rec: unknown) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
@@ -180,21 +162,21 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   say('...the sets are listed and kept like the other rule sets (the page lists the sets of that kind)', E('setupmgr').innerHTML.includes('Club tyres') && run('state.schema.tyrewearsystems.plural') === 'Tyre wear systems');
 
   // ---------- the fields ----------
-  { const F = run<TwSchemaField[]>('state.schema.racesetups.fields'), isShown = run<TwIsShown>('isShown'), f = F.find((x) => x.key === 'tyreWear') as TwSchemaField, shown = (type: string) => isShown(f, (k: string) => ({ sessionType: type } as Record<string, string>)[k]);
-    say('a race setup has a Tyre wear system field in the rules: a choice of the systems, "No tyre wear" to begin with', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'tyrewearsystems' && f.blank === 'No tyre wear' && f.hint.includes('Every heat starts on fresh tyres'));
+  { const F = run<SF.SchemaPickFieldDef[]>('state.schema.racesetups.fields'), isShown = run<TwIsShown>('isShown'), f = F.find((x) => x.key === 'tyreWear') as SF.SchemaPickFieldDef, shown = (type: string) => isShown(f, (k: string) => ({ sessionType: type } as Record<string, string>)[k]);
+    say('a race setup has a Tyre wear system field in the rules: a choice of the systems, "No tyre wear" to begin with', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'tyrewearsystems' && f.blank === 'No tyre wear' && f.hint!.includes('Every heat starts on fresh tyres'));
     say('...it is asked for every kind of racing and not for a Time Token Session', ['race', 'heats', 'endurance', 'practice', 'qualifying'].every(shown) && !shown('tokens'));
     const keys = F.map((x) => x.key); say('...it sits after Safety Car and before Weather, alongside the systems that affect it', keys.indexOf('safetyCar') < keys.indexOf('tyreWear') && keys.indexOf('tyreWear') < keys.indexOf('weather')); }
-  { const fs = run<TwSchemaField[]>('state.schema.tyrewearsystems.fields'), by = (k: string) => fs.find((x) => x.key === k) as TwSchemaField, D = TW().DEFAULTS, shown = (key: string, r: Record<string, string>) => run<TwIsShown>('isShown')(by(key), (k: string) => r[k]);
+  { const fs = run<SF.SchemaPickFieldDef[]>('state.schema.tyrewearsystems.fields'), by = (k: string) => fs.find((x) => x.key === k) as SF.SchemaPickFieldDef, D = TW().DEFAULTS, shown = (key: string, r: Record<string, string>) => run<TwIsShown>('isShown')(by(key), (k: string) => r[k]);
     say('the tyre wear system has the standard settings of the code as its defaults (so a record and the engine mean the same)', fs.filter((x) => x.default !== undefined).every((x) => x.default === D[x.key]) && by('unit').default === 'lap' && by('changeSeconds').default === 4 && by('warn').default === 25 && by('crit').default === 10);
     say('...two special fields: the tyre table and the weather table', by('tyres').type === 'tyretable' && by('mult').type === 'wxmult');
     say('...the levers are asked only when the effect is on, the penalty points only for that rule at 0%', shown('eUse', { effect: 'on' }) && !shown('eUse', { effect: 'off' }) && shown('eTank', { effect: 'on' }) && shown('zeroPoints', { zero: 'points' }) && !shown('zeroPoints', { zero: 'retire' }) && !shown('zeroPoints', { zero: 'lap' }) && !shown('zeroPoints', { zero: 'none' }));
     say('...the groups include temperature after the tyres, then effects, pit stops, weather, mandatory stops, sets and warnings', run<{ id: string }[]>('state.schema.tyrewearsystems.groups').map((g) => g.id).join() === 'basics,tyres,temperature,effect,pit,weather,mand,sets,warn' && by('practice').group === 'basics' && by('qualifying').group === 'basics' && !by('paceWear') && !by('paceStrength') && fs.every((x) => run<{ id: string }[]>('state.schema.tyrewearsystems.groups').some((g) => g.id === x.group)));
-    say('...the choices are those of the code (zero rules, the ways to count; 1.75.0: shorter names with a line, the stored values are the same)', same_(by('zero').options.map((o: string[]) => o[0]), TW().ZERO.map((o: string[]) => o[0])) && same_(by('mandPenalty').options.map((o: string[]) => o[0]), TW().MAND_PENALTIES.map((o: string[]) => o[0])) && by('unit').options.map((o: string[]) => o[0]).join() === 'lap,distance' && by('stop').options.map((o: string[]) => o[0]).join() === 'overlap,add'); }
+    say('...the choices are those of the code (zero rules, the ways to count; 1.75.0: shorter names with a line, the stored values are the same)', same_(by('zero').options!.map((o: string[]) => o[0]), TW().ZERO.map((o: string[]) => o[0])) && same_(by('mandPenalty').options!.map((o: string[]) => o[0]), TW().MAND_PENALTIES.map((o: string[]) => o[0])) && by('unit').options!.map((o: string[]) => o[0]).join() === 'lap,distance' && by('stop').options!.map((o: string[]) => o[0]).join() === 'overlap,add'); }
 
-  { const fs = run<TwSchemaField[]>('state.schema.tyrewearsystems.fields'), by = (k: string) => fs.find((x) => x.key === k) as TwSchemaField, shown = (key: string, r: Record<string, string>) => run<TwIsShown>('isShown')(by(key), (k: string) => r[k]);
-    say('the sets of tyres: a choice of who owns the sets (no limit, each car, the team) and a row of compound numbers', by('setsMode').group === 'sets' && same_(by('setsMode').options.map((o: string[]) => o[0]), TW().SETS_MODES.map((o: string[]) => o[0])) && by('setsMode').default === 'car' && by('sets').type === 'tyresets' && by('sets').group === 'sets');
+  { const fs = run<SF.SchemaPickFieldDef[]>('state.schema.tyrewearsystems.fields'), by = (k: string) => fs.find((x) => x.key === k) as SF.SchemaPickFieldDef, shown = (key: string, r: Record<string, string>) => run<TwIsShown>('isShown')(by(key), (k: string) => r[k]);
+    say('the sets of tyres: a choice of who owns the sets (no limit, each car, the team) and a row of compound numbers', by('setsMode').group === 'sets' && same_(by('setsMode').options!.map((o: string[]) => o[0]), TW().SETS_MODES.map((o: string[]) => o[0])) && by('setsMode').default === 'car' && by('sets').type === 'tyresets' && by('sets').group === 'sets');
     say('...the numbers are asked only when there is a limit (each car, or the team)', shown('sets', { setsMode: 'car' }) && shown('sets', { setsMode: 'team' }) && !shown('sets', { setsMode: 'none' }));
-    say('...and the hint says what happens when a set is gone', by('sets').hint.includes('can not be fitted or queued') && by('sets').hint.includes('0 means that tyre is not allowed')); }
+    say('...and the hint says what happens when a set is gone', by('sets').hint!.includes('can not be fitted or queued') && by('sets').hint!.includes('0 means that tyre is not allowed')); }
 
   // ---------- the form ----------
   run("openForm('tyrewearsystems', null)"); await wait(30);
@@ -208,26 +190,26 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     say('...the other fields are there too: the unit, effect, the rule at 0%, pit time and warning levels', ['f-unit', 'f-effect', 'f-zero', 'f-changeSeconds', 'f-warn', 'f-crit', 'f-practice', 'f-qualifying', 'f-stop'].every(id => h.includes(`id="${id}"`)));
     say('the sets: a row of nine numbers, one per tyre, with sensible historical defaults (a set per car)', h.includes('id="tw-sets"') && (h.match(/data-tws="/g) || []).length === 9 && /data-tws="H"[^>]*value="2"/.test(h) && /data-tws="SS"[^>]*value="1"/.test(h) && /data-tws="US"[^>]*value="1"/.test(h) && /data-tws="HS"[^>]*value="1"/.test(h) && /data-tws="SH"[^>]*value="2"/.test(h) && /data-tws="W"[^>]*value="2"/.test(h) && /<option value="car" selected>/.test(h));
     say('...with the choice of who owns them: no limit, each car, the team', ['none', 'car', 'team'].every(k => h.includes(`<option value="${k}"`)) && h.includes('Each car has its own') && h.includes('The team shares them') && h.includes('No limit')); }
-  { const click = (d: Record<string, string>) => run<TwFakeEl>('dlg').onclick({ target: { dataset: d, closest: () => ({ dataset: d }), tagName: 'BUTTON' } });
-    run<TwFakeEl>('dlg').onclick && click({ twpreset: 'sprint' });
+  { const click = (d: Record<string, string>) => run<SF.ScreenTestElement>('dlg').onclick({ target: { dataset: d, closest: () => ({ dataset: d }), tagName: 'BUTTON' } });
+    run<SF.ScreenTestElement>('dlg').onclick && click({ twpreset: 'sprint' });
     say('the Sprint button fills the table with the Sprint numbers (a Soft lasts 12.5 laps)', /data-twlife="S" value="12\.5"/.test(E('tw-box').innerHTML));
     click({ twpreset: 'endurance' });
     say('...Endurance wears slowly (a Soft lasts about 45.5 laps)', /data-twlife="S" value="45\.5"/.test(E('tw-box').innerHTML));
     click({ twsel: 'SS' });
     say('a tyre can be picked to see its grip curve: the Supersoft has +8% when new, its cliff at 35% and -35% at 0%', E('tw-box').innerHTML.includes('+8% new') && E('tw-box').innerHTML.includes('cliff at 35%') && E('tw-box').innerHTML.includes('−35% at 0%') && E('tw-box').innerHTML.includes('data-tw="SS" data-twk="bonus"'));
-    run<TwFakeEl>('dlg').querySelector = () => mk();
-    run<TwFakeEl>('dlg').oninput({ target: { dataset: { twlife: 'S' }, value: '10' } });
+    run<SF.ScreenTestElement>('dlg').querySelector = () => mk();
+    run<SF.ScreenTestElement>('dlg').oninput({ target: { dataset: { twlife: 'S' }, value: '10' } });
     say('typing another tyre’s target life leaves the selected performance profile in place', E('tw-box').innerHTML.includes('data-tw="SS" data-twk="bonus"'));
     click({twsel:'S'});
-    run<TwFakeEl>('dlg').oninput({ target: { dataset: { tw: 'S', twk: 'bonus' }, value: '12' } });
+    run<SF.ScreenTestElement>('dlg').oninput({ target: { dataset: { tw: 'S', twk: 'bonus' }, value: '12' } });
     say('...a bigger fresh bonus is in the curve at once', E('tw-curve').innerHTML.includes('+12% new'));
     // per distance: the heading and the lasts about change
-    run<TwFakeEl>('dlg').onchange({ target: { id: 'f-unit', value: 'distance', dataset: {}, tagName: 'SELECT' } }); await wait(10);
+    run<SF.ScreenTestElement>('dlg').onchange({ target: { id: 'f-unit', value: 'distance', dataset: {}, tagName: 'SELECT' } }); await wait(10);
     say('counting per distance changes the heading and the target-life unit (10% per 100 m becomes 1000 m)', E('tw-box').innerHTML.includes('Wear per 100 m (%)') && /data-twlife="S" value="1000"/.test(E('tw-box').innerHTML) && /data-twlife="H" value="10000"/.test(E('tw-box').innerHTML));
-    run<TwFakeEl>('dlg').onchange({ target: { id: 'f-unit', value: 'lap', dataset: {}, tagName: 'SELECT' } }); await wait(10);
+    run<SF.ScreenTestElement>('dlg').onchange({ target: { id: 'f-unit', value: 'lap', dataset: {}, tagName: 'SELECT' } }); await wait(10);
     say('...and back to laps', E('tw-box').innerHTML.includes('Wear per lap (%)') && /data-twlife="S" value="10"/.test(E('tw-box').innerHTML) && /data-twlife="H" value="100"/.test(E('tw-box').innerHTML)); }
-  { run<TwFakeEl>('dlg').oninput({ target: { dataset: { twm: 'wet', twmc: 'dry' }, value: '4' } });
-    run<TwFakeEl>('dlg').oninput({ target: { dataset: { tws: 'SS' }, value: '3' } }); run<TwFakeEl>('dlg').oninput({ target: { dataset: { tws: 'W' }, value: '0' } });
+  { run<SF.ScreenTestElement>('dlg').oninput({ target: { dataset: { twm: 'wet', twmc: 'dry' }, value: '4' } });
+    run<SF.ScreenTestElement>('dlg').oninput({ target: { dataset: { tws: 'SS' }, value: '3' } }); run<SF.ScreenTestElement>('dlg').oninput({ target: { dataset: { tws: 'W' }, value: '0' } });
     const set = (k: string, v: string) => { E('f-' + k).value = v; };
     set('setsMode', 'team'); set('name', 'My tyres'); set('unit', 'lap'); set('effect', 'on'); set('eUse', 'on'); set('eRate', 'on'); set('eTank', 'off'); set('zero', 'points'); set('zeroPoints', '3'); set('changeSeconds', '5'); set('stop', 'add'); set('practice', 'on'); set('qualifying', 'off'); set('warn', '20'); set('crit', '30');
     await E('frm').onsubmit({ preventDefault() {} });
@@ -324,7 +306,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
         nx[l] = { value: '', disabled: false, options: ['', 'H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].map(v => ({ value: v, textContent: '', disabled: false, hidden: false })) };
         trs[l] = { dataset: {}, classList: { add() {}, remove() {} }, querySelector: (sel: string) => { const m = /data-ty="(\w+)"/.exec(sel), c = /data-sc="(\w+)"/.exec(sel); return m ? parts[l][m[1]] : c ? chips[l][c[1]] : /data-ty-next/.test(sel) ? nx[l] : null; } }; });
       const wxn = part(), mnn = part(), fix = { disabled: false }, laneSel = { value: '1' }, tyreSel = { value: 'H' };
-      const box: TwFakeEl = { hidden: true, innerHTML: '', querySelector: (sel: string) => { const t = /tr\[data-lane="(\d+)"\]/.exec(sel); return t ? trs[t[1]] : /wxnote/.test(sel) ? wxn : /mandnote/.test(sel) ? mnn : /data-ty-fix\]/.test(sel) ? fix : /fixlane/.test(sel) ? laneSel : /fixtyre/.test(sel) ? tyreSel : null; } };
+      const box: SF.ScreenTestBox = { hidden: true, innerHTML: '', querySelector: (sel: string) => { const t = /tr\[data-lane="(\d+)"\]/.exec(sel); return t ? trs[t[1]] : /wxnote/.test(sel) ? wxn : /mandnote/.test(sel) ? mnn : /data-ty-fix\]/.test(sel) ? fix : /fixlane/.test(sel) ? laneSel : /fixtyre/.test(sel) ? tyreSel : null; } };
       const p = run<TwTyrePanel>('TyrePanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => 'running', now: () => performance.now(), wear: true, sets: true, weather: false, setTyre: (l: number, c: string, sv: boolean) => fixed.push([l, c, sv]), queue: (l: number, c: string) => queued.push([l, c]) }); p.update();
       say('the table shows the sets that are left of every tyre (dim at 0), and the tyre that is queued', chips[0].S.n.textContent === '1' && chips[0].H.n.textContent === '2' && chips[1].M.n.textContent === '1' && nx[0].value === 'SS' && nx[1].value === '');
       say('...the choices of the next stop say how many sets there are, hide the tyre the car is on, and the note says who decided', nx[0].options[0].textContent === 'Same (Soft · 1 set)' && nx[0].options[4].textContent === 'Supersoft (1 set)' && nx[0].options[3].hidden === true && nx[1].options[2].hidden === true && parts[0].nnote.textContent === 'Queued by the Race Director' && parts[1].nnote.textContent === 'Nothing queued');

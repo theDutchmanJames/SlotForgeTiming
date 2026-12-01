@@ -10,13 +10,13 @@ interface PushSaveShared { cfg: { pushsave?: { normal: number }; entries: { psRe
 /** the merged state of the race shared with other windows (sent.dyn), the parts these tests read */
 interface PushSaveShareState { cars: { ps?: unknown[] }[] }
 /** a widget drawn in the race window (live.nodes): its widget and the element its value is drawn into */
-interface PushSaveNode { w: SF.Widget; val: SF.X5FakeEl; [field: string]: unknown }
+interface PushSaveNode { w: SF.Widget; val: SF.ScreenTestElement; [field: string]: unknown }
 /** a field of the race setup form (state.schema.racesetups.fields), the parts these tests read */
 interface PushSaveField { key: string; group?: string; type?: string; ref?: string; blank?: string; tone?: string }
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-const mk = (): SF.X5FakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+const mk = (): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } });
-const els: Record<string, SF.X5FakeEl> = {};
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document: SF.X5FakeDocument = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, SF.RecordBase[]> = {
@@ -25,11 +25,11 @@ const store: Record<string, SF.RecordBase[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved = [], added: [entity: string, rec: Record<string, unknown>][] = [], updated = [];
-const sent: SF.X5LiveSent<PushSaveShared | null, PushSaveShareState | null> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.X5LiveListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: SF.X5LiveSent<PushSaveShared | null, PushSaveShareState | null> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api: SF.X5FakeApi = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.X5LiveListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.X5LiveListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.X5LiveListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Record<string, unknown>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: unknown, l: unknown) => { saved.push([s, l]); }, add: async (e: string, rec: Record<string, unknown>) => { added.push([e, rec]); return {}; }, update: async (e: string, id: string, rec: Record<string, unknown>) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
@@ -89,7 +89,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     say('...in four sections (2.4.0): What it changes, Push and save, How much and Which laps count, with the labels that say what the numbers do and the % next to the box', ['What it changes', 'Push and save', 'How much', 'Which laps count'].every(x => h.includes('<strong>' + x + '</strong>')) && h.includes('Normal pace: the best lap plus') && h.includes('Full save: slower than the benchmark by') && h.includes('Tyres: wear when flat out is more by') && h.includes('Fuel: use at the most saving pace is less by') && /id="f-normal"[^>]*>\s*<span[^>]*>%<\/span>/.test(h));
     say('...the Pace curve sends a larger Full Push value left towards Faster, while Full Save remains right of the benchmark', /\.pscurve-track input:first-of-type\{direction:rtl\}/.test(styles) && !styles.includes('input:first-of-type::-webkit-slider-thumb{margin-left'));
     say('...ready-made systems to start from: Standard, Gentle and Strong (buttons), and no input of their own', ['standard', 'gentle', 'strong'].every(k => h.includes(`data-pspreset="${k}"`)) && !h.includes('id="f-presets"')); }
-  { const click = (d: Record<string, string>) => run<SF.X5FakeEl>('dlg').onclick({ target: { dataset: d, closest: () => ({ dataset: d }), tagName: 'BUTTON' } });
+  { const click = (d: Record<string, string>) => run<SF.ScreenTestElement>('dlg').onclick({ target: { dataset: d, closest: () => ({ dataset: d }), tagName: 'BUTTON' } });
     click({ pspreset: 'strong' });
     say('the Strong button fills the four wear numbers (80, 50, 50, 35) and leaves the rest alone', ['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].map(k => Number(E('f-' + k).value)).join() === '80,50,50,35' && E('f-normal').value !== '99');
     click({ pspreset: 'gentle' });

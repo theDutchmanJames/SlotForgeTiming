@@ -2,19 +2,24 @@
 // page they run the renderer files against.
 
 declare namespace SF {
-  /** A stand-in page element of the screen tests (mk() in tests/live.test.ts and its copies): a Proxy that keeps what is set on it and gives another stand-in for anything else. */
-  interface ScreenTestElement {
+  /** An element the screen tests hand the page: a box a test builds by hand ({ innerHTML, ... }), or a ScreenTestElement. */
+  interface ScreenTestBox {
     innerHTML: string;
-    [field: string]: any; // any: test fake (any other field is what the page set on it, or a function that gives another stand-in)
+    [field: string]: any; // any: test fake (any other field is what the test or the page set on it, or a function that gives another stand-in)
   }
-  interface Race {
-    /** damage without a reason (engine.ts R.addDamage: why is optional there; the tests call it so) */
-    addDamage(i: number, n: number, t: number): boolean;
-  }
-  /** A place of a heat plan as engine/heats.ts makes it (buildSchedule, H.plan): a participant in a lane, both always there. */
-  interface HeatPlanTestPlace extends HeatPlace {
-    p: number;
-    lane: number;
+  /** A stand-in page element of the screen tests (mk() in tests/live.test.ts and its copies in the other screen tests): a Proxy that starts with
+   * these fields, keeps what is set on it and gives another stand-in for anything else. */
+  interface ScreenTestElement extends ScreenTestBox {
+    style: Record<string, string>;
+    dataset: Record<string, string>;
+    hidden: boolean;
+    /** '' to begin with; the page sets a number on some */
+    value: string | number;
+    checked: boolean;
+    /** (the mk() of tests/screens.test.ts does not start with it) */
+    disabled?: boolean;
+    /** mk() gives it add, remove and toggle that do nothing; a test that reads the classes sets its own, with the methods it reads */
+    classList: { add?(...c: string[]): unknown; remove?(...c: string[]): unknown; toggle?(c: string, on?: boolean): unknown; contains?(c: string): boolean };
   }
   /** A call the announcer gives back from observe (renderer/announcer.ts): its name, the words it fills in, and the facts of the car. */
   interface ObservedCall {
@@ -24,4 +29,10 @@ declare namespace SF {
   }
   /** A listener the page gives the live share stand-in of the screen tests (api.onLive, onLiveStatic, onCommand): it is handed a message. */
   type ScreenTestListener = (m: unknown) => void;
+  /** The listeners the page gave the live share stand-in of the screen tests, by kind (api.onLiveStatic, onLive, onCommand). */
+  interface ScreenTestListeners {
+    stat: ScreenTestListener[];
+    dyn: ScreenTestListener[];
+    cmd: ScreenTestListener[];
+  }
 }

@@ -64,11 +64,6 @@ declare namespace SF {
   type HomeGridCell =
     | { board: HomeGridBoard; index: number; empty?: undefined; c: number; r: number }
     | { board?: undefined; index?: undefined; empty: boolean; c: number; r: number };
-  /** a place in a heat of a schedule: participant p (from 0) on lane (from 0) (heats.ts plan, rotation.ts scheduleFor) */
-  interface HeatSlot {
-    p: number;
-    lane: number;
-  }
 
   /** the grid of the cards of Home (homegrid.ts gridOf, saved in the setting homeGrid) */
   type HomeGrid = { cols: number; rows: number; boards: HomeGridBoard[] };

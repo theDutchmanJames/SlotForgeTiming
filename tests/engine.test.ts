@@ -411,18 +411,18 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
   let fails2 = 0;
   const ok2 = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails2++; };
   const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  const pairs = (sched: SF.HeatPlanTestPlace[][]) => { const s = new Set(); sched.forEach((h) => { for (let a = 0; a < h.length; a++) for (let b = a + 1; b < h.length; b++) s.add(Math.min(h[a].p, h[b].p) + '-' + Math.max(h[a].p, h[b].p)); }); return s; };
+  const pairs = (sched: SF.HeatSlot[][]) => { const s = new Set(); sched.forEach((h) => { for (let a = 0; a < h.length; a++) for (let b = a + 1; b < h.length; b++) s.add(Math.min(h[a].p, h[b].p) + '-' + Math.max(h[a].p, h[b].p)); }); return s; };
   const n = (c: number) => c * (c - 1) / 2;
 
   // round robin, 6 drivers, 2 lanes: everyone meets everyone, exactly 15 heats
   let s = buildSchedule({ count: 6, lanes: 2, plan: 'roundrobin', rnd: seeded(1) });
   ok2('round robin 6 drivers on 2 lanes = 15 heats', s.length === 15);
   ok2('every pair meets', pairs(s).size === n(6));
-  const drives = Array(6).fill(0); s.forEach((h: SF.HeatPlanTestPlace[]) => h.forEach((e) => drives[e.p]++));
+  const drives = Array(6).fill(0); s.forEach((h: SF.HeatSlot[]) => h.forEach((e) => drives[e.p]++));
   ok2('everyone drives 5 heats', drives.every(d => d === 5));
   ok2('lanes used by each heat are different', s.every((h: SF.HeatPlace[]) => new Set(h.map((e: SF.HeatPlace) => e.lane)).size === h.length));
   // lane balance: each driver should split their 5 heats across the 2 lanes about evenly
-  const laneUse = Array.from({ length: 6 }, () => [0, 0]); s.forEach((h: SF.HeatPlanTestPlace[]) => h.forEach((e) => laneUse[e.p][e.lane]++));
+  const laneUse = Array.from({ length: 6 }, () => [0, 0]); s.forEach((h: SF.HeatSlot[]) => h.forEach((e) => laneUse[e.p][e.lane]++));
   ok2('lanes shared fairly (3/2 split at worst)', laneUse.every(u => Math.abs(u[0] - u[1]) <= 1));
 
   // more lanes need fewer heats, and still cover every pair
@@ -440,18 +440,18 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
     ok2('round robin on a 1-lane track ends, with one heat per driver', one.status === 0 && got.length === 4 && got.every((h: SF.HeatPlace[]) => h.length === 1 && h[0].lane === 0) && new Set(got.map((h: SF.HeatPlace[]) => h[0].p)).size === 4);
     ok2('a track saved with 0, negative or fractional lanes still gives a schedule', [[3, 0], [3, -2], [3, 'x'], [4, 2.5]].every(([c, l]) => { const r = run1(c, l); return r.status === 0 && JSON.parse(r.stdout).length > 0; }));
     s = buildSchedule({ count: 4, lanes: 2.9, plan: 'manual', heats: 2, rnd: seeded(8) });
-    ok2('fractional lanes are rounded down (2.9 = 2 lanes)', s.length === 2 && s.every((h: SF.HeatPlanTestPlace[]) => h.length === 2 && h.every((e) => e.lane < 2)));
+    ok2('fractional lanes are rounded down (2.9 = 2 lanes)', s.length === 2 && s.every((h: SF.HeatSlot[]) => h.length === 2 && h.every((e) => e.lane < 2)));
   }
 
   // manual: 6 drivers on 2 lanes, 3 heats -> everybody drives exactly once
   s = buildSchedule({ count: 6, lanes: 2, plan: 'manual', heats: 3, rnd: seeded(5) });
-  const once = Array(6).fill(0); s.forEach((h: SF.HeatPlanTestPlace[]) => h.forEach((e) => once[e.p]++));
+  const once = Array(6).fill(0); s.forEach((h: SF.HeatSlot[]) => h.forEach((e) => once[e.p]++));
   ok2('manual: 3 heats on 2 lanes, everyone once', s.length === 3 && once.every(c => c === 1));
   s = buildSchedule({ count: 5, lanes: 2, plan: 'manual', heats: 5, rnd: seeded(6) });
-  const cnt = Array(5).fill(0); s.forEach((h: SF.HeatPlanTestPlace[]) => h.forEach((e) => cnt[e.p]++));
+  const cnt = Array(5).fill(0); s.forEach((h: SF.HeatSlot[]) => h.forEach((e) => cnt[e.p]++));
   ok2('manual: heats shared out evenly (max difference 1)', Math.max(...cnt) - Math.min(...cnt) <= 1 && s.every((h: SF.HeatPlace[]) => new Set(h.map((e: SF.HeatPlace) => e.p)).size === 2));
   s = buildSchedule({ count: 3, lanes: 3, plan: 'manual', heats: 3, rnd: seeded(7) });
-  const lu = Array.from({ length: 3 }, () => [0, 0, 0]); s.forEach((h: SF.HeatPlanTestPlace[]) => h.forEach((e) => lu[e.p][e.lane]++));
+  const lu = Array.from({ length: 3 }, () => [0, 0, 0]); s.forEach((h: SF.HeatSlot[]) => h.forEach((e) => lu[e.p][e.lane]++));
   ok2('manual: lanes rotate so each driver uses every lane once', lu.every(u => u.every(x => x === 1)));
 
   // running heats and totalling the result

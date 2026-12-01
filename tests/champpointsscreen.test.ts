@@ -25,17 +25,21 @@ const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: fals
 const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
-const store: any = { // any: test fake (the database: its records are read below without checks)
+/** A race of the stand-in database (sess below): its championship tag (a race of no championship has none), and what the page reads of the rest. */
+interface CpStoredSession extends SF.RecordBase { champ?: SF.ChampTag }
+/** The stand-in database, by kind: its races, and the other records. */
+interface CpStore { sessions: CpStoredSession[]; [kind: string]: SF.RecordBase[] }
+const store: CpStore = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i })), racesetups: [], weathersystems: [], fuelrules: [], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [SF.NewSession, SF.NewLap[]][] = [], added = [], updated: any[] = [], pdfs: string[][] = []; // any: test fake (the records it was given, read below without checks)
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: unknown[]; dyn: unknown[]; cmd: ((c: unknown) => void)[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live share's messages, read without checks); what the race window shares with other windows (as plain text, like the real link)
+const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live share's messages, read without checks); what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface: its functions are wrapped and more are added below)
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: unknown) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: unknown) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (c: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Partial<SF.Settings>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: SF.NewSession, l: SF.NewLap[]) => { saved.push([s, l]); const row = { ...JSON.parse(JSON.stringify(s)), id: 'S' + (store.sessions.length + 1) }; store.sessions.push(row); return row.id; }, exportPdf: async (html: string, name: string) => { pdfs.push([html, name]); return { saved: true, path: '/docs/' + name }; }, add: async (e: string, rec: unknown) => { added.push([e, rec]); return {}; }, update: async (e: string, id: string, rec: unknown) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
@@ -64,7 +68,7 @@ store.racesetups = [SPR, SQU, SRA, STO];
 // a store that remembers what is added, changed and deleted (the stand-in of the other tests only notes it down)
 const nid = (() => { let n = 0; return (e: string) => e + '-' + (++n); })();
 const real = { add: async (e: string, rec: unknown) => { const row = { ...JSON.parse(JSON.stringify(rec)), id: nid(e) }; (store[e] = store[e] || []).push(row); added.push([e, rec]); return row; },
-  update: async (e: string, id: string, rec: unknown) => { const row = store[e].find((r: SF.RecordBase) => r.id === id); Object.assign(row, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
+  update: async (e: string, id: string, rec: unknown) => { const row = store[e].find((r: SF.RecordBase) => r.id === id); Object.assign(row!, JSON.parse(JSON.stringify(rec)), { id }); updated.push([e, id, rec]); return row; },
   remove: async (e: string, id: string) => { store[e] = store[e].filter((r: SF.RecordBase) => r.id !== id); removed.push([e, id]); } };
 for (const k of Object.keys(real)) api[k] = (...x: unknown[]) => { x.forEach(v => structuredClone(v)); return (real as Record<string, (...a: unknown[]) => unknown>)[k](...x); };
 api.saveResume = async (s: unknown) => { resumes.push(JSON.parse(JSON.stringify(s))); return true; }; api.clearResume = async () => {}; api.getResume = async () => (ctx.__resume ? JSON.parse(JSON.stringify(ctx.__resume)) : null);
@@ -91,8 +95,8 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     return { id, date, setupName: 'x', sessionType: o.type || 'race', trackId: 't4', trackName: 'Big track', endedBy: 'laps', standings: rows, champ: { ...C.tagOf(base, ri, si, { setups: store.racesetups }), ...(o.awarded ? { awarded: '2026-10-03T21:00:00.000Z' } : {}), ...(o.off ? { off: true } : {}) } }; };
   const R1 = (awarded: boolean) => sess('R1', '2026-10-03T12:00:00.000Z', 0, 2, field('d1', 'd2', 'd3', 'd4'), { awarded });
   const R2 = (awarded: boolean) => sess('R2', '2026-10-10T12:00:00.000Z', 1, 1, field('d1', 'd3', 'd2', 'd4'), { awarded });
-  const tabClick = (el: SF.ScreenTestElement, id: string) => el.onclick({ target: { closest: () => ({ dataset: { id } }) } });
-  const cp = (box: SF.ScreenTestElement, act: string, sid: string) => box.onclick({ target: { closest: () => ({ dataset: { cp: act, sid } }) } });
+  const tabClick = (el: SF.ScreenTestBox, id: string) => el.onclick({ target: { closest: () => ({ dataset: { id } }) } });
+  const cp = (box: SF.ScreenTestBox, act: string, sid: string) => box.onclick({ target: { closest: () => ({ dataset: { cp: act, sid } }) } });
 
   // ---------- the Points section of the editor ----------
   put(); store.sessions = []; await setup(); await click({ edit: 'ch1' });
@@ -165,31 +169,31 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('a driver who is out has "Out" for a place and 0 points, and his change is 0 in grey (the others are green)', /<tr class="chout"><td>Out<\/td><td><b>Lee<\/b><\/td><td class="r">0<\/td>.*?<td class="r muted">0<\/td><\/tr>/.test(zc) && /<td class="r pos">\+25<\/td>/.test(zc));
     store.sessions = keep; }
   updated.length = 0; await cp(box, 'award', 'R1'); await wait(30);
-  { const aw = store.sessions[0].champ;
+  { const aw = store.sessions[0].champ!;
     say('Award these points marks the race as awarded (the tag of the saved race carries the time) and the panel changes', updated.length === 1 && updated[0][0] === 'sessions' && updated[0][1] === 'R1' && typeof aw.awarded === 'string' && aw.awarded.length > 10 && aw.id === 'ch1' && aw.roundId === 'r1' && !('off' in aw));
     const h = box.innerHTML;
     say('...it says "Points awarded", how much of the championship is driven, who leads, and has Open standings and Undo', h.includes('Points awarded') && h.includes('Club Cup 2026 now has 1 of 2 rounds driven. Alex leads by 7.') && h.includes('Open standings') && h.includes('>Undo<') && !h.includes('Award these points')); }
   { await cp(box, 'open', 'R1'); await wait(150);
     say('Open standings goes to Results and Records, Championships, at this championship (Drivers)', run('state.resultsSub') === 'champs' && run('state.tab') === 'database' && run('state.sub') === 'results' && run('champView.id') === 'ch1' && run('champView.which') === 'drivers'); }
   await cp(box, 'undo', 'R1'); await wait(30);
-  say('Undo takes the points out again (no time in the tag) and the panel offers to award them', !('awarded' in store.sessions[0].champ) && box.innerHTML.includes('Award these points') && box.innerHTML.includes('Not awarded yet'));
+  say('Undo takes the points out again (no time in the tag) and the panel offers to award them', !('awarded' in store.sessions[0].champ!) && box.innerHTML.includes('Award these points') && box.innerHTML.includes('Not awarded yet'));
   { const asked: string[] = []; ctx.confirm = (m: string) => { asked.push(m); return false; };
     await cp(box, 'off', 'R1'); await wait(30);
-    say('Do not count this race asks first; "Cancel" changes nothing', asked.length === 1 && asked[0].includes('stays in the results') && !('off' in store.sessions[0].champ)); ctx.confirm = () => true; }
+    say('Do not count this race asks first; "Cancel" changes nothing', asked.length === 1 && asked[0].includes('stays in the results') && !('off' in store.sessions[0].champ!)); ctx.confirm = () => true; }
   await cp(box, 'off', 'R1'); await wait(30);
-  say('...after OK the tag says off, the panel says it is not counted and offers to count it again', store.sessions[0].champ.off === true && !('awarded' in store.sessions[0].champ) && box.innerHTML.includes('Not counted') && box.innerHTML.includes('Count it again'));
+  say('...after OK the tag says off, the panel says it is not counted and offers to count it again', store.sessions[0].champ!.off === true && !('awarded' in store.sessions[0].champ!) && box.innerHTML.includes('Not counted') && box.innerHTML.includes('Count it again'));
   { const prog = await (async () => { store.championships = [JSON.parse(JSON.stringify(CHX()))]; return run(`Champ.progress(Champ.clean(${JSON.stringify(store.championships[0])}, true), ${JSON.stringify(store.sessions)}).driven`); })();
     say('...a race that is not counted is not a driven session: the Home card offers the session again', prog === 0); }
   await cp(box, 'on', 'R1'); await wait(30);
-  say('Count it again brings the race back, not awarded', !('off' in store.sessions[0].champ) && !('awarded' in store.sessions[0].champ) && box.innerHTML.includes('Award these points'));
+  say('Count it again brings the race back, not awarded', !('off' in store.sessions[0].champ!) && !('awarded' in store.sessions[0].champ!) && box.innerHTML.includes('Award these points'));
   // a race that is driven again replaces the first one when it is awarded
   store.sessions = [{ ...R1(true), id: 'R1' }, { ...sess('R1b', '2026-10-04T12:00:00.000Z', 0, 2, field('d4', 'd3', 'd2', 'd1'), {}), id: 'R1b' }];
   { const box2 = { dataset: { cpbox: 'R1b' }, innerHTML: '', hidden: true }; await champPanelsFor([box2]);
     say('a second run of the same race that is not awarded yet: its panel shows the points it would give (Lee first)', /<b>Lee<\/b><\/td>\s*<td class="r">25<\/td>/.test(box2.innerHTML));
     await cp(box2, 'award', 'R1b'); await wait(30);
-    say('Award for the second run takes the award away from the first one: a race counts once', typeof store.sessions[1].champ.awarded === 'string' && !('awarded' in store.sessions[0].champ));
+    say('Award for the second run takes the award away from the first one: a race counts once', typeof store.sessions[1].champ!.awarded === 'string' && !('awarded' in store.sessions[0].champ!));
     updated.length = 0; await cp(box2, 'undo', 'R1b'); await wait(30);
-    say('...Undo of the second does not give the first one back (it must be awarded again on purpose)', updated.length === 1 && !('awarded' in store.sessions[0].champ) && !('awarded' in store.sessions[1].champ)); }
+    say('...Undo of the second does not give the first one back (it must be awarded again on purpose)', updated.length === 1 && !('awarded' in store.sessions[0].champ!) && !('awarded' in store.sessions[1].champ!)); }
   // other kinds of session
   { const p = { dataset: { cpbox: 'P1' }, innerHTML: '', hidden: true }, q = { dataset: { cpbox: 'Q1' }, innerHTML: '', hidden: true };
     store.sessions = [sess('P1', '2026-10-03T10:00:00.000Z', 0, 0, field('d1'), { type: 'practice' }), sess('Q1', '2026-10-03T11:00:00.000Z', 0, 1, field('d3', 'd1'), { type: 'qualifying' })];
@@ -233,9 +237,9 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     say('...the fastest lap is the one of Arrows, set by Lee: the bonus is in the row of the team and in the row of Lee, not in the row of Kim (Arrows 18 + 1 + 1 = 20, Kim 19, Lee 20)', row('Arrows').includes('<b class="fl">+1</b>') && mrow('Lee').includes('<b class="fl">+1</b>') && !mrow('Kim').includes('class="fl"') && /<b>20<\/b>/.test(row('Arrows')) && /<b>19<\/b>/.test(mrow('Kim')) && /<b>20<\/b>/.test(mrow('Lee')));
     say('...the notes: what a race of teams gives, and the teams of this round', h.includes('A race of teams gives the team the points of its place (in the Teams standings, once) and every driver who drove for it the same points') && h.includes('Teams, this round: Foxes 26, Arrows 20.') && h.includes('Award these points'));
     await cp(tb, 'award', 'T1'); await wait(40);
-    say('Award these points awards the race of teams like any race (the tag of the session says when), and the panel says so', !!store.sessions[0].champ.awarded && tb.innerHTML.includes('Points awarded') && tb.innerHTML.includes('Undo'));
+    say('Award these points awards the race of teams like any race (the tag of the session says when), and the panel says so', !!store.sessions[0].champ!.awarded && tb.innerHTML.includes('Points awarded') && tb.innerHTML.includes('Undo'));
     await cp(tb, 'undo', 'T1'); await wait(40);
-    say('...Undo takes it out again', !store.sessions[0].champ.awarded && tb.innerHTML.includes('Award these points'));
+    say('...Undo takes it out again', !store.sessions[0].champ!.awarded && tb.innerHTML.includes('Award these points'));
     put({ teamMode: 'none', teamRace: 'team' }); store.sessions = [teamRace()]; const tn = { dataset: { cpbox: 'T1' }, innerHTML: '', hidden: true }; await champPanelsFor([tn]);
     { const cn = tn.innerHTML.replace(/>\s+</g, '><');
       say('with no team standings, and drivers who get nothing from a race of teams: the team has its points and no total, the drivers are named without points, and the notes say so', cn.includes('This championship has no team standings') && cn.includes('The drivers get no points from it') && (cn.match(/<tr class="chmember">/g) || []).length === 4 && !/<tr class="chteam">.*?<b>25<\/b><\/td><td class="r"><b>25<\/b>/.test(cn)
@@ -268,12 +272,12 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   // ---------- Results and Records: Championships ----------
   { put(); store.sessions = [R1(true), R2(true)];
     run("state.tab = 'database'; state.sub = 'results'; state.resultsSub = 'champs'"); await run('render()'); await wait(150);
-    const tabs = E('respool').innerHTML, h: any = E('resbody').innerHTML; // any: the page's text, a match of it read below without a check (no match fails the test)
+    const tabs = E('respool').innerHTML, h: string = E('resbody').innerHTML;
     say('Results and Records has a Championships tab next to Racing Records and Token Records, and it is the open one', tabs.includes('Racing Records') && tabs.includes('Token Records') && /aria-selected="true" data-id="champs">Championships/.test(tabs));
     say('the page has the choice of the championship, Drivers / Teams / Rounds, and Export to PDF', h.includes('id="chs-pick"') && h.includes('Club Cup 2026') && h.includes('id="chs-pdf"') && h.includes('Export to PDF') && E('chs-which').innerHTML.includes('Drivers') && E('chs-which').innerHTML.includes('Teams') && E('chs-which').innerHTML.includes('Rounds'));
     say('the drivers: after round 2 of 2, in order of points (Alex 50, Sam 33, Kim 33, Lee 24), with the rounds and the points behind', h.includes('Drivers: after round 2 of 2') && h.indexOf('Alex') < h.indexOf('Sam') && h.indexOf('Sam') < h.indexOf('Kim') && h.indexOf('Kim') < h.indexOf('Lee') && /<b class="big">50<\/b>/.test(h) && /<b class="big">24<\/b>/.test(h) && h.includes('>R1<') && h.includes('>R2<') && h.includes('−17') && h.includes('Foxes'));
     say('...who leads and what is left: "Alex leads by 17." and "Alex is the champion."', h.includes('Alex leads by 17.') && h.includes('Alex is the champion.'));
-    say('2.4.0 Title Fight: the season as a band (2 of 2 rounds driven, the season complete), the first three as podium cards (Alex 50 points, Sam 33 and 17 behind), the best score of every round lit, a bar beside the points', h.includes('class="chseason"') && h.includes('2 of 2 rounds driven') && h.includes('<b>Complete</b>') && (h.match(/class="chs-track"[^]*?<\/ol>/)[0].match(/<li class="done"/g) || []).length === 2 && (h.match(/class="chp chp\d"/g) || []).length === 3 && /chp1"><span class="chp-pl">1<\/span><span class="chp-w"><b>Alex<\/b>[^]*?<strong>50<\/strong><small>points<\/small>/.test(h) && /chp2">[^]*?<b>Sam<\/b>[^]*?<strong>33<\/strong><small>−17<\/small>/.test(h) && /class="r chtop">25<\/td>/.test(h) && h.includes('class="chbar" style="--w:100%"') && h.includes('class="chbar" style="--w:48%"'));
+    say('2.4.0 Title Fight: the season as a band (2 of 2 rounds driven, the season complete), the first three as podium cards (Alex 50 points, Sam 33 and 17 behind), the best score of every round lit, a bar beside the points', h.includes('class="chseason"') && h.includes('2 of 2 rounds driven') && h.includes('<b>Complete</b>') && (h.match(/class="chs-track"[^]*?<\/ol>/)![0].match(/<li class="done"/g) || []).length === 2 && (h.match(/class="chp chp\d"/g) || []).length === 3 && /chp1"><span class="chp-pl">1<\/span><span class="chp-w"><b>Alex<\/b>[^]*?<strong>50<\/strong><small>points<\/small>/.test(h) && /chp2">[^]*?<b>Sam<\/b>[^]*?<strong>33<\/strong><small>−17<\/small>/.test(h) && /class="r chtop">25<\/td>/.test(h) && h.includes('class="chbar" style="--w:100%"') && h.includes('class="chbar" style="--w:48%"'));
     await tabClick(E('chs-which'), 'teams'); await wait(80);
     { const t = E('resbody').innerHTML;
       say('Teams: the best 2 drivers of a team count in a race; Foxes 83, Arrows 57, with the drivers of the team', t.includes('Teams: the 2 best drivers of a team count in a race') && t.indexOf('Foxes') < t.indexOf('Arrows') && /<b class="big">83<\/b>/.test(t) && /<b class="big">57<\/b>/.test(t) && t.includes('Alex, Sam') && t.includes('Kim, Lee')); }
@@ -347,11 +351,11 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     const h = String(E('raceover').innerHTML);
     const roAct = (act: string) => E('raceover').onclick({ target: { closest: () => ({ dataset: { ro: act } }) } });
     say('when the race is saved, the after-race screen has the title fight of the championship: its name, the round and the four drivers', saved.length === 1 && h.includes('Title fight') && h.includes('Club Cup 2026') && h.includes('after Round 1') && ['Alex', 'Sam', 'Kim', 'Lee'].every(n => h.includes('<b>' + n + '</b>')));
-    say('...the points follow the places (+25, +18, +15, +12), and they are in the standings at once, with Undo', ['+25', '+18', '+15', '+12'].every(x => h.includes('>' + x + '<')) && h.includes('The points of this race are in the standings') && h.includes('data-ro="champ-undo"') && typeof store.sessions[0].champ.awarded === 'string');
-    roAct('champ-undo'); await until(() => !store.sessions[0].champ.awarded, 3000); await wait(60);
-    say('Undo takes the points out of the standings, and the card offers Award these points', !store.sessions[0].champ.awarded && E('raceover').innerHTML.includes('These points are not in the standings yet') && E('raceover').innerHTML.includes('data-ro="champ-award"'));
-    roAct('champ-award'); await until(() => typeof store.sessions[0].champ.awarded === 'string', 3000); await wait(60);
-    say('...and Award these points puts them back', typeof store.sessions[0].champ.awarded === 'string' && E('raceover').innerHTML.includes('The points of this race are in the standings')); }
+    say('...the points follow the places (+25, +18, +15, +12), and they are in the standings at once, with Undo', ['+25', '+18', '+15', '+12'].every(x => h.includes('>' + x + '<')) && h.includes('The points of this race are in the standings') && h.includes('data-ro="champ-undo"') && typeof store.sessions[0].champ!.awarded === 'string');
+    roAct('champ-undo'); await until(() => !store.sessions[0].champ!.awarded, 3000); await wait(60);
+    say('Undo takes the points out of the standings, and the card offers Award these points', !store.sessions[0].champ!.awarded && E('raceover').innerHTML.includes('These points are not in the standings yet') && E('raceover').innerHTML.includes('data-ro="champ-award"'));
+    roAct('champ-award'); await until(() => typeof store.sessions[0].champ!.awarded === 'string', 3000); await wait(60);
+    say('...and Award these points puts them back', typeof store.sessions[0].champ!.awarded === 'string' && E('raceover').innerHTML.includes('The points of this race are in the standings')); }
   { saved.length = 0; E('raceover').innerHTML = ''; run("state.settings.champTag = null; state.race = null");
     await openRace({ ...SRA }, store.tracks[0], rows(1, 2)); key(' '); await until(() => phase() === 'running', 5000); await wait(60);
     for (let n = 0; n < 3; n++) { key('1'); await wait(80); key('2'); await wait(80); }
