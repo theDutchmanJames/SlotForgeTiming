@@ -5,23 +5,10 @@ const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-/** A stand-in page element (mk): a Proxy over a few fields; any other member it is asked for is a function that makes another stand-in. */
-interface BopFakeEl {
-  innerHTML: string;
-  textContent: string;
-  hidden: boolean;
-  value: string;
-  open: boolean;
-  isConnected: boolean;
-  /** the state the Balance of Power page keeps on its box (renderer/bopui.ts) */
-  bopPage: { rail: string; open: Set<string> };
-  onchange(e: object): void;
-  oninput(e: object): void;
-  onclick(e?: object): unknown;
-  ontoggle(): void;
-  focus(): void;
-  scrollIntoView(): void;
-  [field: string]: unknown;
+/** A stand-in page element (mk), with the state the Balance of Power page keeps on its box. */
+interface BopFakeEl extends SF.ScreenTestElement {
+  /** the state the Balance of Power page keeps on its box (renderer/bopui.ts; set once the page is drawn) */
+  bopPage?: { rail: string; open: Set<string> };
 }
 /** The stand-in page (the document of the vm): its elements are stand-ins (mk). */
 interface BopFakeDocument {
@@ -52,18 +39,12 @@ interface BopTestSettings extends SF.Settings {
 interface BopLiveStatic { cfg: { bop: SF.BopSettings } }
 /** The live state as the stand-in puts it together (a JSON copy): the part the checks read. */
 interface BopLiveState { cars: { bop: number; bopHold: boolean }[]; bopActive: boolean }
-/** What the race window shared (sent.stat, sent.dyn: plain JSON copies of the live messages). */
-interface BopSent { stat: BopLiveStatic | null; dyn: BopLiveState | null; n: number; last: unknown; log: unknown[]; gaps: number }
-/** The listeners the page gave the stand-in app interface (onLiveStatic, onLive, onCommand). */
-interface BopListeners { stat: ((m: unknown) => void)[]; dyn: ((m: unknown) => void)[]; cmd: ((c: unknown) => void)[] }
 /** A result as api.saveSession is given it, with its standings (always there in a race this test saves). */
 interface BopSavedSession extends SF.SessionFields { standings: SF.Standing[] }
 /** The live race engine (live.engine()), its Balance of Power read without a check (a race of this test has it, or the test compares with null). */
 interface BopTestRace extends SF.Race { bop: SF.BopSettings }
 /** The Bop module of the page (renderer/bop.ts): the part the test uses. */
 interface BopTestModule { settingsOf(s: object): SF.BopSettings; KEYS: Record<string, unknown> }
-/** A field of the schema of the race setups (schema.js). */
-interface BopTestField { key: string; group: string; default: string; options: string[][]; hint: string; type: string }
 /** The lane controls (BopPanel, renderer/bopui.ts): build them into a box, then update them. */
 interface BopTestPanels { build(box: object, o: object): { update(): void } }
 /** The box the lane controls are built into, as the test makes it; build sets its onclick. */
@@ -75,7 +56,7 @@ interface BopTestLaneRow { hidden: boolean; parts: Record<string, BopTestPart>; 
 /** A press on the lane controls of the race (live.actions.bop). */
 type BopTestPress = (lane: number, how?: string) => void;
 const mk = (): BopFakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } }) as unknown as BopFakeEl;
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } });
 const els: Record<string, BopFakeEl> = {};
 const keyListeners = new Set(); const document: BopFakeDocument = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
@@ -85,7 +66,7 @@ const store: Record<string, Record<string, unknown>[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i })), racesetups: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [BopSavedSession, SF.NewLap[]][] = [];
-const sent: BopSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: BopListeners = { stat: [], dyn: [], cmd: [] }, cmds: Record<string, unknown>[] = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: SF.ScreenTestSent<BopLiveStatic | null, BopLiveState | null> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds: Record<string, unknown>[] = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
@@ -175,9 +156,9 @@ const Bop_ = (): BopTestModule => vm.runInContext('Bop', ctx), same_ = (a: unkno
   say('the visible car choices save their original values', settings().bopGrade === 'graded' && settings().bopWho === 'help' && E('rspills').innerHTML.includes('Only help the slowest'));
   const sec = E('bop-section-amount'); let scrolled = 0; sec.scrollIntoView = () => { scrolled++; };
   clickSetting({ rail: 'amount' });
-  say('the rail opens and scrolls to its section', sec.open === true && scrolled === 1 && E('setupmgr').bopPage.rail === 'amount');
+  say('the rail opens and scrolls to its section', sec.open === true && scrolled === 1 && E('setupmgr').bopPage!.rail === 'amount');
   sec.open = false; sec.ontoggle(); await clickSetting({ bopPick: 'scale', val: 'scaled' });
-  say('a section closed by the user stays closed after saving another setting', !E('setupmgr').bopPage.open.has('amount') && !/id="bop-section-amount" open/.test(E('setupmgr').innerHTML));
+  say('a section closed by the user stays closed after saving another setting', !E('setupmgr').bopPage!.open.has('amount') && !/id="bop-section-amount" open/.test(E('setupmgr').innerHTML));
   await clickSetting({ bopToggle: 'tank' });
   say('a visible switch saves and updates both car examples', settings().bopTank === true && E('bop-examples').innerHTML.includes('20% smaller tank') && E('bop-examples').innerHTML.includes('20% bigger tank'));
   const kept = settings().bopPercent; E('bop-percent').oninput({ target: { value: '41' } });
@@ -201,9 +182,9 @@ const Bop_ = (): BopTestModule => vm.runInContext('Bop', ctx), same_ = (a: unkno
   E('setupmgr').isConnected = true; await run('render()');
 
   // ---------- the field in the race setup ----------
-  { const F = run<BopTestField[]>('state.schema.racesetups.fields'), isShown = run<(f: BopTestField | undefined, get: (k: string) => unknown) => boolean>('isShown'), f = F.find(x => x.key === 'bop');
+  { const F = run<SF.SchemaPickFieldDef[]>('state.schema.racesetups.fields'), isShown = run<(f: SF.SchemaPickFieldDef | undefined, get: (k: string) => unknown) => boolean>('isShown'), f = F.find(x => x.key === 'bop');
     const shown = (type: string) => isShown(f, (k: string) => ({ sessionType: type } as Record<string, string>)[k]);
-    say('a race setup has a Balance of Power field in the rules, off to start with, that says what it needs', f && f.group === 'rules' && f.default === 'off' && f.options.map(o => o[0]).join() === 'off,on' && f.hint.includes('Fuel System') && f.type === 'select');
+    say('a race setup has a Balance of Power field in the rules, off to start with, that says what it needs', f && f.group === 'rules' && f.default === 'off' && f.options!.map(o => o[0]).join() === 'off,on' && f.hint!.includes('Fuel System') && f.type === 'select');
     say('...it is asked for a race (also one limited by a time) and a heat race, and not for practice, qualifying or a Time Token Session', ['race', 'heats'].every(shown) && ['practice', 'qualifying', 'tokens'].every(t => !shown(t)));
     const keys = F.map(x => x.key); say('...it comes last after Push & Save', keys.indexOf('bop') === keys.indexOf('pushSave') + 1); }
 

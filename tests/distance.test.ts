@@ -9,11 +9,6 @@ interface DistanceLane {
   length: number;
   distance: number;
 }
-/** a field of the race setup as schema.js lists it: its key, and when it is shown (a list of conditions: every key one of its values) */
-interface DistanceSetupField {
-  key: string;
-  showIf?: Record<string, string[]>[];
-}
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 // ---- which races are limited by a distance ----
@@ -219,9 +214,9 @@ ok('...their settings: what to show, smooth or exact, decimals and the unit; "to
 ok('preview distance and units come from the production race', (() => { const s=(t: string,opt: object)=>Wd.sampleOf(Wd.def(t),0,{opt}); return s('distance',{})==='120 m' && s('distance',{show:'both'})==='120 m of 1.30 km' && s('distance',{show:'percent'})==='9%' && s('distance',{decimals:'1'})==='119.8 m' && s('distleft',{words:true})==='1.18 km to go' && s('lapstogo',{})==='60 laps to go' && s('lapstogo',{show:'number'})==='60' && s('distance',{unit:'ft'})==='393 ft'; })());
 
 // ---- the setup fields ----
-const raceSchema = schema.racesetups, field = (k: string) => raceSchema.fields.find((f: DistanceSetupField) => f.key === k);
-const shown = (f: DistanceSetupField, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<string[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
-const fieldKeys = (vals: Record<string, string>) => raceSchema.fields.filter((f: DistanceSetupField) => shown(f, vals)).map((f: DistanceSetupField) => f.key);
+const raceSchema = schema.racesetups, field = (k: string) => raceSchema.fields.find((f: SF.SchemaFieldDef) => f.key === k);
+const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
+const fieldKeys = (vals: Record<string, string>) => raceSchema.fields.filter((f: SF.SchemaFieldDef) => shown(f, vals)).map((f: SF.SchemaFieldDef) => f.key);
 ok('the race setup has the fields for a distance, in the Length group (2.4.0: the distance of a final is in Points and finals), all lengths in metres (typed in feet when App Settings say feet)', ['raceBy', 'distance', 'distanceMode', 'laneDistances', 'distanceRound', 'distanceMax'].every(k => field(k) && field(k).group === 'length') && field('finalDistance') && field('finalDistance').group === 'scoring'
   && field('distance').unit === 'm' && field('distance').labelFt && field('laneDistances').unit === 'm' && field('laneDistances').type === 'numberlist' && field('finalDistance').unit === 'm');
 ok('a race: "limited by" is asked; with laps the laps are shown, with a distance the distance fields are', fieldKeys({ sessionType: 'race' }).includes('raceBy') && fieldKeys({ sessionType: 'race', raceBy: 'laps' }).includes('laps') && !fieldKeys({ sessionType: 'race', raceBy: 'laps' }).includes('distance')
@@ -318,11 +313,11 @@ ok('the lap time to expect looks at the last three laps (not two)', near(Ds.expe
   // the spoken calls know the laps of every lane
   const e = mk({ distance: 52 }), a = An.create({ lapLimit: 0 }); a.observe(e, { phase: 'running', now: 0 });
   for (let n = 1; n <= 4; n++) e.cross(2, n * 5500);
-  const ev = a.observe(e, { phase: 'running', now: 22000 }), names = ev.map((x: SF.AnnouncerTestOut) => x.call);
-  ok('"Last lap" is said for the car that starts its last lap (Kim on lane 3: lap 5 of 5), though the other lanes have 6 laps', names.includes('lastlap') && ev.find((x: SF.AnnouncerTestOut) => x.call === 'lastlap').vars.driver === 'Kim');
+  const ev = a.observe(e, { phase: 'running', now: 22000 }), names = ev.map((x: SF.ObservedCall) => x.call);
+  ok('"Last lap" is said for the car that starts its last lap (Kim on lane 3: lap 5 of 5), though the other lanes have 6 laps', names.includes('lastlap') && ev.find((x: SF.ObservedCall) => x.call === 'lastlap').vars.driver === 'Kim');
   const e2 = mk({ distance: 52 }), a2 = An.create({ lapLimit: 0 }); a2.observe(e2, { phase: 'running', now: 0 });
   for (let n = 1; n <= 4; n++) e2.cross(0, n * 5000);
-  ok('...and not for a car that has more laps to drive (Alex on lane 1 has driven 4 of 6)', !a2.observe(e2, { phase: 'running', now: 20000 }).some((x: SF.AnnouncerTestOut) => x.call === 'lastlap'));
+  ok('...and not for a car that has more laps to drive (Alex on lane 1 has driven 4 of 6)', !a2.observe(e2, { phase: 'running', now: 20000 }).some((x: SF.ObservedCall) => x.call === 'lastlap'));
 }
 ok('the choice of how a race is limited is only asked for a race (not for heats, where heats have their own choice)', !fieldKeys({ sessionType: 'heats' }).includes('raceBy') && !fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance' }).includes('raceBy') && fieldKeys({ sessionType: 'race' }).includes('raceBy'));
 ok('the plan of the heats says the distance of a final when it has its own, and nothing when it is as long as a heat', (() => {

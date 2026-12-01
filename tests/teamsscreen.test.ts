@@ -6,21 +6,6 @@ const schema = require(R + 'schema.js');
 let fails = 0, reachedEnd = false;
 process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL the test stopped before its end (something waited for ever)'); process.exitCode = 1; } });
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-/** a stand-in for a page element (mk): what the app set on it; any other member reads as a function that gives another stand-in */
-interface FakeEl {
-  innerHTML: string;
-  textContent: string;
-  value: string;
-  checked: boolean;
-  disabled: boolean;
-  hidden: boolean;
-  style: {};
-  dataset: {};
-  classList: { add(): void; remove(): void; toggle(): void };
-  onclick(e: object): unknown;
-  onchange(e: object): unknown;
-  onsubmit(e: object): unknown;
-}
 /** a lane of the Home tab as the app keeps it (state.settings.assignments), and as Start gives it to the race */
 interface LaneRow {
   driverId: string;
@@ -48,9 +33,9 @@ const syncParts = (html: string) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: string): FakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } } as FakeEl,
+const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as unknown as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as unknown as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
-const els: Record<string, FakeEl> = {};
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, Record<string, unknown>[]> = {
@@ -59,7 +44,7 @@ const store: Record<string, Record<string, unknown>[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: any[] = [], writes: any[] = []; // any: sandbox value (the session and laps the app saved, read without the checks their types need); any: sandbox value (the records the app wrote, of every kind, read back by position)
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: Record<string, ((m: unknown) => void)[]> = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live state as the app shares it, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
+const sent: SF.ScreenTestSent<any, any> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the static part as the app shares it, parsed JSON); any: wire data (the merged state, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
@@ -328,7 +313,7 @@ const phase = () => run<string>('live.phase');
   { const Wt = (type: string, lane: number, x: number, y: number, opt = {}) => ({ id: type + lane + x, type, lane, x, y, w: 200, h: 80, textSize: '', textColor: '', bgColor: '', opt });
     store.layouts = [{ id: 'TW', name: 'Teams', ratioW: 16, ratioH: 9, widgets: [Wt('teamname', 0, 0, 0), Wt('teamname', 1, 200, 0), Wt('teamname', 3, 400, 0, { team: 'T2' }), Wt('teampicture', 0, 0, 100), Wt('teampicture', 1, 200, 100, { team: 'T1' }), Wt('textlane', 0, 400, 100, { text: '{team} / {name}' })] }];
     run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup: { name: 'Plain', sessionType: 'race', laps: 2, endRule: 'all', layout: 'TW', restartAfterRed: 'resume' }, track: store.tracks[1], rows: [{ driverId: 'd1', carId: 'c1', teamId: 'T3' }, { driverId: 'd3', carId: 'c2' }] })}; state.tab='race'`); await run('render()'); await wait(30);
-    const val = (type: string, lane: number) => run<{ w: { type: string; lane: number }; val: FakeEl }[]>('live.nodes').find((n) => n.w.type === type && n.w.lane === lane)!.val.innerHTML;
+    const val = (type: string, lane: number) => run<SF.ScreenTestLiveNode[]>('live.nodes').find((n) => n.w.type === type && n.w.lane === lane)!.val.innerHTML;
     say('the Team Name widget shows the team of its lane, and nothing on a lane that has no team', val('teamname', 0) === 'Shared' && val('teamname', 1) === '');
     say('...a widget with a team chosen in it shows that team whatever the lane has: Blue Moons on lane 4, where no car races, and the picture of Red Bulls on lane 2', val('teamname', 3) === 'Blue Moons' && val('teampicture', 1).includes('src="data:image/jpeg;base64,RED"'));
     say('...the team picture of a lane without a team is empty, and a custom text can use {team}', val('teampicture', 0) === '' && val('textlane', 0) === 'Shared / Alex');

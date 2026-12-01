@@ -1,7 +1,7 @@
 // Set x5 (phase 8, tests typed by hand): the types that several of its test files share. A type one test needs is local to that test.
 declare namespace SF {
-  // The stand-in for the app window that tests/startcard.test.ts and tests/pushsavescreen.test.ts both build (a fake document, the fake
-  // app interface and the live link between windows).
+  // The stand-in for the app window that tests/startcard.test.ts and tests/pushsavescreen.test.ts both build (a fake document and the fake
+  // app interface; the live link between windows is SF.ScreenTestSent, types/tools/x3.d.ts).
 
   /** the fake document of the screen tests: the page scripts run against it */
   interface X5FakeDocument {
@@ -19,15 +19,6 @@ declare namespace SF {
   /** the fake app interface of the screen tests: a stand-in for every api call the page makes */
   interface X5FakeApi {
     [call: string]: X5FakeApiCall;
-  }
-  /** what the race window shares with other windows through the fake live link (sent in the screen tests): the static part S and the merged state D, as far as a test reads them */
-  interface X5LiveSent<S = unknown, D = unknown> {
-    stat: S;
-    dyn: D;
-    n: number;
-    last: unknown;
-    log: unknown[];
-    gaps: number;
   }
 
   // The SQLite worker and repository that tests/paddock-scalable.test.ts and tests/paddock-history-write.test.ts open.

@@ -4,8 +4,6 @@ const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.j
 const schema = require('../schema.js');
 /** A lane as distance.js compare gives it: its number and its length in metres. */
 interface CompareDistLane { lane: number; length: number }
-/** A field of the race setup form (schema.js racesetups), the parts read here. */
-interface CompareDistField { key: string; showIf?: Record<string, string[]>[] }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- which races are compared by distance ----
@@ -131,15 +129,15 @@ const heatOf = () => E.createHeatRace({ participants: people.map(p => ({ ...p })
   ok('...a heat compared by laps has no distance in its rows', H2.record(l).rows.every((r: SF.HeatResultRow) => !('dist' in r))); }
 
 // ---- the setup form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: CompareDistField) => f.key === k);
-const shown = (f: CompareDistField, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<string[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaFieldDef) => f.key === k);
+const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const f = field('compareBy');
 ok('the setting "Cars are compared by": laps (the standard) or distance, in the length folder', !!f && f.type === 'select' && f.default === 'laps' && f.group === 'length' && f.options.map((o: string[]) => o[0]).join() === 'laps,distance' && f.label === 'Cars are compared by');
 ok('...shown for a race limited by a time, heats of a time and an Endurance Race of a time (or heat-based by a time)', shown(f, { sessionType: 'race', raceBy: 'time' }) && shown(f, { sessionType: 'heats', heatBy: 'time' }) && shown(f, { sessionType: 'endurance', enduranceBy: 'time' })
   && shown(f, { sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }));
 ok('...not for a race by laps or a distance, heats by laps or a distance, qualifying, practice, tokens, or an Endurance Race by laps', !shown(f, { sessionType: 'race', raceBy: 'laps' }) && !shown(f, { sessionType: 'race', raceBy: 'distance' }) && !shown(f, { sessionType: 'heats', heatBy: 'laps' })
   && !shown(f, { sessionType: 'heats', heatBy: 'distance' }) && !shown(f, { sessionType: 'qualifying' }) && !shown(f, { sessionType: 'practice' }) && !shown(f, { sessionType: 'tokens' }) && !shown(f, { sessionType: 'endurance', enduranceBy: 'laps' }));
-{ const keys = F.fields.map((x: CompareDistField) => x.key);
+{ const keys = F.fields.map((x: SF.SchemaFieldDef) => x.key);
   ok('...it follows the duration (the time first, then how the cars are compared), and comes before "The race ends"', keys.indexOf('compareBy') === keys.indexOf('duration') + 1 && keys.indexOf('compareBy') < keys.indexOf('endRule'));
   ok('the hint says how it works: the laps times the length of the lane, the lane lengths in the Database, and the time for the same distance', /length of the lane/.test(f.hint) && /Database/.test(f.hint) && /shortest time/.test(f.hint)); }
 

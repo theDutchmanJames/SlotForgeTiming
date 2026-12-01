@@ -17,12 +17,6 @@ interface WxTestButton { state: string; on: boolean; disabled: boolean; text: st
 interface WxTestViewRow { lane: number; who: string; code: string; tyre: string; color: string; own: string; todo: string; hinder: number; hinderText: string }
 /** A car of the Tyre Change controls (Weather.tyreView). */
 interface WxTestTyreRow { lane: number; ownCode: string }
-/** A call of the announcer (Announcer.CALLS). */
-interface WxTestCallDef { id: string; group: string; lines: string[]; vars: string[]; defaultOn?: boolean }
-/** What the announcer says (its observe): the call, the words it fills in and the facts behind them. */
-interface WxTestSaid { call: string; vars: Record<string, string | number>; facts: Record<string, unknown> }
-/** A field of the Weather Systems page (schema.js). */
-interface WxTestField { key: string; group: string; type: string }
 /** A car of a heat as the heat race builds it from a participant (engine.ts createHeatRace entries). */
 interface WxTestHeatEntry { tyre: string }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -321,14 +315,14 @@ ok('a stand-in race (no notes) gives rows with no tyre note', (() => { const peo
 
 // the audio calls
 const A = require('../renderer/announcer.js');
-{ const names = (id: string) => (A.CALLS.find((c: WxTestCallDef) => c.id === id) || {}), ids = ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry', 'weatherconditions', 'tyrechange', 'wrongtyres', 'tyrepenalty'];
-  ok('there are eight calls in a Weather folder (the weather in four, the conditions on the track, a tyre change, the wrong tyres, the penalty for them), each with sentences', ids.every(id => names(id).group === 'Weather' && names(id).lines.length >= 2) && A.CALLS.filter((c: WxTestCallDef) => c.group === 'Weather').length === 8);
+{ const names = (id: string) => (A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === id) || {}), ids = ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry', 'weatherconditions', 'tyrechange', 'wrongtyres', 'tyrepenalty'];
+  ok('there are eight calls in a Weather folder (the weather in four, the conditions on the track, a tyre change, the wrong tyres, the penalty for them), each with sentences', ids.every(id => names(id).group === 'Weather' && names(id).lines.length >= 2) && A.CALLS.filter((c: SF.AnnouncerTestCall) => c.group === 'Weather').length === 8);
   ok('...the sentences use only the words the call has (driver, tyre, weather, points, the conditions)', ids.every(id => names(id).lines.every((l: string) => (l.match(/\{(\w+)\}/g) || []).every((w: string) => names(id).vars.includes(w.slice(1, -1))))) && names('tyrechange').vars.join() === 'driver,tyre,weather' && names('tyrepenalty').vars.join() === 'driver,points,tyre,weather' && names('weatherwet').vars.join() === 'weather,tracktemp,airtemp,windspeed,winddir' && names('weatherconditions').vars.join() === 'weather,tracktemp,airtemp,windspeed,winddir');
   ok('...and the words are explained for the editor, with a sample', ids.every(id => names(id).vars.every((v: string) => A.VARS[v] && A.SAMPLE[v] !== undefined)) && A.VARS.tyre.includes('Wet') && A.VARS.weather.includes('clearing') && /temperature/.test(A.VARS.tracktemp) && /temperature/.test(A.VARS.airtemp) && /wind/i.test(A.VARS.windspeed) && /wind/i.test(A.VARS.winddir)); }
-{ const a = A.create({}), said: WxTestSaid[] = [], look = (r: SF.Race, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x));
+{ const a = A.create({}), said: SF.ObservedCall[] = [], look = (r: SF.Race, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x));
   const r = race(REC), calls = () => said.map(x => x.call).filter(c => !['firstlap', 'weatherconditions'].includes(c));
   look(r); at(r, 0, 10000); at(r, 1, 10000); look(r); at(r, 0, 20000); look(r);
-  ok('the weather is said when it changes (and not before: the weather the race starts with is not said)', same(calls(), ['weathercloudy']) && said.find(x => x.call === 'weathercloudy')!.vars.weather === 'cloudy' && said.find(x => x.call === 'weathercloudy')!.facts.driverId === '');
+  ok('the weather is said when it changes (and not before: the weather the race starts with is not said)', same(calls(), ['weathercloudy']) && said.find(x => x.call === 'weathercloudy')!.vars.weather === 'cloudy' && said.find(x => x.call === 'weathercloudy')!.facts!.driverId === '');
   pit(r, 1, 20500); look(r);
   ok('a pit stop says the pit and then the tyres (the tyre as a word, the weather)', same(calls().slice(1), ['pitin', 'tyrechange']) && (x => x.vars.driver === 'D1' && x.vars.tyre === 'Wet' && x.vars.weather === 'cloudy')(said.find(x => x.call === 'tyrechange')!));
   r.unblock(1, 23000); look(r); at(r, 0, 30000); look(r);
@@ -340,13 +334,13 @@ const A = require('../renderer/announcer.js');
   ok('...clearing and dry are said too, in order', same(calls().filter(c => c.startsWith('weather')), ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry']));
   r.addPoints(0, 1, 90000); look(r);
   ok('...and a penalty point of the Race Director is still a penalty call', calls().includes('penalty')); }
-{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x.call));
+{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x.call));
   const r = race(REC, { noPenalty: true }); look(r); drive(r, 5); look(r);
   ok('without a penalty system the car is told it is on the wrong tyres (no points to say)', said.includes('wrongtyres') && !said.includes('tyrepenalty') && !said.includes('penalty')); }
-{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x.call));
+{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x.call));
   const r = race(REC); look(r, 'running'); drive(r, 3); look(r, 'review');
   ok('what happens after the race (in the review) is not said', !said.some(c => c.startsWith('weather') || c === 'tyrepenalty')); }
-{ const a = A.create({}), said: string[] = [], r = race(null); a.observe(r, { phase: 'running', now: 0 }); drive(r, 3); a.observe(r, { phase: 'running', now: 0 }).forEach((x: WxTestSaid) => said.push(x.call));
+{ const a = A.create({}), said: string[] = [], r = race(null); a.observe(r, { phase: 'running', now: 0 }); drive(r, 3); a.observe(r, { phase: 'running', now: 0 }).forEach((x: SF.ObservedCall) => said.push(x.call));
   ok('a race without a weather system says nothing of it', !said.some(c => c.startsWith('weather') || c.startsWith('tyre') || c === 'wrongtyres')); }
 
 // ---- 1.5.0: the conditions on the track (per weather state: track and air temperature, wind speed and direction) ----
@@ -400,11 +394,11 @@ const A = require('../renderer/announcer.js');
   ok('in time: "Rain in 1 minute 30 seconds" (the laps do not count)', ot.next.state === 'wet' && ot.next.text === 'Rain in 1 minute 30 seconds' && ot.next.left === 90000); }
 
 // ---- 1.5.0: the conditions on the track in the audio ----
-{ const a = A.create({}), said: WxTestSaid[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x));
+{ const a = A.create({}), said: SF.ObservedCall[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x));
   const r = race(REC); look(r, 'countdown'); look(r, 'running');
   const cs = said.filter(x => x.call === 'weatherconditions');
-  ok('the conditions are said at lights out, right after the lights call, with the weather and the words for the numbers (dry: 30 and 24 degrees, 10 kilometres per hour, from the south west)', same(said.slice(0, 2).map(x => x.call), ['lightsout', 'weatherconditions']) && cs.length === 1 && same(cs[0].vars, { ...cs[0].vars, weather: 'dry', tracktemp: '30 degrees', airtemp: '24 degrees', windspeed: '10 kilometres per hour', winddir: 'south west' }) && cs[0].facts.driverId === '');
-  ok('...the sentence of the call is filled with them', A.fill(A.CALLS.find((c: WxTestCallDef) => c.id === 'weatherconditions').lines[0], cs[0].vars) === 'Track temperature 30 degrees, air temperature 24 degrees, wind 10 kilometres per hour from the south west');
+  ok('the conditions are said at lights out, right after the lights call, with the weather and the words for the numbers (dry: 30 and 24 degrees, 10 kilometres per hour, from the south west)', same(said.slice(0, 2).map(x => x.call), ['lightsout', 'weatherconditions']) && cs.length === 1 && same(cs[0].vars, { ...cs[0].vars, weather: 'dry', tracktemp: '30 degrees', airtemp: '24 degrees', windspeed: '10 kilometres per hour', winddir: 'south west' }) && cs[0].facts!.driverId === '');
+  ok('...the sentence of the call is filled with them', A.fill(A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'weatherconditions').lines[0], cs[0].vars) === 'Track temperature 30 degrees, air temperature 24 degrees, wind 10 kilometres per hour from the south west');
   look(r, 'paused'); look(r, 'running');
   ok('...once in a race: not again when the race is paused and goes on', said.filter(x => x.call === 'weatherconditions').length === 1);
   at(r, 0, 10000); at(r, 1, 10000); look(r, 'running'); at(r, 0, 20000); look(r, 'running');
@@ -413,21 +407,21 @@ const A = require('../renderer/announcer.js');
   at(r, 0, 30000); look(r, 'running'); at(r, 0, 40000); at(r, 0, 50000); look(r, 'running'); at(r, 0, 60000); look(r, 'running'); at(r, 0, 70000); at(r, 0, 80000); look(r, 'running');
   const seq = said.filter(x => x.call.startsWith('weather')).map(x => x.call + ':' + x.vars.weather + ':' + x.vars.tracktemp);
   ok('...every change of the weather does so, with the numbers of that weather (wet 17, clearing 21, dry 30 degrees)', same(seq, ['weatherconditions:dry:30 degrees', 'weathercloudy:cloudy:25 degrees', 'weatherconditions:cloudy:25 degrees', 'weatherwet:wet:17 degrees', 'weatherconditions:wet:17 degrees', 'weatherclearing:clearing:21 degrees', 'weatherconditions:clearing:21 degrees', 'weatherdry:dry:30 degrees', 'weatherconditions:dry:30 degrees'])); }
-{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x.call));
+{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x.call));
   const r1 = race(REC), r2 = race(REC); look(r1, 'countdown'); look(r1, 'running'); look(r1, 'countdown'); look(r1, 'running');
   ok('...a restart of the same race does not say them again', said.filter(c => c === 'weatherconditions').length === 1);
   look(r2, 'countdown'); look(r2, 'running');
   ok('...but the next race (or heat) does', said.filter(c => c === 'weatherconditions').length === 2); }
-{ const a = A.create({}), said: WxTestSaid[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x));
+{ const a = A.create({}), said: SF.ObservedCall[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x));
   const r = race({ ...REC, units: 'imperial', trackTempDry: 86, airTempDry: 75, windSpeedDry: 6, windDirDry: 90 }); look(r, 'countdown'); look(r, 'running');
   const c = said.find(x => x.call === 'weatherconditions')!;
   ok('a weather system in imperial says Fahrenheit-numbers and miles per hour (86 degrees, 6 miles per hour from the east)', c.vars.tracktemp === '86 degrees' && c.vars.windspeed === '6 miles per hour' && c.vars.winddir === 'east'); }
-{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x.call));
+{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x.call));
   const r = race(null); look(r, 'countdown'); look(r, 'running'); drive(r, 3); look(r, 'running');
   ok('a race without a weather system does not say the conditions (the lights are still said)', !said.includes('weatherconditions') && said.includes('lightsout')); }
-{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x.call));
+{ const a = A.create({}), said: string[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x.call));
   const r = race(REC); look(r, 'countdown'); look(r, 'running'); look(r, 'review'); const n = said.filter(c => c === 'weatherconditions').length; drive(r, 9); look(r, 'review');
-  ok('the conditions call is on in the standard audio set (it can be switched off there), and what happens to the weather after the race is over (in the review) is not said', A.CALLS.find((c: WxTestCallDef) => c.id === 'weatherconditions').defaultOn !== false && n === 1 && said.filter(c => c === 'weatherconditions').length === 1); }
+  ok('the conditions call is on in the standard audio set (it can be switched off there), and what happens to the weather after the race is over (in the review) is not said', A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'weatherconditions').defaultOn !== false && n === 1 && said.filter(c => c === 'weatherconditions').length === 1); }
 
 
 // ---- 1.5.0: what the mutation check asked for (the code was broken on purpose; these are the changes the tests above did not notice) ----
@@ -436,23 +430,23 @@ const A = require('../renderer/announcer.js');
 ok('the compass in words and letters goes all the way round (350 degrees and 360 are north; 11.6 degrees is 12, so NNE; a direction of 224.6 is shown as 225)', W.compassWord(350) === 'north' && W.compassWord(360) === 'north' && W.compassWord(359) === 'north' && W.compassWord(337) === 'north north west' && W.compass(11.6) === 'NNE' && W.compass(348) === 'NNW' && W.conditionsFor(W.clean({}), 'dry', { dry: { track: 1, air: 1, wind: 1, dir: 224.6 } }, '').dir === 225 && W.conditionsFor(W.clean({}), 'dry', { dry: { track: 1, air: 1, wind: 1, dir: 224.4 } }, '').dir === 224);
 { const cfg = W.clean(REC), plan = W.plan(cfg, 1), eng = (laps: number) => ({ weather: cfg, wxPlan: plan, wxStage: 3, wxState: 'clearing', cars: [{ laps: Array(laps).fill(1) }], status: 'running', elapsed: () => 0 });
   ok('when the rain is clearing the next change is "Dry in 2 laps" (the dry weather is named too)', W.outlook(eng(6), 0).next.text === 'Dry in 2 laps' && W.outlook(eng(7), 0).next.text === 'Dry in 1 lap' && W.outlook(eng(8), 0).next.text === 'Dry now'); }
-{ const schema = require('../schema.js'), F = schema.weathersystems.fields, f = (k: string) => F.find((x: WxTestField) => x.key === k);
-  ok('the Weather Systems page: the units and the 16 numbers are in the group Track conditions, the units first, then Dry, Cloudy, Wet and Clearing with the track, the air, the wind speed and the direction', f('units').group === 'conditions' && F.filter((x: WxTestField) => x.group === 'conditions' && x.type !== 'wxcond').length === 17 && F.filter((x: WxTestField) => x.group === 'conditions')[0].key === 'units' && F.filter((x: WxTestField) => x.group === 'conditions' && x.type !== 'wxcond').map((x: WxTestField) => x.key).join() === 'units,' + ['Dry', 'Cloudy', 'Wet', 'Clearing'].flatMap(s => ['trackTemp', 'airTemp', 'windSpeed', 'windDir'].map(b => b + s)).join());
+{ const schema = require('../schema.js'), F = schema.weathersystems.fields, f = (k: string) => F.find((x: SF.SchemaFieldDef) => x.key === k);
+  ok('the Weather Systems page: the units and the 16 numbers are in the group Track conditions, the units first, then Dry, Cloudy, Wet and Clearing with the track, the air, the wind speed and the direction', f('units').group === 'conditions' && F.filter((x: SF.SchemaFieldDef) => x.group === 'conditions' && x.type !== 'wxcond').length === 17 && F.filter((x: SF.SchemaFieldDef) => x.group === 'conditions')[0].key === 'units' && F.filter((x: SF.SchemaFieldDef) => x.group === 'conditions' && x.type !== 'wxcond').map((x: SF.SchemaFieldDef) => x.key).join() === 'units,' + ['Dry', 'Cloudy', 'Wet', 'Clearing'].flatMap(s => ['trackTemp', 'airTemp', 'windSpeed', 'windDir'].map(b => b + s)).join());
   ok('...the units are metric to start with, a choice of two', f('units').default === 'metric' && f('units').options.map((o: string[]) => o[0]).join() === 'metric,imperial');
   ok('...every number starts at the standard of its own weather (Dry 30, 24, 10, 225; Wet 17, 15, 22, 270), a wind speed is 0 or more, a direction is 0 to 359, a temperature has no limits on the page', f('trackTempDry').default === 30 && f('airTempDry').default === 24 && f('windSpeedDry').default === 10 && f('windDirDry').default === 225 && f('trackTempWet').default === 17 && f('airTempWet').default === 15 && f('windSpeedWet').default === 22 && f('windDirWet').default === 270 && f('windDirClearing').default === 295
     && ['Dry', 'Cloudy', 'Wet', 'Clearing'].every(s => f('windSpeed' + s).min === 0 && f('windDir' + s).min === 0 && f('windDir' + s).max === 359 && f('windSpeed' + s).max === undefined && f('trackTemp' + s).min === undefined && f('airTemp' + s).type === 'number'));
   ok('...each number is named with its weather (Wet: wind speed; Clearing: wind direction (degrees, where the wind comes from))', f('windSpeedWet').label === 'Wet: wind speed' && f('windDirClearing').label === 'Clearing: wind direction (degrees, where the wind comes from)' && f('trackTempDry').label === 'Dry: track temperature' && f('airTempCloudy').label === 'Cloudy: air temperature');
   const g = schema.weathersystems.groups.find((x: { id: string }) => x.id === 'conditions');
   ok('...the group has its title and note, and is closed to start with', g.title === 'Track conditions' && /Track and air temperature, wind speed and direction/.test(g.note) && !g.open && schema.weathersystems.groups[schema.weathersystems.groups.length - 1].id === 'conditions'); }
-{ const a = A.create({}), said: WxTestSaid[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x));
+{ const a = A.create({}), said: SF.ObservedCall[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x));
   const r = race(REC), seq = () => said.filter(x => x.call === 'weatherconditions').map(x => x.vars.weather + ':' + x.vars.tracktemp);
   look(r, 'countdown'); look(r, 'running'); drive(r, 3); look(r, 'running');
   ok('when two changes of the weather happen between two looks (a slow screen), each is said with the numbers of its own weather', same(seq(), ['dry:30 degrees', 'cloudy:25 degrees', 'wet:17 degrees']) && same(said.filter(x => x.call === 'weathercloudy' || x.call === 'weatherwet').map(x => x.vars.tracktemp), ['25 degrees', '17 degrees'])); }
-{ const a = A.create({}), said: WxTestSaid[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: WxTestSaid) => said.push(x));
+{ const a = A.create({}), said: SF.ObservedCall[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: SF.ObservedCall) => said.push(x));
   const r = race({ startMode: 'director' }); r.wxSet('cloudy', 0, 'director'); look(r, 'countdown'); look(r, 'running');
   const c = said.find(x => x.call === 'weatherconditions');
   ok('weather that the Race Director sets before the start is not said as a change, but the conditions at lights out are the ones of that weather (cloudy: 25 degrees)', c && c.vars.weather === 'cloudy' && c.vars.tracktemp === '25 degrees' && c.vars.airtemp === '20 degrees' && !said.some(x => x.call === 'weathercloudy') && said.filter(x => x.call === 'weatherconditions').length === 1); }
-{ const ids = ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry', 'weatherconditions'], vars = (id: string) => A.CALLS.find((c: WxTestCallDef) => c.id === id).vars.join();
+{ const ids = ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry', 'weatherconditions'], vars = (id: string) => A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === id).vars.join();
   ok('all five weather calls have the weather and the four conditions as words for the sentences', ids.every(id => vars(id) === 'weather,tracktemp,airtemp,windspeed,winddir')); }
 
 

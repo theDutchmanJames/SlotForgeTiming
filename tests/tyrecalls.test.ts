@@ -9,15 +9,17 @@ interface TyreRaceOptions {
 }
 /** a race of these tests: the engine's race, with the time the test drove it to */
 type TyreTestRace = SF.Race & { __t: number };
-/** an event of the Tyre Wear System in the race's log (tyrelevel, tyreworn, tyrelast, tyrefresh) */
-interface TyreEvent extends Omit<SF.RaceEvent, 'dist'> {
-  level: number;
-  life: number;
+/** an event of the Tyre Wear System in the race's log (tyrelevel, tyreworn, tyrelast, tyrefresh): all four name the tyre */
+interface TyreEvent extends Omit<SF.RaceEvent, 'dist' | 'laps'> {
   tyre: string;
-  laps: number;
-  /** what is left in metres or feet (a system that counts per distance; null for one that counts laps) */
-  dist: number | null;
-  sets: number;
+  /** (tyrelevel) the level it reached, the life left, and the laps left at the pace of wear now (null when that cannot be told) */
+  level?: number;
+  life?: number;
+  laps?: number | null;
+  /** (tyrelevel) what is left in metres or feet (a system that counts per distance; null for one that counts laps) */
+  dist?: number | null;
+  /** (tyrefresh) the sets of that tyre that are left, when the system counts them */
+  sets?: number;
 }
 /** a set of tyres a car drove, as a saved standing has it (tyres.stints) */
 interface TyreStintRow {
@@ -75,9 +77,9 @@ ok('the levels are whole numbers from 1 to 99, highest first, and the same level
 { const r = race({ call1: 50, call2: 25, call3: 10 });
   drive(r, 0, 30); // a Soft wears 4.5% a lap: 46% after 12 laps, 24% after 18, 10% after 20 (life 10 exactly is at the level), worn out after 23
   const lv = evs(r, 'tyrelevel');
-  ok('every level is called once, as the life goes down to it', same(lv.map((e: TyreEvent) => e.level), [50, 25, 10]) && lv.every((e: TyreEvent) => e.tyre === 'S' && e.life <= e.level && e.life > e.level - 5));
-  ok('...with the laps that are left at the pace of wear now', lv[0].laps === Math.ceil(lv[0].life / 4.5 - 1e-9) && lv[2].laps === Math.ceil(lv[2].life / 4.5 - 1e-9) && lv.every((e: TyreEvent) => e.dist === null || typeof e.dist === 'number'));
-  ok('...a set that is worn out has its own event, and no level call with it', evs(r, 'tyreworn').length === 1 && !lv.some((e: TyreEvent) => e.life <= 0) && r.events.findIndex((e: TyreEvent) => e.type === 'tyreworn') > r.events.findIndex((e: TyreEvent) => e.type === 'tyrelevel' && e.level === 10));
+  ok('every level is called once, as the life goes down to it', same(lv.map((e: TyreEvent) => e.level), [50, 25, 10]) && lv.every((e: TyreEvent) => e.tyre === 'S' && e.life! <= e.level! && e.life! > e.level! - 5));
+  ok('...with the laps that are left at the pace of wear now', lv[0].laps === Math.ceil(lv[0].life! / 4.5 - 1e-9) && lv[2].laps === Math.ceil(lv[2].life! / 4.5 - 1e-9) && lv.every((e: TyreEvent) => e.dist === null || typeof e.dist === 'number'));
+  ok('...a set that is worn out has its own event, and no level call with it', evs(r, 'tyreworn').length === 1 && !lv.some((e: TyreEvent) => e.life! <= 0) && r.events.findIndex((e: TyreEvent) => e.type === 'tyreworn') > r.events.findIndex((e: TyreEvent) => e.type === 'tyrelevel' && e.level === 10));
   drive(r, 0, 5);
   ok('...and nothing more is called while the car drives on worn out tyres', evs(r, 'tyrelevel').length === 3 && evs(r, 'tyreworn').length === 1);
   stop(r, 0); drive(r, 0, 13);
@@ -87,7 +89,7 @@ ok('the levels are whole numbers from 1 to 99, highest first, and the same level
   drive(r, 0, 5);
   ok('a life that falls past two levels at once says the lowest (100, 70, 40: 50; then 10: 25 and 10 together: 10)', same(evs(r, 'tyrelevel').map((e: TyreEvent) => e.level), [50, 10]) && evs(r, 'tyreworn').length === 1); }
 { const r = race({ call1: 50, call2: 25, call3: 10, tyres: { ...T.defaults().tyres, S: { ...T.defaults().tyres.S, wear: 60 } } }); drive(r, 0, 3);
-  ok('a set that goes from 40% to worn out in one lap says that it is worn out, and no wear level at 0%', same(evs(r, 'tyrelevel').map((e: TyreEvent) => e.level), [50]) && evs(r, 'tyreworn').length === 1 && !evs(r, 'tyrelevel').some((e: TyreEvent) => e.life <= 0)); }
+  ok('a set that goes from 40% to worn out in one lap says that it is worn out, and no wear level at 0%', same(evs(r, 'tyrelevel').map((e: TyreEvent) => e.level), [50]) && evs(r, 'tyreworn').length === 1 && !evs(r, 'tyrelevel').some((e: TyreEvent) => e.life! <= 0)); }
 { const r = race({ call1: '', call2: '', call3: '' }); drive(r, 0, 25);
   ok('all three boxes empty: no wear level is called, the worn out tyres still are', !evs(r, 'tyrelevel').length && evs(r, 'tyreworn').length === 1); }
 { const r = race({ call1: '', call2: 30, call3: '' }); drive(r, 0, 25);
@@ -149,34 +151,34 @@ ok('the levels are whole numbers from 1 to 99, highest first, and the same level
 // ---- what the announcer says ----
 { const r = race({ call1: 50, call2: 25, call3: 10, ...SETS({ H: 1 }) }, { ctx: { laneLen: [], disp: 'm' } }), an = A.create({ driverBy: 'name' }), say = () => an.observe(r, { phase: 'running' });
   say(); // (what is in the log before the race is looked at is not said)
-  drive(r, 0, 12); let c = say().filter((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel');
+  drive(r, 0, 12); let c = say().filter((x: SF.ObservedCall) => x.call === 'tyrelevel');
   ok('the wear level call: the driver, the tyre as a word, the life that is left, and what is left in laps', c.length === 1 && c[0].vars.driver === 'D0' && c[0].vars.tyre === 'Soft' && c[0].vars.percent === 46 && /^\d+ laps?$/.test(c[0].vars.left) && c[0].vars.left === `${evs(r, 'tyrelevel')[0].laps} laps`);
-  drive(r, 0, 7); c = say().filter((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel');
+  drive(r, 0, 7); c = say().filter((x: SF.ObservedCall) => x.call === 'tyrelevel');
   ok('...the next level is said when it is reached, not before', c.length === 1 && c[0].vars.percent === 24);
   drive(r, 0, 2); c = say();
-  ok('...the third level says the laps that are left (10 percent is 3 laps of a Soft)', c.filter((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel').length === 1 && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel').vars.percent === 10 && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel').vars.left === '3 laps');
+  ok('...the third level says the laps that are left (10 percent is 3 laps of a Soft)', c.filter((x: SF.ObservedCall) => x.call === 'tyrelevel').length === 1 && c.find((x: SF.ObservedCall) => x.call === 'tyrelevel').vars.percent === 10 && c.find((x: SF.ObservedCall) => x.call === 'tyrelevel').vars.left === '3 laps');
   drive(r, 0, 3); c = say();
-  ok('...the worn out tyres have their call, once, and the level calls stop', c.filter((x: SF.AnnouncerTestOut) => x.call === 'tyreworn').length === 1 && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyreworn').vars.tyre === 'Soft' && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyreworn').vars.driver === 'D0' && !c.some((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel'));
+  ok('...the worn out tyres have their call, once, and the level calls stop', c.filter((x: SF.ObservedCall) => x.call === 'tyreworn').length === 1 && c.find((x: SF.ObservedCall) => x.call === 'tyreworn').vars.tyre === 'Soft' && c.find((x: SF.ObservedCall) => x.call === 'tyreworn').vars.driver === 'D0' && !c.some((x: SF.ObservedCall) => x.call === 'tyrelevel'));
   r.twQueue(0, 'H', r.__t); c = say();
   ok('the Race Director queues a tyre: said with the tyre as a word', c.length === 1 && c[0].call === 'tyrequeued' && c[0].vars.tyre === 'Hard' && c[0].vars.driver === 'D0');
   r.twQueue(0, '', r.__t + 1); c = say();
   ok('...a queue that is cleared says nothing', c.length === 0);
   r.twQueue(0, 'H', r.__t + 2); say(); stop(r, 0); c = say();
-  ok('the stop is done: new tyres (with the sets that are left of that tyre), and it was the last set of the Hard', c.filter((x: SF.AnnouncerTestOut) => x.call === 'tyrenew').length === 1 && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyrenew').vars.tyre === 'Hard' && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyrenew').vars.sets === 0 && c.filter((x: SF.AnnouncerTestOut) => x.call === 'tyrelast').length === 1 && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyrelast').vars.tyre === 'Hard');
-  ok('...the new tyres are said before the last set', c.findIndex((x: SF.AnnouncerTestOut) => x.call === 'tyrenew') < c.findIndex((x: SF.AnnouncerTestOut) => x.call === 'tyrelast'));
-  const early = c.filter((x: SF.AnnouncerTestOut) => x.call === 'tyreearly'); ok('...and nobody left early', early.length === 0); }
+  ok('the stop is done: new tyres (with the sets that are left of that tyre), and it was the last set of the Hard', c.filter((x: SF.ObservedCall) => x.call === 'tyrenew').length === 1 && c.find((x: SF.ObservedCall) => x.call === 'tyrenew').vars.tyre === 'Hard' && c.find((x: SF.ObservedCall) => x.call === 'tyrenew').vars.sets === 0 && c.filter((x: SF.ObservedCall) => x.call === 'tyrelast').length === 1 && c.find((x: SF.ObservedCall) => x.call === 'tyrelast').vars.tyre === 'Hard');
+  ok('...the new tyres are said before the last set', c.findIndex((x: SF.ObservedCall) => x.call === 'tyrenew') < c.findIndex((x: SF.ObservedCall) => x.call === 'tyrelast'));
+  const early = c.filter((x: SF.ObservedCall) => x.call === 'tyreearly'); ok('...and nobody left early', early.length === 0); }
 { const r = race({ changeSeconds: 4 }), an = A.create({}), say = () => an.observe(r, { phase: 'running' }); say(); drive(r, 0, 3);
   const tb = r.__t + 1000; r.block(0, tb); r.tick(tb + 2500); r.unblock(0, tb + 3200); r.__t = tb + 3200; const c = say();
-  ok('a car that leaves before the tyres are changed: said with the life it still has', c.filter((x: SF.AnnouncerTestOut) => x.call === 'tyreearly').length === 1 && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyreearly').vars.percent === T.shownLife(100 - 4 * 4.5) && c.find((x: SF.AnnouncerTestOut) => x.call === 'tyreearly').vars.tyre === 'Soft' && !c.some((x: SF.AnnouncerTestOut) => x.call === 'tyrenew')); }
-{ const r = race({ call1: 4, call2: '', call3: '' }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 22); const c = an.observe(r, { phase: 'running' }).find((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel');
+  ok('a car that leaves before the tyres are changed: said with the life it still has', c.filter((x: SF.ObservedCall) => x.call === 'tyreearly').length === 1 && c.find((x: SF.ObservedCall) => x.call === 'tyreearly').vars.percent === T.shownLife(100 - 4 * 4.5) && c.find((x: SF.ObservedCall) => x.call === 'tyreearly').vars.tyre === 'Soft' && !c.some((x: SF.ObservedCall) => x.call === 'tyrenew')); }
+{ const r = race({ call1: 4, call2: '', call3: '' }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 22); const c = an.observe(r, { phase: 'running' }).find((x: SF.ObservedCall) => x.call === 'tyrelevel');
   ok('the last lap of tyre says "1 lap" (singular)', c && c.vars.percent === 1 && c.vars.left === '1 lap'); }
-{ const mk = (disp: string) => { const r = race({ unit: 'distance', call1: 50, call2: '', call3: '', tyres: { ...T.defaults().tyres, S: { ...T.defaults().tyres.S, wear: 30 } } }, { ctx: { laneLen: [20, 20], disp } }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 9); return an.observe(r, { phase: 'running' }).find((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel'); };
+{ const mk = (disp: string) => { const r = race({ unit: 'distance', call1: 50, call2: '', call3: '', tyres: { ...T.defaults().tyres, S: { ...T.defaults().tyres.S, wear: 30 } } }, { ctx: { laneLen: [20, 20], disp } }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 9); return an.observe(r, { phase: 'running' }).find((x: SF.ObservedCall) => x.call === 'tyrelevel'); };
   const m = mk('m'), f = mk('ft');
   ok('in a Distance Race the level call says metres ("40 metres" of tyre left), or feet when the app counts in feet', m && /^\d+ metres$/.test(m.vars.left) && f && /^\d+ feet$/.test(f.vars.left)); }
 { const r = race({ call1: 50, call2: '', call3: '' }), an = A.create({}); an.observe(r, { phase: 'running' }); drive(r, 0, 13);
-  ok('only while the race is on: no tyre call is said in the review after the race', !an.observe(r, { phase: 'review' }).some((x: SF.AnnouncerTestOut) => /^tyre/.test(x.call)));
+  ok('only while the race is on: no tyre call is said in the review after the race', !an.observe(r, { phase: 'review' }).some((x: SF.ObservedCall) => /^tyre/.test(x.call)));
   const r2 = race({ call1: 50, call2: '', call3: '' }), a2 = A.create({}); a2.observe(r2, { phase: 'running' }); drive(r2, 0, 13);
-  ok('...and the same events are said when the race is on', a2.observe(r2, { phase: 'running' }).some((x: SF.AnnouncerTestOut) => x.call === 'tyrelevel')); }
+  ok('...and the same events are said when the race is on', a2.observe(r2, { phase: 'running' }).some((x: SF.ObservedCall) => x.call === 'tyrelevel')); }
 { const set = So.defaultSet(), say = (id: string, vars: Record<string, unknown>) => So.choose(set, id, vars, () => 0);
   ok('the words of the calls are filled in', say('tyrelevel', { driver: 'Alex', percent: 24, left: '5 laps', tyre: 'Soft' }).text === 'Alex, tyres at 24 percent' && say('tyreworn', { driver: 'Alex' }).text === 'Alex\'s tyres are gone, box box' && say('tyrenew', { driver: 'Alex', tyre: 'Hard' }).text === 'Alex, fresh Hard tyres fitted' && say('tyrelast', { driver: 'Alex', tyre: 'Hard' }).text === 'Alex is on the last set of Hard' && say('tyrequeued', { driver: 'Alex', tyre: 'Hard' }).text === 'Alex, Hard tyres for the next stop' && say('tyreearly', { driver: 'Alex' }).text === 'Alex left too early, still on the old tyres');
   ok('...the second sentence of each call too', So.choose(set, 'tyrelevel', { driver: 'Alex', left: '5 laps' }, () => 0.99).text === 'Alex has 5 laps of tyre left');

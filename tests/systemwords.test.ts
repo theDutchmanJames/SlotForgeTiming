@@ -14,8 +14,6 @@ interface SysWordsTick { at: number; label: string | number; show?: boolean; end
 interface SysWordsStrip { parts: SysWordsStripPart[]; ticks: SysWordsTick[] }
 /** What systemwords.js describe gives for a system form: the sentence, the pills, the notes and the bar (the parts the checks read). */
 interface SysWordsView { say: SysWordsPart[]; pills: SysWordsPill[]; notes: Record<string, SysWordsNote>; strip?: SysWordsStrip }
-/** A note of the rail of systemwords.js rail: the words on the rail and on the row of a closed section, and its dot. */
-interface SysWordsRailNote { rail: string; row: string; state: string }
 let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const flat = (d: SysWordsView) => d.say.map((p: SysWordsPart) => p.t).join('');
 const bolds = (d: SysWordsView) => d.say.filter((p: SysWordsPart) => p.b).map((p: SysWordsPart) => p.t);
@@ -130,7 +128,7 @@ console.log('-- all values, also wrong ones');
   const junk = [undefined, null, '', ' ', 'x', '-5', '1e9', '0', 0, NaN, {}, [], '3,5'];
   let bad = 0;
   const check = (d: SysWordsView) => { const all = d.say.map((p: SysWordsPart) => p.t).join('') + d.pills.map((p: SysWordsPill) => p.text).join('') + Object.values<SysWordsNote>(d.notes).map(n => n.parts.map((p: SysWordsPart) => p.t).join('')).join(''); if (/undefined|NaN|\[object|Infinity|null/.test(all) || !d.say.length || d.pills.some((p: SysWordsPill) => !p.text)) bad++; };
-  const checkRail = (r: Record<string, SysWordsRailNote>) => { Object.values<SysWordsRailNote>(r).forEach(x => { if (/undefined|NaN|\[object|Infinity|null/.test(x.rail + x.row) || !x.rail || !['ok', 'todo', 'plain'].includes(x.state)) bad++; }); };
+  const checkRail = (r: Record<string, SF.RailNoteTest>) => { Object.values<SF.RailNoteTest>(r).forEach(x => { if (/undefined|NaN|\[object|Infinity|null/.test(x.rail + x.row) || !x.rail || !['ok', 'todo', 'plain'].includes(x.state)) bad++; }); };
   for (const a of junk) for (const b of junk) {
     const pv = { name: a, timeRule: b, everyPoints: a, everySeconds: b, steps: a, dqPoints: b, fuelPoints: a, types: [{ name: a, kind: b, seconds: a, cost: b }, null, 5] };
     check(W.describe('penaltysystems', pv)); checkRail(W.rail('penaltysystems', pv, {}));
@@ -148,7 +146,7 @@ console.log('-- the Weather system');
 const Wx = require('../renderer/weather.js');
 const WB = { name: 'Club weather', unit: 'laps', startMode: 'point', startAt: 8, rainMode: 'fixed', rainFor: 6, cloudyFor: 2, clearingFor: 2, sameInHeats: 'same', cloudyTyre: 'wet', clearingTyre: 'dry', react: 2, wetPoints: 2, dryPoints: 2, repeat: 'once', hinder: 'on', hUse: 'on', hRate: 'on', hTank: 'off', units: 'metric' };
 const wxd = (o: Record<string, unknown>) => W.describe('weathersystems', { ...WB, ...o }), wxr = (o: Record<string, unknown>, ctx?: unknown) => W.rail('weathersystems', { ...WB, ...o }, ctx || { defaults: Wx.DEFAULTS });
-const pillsOf = (d: SysWordsView) => d.pills.map((p: SysWordsPill) => p.text + (p.tone ? '*' : '')).join('|'), st = (o: Record<string, unknown>) => Object.entries<SysWordsRailNote>(wxr(o)).map(([k, v]) => k + ':' + v.state).join(' ');
+const pillsOf = (d: SysWordsView) => d.pills.map((p: SysWordsPill) => p.text + (p.tone ? '*' : '')).join('|'), st = (o: Record<string, unknown>) => Object.entries<SF.RailNoteTest>(wxr(o)).map(([k, v]) => k + ':' + v.state).join(' ');
 {
   const d = wxd({});
   ok('the sentence of the design: counted in laps, the rain, cloud and clearing, the heats, the tyres, the penalty points and the hindering', flat(d) === 'The weather is counted in laps of the leader. The rain starts after 8 laps and lasts 6 laps, with 2 laps of cloud before it and 2 laps of clearing after it. Every heat has the same weather. A car has 2 laps to change tyres when the weather asks for it, and gets 2 penalty points, once, for staying on the wrong ones. The wrong tyres also make a car use more fuel and refuel slower.');
@@ -222,7 +220,7 @@ const pillsOf = (d: SysWordsView) => d.pills.map((p: SysWordsPill) => p.text + (
   ok('an unknown choice is the standard (a mode, a unit, a tyre)', f({ startMode: 'zzz', unit: 'zzz', rainMode: 'zzz' }) === f({}) && f({ cloudyTyre: 'zzz', clearingTyre: 'zzz', repeat: 'zzz' }) === f({}));
   let bad = 0; const junk = ['', ' ', 'abc', '-1', '1e9', '0', '0,5', null, undefined, NaN, {}, [], 99999, -3.7, '8 laps'];
   const check = (d: SysWordsView) => { const all = flat(d) + d.pills.map((p: SysWordsPill) => p.text).join(' ') + JSON.stringify(d.strip); if (!d.say.length || /undefined|NaN|null|\[object/.test(all)) bad++; };
-  const checkRail = (r: Record<string, SysWordsRailNote>) => { Object.keys(r).forEach(k => { if (/undefined|NaN|null|\[object/.test(r[k].rail + r[k].row) || !r[k].rail || !r[k].row) bad++; }); if (Object.keys(r).length !== 5) bad++; };
+  const checkRail = (r: Record<string, SF.RailNoteTest>) => { Object.keys(r).forEach(k => { if (/undefined|NaN|null|\[object/.test(r[k].rail + r[k].row) || !r[k].rail || !r[k].row) bad++; }); if (Object.keys(r).length !== 5) bad++; };
   for (const a of junk) for (const b of junk) {
     const v = { name: a, unit: b, startMode: a, startAt: b, startFrom: a, startTo: b, rainMode: a, rainFor: b, rainMin: a, rainMax: b, cloudyFor: a, clearingFor: b, sameInHeats: a, cloudyTyre: b, clearingTyre: a, react: b, wetPoints: a, dryPoints: b, repeat: a, hinder: b, hUse: a, hRate: b, hTank: a, wetOnDry: b, dryOnWet: a, units: b, trackTempDry: a, windSpeedWet: b };
     check(W.describe('weathersystems', v)); checkRail(W.rail('weathersystems', v, {}));
@@ -280,7 +278,7 @@ const twflat = (o: Record<string, unknown>) => flat(twd(o));
   ok('the warnings: the levels in the sentence, and a red level above the amber one is a note, an unready header and an amber dot', f({ warn: 30, crit: 5 }).endsWith('amber at 30% life left and red at 5%.') && (c => c.notes.warn.tone === 'warn' && c.notes.warn.parts.map((p: SysWordsPart) => p.t).join('') === 'The critical (red) level, 40%, is higher than the warning (amber) level, 25%. Red has to be at or below amber, or the system cannot be saved.' && !c.ready.ok && c.ready.text === 'Red must be at or below amber')(twd({ crit: 40 })) && twr({ crit: 40 }).warn.state === 'todo' && !twd({}).notes.warn && twd({ name: '', crit: 40 }).ready.text === 'Give it a name');
 }
 {
-  const r = twr({}), rail = (k: string) => r[k].rail, row = (k: string) => r[k].row, st = (o: Record<string, unknown>) => Object.fromEntries(Object.entries<SysWordsRailNote>(twr(o)).map(([k, x]) => [k, x.state]));
+  const r = twr({}), rail = (k: string) => r[k].rail, row = (k: string) => r[k].row, st = (o: Record<string, unknown>) => Object.fromEntries(Object.entries<SF.RailNoteTest>(twr(o)).map(([k, x]) => [k, x.state]));
   ok('the rail has nine sections, without a second pace-wear control', Object.keys(r).join() === 'basics,tyres,temperature,effect,pit,weather,mand,sets,warn');
   ok('the notes include the median-lap baseline alongside the standard compounds and effects', ['basics', 'tyres', 'effect', 'pit', 'weather', 'mand', 'sets', 'warn'].map(rail).join('|') === 'Per lap · race only|Standard · 9 tyres|Fuel rules · 0%: 2 points|4 s · with other work|Standard numbers|None|Each car has its own|Amber 25% · red 10%');
   ok('the lines of a closed section describe the baseline lifetime, Push & Save ownership and established effects', row('basics') === 'Wear is counted per lap, in races only' && row('tyres') === 'Standard numbers for 9 tyres: Hard lasts about 50 laps, Soft lasts about 22 laps, Supersoft lasts about 14 laps' && row('effect') === 'Worn tyres hinder the car through fuel use and refuelling. At 0%: 2 penalty points every lap' && row('pit') === 'Changing tyres takes 4 seconds, at the same time as the other work in the stop' && row('mand') === 'None: no stop for tyres is needed to finish' && row('sets').includes('1 Ultrasoft') && row('warn') === 'Amber at 25% life left, red at 10%. The audio set speaks at 50%, 25% and 10%' && row('weather').startsWith('The standard numbers for how much faster or slower a tyre wears'));
@@ -302,7 +300,7 @@ const twflat = (o: Record<string, unknown>) => flat(twd(o));
   ok('numbers are held where the race holds them: a wear over 100% or below 0, 99 sets at most, a level over 100%', f({ tyres: { ...TD.tyres, H: { ...TD.tyres.H, wear: 500 } } }).includes('A new Hard tyre lasts about 1 lap') && f({ tyres: { ...TD.tyres, H: { ...TD.tyres.H, wear: -4 } } }).includes('A new Hard tyre does not wear') && f({ warn: 500 }).includes('amber at 100%') && f({ changeSeconds: -3 }).includes('takes no time'));
   let bad = 0; const junk = ['', ' ', 'abc', '-1', '1e9', '0', '0,5', null, undefined, NaN, {}, [], 99999, -3.7, '8 laps'];
   const check = (d: SysWordsView) => { const all = flat(d) + d.pills.map((p: SysWordsPill) => p.text).join(' ') + JSON.stringify(d.notes); if (!d.say.length || /undefined|NaN|null|\[object/.test(all)) bad++; };
-  const checkRail = (r: Record<string, SysWordsRailNote>) => { Object.keys(r).forEach(k => { if (/undefined|NaN|null|\[object/.test(r[k].rail + r[k].row) || !r[k].rail || !r[k].row) bad++; }); if (Object.keys(r).length !== 9) bad++; };
+  const checkRail = (r: Record<string, SF.RailNoteTest>) => { Object.keys(r).forEach(k => { if (/undefined|NaN|null|\[object/.test(r[k].rail + r[k].row) || !r[k].rail || !r[k].row) bad++; }); if (Object.keys(r).length !== 9) bad++; };
   for (const a of junk) for (const b of junk) {
     const t = { H: { wear: a, bonus: b, cliff: a, hind: b }, S: { wear: b }, SS: a, W: { wear: a } }, m = { dry: { dry: a, wet: b }, wet: a }, st = { H: a, SS: b, W: a };
     const v = { name: a, unit: b, practice: a, qualifying: b, effect: a, eUse: b, eRate: a, eTank: b, zero: a, zeroPoints: b, changeSeconds: a, stop: b, mandStops: a, mandTwo: b, mandPenalty: a, mandSeconds: b, mandPoints: a, setsMode: b, warn: a, crit: b, call1: a, call2: b, call3: a, tyres: t, mult: m, sets: st, disp: b };
@@ -438,7 +436,7 @@ const fuflat = (o: Record<string, unknown>, ctx?: unknown) => flat(fud(o, ctx));
   let bad = 0; const junk = ['', ' ', 'abc', '-1', '1e9', '0', '0,5', null, undefined, NaN, {}, [], 99999, -3.7, '8 laps', Infinity];
   const text = (d: SysWordsView) => flat(d) + d.pills.map((p: SysWordsPill) => p.text).join(' ') + JSON.stringify(d.notes) + (d.strip ? JSON.stringify(d.strip) : '');
   const check = (d: SysWordsView) => { if (!d.say.length || /undefined|NaN|null|\[object|Infinity/.test(text(d))) bad++; };
-  const checkRail = (r: Record<string, SysWordsRailNote>, n: number) => { Object.keys(r).forEach(k => { if (/undefined|NaN|null|\[object|Infinity/.test(r[k].rail + r[k].row) || !r[k].rail || !r[k].row || !['ok', 'todo', 'plain'].includes(r[k].state)) bad++; }); if (Object.keys(r).length !== n) bad++; };
+  const checkRail = (r: Record<string, SF.RailNoteTest>, n: number) => { Object.keys(r).forEach(k => { if (/undefined|NaN|null|\[object|Infinity/.test(r[k].rail + r[k].row) || !r[k].rail || !r[k].row || !['ok', 'todo', 'plain'].includes(r[k].state)) bad++; }); if (Object.keys(r).length !== n) bad++; };
   for (const a of junk) for (const b of junk) {
     const sv = { name: a, target: a, points: b, pitPercent: a, rndOn: 'on', rndMode: b, rndMin: a, rndMax: b, rndMore: a, rndChance: b, rndFrom: a, rndTo: b, rndGap: a, rndFree: b, rndEnd: a, rndLenMode: b, rndLen: a, rndLenMax: b, rndWarn: a };
     const pv = { name: a, normal: a, saveAt: b, from: a, slow: b, yellowSave: a, tyres: b, tyreExtra: a, tyreSave: b, fuel: a, fuelExtra: b, fuelSave: a };

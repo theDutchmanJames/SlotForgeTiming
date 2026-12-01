@@ -2,8 +2,6 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
-/** A field of the race setup form (schema.js racesetups) as this test reads it: its key, words, options and when it shows. */
-interface RaceLimitField { key: string; label?: string; hint?: string; options?: string[][]; showIf?: Record<string, string[]>[] }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- what limits a race ----
@@ -21,9 +19,9 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
 }
 
 // ---- the setup form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: RaceLimitField) => f.key === k);
-const shown = (f: RaceLimitField, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries<string[]>(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
-const keys = (vals: Record<string, string>) => F.fields.filter((f: RaceLimitField) => shown(f, vals)).map((f: RaceLimitField) => f.key);
+const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaPickFieldDef) => f.key === k);
+const shown = (f: SF.SchemaPickFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
+const keys = (vals: Record<string, string>) => F.fields.filter((f: SF.SchemaPickFieldDef) => shown(f, vals)).map((f: SF.SchemaPickFieldDef) => f.key);
 ok('the session types: no Timed race any more, and the Race is just "Race"', field('sessionType').options.map((o: string[]) => o[0]).join() === 'practice,qualifying,race,heats,endurance,tokens,solo' && field('sessionType').options.find((o: string[]) => o[0] === 'race')[1] === 'Race');
 ok('"The race is over after" (1.69.0: it was "The race is limited by") has a time next to laps and a distance, in the order laps, time, distance, and the hint says how a time race is decided', field('raceBy').label === 'The race is over after' && field('raceBy').options.map((o: string[]) => o[0]).join() === 'laps,time,distance' && field('raceBy').options.find((o: string[]) => o[0] === 'time')[1] === 'Time' && /most laps/.test(field('raceBy').hint) && /lowest total time/.test(field('raceBy').hint));
 ok('a race limited by a time asks for the minutes and not for the laps, the distance or the rule about the lead car', (() => { const k = keys({ sessionType: 'race', raceBy: 'time' });

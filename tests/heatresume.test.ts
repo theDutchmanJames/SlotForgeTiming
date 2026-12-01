@@ -5,10 +5,6 @@ const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 /** A saved heat race as the app hands it to api.saveSession: the heats and the standings are always there. */
 interface HeatResumeSaved extends SF.NewSession { heatResults: SF.HeatResult[]; standings: SF.Standing[] }
-/** What the race window shares with other windows (the stand-in of the live link): the last messages, as plain data. */
-interface HeatResumeSent { stat: unknown; dyn: unknown; n: number; last: unknown; log: unknown[]; gaps: number }
-/** A place chosen for a final (heat.state.picks of the race save): the participant and his lane. */
-interface HeatResumePick { p: number; lane: number }
 /** The race save the race screen writes (api.saveResume, race.ts), the parts read here. */
 interface HeatResumeSnap {
   v: number;
@@ -21,7 +17,7 @@ interface HeatResumeSnap {
   wxSeed: number;
   race: { schedule: unknown; setup: { name: string }; byTeam?: boolean };
   eng: { cars: SF.Car[] } | null;
-  heat: { phase: string; laps: SF.NewLap[]; drivers: string[]; teamHist: string[][]; state: { idx: number; results: unknown[]; schedule: unknown; finalPlan: { name: string }[]; picks: Record<string, HeatResumePick[]> } };
+  heat: { phase: string; laps: SF.NewLap[]; drivers: string[]; teamHist: string[][]; state: { idx: number; results: unknown[]; schedule: unknown; finalPlan: { name: string }[]; picks: Record<string, SF.HeatSlot[]> } };
 }
 /** The file that keeps a running race (the stand-in of api.saveResume): the save, and how often it was written and cleared. */
 interface HeatResumeKept { snap: HeatResumeSnap | null; saves: number; clears: number }
@@ -49,11 +45,11 @@ const store: any = { // any: test fake (the database: its records are read and c
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [HeatResumeSaved, SF.NewLap[]][] = [], writes = [];
-const sent: HeatResumeSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: unknown[]; dyn: unknown[]; cmd: ((c: unknown) => void)[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: SF.ScreenTestSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface: its functions are wrapped and replaced below by name)
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: unknown) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: unknown) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (c: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (c: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Partial<SF.Settings>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: HeatResumeSaved, l: SF.NewLap[]) => { saved.push([s, l]); },

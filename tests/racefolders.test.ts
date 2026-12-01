@@ -6,24 +6,14 @@ const schema = require(R + 'schema.js');
 let fails = 0, reachedEnd = false;
 process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL the test stopped before its end (something waited for ever)'); process.exitCode = 1; } });
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-/** a stand-in for a page element (mk): what the app set on it; any other member reads as a function that gives another stand-in */
-interface FakeEl {
-  innerHTML: string;
-  textContent: string;
-  value: string;
-  checked: boolean;
-  disabled: boolean;
-  hidden: boolean;
-  style: {};
-  dataset: {};
-  classList: { add(): void; remove(): void; toggle(): void };
-  onclick(e?: object): unknown;
-}
 /** a stand-in the app made with document.createElement (a button of the race screen): it keeps its attributes */
-interface FakeButton extends FakeEl {
+interface FakeButton extends SF.ScreenTestElement {
   attrs: Record<string, string>;
-  className: string;
-  title: string;
+  /** (mk() starts with it) */
+  disabled: boolean;
+  /** (set by the app) */
+  className?: string;
+  title?: string;
   setAttribute(k: string, v: string): void;
 }
 // (the stand-in does not read html: when the whole editor is drawn again, the parts inside it are given the html that the real page would have, as the real page does)
@@ -34,9 +24,9 @@ const syncParts = (html: string) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: string): FakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } } as FakeEl,
+const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as unknown as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as unknown as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
-const els: Record<string, FakeEl> = {};
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => { const el = mk() as FakeButton, attrs: Record<string, string> = {}; el.setAttribute = (k: string, v: string) => { attrs[k] = String(v); }; el.attrs = attrs; return el; } };
 const store: Record<string, Record<string, unknown>[]> = {
@@ -45,10 +35,10 @@ const store: Record<string, Record<string, unknown>[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved = [], writes = [];
-const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: Record<string, ((m: unknown) => void)[]> = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the live state as the app shares it, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
+const sent: SF.ScreenTestSent<any, any> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // any: wire data (the static part as the app shares it, parsed JSON); any: wire data (the merged state, parsed JSON). What the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface: the test adds members below, and every call is wrapped)
+const api: SF.X5FakeApi = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: (m: unknown) => void) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: (m: unknown) => void) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (m: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: object) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
@@ -106,11 +96,11 @@ const btn = (arr: string, i: number) => run<FakeButton>(`live.${arr}[${i}].b`);
     && ['Lap 1', 'Lap 2'].every((t, i) => btn('lapBtns', i).textContent === t) && ['Pit 1', 'Pit 2'].every((t, i) => btn('pitBtns', i).textContent === t) && ['Call 1', 'Call 2'].every((t, i) => btn('callBtns', i).textContent === t));
   say('the keys are on the buttons: 1 for Lap, Shift + 1 for Pit, Ctrl + 1 for Call', btn('lapBtns', 0).attrs['data-key'] === '1' && btn('pitBtns', 1).attrs['data-key'] === '⇧2' && btn('callBtns', 0).attrs['data-key'] === 'Ctrl 1');
   say('the buttons have a colour of their own (green Lap, orange Pit, amber Call) in the style sheet, and the Pit button lights while the car is in the pit',
-    ['trk-lap', 'trk-pit', 'trk-call'].every(c => btn(c === 'trk-lap' ? 'lapBtns' : c === 'trk-pit' ? 'pitBtns' : 'callBtns', 0).className.includes(c)) && /\.trk-pit\[aria-pressed="true"\]/.test(fs.readFileSync(R + 'renderer/styles.css', 'utf8')));
+    ['trk-lap', 'trk-pit', 'trk-call'].every(c => btn(c === 'trk-lap' ? 'lapBtns' : c === 'trk-pit' ? 'pitBtns' : 'callBtns', 0).className!.includes(c)) && /\.trk-pit\[aria-pressed="true"\]/.test(fs.readFileSync(R + 'renderer/styles.css', 'utf8')));
   say('before the start every button is switched off, and the cards carry the names of the drivers once the race is drawn', [0, 1].every(i => btn('lapBtns', i).disabled && btn('pitBtns', i).disabled && btn('callBtns', i).disabled));
-  say('1.16.1: ...and the folder says why: the buttons work while the race is running, press Start (or Space) first; a switched off Lap button says so in its tooltip', E('trkhint').hidden === false && E('trkhint').textContent === 'The Lap, Pit and Call buttons work while the race is running. Press Start (or Space) first.' && btn('lapBtns', 0).title.includes('Press Start'));
+  say('1.16.1: ...and the folder says why: the buttons work while the race is running, press Start (or Space) first; a switched off Lap button says so in its tooltip', E('trkhint').hidden === false && E('trkhint').textContent === 'The Lap, Pit and Call buttons work while the race is running. Press Start (or Space) first.' && btn('lapBtns', 0).title!.includes('Press Start'));
   key(' '); await until(() => phase() === 'running', 5000); await wait(150);
-  say('1.16.1: while the race runs the line is gone, and the Lap button says what it does (counts a lap by hand, as if the sensor had seen the car)', E('trkhint').hidden === true && E('trkhint').textContent === '' && /counts a lap by hand/.test(btn('lapBtns', 0).title) && /sensor/.test(btn('lapBtns', 1).title));
+  say('1.16.1: while the race runs the line is gone, and the Lap button says what it does (counts a lap by hand, as if the sensor had seen the car)', E('trkhint').hidden === true && E('trkhint').textContent === '' && /counts a lap by hand/.test(btn('lapBtns', 0).title!) && /sensor/.test(btn('lapBtns', 1).title!));
   say('while the race runs the buttons work, and the names are on the cards', [0, 1].every(i => !btn('lapBtns', i).disabled && !btn('pitBtns', i).disabled && !btn('callBtns', i).disabled) && run('live.trkCards[0].who.textContent') === car(0).driverName && run('live.trkCards[1].who.textContent') === car(1).driverName);
   say('...no lane is lit yet (no car in the pit, no call)', btn('pitBtns', 0).attrs['aria-pressed'] === 'false' && btn('callBtns', 0).attrs['data-active'] === 'false');
   key('1'); await wait(60); key('1'); await wait(60); shiftKey(1); await wait(120);

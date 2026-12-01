@@ -1,16 +1,10 @@
 // A race setup in words (1.69.0, renderer/setupwords.js): the pills, the sentence "In plain words" and the two lines of a card (Ends, Wins).
 // The sentences have to say what the engine does, so the win rules are also run through the race engine here: a sentence that says "the first car to finish wins" is only
 // right when the engine ranks the first car to finish first, even if another car has the faster best lap.
-/** A field of the race setup form in schema.js, with the parts these checks read. */
-interface SwTestSchemaField { key: string; default?: unknown; options?: string[][] }
-/** A section of the rail of the race setup form in schema.js. */
-interface SwTestRailSection { id: string }
 /** A part of the sentence "In plain words" (SetupWords.describe().say): its text, and whether it is bold. */
 interface SwTestSayPart { t: string; b: boolean }
 /** A pill of a setup (SetupWords.describe().pills and cardPills). */
 interface SwTestPill { text: string; tone: string }
-/** What the rail says of one section (SetupWords.rail()): the note, the line of the closed section and its dot. */
-interface SwTestRailNote { rail: string; row: string; state: string }
 const W = require('../renderer/setupwords.js'), E = require('../renderer/engine.js'), Ds = require('../renderer/distance.js');
 let fails = 0; const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
@@ -22,7 +16,7 @@ const say = (s: Record<string, unknown>, ctx?: Record<string, unknown>) => W.pla
 ok('the kind of a setup is its small heading: a heat-based race and an Endurance Race are races, a Time Token Session is Time tokens', W.kindOf({ sessionType: 'practice' }) === 'Free practice' && W.kindOf({ sessionType: 'qualifying' }) === 'Qualifying'
   && W.kindOf({ sessionType: 'race' }) === 'Race' && W.kindOf({ sessionType: 'heats' }) === 'Race' && W.kindOf({ sessionType: 'endurance' }) === 'Race' && W.kindOf({ sessionType: 'tokens' }) === 'Time tokens');
 ok('...a setup with no kind, an odd kind, or nothing at all is a race (as the form starts)', W.kindOf({}) === 'Race' && W.kindOf({ sessionType: 'enduro' }) === 'Race' && W.kindOf(null) === 'Race' && W.kindOf(undefined) === 'Race');
-ok('the six session types of the form are the six kinds of the words, in the order of the form', W.KINDS.map((k: string[]) => k[0]).join() === 'practice,qualifying,race,heats,endurance,tokens,solo' && require('../schema.js').racesetups.fields.find((f: SwTestSchemaField) => f.key === 'sessionType').options.map((o: string[]) => o[0]).join() === W.KINDS.map((k: string[]) => k[0]).join());
+ok('the six session types of the form are the six kinds of the words, in the order of the form', W.KINDS.map((k: string[]) => k[0]).join() === 'practice,qualifying,race,heats,endurance,tokens,solo' && require('../schema.js').racesetups.fields.find((f: SF.SchemaPickFieldDef) => f.key === 'sessionType').options.map((o: string[]) => o[0]).join() === W.KINDS.map((k: string[]) => k[0]).join());
 
 // ---- one race: how it ends and who wins ----
 { const r = d({ sessionType: 'race', raceBy: 'laps', laps: 10, endRule: 'all' });
@@ -115,7 +109,7 @@ ok('plain() joins the parts into the sentence', W.plain([{ t: 'A ', b: false }, 
 
 // ---- the real setups of the app ----
 { const sch = require('../schema.js').racesetups, defaults = {};
-  sch.fields.forEach((f: SwTestSchemaField) => { if (f.default !== undefined) (defaults as Record<string, unknown>)[f.key] = f.default; });
+  sch.fields.forEach((f: SF.SchemaPickFieldDef) => { if (f.default !== undefined) (defaults as Record<string, unknown>)[f.key] = f.default; });
   ok('every kind with the defaults of the form gives a sentence, two lines for a card and no empty pill (nothing says "undefined" or "NaN")', W.KINDS.every(([id]: string[]) => { const r = W.describe({ ...defaults, sessionType: id }, { track: living }); const all = [W.plain(r.say), r.ends, r.wins, ...r.pills.map((p: SwTestPill) => p.text), ...r.cardPills.map((p: SwTestPill) => p.text)].join('|'); return r.say.length > 0 && r.ends && r.wins && r.pills.every((p: SwTestPill) => p.text.trim()) && !/undefined|NaN|null|\[object/.test(all); }));
   ok('...also for every way to limit a race, a heat and an Endurance Race', ['laps', 'time', 'distance'].every(by => ['race', 'heats', 'endurance'].every(t => { const r = W.describe({ ...defaults, sessionType: t, raceBy: by, heatBy: by, enduranceBy: t === 'endurance' ? (by === 'distance' ? 'distance' : by) : 'time', laps: 5, duration: 5, distance: 100 }, { track: living }); return !/undefined|NaN|null/.test(W.plain(r.say) + r.ends + r.wins) && r.limit; })));
   ok('...and the setup words never say that the race ends by "lead car" (the setting now says the leader)', !/lead car/.test(JSON.stringify(W.describe({ ...defaults, sessionType: 'race', endRule: 'leader' }, { track: living })))); }
@@ -154,10 +148,10 @@ ok('plain() joins the parts into the sentence', W.plain([{ t: 'A ', b: false }, 
 // ---- the rail (1.71.0): a note and a dot for every section of the form ----
 { const R = (s: Record<string, unknown>, ctx?: Record<string, unknown>) => W.rail(s, Object.assign({ track: living, defaults: {} }, ctx || {}));
   const ids = 'session,heats,length,endurance,rules,service,screens,advanced,race,start'; // (2.4.0: the old keys, and race and start for the sections of the Setup Sheet)
-  const railIds = require('../schema.js').racesetups.rail.map((x: SwTestRailSection) => x.id);
+  const railIds = require('../schema.js').racesetups.rail.map((x: SF.SchemaRailDef) => x.id);
   const race = { name: 'Sprint', sessionType: 'race', raceBy: 'laps', laps: 10 };
   ok('the rail has a note, a line for the closed section and a dot for every section of the form (The race, Heats, Start and flags, ...), and nothing else', Object.keys(R(race)).join() === ids && railIds.every((k: string) => k in R(race))
-    && Object.values<SwTestRailNote>(R(race)).every(i => typeof i.rail === 'string' && typeof i.row === 'string' && ['ok', 'todo', 'plain'].includes(i.state)));
+    && Object.values<SF.RailNoteTest>(R(race)).every(i => typeof i.rail === 'string' && typeof i.row === 'string' && ['ok', 'todo', 'plain'].includes(i.state)));
   ok('...it also works for nothing at all (a form that is just opening): no error, and the same sections', Object.keys(W.rail()).join() === ids && Object.keys(W.rail(null, null)).join() === ids && Object.keys(W.rail({}, {})).join() === ids);
   { const r = R(race);
     ok('a race of 10 laps with a name and a track: Session and Ends and winner are green; the notes say what is there', r.session.state === 'ok' && r.session.rail === 'Race · one race' && r.session.row === 'Race, one race, no driver swaps, on Living room'
@@ -193,6 +187,6 @@ ok('plain() joins the parts into the sentence', W.plain([{ t: 'A ', b: false }, 
     && R({ layout: 'big' }).screens.state === 'ok' && R({}).screens.state === 'plain' && R({ layout: 'big' }, { shown: (k: string) => k !== 'layout' }).screens.state === 'plain');
   ok('Advanced ignores retired yellow-flag and pad values, but marks changed hardware options', R({ yellowTarget: 'x', padPoints: '1' }).advanced.rail === 'Timing hardware · Arduino Sketch' && R({ yellowTarget: 'x', padPoints: '1' }).advanced.state === 'plain' && R({ startPower: 'on' }, { defaults: { startPower: 'off' } }).advanced.rail === 'Timing hardware' && R({ boxPit: 'on' }, { defaults: { boxPit: 'off' } }).advanced.rail === 'Arduino Sketch');
   ok('the rail only reads the values: what it is given is not changed, and the same values give the same notes', (() => { const s = { name: 'a', sessionType: 'race', laps: 5, layout: 'big' }, before = JSON.stringify(s), c = { track: living, defaults: { lightsMin: '2' } }; const a = JSON.stringify(W.rail(s, c)); return JSON.stringify(s) === before && JSON.stringify(W.rail(s, c)) === a; })());
-  ok('the notes have no raw numbers from other places: no "undefined", "null" or "NaN" in any note, for any kind of setup', ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens'].every(k => Object.values<SwTestRailNote>(R({ sessionType: k })).every(i => !/undefined|null|NaN|\[object/.test(i.rail + i.row)))); }
+  ok('the notes have no raw numbers from other places: no "undefined", "null" or "NaN" in any note, for any kind of setup', ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens'].every(k => Object.values<SF.RailNoteTest>(R({ sessionType: k })).every(i => !/undefined|null|NaN|\[object/.test(i.rail + i.row)))); }
 
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); } else console.log('ALL SETUP WORDS TESTS PASSED');

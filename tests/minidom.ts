@@ -2,7 +2,7 @@
 // ([attr], [attr="v"], .class, tag, and those put together, separated by commas) and the listeners of the document. It is as much of a page as lanecards.js needs, no more.
 // Dom({ lenient: true }) gives elements that answer any other method with a harmless stand-in, so a whole app screen (the Proxy page of the screen tests) can build with them.
 /** The class list of an element of the small page (El.classList). */
-interface MiniDomClassList { add(...c: string[]): void; remove(...c: string[]): void; toggle(c: string, f: boolean | null | undefined): boolean; contains(c: string): boolean }
+interface MiniDomClassList { add(...c: string[]): void; remove(...c: string[]): void; toggle(c: string, f?: boolean | null): boolean; contains(c: string): boolean }
 /** The document of the small page (Dom.document): it makes elements and keeps the listeners of the page. */
 interface MiniDomDocument { createElement(tag: string): El; addEventListener(t: string, f: (ev: unknown) => void): void; removeEventListener(t: string, f: (ev: unknown) => void): void; readonly activeElement: null }
 const kebab = (k: string | symbol) => 'data-' + String(k).replace(/[A-Z]/g, c => '-' + c.toLowerCase());
@@ -28,7 +28,7 @@ class El {
   declare value: string;
   constructor(tag: string, doc: Dom) {
     this.tag = String(tag).toLowerCase(); this.doc = doc; this.parent = null; this.children = []; this.attrs = {}; this.className = ''; this.hidden = false; this.disabled = false; this.checked = false; this.value = ''; this.style = new Proxy({}, { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : /^(setProperty|removeProperty|getPropertyValue)$/.test(String(k)) ? () => '' : undefined) });
-    this.classList = { add: (...c: string[]) => { const l = this.className.split(/\s+/).filter(Boolean); c.forEach(x => { if (!l.includes(x)) l.push(x); }); this.className = l.join(' '); }, remove: (...c: string[]) => { this.className = this.className.split(/\s+/).filter((x: string) => x && !c.includes(x)).join(' '); }, toggle: (c: string, f: boolean | null | undefined) => { const has = this.className.split(/\s+/).includes(c), on = f === undefined ? !has : !!f; this.classList[on ? 'add' : 'remove'](c); return on; }, contains: (c: string) => this.className.split(/\s+/).includes(c) };
+    this.classList = { add: (...c: string[]) => { const l = this.className.split(/\s+/).filter(Boolean); c.forEach(x => { if (!l.includes(x)) l.push(x); }); this.className = l.join(' '); }, remove: (...c: string[]) => { this.className = this.className.split(/\s+/).filter((x: string) => x && !c.includes(x)).join(' '); }, toggle: (c: string, f?: boolean | null) => { const has = this.className.split(/\s+/).includes(c), on = f === undefined ? !has : !!f; this.classList[on ? 'add' : 'remove'](c); return on; }, contains: (c: string) => this.className.split(/\s+/).includes(c) };
     this._text = ''; this._html = ''; this.isRoot = false; this.focused = false; this.title = '';
     this.dataset = new Proxy({}, { get: (_t, k) => (typeof k === 'string' && this.attrs[kebab(k)] !== undefined ? this.attrs[kebab(k)] : undefined), set: (_t, k, v) => { this.attrs[kebab(k)] = String(v); return true; }, has: (_t, k) => this.attrs[kebab(k)] !== undefined });
     doc.created.push(this);
@@ -83,5 +83,11 @@ class Dom {
   // what the document listeners are told (a click anywhere, a key)
   fire(type: string, ev: unknown) { (this.listeners[type] ? [...this.listeners[type]] : []).forEach(f => f(ev)); }
   count(type: string) { return this.listeners[type] ? this.listeners[type].size : 0; }
+}
+declare global {
+  namespace SF {
+    /** An element of the small page (El above), for the tests that read one (tests/lanecards.test.ts): the module exports it with module.exports, which a type cannot import. */
+    type MiniDomEl = El;
+  }
 }
 module.exports = { Dom, El };

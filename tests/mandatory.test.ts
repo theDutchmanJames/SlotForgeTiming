@@ -6,10 +6,6 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 interface MandatoryRaceOpts { type?: string; laps?: number; cars?: number; tyres?: string[]; penalty?: boolean; cfg?: Record<string, unknown> }
 /** A race of engine.js createRace with the test's own clock of every car (race below sets __t). */
 interface MandatoryRace extends SF.Race { __t: Record<number, number> }
-/** A field of the form of a system in schema.js, the part it is found by. */
-interface MandatoryFormField { key: string }
-/** A folder of the form of a system in schema.js, the part read here. */
-interface MandatoryFormGroup { id: string }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const fuel = (x: Record<string, unknown> = {}) => ({ on: true, tank: 100, perLap: 0.5, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
@@ -56,8 +52,8 @@ ok('what a car is told, from the events (nothing when it kept the rule)', T.mand
   && T.mandNote([{ type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'time' }, { type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'points', points: 0 }], 0) === '0 of 1 mandatory stop made, 0 of 1 mandatory stop made');
 
 // ---- the form ----
-{ const t = S.tyrewearsystems, f = (k: string) => t.fields.find((x: MandatoryFormField) => x.key === k), g = t.groups.map((x: MandatoryFormGroup) => x.id);
-  ok('the form has a folder Mandatory stops after Pit stops and right before Sets of tyres (1.75.0: Wear in the weather sits between Pit stops and Mandatory stops, as in the rail)', g.indexOf('mand') === g.indexOf('weather') + 1 && g.indexOf('weather') === g.indexOf('pit') + 1 && g.indexOf('sets') === g.indexOf('mand') + 1 && t.groups.find((x: MandatoryFormGroup) => x.id === 'mand').title === 'Mandatory stops');
+{ const t = S.tyrewearsystems, f = (k: string) => t.fields.find((x: SF.SchemaFieldDef) => x.key === k), g = t.groups.map((x: SF.SchemaGroupDef) => x.id);
+  ok('the form has a folder Mandatory stops after Pit stops and right before Sets of tyres (1.75.0: Wear in the weather sits between Pit stops and Mandatory stops, as in the rail)', g.indexOf('mand') === g.indexOf('weather') + 1 && g.indexOf('weather') === g.indexOf('pit') + 1 && g.indexOf('sets') === g.indexOf('mand') + 1 && t.groups.find((x: SF.SchemaGroupDef) => x.id === 'mand').title === 'Mandatory stops');
   ok('...with the stops (0 to 20, none to begin with), the two tyres choice (no to begin with) and what a car gets that did not keep it', f('mandStops').group === 'mand' && f('mandStops').type === 'number' && f('mandStops').min === 0 && f('mandStops').max === 20 && f('mandStops').default === 0 && f('mandTwo').default === 'off' && f('mandTwo').options.length === 2 && same(f('mandPenalty').options.map((o: string[]) => o[0]), ['none', 'time', 'points', 'dq']) && f('mandPenalty').default === 'time');
   ok('...the seconds only show when the penalty is seconds, the points only when it is points', same(f('mandSeconds').showIf, [{ mandPenalty: ['time'] }]) && same(f('mandPoints').showIf, [{ mandPenalty: ['points'] }]) && f('mandSeconds').default === 30 && f('mandPoints').default === 3);
   ok('...the hints say when a car is judged, that a stop needs tyres fitted, and what is not judged', /tyres were fitted/.test(f('mandStops').hint) && /finishes/.test(f('mandStops').hint) && /stopped by the Race Director is not judged/.test(f('mandStops').hint) && /Intermediate or Wet/.test(f('mandTwo').hint) && /penalty system/.test(f('mandPenalty').hint));

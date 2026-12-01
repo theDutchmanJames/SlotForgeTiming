@@ -6,41 +6,18 @@ const schema = require(R + 'schema.js');
 let fails = 0, reachedEnd = false;
 process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL the test stopped before its end (something waited for ever)'); process.exitCode = 1; } });
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-/** A stand-in page element (mk): a Proxy over a few fields; any other member it is asked for is a function that makes another stand-in. */
-interface RotScrFakeEl {
-  innerHTML: string;
-  textContent: string;
-  className: string;
-  hidden: boolean;
-  open: boolean;
-  disabled: boolean;
-  value: string;
-  onclick(e?: unknown): unknown;
-  oninput(e: unknown): unknown;
-  onchange(e?: unknown): unknown;
-  ontoggle(): unknown;
-  onpointerdown(e: unknown): unknown;
-  onpointermove(e: unknown): unknown;
-  onpointerup(e: unknown): unknown;
-  onpointercancel(e: unknown): unknown;
-  [field: string]: unknown;
-}
 /** The stand-in document the app's scripts run against (elementFromPoint is set by the pointer tests). */
 interface RotScrDocument {
   addEventListener(t: string, f: (e: unknown) => void): void;
   removeEventListener(t: string, f: (e: unknown) => void): void;
-  querySelector(): RotScrFakeEl;
-  querySelectorAll(): RotScrFakeEl[];
-  getElementById(id: string): RotScrFakeEl;
+  querySelector(): SF.ScreenTestElement;
+  querySelectorAll(): SF.ScreenTestElement[];
+  getElementById(id: string): SF.ScreenTestElement;
   documentElement: { dataset: Record<string, string>; style: { setProperty(): void } };
   body: { contains(): boolean };
-  createElement(): RotScrFakeEl;
+  createElement(): SF.ScreenTestElement;
   elementFromPoint?: () => unknown;
 }
-/** What the race window shared (sent.stat, sent.dyn: plain JSON copies of the live messages), as the stand-in for the app keeps it. */
-interface RotScrSent { stat: unknown; dyn: unknown; n: number; last: unknown; log: unknown[]; gaps: number }
-/** The listeners the page gave the stand-in app interface (onLiveStatic, onLive, onCommand). */
-interface RotScrListeners { stat: ((m: unknown) => void)[]; dyn: ((m: unknown) => void)[]; cmd: ((c: unknown) => void)[] }
 /** A rotation setup as the editor keeps it (rotEd.draft, a JSON copy): rotation.js clean. */
 interface RotScrRec {
   name: string;
@@ -49,7 +26,7 @@ interface RotScrRec {
   lanes: number;
   names: string[];
   groups: { name: string; members: number[] }[];
-  heats: { label: string; locked: boolean; places: { p: number; lane: number }[] }[];
+  heats: SF.RotationTestHeat[];
   participantsAre?: string;
 }
 /** A stand-in element for the pointer tests (thing below): the data it carries, its classes, the pointer it holds, what closest() finds. */
@@ -74,9 +51,9 @@ const syncParts = (html: string) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: string): RotScrFakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } }) as unknown as RotScrFakeEl;
-const els: Record<string, RotScrFakeEl> = {};
+const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set<(e: unknown) => void>(); const document: RotScrDocument = { addEventListener(t: string, f: (e: unknown) => void) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: (e: unknown) => void) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, Record<string, unknown>[]> = {
@@ -85,10 +62,10 @@ const store: Record<string, Record<string, unknown>[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved = [], writes: [op: string, entity: string, ...rest: any[]][] = []; // any: the record written (a JSON copy) or its id, by the op
-const sent: RotScrSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: RotScrListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: SF.ScreenTestSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the app interface; the test wraps and replaces its calls)
+const api: SF.X5FakeApi = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // the app interface; the test wraps and replaces its calls
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: (m: unknown) => void) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: (m: unknown) => void) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (c: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Partial<SF.Settings>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
@@ -128,7 +105,7 @@ const Rot = require(R + 'renderer/rotation.js');
   const labels = () => draft().heats.map(h => h.label).join('');
   const cellsHtml = () => (html().match(/data-cell="/g) || []).length;
   const keyOf = (k: string, o: Record<string, unknown> = {}) => { ctx.__k = { key: k, target: { matches: () => false }, preventDefault() {}, ...o }; run('draftKeyHandler(__k)'); };
-  const typing = (el: RotScrFakeEl, v: string) => el.oninput({ target: { value: v } });
+  const typing = (el: SF.ScreenTestElement, v: string) => el.oninput({ target: { value: v } });
   const setSize = (n: number, l: number) => { E('ro-n').value = String(n); E('ro-lanes').value = String(l); };
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const edit = async (id: unknown) => { await run('render()'); await wait(20); await press({ dataset: { edit: id } }); };
@@ -619,7 +596,7 @@ const Rot = require(R + 'renderer/rotation.js');
   // a plan changed by hand
   h = await home(); h = await clickHome({ dataset: { hp: '0:0' } }); h = await clickHome({ dataset: { hp: '1:0' } });
   say('a plan from a rotation can be changed by hand on Home as well (two places swap), and says so', h.includes('You changed this plan by hand. "Reset my changes" brings back the rotation.') && h.includes('id="resetplan"') && Object.keys(run('state.settings.heatEdits')).length === 1);
-  const sw = run<{ p: number; lane: number }[][]>('state.settings.heatEdits.hs1.schedule');
+  const sw = run<SF.HeatSlot[][]>('state.settings.heatEdits.hs1.schedule');
   say('...Alex (P1) and Max (P5) changed heats, in the same lanes', sw[0][0].p === 4 && sw[1][0].p === 0 && sw[0][1].p === 1);
   h = await clickHome({ id: 'resetplan' }); say('Reset my changes brings the rotation back', !h.includes('You changed this plan by hand') && Object.keys(run('state.settings.heatEdits')).length === 0);
   h = await home({}, 8, undefined, undefined, { hs1: { key: 'old', schedule: sw } });
