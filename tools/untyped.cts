@@ -57,15 +57,18 @@ module.exports = function untyped(ts: string): string {
     const t = tail(),
       wrapped = /\(([A-Za-z_$][\w$.]*)\s*$/.exec(t),
       lead = wrapped ? t.slice(0, -wrapped[0].length) : '';
-    if (wrapped && !callBefore(lead) && /^\)(\s*=>|[.[(])/.test(ts.slice(j, j + 8))) {
+    // (not when the type ran over lines: `(s: {⏎…⏎}) =>` keeps its parentheses, as a line break may not come before `=>`, and the lines stay)
+    if (wrapped && !wrapped[0].includes('\n') && !callBefore(lead) && /^\)(\s*=>|[.[(])/.test(ts.slice(j, j + 8))) {
       dropEnd(wrapped[0].length);
       out.push((/[\w$]$/.test(lead) ? ' ' : '') + wrapped[1]); // (d: any) => -> d =>; (x as any).y -> x.y; async (d: any) => -> async d =>
       i = j + 1;
       continue;
     }
     // ({ a: 1 } as any)[k] -> { a: 1 }[k]; ([x] as any[]).map -> [x].map: the parentheses around a cast literal
-    const end = t.replace(/\s+$/, '');
-    if (/[}\]]$/.test(end) && /^\)[.[(]/.test(ts.slice(j, j + 2))) {
+    const end = t.replace(/\s+$/, ''),
+      // (the closing parenthesis may be on a later line when a formatter wrapped the cast: `(⏎  { … } as T⏎)[k]`; its line breaks stay)
+      closing = /^\s*\)[.[(]/.exec(ts.slice(j, j + 200));
+    if (/[}\]]$/.test(end) && closing) {
       const close = end[end.length - 1],
         open = close === '}' ? '{' : '[';
       let depth = 0,
@@ -84,8 +87,14 @@ module.exports = function untyped(ts: string): string {
           trimmed = whole.replace(/\s+$/, ''),
           litStart = trimmed.length - (end.length - k), // where the literal starts in the whole text
           parenAt = whole.lastIndexOf('(', litStart - 1);
-        out.splice(0, out.length, whole.slice(0, parenAt) + trimmed.slice(litStart));
-        i = j + 1;
+        const breaks = (s: string) => s.replace(/[^\n]/g, ''); // (the line breaks of the text taken out: every line stays where it was)
+        const gap = closing[0].slice(0, -2); // (what comes between the type and the closing parenthesis)
+        out.splice(
+          0,
+          out.length,
+          whole.slice(0, parenAt) + breaks(whole.slice(parenAt + 1, litStart)) + trimmed.slice(litStart) + breaks(gap)
+        );
+        i = j + gap.length + 1;
         continue;
       }
     }
