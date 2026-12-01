@@ -55,9 +55,9 @@ const body = `// The settings search of App Settings (2.3.0): every section titl
 (function (root) {
   // t: the words on the page; k: 'page', 's' (a section or a setting), 'a' (a button); s: the App Settings page; hw: the Timing Hardware page; ct: the Connections page
   const ENTRIES = ${JSON.stringify(entries, null, 0).replace(/\},\{/g, '},\n    {').replace(/^\[/, '[\n    ').replace(/\]$/, '\n  ]')};
-  const PAGE = ${JSON.stringify(Object.fromEntries(PAGES))};
-  const SUB = ${JSON.stringify(SUBS)};
-  const norm = t =>
+  const PAGE = /** @type {Record<string, string>} */ (${JSON.stringify(Object.fromEntries(PAGES))});
+  const SUB = /** @type {Record<string, string>} */ (${JSON.stringify(SUBS)});
+  const norm = (/** @type {any} */ t) =>
     String(t || '')
       .toLowerCase()
       .normalize('NFD')
@@ -65,13 +65,13 @@ const body = `// The settings search of App Settings (2.3.0): every section titl
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
   // where an entry is, in words: "Timing Hardware › DS Electronics"
-  const where = e => [PAGE[e.s], SUB[e.hw] || SUB[e.ct]].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' › ');
+  const where = (/** @type {any} */ e) => [PAGE[e.s], SUB[e.hw] || SUB[e.ct]].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' › ');
   const WORDS = ENTRIES.map(e => norm(e.t + ' ' + where(e)).split(' ')); // (the page counts too: "ds pause")
   // every typed word must start a word of the entry; pages first, then sections and settings, then buttons; shorter first
-  function search(q, max = 12) {
+  function search(/** @type {string} */ q, max = 12) {
     const words = norm(q).split(' ').filter(Boolean);
     if (!words.length) return [];
-    const rank = { page: 0, s: 1, a: 2 };
+    const rank = /** @type {Record<string, number>} */ ({ page: 0, s: 1, a: 2 });
     return ENTRIES.map((e, i) => ({ e, i }))
       .filter(({ i }) => words.every(w => WORDS[i].some(x => x.startsWith(w))))
       .sort((a, b) => rank[a.e.k] - rank[b.e.k] || a.e.t.length - b.e.t.length || a.i - b.i)
