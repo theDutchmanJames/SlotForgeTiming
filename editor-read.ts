@@ -1,4 +1,5 @@
 'use strict';
+import type { Database } from './db.ts';
 // Layout editing needs choices, one framing sample and the selected track,
 // never complete photo-heavy car/driver/track collections.
 const C = require('./catalogue-read');
@@ -77,8 +78,7 @@ function read(
   }
   throw Error('Unsupported editor read.');
 }
-function jsonSource(db: any) {
-  // any: the JSON database (db.ts, a required class)
+function jsonSource(db: Database) {
   const row = (e: string, id: string) => db.list(e).find((r: SF.RecordBase) => r.id === id);
   return {
     revision: () => C.jsonRevision(db),

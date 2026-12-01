@@ -1,12 +1,13 @@
 'use strict';
+import type { SqliteRepository } from './sqlite-repository.ts';
+import type { Database } from './db.ts';
 const { randomUUID, createHash } = require('node:crypto'),
   Resources = require('./renderer/resources');
 const copy = <T>(x: T) => structuredClone(x);
 class JsonResources {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any; // any: the JSON database (db.ts, a required class)
-  constructor(db: any) {
-    // any: the JSON database (db.ts, a required class)
+  declare db: Database;
+  constructor(db: Database) {
     this.db = db;
   }
   ledger() {
@@ -54,7 +55,7 @@ class JsonResources {
     next.checkpoint = null;
     await this.write(next, expectedRevision);
   }
-  async finalize(session: { resourceRunId?: unknown }, laps: unknown) {
+  async finalize(session: { resourceRunId?: unknown }, laps: SF.NewLap[]) {
     const old = this.db.list('sessions').find((s: SF.Session) => s.resourceRunId === session.resourceRunId);
     if (old) {
       await this.db.saved();
@@ -65,9 +66,8 @@ class JsonResources {
 }
 class SqliteResources {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare repo: any; // any: a SqliteRepository of sqlite-repository.ts (a required class)
-  constructor(repository: any) {
-    // any: a SqliteRepository of sqlite-repository.ts (a required class)
+  declare repo: any; // any: a SqliteRepository (sqlite-repository.ts), used untyped: its commands take the page's input as it comes (the worker checks it) and its replies are the worker's (unknown), read by field here
+  constructor(repository: SqliteRepository) {
     this.repo = repository;
   }
   read() {

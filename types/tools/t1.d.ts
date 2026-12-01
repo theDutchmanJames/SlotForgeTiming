@@ -5,6 +5,8 @@
 
 // electron.d.ts names a few page types the tools project leaves out (it has no DOM): they are only declared here, empty, so the file checks.
 // The tools never use these members of Electron (the <webview> tag, video frames, the page's message ports).
+// HTMLElement, MessagePort, VideoFrame and HTMLElementEventMap are empty stand-ins, not the real page types: never use them to type a value
+// (an empty interface accepts almost anything, so a value typed with one is checked against nothing).
 /** A page's video frame (Electron's offscreen paint and shared textures). */
 interface VideoFrame {}
 /** A page element (Electron's <webview> tag extends it). */

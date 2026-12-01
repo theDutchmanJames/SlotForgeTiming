@@ -15,7 +15,7 @@ class SharedLibraryDelivery {
   declare client: SF.SharedLibraryReadClient;
   declare isRacing: () => boolean;
   declare running: Promise<{ deferred?: boolean; sent: number }> | null;
-  declare store: any; // any: the delivery outbox, one of two storages with the same methods (JSON or SQLite), no shared interface yet
+  declare store: SF.PaddockDeliveryStore;
   constructor(
     client: SF.SharedLibraryReadClient,
     store: SharedLibraryDelivery['store'],
@@ -157,4 +157,4 @@ class SharedLibraryDelivery {
 }
 module.exports = SharedLibraryDelivery;
 module.exports.retryAfter = retryAfter;
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { SharedLibraryDelivery }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

@@ -15,14 +15,13 @@ function dependencies(entity: string) {
     ...new Set<string>([
       entity,
       ...(special[entity] || []),
-      ...Object.entries<any>(schema) // any: schema.ts's entities (its module.exports is not typed)
+      ...Object.entries<any>(schema) // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)
         .filter(([, s]) => (s.fields || []).some((f: { type?: string; ref?: string }) => f.type === 'ref' && f.ref === entity))
         .map(([name]) => name)
     ])
   ];
 }
-function remove(d: any, entity: string, id: string, removeLapsWhere: (pred: (l: SF.Lap) => boolean) => void) {
-  // any: db.ts's data or a backend's stand-in for it (untyped there)
+function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeLapsWhere: (pred: (l: SF.Lap) => boolean) => void) {
   if (['tracks', 'drivers', 'slotcars', 'laps'].includes(entity))
     for (const s of d.sessions) {
       const key = entity === 'drivers' ? 'driverId' : 'carId';
@@ -107,7 +106,7 @@ function remove(d: any, entity: string, id: string, removeLapsWhere: (pred: (l: 
   }
   if (entity === 'laps') removeLapsWhere((l: SF.Lap | SF.LapFields) => l.id === id);
   for (const [table, definition] of Object.entries<any>(schema))
-    // any: schema.ts's entities (its module.exports is not typed)
+    // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)
     for (const field of definition.fields || [])
       if (field.type === 'ref' && field.ref === entity) for (const row of d[table] || []) if (row[field.key] === id) row[field.key] = '';
   d[entity] = d[entity].filter((r: { id: string }) => r.id !== id);
@@ -115,7 +114,7 @@ function remove(d: any, entity: string, id: string, removeLapsWhere: (pred: (l: 
 // (2.4) One driver merged into another: the kept driver takes over every lap, result, team place, roster place and class of the duplicate,
 // then the duplicate is removed. relabelLapsWhere(pred, patch) lets the backend change the laps so its own caches stay right.
 function merge(
-  d: any, // any: db.ts's data or a backend's stand-in for it (untyped there)
+  d: Partial<SF.DatabaseFile>,
   fromId: unknown,
   intoId: unknown,
   relabelLapsWhere: (pred: (l: SF.Lap) => boolean, patch: { driverId: string; driverName?: unknown }) => void
@@ -204,7 +203,7 @@ function merge(
     });
   });
   for (const [table, definition] of Object.entries<any>(schema))
-    // any: schema.ts's entities (its module.exports is not typed)
+    // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)
     for (const field of definition.fields || [])
       if (field.type === 'ref' && field.ref === 'drivers')
         for (const row of d[table] || []) if (row[field.key] === fromId) row[field.key] = intoId;

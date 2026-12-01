@@ -1,8 +1,8 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 const C = require('./sqlite-catalogue');
 const { fields, deliverySummary } = require('./paddock-storage');
-function subtree(s: any, entity: string, id: string, parts: string[]) {
-  // any: the working store (sqlite-working.ts, a required class)
+function subtree(s: WorkingStore, entity: string, id: string, parts: string[]) {
   // Signed configurations are opaque: preserve empty objects and arrays using
   // their recorded shape, rather than reconstructing only existing scalar leaves.
   const record = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
@@ -36,8 +36,8 @@ function subtree(s: any, entity: string, id: string, parts: string[]) {
   }
   return value;
 }
-function read(s: any, kind: string, o: any = {}) {
-  // any: the working store (sqlite-working.ts, a required class); any: a read request (its kind says which fields it has; checked where read)
+function read(s: WorkingStore, kind: string, o: any = {}) {
+  // any: a read request (its kind says which fields it has; checked where read)
   return s.transaction(() => {
     if (kind === 'collectionMigration') {
       const M = require('./paddock-collection-store');

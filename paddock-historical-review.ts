@@ -1,4 +1,5 @@
 'use strict';
+import type { Paddock } from './paddock.ts';
 const S = require('./paddock-historical-store');
 const blocked = new Set<string>([
   'RECOVERY_CHANGED',
@@ -15,8 +16,8 @@ const blocked = new Set<string>([
 ]);
 const stopped = (p: { stopped?: boolean; quiescing?: boolean; isRacing?: () => boolean }) => p.stopped || p.quiescing || p.isRacing?.();
 const methods = {
-  historicalReview(this: any, o: any = {}) {
-    // any: the Paddock client (paddock.ts; its module.exports is not typed); any: untrusted IPC payload (checked by the historical store)
+  historicalReview(this: Paddock, o: any = {}) {
+    // any: untrusted IPC payload (checked by the historical store)
     if (o.action === 'list') return this.storage.historicalRead({ kind: 'list' });
     return this.exclusive(async () => {
       if (stopped(this)) throw Error('Finish the race before submitting or changing historical evidence.');
@@ -42,8 +43,7 @@ const methods = {
       return this.sendHistoricalReview(o.id);
     });
   },
-  async sendHistoricalReview(this: any, id: string) {
-    // any: the Paddock client (paddock.ts; its module.exports is not typed)
+  async sendHistoricalReview(this: Paddock, id: string) {
     const row = await this.storage.historicalRead({ kind: 'get', id });
     if (!row) throw Error('Historical submission not found.');
     if (row.state === 'blocked' || row.state === 'complete') return S.summary(row);
@@ -111,7 +111,7 @@ const methods = {
           }
         }
         if (!r) {
-          const call = (path: string, body: unknown, limit: number | undefined, recovery: unknown, method?: string) =>
+          const call = (path: string, body: unknown, limit: number | undefined, recovery: string | undefined, method?: string) =>
             this.call(path, body, limit || 131072, recovery, method);
           r =
             U.supported(this.historyCapability, 'import') && Buffer.byteLength(JSON.stringify(frozen.request)) > U.CHUNK
@@ -152,8 +152,7 @@ const methods = {
       });
     }
   },
-  async syncHistoricalReviews(this: any) {
-    // any: the Paddock client (paddock.ts; its module.exports is not typed)
+  async syncHistoricalReviews(this: Paddock) {
     const c = (await this.connection()).connection;
     if (stopped(this) || c?.mode !== 'local' || c.automatic === false) return;
     const row = (await this.storage.historicalRead({ kind: 'list' }))

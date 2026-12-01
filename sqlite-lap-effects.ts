@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Transaction-local input snapshots, never persisted as source data. Unknown
 // mutation paths conservatively invalidate; repeated edits compare with the
 // first value before the command, not an intermediate value.
@@ -28,8 +29,7 @@ function signatures(value: Record<string, unknown> | null) {
     Object.entries(keys).map(([kind, list]) => [kind, value === null ? null : JSON.stringify(list.map(k => [typeof value[k], value[k]]))])
   );
 }
-function remember(s: any, id: string, insert = false) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function remember(s: WorkingStore, id: string, insert = false) {
   if (!s.changed) return;
   let changes = commands.get(s.changed);
   if (!changes) {
@@ -40,8 +40,7 @@ function remember(s: any, id: string, insert = false) {
   const row = insert ? null : s.statement("SELECT json FROM fields WHERE entity='laps' AND id=? AND path='[]'").get(id);
   changes.set(id, { before: signatures(row ? JSON.parse(row.json) : null) });
 }
-function changed(s: any, id: string, kind: string) {
-  // any: the SQLite working store (sqlite-working.ts; its module.exports is not typed)
+function changed(s: WorkingStore, id: string, kind: string) {
   const row = commands.get(s.changed)?.get(id);
   if (!row) return true;
   if (!row.after) {

@@ -1,7 +1,7 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Finalization identities outlive deleted results so stale recovery cannot re-create them.
-function upgrade(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function upgrade(s: WorkingStore) {
   s.transaction(() => {
     const version = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
     if (['5', '6'].includes(version)) {
@@ -9,7 +9,7 @@ function upgrade(s: any) {
       return;
     }
     if (version !== '4') throw Error('Unsupported finalization format.');
-    s.db.exec('CREATE TABLE session_finalizations(saveKey TEXT PRIMARY KEY,sessionId TEXT NOT NULL)');
+    s.db!.exec('CREATE TABLE session_finalizations(saveKey TEXT PRIMARY KEY,sessionId TEXT NOT NULL)');
     for (const row of s.statement("SELECT id,json FROM fields WHERE entity='sessions' AND path='[\"saveKey\"]'").all()) {
       const key = JSON.parse(row.json);
       if (typeof key === 'string' && key) s.statement('INSERT INTO session_finalizations VALUES(?,?)').run(key, row.id);
@@ -18,7 +18,7 @@ function upgrade(s: any) {
     // Opening an older working format has no command context yet. Track internal
     // revision updates while reconciling, without manufacturing a user command.
     const changed = s.changed;
-    s.changed = new Map<any, any>();
+    s.changed = new Map<string, { entity: string; id: string }>();
     try {
       reconcile(s);
     } finally {
@@ -26,12 +26,11 @@ function upgrade(s: any) {
     }
   });
 }
-function saved(s: any, key?: unknown) {
-  // any: the working store (sqlite-working.ts, a required class)
+function saved(s: WorkingStore, key?: unknown) {
   return typeof key === 'string' ? s.statement('SELECT sessionId FROM session_finalizations WHERE saveKey=?').get(key) : null;
 }
-function tokenSettings(s: any, all: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: the stored Time Token sessions (checked here)
+function tokenSettings(s: WorkingStore, all: any) {
+  // any: the stored Time Token sessions (checked here)
   if (!all || typeof all !== 'object' || Array.isArray(all)) return all;
   const next = structuredClone(all);
   for (const [id, run] of Object.entries(next) as [string, any][]) {
@@ -43,15 +42,13 @@ function tokenSettings(s: any, all: any) {
   }
   return next;
 }
-function complete(s: any, key: unknown, id: string) {
-  // any: the working store (sqlite-working.ts, a required class)
+function complete(s: WorkingStore, key: unknown, id: string) {
   if (typeof key !== 'string' || !key || key.length > 200) throw Error('Invalid finalization identity.');
   s.statement('INSERT INTO session_finalizations VALUES(?,?)').run(key, id);
   reconcile(s);
   s.checkpoint('finalization-reconciled');
 }
-function reconcile(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function reconcile(s: WorkingStore) {
   const resume = s.field('@meta', 'raceResume', ['race', 'storageRunId']);
   if (saved(s, resume.value)) s.replace('@meta', 'raceResume', null);
   const tokens = s.get('@meta', 'settings')?.value?.tokenSessions;

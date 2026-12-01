@@ -21,7 +21,7 @@ function createController(
   const notify = options.onEvent || (() => {}),
     platform = options.platform || process.platform;
   let child: import('node:child_process').ChildProcessWithoutNullStreams | null = null,
-    config: any = null, // any: the port's configuration (renderer/parallel.ts config(), untyped there)
+    config: any = null, // any: the port's configuration (renderer/parallel.ts config(): a page script outside the main project, so its types cannot be imported here)
     connected = false,
     busy = false,
     offset = 0,

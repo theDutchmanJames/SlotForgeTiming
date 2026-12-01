@@ -1,4 +1,6 @@
 'use strict';
+import type { SharedLibraryDelivery } from './shared-library-delivery.ts';
+import type { MergeView } from './shared-library-merges.ts';
 // Direct common-engine client. Network credentials, discovery and Review are
 // deliberately outside this boundary; no HTTP fallback is possible here.
 const { randomUUID } = require('node:crypto');
@@ -50,17 +52,17 @@ class SharedLibraryClient {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare aliases: Map<string, string>;
   declare bootstrap: any; // any: wire data (what the library said when it opened)
-  declare delivery: any; // any: a SharedLibraryDelivery (shared-library-delivery.ts), whose type cannot be imported (the file sets module.exports, it has no export)
+  declare delivery: SharedLibraryDelivery | undefined; // (from startDelivery on)
   declare deliveryError: string | undefined;
   declare handle: import('./vendor/slotforge-library/index.cjs').Handle; // (the open library: its methods typed by the library's index.d.cts)
   declare historyTimer: ReturnType<typeof setTimeout> | undefined;
   declare initial: any; // any: wire data (the library's status when it opened)
   declare installationId: string;
   declare isRacing: (() => boolean) | undefined;
-  declare localMatches: ((results: unknown) => Promise<unknown>) | undefined; // (shared-library-records.ts)
-  declare merges: any; // any: a MergeView (shared-library-merges.ts), whose type cannot be imported (the file sets module.exports, it has no export)
+  declare localMatches: ((results: any[]) => Promise<unknown>) | undefined; // any: wire data (Paddock's history results; set by shared-library-records.ts)
+  declare merges: MergeView | undefined; // (once the library has merges)
   declare reverse: Map<string, string>;
-  declare storage: any; // any: the save journal, one of two storages with the same methods (paddock-storage.ts or sqlite-paddock.ts), no shared interface yet
+  declare storage: SF.PaddockStorage; // (the save journal)
   declare tail: Promise<unknown>;
   static async open({
     installationId,
@@ -98,7 +100,7 @@ class SharedLibraryClient {
       client.initial = await handle.status();
       await client.loadAliases();
       if (mergeCompatibility) {
-        client.merges = new (require('./shared-library-merges').MergeView)(client);
+        client.merges = new (require('./shared-library-merges').MergeView)(client) as MergeView;
         await client.merges.refresh();
       }
       return client;
@@ -371,7 +373,7 @@ class SharedLibraryClient {
     if (this.closed || this.paused || !this.delivery) return;
     this.historyTimer = setTimeout(() => {
       void this.recoverSaves()
-        .then(() => this.delivery.flush())
+        .then(() => this.delivery!.flush()) // (checked above; it is never taken away)
         .then(
           () => {
             this.deliveryError = '';
@@ -580,4 +582,4 @@ class SharedLibraryClient {
   }
 }
 module.exports = { SharedLibraryClient };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { SharedLibraryClient }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

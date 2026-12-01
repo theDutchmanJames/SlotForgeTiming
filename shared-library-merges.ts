@@ -1,4 +1,5 @@
 'use strict';
+import type { SharedLibraryClient } from './shared-library-client.ts';
 // Private client qualification only. Original aliases and historical evidence
 // stay in SharedLibraryClient; this projection is for current cars/settings.
 const fault = (code: string, message: string) => Object.assign(Error(message), { code });
@@ -48,12 +49,11 @@ function settings(
 }
 class MergeView {
   // (TypeScript: the fields the methods set, type-only)
-  declare client: any; // any: shared-library-client.ts's client (its module.exports is not typed)
+  declare client: SharedLibraryClient;
   declare edges: Map<string, string>;
   declare generation: any; // any: wire data (the library's status when the mappings were read), compared field by field by name
   declare inflight: Promise<void> | null;
-  constructor(client: any) {
-    // any: shared-library-client.ts's client (its module.exports is not typed)
+  constructor(client: SharedLibraryClient) {
     this.client = client;
     this.edges = new Map<string, string>();
     this.generation = null;
@@ -146,4 +146,4 @@ class MergeView {
   }
 }
 module.exports = { MergeView, settings, validFields, FIELDS };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { MergeView }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

@@ -1,4 +1,5 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 // Durable, reviewed one-car envelopes. Small envelopes make uncertain retries and
 // cancellation independent, and never require resplitting an already-sent batch.
 const { randomUUID } = require('node:crypto');
@@ -273,8 +274,7 @@ function change(a: any, input: any) {
   }
   throw Error('Unsupported local transfer operation.');
 }
-function sqlAdapter(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function sqlAdapter(s: WorkingStore) {
   const { setPath } = require('./sqlite-records'),
     { subtree } = require('./sqlite-paddock-read'),
     C = require('./sqlite-catalogue');
@@ -319,8 +319,8 @@ function preview(a: any, id: string) {
   const clean = (c: Record<string, unknown>) => Object.fromEntries(FIELDS.filter(k => k !== 'picture').map(k => [k, c[k] ?? '']));
   return { original: clean(original), current: clean(car), expected: carRevision(a, car) };
 }
-function sqlRead(s: any, o: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: a read request (its kind says which fields it has)
+function sqlRead(s: WorkingStore, o: any) {
+  // any: a read request (its kind says which fields it has)
   const a = sqlAdapter(s);
   if (o.kind === 'source') return a.sourceId();
   if (o.kind === 'list') return a.list();
@@ -331,8 +331,7 @@ function sqlRead(s: any, o: any) {
   }
   throw Error('Invalid transfer read.');
 }
-function sqlCommand(s: any, input: unknown) {
-  // any: the working store (sqlite-working.ts, a required class)
+function sqlCommand(s: WorkingStore, input: unknown) {
   return change(sqlAdapter(s), input);
 }
 module.exports = { ROOT, FIELDS, receipt, change, sqlRead, sqlCommand, terminal, carExport, preview };

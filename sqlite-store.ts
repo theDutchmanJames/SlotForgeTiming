@@ -262,7 +262,8 @@ class SqliteStore {
       }
     return { value, assets };
   }
-  field(entity: string, id: string, parts: unknown) {
+  field(entity: string, id: string, parts: unknown): { present: boolean; value?: any; assets?: SF.SqliteAssetInfo[] } {
+    // any: a stored field of any kind (its JSON parsed), there when present
     if (!Array.isArray(parts) || parts.some(p => typeof p !== 'string')) throw Error('Invalid field path.');
     const row = this.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, JSON.stringify(parts));
     if (!row) return { present: false };
@@ -346,4 +347,4 @@ class SqliteStore {
   }
 }
 module.exports = { SqliteStore, FORMAT, APP_ID, hash, object, encode };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { SqliteStore, FORMAT, APP_ID, hash, object, encode }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require it)

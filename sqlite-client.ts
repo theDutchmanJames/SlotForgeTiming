@@ -151,7 +151,7 @@ class SqliteClient {
   command(command: unknown) {
     return this.request('command', command);
   }
-  compatibilityRead(kind: string, entity: string, value: unknown) {
+  compatibilityRead(kind: string, entity: string, value?: unknown) {
     return this.request('compatibilityRead', kind, entity, value);
   }
   lifecycleBarrier() {
@@ -172,10 +172,10 @@ class SqliteClient {
   bulkImport(file: string, commandId: string, digest: string) {
     return this.request('bulkImport', file, commandId, digest);
   }
-  backupSnapshot(destination: string, info: unknown = {}) {
+  backupSnapshot(destination: unknown, info: unknown = {}) {
     return this.request('backupSnapshot', destination, info);
   }
-  restoreSnapshot(source: string, destination: string) {
+  restoreSnapshot(source: unknown, destination: unknown) {
     return this.request('restoreSnapshot', source, destination);
   }
   exportLegacy(file: string, info: unknown = {}) {
@@ -211,7 +211,7 @@ class SqliteClient {
   raceSeason(options: unknown) {
     return this.request('raceSeason', options);
   }
-  raceCharts(ids: string[]) {
+  raceCharts(ids: unknown) {
     return this.request('raceCharts', ids);
   }
   raceInputs(options: unknown) {
@@ -220,10 +220,10 @@ class SqliteClient {
   editorRead(kind: string, entity: string, value: unknown) {
     return this.request('editorRead', kind, entity, value);
   }
-  referencePage(entity: string, options: unknown) {
+  referencePage(entity: unknown, options: unknown) {
     return this.request('referencePage', entity, options);
   }
-  referenceDetails(entity: string, ids: string[], revision: string) {
+  referenceDetails(entity: unknown, ids: unknown, revision: unknown) {
     return this.request('referenceDetails', entity, ids, revision);
   }
   historyReferences(rows: unknown) {
@@ -247,7 +247,7 @@ class SqliteClient {
   catalogue(entity: string, options: unknown) {
     return this.request('catalogue', entity, options);
   }
-  cataloguePicture(entity: string, id: string, revision: string) {
+  cataloguePicture(entity: unknown, id: unknown, revision: unknown) {
     return this.request('cataloguePicture', entity, id, revision);
   }
   deliveryPayload(key: string, token: string) {
@@ -259,7 +259,7 @@ class SqliteClient {
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.request('snapshot', entity, id, includeMedia);
   }
-  paddockRead(kind: string, options: unknown) {
+  paddockRead(kind: string, options?: unknown) {
     return this.request('paddockRead', kind, options);
   }
   resourceState() {
@@ -295,7 +295,7 @@ class SqliteClient {
     if (!this.closing)
       this.closing = this.request('close').then(
         async (value: unknown) => {
-          await this.worker!.terminate();
+          await this.worker!.terminate(); // (null while a revive is between workers: a latent fault, kept as it is)
           return value;
         },
         (error: Error) => {
@@ -311,8 +311,8 @@ class SqliteClient {
         'SQLite worker cancelled; its outcome is uncertain. Reopen and check the command receipt or migration manifest before retrying.'
       )
     );
-    return this.worker!.terminate();
+    return this.worker!.terminate(); // (null while a revive is between workers: a latent fault, kept as it is)
   }
 }
 module.exports = SqliteClient;
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { SqliteClient }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

@@ -1259,7 +1259,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       if (phase === 'countdown') {
         // each new light says its number: 5, 4, 3, 2, 1
         const n = Number(ctx.lights) || 0;
-        if (n > S.lights! && n >= 1 && n <= 5) ev('countdown' + (6 - n), {});
+        if (n > S.lights! && n >= 1 && n <= 5) ev('countdown' + (6 - n), {}); // (lights was set to 0 when the phase changed, above)
         S.lights = n;
       }
       if (!S.laps.length) {

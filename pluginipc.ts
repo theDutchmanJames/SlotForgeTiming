@@ -1,3 +1,4 @@
+import type { validate as validatePlugin } from './pluginpackage.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   P = require('./pluginpackage');
@@ -50,7 +51,7 @@ function register({
   const display = new (require('./plugindisplayhost').DisplayHost)(runtime);
   runtime.displays = display;
   const rules = new (require('./pluginrulehost').RuleHost)(runtime);
-  let pending: any = null, // any: pluginpackage.ts validate's result (its module.exports is not typed)
+  let pending: Awaited<ReturnType<typeof validatePlugin>> | null = null, // (the plugin package under review)
     busy = false;
   const idle = () => {
     if (isRacing() || timing.reservation) throw Error('Finish the race and finalise its results before changing or running plugins.');
@@ -108,7 +109,7 @@ function register({
     'install',
     async () => {
       P.ok(pending, 'Choose and review a plugin first.');
-      const reviewed = pending,
+      const reviewed = pending!, // (checked just above)
         id = reviewed.manifest.id;
       if (store.state.plugins.some((r: SF.PluginStoreRecord) => r.current.manifest.id === id)) await runtime.stop(id);
       idle();
@@ -193,4 +194,4 @@ function register({
   return runtime;
 }
 module.exports = { register };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { register }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

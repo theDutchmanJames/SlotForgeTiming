@@ -285,7 +285,7 @@ const PerfLib = (function (root: typeof globalThis) {
       due,
       // a row of the history: only once in 30 seconds, and only in a race
       sample(
-        r: any, // any: the snapshot; perfui.ts passes it as unknown
+        r: SF.PerfSnapshot,
         m: any, // any: cleanMain's answer; perfui.ts passes it as unknown
         extra: { heapMB?: number | null; dom?: number | null } | null,
         t = clock()
@@ -986,7 +986,7 @@ const PerfLib = (function (root: typeof globalThis) {
   // ---- the report (to copy and send) ----
   // extra: what only the window knows: { version, when, screen: {w, h, dpr}, look: {depth, layers} | null, links: {on, count, bytes} | null (1.60.6), race: {name, widgets, lanes} | null, speedNote }
   function report(
-    r: any, // any: the snapshot; perfui.ts passes it as unknown
+    r: SF.PerfSnapshot,
     m: any, // any: cleanMain's answer; perfui.ts passes it as unknown
     extra: SF.PerfReportExtra = {}
   ) {

@@ -3,7 +3,7 @@ class DisplayHost {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare busy: boolean;
   declare last: number;
-  declare runtime: any; // any: the plugin runtime (pluginruntime.ts), whose type cannot be imported (the file sets module.exports, it has no export)
+  declare runtime: any; // any: the plugin runtime (pluginruntime.ts Runtime): typed, its reads give unknown values (the plugins' replies, a manifest's fields) that this file uses by field
   constructor(runtime: DisplayHost['runtime']) {
     this.runtime = runtime;
     this.busy = false;

@@ -1,7 +1,21 @@
+import type { TransferModule } from './transfer.ts';
+import type { createServer as createNetServer } from './server.ts';
+import type { ResourceStore } from './resource-store.ts';
+import type { register as registerPlugins } from './pluginipc.ts';
+import type { create as createStartupFeedback } from './startup-feedback.ts';
+import type { createCollector, createWatcher } from './perfstats.ts';
+import type { BackupModule } from './backup.ts';
+import type { QrModule } from './qr.ts';
+import type { SqliteRuntime } from './sqlite-runtime.ts';
+import type { StorageLifecycle } from './storage-lifecycle.ts';
+import type { Database as JsonDatabase } from './db.ts';
+import type { PaddockKeep } from './paddock-keep.ts';
+import type { SharedLibraryClient } from './shared-library-client.ts';
+import type { UpdateCheck } from './update-check.cts';
 const { app, BrowserWindow, ipcMain, dialog, screen, safeStorage } = require('electron');
 // (2.4.0, "Paddock Pit Lane") the Dealership password remembered on this computer (paddock-keep.js), and reconnecting by itself every minute while
 // the Dealership is offline (never during a race)
-let paddockKeepStore: any = null, // any: a PaddockKeep of paddock-keep.ts (required module)
+let paddockKeepStore: PaddockKeep | null = null,
   paddockReconnectTimer: any = null; // any: a Node interval, null until set (Node's clearInterval takes no null)
 function paddockKeep() {
   if (!paddockKeepStore)
@@ -9,7 +23,7 @@ function paddockKeep() {
       available: () => safeStorage.isEncryptionAvailable(),
       encrypt: (text: string) => safeStorage.encryptString(text),
       decrypt: (buf: Buffer) => safeStorage.decryptString(buf)
-    });
+    }) as PaddockKeep;
   return paddockKeepStore;
 }
 function paddockKeepState() {
@@ -29,14 +43,14 @@ function paddockAutoReconnect() {
 }
 const fs = require('fs');
 const path = require('path');
-let Database: any, // any: required module (a require is untyped across files)
-  schema: any, // any: required module (a require is untyped across files)
-  createServer: any, // any: required module (a require is untyped across files)
-  QR: any, // any: required module (a require is untyped across files)
-  transfer: any, // any: required module (a require is untyped across files)
-  backup: any, // any: required module (a require is untyped across files)
-  LiveShare: any, // any: required module (a require is untyped across files)
-  parallel: any; // any: the parallel-port controller of a required module
+let Database: typeof JsonDatabase,
+  schema: unknown, // (schema.ts: given to the page and the server as it is)
+  createServer: typeof createNetServer,
+  QR: QrModule,
+  transfer: TransferModule,
+  backup: BackupModule,
+  LiveShare: any, // any: renderer/liveshare.ts, a script of the page (not a module, and not in this project), so no type of it can be imported here
+  parallel: any; // any: the parallel-port controller (parallelport.ts createController): main hands its methods the page's values as they come, and their parameter types (a pin as a number, a switch as a boolean) do not take unknown values; the methods compare them, so a wrong kind matches nothing
 const os = require('os');
 // Recent errors and warnings of the main process and the main window, in memory only, for "Save diagnostics" (diagnostics.js)
 const errorLog = require('./diagnostics').createErrorLog();
@@ -84,18 +98,18 @@ else
     }
   });
 
-let db: any, // any: required module (the JSON database)
-  sqliteRuntime: any, // any: required module (a require is untyped across files)
-  records: any, // any: required module (the data repository)
-  bulkStorage: any, // any: required module (a require is untyped across files)
-  lifecycle: any, // any: required module (the storage lifecycle)
+let db: JsonDatabase | undefined, // (the JSON database; none on SQLite)
+  sqliteRuntime: SqliteRuntime | undefined, // (the SQLite store, when the profile has one)
+  records: any, // any: one of three repositories used by method name (data-repository.ts, sqlite-app-repository.ts, or either wrapped by shared-library-records.ts wrap), which share no class or interface
+  bulkStorage: any, // any: one of the bulk storages used by method name (bulk-storage.ts JsonBulkStorage or SqliteBulkStorage, or either wrapped by shared-library-bulk.ts wrap), which share no class or interface
+  lifecycle: StorageLifecycle,
   mainWin: Electron.BrowserWindow | undefined,
-  resourceStore: any, // any: required module (a require is untyped across files)
-  pluginHost: any, // any: required module (a require is untyped across files)
-  paddock: any, // any: required module (the Paddock)
-  sharedLibrary: any; // any: required module (the shared library client)
+  resourceStore: ResourceStore,
+  pluginHost: ReturnType<typeof registerPlugins>,
+  paddock: any, // any: the Paddock (paddock.ts): main calls the methods it gets from Object.assign of paddock-local.ts and the other method files, which its class does not list
+  sharedLibrary: any; // any: the shared library client (shared-library-client.ts) or undefined when it is off; main reads it inside callbacks and after try blocks, where a SharedLibraryClient | undefined type is not narrowed by the checks before them
 let startupClosing = false,
-  startupFeedback: any = null; // any: required module (the opening screen)
+  startupFeedback: ReturnType<typeof createStartupFeedback> | null = null;
 const { WorkGate, Shutdown } = require('./work-gate'),
   appWork = new WorkGate();
 // Includes registrations made by feature modules; their existing ownership
@@ -122,7 +136,7 @@ ipcMain.handle = (channel: string, handler: (...args: unknown[]) => unknown) =>
 let pendingRestore: any = null; // any: parsed JSON, checked by backup.check; a backup file chosen for restoring, waiting for the user to confirm
 let pendingRestoreSource: { file: string; sha256: string } | null = null;
 let pendingImport: any = null; // any: parsed JSON, checked by transfer.check; a file chosen for import, waiting for the user to confirm
-let pendingImportList: unknown = null; // (2.4.0) its items with the ones of mine they are (transfer.matches)
+let pendingImportList: ReturnType<TransferModule['matches']> | null = null; // (2.4.0) its items with the ones of mine they are (transfer.matches)
 
 // The app windows only ever show index.html: a link, a dropped file or injected markup may not take a window to another page or open a new one
 function guardWindow(w: Electron.BrowserWindow) {
@@ -380,7 +394,7 @@ async function openingFailed(error: any) {
 // The Live Race pages in their own window, on a second screen when there is one.
 // The race window pushes snapshots here; they are kept (so a window opened late catches up) and passed on.
 let liveWin: Electron.BrowserWindow | null = null;
-let perfCollector: any = null; // any: required module (perfstats); (the Performance report, 1.60.1: it is told when the Live Race window opens and how long that took)
+let perfCollector: ReturnType<typeof createCollector> | null = null; // (the Performance report, 1.60.1: it is told when the Live Race window opens and how long that took)
 const live: SF.LiveRelay = { stat: null, dyn: null };
 function relay(channel: string, payload: unknown, from: Electron.WebContents | null) {
   BrowserWindow.getAllWindows().forEach((w: Electron.BrowserWindow) => {
@@ -405,7 +419,7 @@ const safe =
     }
   };
 // Network access: other devices on the wifi follow the race in a browser (App Settings > Network access)
-const net: { server: any; port: number; error: string } = { server: null, port: 0, error: '' }; // any: the server of server.ts (required module)
+const net: { server: ReturnType<typeof createNetServer> | null; port: number; error: string } = { server: null, port: 0, error: '' };
 let netChain = Promise.resolve();
 const netTokens = new Map<string, SF.RaceDirectorLogin>(); // (audit 2026-11) the Race Director logins outlive a restart of the server (a changed password still logs everyone out)
 function applyNet() {
@@ -522,11 +536,11 @@ function openLiveWindow() {
 
 // ---- the steps of the start of the app (called in this order by startupTask below) ----
 // (locals that several steps share)
-let watch: any, // any: required module (perfstats)
+let watch: ReturnType<typeof createWatcher>,
   backgroundOn: (s: SF.Settings | null | undefined) => boolean,
   paddockOwner: (e: Electron.IpcMainInvokeEvent) => void,
   paddockIdle: (e: Electron.IpcMainInvokeEvent) => void,
-  library: () => any, // any: the shared library client (required module)
+  library: () => SharedLibraryClient,
   resourceOwner: (e: Electron.IpcMainInvokeEvent) => void,
   parallelOwner: (e: Electron.IpcMainInvokeEvent) => void;
 // the core modules
@@ -554,7 +568,7 @@ async function openStorageAndPaddock() {
     },
     sizeOf: Database.approxSize
   });
-  if (db) db.onSave = (info: unknown) => watch.saved(info);
+  if (db) db.onSave = (info: SF.DbSaveReport) => watch.saved(info);
   // since 1.61.2 a change to the database is written to its file in the background: the core goes on while the disk is busy, and the answer to the window comes when the file has the
   // change. The tickbox 'Save changes to the database in the background' (App Settings > General > Performance) switches it off: then the core waits for the disk, as before.
   backgroundOn = (s: SF.Settings | null | undefined) => !(s && typeof s === 'object' && s.backgroundSave === false);
@@ -562,7 +576,7 @@ async function openStorageAndPaddock() {
   if (!sqliteRuntime) {
     lifecycle = new Life.StorageLifecycle(new Life.JsonLifecycleBackend(db));
     await lifecycle.initialize();
-    db.bg = backgroundOn(lifecycle.settings());
+    db!.bg = backgroundOn(lifecycle.settings());
     bulkStorage = new (require('./bulk-storage').JsonBulkStorage)(db);
     records = new (require('./data-repository'))(db, { getResourceStore: () => resourceStore });
   }
@@ -662,7 +676,7 @@ function registerLibraryHandlers() {
   });
   ipcMain.handle('library:car', async (e: Electron.IpcMainInvokeEvent, id: unknown) => {
     paddockIdle(e);
-    return library().editor(id, await records.list('tyrewearsystems'));
+    return library().editor(id as string, await records.list('tyrewearsystems'));
   });
   ipcMain.handle('library:save', (e: Electron.IpcMainInvokeEvent, input: unknown) => {
     paddockIdle(e);
@@ -682,7 +696,7 @@ function registerLibraryHandlers() {
   });
   ipcMain.handle('library:retry', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
     paddockIdle(e);
-    return library().retry(id);
+    return library().retry(id as string); // (an id the page was given; send() finds nothing for another)
   });
   // (audit 2.2.5, #14) App Settings > Connections > Shared Library: the race results that need attention, and their Retry
   ipcMain.handle('library:results', async (e: Electron.IpcMainInvokeEvent) => {
@@ -725,7 +739,7 @@ function registerLibraryHandlers() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const r = await Promise.race([
       c.retryResults(),
-      new Promise(res => {
+      new Promise<{ background: boolean; offered: number; sent: number }>(res => {
         timer = setTimeout(() => res({ background: true, offered: 0, sent: 0 }), 20000);
       })
     ]).finally(() => clearTimeout(timer));
@@ -930,13 +944,12 @@ function registerPluginHandlers() {
 // reading and writing the database
 function registerDatabaseHandlers() {
   ipcMain.handle('voices:report', () => require('./voicereport').collect()); // what this computer offers for text to speech (Audio Settings > Voice report)
-  ipcMain.handle('db:path', () => sqliteRuntime?.file || db.file);
+  ipcMain.handle('db:path', () => sqliteRuntime?.file || db!.file);
   ipcMain.handle('storage:status', async () => ({
     backend: sqliteRuntime ? 'sqlite' : 'json',
     testProfile: !!sqliteTestProfile,
     usage: sqliteRuntime
-      ? await lifecycle
-          .diagnostics()
+      ? await (lifecycle.diagnostics() as Promise<{ database: unknown }>) // (SQLite's: the worker's report)
           .then((v: { database: unknown }) => v.database)
           .catch(() => null)
       : null
@@ -1049,7 +1062,7 @@ function registerResourceAndSessionHandlers() {
   };
   ipcMain.handle('resources:begin', (e: Electron.IpcMainInvokeEvent, id: unknown, context: unknown) => {
     resourceOwner(e);
-    return resourceStore.begin(id, context);
+    return resourceStore.begin(id as string, context); // (the page's profile id: another finds no profile)
   });
   ipcMain.handle('resources:ledger', (e: Electron.IpcMainInvokeEvent) => {
     resourceOwner(e);
@@ -1165,7 +1178,7 @@ function registerBackupHandlers() {
     return {
       saved: true,
       path: filePath,
-      counts: Object.fromEntries(Object.entries<{ count: number }>(c.summary).map(([k, v]) => [k, v.count]))
+      counts: Object.fromEntries(Object.entries<{ count: number }>(c.summary!).map(([k, v]) => [k, v.count]))
     };
   });
   bulkAccess.handle('transfer:open', async (e: Electron.IpcMainInvokeEvent) => {
@@ -1184,7 +1197,7 @@ function registerBackupHandlers() {
       if (!c.ok) return { ...c, file: path.basename(filePaths[0]) };
       pendingImport = bundle;
       // (2.4.0, Backup Vault) every item with the one of mine that it is (the same identity, or the same name)
-      const existing: Record<string, unknown> = {};
+      const existing: Record<string, SF.RecordBase[] | undefined> = {};
       for (const e of transfer.ORDER) if (e !== 'laps' && bundle.items[e]?.length) existing[e] = await records.transferChoices(e);
       pendingImportList = transfer.matches(bundle, existing);
       return {
@@ -1198,7 +1211,8 @@ function registerBackupHandlers() {
       return { ok: false, error: 'The file could not be read: it is not an export file from this app.' };
     }
   });
-  bulkAccess.handle('transfer:apply', async (_e: Electron.IpcMainInvokeEvent, choices: unknown) => {
+  bulkAccess.handle('transfer:apply', async (_e: Electron.IpcMainInvokeEvent, choices: Record<string, string> | null) => {
+    // (an untrusted IPC payload: the page's choice for each item, which plan() only reads by its key and compares)
     if (!pendingImport) throw new Error('No file chosen.');
     await lifecycle.idle();
     bulkAccess.idle();
@@ -1414,7 +1428,7 @@ function registerBackupHandlers() {
       await lifecycle.refreshSettings();
       pendingRestore = null;
     } finally {
-      paddock = sqliteRuntime ? sqliteRuntime.createPaddock() : new (require('./paddock').Paddock)(db);
+      paddock = sqliteRuntime ? (sqliteRuntime as SqliteRuntime).createPaddock() : new (require('./paddock').Paddock)(db); // (SQLite's restore returned above, so TypeScript sees no store here)
       paddock.isRacing = () => !!live.dyn && ['countdown', 'running', 'paused', 'between'].includes(live.dyn.phase);
       paddock.startLocal();
     }
@@ -1521,7 +1535,7 @@ function registerBackupHandlers() {
     if (fs.statSync(b.path).size > 1024 * 1024 * 1024) return { error: 'The file is too big to read.' };
     const c = backup.check(JSON.parse(fs.readFileSync(b.path, 'utf8')));
     if (!c.ok) return { error: c.error };
-    const counts = Object.fromEntries(BackupIndex.KEYS.map((k: string) => [k, c.counts[k] || 0]));
+    const counts = Object.fromEntries(BackupIndex.KEYS.map((k: string) => [k, c.counts![k] || 0]));
     const ix = BackupIndex.read(backupIndexFile);
     BackupIndex.record(ix, b.path, {
       kind: b.kind,
@@ -1951,7 +1965,7 @@ function registerSettingsAndNetHandlers() {
 }
 // the check for a newer release on GitHub (2.4.0: the update check of every SlotForge app, update-check.cjs, as in docs/update-check-handoff.md):
 // once, about 5 seconds after the start; a newer version opens a window with What's new, Skip and Download (into Downloads, checked, never run)
-let updateCheck: any = null, // any: an UpdateCheck of update-check.cts (required module)
+let updateCheck: UpdateCheck | null = null,
   updateTimer: ReturnType<typeof setTimeout> | null = null;
 function startUpdateCheck() {
   {
@@ -1986,7 +2000,7 @@ function startUpdateCheck() {
       onChange: () => {
         if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('update:changed');
       }
-    });
+    }) as UpdateCheck;
     if (fresh && lifecycle.settings().updateCheck === false) {
       try {
         updateCheck.setEnabled(false);
@@ -1995,7 +2009,7 @@ function startUpdateCheck() {
       }
     }
     updateTimer = setTimeout(() => {
-      if (!startupClosing) void updateCheck.startupCheck();
+      if (!startupClosing) void updateCheck!.startupCheck();
     }, 5 * 1000);
     updateTimer.unref?.();
     ipcMain.handle('update:action', async (e: Electron.IpcMainInvokeEvent, action: unknown, payload: any) => {
@@ -2004,22 +2018,22 @@ function startUpdateCheck() {
       if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
         return { error: 'Unknown page.' };
       try {
-        if (action === 'status') return { ok: true, value: updateCheck.status() };
-        if (action === 'check') return { ok: true, value: await updateCheck.check() };
-        if (action === 'enable') return { ok: true, value: updateCheck.setEnabled(payload?.enabled) };
-        if (action === 'skip') return { ok: true, value: updateCheck.skip(payload?.version) };
+        if (action === 'status') return { ok: true, value: updateCheck!.status() };
+        if (action === 'check') return { ok: true, value: await updateCheck!.check() };
+        if (action === 'enable') return { ok: true, value: updateCheck!.setEnabled(payload?.enabled) };
+        if (action === 'skip') return { ok: true, value: updateCheck!.skip(payload?.version) };
         if (action === 'download') {
           // not awaited: the progress and the result reach the window through update:changed
-          updateCheck.startDownload().catch(() => {});
-          return { ok: true, value: updateCheck.status() };
+          updateCheck!.startDownload().catch(() => {});
+          return { ok: true, value: updateCheck!.status() };
         }
-        if (action === 'cancel') return { ok: true, value: updateCheck.cancelDownload() };
+        if (action === 'cancel') return { ok: true, value: updateCheck!.cancelDownload() };
         if (action === 'show') {
-          require('electron').shell.showItemInFolder(updateCheck.downloadedFile());
+          require('electron').shell.showItemInFolder(updateCheck!.downloadedFile());
           return { ok: true, value: { shown: true } };
         }
         if (action === 'open') {
-          await require('electron').shell.openExternal(updateCheck.releaseUrl());
+          await require('electron').shell.openExternal(updateCheck!.releaseUrl());
           return { ok: true, value: { opened: true } };
         }
         throw Error('Unknown update action.');
@@ -2066,8 +2080,10 @@ function startUpdateCheck() {
         },
         storage: await safe(async () => ({
           backend: sqliteRuntime ? 'sqlite' : 'json',
-          file: sqliteRuntime?.file || db.file,
-          usage: sqliteRuntime ? await lifecycle.diagnostics().then((v: { database: unknown }) => v.database) : null
+          file: sqliteRuntime?.file || db!.file,
+          usage: sqliteRuntime
+            ? await (lifecycle.diagnostics() as Promise<{ database: unknown }>).then((v: { database: unknown }) => v.database)
+            : null
         })),
         timing: await safe(() => {
           const s = lifecycle.settings();
@@ -2078,7 +2094,7 @@ function startUpdateCheck() {
           sharedLibrary ? { ...(await sharedLibrary.status()), deliveryError: sharedLibrary.deliveryError || '' } : { available: false }
         ),
         plugins: await safe(async () => (pluginHost?.list ? await pluginHost.list() : 'not available')),
-        update: await safe(() => updateCheck.status()),
+        update: await safe(() => updateCheck!.status()), // (null only when the check failed to start: safe() reports that)
         settings: lifecycle.settings(),
         errors: errorLog.lines()
       };
@@ -2104,7 +2120,9 @@ function libraryProgressText(p: any) {
 const startupTask = app.whenReady().then(async () => {
   if (!gotLock) return;
   try {
-    startupFeedback = require('./startup-feedback').create({ BrowserWindow, quit: () => app.quit() });
+    startupFeedback = require('./startup-feedback').create({ BrowserWindow, quit: () => app.quit() }) as ReturnType<
+      typeof createStartupFeedback
+    >;
     await startupFeedback.ready;
     if (startupClosing) return;
     loadCore();
@@ -2123,7 +2141,9 @@ const startupTask = app.whenReady().then(async () => {
             ask: (options: Electron.MessageBoxOptions) => dialog.showMessageBox(options)
           });
       if (sqliteTestProfile || selection) {
-        sqliteRuntime = await require('./sqlite-runtime').open(sqliteTestProfile || selection.directory, { profileRoot: profile });
+        sqliteRuntime = (await require('./sqlite-runtime').open(sqliteTestProfile || selection.directory, {
+          profileRoot: profile
+        })) as SqliteRuntime;
         ({ records, bulk: bulkStorage, lifecycle, resources: resourceStore } = sqliteRuntime);
       } else db = new Database(path.join(profile, 'slotforge-timing.json'));
     } catch (x: unknown) {

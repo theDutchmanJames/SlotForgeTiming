@@ -169,7 +169,8 @@ declare namespace SF {
     picture?: string;
     availability?: string;
     archived?: boolean;
-    media?: { hash?: string } | null;
+    /** its photo, on the scalable listing only (paddock-scalable.ts media checked it) */
+    media?: PaddockMediaRef | null;
     [field: string]: unknown;
   }
   /** the picture of a catalogue car, by its key (paddock.ts images: catalogueView, catalogueImage, picture) */
@@ -178,7 +179,7 @@ declare namespace SF {
     key: string;
     source?: string;
     picture?: string;
-    media?: unknown;
+    media?: PaddockMediaRef | null;
     localId?: string;
     localKey?: string;
     localHash?: string;
@@ -189,16 +190,6 @@ declare namespace SF {
     id: string;
     name: string;
     address: string;
-  }
-  /** a result delivery as the Paddock storage keeps it (its receipt and payload are what Paddock and paddockrecords.ts made) */
-  interface PaddockClientDelivery {
-    key: string;
-    status?: string;
-    sessionId?: string;
-    databaseId?: string;
-    receipt?: { warnings?: unknown };
-    payload?: { participants?: { carId?: string; displayName?: string }[] };
-    [field: string]: unknown;
   }
   /** a car profile from Paddock (/v1/timing/cars/:id or the scalable profile), after validateProfile */
   interface PaddockClientProfile {

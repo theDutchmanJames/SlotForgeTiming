@@ -1,3 +1,5 @@
+import type { Store } from './pluginstore.ts';
+import type { TimingHost } from './plugintiming.ts';
 const fs = require('node:fs'),
   path = require('node:path');
 const P = require('./pluginpackage'),
@@ -19,11 +21,11 @@ class Runtime {
   declare shutdownPromise: Promise<void> | undefined;
   declare startMs: number;
   declare stopMs: number;
-  declare store: any; // any: pluginstore.ts's Store (its module.exports is not typed)
-  declare timing: any; // any: plugintiming.ts's TimingHost, set by it (its module.exports is not typed)
+  declare store: Store;
+  declare timing: TimingHost | undefined; // (set by plugintiming.ts)
   declare workers: Map<string, any>; // any: a worker record (SF.PluginWorker), read before the checks that it is there
   constructor(
-    store: any, // any: pluginstore.ts's Store (its module.exports is not typed)
+    store: Store,
     launch: (init: unknown) => any, // any: the plugin's process (Electron's UtilityProcess, or a test's stand-in with the same events)
     { disabled = false, canStart = () => true, startMs = 10000, heartbeatMs = 4000, commandMs = 5000, stopMs = 1000 } = {}
   ) {
@@ -306,7 +308,8 @@ class Runtime {
     P.ok(w?.phase === 'running' && !w.stopping, 'Start the plugin first.');
     P.ok(!w.pending, 'A plugin command is already running.');
     P.ok(
-      this.store.get(id).current.manifest.commands.some((c: { id: string }) => c.id === command),
+      // (a running plugin's manifest has its commands: pluginpackage.ts manifest checked them)
+      (this.store.get(id).current.manifest.commands as { id: string }[]).some((c: { id: string }) => c.id === command),
       'Unknown plugin command.'
     );
     return new Promise((resolve, reject) => {
@@ -403,4 +406,4 @@ class Runtime {
   }
 }
 module.exports = { Runtime };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { Runtime }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

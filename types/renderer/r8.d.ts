@@ -191,7 +191,7 @@ declare namespace SF {
 // and the widget timing figures (timing.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
 declare namespace SF {
   /** a board's settings in a grid of livegrid.ts: each grid keeps its own (the Leaderboard's widget settings, a Home card and its options, a Driver stats cell) */
-  type LiveGridOptions = Record<string, any>; // any: each grid that uses these rules keeps its own board settings here
+  type LiveGridOptions = Record<string, any>; // any: settings of a kind each grid's own page decides (Leaderboard, Home card, Driver stats cell), read by name there; as unknown, liveview.ts would need a cast where it hands a matched design id on
   /** a corner cell of a grid (livegrid.ts: column c and row r, from 1) */
   interface LiveGridCorner {
     c: number;
@@ -323,7 +323,9 @@ declare namespace SF {
   /** the race setup as the widgets read it (a preview has only some of its fields, its session type always; solo and ofType: a Solo race, a race of another kind) */
   type TimingSetup = Partial<RaceSetup> & { sessionType: string; solo?: boolean; ofType?: string };
   /** a car a widget shows (timing.ts): the engine's car, a virtual rival, or an overall car of a board that counts over all heats
-   * (overallState: virtual, with the car that is racing now as real; it has the fields of a car the widgets read, the rest are missing) */
+   * (overallState: virtual, with the car that is racing now as real; it has the fields of a car the widgets read, the rest are missing).
+   * Note: it is typed as a whole Car although an overall car lacks the fields no widget reads, so the type promises more than such a car has:
+   * code that reads another field of a car here must check that it is there (Partial<Car> would make every widget check every field). */
   interface TimingCar extends Car {
     /** an overall car: the car racing now (null: the driver is not on track) */
     real?: Car | null;

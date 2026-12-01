@@ -1,10 +1,10 @@
 'use strict';
+import type { SqliteClient } from './sqlite-client.ts';
 // Opt-in async adapter for working copies. Callers retain commandId across uncertain retries.
 class SqliteRepository {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any; // any: a SqliteClient of sqlite-client.ts (a required class)
-  constructor(client: any) {
-    // any: a SqliteClient of sqlite-client.ts (a required class)
+  declare client: SqliteClient;
+  constructor(client: SqliteClient) {
     this.client = client;
   }
   execute(commandId: unknown, type: string, values: Record<string, unknown>) {
@@ -126,4 +126,4 @@ class SqliteRepository {
   }
 }
 module.exports = SqliteRepository;
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { SqliteRepository }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

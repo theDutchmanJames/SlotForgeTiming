@@ -1,11 +1,11 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 const D = require('./dashboard-read'),
   Race = require('./race-read'),
   C = require('./sqlite-catalogue'),
   R = require('./sqlite-references'),
   H = require('./history-read');
-function source(s: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function source(s: WorkingStore) {
   return {
     revision: () => C.revision(s),
     homeSummary: (o: unknown, context: unknown) => require('./sqlite-home').summary(s, o, context),
@@ -49,20 +49,11 @@ function source(s: any) {
     }
   };
 }
-const home = (s: any, o: unknown) =>
-  // any: the working store (sqlite-working.ts, a required class)
-  s.transaction(() => D.home(source(s), o));
-const navigation = (s: any, o: unknown) =>
-  // any: the working store (sqlite-working.ts, a required class)
-  s.transaction(() => D.navigation(source(s), o));
-const race = (s: any, o: unknown) =>
-  // any: the working store (sqlite-working.ts, a required class)
-  s.transaction(() => Race.read(source(s), o));
-const charts = (s: any, ids: string[]) =>
-  // any: the working store (sqlite-working.ts, a required class)
-  s.transaction(() => require('./display-read').charts(source(s), ids));
-const season = (s: any, o: unknown) =>
-  // any: the working store (sqlite-working.ts, a required class)
+const home = (s: WorkingStore, o: unknown) => s.transaction(() => D.home(source(s), o));
+const navigation = (s: WorkingStore, o: unknown) => s.transaction(() => D.navigation(source(s), o));
+const race = (s: WorkingStore, o: unknown) => s.transaction(() => Race.read(source(s), o));
+const charts = (s: WorkingStore, ids: string[]) => s.transaction(() => require('./display-read').charts(source(s), ids));
+const season = (s: WorkingStore, o: unknown) =>
   s.transaction(() => {
     const H = require('./sqlite-history');
     return require('./season-read').read(

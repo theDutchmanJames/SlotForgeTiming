@@ -1,4 +1,5 @@
 'use strict';
+import type { Database } from './db.ts';
 const crypto = require('node:crypto'),
   Records = require('./paddockrecords');
 const { hash, checkedReceipt, TERMINAL_CODES } = require('./paddock');
@@ -7,12 +8,11 @@ const { keyOf } = require('./delivery-key');
 // Only delivery metadata changes; photos, captures and unrelated rows are untouched.
 class JsonDeliveryStore {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any; // any: the JSON database (db.ts, a required class)
+  declare db: Database;
   declare keys: Map<string, number>;
   declare sequence: number;
   declare tail: Promise<unknown>;
-  constructor(db: any) {
-    // any: the JSON database (db.ts, a required class)
+  constructor(db: Database) {
     this.db = db;
     this.keys = new Map<string, number>();
     this.sequence = 0;
@@ -181,4 +181,4 @@ class JsonDeliveryStore {
   }
 }
 module.exports = JsonDeliveryStore;
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { JsonDeliveryStore }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

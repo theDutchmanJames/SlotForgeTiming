@@ -1,4 +1,6 @@
 'use strict';
+import type { SqliteStore as SqliteStoreClass, hash as hashOf } from './sqlite-store.ts';
+import type { WorkingStore } from './sqlite-working.ts';
 // Bulk operations on the active working generation; restore always creates a separate copy.
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -6,7 +8,7 @@ const fs = require('node:fs'),
 const Transfer = require('./transfer'),
   Backup = require('./backup'),
   schema = require('./schema');
-const { SqliteStore, hash } = require('./sqlite-store');
+const { SqliteStore, hash }: { SqliteStore: typeof SqliteStoreClass; hash: typeof hashOf } = require('./sqlite-store');
 const MAX_TRANSFER = 48 * 1024 * 1024,
   MAX_LEGACY = require('./sqlite-migration').MAX_JSON_BYTES;
 const FORMAT = 'slotforge-timing-sqlite-backup';
@@ -59,7 +61,7 @@ function verify(file: string) {
     let records = 0,
       assets = 0;
     for (const row of store.statement('SELECT entity,id FROM records').iterate()) {
-      const record = store.get(row.entity, row.id);
+      const record = store.get(row.entity, row.id)!;
       for (const asset of record.assets) {
         let value = record.value;
         for (const part of asset.path) {
@@ -95,8 +97,7 @@ function verify(file: string) {
 // (2.4.0, speed) The copy of a backup: the write log is moved into the database file and the file copied, a few seconds for 1.2 GB.
 // VACUUM INTO (still used when the log cannot be emptied) rebuilt every index: 54 s, while Timing could not read or save anything.
 // A database with much free space (more than a tenth of its pages) is still copied with VACUUM INTO, so a backup stays compact.
-function copyInto(store: any, staging: string) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function copyInto(store: SqliteStoreClass, staging: string) {
   const free = store.statement('PRAGMA freelist_count').get().freelist_count,
     pages = store.statement('PRAGMA page_count').get().page_count;
   const done = free * 10 <= pages ? store.statement('PRAGMA wal_checkpoint(TRUNCATE)').get() : null;
@@ -108,10 +109,9 @@ function copyInto(store: any, staging: string) {
     } finally {
       copy.close();
     }
-  } else store.db.prepare('VACUUM INTO ?').run(staging); // Includes committed WAL contents, not just the main file.
+  } else store.db!.prepare('VACUUM INTO ?').run(staging); // Includes committed WAL contents, not just the main file.
 }
-function begin(store: any, destination: string) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function begin(store: SqliteStoreClass, destination: string) {
   // Exclusive directory: errors or worker cancellation leave an unpublished staging copy.
   require('./storage-space').check(
     destination,
@@ -123,8 +123,12 @@ function begin(store: any, destination: string) {
   copyInto(store, staging);
   return staging;
 }
-function snapshot(store: any, destination: string, info: SF.TransferInfo = {}, checkpoint: (stage: string) => void = () => {}) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function snapshot(
+  store: SqliteStoreClass,
+  destination: string,
+  info: SF.TransferInfo = {},
+  checkpoint: (stage: string) => void = () => {}
+) {
   const staging = begin(store, destination);
   checkpoint('snapshot-written');
   sync(staging);
@@ -132,8 +136,7 @@ function snapshot(store: any, destination: string, info: SF.TransferInfo = {}, c
 }
 // (2.4.0, speed) The same backup, checked in a helper thread: the full check of a 1.1 GB copy takes over two minutes, and the database
 // worker answers Timing meanwhile (it only reads the copy, never the open database). Published only when every check passed, as before.
-async function snapshotAside(store: any, destination: string, info: SF.TransferInfo = {}) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+async function snapshotAside(store: SqliteStoreClass, destination: string, info: SF.TransferInfo = {}) {
   const staging = begin(store, destination);
   sync(staging);
   const { Worker } = require('node:worker_threads');
@@ -201,8 +204,7 @@ function restore(source: string, destination: string, checkpoint: (stage: string
   fs.renameSync(staging, path.join(destination, 'working.sqlite'));
   return { destination, ...counts };
 }
-function reader(store: any) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function reader(store: SqliteStoreClass) {
   let size = 0;
   const cache = new Map<string, unknown>();
   const findRecord = (entity: string, id: string) => {
@@ -239,16 +241,14 @@ function reader(store: any) {
     }
   };
 }
-function collect(store: any, picks: unknown, deps = true, info: SF.TransferInfo = {}) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function collect(store: SqliteStoreClass, picks: unknown, deps = true, info: SF.TransferInfo = {}) {
   return store.transaction(() => Transfer.collect(reader(store), picks, deps, info));
 }
-function dependencies(store: any, picks: unknown) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function dependencies(store: SqliteStoreClass, picks: unknown) {
   return store.transaction(() => Transfer.dependencies(reader(store), picks));
 }
-function importItems(store: any, { bundle }: any) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed); any: untrusted command (its bundle checked by transfer.ts apply)
+function importItems(store: WorkingStore, { bundle }: any) {
+  // any: untrusted command (its bundle checked by transfer.ts apply)
   // Reuse remapping/legacy upgrades; only existing titles and field definitions are needed.
   const data: Record<string, any> = {
     // any: rows of any kind by kind, the custom fields and savedKey (a stand-in for db.ts's data, for transfer.ts apply)
@@ -271,8 +271,7 @@ function importItems(store: any, { bundle }: any) {
   store.checkpoint('import-written');
   return counts;
 }
-function importFile(store: any, file: string, commandId: unknown, expectedHash: unknown) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function importFile(store: WorkingStore, file: string, commandId: unknown, expectedHash: unknown) {
   const bundle = readJson(file, MAX_TRANSFER),
     actual = hash(JSON.stringify(bundle));
   if (actual !== expectedHash) throw Error('Import file changed since review. Review it again.');
@@ -284,8 +283,7 @@ function inspect(file: string) {
   if (!result.ok) throw Error(result.error);
   return { ...result, sha256: hash(JSON.stringify(bundle)) };
 }
-function exportLegacy(store: any, file: string, info: SF.TransferInfo = {}, checkpoint: (stage: string) => void = () => {}) {
-  // any: sqlite-store.ts's SqliteStore (its module.exports is not typed)
+function exportLegacy(store: SqliteStoreClass, file: string, info: SF.TransferInfo = {}, checkpoint: (stage: string) => void = () => {}) {
   // Write one record at a time within one snapshot. No database-sized IPC or JSON string.
   if (fs.existsSync(file)) throw Error('Choose a new export filename; existing files are not overwritten.');
   const temp = file + '.' + crypto.randomUUID() + '.pending',
@@ -305,12 +303,12 @@ function exportLegacy(store: any, file: string, info: SF.TransferInfo = {}, chec
       for (const root of store.statement('SELECT key,kind FROM roots ORDER BY ordinal').iterate()) {
         write((firstRoot ? '' : ',') + JSON.stringify(root.key) + ':');
         firstRoot = false;
-        if (root.kind === 'meta') write(JSON.stringify(store.get('@meta', root.key, true).value));
+        if (root.kind === 'meta') write(JSON.stringify(store.get('@meta', root.key, true)!.value));
         else {
           write('[');
           let first = true;
           for (const row of store.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').iterate(root.key)) {
-            write((first ? '' : ',') + JSON.stringify(store.get(root.key, row.id, true).value));
+            write((first ? '' : ',') + JSON.stringify(store.get(root.key, row.id, true)!.value));
             first = false;
             checkpoint('record-written');
           }

@@ -1,4 +1,6 @@
 'use strict';
+import type { SqliteRepository } from './sqlite-repository.ts';
+import type { SqliteClient } from './sqlite-client.ts';
 const { randomUUID } = require('node:crypto');
 const Records = require('./paddockrecords');
 const { hash, profilePatch, validateProfile, COPY_FIELDS, receiptWarnings } = require('./paddock');
@@ -617,8 +619,8 @@ class JsonPaddockStorage {
 }
 class SqlitePaddockStorage {
   // (TypeScript: the fields the methods set, type-only)
-  declare client: any; // any: the SQLite worker's client (its module.exports is not typed)
-  declare repo: any; // any: sqlite-repository.ts SqliteRepository (its module.exports is not typed)
+  declare client: SqliteClient;
+  declare repo: any; // any: a SqliteRepository (sqlite-repository.ts), used untyped: its commands take the page's input as it comes (the worker checks it) and its replies are the worker's (unknown), read by field here
   collectionRead(o: unknown) {
     return this.client.paddockRead('collectionMigration', o);
   }
@@ -662,8 +664,7 @@ class SqlitePaddockStorage {
   localChange(input: unknown) {
     return this.repo.execute(randomUUID(), 'localLibraryTransfer', input);
   }
-  constructor(repository: any) {
-    // any: sqlite-repository.ts SqliteRepository (its module.exports is not typed)
+  constructor(repository: SqliteRepository) {
     this.repo = repository;
     this.client = repository.client;
   }
@@ -739,4 +740,4 @@ function nextGuard(previous: any, current: unknown, raced: unknown[]) {
   return { ...g, older };
 }
 module.exports = { JsonPaddockStorage, SqlitePaddockStorage, deliverySummary, fields, sharedGuard, nextGuard };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { JsonPaddockStorage, SqlitePaddockStorage, deliverySummary }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

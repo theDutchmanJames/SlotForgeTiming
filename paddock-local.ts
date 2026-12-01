@@ -51,7 +51,7 @@ module.exports = {
     const entries = await this.localChoices();
     return entries.map((d: SF.PaddockLocalFound) => ({ key: d.key, databaseId: d.databaseId, name: d.name }));
   },
-  async ensureLocal(connection: SF.PaddockLocalConnection | null | undefined) {
+  async ensureLocal(connection: SF.PaddockClientConnection | null | undefined) {
     if (connection?.mode !== 'local' || connection.automatic === false) throw Error('Reconnect the local Paddock library first.');
     // (audit 2.2.5) The library found last time is asked first, while its descriptor file is still there unchanged: the whole discovery folder is
     // read again (on Windows with a PowerShell check of its permissions) only when that library is gone or no longer answers, not at every poll.
@@ -158,7 +158,7 @@ module.exports = {
     });
   },
   async localCall(
-    connection: SF.PaddockLocalConnection,
+    connection: SF.PaddockClientConnection,
     route: string,
     body: unknown,
     limit: number | undefined,

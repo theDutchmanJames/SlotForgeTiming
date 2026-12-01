@@ -1,4 +1,5 @@
 'use strict';
+import type { Paddock } from './paddock.ts';
 // Read-only central history. No central result is imported into Timing's measured
 // laps or mileage tables: doing so would count an acknowledged race twice.
 const { createHash } = require('node:crypto');
@@ -220,12 +221,12 @@ module.exports = {
   cacheRow,
   matches,
   methods: {
-    historyRead(this: any, options: any = { kind: 'list' }) {
-      // any: the Paddock client (paddock.ts; its module.exports is not typed); any: untrusted IPC payload, checked by route
+    historyRead(this: Paddock, options: any = { kind: 'list' }) {
+      // any: untrusted IPC payload, checked by route
       // Existing SSE supplies hints. This local IPC query does not scan history or
       // issue a network request and does not acknowledge the remote change cursor.
       if (options?.kind === 'hint')
-        return this.connection().then(async ({ connection: c }: { connection: SF.PaddockLocalConnection | null }) => {
+        return this.connection().then(async ({ connection: c }: { connection: SF.PaddockClientConnection | null }) => {
           const sync = c?.mode === 'local' ? await this.storage.historySyncRead({ kind: 'hint', databaseId: c.databaseId }) : null;
           return {
             databaseId: c?.mode === 'local' ? c.databaseId : null,

@@ -1,4 +1,5 @@
 'use strict';
+import type { context as historyContext } from './shared-library-history.ts';
 // Exact unsupported session evidence in the common file. This is deliberately
 // separate from measured history: no record eligibility or mileage is inferred.
 const hash = require('./paddock-value-hash'),
@@ -30,7 +31,7 @@ function append(
   old: any, // any: the stored delivery before it, read by name
   action: string,
   reason: string,
-  current: any // any: shared-library-history.ts context's result (its module.exports is not typed)
+  current: ReturnType<typeof historyContext> // (shared-library-history.ts context's result, or null for a new one)
 ) {
   const c = current || require('./shared-library-history').context(s),
     prior =

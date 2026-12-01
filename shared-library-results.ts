@@ -1,4 +1,5 @@
 'use strict';
+import type { SharedLibraryClient } from './shared-library-client.ts';
 // Adapt shared history to Timing's established Results and Records contract.
 // Do not turn a storage provenance model into another user-facing results page.
 const H = require('./history-read'),
@@ -25,7 +26,7 @@ function identity(id: string, own: string) {
 const missingCache = new WeakMap(); // (for each Timing store)
 async function ownMissing(
   base: any, // any: the Timing store (a required repository)
-  client: any, // any: the shared library client (a required class)
+  client: SharedLibraryClient,
   localRevision: string,
   token: unknown,
   read: any // any: reads the library (its replies are wire data)
@@ -40,7 +41,7 @@ async function ownMissing(
 }
 async function sessions(
   base: any, // any: the Timing store (a required repository)
-  client: any, // any: the shared library client (a required class)
+  client: SharedLibraryClient,
   pool: string,
   cursor: { localOffset?: number; offset?: number; sharedOffset?: number } | null | undefined,
   localRevision: string,
@@ -144,7 +145,7 @@ async function sessions(
 }
 async function detail(
   base: any, // any: the Timing store (a required repository)
-  client: any, // any: the shared library client (a required class)
+  client: SharedLibraryClient,
   pool: string,
   id: string,
   options: unknown,
@@ -335,7 +336,7 @@ async function allLocalLaps(base: any, pool: string, id: string, revision: strin
   return d?.laps || [];
 }
 async function currentOriginal(
-  client: any, // any: the shared library client (a required class)
+  client: SharedLibraryClient,
   sourceId: string,
   state: { provenance?: string; contentHash?: string },
   raw: { session?: unknown; laps?: SF.Lap[] }

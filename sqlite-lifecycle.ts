@@ -1,7 +1,8 @@
 'use strict';
+import type { WorkingStore } from './sqlite-working.ts';
 const { validResume } = require('./storage-lifecycle');
-function setResume(store: any, { snapshot, expectedRevision }: any) {
-  // any: the working store (sqlite-working.ts, a required class); any: command payload (checked here)
+function setResume(store: WorkingStore, { snapshot, expectedRevision }: any) {
+  // any: command payload (checked here)
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || store.revision('@meta', 'raceResume') !== expectedRevision)
     throw Error('Recovery revision conflict. Reload before saving.');
   if (snapshot !== null && !validResume(snapshot)) throw Error('Invalid race recovery snapshot.');
@@ -12,8 +13,7 @@ function setResume(store: any, { snapshot, expectedRevision }: any) {
   store.checkpoint('recovery-written');
   return { revision: store.revision('@meta', 'raceResume') };
 }
-function diagnostics(store: any) {
-  // any: the working store (sqlite-working.ts, a required class)
+function diagnostics(store: WorkingStore) {
   const now = Date.now();
   if (store.lifecycleStats && now - store.lifecycleStats.at < 60000) return store.lifecycleStats.value;
   const pageSize = store.statement('PRAGMA page_size').get().page_size,

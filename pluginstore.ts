@@ -232,4 +232,4 @@ class Store {
   }
 }
 module.exports = { Store, within, noLinks, removeTree };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
+export type { Store }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

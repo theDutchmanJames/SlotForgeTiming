@@ -173,14 +173,14 @@ const KIND_LABEL = {
 function fileFor(latest: SF.UpdateRelease | null, edition: SF.UpdateEdition = {}, prefix = PREFIX) {
   if (!latest) return null;
   const arch = edition.arch || 'x64';
-  const kind: any = kindOf(edition); // any: the kind of copy, or null on another platform: used as a key (null finds nothing)
+  const kind = kindOf(edition); // (the kind of copy, or null on another platform: used as a key, where null finds nothing)
   const wanted: string[] | undefined = ({
     setup: [`Setup-${arch}.exe`],
     portable: [`Portable-${arch}.exe`],
     mac: ['mac-universal.dmg', `mac-${arch}.dmg`],
     appimage: [`linux-${arch === 'x64' ? 'x86_64' : arch}.AppImage`],
     deb: [`linux-${arch === 'x64' ? 'amd64' : arch}.deb`],
-  } as Record<string, string[]>)[kind];
+  } as Record<string, string[]>)[kind as string];
   if (!wanted) return null;
   for (const end of wanted) {
     const found = latest.assets.find(a => a.name === `${prefix}-${latest.version}-${end}`);
@@ -304,13 +304,13 @@ class UpdateCheck {
     const { enabled, lastCheck, latest, skipped, lastError } = this.state;
     const newer = !!latest && compare(latest.version, this.current) > 0;
     const file = newer ? fileFor(latest, this.edition, this.prefix) : null;
-    const kind: any = kindOf(this.edition); // any: the kind of copy, or null on another platform: used as a key (null finds nothing)
+    const kind = kindOf(this.edition); // (the kind of copy, or null on another platform: used as a key, where null finds nothing)
     return {
       enabled,
       automatic: this.automatic && !!this.repo,
       current: this.current,
       kind,
-      kindLabel: (KIND_LABEL as Record<string, string>)[kind] || null,
+      kindLabel: (KIND_LABEL as Record<string, string>)[kind as string] || null,
       latest: newer ? { version: latest.version, publishedAt: latest.publishedAt, notes: latest.notes, file } : null,
       upToDate: !!latest && !newer,
       // The pop-up: only once the file for this copy is attached to the release (the macOS and
@@ -574,4 +574,4 @@ module.exports = {
   fileFor,
   kindOf,
 };
-export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 5)
+export type { UpdateCheck }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 5; the class is exported as a type for the files that require it)

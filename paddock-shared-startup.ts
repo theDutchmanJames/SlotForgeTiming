@@ -18,7 +18,7 @@ module.exports = {
     for (const x of live) choices.set(x.key, { ...x, live: true });
     return [...choices.values()];
   },
-  async launchSelected(selection: SF.PaddockLocalConnection) {
+  async launchSelected(selection: SF.PaddockClientConnection) {
     const launches = await this.registeredLibraries(),
       entry = launches.find(
         (x: { key: string; databaseId: string }) => x.key === selection.localKey && x.databaseId === selection.databaseId

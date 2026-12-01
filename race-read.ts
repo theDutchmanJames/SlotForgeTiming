@@ -1,4 +1,5 @@
 'use strict';
+import type { Database } from './db.ts';
 const D = require('./dashboard-read'),
   R = require('./reference-read'),
   E = require('./renderer/endurance');
@@ -62,8 +63,7 @@ function read(source: any, value: unknown) {
   collections.laps = []; // Championship history has its own aggregate reader.
   return { collections, chartIds: display.chartIds, records: D.records(source.laps(o.trackId), o.trackId, setup.sessionType === 'tokens') };
 }
-function jsonSource(db: any) {
-  // any: the JSON database (db.ts, a required class)
+function jsonSource(db: Database) {
   return {
     ...D.jsonSource(db),
     revision: () => require('./catalogue-read').jsonRevision(db),

@@ -1,14 +1,15 @@
 'use strict';
+import type { Database } from './db.ts';
 
 // Application boundary during the storage conversion. Legacy full-list reads
 // remain explicit; writes still use the established JSON domain operations.
 // This is not a second database, transaction engine or network patch endpoint.
 class DataRepository {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any; // any: the JSON database (db.ts, a required class)
+  declare db: Database;
   declare getResourceStore: () => { saveSession(session: unknown, laps: unknown): unknown } | null;
   constructor(
-    db: any, // any: the JSON database (db.ts, a required class)
+    db: Database,
     { getResourceStore = () => null }: { getResourceStore?: () => { saveSession(session: unknown, laps: unknown): unknown } | null } = {}
   ) {
     this.db = db;
@@ -143,7 +144,7 @@ class DataRepository {
     }
     return result;
   }
-  async add(entity: string, item: unknown) {
+  async add(entity: string, item: Record<string, unknown>) {
     return this.undone(() => this.db.add(entity, item));
   }
   async update(entity: string, id: string, patch: any) {
@@ -167,7 +168,7 @@ class DataRepository {
   async mergeDrivers(fromId: string, intoId: string) {
     return this.undone(() => this.db.mergeDrivers(fromId, intoId));
   }
-  async saveSession(session: { resourceRunId?: unknown }, laps: unknown) {
+  async saveSession(session: { resourceRunId?: unknown }, laps: SF.NewLap[]) {
     if (session.resourceRunId) {
       const resources = this.getResourceStore();
       if (!resources) throw new Error('Resource storage is not ready.');
@@ -178,7 +179,7 @@ class DataRepository {
   async removeSession(id: string) {
     await this.undone(() => this.db.removeSession(id));
   }
-  async addCustomField(entity: string, field: unknown) {
+  async addCustomField(entity: string, field: SF.DbCustomFieldInput) {
     return this.undone(() => this.db.addCustomField(entity, field));
   }
   async removeCustomField(entity: string, id: string) {

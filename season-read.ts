@@ -1,4 +1,5 @@
 'use strict';
+import type { Database } from './db.ts';
 const Season = require('./renderer/season'),
   H = require('./history-read');
 function options(o: any) {
@@ -34,8 +35,7 @@ function read(source: SF.SeasonReadSource, value: unknown) {
   };
   return { ...own, sessions, past: Season.pastFrom(own.c, sessions, own.tag, o.people, source.laps, track) };
 }
-function jsonSource(db: any) {
-  // any: db.ts's Database (its module.exports is not typed)
+function jsonSource(db: Database) {
   const buckets = new Map<string, SF.Lap[]>();
   return {
     prepare(sessions: SF.Session[], people: SF.ChampionshipRacePerson[]) {

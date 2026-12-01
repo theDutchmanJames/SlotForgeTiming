@@ -1,4 +1,5 @@
 'use strict';
+import type { ResourceStore } from './resource-store.ts';
 const { randomUUID } = require('node:crypto');
 const { SqliteCompatibilityReads } = require('./compatibility-read');
 const Repository = require('./sqlite-repository');
@@ -7,7 +8,7 @@ const json = (value: unknown) => JSON.parse(JSON.stringify(value));
 class SqliteAppRepository extends SqliteCompatibilityReads {
   constructor(
     client: unknown,
-    { resources, afterSession = async () => {} }: { resources?: any; afterSession?: () => Promise<void> } = {} // any: resource-backends.ts's resource store (its module.exports is not typed)
+    { resources, afterSession = async () => {} }: { resources?: ResourceStore; afterSession?: () => Promise<void> } = {}
   ) {
     super(client);
     this.commands = new Repository(client);

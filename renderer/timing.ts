@@ -1102,7 +1102,7 @@ const TimingLib = (function (root: any) {
       }
       case 'sessionrecord':
       case 'trackrecord': {
-        const r = type === 'sessionrecord' ? S.sessionRecord!() : S.trackRecord!();
+        const r = type === 'sessionrecord' ? S.sessionRecord!() : S.trackRecord!(); // (liveshare.ts makeShared, which makes the frames of the race and of the previews, gives both)
         if (!r || !Number.isFinite(r.time)) return { html: '–' };
         return {
           html:

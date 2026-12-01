@@ -5,8 +5,7 @@ const id = (x?: string | null) =>
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 100) || 'unknown';
 const finite = (x?: number) => (Number.isFinite(Number(x)) ? Number(x) : 0);
-function state(db: any) {
-  // any: db.ts's data or a backend's stand-in for its Paddock state (untyped there)
+function state(db: Partial<SF.DatabaseFile>) {
   return db.paddock || (db.paddock = { sourceId: crypto.randomUUID(), connection: null, withdrawals: [] });
 }
 // Explanatory metadata only: the receiving app must not reapply these amounts.
@@ -91,8 +90,8 @@ function resultContext(session: any, heats: any[], mapping: Map<string, SF.Paddo
   }
   return { adjustments, notes };
 }
-function build(db: any, session: any, rows: SF.Lap[]) {
-  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock journal is not in SF.Session)
+function build(db: Partial<SF.DatabaseFile>, session: any, rows: SF.Lap[]) {
+  // any: a session as stored (its Paddock journal is not in SF.Session)
   const j = session.paddockJournal;
   if (!j?.captures || !j.heats?.length) return null;
   const captures = Object.entries<any>(j.captures).filter(([, c]) => c?.configuration); // any: the cars captured from Paddock, as stored (checked here)
@@ -239,8 +238,8 @@ function build(db: any, session: any, rows: SF.Lap[]) {
     ...context
   };
 }
-function prepare(db: any, s: any, rows: SF.Lap[], old: unknown) {
-  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock journal and delivery are not in SF.Session)
+function prepare(db: Partial<SF.DatabaseFile>, s: any, rows: SF.Lap[], old: unknown) {
+  // any: a session as stored (its Paddock journal and delivery are not in SF.Session)
   if (s.paddockJournal?.sharedLibrary) return require('./shared-library-history').prepare(s, rows, old, db);
   try {
     const rich = require('./paddock-rich-delivery');
@@ -267,8 +266,8 @@ function prepare(db: any, s: any, rows: SF.Lap[], old: unknown) {
     };
   }
 }
-function revise(db: any, s: any) {
-  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock journal and delivery are not in SF.Session)
+function revise(db: Partial<SF.DatabaseFile>, s: any) {
+  // any: a session as stored (its Paddock journal and delivery are not in SF.Session)
   if (s.paddockDelivery?.transport === 'engine' || s.paddockJournal?.sharedLibrary)
     return require('./shared-library-history').revise(db, s);
   if (!s.paddockDelivery || s.paddockDelivery.status === 'withdrawn') return;
@@ -305,8 +304,8 @@ function revise(db: any, s: any) {
     }
   }
 }
-function withdraw(db: any, s: any, reason: string) {
-  // any: db.ts's data or a backend's stand-in (untyped there); any: a session as stored (its Paddock delivery is not in SF.Session)
+function withdraw(db: Partial<SF.DatabaseFile>, s: any, reason: string) {
+  // any: a session as stored (its Paddock delivery is not in SF.Session)
   if (s.paddockDelivery?.transport === 'engine') return require('./shared-library-history').withdraw(db, s, reason);
   const d = s.paddockDelivery;
   if (!d || d.status === 'withdrawn') return;
