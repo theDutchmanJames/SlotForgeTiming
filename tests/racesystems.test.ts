@@ -1,13 +1,13 @@
 const assert=require('assert/strict'), E=require('../renderer/engine'), S=require('../renderer/racesystems'), T=require('../renderer/tyrewear'), D=require('../renderer/damage'), W=require('../renderer/weather');
-let groups=0;const test=(n: string,f: any)=>{f();groups++;console.log('ok   '+n)};
-const mk=(extra?: any)=>{const r=E.createRace({type:'race',laps:100,duration:10,entries:[{lane:0,tyre:'S'},{lane:1,tyre:'M'}],fuel:{on:true,tank:100,rate:10,perLap:2,pitHold:1000},...extra});r.start(0);return r};
+let groups=0;const test=(n: string,f: () => void)=>{f();groups++;console.log('ok   '+n)};
+const mk=(extra?: Record<string, unknown>)=>{const r=E.createRace({type:'race',laps:100,duration:10,entries:[{lane:0,tyre:'S'},{lane:1,tyre:'M'}],fuel:{on:true,tank:100,rate:10,perLap:2,pitHold:1000},...extra});r.start(0);return r};
 test('saved switches retain references and only configured systems can be enabled',()=>{
  const a={fuelRules:'fuel1',disabledSystems:''};a.disabledSystems=S.toggle(a.disabledSystems,'fuel',false);assert.equal(a.fuelRules,'fuel1');assert.deepEqual(S.raceConfig(a),{systemsDisabled:['fuel']});assert.equal(S.toggle(a.disabledSystems,'fuel',true),'');assert.deepEqual(S.clean(['fuel','fuel','bogus']),['fuel']);
  const r=mk();assert.equal(r.setSystem('weather',false,100),false);assert.equal(r.setSystem('fuel','no',100),false);
 });
 test('fuel can switch both ways without reset, retroactive consumption or changed lap times',()=>{
  const r=mk();r.cross(0,10000);assert.equal(r.cars[0].fuel,98);assert.equal(r.setSystem('fuel',false,11000),true);r.cross(0,20000);r.cross(0,30000);assert.equal(r.cars[0].fuel,98);assert.equal(r.fuel.on,false);assert.equal(r.fuelOf(0,30000),null);
- assert.equal(r.setSystem('fuel',true,31000),true);r.cross(0,40000);assert.equal(r.cars[0].fuel,96);assert.deepEqual(r.cars[0].laps,[10000,10000,10000,10000]);assert.equal(r.events.filter((x: any)=>x.type==='systemtoggle').length,2);
+ assert.equal(r.setSystem('fuel',true,31000),true);r.cross(0,40000);assert.equal(r.cars[0].fuel,96);assert.deepEqual(r.cars[0].laps,[10000,10000,10000,10000]);assert.equal(r.events.filter((x: SF.RaceEvent)=>x.type==='systemtoggle').length,2);
 });
 test('tyre wear freezes while lap/stint history continues, then resumes at retained life',()=>{
  const r=mk({tyrewear:T.clean({setsMode:'none',effect:'off'})});r.cross(0,10000);const life=r.cars[0].twLife;r.setSystem('tyrewear',false,11000);r.cross(0,20000);r.cross(0,30000);assert.equal(r.cars[0].twLife,life);assert.equal(r.tyrewear,null);assert.equal(r.twStintsOf(0).stints[0].laps,3);

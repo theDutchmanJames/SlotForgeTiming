@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..'), pkg = JSON.parse(fs.readFileSync(path.j
 let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 
 // ---- the files ----
-const lin = (pkg.build || {}).linux || {}, targets = (lin.target || []).map((t: any) => (typeof t === 'string' ? t : t.target));
+const lin = (pkg.build || {}).linux || {}, targets = (lin.target || []).map((t: string | { target: string }) => (typeof t === 'string' ? t : t.target));
 ok('npm run dist:linux builds for Linux, and npm run dist still builds for Windows', pkg.scripts['dist:linux'] === 'electron-builder --linux' && pkg.scripts.dist === 'electron-builder --win');
 ok('the Linux build makes an AppImage and a .deb, named SlotForgeTiming-<version>-linux-<arch> (the names the update check looks for), with a maintainer (a .deb needs one)', targets.includes('AppImage') && targets.includes('deb') && lin.artifactName === 'SlotForgeTiming-${version}-linux-${arch}.${ext}' && /\S+ <\S+@\S+>/.test(lin.maintainer || ''));
 ok('the Linux build uses the same list of files as the Windows build (the one test/package.test.js checks)', Array.isArray(pkg.build.files) && !lin.files);
@@ -27,9 +27,9 @@ else {
   ok('--help explains the options', help.status === 0 && /--install/.test(help.stdout) && /--no-install/.test(help.stdout) && /--uninstall/.test(help.stdout) && /--no-pause/.test(help.stdout) && /--quick/.test(help.stdout));
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'linux-'));
-  const w = (p: any, text: any, mode?: any) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (mode) fs.chmodSync(p, mode); return p; };
+  const w = (p: string, text: string, mode?: number) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (mode) fs.chmodSync(p, mode); return p; };
   // a project folder with the script, a version and an icon; a stand-in npm that writes down what it was asked and can be told to fail
-  const mk = (name: any) => {
+  const mk = (name: string) => {
     const dir = path.join(tmp, name), proj = path.join(dir, 'project'), bin = path.join(dir, 'bin'), home = path.join(dir, 'home');
     w(path.join(proj, 'build-linux.sh'), sh, 0o755); w(path.join(proj, 'package.json'), '{"name":"x","version":"9.9.9"}'); w(path.join(proj, 'build', 'icon.png'), 'PNG');
     fs.mkdirSync(path.join(home, 'Desktop'), { recursive: true }); fs.mkdirSync(path.join(dir, 'proc'), { recursive: true });
@@ -49,12 +49,12 @@ exit 0
     w(path.join(bin, 'ldconfig-none'), '#!/bin/sh\necho "\tlibc.so.6 (libc6,x86-64) => /lib/x86_64-linux-gnu/libc.so.6"\n', 0o755);
     return { dir, proj, bin, home, log: () => (fs.existsSync(path.join(dir, 'npm.log')) ? fs.readFileSync(path.join(dir, 'npm.log'), 'utf8').trim().split('\n') : []) };
   };
-  const run = (t: any, args: any, extra: any = {}, script = 'build-linux.sh') => {
+  const run = (t: ReturnType<typeof mk>, args: string[], extra: Record<string, string> = {}, script = 'build-linux.sh') => {
     const env = { PATH: `${t.bin}:${process.env.PATH}`, HOME: t.home, SLOTFORGE_ALLOW_ROOT: '1', SLOTFORGE_PROC: path.join(t.dir, 'proc'), SLOTFORGE_LDCONFIG: path.join(t.bin, 'ldconfig'), LANG: 'C', ...extra };
     return cp.spawnSync('bash', [path.join(t.proj, script), '--no-pause', ...args], { cwd: t.proj, env, encoding: 'utf8', input: '' });
   };
-  const installed = (t: any) => path.join(t.home, '.local', 'share', 'slotforge-timing'), entry = (t: any) => path.join(t.home, '.local', 'share', 'applications', 'slotforge-timing.desktop');
-  const read = (p: any) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+  const installed = (t: ReturnType<typeof mk>) => path.join(t.home, '.local', 'share', 'slotforge-timing'), entry = (t: ReturnType<typeof mk>) => path.join(t.home, '.local', 'share', 'applications', 'slotforge-timing.desktop');
+  const read = (p: string) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
 
   { // the whole run, installing
     const t = mk('full'), r = run(t, ['--install']), e = read(entry(t)), app = path.join(installed(t), 'SlotForgeTiming-9.9.9-linux-x86_64.AppImage');
@@ -84,8 +84,8 @@ exit 0
     ok('every way a system can forbid user namespaces is noticed, and a system that allows them gets no flag', read(entry(t2)).includes('--no-sandbox') && read(entry(t3)).includes('--no-sandbox') && !read(entry(t4)).includes('--no-sandbox'));
   }
   { // the quick build: no check of the app, and no download of what is already here
-    const blocks = (t: any, which?: any) => (which || ['electron', 'electron-builder', 'flag-icons']).forEach((b: any) => w(path.join(t.proj, 'node_modules', b, 'package.json'), '{}'));
-    const BLOCKS = ['install --save-dev electron electron-builder', 'install flag-icons'], dist = (t: any) => path.join(t.proj, 'dist', 'SlotForgeTiming-9.9.9-linux-x86_64.AppImage');
+    const blocks = (t: ReturnType<typeof mk>, which?: string[]) => (which || ['electron', 'electron-builder', 'flag-icons']).forEach((b: string) => w(path.join(t.proj, 'node_modules', b, 'package.json'), '{}'));
+    const BLOCKS = ['install --save-dev electron electron-builder', 'install flag-icons'], dist = (t: ReturnType<typeof mk>) => path.join(t.proj, 'dist', 'SlotForgeTiming-9.9.9-linux-x86_64.AppImage');
     const t = mk('quick1'), r = run(t, ['--quick', '--no-install']);
     ok('--quick on a first build (nothing downloaded yet) gets the building blocks once, but never runs the check', r.status === 0 && JSON.stringify(t.log()) === JSON.stringify([...BLOCKS, 'run dist:linux']) && /not all here yet/.test(r.stdout) && /the check is skipped/.test(r.stdout) && fs.existsSync(dist(t)));
     const t2 = mk('quick2'); blocks(t2); const r2 = run(t2, ['--quick', '--no-install']);

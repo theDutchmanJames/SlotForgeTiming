@@ -79,7 +79,7 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
       fs.writeFileSync(target, fail ? 'half' : '{"app":"slotforge-timing-backup"}');
       if (fail) throw Error('Disk full');
     },
-    onChange: (st: any) => changes.push(st)
+    onChange: (st: unknown) => changes.push(st)
   });
   for (let i = 0; i < 3; i++) {
     const r = await ab.run();
@@ -118,16 +118,16 @@ test('a faster record of a race that did not reach the library replaces the libr
     { id: 'P3', trackId: 't3', driverId: 'a', time: 7000, pendingLibrary: true }
   ];
   assert.deepEqual(
-    SR.mergeRecords('tracks', lib, local, false).map((r: any) => r.id),
+    SR.mergeRecords('tracks', lib, local, false).map((r: { id: string }) => r.id),
     ['P1', 'L2'],
     'not the last page: a track that is not on it may be on the next one'
   );
   assert.deepEqual(
-    SR.mergeRecords('tracks', lib, local, true).map((r: any) => r.id),
+    SR.mergeRecords('tracks', lib, local, true).map((r: { id: string }) => r.id),
     ['P1', 'L2', 'P3']
   );
   assert.deepEqual(
-    SR.mergeRecords('personal', lib, [{ id: 'P4', trackId: 't1', driverId: 'b', time: 4000 }], true).map((r: any) => r.id),
+    SR.mergeRecords('personal', lib, [{ id: 'P4', trackId: 't1', driverId: 'b', time: 4000 }], true).map((r: { id: string }) => r.id),
     ['L1', 'L2', 'P4'],
     'personal bests are per driver'
   );
@@ -145,27 +145,27 @@ test('only the sessions of this computer that the library does not have (or has 
       personal: { items: [lap('5', 'held', 4500, 't2')], next: null },
       refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
     }),
-    historySession: async (_pool: string, id: string) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as any)[id] || null })
+    historySession: async (_pool: string, id: string) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as Record<string, string | null>)[id] || null })
   };
   const rows = { sent: { state: 'active' }, held: { state: 'active' }, gone: { state: 'withdrawn' } };
   const client = {
     installationId: 'me',
     status: async () => ({ databaseId: 'db', recoveryId: 'rc' }),
-    handle: { timingRead: async (o: any) => ({ databaseId: 'db', recoveryId: 'rc', row: (rows as any)[o.sessionId] || null }) }
+    handle: { timingRead: async (o: { sessionId: string }) => ({ databaseId: 'db', recoveryId: 'rc', row: (rows as Record<string, { state: string }>)[o.sessionId] || null }) }
   };
   const r = await SR.undeliveredRecords(base, client, 'racing', 'tok');
   assert.deepEqual(
-    r.tracks.map((x: any) => x.id),
+    r.tracks.map((x: { id: string }) => x.id),
     ['2', '3']
   );
-  assert(r.tracks.every((x: any) => x.pendingLibrary));
+  assert(r.tracks.every((x: { pendingLibrary?: boolean }) => x.pendingLibrary));
   assert.deepEqual(
-    r.personal.map((x: any) => x.id),
+    r.personal.map((x: { id: string }) => x.id),
     ['5']
   );
   const one = await SR.undeliveredRecords(base, client, 'racing', 'tok', { trackId: 't3' });
   assert.deepEqual(
-    one.tracks.map((x: any) => x.id),
+    one.tracks.map((x: { id: string }) => x.id),
     ['3']
   );
 });
@@ -229,7 +229,7 @@ test('the web page is the report, readable on a phone, and the PDF report did no
 
 // ---- driver progress ----
 test('driver progress: per track and month, the best, the average of the real pace, the consistency and the change', () => {
-  const L = (time: number, date: string, more: any = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
+  const L = (time: number, date: string, more: Partial<SF.Lap> = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
   const laps = [
     L(5400, '2026-09-05T19:00:00Z'),
     L(5500, '2026-09-05T19:01:00Z'),
@@ -244,14 +244,14 @@ test('driver progress: per track and month, the best, the average of the real pa
   ];
   const p = DP.progress(laps, {
     dateOf: (sid: string) => (sid === 'x' ? '2026-10-10T18:00:00Z' : ''),
-    trackName: (id: string) => ({ t1: 'Club oval', t2: 'Garage' } as any)[id]
+    trackName: (id: string) => ({ t1: 'Club oval', t2: 'Garage' } as Record<string, string>)[id]
   });
   assert.equal(p.laps, 8);
   assert.equal(p.sessions, 3);
   const t1 = p.tracks[0];
   assert.equal(t1.name, 'Club oval');
   assert.deepEqual(
-    t1.months.map((m: any) => [m.month, m.laps, m.best, m.avg, m.median]),
+    t1.months.map((m: { month: string; laps: number; best: number; avg: number; median: number }) => [m.month, m.laps, m.best, m.avg, m.median]),
     [
       ['2026-09', 4, 5400, 5500, 5500],
       ['2026-10', 3, 5100, 5150, 5150]

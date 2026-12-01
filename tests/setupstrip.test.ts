@@ -21,7 +21,7 @@ const ids = ['setups', 'fuel', 'penalties', 'damage', 'safetycar', 'tyrewear', '
 const labels = { setups: 'Race Setups', penalties: 'Penalty Systems', damage: 'Damage Systems', tyrewear: 'Tyre Wear Systems', weather: 'Weather Systems', safetycar: 'Safety Car Systems', pushsave: 'Push &amp; Save Systems', rotation: 'Rotation Setups', fuel: 'Fuel Systems', championships: 'Championships', bop: 'Balance of Power', tokens: 'Time Tokens', virtualrivals: 'Virtual Rival Systems', multiclass: 'Multi-Class Systems', resources:'Resource Systems' };
 const bs = buttons(html('damage'));
 ok('fifteen sub-tabs, every one a real button with role tab, in this order: Race Setups, then Systems (Penalty, Damage, Fuel, Tyre Wear, Weather, Safety Car, Push and Save), Setups (Rotation, Championships), Extras (Balance of Power, Time Tokens, Virtual Rival Systems)', bs.length === 15 && bs.map(x => x.id).join() === ids.join());
-ok('...with the names the app has always used', bs.every(x => x.text === (labels as any)[x.id]) && bs[0].text === 'Race Setups');
+ok('...with the names the app has always used', bs.every(x => x.text === (labels as Record<string, string>)[x.id]) && bs[0].text === 'Race Setups');
 ok('...the first is the big button, the other thirteen are chips', bs[0].cls === 'ssbig' && bs.slice(1).every(x => x.cls.startsWith('sstab ss-')));
 ok('exactly the sub-tab that is open is selected, for each of the fifteen', ids.every(id => { const s = buttons(html(id)).filter(x => x.sel); return s.length === 1 && s[0].id === id; }));
 ok('each sub-tab gives the page its own colour code (the big button the accent, the others their own)', JSON.stringify(Object.fromEntries(ids.map(id => [id, ctx.out.color(id)]))) === JSON.stringify({ setups: 'race', fuel: 'fuel', penalties: 'pen', damage: 'dmg', safetycar: 'sc', tyrewear: 'tyre', weather: 'wx', pushsave: 'ps', rotation: 'rot', championships: 'ch', bop: 'bop', tokens: 'tok', virtualrivals: 'vr', multiclass: 'mc', resources:'resource' }));
@@ -40,7 +40,7 @@ const tone = { pen: ['penalties', 'yellow'], dmg: ['damage', 'red'], tyre: ['tyr
 const strip = (css.match(/\.setupstrip,\.setuppage,\.setupform(?:,\.help-hub)?\{([^}]*)\}/) || [, ''])[1], light = (css.match(/\[data-theme="light"\] :is\(\.setupstrip,\.setuppage,\.setupform\)[^\{]*\{([^}]*)\}/) || [, ''])[1]; // (the strip, the page and the windows that open from it share the colours: 1.47.2)
 const varOf = (block: string, k: string) => ((block.match(new RegExp('--c-' + k + ':(#[0-9a-f]{6})')) || [])[1] || '').toLowerCase();
 const folder = (t: string) => ((css.match(new RegExp('\\.dir-' + t + '\\{--fc:(#[0-9a-f]{6})')) || [])[1] || '').toLowerCase();
-ok('Penalty yellow, Damage red, Tyre Wear purple, Weather blue, Balance of Power white (#e8e6e1, the text colour of the dark theme) and Time Tokens teal: the colour of the folder of that name on the race screen', ['pen', 'dmg', 'tyre', 'wx', 'tok'].every(k => varOf(strip, k) === folder((tone as any)[k][1]) && folder((tone as any)[k][1])) && varOf(strip, 'bop') === '#e8e6e1');
+ok('Penalty yellow, Damage red, Tyre Wear purple, Weather blue, Balance of Power white (#e8e6e1, the text colour of the dark theme) and Time Tokens teal: the colour of the folder of that name on the race screen', ['pen', 'dmg', 'tyre', 'wx', 'tok'].every(k => varOf(strip, k) === folder((tone as Record<string, string[]>)[k][1]) && folder((tone as Record<string, string[]>)[k][1])) && varOf(strip, 'bop') === '#e8e6e1');
 ok('...and the race screen really gives those folders those tones', Object.values(tone).every(([id, t]) => new RegExp(`folderHtml\\('${id}', '[^']*', '[^']*', '${t}'`).test(race)));
 ok('Rotation is brown and Fuel is green (Dutch chose them; they have no folder): the brown of the Endurance folder, lighter, and the green of the Track actions folder', varOf(strip, 'rot') === '#c4803f' && varOf(strip, 'fuel') === '#2fb86a' && folder('green') === '#2fb86a');
 ok('the light themes (Light and Ocean) have a darker colour for all ten, so they read on a white page', ['rot', 'fuel', 'pen', 'dmg', 'tyre', 'wx', 'bop', 'tok', 'sc', 'ch'].every(k => /^#[0-9a-f]{6}$/.test(varOf(light, k)) && varOf(light, k) !== varOf(strip, k)));
@@ -81,19 +81,19 @@ ok('the buttons can be reached with the keyboard and show where they are (a focu
   ok('1.51.0: the old rule that only wrapped these bars on a narrow window is gone (they always wrap now)', !/@media \(max-width:700px\)\{\.sub\[role="tablist"\]\{flex-wrap:wrap\}\}/.test(css));
   // the buttons themselves are still made by renderTabs: a button with role tab, its name, and exactly one that is open
   const rt = app.slice(app.indexOf('function renderTabs'), app.indexOf('\n}\n', app.indexOf('function renderTabs')) + 3);
-  const el: any = {}, tctx = vm.createContext({ Icons: { has: () => false }, esc: (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;'), raceTabTitle: () => '', el });
+  const el: { f?: (el: { innerHTML: string }, items: string[][], current: string, onPick: (id: string) => void) => void } = {}, tctx = vm.createContext({ Icons: { has: () => false }, esc: (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;'), raceTabTitle: () => '', el });
   vm.runInContext(rt + '\nel.f = renderTabs;', tctx);
-  const box: any = {}; el.f(box, [['tracks', 'Tracks'], ['drivers', 'Drivers'], ['results', 'Results and Records']], 'drivers', () => {});
+  const box = {} as { innerHTML: string }; el.f!(box, [['tracks', 'Tracks'], ['drivers', 'Drivers'], ['results', 'Results and Records']], 'drivers', () => {});
   ok('1.51.0: a bar of sub-tabs still has real buttons with role tab and the name of the page, and only the open page is selected', (box.innerHTML.match(/<button class="tab" role="tab"/g) || []).length === 3 && (box.innerHTML.match(/aria-selected="true"/g) || []).length === 1 && /aria-selected="true" data-id="drivers">Drivers</.test(box.innerHTML) && box.innerHTML.includes('>Results and Records<'));
 }
 
 // 1.58.2: Fuel Systems (it was Fuel Setups, in the Setups group) sits with the other systems, after the Damage Systems
-{ const g = Object.fromEntries(ctx.out.groups.map(([name, items]: any) => [name, items.map((t: string[]) => t[0])]));
+{ const g = Object.fromEntries(ctx.out.groups.map(([name, items]: [string, string[][]]) => [name, items.map((t: string[]) => t[0])]));
   ok('1.58.2: Fuel Systems is in the Systems group, between Damage Systems and Tyre Wear Systems (and so the Setups group is Rotation Setups and Championships)', g.Systems.join() === 'fuel,penalties,damage,safetycar,tyrewear,weather,pushsave' && g.Setups.join() === 'rotation,championships');
   const fb = buttons(html('fuel')).find(x => x.id === 'fuel');
   ok('...the chip says Fuel Systems and keeps its id, its picture and its green', fb && fb.text === 'Fuel Systems' && fb.cls === 'sstab ss-fuel' && fb.inner.includes('<svg') && ctx.out.color('fuel') === 'fuel');
   const sch = require(path.join(R, '..', 'schema.js'));
-  ok('...and the records are called Fuel systems everywhere: the table, the form, and the field of the race setup', sch.fuelrules.label === 'Fuel system' && sch.fuelrules.plural === 'Fuel systems' && sch.racesetups.fields.find((x: any) => x.key === 'fuelRules').label === 'Fuel System');
+  ok('...and the records are called Fuel systems everywhere: the table, the form, and the field of the race setup', sch.fuelrules.label === 'Fuel system' && sch.fuelrules.plural === 'Fuel systems' && sch.racesetups.fields.find((x: SF.SchemaFieldDef) => x.key === 'fuelRules').label === 'Fuel System');
   ok('...the page note of the tab says fuel system, and no text of the app calls it a fuel setup any more', has(editor, "fuel: ['A Fuel System sets the tank") && ['renderer/editor.js', 'renderer/help.js', 'renderer/bopui.js', 'schema.js'].every(f => !/fuel setup/i.test(fs.readFileSync(path.join(R, '..', f), 'utf8')))); }
 
 if (fails) { console.log(fails + ' SETUP STRIP TESTS FAILED'); process.exit(1); }

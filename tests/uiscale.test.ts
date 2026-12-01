@@ -5,7 +5,7 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 
 ok('the standard size is 100%', U.DEFAULT === 100 && U.levelOf(undefined) === 100 && U.factorOf(undefined) === 1);
 ok('there are six sizes from 100% to 200%, in this order', U.LEVELS.map((l: (string | number)[]) => l[0]).join() === '100,110,125,150,175,200');
-ok('every size has a name that shows its percentage', U.LEVELS.every((l: any) => l[1].startsWith(l[0] + '%')));
+ok('every size has a name that shows its percentage', U.LEVELS.every((l: string[]) => l[1].startsWith(l[0] + '%')));
 ok('the standard and the largest size are named', /standard/.test(U.LEVELS[0][1]) && /very large/.test(U.LEVELS[5][1]));
 ok('every size is kept as it is', U.LEVELS.every((l: (string | number)[]) => U.levelOf(l[0]) === l[0]));
 ok('a size saved as text is understood', U.levelOf('150') === 150 && U.levelOf(' 125 ') === 125);

@@ -4,9 +4,9 @@ function setup(t: import('node:test').TestContext){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const db=new Database(path.join(dir,'db.json')),client=new Paddock(db);t.after(()=>client.stop());
   client.storage.state().connection={databaseId:'host',name:'Club',timing:true};client.code='password';
-  let revision=1,cars=[{id:'a',name:'First',raceClass:'GT3'}],calls: any[]=[];
+  let revision=1,cars: SF.PaddockClientPublicCar[]=[{id:'a',name:'First',raceClass:'GT3'}],calls: string[]=[];
   client.call=async (route: string)=>{calls.push(route);return route==='/v1/status'?{id:'host',revision}:{id:'host',revision,cars,nextOffset:null};};
-  return {db,client,calls,setRevision:(v: number)=>revision=v,setCars:(v: any)=>cars=v};
+  return {db,client,calls,setRevision:(v: number)=>revision=v,setCars:(v: SF.PaddockClientPublicCar[])=>cars=v};
 }
 test('shared 30 second gate checks revisions and downloads only changed catalogues',async (t: import('node:test').TestContext)=>{
   const {client,calls,setRevision}=setup(t);
@@ -48,13 +48,13 @@ test('rename and archive update identity without modifying pinned configuration 
   const linked=db.add('slotcars',{model:'First',paddock:{databaseId:'host',carId:'a',name:'First',configuration:snapshot}}),local=db.add('slotcars',{model:'Local'});
   setCars([{id:'a',name:'Renamed',raceClass:'Prototype',technical:{gear:'30'}}]);await client.catalogue(true);
   assert.equal(linked.paddock.name,'Renamed');assert.deepEqual(linked.paddock.configuration,snapshot);assert.equal((await client.catalogueView()).cars[0].linked,linked.id);
-  assert.equal(db.data.raceclasses.find((c: any)=>c.id===linked.raceClass).name,'Prototype');assert.equal(linked.gearing,'30');
+  assert.equal(db.data.raceclasses.find((c: { id: string })=>c.id===linked.raceClass).name,'Prototype');assert.equal(linked.gearing,'30');
   setCars([]);await client.catalogue(true);assert.equal(linked.paddock.archived,true);assert.ok(db.data.slotcars.includes(linked));assert.equal(local.paddock,undefined);
 });
 test('a newly changed remote class cannot silently race using an old class or offline fallback',async (t: import('node:test').TestContext)=>{
   const {db,client}=setup(t);const cls=db.add('raceclasses',{name:'GT3'}),car=db.add('slotcars',{raceClass:cls.id,paddock:{databaseId:'host',carId:'a',name:'Car',configuration:{capturedAt:'old'}}});
   client.profile=async()=>({car:{id:'a',raceClass:'Prototype'},configuration:{capturedAt:'new'}});
-  await assert.rejects(client.prepare([car.id]),(e: any)=>e.code==='CAR_CLASS_CHANGED');assert.equal(car.paddock.configuration.capturedAt,'old');
+  await assert.rejects(client.prepare([car.id]),(e: SF.PaddockClientError)=>e.code==='CAR_CLASS_CHANGED');assert.equal(car.paddock.configuration.capturedAt,'old');
 });
 test('failed pagination and failed disk commits leave catalogue and links unchanged',async (t: import('node:test').TestContext)=>{
   const {db,client}=setup(t);db.add('slotcars',{paddock:{databaseId:'host',carId:'a',name:'First'}});await client.catalogue();
@@ -67,7 +67,7 @@ test('failed pagination and failed disk commits leave catalogue and links unchan
 test('one changed-transfer restart is bounded and never publishes half a catalogue',async (t: import('node:test').TestContext)=>{
   const {client}=setup(t);let pages=0;
   client.call=async (route: string)=>{if(route==='/v1/status')return {id:'host',revision:1};pages++;if(pages===2)throw Object.assign(Error('Changed'),{httpStatus:409});return {id:'host',revision:pages<3?1:2,cars:[{id:pages<3?'a':'b',name:'Complete'}],nextOffset:pages<3?1:null};};
-  assert.deepEqual((await client.catalogue()).cars.map((c: any)=>c.id),['b']);assert.equal(pages,3);
+  assert.deepEqual((await client.catalogue()).cars.map((c: { id: string })=>c.id),['b']);assert.equal(pages,3);
 });
 test('identity mismatch cannot replace cache or route results to a new host',async (t: import('node:test').TestContext)=>{
   const {client}=setup(t);await client.catalogue();client.call=async()=>({id:'different',revision:99});
@@ -78,7 +78,7 @@ test('concurrent browser requests share the in-flight check',async (t: import('n
   const first=client.catalogue();await client.catalogue();assert.equal(calls,1);resolve!();await first;assert.equal(calls,2);
 });
 test('optional public catalogue revision avoids reloads for result-only database updates',async (t: import('node:test').TestContext)=>{
-  const {client}=setup(t);let revision=1,catalogueRevision: any=3,pages=0;
+  const {client}=setup(t);let revision=1,catalogueRevision: number | undefined=3,pages=0;
   client.call=async (route: string)=>{if(route==='/v1/status')return {id:'host',revision,catalogueRevision};pages++;return {id:'host',revision,catalogueRevision,cars:[],nextOffset:null};};
   await client.catalogue();assert.equal(pages,1);revision++;client.nextCatalogueCheck=0;await client.catalogue();assert.equal(pages,1);
   catalogueRevision++;client.nextCatalogueCheck=0;await client.catalogue();assert.equal(pages,2);
