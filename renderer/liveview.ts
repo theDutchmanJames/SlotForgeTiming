@@ -361,7 +361,7 @@ const LiveView = (() => {
       body.style.height = '';
     }
     const shared = V.shared(performance.now());
-    const components: unknown[] = [];
+    const components: SF.WidgetComponentDescriptor[] = [];
     const html = ResultsView.html(V.engine(), state.settings.resultsView, {
       components,
       phase: d.phase,

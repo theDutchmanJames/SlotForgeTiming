@@ -1969,7 +1969,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       const r = id ? imageSets.find(x => x.id === id && x.kind === kind) : null;
       return r && r.images && typeof r.images === 'object' ? r.images : null;
     }; // (the pictures of a picture set; none when it was deleted)
-    const nameIn = (list: SF.RecordBase[] | undefined, id?: string) => {
+    const nameIn = (list: (SF.RecordBase & { name?: string })[] | undefined, id?: string) => {
       const x = id && (list || []).find((r: SF.RecordBase) => r.id === id);
       return x ? x.name || '(unnamed)' : '';
     };

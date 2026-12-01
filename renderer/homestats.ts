@@ -34,7 +34,7 @@ const HomeStatsLib = (function (root: any) {
     return best;
   }
   // the quickest personal best on this track among the drivers who are on the grid
-  function bestOnGrid(laps: SF.LapFields[] | null | undefined, trackId: string, driverIds: string[]) {
+  function bestOnGrid(laps: SF.LapFields[] | null | undefined, trackId: string, driverIds: (string | undefined)[]) {
     const ids = new Set((driverIds || []).filter(Boolean));
     let best = null;
     if (!trackId || !ids.size) return null;

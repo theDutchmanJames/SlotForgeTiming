@@ -61,7 +61,7 @@ declare namespace SF {
     sessions?: Session[] | null;
     tracks?: Track[] | null;
     trackId?: string;
-    driverIds?: string[];
+    driverIds?: (string | undefined)[];
     /** the drivers of the grid and their lane colours (gridBests) */
     grid?: { driverId?: string; color?: string }[];
     /** the cars of the grid with their laps (milestones) */
@@ -80,7 +80,8 @@ declare namespace SF {
   interface HomeChipsContext {
     /** the timing hardware that was chosen: 'none', 'trackmate', 'arduino', 'ds', 'plugin' or 'parallel' */
     hardware?: string;
-    pluginName?: string;
+    /** (false or null: no plugin, or one that has not said its name) */
+    pluginName?: string | false | null;
     virtual?: boolean;
     ds?: unknown;
     plugin?: unknown;
@@ -233,7 +234,7 @@ declare namespace SF {
 }
 // The Commentary Booth of the audio set editor (audiobooth.ts, audioboothview.ts)
 declare namespace SF {
-  /** how a driver's name is said in an audio set: written as it sounds, or a recording (AudioSetData names) */
+  /** how a driver's name is said in an audio set: written as it sounds, or a recording (AudioSet names) */
   interface AudioName {
     say?: string;
     file?: string;
@@ -258,7 +259,7 @@ declare namespace SF {
   /** the audio set editor that is drawn now (audioboothview.ts audioBoothWire): its box, the draft, and the editor's undo steps and redraw */
   interface AudioBoothEditor {
     box: HTMLElement;
-    d: AudioSetData;
+    d: AudioSet;
     mark(): void;
     step(): void;
     redraw(): void;
@@ -458,54 +459,6 @@ declare namespace SF {
     routeMappingRevision: string | null;
     requiresLaneRemap: boolean;
   }
-  /** a placed piece of a layout (core.ts validateLayout) */
-  interface TrackPiece {
-    id: string;
-    definitionId: string;
-    x: number;
-    y: number;
-    angle: number;
-    flip?: boolean;
-    elevation?: unknown;
-  }
-  /** what kind of piece a definition is, and its routed, squeezed or FreeForm settings (core.ts validateLayout) */
-  interface TrackPieceParameters {
-    type: string;
-    routed?: { constructionMode?: string };
-    squeeze?: { version?: number };
-    laneChange?: unknown;
-    freeform?: { id: string; laneIds: string[]; nodes: { squeeze?: unknown; heightMm?: number }[]; elevation?: unknown };
-    [field: string]: unknown;
-  }
-  /** a piece definition of a layout (core.ts validateLayout): its parameters and its geometry */
-  interface TrackPieceDef {
-    id: string;
-    name?: string;
-    sku?: string;
-    pack?: string;
-    family?: string;
-    color?: string;
-    status?: string;
-    mirror?: unknown;
-    referenceImage?: unknown;
-    parameters: TrackPieceParameters;
-    geometry: { connectors: unknown[]; lanePaths: unknown[]; outlineSvgPath?: string };
-  }
-  /** a section of a route: where the route runs through a piece (core.ts routes) */
-  interface TrackRouteSection {
-    pieceId: string;
-    laneIndex: number;
-    reverse: boolean;
-    startMm: number;
-    lengthMm: number;
-  }
-  /** a lane's route around a closed layout (core.ts routes; integration.ts network gives it its id) */
-  interface TrackRoute {
-    id: string;
-    sections: TrackRouteSection[];
-    segments: { type: string; [field: string]: unknown }[];
-    lengthMm: number;
-  }
   /** the cut-out corner of an L-shaped table (table-shape.ts shape, checked there) */
   interface TableLShape {
     type: string;
@@ -536,7 +489,8 @@ declare namespace SF {
   }
   /** the routes of a layout (core.ts routes, integration.ts network): closed or not (and why not), and the revision of the lane mapping */
   interface TrackNetwork {
-    routes: TrackRoute[];
+    /** (core.ts routes gives every route its segments) */
+    routes: (TrackRoute & { segments: TrackSegment[] })[];
     closed: boolean;
     reason?: string;
     openEnds?: number;
@@ -623,23 +577,6 @@ declare namespace SF {
     started: number;
     theme?: string;
     overrides?: Record<string, string>;
-  }
-  /** a condition of a rule of a block (widgetstudio.ts: the States & rules folder; widgetcompose.ts matched) */
-  interface ComposeCondition {
-    key: string;
-    op: string;
-    value: string;
-    [field: string]: unknown;
-  }
-  /** a rule of a block: when its conditions match, what it does (hide, replace the text or the icon, change the emphasis) */
-  interface ComposeRule {
-    match: string;
-    conditions: ComposeCondition[];
-    action: string;
-    text: string;
-    icon: string;
-    tone: string;
-    [field: string]: unknown;
   }
 }
 // Rotation setups (rotation.ts)

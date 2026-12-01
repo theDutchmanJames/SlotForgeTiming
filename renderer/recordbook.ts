@@ -384,7 +384,10 @@ const RecordBookLib = (function (root: any) {
     !!s && ['race', 'timed', 'endurance'].includes(s.sessionType as string) && s.resultBy !== 'points' && !s.heatResults && !s.readOnly;
   const timeOf = (x: SF.Standing): number => (typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : Infinity);
   // the standings after the changes: edits = { [index]: { ms, laps, dq } } (time added in ms, laps taken away, out); a new order, the old place kept as wasPos
-  function correct(standings: SF.Standing[], edits: Record<number, { ms?: number; laps?: number; dq?: boolean }> = {}): RBCorrected[] {
+  function correct(
+    standings: SF.Standing[],
+    edits: Record<number, { ms?: number; laps?: number; dq?: boolean }> = {}
+  ): (RBCorrected & { pos: SF.Num })[] {
     const rows = (Array.isArray(standings) ? standings : []).map((x, i) => {
       const e = edits[i] || {},
         ms = Math.round(Number(e.ms) || 0),

@@ -51,7 +51,9 @@ declare namespace SF {
     planning?: TrackPlanningShape;
     routed?: RoutedSettings;
     freeform?: TrackFreeformModel;
-    squeeze?: unknown;
+    /** how a routed piece's lanes squeeze together (routed-spline.ts squeezeSettings makes it): version 1 a ramp of transitionMm, version 2 an
+     * apex; anchorLane is 'centre' or a lane from 1 */
+    squeeze?: { version: number; shape?: string; spacingMm: number; transitionMm?: number; anchorLane: string | number };
     controlPointsMm?: number[][];
     laneChange?: unknown;
     switchStartMm?: number;

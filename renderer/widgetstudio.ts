@@ -187,7 +187,7 @@ const WidgetStudio = (() => {
       );
       content += (def?.options || [])
         .filter((o: SF.WidgetOptionSpec) => !o.show || o.show(n.options))
-        .filter((o: SF.WidgetOptionSpec) => !o.when || o.when.includes(Widgets.flagStyleOf(n.options)))
+        .filter((o: SF.WidgetOptionSpec) => !o.when || o.when.includes(Widgets.flagStyleOf(n.options)!))
         .map((o: SF.WidgetOptionSpec) => {
           const value = n.options[o.key] ?? (o.defaultOf ? o.defaultOf(n.options) : o.default);
           if (o.type === 'note') return `<p class="muted">${E(o.label)}</p>`;
@@ -492,7 +492,7 @@ const WidgetStudio = (() => {
         height: d.h + 'px',
         fontSize: '32px'
       });
-      const components: unknown[] = [];
+      const components: SF.WidgetComponentDescriptor[] = [];
       target.innerHTML = `<span class="lw-val">${C.sample(d.composition, ui.lane, { scope, components, values: values(), selected: ui.selected, selection: ui.multi, edit: true, component: (node: unknown) => previewComponent(node, ed, ui, d) })}</span>`;
       WidgetView.fit(
         {
@@ -521,7 +521,7 @@ const WidgetStudio = (() => {
         redrawCanvas,
         () => C.fit(target, w)
       );
-      const hit: SF.ComposeRule | null = C.matched(n, values());
+      const hit: SF.ComposeRule | undefined = C.matched(n, values());
       $('wc-rule-result').textContent = hit
         ? 'Preview: rule ' +
           (n.rules.indexOf(hit) + 1) +

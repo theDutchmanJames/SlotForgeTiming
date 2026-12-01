@@ -50,7 +50,7 @@ const GarageLib = (function (root: any) {
     return [body, light(body) ? '#e11d2e' : '#ffffff'];
   }
   // the race number of a car: its own, or the "#18" at the end of its name
-  function numberOf(car: SF.Slotcar | null | undefined, title: unknown) {
+  function numberOf(car: Partial<Pick<SF.Slotcar, 'number' | 'name'>> | null | undefined, title: unknown) {
     const own = String((car && car.number) ?? '').trim();
     if (own) return own.slice(0, 3);
     const m = /#\s*(\d{1,3})\b/.exec(String(title || (car && car.name) || ''));

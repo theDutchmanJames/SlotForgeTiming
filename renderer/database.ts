@@ -92,7 +92,7 @@ function openForm(e: string, item?: any, preset?: any) {
           ? preset[f.key]
           : f.default;
   const imgs: Record<string, string> = {},
-    frames: Record<string, unknown> = {},
+    frames: Record<string, SF.PictureFrame> = {},
     mainKey = s.image;
   let pieces = ((item && item.lengthPieces) || (!item && preset && preset.lengthPieces) || []).map(
     (p: { count: unknown; mm: unknown }) => ({

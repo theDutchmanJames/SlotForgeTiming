@@ -164,13 +164,13 @@
     state.requiresLaneRemap = !!t.requiresLaneRemap;
     return state;
   }
-  function network(pieces: SF.TrackPiece[], defs: Record<string, SF.TrackPieceDef>): SF.TrackNetwork {
+  function network(pieces: SF.TrackPlacement[], defs: Record<string, SF.TrackPieceDef>): SF.TrackNetwork {
     const net = F.routes(
       [...pieces].sort((a, b) => compare(a.id, b.id)),
       defs
     );
     for (const r of net.routes) {
-      const d = defs[pieces.find((p: SF.TrackPiece) => p.id === r.sections[0].pieceId)!.definitionId];
+      const d = defs[pieces.find((p: SF.TrackPlacement) => p.id === r.sections[0].pieceId)!.definitionId];
       r.id =
         'route-' +
         hash(
@@ -182,7 +182,7 @@
         );
     }
     const routeIds = net.routes.map((r: SF.TrackRoute) => r.id);
-    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform')) routeIds.sort();
+    if (pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'freeform')) routeIds.sort();
     net.mappingRevision = net.closed ? hash(canonical(routeIds)) : null;
     return net;
   }
@@ -262,14 +262,14 @@
     return (d: number) => speed(d + direction * offset);
   }
   function compatibility(
-    pieces: SF.TrackPiece[],
+    pieces: SF.TrackPlacement[],
     defs: Record<string, SF.TrackPieceDef>,
     net: SF.TrackNetwork,
     startFinish: SF.TrackTimingState['startFinish'] | undefined
   ) {
     const issues: { code: string; severity: string; message: string }[] = [],
       roads = pieces.filter(
-        (p: SF.TrackPiece) => defs[p.definitionId].geometry.connectors.length || defs[p.definitionId].parameters.type === 'freeform'
+        (p: SF.TrackPlacement) => defs[p.definitionId].geometry.connectors.length || defs[p.definitionId].parameters.type === 'freeform'
       ),
       con = F.connections(roads, defs),
       visited = new Set();
@@ -295,36 +295,36 @@
     if (con.ambiguous.size) add('ambiguous-connections', 'error', 'More than one road matches a connector.');
     if (roads.length && !net.closed && !con.open.length && components === 1 && !con.ambiguous.size)
       add('unsupported-route-geometry', 'error', net.reason!);
-    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'reference'))
+    if (pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'reference'))
       add(
         'reference-artwork',
         'warning',
         'Reference pictures have approximate display sizes and no slot routes. They count in inventory, but not slot lengths or slot-circuit closure. Optional planning magnets only align estimated surfaces.'
       );
-    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform'))
+    if (pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'freeform'))
       add(
         'freeform-runtime',
         'warning',
         'FreeForm uses draft.8. Timing needs the FreeForm-aware runtime; open or invalid drafts do not supply racing routes.'
       );
     if (
-      pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed) &&
-      !pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform')
+      pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.routed) &&
+      !pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'freeform')
     )
       add(
         'routed-runtime',
         'warning',
-        pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.squeeze?.version === 2)
+        pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.squeeze?.version === 2)
           ? 'Smooth apex squeezes use integration contract 1.0.0-draft.7. Timing needs the apex-aware runtime to preserve the gradual spacing profile.'
-          : pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.squeeze)
+          : pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.squeeze)
             ? 'Squeezed lanes use integration contract 1.0.0-draft.6. Timing needs the squeeze-aware shared runtime; slot spacing varies along the section.'
-            : pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed?.constructionMode === 'table')
+            : pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.routed?.constructionMode === 'table')
               ? 'Tabletop routing uses integration contract 1.0.0-draft.5. Timing needs the tabletop-aware runtime; wood clearances apply to the table boundary.'
-              : pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'routed-spline')
+              : pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'routed-spline')
                 ? 'Flowing curves use integration contract 1.0.0-draft.4. Timing needs the flowing-curve runtime; normal offsets use adaptive sampled geometry.'
                 : 'Routed layouts use integration contract 1.0.0-draft.3. Timing needs the routed-aware shared runtime; lengths follow user-entered geometry.'
       );
-    if (pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.laneChange))
+    if (pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.laneChange))
       add(
         'lane-changing-branches',
         'warning',
@@ -338,12 +338,12 @@
       );
       for (const issue of F.Elevation.checks(pieces, defs, F)) add(issue.code, 'warning', issue.message);
     } else add('elevation-order-unavailable', 'warning', 'This is a flat drawing. Elevation, bridges and crossing order are not modelled.');
-    if (!roads.some((p: SF.TrackPiece) => p.id === startFinish?.pieceId) || offsets(net, startFinish).length !== net.routes.length)
+    if (!roads.some((p: SF.TrackPlacement) => p.id === startFinish?.pieceId) || offsets(net, startFinish).length !== net.routes.length)
       add('start-finish-unset', 'warning', 'Set or confirm a timing line before Live Tracker playback in Timing.');
     return {
       liveTracker: net.closed ? 'through-routes' : 'unavailable',
       components,
-      openEnds: pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.type === 'freeform') ? net.openEnds : con.open.length,
+      openEnds: pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'freeform') ? net.openEnds : con.open.length,
       ambiguousEnds: con.ambiguous.size,
       issues
     };
@@ -390,13 +390,13 @@
         .map(definition),
       profile: clean.profile,
       units: 'mm',
-      precision: pieces.some((p: SF.TrackPiece) => ['routed-spline', 'freeform'].includes(defs[p.definitionId].parameters.type))
+      precision: pieces.some((p: SF.TrackPlacement) => ['routed-spline', 'freeform'].includes(defs[p.definitionId].parameters.type))
         ? 'User-entered geometry; flowing normal offsets use adaptive samples (0.025 mm target); not verified construction measurements.'
         : 'Nominal or user-entered dimensions; not verified mould measurements.',
       timing
     };
     // Array order controls surface paint order, so it participates in the design revision.
-    const tabletop = pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed?.constructionMode === 'table'),
+    const tabletop = pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.routed?.constructionMode === 'table'),
       guide = clean.workspace?.spaceGuide,
       physicalTable =
         guide?.kind === 'table'
@@ -414,7 +414,7 @@
         contractVersion:
           clean.workspace?.spaceGuide?.shape || model.definitions.some(d => d.parameters.freeform?.nodes.some(n => n.squeeze))
             ? SHAPES_CONTRACT
-            : pieces.some((p: SF.TrackPiece) => p.elevation !== undefined) ||
+            : pieces.some((p: SF.TrackPlacement) => p.elevation !== undefined) ||
                 model.definitions.some(
                   d => d.parameters.freeform?.elevation !== undefined || d.parameters.freeform?.nodes.some(n => n.heightMm !== undefined)
                 )
@@ -441,7 +441,7 @@
       track: {
         laneCount: net.closed ? net.routes.length : null,
         slotCountsInDrawing: [
-          ...new Set<number>(pieces.map((p: SF.TrackPiece) => defs[p.definitionId].geometry.lanePaths.length).filter(Boolean))
+          ...new Set<number>(pieces.map((p: SF.TrackPlacement) => defs[p.definitionId].geometry.lanePaths.length).filter(Boolean))
         ].sort((a, b) => a - b),
         validClosedRouteCount: net.routes.length,
         lanes: net.routes.map((r, i: number) => ({ id: r.id, label: s.routeLabels[r.id] || 'Lane ' + (i + 1), lengthMm: r.lengthMm }))
@@ -451,7 +451,7 @@
       result.preparedGeometry = {
         closed: net.closed,
         boundsMm: F.bounds(pieces, defs),
-        surfaces: pieces.map((p: SF.TrackPiece) => ({
+        surfaces: pieces.map((p: SF.TrackPlacement) => ({
           pieceId: p.id,
           outline: defs[p.definitionId].geometry.outlineSvgPath,
           transform: { x: p.x, y: p.y, angleDeg: p.angle, reflectY: p.flip },
@@ -473,11 +473,11 @@
     validateEnvelope(raw);
     const clean = F.validateLayout(raw),
       defs = clean.definitions,
-      pieces = clean.pieces.filter((p: SF.TrackPiece) => borders || !defs[p.definitionId].parameters.type.endsWith('border'));
+      pieces = clean.pieces.filter((p: SF.TrackPlacement) => borders || !defs[p.definitionId].parameters.type.endsWith('border'));
     if (!pieces.length) throw Error('Add pieces before exporting a track picture.');
     const limit = Math.floor(Math.max(64, Math.min(2048, Number.isFinite(maxDimension) ? maxDimension : 1600))),
       pad = Math.max(4, Math.min(64, (limit - 1) / 2, Number.isFinite(padding) ? padding : 24)),
-      table = pieces.some((p: SF.TrackPiece) => defs[p.definitionId].parameters.routed) ? clean.workspace?.spaceGuide : null,
+      table = pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.routed) ? clean.workspace?.spaceGuide : null,
       b = F.Routed.tableBounds(F.bounds(pieces, defs), table),
       scale = (limit - 2 * pad) / Math.max(b[2], b[3], 1),
       width = Math.min(limit, Math.max(1, Math.ceil(b[2] * scale + 2 * pad))),

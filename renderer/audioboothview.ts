@@ -6,7 +6,7 @@ let audSample: { stop(): void } | null = null; // the sample race that plays: { 
 let audRec: { id: string; recorder: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> | 0 } | null = null; // the name that is being recorded: { id, recorder, stream, timer }
 function audioBoothWire(
   box: HTMLElement & { __abWired?: boolean },
-  d: SF.AudioSetData,
+  d: SF.AudioSet,
   mark: () => void,
   step: () => void,
   redraw: () => void
@@ -20,7 +20,7 @@ function audioBoothWire(
   box.addEventListener('change', (ev: Event) => audioBoothChange(ev));
 }
 // the speakers of this computer (their names are shown once the app may use a microphone or has played sound; else "Speaker 1, 2…")
-async function audioBoothSpeakers(box: HTMLElement, d: SF.AudioSetData) {
+async function audioBoothSpeakers(box: HTMLElement, d: SF.AudioSet) {
   const sel = box.querySelector('[data-ab-sink]');
   if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
   try {
@@ -173,7 +173,7 @@ async function audioRecordName(id: string, btn: HTMLElement): Promise<any> {
   audRec.timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), 4000);
 }
 // the sample race: the set from the start to the winner, one call after the other, with what was said
-function audioSampleRace(box: HTMLElement, d: SF.AudioSetData) {
+function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
   if (audSample) audSample.stop();
   const el = box.querySelector('[data-ab-samplebox]');
   if (!el) return;
