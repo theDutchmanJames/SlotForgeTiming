@@ -1,6 +1,6 @@
 // App Settings > Timing Hardware > Parallel Port. Draft edits are explicit; monitoring uses the shared live link.
-let ppPageDispose: any = null;
-function renderParallelSettings(box: any) {
+let ppPageDispose: (() => void) | null = null;
+function renderParallelSettings(box: HTMLElement) {
   if (ppPageDispose) ppPageDispose();
   ppInit();
   box.innerHTML =
@@ -8,11 +8,11 @@ function renderParallelSettings(box: any) {
     parallelPageHtml +
     '</section>';
   const root = box.querySelector('.parallel-setup'),
-    q = (selector: any) => root.querySelector(selector),
-    qa = (selector: any) => [...root.querySelectorAll(selector)],
+    q = (selector: string) => root.querySelector(selector),
+    qa = (selector: string) => [...root.querySelectorAll(selector)],
     P = ParallelPort,
     L = P.link;
-  const copy = (x: any) => JSON.parse(JSON.stringify(x));
+  const copy = (x: unknown) => JSON.parse(JSON.stringify(x));
   let saved = ppSettings(),
     s = pp.draft ? copy(pp.draft) : copy(saved),
     view = 'lanes',
@@ -20,7 +20,7 @@ function renderParallelSettings(box: any) {
     selectedPin = 10,
     working = false,
     disposed = false,
-    updateTimer: any = null;
+    updateTimer: any = null; // any: the timer of the next update, null when none (clearTimeout is given it either way)
   const icons = {
     cable: 'parallel',
     plug: 'parallel',
@@ -37,7 +37,7 @@ function renderParallelSettings(box: any) {
     check: 'check'
   };
   qa('[data-lucide]').forEach(el => {
-    el.outerHTML = Icons.svg((icons as any)[el.dataset.lucide] || 'info', { size: 16 });
+    el.outerHTML = Icons.svg((icons as Record<string, string>)[el.dataset.lucide] || 'info', { size: 16 });
   });
   const locked = () => (typeof raceKept === 'function' && raceKept()) || !!pp.backend.race;
   const dirty = () => JSON.stringify(s) !== JSON.stringify(saved),
@@ -46,17 +46,17 @@ function renderParallelSettings(box: any) {
   const portName = () => (s.port === 'manual' ? 'Manual port' : s.port.toUpperCase());
   const calibrationKey = () =>
     JSON.stringify([s.port, s.address, s.lanes, s.map, s.signal, s.pitMode, s.pitPins, s.pitSignal, s.trackcall, s.callPin, s.callSignal]);
-  const message = (text: any) => {
+  const message = (text: string) => {
     if (!disposed) q('[data-message]').textContent = text;
   };
-  const options = (value: any, optional = true) =>
+  const options = (value: string | number, optional = true) =>
     (optional ? '<option value="0">Not assigned</option>' : '<option value="0">Choose a pin</option>') +
     P.INPUTS.map(
       pin => `<option value="${pin}"${pin === +value ? ' selected' : ''}>Pin ${pin}${P.CONTROL.includes(pin) ? ' · control' : ''}</option>`
     ).join('');
-  const signals = (value: any) =>
+  const signals = (value: string) =>
     `<option value="high"${value === 'high' ? ' selected' : ''}>High</option><option value="low"${value === 'low' ? ' selected' : ''}>Low</option>`;
-  function mapRows(kind: any) {
+  function mapRows(kind: string) {
     const pit = kind === 'pit',
       map = pit ? s.pitPins : s.map,
       signal = pit ? s.pitSignal : s.signal;
@@ -97,8 +97,8 @@ function renderParallelSettings(box: any) {
     });
     q('[data-preset]').value = s.preset;
   }
-  function pinRole(pin: any) {
-    const a: any = uses().find(x => x.pin === pin);
+  function pinRole(pin: number) {
+    const a: any = uses().find(x => x.pin === pin); // any: an assignment (a lap or pit one has a lane, an output one its role), read by its kind
     return !a ? 'none' : a.kind === 'lap' || a.kind === 'pit' ? a.kind + a.lane : a.kind === 'call' ? 'call' : a.role;
   }
   function inspector() {
@@ -128,14 +128,14 @@ function renderParallelSettings(box: any) {
     qa('[data-physical-pin]').forEach(el => el.setAttribute('aria-pressed', String(+el.dataset.physicalPin === selectedPin)));
   }
   function connector() {
-    const pin = (n: any) =>
+    const pin = (n: number) =>
       `<button type="button" class="pp-pin${P.STATUS.includes(n) ? ' pp-inputpin' : P.DATA.includes(n) ? ' pp-outputpin' : ''}" data-physical-pin="${n}" aria-label="Inspect pin ${n}" aria-pressed="false">${n}</button>`;
     q('[data-pin-top]').innerHTML = Array.from({ length: 13 }, (_, i) => pin(13 - i)).join('');
     q('[data-pin-bottom]').innerHTML = Array.from({ length: 12 }, (_, i) => pin(25 - i)).join('');
     q('[data-pin-select]').innerHTML = Array.from({ length: 25 }, (_, i) => `<option value="${i + 1}">Pin ${i + 1}</option>`).join('');
     inspector();
   }
-  function stateHtml(pin: any, signal: any) {
+  function stateHtml(pin: number, signal: string) {
     const known = L.connected && Object.prototype.hasOwnProperty.call(L.pins, pin),
       active = known && L.pins[pin] === (signal === 'high');
     return `<i class="pp-dot${active ? ' pp-ok' : ''}" aria-hidden="true"></i><span>${!known ? 'Not connected' : active ? 'Triggered' : 'Clear'}</span>`;
@@ -157,7 +157,7 @@ function renderParallelSettings(box: any) {
       portName() + ' · 0x' + (Number.isFinite(P.addressOf(s)) ? P.addressOf(s).toString(16).toUpperCase() : '—');
     q('[data-lanes-pill]').textContent = s.lanes + (s.lanes === 1 ? ' lane' : ' lanes');
     q('[data-pit-pill]').textContent = (
-      { shared: 'Lap sensor for pits', separate: 'Separate pit sensors', none: 'Manual pit controls' } as any
+      { shared: 'Lap sensor for pits', separate: 'Separate pit sensors', none: 'Manual pit controls' } as Record<string, string>
     )[s.pitMode];
     const label = pp.error
       ? 'Connection needs attention'
@@ -192,7 +192,10 @@ function renderParallelSettings(box: any) {
     q('[data-access-note] span').textContent = pp.error;
     const notes = {
       connection: portName() + ' · ' + (L.connected ? 'connected' : 'not connected'),
-      sensors: s.lanes + ' lanes · ' + ({ rc: 'RC wiring', slottrak: 'SlotTrak wiring', custom: 'custom wiring' } as any)[s.preset],
+      sensors:
+        s.lanes +
+        ' lanes · ' +
+        ({ rc: 'RC wiring', slottrak: 'SlotTrak wiring', custom: 'custom wiring' } as Record<string, string>)[s.preset],
       monitor: L.connected ? L.total + ' crossings observed' : 'Waiting for a connection',
       pits:
         (s.pitMode === 'shared' ? 'Shared sensor' : s.pitMode === 'separate' ? 'Separate sensors' : 'Manual pits') +
@@ -222,7 +225,7 @@ function renderParallelSettings(box: any) {
       ['output', 'outputs'],
       ['timing', 'timing']
     ])
-      q('[data-' + id + '-summary]').textContent = (notes as any)[key];
+      q('[data-' + id + '-summary]').textContent = (notes as Record<string, string>)[key];
     qa('[data-view]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.view === view)));
     q('[data-lane-view]').hidden = view !== 'lanes';
     q('[data-pin-view]').hidden = view !== 'pins';
@@ -283,13 +286,14 @@ function renderParallelSettings(box: any) {
     });
     q('[data-pin-role]').disabled = lock || selectedPin >= 18 || working;
   }
-  async function operation(fn: any, reconnect = false) {
+  async function operation(fn: () => unknown, reconnect = false) {
     if (working || (locked() && !reconnect)) return;
     working = true;
     sync();
     try {
       await fn();
     } catch (x: any) {
+      // any: a thrown error (its message is read)
       message(x.message);
     } finally {
       working = false;
@@ -307,9 +311,9 @@ function renderParallelSettings(box: any) {
     sync();
     message(issues().length ? 'Check the highlighted assignments before saving.' : 'Changes to save. Save, then reconnect to apply them.');
   }
-  function assignPin(pin: any, role: any) {
-    s.map = s.map.map((v: any) => (v === pin ? 0 : v));
-    s.pitPins = s.pitPins.map((v: any) => (v === pin ? 0 : v));
+  function assignPin(pin: number, role: string) {
+    s.map = s.map.map((v: number) => (v === pin ? 0 : v));
+    s.pitPins = s.pitPins.map((v: number) => (v === pin ? 0 : v));
     if (s.callPin === pin) {
       s.trackcall = false;
       s.callPin = 0;
@@ -331,6 +335,7 @@ function renderParallelSettings(box: any) {
     changed(true);
   }
   root.onchange = (event: any) => {
+    // any: a change event; its target is read as a field (its data by name)
     const el = event.target;
     if (el.matches('[data-pin-select]')) {
       selectedPin = +el.value;
@@ -377,7 +382,7 @@ function renderParallelSettings(box: any) {
       changed();
     } else if (el.matches('[data-pin-role]')) assignPin(selectedPin, el.value);
   };
-  root.onclick = (event: any) => {
+  root.onclick = (event: SF.DomEventOn) => {
     const button = event.target.closest('button');
     if (!button || button.disabled) return;
     if (button.matches('[data-go]')) {
@@ -460,7 +465,8 @@ function renderParallelSettings(box: any) {
         uses()
           .filter(a => a.kind === 'lap' || a.kind === 'pit')
           .forEach((a: any) => {
-            (idle as any)[a.pin] = L.pins[a.pin];
+            // any: a lap or pit assignment (it has a lane: the filter above keeps only those)
+            (idle as Record<number, unknown>)[a.pin] = L.pins[a.pin];
             (a.kind === 'lap' ? s.signal : s.pitSignal)[a.lane] = L.pins[a.pin] ? 'low' : 'high';
           });
         s.calibration = { key: calibrationKey(), idle };

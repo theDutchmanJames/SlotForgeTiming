@@ -8,6 +8,7 @@
 type DistSetup = Partial<SF.RaceSetup> | null | undefined;
 type DistTrack = Partial<SF.Track> | null | undefined;
 const DistanceLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: its modules are read by name
   const Sp: typeof SpeedLib = typeof module !== 'undefined' ? require!('./speed.js') : root.Speed;
   const MODES = ['same', 'laps', 'manual'],
     ROUNDS = ['up', 'nearest'];
@@ -28,9 +29,8 @@ const DistanceLib = (function (root: any) {
     );
   }
 
-  const modeOf = (s: DistSetup): 'same' | 'laps' | 'manual' =>
-    s && MODES.includes((s as any).distanceMode) ? (s as any).distanceMode : 'same';
-  const roundOf = (s: DistSetup): 'up' | 'nearest' => (s && ROUNDS.includes((s as any).distanceRound) ? (s as any).distanceRound : 'up');
+  const modeOf = (s: DistSetup): 'same' | 'laps' | 'manual' => (s && MODES.includes(s.distanceMode!) ? s.distanceMode! : 'same');
+  const roundOf = (s: DistSetup): 'up' | 'nearest' => (s && ROUNDS.includes(s.distanceRound!) ? s.distanceRound! : 'up');
 
   // The length that is meant when it is said "the track": the length of the track (the outside lane), or without one the longest lane.
   function reference(track: DistTrack, lanes: unknown): number {

@@ -23,6 +23,7 @@ type FailRule = {
   rules?: unknown;
 };
 const FailuresLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: the module is set on it by name
   const num = (v: unknown, d: number): number =>
     v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
   const round2 = (x: number): number => Math.round(x * 100) / 100;
@@ -41,6 +42,7 @@ const FailuresLib = (function (root: any) {
   // (damage.js clean). Gives null when the failures are switched off or there are none. A failure whose level cannot be found (renamed or removed) keeps the rules it borrowed when the system was last
   // saved (f.rules: { urgent, within, action }), so "Engine Failure, Box to Retire" still retires the car; only a failure that never had a level asks the least: pit whenever you can, no deadline, a repair.
   function clean(raw: any, levels: any[] | null | undefined): { on: true; from: number; to: number; max: number; list: FailRule[] } | null {
+    // any: a stored Damage System (its failures are checked here); any: its levels, raw form rows or cleaned ones, read loosely
     if (!raw || typeof raw !== 'object' || !(raw.on === true || raw.on === 'on')) return null;
     const find = (name?: string | null) => {
       const n = String(name || '')
@@ -56,8 +58,9 @@ const FailuresLib = (function (root: any) {
         : null;
     };
     const list = (Array.isArray(raw.list) ? raw.list : [])
-      .filter((f: any) => f && typeof f === 'object')
+      .filter((f: unknown) => f && typeof f === 'object')
       .map((f: any, i: number) => {
+        // any: a stored failure, checked here
         const lv = find(f.level),
           seconds = round2(num(f.seconds, 0)),
           was = String(f.level || '').trim() && f.rules && typeof f.rules === 'object' ? f.rules : null,
@@ -128,11 +131,11 @@ const FailuresLib = (function (root: any) {
   function failureText(f: FailRule): string {
     if (!f) return '';
     const when = f.urgent ? 'as fast as you can' : 'whenever you can',
-      within = f.within! > 0 ? `, within ${lapsWord((f as any).within)}` : '';
+      within = f.within! > 0 ? `, within ${lapsWord(f.within!)}` : '';
     const what =
       f.action === 'repair'
         ? `stand still for at least ${secText(f.seconds)}, which repairs the car`
-        : `${f.seconds > 0 ? `stand still for at least ${secText(f.seconds)} and ` : ''}the car is ${(ACT as any)[(f as any).action]}`;
+        : `${f.seconds > 0 ? `stand still for at least ${secText(f.seconds)} and ` : ''}the car is ${(ACT as Record<string, string>)[f.action!]}`;
     return `${f.name}: pit ${when}${within}; ${what}.`;
   }
   // one line for the Home tab and the Help: the failures and their chances in short
@@ -142,7 +145,7 @@ const FailuresLib = (function (root: any) {
   const toneOf = (f: FailRule | null | undefined, late?: boolean): 'ok' | 'out' | 'red' | 'amber' =>
     !f ? 'ok' : f.action !== 'repair' ? 'out' : late || f.urgent ? 'red' : 'amber';
   // what a failure asks, short, for the Car Failure widget and the texts: "Pit whenever you can", "Pit in 2 laps", "Pit now", "Pit now, 1 lap late"
-  const whenText = (f: any, lapsLeft?: number | null) =>
+  const whenText = (f: { urgent?: boolean } | null | undefined, lapsLeft?: number | null) =>
     lapsLeft === null || lapsLeft === undefined
       ? f && f.urgent
         ? 'Pit as fast as you can'
@@ -162,12 +165,12 @@ const FailuresLib = (function (root: any) {
   };
   const OUT = { retire: 'retired', dq: 'disqualified' };
   // car: the car of the engine (failN, failures, fail, failOut); events: the log of the race; i: the number of the car in it. '' for a car that had no failure.
-  function noteOf(car: FailCar, events: any[] | null | undefined, i: number): string {
+  function noteOf(car: FailCar, events: SF.RaceEvent[] | null | undefined, i: number): string {
     if (!car || !(car.failN > 0 || car.failOut)) return '';
     const mine = (type: string) => (events || []).filter(e => e.car === i && e.type === type).length,
       out: string[] = [];
-    (car.failures || []).forEach((r: any) => {
-      const how = r.cleared ? 'cleared by the Race Director' : r.out ? (OUT as any)[r.out] || 'out' : 'repaired';
+    (car.failures || []).forEach((r: { cleared?: boolean; out?: string; name: string; ms: number }) => {
+      const how = r.cleared ? 'cleared by the Race Director' : r.out ? (OUT as Record<string, string>)[r.out] || 'out' : 'repaired';
       out.push(`${r.name} (${how}${!r.cleared && r.ms > 0 ? `, ${secText(Math.round(r.ms / 100) / 10)} in the pits` : ''})`);
     });
     if (car.fail) out.push(`${car.fail.name} (not repaired)`);
@@ -178,16 +181,17 @@ const FailuresLib = (function (root: any) {
     return out.join(', ');
   }
   // How many failures of a car were repaired (a failure that put it out, or that the Race Director cleared, is not a repair)
-  const repairsOf = (car: FailCar): number => ((car && car.failures) || []).filter((r: any) => !r.out && !r.cleared).length;
+  const repairsOf = (car: FailCar): number =>
+    ((car && car.failures) || []).filter((r: { out?: string; cleared?: boolean }) => !r.out && !r.cleared).length;
   // The failures of a driver in a heat-based race, added up: heats = the rows of the driver in the heats, final = its row in the final (or null), as the heat results give them (failures, failureRepairs, failureMs, failureOut).
   // "3 failures in 2 heats and the final, 2 repaired (25 seconds in the pits), retired by a failure in 1 heat"; '' when the driver had none.
-  function totalNote(heats: any[] | null | undefined, final: any): string {
-    const has = (r: any) => !!r && (r.failures > 0 || !!r.failureOut),
+  function totalNote(heats: SF.FailHeatRow[] | null | undefined, final: SF.FailHeatRow | null | undefined): string {
+    const has = (r: SF.FailHeatRow | null | undefined) => !!r && (r.failures! > 0 || !!r.failureOut),
       fin = has(final) ? final : null,
       mine = (heats || []).filter(has).concat(fin ? [fin] : []);
     if (!mine.length) return '';
-    const where = (list: any) => {
-      const h = list.filter((r: any) => r !== fin).length,
+    const where = (list: SF.FailHeatRow[]) => {
+      const h = list.filter((r: SF.FailHeatRow) => r !== fin).length,
         f = !!fin && list.includes(fin);
       return [h ? (h === 1 ? 'in 1 heat' : `in ${h} heats`) : '', f ? (h ? 'and the final' : 'in the final') : '']
         .filter(Boolean)
@@ -245,11 +249,17 @@ const FailuresLib = (function (root: any) {
         clear: racing && can.clear
       });
     });
-    return { on: true, info: rulesText(cfg), failures: cfg.list.map((f: any, k: number) => ({ k, name: f.name, chance: f.chance })), rows };
+    return {
+      on: true,
+      info: rulesText(cfg),
+      failures: cfg.list.map((f: FailRule, k: number) => ({ k, name: f.name, chance: f.chance })),
+      rows
+    };
   }
 
   // the rules a failure borrows from its level, kept with the failure when the system is saved (raw levels of the form, or cleaned ones; null: no such level)
   function rulesOf(level: unknown, levels: any[] | null | undefined): { urgent: boolean; within: number; action: string } | null {
+    // any: the levels of the damage system, raw form rows or cleaned ones, read loosely
     const n = String(level || '')
         .trim()
         .toLowerCase(),
@@ -271,7 +281,8 @@ const FailuresLib = (function (root: any) {
       : null;
   }
   // the warning of the form for failures whose level no longer exists ('' when every level is found)
-  const lostText = (list: any[] | null | undefined, levels: any[] | null | undefined): string => {
+  const lostText = (list: { name?: unknown; level?: unknown }[] | null | undefined, levels: any[] | null | undefined): string => {
+    // any: the levels (see rulesOf)
     const lost = (list || []).filter(f => f && String(f.name || '').trim() && String(f.level || '').trim() && !rulesOf(f.level, levels));
     return lost.length
       ? `No such level for ${lost.map(f => `${String(f.name).trim()} (${String(f.level).trim()})`).join(', ')}: ${lost.length === 1 ? 'it keeps' : 'they keep'} the rules of when the system was last saved, or ask the least (a repair) without them. Choose a level again.`

@@ -1,34 +1,36 @@
-(function (root: any, factory: any) {
+(function (root: any, factory: (G: unknown, R: unknown, FF: unknown, H: unknown) => unknown) {
+  // any: the page's window or Node's globalThis: the modules are read by name
   if (typeof module === 'object' && module.exports)
     module.exports = factory(require!('./geometry.cjs'), require!('./routed.js'), require!('./freeform.js'), require!('./elevation.js'));
   else root.Forge = factory(root.Geometry, root.RoutedTracks, root.FreeForm, root.TrackElevation);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (G: any, R: any, FF: any, H: any) {
+  // any: the geometry, routed, FreeForm and elevation modules (siblings, untyped here); any: ditto; any: ditto; any: ditto
   'use strict';
   const rad = (d: number) => (d * Math.PI) / 180,
     deg = (r: number) => (r * 180) / Math.PI,
     dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]),
     wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
   const uid = () => globalThis.crypto?.randomUUID?.() || 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-  function point(p: number[], t: any) {
+  function point(p: number[], t: SF.TrackPose) {
     const a = rad(t.angle),
       y = p[1] * (t.flip ? -1 : 1);
     return [t.x + p[0] * Math.cos(a) - y * Math.sin(a), t.y + p[0] * Math.sin(a) + y * Math.cos(a)];
   }
-  function direction(a: number, t: any) {
+  function direction(a: number, t: SF.TrackPose) {
     return wrap(t.angle + (t.flip ? -a : a));
   }
-  function pose(def: any, x = 0, y = 0) {
+  function pose(def: { id: string }, x = 0, y = 0) {
     return { id: uid(), definitionId: def.id, x, y, angle: 0, flip: false };
   }
-  const magnets = (d: any) => d.geometry.planningConnectors || d.geometry.connectors;
-  function ports(p: any, defs: any) {
-    const d: any = defs[p.definitionId];
-    return magnets(d).map((c: any, i: number) => ({
+  const magnets = (d: SF.TrackPieceDef) => d.geometry.planningConnectors || d.geometry.connectors;
+  function ports(p: SF.TrackPlacement, defs: SF.TrackPieceDefs) {
+    const d = defs[p.definitionId];
+    return magnets(d).map((c: SF.TrackConnector, i: number) => ({
       pieceId: p.id,
       index: i,
       position: point(c.position, p),
       angle: direction(c.outwardAngleDeg, p),
-      lanes: c.lanes.map((l: any) => point(l.position, p)),
+      lanes: c.lanes.map((l: { position: number[] }) => point(l.position, p)),
       family: d.family,
       width: c.widthMm ?? d.parameters.widthMm,
       planning: !!d.parameters.planning,
@@ -36,16 +38,16 @@
       heightMm: H.at(H.settings(p.elevation, d.parameters.routed?.boardThicknessMm || 10), i)
     }));
   }
-  function compatible(a: any, b: any) {
+  function compatible(a: SF.TrackPort, b: SF.TrackPort) {
     if (a.family !== b.family || (!(a.routed && b.routed) && Math.abs(a.width - b.width) >= 0.1)) return false;
     if (a.planning || b.planning) return true;
     if (a.lanes.length !== b.lanes.length) return false;
-    const offsets = (p: any) => p.lanes.map((l: number[]) => dist(l, p.position)).sort((x: number, y: number) => x - y),
+    const offsets = (p: SF.TrackPort) => p.lanes.map((l: number[]) => dist(l, p.position)).sort((x: number, y: number) => x - y),
       aa = offsets(a),
       bb = offsets(b);
     return aa.every((d: number, i: number) => Math.abs(d - bb[i]) < 0.1);
   }
-  function join(p: any, def: any, portIndex: any, target: any) {
+  function join(p: SF.TrackPlacement, def: SF.TrackPieceDef, portIndex: number, target: SF.TrackPort) {
     const c = magnets(def)[portIndex];
     const angle = wrap(target.angle + 180 - (p.flip ? -c.outwardAngleDeg : c.outwardAngleDeg));
     const n = { ...p, x: 0, y: 0, angle },
@@ -54,7 +56,7 @@
     n.y = target.position[1] - q[1];
     return n;
   }
-  function slotsMatch(a: any, b: any, tolerance = 0.15) {
+  function slotsMatch(a: Pick<SF.TrackPort, 'planning' | 'lanes'>, b: Pick<SF.TrackPort, 'planning' | 'lanes'>, tolerance = 0.15) {
     if (a.planning || b.planning) return true;
     if (a.lanes.length !== b.lanes.length) return false;
     const remaining = b.lanes.slice();
@@ -65,13 +67,13 @@
       return true;
     });
   }
-  function connections(items: any, defs: any, tolerance = 0.15) {
-    const all = items.flatMap((p: any) => ports(p, defs)),
+  function connections(items: SF.TrackPlacement[], defs: SF.TrackPieceDefs, tolerance = 0.15) {
+    const all = items.flatMap((p: SF.TrackPlacement) => ports(p, defs)),
       links = new Map(),
       ambiguous = new Set(),
       buckets = new Map();
-    const key = (p: any) => p.pieceId + ':' + p.index,
-      cell = (p: any) => p.position.map((v: number) => Math.floor(v / tolerance));
+    const key = (p: SF.TrackPort) => p.pieceId + ':' + p.index,
+      cell = (p: SF.TrackPort) => p.position.map((v: number) => Math.floor(v / tolerance));
     for (const p of all) {
       const k = cell(p).join(',');
       if (!buckets.has(k)) buckets.set(k, []);
@@ -96,17 +98,17 @@
       else if (matches.length > 1) ambiguous.add(key(a));
     }
     for (const [k, b] of [...links]) if (!links.has(key(b)) || key(links.get(key(b))) !== k) links.delete(k);
-    return { all, links, ambiguous, open: all.filter((p: any) => !links.has(key(p))) };
+    return { all, links, ambiguous, open: all.filter((p: SF.TrackPort) => !links.has(key(p))) };
   }
   // Road-side magnets align surfaces only. They never create electrical ports,
   // stretch a radius, or join different connector families.
-  function sideSnap(moving: any, items: any, defs: any, threshold = 60) {
+  function sideSnap(moving: SF.TrackPlacement, items: SF.TrackPlacement[], defs: SF.TrackPieceDefs, threshold = 60): SF.TrackSnap | null {
     const def = defs[moving.definitionId],
       p = def.parameters;
     if (p.routed) return null;
     if (!['straight', 'curve'].includes(p.type) || def.geometry.connectors.length !== 2) return null;
-    const dot = (a: any, b: any) => a[0] * b[0] + a[1] * b[1],
-      sub = (a: any, b: any) => [a[0] - b[0], a[1] - b[1]];
+    const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1],
+      sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1]];
     const probes =
       p.type === 'straight'
         ? [
@@ -117,13 +119,19 @@
           ]
         : [0, 0.5, 1].flatMap(t => [p.innerRadiusMm, p.innerRadiusMm + p.widthMm].map(r => G.pt(r, rad(p.angleDeg * t))));
     const original = probes.map(q => point(q, moving)),
-      motion = (pose: any) => Math.max(...probes.map((q, i) => dist(original[i], point(q, pose))));
-    const edge = (params: any, side: any) =>
+      motion = (pose: SF.TrackPose) => Math.max(...probes.map((q, i) => dist(original[i], point(q, pose))));
+    const edge = (params: SF.TrackShape, side: number) =>
       params.type === 'straight'
         ? `M 0 ${side * params.widthMm} H ${params.lengthMm}`
         : `M 0 ${-(params.innerRadiusMm + side * params.widthMm)} A ${params.innerRadiusMm + side * params.widthMm} ${params.innerRadiusMm + side * params.widthMm} 0 0 1 ${G.pt(params.innerRadiusMm + side * params.widthMm, rad(params.angleDeg))}`;
-    let best: any = null;
-    function accept(pose: any, target: any, targetDef: any, side: any, anchored: any) {
+    let best: SF.TrackSnap | null = null;
+    function accept(
+      pose: SF.TrackPlacement,
+      target: SF.TrackPlacement,
+      targetDef: SF.TrackPieceDef,
+      side: number,
+      anchored: boolean
+    ): SF.TrackSnap | null {
       const distance = motion(pose);
       if (distance > threshold + 1e-6) return null;
       return {
@@ -143,12 +151,12 @@
         anchored
       };
     }
-    function choose(fits: any) {
-      const anchored = fits.filter((f: any) => f?.anchored),
-        usable = anchored.length ? anchored : fits.filter(Boolean);
+    function choose(fits: (SF.TrackSnap | null)[]) {
+      const anchored = fits.filter((f: SF.TrackSnap | null) => f?.anchored),
+        usable = (anchored.length ? anchored : fits.filter(Boolean)) as SF.TrackSnap[];
       for (const fit of usable) if (!best || fit.score < best.score) best = fit;
     }
-    function overlap(a: any, b: any) {
+    function overlap(a: SF.TrackPlacement, b: SF.TrackPlacement) {
       const aa = direction(-90, a),
         bb = direction(-90, b),
         as = (a.flip ? -1 : 1) * p.angleDeg,
@@ -213,7 +221,7 @@
             const projected = { ...rotated, x: rotated.x + normal * tn[0], y: rotated.y + normal * tn[1] },
               start = dot(sub(point([0, ms * p.widthMm], projected), ta), u),
               end = start + forward * p.lengthMm;
-            const hasOverlap = (shift: any) =>
+            const hasOverlap = (shift: number) =>
               Math.min(Math.max(start, end) + shift, q.lengthMm) - Math.max(Math.min(start, end) + shift, 0) >
               Math.min(p.lengthMm, q.lengthMm) * 0.05;
             const fits = [];
@@ -230,11 +238,18 @@
     }
     return best;
   }
-  function snap(moving: any, items: any, defs: any, threshold = 60, portIndices = null, openTargets = null) {
-    const remaining = items.filter((p: any) => p.id !== moving.id),
+  function snap(
+    moving: SF.TrackPlacement,
+    items: SF.TrackPlacement[],
+    defs: SF.TrackPieceDefs,
+    threshold = 60,
+    portIndices: number[] | null = null,
+    openTargets: SF.TrackPort[] | null = null
+  ) {
+    const remaining = items.filter((p: SF.TrackPlacement) => p.id !== moving.id),
       targets = openTargets || connections(remaining, defs).open;
     let best = sideSnap(moving, remaining, defs, threshold);
-    for (const a of ports(moving, defs).filter((p: any) => !portIndices || (portIndices as any).includes(p.index)))
+    for (const a of ports(moving, defs).filter((p: SF.TrackPort) => !portIndices || portIndices.includes(p.index)))
       for (const b of targets) {
         if (!compatible(a, b) || Math.abs(a.heightMm - (b.heightMm || 0)) >= 0.15) continue;
         const distance = dist(a.position, b.position),
@@ -249,7 +264,7 @@
       }
     return best;
   }
-  function outline(def: any) {
+  function outline(def: { geometry?: SF.TrackPieceGeometry; parameters: SF.TrackShape }) {
     if (def.geometry?.sampledOutline) return def.geometry.sampledOutline;
     if (def.geometry?.planningOutline) return def.geometry.planningOutline;
     const p = def.parameters;
@@ -265,9 +280,9 @@
       Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm, rad(p.angleDeg * (1 - i / n))))
     );
   }
-  function bounds(items: any, defs: any) {
+  function bounds(items: SF.TrackPlacement[], defs: SF.TrackPieceDefs) {
     if (!items.length) return [0, 0, 1000, 700];
-    const ps = items.flatMap((p: any) => outline(defs[p.definitionId]).map((v: number[]) => point(v, p)));
+    const ps = items.flatMap((p: SF.TrackPlacement) => outline(defs[p.definitionId]).map((v: number[]) => point(v, p)));
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -281,10 +296,10 @@
     return [minX, minY, maxX - minX, maxY - minY];
   }
   // Apply the same rigid motion (including reflection) to an entire selection.
-  function repositionGroup(items: any, from: any, to: any) {
+  function repositionGroup(items: SF.TrackPlacement[], from: SF.TrackPose, to: SF.TrackPose) {
     const turn = rad(-from.angle),
       reflect = from.flip !== to.flip;
-    return items.map((p: any) => {
+    return items.map((p: SF.TrackPlacement) => {
       const dx = p.x - from.x,
         dy = p.y - from.y;
       const local = [dx * Math.cos(turn) - dy * Math.sin(turn), dx * Math.sin(turn) + dy * Math.cos(turn)];
@@ -300,40 +315,40 @@
   }
   // Test the actual sampled footprint, so selecting empty space inside a bend
   // does not accidentally select that bend's rectangular bounding box.
-  function inSelectionBox(p: any, def: any, a: any, b: any) {
+  function inSelectionBox(p: SF.TrackPlacement, def: SF.TrackPieceDef, a: number[], b: number[]) {
     const x0 = Math.min(a[0], b[0]),
       x1 = Math.max(a[0], b[0]),
       y0 = Math.min(a[1], b[1]),
       y1 = Math.max(a[1], b[1]);
-    const polygon = outline(def).map((q: any) => point(q, p)),
+    const polygon = outline(def).map((q: number[]) => point(q, p)),
       corners = [
         [x0, y0],
         [x1, y0],
         [x1, y1],
         [x0, y1]
       ];
-    if (polygon.some(([x, y]: any) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return true;
-    const inside = ([x, y]: any) => {
+    if (polygon.some(([x, y]: number[]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return true;
+    const inside = ([x, y]: number[]) => {
       let hit = false;
       for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-        const a: any = polygon[i],
+        const a = polygon[i],
           b = polygon[j];
         if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
       }
       return hit;
     };
     if (corners.some(inside)) return true;
-    const cross = (a: any, b: any, c: any) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    const intersects = (a: any, b: any, c: any, d: any) =>
+    const cross = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const intersects = (a: number[], b: number[], c: number[], d: number[]) =>
       Math.max(Math.min(a[0], b[0]), Math.min(c[0], d[0])) <= Math.min(Math.max(a[0], b[0]), Math.max(c[0], d[0])) &&
       Math.max(Math.min(a[1], b[1]), Math.min(c[1], d[1])) <= Math.min(Math.max(a[1], b[1]), Math.max(c[1], d[1])) &&
       cross(a, b, c) * cross(a, b, d) <= 0 &&
       cross(c, d, a) * cross(c, d, b) <= 0;
-    return polygon.some((q: any, i: any) =>
+    return polygon.some((q: number[], i: number) =>
       corners.some((c, j) => intersects(q, polygon[(i + 1) % polygon.length], c, corners[(j + 1) % 4]))
     );
   }
-  function samples(p: any, def: any, lane: number, reverse = false) {
+  function samples(p: SF.TrackPlacement, def: SF.TrackPieceDef, lane: number, reverse = false) {
     const l = def.geometry.lanePaths[lane],
       s = l.segments[0];
     let list;
@@ -355,12 +370,12 @@
         };
       });
     }
-    list = list.map((q: any) => ({ ...q, p: point(q.p, p) }));
-    if (reverse) list = list.reverse().map((q: any) => ({ ...q, d: l.lengthMm - q.d, k: -q.k }));
+    list = list.map((q: SF.TrackSample) => ({ ...q, p: point(q.p, p) }));
+    if (reverse) list = list.reverse().map((q: SF.TrackSample) => ({ ...q, d: l.lengthMm - q.d, k: -q.k }));
     return list;
   }
-  function routes(items: any, defs: any) {
-    const free = items.filter((p: any) => defs[p.definitionId].parameters.type === 'freeform');
+  function routes(items: SF.TrackPlacement[], defs: SF.TrackPieceDefs) {
+    const free = items.filter((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'freeform');
     if (free.length) {
       const p = free[0],
         d = defs[p.definitionId],
@@ -368,15 +383,15 @@
       if (items.length !== 1 || !g.closed)
         return {
           closed: false,
-          openEnds: d.parameters.freeform.closed ? 0 : 2,
+          openEnds: d.parameters.freeform!.closed ? 0 : 2,
           routes: [],
           reason:
             items.length !== 1
               ? 'FreeForm uses one whole circuit per design.'
-              : g.issues[0]?.message || 'Close the FreeForm reference loop.'
+              : g.issues![0]?.message || 'Close the FreeForm reference loop.'
         };
-      const routes = g.lanePaths.map((lane: any, i: number) => {
-        const route: any = {
+      const routes = g.lanePaths.map((lane: SF.TrackLanePath, i: number) => {
+        const route: SF.TrackRoute = {
           id: lane.id,
           lengthMm: lane.lengthMm,
           sections: [{ pieceId: p.id, laneIndex: i, reverse: false, startMm: 0, lengthMm: lane.lengthMm }]
@@ -386,7 +401,7 @@
       });
       return { closed: true, openEnds: 0, routes, reason: 'Closed FreeForm circuit' };
     }
-    const roads = items.filter((p: any) => defs[p.definitionId].geometry.connectors.length === 2),
+    const roads = items.filter((p: SF.TrackPlacement) => defs[p.definitionId].geometry.connectors.length === 2),
       net = connections(roads, defs);
     if (!roads.length || net.open.length || net.ambiguous.size)
       return {
@@ -395,7 +410,7 @@
         routes: [],
         reason: roads.length ? 'Connect every road end to preview a closed circuit.' : 'Add road pieces to begin.'
       };
-    const byId = Object.fromEntries(roads.map((p: any) => [p.id, p])),
+    const byId = Object.fromEntries(roads.map((p: SF.TrackPlacement) => [p.id, p])),
       start = roads[0],
       order = [],
       seen = new Set();
@@ -424,9 +439,9 @@
           part = samples(p, def, lane, entry === 1),
           len = def.geometry.lanePaths[lane].lengthMm;
         sections.push({ pieceId: p.id, laneIndex: lane, reverse: entry === 1, startMm: total, lengthMm: len });
-        list.push(...part.map((q: any) => ({ ...q, d: q.d + total })));
+        list.push(...part.map((q: SF.TrackSample) => ({ ...q, d: q.d + total })));
         total += len;
-        const end = part.at(-1).p,
+        const end = part.at(-1)!.p,
           next = order[(i + 1) % order.length],
           nextPorts = ports(next.p, defs)[next.entry];
         lane = nextPorts.lanes.findIndex((l: number[]) => dist(l, end) < 0.2);
@@ -434,13 +449,13 @@
       }
       if (lane !== startLane)
         return { closed: false, openEnds: 0, routes: [], reason: 'Lane-swapping routes are not supported in this iteration.' };
-      const route: any = { id: 'lane-' + (startLane + 1), lengthMm: total, points: list, sections };
+      const route: SF.TrackRoute = { id: 'lane-' + (startLane + 1), lengthMm: total, points: list, sections };
       route.segments = worldSegments(route, items, defs);
       result.push(route);
     }
     return { closed: true, openEnds: 0, routes: result, reason: 'One closed circuit' };
   }
-  function at(route: any, d: number) {
+  function at(route: SF.TrackRoute, d: number) {
     d = ((d % route.lengthMm) + route.lengthMm) % route.lengthMm;
     if (route.segments) {
       const sections = route.sections;
@@ -469,7 +484,7 @@
         curvature: Math.sign(segment.sweepDeg) / segment.radiusMm
       };
     }
-    const ps = route.points;
+    const ps = route.points!;
     let lo = 0,
       hi = ps.length - 1;
     while (lo + 1 < hi) {
@@ -478,7 +493,7 @@
       else hi = m;
     }
     while (hi < ps.length - 1 && ps[hi].d <= ps[lo].d) hi++;
-    const a: any = ps[lo],
+    const a = ps[lo],
       b = ps[hi],
       f = (d - a.d) / (b.d - a.d || 1);
     return {
@@ -493,7 +508,7 @@
     Balanced: { speed: 1200, acceleration: 1300, brake: 2200, corner: 0.57, drift: 10 },
     Aggressive: { speed: 1800, acceleration: 2200, brake: 3200, corner: 0.68, drift: 16 }
   };
-  function speedPlan(route: any, profile: any) {
+  function speedPlan(route: SF.TrackRoute, profile: SF.TrackDriveProfile) {
     const count = Math.min(20000, Math.max(40, Math.ceil(route.lengthMm / 15))),
       ds = route.lengthMm / count;
     const speeds = Array.from({ length: count }, (_, i) => {
@@ -519,6 +534,7 @@
   }
   // Drawing-only magnets never supply slot routes or measured circuit lengths.
   function validatePlanning(raw: any) {
+    // any: imported file, checked here
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !['straight', 'curve'].includes(raw.type))
       throw Error('Choose a straight or curved visual planning shape.');
     if (raw.reflectX !== undefined && typeof raw.reflectX !== 'boolean') throw Error('Invalid planning reflection.');
@@ -532,13 +548,13 @@
     if (!Number.isFinite(padding) || padding < 0 || padding > 100) throw Error('Invalid artwork padding.');
     return { ...q, reflectX: raw.reflectX === true, artworkPaddingMm: padding };
   }
-  function planningSize(raw: any) {
+  function planningSize(raw: unknown) {
     const q = validatePlanning(raw),
       g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
       pad = q.artworkPaddingMm;
     return { lengthMm: g.boundsMm[2] + pad * 2, widthMm: g.boundsMm[3] + pad * 2 };
   }
-  function referenceGeometry(p: any) {
+  function referenceGeometry(p: SF.TrackPieceParams) {
     const base = G.derive(p);
     if (!p.planning) return base;
     const q = p.planning,
@@ -547,16 +563,16 @@
       pad = q.artworkPaddingMm,
       sx = p.lengthMm / (b[2] + 2 * pad),
       sy = p.widthMm / (b[3] + 2 * pad);
-    const map = ([x, y]: any): any => [((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx, (y - b[1] + pad) * sy];
-    const heading = (a: any) => {
+    const map = ([x, y]: number[]): number[] => [((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx, (y - b[1] + pad) * sy];
+    const heading = (a: number) => {
       const angle = rad(a),
         x = Math.cos(angle) * sx * (q.reflectX ? -1 : 1),
         y = Math.sin(angle) * sy;
       return wrap(deg(Math.atan2(y, x)));
     };
-    base.planningConnectors = g.connectors.map((c: any) => {
+    base.planningConnectors = g.connectors.map((c: SF.TrackConnector) => {
       const normal = rad(c.outwardAngleDeg + 90),
-        edge: any = [c.position[0] + Math.cos(normal) * q.widthMm, c.position[1] + Math.sin(normal) * q.widthMm];
+        edge = [c.position[0] + Math.cos(normal) * q.widthMm, c.position[1] + Math.sin(normal) * q.widthMm];
       return {
         position: map(c.position),
         outwardAngleDeg: heading(c.outwardAngleDeg),
@@ -565,10 +581,11 @@
       };
     });
     base.planningOutline = outline({ parameters: q }).map(map);
-    base.outlineSvgPath = 'M ' + base.planningOutline.map((v: any) => v.join(' ')).join(' L ') + ' Z';
+    base.outlineSvgPath = 'M ' + base.planningOutline.map((v: number[]) => v.join(' ')).join(' L ') + ' Z';
     return base;
   }
   function validateDefinition(raw: any) {
+    // any: imported file, checked here
     if (raw && raw.mirror !== undefined && typeof raw.mirror !== 'boolean') throw Error('Piece reflection support must be true or false.');
     if (raw && raw.family !== undefined && (typeof raw.family !== 'string' || !/^[-\w:.]{1,100}$/.test(raw.family)))
       throw Error('Invalid connector family.');
@@ -582,7 +599,7 @@
         p.routed?.constructionMode !== 'table'
       )
         throw Error('FreeForm needs its supported tabletop authoring parameters.');
-      const d: any = FF.definition(p.freeform, p.routed, raw.id, raw.name.trim());
+      const d = FF.definition(p.freeform, p.routed, raw.id, raw.name.trim());
       if (
         !Number.isFinite(p.widthMm) ||
         Math.abs(p.widthMm - d.parameters.widthMm) > 1e-6 ||
@@ -614,7 +631,7 @@
           : ['innerRadiusMm', 'angleDeg'])
     ])
       if (!Number.isFinite(p[key]) || p[key] < 0.01 || p[key] > 10000) throw Error(key + ' must be between 0.01 and 10,000.');
-    const clean: any = { type: p.type, widthMm: p.widthMm };
+    const clean: any = { type: p.type, widthMm: p.widthMm }; // any: the checked parameters, built up field by field below
     if (p.squeeze !== undefined) {
       if (p.type !== 'routed-spline' || !p.routed) throw Error('Squeeze is only supported on flowing routed sections.');
       clean.squeeze = R.Spline.squeezeSettings(p.squeeze, R.settings(p.routed));
@@ -674,6 +691,7 @@
   }
   // Optional editor-only space reference; it never participates in road geometry.
   function validateSpaceGuide(raw: any) {
+    // any: imported file, checked here
     if (raw === undefined || raw === null) return null;
     if (typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid available-space guide.');
     for (const k of ['x', 'y'])
@@ -693,7 +711,7 @@
       ...(raw.shape !== undefined ? { shape: R.Table.shape(raw.shape, raw.lengthMm, raw.widthMm) } : {})
     };
   }
-  function resizeSpaceGuide(raw: any, dx: any, dy: any, proportional = false) {
+  function resizeSpaceGuide(raw: unknown, dx: number, dy: number, proportional = false) {
     const g = validateSpaceGuide(raw);
     if (!g) throw Error('Add a space guide first.');
     if (g.locked) return g;
@@ -719,7 +737,7 @@
       R.Table.resized(g, Math.max(10, Math.min(50000, g.lengthMm + dx)), Math.max(10, Math.min(50000, g.widthMm + dy)))
     );
   }
-  function moveSpaceGuide(raw: any, dx: any, dy: any) {
+  function moveSpaceGuide(raw: unknown, dx: number, dy: number) {
     const g = validateSpaceGuide(raw);
     if (!g) throw Error('Add a space guide first.');
     return g.locked
@@ -731,6 +749,7 @@
         });
   }
   function validateLayout(raw: any) {
+    // any: imported file, checked here
     if (raw?.format !== 'slotforge.layout' || raw.version !== 1) throw Error('Choose a SlotForge v1 layout JSON file.');
     if (!Array.isArray(raw.definitions) || raw.definitions.length > 500 || !Array.isArray(raw.pieces) || raw.pieces.length > 500)
       throw Error('Layouts support up to 500 pieces and definitions.');
@@ -741,7 +760,8 @@
       defs[def.id] = def;
     }
     const ids = new Set();
-    const pieces = raw.pieces.map((p: any) => {
+    const pieces: SF.TrackPlacement[] = raw.pieces.map((p: any) => {
+      // any: imported file, checked here
       if (!p || typeof p !== 'object' || typeof p.definitionId !== 'string') throw Error('Invalid placed piece.');
       if (!defs[p.definitionId]) throw Error('A placed piece has no embedded definition.');
       if (typeof p.id !== 'string' || ids.has(p.id) || !/^[\w-]{1,100}$/.test(p.id)) throw Error('Invalid or duplicate placement ID.');
@@ -760,9 +780,9 @@
         ...(p.elevation !== undefined ? { elevation: H.settings(p.elevation) } : {})
       };
     });
-    if (pieces.some((p: any) => p.elevation && defs[p.definitionId].parameters.type === 'freeform'))
+    if (pieces.some((p: SF.TrackPlacement) => p.elevation && defs[p.definitionId].parameters.type === 'freeform'))
       throw Error('Set FreeForm heights on its anchors.');
-    if (pieces.some((p: any) => defs[p.definitionId].parameters.type === 'freeform') && pieces.length !== 1)
+    if (pieces.some((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type === 'freeform') && pieces.length !== 1)
       throw Error('A FreeForm design contains one complete circuit. Create a separate design for track pieces.');
     const profile = { ...presets.Balanced };
     for (const [k, limits] of Object.entries({
@@ -773,7 +793,7 @@
       drift: [0, 30]
     })) {
       const v = raw.profile?.[k];
-      if (Number.isFinite(v)) (profile as any)[k] = Math.max(limits[0], Math.min(limits[1], v));
+      if (Number.isFinite(v)) (profile as Record<string, number>)[k] = Math.max(limits[0], Math.min(limits[1], v));
     }
     if (raw.workspace !== undefined && (!raw.workspace || typeof raw.workspace !== 'object' || Array.isArray(raw.workspace)))
       throw Error('Invalid workspace metadata.');
@@ -788,10 +808,10 @@
     };
   }
 
-  function mergeDefinitions(incoming: any, pieces: any, existing: any) {
+  function mergeDefinitions(incoming: SF.TrackPieceDefs, pieces: SF.TrackPlacement[], existing: SF.TrackPieceDefs) {
     const additions = Object.create(null),
       remap = new Map();
-    const signature = (d: any) =>
+    const signature = (d: SF.TrackPieceDef) =>
       d.parameters.type === 'freeform'
         ? JSON.stringify([d.name, d.parameters, d.color, d.mirror !== false])
         : JSON.stringify([
@@ -805,7 +825,7 @@
             G.resolve(d.parameters),
             d.referenceImage || ''
           ]);
-    for (const d of Object.values<any>(incoming)) {
+    for (const d of Object.values(incoming)) {
       const old = existing[d.id];
       let id = d.id;
       if (old && signature(old) !== signature(d))
@@ -817,18 +837,18 @@
     }
     return {
       definitions: additions,
-      pieces: pieces.map((p: any) => ({ ...p, definitionId: remap.get(p.definitionId) || p.definitionId }))
+      pieces: pieces.map((p: SF.TrackPlacement) => ({ ...p, definitionId: remap.get(p.definitionId) || p.definitionId }))
     };
   }
   // Plan border placement without changing the layout. Smaller compatible border
   // segments can tile one road edge (for example two 22.5° borders on a 45° road).
   // Keep an edge continuous across connectors. In a closed circuit, winding
   // determines the inside; open chains inherit the side of a connected bend.
-  function borderSideMap(items: any, defs: any) {
+  function borderSideMap(items: SF.TrackPlacement[], defs: SF.TrackPieceDefs) {
     const roads = items
-        .filter((p: any) => defs[p.definitionId].geometry.connectors.length === 2)
-        .sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-      byId = new Map(roads.map((p: any) => [p.id, p])),
+        .filter((p: SF.TrackPlacement) => defs[p.definitionId].geometry.connectors.length === 2)
+        .sort((a: SF.TrackPlacement, b: SF.TrackPlacement) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      byId = new Map(roads.map((p: SF.TrackPlacement): [string, SF.TrackPlacement] => [p.id, p])),
       net = connections(roads, defs),
       seen = new Set(),
       inside = new Map();
@@ -838,21 +858,21 @@
       const component = [],
         queue = [seed];
       while (queue.length) {
-        const p = queue.pop();
+        const p = queue.pop()!;
         if (seen.has(p.id)) continue;
         seen.add(p.id);
         component.push(p);
         for (let i = 0; i < 2; i++) {
           const next = net.links.get(p.id + ':' + i);
-          if (next && !seen.has(next.pieceId)) queue.push(byId.get(next.pieceId));
+          if (next && !seen.has(next.pieceId)) queue.push(byId.get(next.pieceId)!);
         }
       }
       const circuit = routes(component, defs),
         route = circuit.routes[0],
-        turn = route?.segments.reduce((sum: any, s: any) => sum + (s.type === 'arc' ? s.sweepDeg : 0), 0) || 0;
+        turn = route?.segments!.reduce((sum: number, s: SF.TrackSegment) => sum + (s.type === 'arc' ? s.sweepDeg : 0), 0) || 0;
       if (circuit.closed && Math.abs(Math.abs(turn) - 360) < 1) {
         for (const s of route.sections) {
-          const p: any = byId.get(s.pieceId),
+          const p = byId.get(s.pieceId)!,
             right = turn * (s.reverse ? -1 : 1) * (p.flip ? -1 : 1) > 0;
           inside.set(p.id, right);
         }
@@ -861,15 +881,15 @@
       fallback = true;
       const anchor =
           component.filter(p => defs[p.definitionId].parameters.type === 'curve').sort((a, b) => (a.id < b.id ? -1 : 1))[0] || seed,
-        local = new Map<any, any>([[anchor.id, true]]),
+        local = new Map<string, boolean | undefined>([[anchor.id, true]]),
         pending = [anchor];
       let conflict = false;
       while (pending.length) {
-        const p = pending.pop();
+        const p = pending.pop()!;
         for (let i = 0; i < 2; i++) {
           const next = net.links.get(p.id + ':' + i);
           if (!next) continue;
-          const q: any = byId.get(next.pieceId),
+          const q = byId.get(next.pieceId)!,
             sign = (i === 1 ? 1 : -1) * (next.index === 0 ? 1 : -1) * (p.flip ? -1 : 1) * (q.flip ? -1 : 1),
             right = sign === 1 ? local.get(p.id) : !local.get(p.id);
           if (local.has(q.id)) {
@@ -884,23 +904,25 @@
     }
     return { inside, fallback };
   }
-  function planBorders(roads: any, existing: any, defs: any, sides = ['inner', 'outer']) {
-    const near = (a: any, b: any) => Math.abs(a - b) < 0.01,
+  function planBorders(roads: SF.TrackPlacement[], existing: SF.TrackPlacement[], defs: SF.TrackPieceDefs, sides = ['inner', 'outer']) {
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.01,
       added = [],
       missing = [],
-      catalogue = Object.values<any>(defs).filter(d => d.parameters.type.endsWith('border'));
+      catalogue = Object.values(defs).filter(d => d.parameters.type.endsWith('border'));
     const context = borderSideMap(existing, defs),
       sideMode = context.fallback ? 'connected-or-local' : 'circuit';
-    const signature = (p: any) =>
+    const signature = (p: SF.TrackPlacement) =>
       outline(defs[p.definitionId])
-        .map((v: any) =>
+        .map((v: number[]) =>
           point(v, p)
             .map(n => Math.round(n * 100))
             .join(',')
         )
         .sort()
         .join(';') + JSON.stringify(p.elevation || null);
-    const occupied = new Set(existing.filter((p: any) => defs[p.definitionId].parameters.type.endsWith('border')).map(signature));
+    const occupied = new Set(
+      existing.filter((p: SF.TrackPlacement) => defs[p.definitionId].parameters.type.endsWith('border')).map(signature)
+    );
     let duplicates = 0;
     for (const road of roads) {
       const d = defs[road.definitionId],
@@ -912,7 +934,7 @@
         const side = requestedSide === 'inner' ? insideSide : insideSide === 'inner' ? 'outer' : 'inner';
         const candidates = catalogue
           .filter(border => {
-            const b: any = border.parameters;
+            const b = border.parameters;
             if (border.family !== d.family || b.type !== r.type + '-border') return false;
             const size = r.type === 'straight' ? r.lengthMm : r.angleDeg,
               step = r.type === 'straight' ? b.lengthMm : b.angleDeg,
@@ -935,7 +957,7 @@
               (b.parameters.lengthMm || b.parameters.angleDeg) - (a.parameters.lengthMm || a.parameters.angleDeg) ||
               a.id.localeCompare(b.id)
           );
-        const border: any = candidates[0];
+        const border = candidates[0];
         if (!border) {
           missing.push({ pieceId: road.id, name: d.name, side: requestedSide });
           continue;
@@ -943,7 +965,7 @@
         const b = border.parameters,
           count = Math.round((r.lengthMm || r.angleDeg) / (b.lengthMm || b.angleDeg));
         for (let i = 0; i < count; i++) {
-          let p: any = { ...pose(border), x: road.x, y: road.y, angle: road.angle, flip: road.flip };
+          let p: SF.TrackPlacement = { ...pose(border), x: road.x, y: road.y, angle: road.angle, flip: road.flip };
           if (r.type === 'curve') p.angle = wrap(road.angle + (road.flip ? -1 : 1) * i * b.angleDeg);
           else {
             const flip = (side === 'inner') === (b.side === 'outer'),
@@ -970,15 +992,16 @@
     }
     return { added, missing, duplicates, sideMode };
   }
-  function alternateRoutes(items: any, defs: any) {
-    return items.flatMap((p: any) =>
-      (defs[p.definitionId].geometry.alternateLanePaths || []).map((route: any) => ({
+  function alternateRoutes(items: SF.TrackPlacement[], defs: SF.TrackPieceDefs) {
+    return items.flatMap((p: SF.TrackPlacement) =>
+      (defs[p.definitionId].geometry.alternateLanePaths || []).map((route: SF.TrackAlternatePath) => ({
         pieceId: p.id,
         id: route.id,
         fromLaneIndex: route.fromLaneIndex,
         toLaneIndex: route.toLaneIndex,
         lengthMm: route.lengthMm,
         segments: route.segments.map((segment: any) => {
+          // any: a line, arc or bezier segment: its points are read by name
           const result = { ...segment };
           for (const key of ['from', 'to', 'control1', 'control2']) if (segment[key]) result[key] = point(segment[key], p);
           return result;
@@ -988,11 +1011,11 @@
   }
   // Trusted, generated markings for buildable starting-grid variants.
   // Reuse these in the canvas, print report and portable picture renderer.
-  function surfaceMarkings(def: any, print = false) {
+  function surfaceMarkings(def: SF.TrackPieceDef, print = false) {
     const brand = def.family || '',
       q = def.parameters;
     if (['slotforge.carrera-go', 'slotforge.fleischmann-auto-rallye'].includes(brand) && ['straight', 'curve'].includes(q.type)) {
-      const line = (y: any) =>
+      const line = (y: number) =>
         q.type === 'straight'
           ? `M 0 ${y} H ${q.lengthMm}`
           : `M 0 ${-(q.innerRadiusMm + y)} A ${q.innerRadiusMm + y} ${q.innerRadiusMm + y} 0 0 1 ${G.pt(q.innerRadiusMm + y, rad(q.angleDeg))}`;
@@ -1076,7 +1099,7 @@
     if (def.sku === 'SC-10001D') body += `<rect x="63" y="77" width="21" height="46" fill="${print ? '#999999' : '#4f8a6d'}"/>`;
     return body + '</g>';
   }
-  function drawBody(d: any, print = false) {
+  function drawBody(d: SF.TrackPieceDef, print = false) {
     const g = d.geometry,
       p = d.parameters;
     if (p.routed) return R.draw(d, print);
@@ -1119,33 +1142,39 @@
     const afx = d.family === 'slotforge.afx-racing',
       go = d.family === 'slotforge.carrera-go',
       fleischmann = d.family === 'slotforge.fleischmann-auto-rallye';
-    for (const l of [...g.lanePaths, ...(g.alternateLanePaths || []).map((route: any) => ({ d: route.switchSvgPath }))])
+    for (const l of [...g.lanePaths, ...(g.alternateLanePaths || []).map((route: SF.TrackAlternatePath) => ({ d: route.switchSvgPath }))])
       body +=
         G.path(l.d, 'none', print ? '#bbb' : '#aeb5b7', afx ? 4 : go ? 7 : fleischmann ? 11 : 8) +
         G.path(l.d, 'none', print ? '#333' : '#14181d', afx ? 1.1 : go ? 2.4 : 2.8);
     return body;
   }
   // SVG paints in array order. Keep the relative order within each group intact.
-  function arrange(items: any, selectedIds: any, position: any) {
+  function arrange(items: SF.TrackPlacement[], selectedIds: Iterable<string>, position: string) {
     const selected = new Set(selectedIds),
-      chosen = items.filter((p: any) => selected.has(p.id)),
-      rest = items.filter((p: any) => !selected.has(p.id));
+      chosen = items.filter((p: SF.TrackPlacement) => selected.has(p.id)),
+      rest = items.filter((p: SF.TrackPlacement) => !selected.has(p.id));
     return position === 'front' ? [...rest, ...chosen] : position === 'back' ? [...chosen, ...rest] : items.slice();
   }
-  function shortcut(e: any) {
+  function shortcut(e: KeyboardEvent) {
     const key = e.key.toLowerCase();
     if (e.altKey) return null;
     if (e.ctrlKey || e.metaKey)
-      return ({ a: 'selectAll', z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'duplicate', s: 'save' } as any)[key] || null;
+      return (
+        ({ a: 'selectAll', z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'duplicate', s: 'save' } as Record<string, string>)[key] || null
+      );
     return (
-      ({ r: e.shiftKey ? 'rotateBack' : 'rotate', m: 'mirror', delete: 'remove', backspace: 'remove', escape: 'escape' } as any)[key] ||
-      null
+      (
+        { r: e.shiftKey ? 'rotateBack' : 'rotate', m: 'mirror', delete: 'remove', backspace: 'remove', escape: 'escape' } as Record<
+          string,
+          string
+        >
+      )[key] || null
     );
   }
-  function animationLoop(request: any, cancel: any, render: any) {
+  function animationLoop<H>(request: (tick: (t: number) => void) => H, cancel: (handle: H) => void, render: (t: number) => void) {
     let active = false,
-      handle: any = null;
-    const tick = (t: any) => {
+      handle: H | null = null;
+    const tick = (t: number) => {
       handle = null;
       if (!active) return;
       render(t);
@@ -1164,12 +1193,12 @@
       }
     };
   }
-  function worldSegments(route: any, items: any, defs: any) {
-    const byId = new Map(items.map((p: any) => [p.id, p]));
-    return route.sections.flatMap((section: any) => {
-      const placement: any = byId.get(section.pieceId),
+  function worldSegments(route: SF.TrackRoute, items: SF.TrackPlacement[], defs: SF.TrackPieceDefs): SF.TrackSegment[] {
+    const byId = new Map(items.map((p: SF.TrackPlacement): [string, SF.TrackPlacement] => [p.id, p]));
+    return route.sections.flatMap((section: SF.TrackRouteSection) => {
+      const placement = byId.get(section.pieceId)!,
         lane = defs[placement.definitionId].geometry.lanePaths[section.laneIndex];
-      return lane.segments.map((segment: any) => {
+      return lane.segments.map((segment: SF.TrackSegment) => {
         if (segment.type === 'line')
           return {
             type: 'line',
@@ -1191,13 +1220,13 @@
             out.distancesMm = segment.distancesMm
               .slice()
               .reverse()
-              .map((d: any) => segment.lengthMm - d);
+              .map((d: number) => segment.lengthMm - d);
             out.referenceFractions = segment.referenceFractions
               .slice()
               .reverse()
-              .map((v: any) => 1 - v);
-            out.headingsDeg = out.headingsDeg.reverse().map((a: any) => wrap(a + 180));
-            out.curvaturesPerMm = out.curvaturesPerMm.reverse().map((k: any) => -k);
+              .map((v: number) => 1 - v);
+            out.headingsDeg = out.headingsDeg.reverse().map((a: number) => wrap(a + 180));
+            out.curvaturesPerMm = out.curvaturesPerMm.reverse().map((k: number) => -k);
           }
           return out;
         }

@@ -2,11 +2,12 @@
 // Nothing runs while neither is shown: the frames are only watched while a line or the report is visible, and the core of the app only looks while somebody asks (perfstats.js).
 // The figures and the texts are made in perf.js.
 const PerfUI: any = (() => {
-  let monitor: any = null,
+  // any: the module; race.ts sets its race to a function (the object below says null)
+  let monitor: ReturnType<typeof Perf.createMonitor> | null = null,
     watchers = 0,
-    raf: any = null,
-    observer: any = null,
-    loafObserver: any = null;
+    raf: number | null = null,
+    observer: PerformanceObserver | null = null,
+    loafObserver: PerformanceObserver | null = null;
   const mon = () => monitor || (monitor = Perf.createMonitor());
   const frame = (t: number) => {
     mon().frame(t);
@@ -91,11 +92,11 @@ const PerfUI: any = (() => {
       ? {
           now: pnow,
           add: (type: string, drawMs: number, writeMs: number, fitMs: number) => mon().widget(type, drawMs, writeMs, fitMs),
-          note: (type: string | undefined, what: any) => mon().delta(type, what)
+          note: (type: string | undefined, what: unknown) => mon().delta(type, what)
         }
       : null;
   // (1.60.5) a Delta Timer badge was measured because its widget or the window changed size (canvas.js): only counted while somebody looks
-  const deltaNote = (type: string | number, what: any) => {
+  const deltaNote = (type: string | number, what: unknown) => {
     if (watchers > 0) {
       try {
         mon().delta(type, what);
@@ -125,7 +126,7 @@ const PerfUI: any = (() => {
     let heapMB = null,
       dom = null; // (heapMB is not a number when the browser does not tell: the row then says null)
     try {
-      const pm = typeof performance !== 'undefined' && (performance as any).memory; // (Chromium's own: not in the DOM types)
+      const pm = typeof performance !== 'undefined' && (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory; // (Chromium's own: not in the DOM types)
       if (pm) heapMB = pm.usedJSHeapSize / 1048576;
     } catch (x) {
       /* not in every browser */
@@ -137,7 +138,7 @@ const PerfUI: any = (() => {
     }
     return { heapMB, dom };
   };
-  const note = (snap: any, main: any) => {
+  const note = (snap: unknown, main: unknown) => {
     try {
       if (mon().due()) mon().sample(snap, main, extras());
     } catch (x) {
@@ -145,7 +146,7 @@ const PerfUI: any = (() => {
     }
   };
   // is the place of an element on the screen? (looked at through its parent: the line itself is hidden until there is something to say)
-  const visible = (el: any) => {
+  const visible = (el: HTMLElement | null) => {
     if (!el) return false;
     const p = el.parentElement;
     return !p || typeof p.getClientRects !== 'function' || p.getClientRects().length > 0;
@@ -157,15 +158,15 @@ const PerfUI: any = (() => {
       return null;
     }
   };
-  const timer = (f: any, ms: number) => {
+  const timer = (f: () => void, ms: number) => {
     const id = setInterval(f, ms);
     return () => clearInterval(id);
   };
 
   // the line under the buttons of the race screen. Returns what to call to take it away.
-  function line(el: any) {
+  function line(el: HTMLElement | null) {
     if (!el) return () => {};
-    let unwatch: any = null,
+    let unwatch: (() => void) | null = null,
       busy = false,
       gone = false;
     const show = async () => {
@@ -191,7 +192,7 @@ const PerfUI: any = (() => {
       const vis = typeof document !== 'undefined' && document.getElementById ? document.getElementById('perfvis') : null;
       if (vis && Perf.gauges) {
         const esc = (s: string) =>
-            String(s).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]),
+            String(s).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]),
           html = Perf.gauges(snap, main)
             .map(
               x =>
@@ -222,7 +223,7 @@ const PerfUI: any = (() => {
   // the look of the page that decides how heavy it is to draw (the depth, and since 1.60.3 the widgets on their own layers): the report says it, so a copied report needs no explanation
   function lookOf() {
     try {
-      const S: any = typeof state !== 'undefined' && state ? state.settings : null;
+      const S: SF.Settings | null = typeof state !== 'undefined' && state ? state.settings : null;
       if (!S || typeof Depth === 'undefined') return null;
       const lvl = Depth.levelOf(S.depth),
         name = String((Depth.LEVELS.find(l => l[0] === lvl) || [0, ''])[1]).replace(/ \(.*\)$/, '');
@@ -241,14 +242,14 @@ const PerfUI: any = (() => {
   }
   // the report in a box (App Settings > General > Performance): out is the element it is written to, copy the button, msg where it says "Copied."
   // race: what the race screen tells about itself (PerfUI.race, set by race.js); the version comes from the core of the app
-  function panel(o: any) {
+  function panel(o: { out: HTMLElement | null; copy?: HTMLElement | null; msg?: HTMLElement | null }) {
     const out = o.out;
     if (!out) return () => {};
-    let unwatch: any = null,
+    let unwatch: (() => void) | null = null,
       busy = false,
       gone = false,
       last = '';
-    const make = (r: any, main: any) =>
+    const make = (r: unknown, main: unknown) =>
       Perf.report(r, main, {
         when: new Date().toLocaleString(),
         screen: typeof window !== 'undefined' ? { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio } : null,

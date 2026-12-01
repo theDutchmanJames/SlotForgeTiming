@@ -1,6 +1,6 @@
 // Rotation Setups on screen (1.6.0): the list and the editor in Race Setup > Rotation Setups. What a rotation is and every change to it is in rotation.js;
 // this file draws it and passes on what is clicked. A race setup chooses a rotation (Home and the race use it, see landing.js).
-let rotEd: any = null; // the rotation being edited: { id, draft, dirty, hold (the participant or the place that is picked), gen (the plan to start from), msg, history }
+let rotEd: any = null; // any: the rotation being edited (its draft is read and changed by name, emptied with delete): { id, draft, dirty, hold (the participant or the place that is picked), gen (the plan to start from), msg, history }
 const ROT_PLANS = [
   ['manual', 'Shuffled', 'Mixes everybody over a number of heats that you choose.'],
   ['perdriver', 'Same number each', 'Everybody races the same number of heats.'],
@@ -30,7 +30,7 @@ const ROT_SECTIONS = [
   }
 ];
 // the sections that are open when the editor opens: the size and the heats, the plan while there are no heats, and the names and the groups when there are some
-const rotOpenAtStart = (d: any) => {
+const rotOpenAtStart = (d: SF.RotationDraft) => {
   const s = new Set(['size', 'heats']);
   if (!d.heats.length) s.add('plan');
   if ((d.names || []).some((x: string | null | undefined) => String(x || '').trim())) s.add('names');
@@ -45,7 +45,7 @@ async function rotUsedBy(id: string | null) {
     .map((x: SF.RaceSetup) => String(x.name || '').trim() || '(unnamed)');
 }
 
-async function renderRotations(box: any) {
+async function renderRotations(box: HTMLElement) {
   // (2.4.0) the tracks (lanes), the drivers and the race setups (entry lists) the editor offers
   state.refs = state.refs || {};
   await Promise.all(
@@ -57,16 +57,20 @@ async function renderRotations(box: any) {
   }
   manager = null;
   const [list, setups] = await Promise.all([api.list('rotationsetups'), api.list('racesetups')]);
-  const usedBy = (r: any) => setups.filter(s => s.rotation === r.id).map(s => s.name || '(unnamed)');
+  const usedBy = (r: { id: string }) => setups.filter(s => s.rotation === r.id).map(s => s.name || '(unnamed)');
   // (2.4.0) a race setup that uses the rotation on a track with fewer lanes than the rotation uses
-  const mismatch = (r: any) => {
-    const used = Math.max(0, ...(r.heats || []).flatMap((h: any) => (h.places || []).map((e: any) => e.lane + 1)));
+  const mismatch = (r: SF.RotationSetup & { heats?: { places?: SF.HeatSeat[] }[] }) => {
+    const used = Math.max(
+      0,
+      ...(r.heats || []).flatMap((h: { places?: SF.HeatSeat[] }) => (h.places || []).map((e: SF.HeatSeat) => e.lane + 1))
+    );
     return setups
       .filter(s => s.rotation === r.id)
-      .map(s => ({ s, t: (state.refs.tracks || []).find((t: any) => t.id === s.track) }))
-      .filter((x: any) => x.t && Number(x.t.lanes) > 0 && used > Number(x.t.lanes))
+      .map(s => ({ s, t: (state.refs.tracks || []).find((t: SF.Track) => t.id === s.track) }))
+      .filter((x: { s: SF.RaceSetup; t: SF.Track | undefined }) => x.t && Number(x.t.lanes) > 0 && used > Number(x.t.lanes))
       .map(
-        (x: any) => `${x.s.name || 'A race setup'} races on ${x.t.name || 'a track'} with ${x.t.lanes} lanes; this rotation uses ${used}.`
+        (x: { s: SF.RaceSetup; t: SF.Track | undefined }) =>
+          `${x.s.name || 'A race setup'} races on ${x.t!.name || 'a track'} with ${x.t!.lanes} lanes; this rotation uses ${used}.`
       );
   };
   box.innerHTML =
@@ -92,6 +96,7 @@ async function renderRotations(box: any) {
       : '<p class="muted">No rotation setups yet.</p>');
   box.onpointerdown = box.onpointermove = box.onpointerup = box.onpointercancel = null; // (dragging belongs to the editor: the list has none)
   box.onclick = async (ev: any) => {
+    // any: a click; its target is read as an element
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'newrot') {
@@ -121,7 +126,7 @@ async function renderRotations(box: any) {
   };
 }
 
-function renderRotationEditor(box: any) {
+function renderRotationEditor(box: HTMLElement) {
   const d = rotEd.draft,
     $ = (id: string) => document.getElementById(id);
   const gen = rotEd.gen || (rotEd.gen = { plan: 'manual', heats: 2, each: 2, even: false, chosen: false });
@@ -134,7 +139,7 @@ function renderRotationEditor(box: any) {
   // ---- the parts of the page (each can be drawn again by itself, so that a click does not move the page and typing keeps its place) ----
   const poolHtml = () =>
     `<div class="ropool" role="group" aria-label="Participants">${Rot.perParticipant(d)
-      .map((x: any, p: number) => {
+      .map((x: { heats: number }, p: number) => {
         const on = !!rotEd.hold && rotEd.hold.kind === 'p' && rotEd.hold.p === p;
         return `<button type="button" class="rochip${on ? ' sel' : ''}${x.heats ? '' : ' none'}" data-pp="${p}" aria-pressed="${on}" style="--pc:${Rot.colorOf(p)}" data-color="${Rot.colorOf(p)}" data-short="${esc(Rot.shortOf(d, p))}" title="${esc(Rot.nameOf(d, p))}: races ${x.heats} ${x.heats === 1 ? 'heat' : 'heats'}">${esc(Rot.shortOf(d, p))} <small>${x.heats}</small></button>`;
       })
@@ -154,7 +159,7 @@ function renderRotationEditor(box: any) {
     const h = rotEd.hold;
     if (!h) return null;
     if (h.kind === 'p') return h.p;
-    const x: any = d.heats[h.heat],
+    const x: SF.RotationDraft['heats'][number] | undefined = d.heats[h.heat],
       e = x && x.places.find((y: SF.HeatPlace) => y.lane === h.lane);
     return e ? e.p : null;
   };
@@ -164,7 +169,7 @@ function renderRotationEditor(box: any) {
       fp = focusP();
     return `<div class="wrap"><table class="fields heatplan-table rogrid${fp !== null ? ' hl' : ''}"><thead><tr><th>Heat</th><th>Label</th>${lanes.map(l => `<th>Lane ${l + 1}</th>`).join('')}<th>Group</th><th>This heat</th></tr></thead><tbody>${d.heats
       .map(
-        (h: any, i: number) => `<tr${h.locked ? ' class="rolocked"' : ''} data-hrow="${i}">
+        (h: SF.RotationDraft['heats'][number], i: number) => `<tr${h.locked ? ' class="rolocked"' : ''} data-hrow="${i}">
       <td><span class="ro-grip" data-hh="${i}"${h.locked ? ' data-lk="1"' : ''} aria-hidden="true" title="${h.locked ? 'This heat is locked' : 'Drag to move this heat'}"></span>${i + 1}${h.locked ? ` <span class="rolockic" title="Locked" aria-hidden="true">${I('lock', 14)}</span>` : ''}</td>
       <td><input type="text" class="rolabel" data-label="${i}" value="${esc(h.label)}" maxlength="${Rot.LIMITS.label}" placeholder="Label" aria-label="Label of heat ${i + 1}"></td>
       ${lanes
@@ -174,14 +179,14 @@ function renderRotationEditor(box: any) {
           return `<td><button type="button" class="hpcell${e ? '' : ' empty'}${on ? ' sel' : ''}${e && e.p === fp ? ' mine' : ''}" data-cell="${i}:${l}"${e ? ` data-p="${e.p}" data-color="${Rot.colorOf(e.p)}" data-short="${esc(Rot.shortOf(d, e.p))}" style="--pc:${Rot.colorOf(e.p)}"${h.locked ? ' data-lk="1"' : ''}` : ''} aria-pressed="${on}" aria-label="Heat ${i + 1}, lane ${l + 1}: ${e ? esc(Rot.nameOf(d, e.p)) : 'empty'}"${h.locked ? ' title="This heat is locked"' : ''}>${e ? esc(Rot.shortOf(d, e.p)) : '<span>empty</span>'}</button></td>`;
         })
         .join('')}
-      <td>${d.groups.length ? `<select data-grp="${i}" aria-label="Put a group in heat ${i + 1}"${h.locked ? ' disabled' : ''}><option value="">Put a group here</option>${d.groups.map((g: any, k: number) => `<option value="${k}">${esc(g.name || 'Group ' + (k + 1))} (${g.members.length})</option>`).join('')}</select>` : '<span class="muted">–</span>'}</td>
+      <td>${d.groups.length ? `<select data-grp="${i}" aria-label="Put a group in heat ${i + 1}"${h.locked ? ' disabled' : ''}><option value="">Put a group here</option>${d.groups.map((g: SF.RotationDraft['groups'][number], k: number) => `<option value="${k}">${esc(g.name || 'Group ' + (k + 1))} (${g.members.length})</option>`).join('')}</select>` : '<span class="muted">–</span>'}</td>
       <td class="actions"><button type="button" class="ib" data-up="${i}" aria-label="Move heat ${i + 1} up" title="Move up"${i === 0 ? ' disabled' : ''}>${I('up')}</button><button type="button" class="ib" data-down="${i}" aria-label="Move heat ${i + 1} down" title="Move down"${i === d.heats.length - 1 ? ' disabled' : ''}>${I('down')}</button><button type="button" class="ib${h.locked ? ' on' : ''}" data-lock="${i}" aria-pressed="${h.locked}" aria-label="${h.locked ? 'Unlock' : 'Lock'} heat ${i + 1}" title="${h.locked ? 'Unlock this heat' : 'Lock this heat'}: a locked heat stays where it is when you shuffle, and its places cannot be changed until you unlock it">${I('lock')}</button>
         <details class="romenu romenu-row"><summary class="ib" aria-label="More for heat ${i + 1}" title="Copy, empty or delete this heat">${I('more')}</summary><div class="romenu-list">
           <button type="button" class="btn" data-dup="${i}" title="Copy this heat, right below itself">Copy this heat</button> <button type="button" class="btn" data-clear="${i}" title="Take everybody out of this heat">Empty this heat</button> <button type="button" class="btn danger" data-del="${i}">Delete this heat</button></div></details></td></tr>`
       )
       .join('')}</tbody></table></div>`;
   };
-  const fixLabel = (f: any) =>
+  const fixLabel = (f: { kind: string; ps: unknown[] }) =>
     f.kind === 'idle'
       ? f.ps.length === 1
         ? 'Add a heat for this participant'
@@ -200,7 +205,7 @@ function renderRotationEditor(box: any) {
     d.groups
       .map(
         (
-          g: any,
+          g: SF.RotationDraft['groups'][number],
           k: number
         ) => `<div class="rogroup"><div class="row"><input type="text" data-gname="${k}" value="${esc(g.name)}" maxlength="${Rot.LIMITS.label}" aria-label="Name of group ${k + 1}"> <button type="button" class="btn danger" data-gdel="${k}">Remove this group</button></div>
     <div class="ropool" role="group" aria-label="Participants in ${esc(g.name || 'group ' + (k + 1))}">${Array.from(
@@ -241,23 +246,26 @@ function renderRotationEditor(box: any) {
   // ---- the sections ----
   // (2.4.0) the lanes from a track, the participants from an entry list (or the numbers, as before)
   const tracksNow = (state.refs && state.refs.tracks) || [],
-    trackNow = tracksNow.find((t: any) => t.id === d.trackId);
+    trackNow = tracksNow.find((t: SF.Track) => t.id === d.trackId);
   const laneHueRo = (i: number) =>
     (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
   const entryLists = ((state.refs && state.refs.racesetups) || [])
     .map((s: SF.RaceSetup) => ({
       s,
       ids: ((state.settings.assignments || {})[s.id] || [])
-        .map((r: any) => r && r.driverId)
-        .filter((id: any) => id && ((state.refs.drivers || []).find((x: any) => x.id === id) || {}).driverType !== 'virtual')
+        .map((r: { driverId?: string } | null) => r && r.driverId)
+        .filter(
+          (id: string | null | undefined) =>
+            id && ((state.refs.drivers || []).find((x: SF.Driver) => x.id === id) || {}).driverType !== 'virtual'
+        )
     }))
-    .filter((x: any) => x.ids.length >= Rot.LIMITS.minP);
+    .filter((x: { ids: unknown[] }) => x.ids.length >= Rot.LIMITS.minP);
   const optCard = (attr: string, val: string, title: string, sub: string, on: boolean, extra = '') =>
     `<button type="button" class="ro-opt${on ? ' on' : ''}" ${attr}="${esc(val)}" aria-pressed="${on}"><b>${esc(title)}</b><small>${esc(sub)}</small>${extra}</button>`;
   const sizeBody =
     () => `<div class="fgrid"><div class="full ro-from"><span class="ro-fromq">Lanes <small class="muted">From the track you race on</small></span><div class="ro-opts">${tracksNow
-      .filter((t: any) => Number(t.lanes) >= 1)
-      .map((t: any) =>
+      .filter((t: SF.Track) => Number(t.lanes) >= 1)
+      .map((t: SF.Track) =>
         optCard(
           'data-ro-track',
           t.id,
@@ -270,7 +278,9 @@ function renderRotationEditor(box: any) {
       .join('')}${optCard('data-ro-track', '', 'Another number…', '1 to ' + Rot.LIMITS.maxLanes, !trackNow)}</div></div>
       <div class="full ro-from"><span class="ro-fromq">Participants <small class="muted">From an entry list, or a number</small></span><div class="ro-opts">${entryLists
         .slice(0, 6)
-        .map((x: any) => optCard('data-ro-entry', x.s.id, `${x.s.name || 'Race setup'} entry list`, `${x.ids.length} drivers`, false))
+        .map((x: { s: SF.RaceSetup; ids: unknown[] }) =>
+          optCard('data-ro-entry', x.s.id, `${x.s.name || 'Race setup'} entry list`, `${x.ids.length} drivers`, false)
+        )
         .join('')}${optCard('data-ro-pickdrivers', '1', 'Pick drivers…', 'from the database', false)}</div></div>
       <div class="field"><label for="ro-n">Participants</label><input type="number" id="ro-n" min="${Rot.LIMITS.minP}" max="${Rot.LIMITS.maxP}" value="${d.participants}"></div>
       <div class="field"${trackNow ? ' hidden' : ''}><label for="ro-lanes">Lanes</label><input type="number" id="ro-lanes" min="1" max="${Rot.LIMITS.maxLanes}" value="${d.lanes}"></div>
@@ -308,8 +318,8 @@ function renderRotationEditor(box: any) {
     () => `<div class="fgrid"><p class="muted hint full">A group is some participants who belong together, such as the juniors. Put a group in a heat with the choice in the row of that heat: it takes the lanes in the order of the numbers.</p>
       <div class="field full" id="ro-groups">${groupsHtml()}</div><div class="field full"><button type="button" class="btn" id="ro-addgrp">${I('plus')} Add a group</button></div></div>`;
   const BODY = { size: sizeBody, plan: planBody, names: namesBody, heats: heatsBody, how: howBody, groups: groupsBody };
-  const sayHtml = (parts: any) =>
-    `<span class="rsic rssayic">${Icons.svg('say', { size: 20, stroke: 1.7 })}</span><div class="rssaytext"><span class="rseye">In plain words</span><p>${parts.map((p: any) => (p.b ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('')}</p></div>`;
+  const sayHtml = (parts: { b?: boolean; t: string }[]) =>
+    `<span class="rsic rssayic">${Icons.svg('say', { size: 20, stroke: 1.7 })}</span><div class="rssaytext"><span class="rseye">In plain words</span><p>${parts.map((p: { b?: boolean; t: string }) => (p.b ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('')}</p></div>`;
   const words = RotWords.describe(d);
 
   box.innerHTML = RailForm.shell({
@@ -328,7 +338,7 @@ function renderRotationEditor(box: any) {
     name: `<div class="field"><label for="ro-name">Name</label><input type="text" id="ro-name" value="${esc(d.name)}" maxlength="${Rot.LIMITS.name}"></div>`,
     tools: `<button type="button" class="ib" id="ro-undo" title="Undo the last change (Ctrl+Z)" aria-label="Undo" disabled>${I('undo', 18)}</button><button type="button" class="ib" id="ro-redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>${I('redo', 18)}</button>`,
     say: sayHtml(words.say),
-    sections: ROT_SECTIONS.map((x: any) => ({
+    sections: ROT_SECTIONS.map((x: { id: string; dom: string; title: string; ask: string; icon: string; optional?: boolean }) => ({
       id: x.id,
       domId: x.dom,
       title: x.title,
@@ -336,7 +346,7 @@ function renderRotationEditor(box: any) {
       icon: x.icon,
       optional: !!x.optional,
       open: rotEd.open.has(x.id),
-      body: (BODY as any)[x.id]()
+      body: (BODY as Record<string, () => string>)[x.id]()
     })),
     foot: '<span class="muted rsdef">Nothing is written until you press Save. Back asks first if something is not saved.</span><span id="ro-msg" class="muted ro-msg" role="status"></span><button class="btn" type="button" id="ro-back">Back</button><button class="btn primary" type="button" id="ro-save">Save rotation setup</button>'
   });
@@ -369,16 +379,16 @@ function renderRotationEditor(box: any) {
     const m = $('ro-msg');
     if (m) m.textContent = t;
   };
-  const keepFocus = (fn: any) => {
+  const keepFocus = (fn: () => void) => {
     // (a part that is drawn again keeps the focus on the same button)
-    const a: any = typeof document !== 'undefined' ? document.activeElement : null,
+    const a = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null,
       ds = (a && a.dataset) || {},
       k = ['cell', 'pp', 'gm', 'up', 'down', 'lock', 'dup', 'clear', 'del', 'gdel'].find((x: string) => ds[x] !== undefined);
     fn();
     const n = k ? box.querySelector(`[data-${k}="${ds[k]}"]`) : null;
     if (n && n.focus) n.focus();
   };
-  const refresh: (skip?: any) => any = skip =>
+  const refresh: (skip?: string[]) => void = skip =>
     keepFocus(() => {
       const s = skip || [],
         put = (id: string, html: string) => {
@@ -397,13 +407,13 @@ function renderRotationEditor(box: any) {
       if (c) c.textContent = `${d.participants} in all`;
       frame();
     });
-  const scrolled = (fn: any) => {
+  const scrolled = (fn: () => void) => {
     const y = typeof window !== 'undefined' && typeof window.scrollY === 'number' ? window.scrollY : null;
     fn();
     if (y !== null && window.scrollTo) window.scrollTo(0, y);
   };
   // a change from rotation.js: { rec } goes into the draft (one step to undo), { error } is said
-  const apply = (res: any, full?: boolean) => {
+  const apply = (res: { error?: string; rec?: unknown }, full?: boolean) => {
     if (res.error) {
       say(res.error);
       return;
@@ -420,12 +430,12 @@ function renderRotationEditor(box: any) {
   };
 
   // ---- the header and the size ----
-  $('ro-name').oninput = (e: any) => {
+  $('ro-name').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
     d.name = e.target.value;
     mark();
     frame();
   };
-  $('ro-note').oninput = (e: any) => {
+  $('ro-note').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
     d.note = e.target.value;
     mark();
   };
@@ -469,7 +479,7 @@ function renderRotationEditor(box: any) {
       rotEd.dirty = !U.hist.isClean();
       say('Saved.');
     } catch (x) {
-      say('Could not save: ' + (x && (x as any).message ? (x as any).message : x)); // (2.4.0 review)
+      say('Could not save: ' + (x && (x as Error).message ? (x as Error).message : x)); // (2.4.0 review)
     } finally {
       saving = false;
     }
@@ -504,6 +514,7 @@ function renderRotationEditor(box: any) {
 
   // ---- typing in the page (the parts that hold the text that is typed are not drawn again) ----
   box.oninput = (ev: any) => {
+    // any: an input event; its target is read as a field
     const t = ev.target,
       ds = t.dataset || {};
     if (t.id === 'ro-gheats') {
@@ -552,6 +563,7 @@ function renderRotationEditor(box: any) {
     }
   };
   box.onchange = (ev: any) => {
+    // any: a change event; its target is read as a field
     const t = ev.target,
       ds = t.dataset || {};
     if (t.id === 'ro-geven') {
@@ -567,8 +579,8 @@ function renderRotationEditor(box: any) {
   // ---- the clicks ----
   const drag = RotDrag.attach(box, {
     d: () => d,
-    drop: (from: any, to: any) => {
-      const res: any = RotDrag.plan(d, from, to);
+    drop: (from: unknown, to: unknown) => {
+      const res: { error?: string; rec?: unknown } | null = RotDrag.plan(d, from, to);
       if (!res) return false;
       apply(res);
       return !res.error;
@@ -578,9 +590,10 @@ function renderRotationEditor(box: any) {
     }
   });
   box.onclick = async (ev: any) => {
+    // any: a click; its target is read as an element
     if (drag.suppressed()) return; // (the click that comes after a drag is not a click)
     if (box.querySelectorAll)
-      box.querySelectorAll('details.romenu[open]').forEach((m: any) => {
+      box.querySelectorAll('details.romenu[open]').forEach((m: HTMLDetailsElement) => {
         if (!(m.contains && m.contains(ev.target))) m.open = false;
       }); // (a menu closes when you click somewhere else)
     const b = ev.target.closest('button');
@@ -651,14 +664,18 @@ function renderRotationEditor(box: any) {
     }
     // (2.4.0) the lanes of a track (or a number of your own)
     if (ds.roTrack !== undefined) {
-      const t = ((state.refs && state.refs.tracks) || []).find((x: any) => x.id === ds.roTrack);
+      const t = ((state.refs && state.refs.tracks) || []).find((x: SF.Track) => x.id === ds.roTrack);
       if (!t) {
         delete d.trackId;
         mark();
         scrolled(() => renderRotationEditor(box));
         return $('ro-lanes') && $('ro-lanes').focus();
       }
-      const res: any = Rot.resize(d, d.participants, Math.min(Rot.LIMITS.maxLanes, Number(t.lanes)));
+      const res: { error?: string; rec: SF.RotationDraft; dropped: number } = Rot.resize(
+        d,
+        d.participants,
+        Math.min(Rot.LIMITS.maxLanes, Number(t.lanes))
+      );
       if (res.error) return say(res.error);
       if (
         res.dropped > 0 &&
@@ -677,14 +694,17 @@ function renderRotationEditor(box: any) {
       let ids = [];
       if (ds.roEntry !== undefined)
         ids = ((state.settings.assignments || {})[ds.roEntry] || [])
-          .map((r: any) => r && r.driverId)
-          .filter((id: any) => id && ((state.refs.drivers || []).find((x: any) => x.id === id) || {}).driverType !== 'virtual'); // (a virtual rival is not a participant)
+          .map((r: { driverId?: string } | null) => r && r.driverId)
+          .filter(
+            (id: string | null | undefined) =>
+              id && ((state.refs.drivers || []).find((x: SF.Driver) => x.id === id) || {}).driverType !== 'virtual'
+          ); // (a virtual rival is not a participant)
       else ids = await rotPickDrivers();
       if (!rotEd || rotEd.draft !== d || !ids || !ids.length) return;
-      const people = ((state.refs && state.refs.drivers) || []).filter((x: any) => ids.includes(x.id));
-      const names = ids.map((id: any) => (people.find((x: any) => x.id === id) || {}).name || '').slice(0, Rot.LIMITS.maxP);
+      const people = ((state.refs && state.refs.drivers) || []).filter((x: SF.Driver) => ids.includes(x.id));
+      const names = ids.map((id: string) => (people.find((x: SF.Driver) => x.id === id) || {}).name || '').slice(0, Rot.LIMITS.maxP);
       const n = Math.max(Rot.LIMITS.minP, names.length);
-      const res: any = Rot.resize(d, n, d.lanes);
+      const res: { error?: string; rec: SF.RotationDraft; dropped: number } = Rot.resize(d, n, d.lanes);
       if (res.error) return say(res.error);
       if (
         res.dropped > 0 &&
@@ -705,7 +725,7 @@ function renderRotationEditor(box: any) {
         return say(`Heats: use a whole number from 1 to ${Rot.LIMITS.maxHeats}.`);
       if (gen.plan === 'perdriver' && !whole(gen.each, 50)) return say('Heats for everybody: use a whole number from 1 to 50.');
       if (
-        d.heats.some((h: any) => h.places.length) &&
+        d.heats.some((h: { places: unknown[] }) => h.places.length) &&
         !(await Dialog.confirm('Replace all the heats with a new plan?\n\nLocked heats are replaced too. Undo brings the old heats back.', {
           ok: 'Replace heats',
           danger: true
@@ -815,10 +835,10 @@ function renderRotationEditor(box: any) {
   };
 }
 // the numbers per participant: how many heats, and how often in which lane
-function howHtml(d: any) {
+function howHtml(d: SF.RotationDraft) {
   const f = Rot.fairness(d).uneven; // (2.4.0: a lane never raced in amber, one raced too often in red)
   return Rot.perParticipant(d)
-    .map((x: any, p: number) => {
+    .map((x: { heats: number; lanes: number[] }, p: number) => {
       const u = f.find(e => e.p === p);
       return `<tr><td><i class="rodot" style="--pc:${Rot.colorOf(p)}"></i>${esc(Rot.nameOf(d, p))}</td><td class="num">${x.heats}</td>${x.lanes
         .map(
@@ -830,34 +850,35 @@ function howHtml(d: any) {
     .join('');
 }
 // (2.4.0) Lane fairness: how many are uneven, the words, and Even out the lanes beside them
-function fairHead(d: any) {
+function fairHead(d: SF.RotationDraft) {
   const f = Rot.fairness(d);
   return `<span class="ro-fairq"><b>Lane fairness</b><small class="muted">How often every participant races in every lane</small></span><span class="ro-fairpill ${f.uneven.length ? 'warn' : 'ok'}">${f.uneven.length ? f.uneven.length + ' not even' : 'Even'}</span>`;
 }
-function fairFoot(d: any) {
+function fairFoot(d: SF.RotationDraft) {
   const f = Rot.fairness(d);
   return `<p>${esc(f.text)}</p>${f.uneven.length ? '<button type="button" class="btn primary sm" id="ro-even2">Even out the lanes</button>' : ''}`;
 }
 // (2.4.0) pick drivers for a rotation: the drivers of the database with a tick each, in the app's own window; their ids in order, or null
 function rotPickDrivers(): Promise<any> {
+  // any: the ids picked, or null (the caller keeps them in a list it started empty)
   return new Promise(resolve => {
-    const list = ((state.refs && state.refs.drivers) || []).filter((x: any) => x.driverType !== 'virtual' && !x.retired);
+    const list = ((state.refs && state.refs.drivers) || []).filter((x: SF.Driver) => x.driverType !== 'virtual' && !x.retired);
     const dlg = document.createElement('dialog');
     dlg.className = 'appdlg ro-pickdlg';
     dlg.innerHTML = `<h3>Pick the drivers</h3><p class="muted">In the order you tick them: the first is participant 1.</p><div class="ro-picklist">${list
-      .map((x: any) => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name || 'Driver')}</label>`)
+      .map((x: SF.Driver) => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name || 'Driver')}</label>`)
       .join(
         ''
       )}</div><p class="ro-pickcount muted" role="status">None picked</p><div class="row appdlg-buttons"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn primary" data-yes>Use these drivers</button></div>`;
     document.body.appendChild(dlg);
-    const order: any[] = [];
-    dlg.querySelector('.ro-picklist').onchange = (ev: any) => {
+    const order: string[] = [];
+    dlg.querySelector('.ro-picklist').onchange = (ev: SF.DomEventOn<HTMLInputElement>) => {
       const v = ev.target.value;
       if (ev.target.checked) order.push(v);
       else order.splice(order.indexOf(v), 1);
       dlg.querySelector('.ro-pickcount').textContent = order.length ? `${order.length} picked` : 'None picked';
     };
-    const done = (v: any) => {
+    const done = (v: string[] | null) => {
       dlg.close();
       dlg.remove();
       resolve(v);
