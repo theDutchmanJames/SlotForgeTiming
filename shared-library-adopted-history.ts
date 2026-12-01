@@ -1,11 +1,12 @@
 'use strict';
 const hash = require('./paddock-value-hash');
-function evidence(session: any, laps: any) {
+function evidence(session: Record<string, unknown>, laps: SF.Lap[]) {
   const s = structuredClone(session);
   delete s.paddockDelivery;
-  return { session: s, laps: structuredClone(laps).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))) };
+  return { session: s, laps: structuredClone(laps).sort((a: SF.Lap, b: SF.Lap) => String(a.id).localeCompare(String(b.id))) };
 }
-function attach(session: any, laps: any, input: any) {
+function attach(session: any, laps: SF.Lap[], input: any) {
+  // any: a stored race (copied with its Paddock journal and delivery); any: the shared history identity (built by prepare below, checked here)
   if (!session || hash(evidence(session, laps)) !== input.expectedHash)
     throw Error('The saved race changed while opening its shared history. Reopen it before editing.');
   const b = input.baseline,
@@ -27,7 +28,11 @@ function attach(session: any, laps: any, input: any) {
   out.paddockDelivery = { transport: 'engine', status: 'adopted', baseline: b, name: out.setupName || 'Adopted session', payload: null };
   return out;
 }
-async function prepare(base: any, client: any, id: string) {
+async function prepare(
+  base: any, // any: the Timing store (a required repository)
+  client: any, // any: the shared library client (a required class)
+  id: string
+) {
   const session = await base.get('sessions', id);
   if (!session || session.paddockDelivery?.transport === 'engine') return;
   const sourceId = client.installationId,
@@ -43,8 +48,8 @@ async function prepare(base: any, client: any, id: string) {
   let raw;
   try {
     raw = await client.originalHistory({ kind: 'detail', sourceId, originalId: id });
-  } catch (e: any) {
-    if (e.code !== 'UNSUPPORTED_COVERAGE') throw e;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException).code !== 'UNSUPPORTED_COVERAGE') throw e;
     raw = { originalOnly: false };
   }
   let expected,
@@ -55,11 +60,11 @@ async function prepare(base: any, client: any, id: string) {
     expected = head.accepted;
     provenance = head.body?.provenance?.kind || head.body?.bundle?.provenance?.kind || head.body?.payload?.provenance?.kind || 'historical';
   }
-  const carIds = {};
+  const carIds: Record<string, unknown> = {};
   for (const row of laps)
     if (row.carId) {
       const mapped = client.aliases.get(row.carId);
-      if (mapped) (carIds as any)[row.carId] = mapped;
+      if (mapped) carIds[row.carId] = mapped;
     }
   await base.attachSharedHistory({
     sessionId: id,

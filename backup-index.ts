@@ -18,7 +18,7 @@ function read(file: string) {
     return { items: {} };
   }
 }
-function write(file: string, index: any) {
+function write(file: string, index: { items: Record<string, SF.BackupIndexItem> }) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // (2.4.0 review) written whole to a file of its own, then renamed over the index: a cut leaves the earlier index, never half of one
   const tmp = file + '.' + crypto.randomUUID() + '.tmp';
@@ -31,7 +31,11 @@ function write(file: string, index: any) {
   }
 }
 // a backup that was made: its kind, note, counts and date; outside: a backup saved outside the backup folder (it is listed by its path)
-function record(index: any, p: string, { kind = 'hand', note = '', counts = null, date = new Date().toISOString(), outside = false } = {}) {
+function record(
+  index: { items: Record<string, SF.BackupIndexItem> },
+  p: string,
+  { kind = 'hand', note = '', counts = null, date = new Date().toISOString(), outside = false } = {}
+) {
   index.items[idOf(p)] = {
     path: path.resolve(p),
     kind: ['auto', 'hand', 'safety'].includes(kind) ? kind : 'hand',
@@ -44,12 +48,16 @@ function record(index: any, p: string, { kind = 'hand', note = '', counts = null
 }
 // the list: the backups in the folder (auto-backup.js list) with what the index knows of them, and the ones saved elsewhere that still exist,
 // newest first. exists(p) -> true when it is still there. -> [{ id, path, name, kind, date, note, counts, folder }]
-function entries(index: any, folderList: any, exists = (p: string) => fs.existsSync(p)) {
-  const seen = new Set<any>(),
+function entries(
+  index: { items: Record<string, SF.BackupIndexItem> },
+  folderList: { path: string; name: string; kind: string; date: string; folder?: boolean }[] | null | undefined,
+  exists = (p: string) => fs.existsSync(p)
+) {
+  const seen = new Set<string>(),
     out = [];
   for (const b of folderList || []) {
     const id = idOf(b.path),
-      x = index.items[id] || {};
+      x: Partial<SF.BackupIndexItem> = index.items[id] || {};
     seen.add(id);
     out.push({
       id,
@@ -62,7 +70,7 @@ function entries(index: any, folderList: any, exists = (p: string) => fs.existsS
       folder: !!b.folder
     });
   }
-  for (const [id, x] of Object.entries<any>(index.items || {})) {
+  for (const [id, x] of Object.entries(index.items || {})) {
     if (seen.has(id) || !x.outside || !exists(x.path)) continue;
     out.push({
       id,
@@ -78,8 +86,8 @@ function entries(index: any, folderList: any, exists = (p: string) => fs.existsS
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 // the backups the index knows that are gone are forgotten (the automatic ones the app removed, a file someone deleted)
-function tidy(index: any, exists = (p: string) => fs.existsSync(p)) {
-  for (const [id, x] of Object.entries<any>(index.items || {})) if (!exists(x.path)) delete index.items[id];
+function tidy(index: { items: Record<string, SF.BackupIndexItem> }, exists = (p: string) => fs.existsSync(p)) {
+  for (const [id, x] of Object.entries(index.items || {})) if (!exists(x.path)) delete index.items[id];
   return index;
 }
 // are two paths on the same drive (the backups next to the data do not survive a broken disk)

@@ -7,22 +7,24 @@ const { keyOf } = require('./delivery-key');
 // Only delivery metadata changes; photos, captures and unrelated rows are untouched.
 class JsonDeliveryStore {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any;
-  declare keys: any;
-  declare sequence: any;
-  declare tail: any;
+  declare db: any; // any: the JSON database (db.ts, a required class)
+  declare keys: Map<string, number>;
+  declare sequence: number;
+  declare tail: Promise<unknown>;
   constructor(db: any) {
+    // any: the JSON database (db.ts, a required class)
     this.db = db;
-    this.keys = new Map<any, any>();
+    this.keys = new Map<string, number>();
     this.sequence = 0;
     this.tail = Promise.resolve();
   }
   entries() {
     return [
       ...this.db.data.sessions
+        // any: a stored race (its delivery read by field)
         .filter((s: any) => s.paddockDelivery && s.paddockDelivery.status !== 'withdrawn')
-        .map((s: any) => ({ d: s.paddockDelivery, row: s })),
-      ...(Records.state(this.db.data).withdrawals || []).map((d: any) => ({ d, row: null }))
+        .map((s: SF.Session) => ({ d: s.paddockDelivery, row: s })),
+      ...(Records.state(this.db.data).withdrawals || []).map((d: unknown) => ({ d, row: null }))
     ];
   }
   find(key: string) {
@@ -35,7 +37,7 @@ class JsonDeliveryStore {
       const key = keyOf(d.payload);
       if (!key || d.payload.databaseId !== databaseId) continue;
       if (!this.keys.has(key)) this.keys.set(key, ++this.sequence);
-      const sequence = this.keys.get(key);
+      const sequence = this.keys.get(key)!;
       if (sequence > after && (status === 'all' || d.status === status)) rows.push({ key, sequence, d });
     }
     // Enumerate the legacy collection, but only encode payloads for this batch.
@@ -52,7 +54,7 @@ class JsonDeliveryStore {
         attempts: d.attempts || 0
       }));
   }
-  deliverySnapshot(key: string, options: any = {}) {
+  deliverySnapshot(key: string, options: { engineOriginals?: boolean } = {}) {
     const x = this.find(key);
     if (!x) throw Error('Delivery not found.');
     return {
@@ -73,8 +75,11 @@ class JsonDeliveryStore {
       throw Error('Delivery attempt expired or was superseded.');
     return structuredClone(d.payload);
   }
-  async patch(x: any, patch: any) {
-    const before = new Map<any, any>(Object.keys(patch).map(k => [k, { present: Object.hasOwn(x.d, k), value: x.d[k] }]));
+  async patch(x: { d: any; row: unknown }, patch: Record<string, unknown>) {
+    // any: a stored delivery (its fields differ by transport and version; read by field)
+    const before = new Map<string, { present: boolean; value: unknown }>(
+      Object.keys(patch).map(k => [k, { present: Object.hasOwn(x.d, k), value: x.d[k] }])
+    );
     Object.assign(x.d, patch);
     if (x.row) this.db.touch(x.row);
     try {
@@ -88,12 +93,13 @@ class JsonDeliveryStore {
       throw error;
     }
   }
-  command(command: any) {
+  command(command: unknown) {
     const p = this.tail.catch(() => {}).then(() => this.apply(command));
     this.tail = p;
     return p;
   }
   async apply(c: any) {
+    // any: a delivery command (checked here)
     const x = this.find(c.deliveryKey),
       d = x?.d,
       p = d?.payload;

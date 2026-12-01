@@ -5,6 +5,7 @@ const { randomUUID } = require('node:crypto');
 const R = require('./paddock-rich-delivery');
 const id = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
 function context(s: any) {
+  // any: a stored race with its Paddock journal and delivery (read by field)
   const c = s.paddockJournal?.sharedLibrary;
   if (c?.version !== 1 || !['databaseId', 'recoveryId', 'sourceId'].every(k => id(c[k])))
     throw Error('Missing original shared-library race identity.');
@@ -17,6 +18,7 @@ function context(s: any) {
 const HELD =
   'This race has changes from before the shared library was restored that were never confirmed. They are held and will not be sent to the restored library. Compare this race in Paddock.';
 function generation(s: any, old: any, db: any) {
+  // any: a stored race with its Paddock journal and delivery (read by field); any: a stored delivery (its fields differ by transport and version; read by field); any: the data of the JSON database (read by table)
   const c = context(s),
     g = db?.paddock?.sharedLibraryGuard;
   if (
@@ -29,10 +31,16 @@ function generation(s: any, old: any, db: any) {
   )
     return c; // (only a race of a generation known to be older)
   const waiting = old && old.status !== 'sent' ? old.guard?.operations || [] : [];
-  if (waiting.some((o: any) => o.recoveryId !== g.recoveryId)) throw Error(HELD);
+  if (waiting.some((o: { recoveryId?: unknown }) => o.recoveryId !== g.recoveryId)) throw Error(HELD);
   return { ...c, recoveryId: g.recoveryId };
 }
-function append(s: any, p: any, old: any, rawOriginal: any, current: any) {
+function append(
+  s: any, // any: a stored race with its Paddock journal and delivery (read by field)
+  p: { revision?: number; state?: string; reason?: unknown; bundle?: unknown; [field: string]: unknown },
+  old: any, // any: a stored delivery (its fields differ by transport and version; read by field)
+  rawOriginal: unknown,
+  current: { databaseId: string; recoveryId: string; sourceId: string } | undefined
+) {
   const c = current || context(s),
     base = old?.payload || old?.previousPayload;
   if (base && (!R.isRich(base) || base.databaseId !== c.databaseId || base.source.id !== c.sourceId || base.sessionId !== s.id))
@@ -43,7 +51,7 @@ function append(s: any, p: any, old: any, rawOriginal: any, current: any) {
   const expected = old?.baseline?.expected || (base ? R.tuple(base) : null);
   if (old?.status === 'sent') require('./paddock').checkedReceipt(old.receipt, base);
   p.revision = (expected?.revision || 0) + 1;
-  const op: any = {
+  const op: { operationId: string; withdrawalReason?: unknown; bundle?: unknown; [field: string]: unknown } = {
     version: 1,
     databaseId: c.databaseId,
     recoveryId: c.recoveryId,
@@ -58,7 +66,8 @@ function append(s: any, p: any, old: any, rawOriginal: any, current: any) {
   if (p.state === 'withdrawn') op.withdrawalReason = p.reason;
   else op.bundle = structuredClone(p.bundle);
   const previous = old?.status === 'sent' ? [] : old?.guard?.operations || [];
-  if (previous.some((o: any) => o.recoveryId !== c.recoveryId)) throw Error('The original shared recovery generation changed.');
+  if (previous.some((o: { recoveryId?: unknown }) => o.recoveryId !== c.recoveryId))
+    throw Error('The original shared recovery generation changed.');
   const operations = [...previous, op];
   if (operations.length > 16 || Buffer.byteLength(JSON.stringify(operations)) > 48 * 1024 * 1024)
     throw Error('Recover pending shared results before adding more corrections.');
@@ -79,6 +88,7 @@ function append(s: any, p: any, old: any, rawOriginal: any, current: any) {
 // (audit 2.2.5) A preparation that failed keeps the delivery it started from ("prior", without the operations and original evidence, which the blocked
 // delivery keeps itself). The next preparation or a withdrawal starts again from there, so one failure no longer blocks the race for good.
 function before(old: any) {
+  // any: a stored delivery (its fields differ by transport and version; read by field)
   if (!old?.guardBlocked || !Object.hasOwn(old, 'prior')) return old;
   if (!old.prior) return null;
   const p = {
@@ -92,6 +102,7 @@ function before(old: any) {
 }
 // (its payload is the blocked delivery's previousPayload: not kept twice)
 function kept(old: any) {
+  // any: a stored delivery (its fields differ by transport and version; read by field)
   if (!old) return null;
   const p = { ...old, hadPayload: !!old.payload };
   delete p.payload;
@@ -100,12 +111,13 @@ function kept(old: any) {
   delete p.prior;
   return p;
 }
-function original(s: any, rows: any) {
+function original(s: Record<string, unknown>, rows: unknown) {
   const session = structuredClone(s);
   delete session.paddockDelivery;
   return { session, laps: structuredClone(rows) };
 }
-function prepare(s: any, rows: any, blocked: any, db: any) {
+function prepare(s: any, rows: unknown, blocked: any, db: any) {
+  // any: a stored race with its Paddock journal and delivery (read by field); any: a stored delivery (its fields differ by transport and version; read by field); any: the data of the JSON database (read by table)
   const old = before(blocked);
   try {
     const c = generation(s, old, db);
@@ -139,7 +151,7 @@ function prepare(s: any, rows: any, blocked: any, db: any) {
       bundle
     };
     s.paddockDelivery = append(s, p, old, original(s, rows), c);
-  } catch (e: any) {
+  } catch (e: unknown) {
     s.paddockDelivery = {
       transport: 'engine',
       name: s.setupName || 'Saved session',
@@ -148,8 +160,8 @@ function prepare(s: any, rows: any, blocked: any, db: any) {
       payload: null,
       previousPayload: old?.payload || old?.previousPayload || null,
       status: 'attention',
-      error: e.message,
-      guardBlocked: e.message,
+      error: (e as Error).message,
+      guardBlocked: (e as Error).message,
       guard: old?.guard || null,
       engineOriginals: old?.engineOriginals || {},
       receipt: old?.receipt || null,
@@ -158,15 +170,17 @@ function prepare(s: any, rows: any, blocked: any, db: any) {
   }
 }
 function revise(db: any, s: any) {
+  // any: the data of the JSON database (read by table); any: a stored race with its Paddock journal and delivery (read by field)
   if (s.paddockDelivery?.status === 'withdrawn') return;
   prepare(
     s,
-    db.laps.filter((l: any) => l.sessionId === s.id),
+    db.laps.filter((l: SF.LapFields) => l.sessionId === s.id),
     s.paddockDelivery,
     db
   );
 }
 function withdraw(db: any, s: any, reason: string) {
+  // any: the data of the JSON database (read by table); any: a stored race with its Paddock journal and delivery (read by field)
   const blocked = s.paddockDelivery;
   if (!blocked || blocked.status === 'withdrawn') return;
   const old = before(blocked);
@@ -204,9 +218,14 @@ function withdraw(db: any, s: any, reason: string) {
 // off the list (it stays in Timing, only not shared); a race the library already holds is corrected or deleted in Timing instead.
 // (a block saved by an older version has no "prior": when nothing of the race was ever sent, it is prepared again from the start, else it would
 // only repeat its own error)
-const failed = (d: any) => d?.transport === 'engine' && d.status === 'attention' && !d.payload;
-const neverShared = (d: any) => failed(d) && !d.prior && !d.previousPayload && !d.guard?.operations?.length && !d.receipt && !d.baseline;
+const failed = (d: any) =>
+  // any: a stored delivery (its fields differ by transport and version; read by field)
+  d?.transport === 'engine' && d.status === 'attention' && !d.payload;
+const neverShared = (d: any) =>
+  // any: a stored delivery (its fields differ by transport and version; read by field)
+  failed(d) && !d.prior && !d.previousPayload && !d.guard?.operations?.length && !d.receipt && !d.baseline;
 function reconvert(db: any, s: any) {
+  // any: the data of the JSON database (read by table); any: a stored race with its Paddock journal and delivery (read by field)
   const d = s.paddockDelivery;
   if (!failed(d)) return false;
   if (neverShared(d))
@@ -220,6 +239,7 @@ function reconvert(db: any, s: any) {
   return true;
 }
 function dismiss(s: any) {
+  // any: a stored race with its Paddock journal and delivery (read by field)
   const d = s.paddockDelivery;
   if (!neverShared(d)) throw Error('This race is already in the shared library. Correct or delete the race in Timing instead.');
   s.paddockDelivery = {

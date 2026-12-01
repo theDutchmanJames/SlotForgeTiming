@@ -1,11 +1,12 @@
 'use strict';
 const { randomUUID, createHash } = require('node:crypto'),
   Resources = require('./renderer/resources');
-const copy = (x: any) => structuredClone(x);
+const copy = <T>(x: T) => structuredClone(x);
 class JsonResources {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any;
+  declare db: any; // any: the JSON database (db.ts, a required class)
   constructor(db: any) {
+    // any: the JSON database (db.ts, a required class)
     this.db = db;
   }
   ledger() {
@@ -17,19 +18,19 @@ class JsonResources {
   async read() {
     return { ledger: copy(this.ledger()), revision: this.revision() };
   }
-  async begin(id: string, context: any) {
+  async begin(id: string, context: unknown) {
     const { ledger, revision } = await this.read();
     if (ledger.checkpoint) throw Error('Resume or discard the unfinished resource race first.');
     return {
       state: Resources.prepare(
-        this.db.list('resourcesystems').find((p: any) => p.id === id),
+        this.db.list('resourcesystems').find((p: SF.ResourceSystem) => p.id === id),
         context,
         ledger
       ),
       revision
     };
   }
-  async write(next: any, expectedRevision: string) {
+  async write(next: unknown, expectedRevision: string) {
     if (expectedRevision !== this.revision()) throw Error('Resource ledger changed. Reload the saved race before continuing.');
     const old = this.db.data.resourceLedger;
     this.db.data.resourceLedger = next;
@@ -40,10 +41,10 @@ class JsonResources {
       throw e;
     }
   }
-  async checkpoint(snapshot: any, { expectedRevision }: any) {
+  async checkpoint(snapshot: unknown, { expectedRevision }: { expectedRevision: string }) {
     await this.write(require('./resource-checkpoint').applyCheckpoint(this.ledger(), snapshot), expectedRevision);
   }
-  async clear(runId: string, { expectedRevision }: any) {
+  async clear(runId: string, { expectedRevision }: { expectedRevision: string }) {
     const next = copy(this.ledger());
     if (next.checkpoint?.race?.resources?.runId !== runId) throw Error('Resource checkpoint belongs to another run or is already closed.');
     const run = Object.hasOwn(next.runs, runId) && next.runs[runId];
@@ -53,8 +54,8 @@ class JsonResources {
     next.checkpoint = null;
     await this.write(next, expectedRevision);
   }
-  async finalize(session: any, laps: any) {
-    const old = this.db.list('sessions').find((s: any) => s.resourceRunId === session.resourceRunId);
+  async finalize(session: { resourceRunId?: unknown }, laps: unknown) {
+    const old = this.db.list('sessions').find((s: SF.Session) => s.resourceRunId === session.resourceRunId);
     if (old) {
       await this.db.saved();
       return old.id;
@@ -64,23 +65,24 @@ class JsonResources {
 }
 class SqliteResources {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare repo: any;
+  declare repo: any; // any: a SqliteRepository of sqlite-repository.ts (a required class)
   constructor(repository: any) {
+    // any: a SqliteRepository of sqlite-repository.ts (a required class)
     this.repo = repository;
   }
   read() {
     return this.repo.resources();
   }
-  begin(id: string, context: any) {
+  begin(id: string, context: unknown) {
     return this.repo.beginResources(id, context);
   }
-  checkpoint(snapshot: any, options: any) {
+  checkpoint(snapshot: unknown, options: unknown) {
     return this.repo.checkpoint(snapshot, options);
   }
-  clear(id: string, options: any) {
+  clear(id: string, options: unknown) {
     return this.repo.clearResources(id, options);
   }
-  async finalize(session: any, laps: any, { expectedRevision, commandId }: any) {
+  async finalize(session: unknown, laps: unknown, { expectedRevision, commandId }: SF.SqliteWriteOptions) {
     return (await this.repo.saveSession(session, laps, { commandId, expectedResourceRevision: expectedRevision })).sessionId;
   }
 }

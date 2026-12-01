@@ -34,16 +34,17 @@ const STANDING = [
   'retired'
 ];
 const pick = H.pick;
-function session(row: any) {
+function session(row: SF.Session) {
   return {
     ...pick(
       row,
       SESSION.filter(k => k !== 'standings')
     ),
-    standings: (Array.isArray(row.standings) ? row.standings : []).map((x: any) => pick(x, STANDING))
+    standings: (Array.isArray(row.standings) ? row.standings : []).map((x: SF.Standing) => pick(x, STANDING))
   };
 }
-function options(o: any = {}) {
+function options(o: any = {}): SF.HomeStatisticsRequest {
+  // any: untrusted IPC payload (checked here)
   if (
     !o ||
     typeof o !== 'object' ||
@@ -55,13 +56,16 @@ function options(o: any = {}) {
     !Array.isArray(o.driverIds) ||
     o.driverIds.length > 512 ||
     o.driverIds.some((x: unknown) => typeof x !== 'string') ||
-    o.grid.some((x: any) => !x || typeof x.driverId !== 'string' || typeof x.color !== 'string') ||
+    o.grid.some(
+      (x: { driverId?: unknown; color?: unknown } | null) => !x || typeof x.driverId !== 'string' || typeof x.color !== 'string'
+    ) ||
     !Number.isFinite(Date.parse(o.now))
   )
     throw Error('Invalid Home statistics request.');
   if (
     o.boards.some(
       (b: any) =>
+        // any: untrusted IPC payload (checked here)
         !b ||
         !CARDS.includes(b.key) ||
         !Number.isInteger(b.count) ||
@@ -76,24 +80,28 @@ function options(o: any = {}) {
 }
 // Single history pass. Retained laps are only record/weekly candidates; totals
 // retain counters per car/track, never an array containing the entire lap history.
-function home(source: any, value: any) {
+function home(source: any, value: unknown) {
+  // any: a store of races and laps (jsonSource below, or the SQLite one; its rows are read by field)
   const o = options(value),
     sessions = [...source.sessions()].map(session),
     now = new Date(o.now),
     last = Home.lastSession(sessions),
-    dates = new Map<any, any>(sessions.map(s => [s.id, s.date]));
-  const drivers = new Map<any, any>(
+    dates = new Map<string, string | undefined>(sessions.map(s => [s.id, s.date]));
+  const drivers = new Map<string, string>(
       source
         .meta('drivers')
-        .filter((x: any) => x.driverType !== 'virtual')
-        .map((x: any) => [x.id, x.name || '(unnamed)'])
+        .filter((x: SF.Driver) => x.driverType !== 'virtual')
+        .map((x: SF.Driver) => [x.id, x.name || '(unnamed)'])
     ),
-    cars = new Map<any, any>(
+    cars = new Map<string, string>(
       source
         .meta('slotcars')
-        .map((x: any) => [x.id, x.paddock?.name || [x.brand, x.manufacturer, x.model].filter(Boolean).join(' ') || '(unnamed)'])
+        .map((x: SF.Slotcar & { paddock?: { name?: string } }) => [
+          x.id,
+          x.paddock?.name || [x.brand, x.manufacturer, x.model].filter(Boolean).join(' ') || '(unnamed)'
+        ])
     ),
-    tracks = new Map<any, any>(source.meta('tracks').map((x: any) => [x.id, x]));
+    tracks = new Map<string, SF.Track>(source.meta('tracks').map((x: SF.Track) => [x.id, x]));
   const ctx = {
     sessions,
     trackId: o.trackId,
@@ -102,14 +110,14 @@ function home(source: any, value: any) {
     now,
     driverName: (id: string) => drivers.get(id) || '',
     carName: (id: string) => cars.get(id) || '',
-    trackName: (id: string) => (tracks.has(id) ? tracks.get(id).name || '(unnamed)' : '(deleted)')
+    trackName: (id: string) => (tracks.has(id) ? tracks.get(id)!.name || '(unnamed)' : '(deleted)')
   };
   const { rec, personal, weekly, mile, distances, trackOrder, lastLap, valid, compact, lanes } = source.homeSummary
     ? source.homeSummary(o, { last, dates, tracks, cars, now })
     : summarize(source, o, { last, dates, tracks, cars, now });
   const result = { last: Home.lastRace({ ...ctx, laps: lastLap ? [lastLap] : [] }), cards: {} };
   for (const b of o.boards) {
-    let data: any = {};
+    let data: Record<string, unknown> = {};
     const c = { ...ctx, count: b.count, scope: b.scope };
     if (b.key === 'record' || b.key === 'bests') data.rec = o.trackId ? Home.recordCard({ ...c, laps: compact }) : null; // (2.4.0: Personal Bests shows the track record too)
     if (b.key === 'recent') data.recent = Home.recent(c);
@@ -148,27 +156,43 @@ function home(source: any, value: any) {
         .map(({ dist, ...m }) => ({ ...m, distance: dist.size ? [...dist.values()].reduce((a, b) => a + b, 0) : null }))
         .sort((a, b) => b.laps - a.laps || (b.distance || 0) - (a.distance || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
         .slice(0, b.count);
-    (result.cards as any)[b.key] = data;
+    (result.cards as Record<string, unknown>)[b.key] = data;
   }
   return result;
 }
-function summarize(source: any, o: any, { last, dates, tracks, cars, now }: any) {
-  const needed = new Set<any>(o.boards.map((x: any) => x.key)),
-    rec = new Map<any, any>(),
-    personal = new Map<any, any>(),
-    weekly = new Map<any, any>(),
-    mile = { all: new Map<any, any>(), year: new Map<any, any>() },
-    distances = new Map<any, any>(),
-    trackOrder = new Map<any, any>();
+function summarize(
+  source: any, // any: a store of races and laps (jsonSource below, or the SQLite one; its rows are read by field)
+  o: SF.HomeStatisticsRequest,
+  {
+    last,
+    dates,
+    tracks,
+    cars,
+    now
+  }: {
+    last: { id: string } | null;
+    dates: Map<string, string | undefined>;
+    tracks: Map<string, SF.Track>;
+    cars: Map<string, string>;
+    now: Date;
+  }
+) {
+  const needed = new Set<string>(o.boards.map((x: { key: string }) => x.key)),
+    rec = new Map<string, SF.Lap>(),
+    personal = new Map<string, SF.Lap>(),
+    weekly = new Map<string, SF.Lap>(),
+    mile = { all: new Map<string, SF.HomeMileage>(), year: new Map<string, SF.HomeMileage>() },
+    distances = new Map<string, number>(),
+    trackOrder = new Map<string, number>();
   let lastLap = null,
     valid = 0;
-  const laneBest = new Map<any, any>();
+  const laneBest = new Map<number, { lane: number; time: number; laps: number }>();
   const week = Home.weekStart(now).getTime(),
     year = Home.yearStart(now).getTime();
   const order = new WeakMap();
   let ordinal = 0;
-  const best = (map: any, key: any, l: any) => {
-    if (!map.has(key) || Number(l.time) < Number(map.get(key).time)) {
+  const best = (map: Map<string, SF.Lap>, key: string, l: SF.Lap) => {
+    if (!map.has(key) || Number(l.time) < Number(map.get(key)!.time)) {
       map.set(key, l);
       order.set(l, ordinal);
     }
@@ -195,22 +219,23 @@ function summarize(source: any, o: any, { last, dates, tracks, cars, now }: any)
       valid++;
       if (needed.has('glance') && len > 0) distances.set(l.trackId, (distances.get(l.trackId) || 0) + len);
       if (needed.has('mileage') && l.carId && cars.has(l.carId))
-        for (const period of ['all', 'year']) {
+        for (const period of ['all', 'year'] as const) {
           if (period === 'year' && !(Date.parse(l.date) >= year)) continue;
-          let m = (mile as any)[period].get(l.carId);
+          let m = mile[period].get(l.carId);
           if (!m) {
-            m = { carId: l.carId, name: cars.get(l.carId), picture: '', laps: 0, dist: new Map<any, any>() };
-            (mile as any)[period].set(l.carId, m);
+            m = { carId: l.carId, name: cars.get(l.carId), picture: '', laps: 0, dist: new Map<string, number>() };
+            mile[period].set(l.carId, m);
           }
           m.laps++;
           if (len > 0) m.dist.set(l.trackId, (m.dist.get(l.trackId) || 0) + len);
         }
     }
   }
-  const compact = [...new Set<any>([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
+  const compact = [...new Set<SF.Lap>([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
   return { rec, personal, weekly, mile, distances, trackOrder, lastLap, valid, compact, lanes: [...laneBest.values()] };
 }
-function navigation(source: any, o: any) {
+function navigation(source: any, o: { trackId?: unknown; champId?: unknown } | null | undefined) {
+  // any: a store of races and laps (jsonSource below, or the SQLite one; its rows are read by field)
   if (!o || typeof o.trackId !== 'string' || typeof o.champId !== 'string') throw Error('Invalid Home sessions request.');
   const out = [];
   let latest = null,
@@ -228,9 +253,9 @@ function navigation(source: any, o: any) {
   for (const s of [latest, latestWithRows]) if (s && !out.some(x => x.id === s.id)) out.push(session(s));
   return out;
 }
-function records(laps: any, trackId: string, token: boolean) {
-  const personal = new Map<any, any>(),
-    pace = new Map<any, any>();
+function records(laps: SF.Lap[], trackId: string, token: boolean) {
+  const personal = new Map<string, number>(),
+    pace = new Map<string, number>();
   let track = Infinity,
     driverId = '';
   for (const l of laps) {
@@ -249,8 +274,32 @@ function records(laps: any, trackId: string, token: boolean) {
 // and the same track, cards, last race, week and year are asked for: 150-250 ms of the main process for a big database, on every visit to Home
 const summaryCache = new WeakMap();
 function jsonSource(db: any) {
-  const src: any = { meta: (e: string) => db.list(e), sessions: () => db.list('sessions'), laps: () => db.list('laps') };
-  src.homeSummary = (o: any, ctx: any) => {
+  // any: the JSON database (db.ts, a required class)
+  const src: {
+    meta(e: string): unknown;
+    sessions(): unknown;
+    laps(): unknown;
+    homeSummary?: (
+      o: SF.HomeStatisticsRequest,
+      ctx: {
+        last: { id: string } | null;
+        dates: Map<string, string | undefined>;
+        tracks: Map<string, SF.Track>;
+        cars: Map<string, string>;
+        now: Date;
+      }
+    ) => unknown;
+  } = { meta: (e: string) => db.list(e), sessions: () => db.list('sessions'), laps: () => db.list('laps') };
+  src.homeSummary = (
+    o: SF.HomeStatisticsRequest,
+    ctx: {
+      last: { id: string } | null;
+      dates: Map<string, string | undefined>;
+      tracks: Map<string, SF.Track>;
+      cars: Map<string, string>;
+      now: Date;
+    }
+  ) => {
     let rev = null;
     try {
       rev = require('./catalogue-read').jsonRevision(db);
@@ -261,7 +310,7 @@ function jsonSource(db: any) {
     const key = JSON.stringify([
       rev,
       o.trackId,
-      [...new Set<any>(o.boards.map((b: any) => b.key))].sort(),
+      [...new Set<string>(o.boards.map((b: { key: string }) => b.key))].sort(),
       ctx.last ? ctx.last.id : '',
       Home.weekStart(ctx.now).getTime(),
       Home.yearStart(ctx.now).getTime()
@@ -269,7 +318,11 @@ function jsonSource(db: any) {
     const hit = summaryCache.get(db);
     const value = hit && hit.key === key ? hit.value : summarize(src, o, ctx);
     if (!hit || hit.key !== key) summaryCache.set(db, { key, value });
-    return { ...value, compact: value.compact.slice(), lanes: value.lanes.map((x: any) => ({ ...x })) }; // (the lists are copied: a card may sort them)
+    return {
+      ...value,
+      compact: value.compact.slice(),
+      lanes: value.lanes.map((x: { lane: number; time: number; laps: number }) => ({ ...x }))
+    }; // (the lists are copied: a card may sort them)
   };
   return src;
 }

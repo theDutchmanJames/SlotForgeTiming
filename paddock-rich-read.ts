@@ -6,9 +6,10 @@ const check = (ok: boolean) => {
   if (!ok) throw Object.assign(Error('Invalid rich history response. Previous cached data was retained.'), { code: 'HISTORY_INVALID' });
 };
 function shape(v: any, s: any) {
+  // any: wire data (a reply of the shared library, checked here); any: a JSON schema of paddock-rich-schema.ts (read by keyword)
   // Historical laps contain many explicit nulls. Select that schema directly
   // instead of throwing/catching an exception for every unknown field.
-  if (v === null && s.anyOf?.some((option: any) => option.type === 'null')) return;
+  if (v === null && s.anyOf?.some((option: { type?: string }) => option.type === 'null')) return;
   if (s.anyOf) {
     for (const option of s.anyOf)
       try {
@@ -39,7 +40,7 @@ function shape(v: any, s: any) {
       break;
     case 'array':
       check(Array.isArray(v) && v.length >= (s.minItems ?? 0) && v.length <= (s.maxItems ?? Infinity));
-      v.forEach((x: any) => shape(x, s.items));
+      v.forEach((x: unknown) => shape(x, s.items));
       break;
     case 'object':
       check(v && typeof v === 'object' && !Array.isArray(v));
@@ -51,10 +52,11 @@ function shape(v: any, s: any) {
       break;
   }
 }
-const unique = (rows: any, key = 'id') => {
-  check(new Set<any>(rows.map((r: any) => r[key])).size === rows.length);
+const unique = (rows: Record<string, unknown>[], key = 'id') => {
+  check(new Set<unknown>(rows.map(r => r[key])).size === rows.length);
 };
 function head(v: any) {
+  // any: wire data (a reply of the shared library, checked here)
   shape(v.body, schema.body);
   const { race: r, context: c } = v.body;
   unique(r.participants);
@@ -64,14 +66,15 @@ function head(v: any) {
   unique(c.teams);
   check(r.name.trim() && r.participants.length && v.body.provenance.evidence.trim());
   unique(v.body.provenance.missing.map((id: string) => ({ id })));
-  const interval = (x: any) => check(x.startedAtMs === null || x.endedAtMs === null || x.endedAtMs >= x.startedAtMs);
+  const interval = (x: { startedAtMs: number | null; endedAtMs: number | null }) =>
+    check(x.startedAtMs === null || x.endedAtMs === null || x.endedAtMs >= x.startedAtMs);
   check(r.startedAt === null || r.endedAt === null || r.endedAt >= r.startedAt);
   r.heats.forEach(interval);
   unique(
-    r.participants.filter((p: any) => p.carId !== null),
+    r.participants.filter((p: { carId: unknown }) => p.carId !== null),
     'carId'
   );
-  const has = (xs: any, id: string) => xs.some((x: any) => x.id === id);
+  const has = (xs: { id: unknown }[], id: string) => xs.some(x => x.id === id);
   for (const p of r.participants) {
     unique(p.drivers);
     unique(p.stints);
@@ -81,9 +84,9 @@ function head(v: any) {
     p.stints.forEach(interval);
     if (p.configuration?.kind === 'current') check(p.carId === p.configuration.carId && p.configuration.databaseId === v.databaseId);
     for (const s of p.stints)
-      check(has(r.heats, s.heatId) && has(p.drivers, s.driverId) && r.track.lanes.some((l: any) => l.lane === s.lane));
+      check(has(r.heats, s.heatId) && has(p.drivers, s.driverId) && r.track.lanes.some((l: { lane: unknown }) => l.lane === s.lane));
   }
-  const awards = new Set<any>();
+  const awards = new Set<string>();
   for (const a of c.classification) {
     check(has(r.participants, a.participantId));
     const key = JSON.stringify([a.participantId, a.scope, a.scopeId, a.classId]);
@@ -105,8 +108,8 @@ function head(v: any) {
   }
   check(v.accepted.state === 'active' && v.lapCounts.length === r.participants.length);
   unique(v.lapCounts, 'participantId');
-  check(v.lapCounts.every((x: any) => has(r.participants, x.participantId)));
-  check(v.lapCounts.reduce((n: number, x: any) => n + x.count, 0) <= 50000);
+  check(v.lapCounts.every((x: { participantId: string }) => has(r.participants, x.participantId)));
+  check(v.lapCounts.reduce((n: number, x: { count: number }) => n + x.count, 0) <= 50000);
   // The small common view is only for shared paging and car-selection controls.
   // Classification and laps are rendered from their original rich shape.
   return {
@@ -120,7 +123,8 @@ function head(v: any) {
     summaryCoverage: 'unavailable'
   };
 }
-function laps(v: any, o: any) {
+function laps(v: any, o: { participantId: unknown; offset?: number }) {
+  // any: wire data (a reply of the shared library, checked here)
   check(
     v.participantId === o.participantId &&
       v.offset === (o.offset ?? 0) &&
@@ -138,7 +142,7 @@ function laps(v: any, o: any) {
   unique(v.laps);
   for (const l of v.laps) {
     shape(l, schema.lap);
-    check(new Set<any>(l.flags).size === l.flags.length);
+    check(new Set<unknown>(l.flags).size === l.flags.length);
     if (l.personalRecordEligible === true || l.trackRecordEligible === true)
       check(l.valid === true && l.pit === false && l.durationMs !== null && !l.flags.includes('invalid'));
     check(!l.flags.includes('invalid') || l.valid !== true);

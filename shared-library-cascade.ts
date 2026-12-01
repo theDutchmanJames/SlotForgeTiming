@@ -1,30 +1,31 @@
 'use strict';
 function matches(s: any, entity: string, id: string) {
+  // any: a stored race (its standings and the heats of its Paddock journal, read by field)
   const key = entity === 'drivers' ? 'driverId' : 'carId';
   return entity === 'tracks'
     ? s.trackId === id
-    : (s.standings || []).some((x: any) => x[key] === id) ||
-        (s.paddockJournal?.heats || []).some((h: any) =>
-          (h.entries || []).some(
-            (e: any) => e[key] === id || (entity === 'drivers' && (e.changes || []).some((c: any) => c.driverId === id))
-          )
+    : (s.standings || []).some((x: SF.Standing) => x[key] === id) ||
+        (s.paddockJournal?.heats || []).some((h: { entries?: { changes?: { driverId?: string }[]; [field: string]: unknown }[] }) =>
+          (h.entries || []).some(e => e[key] === id || (entity === 'drivers' && (e.changes || []).some(c => c.driverId === id)))
         );
 }
 function json(data: any, entity: string, id: string) {
+  // any: the data of the JSON database (read by table)
   if (!['tracks', 'drivers'].includes(entity)) throw Error('Unsupported shared cascade.');
   const key = entity === 'tracks' ? 'trackId' : 'driverId',
-    ids = new Set<any>(data.laps.filter((l: any) => l[key] === id).map((l: any) => l.sessionId));
+    ids = new Set<unknown>(data.laps.filter((l: SF.Lap) => l[key] === id).map((l: SF.Lap) => l.sessionId));
   for (const s of data.sessions) if (matches(s, entity, id)) ids.add(s.id);
   return [...ids];
 }
-function sql(s: any, entity: any, id: any) {
+function sql(s: any, entity: string, id: unknown) {
+  // any: the working store (sqlite-working.ts, a required class)
   if (!['tracks', 'drivers'].includes(entity) || typeof id !== 'string') throw Error('Unsupported shared cascade.');
   const column = entity === 'tracks' ? 'trackId' : 'driverId',
-    ids = new Set<any>(
+    ids = new Set<unknown>(
       s
         .statement(`SELECT DISTINCT sessionId FROM lap_index WHERE ${column}=?`)
         .all(id)
-        .map((r: any) => r.sessionId)
+        .map((r: { sessionId: string }) => r.sessionId)
     );
   for (const row of s.statement("SELECT id FROM records WHERE entity='sessions'").iterate()) {
     const value = s.get('sessions', row.id, true).value;

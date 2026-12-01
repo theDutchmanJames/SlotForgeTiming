@@ -8,8 +8,9 @@ const fs = require('node:fs'),
 // Production remains JSON. This boundary also serves content-pack copies.
 class JsonBulkStorage {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any;
+  declare db: any; // any: the JSON database (db.ts, a required class)
   constructor(db: any) {
+    // any: the JSON database (db.ts, a required class)
     this.db = db;
   }
   assertExportTarget(file: string) {
@@ -17,20 +18,20 @@ class JsonBulkStorage {
     if ([this.db.file, this.db.settingsPath, this.db.resumeFile()].some(x => normalized(x) === normalized(file)))
       throw Error('Choose a separate export file, not an active database or recovery file.');
   }
-  collect(picks: any, deps = true, info: any = {}) {
+  collect(picks: unknown, deps = true, info: unknown = {}) {
     return Transfer.collect(this.db.data, picks, deps, info);
   }
-  createPack(picks: any, manifest: any, themes: any, version: any) {
+  createPack(picks: unknown, manifest: unknown, themes: unknown, version: unknown) {
     return require('./contentpacks').create(this.db.data, picks, manifest, themes, version);
   }
-  dependencies(picks: any) {
+  dependencies(picks: unknown) {
     return Transfer.dependencies(this.db.data, picks);
   }
-  async importItems(bundle: any) {
+  async importItems(bundle: unknown) {
     await this.db.fileIdle();
     return Transfer.apply(this.db, bundle);
   }
-  async backup(file: string, info: any = {}) {
+  async backup(file: string, info: unknown = {}) {
     this.assertExportTarget(file);
     await this.db.writesIdle();
     Database.writeChunksSync(file, this.backupChunks(info));
@@ -38,7 +39,7 @@ class JsonBulkStorage {
   }
   // (audit 2026-11) the backup as pieces of text: the head, the data in the pieces the database writes its own file in (the texts of items that did not change are
   // reused), and the end. One JSON.stringify of the whole collection froze the app for seconds and fails above about 512 MB (the longest string of V8).
-  backupChunks(info: any = {}) {
+  backupChunks(info: unknown = {}) {
     const meta = JSON.stringify({ ...Backup.make(null, info), data: undefined });
     return [meta.slice(0, -1) + ',"data":', ...this.db.fileChunks().chunks, '}'];
   }
@@ -56,6 +57,7 @@ class JsonBulkStorage {
     return file;
   }
   async restore(bundle: any) {
+    // any: parsed JSON, checked by Backup.check
     const c = Backup.check(bundle);
     if (!c.ok) throw Error(c.error);
     await this.db.sw.whenIdle();
@@ -64,29 +66,30 @@ class JsonBulkStorage {
 }
 class SqliteBulkStorage {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any;
+  declare client: any; // any: a SqliteClient of sqlite-client.ts (a required class)
   constructor(client: any) {
+    // any: a SqliteClient of sqlite-client.ts (a required class)
     this.client = client;
   }
-  collect(picks: any, deps = true, info: any = {}) {
+  collect(picks: unknown, deps = true, info: unknown = {}) {
     return this.client.bulkCollect(picks, deps, info);
   }
-  dependencies(picks: any) {
+  dependencies(picks: unknown) {
     return this.client.bulkDependencies(picks);
   }
-  async createPack(picks: any, manifest: any, themes: any, version: string) {
+  async createPack(picks: Record<string, unknown> | null | undefined, manifest: unknown, themes: unknown, version: string) {
     const Packs = require('./contentpacks');
     if (!picks || Object.keys(picks).some(e => !Packs.ENTITIES.includes(e))) throw Error('Unsupported content type.');
     const bundle = await this.collect(picks, true);
     return Packs.validate({ format: Packs.FORMAT, apiVersion: 1, manifest, items: bundle.items, themes: themes || [] }, version);
   }
-  importItems(bundle: any, { commandId }: any) {
+  importItems(bundle: unknown, { commandId }: SF.SqliteWriteOptions) {
     return this.client.command({ id: commandId, type: 'importItems', bundle });
   }
-  backup(destination: any, info: any = {}) {
+  backup(destination: unknown, info: unknown = {}) {
     return this.client.backupSnapshot(destination, info);
   }
-  restore(source: any, destination: any) {
+  restore(source: unknown, destination: unknown) {
     return this.client.restoreSnapshot(source, destination);
   }
 }
