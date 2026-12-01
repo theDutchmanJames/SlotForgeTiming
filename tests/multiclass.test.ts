@@ -24,7 +24,7 @@ test('multi-class never changes physical timing or systems and replay cannot fin
  const r=race({laps:1,endRule:'leader',virtualRivals:[{driverId:'v',profile:{trackId:'track',recording:[{time:1000,lap:1}],mode:'competitor',canFinish:true,end:'repeat'}}]});r.tick(4100);assert.equal(r.status,'running');assert(r.rivals[0].comparisonOnly);assert(!r.classStandings().some((x: ClassRow)=>x.car.virtualRival));
 });
 test('separate heats retain all entries, lane exposure and class boundaries',()=>{
- const s=[[{p:0,lane:0},{p:1,lane:1},{p:2,lane:2}],[{p:1,lane:0},{p:2,lane:1},{p:0,lane:2}]],split=M.splitSchedule(s,entries,{...profile(),heats:'separate'});assert.equal(split.length,4);assert.deepEqual(split.flat().sort((a: SF.HeatPlanTestPlace,b: SF.HeatPlanTestPlace)=>a.p-b.p||a.lane-b.lane),s.flat().sort((a,b)=>a.p-b.p||a.lane-b.lane));assert(split.every((h: SF.HeatPlanTestPlace[])=>new Set(h.map((x)=>entries[x.p].raceClass)).size===1));
+ const s=[[{p:0,lane:0},{p:1,lane:1},{p:2,lane:2}],[{p:1,lane:0},{p:2,lane:1},{p:0,lane:2}]],split=M.splitSchedule(s,entries,{...profile(),heats:'separate'});assert.equal(split.length,4);assert.deepEqual(split.flat().sort((a: SF.HeatSlot,b: SF.HeatSlot)=>a.p-b.p||a.lane-b.lane),s.flat().sort((a,b)=>a.p-b.p||a.lane-b.lane));assert(split.every((h: SF.HeatSlot[])=>new Set(h.map((x)=>entries[x.p].raceClass)).size===1));
 });
 test('class points, fastest bonuses and dropped heats reuse heat scoring independently',()=>{
  const H=E.createHeatRace({participants:entries,schedule:[entries.map((e,p)=>({p,lane:e.lane})),entries.map((e,p)=>({p,lane:e.lane}))],lanes:3,resultBy:'points',points:[10,8,6],fastestBonus:2,dropWorst:true,multiclass:profile()});

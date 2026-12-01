@@ -2,8 +2,6 @@ const TM = require('../renderer/trackmate.js');
 let fails = 0; const ok = (n: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) fails++; };
 /** An event of the Trackmate link (TM.createLink in renderer/trackmate.js): a hit, a call, a block or a free, with its lane and the time of the box. */
 interface TrackmateLinkEvent { type: string; lane: number; at: number }
-/** A field of a kind of record in schema.js, the parts this test reads. */
-interface TrackmateSchemaField { key: string; group?: string; label: string }
 const bytes = (s: string) => Array.from<string, number>(s, (c: string) => c.charCodeAt(0));
 // a fake PC clock that follows the device clock with a little delay (jitter)
 function rig(jitter: number) {
@@ -126,6 +124,6 @@ function rig(jitter: number) {
   ok('...the other hardware does not change: the keys, the Pit button and the Arduino Sketch cross and block as before (no held, no crossed)', /constblockCar=i=>\{if\(live\.phase==='running'\)\{[^}]*eng\.block\(i,now\(\)\);/.test(flatRace)); }
 
 { const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'hardwareui.js'), 'utf8'), sch = require('../schema.js');
-  ok('the Trackmate page points to the real Pits and service sensor confirmation control and explains both behaviours (2.4.0: the pit sensor moved from Race Settings to Pits and service)', page.includes('Sensor must be blocked for this long to start a pit stop') && page.includes('Race Setup &gt; Pits and service') && page.includes('With Service Stop off') && sch.racesetups.fields.some((f: TrackmateSchemaField) => f.key === 'pitHold' && f.group === 'service' && f.label.startsWith('Sensor must be blocked for this long')) && sch.racesetups.groups.some((g: { id: string; title: string }) => g.id === 'service' && g.title === 'Pits and service')); }
+  ok('the Trackmate page points to the real Pits and service sensor confirmation control and explains both behaviours (2.4.0: the pit sensor moved from Race Settings to Pits and service)', page.includes('Sensor must be blocked for this long to start a pit stop') && page.includes('Race Setup &gt; Pits and service') && page.includes('With Service Stop off') && sch.racesetups.fields.some((f: SF.SchemaFieldDef) => f.key === 'pitHold' && f.group === 'service' && f.label!.startsWith('Sensor must be blocked for this long')) && sch.racesetups.groups.some((g: SF.SchemaGroupDef) => g.id === 'service' && g.title === 'Pits and service')); }
 
 console.log(fails ? fails + ' FAILED' : 'trackmate: all PASSED'); process.exit(fails ? 1 : 0);

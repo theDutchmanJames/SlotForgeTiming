@@ -19,17 +19,6 @@ const localDay = (iso: string) => {
 }; // (the day as the club sees it: these pages show local dates)
 const R = require('path').join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
-/** a stand-in element of the fake document (mk below): what the tests read, and whatever the page sets on it */
-interface FakeEl {
-  innerHTML: string;
-  textContent: string;
-  value: string | number;
-  checked: boolean;
-  hidden: boolean;
-  style: Record<string, string>;
-  dataset: Record<string, string>;
-  [prop: string]: any; // any: test fake (the page sets any handler or property on it, and an unknown name reads as a function)
-}
 /** a handler the page adds to the fake window or document */
 type FakeListener = (ev?: unknown) => void;
 /** the fake document the page scripts run against (below); the tests swap some of its members */
@@ -38,7 +27,7 @@ interface FakeDocument {
   removeEventListener: (t: string, f: FakeListener) => void;
   querySelector: (sel: string) => unknown;
   querySelectorAll: (sel: string) => unknown[];
-  getElementById: (id: string) => FakeEl;
+  getElementById: (id: string) => SF.ScreenTestElement;
   documentElement: {
     dataset: Record<string, string>;
     style: { props: Record<string, string>; setProperty(k: string, v: string): void };
@@ -48,8 +37,8 @@ interface FakeDocument {
   activeElement?: unknown;
   execCommand?: (...a: unknown[]) => unknown;
 }
-const els: Record<string, FakeEl> = {};
-const mk = (): FakeEl =>
+const els: Record<string, SF.ScreenTestElement> = {};
+const mk = (): SF.ScreenTestElement =>
   new Proxy(
     {
       innerHTML: '',
@@ -68,7 +57,7 @@ const mk = (): FakeEl =>
         return true;
       }
     }
-  ) as FakeEl;
+  ) as SF.ScreenTestElement;
 const document: FakeDocument = {
   addEventListener() {},
   removeEventListener() {},
@@ -3039,19 +3028,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   // ---- batch 1 findings ----
   /** a fake change event on a number field: the page reads its value and writes the value it kept back into it */
   type BValueEvent = { target: { value: string | number } };
-  /** a field of a kind of record as schema.js describes it (schema.<kind>.fields), as far as the tests read it */
-  interface BSchemaField {
-    key: string;
-    type: string;
-    group?: string;
+  /** a field of a kind of record as schema.js describes it (schema.<kind>.fields), as far as the tests read it: whether a picture is optional */
+  interface BSchemaField extends SF.SchemaFieldDef {
     optional?: boolean;
-    default?: unknown;
   }
   /** a kind of record as schema.js describes it (state.schema.<kind>): its fields, and the groups and rail sections of its form */
-  interface BSchemaKind {
+  interface BSchemaKind extends SF.SchemaKindDef {
     fields: BSchemaField[];
-    groups: { id: string; title: string; note: string }[];
-    rail: { id: string; title: string; ask: string; groups: string[] }[];
+    groups: SF.SchemaGroupDef[];
+    rail: SF.SchemaRailDef[];
   }
   /** what the rail of a race setup form asks of the stand-in section it scrolls to (scrollIntoView's options) */
   interface BScrollOptions {
@@ -3087,7 +3072,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     fadeOut?: number;
   }
   run("document.querySelector('h1')");
-  run<FakeEl>('tabsEl').onclick({ target: { closest: () => ({ dataset: { id: 'live' } }) } });
+  run<SF.ScreenTestElement>('tabsEl').onclick({ target: { closest: () => ({ dataset: { id: 'live' } }) } });
   say('the Live Race tab opens the second screen instead of a page', opened.length === 1 && run('state.tab') !== 'live');
   run("state.tab='setup'; state.setupSub='penalties'");
   await run('render()');
@@ -7123,11 +7108,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   }
   // ---- the Track form: the same groups ----
   /** a kind of record as state.schema holds it (schema.ts), as the form tests below read it: its name, its fields, its groups and (for a sheet) its rail */
-  interface FormSchemaEntry {
+  interface FormSchemaEntry extends SF.SchemaKindDef {
     label: string;
-    fields: { key: string; group?: string }[];
-    groups: { id: string; title: string; note: string; open?: boolean }[];
-    rail?: { id: string; title: string; ask: string; open?: boolean; groups: string[] }[];
+    fields: SF.SchemaFieldDef[];
+    groups: SF.SchemaGroupDef[];
   }
   /** the page's esc (the HTML escape), read from the sandbox */
   type FormEsc = (s: string) => string;
@@ -10966,21 +10950,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   }
   // ---- 1.0.0: View settings of Results and Records ----
   /** the page's renderResultsPool (database/results.ts): draws the Racing Records ('racing') or the Token Records ('tokens') into a box */
-  type DResPool = (box: FakeEl, pool: string) => Promise<void>;
+  type DResPool = (box: SF.ScreenTestElement, pool: string) => Promise<void>;
   /** a field of a schema (state.schema.<entity>.fields, from schema.js) as these tests read it */
-  interface DSchemaField {
-    key: string;
-    type: string;
-    label: string;
-    group?: string;
-    hint?: string;
-    options?: string[][];
-    default?: unknown;
+  interface DSchemaField extends SF.SchemaPickFieldDef {
     min?: number;
     unit?: string;
     labelFt?: string;
     hintFt?: string;
-    showIf?: Record<string, unknown[]>[];
   }
   /** a race setup field these tests look up by its key: each has a hint, and the ones whose list they read are pick-lists */
   type DPickField = DSchemaField & { hint: string; options: string[][] };
@@ -11415,7 +11391,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       th(h).join() ===
         'Name,Number of lanes,Scale,Track Surface,Track length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Fuel reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
     );
-    const click = (el: FakeEl, attrs: Record<string, string>) => el.onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: attrs } : null) } });
+    const click = (el: SF.ScreenTestElement, attrs: Record<string, string>) => el.onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: attrs } : null) } });
     await click(sv, { viewbar: 'mgr:tracks' });
     h = sv.innerHTML;
     say(
@@ -11571,7 +11547,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       { id: 'l2', sessionId: 's1', driverId: 'd1', carId: 'c1', trackId: 't1', lapNumber: 2, time: 6000, date: '2026-01-01T10:00:00Z' }
     ]
   });
-  const delRec = (box: FakeEl, kind: string, lap: string) =>
+  const delRec = (box: SF.ScreenTestElement, kind: string, lap: string) =>
     box.onclick({ target: { closest: (sel: string) => (sel === '[data-delrec]' ? { dataset: { delrec: kind, lap } } : null) } });
   const resBox = mk();
   await run<DResPool>('renderResultsPool')(resBox, 'racing');
@@ -12208,7 +12184,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         fld('minPenalty').default === 0 &&
         /penalty system/.test(fld('minPenalty').hint) &&
         /penalty system/.test(fld('swapEarly').hint) &&
-        /Penalty points for every driver who drove less/.test(fld('minPenalty').label)
+        /Penalty points for every driver who drove less/.test(fld('minPenalty').label!)
     );
     {
       const lt = run<(i: Partial<SF.RaceSetup>) => string>('limitText');
@@ -15145,20 +15121,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     stats(): EchoUndoStats;
     canUndo(): boolean;
   }
-  /** a place in a heat of a race's schedule: participant p on a lane, both from 0 (SF.HeatSlot of types/renderer/r3.d.ts, which the tests do not see) */
-  interface EchoHeatSlot {
-    p: number;
-    lane: number;
-  }
   /** what Heats.swap gives: the changed plan, or a sentence saying why not */
   interface EchoHeatSwap {
-    schedule?: EchoHeatSlot[][];
+    schedule?: SF.HeatSlot[][];
     error?: string;
   }
   /** a plan changed by hand, as the setting heatEdits keeps it for a race setup */
   interface EchoHeatEdit {
     key: string;
-    schedule: EchoHeatSlot[][];
+    schedule: SF.HeatSlot[][];
   }
   /** the race results the shared library still has to take (the stand-in of api.libraryResults) */
   interface EchoLibraryResults {
@@ -15746,7 +15717,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       keepBlob = ctx.Blob,
       keepURL = URL.createObjectURL,
       copied: string[] = [],
-      anchors: FakeEl[] = [],
+      anchors: SF.ScreenTestElement[] = [],
       keepCreate = document.createElement;
     ctx.Blob = Blob;
     URL.createObjectURL = (b: Blob) => {
@@ -16099,7 +16070,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await wait(120);
       const errLines = log()
         .split('\n')
-        .filter(l => l.includes('ERROR'));
+        .filter((l: string) => l.includes('ERROR'));
       say(
         'five framing errors in a row make one ERROR line with the count, and the loss of the port after them is noted',
         errLines.length === 1 &&
@@ -18879,10 +18850,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await clickStart();
     say(
       'Start race hands the plan on Home to the race (the plan the race uses is the one that was shown)',
-      run('state.race.schedule.length') === 2 && run<EchoHeatSlot[][]>('state.race.schedule').every(x => x.length === 2) && run('state.tab') === 'race'
+      run('state.race.schedule.length') === 2 && run<SF.HeatSlot[][]>('state.race.schedule').every(x => x.length === 2) && run('state.tab') === 'race'
     );
     const lanesOf = (html: string, heat: number) => ((html.match(/<tr><td>\d+<\/td>.*?<\/tr>/g) || [])[heat - 1] || '').replace(/<[^>]+>/g, '|');
-    const sch = run<EchoHeatSlot[][]>('state.race.schedule'),
+    const sch = run<SF.HeatSlot[][]>('state.race.schedule'),
       names = ['Alex', 'Sam', 'Kim', 'Lee', 'Max'];
     say(
       '...in the same drivers and lanes as the table',
@@ -18970,7 +18941,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const start = async () => {
       await E('view').onclick({ target: { closest: (sel: string) => (sel === 'button' ? { id: 'start', dataset: {} } : null) } });
       await new Promise(r => setTimeout(r, 20));
-      return run<EchoHeatSlot[][]>('state.race.schedule');
+      return run<SF.HeatSlot[][]>('state.race.schedule');
     };
     let h = await home({ heatPlan: 'perdriver', heatsEach: 3 }, 7);
     say(
@@ -19491,7 +19462,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await new Promise(r => setTimeout(r, 20));
       return E('view').innerHTML;
     };
-    const plan0 = () => run<EchoHeatSlot[][]>('Heats.plan(' + JSON.stringify({ count: 6, lanes: 4, setup: setup({}), seed: 77 }) + ')'),
+    const plan0 = () => run<SF.HeatSlot[][]>('Heats.plan(' + JSON.stringify({ count: 6, lanes: 4, setup: setup({}), seed: 77 }) + ')'),
       edited = () => run<EchoHeatEdit | undefined>('state.settings.heatEdits && state.settings.heatEdits.hs1');
     let h = await home({});
     const S0 = plan0();
@@ -19545,11 +19516,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         !h.includes('hpcell sel')
     );
     const nm = (i: number) => store.drivers[i].name,
-      cellOf = (sch: EchoHeatSlot[][], hh: number, l: number) => {
+      cellOf = (sch: SF.HeatSlot[][], hh: number, l: number) => {
         const e = sch[hh].find(x => x.lane === l);
         return e ? nm(e.p) : '–';
       };
-    const cell = (hh: number, l: number, sch: EchoHeatSlot[][]) =>
+    const cell = (hh: number, l: number, sch: SF.HeatSlot[][]) =>
       `data-hp="${hh}:${l}" aria-pressed="false" title="Click this place, then another one, to swap the two">${cellOf(sch, hh, l)}</button>`;
     say(
       '...the table shows the swapped drivers, the page says the plan was changed by hand, and offers to reset it',
@@ -19641,7 +19612,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     // an empty place: a driver moves there
     h = await home({ heatPlan: 'perdriver', heatsEach: 3 }, 7);
-    const S1 = run<EchoHeatSlot[][]>(
+    const S1 = run<SF.HeatSlot[][]>(
       'Heats.plan(' + JSON.stringify({ count: 7, lanes: 4, setup: setup({ heatPlan: 'perdriver', heatsEach: 3 }), seed: 77 }) + ')'
     );
     const free = (() => {

@@ -84,7 +84,7 @@ ok('a, ab and added are taken over; anything else is mended', E.finalsOf({ final
   a.clearPicks();
   ok('Clear picks starts again', a.finalNow().picks.length === 0 && a.finalNow().next === 0 && !a.picksDone());
   a.pick(1);
-  ok('the drivers who did not choose get the free lanes by lot: nobody twice, the choice kept', a.randomRest() === true && a.picksDone() && (l => l.length === 4 && new Set(l.map((x: SF.HeatPlanTestPlace) => x.lane)).size === 4 && l[0].p === 0 && l[0].lane === 1 && l.every((x: SF.HeatPlanTestPlace) => x.lane >= 0 && x.lane < 4))(a.finalNow().picks));
+  ok('the drivers who did not choose get the free lanes by lot: nobody twice, the choice kept', a.randomRest() === true && a.picksDone() && (l => l.length === 4 && new Set(l.map((x: SF.HeatSlot) => x.lane)).size === 4 && l[0].p === 0 && l[0].lane === 1 && l.every((x: SF.HeatSlot) => x.lane >= 0 && x.lane < 4))(a.finalNow().picks));
   ok('drawing again when everybody has chosen does nothing', a.randomRest() === false);
   const b = heatsDone({ finals: 'ab', rnd: () => 0.999 }, 6, 4), c = heatsDone({ finals: 'ab', rnd: () => 0 }, 6, 4);
   b.randomRest(); c.randomRest();

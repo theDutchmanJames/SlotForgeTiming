@@ -1,46 +1,62 @@
 // Runs whole races through the live timing page against a stand-in for the app window.
-/** A message of the live share as the stand-in link passed it on (JSON): each kind (static part, changing part, a command) has its own fields. */
-type LiveWire = any; // any: wire data
+// A message of the live share as the stand-in link passed it on (JSON) is wire data: each kind (static part, changing part, a command) has its own fields.
 /** What the race window shared through the api stand-in: the messages as they were sent, and the whole state they make (merge). */
 interface LiveTestSent {
-  stat: LiveWire;
-  dyn: LiveWire;
-  last: LiveWire;
-  log: LiveWire[];
+  stat: any; // any: wire data (the static part, read deep by the checks)
+  dyn: any; // any: wire data (the whole changing state, read deep by the checks)
+  last: any; // any: wire data (the last message as it was sent)
+  log: any[]; // any: wire data (the messages as they were sent)
   n: number;
   gaps: number;
   /** a static part came: the next message is the first of it */
   fresh: boolean;
   /** the first message after each static part */
-  full: Set<LiveWire>;
+  full: Set<unknown>;
 }
 /** What a receiver of the live share gives back (liveshare.ts applyDynamic): whether the message fitted, and the state it makes. */
 interface LiveTestApplied {
   ok: boolean;
   /** the message was older than the state */
   stale?: boolean;
-  state: LiveWire;
+  state: any; // any: wire data (the whole changing state, read deep by the checks)
 }
 /** A viewer of the live share (liveshare.ts viewer): another window that is fed the messages and draws from them. */
 interface LiveTestViewer {
-  feedStatic(m: LiveWire): void;
+  feedStatic(m: unknown): void;
   /** false: the message did not fit (missed, or older) */
-  feedDynamic(m: LiveWire, now: number): boolean;
+  feedDynamic(m: unknown, now: number): boolean;
   needsSync(): boolean;
   engine(): SF.Race;
-  stat(): LiveWire;
+  stat(): any; // any: wire data (the static part it was fed)
 }
 /** liveshare.ts LiveShare as the test calls it on its own. */
 interface LiveTestShare {
-  sender(): { pack(cx: object, now: number): LiveWire; reset(): void };
-  applyDynamic(state: LiveWire, m: LiveWire): LiveTestApplied;
-  packStatic(input: object): LiveWire;
-  packDynamic(cx: object): LiveWire;
+  sender(): { pack(cx: object, now: number): unknown; reset(): void };
+  applyDynamic(state: unknown, m: unknown): LiveTestApplied;
+  packStatic(input: object): any; // any: wire data (the static part, read deep by the checks)
+  packDynamic(cx: object): unknown;
   viewer(): LiveTestViewer;
   /** a time with 3 decimals at most (anything else as it is) */
   cap<T>(v: T): T;
   /** a time as the display shows it */
   shown(ms: number): string;
+}
+/** A list of a car in a message of the live share (liveshare.ts sender): the items from index from on. */
+interface LiveWireList {
+  from: number;
+  tail: number[];
+}
+/** A car in a message of the live share (liveshare.ts sender): its new laps and flags of too slow laps, and the other figures of the car. */
+interface LiveWireCar {
+  laps: LiveWireList;
+  bad: LiveWireList;
+  [field: string]: unknown;
+}
+/** A car of the whole changing state a receiver builds (liveshare.ts applyDynamic, packDynamic): all its laps and flags, and the other figures of the car. */
+interface LiveStateCar {
+  laps: number[];
+  bad: number[];
+  [field: string]: unknown;
 }
 /** endurance.ts Endurance as the test calls it: the settings of an endurance race, and the look at a car's swaps. */
 interface LiveTestEndurance {
@@ -111,7 +127,7 @@ interface LiveTestNode {
 interface LiveTestScreen {
   key(e: object): void;
 }
-// The saved results as this test reads them back. A figure it adds up or orders by is typed as there: the test reads it in the races that save it,
+// The saved results as this test reads them back. A figure only some races save is optional: the test reads it in the races that save it,
 // and checks that it is missing (=== undefined) in the others.
 /** A row of the standings of a saved session. */
 interface LiveSavedStanding extends SF.Standing {
@@ -120,16 +136,16 @@ interface LiveSavedStanding extends SF.Standing {
   points: number;
   best: number;
   total: number;
-  score: number;
-  counted: number;
-  heats: number;
+  score?: number;
+  counted?: number;
+  heats?: number;
   finalName?: string;
   /** a driver of a final: the score of the heats and the points of the final */
-  heatScore: number;
-  finalPoints: number;
-  pits: number;
-  pitTime: number;
-  penaltyPoints: number;
+  heatScore?: number;
+  finalPoints?: number;
+  pits?: number;
+  pitTime?: number;
+  penaltyPoints?: number;
 }
 /** A row of a heat result of a saved session. */
 interface LiveSavedHeatRow extends SF.HeatResultRow {
@@ -149,16 +165,16 @@ interface LiveSavedSession extends SF.NewSession {
   standings: LiveSavedStanding[];
   heatResults: LiveSavedHeat[];
   /** how a heat race counts its results */
-  scoring: { countBy: string; dropWorst: boolean; fastestBonus: number; tieBreak: string; byTime: boolean };
+  scoring?: { countBy: string; dropWorst: boolean; fastestBonus: number; tieBreak: string; byTime: boolean };
   /** a heat race with finals: how they count */
-  finals: { finalMode: string };
+  finals?: { finalMode: string };
 }
 /** A lap the race page saved, as this test reads it back. */
 interface LiveSavedLap extends SF.NewLap {
   driverId: string;
   lane: number;
   /** a heat race: the heat (a final counts on from the heats) */
-  heat: number;
+  heat?: number;
   final?: string;
 }
 const vm = require('vm'), fs = require('fs'), path = require('path');
@@ -179,11 +195,11 @@ const store: LiveTestStore = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i })), racesetups: [], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [LiveSavedSession, LiveSavedLap[]][] = [];
-const sent: LiveTestSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0, fresh: false, full: new Set() }, cbs: { stat: SF.ScreenTestListener[]; dyn: SF.ScreenTestListener[]; cmd: SF.ScreenTestListener[] } = { stat: [], dyn: [], cmd: [] }, cmds: LiveTestCommand[] = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: LiveTestSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0, fresh: false, full: new Set() }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds: LiveTestCommand[] = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: LiveWire) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
-const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; sent.fresh = true; }, livePush: (d: unknown) => { const m: LiveWire = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); if (sent.fresh) { sent.full.add(m); sent.fresh = false; } // any: test fake (the app interface: its functions are wrapped and more are added by name below). (the first message after a static part holds the whole lists: a heat race shares its static part again when the last heat is recorded, 1.68.0)
+const plain = (d: { seq?: number }) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
+const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; sent.fresh = true; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); if (sent.fresh) { sent.full.add(m); sent.fresh = false; } // any: test fake (the app interface: its functions are wrapped and more are added by name below). (the first message after a static part holds the whole lists: a heat race shares its static part again when the last heat is recorded, 1.68.0)
     sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), windowFullscreen: async (on: boolean) => { fsCalls.push(on); return { on: !!on, was: fsWas }; }, liveCommand: (c: LiveTestCommand) => { cmds.push(c); cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Record<string, unknown>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
@@ -310,9 +326,9 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     E('sim').checked = true; let m = 0;
     while (phase() !== 'finished' && m++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     const sess = saved[0][0], rowsAll = sess.heatResults.flatMap((h) => h.rows);
-    say('3 heats run and saved with the way they were counted', m === 3 && saved.length === 1 && sess.scoring.countBy === 'average' && sess.scoring.dropWorst === true && sess.scoring.fastestBonus === 2 && sess.scoring.tieBreak === 'wins');
+    say('3 heats run and saved with the way they were counted', m === 3 && saved.length === 1 && sess.scoring!.countBy === 'average' && sess.scoring!.dropWorst === true && sess.scoring!.fastestBonus === 2 && sess.scoring!.tieBreak === 'wins');
     say('every heat gave one bonus of 2 points for the fastest lap (and the points of that row include it)', sess.heatResults.every((h) => h.rows.filter((r) => r.bonus === 2).length === 1 && h.rows.every((r) => r.points === [10, 8][r.pos - 1] + (r.bonus || 0))) && rowsAll.reduce((t: number, r) => t + r.points, 0) === 3 * (10 + 8 + 2));
-    say('the saved overall result has the number that counts, the heats that counted and the heats driven', sess.standings.length === 3 && sess.standings.every((x) => Number.isFinite(x.score) && x.counted >= 1 && x.counted <= x.heats && x.heats === 2 && x.counted === 1) && sess.standings.every((x, i: number, a) => i === 0 || a[i - 1].score >= x.score));
+    say('the saved overall result has the number that counts, the heats that counted and the heats driven', sess.standings.length === 3 && sess.standings.every((x) => Number.isFinite(x.score) && x.counted! >= 1 && x.counted! <= x.heats! && x.heats === 2 && x.counted === 1) && sess.standings.every((x, i: number, a) => i === 0 || a[i - 1].score! >= x.score!));
     say('...and the points and laps still show everything that was driven', sess.standings.reduce((t: number, x) => t + x.points, 0) === 60);
     say('the Result column on the race screen is filled in', E('overall').innerHTML.includes('(1 of 2 heats)') && E('overall').innerHTML.includes(' avg'));
     saved.length = 0;
@@ -320,7 +336,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     say('with only a bonus there is a note but no Result column', E('racehost').innerHTML.includes('id="overallnote"') && !E('racehost').innerHTML.includes('<th>Result</th>'));
     E('sim').checked = true; m = 0;
     while (phase() !== 'finished' && m++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
-    say('...and the saved standings have no Result numbers, but the way of counting is saved', saved.length === 1 && saved[0][0].standings.every((x) => x.score === undefined) && saved[0][0].scoring.fastestBonus === 1);
+    say('...and the saved standings have no Result numbers, but the way of counting is saved', saved.length === 1 && saved[0][0].standings.every((x) => x.score === undefined) && saved[0][0].scoring!.fastestBonus === 1);
     await openRace({ name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'laps', dropWorst: 'yes', layout: '' }, store.tracks[0], rows(1, 2, 3));
     say('dropping the worst heat alone also gives the note and the Result column (the number that counts differs from the laps)', E('racehost').innerHTML.includes('Overall result: the worst heat of every driver is dropped.') && E('racehost').innerHTML.includes('<th>Result</th>'));
     await openRace({ name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'laps', countBy: 'best', bestHeats: 2, layout: '' }, store.tracks[0], rows(1, 2, 3));
@@ -342,8 +358,8 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     while (phase() !== 'finished' && m++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     const sess = saved[0] && saved[0][0];
     say('3 heats run and one session saved as a result by time', m === 3 && saved.length === 1 && sess.resultBy === 'time' && sess.scoring && sess.scoring.byTime === true);
-    say('every heat row has a finish time and the saved standings carry the time that counts', sess.heatResults.every((h) => h.rows.every((r) => r.fin === true || r.fin === false)) && sess.standings.length === 3 && sess.standings.every((x) => Number.isFinite(x.score) && x.score > 0));
-    say('the standings are ordered by the lowest total time', sess.standings.every((x, i: number, a) => i === 0 || a[i - 1].score <= x.score));
+    say('every heat row has a finish time and the saved standings carry the time that counts', sess.heatResults.every((h) => h.rows.every((r) => r.fin === true || r.fin === false)) && sess.standings.length === 3 && sess.standings.every((x) => Number.isFinite(x.score) && x.score! > 0));
+    say('the standings are ordered by the lowest total time', sess.standings.every((x, i: number, a) => i === 0 || a[i - 1].score! <= x.score!));
     say('the Result column on the race screen shows times', /\d:\d\d\.\d\d\d|\d+\.\d\d\d/.test(E('overall').innerHTML));
   }
 
@@ -358,20 +374,20 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     await until(() => phase() !== 'running' || tt()[0] !== '0.000', 3000);
     say('...while the heat races the time counts up (this heat, and all heats are the same in the first heat)', (() => { const t = tt(); return phase() === 'running' ? (t[0] !== '0.000' && t[0] === t[1] && t[2].startsWith(t[0] + '<small') && !isNaN(parseFloat(t[0]))) : true; })());
     await until(() => ['between', 'finished'].includes(phase())); await until(() => dh() && dh()!.before && dh()!.before.length === 2);
-    const b1 = dh()!.before, eg = () => run<SF.Race>('live.engine()'), car0 = () => eg().cars.find((c) => c.lane === 0)!, car1 = () => eg().cars.find((c) => c.lane === 1)!, ent = (b: LiveWire, p: unknown) => b.find((x: number[]) => x[0] === p);
+    const b1 = dh()!.before, eg = () => run<SF.Race>('live.engine()'), car0 = () => eg().cars.find((c) => c.lane === 0)!, car1 = () => eg().cars.find((c) => c.lane === 1)!, ent = (b: [number, number, number][], p: unknown) => b.find((x: number[]) => x[0] === p);
     say('when the first heat is done the data for the other screens has the time of its two drivers: [participant, with penalties, without]', b1.length === 2 && b1.every((x: number[]) => x.length === 3 && Number.isFinite(x[1]) && Number.isFinite(x[2]) && x[1] >= x[2] && x[2] > 0) && b1[0][0] !== b1[1][0]);
-    say('...the next heat waits: this heat is 0 for everybody, and the sum is what a driver raced before (or 0 for the driver who did not race yet)', phase() === 'between' && tt()[0] === '0.000' && tt()[1] === (ent(b1, car0().participant) ? fmt(ent(b1, car0().participant)[1]) : '0.000') && tt()[3] === (ent(b1, car1().participant) ? fmt(ent(b1, car1().participant)[2]) : '0.000'));
+    say('...the next heat waits: this heat is 0 for everybody, and the sum is what a driver raced before (or 0 for the driver who did not race yet)', phase() === 'between' && tt()[0] === '0.000' && tt()[1] === (ent(b1, car0().participant) ? fmt(ent(b1, car0().participant)![1]) : '0.000') && tt()[3] === (ent(b1, car1().participant) ? fmt(ent(b1, car1().participant)![2]) : '0.000'));
     let n = 1; while (phase() !== 'finished' && n++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     await until(() => dh() && dh()!.before && dh()!.before.length === 3 && dh()!.idx === 3); await wait(300);
     const b3 = dh()!.before;
-    say('after the last heat all three drivers have raced two heats: the time of a driver who raced before is more than it was after his first heat', phase() === 'finished' && b3.length === 3 && b3.every((x: number[]) => x[2] > 0) && b1.every((x: number[]) => ent(b3, x[0])[1] > x[1] && ent(b3, x[0])[2] > x[2]));
-    say('...the widget does not add the last heat a second time: it shows the figures of the data, and this heat alone is shorter than the sum', tt()[1] === fmt(ent(b3, car0().participant)[1]) && tt()[3] === fmt(ent(b3, car1().participant)[2]) && tt()[0] !== tt()[1] && tt()[2] === tt()[0] + '<small class="rn">' + tt()[1] + ' in all</small>');
+    say('after the last heat all three drivers have raced two heats: the time of a driver who raced before is more than it was after his first heat', phase() === 'finished' && b3.length === 3 && b3.every((x: number[]) => x[2] > 0) && b1.every((x: number[]) => ent(b3, x[0])![1] > x[1] && ent(b3, x[0])![2] > x[2]));
+    say('...the widget does not add the last heat a second time: it shows the figures of the data, and this heat alone is shorter than the sum', tt()[1] === fmt(ent(b3, car0().participant)![1]) && tt()[3] === fmt(ent(b3, car1().participant)![2]) && tt()[0] !== tt()[1] && tt()[2] === tt()[0] + '<small class="rn">' + tt()[1] + ' in all</small>');
     say('the saved result keeps the time of every driver in every heat, without and with penalties (the figures the Total Time widget adds up)', saved.length === 1 && saved[0][0].heatResults.length === 3 && saved[0][0].heatResults.every((h) => h.rows.every((r) => Number.isFinite(r.spent) && Number.isFinite(r.spentPen) && r.spentPen >= r.spent && r.spent > 0)));
     say('...and the figures of the data for the other screens are the sums of those of the saved result', b3.every((x: number[]) => { const rs = saved[0][0].heatResults.flatMap((h) => h.rows).filter((r) => r.participant === x[0]); return rs.length === 2 && Math.abs(rs.reduce((t: number, r) => t + r.spentPen, 0) - x[1]) < 0.01 && Math.abs(rs.reduce((t: number, r) => t + r.spent, 0) - x[2]) < 0.01; }));
     ctx.__sent = sent; // (the data the race window shared, for the window that draws it from far away)
     const viewer = <T = unknown>(body: string) => run<T>(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); const S = V.shared(performance.now()); return ${body}; })()`);
     say('a window that shows the race from far away (a phone, the second screen) draws the same times as the race screen', viewer(`JSON.stringify([[0, {}], [0, { scope: 'all' }], [0, { scope: 'both' }], [1, { scope: 'all', penalties: 'without' }]].map(([l, o]) => Timing.content({ type: 'totaltime', lane: l, opt: o }, S).html))`) === JSON.stringify(tt()));
-    const names = (html: string) => eg().cars.map((c) => c.driverName!).sort((a, b) => html.indexOf(a) - html.indexOf(b)), want = eg().cars.map((c) => c).sort((a, b) => ent(b3, a.participant)[1] === ent(b3, b.participant)[1] ? 0 : ent(b3, a.participant)[1] - ent(b3, b.participant)[1]).map((c) => c.driverName);
+    const names = (html: string) => eg().cars.map((c) => c.driverName!).sort((a, b) => html.indexOf(a) - html.indexOf(b)), want = eg().cars.map((c) => c).sort((a, b) => ent(b3, a.participant)![1] === ent(b3, b.participant)![1] ? 0 : ent(b3, a.participant)![1] - ent(b3, b.participant)![1]).map((c) => c.driverName);
     const board = (o: object) => viewer<string>(`Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(o)} }, S).html`);
     say('a leaderboard ordered by the total time of all heats has the shortest sum on top (and the longest with Worst first)', names(board({ orderBy: 'totaltimeall' })).join() === want.join() && names(board({ orderBy: 'totaltimeall', orderDir: 'worst' })).join() === want.slice().reverse().join() && want.length === 2);
     say('...the one of the layout on the race screen has it too', names(node('leaderboard').val.innerHTML).join() === want.join());
@@ -524,7 +540,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     say('...the session knows about the finals and how they count', JSON.stringify(s.finals) === JSON.stringify({ finals: 'ab', finalMode: 'places' }));
     say('...the places: the two drivers of the final A first, then the two of the final B, in the order of their finals', s.standings.map((x) => x.pos).join() === '1,2,3,4' && s.standings.slice(0, 2).every((x) => x.finalName === 'A') && s.standings.slice(2).every((x) => x.finalName === 'B') && s.standings.every((x) => x.finalPos === 1 || x.finalPos === 2));
     say('...the A final decided: the winner of the final A is first', s.standings[0].finalPos === 1 && s.standings[1].finalPos === 2 && s.standings[2].finalPos === 1 && s.standings[3].finalPos === 2);
-    say('...the laps of the finals are saved with the final (heat number 3 and 4)', laps.filter((l) => l.final === 'B').length >= 3 && laps.filter((l) => l.final === 'B').every((l) => l.heat === 3) && laps.filter((l) => l.final === 'A').every((l) => l.heat === 4) && laps.filter((l) => !l.final).every((l) => l.heat <= 2));
+    say('...the laps of the finals are saved with the final (heat number 3 and 4)', laps.filter((l) => l.final === 'B').length >= 3 && laps.filter((l) => l.final === 'B').every((l) => l.heat === 3) && laps.filter((l) => l.final === 'A').every((l) => l.heat === 4) && laps.filter((l) => !l.final).every((l) => l.heat! <= 2));
     say('...a final has the laps of a final: no more than 3 laps for a driver in the finals (the heats had 2)', ['A', 'B'].every(f => Object.values(laps.filter((l) => l.final === f).reduce<Record<string, number>>((m, l) => { m[l.driverId] = (m[l.driverId] || 0) + 1; return m; }, {})).every(n => n >= 3 && n <= 4)));
     say('...at the end the widgets still name the last race: Final A', node('info').val.innerHTML.startsWith('Final A'));
     say('...the overall table has the Final column in its header, and the note says how the finals count', E('racehost').innerHTML.includes('<th>Final</th>') && E('racehost').innerHTML.includes('The finals decide the final places.'));
@@ -563,8 +579,8 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     while (phase() !== 'finished' && n++ < 10) { if (phase() === 'between' && run<LiveTestFn>('live.pickAction')('random')) { /* the lanes of the final */ } key(' '); await until(() => ['between', 'finished'].includes(phase()), 12000); }
     await wait(60);
     const s = saved[0] && saved[0][0];
-    say('added: 3 heats and a final A are saved (4 results)', saved.length === 1 && s.heatResults.length === 4 && s.heatResults[3].final === 'A' && s.finals.finalMode === 'added');
-    say('...the drivers of the final A have the heat score, the final points and the result that adds them up', s.standings.filter((x) => x.finalName === 'A').length === 2 && s.standings.filter((x) => x.finalName === 'A').every((x) => Number.isFinite(x.heatScore) && x.finalPoints >= 6 && Math.abs(x.score - (x.heatScore + x.finalPoints)) < 1e-9));
+    say('added: 3 heats and a final A are saved (4 results)', saved.length === 1 && s.heatResults.length === 4 && s.heatResults[3].final === 'A' && s.finals!.finalMode === 'added');
+    say('...the drivers of the final A have the heat score, the final points and the result that adds them up', s.standings.filter((x) => x.finalName === 'A').length === 2 && s.standings.filter((x) => x.finalName === 'A').every((x) => Number.isFinite(x.heatScore) && x.finalPoints! >= 6 && Math.abs(x.score! - (x.heatScore! + x.finalPoints!)) < 1e-9));
     say('...the driver who was not in the final has no final fields, and is placed last', s.standings[2].finalName === undefined && s.standings[2].finalPos === undefined && s.standings[2].heatScore === undefined);
     say('...the Result column of the race screen shows the sum', /\+ \d+ final = /.test(E('overall').innerHTML));
   }
@@ -776,7 +792,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     const [sess, rowsL] = saved[0] || [{ standings: [] }, []], x1 = sess.standings.find((x) => x.driverId === 'd1')!, x2 = sess.standings.find((x) => x.driverId === 'd2')!;
     say('the race is saved once', saved.length === 1 && sess.standings.length === 2);
     say('every lap row says which lane it was driven in (lane 1 is the first car, lane 2 the second)', rowsL.length > 0 && rowsL.filter((l) => l.driverId === 'd1').every((l) => l.lane === 1) && rowsL.filter((l) => l.driverId === 'd2').every((l) => l.lane === 2));
-    say('the standings have the pit stops and the time in the pits (the car that pitted: 1 stop of 150 ms or more; the other: 0)', x1.pits === 1 && x1.pitTime >= 150 && x2.pits === 0 && x2.pitTime === 0);
+    say('the standings have the pit stops and the time in the pits (the car that pitted: 1 stop of 150 ms or more; the other: 0)', x1.pits === 1 && x1.pitTime! >= 150 && x2.pits === 0 && x2.pitTime === 0);
     const pitRows = rowsL.filter((l) => l.pit);
     say('exactly one lap is marked as the lap with a pit stop: the one after the stop, of the car that pitted', pitRows.length === 1 && pitRows[0].driverId === 'd1' && pitRows[0].lapNumber === 4);
     say('...the other laps are not marked', rowsL.filter((l) => l.driverId === 'd2').every((l) => !l.pit));
@@ -793,7 +809,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     key(' '); await until(() => phase() === 'running'); await wait(60); key('1'); await wait(60); key('1');
     shiftA(); await wait(200); shiftA(); await wait(60); key('1'); await wait(60); key('2'); key('s'); await until(() => phase() === 'finished', 3000); await wait(100);
     const xs = saved[0][0].standings;
-    say('a stop in a race without fuel is saved too: the car that stopped has 1 pit stop and its time, the other has none', xs.find((x) => x.driverId === 'd1')!.pits === 1 && xs.find((x) => x.driverId === 'd1')!.pitTime >= 150 && xs.find((x) => x.driverId === 'd2')!.pits === undefined && saved[0][1].filter((l) => l.pit).length === 1);
+    say('a stop in a race without fuel is saved too: the car that stopped has 1 pit stop and its time, the other has none', xs.find((x) => x.driverId === 'd1')!.pits === 1 && xs.find((x) => x.driverId === 'd1')!.pitTime! >= 150 && xs.find((x) => x.driverId === 'd2')!.pits === undefined && saved[0][1].filter((l) => l.pit).length === 1);
   }
 
   // a heat race adds up what every heat brought: the pit stops (and, with a penalty system, the points) of a driver over all the heats
@@ -804,8 +820,8 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     els.sim.checked = false; await wait(100);
     const st = (saved[0] || [{ standings: [] }])[0].standings;
     say('3 heats with fuel: one session, three drivers, each of whom raced two heats', hn === 3 && saved.length === 1 && st.length === 3);
-    say('...every driver has the pit stops of both heats added up (a 3 L tank and 4 laps of 1 L: at least one stop in each heat) and their time', st.every((x) => x.pits >= 2 && x.pitTime > 0));
-    say('...the lap rows know their lane, and some are marked as the lap with a pit stop', saved[0][1].every((l) => l.lane >= 1 && l.lane <= 2) && saved[0][1].some((l) => l.pit) && saved[0][1].filter((l) => l.pit).length <= st.reduce((a: number, x) => a + x.pits, 0));
+    say('...every driver has the pit stops of both heats added up (a 3 L tank and 4 laps of 1 L: at least one stop in each heat) and their time', st.every((x) => x.pits! >= 2 && x.pitTime! > 0));
+    say('...the lap rows know their lane, and some are marked as the lap with a pit stop', saved[0][1].every((l) => l.lane >= 1 && l.lane <= 2) && saved[0][1].some((l) => l.pit) && saved[0][1].filter((l) => l.pit).length <= st.reduce((a: number, x) => a + x.pits!, 0));
   }
 
   { saved.length = 0; store.laps = []; store.penaltysystems = [{ id: 'p1', name: 'Std', timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 12 }];
@@ -860,11 +876,11 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   say('and the changing part many times', sent.n > 3 && sent.dyn!.cars[0].laps.length === 2 && sent.dyn!.cars[1].laps.length === 1 && sent.dyn!.phase === 'running');
   say('the changing part is small: no pictures or layout in it', JSON.stringify(sent.dyn).length < 2500 && JSON.stringify(sent.last).length < 2500 && !('layout' in sent.dyn!) && !('layout' in sent.last!));
   // ---- the changing part sends only what changed: new laps, and only when something happened ----
-  say('the first message after the static part holds everything of the lists (from 0), and the messages are numbered one after the other', sent.log.length > 1 && sent.log[0].cars.every((c: LiveWire) => c.laps.from === 0 && c.bad.from === 0) && sent.log[0].events.from === 0 && sent.log.every((m, i: number) => i === 0 || m.seq === sent.log[i - 1].seq + 1 || m.raceId !== sent.log[i - 1].raceId));
+  say('the first message after the static part holds everything of the lists (from 0), and the messages are numbered one after the other', sent.log.length > 1 && sent.log[0].cars.every((c: LiveWireCar) => c.laps.from === 0 && c.bad.from === 0) && sent.log[0].events.from === 0 && sent.log.every((m, i: number) => i === 0 || m.seq === sent.log[i - 1].seq + 1 || m.raceId !== sent.log[i - 1].raceId));
   // Earlier scenarios include accelerated simulations and corrections, which can
   // legitimately send more than two laps in a batch. Check this controlled race.
   const sharedRaceMessages = sent.log.slice(sharedRaceLogStart);
-  say('after that a message holds the new laps only: one, or two that came within the same tenth of a second (a lap list is never sent again, however long)', sharedRaceMessages.filter((m) => !sent.full.has(m)).every((m) => m.cars.every((c: LiveWire) => c.laps.tail.length <= 2 && c.bad.tail.length <= 2)) && sharedRaceMessages.some((m) => m.cars.some((c: LiveWire) => c.laps.tail.length === 1)));
+  say('after that a message holds the new laps only: one, or two that came within the same tenth of a second (a lap list is never sent again, however long)', sharedRaceMessages.filter((m) => !sent.full.has(m)).every((m) => m.cars.every((c: LiveWireCar) => c.laps.tail.length <= 2 && c.bad.tail.length <= 2)) && sharedRaceMessages.some((m) => m.cars.some((c: LiveWireCar) => c.laps.tail.length === 1)));
   say('the app (here: the test stand-in for it) never lost track of the messages of the race window', sent.gaps === 0);
   { const n0 = sent.n; await wait(1500); const dn = sent.n - n0; say('a quiet race sends about one message a second (the clocks of the other screens run by themselves in between)', dn >= 1 && dn <= 3); }
   ctx.__sent = sent;
@@ -879,7 +895,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   run<LiveTestFn>('LiveView.go')('timing');
   say('Live Race timing page builds the layout read-only (no control buttons)', run<LiveTestNode[]>('LiveView.nodes()').length > 0 && run<LiveTestNode[]>('LiveView.nodes()').every((n) => !n.w.type.match(/^(start|pause|stop|yellow|red)$/)));
   // ---------- the Race timing page of Live Race: only the widgets, as large as the window allows ----------
-  { const cls = new Set(), hostC: SF.ScreenTestElement = { innerHTML: '', classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } };
+  { const cls = new Set(), hostC: SF.ScreenTestBox = { innerHTML: '', classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } };
     await run<LiveTestFn>('LiveView.mount')(hostC, {});
     say('the landing page of Live Race keeps its bar and is not the clean page', !cls.has('lv-clean') && E('lv-body').innerHTML.includes('lv-tiles'));
     run<LiveTestFn>('LiveView.go')('timing');
@@ -900,7 +916,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   say('the shared race carries the picture sets', Array.isArray(sent.stat!.imageSets));
   say('the shared race carries the club logo', sent.stat!.clubLogo === 'data:image/png;base64,CLUBLOGO');
   say('a viewer draws a Logo widget without a picture with the club logo, and one with a picture of its own with that', run<string[]>(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); const S = V.shared(performance.now()); return [Timing.content({ type: 'logo', opt: {} }, S).html, Timing.content({ type: 'logo', opt: { image: 'data:OWN' } }, S).html]; })()`).join('|').match(/CLUBLOGO.*\|.*data:OWN/) && !run<string[]>(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); return Timing.content({ type: 'logo', opt: { image: 'data:OWN' } }, V.shared(performance.now())).html; })()`).includes('CLUBLOGO'));
-  { const st = run<LiveWire>(`LiveShare.packStatic({ eng: { cfg: { type: 'race', laps: 5, rnd: Math.random, entries: [{ lane: 0 }] } }, base: { personal: new Map(), track: Infinity, trackName: '' } })`);
+  { const st = run<{ cfg: { type: string; laps: number; entries: unknown[] } }>(`LiveShare.packStatic({ eng: { cfg: { type: 'race', laps: 5, rnd: Math.random, entries: [{ lane: 0 }] } }, base: { personal: new Map(), track: Infinity, trackName: '' } })`);
     let cloned = true; try { structuredClone(st); } catch { cloned = false; }
     say('1.9.1: the engine settings sent to the other windows hold no function (a random generator can not travel through Electron: "An object could not be cloned"), the other settings stay', cloned && !('rnd' in st.cfg) && st.cfg.type === 'race' && st.cfg.laps === 5 && st.cfg.entries.length === 1); }
   { // 1.10.0: the damage of a car travels to the other windows (and nothing for a car that never had any)
@@ -908,7 +924,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     const r = RE.createRace({ type: 'timed', duration: 600, minLap: 800, damage: Dm.clean(Dm.defaults(), 0), entries: [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i, damageFactor: i ? 2 : 1 })) }); r.start(0);
     const cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
     const S = LS.sender(), m1 = wire(S.pack(cx(1000), 1000));
-    say('a car that never had damage sends no damage figures', m1.cars.every((c: LiveWire) => !('dmg' in c) && !('repairs' in c)));
+    say('a car that never had damage sends no damage figures', m1.cars.every((c: LiveWireCar) => !('dmg' in c) && !('repairs' in c)));
     r.addDamage(0, 3, 2000); r.addDamage(1, 3, 2000);
     const m2 = wire(S.pack(cx(2100), 2100)), a = LS.applyDynamic(null, m2);
     say('...a car that had damage sends its points, level, deadline, repairs and damage factor, and a receiver has them (the factor of the car: 2 gives double)', a.ok && m2.cars[0].dmg === 3 && m2.cars[1].dmg === 6 && a.state.cars[1].dmgLvl === 1 && a.state.cars[1].damageFactor === 2 && a.state.cars[0].repairs.length === 0);
@@ -921,13 +937,13 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i }));
     const mkRace = (laps = 0) => { const r = RE.createRace({ type: 'practice', entries, minLap: 800 }); r.start(0); for (let k = 0; k < laps; k++) { r.cross(0, 5000 + k * 6000 + (k * k % 97) + 0.123456); r.cross(1, 5500 + k * 6100 + 0.7 * (k % 3) + (k * k % 89)); } return r; };
     const cx = (r: SF.Race, t: number, extra = {}) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null, ...extra });
-    const lapsOf = (st: LiveWire) => st.cars.map((c: LiveWire) => c.laps);
+    const lapsOf = (st: { cars: LiveStateCar[] }) => st.cars.map((c: LiveStateCar) => c.laps);
     const r1 = mkRace(30), S1 = LS.sender(), m1 = wire(S1.pack(cx(r1, 200000), 200000)), a1 = LS.applyDynamic(null, m1);
-    say('the first message of a sender holds all the laps, and a receiver with nothing builds the state from it', m1.seq === 1 && m1.cars.every((c: LiveWire) => c.laps.from === 0 && c.laps.tail.length === 30) && a1.ok && lapsOf(a1.state).every((l: number[]) => l.length === 30) && a1.state.cars[0].laps[0] === 5000.123 && a1.state.cars[0].laps[1] === LS.cap(r1.cars[0].laps[1]));
-    say('...the state is what packDynamic gives (the whole thing in one go)', JSON.stringify(a1.state.cars.map((c: LiveWire) => [c.laps, c.bad])) === JSON.stringify(wire(LS.packDynamic(cx(r1, 200000))).cars.map((c: LiveWire) => [c.laps, c.bad])));
+    say('the first message of a sender holds all the laps, and a receiver with nothing builds the state from it', m1.seq === 1 && m1.cars.every((c: LiveWireCar) => c.laps.from === 0 && c.laps.tail.length === 30) && a1.ok && lapsOf(a1.state).every((l: number[]) => l.length === 30) && a1.state.cars[0].laps[0] === 5000.123 && a1.state.cars[0].laps[1] === LS.cap(r1.cars[0].laps[1]));
+    say('...the state is what packDynamic gives (the whole thing in one go)', JSON.stringify(a1.state.cars.map((c: LiveStateCar) => [c.laps, c.bad])) === JSON.stringify(wire(LS.packDynamic(cx(r1, 200000))).cars.map((c: LiveStateCar) => [c.laps, c.bad])));
     say('when nothing changes, nothing is sent (not even once, after the message that told the change)', S1.pack(cx(r1, 200100), 200100) === null && S1.pack(cx(r1, 200200), 200200) === null && S1.pack(cx(r1, 200900), 200900) === null);
     const hb = wire(S1.pack(cx(r1, 201000), 201000));
-    say('...but a small message goes out every second, with no laps in it, so that the clocks of the other screens stay right', hb && hb.seq === 2 && hb.sentNow === 201000 && hb.cars.every((c: LiveWire) => c.laps.from === 30 && c.laps.tail.length === 0) && JSON.stringify(hb).length < 2500);
+    say('...but a small message goes out every second, with no laps in it, so that the clocks of the other screens stay right', hb && hb.seq === 2 && hb.sentNow === 201000 && hb.cars.every((c: LiveWireCar) => c.laps.from === 30 && c.laps.tail.length === 0) && JSON.stringify(hb).length < 2500);
     r1.cross(0, 300000); const m3 = wire(S1.pack(cx(r1, 300050), 300050));
     say('a new lap is sent at once, and only that lap', m3 && m3.cars[0].laps.from === 30 && m3.cars[0].laps.tail.length === 1 && m3.cars[1].laps.tail.length === 0 && m3.cars[0].bad.tail.length === 1);
     const long = mkRace(3000), SL = LS.sender(), big = wire(SL.pack(cx(long, 1e7), 1e7)); long.cross(0, 1e7 + 5000); const oneMore = wire(SL.pack(cx(long, 1e7 + 5100), 1e7 + 5100));
@@ -935,7 +951,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     { // many messages in a row: the receiver always ends up with the laps of the race
       const r = mkRace(2), S = LS.sender(); let st = null, all = true, n = 0, t = 20000;
       for (let k = 0; k < 150; k++) { t += 3000 + (k % 7) * 100; r.cross(k % 2, t); if (k % 5 === 0) r.cross((k + 1) % 2, t + 900); const m = S.pack(cx(r, t + 1), t + 1); if (m) { const a = LS.applyDynamic(st, wire(m)); if (!a.ok) all = false; else st = a.state; n++; } }
-      say('150 messages one after the other: the receiver has exactly the laps of the race (also the flags of too slow laps), and none was refused', all && n > 100 && JSON.stringify(lapsOf(st)) === JSON.stringify(r.cars.map((c) => c.laps.map(LS.cap))) && JSON.stringify(st.cars.map((c: LiveWire) => c.bad)) === JSON.stringify(r.cars.map((c) => c.bad))); }
+      say('150 messages one after the other: the receiver has exactly the laps of the race (also the flags of too slow laps), and none was refused', all && n > 100 && JSON.stringify(lapsOf(st)) === JSON.stringify(r.cars.map((c) => c.laps.map(LS.cap))) && JSON.stringify(st.cars.map((c: LiveStateCar) => c.bad)) === JSON.stringify(r.cars.map((c) => c.bad))); }
     { // a lap removed from the middle (the race gets one lap fewer)
       const r = mkRace(10), S = LS.sender(), a = LS.applyDynamic(null, wire(S.pack(cx(r, 100000), 100000)));
       r.removeLap(0, 3, true); const m = wire(S.pack(cx(r, 100100), 100100)), b = LS.applyDynamic(a.state, m);
@@ -943,10 +959,10 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
       r.setInvalid(1, 2, true); const m2 = wire(S.pack(cx(r, 100200), 100200)), c2 = LS.applyDynamic(b.state, m2);
       say('a lap marked invalid is a change too (the list of invalid laps is small and is sent whole)', m2 && c2.ok && JSON.stringify(c2.state.cars[1].invalid) === '[2]'); }
     { // an entry in the race log is a change by itself
-      const r = mkRace(3), S = LS.sender(); S.pack(cx(r, 40000), 40000); r.events.push({ type: 'call', car: 0, t: 40100 } as SF.RaceEvent);
+      const r = mkRace(3), S = LS.sender(); S.pack(cx(r, 40000), 40000); r.events.push({ type: 'call', car: 0, t: 40100 } as SF.RaceEvent); // (a deliberately partial event: the race log entry has only what the sender compares)
       const m = wire(S.pack(cx(r, 40200), 40200));
-      say('a new entry in the race log is a change by itself (no lap, nothing else): it is sent at once, and only that entry', m && m.events.tail.length === 1 && m.events.from === 0 && m.cars.every((c: LiveWire) => c.laps.tail.length === 0) && m.seq === 2);
-      const m2 = wire(S.pack(cx(r, 40300), 40300)); r.events.push({ type: 'callend', car: 0, t: 40400 } as SF.RaceEvent); const m3 = wire(S.pack(cx(r, 40500), 40500));
+      say('a new entry in the race log is a change by itself (no lap, nothing else): it is sent at once, and only that entry', m && m.events.tail.length === 1 && m.events.from === 0 && m.cars.every((c: LiveWireCar) => c.laps.tail.length === 0) && m.seq === 2);
+      const m2 = wire(S.pack(cx(r, 40300), 40300)); r.events.push({ type: 'callend', car: 0, t: 40400 } as SF.RaceEvent); const m3 = wire(S.pack(cx(r, 40500), 40500)); // (a deliberately partial event, as above)
       say('...and the next entry is sent as an addition to the log, not the whole log again', m2 === null && m3.events.from === 1 && m3.events.tail.length === 1 && m3.events.tail[0].type === 'callend'); }
     { // 1.9.0: an Endurance Race sends the state of the swaps and who is at the wheel for a car that swaps, and nothing extra for a car that does not
       const roster = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }], EN = run<LiveTestEndurance>('Endurance').clean({ sessionType: 'endurance', swapUnit: 'laps', swapEvery: 2 });
@@ -959,7 +975,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
       say('...a change in the swap state of one car is a change by itself, and the viewer has the same state as the race', m2 && a2.ok && JSON.stringify(a2.state.cars[0].en) === JSON.stringify(r.cars[0].en) && a2.state.cars[0].laps.length === r.cars[0].laps.length);
       say('...the viewer works out the same look at the swaps as the race (the same rules, from the same state)', run<LiveTestEndurance>('Endurance').look(EN, a2.state.cars[0].en, 15200, 3).state === run<LiveTestEndurance>('Endurance').look(EN, r.cars[0].en, 15200, 3).state);
       const plain = wire(LS.sender().pack(cx(mkRace(3), 40000), 40000));
-      say('a race without swaps does not send the swap keys at all', plain.cars.every((c: LiveWire) => !('en' in c) && !('swapLaps' in c))); }
+      say('a race without swaps does not send the swap keys at all', plain.cars.every((c: LiveWireCar) => !('en' in c) && !('swapLaps' in c))); }
     { // a message that is missed
       const r = mkRace(5), S = LS.sender(), a = LS.applyDynamic(null, wire(S.pack(cx(r, 50000), 50000)));
       r.cross(0, 60000); const lost = wire(S.pack(cx(r, 60001), 60001)); r.cross(1, 61000); const next = wire(S.pack(cx(r, 61001), 61001));
@@ -984,13 +1000,13 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     { // a new race, and a new start of the sender
       const r = mkRace(4), S = LS.sender(); S.pack(cx(r, 10000), 10000); r.cross(0, 20000); S.pack(cx(r, 20001), 20001);
       const n1 = wire(S.pack(cx(r, 20002, { raceId: 'y' }), 20002));
-      say('for another race (another id) the first message holds everything again', n1 && n1.raceId === 'y' && n1.cars.every((c: LiveWire) => c.laps.from === 0));
+      say('for another race (another id) the first message holds everything again', n1 && n1.raceId === 'y' && n1.cars.every((c: LiveWireCar) => c.laps.from === 0));
       S.reset(); const n2 = wire(S.pack(cx(r, 20003, { raceId: 'y' }), 20003));
-      say('...and after reset() as well (the app asked for everything again)', n2 && n2.cars.every((c: LiveWire) => c.laps.from === 0) && n2.cars[0].laps.tail.length === r.cars[0].laps.length); }
+      say('...and after reset() as well (the app asked for everything again)', n2 && n2.cars.every((c: LiveWireCar) => c.laps.from === 0) && n2.cars[0].laps.tail.length === r.cars[0].laps.length); }
     { // 3 decimals
       const r = mkRace(0); r.cross(0, 5000); r.cross(0, 5000 + 6713.334441091514); r.cross(1, 5100.123456789); r.cross(1, 11000.7654321);
       const m = wire(LS.sender().pack(cx(r, 12000.123456789), 12000.123456789));
-      say('numbers are sent with 3 decimals at most (the lap time 6713.334441091514 as 6713.334)', m.cars[0].laps.tail[1] === 6713.334 && m.cars.every((c: LiveWire) => c.laps.tail.every((v: number) => String(v).split('.')[1] === undefined || String(v).split('.')[1].length <= 3)) && m.sentNow === 12000.123);
+      say('numbers are sent with 3 decimals at most (the lap time 6713.334441091514 as 6713.334)', m.cars[0].laps.tail[1] === 6713.334 && m.cars.every((c: LiveWireCar) => c.laps.tail.every((v: number) => String(v).split('.')[1] === undefined || String(v).split('.')[1].length <= 3)) && m.sentNow === 12000.123);
       let seed = 99, rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296, differs = 0, cut = 0, same = 0;
       for (let i = 0; i < 200000; i++) { const x = i % 4 === 0 ? Math.floor(rnd() * 100000) + 0.5 + (rnd() - 0.5) * 0.002 : rnd() * 300000, c = LS.cap(x); if (RE.fmtTime(c) !== RE.fmtTime(x)) differs++; if (c === x) same++; else cut++; }
       say('cutting a time short never changes what is shown (200,000 times, a quarter of them right on the edge between two thousandths of a second)', differs === 0 && cut > 150000 && same > 0);
@@ -1319,7 +1335,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     E('dir-adj').querySelectorAll = (sel: string) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []);
     const clickA = (sel: string, dataset: object, extra = {}) => E('lv-body').onclick({ target: { closest: (s: string) => (s === sel ? { dataset, disabled: false, ...extra } : null) } });
     const again = async (cond: () => unknown) => { await until(cond, 3000); cbs.dyn.forEach((f) => f(plain(sent.dyn))); };
-    const sentCar = (i: number) => run<LiveWire>(`__sent.dyn.cars[${i}]`);
+    const sentCar = (i: number) => run<LiveStateCar>(`__sent.dyn.cars[${i}]`);
     cbs.dyn.forEach((f) => f(plain(sent.dyn)));
     say('the Adjust folder has the normal colours of the theme, not the accent (plain)', page.includes('<details class="dbfolder dirfolder dir-plain" data-dirf="adjust"'));
     say('no lane picked yet: the page says so, every pad is switched off, and Undo too', E('adj-who').textContent.includes('Choose a lane') && pads.every(p => p.btns.every(b => b.disabled)) && undoB.disabled === true && E('adj-last').textContent === 'Nothing adjusted yet.');
@@ -1368,7 +1384,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     cbs.dyn.forEach((f) => f(plain(sent.dyn)));
     say('Horizontal again, with the standard values', E('dir-adj').innerHTML.includes('pad-h') && E('dir-adj').innerHTML.includes('data-pad-do="time" data-sign="1" data-v="30"'));
   }
-  const dyn = run<LiveWire>('__sent.dyn'); say('the waiting calls are part of what the race shares with other windows', Array.isArray(dyn.calls) && dyn.calls.length === 4 && dyn.calls.every((c: LiveWire) => !c.open));
+  const dyn = run<{ calls: { open?: boolean }[] }>('__sent.dyn'); say('the waiting calls are part of what the race shares with other windows', Array.isArray(dyn.calls) && dyn.calls.length === 4 && dyn.calls.every((c) => !c.open));
   ctrlKey(1); await repaint(1);
   say('a viewer sees the same open call', run(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); return V.engine().calls.filter(c => c.open).length; })()`) === 1);
 

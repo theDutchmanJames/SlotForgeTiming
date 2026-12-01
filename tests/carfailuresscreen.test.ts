@@ -6,8 +6,6 @@ const schema = require(R + 'schema.js');
 let fails = 0, reachedEnd = false;
 process.on('exit', code => { if (code === 0 && !reachedEnd) { console.log('FAIL the test stopped before its end (something waited for ever)'); process.exitCode = 1; } });
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-/** A stand-in page element (mk): a Proxy over a few fields; any other member it is asked for is a function that makes another stand-in. */
-interface CarFailFakeEl { innerHTML: string; textContent: string; hidden: boolean; value: string; onclick(e: unknown): unknown; [field: string]: unknown }
 /** What the race window shared (sent.stat, sent.dyn: plain JSON copies of the live messages), as the stand-in for the app keeps it. */
 interface CarFailSent {
   stat: any; // any: parsed JSON of the live static message (its type is the renderer's, not visible to the tests), read deep by the checks
@@ -35,9 +33,9 @@ const syncParts = (html: string) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: string): CarFailFakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } }) as unknown as CarFailFakeEl;
-const els: Record<string, CarFailFakeEl> = {};
+const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } }) as unknown as SF.ScreenTestElement;
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, Record<string, unknown>[]> = {

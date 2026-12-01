@@ -1,20 +1,5 @@
 // Runs Time Token Sessions through the live timing page against a stand-in for the app window.
 
-/** An element of the stand-in page (mk() below): what the test reads and the handlers the page sets on it. */
-interface TokenFakeEl {
-  innerHTML: string;
-  textContent: string;
-  style: {};
-  dataset: {};
-  hidden: boolean;
-  value: string;
-  checked: boolean;
-  disabled: boolean;
-  classList: { add(): void; remove(): void; toggle(): void };
-  onclick(e?: unknown): unknown;
-  onchange(e: unknown): unknown;
-  onsubmit(e: unknown): unknown;
-}
 /** The tokens part of the live data the race window shares (live.js, the dynamic message). */
 interface TokenLiveDynamic {
   tokens: { ends: (number | null)[]; warnColor: string; outColor: string };
@@ -33,12 +18,6 @@ interface TokenSentLive {
   last: unknown;
   log: unknown[];
   gaps: number;
-}
-/** The listeners the pages registered on the stand-in live link (api.onLive, onLiveStatic, onCommand below). */
-interface TokenLinkListeners {
-  stat: ((s: unknown) => void)[];
-  dyn: ((d: unknown) => void)[];
-  cmd: ((c: unknown) => void)[];
 }
 /** What Time Tokens adds to a session the race window saves: the stint, its lane (from 1) and the time bought (ms). */
 interface TokenStintTag {
@@ -163,17 +142,17 @@ interface TokenPanelModule {
   build(box: TokenFakeBox, o: object): { update(): void };
 }
 /** The Live Race pages (renderer/liveview.js LiveView.mount): they are drawn into the element given. */
-type TokenLiveViewMount = (host: TokenFakeEl, o: object) => Promise<unknown>;
+type TokenLiveViewMount = (host: SF.ScreenTestElement, o: object) => Promise<unknown>;
 /** The stand-in page (document below): the parts the page scripts use. */
 interface TokenFakeDocument {
   addEventListener(t: string, f: unknown): void;
   removeEventListener(t: string, f: unknown): void;
-  querySelector(sel: string): TokenFakeEl;
-  querySelectorAll(sel: string): TokenFakeEl[];
-  getElementById(id: string): TokenFakeEl;
+  querySelector(sel: string): SF.ScreenTestElement;
+  querySelectorAll(sel: string): SF.ScreenTestElement[];
+  getElementById(id: string): SF.ScreenTestElement;
   documentElement: { dataset: {}; style: { setProperty(): void } };
   body: { contains(): boolean };
-  createElement(tag: string): TokenFakeEl;
+  createElement(tag: string): SF.ScreenTestElement;
 }
 /** say() called with what was heard as a third argument, shown by nothing (say reads the first two). */
 type TokenSayHeard = (m: string, c: boolean, heard: string) => void;
@@ -183,9 +162,9 @@ const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-const mk = (): TokenFakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as Record<PropertyKey, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; } }) as TokenFakeEl;
-const els: Record<string, TokenFakeEl> = {};
+const mk = (): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+  { get: (t, k) => (k in t ? (t as Record<PropertyKey, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; } }) as SF.ScreenTestElement;
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document: TokenFakeDocument = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, unknown[]> = {
@@ -194,17 +173,17 @@ const store: Record<string, unknown[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i })), racesetups: [], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [TokenSavedSession, SF.NewLap[]][] = [];
-const sent: TokenSentLive = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: TokenLinkListeners = { stat: [], dyn: [], cmd: [] }, cmds: Record<string, unknown>[] = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: TokenSentLive = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds: Record<string, unknown>[] = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const plain = (d: TokenLiveDynamic | null) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api: TokenFakeApi = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: (d: unknown) => void) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: (s: unknown) => void) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: Record<string, unknown>) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (c: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: Record<string, unknown>) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach((f) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Record<string, unknown>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: TokenSavedSession, l: SF.NewLap[]) => { saved.push([s, l]); }, add: async () => ({}), update: async () => ({}), remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
-const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } }; // any: whatever the app logs (texts, errors), its stack read when it has one
+const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && (x as Error).stack) || x).join(' ').slice(0, 300)); fails++; } }; 
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });

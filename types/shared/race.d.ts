@@ -498,7 +498,7 @@ declare namespace SF {
     mandOf(i: number): { stops: number; need: number; two: boolean; dry: number; wet: boolean; stopsOk: boolean; tyresOk: boolean; ok: boolean; judged: boolean; rule: unknown } | null;
     psRef(c: Car): { ms: number; src: string };
     psInfo(c: Car): PushSaveInfo | null;
-    addDamage(i: number, n: number, t: number, why: string): boolean;
+    addDamage(i: number, n: number, t: number, why?: string): boolean;
     damageOf(i: number, t: number): DamageView | null;
     damageNoteOf(i: number): unknown;
     failureOf(i: number, t: number): FailureView | null;
@@ -637,6 +637,11 @@ declare namespace SF {
     lane: number | null;
     p?: number;
     name?: string;
+  }
+  /** a place in a heat of a schedule: participant p (from 0) on lane (from 0) (heats.ts plan, rotation.ts scheduleFor) */
+  interface HeatSlot {
+    p: number;
+    lane: number;
   }
 
   /** a tyre of the weather and the tyre systems (weather.ts TYRES) */

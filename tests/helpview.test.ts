@@ -14,7 +14,7 @@ for(const x of [0,-1,'',NaN,Infinity,'oops',10001])assert.equal(V.fuelExample(x,
 v.select('fuel');assert(v.state.opened.has('systems'));v.state.articleOpened.add('fuel');assert(v.html().includes('data-help-more="fuel" open'));
 assert.deepEqual(V.ROUTES.fuel,{tab:'setup',setupSub:'fuel'});assert.equal(V.ROUTES.unknown,undefined);
 // Event delegation must ignore unrelated and forged controls, and copy routes.
-let dest: Record<string, string> | undefined;const box: SF.ScreenTestElement={innerHTML:'',querySelectorAll:()=>[]};v.render(box,{onNavigate:(d: Record<string, string>)=>{dest=d;}});box.onclick({target:{closest:()=>null}});box.onclick({target:{}});
+let dest: Record<string, string> | undefined;const box: SF.ScreenTestBox={innerHTML:'',querySelectorAll:()=>[]};v.render(box,{onNavigate:(d: Record<string, string>)=>{dest=d;}});box.onclick({target:{closest:()=>null}});box.onclick({target:{}});
 box.onclick({target:{closest:()=>({dataset:{helpRoute:'unknown'}})}});assert.equal(dest,undefined);
 box.onclick({target:{closest:()=>({dataset:{helpRoute:'fuel'}})}});
 Promise.resolve().then(()=>{assert.deepEqual(dest,V.ROUTES.fuel);dest!.setupSub='wrong';assert.equal(V.ROUTES.fuel.setupSub,'fuel');console.log('Help view: all 118 topics, grouping, full-content search, escaping, example validation, state and navigation passed.');});

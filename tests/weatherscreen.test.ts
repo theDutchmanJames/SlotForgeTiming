@@ -1,38 +1,23 @@
 // 1.4.0: Weather on screen: the Weather Systems page, the race setup field, the Slotcar tyre choice, the race window (the weather controls, the engine it builds, tyres in the pits, what is saved),
 // the Race Director page and the audio, against a stand-in for the app window.
 
-/** A page element of the stand-in document (mk(): a Proxy that answers every other name with a function), the parts the test reads and sets; the app's scripts set its handlers. */
-interface WxFakeElement {
-  innerHTML: string;
-  textContent: string;
-  style: Record<string, string>;
-  dataset: Record<string, string>;
-  hidden: boolean;
-  value: string;
-  checked: boolean;
-  disabled: boolean;
-  classList: { add(): void; remove(): void; toggle(): void };
-  onclick(e: object): void;
-  onchange(e: object): void;
-  querySelectorAll: (sel: string) => unknown;
-}
 /** The stand-in document the app's scripts are given. */
 interface WxFakeDocument {
   addEventListener(t: string, f: unknown): void;
   removeEventListener(t: string, f: unknown): void;
-  querySelector(): WxFakeElement;
-  querySelectorAll(): WxFakeElement[];
-  getElementById(id: string): WxFakeElement;
+  querySelector(): SF.ScreenTestElement;
+  querySelectorAll(): SF.ScreenTestElement[];
+  getElementById(id: string): SF.ScreenTestElement;
   documentElement: { dataset: object; style: { setProperty(): void } };
   body: { contains(): boolean };
-  createElement(tag?: string): WxFakeElement;
+  createElement(tag?: string): SF.ScreenTestElement;
   activeElement?: unknown;
 }
 /** The race window's whole live state as the other windows are given it (sent.dyn: liveshare.ts), the parts this test reads. */
 interface WxSharedDynamic {
   seq?: number;
   wxState: string;
-  cars: { tyre: string; wx: number; dmg: number }[];
+  cars: { tyre: string; wx: number; dmg?: number }[];
 }
 /** The race's settings the race window shares (sent.stat), the part this test reads. */
 interface WxSharedStatic {
@@ -43,15 +28,6 @@ interface WxMergeResult {
   ok: boolean;
   stale?: boolean;
   state: WxSharedDynamic;
-}
-/** A field of a kind of record in schema.ts (state.schema), the parts this test reads. */
-interface WxSchemaField extends SF.SchemaFieldDef {
-  group?: string;
-  ref?: string;
-  blank?: string;
-  hint: string;
-  default?: unknown;
-  options: string[][];
 }
 /** The race window's live object (race.ts: live), the call this test makes on it. */
 interface WxTestLive {
@@ -69,9 +45,9 @@ interface WxTestPanelKind {
 /** A press of a race control (live.actions.weather, live.actions.tyre): a state, or a lane, a tyre and whether to save it. */
 type WxTestAction = (...a: unknown[]) => void;
 /** database.ts isShown: whether a field of a form is asked, given how to read the other fields. */
-type WxIsShown = (f: WxSchemaField | undefined, get: (k: string) => unknown) => boolean;
+type WxIsShown = (f: SF.SchemaPickFieldDef | undefined, get: (k: string) => unknown) => boolean;
 /** LiveView.mount (liveview.ts): opens the live page in a host element. */
-type WxTestMount = (host: WxFakeElement, o: object) => Promise<void>;
+type WxTestMount = (host: SF.ScreenTestElement, o: object) => Promise<void>;
 /** A pit button of the race window (live.pitBtns): its button. */
 interface WxTestPitButton {
   b: { onclick(): void };
@@ -79,8 +55,8 @@ interface WxTestPitButton {
 /** A widget drawn on the timing page (live.nodes): the widget, its box and the element that holds its value. */
 interface WxTestNode {
   w: SF.Widget;
-  el: WxFakeElement;
-  val: WxFakeElement;
+  el: SF.ScreenTestElement;
+  val: SF.ScreenTestElement;
 }
 /** A box a panel is built into (a stand-in for its element): the panel writes its html and its handlers into it. */
 interface WxTestBox {
@@ -120,9 +96,9 @@ const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
-const mk = (): WxFakeElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
-  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } }) as WxFakeElement;
-const els: Record<string, WxFakeElement> = {};
+const mk = (): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; return true; } }) as SF.ScreenTestElement;
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set(); const document: WxFakeDocument = { addEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: unknown) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, object[]> = {
@@ -131,12 +107,12 @@ const store: Record<string, object[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [SF.Session, SF.Lap[]][] = [];
-const sent: { stat: WxSharedStatic | null; dyn: WxSharedDynamic | null; n: number; last: WxSharedDynamic | null; log: WxSharedDynamic[]; gaps: number } = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: ((s: unknown) => void)[]; dyn: ((d: unknown) => void)[]; cmd: ((c: unknown) => void)[] } = { stat: [], dyn: [], cmd: [] }, cmds: Record<string, unknown>[] = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: { stat: WxSharedStatic | null; dyn: WxSharedDynamic | null; n: number; last: WxSharedDynamic | null; log: WxSharedDynamic[]; gaps: number } = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds: Record<string, unknown>[] = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: WxSharedDynamic | null, m: WxSharedDynamic): WxMergeResult => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const plain = (d: WxSharedDynamic | null) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api: any = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: WxSharedDynamic = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } }, // any: test fake (the stand-in of the app interface: every member is wrapped by a computed name below, and the test swaps some for others)
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: (d: unknown) => void) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: (s: unknown) => void) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: Record<string, unknown>) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: (c: unknown) => void) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: Record<string, unknown>) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter(x => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: object) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: SF.Session, l: SF.Lap[]) => { saved.push([s, l]); }, add: async () => ({}), update: async () => ({}), remove: async () => {} };
@@ -183,14 +159,14 @@ const openRace = async (setup: object, track: object, r: { driverId: string; car
   say('...an older Weather System with blank stored cells visualises the established effective table, rather than pretending its handicap is zero', E('dlg').innerHTML.includes('style="--wxh:25%"') && E('dlg').innerHTML.includes('aria-pressed="true" data-wxhprofile="standard"'));
 
   // ---------- the fields ----------
-  { const F = run<WxSchemaField[]>('state.schema.racesetups.fields'), isShown = run<WxIsShown>('isShown'), f = F.find(x => x.key === 'weather');
+  { const F = run<SF.SchemaPickFieldDef[]>('state.schema.racesetups.fields'), isShown = run<WxIsShown>('isShown'), f = F.find(x => x.key === 'weather');
     const shown = (type: string) => isShown(f, (k: string) => ({ sessionType: type } as Record<string, string>)[k]);
-    say('a race setup has a Weather system field in the rules: a choice of the weather systems, "No weather" to begin with, that says what it needs', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'weathersystems' && f.blank === 'No weather' && f.hint.includes('Hindering the cars needs a Fuel system'));
+    say('a race setup has a Weather system field in the rules: a choice of the weather systems, "No weather" to begin with, that says what it needs', f && f.group === 'rules' && f.type === 'ref' && f.ref === 'weathersystems' && f.blank === 'No weather' && f.hint!.includes('Hindering the cars needs a Fuel system'));
     say('...it is asked for a race (also one limited by a time) and a heat race, and not for practice, qualifying or a Time Token Session', ['race', 'heats'].every(shown) && ['practice', 'qualifying', 'tokens'].every(t => !shown(t)));
     const keys = F.map(x => x.key); say('...it comes after Tyre Wear and before Push & Save and Balance of Power, with the linked race systems', keys.indexOf('tyreWear') < keys.indexOf('weather') && keys.indexOf('weather') < keys.indexOf('pushSave') && keys.indexOf('pushSave') < keys.indexOf('bop')); }
-  { const f = run<WxSchemaField[]>('state.schema.slotcars.fields').find(x => x.key === 'tyreCompound');
-    say('a slot car has every current and historical tyre choice, a Medium to begin with', f && f.type === 'select' && f.default === 'M' && f.options.map((o: string[]) => o[0]).join() === 'H,M,S,SS,US,HS,SH,INT,W' && f.options[3][1] === 'Supersoft (SS)' && f.options[4][1] === 'Ultrasoft (US)' && f.options[6][1] === 'Superhard (SH)'); }
-  { const fs = run<WxSchemaField[]>('state.schema.weathersystems.fields'), by = (k: string) => fs.find(x => x.key === k)!, D = Wx_().DEFAULTS;
+  { const f = run<SF.SchemaPickFieldDef[]>('state.schema.slotcars.fields').find(x => x.key === 'tyreCompound');
+    say('a slot car has every current and historical tyre choice, a Medium to begin with', f && f.type === 'select' && f.default === 'M' && f.options!.map((o: string[]) => o[0]).join() === 'H,M,S,SS,US,HS,SH,INT,W' && f.options![3][1] === 'Supersoft (SS)' && f.options![4][1] === 'Ultrasoft (US)' && f.options![6][1] === 'Superhard (SH)'); }
+  { const fs = run<SF.SchemaPickFieldDef[]>('state.schema.weathersystems.fields'), by = (k: string) => fs.find(x => x.key === k)!, D = Wx_().DEFAULTS;
     say('the weather system has the standard settings of the code as its defaults (so a record and the engine mean the same)', fs.filter(x => x.key !== 'name').every(x => x.default === D[x.key]) && by('startMode').default === 'point' && by('react').default === 2);
     const shown = (key: string, rec: Record<string, string>) => run<WxIsShown>('isShown')(by(key), (k: string) => rec[k]);
     say('...a set moment asks for one number, a random moment for two, and the Race Director for none', shown('startAt', { startMode: 'point' }) && !shown('startFrom', { startMode: 'point' }) && shown('startFrom', { startMode: 'random' }) && shown('startTo', { startMode: 'random' }) && !shown('startAt', { startMode: 'random' }) && !['startAt', 'startFrom', 'rainFor', 'cloudyFor', 'clearingFor', 'rainMode'].some(k => shown(k, { startMode: 'director' })));

@@ -3,30 +3,18 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
-/** a stand-in element of the fake document (mk below): what the tests read, and whatever the page sets on it */
-interface EnFakeEl {
-  innerHTML: string;
-  textContent: string;
-  value: string;
-  hidden: boolean;
-  disabled: boolean;
-  checked: boolean;
-  style: Record<string, string>;
-  dataset: Record<string, string>;
-  [prop: string]: any; // any: test fake (the page sets any handler or property on it, and an unknown name reads as a function)
-}
 /** a handler the page adds to the fake document */
 type EnListener = (ev: unknown) => void;
 /** the fake document the page scripts run against (below) */
 interface EnFakeDocument {
   addEventListener(t: string, f: EnListener): void;
   removeEventListener(t: string, f: EnListener): void;
-  querySelector(sel: string): EnFakeEl;
-  querySelectorAll(sel: string): EnFakeEl[];
-  getElementById(id: string): EnFakeEl;
+  querySelector(sel: string): SF.ScreenTestElement;
+  querySelectorAll(sel: string): SF.ScreenTestElement[];
+  getElementById(id: string): SF.ScreenTestElement;
   documentElement: { dataset: Record<string, string>; style: { setProperty(k: string, v: string): void } };
   body: { contains(n: unknown): boolean };
-  createElement(tag: string): EnFakeEl;
+  createElement(tag: string): SF.ScreenTestElement;
 }
 /** the fake app interface: a stand-in for every api call the page makes; the tests take some away and put them back */
 interface EnFakeApi {
@@ -157,9 +145,9 @@ const syncParts = (html: string) => parts.forEach(id => {
   let depth = 1, m, end = html.length; while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (depth === 0) { end = m.index; break; } }
   const el = els[id] || (els[id] = mk()); el.innerHTML = html.slice(start, end); if (id === 'ro-msg') el.textContent = '';
 });
-const mk = (id?: string): EnFakeEl => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } } as Record<string, unknown>,
-  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } }) as EnFakeEl;
-const els: Record<string, EnFakeEl> = {};
+const mk = (id?: string): SF.ScreenTestElement => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } } as Record<string, unknown>,
+  { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as Record<string | symbol, unknown>)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } }) as SF.ScreenTestElement;
+const els: Record<string, SF.ScreenTestElement> = {};
 const keyListeners = new Set<EnListener>(); const document: EnFakeDocument = { addEventListener(t: string, f: EnListener) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: EnListener) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
   getElementById: (id: string) => els[id] || (els[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: Record<string, SF.RecordBase[]> = {
@@ -168,11 +156,11 @@ const store: Record<string, SF.RecordBase[]> = {
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })), racesetups: [], rotationsetups: [], teams: [], weathersystems: [], fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }], layouts: [], rowdesigns: [], sessions: [], laps: []
 };
 const saved: [EnSession, EnLap[]][] = [], writes = [];
-const sent: EnSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: { stat: EnListener[]; dyn: EnListener[]; cmd: EnListener[] } = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
+const sent: EnSent = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
 const api: EnFakeApi = { liveStatic: (s: unknown) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: unknown) => { const m: unknown = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: EnListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: EnListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f: EnListener) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: EnListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: EnListener) => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: SF.ScreenTestListener) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: SF.ScreenTestListener) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: unknown) => { cmds.push(c); cbs.cmd.forEach((f: EnListener) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: SF.ScreenTestListener) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: EnListener) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: Record<string, unknown>) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: EnSession, l: EnLap[]) => { saved.push([s, l]); },
