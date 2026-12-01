@@ -1152,13 +1152,12 @@ function renderImageSetEditor(box: any) {
             }
           : { images: d.images || {} })
       });
-      if (imgEd!.id) await api.update('imagesets', imgEd!.id, data);
-      else {
-        const row = await api.add('imagesets', data);
-        imgEd!.id = row.id; // (! is not guaranteed: Back may clear imgEd during the await, and this would then throw)
-      }
+      const ed = imgEd!; // (the editor is open: its Save button is on the screen)
+      if (ed.id) await api.update('imagesets', ed.id, data);
+      else ed.id = (await api.add('imagesets', data)).id;
+      if (imgEd !== ed) return; // (Back closed the editor while the set was being written: it is saved, and there is nothing left to show)
       U.hist.markSaved(token);
-      imgEd!.dirty = !U.hist.isClean(); // (the same: imgEd may be cleared during the awaits above)
+      ed.dirty = !U.hist.isClean();
       $('is-msg').textContent = 'Saved.'; // (a change made while it was being written is not saved yet)
     } finally {
       imgSaving = false;

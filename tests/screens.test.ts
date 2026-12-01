@@ -18691,7 +18691,25 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('Undo after saving keeps the name without spaces', run('imgEd.draft.name') === 'Padded set');
     redoKey();
     say('...and so does Redo', run('imgEd.draft.name') === 'Padded set');
-    await E('is-back').onclick();
+    {
+      // Back (saying yes to discard) while the set is still being written: the save ends quietly
+      const pu = api.update,
+        pc = ctx.confirm;
+      ctx.confirm = () => true;
+      api.update = async (...a: unknown[]) => {
+        await E('is-back').onclick();
+        return pu(...a);
+      };
+      let err: unknown = null;
+      try {
+        await E('is-save').onclick();
+      } catch (e) {
+        err = e;
+      }
+      api.update = pu;
+      ctx.confirm = pc;
+      say('Back while a picture set is being saved closes the editor, and the save does not fail', err === null && run('imgEd') === null);
+    }
 
     // the widget builder
     run('wbEd=null');
