@@ -3,7 +3,9 @@
 // ---- Results and Records ----
 // (2.4.0 review, speed) the date formatters are made once, not for every row of the results list
 const RS_FMT = {};
-const rsFmt = (k: string, o: any) => (RS_FMT as any)[k] || ((RS_FMT as any)[k] = new Intl.DateTimeFormat([], o));
+const rsFmt = (k: string, o: Intl.DateTimeFormatOptions) =>
+  (RS_FMT as Record<string, Intl.DateTimeFormat>)[k] ||
+  ((RS_FMT as Record<string, Intl.DateTimeFormat>)[k] = new Intl.DateTimeFormat([], o));
 const dateText = (iso?: string) => (iso ? rsFmt('full', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '');
 const SESSION_LABEL = {
   practice: 'Free practice',
@@ -17,7 +19,7 @@ const SESSION_LABEL = {
 };
 
 // The page has two pools that never mix: Racing Records (everything raced) and Token Records (the stints of Time Token Sessions, with their own records).
-async function renderResults(box: any) {
+async function renderResults(box: HTMLElement) {
   manager = null;
   const pool = state.resultsSub === 'tokens' ? 'tokens' : state.resultsSub === 'champs' ? 'champs' : 'racing';
   box.innerHTML = '<div class="sub" id="respool" role="tablist"></div><div id="resbody"></div>';
@@ -29,7 +31,7 @@ async function renderResults(box: any) {
       ['champs', 'Championships']
     ],
     pool,
-    (id: any) => {
+    (id: string) => {
       state.resultsSub = id;
       renderResults(box);
     }
@@ -58,7 +60,7 @@ const boughtText = (ms: number) => {
 };
 
 // The tyre stints of a session that had Tyre Wear (1.42.0): a heading with its two switches (kept in the settings), and the bars under it. Nothing for a session without tyre wear.
-const tyreStintsSection = (s: any) => {
+const tyreStintsSection = (s: SF.Session) => {
   if (!Stats.tyreStints(s, dUnit()).length) return '';
   const on = state.settings.tyreStints !== false,
     worn = state.settings.tyreWornRed === true;
@@ -68,7 +70,7 @@ const tyreStintsSection = (s: any) => {
 
 // The dialog of Export to PDF: what goes in the PDF. Resolves with the options for Report.sessionHtml, or null when it was cancelled.
 // The columns start as the View settings have them; the pages (results table, heats, lap times) start as they were picked the last time.
-function pdfChoice(session: any, figs: any): Promise<any> {
+function pdfChoice(session: SF.Session, figs: Parameters<typeof Stats.sessionColumns>[1]): Promise<SF.PdfChoice | null> {
   const cols = Stats.sessionColumns(session, figs),
     screen = ViewSet.keys(Stats.SESSION_COLUMNS, viewSaved(['results', 'sessions']));
   // (2.4.0) a page for every driver, and Colour or Monochrome; every lap time is a choice now (the driver pages have the lap sheet)
@@ -92,7 +94,7 @@ function pdfChoice(session: any, figs: any): Promise<any> {
     <div class="row"><button class="btn primary pdfbtn" type="button" id="pdfgo">${Icons.svg('pdf', { size: 18 })}<span>Export to PDF</span></button><button class="btn" type="button" id="pdfcancel">Cancel</button></div>`;
   return new Promise(resolve => {
     let done = false;
-    const finish = (v: any) => {
+    const finish = (v: SF.PdfChoice | null) => {
       if (done) return;
       done = true;
       if (dlg.open) dlg.close();
@@ -101,6 +103,7 @@ function pdfChoice(session: any, figs: any): Promise<any> {
     dlg.addEventListener('close', () => finish(null), { once: true }); // (Escape closes it too)
     dlg.oninput = null;
     dlg.onchange = (ev: any) => {
+      // any: a DOM event, its target read as a field of the dialog
       const t = ev.target || {},
         d = t.dataset || {};
       if (d.pdfpage) pages[d.pdfpage] = !!t.checked;
@@ -111,6 +114,7 @@ function pdfChoice(session: any, figs: any): Promise<any> {
       }
     };
     dlg.onclick = async (ev: any) => {
+      // any: a DOM event, its target read as an element of the dialog
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) return;
       if (b.dataset && b.dataset.pdfall !== undefined) {
@@ -118,7 +122,7 @@ function pdfChoice(session: any, figs: any): Promise<any> {
         picked.clear();
         if (on) cols.forEach(c => picked.add(c.key));
         if (typeof dlg.querySelectorAll === 'function')
-          Array.from<any>(dlg.querySelectorAll('[data-pdfcol]') || []).forEach(x => {
+          Array.from<HTMLInputElement>(dlg.querySelectorAll('[data-pdfcol]') || []).forEach(x => {
             x.checked = on;
           });
         return;
@@ -147,9 +151,9 @@ function pdfChoice(session: any, figs: any): Promise<any> {
   });
 }
 
-async function renderHistoryPool(box: any, pool: any) {
-  const cursors = { sessions: [null], tracks: [null], personal: [null] },
-    indices = { sessions: 0, tracks: 0, personal: 0 };
+async function renderHistoryPool(box: HTMLElement, pool: string) {
+  const cursors: Record<string, unknown[]> = { sessions: [null], tracks: [null], personal: [null] },
+    indices: Record<string, number> = { sessions: 0, tracks: 0, personal: 0 };
   let selected = state.focusSession || null,
     offset = 0,
     notice = '',
@@ -159,10 +163,7 @@ async function renderHistoryPool(box: any, pool: any) {
     const run = ++subRun;
     let expected = run;
     try {
-      const page = await api.historyPage!(
-        pool,
-        Object.fromEntries(Object.keys(cursors).map(k => [k, (cursors as any)[k][(indices as any)[k]]]))
-      );
+      const page = await api.historyPage!(pool, Object.fromEntries(Object.keys(cursors).map(k => [k, cursors[k][indices[k]]])));
       if (run !== subRun) return;
       if (state.focusSession) {
         selected = state.focusSession;
@@ -177,11 +178,11 @@ async function renderHistoryPool(box: any, pool: any) {
         notice = 'This session is no longer available.';
       }
       staleRetries = 0;
-      const refs = {};
+      const refs: Record<string, unknown[]> = {};
       for (const k of ['sessions', 'tracks', 'drivers', 'slotcars'])
-        (refs as any)[k] = [...new Map([...(page.refs[k] || []), ...(detail?.refs[k] || [])].map(x => [x.id, x])).values()];
-      let sessions = page.sessions.items.map((s: any) => (s.id === detail?.session.id ? detail.session : s));
-      if (detail && !sessions.some((s: any) => s.id === detail.session.id)) sessions.unshift(detail.session);
+        refs[k] = [...new Map([...(page.refs[k] || []), ...(detail?.refs[k] || [])].map(x => [x.id, x])).values()];
+      let sessions = page.sessions.items.map((s: SF.Session) => (s.id === detail?.session.id ? detail.session : s));
+      if (detail && !sessions.some((s: SF.Session) => s.id === detail.session.id)) sessions.unshift(detail.session);
       const reload = () => load();
       if (reveal && detail) folderClosed.delete(folderKey(pool === 'tokens' ? 'tresults' : 'results', 'sessions'));
       expected = run + 1;
@@ -199,30 +200,32 @@ async function renderHistoryPool(box: any, pool: any) {
         ['personal', 'pb', 'Personal bests'],
         ['sessions', 'sessions', pool === 'tokens' ? 'Stints' : 'Sessions']
       ]) {
-        if (!(indices as any)[key] && !page[key].next) continue;
+        if (!indices[key] && !page[key].next) continue;
         const folder = [...box.querySelectorAll('details.dbfolder')].find(x => x.dataset.folder === folderKey(folderPage, id));
         if (!folder) continue;
         const nav = document.createElement('nav');
         nav.className = 'history-navigation';
         nav.setAttribute('aria-label', label + ' pages');
-        nav.innerHTML = `<button class="btn" type="button" data-history-prev="${key}"${(indices as any)[key] ? '' : ' disabled'}>Previous</button><span role="status">Page ${(indices as any)[key] + 1}</span><button class="btn" type="button" data-history-next="${key}"${page[key].next ? '' : ' disabled'}>Next</button>`;
+        nav.innerHTML = `<button class="btn" type="button" data-history-prev="${key}"${indices[key] ? '' : ' disabled'}>Previous</button><span role="status">Page ${indices[key] + 1}</span><button class="btn" type="button" data-history-next="${key}"${page[key].next ? '' : ' disabled'}>Next</button>`;
         folder.querySelector('summary').after(nav);
         nav.onclick = (ev: any) => {
+          // any: a DOM event, its target read as an element
           ev.stopPropagation();
           if (rendered !== subRun) return;
           const prev = ev.target.closest('[data-history-prev]'),
             next = ev.target.closest('[data-history-next]');
-          if (prev && !prev.disabled && (indices as any)[key] > 0) {
-            (indices as any)[key]--;
+          if (prev && !prev.disabled && indices[key] > 0) {
+            indices[key]--;
             void load();
           } else if (next && !next.disabled && page[key].next) {
-            (cursors as any)[key][++(indices as any)[key]] = page[key].next;
+            cursors[key][++indices[key]] = page[key].next;
             void load();
           }
         };
       }
       for (const element of box.querySelectorAll('[data-history-open]'))
         element.onclick = (ev: any) => {
+          // any: a DOM event, its target read as an element
           ev.preventDefault();
           ev.stopPropagation();
           if (rendered !== subRun) return;
@@ -242,6 +245,7 @@ async function renderHistoryPool(box: any, pool: any) {
           if (lh) lh.after(paging);
           else card.querySelector('.sessbody').prepend(paging); // (2.4.0: right above the lap times they page)
           paging.onclick = (ev: any) => {
+            // any: a DOM event, its target read as an element
             ev.stopPropagation();
             if (rendered !== subRun) return;
             if (ev.target.closest('[data-laps-prev]')) offset = Math.max(0, offset - 100);
@@ -252,11 +256,12 @@ async function renderHistoryPool(box: any, pool: any) {
         }
       }
     } catch (error: any) {
+      // any: a caught error, its code and message read
       if (expected !== subRun) return;
       if ((error.code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test(error.message)) && ++staleRetries <= 2) {
         for (const key of Object.keys(cursors)) {
-          (cursors as any)[key] = [null];
-          (indices as any)[key] = 0;
+          cursors[key] = [null];
+          indices[key] = 0;
         }
         offset = 0;
         notice = 'Results changed. The pages have been refreshed.';
@@ -269,25 +274,25 @@ async function renderHistoryPool(box: any, pool: any) {
   return load();
 }
 
-async function renderResultsPool(box: any, pool: string, supplied: any = null) {
+async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.ResultsPoolSupplied | null = null) {
   if (api.historyPage && !supplied) return renderHistoryPool(box, pool);
-  const reload = () => (supplied ? (supplied as any).reload() : renderResultsPool(box, pool));
+  const reload = () => (supplied ? supplied.reload() : renderResultsPool(box, pool));
   const tokenPool = pool === 'tokens';
   const run = ++subRun;
   const [allSessions, allLaps, drivers, cars, tracks] = supplied
     ? [
-        (supplied as any).sessions,
-        (supplied as any).laps,
-        (supplied as any).refs.drivers,
-        (supplied as any).refs.slotcars,
-        (supplied as any).refs.tracks
+        (supplied as any).sessions, // any: the sessions as they are given: read loosely below, as an older result may lack any field
+        supplied.laps,
+        supplied.refs.drivers,
+        supplied.refs.slotcars,
+        supplied.refs.tracks
       ]
-    : await Promise.all(['sessions', 'laps', 'drivers', 'slotcars', 'tracks'].map((x: any) => api.list(x)));
+    : await Promise.all(['sessions', 'laps', 'drivers', 'slotcars', 'tracks'].map((x: any) => api.list(x))); // any: a kind of record by its name, given to api.list
   if (run !== subRun) return;
   const sessions = allSessions
-    .filter((x: any) => (x.sessionType === 'tokens') === tokenPool)
-    .map((x: any) => (Array.isArray(x.standings) ? x : { ...x, standings: [] })); // (a session from a hand-made file may have no list of results: it shows with an empty table)
-  const laps = allLaps.filter((l: any) => !!l.token === tokenPool); // (the two pools never mix)
+    .filter((x: SF.Session) => (x.sessionType === 'tokens') === tokenPool)
+    .map((x: SF.Session) => (Array.isArray(x.standings) ? x : { ...x, standings: [] })); // (a session from a hand-made file may have no list of results: it shows with an empty table)
+  const laps = allLaps.filter((l: SF.Lap) => !!l.token === tokenPool); // (the two pools never mix)
   if (!sessions.length) {
     // (2.4.0, SlotForgeRestyle.md "Race Report") an empty page is a card: a picture, what comes here, where it comes from
     const card = (icon: string, title: string, text: string) =>
@@ -301,15 +306,15 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
       : card('flag', 'No races yet', 'No results yet. Run a race from the Home tab and every lap is saved here.');
     return;
   }
-  const name = (list: any, id: string, ent: string) => {
-    const x = list.find((r: any) => r.id === id);
+  const name = (list: SF.RecordBase[], id: string | undefined, ent: string) => {
+    const x = list.find((r: SF.RecordBase) => r.id === id);
     return x ? titleOf(ent, x) : tokenPool && !id ? 'Guest' : '(deleted)';
   };
   const folderPage = tokenPool ? 'tresults' : 'results';
 
   // fastest lap per track overall, and per driver on each track
   // a lap removed from the records stays in its session; the next fastest lap takes over
-  const best = (keyFn: any, skip: string) => {
+  const best = (keyFn: (l: SF.Lap) => unknown, skip: string) => {
     const m = new Map();
     for (const l of laps) {
       if (l[skip] || (tokenPool && skip === 'noPersonalBest' && !l.driverId)) continue;
@@ -320,36 +325,40 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
   };
   // the columns of the record tables (View settings decides which are shown)
   const sessionOf = new Map([...(supplied?.refs.sessions || []), ...sessions].map(x => [x.id, x]));
-  const speedOf = (l: any) => Stats.lapSpeed(l, tracks, cars);
-  const lapText = (l: any) => `${l.heat ? (l.final ? 'F' + l.final : 'H' + l.heat) + ' ' : ''}${l.lapNumber}`;
+  const speedOf = (l: SF.LapFields) => Stats.lapSpeed(l, tracks, cars);
+  const lapText = (l: SF.LapFields) => `${l.heat ? (l.final ? 'F' + l.final : 'H' + l.heat) + ' ' : ''}${l.lapNumber}`;
   const RECCELL = {
-    track: (l: any) => esc(name(tracks, l.trackId, 'tracks')),
-    driver: (l: any) => esc(name(drivers, l.driverId, 'drivers')),
-    time: (l: any) => `<strong>${esc(RaceEngine.fmtTime(l.time))}</strong>`,
-    car: (l: any) => esc(name(cars, l.carId, 'slotcars')),
-    speed: (l: any) => esc(Stats.fmtSpeed(speedOf(l).speed, Speed.unitOf(state.settings))),
+    track: (l: SF.LapFields) => esc(name(tracks, l.trackId, 'tracks')),
+    driver: (l: SF.LapFields) => esc(name(drivers, l.driverId, 'drivers')),
+    time: (l: SF.LapFields) => `<strong>${esc(RaceEngine.fmtTime(l.time))}</strong>`,
+    car: (l: SF.LapFields) => esc(name(cars, l.carId, 'slotcars')),
+    speed: (l: SF.LapFields) => esc(Stats.fmtSpeed(speedOf(l).speed, Speed.unitOf(state.settings))),
     scalespeed: (l: SF.LapFields) => esc(Stats.fmtScale(speedOf(l).scalespeed, Speed.unitOf(state.settings))),
-    session: (l: any) => (sessionOf.get(l.sessionId) ? esc(sessionOf.get(l.sessionId).setupName) : '<span class="muted">–</span>'),
+    session: (l: SF.LapFields) => (sessionOf.get(l.sessionId) ? esc(sessionOf.get(l.sessionId).setupName) : '<span class="muted">–</span>'),
     lane: (l: SF.LapFields) => (l.lane ? esc(l.lane) : '<span class="muted">–</span>'),
-    lapno: (l: any) => esc(lapText(l)),
-    date: (l: any) => esc(dateText(l.date))
+    lapno: (l: SF.LapFields) => esc(lapText(l)),
+    date: (l: SF.LapFields) => esc(dateText(l.date))
   };
   const recKeys = Stats.RECORD_COLUMNS.filter(c => ViewSet.keys(Stats.RECORD_COLUMNS, viewSaved(['results', 'records'])).includes(c.key));
-  const recRow = (kind: string) => (l: any) => `<tr>${recKeys.map(c => `<td>${(RECCELL as any)[c.key](l)}</td>`).join('')}
+  const recRow =
+    (kind: string) =>
+    (l: SF.LapFields) => `<tr>${recKeys.map(c => `<td>${(RECCELL as Record<string, (l: SF.LapFields) => string>)[c.key](l)}</td>`).join('')}
     <td class="actions">${l.pendingLibrary ? '<small class="rec-pending" title="This race has not reached the shared library yet (App Settings, Connections, Shared Library). Its record counts here until it does.">Not yet in the shared library</small> ' : ''}${l.readOnly ? '<small>Recorded by another source</small>' : `<button class="btn danger" data-delrec="${kind}" data-lap="${esc(l.id)}">Remove</button>`}</td></tr>`;
   const head = `<tr>${recKeys.map(c => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr>`;
-  const byTrack = (a: any, b: any) => name(tracks, a.trackId, 'tracks').localeCompare(name(tracks, b.trackId, 'tracks')) || a.time - b.time;
-  const trackRecords = supplied ? (supplied as any).page.tracks.items : best((l: any) => l.trackId, 'noTrackRecord').sort(byTrack);
+  const byTrack = (a: SF.LapFields, b: SF.LapFields) =>
+    name(tracks, a.trackId, 'tracks').localeCompare(name(tracks, b.trackId, 'tracks')) || a.time - b.time;
+  const trackRecords = supplied ? supplied.page.tracks.items : best((l: SF.Lap) => l.trackId, 'noTrackRecord').sort(byTrack);
   const personal = supplied
-    ? (supplied as any).page.personal.items
-    : best((l: any) => l.trackId + '|' + l.driverId, 'noPersonalBest').sort(byTrack);
+    ? supplied.page.personal.items
+    : best((l: SF.Lap) => l.trackId + '|' + l.driverId, 'noPersonalBest').sort(byTrack);
 
-  const recTable = (list: any, kind: string) =>
+  const recTable = (list: SF.LapFields[], kind: string) =>
     list.length
       ? `<div class="wrap"><table class="fields">${head}${list.map(recRow(kind)).join('')}</table></div>`
       : '<p class="muted">None yet.</p>';
   // The end of the summary line of a session: who won a race (the first place; a driver who was deleted takes the place with them, so the runner-up is not called the winner), and who was fastest in a practice or a qualifying
-  const headline = (s: any, win: any, cup: string) => {
+  const headline = (s: any, win: SF.Standing | undefined, cup: string) => {
+    // any: a session read loosely (an older result may lack its kind)
     if (!win) return '';
     if (Stats.WINNER_TYPES.includes(s.sessionType))
       return Number(win.pos) === 1
@@ -358,17 +367,18 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
     return Number(win.best) > 0 ? '<span class="rr-win"><small>Fastest: </small>' + esc(win.driverName) + '</span>' : '';
   };
   // (2.4.0) the head of a saved race in the list: a date tile, the name, and what kind of race on which track
-  const sumHead = (s: any, extra?: any) => {
+  const sumHead = (s: any, extra?: { name: string; line: string }) => {
+    // any: a session read loosely (an older result may lack its kind)
     const d = s.date ? new Date(s.date) : null,
       ok = d && Number.isFinite(d.getTime());
-    return `<span class="rr-date"${ok ? ` title="${esc(dateText(s.date))}"` : ''}><b>${ok ? d.getDate() : '–'}</b><small>${ok ? esc(rsFmt('mon', { month: 'short' }).format(d)) : ''}</small></span><span class="rr-what"><b>${esc(extra ? extra.name : s.setupName || 'Time token stint')}</b><small>${ok ? esc(rsFmt('when', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(d)) + ' · ' : ''}${esc(extra ? extra.line : [(SESSION_LABEL as any)[s.solo ? 'solo' : s.sessionType] || '', s.trackName || ''].filter(Boolean).join(' · '))}</small></span>`;
+    return `<span class="rr-date"${ok ? ` title="${esc(dateText(s.date))}"` : ''}><b>${ok ? d.getDate() : '–'}</b><small>${ok ? esc(rsFmt('mon', { month: 'short' }).format(d)) : ''}</small></span><span class="rr-what"><b>${esc(extra ? extra.name : s.setupName || 'Time token stint')}</b><small>${ok ? esc(rsFmt('when', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(d)) + ' · ' : ''}${esc(extra ? extra.line : [(SESSION_LABEL as Record<string, string>)[s.solo ? 'solo' : s.sessionType] || '', s.trackName || ''].filter(Boolean).join(' · '))}</small></span>`;
   };
   const sessionCards = [...sessions]
     .reverse()
     .map(s => {
       const win =
         typeof VirtualRival !== 'undefined'
-          ? VirtualRival.savedStandings(s).find((x: any) => x.pos === 1) || s.standings[0]
+          ? VirtualRival.savedStandings(s).find((x: SF.Standing) => x.pos === 1) || s.standings[0]
           : s.standings[0];
       if (s.historySummary)
         return `<details class="card sess" data-sid="${esc(s.id)}"><summary data-history-open="${esc(s.id)}">${sumHead(s)}${headline(s, win, Icons.trophy({ size: 16 }))}</summary><div class="sessbody">Open to load results.</div></details>`;
@@ -376,7 +386,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         // a stint: one driver, one lane, one paid time
         const x = win || {},
           t = s.token || {},
-          mine = laps.filter((l: any) => l.sessionId === s.id).sort((a: any, b: any) => a.lapNumber - b.lapNumber);
+          mine = laps.filter((l: SF.Lap) => l.sessionId === s.id).sort((a: any, b: any) => a.lapNumber - b.lapNumber); // any: laps, their numbers compared as they are (a missing one too)
         const figs = supplied?.detail?.figures || Stats.forSession(s, mine, tracks, cars),
           stintKeys = ViewSet.keys(Stats.STINT_COLUMNS, viewSaved(['results', 'stints']));
         const STCELL = {
@@ -391,7 +401,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         };
         const stCols = Stats.STINT_COLUMNS.filter(c => stintKeys.includes(c.key) && (c.key in STCELL || Stats.hasAny(c.key, figs)));
         const body = `<table class="fields"><tr>${stCols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr>
-        <tr>${stCols.map(c => `<td>${c.key in STCELL ? (STCELL as any)[c.key] : esc(Stats.text(c.key, figs[0], Speed.unitOf(state.settings), Speed.distUnitOf(state.settings)))}</td>`).join('')}</tr></table>${stCols.length ? '' : '<p class="muted">No columns are on. Turn some on in View settings.</p>'}${statNote(stCols.map(c => c.key))}
+        <tr>${stCols.map(c => `<td>${c.key in STCELL ? (STCELL as Record<string, string>)[c.key] : esc(Stats.text(c.key, figs[0], Speed.unitOf(state.settings), Speed.distUnitOf(state.settings)))}</td>`).join('')}</tr></table>${stCols.length ? '' : '<p class="muted">No columns are on. Turn some on in View settings.</p>'}${statNote(stCols.map(c => c.key))}
         <p class="muted">${esc(s.endedBy || '')}${t.carried ? ` · ${esc(boughtText(t.carried))} came over from the driver before` : ''}${t.left ? ` · ${esc(boughtText(t.left))} was not used` : ''}</p>
         <h4>${supplied ? 'Lap times on this page' : 'All lap times'}</h4><p><span class="muted">${
           mine
@@ -413,7 +423,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
           supplied?.detail?.figures ||
           Stats.forSession(
             s,
-            laps.filter((l: any) => l.sessionId === s.id),
+            laps.filter((l: SF.Lap) => l.sessionId === s.id),
             tracks,
             cars
           ),
@@ -421,7 +431,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
       const cols = Stats.sessionColumns(s, figs).filter(c => shownKeys.includes(c.key));
       const cup = Icons.trophy({ size: 16 }),
         hasDriver = cols.some(c => c.key === 'driver'); // (the winner's cup goes next to the name; without the Driver column next to the position)
-      const cellOf = (key: string, x: any, i: number) => {
+      const cellOf = (key: string, x: SF.Standing, i: number) => {
         switch (key) {
           case 'pos':
             return esc(x.pos) + (!hasDriver && Stats.isWinner(s, x) ? ' ' + cup : '');
@@ -476,29 +486,30 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         corrected = typeof RecordBook !== 'undefined' ? RecordBook.correctionText(s) : '';
       const checkedBlock =
         checkedLines.length || corrected
-          ? `<div class="rr-checked">${checkedLines.length ? `<span class="k">Changed before saving · director's final check</span>${checkedLines.map((l: any) => `<p>${esc(l)}</p>`).join('')}` : ''}${corrected ? `<span class="k">Corrected after saving</span><p>${esc(corrected)}</p>` : ''}</div>`
+          ? `<div class="rr-checked">${checkedLines.length ? `<span class="k">Changed before saving · director's final check</span>${checkedLines.map((l: string) => `<p>${esc(l)}</p>`).join('')}` : ''}${corrected ? `<span class="k">Corrected after saving</span><p>${esc(corrected)}</p>` : ''}</div>`
           : '';
       const podium =
         Stats.WINNER_TYPES.includes(s.sessionType) && s.standings.length > 1
           ? `<div class="rr-podium">${s.standings
-              .filter((x: any) => Number(x.pos) >= 1 && Number(x.pos) <= 3)
+              .filter((x: SF.Standing) => Number(x.pos) >= 1 && Number(x.pos) <= 3)
               .slice(0, 3)
               .map(
-                (x: any) =>
+                (x: SF.Standing) =>
                   `<div class="rr-p rr-p${esc(x.pos)}"><span class="rr-pl">${esc(x.pos)}</span><span class="rr-pw"><b>${esc(x.driverName)}</b><small>${esc(x.carName || '')}</small></span><span class="rr-pf"><b>${esc(x.laps)} ${Number(x.laps) === 1 ? 'lap' : 'laps'}</b><small>${esc(RaceEngine.fmtTime(typeof x.total === 'number' ? x.total + (x.penalty || 0) + (x.adjMs || 0) : null))}${x.best ? ' · best ' + esc(RaceEngine.fmtTime(x.best)) : ''}</small></span></div>`
               )
               .join('')}</div>`
           : '';
-      const lapKey = (l: any) => `${l.heat ? (l.final ? 'F' + l.final : 'H' + l.heat) + ' ' : ''}${l.lapNumber}`;
-      const per = s.standings.map((x: any) =>
-          Stats.ownLaps(x, laps)
-            .filter((l: any) => l.sessionId === s.id)
-            .sort((a: any, b: any) => (a.heat || 0) - (b.heat || 0) || a.lapNumber - b.lapNumber)
+      const lapKey = (l: SF.LapFields) => `${l.heat ? (l.final ? 'F' + l.final : 'H' + l.heat) + ' ' : ''}${l.lapNumber}`;
+      const per = s.standings.map(
+          (x: SF.Standing) =>
+            Stats.ownLaps(x, laps)
+              .filter((l: SF.LapFields) => l.sessionId === s.id)
+              .sort((a: any, b: any) => (a.heat || 0) - (b.heat || 0) || a.lapNumber - b.lapNumber) // any: laps, their heats and numbers compared as they are (a missing one too)
         ),
-        rowsOf: any[] = [],
+        rowsOf: any[] = [], // any: a row of the lap table: its key, heat and lap number, compared as they are
         seenRow = new Set();
-      per.forEach((list: any) =>
-        list.forEach((l: any) => {
+      per.forEach((list: SF.Lap[]) =>
+        list.forEach((l: SF.Lap) => {
           const k = lapKey(l);
           if (!seenRow.has(k)) {
             seenRow.add(k);
@@ -507,12 +518,12 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         })
       );
       rowsOf.sort((a, b) => a.h - b.h || a.n - b.n);
-      const byKey = per.map((list: any) => new Map(list.map((l: any) => [lapKey(l), l]))),
-        bestOf = per.map((list: any) => {
-          const ok = list.filter((l: any) => !l.invalid && !l.tooSlow && !l.pit && Number(l.time) > 0);
-          return ok.length ? Math.min(...ok.map((l: any) => l.time)) : null;
+      const byKey = per.map((list: SF.Lap[]) => new Map(list.map((l: any) => [lapKey(l), l]))), // any: a lap, made into a [key, lap] pair of a Map
+        bestOf = per.map((list: SF.Lap[]) => {
+          const ok = list.filter((l: SF.Lap) => !l.invalid && !l.tooSlow && !l.pit && Number(l.time) > 0);
+          return ok.length ? Math.min(...ok.map((l: SF.Lap) => l.time)) : null;
         });
-      const lapCell = (l: any, i: number) => {
+      const lapCell = (l: SF.Lap | undefined, i: number) => {
         if (!l) return '<td class="rr-none">–</td>';
         const t = esc(RaceEngine.fmtTime(l.time));
         if (l.invalid || l.tooSlow)
@@ -523,10 +534,10 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
           : `<td>${t}</td>`;
       };
       const lapTable = rowsOf.length
-        ? `<div class="rr-lapwrap"><table class="rr-laps"><thead><tr><th>Lap</th>${s.standings.map((x: any) => `<th>${esc(x.driverName)}</th>`).join('')}</tr></thead><tbody>${rowsOf
+        ? `<div class="rr-lapwrap"><table class="rr-laps"><thead><tr><th>Lap</th>${s.standings.map((x: SF.Standing) => `<th>${esc(x.driverName)}</th>`).join('')}</tr></thead><tbody>${rowsOf
             .map(
               r =>
-                `<tr><td class="rr-n">${esc(r.k)}</td>${byKey.map((m: Map<unknown, unknown>, i: number) => lapCell(m.get(r.k), i)).join('')}</tr>`
+                `<tr><td class="rr-n">${esc(r.k)}</td>${byKey.map((m: Map<string, SF.Lap>, i: number) => lapCell(m.get(r.k), i)).join('')}</tr>`
             )
             .join(
               ''
@@ -541,14 +552,14 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         podium +
         (s.virtualRivals?.length ? '<h4>Physical-field standings</h4>' : '') +
         `<div class="rr-classwrap"><table class="fields rr-class"><tr>${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr>` +
-        s.standings.map((x: any, i: number) => `<tr>${cols.map(c => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`).join('') +
+        s.standings.map((x: SF.Standing, i: number) => `<tr>${cols.map(c => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`).join('') +
         '</table></div>' +
         (s.soloTable && typeof Solo !== 'undefined'
           ? '<h4>By lane and car</h4>' +
             Solo.tableHtml(
               s.soloTable,
               esc,
-              (ms: any) => RaceEngine.fmtTime(ms),
+              (ms: number) => RaceEngine.fmtTime(ms),
               ((s.standings[0] || {}).driverName || 'All') + ', all laps'
             )
           : '') + // (2.5.2 Solo)
@@ -563,8 +574,8 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
           ? '<h4>Driver swaps</h4>' +
             Stats.stintLines(s, dUnit())
               .map(
-                (g: any) =>
-                  `<p><strong>${esc(g.team)}</strong><br><span class="muted">${g.stints.map((q: any) => `${esc(q.n)}. ${esc(q.text)}`).join(' · ')}</span></p>`
+                (g: { team: string; stints: { n: number; text: string }[] }) =>
+                  `<p><strong>${esc(g.team)}</strong><br><span class="muted">${g.stints.map((q: { n: number; text: string }) => `${esc(q.n)}. ${esc(q.text)}`).join(' · ')}</span></p>`
               )
               .join('')
           : '') +
@@ -573,13 +584,14 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
             s.heatResults
               .map(
                 (h: any) =>
-                  `<div class="rr-heat"><strong>${esc(Heats.raceName(h))}${h.checked && h.checked.reruns ? ` <span class="rr-tag">${h.checked.reruns === 1 ? 'Run twice' : 'Run ' + (h.checked.reruns + 1) + ' times'}</span>` : ''}${h.checked && (h.checked.changes || []).length ? ` <span class="rr-tag">${h.checked.changes.length} ${h.checked.changes.length === 1 ? 'change' : 'changes'}</span>` : ''}</strong>${Stats.weatherText(h) ? ` <span class="muted">· ${esc(Stats.weatherText(h))}</span>` : ''}<ol>${h.rows.map((r: any) => `<li>${esc(r.pos)}. ${Stats.isHeatWinner(s, r) ? cup + ' ' : ''}${esc(r.driverName)}${r.carName && s.laneCars ? ' in ' + esc(r.carName) : ''} (${esc(r.laps)} laps${Stats.sectorText(r) ? ' + ' + esc(Stats.sectorText(r)) : ''}${esc(Stats.heatTimeText(s, r))}${pts ? ', ' + esc(r.points) + ' pts' + (r.bonus ? ' incl. ' + esc(r.bonus) + ' for the fastest lap' : '') : ''}${Stats.adjustedText(r) ? ', adjusted: ' + esc(Stats.adjustedText(r)) : ''}${Stats.notesText(r) ? ', ' + esc(Stats.notesText(r)) : ''})</li>`).join('')}</ol></div>`
+                  // any: a heat of the results, its checks read as they are
+                  `<div class="rr-heat"><strong>${esc(Heats.raceName(h))}${h.checked && h.checked.reruns ? ` <span class="rr-tag">${h.checked.reruns === 1 ? 'Run twice' : 'Run ' + (h.checked.reruns + 1) + ' times'}</span>` : ''}${h.checked && (h.checked.changes || []).length ? ` <span class="rr-tag">${h.checked.changes.length} ${h.checked.changes.length === 1 ? 'change' : 'changes'}</span>` : ''}</strong>${Stats.weatherText(h) ? ` <span class="muted">· ${esc(Stats.weatherText(h))}</span>` : ''}<ol>${h.rows.map((r: SF.Standing) => `<li>${esc(r.pos)}. ${Stats.isHeatWinner(s, r) ? cup + ' ' : ''}${esc(r.driverName)}${r.carName && s.laneCars ? ' in ' + esc(r.carName) : ''} (${esc(r.laps)} laps${Stats.sectorText(r) ? ' + ' + esc(Stats.sectorText(r)) : ''}${esc(Stats.heatTimeText(s, r))}${pts ? ', ' + esc(r.points) + ' pts' + (r.bonus ? ' incl. ' + esc(r.bonus) + ' for the fastest lap' : '') : ''}${Stats.adjustedText(r) ? ', adjusted: ' + esc(Stats.adjustedText(r)) : ''}${Stats.notesText(r) ? ', ' + esc(Stats.notesText(r)) : ''})</li>`).join('')}</ol></div>`
               )
               .join('') +
             '</div>' +
             (typeof SwapSeats !== 'undefined' && SwapSeats.cars(s).length
               ? '<h4>Lane cars</h4>' +
-                SwapSeats.carsTable(s, esc, (ms: any) => RaceEngine.fmtTime(ms)).replace(
+                SwapSeats.carsTable(s, esc, (ms: number) => RaceEngine.fmtTime(ms)).replace(
                   '<table class="ss-cars">',
                   '<table class="fields ss-cars">'
                 )
@@ -611,7 +623,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
       );
   if (state.focusSession && !tokenPool) folderClosed.delete(folderKey(folderPage, 'sessions')); // (1.25.0: a race clicked on Home opens here: its folder is open)
   const pageNote = supplied ? ' on this page' : '';
-  if (supplied && (supplied as any).only)
+  if (supplied && supplied.only)
     box.innerHTML = sessionCards; // (2.4.0: a race opened from the Record Book: only its report)
   else
     box.innerHTML =
@@ -640,7 +652,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
       );
   folderWire(box);
   if (!tokenPool && String(box.innerHTML).includes('data-cpbox'))
-    champPanelsIn(box, async (s: any) => {
+    champPanelsIn(box, async (s: SF.Session) => {
       state.focusSession = s.id;
       await reload();
     }); // (1.56.0: the points of a race of a championship, and what to do with them)
@@ -655,6 +667,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
     }
   }
   box.onclick = async (ev: any) => {
+    // any: a DOM event, its target read as an element
     const fa = ev.target.closest('[data-folderall]');
     if (fa) {
       folderAll(folderPage, RES_FOLDERS, fa.dataset.folderall === '1');
@@ -680,16 +693,18 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
     }
     // the whole session (with the shared library or a big database it is read in full first) -> { s, mine, pdfTracks, pdfCars } or null (said in msg)
     // (without a page to load from, the answer is there at once: the PDF choices open in the same click)
-    const fullSession = (id: string, msg: any): any => {
+    const fullSession = (id: string, msg: HTMLElement): any => {
+      // any: the session itself, or a promise of it (see above)
       // (the answer itself, or a promise of it: see above)
-      const s = sessions.find((x: any) => x.id === id);
+      const s = sessions.find((x: SF.Session) => x.id === id);
       if (!supplied) return { s, mine: laps.filter((l: SF.LapFields) => l.sessionId === s.id), pdfTracks: tracks, pdfCars: cars };
       return (async () => {
         try {
-          const full = await api.historySession(pool, s.id, { revision: (supplied as any).page.revision, exportAll: true });
+          const full = await api.historySession(pool, s.id, { revision: supplied.page.revision, exportAll: true });
           if (!full) throw Error('Session no longer available.');
           return { s: full.session, mine: full.laps, pdfTracks: full.refs.tracks, pdfCars: full.refs.slotcars };
         } catch (error: any) {
+          // any: a caught error, its message read
           msg.textContent = 'Could not load the complete session: ' + error.message;
           return null;
         }
@@ -722,6 +737,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
           );
         msg.textContent = res.saved ? 'Saved to ' + res.path : 'Not saved.';
       } catch (x: any) {
+        // any: a caught error, its message read
         msg.textContent = 'Could not share the results: ' + x.message;
       }
       return;
@@ -750,6 +766,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         );
         msg.textContent = res.saved ? 'Saved to ' + res.path : 'Export cancelled.';
       } catch (x: any) {
+        // any: a caught error, its message read
         msg.textContent = 'Could not make the PDF: ' + x.message;
       }
       return;
@@ -766,6 +783,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         try {
           await api.update('laps', rec.dataset.lap, isTrack ? { noTrackRecord: true } : { noPersonalBest: true });
         } catch (x: any) {
+          // any: a caught error, its message read
           await Dialog.alert('Could not remove the record: ' + x.message); // (audit 2026-11: said, not lost)
         }
         reload();
@@ -785,12 +803,14 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
       try {
         await api.removeSession(b.dataset.delsession);
       } catch (x: any) {
+        // any: a caught error, its message read
         await Dialog.alert(`Could not delete the ${tokenPool ? 'stint' : 'session'}: ` + x.message); // (audit 2026-11)
       }
       reload();
     }
   };
   box.onchange = async (ev: any) => {
+    // any: a DOM event, its target read as a field
     // a check box of the View settings bar
     const cb = ev.target;
     if (cb && cb.dataset && (cb.dataset.tyshow !== undefined || cb.dataset.tyworn !== undefined)) {

@@ -1,13 +1,14 @@
 // Parallel-port configuration, physical-pin decoding and edge detection. No OS or screen access.
 // The Windows helper timestamps samples before IPC; feed() never replaces that time with arrival time.
 const ParallelPortLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): ParallelPort is set on it
   const STATUS = [10, 11, 12, 13, 15],
     CONTROL = [1, 14, 16, 17],
     DATA = [2, 3, 4, 5, 6, 7, 8, 9],
     INPUTS = [...STATUS, ...CONTROL];
   const RC = [10, 11, 12, 13, 15, 1, 14, 16],
     SLOTTRAK = [15, 13, 12, 10, 11, 1, 14, 16];
-  const defaults = () => ({
+  const defaults = (): SF.ParallelConfig => ({
     name: 'Parallel 1',
     port: 'lpt1',
     address: '378',
@@ -33,16 +34,18 @@ const ParallelPortLib = (function (root: any) {
     rearm: 0,
     calibration: null
   });
-  const clone = (x: any) => JSON.parse(JSON.stringify(x));
-  function config(value: any) {
+  const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
+  function config(value: any): SF.ParallelConfig {
+    // any: parsed JSON (the saved parallelPort setting), checked field by field
     const d = defaults(),
       v = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     for (const k of Object.keys(d))
-      if (Object.prototype.hasOwnProperty.call(v, k)) (d as any)[k] = clone(v[k] === undefined ? (d as any)[k] : v[k]);
+      if (Object.prototype.hasOwnProperty.call(v, k))
+        (d as Record<string, unknown>)[k] = clone(v[k] === undefined ? (d as Record<string, unknown>)[k] : v[k]);
     return d;
   }
-  const addressOf = (c: any) =>
-    (({ lpt1: 0x378, lpt2: 0x278, lpt3: 0x3bc }) as any)[c.port] ??
+  const addressOf = (c: { port: string; address: unknown }) =>
+    (({ lpt1: 0x378, lpt2: 0x278, lpt3: 0x3bc }) as Record<string, number>)[c.port] ??
     (/^(?:0x)?[0-9a-f]{1,4}$/i.test(String(c.address).trim()) ? parseInt(String(c.address).trim().replace(/^0x/i, ''), 16) : NaN);
   function outputRoles(lanes: number) {
     return [
@@ -57,8 +60,8 @@ const ParallelPortLib = (function (root: any) {
       ['buzzer', 'Buzzer']
     ];
   }
-  function assignments(c: any) {
-    const out = [],
+  function assignments(c: SF.ParallelConfig) {
+    const out: SF.ParallelAssignment[] = [],
       lanes = Number.isInteger(c.lanes) ? Math.max(0, Math.min(8, c.lanes)) : 0;
     if (Array.isArray(c.map))
       c.map.slice(0, lanes).forEach((pin: number, lane: number) => {
@@ -77,7 +80,8 @@ const ParallelPortLib = (function (root: any) {
     return out;
   }
   function validate(c: any) {
-    const errors: any[] = [],
+    // any: the settings to check: anything, saved or typed in
+    const errors: { text: string; section: string; pin?: number }[] = [],
       add = (text: string, section: string, pin?: number) => errors.push({ text, section, pin });
     if (!c || typeof c !== 'object') return [{ text: 'The parallel-port settings are missing.', section: 'connection' }];
     if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 40)
@@ -90,7 +94,7 @@ const ParallelPortLib = (function (root: any) {
       ['signal', 'sensors', ['high', 'low']],
       ['pitPins', 'pits', [0, ...INPUTS]],
       ['pitSignal', 'pits', ['high', 'low']]
-    ] as any[])
+    ] as [string, string, unknown[]][])
       if (!Array.isArray(c[key]) || c[key].length !== 8 || !c[key].every(v => allowed.includes(v)))
         add('Check the saved ' + key + ' settings.', section);
     if (!['none', 'shared', 'separate'].includes(c.pitMode)) add('Choose how pit stops are detected.', 'pits');
@@ -111,10 +115,10 @@ const ParallelPortLib = (function (root: any) {
       add('Check the output assignments.', 'outputs');
     else {
       const roles = outputRoles(c.lanes >= 1 && c.lanes <= 8 ? c.lanes : 8).map(r => r[0]);
-      for (const [pin, role] of Object.entries<any>(c.outputs))
+      for (const [pin, role] of Object.entries<string>(c.outputs))
         if (![...DATA, ...CONTROL].includes(+pin) || !roles.includes(role))
           add('Check the function assigned to output pin ' + pin + '.', 'outputs', +pin);
-      for (const [pin, signal] of Object.entries<any>(c.outputSignal))
+      for (const [pin, signal] of Object.entries<string>(c.outputSignal))
         if (![...DATA, ...CONTROL].includes(+pin) || !['high', 'low'].includes(signal))
           add('Check the active signal for output pin ' + pin + '.', 'outputs', +pin);
     }
@@ -139,8 +143,8 @@ const ParallelPortLib = (function (root: any) {
       if (a.kind !== 'out' && CONTROL.includes(a.pin) && !c.controlInputs)
         add(`${a.label}: pin ${a.pin} needs control-pin inputs enabled and checked with your hardware.`, a.section, a.pin);
       if (a.kind === 'out') {
-        if (roles.has((a as any).role)) add(a.label + ' is assigned to more than one output.', 'outputs', a.pin);
-        roles.add((a as any).role);
+        if (roles.has(a.role)) add(a.label + ' is assigned to more than one output.', 'outputs', a.pin);
+        roles.add(a.role);
       }
     }
     if (Array.isArray(c.map))
@@ -156,7 +160,7 @@ const ParallelPortLib = (function (root: any) {
   }
   // Actual voltage levels: pin 11 and control pins 1, 14, 17 are inverted by the PC registers.
   function decode(status: number, control: number) {
-    const out = {};
+    const out: Record<number, boolean> = {};
     for (const [pin, bit] of [
       [15, 3],
       [13, 4],
@@ -164,13 +168,13 @@ const ParallelPortLib = (function (root: any) {
       [10, 6],
       [11, 7]
     ])
-      (out as any)[pin] = !!((status ^ 0x80) & (1 << bit));
+      out[pin] = !!((status ^ 0x80) & (1 << bit));
     CONTROL.forEach((pin, i) => {
-      (out as any)[pin] = !!((control ^ 0x0b) & (1 << i));
+      out[pin] = !!((control ^ 0x0b) & (1 << i));
     });
     return out;
   }
-  function wiring(c: any) {
+  function wiring(c: SF.ParallelConfig) {
     let dataMask = 0,
       controlMask = 0,
       dataOff = 0,
@@ -197,24 +201,24 @@ const ParallelPortLib = (function (root: any) {
     if (dataMask) controlMask |= 0x20;
     return { dataMask, controlMask, dataOff, controlOff };
   }
-  function outputBytes(c: any, wants: any = {}) {
+  function outputBytes(c: SF.ParallelConfig, wants: Record<string, boolean> = {}) {
     const w = wiring(c);
     let data = w.dataOff,
       control = w.controlOff;
     for (const a of assignments(c).filter(x => x.kind === 'out')) {
       const isData = DATA.includes(a.pin),
         bit = 1 << (isData ? a.pin - 2 : CONTROL.indexOf(a.pin));
-      if (wants[(a as any).role] === true) {
+      if (wants[a.role as string] === true) {
         if (isData) data ^= bit;
         else control ^= bit;
       }
     }
     return { data, control };
   }
-  function createLink(o: any = {}) {
-    const listeners = new Set<any>(),
-      statuses = new Set<any>(),
-      emit = (e: any) =>
+  function createLink(o: { config?: unknown; onError?: (x: unknown) => void } = {}) {
+    const listeners = new Set<(e: SF.ParallelEvent) => void>(),
+      statuses = new Set<(connected: boolean) => void>(),
+      emit = (e: SF.ParallelEvent) =>
         listeners.forEach(f => {
           try {
             f(e);
@@ -228,6 +232,7 @@ const ParallelPortLib = (function (root: any) {
       lastAt = -Infinity,
       holdMs = 2000;
     const L: any = {
+      // any: the link: its methods are added one by one below, and the hardware pages read it as they need
       connected: false,
       power: null,
       pins: {},
@@ -240,33 +245,33 @@ const ParallelPortLib = (function (root: any) {
       config: c
     };
     const status = () => statuses.forEach(f => f(L.connected));
-    L.on = (f: any) => {
+    L.on = (f: (e: SF.ParallelEvent) => void) => {
       listeners.add(f);
       return () => listeners.delete(f);
     };
-    const observations = new Set<any>();
-    L.onSensor = (f: any) => {
+    const observations = new Set<(o: { lane?: number; kind: string; on: boolean; at: number }) => void>();
+    L.onSensor = (f: (o: { lane?: number; kind: string; on: boolean; at: number }) => void) => {
       observations.add(f);
       return () => observations.delete(f);
     };
     L.sensorLevels = () =>
       assignments(c)
         .filter(a => a.kind === 'lap' || a.kind === 'pit')
-        .map(a => ({ lane: (a as any).lane, kind: a.kind, on: sensors.has(a.pin) ? sensors.get(a.pin).observed : null }));
-    L.onStatus = (f: any) => {
+        .map(a => ({ lane: a.lane, kind: a.kind, on: sensors.has(a.pin) ? sensors.get(a.pin).observed : null }));
+    L.onStatus = (f: (connected: boolean) => void) => {
       statuses.add(f);
       return () => statuses.delete(f);
     };
-    let inputsFor: any = null,
-      inputs: any[] = [];
-    L.configure = (v: any) => {
+    let inputsFor: SF.ParallelConfig | null = null,
+      inputs: SF.ParallelAssignment[] = [];
+    L.configure = (v: unknown) => {
       c = config(v);
       L.config = c;
       sensors.clear();
       lastAt = -Infinity;
       L.pins = {};
     };
-    L.setHold = (ms: any) => {
+    L.setHold = (ms: number) => {
       holdMs = Number.isFinite(ms) ? Math.max(0, ms) : 2000;
     };
     L.setPower = (on: boolean) => {
@@ -290,18 +295,19 @@ const ParallelPortLib = (function (root: any) {
       L.samples = 0;
     };
     // At race bind a held lap sensor must clear before another hit. Pit presence remains observable.
-    L.rearm = (options: any = {}) => {
-      const keep = new Set(options.keepBlocked || []);
+    L.rearm = (options: { keepBlocked?: number[] } = {}) => {
+      const keep = new Set<number | undefined>(options.keepBlocked || []);
       for (const a of assignments(c)) {
         const st = sensors.get(a.pin);
         if (!st) continue;
-        if (keep.has((a as any).lane) && st.raw && st.blocked) continue;
+        if (keep.has(a.lane) && st.raw && st.blocked) continue;
         st.armed = !st.raw;
         st.accepted = false;
         st.blocked = false;
       }
     };
     L.feed = (sample: any) => {
+      // any: wire data (a sample from the Windows helper), checked here
       if (
         !L.connected ||
         !sample ||

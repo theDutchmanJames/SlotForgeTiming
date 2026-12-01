@@ -1,12 +1,13 @@
 // Leaderboard row designs: one row built from the per-driver widgets, repeated for every driver in race order.
 // Pure: it only builds html text from a design and the shared race state (see timing.js, liveshare.js).
 const RowsLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): Widgets, Frame, Timing and the others are read from it and Rows is set on it
   const Wd = typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets;
   const frameModule = () => (typeof module !== 'undefined' ? require!('./frame.js') : root.Frame);
   const U = 1000;
   const esc = (s: string | null | undefined) =>
-    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
-  const num = (v: any, d: any, lo: any, hi: any) => {
+    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
+  const num = (v: unknown, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return Number.isFinite(n) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, n)) : d;
   };
@@ -20,7 +21,7 @@ const RowsLib = (function (root: any) {
   ];
 
   // The settings of a design, with defaults for anything missing. rowH = the row's height in the 1000-wide row.
-  function settings(d: any) {
+  function settings(d: Partial<SF.RowsDesign> | null | undefined) {
     const s = {
       rowH: num(d && d.ratioH, 70, 20, 400),
       gap: num(d && d.gap, 6, 0, 100),
@@ -35,17 +36,23 @@ const RowsLib = (function (root: any) {
       states: !d || d.states !== false
     };
     STATES.forEach(([k, , bg, tx]) => {
-      (s as any)[k + 'Bg'] = d && d[k + 'Bg'] !== undefined && d[k + 'Bg'] !== '' ? d[k + 'Bg'] : bg;
-      (s as any)[k + 'Text'] = d && d[k + 'Text'] !== undefined && d[k + 'Text'] !== '' ? d[k + 'Text'] : tx;
+      (s as Record<string, unknown>)[k + 'Bg'] =
+        d && (d as Record<string, unknown>)[k + 'Bg'] !== undefined && (d as Record<string, unknown>)[k + 'Bg'] !== ''
+          ? (d as Record<string, unknown>)[k + 'Bg']
+          : bg;
+      (s as Record<string, unknown>)[k + 'Text'] =
+        d && (d as Record<string, unknown>)[k + 'Text'] !== undefined && (d as Record<string, unknown>)[k + 'Text'] !== ''
+          ? (d as Record<string, unknown>)[k + 'Text']
+          : tx;
     });
     return s;
   }
 
   // A new design starts with these cells: position, flag, name, laps, best lap, gap.
   function defaultDesign() {
-    const D: any = { name: 'New row design', note: '', ratioW: U, ratioH: 70, gap: 6, header: false, widgets: [] };
+    const D: SF.RowsDesign = { name: 'New row design', note: '', ratioW: U, ratioH: 70, gap: 6, header: false, widgets: [] };
     const add = (type: string, x: number, w: number) => {
-      const g: any = Wd.newWidget(type, 0, x, 5);
+      const g: SF.Widget = Wd.newWidget(type, 0, x, 5);
       g.w = w;
       g.h = 60;
       g.textSize = 30;
@@ -62,7 +69,7 @@ const RowsLib = (function (root: any) {
   }
 
   // The height of all the rows together, in the units of the 1000-wide row: the header, every row and the gaps between them (the first row has no gap above it).
-  function totalH(d: any, n: number) {
+  function totalH(d: Partial<SF.RowsDesign> | null | undefined, n: number) {
     const s = settings(d),
       rows = Math.max(0, Math.floor(Number(n)) || 0);
     return Math.max(1, (s.header ? s.headerH : 0) + rows * s.rowH + Math.max(0, rows - (s.header ? 0 : 1)) * s.gap);
@@ -70,10 +77,10 @@ const RowsLib = (function (root: any) {
   // "Size of the rows" in percent (20 to 100): 100 is as large as fits in the widget's frame, less is smaller
   const scaleOf = (v?: string | number | null) => num(v, 100, 20, 100) / 100;
   // "Space between the columns" in percent (0 to 100): 100 keeps the design as it is, less closes up the blank space between its columns
-  const gapsOf = (v?: number) => num(v, 100, 0, 100) / 100;
+  const gapsOf = (v?: number | null) => num(v, 100, 0, 100) / 100;
   // "Fill the frame": '' (off: the rows keep the shape of the design), 'rows' (the rows grow taller until the board fills the frame) or 'gaps' (the free height goes between the rows)
-  const fillOf = (v?: string) => (v === 'rows' || v === 'gaps' ? v : '');
-  const fillAttr = (o: any) => {
+  const fillOf = (v?: string | null) => (v === 'rows' || v === 'gaps' ? v : '');
+  const fillAttr = (o: SF.RowsOptions | null | undefined) => {
     const f = fillOf(o && o.fill);
     return f ? ` data-fill="${f}"` : '';
   };
@@ -87,11 +94,11 @@ const RowsLib = (function (root: any) {
   // (KEEP_BETWEEN, KEEP_EDGE) plus the share of the rest that o.gaps says (100 = all of it, 0 = none). The columns themselves keep their width and their
   // places in relation to each other. Returns { W, k, map }: the width of the row in row units (1000 = as designed), k = 1000 / W (how much bigger the text
   // is, in relation to the row), and map(x) = where a point of the design is now.
-  function layoutOf(d: any, o: any) {
+  function layoutOf(d: Partial<SF.RowsDesign> | null | undefined, o: SF.RowsOptions | null | undefined) {
     const keep = gapsOf(o && o.gaps),
       cols = ((d && d.widgets) || [])
-        .filter((w: any) => Wd.def(w.type) && Wd.def(w.type).perLane && Number(w.w) > 0)
-        .map((w: any) => [Number(w.x) || 0, (Number(w.x) || 0) + Number(w.w)])
+        .filter((w: SF.Widget) => Wd.def(w.type) && Wd.def(w.type).perLane && Number(w.w) > 0)
+        .map((w: SF.Widget) => [Number(w.x) || 0, (Number(w.x) || 0) + Number(w.w)])
         .sort((a: number[], b: number[]) => a[0] - b[0]);
     const identity = { W: U, k: 1, map: (x: number) => x };
     if (!cols.length || keep >= 1) return identity;
@@ -131,24 +138,24 @@ const RowsLib = (function (root: any) {
 
   // What the style sheet needs to fit the rows into the frame of a widget (the rule is in styles.css, `.lw-val > .rrows`): their height in row units, the size choice
   // and, when the columns are closed up, the width of the row. The rows keep their proportions and shrink as a whole, so the text of every cell shrinks with its row and is never cut.
-  const fitStyle = (d: any, n: number, o: any) => {
+  const fitStyle = (d: Partial<SF.RowsDesign> | null | undefined, n: number, o: SF.RowsOptions | null | undefined) => {
     const L = layoutOf(d, o);
     return `--rtot:${r2(totalH(d, n))};--rk:${scaleOf(o && o.scale)}${L.W !== U ? `;--rw:${L.W}` : ''}`;
   };
 
   // The text of a cell that is wider than its cell is made smaller, just enough to fit, so nothing is cut off (a long name, a header title in a narrow column).
   // Works in the browser only: it measures the page. measure(el) -> { box, text } (the width of the cell, the width its text needs) can be replaced, to test.
-  const measureCell = (el: any) => {
+  const measureCell = (el: HTMLElement) => {
     const r = document.createRange();
     r.selectNodeContents(el);
     return { box: el.clientWidth, text: r.getBoundingClientRect().width };
   };
-  function fitText(container: any, measure?: any) {
+  function fitText(container: ParentNode, measure?: (el: HTMLElement) => { box: number; text: number }) {
     const m = measure || measureCell,
-      viewCells: any[] = [],
-      cells = Array.from<any>(container.querySelectorAll('.rrow .rcell > .lw-val')).filter(v => {
+      viewCells: HTMLElement[] = [],
+      cells = Array.from<HTMLElement>(container.querySelectorAll('.rrow .rcell > .lw-val')).filter(v => {
         const el = v.parentElement;
-        if (!measure && root.WidgetView && el?.clientWidth && (globalThis as any).getComputedStyle) {
+        if (!measure && root.WidgetView && el?.clientWidth && (globalThis as Partial<typeof globalThis>).getComputedStyle) {
           viewCells.push(el); // (audit 2026-11: fitted together below, not one layout per cell)
           return false;
         }
@@ -173,7 +180,7 @@ const RowsLib = (function (root: any) {
   }
 
   // which colour state a car is in: out, pit, pen, leader or '' (none)
-  function stateOf(car: any, pos: string | number) {
+  function stateOf(car: SF.Car, pos: string | number) {
     if (car.dq || car.retired || car.outOfFuel) return 'out';
     if (car.blockAt !== null && car.blockAt !== undefined) return 'pit';
     if (car.pending && car.pending.length) return 'pen';
@@ -182,7 +189,7 @@ const RowsLib = (function (root: any) {
   }
 
   const fontModule = () => root.WidgetFonts || (typeof require !== 'undefined' ? require('./widgetfonts.js') : null);
-  const fontStyle = (w: any, d: any, header = false) => fontModule()?.rowStyle(w, d, header) || '';
+  const fontStyle = (w: SF.Widget, d: Partial<SF.RowsDesign>, header = false) => fontModule()?.rowStyle(w, d, header) || '';
   let fontFitPending = false;
   const fontFit = () => {
     if (fontFitPending) return;
@@ -198,14 +205,28 @@ const RowsLib = (function (root: any) {
     root.addEventListener('widget-fonts-ready', fontFit);
     root.document?.fonts?.addEventListener('loadingdone', fontFit);
   }
-  const cellStyle = (w: any, s: any, L: any) =>
-    `left:${(L.map(w.x) / L.W) * 100}%;top:${(w.y / s.rowH) * 100}%;width:${(w.w / L.W) * 100}%;height:${(w.h / s.rowH) * 100}%;font-size:${((w.textSize || Wd.def(w.type).textSize) / 10) * L.k}cqw`;
+  const cellStyle = (w: SF.Widget, s: ReturnType<typeof settings>, L: ReturnType<typeof layoutOf>) =>
+    `left:${(L.map(w.x!) / L.W) * 100}%;top:${(w.y! / s.rowH) * 100}%;width:${(w.w / L.W) * 100}%;height:${(w.h / s.rowH) * 100}%;font-size:${((w.textSize || Wd.def(w.type).textSize) / 10) * L.k}cqw`;
   const colourStyle = (color: string, bg: string) =>
     `${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) + ';' : ''}${Wd.cssVal(bg) ? 'background:' + Wd.cssVal(bg) : ''}`;
   // the colour sits on a layer behind the cells so its corners can be rounded (radius = % of the row height; cqw is the row's own width)
-  const rowWrap = (s: any, cls: string, color: string, bg: string, inner: string, L: any, stripe?: any, lane?: number) =>
+  const rowWrap = (
+    s: ReturnType<typeof settings>,
+    cls: string,
+    color: string,
+    bg: string,
+    inner: string,
+    L: ReturnType<typeof layoutOf>,
+    stripe?: { cls?: string; css?: string } | null,
+    lane?: number
+  ) =>
     `<div class="rrow ${cls}"${Number.isInteger(lane) ? ` data-lap-lane="${lane}"` : ''} style="aspect-ratio:${L.W} / ${s.rowH};margin-top:${(s.gap / L.W) * 100}%;${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) : ''}"><i class="rrow-bg${stripe?.cls || ''}" style="background:${Wd.cssVal(bg) || 'var(--panel)'};border-radius:${Math.round((s.radius * s.rowH * L.k) / 10) / 100}cqw${stripe?.css ? ';' + stripe.css : ''}"></i>${inner}</div>`;
-  const rowStripe = (lane: number, layout: any, s: any, o: any) => {
+  const rowStripe = (
+    lane: number,
+    layout: { laneColors?: { bg?: string }[] } | null | undefined,
+    s: ReturnType<typeof settings>,
+    o: SF.RowsOptions | null | undefined
+  ) => {
     const F = frameModule();
     return F
       ? F.laneStripe(
@@ -216,7 +237,7 @@ const RowsLib = (function (root: any) {
       : null;
   };
 
-  function headerHtml(d: any, s: any, L: any) {
+  function headerHtml(d: SF.RowsDesignWithWidgets, s: ReturnType<typeof settings>, L: ReturnType<typeof layoutOf>) {
     const hs = { ...s, rowH: s.headerH };
     return rowWrap(
       hs,
@@ -227,7 +248,7 @@ const RowsLib = (function (root: any) {
         .filter((w: SF.Widget) => Wd.def(w.type))
         .map((w: SF.Widget) => {
           const t = Wd.titleOf(w);
-          return `<div class="lw live rcell${Wd.alignClassOf(w)}" ${root.WidgetView ? root.WidgetView.attributes({ type: 'rowcell' }) : ''}${fontModule()?.attributes(w, d, true) || ''} style="left:${(L.map(w.x) / L.W) * 100}%;top:0;width:${(w.w / L.W) * 100}%;height:100%;font-size:${(((w.titleSize || 12) * 1.4) / 10) * L.k}cqw${fontStyle(w, d, true)}"><span class="lw-val" style="font-weight:var(--wf-title-weight,600)">${esc(t)}</span></div>`;
+          return `<div class="lw live rcell${Wd.alignClassOf(w)}" ${root.WidgetView ? root.WidgetView.attributes({ type: 'rowcell' }) : ''}${fontModule()?.attributes(w, d, true) || ''} style="left:${(L.map(w.x!) / L.W) * 100}%;top:0;width:${(w.w / L.W) * 100}%;height:100%;font-size:${(((w.titleSize || 12) * 1.4) / 10) * L.k}cqw${fontStyle(w, d, true)}"><span class="lw-val" style="font-weight:var(--wf-title-weight,600)">${esc(t)}</span></div>`;
         })
         .join(''),
       L
@@ -236,7 +257,8 @@ const RowsLib = (function (root: any) {
 
   // Only the places from .. to of a ranking (1.11.0, for a leaderboard that shows part of the field, such as places 5 to 8). o.from: the first place (empty or 1 = from the first),
   // o.to: the last place (empty or 0 = to the last). A "to" before "from" shows nobody.
-  function range(list: any, o: any) {
+  function range(list: any, o: SF.RowsOptions | null | undefined) {
+    // any: the rows of a ranking (any kind), given back in part as they are
     const from = Math.floor(Number(o && o.from)) || 1,
       to = Math.floor(Number(o && o.to)) || 0;
     return from <= 1 && to <= 0 ? list : list.slice(Math.max(0, from - 1), to > 0 ? to : undefined);
@@ -244,7 +266,8 @@ const RowsLib = (function (root: any) {
 
   // The rows of a leaderboard. S = shared race state (needs standings() and what Timing.content reads). rows can be limited with max.
   // o.scale: the "Size of the rows" setting of the widget, o.gaps: its "Space between the columns", o.fill: its "Fill the frame".
-  function html(d: any, S0: any, max: number | undefined, o: any) {
+  function html(d: SF.RowsDesignWithWidgets, S0: any, max: number | undefined, o: SF.RowsOptions | null | undefined) {
+    // any: the shared race state (timing.ts), read by Timing.content
     const T = typeof module !== 'undefined' ? require!('./timing.js') : root.Timing,
       s = settings(d),
       L = layoutOf(d, o);
@@ -258,14 +281,15 @@ const RowsLib = (function (root: any) {
     ); // (a board that is ordered by a value: that order, then the places from .. to)
     const rows = list
       .map((x: any, i: number) => {
+        // any: a row of the standings (or of a class view): its car is read as it is
         const car = x.car,
           st = s.states ? stateOf(car, x.pos) : '';
         const base = st
-          ? { color: (s as any)[st + 'Text'], bg: (s as any)[st + 'Bg'] }
+          ? { color: (s as any)[st + 'Text'], bg: (s as any)[st + 'Bg'] } // any: a colour of a state, set by its name in settings()
           : { color: s.rowText, bg: i % 2 && s.altBg ? s.altBg : s.rowBg };
         const cells = d.widgets
-          .filter((w: any) => Wd.def(w.type) && Wd.def(w.type).perLane)
-          .map((w: any, cellIndex: number) => {
+          .filter((w: SF.Widget) => Wd.def(w.type) && Wd.def(w.type).perLane)
+          .map((w: SF.Widget, cellIndex: number) => {
             const out =
               x.byOrder && w.type === 'position'
                 ? { html: String(x.pos) }
@@ -280,8 +304,8 @@ const RowsLib = (function (root: any) {
             // Repeated component IDs belong to a particular row and cell.
             if (out.components?.length) {
               const prefix = `row-${i}-cell-${cellIndex}-`;
-              out.html = out.html.replace(/data-wc-component="([^"]*)"/g, (_: any, id: any) => `data-wc-component="${prefix}${id}"`);
-              o?.components?.push(...out.components.map((c: any) => ({ ...c, id: prefix + c.id })));
+              out.html = out.html.replace(/data-wc-component="([^"]*)"/g, (_: string, id: string) => `data-wc-component="${prefix}${id}"`);
+              o?.components?.push(...out.components.map((c: { id: string }) => ({ ...c, id: prefix + c.id })));
             }
             const color = w.textColor || out.color || '',
               bg = w.bgColor || out.bg || '';
@@ -305,12 +329,12 @@ const RowsLib = (function (root: any) {
         );
       })
       .join('');
-    return `<div class="rrows"${fillAttr(o)} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: any) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L) : ''}${rows}</div>`;
+    return `<div class="rrows"${fillAttr(o)} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: { className?: string }) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L) : ''}${rows}</div>`;
   }
 
   // The row designer uses the same ordering, ranges, states and cell formatter
   // as a leaderboard on track. Its fixtures are isolated from live races.
-  function sampleHtml(d: any, count: number, sets: any, o: any = {}) {
+  function sampleHtml(d: SF.RowsDesignWithWidgets, count: number, sets: unknown[] | null | undefined, o: SF.RowsOptions = {}) {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return html(
       d,

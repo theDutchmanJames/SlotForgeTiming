@@ -1,6 +1,7 @@
 // Deterministic, isolated preview races. Use the production engine/formatter for
 // stateful options instead of maintaining a second set of display rules.
 const WidgetPreviewLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): the engine and the other modules are read from it and WidgetPreview is set on it
   const dep = (file: string, name: string) => (typeof module !== 'undefined' ? require!('./' + file + '.js') : root[name]);
   const TYPES = new Set(
     dep('widgets', 'Widgets')
@@ -12,7 +13,7 @@ const WidgetPreviewLib = (function (root: any) {
   const scenarios = new Map();
   // (2.4.0, SlotForgeRestyle.md "Try It") scenario 'play' is a sample race that moves: o.lanes cars (2 to 8), o.t ms of race time, o.moment
   // ('lights', 'racing', 'yellow', 'red', 'pit', 'finished'). It is built again for every frame (a few hundred crossings), never cached.
-  function context(scenario = 'race', o: any = {}) {
+  function context(scenario = 'race', o: SF.PreviewPlay = {}) {
     const n = scenario === 'play' ? Math.max(1, Math.min(8, Math.round(Number(o.lanes) || 4))) : 8,
       playing = scenario === 'play',
       moment = o.moment || 'racing',
@@ -139,7 +140,7 @@ const WidgetPreviewLib = (function (root: any) {
       eng,
       now,
       phase: playing
-        ? ({ lights: 'countdown', red: 'paused', finished: 'finished' } as any)[moment] || 'running'
+        ? ({ lights: 'countdown', red: 'paused', finished: 'finished' } as Record<string, string>)[moment] || 'running'
         : scenario === 'finished'
           ? 'finished'
           : scenario === 'red'
@@ -158,7 +159,8 @@ const WidgetPreviewLib = (function (root: any) {
       champ: { on: true, list: [25, 18, 15, 12, 10, 8, 6, 4], done: entries.map((e, i) => [e.driverId, 30 - i]) }
     });
   }
-  function state(w: any = {}, options: any = {}) {
+  function state(w: any = {}, options: SF.PreviewOptions = {}) {
+    // any: a widget, or a preview's copy of one with its preview context and scenario (read as they are)
     const requested = options.scenario || w.previewScenario;
     const scenario = ['race', 'laps', 'rows', 'history', 'long', 'warning', 'pit', 'red', 'finished', 'swap-soon', 'swap-due'].includes(
       requested
@@ -198,7 +200,7 @@ const WidgetPreviewLib = (function (root: any) {
     if (
       w.type === 'racechart' &&
       assets.chartPreviewTrack &&
-      (S.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign)?.style === 'track'
+      (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign)?.style === 'track'
     ) {
       S.track = assets.chartPreviewTrack;
       S.eng = { ...S.eng, cars: S.eng.cars.filter((c: SF.Car) => c.lane < Number(S.track.lanes)), rivals: [] };
@@ -219,7 +221,8 @@ const WidgetPreviewLib = (function (root: any) {
         }
       : S;
   }
-  function content(w: any, options?: any) {
+  function content(w: any, options?: SF.PreviewOptions) {
+    // any: a widget, or a preview's copy of one with its preview context and scenario (read as they are)
     if (!TYPES.has(w.type)) return null;
     return dep('timing', 'Timing').content({ ...w, lane: w.lane ?? 0 }, state(w, options));
   }
@@ -231,7 +234,7 @@ const WidgetPreviewLib = (function (root: any) {
     return v;
   }
   // (2.4.0, "Try It") the sample race at a moment: the shared state the widgets read, and a line for the bar (lap and clock)
-  function play(o: any = {}) {
+  function play(o: SF.PreviewPlay = {}) {
     const S = context('play', o),
       lead = Math.max(0, ...S.eng.cars.map((c: SF.Car) => c.laps.length)),
       sec = Math.floor((Number(o.t) || 0) / 1000);

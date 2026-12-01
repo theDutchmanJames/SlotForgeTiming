@@ -1,18 +1,23 @@
 // Editor host bookkeeping. WidgetView remains responsible for widget appearance
 // and fitting; moving a mounted widget does not change its content or font size.
 const EditorCanvasLib = (function (root: any) {
+  // any: the page's global object (window, or globalThis in Node): Widgets, Frame and requestAnimationFrame are read from it
   'use strict';
-  function latest(fn: any, request = root.requestAnimationFrame?.bind(root), cancel = root.cancelAnimationFrame?.bind(root)) {
-    let ticket: any = null,
+  function latest(
+    fn: (v: number) => void,
+    request = root.requestAnimationFrame?.bind(root),
+    cancel = root.cancelAnimationFrame?.bind(root)
+  ) {
+    let ticket: unknown = null,
       pending = false,
-      value: any;
+      value: number | undefined;
     const run = () => {
       ticket = null;
       if (!pending) return;
       pending = false;
       const v = value;
       value = undefined;
-      fn(v);
+      fn(v!);
     };
     return {
       push(v: number) {
@@ -33,24 +38,25 @@ const EditorCanvasLib = (function (root: any) {
       }
     };
   }
-  const signature = (w: any) => JSON.stringify(Object.fromEntries(Object.entries(w).filter(([k]) => !['x', 'y', 'w', 'h'].includes(k)))); // (follow-up audit: written out in full again; samples could miss an edit)
-  function create({ canvas, layout, html, fit }: any) {
-    const records = new Map();
-    let layoutKey: any,
-      canvasHeight: any = null; // (read once per sync or move: reading it after each widget's style change made the browser lay out the page again for every widget)
+  const signature = (w: SF.Widget) =>
+    JSON.stringify(Object.fromEntries(Object.entries(w).filter(([k]) => !['x', 'y', 'w', 'h'].includes(k)))); // (follow-up audit: written out in full again; samples could miss an edit)
+  function create({ canvas, layout, html, fit }: SF.EditorCanvasOptions) {
+    const records = new Map<SF.Widget, SF.EditorCanvasRecord>();
+    let layoutKey: string | undefined,
+      canvasHeight: number | null = null; // (read once per sync or move: reading it after each widget's style change made the browser lay out the page again for every widget)
     const height = () => (canvasHeight !== null ? canvasHeight : (canvasHeight = canvas.clientHeight));
-    const labelGeometry = (r: any, w: any) => {
+    const labelGeometry = (r: SF.EditorCanvasRecord, w: SF.Widget) => {
       if (!r.badge) return;
-      r.badge.style.left = ((w.x + w.w) / root.Widgets.U) * 100 + '%';
+      r.badge.style.left = ((w.x! + w.w) / root.Widgets.U) * 100 + '%';
       // At the top edge there is no space above the card. Use its lower edge.
-      const below = (w.y / root.Widgets.heightOf(layout)) * height() < 20;
-      r.badge.style.top = ((below ? w.y + w.h : w.y) / root.Widgets.heightOf(layout)) * 100 + '%';
+      const below = (w.y! / root.Widgets.heightOf(layout)) * height() < 20;
+      r.badge.style.top = ((below ? w.y! + w.h : w.y!) / root.Widgets.heightOf(layout)) * 100 + '%';
       r.badge.style.transform = below ? 'translate(-100%, 2px)' : 'translate(-100%, calc(-100% - 2px))';
     };
-    const geometry = (r: any, w: any, force = false) => {
+    const geometry = (r: SF.EditorCanvasRecord, w: SF.Widget, force = false) => {
       const size = force || r.width !== w.w || r.height !== w.h;
-      r.el.style.left = (w.x / root.Widgets.U) * 100 + '%';
-      r.el.style.top = (w.y / root.Widgets.heightOf(layout)) * 100 + '%';
+      r.el.style.left = (w.x! / root.Widgets.U) * 100 + '%';
+      r.el.style.top = (w.y! / root.Widgets.heightOf(layout)) * 100 + '%';
       if (size) {
         r.el.style.width = (w.w / root.Widgets.U) * 100 + '%';
         r.el.style.height = (w.h / root.Widgets.heightOf(layout)) * 100 + '%';
@@ -66,12 +72,12 @@ const EditorCanvasLib = (function (root: any) {
       labelGeometry(r, w);
       return size;
     };
-    const decorate = (r: any, w: any, selected: any) => {
+    const decorate = (r: SF.EditorCanvasRecord, w: SF.Widget, selected: SF.Widget[]) => {
       const single = selected.length === 1 && selected[0] === w;
       r.el.classList.toggle('sel', selected.includes(w));
       r.el.classList.toggle('tiny', single && (w.w < 60 || w.h < 60));
       if (r.single !== single) {
-        r.el.querySelectorAll(':scope > .h').forEach((n: any) => n.remove());
+        r.el.querySelectorAll(':scope > .h').forEach((n: Element) => n.remove());
         if (single)
           r.el.insertAdjacentHTML('beforeend', ['nw', 'ne', 'sw', 'se'].map(c => `<i class="h ${c}" data-h="${c}"></i>`).join(''));
         r.single = single;
@@ -83,7 +89,7 @@ const EditorCanvasLib = (function (root: any) {
       invalidate() {
         layoutKey = undefined;
       },
-      sync(selected: any, changed: any) {
+      sync(selected: SF.Widget[], changed: SF.Widget[] | null | undefined) {
         canvasHeight = canvas.clientHeight;
         // Layout defaults affect every widget. Pictures stay in their existing
         // background element and do not invalidate widget content.
@@ -98,7 +104,7 @@ const EditorCanvasLib = (function (root: any) {
         const all = key !== layoutKey;
         layoutKey = key;
         const wanted = new Set(layout.widgets),
-          fitting: any[] = [],
+          fitting: HTMLElement[] = [],
           dirty = changed ? new Set(changed) : null;
         for (const [w, r] of records)
           if (!wanted.has(w)) {
@@ -107,13 +113,13 @@ const EditorCanvasLib = (function (root: any) {
             records.delete(w);
           }
         let before = canvas.querySelector(':scope > .lw');
-        layout.widgets.forEach((w: any, i: any) => {
+        layout.widgets.forEach((w: SF.Widget, i: number) => {
           let r = records.get(w);
           const sig = r && dirty && !dirty.has(w) && !all ? r.signature : signature(w);
           if (!r || r.signature !== sig || all) {
             const t = canvas.ownerDocument.createElement('template');
             t.innerHTML = html(w);
-            const el = t.content.firstElementChild;
+            const el = t.content.firstElementChild as HTMLElement;
             if (r) {
               if (before === r.el) before = el;
               r.el.replaceWith(el);
@@ -134,7 +140,7 @@ const EditorCanvasLib = (function (root: any) {
         });
         if (fitting.length) fit(fitting);
       },
-      geometry(widgets: any, selected: any) {
+      geometry(widgets: SF.Widget[], selected: SF.Widget[]) {
         canvasHeight = canvas.clientHeight;
         const fitting = [];
         for (const w of widgets) {

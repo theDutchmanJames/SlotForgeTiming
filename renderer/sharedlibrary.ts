@@ -1,12 +1,19 @@
-(function (root: any) {
+(function (root: typeof globalThis) {
   'use strict';
   // One lightweight status request at a time. Never replace an editor, active
   // race, focused control or open result while someone is using it.
-  function watch({ read, canRefresh, refresh, schedule = (fn: any) => setTimeout(fn, 2000), cancel = clearTimeout, initial }: any) {
-    const version = (s: any) =>
-      Number.isSafeInteger(s?.revision) ? JSON.stringify([s.databaseId, s.recoveryId, s.revision]) : s?.changeCursor || null;
+  function watch({
+    read,
+    canRefresh,
+    refresh,
+    schedule = (fn: () => void) => setTimeout(fn, 2000),
+    cancel = clearTimeout,
+    initial
+  }: SF.SharedLibraryWatchOptions) {
+    const version = (s: SF.SharedLibraryStatus | null | undefined) =>
+      Number.isSafeInteger(s?.revision) ? JSON.stringify([s!.databaseId, s!.recoveryId, s!.revision]) : s?.changeCursor || null;
     let stopped = false,
-      timer: any,
+      timer: unknown,
       baseline = version(initial);
     async function tick() {
       try {

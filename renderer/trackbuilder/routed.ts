@@ -1,8 +1,10 @@
-(function (root: any, factory: any) {
+(function (root: any, factory: (G: unknown, S: unknown, T: unknown) => unknown) {
+  // any: the global object (globalThis): RoutedTracks is set on it
   if (typeof module === 'object' && module.exports)
     module.exports = factory(require!('./geometry.cjs'), require!('./routed-spline.js'), require!('./table-shape.js'));
   else root.RoutedTracks = factory(root.Geometry, root.RoutedSpline, root.TableShape);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (G: any, S: any, T: any) {
+  // any: the geometry modules (geometry.cjs, routed-spline.js, table-shape.js), given untyped by the wrapper
   'use strict';
   const ID = 'slotforge.routed',
     FAMILY = 'slotforge.routed.v1';
@@ -38,16 +40,17 @@
     minRadiusMm: [10, 3000],
     allowancePct: [0, 100]
   };
-  function settings(raw: any = defaults) {
+  function settings(raw: any = defaults): SF.RoutedSettings {
+    // any: parsed JSON (a routed-track profile), checked here
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid routed-track profile.');
-    const s: any = {};
+    const s: any = {}; // any: the settings, filled in field by field below
     if (raw.constructionMode !== undefined && !['sections', 'table'].includes(raw.constructionMode))
       throw Error('Choose Individual piece or Tabletop routing.');
     if (raw.constructionMode === 'table') s.constructionMode = 'table';
     s.laneCount = raw.laneCount ?? defaults.laneCount;
     if (!Number.isInteger(s.laneCount) || s.laneCount < 1 || s.laneCount > 8) throw Error('Choose 1–8 routed lanes.');
     for (const [k, [lo, hi]] of Object.entries(limits)) {
-      const v = raw[k] ?? (defaults as any)[k];
+      const v = raw[k] ?? (defaults as Record<string, unknown>)[k];
       if (!Number.isFinite(v) || v < lo || v > hi) throw Error(k + ' must be between ' + lo + ' and ' + hi + '.');
       s[k] = v;
     }
@@ -62,21 +65,24 @@
     return s;
   }
   function workspace(raw: any) {
+    // any: parsed JSON (a routed workspace), checked here
     if (raw == null) return { settings: settings(), display: 'surface' };
     if (typeof raw !== 'object' || Array.isArray(raw) || !['surface', 'conductors', 'slots'].includes(raw.display ?? 'surface'))
       throw Error('Invalid routed workspace.');
     return { settings: settings(raw.settings), display: raw.display ?? 'surface' };
   }
-  function width(s: any) {
+  function width(s: SF.RoutedSettings) {
     const edges = S.clearances(s);
     return (s.laneCount - 1) * s.laneSpacingMm + edges.first + edges.last;
   }
-  function parameters(s: any, shape: any = { type: 'straight', lengthMm: 1000 }) {
+  function parameters(s: SF.RoutedSettings, shape: any = { type: 'straight', lengthMm: 1000 }) {
+    // any: a section's shape as the builder gives it: its fields depend on its type
     s = settings(s);
     if (shape?.squeeze !== undefined && shape.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
     if (!shape || !['straight', 'curve', S.TYPE].includes(shape.type))
       throw Error('Choose a routed straight, circular corner or flowing curve.');
     const p: any = {
+      // any: a section's parameters, filled in by type below and by G.derive
       type: shape.type,
       widthMm: width(s),
       laneOffsetsMm: Array.from({ length: s.laneCount }, (_, i) => S.clearances(s).first + i * s.laneSpacingMm),
@@ -104,6 +110,7 @@
     return p;
   }
   function validateParameters(p: any) {
+    // any: a section's parameters (geometry.cjs reads and fills them)
     const s = settings(p.routed);
     if (p.squeeze !== undefined && p.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
     if (!['straight', 'curve', S.TYPE].includes(p.type) || p.laneChange)
@@ -126,15 +133,17 @@
     return s;
   }
   function geometry(p: any) {
+    // any: a section's parameters (geometry.cjs reads and fills them)
     if (p.type === S.TYPE) return S.geometry(p);
     const g = G.derive(p);
     for (const c of g.connectors) {
-      const ps = c.lanes.map((l: any) => l.position);
+      const ps = c.lanes.map((l: { position: number[] }) => l.position);
       c.position = [(ps[0][0] + ps.at(-1)[0]) / 2, (ps[0][1] + ps.at(-1)[1]) / 2];
     }
     return g;
   }
-  function definition(s: any, shape: any, id = 'routed:section', name?: any) {
+  function definition(s: SF.RoutedSettings, shape: any, id = 'routed:section', name?: string) {
+    // any: a section's shape as the builder gives it: its fields depend on its type
     const p = parameters(s, shape);
     return {
       id,
@@ -155,7 +164,7 @@
       mirror: true
     };
   }
-  function pack(s: any) {
+  function pack(s: SF.RoutedSettings) {
     s = settings(s);
     const base = Math.max(300, s.innerClearanceMm + 50);
     return {
@@ -185,6 +194,7 @@
     };
   }
   function draw(d: any, print = false, mode = 'surface') {
+    // any: a piece's definition: its parameters and geometry from geometry.cjs
     const p = d.parameters,
       s = p.routed,
       g = d.geometry;
@@ -195,7 +205,7 @@
       0.8
     );
     if (p.type === 'freeform')
-      return (typeof module === 'object' && module.exports ? require!('./freeform.js') : (globalThis as any).FreeForm).draw(d, print, mode);
+      return (typeof module === 'object' && module.exports ? require!('./freeform.js') : (globalThis as any).FreeForm).draw(d, print, mode); // any: FreeForm, a page global the types do not declare
     if (p.type === S.TYPE) {
       for (const [i, lane] of g.lanePaths.entries()) {
         if (mode !== 'slots' || print)
@@ -224,8 +234,9 @@
     }
     return body;
   }
-  function materials(items: any, defs: any) {
-    const routed = items.filter((p: any) => defs[p.definitionId].parameters.routed),
+  function materials(items: { definitionId: string }[], defs: any) {
+    // any: the pieces' definitions by id: their parameters and geometry from geometry.cjs
+    const routed = items.filter((p: { definitionId: string }) => defs[p.definitionId].parameters.routed),
       lanes = new Map();
     let tableRoutingSections = 0,
       slotMm = 0,
@@ -238,7 +249,7 @@
       const d = defs[item.definitionId],
         p = d.parameters,
         s = p.routed,
-        total = d.geometry.lanePaths.reduce((n: any, l: any) => n + l.lengthMm, 0);
+        total = d.geometry.lanePaths.reduce((n: number, l: { lengthMm: number }) => n + l.lengthMm, 0);
       slotMm += total;
       const metal = d.geometry.conductorLengthMm ?? 2 * total,
         order = metal * (1 + s.allowancePct / 100);
@@ -274,22 +285,23 @@
       localLaneTotals: [...lanes].map(([label, lengthMm]) => ({ label, lengthMm }))
     };
   }
-  function tableBounds(bounds: number[], g: any) {
+  function tableBounds(bounds: number[], g: SF.RoutedTable | null | undefined) {
     if (!g || g.kind !== 'table') return bounds;
     const x = Math.min(bounds[0], g.x),
       y = Math.min(bounds[1], g.y);
     return [x, y, Math.max(bounds[0] + bounds[2], g.x + g.lengthMm) - x, Math.max(bounds[1] + bounds[3], g.y + g.widthMm) - y];
   }
-  function drawTable(g: any, print = false) {
+  function drawTable(g: SF.RoutedTable | null | undefined, print = false) {
     return g?.kind === 'table'
       ? `<g data-table="routed"><path d="${T.path(g)}" fill="${print ? '#fcfaf5' : '#dbc8a6'}" stroke="${print ? '#aaa' : '#a38c66'}" stroke-width="2"/><text x="${g.x + 15}" y="${g.y + 32}" font-size="20" fill="#655945">Table · ${T.description(g)}</text></g>`
       : '';
   }
   function shapeOf(p: any) {
+    // any: a section's parameters (geometry.cjs reads and fills them)
     return p.type === S.TYPE
       ? {
           type: S.TYPE,
-          controlPointsMm: p.controlPointsMm.map((v: any) => v.slice()),
+          controlPointsMm: p.controlPointsMm.map((v: number[]) => v.slice()),
           ...(p.squeeze !== undefined ? { squeeze: structuredClone(p.squeeze) } : {})
         }
       : p.type === 'straight'
@@ -297,15 +309,16 @@
         : { type: 'curve', slotRadiusMm: p.innerRadiusMm + S.clearances(p.routed).first, angleDeg: p.angleDeg };
   }
   function minimumRadii(d: any) {
+    // any: a piece's definition: its parameters and geometry from geometry.cjs
     return [S.TYPE, 'freeform'].includes(d.parameters.type)
       ? d.geometry.minRadiiMm
       : d.parameters.type === 'curve'
-        ? d.geometry.lanePaths.map((l: any) => l.segments[0].radiusMm)
+        ? d.geometry.lanePaths.map((l: { segments: { radiusMm: number }[] }) => l.segments[0].radiusMm)
         : d.geometry.lanePaths.map(() => null);
   }
   // Circles number lanes from inside out. A negative reference turn plus the
   // opposite placement reflection preserves those lane and edge assignments.
-  function flowingFromCurve(s: any, shape: any, flip = false) {
+  function flowingFromCurve(s: SF.RoutedSettings, shape: { slotRadiusMm: number; angleDeg: number; type?: string }, flip = false) {
     s = settings(s);
     parameters(s, shape);
     const radius = shape.slotRadiusMm + ((s.laneCount - 1) * s.laneSpacingMm) / 2,

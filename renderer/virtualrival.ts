@@ -1,10 +1,13 @@
 // Recorded opponents run on the race clock, never through physical lane input.
 const VirtualRivalLib = (function (root: any) {
-  const copy = (x: any) => JSON.parse(JSON.stringify(x)),
+  // any: the page's global object (window, or globalThis in Node): VirtualRival is set on it
+  const copy = (x: unknown) => JSON.parse(JSON.stringify(x)),
     text = (x?: string | null) => String(x || '').slice(0, 160),
-    num = (v: any, d: any, min: any, max: any) => (Number.isFinite(Number(v)) && v !== '' ? Math.max(min, Math.min(max, Number(v))) : d);
+    num = (v: unknown, d: number, min: number, max: number) =>
+      Number.isFinite(Number(v)) && v !== '' ? Math.max(min, Math.min(max, Number(v))) : d;
   const MAX_LAPS = 100000;
-  function clean(v: any = {}) {
+  function clean(v: any = {}): SF.VirtualRivalProfile {
+    // any: parsed JSON, checked below (a Rival Setup as saved or typed in, checked field by field)
     return {
       name: text(v.name) || 'Virtual Rival',
       trackId: text(v.trackId),
@@ -17,8 +20,8 @@ const VirtualRivalLib = (function (root: any) {
       carName: text(v.carName),
       recording: (Array.isArray(v.recording) ? v.recording : [])
         .slice(0, MAX_LAPS)
-        .filter((l: any) => l && Number.isFinite(l.time) && l.time >= 1 && l.time <= 86400000)
-        .map((l: any) => ({
+        .filter((l: { time: number } | null) => l && Number.isFinite(l.time) && l.time >= 1 && l.time <= 86400000)
+        .map((l: { time: number; lap?: unknown; pit?: unknown; invalid?: unknown }) => ({
           time: l.time,
           lap: Math.max(1, Math.floor(Number(l.lap) || 1)),
           pit: l.pit === true,
@@ -34,26 +37,29 @@ const VirtualRivalLib = (function (root: any) {
       canFinish: v.canFinish === true
     };
   }
-  const sequence = (v: any) => {
+  const sequence = (v: unknown) => {
     const p = clean(v);
     return p.recording
-      .filter((l: any) => !l.invalid && (p.includePits || !l.pit) && l.lap >= p.from && l.lap <= p.to)
-      .map((l: any) => ({ ...l, time: (l.time * 100) / p.speed }));
+      .filter(l => !l.invalid && (p.includePits || !l.pit) && l.lap >= p.from && l.lap <= p.to)
+      .map(l => ({ ...l, time: (l.time * 100) / p.speed }));
   };
-  function capture(session: any, laps: any, driverId: string, heat: string | number | null | undefined) {
+  function capture(session: any, laps: SF.LapFields[] | null | undefined, driverId: string, heat: string | number | null | undefined) {
+    // any: a saved session, or nothing (read as {} then)
     const s = session || {},
       rows = (laps || [])
         .filter(
-          (l: any) =>
+          (l: SF.LapFields) =>
             l.sessionId === s.id &&
             l.driverId === driverId &&
             !l.virtualRival &&
             (heat === undefined || String(l.heat || '') === String(heat))
         )
-        .sort((a: any, b: any) => Number(a.lapNumber) - Number(b.lapNumber));
+        .sort((a: SF.LapFields, b: SF.LapFields) => Number(a.lapNumber) - Number(b.lapNumber));
     const who =
-      (s.heatResults || []).find((h: any) => String(h.heat) === String(heat))?.rows?.find((x: any) => x.driverId === driverId) ||
-      (s.standings || []).find((x: any) => x.driverId === driverId) ||
+      (s.heatResults || [])
+        .find((h: SF.HeatResult) => String(h.heat) === String(heat))
+        ?.rows?.find((x: SF.Standing) => x.driverId === driverId) ||
+      (s.standings || []).find((x: SF.Standing) => x.driverId === driverId) ||
       {};
     return {
       sourceId: s.id,
@@ -64,8 +70,8 @@ const VirtualRivalLib = (function (root: any) {
       trackName: s.trackName || '',
       carName: who.carName || '',
       from: 1,
-      to: rows.reduce((n: number, l: any) => Math.max(n, Number(l.lapNumber) || 1), 1),
-      recording: rows.map((l: any) => ({
+      to: rows.reduce((n: number, l: SF.LapFields) => Math.max(n, Number(l.lapNumber) || 1), 1),
+      recording: rows.map((l: SF.LapFields) => ({
         lap: Number(l.lapNumber) || 1,
         time: l.time,
         pit: !!l.pit,
@@ -73,7 +79,7 @@ const VirtualRivalLib = (function (root: any) {
       }))
     };
   }
-  function issues(profile: any, trackId?: string) {
+  function issues(profile: unknown, trackId?: string) {
     const p = clean(profile);
     return [
       !p.trackId ? 'Choose a saved recording with a track.' : '',
@@ -84,10 +90,10 @@ const VirtualRivalLib = (function (root: any) {
   }
   // Legacy lists contain driver IDs; new entries may override the driver's
   // default replay for this race setup without changing the database driver.
-  const selection = (raw: any) =>
+  const selection = (raw: string | { driverId?: string; profileId?: string } | null | undefined) =>
     typeof raw === 'string' ? { driverId: raw, profileId: '' } : { driverId: text(raw?.driverId), profileId: text(raw?.profileId) };
-  function entries(ids: any, drivers: any, profiles: any, trackId?: string) {
-    const out: any[] = [],
+  function entries(ids: unknown, drivers: SF.Driver[], profiles: SF.VirtualRivalSystem[], trackId?: string) {
+    const out: SF.VirtualRivalEntry[] = [],
       errors = [];
     const seen = new Set(),
       list = Array.isArray(ids) ? ids : [];
@@ -101,8 +107,8 @@ const VirtualRivalLib = (function (root: any) {
           return;
         }
         seen.add(id);
-        const d = drivers.find((x: any) => x.id === id),
-          p = d && profiles.find((x: any) => x.id === (profileId || d.virtualRivalSystem));
+        const d = drivers.find((x: SF.Driver) => x.id === id),
+          p = d && profiles.find((x: SF.VirtualRivalSystem) => x.id === (profileId || d.virtualRivalSystem));
         if (!d || d.driverType !== 'virtual') {
           errors.push('Choose a virtual driver from the database.');
           return;
@@ -129,12 +135,13 @@ const VirtualRivalLib = (function (root: any) {
       });
     return { entries: out, errors };
   }
-  const isDriver = (row: any, drivers: any) => drivers.some((d: any) => d.id === row?.driverId && d.driverType === 'virtual');
-  function gridEntries(rows: any, drivers: any, profiles: any, trackId?: string) {
+  const isDriver = (row: { driverId?: string } | null | undefined, drivers: SF.Driver[]) =>
+    drivers.some((d: SF.Driver) => d.id === row?.driverId && d.driverType === 'virtual');
+  function gridEntries(rows: SF.HomeLaneRow[], drivers: SF.Driver[], profiles: SF.VirtualRivalSystem[], trackId?: string) {
     const result = entries(
       rows
-        .filter((r: any) => !r.absent && isDriver(r, drivers))
-        .map((r: any) => ({ driverId: r.driverId, profileId: r.rivalProfileId || '' })),
+        .filter((r: SF.HomeLaneRow) => !r.absent && isDriver(r, drivers))
+        .map((r: SF.HomeLaneRow) => ({ driverId: r.driverId, profileId: r.rivalProfileId || '' })),
       drivers,
       profiles,
       trackId
@@ -144,18 +151,20 @@ const VirtualRivalLib = (function (root: any) {
   // Keep row/lane identity, but never construct a physical car for a replay.
   // Bound configurations are also accepted when a viewer/resume reconstructs
   // an engine whose entries have already been split. Legacy extra rivals stay valid.
-  function bindGrid(entries = [], rivals = []) {
-    const gridIds = new Set(rivals.filter((e: any) => e.grid).map((e: any) => e.driverId));
-    const physical = entries.filter((e: any) => !gridIds.has(e.driverId));
-    const virtualRivals = rivals.flatMap((e: any) => {
+  function bindGrid(entries: SF.RaceEntry[] = [], rivals: SF.VirtualRivalEntry[] = []) {
+    const gridIds = new Set<string | undefined>(
+      rivals.filter((e: SF.VirtualRivalEntry) => e.grid).map((e: SF.VirtualRivalEntry) => e.driverId)
+    );
+    const physical = entries.filter((e: SF.RaceEntry) => !gridIds.has(e.driverId));
+    const virtualRivals = rivals.flatMap((e: SF.VirtualRivalEntry) => {
       if (!e.grid) return [e];
-      const row: any = entries.find((r: any) => r.driverId === e.driverId);
+      const row = entries.find((r: SF.RaceEntry) => r.driverId === e.driverId);
       if (row) return [{ ...e, lane: row.lane, participant: row.participant }];
-      return Number.isInteger(e.lane) && e.lane >= 0 && e.lane < 8 && !physical.some((r: SF.RaceEntry) => r.lane === e.lane) ? [e] : [];
+      return Number.isInteger(e.lane) && e.lane! >= 0 && e.lane! < 8 && !physical.some((r: SF.RaceEntry) => r.lane === e.lane) ? [e] : [];
     });
     return { entries: physical, virtualRivals };
   }
-  function makeCar(entry: any, i: number) {
+  function makeCar(entry: SF.VirtualRivalEntry, i: number) {
     return {
       driverId: entry.driverId,
       driverName: entry.driverName + ' · Virtual',
@@ -166,7 +175,7 @@ const VirtualRivalLib = (function (root: any) {
       carName: entry.profile.carName,
       carId: '',
       participant: entry.participant ?? 'rival:' + entry.driverId,
-      lane: entry.grid && Number.isInteger(entry.lane) && entry.lane >= 0 && entry.lane < 8 ? entry.lane : -1 - i,
+      lane: entry.grid && Number.isInteger(entry.lane) && entry.lane! >= 0 && entry.lane! < 8 ? entry.lane! : -1 - i,
       virtualRival: true,
       comparisonOnly: entry.profile.mode !== 'competitor',
       profile: entry.profile,
@@ -196,18 +205,19 @@ const VirtualRivalLib = (function (root: any) {
       place: 0
     };
   }
-  function attach(R: any, cfg: any) {
+  function attach(R: any, cfg: SF.Race['cfg']) {
+    // any: a race of the engine: the rivals are set on it (rivals, syncRivals, displayStandings) and its methods wrapped
     const specs = (cfg.virtualRivals || [])
       .slice(0, 8)
-      .filter((e: any) => e && e.profile && !issues(e.profile).length)
-      .map((e: any) => ({ ...e, profile: clean(e.profile) }));
+      .filter((e: SF.VirtualRivalEntry | null) => e && e.profile && !issues(e.profile).length)
+      .map((e: SF.VirtualRivalEntry) => ({ ...e, profile: clean(e.profile) }));
     R.rivals = specs.map(makeCar);
     if (!specs.length) {
       R.displayStandings = () => R.standings();
       return;
     }
-    const sequences = specs.map((e: any) => sequence(e.profile));
-    const next = (c: any, k: number) => {
+    const sequences = specs.map((e: SF.VirtualRivalEntry) => sequence(e.profile));
+    const next = (c: SF.VirtualRivalCar, k: number) => {
       const a = sequences[k],
         p = c.profile,
         n = c.laps.length;
@@ -219,8 +229,9 @@ const VirtualRivalLib = (function (root: any) {
             ? { time: (p.reference * 1000 * 100) / p.speed, pit: false }
             : null;
     };
-    const length = (c: any) => c.profile.laneLength || cfg.distance?.lanes?.[0]?.length || cfg.compare?.lanes?.[0]?.length || 0;
-    const limit = (c: any) => {
+    const length = (c: SF.VirtualRivalCar) =>
+      c.profile.laneLength || cfg.distance?.lanes?.[0]?.length || cfg.compare?.lanes?.[0]?.length || 0;
+    const limit = (c: SF.VirtualRivalCar) => {
       if (cfg.type !== 'race') return 0;
       if (!cfg.distance) return Number(cfg.laps) || 0;
       if (cfg.distance.mode === 'laps') return Number(cfg.distance.lanes?.[0]?.laps) || 0;
@@ -240,7 +251,7 @@ const VirtualRivalLib = (function (root: any) {
     R.syncRivals = (elapsed: number, allowFinish = false) => {
       const el = Math.max(0, Number(elapsed) || 0);
       let finishAt = Infinity;
-      R.rivals.forEach((c: any, k: number) => {
+      R.rivals.forEach((c: SF.VirtualRivalCar, k: number) => {
         if (el < c.total) {
           R.rivals[k] = c = makeCar(specs[k], k);
         }
@@ -269,7 +280,7 @@ const VirtualRivalLib = (function (root: any) {
       pause = R.pause,
       stop = R.stop,
       restore = R.restore;
-    R.start = (t: number): any => {
+    R.start = (t: number): false | void => {
       if (start(t) === false) return false;
       R.rivals = specs.map(makeCar);
     };
@@ -277,7 +288,7 @@ const VirtualRivalLib = (function (root: any) {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), true);
       tick(t);
     };
-    R.cross = (i: number, t: number, o: any) => {
+    R.cross = (i: number, t: number, o: unknown) => {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), true);
       return cross(i, t, o);
     };
@@ -289,7 +300,7 @@ const VirtualRivalLib = (function (root: any) {
       if (R.status === 'running') R.syncRivals(R.elapsed(t), false);
       stop(t);
     };
-    R.restore = (s: any) => {
+    R.restore = (s: unknown) => {
       const ok = restore(s);
       if (ok) R.syncRivals(R.elapsed(R.status === 'paused' ? R.pausedAt : R.endAt), false);
       return ok;
@@ -297,13 +308,15 @@ const VirtualRivalLib = (function (root: any) {
     R.displayStandings = () => classify(R, R.standings());
   }
   function classify(R: any, physical: any) {
+    // any: a race of the engine with its rivals; its standings (R.standings()), the rivals' rows joined in
     if (!R.rivals?.length) return physical;
     const best = R.type === 'practice' || R.type === 'qualifying',
-      all = physical.concat(R.rivals.map((car: any, i: number) => ({ car, index: -1 - i, pos: 0, gap: '' }))),
-      comp = all.filter((x: any) => !x.car.comparisonOnly);
-    const laps = (c: any) => R.lapsOf(c),
-      time = (c: any) => R.timeOf(c),
+      all = physical.concat(R.rivals.map((car: any, i: number) => ({ car, index: -1 - i, pos: 0, gap: '' }))), // any: a car of the race or a rival
+      comp = all.filter((x: any) => !x.car.comparisonOnly); // any: a row of the standings: a car of the race or a rival
+    const laps = (c: any) => R.lapsOf(c), // any: a car of the race or a rival
+      time = (c: any) => R.timeOf(c), // any: a car of the race or a rival
       sum = (c: any, n: number) =>
+        // any: a car of the race or a rival
         c.laps.slice(0, n).reduce((a: number, b: number) => a + b, 0) +
         (c.total - c.laps.reduce((a: number, b: number) => a + b, 0)) +
         time(c) -
@@ -312,28 +325,33 @@ const VirtualRivalLib = (function (root: any) {
     // are inserted using the same lap/time or best-lap measure.
     const ds = R.cfg.distance || R.cfg.compare,
       progress = (c: any) =>
+        // any: a car of the race or a rival
         ds
           ? laps(c) *
             (c.virtualRival
               ? c.profile.laneLength || ds.lanes?.[0]?.length || 0
-              : ds.lanes?.find((l: any) => l.lane === c.lane)?.length || 0)
+              : ds.lanes?.find((l: { lane: number; length?: number }) => l.lane === c.lane)?.length || 0)
           : laps(c);
     const compare = (a: any, b: any) =>
+      // any: rows of the standings: cars of the race or rivals
       Number(!!a.car.dq) - Number(!!b.car.dq) ||
       Number(!!a.car.retired) - Number(!!b.car.retired) ||
       (best ? (a.car.best ?? Infinity) - (b.car.best ?? Infinity) : progress(b.car) - progress(a.car) || time(a.car) - time(b.car));
     const sorted = physical.slice();
     for (const x of comp.filter((x: any) => x.car.virtualRival)) {
-      let i = sorted.findIndex((y: any) => compare(x, y) < 0);
+      // any: a row of the standings: a car of the race or a rival
+      let i = sorted.findIndex((y: any) => compare(x, y) < 0); // any: a row of the standings: a car of the race or a rival
       if (i < 0) i = sorted.length;
       sorted.splice(i, 0, x);
     }
     const lead = sorted[0]?.car;
     const gapMs = (c: any) =>
+      // any: a car of the race or a rival
       !best && !ds && lead && c !== lead && c.laps.length && !c.dq && !c.retired
         ? Math.max(0, sum(c, c.laps.length) - sum(lead, c.laps.length))
         : null;
     const gap = (c: any) =>
+      // any: a car of the race or a rival
       c.dq
         ? 'DQ'
         : c.retired
@@ -353,15 +371,17 @@ const VirtualRivalLib = (function (root: any) {
     // calculations, including distance interpolation and review adjustments.
     return sorted
       .map((x: any, i: number) => ({
+        // any: a row of the standings: a car of the race or a rival
         ...x,
         pos: i + 1,
         physicalPos: x.car.virtualRival ? null : x.pos,
         gapMs: !x.car.virtualRival && lead === physical[0]?.car ? null : gapMs(x.car),
         gap: !x.car.virtualRival && lead === physical[0]?.car ? x.gap : gap(x.car)
       }))
-      .concat(all.filter((x: any) => x.car.comparisonOnly).map((x: any) => ({ ...x, pos: '—', gapMs: gapMs(x.car), gap: gap(x.car) })));
+      .concat(all.filter((x: any) => x.car.comparisonOnly).map((x: any) => ({ ...x, pos: '—', gapMs: gapMs(x.car), gap: gap(x.car) }))); // any: rows of the standings: cars of the race or rivals
   }
   const fmt = (n: any) => {
+    // any: a time in ms (gapMs gives null for none, which is never written)
     let m = Math.floor(n / 60000),
       s = ((n % 60000) / 1000).toFixed(3);
     if (Number(s) >= 60) {
@@ -371,9 +391,10 @@ const VirtualRivalLib = (function (root: any) {
     return m ? m + ':' + s.padStart(6, '0') : s;
   }; // (59.9996 s is 1:00.000, as RaceEngine.fmtTime)
   function summary(R: any, details = true) {
+    // any: a race of the engine with its rivals
     return R.displayStandings()
-      .filter((x: any) => x.car.virtualRival)
-      .map((x: any) => ({
+      .filter((x: { car: { virtualRival?: unknown } }) => x.car.virtualRival)
+      .map((x: { pos: number | string; gap: string; car: SF.VirtualRivalCar }) => ({
         pos: x.pos,
         lane: x.car.lane,
         driverId: x.car.driverId,
@@ -389,11 +410,12 @@ const VirtualRivalLib = (function (root: any) {
       }));
   }
   function savedStandings(session: any) {
+    // any: a saved session: its rival classification is read as it is
     if (!session.rivalClassification?.length) return session.standings || [];
     return session.rivalClassification
-      .map((row: any) => {
+      .map((row: { virtualRival?: boolean; physicalPos?: number | null; pos: number | string; driverId?: string }) => {
         const source = (row.virtualRival ? session.virtualRivals : session.standings) || [];
-        const result = source.find((x: any) =>
+        const result = source.find((x: SF.Standing) =>
           !row.virtualRival && row.physicalPos != null ? x.pos === row.physicalPos : x.driverId === row.driverId
         );
         return result ? { ...result, pos: row.pos, physicalPos: row.virtualRival ? null : result.pos } : null;
@@ -401,11 +423,17 @@ const VirtualRivalLib = (function (root: any) {
       .filter(Boolean);
   }
   function historyHtml(session: any) {
+    // any: a saved session: its rival classification and rivals are read as they are
     const escape = (s: string | number | null | undefined) =>
-      String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+      String(s ?? '').replace(
+        /[&<>"']/g,
+        c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+      );
     const rows = session.rivalClassification?.length
       ? savedStandings(session)
-      : (session.virtualRivals || []).flatMap((x: any) => (x.rivals ? x.rivals.map((r: any) => ({ ...r, heat: x.heat })) : x));
+      : (session.virtualRivals || []).flatMap((x: SF.Standing & { rivals?: SF.Standing[] }) =>
+          x.rivals ? x.rivals.map((r: SF.Standing) => ({ ...r, heat: x.heat })) : x
+        );
     if (!rows.length) return '';
     return (
       '<section class="vr-live-summary"><h4>' +
@@ -414,6 +442,7 @@ const VirtualRivalLib = (function (root: any) {
       rows
         .map(
           (x: any) =>
+            // any: a row of the rivals' history, read as it is and written as text
             `<tr><td>${escape(x.driverName)}${x.heat ? ' · Heat ' + escape(x.heat) : ''}</td><td>${x.comparisonOnly ? 'Comparison' : escape(x.pos)}</td><td>${escape(x.laps)}</td><td>${x.best == null ? '–' : fmt(x.best)}</td><td>${fmt(x.total + (x.penalty || 0) + (x.adjMs || 0))}</td></tr>`
         )
         .join('') +
