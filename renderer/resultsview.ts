@@ -25,7 +25,7 @@ const ResultsView = (() => {
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
-  const cleanKey = (v: any, d: string, keys = KEYS) => (keys.has(v) ? v : d); // any: a stored value, kept only when it is one of the keys
+  const cleanKey = (v: unknown, d: string, keys = KEYS) => (keys.has(v as string) ? (v as string) : d); // (a stored value, kept only when it is one of the keys)
   const cleanFact = (v: string | undefined, d: string, optional?: boolean) => (optional && v === 'none' ? 'none' : cleanKey(v, d));
   const clean = (v: any) => {
     // any: parsed JSON, checked below (the setting as saved)
@@ -173,7 +173,10 @@ const ResultsView = (() => {
         featured = facts[0] || { key: 'laps', value: value(eng, c, 'laps', ctx, x) };
       return `<article class="result-card${c.dq ? ' dq' : ''}" style="--lane-stripe:${escText(colour)}"><header class="result-cardhead"><span class="result-ident">${avatar(c)}${position(x)}</span><div><strong>${escText(c.driverName)}</strong>${MC ? MC.badge(x) : ''}<span>${escText(c.carName || 'No car selected')} · ${c.aggregate ? 'Heat event' : c.virtualRival ? (c.comparisonOnly ? 'Virtual · comparison' : 'Virtual competitor') : 'Lane ' + (c.lane + 1)}</span></div></header><div class="result-summary"><div class="result-feature"><span>${escText(label(featured.key))}</span><strong>${escText(show(featured.key, featured.value, x))}</strong></div>${facts
         .slice(1)
-        .map((f: any) => `<div><span>${escText(label(f.key))}</span><strong>${escText(show(f.key, f.value, x))}</strong></div>`) // any: a fact: { key, value }
+        .map(
+          (f: { key: string; value: string | number | null }) =>
+            `<div><span>${escText(label(f.key))}</span><strong>${escText(show(f.key, f.value, x))}</strong></div>`
+        ) // (a fact)
         .join(
           ''
         )}</div>${c.dq ? '<p class="result-state">Disqualified</p>' : c.retired ? '<p class="result-state">Did not finish</p>' : ''}</article>`;
@@ -190,7 +193,10 @@ const ResultsView = (() => {
         tone = podiumTone(n);
       return `<article class="results-spotlight results-spotlight-${tone}${featured ? ' results-spotlight-featured' : ''}" style="--lane-stripe:${escText(colour)}"><header class="results-spotlight-head"><span class="result-ident">${avatar(c)}${position(x)}</span><div><p>${placeWord(n)}</p><h2>${escText(c.driverName)}</h2>${MC ? MC.badge(x) : ''}<span>${escText(c.carName || 'No car selected')} · ${c.aggregate ? 'Heat event' : c.virtualRival ? (c.comparisonOnly ? 'Virtual · comparison' : 'Virtual competitor') : 'Lane ' + (c.lane + 1)}</span></div></header><div class="results-spotlight-summary"><div class="result-feature"><span>${escText(label(primary.key))}</span><strong>${escText(show(primary.key, primary.value, x))}</strong></div>${facts
         .slice(1)
-        .map((f: any) => `<div><span>${escText(label(f.key))}</span><strong>${escText(show(f.key, f.value, x))}</strong></div>`) // any: a fact: { key, value }
+        .map(
+          (f: { key: string; value: string | number | null }) =>
+            `<div><span>${escText(label(f.key))}</span><strong>${escText(show(f.key, f.value, x))}</strong></div>`
+        ) // (a fact)
         .join(
           ''
         )}</div>${c.dq ? '<p class="result-state">Disqualified</p>' : c.retired ? '<p class="result-state">Did not finish</p>' : ''}</article>`;

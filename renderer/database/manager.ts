@@ -503,18 +503,18 @@ async function mountManagerPage(box: any, e: SF.Entity) {
           viewFocus(box, cb);
         }
       };
-  box.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
+  box.onchange = async (ev: SF.DomEventOn<SF.FormControl>) => {
     const t = ev.target;
     if (garage && t.matches('[data-gx-sort]')) {
       (garageView.sort as Record<string, string>)[e] = t.value;
       return mountManager(box, e);
     }
     if (garage && t.matches('[data-pick],[data-pick-all]')) {
-      if (t.dataset.pick) t.checked ? gxPicked.add(t.dataset.pick) : gxPicked.delete(t.dataset.pick);
-      else for (const i of gxShown) t.checked ? gxPicked.add(i.id) : gxPicked.delete(i.id);
+      if (t.dataset.pick) (t as HTMLInputElement).checked ? gxPicked.add(t.dataset.pick) : gxPicked.delete(t.dataset.pick);
+      else for (const i of gxShown) (t as HTMLInputElement).checked ? gxPicked.add(i.id) : gxPicked.delete(i.id);
       return mountManager(box, e);
     }
-    if (viewChange) return viewChange(ev);
+    if (viewChange) return viewChange(ev as SF.DomEventOn<HTMLInputElement>);
   };
   // ---- (2.4.0) what the menus and the buttons of a Garage list do ----
   const remount = () => (manager?.box === box && manager.e === e && box.isConnected !== false ? mountManager(box, e) : null);

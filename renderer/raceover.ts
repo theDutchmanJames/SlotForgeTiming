@@ -216,44 +216,46 @@ const RaceOverLib = (function (root: any) {
     // any: ChampPts.awardView (untyped)
     if (!view || view.state !== 'race' || !view.after) return '';
     const after = view.after.drivers || [],
-      gain = new Map<string, any>((view.rows || []).filter((x: any) => !x.guest).map((x: any) => [x.driverId, x])), // any: a row of that view; any: the same; any: the same
+      gain = new Map<string | undefined, SF.ChampEntrant & SF.ChampFigures>(
+        (view.rows || [])
+          .filter((x: SF.ChampEntrant & SF.ChampFigures) => !x.guest)
+          .map((x: SF.ChampEntrant & SF.ChampFigures) => [x.driverId, x])
+      ),
       top = after.length ? after[0].total : 0;
     const cols = view.after.cols || [],
       at = view.round - 1,
       rounds = view.total || cols.length;
     const track = `<ul class="ro-trk ch" aria-label="The rounds">${Array.from({ length: rounds }, (_, i) => `<li class="${i <= at ? 'done' : i === at + 1 ? 'next' : 'later'}"><b>R${i + 1}</b></li>`).join('')}</ul>`;
-    const mv = (d: any) => {
-      // any: a driver of that view
+    const mv = (d: SF.ChampDriverRow) => {
       const g = gain.get(d.id),
         was = g && g.posBefore,
-        diff = was ? was - d.pos : 0;
+        diff = was ? was - d.pos! : 0; // (the standings give every driver a place)
       return diff > 0
         ? `<span class="ro-mv up">▲ ${diff}</span>`
         : diff < 0
           ? `<span class="ro-mv dn">▼ ${-diff}</span>`
           : '<span class="ro-mv eq">–</span>';
     };
-    const plus = (d: any) => {
-      // any: a driver of that view
+    const plus = (d: SF.ChampDriverRow) => {
       const g = gain.get(d.id);
       return g && g.change ? `<span class="ro-plus">+${esc(num(g.change))}</span>` : '<span class="ro-plus none">0</span>';
     };
-    const gapOf = (d: any) => (d.pos === 1 ? 'Leader' : `−${num(top - d.total)}`); // any: a driver of that view
+    const gapOf = (d: SF.ChampDriverRow) => (d.pos === 1 ? 'Leader' : `−${num(top - d.total)}`);
     const pod = after
       .slice(0, 3)
       .map(
-        (d: any) =>
-          // any: a driver of that view
+        (d: SF.ChampDriverRow) =>
           `<div class="ro-pc p${esc(d.pos)}"><div class="t"><i>${esc(d.pos)}</i><b>${esc(d.name)}</b></div><div class="v">${esc(num(d.total))} <small>pts</small></div><div class="d">${mv(d)} <span>${esc(gapOf(d))}</span> ${plus(d)}</div></div>`
       )
       .join('');
     // (a big roster: everyone with points (at least three rows); the drivers without a point are one line)
-    const shown = after.filter((d: any, i: number) => i < 3 || (gain.get(d.id) && gain.get(d.id).change) || Number(d.total) > 0), // any: a driver of that view
+    const shown = after.filter(
+        (d: SF.ChampDriverRow, i: number) => i < 3 || (gain.get(d.id) && gain.get(d.id)!.change) || Number(d.total) > 0
+      ),
       zero = after.length - shown.length;
     const table = `<table class="ro-st"><thead><tr><th>Pos</th><th>Driver</th><th class="c">Move</th><th class="r">This race</th><th class="r">Total</th></tr></thead><tbody>${shown
       .map(
-        (d: any) =>
-          // any: a driver of that view
+        (d: SF.ChampDriverRow) =>
           `<tr><td><span class="ro-pos sm p${esc(d.pos)}">${esc(d.pos)}</span></td><td><b>${esc(d.name)}</b> <small class="ro-mut">${esc(d.pos === 1 ? '' : gapOf(d))}</small></td><td class="c">${mv(d)}</td><td class="r">${plus(d)}</td><td class="ro-pts" style="--w:${top > 0 ? Math.round((100 * d.total) / top) : 0}%">${esc(num(d.total))}<i></i></td></tr>`
       )
       .join(
@@ -286,15 +288,15 @@ const RaceOverLib = (function (root: any) {
   // (2.5.3, SlotForgeRestyle.md "Photo Finish") where every car was when the winner crossed the line: a track strip with the finish line, each car of the
   // winner's lap at its place, the gap in time and, with the length of its lane, in metres (the gap at the car's own speed on its best lap). A car more
   // than a lap away, a lap or more down, or out of the race is a dimmed line without a car. o.photo: { lens: [metres per lane], unit: 'm' | 'ft' }.
-  function photoFinish(f: any, o: ROOptions = {}): string {
-    // any: figures (the times of its rows may be null: Number.isFinite checks them)
+  function photoFinish(f: ReturnType<typeof figures>, o: ROOptions = {}): string {
     const p = o.photo,
       rows = f.rows || [],
       w = rows[0];
     if (!p || rows.length < 2 || !w || !Number.isFinite(w.total) || w.out) return '';
     const lens = (Array.isArray(p.lens) ? p.lens : []).map(Number),
       anyLen = lens.find((x: number) => x > 0) || null,
-      lenOf = (x: any): number | null => (Number.isInteger(x.lane) && lens[x.lane] > 0 ? lens[x.lane] : anyLen); // any: a row of figures
+      lenOf = (x: { lane: number | null | undefined }): number | null =>
+        Number.isInteger(x.lane) && lens[x.lane!] > 0 ? lens[x.lane!] : anyLen;
     const ft = p.unit === 'ft',
       dist = (m: number) =>
         ft
@@ -306,24 +308,22 @@ const RaceOverLib = (function (root: any) {
             : m.toFixed(1) + ' m';
     // every row: its gap in ms (the same laps only, the time on the track: penalties and corrections are not where the car was), the metres, and whether
     // it is on the strip (within a lap of the line). When a penalty or correction put a car behind that was on the track ahead, there is no photo.
-    const raw = (x: any) => (Number.isFinite(x.raw) ? x.raw : x.total), // any: a row of figures
-      wr = raw(w);
-    if (rows.some((x: any) => x !== w && !x.out && x.laps === w.laps && Number.isFinite(raw(x)) && raw(x) < wr)) return ''; // any: a row of figures
-    const at = rows.map((x: any, i: number) => {
-      // any: a row of figures
+    const raw = (x: { raw: number | null; total: number | null }) => (Number.isFinite(x.raw) ? x.raw : x.total),
+      wr = raw(w)!; // (the winner's time is finite: checked above)
+    if (rows.some(x => x !== w && !x.out && x.laps === w.laps && Number.isFinite(raw(x)) && raw(x)! < wr)) return '';
+    const at = rows.map((x, i: number) => {
       if (i === 0) return { x, gap: 0, m: 0, on: true };
       if (x.out || x.laps !== w.laps || !Number.isFinite(raw(x))) return { x, on: false };
-      const gap = raw(x) - wr,
+      const gap = raw(x)! - wr,
         len = lenOf(x),
         m = len && x.best ? (len * gap) / x.best : null,
         within = x.best ? gap <= x.best : false;
       return { x, gap, m, on: within, laps: x.best ? gap / x.best : null };
     });
-    const metric = (a: any) => (anyLen ? a.m : a.gap), // any: a car on the strip
-      shown = at.filter((a: any) => a.on), // any: a car on the strip
-      far = Math.max(anyLen ? 1.5 : 300, ...shown.map((a: any) => Number(metric(a)) || 0)); // any: a car on the strip
-    const line = (a: any) => {
-      // any: a car on the strip
+    const metric = (a: (typeof at)[number]) => (anyLen ? a.m : a.gap),
+      shown = at.filter(a => a.on),
+      far = Math.max(anyLen ? 1.5 : 300, ...shown.map(a => Number(metric(a)) || 0));
+    const line = (a: (typeof at)[number]) => {
       const x = a.x,
         c = colorOf(o, x.lane),
         has = a.m !== null && a.m !== undefined,
@@ -334,7 +334,7 @@ const RaceOverLib = (function (root: any) {
             : a.on
               ? a.gap === 0
                 ? '<small>Dead heat</small>'
-                : `<small${has ? ' class="t"' : ''}>${esc('+' + s3(a.gap) + ' s')}</small>${has ? `<em>${esc(dist(a.m))} behind</em>` : ''}`
+                : `<small${has ? ' class="t"' : ''}>${esc('+' + s3(a.gap!) + ' s')}</small>${has ? `<em>${esc(dist(a.m!))} behind</em>` : ''}`
               : `<small>${esc(x.out || x.gap || '')}</small>${back ? `<em>${esc(back)}</em>` : ''}`;
       const where = a.on ? Math.min(1, (Number(metric(a)) || 0) / far) : 0;
       return `<div class="ro-pfr${a.on ? '' : ' down'}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="who"><span class="ro-pos p${esc(x.pos)}">${esc(x.pos)}</span><b>${esc(x.name)}</b>${s}</span><span class="ro-pfl" style="--p:${where.toFixed(3)}">${a.on ? `<i class="ro-pfcar"></i>${x !== w ? '<i class="ro-pfgap"></i>' : ''}` : ''}</span></div>`;
@@ -344,7 +344,7 @@ const RaceOverLib = (function (root: any) {
         ...new Set<number>(
           rows
             .map(lenOf)
-            .filter((x: any) => x > 0) // any: a lap length or null
+            .filter((x: any): x is number => x > 0) // any: a lap length or null (null > 0 is false, a comparison TypeScript refuses)
             .map((x: number) => Math.round(x * 100) / 100)
         )
       ],
@@ -354,12 +354,12 @@ const RaceOverLib = (function (root: any) {
           ? dist(used[0]) + ' lap'
           : `lanes ${dist(Math.min(...used))} to ${dist(Math.max(...used))}`;
     // the line under the strip: the first car behind the winner on the strip; a dead heat; or nobody within a lap
-    const next = at.slice(1).find((a: any) => a.on); // any: a car on the strip
+    const next = at.slice(1).find(a => a.on);
     const say = !next
       ? `No other car was within a lap of ${w.name} at the line.`
       : next.gap === 0
         ? `${w.name} and ${next.x.name} crossed the line together.`
-        : `${w.name} beat ${next.x.name} by ${next.m !== null && next.m !== undefined ? dist(next.m) : s3(next.gap) + ' s'}.`;
+        : `${w.name} beat ${next.x.name} by ${next.m !== null && next.m !== undefined ? dist(next.m) : s3(next.gap!) + ' s'}.`;
     return card(
       'Photo finish',
       `where every car was when ${esc(w.name)} crossed the line${lapText ? ' · ' + esc(lapText) : ''}`,
@@ -381,7 +381,7 @@ const RaceOverLib = (function (root: any) {
       ch && leadsNow
         ? chip(
             ch.name,
-            `P${(ch.view.after.drivers || []).findIndex((d: any) => d.name === w.name) + 1 || '–'} · ${num(((ch.view.after.drivers || []).find((d: any) => d.name === w.name) || {}).total || 0)} pts`, // any: a driver of the championship view; any: the same
+            `P${(ch.view.after.drivers || []).findIndex((d: SF.ChampDriverRow) => d.name === w.name) + 1 || '–'} · ${num(((ch.view.after.drivers || []).find((d: SF.ChampDriverRow) => d.name === w.name) || {}).total || 0)} pts`,
             'ch'
           )
         : '';
@@ -512,13 +512,12 @@ const RaceOverLib = (function (root: any) {
     const nx = o.next || { name: 'The next heat', drivers: [] };
     const tiles = nx.drivers.length
       ? `<div class="ro-lu" aria-label="The line-up of ${esc(nx.name)}">${nx.drivers
-          .map((d: any, i: number) => {
-            // any: a driver of the line-up (its lane may be null)
+          .map((d: SF.RaceBreakDriver, i: number) => {
             // (a final before the lanes are chosen: no lane yet, so a helmet in grey)
             const c = colorOf(o, d.lane),
               noLane = !Number.isInteger(d.lane),
               pic = pictureOf(d, d.lane) || pictureOf(null, i % 8);
-            return `<div class="ro-lt${noLane ? ' nolane' : ''}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="n">${Number.isInteger(d.lane) ? d.lane + 1 : '–'}</span>${o.byPoints && Number.isFinite(d.total) ? `<span class="pt">${esc(num(d.total))} pts</span>` : ''}${pic ? `<img src="${esc(pic)}" alt="">` : '<span class="ro-noimg"></span>'}<b>${esc(d.name)}</b><small>${esc(d.car || '')}</small></div>`;
+            return `<div class="ro-lt${noLane ? ' nolane' : ''}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="n">${Number.isInteger(d.lane) ? d.lane! + 1 : '–'}</span>${o.byPoints && Number.isFinite(d.total) ? `<span class="pt">${esc(num(d.total))} pts</span>` : ''}${pic ? `<img src="${esc(pic)}" alt="">` : '<span class="ro-noimg"></span>'}<b>${esc(d.name)}</b><small>${esc(d.car || '')}</small></div>`;
           })
           .join('')}</div>`
       : '';

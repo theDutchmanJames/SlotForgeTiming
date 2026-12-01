@@ -106,8 +106,7 @@
       throw error;
     }
     const out = [at(0)];
-    function split(a: any, b: any, depth: number) {
-      // any: a sample of the curve (evaluate), kept in the cache
+    function split(a: ReturnType<typeof evaluate>, b: ReturnType<typeof evaluate>, depth: number) {
       const mid = (a.t + b.t) / 2,
         m = at(mid);
       let error = 0;

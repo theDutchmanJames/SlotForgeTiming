@@ -4,6 +4,8 @@ declare namespace SF {
   /** a DOM event as a screen's handler gets it (an on... property or addEventListener on an element of the page): its target is an element
    * (T), the one the handler is on or one inside it */
   type DomEventOn<T extends Element = HTMLElement, E extends Event = Event> = E & { target: T };
+  /** a field of a form (the target of a handler on a box that holds inputs, selects and text areas) */
+  type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 }
 declare namespace SF {
   /** what an editor gives Undo.create (undo.ts): how to take a snapshot (S) of what it edits and put one back, and the limits */
@@ -45,13 +47,14 @@ declare namespace SF {
     history?: UndoHistory;
     syncUndo?: () => void;
   }
-  /** a picture set as the Picture sets editor holds it (editor.ts imgEd.draft) */
-  type ImageSetDraft = {
-    name: string;
-    kind: string;
-    steps: number;
-    images: any; // any: an array (fuel, by step) or a map by slot key (the other kinds), read and set by a computed key
-  };
+  /** (merged into SF.ImageSet, types/shared/records.d.ts) a picture set as the Picture sets editor saves it (editor.ts) */
+  interface ImageSet {
+    kind?: string;
+    steps?: number;
+    images?: any; // any: an array (fuel, by step) or a map by slot key (the other kinds), read and set by a computed key
+  }
+  /** a picture set as the Picture sets editor holds it (editor.ts imgEd.draft): the fields of the record, every one there */
+  type ImageSetDraft = Required<Pick<ImageSet, 'name' | 'kind' | 'steps' | 'images'>>;
   /** the picture set being edited (editor.ts imgEd) */
   interface ImageSetEditor extends DraftEditor {
     id: string | null;
@@ -182,10 +185,8 @@ declare namespace SF {
     round: string;
     date: string;
   }
-  /** a championship as championship.ts clean makes it: the rounds, the roster and the rules of the points (a type, so it can be stored as a record) */
-  type ChampRecord = {
-    /** the id of the record in the database (a draft from blank, or clean without keepId, has none until it is saved) */
-    id: string;
+  /** the fields of a championship (championship.ts clean makes every one of them): the rounds, the roster and the rules of the points */
+  interface ChampFields {
     name: string;
     rounds: ChampRound[];
     roster: ChampRosterEntry[];
@@ -206,31 +207,20 @@ declare namespace SF {
     teamMin: number;
     adjustments?: ChampAdjustment[];
   }
-  /** the tag a session of a championship carries (championship.ts tagOf; champpoints.ts adds off and awarded) */
-  interface ChampTag {
-    /** the championship (a saved one: tagOf copies its id) */
-    id: string;
-    name?: string;
-    round: number;
-    roundId: string;
-    roundName: string;
-    session: number;
-    sessionId: string;
-    kind: string;
-    share: number;
-    off?: boolean;
-    /** when its points were given (an ISO date) */
-    awarded?: string;
-    /** (read by computed key in champpoints.ts) */
+  /** (merged into SF.Championship, types/shared/records.d.ts: the record as saved holds the fields of a championship; one read from the
+   * database is checked by championship.ts clean before it is used) */
+  interface Championship extends Partial<ChampFields> {}
+  /** a championship as championship.ts clean makes it: a saved one (SF.Championship, cleaned), or a draft (blank, or clean without keepId)
+   * that has no id until it is saved */
+  type ChampRecord = ChampFields & {
+    id?: string;
+    /** (a record: it is saved as SF.Championship) */
     [extra: string]: unknown;
-  }
-  /** the championship session chosen on Home (settings.champTag, championship.ts active) */
-  interface ChampHomeTag {
-    champId: string;
-    roundId: string;
-    sessionId: string;
-    setupId: string;
-  }
+  };
+  /** a saved championship, cleaned (championship.ts clean of a record read from the database, keeping its id) */
+  type SavedChamp = ChampRecord & {
+    id: string;
+  };
   // the option specs the Layout Editor's side panel reads besides the shared fields (editor.ts sideHtml)
   interface WidgetOptionSpec {
     /** the option holds pictures of the widget's own (hidden while a picture set is chosen) */
@@ -263,10 +253,9 @@ declare namespace SF {
     fadeOut?: number | string;
     redPause?: boolean;
   }
-  /** an audio set as the sound plays it (sound.ts; the audiosets record, normalized). Numbers may be the text a form kept */
-  interface AudioSetData {
-    id?: string;
-    name?: string;
+  /** (merged into SF.AudioSet, types/shared/records.d.ts) an audio set as the sound plays it (sound.ts; the audiosets record). Numbers may
+   * be the text a form kept */
+  interface AudioSet {
     voice?: string;
     rate?: number | string;
     pitch?: number | string;
@@ -308,13 +297,13 @@ declare namespace SF {
   /** what plays the calls (sound.ts browser; a test puts its own in Sound.state.backend) */
   interface SoundBackend {
     voices?(): SpeechSynthesisVoice[];
-    speak(text: string | null | undefined, o: SoundVoice, done: () => void): void;
+    speak(text: string | undefined, o: SoundVoice, done: () => void): void;
     file(url: string, o: SoundVoice, done: () => void): void;
     stop?(): void;
   }
   /** a call waiting to be said (sound.ts say) */
   interface SoundQueueItem {
-    set: AudioSetData;
+    set: AudioSet;
     what: SoundWhat;
     after?: () => void;
     callId: string;
@@ -335,7 +324,7 @@ declare namespace SF {
   interface AmbientItem {
     id: string;
     key: string;
-    set: AudioSetData;
+    set: AudioSet;
     call: AudioCall;
     h: AmbientHandle | null;
     loop: boolean;
@@ -642,7 +631,8 @@ declare namespace SF {
     lanes: number;
     engine(): Race;
     phase(): string;
-    crossCar(i: number, t: number | undefined, manual: boolean, o: { measuredMs?: number; startOnly?: boolean }): unknown;
+    /** held: the car may be on its way into the pits (race.ts crossCar: { holdDue: true }); o: what the box measured */
+    crossCar(i: number, t: number | undefined, held: boolean, o?: CrossOptions): unknown;
     onFault(message: string): void;
     onNotice?(message: string): void;
     laneAllowed?(lane: number): boolean;

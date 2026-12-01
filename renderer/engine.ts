@@ -908,8 +908,7 @@ const RaceEngineLib = (function (root: any) {
     // After the time is up, each car finishes on its next crossing, and that lap still counts.
     // o.holdDue (a Trackmate sensor, which is also where a car stops for the pits): the car may be on its way into the pits, which is only known when the sensor stays covered, so the penalty for tyres that are due
     // waits for that (see wxFlush). Everything else about the crossing is counted at once.
-    R.cross = (i: number, t: number, o: any) => {
-      // any: crossing options (SF.CrossOptions), read without narrowing (Number.isFinite(measured))
+    R.cross = (i: number, t: number, o?: SF.CrossOptions) => {
       if (R.status !== 'running') return false;
       const c = R.cars[i];
       if (!c || c.done) return false;
@@ -924,7 +923,7 @@ const RaceEngineLib = (function (root: any) {
       // DS supplies a measured duration only for consecutive, uninterrupted crossings.
       // Keep crossing timestamps on Timing's clock for flags, deadlines and pit services.
       const measured = o && o.measuredMs;
-      const dt = Number.isFinite(measured) && measured > 0 ? measured : t - c.last,
+      const dt = Number.isFinite(measured) && measured! > 0 ? measured! : t - c.last,
         lapStart = c.last;
       if (dt < minLap) return false;
       const ruleInput = rulePlugin

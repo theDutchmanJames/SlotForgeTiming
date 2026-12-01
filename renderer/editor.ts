@@ -867,7 +867,7 @@ const COND_SLOTS = [
   ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
 ];
 const TYRE_SLOTS = Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]);
-const setSlots = (d: SF.ImageSetDraft) =>
+const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>) =>
   d.kind === 'avatars'
     ? AVATAR_SLOTS
     : d.kind === 'tyres'
@@ -884,7 +884,7 @@ const setSlots = (d: SF.ImageSetDraft) =>
             : d.kind === 'lights'
               ? LIGHT_SLOTS
               : Widgets.FLAG_STATES;
-const setCount = (d: SF.ImageSetDraft) =>
+const setCount = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>) =>
   setSlots(d).filter(([k]: (string | number)[]) => (d.images || (d.kind === 'fuel' ? [] : {}))[k]).length;
 
 async function renderImageSets(box: HTMLElement) {
@@ -898,7 +898,7 @@ async function renderImageSets(box: HTMLElement) {
     `<div class="row"><button class="btn primary" id="newset">New picture set</button></div>` +
     (sets.length
       ? `<div class="lgrid">${sets
-          .map((r: SF.ImageSetDraft & { id: string }) => {
+          .map((r: SF.ImageSet) => {
             const have = setCount(r),
               all = setSlots(r).length,
               p = pics(r);
@@ -1112,7 +1112,7 @@ function renderImageSetEditor(box: any) {
     });
   }
   if ($('is-prev'))
-    $('is-prev').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('is-prev').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       imgEd!.preview = e.target.value;
       renderImageSetEditor(box);
     };
@@ -1155,10 +1155,10 @@ function renderImageSetEditor(box: any) {
       if (imgEd!.id) await api.update('imagesets', imgEd!.id, data);
       else {
         const row = await api.add('imagesets', data);
-        imgEd!.id = row.id;
+        imgEd!.id = row.id; // (! is not guaranteed: Back may clear imgEd during the await, and this would then throw)
       }
       U.hist.markSaved(token);
-      imgEd!.dirty = !U.hist.isClean();
+      imgEd!.dirty = !U.hist.isClean(); // (the same: imgEd may be cleared during the awaits above)
       $('is-msg').textContent = 'Saved.'; // (a change made while it was being written is not saved yet)
     } finally {
       imgSaving = false;
@@ -1505,7 +1505,7 @@ function widgetHtml(w: SF.Widget, sel: boolean, single: boolean, d: SF.WidgetLay
   const def = Widgets.def(w.type),
     row = d.kind === 'row',
     tiny = single && (w.w < TINY || w.h < TINY);
-  const badge = def.perLane && !row ? `<span class="lw-lane">${w.follow ? 'Followed' : 'L' + (w.lane! + 1)}</span>` : '';
+  const badge = def.perLane && !row ? `<span class="lw-lane">${w.follow ? 'Followed' : 'L' + ((w.lane as number) + 1)}</span>` : ''; // (a lane of null counts as 0 here: L1)
   const handles = single
     ? '<i class="h nw" data-h="nw"></i><i class="h ne" data-h="ne"></i><i class="h sw" data-h="sw"></i><i class="h se" data-h="se"></i>'
     : '';
@@ -1873,7 +1873,7 @@ function sideHtml() {
           `<button type="button" data-lanebtn="${l}" aria-pressed="${l === lane && follow !== true}" title="Lane ${l + 1}">${l + 1}</button>`
       ).join(
         ''
-      )}<button type="button" class="insp-follow" data-lanebtn="follow" aria-pressed="${follow === true}" title="Followed: in a Solo session the lane the car is on; in other races lane ${lane === undefined ? 1 : lane! + 1}">Followed</button></div>`
+      )}<button type="button" class="insp-follow" data-lanebtn="follow" aria-pressed="${follow === true}" title="Followed: in a Solo session the lane the car is on; in other races lane ${lane === undefined ? 1 : (lane as number) + 1}">Followed</button></div>` // (a lane of null counts as 0 here: lane 1)
     : '';
   return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${laneBtns}</header>
     ${allLane ? `<div class="field insp-lanefield" hidden><label for="s-lane">Lane</label><select id="s-lane">${lane === undefined || follow === undefined ? '<option value="" selected>(different)</option>' : ''}${Array.from({ length: Widgets.LANES }, (_, l) => `<option value="${l}"${l === lane && follow === false ? ' selected' : ''}>Lane ${l + 1}</option>`).join('')}<option value="follow"${follow === true ? ' selected' : ''}>Followed (Solo)</option></select></div>` : ''}
@@ -2127,12 +2127,12 @@ function edAddAndSave({
     return g;
   };
   if (row) {
-    $('e-classview').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('e-classview').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       d.classView = e.target.value;
       $('e-classid').disabled = d.classView !== 'class';
       mark();
     };
-    $('e-classid').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('e-classid').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       d.classId = e.target.value;
       mark();
     };
@@ -2400,7 +2400,7 @@ function edCanvasSize({
     drawCanvas();
   };
   if (!row)
-    $('e-ratio').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('e-ratio').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       if (e.target.value === 'custom') {
         $('e-custom').hidden = false;
         return;
@@ -2432,7 +2432,7 @@ function edCanvasSize({
     ed.snap = e.target.checked;
   };
   if (!row)
-    $('e-lanestyle').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+    $('e-lanestyle').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       if (!Frame.LANE_STYLES.some(x => x[0] === e.target.value)) return;
       d.laneColorStyle = e.target.value;
       step();
@@ -2719,7 +2719,7 @@ function edGrid({
             again(true);
             show();
           };
-        $('bg-fit').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+        $('bg-fit').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
           d.bgFit = e.target.value;
           refresh(true);
         };
@@ -2922,7 +2922,7 @@ function edCanvasPointer({
   | 'marquee'
   | 'redraw'
 >) {
-  $('canvas').onpointerdown = (e: SF.DomEventOn<HTMLElement, PointerEvent>) => {
+  $('canvas').onpointerdown = (e: SF.DomEventOn<HTMLElement | SVGElement, PointerEvent>) => {
     if (e.button !== undefined && e.button !== 0) return;
     ed.cancelGesture?.();
     hist.release(); // what was changed before (typing, a slider) is a step of its own
@@ -3026,12 +3026,12 @@ function edSideInput({
       },
       true
     );
-  side.oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
+  side.oninput = (e: SF.DomEventOn<SF.FormControl>) => {
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
     if (typeof WidgetDesign !== 'undefined' && (t.dataset.wdFormat || t.dataset.wdRule !== undefined)) {
-      sel.forEach((w: SF.Widget) => WidgetDesign.input(w, t));
+      sel.forEach((w: SF.Widget) => WidgetDesign.input(w, t as HTMLInputElement));
       mark();
       drawCanvas(sel);
       return;
@@ -3039,9 +3039,14 @@ function edSideInput({
     if (t.dataset.ws) {
       if (t.type === 'range' && t.previousElementSibling?.tagName === 'OUTPUT')
         t.previousElementSibling.textContent = t.value + (t.dataset.key === 'lapDuration' ? ' ms' : '%');
-      if (t.type === 'number' && t.value !== '' && !Number.isFinite(t.valueAsNumber)) return;
+      if (t.type === 'number' && t.value !== '' && !Number.isFinite((t as HTMLInputElement).valueAsNumber)) return;
       sel.forEach((w: SF.Widget) =>
-        WidgetSettings.change(w, t.dataset.ws!, t.dataset.key!, (t.type === 'checkbox' ? t.checked : t.value) as string | number)
+        WidgetSettings.change(
+          w,
+          t.dataset.ws!,
+          t.dataset.key!,
+          (t.type === 'checkbox' ? (t as HTMLInputElement).checked : t.value) as string | number
+        )
       ); // (WidgetSettings.change takes a tick box's boolean too)
       mark();
       drawCanvas(sel);
@@ -3125,7 +3130,8 @@ function edSideInput({
             .filter(k => k.startsWith('plugin_'))
             .forEach(k => delete w.opt[k]);
         if (t.dataset.opt === 'preset' && AllInOne.TYPES.has(w.type)) w.opt = AllInOne.applyPreset(w.opt, t.value);
-        w.opt[t.dataset.opt!] = t.type === 'number' || t.type === 'range' ? Number(t.value) : t.type === 'checkbox' ? !!t.checked : t.value;
+        w.opt[t.dataset.opt!] =
+          t.type === 'number' || t.type === 'range' ? Number(t.value) : t.type === 'checkbox' ? !!(t as HTMLInputElement).checked : t.value;
       });
     else return;
     if (t.dataset.opt && t.type === 'range' && t.id) {
@@ -3148,7 +3154,7 @@ function edSideChange({
   side,
   step
 }: Pick<SF.LayoutEditorParts, '$' | 'd' | 'drawCanvas' | 'ed' | 'redraw' | 'refreshAssets' | 'side' | 'step'>) {
-  side.onchange = async (e: SF.DomEventOn<HTMLInputElement>) => {
+  side.onchange = async (e: SF.DomEventOn<SF.FormControl>) => {
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
@@ -3162,7 +3168,7 @@ function edSideChange({
     }
     if (t.dataset.wdImport !== undefined) {
       try {
-        const file = t.files?.[0];
+        const file = (t as HTMLInputElement).files?.[0];
         if (!file) return;
         if (file.size > 100000) throw Error('Style file is too large.');
         const raw = JSON.parse(await file.text());
@@ -3201,9 +3207,9 @@ function edSideChange({
     }
     if (t.dataset.optimglist) {
       // one of the step pictures
-      if (!t.files || !t.files[0]) return;
+      if (!(t as HTMLInputElement).files || !(t as HTMLInputElement).files![0]) return;
       try {
-        const img = await resizeImage(t.files[0], 256, true),
+        const img = await resizeImage((t as HTMLInputElement).files![0], 256, true),
           idx = Number(t.dataset.idx);
         sel.forEach((w: SF.Widget) => {
           w.opt = w.opt || {};
@@ -3239,9 +3245,9 @@ function edSideChange({
     } // the number of picture slots changed
     if (t.dataset.optimg) {
       // a picture for one option: shrunk, transparency kept
-      if (!t.files || !t.files[0]) return;
+      if (!(t as HTMLInputElement).files || !(t as HTMLInputElement).files![0]) return;
       try {
-        const img = await resizeImage(t.files[0], 512, true);
+        const img = await resizeImage((t as HTMLInputElement).files![0], 512, true);
         sel.forEach((w: SF.Widget) => {
           w.opt = w.opt || {};
           w.opt[t.dataset.optimg!] = img;
@@ -3255,7 +3261,7 @@ function edSideChange({
     }
     if (t.id === 's-transfollow') {
       sel.forEach((w: SF.Widget) => {
-        w.transparency = t.checked ? '' : Frame.transparency(w, d);
+        w.transparency = (t as HTMLInputElement).checked ? '' : Frame.transparency(w, d);
       });
       step();
       redraw();
@@ -3283,7 +3289,7 @@ function edSideChange({
     }
     if (t.id === 's-tbold') {
       sel.forEach((w: SF.Widget) => {
-        w.titleBold = !!t.checked;
+        w.titleBold = !!(t as HTMLInputElement).checked;
       });
       step();
       drawCanvas(sel);
@@ -3306,21 +3312,21 @@ function edSideChange({
     }
     if (t.id === 's-vbold') {
       sel.forEach((w: SF.Widget) => {
-        w.valueBold = !!t.checked;
+        w.valueBold = !!(t as HTMLInputElement).checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-vital') {
       sel.forEach((w: SF.Widget) => {
-        w.valueItalic = !!t.checked;
+        w.valueItalic = !!(t as HTMLInputElement).checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-showtitle') {
       sel.forEach((w: SF.Widget) => {
-        w.showTitle = !!t.checked;
+        w.showTitle = !!(t as HTMLInputElement).checked;
       });
       step();
       drawCanvas(sel);
@@ -3328,7 +3334,7 @@ function edSideChange({
     if (t.dataset.theme) {
       // (2.4.0 review) unticked: the colour beside it is used (before, nothing happened and the box lied)
       const pick = side.querySelector(`[data-color="${t.dataset.theme}"]`),
-        v = t.checked ? '' : (pick && pick.value) || '';
+        v = (t as HTMLInputElement).checked ? '' : (pick && pick.value) || '';
       sel.forEach((w: SF.Widget) => {
         w[t.dataset.theme as 'bgColor' | 'textColor'] = v;
       });

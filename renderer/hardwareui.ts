@@ -146,7 +146,7 @@ const tmSleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 async function tmSend(list: Uint8Array[]) {
   for (const b of list) {
     try {
-      await hw.writer!.write(b);
+      await hw.writer!.write(b); // (no writer while the port is closed: the try catches it)
       tmLog('->', b, 'command');
     } catch (x: unknown) {
       tmMsg('Could not send: ' + (x as Error).message);
@@ -615,10 +615,10 @@ function renderHardwareSettings(box: any) {
     if (hw.open && hw.kind === 'serial') await tmSetup();
     renderHardwareSettings(box);
   }; // a connected Trackmate hears the new number of lanes at once
-  $('hw-nc').onchange = (e: SF.DomEventOn<HTMLInputElement>) => (tmLocked() ? lockedSay() : save({ tmNC: e.target.value === '1' }));
+  $('hw-nc').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => (tmLocked() ? lockedSay() : save({ tmNC: e.target.value === '1' }));
   $('hw-deb').onchange = (e: SF.DomEventOn<HTMLInputElement>) =>
     save({ tmDeb: Math.max(0, Math.min(9, Math.round(Number(e.target.value)) || 0)) });
-  box.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
+  box.onchange = async (ev: SF.DomEventOn<SF.FormControl>) => {
     // a sensor gets another lane
     const t = ev.target;
     if (!t || !t.dataset || t.dataset.sensor === undefined) return;
@@ -648,16 +648,16 @@ function renderHardwareSettings(box: any) {
       }
     });
   }
-  $('hw-baud').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+  $('hw-baud').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
     hw.baud = Number(e.target.value);
   };
-  $('hw-data').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+  $('hw-data').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
     hw.data = Number(e.target.value);
   };
-  $('hw-parity').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+  $('hw-parity').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
     hw.parity = e.target.value;
   };
-  $('hw-stop').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
+  $('hw-stop').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
     hw.stop = Number(e.target.value);
   };
   const setSig = async () => {
@@ -682,7 +682,8 @@ function renderHardwareSettings(box: any) {
     const b = H.parseHex($('hw-send').value);
     if (!b) return tmMsg('Type bytes as hex, for example 01 02 FF.');
     try {
-      if (hw.kind === 'serial') await hw.writer!.write(b);
+      if (hw.kind === 'serial')
+        await hw.writer!.write(b); // (no writer while the port is closed: the try catches it)
       else await hw.dev.sendReport(b[0], b.slice(1));
       tmLog('->', b);
       tmMsg('');

@@ -27,7 +27,7 @@ declare namespace SF {
     // the last race and its plans
     lastSetupId?: string;
     champId?: string | null;
-    champTag?: Record<string, any> | null; // untyped: its screen keeps its own shape here (typed with that screen, phase 8)
+    champTag?: ChampHomeTag | null;
     /** per race setup: which driver drives in which lane */
     assignments?: Record<string, any>; // untyped: its screen keeps its own shape here (typed with that screen, phase 8)
     heatEdits?: Record<string, any>; // untyped: its screen keeps its own shape here (typed with that screen, phase 8)
@@ -95,5 +95,14 @@ declare namespace SF {
     autoBackup?: Record<string, any>; // untyped: its screen keeps its own shape here (typed with that screen, phase 8)
     backgroundSave?: boolean;
     [setting: string]: any; // untyped: the settings pages save their fields by name (each is typed with its page, phase 8)
+  }
+  /** the championship session chosen on Home (settings.champTag: renderer/landing.ts sets it, championship.ts active reads it) */
+  interface ChampHomeTag {
+    champId: string;
+    roundId: string;
+    sessionId: string;
+    setupId: string;
+    /** a session that was picked by hand, to drive it again */
+    again?: boolean;
   }
 }

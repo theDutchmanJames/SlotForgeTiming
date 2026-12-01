@@ -105,7 +105,7 @@
     }
     function render() {
       const lanes = doc?.track.lanes || [],
-        defs = new Map<any, any>((doc?.definitions || []).map((d: any) => [d.id, d])); // any: imported file (the definitions of the design, by id)
+        defs = new Map<any, any>((doc?.definitions || []).map((d: any) => [d.id, d])); // any: imported file (a definition's id); any: imported file (a definition of the design); any: the same definition
       const roads = (doc?.pieces || []).filter(
         (p: { definitionId: string }) =>
           !['reference', 'straight-border', 'curve-border'].includes(defs.get(p.definitionId)?.parameters.type)
