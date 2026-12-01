@@ -126,7 +126,7 @@ const SoundLib = (function (root: any) {
     if (diagnostics.length > 80) diagnostics.shift();
   };
   // the pause, in seconds, between the end of the pre-race call and the first start light (a set from before this setting: 1)
-  const pauseOf = (set: SF.AudioSetData | null | undefined) => num(set && set.preDelay, 1, 0, 10);
+  const pauseOf = (set: SF.AudioSet | null | undefined) => num(set && set.preDelay, 1, 0, 10);
   // A sentence can have conditions (line.only: { driver: id, top: n, time: seconds, gap: seconds }); all that are filled in must hold.
   // facts: what the race knows about the call: { driverId, place, time (ms), gap (ms) }. A condition about something that is not known does not hold.
   const hasOnly = (o: any) => !!o && ((typeof o.driver === 'string' && o.driver !== '') || o.top > 0 || o.time > 0 || o.gap > 0); // any: the conditions of a sentence ({ driver, top, time, gap }): a condition that is missing compares false
@@ -143,7 +143,7 @@ const SoundLib = (function (root: any) {
   // what to play for a call: the chosen line (random among those that have something), with its words filled in. null = say nothing
   // A sentence with conditions that hold is chosen before the sentences without conditions; when no sentence has conditions that hold, one without conditions is chosen.
   function choose(
-    set: SF.AudioSetData | null | undefined,
+    set: SF.AudioSet | null | undefined,
     callId: string,
     vars: SF.SoundVars | null | undefined,
     rnd: (() => number) | null | undefined,
@@ -231,7 +231,7 @@ const SoundLib = (function (root: any) {
   };
   // (2.4.0) a sentence with a recorded driver name (the announcer marks it ⟦driverId⟧): the words, the recording, the words
   const MARK = /⟦([^⟧]+)⟧/g;
-  function piecesOf(text: string | null | undefined, names: SF.AudioSetData['names']) {
+  function piecesOf(text: string | null | undefined, names: SF.AudioSet['names']) {
     const s = String(text || ''),
       out = [];
     let last = 0;
@@ -256,7 +256,7 @@ const SoundLib = (function (root: any) {
     };
     return {
       voices: () => (root.speechSynthesis ? root.speechSynthesis.getVoices() : []),
-      speak(text: string, o: SF.SoundVoice, done: () => void) {
+      speak(text: string | undefined, o: SF.SoundVoice, done: () => void) {
         if (!root.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return done();
         const u = new SpeechSynthesisUtterance(text);
         u.rate = o.rate;
@@ -340,7 +340,7 @@ const SoundLib = (function (root: any) {
     };
     if (it.set.sink !== undefined) sink(it.set.sink);
     // the words, with a recorded name played where the announcer marked it
-    const speakText = (text: string | null | undefined, then: () => void) => {
+    const speakText = (text: string | undefined, then: () => void) => {
       if (!MARK.test(String(text || ''))) return be().speak(text, o, then);
       MARK.lastIndex = 0;
       const parts = piecesOf(text, it.set.names);
@@ -362,7 +362,7 @@ const SoundLib = (function (root: any) {
     else speakText(it.what.text, done);
   }
   // "not again within N seconds": a call of the set (call.cooldown, call.coolFor 'driver' = counted for each driver) that was said lately is not said again; a call that is held back does not start a new wait
-  function cooling(set: SF.AudioSetData, callId: string, vars: SF.SoundVars | null | undefined, facts: SF.SoundFacts | null | undefined) {
+  function cooling(set: SF.AudioSet, callId: string, vars: SF.SoundVars | null | undefined, facts: SF.SoundFacts | null | undefined) {
     const c = set && set.calls && set.calls[callId],
       secs = num(c && c.cooldown, 0, 0, 3600);
     if (!(secs > 0)) return false;
@@ -378,13 +378,13 @@ const SoundLib = (function (root: any) {
   // at the same time as each other and as the voice. A sound starts when an event of the race happens (Announcer.AMBIENT says which: on) and can be cut short by another (stop).
   // set: ambVolume (0 to 1), ambDuck (lower them while a call is said), ambDuckLevel (percent they are lowered to), ambMax (most sounds at once); call: vol (percent), delay (seconds), who/near, cut.
   // A sound with loop: true (1.50.0) plays again and again from its start moment until its stop moment; it fades in and out (call.fadeIn 2 and call.fadeOut 3 seconds when not set), is only started once and is not counted in ambMax.
-  const ambOf = (set: SF.AudioSetData | null | undefined) => ({
+  const ambOf = (set: SF.AudioSet | null | undefined) => ({
     volume: num(set && set.ambVolume, 0.8, 0, 1),
     duck: !(set && set.ambDuck === false),
     level: num(set && set.ambDuckLevel, 35, 0, 100) / 100,
     max: Math.round(num(set && set.ambMax, 6, 1, 16))
   });
-  const ambVol = (set: SF.AudioSetData | null | undefined, call: SF.AudioCall | null | undefined, ducked: boolean) => {
+  const ambVol = (set: SF.AudioSet | null | undefined, call: SF.AudioCall | null | undefined, ducked: boolean) => {
     const o = ambOf(set);
     return Math.max(0, Math.min(1, ((o.volume * num(call && call.vol, 100, 0, 100)) / 100) * (ducked && o.duck ? o.level : 1)));
   };
@@ -484,7 +484,7 @@ const SoundLib = (function (root: any) {
   // which car an event is about (the pit stop that ends is the one that began): the lane, else the driver
   const ambKey = (vars: SF.SoundVars | null | undefined, facts: SF.SoundFacts | null | undefined) =>
     String(vars && vars.lane !== undefined && vars.lane !== '' ? vars.lane : (vars && vars.driver) || (facts && facts.driverId) || '');
-  function ambStart(set: SF.AudioSetData, id: string, call: SF.AudioCall, file: string, key: string, loop?: boolean) {
+  function ambStart(set: SF.AudioSet, id: string, call: SF.AudioCall, file: string, key: string, loop?: boolean) {
     const max = ambOf(set).max,
       items = S.amb.items,
       fin = num(call && call.fadeIn, 2, 0, 30);
@@ -531,7 +531,7 @@ const SoundLib = (function (root: any) {
   }
   // one ambient sound (def of Announcer.AMBIENT) for an event: null when it is off, has no file, is held back by "which cars", or is cooling down
   function ambPlay(
-    set: SF.AudioSetData,
+    set: SF.AudioSet,
     def: (typeof Announcer.AMBIENT)[number],
     vars: SF.SoundVars | null | undefined,
     facts: SF.SoundFacts | null | undefined,
@@ -581,7 +581,7 @@ const SoundLib = (function (root: any) {
   }
   // an event of the race (the id of the call about to be said, or lapdone): the ambient sounds that end because of it, then the ones that start because of it
   function ambientFor(
-    set: SF.AudioSetData | null | undefined,
+    set: SF.AudioSet | null | undefined,
     event: string,
     vars: SF.SoundVars | null | undefined,
     facts: SF.SoundFacts | null | undefined,
@@ -608,7 +608,7 @@ const SoundLib = (function (root: any) {
       .filter(Boolean);
   }
   // does the set want a sound for every lap of every car? (the announcer only makes the lap event when it does)
-  const wantsLaps = (set: SF.AudioSetData | null | undefined) => {
+  const wantsLaps = (set: SF.AudioSet | null | undefined) => {
     const c = set && set.calls && set.calls.ambpass;
     return !!c && c.on !== false && (c.lines || []).some((l: SF.AudioLine) => l && String(l.file || '').startsWith('data:'));
   };
@@ -620,7 +620,7 @@ const SoundLib = (function (root: any) {
     S.amb.redPaused = false;
   }
   // a sound of the set played at once (the Test button of the audio editor): with the volume of the set and of the call
-  function ambientTest(set: SF.AudioSetData, id: string, file: string) {
+  function ambientTest(set: SF.AudioSet, id: string, file: string) {
     if (!file || !String(file).startsWith('data:')) return false;
     try {
       ambStart(set, id, (set.calls && set.calls[id]) || {}, file, 'test');
@@ -635,7 +635,7 @@ const SoundLib = (function (root: any) {
   };
   // say a call now (or as soon as the earlier ones are done); returns what was played, or null. after: called once when it has been said (or could not be played)
   function say(
-    set: SF.AudioSetData,
+    set: SF.AudioSet,
     callId: string,
     vars: SF.SoundVars | null | undefined,
     rnd?: (() => number) | null,

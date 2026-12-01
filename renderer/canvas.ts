@@ -138,12 +138,11 @@ const LiveCanvas = (() => {
     };
   }
   function finishNode(
-    n: any,
-    S: any,
+    n: any, // any: a mounted widget node
+    S: any, // any: the live race state
     tm: SF.PaintTimer | null | undefined,
-    { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }: any
+    { out, L, contentChanged, appearanceChanged, inputKey, themeKey, wasError }: any // any: what drawNode worked out (Timing.content's output and the last drawing)
   ) {
-    // any: a mounted widget node; any: the live race state; any: what drawNode worked out (Timing.content's output and the last drawing)
     // Colours/control state do not rebuild SVG, images or compound child nodes.
     // (2.4.0 review, speed) a running lap timer: only digits changed in plain text whose font has equal-width digits, so the last fit still holds
     // and the forced layouts of a new fit are skipped. A resize or a font that loaded still fits again.
@@ -212,11 +211,11 @@ const LiveCanvas = (() => {
     view.relayout = (l: SF.WidgetLayout) => {
       if (!closed) view.nodes = build(canvas, Widgets.withoutControls(l, lanes).layout, lanes, { maxH: 0 });
     };
-    let timer: any = null, // any: a timer id, cleared while it is still null
+    let timer: ReturnType<typeof setTimeout> | null = null,
       closed = false;
     const show = () => {
       root.classList.add('show');
-      clearTimeout(timer);
+      clearTimeout(timer as ReturnType<typeof setTimeout>); // (null too: it clears nothing)
       timer = setTimeout(() => root.classList.remove('show'), 2500);
     };
     const onKey = (ev: KeyboardEvent) => {
@@ -226,7 +225,7 @@ const LiveCanvas = (() => {
       if (closed) return;
       closed = true;
       dispose(view.nodes);
-      clearTimeout(timer);
+      clearTimeout(timer as ReturnType<typeof setTimeout>); // (null too: it clears nothing)
       document.removeEventListener('keydown', onKey);
       if (root.parentNode) root.parentNode.removeChild(root);
       if (o.onClose) o.onClose();

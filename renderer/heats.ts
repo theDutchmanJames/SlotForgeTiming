@@ -379,8 +379,13 @@ const HeatsLib = (function (root: any) {
 
   // Swaps two places of a plan: a and b are { heat, lane } (both counted from 0). A place can be empty: then the driver of the other place moves there.
   // Gives { schedule } (the changed plan, as a new object) or { error } (a sentence for the person).
-  function swap(schedule: any, a: { heat: number; lane: number }, b: { heat: number; lane: number }, count: number, lanes: number) {
-    // any: a schedule whose places all have p and a lane (SF.HeatPlace allows a null lane)
+  function swap(
+    schedule: { p: number; lane: number }[][],
+    a: { heat: number; lane: number },
+    b: { heat: number; lane: number },
+    count: number,
+    lanes: number
+  ) {
     const ok = (x: { heat: number; lane: number }) =>
       x &&
       Number.isInteger(x.heat) &&
@@ -391,13 +396,13 @@ const HeatsLib = (function (root: any) {
       x.lane < lanes;
     if (!ok(a) || !ok(b)) return { error: 'That place is not in the plan.' };
     if (a.heat === b.heat && a.lane === b.lane) return { error: 'Those are the same place.' };
-    const at = (x: { heat: number; lane: number }) => schedule[x.heat].find((e: SF.HeatPlace) => e.lane === x.lane) || null,
+    const at = (x: { heat: number; lane: number }) => schedule[x.heat].find((e: { p: number; lane: number }) => e.lane === x.lane) || null,
       ea = at(a),
       eb = at(b);
     if (!ea && !eb) return { error: 'Both places are empty.' };
-    const next = schedule.map((h: SF.HeatPlace[]) => h.map((e: SF.HeatPlace) => ({ p: e.p, lane: e.lane })));
-    const drop = (x: { heat: number; lane: number }, e: SF.HeatPlace | null) => {
-      if (e) next[x.heat] = next[x.heat].filter((f: SF.HeatPlace) => f.p !== e.p);
+    const next = schedule.map((h: { p: number; lane: number }[]) => h.map((e: { p: number; lane: number }) => ({ p: e.p, lane: e.lane })));
+    const drop = (x: { heat: number; lane: number }, e: { p: number; lane: number } | null) => {
+      if (e) next[x.heat] = next[x.heat].filter((f: { p: number; lane: number }) => f.p !== e.p);
     };
     drop(a, ea);
     drop(b, eb);
@@ -405,10 +410,10 @@ const HeatsLib = (function (root: any) {
     if (eb) next[a.heat].push({ p: eb.p, lane: a.lane });
     next.forEach((h: { lane: number }[]) => h.sort((x, y) => x.lane - y.lane));
     const twice =
-      (ea && next[b.heat].filter((f: SF.HeatPlace) => f.p === ea.p).length > 1) ||
-      (eb && next[a.heat].filter((f: SF.HeatPlace) => f.p === eb.p).length > 1);
+      (ea && next[b.heat].filter((f: { p: number; lane: number }) => f.p === ea.p).length > 1) ||
+      (eb && next[a.heat].filter((f: { p: number; lane: number }) => f.p === eb.p).length > 1);
     if (twice) return { error: 'That would put a driver in the same heat twice.' };
-    if (next.some((h: SF.HeatPlace[]) => !h.length)) return { error: 'A heat needs at least one driver.' };
+    if (next.some((h: { p: number; lane: number }[]) => !h.length)) return { error: 'A heat needs at least one driver.' };
     if (!fits(next, count, lanes)) return { error: 'That change does not fit the plan.' };
     return { schedule: next };
   }
@@ -663,11 +668,10 @@ const HeatsLib = (function (root: any) {
   // opts: { live: a heat is racing now (otherwise the heat at idx is the next one), labels: the names of the heats of a rotation setup }.
   // state: done | current (racing now) | next (waits for Start) | later
   function listOf(
-    h: any,
+    h: any, // any: the engine's heat race (engine/heats.ts createHeatRace), or a plan shaped like one
     people: { asTeam?: boolean; teamName?: string; driverName?: string; name?: string }[] | null | undefined,
     opts: { live?: boolean; labels?: unknown[] | null } = {}
   ): SF.HeatListEntry[] {
-    // any: the engine's heat race (engine/heats.ts createHeatRace), or a plan shaped like one
     const nameOf = (p: number) => {
       const x = people && people[p];
       return (x && ((x.asTeam && x.teamName) || x.driverName || x.name)) || '';
@@ -689,16 +693,19 @@ const HeatsLib = (function (root: any) {
           const k = picks.find((x: SF.HeatPlace) => x.p === p);
           return { p, lane: k ? k.lane : null, name: nameOf(p) };
         });
-        if (picks.length) drivers.sort((a: any, b: any) => ((a.lane === null) as any) - ((b.lane === null) as any) || a.lane - b.lane); // any: a driver of a final; any: the same; any: a boolean used as a number; any: the same
+        if (picks.length)
+          drivers.sort(
+            (a: SF.HeatListDriver, b: SF.HeatListDriver) =>
+              ((a.lane === null) as unknown as number) - ((b.lane === null) as unknown as number) || (a.lane as number) - (b.lane as number)
+          ); // (a boolean used as a number: the drivers without a lane go last; two of them: null - null is 0)
       }
       const res = h.results[i] || null,
         rows = res
           ? res.rows
-              .map((r: any) => ({
-                // any: a row of the engine's heat result
+              .map((r: SF.HeatResultRow) => ({
                 ...r,
                 name: nameOf(r.participant),
-                lane: (drivers.find((d: SF.HeatPlace) => d.p === r.participant) || {}).lane ?? null
+                lane: (drivers.find((d: SF.HeatListDriver) => d.p === r.participant) || {}).lane ?? null
               }))
               .sort((a: SF.HeatListRow, b: SF.HeatListRow) => a.pos - b.pos)
           : [];
@@ -730,7 +737,7 @@ const HeatsLib = (function (root: any) {
     list.map((x: SF.HeatListEntry) => ({
       name: x.name,
       ...(x.label ? { label: x.label } : {}),
-      drivers: x.drivers.map((d: SF.HeatPlace) => ({ lane: Number.isInteger(d.lane) ? d.lane : -1, name: d.name })),
+      drivers: x.drivers.map((d: SF.HeatListDriver) => ({ lane: Number.isInteger(d.lane) ? d.lane : -1, name: d.name })),
       rows: x.rows.map((r: SF.HeatListRow) => ({
         pos: r.pos,
         name: r.name,

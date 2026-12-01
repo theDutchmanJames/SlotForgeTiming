@@ -424,13 +424,13 @@ function renderWidgetBuilderEditor(box: any) {
       set('text', t.value);
     };
   } else {
-    $('wb-fit').onchange = (e: Event & { target: HTMLInputElement }) => set('fit', e.target.value);
+    $('wb-fit').onchange = (e: Event & { target: HTMLSelectElement }) => set('fit', e.target.value);
     $('wb-addrule').onclick = () => {
       d.rules.push({ var: vars[0][0], op: '=', value: '', image: '' });
       step();
       renderWidgetBuilderEditor(box);
     };
-    box.onchange = async (ev: Event & { target: HTMLInputElement }) => {
+    box.onchange = async (ev: Event & { target: SF.FormControl }) => {
       const t = ev.target,
         ds = t.dataset || {};
       if (ds.rv !== undefined) return set('rules', ((d.rules[Number(ds.rv)].var = t.value), d.rules));
@@ -444,20 +444,20 @@ function renderWidgetBuilderEditor(box: any) {
       if (ds.av !== undefined) return set('rules', ((andOf(ds.av).var = t.value), d.rules));
       if (ds.ao !== undefined) return set('rules', ((andOf(ds.ao).op = t.value), d.rules));
       if (ds.aval !== undefined) return set('rules', ((andOf(ds.aval).value = t.value), d.rules));
-      if (ds.pic !== undefined && t.files && t.files[0]) {
+      if (ds.pic !== undefined && (t as HTMLInputElement).files && (t as HTMLInputElement).files![0]) {
         try {
-          const data = await resizeImage(t.files[0], 512, true);
+          const data = await resizeImage((t as HTMLInputElement).files![0], 512, true);
           if (ds.pic === 'fixed') d.image = data;
           else d.rules[Number(ds.pic)].image = data;
           step();
           renderWidgetBuilderEditor(box);
-        } catch (x: any) {
+        } catch (x: unknown) {
           // any: a thrown error (its message is read)
-          msg(x.message || 'Could not read that picture.');
+          msg((x as Error).message || 'Could not read that picture.');
         }
       }
     };
-    box.oninput = (ev: Event & { target: HTMLInputElement }) => {
+    box.oninput = (ev: Event & { target: SF.FormControl }) => {
       const ds = (ev.target && ev.target.dataset) || {};
       if (ds.rval !== undefined) {
         d.rules[Number(ds.rval)].value = ev.target.value;

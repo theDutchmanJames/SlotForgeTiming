@@ -75,7 +75,7 @@ const ChampLib = (function (root: any) {
     const n = typeof v === 'string' && !v.trim() ? NaN : Number(v);
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n * 100) / 100)) : d;
   }; // (a number with at most two decimals, kept between lo and hi)
-  const oneOf = (v: any, list: string[], d: any) => (list.includes(v) ? v : d); // any: a value of any kind, kept only when the list has it
+  const oneOf = <T>(v: unknown, list: T[], d: T) => (list.includes(v as T) ? (v as T) : d); // (v: a value of any kind, kept only when the list has it)
   const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
   let counter = 0;
   const newId = (p: string) => p + Date.now().toString(36) + (++counter).toString(36) + Math.floor(Math.random() * 1296).toString(36);
@@ -158,6 +158,10 @@ const ChampLib = (function (root: any) {
     sessions: (r && Array.isArray(r.sessions) ? r.sessions : []).slice(0, LIMITS.sessions).map(cleanSession)
   });
   // Any record (from the file, a mistake, an import) made into one that holds together: limits kept, every id there and unique, a driver once in the roster.
+  // (keepId: a championship that was cleaned keeps its id, or its lack of one; a record read from the database has its id)
+  function clean(rec: SF.ChampRecord, keepId: true): SF.ChampRecord;
+  function clean(rec: unknown, keepId: true): SF.SavedChamp;
+  function clean(rec: unknown, keepId?: boolean): SF.ChampRecord;
   function clean(rec: any, keepId?: boolean) {
     // any: parsed JSON, checked below (a record as read: the file, an import)
     const r = rec && typeof rec === 'object' ? rec : {},
@@ -187,7 +191,7 @@ const ChampLib = (function (root: any) {
     const table = (Array.isArray(r.points) ? r.points : DEFAULT_POINTS)
       .slice(0, LIMITS.places)
       .map((v: number) => num(v, 0, 0, LIMITS.points));
-    const out = {
+    const out: SF.ChampRecord = {
       name: str(r.name, LIMITS.name),
       rounds,
       roster,
@@ -206,7 +210,7 @@ const ChampLib = (function (root: any) {
       sprintRound: oneOf(r.sprintRound, SPRINT_ROUNDS, RULE_DEFAULTS.sprintRound),
       teamRace: oneOf(r.teamRace, TEAM_RACES, RULE_DEFAULTS.teamRace),
       teamMin: int(r.teamMin, RULE_DEFAULTS.teamMin, 0, LIMITS.teamMin)
-    } as SF.ChampRecord; // (the id is added below, when it is kept)
+    }; // (the id is added below, when it is kept)
     // (2.4.0) the adjustments of a driver of the roster, with a reason (none: the record has no list, as before)
     const adj = (Array.isArray(r.adjustments) ? r.adjustments : [])
       .map(cleanAdj)
@@ -219,7 +223,7 @@ const ChampLib = (function (root: any) {
   const blank = () => clean({ name: 'New championship', rounds: [{ name: '', sessions: [] }], roster: [] });
 
   const roundLabel = (c: SF.ChampRecord | null, i: number) => {
-    const r = c!.rounds[i];
+    const r = c!.rounds[i]; // (null only where the caller draws no championship, and so asks for no label: landing.ts sessionText)
     return r ? (r.name ? `Round ${i + 1} · ${r.name}` : `Round ${i + 1}`) : '';
   };
   const describe = (c: SF.ChampRecord) => {
@@ -357,6 +361,7 @@ const ChampLib = (function (root: any) {
     return { rec: out, id: x.id };
   }
   function removeAdjustment(c: SF.ChampRecord | undefined, aid: string) {
+    // (undefined only to the type: championshipui.ts finds the championship it draws before it asks)
     if (!(c!.adjustments || []).some((a: SF.ChampAdjustment) => a.id === aid)) return { error: 'There is no such adjustment.' };
     const out = clone(c);
     out.adjustments = out.adjustments.filter((a: SF.ChampAdjustment) => a.id !== aid);
@@ -549,7 +554,7 @@ const ChampLib = (function (root: any) {
     (Array.isArray(sessions) ? sessions : []).forEach(s => {
       const t = s && s.champ;
       if (!t || t.id !== c.id || t.off) return; // (a session that was set to "do not count" was not driven, as far as the championship goes)
-      const k = keyOf(t.roundId as string, t.sessionId as string),
+      const k = keyOf(t.roundId, t.sessionId),
         old = out.get(k);
       if (!old || String(s.date || '') >= String(old.date || '')) out.set(k, s);
     });
@@ -686,15 +691,15 @@ const ChampLib = (function (root: any) {
   }
   // the tag that is on Home (settings.champTag = { champId, roundId, sessionId, setupId }) against the championships and the race setup that is chosen:
   // gives { c, ri, si, tag, setup, track } while it holds (the race setup is still the one of the session), else null: a normal race
-  function active(
+  function active<C extends SF.ChampRecord>(
     raw: SF.Settings['champTag'] | undefined,
-    champs: SF.ChampRecord[] | null | undefined,
+    champs: C[] | null | undefined,
     setups: SF.RaceSetup[] | null | undefined,
     tracks: SF.Track[] | null | undefined,
     setupId: string
   ) {
     if (!raw || typeof raw !== 'object' || raw.setupId !== setupId) return null;
-    const c = (champs || []).find((x: SF.ChampRecord) => x.id === raw.champId),
+    const c = (champs || []).find((x: C) => x.id === raw.champId),
       at = c && find(c, { id: c.id, roundId: raw.roundId, sessionId: raw.sessionId });
     if (!at) return null;
     const s = c.rounds[at.ri].sessions[at.si];

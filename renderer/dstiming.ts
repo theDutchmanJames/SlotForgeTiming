@@ -3,7 +3,7 @@ const DsTimingLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   'use strict';
   const Protocol = typeof module !== 'undefined' ? require!('./dsprotocol') : root.DsProtocol;
-  const supported = (model: string) => model === 'ds200' || model === 'ds300';
+  const supported = (model?: string) => model === 'ds200' || model === 'ds300';
   const lanes = (model: string) => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
   function createLink(options: { now?: () => number; onError?: (error: unknown) => void } = {}) {
     const now = options.now || (() => performance.now()),
@@ -111,7 +111,7 @@ const DsTimingLib = (function (root: any) {
       if (stopped || !link.connected || link.model !== model) return;
       sync();
       if (e.kind === 'control') {
-        if (['end', 'pause', 'abort'].includes(e.action!))
+        if ((['end', 'pause', 'abort'] as (string | undefined)[]).includes(e.action))
           fault('DS box reported ' + e.action + '. Check the track and resume manually in Timing.');
         if (e.action === 'start-phase-1') fault('DS timer restarted during the race. Check the results before resuming manually.');
         return; // A DS start or resume never starts Timing.

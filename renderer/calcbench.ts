@@ -62,7 +62,10 @@ const CalcBenchLib = (function (root: any) {
         return { ...f, score: words.reduce((s, w) => s + (title.includes(w) ? 2 : 1), 0) };
       })
       .filter(Boolean)
-      .sort((a: any, b: any) => b.score - a.score || a.title.localeCompare(b.title)) // any: a match (the nulls were filtered out, which does not narrow them away)
+      .sort(
+        (a: (SF.CalcIndexEntry & { score: number }) | null, b: (SF.CalcIndexEntry & { score: number }) | null) =>
+          b!.score - a!.score || a!.title.localeCompare(b!.title)
+      ) // (filter(Boolean) took the nulls out, but does not narrow them away)
       .slice(0, 8);
   }
 

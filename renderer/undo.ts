@@ -10,8 +10,8 @@ const UndoLib = (function (root: any) {
     const opt = o || {};
     const get = opt.get,
       apply = opt.apply;
-    const limit = Math.max(1, Math.floor(opt.limit!) || 100); // most steps remembered
-    const maxChars = Math.max(1000, Math.floor(opt.maxChars!) || 20000000); // and the most text they may take together (the pictures are not counted: they are kept once)
+    const limit = Math.max(1, Math.floor(opt.limit as number) || 100); // most steps remembered (none given: Math.floor gives NaN, so 100)
+    const maxChars = Math.max(1000, Math.floor(opt.maxChars as number) || 20000000); // (none given: NaN, so the default) and the most text they may take together (the pictures are not counted: they are kept once)
     const wait = opt.wait === undefined ? 600 : opt.wait; // quiet time that ends a step, in milliseconds
     const setT = opt.setTimer || ((f: () => void, ms: number) => setTimeout(f, ms)),
       clearT = opt.clearTimer || ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));

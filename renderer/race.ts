@@ -277,7 +277,11 @@ function raceSavedRows({ drivers, enduCfg, nameOf, r }: any) {
     const ok = laps.filter((l: { driverId?: string; invalid?: boolean; time: number }) => l.driverId && !l.invalid),
       hit =
         ok.find((l: { driverId?: string; invalid?: boolean; time: number }) => l.time === best) ||
-        ok.reduce((a: any, l: { driverId?: string; invalid?: boolean; time: number }) => (!a || l.time < a.time ? l : a), null); // any: the best lap so far, or null at first
+        ok.reduce<{ driverId?: string; invalid?: boolean; time: number } | null>(
+          (a: { driverId?: string; invalid?: boolean; time: number } | null, l: { driverId?: string; invalid?: boolean; time: number }) =>
+            !a || l.time < a.time ? l : a,
+          null
+        ); // (the best lap so far, or null at first)
     return hit ? hit.driverId : '';
   };
   return { bestByOf, driversOf, enDist, lapRows, stintsOf };
@@ -639,10 +643,10 @@ async function renderRace() {
         revision: r.catalogueRevision,
         carRevision: r.carRevision
       });
-  } catch (error: any) {
+  } catch (error: unknown) {
     // any: a thrown error (its message is read)
     if (current()) {
-      await Dialog.alert('Could not prepare the race: ' + error.message + ' Reopen Home and try again.');
+      await Dialog.alert('Could not prepare the race: ' + (error as Error).message + ' Reopen Home and try again.');
       state.race = null;
       state.tab = 'home';
       return render();
@@ -719,9 +723,9 @@ async function renderRace() {
       if (!api.pluginRulePrepare) throw Error('The plugin rule API is unavailable.');
       rulePlan = await api.pluginRulePrepare(savedRule?.id || setup.rulePlugin, savedRule || null);
       r.rulePlan = rulePlan;
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
-      await Dialog.alert('Cannot prepare plugin race rules: ' + x.message);
+      await Dialog.alert('Cannot prepare plugin race rules: ' + (x as Error).message);
       state.race = null;
       state.tab = 'home';
       return render();
@@ -851,9 +855,9 @@ async function renderRace() {
         );
         if (issues.length) throw Error(issues.join(' '));
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       // any: a thrown error (its message is read)
-      await Dialog.alert('Cannot prepare Paddock cars: ' + e.message);
+      await Dialog.alert('Cannot prepare Paddock cars: ' + (e as Error).message);
       state.race = null;
       state.tab = 'home';
       return render();
@@ -909,9 +913,9 @@ async function renderRace() {
         champName: r.champ?.name || ''
       });
       r.resources = resourceState;
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
-      await Dialog.alert('Cannot prepare resources: ' + x.message);
+      await Dialog.alert('Cannot prepare resources: ' + (x as Error).message);
       state.race = null;
       state.tab = 'home';
       return render();
@@ -1016,10 +1020,10 @@ async function renderRace() {
           );
         if (own) season = { ...own, sessions, past: Season.past(own.c, sessions, allLaps, own.tag, people, tracks) };
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       // any: a thrown error (its message is read)
       if (current()) {
-        await Dialog.alert('Could not load championship standings: ' + error.message + ' Reopen Home and try again.');
+        await Dialog.alert('Could not load championship standings: ' + (error as Error).message + ' Reopen Home and try again.');
         state.race = null;
         state.tab = 'home';
         return render();
@@ -1277,7 +1281,7 @@ async function renderRace() {
   };
   buildCanvas(); // (2.4.0: with Race Control the bar has the controls: the race screen leaves its own out, as the second screen does)
   // the Solo bar on the race page: the lane the car is on, and Switch lane (the Track Call button and Tab do the same)
-  let soloMsgT: any = null; // any: a timer id, cleared while it is still null
+  let soloMsgT: ReturnType<typeof setTimeout> | null = null;
   const drawSoloBar: (said?: string) => void = said => {
     const el = ui('solobar');
     if (!el) return;
@@ -1289,7 +1293,7 @@ async function renderRace() {
         if (ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur();
         live.soloSwitch();
       };
-    clearTimeout(soloMsgT);
+    clearTimeout(soloMsgT as ReturnType<typeof setTimeout>); // (null too: it clears nothing)
     if (said) soloMsgT = setTimeout(() => drawSoloBar(), 3000);
   };
   function soloSet(lane: number) {
@@ -1330,8 +1334,7 @@ async function renderRace() {
         review: 'The race is over, so the buttons are off.'
       }) as Record<string, string>
     )[live.phase] || '';
-  const mkEl = (tag: any, cls: string, text?: string) => {
-    // any: an element's tag: the buttons get .type (createElement of a string gives an HTMLElement)
+  const mkEl = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
     const el = document.createElement(tag);
     el.className = cls;
     if (text !== undefined) el.textContent = text;
@@ -1652,7 +1655,7 @@ async function renderRace() {
       if (heats)
         heat.results.forEach((hr: { rows: SF.HeatResultRow[] }) => hr.rows.forEach((x: SF.HeatResultRow) => raced.add(x.participant)));
       const rows = heats && heat.results.length ? heat.overall() : [],
-        r3 = (v: any) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null); // any: a number or not (Number.isFinite decides)
+        r3 = (v: unknown) => (Number.isFinite(v) ? Math.round((v as number) * 1000) / 1000 : null); // (a number or not: Number.isFinite decides)
       live.ob = {
         past: season ? season.past : null,
         roster: people.map((p: SF.RaceEntry) => ({
@@ -1774,7 +1777,7 @@ async function renderRace() {
                 raceClass: x.raceClass,
                 classPos: x.classPos
               }))
-            : eng.classStandings().map((x: SF.RaceClassStanding) => ({
+            : eng.classStandings!().map((x: SF.RaceClassStanding) => ({
                 ...current?.find(
                   (r: { asTeam?: boolean; teamId?: string; driverId?: string }) =>
                     (r.asTeam ? r.teamId : r.driverId) === (x.car.asTeam ? x.car.teamId : x.car.driverId)
@@ -2150,7 +2153,7 @@ async function renderRace() {
         !!live.resourceFault
       );
     if (mc && ui('mc-live')) {
-      const h = MultiClass.resultsHtml(eng.classStandings(), mc);
+      const h = MultiClass.resultsHtml(eng.classStandings!(), mc);
       if (h !== live.mcHtml) {
         ui('mc-live').innerHTML = h;
         live.mcHtml = h;
@@ -2244,7 +2247,7 @@ async function renderRace() {
               heat: rvHeat(),
               changes: live.rvChanges
             }) +
-            (mc ? MultiClass.resultsHtml(eng.classStandings(), mc) : '') +
+            (mc ? MultiClass.resultsHtml(eng.classStandings!(), mc) : '') +
             (eng.rivals?.length ? VirtualRival.historyHtml({ virtualRivals: VirtualRival.summary(eng, false) }) : '');
         if (h !== live.rvHtml) {
           live.rvHtml = h;
@@ -2598,7 +2601,7 @@ async function renderRace() {
 
   // ---- crossings, simulated cars ----
   // held: the crossing of a Trackmate sensor, which is also where a car stops for the pits: the tyres that are due are judged when it is known whether the car stays (engine.js, wxFlush)
-  const crossCar = (i: number, at?: number, held?: boolean, measurement?: unknown) => {
+  const crossCar = (i: number, at?: number, held?: boolean, measurement?: SF.CrossOptions) => {
     if (live.phase !== 'running') return;
     if (solo && live.soloLast !== i) {
       // (2.5.2 Solo) the car is on another lane now: its first crossing there only starts a lap, so a lap never runs across a switch
@@ -3479,7 +3482,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       points: y.points,
       gap: RaceReport.gapText({}, all, i)
     }));
-    let fastest: any = null; // any: the fastest lap of the heat, or null
+    let fastest: { time: number; name: string } | null = null; // (the fastest lap of the heat, or null)
     h.rows.forEach((y: any) => {
       // any: a row of the heat list (its best lap is read loosely)
       if (Number(y.best) > 0 && (!fastest || y.best < fastest.time)) fastest = { time: y.best, name: y.name };
@@ -3760,10 +3763,10 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (r!.champ && typeof champData === 'function') {
       try {
         live.ro.champ = await roChamp(savedId, true);
-      } catch (x: any) {
+      } catch (x: unknown) {
         // any: a thrown error (its message is read)
         live.ro.champ = null;
-        roSay('The championship points could not be awarded: ' + x.message + '. Award them in Database › Results.');
+        roSay('The championship points could not be awarded: ' + (x as Error).message + '. Award them in Database › Results.');
         return;
       }
       roOver();
@@ -3790,9 +3793,9 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         Report.fileName(s)
       );
       roSay(res.saved ? 'Saved to ' + res.path : 'Export cancelled.');
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
-      roSay('Could not make the PDF: ' + x.message);
+      roSay('Could not make the PDF: ' + (x as Error).message);
     }
   }
   const roHome = () => {
@@ -3852,9 +3855,9 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         for (const p of ChampPts.awardPatches(D.sessions, s, mode, new Date().toISOString()))
           await api.update('sessions', p.id, { champ: p.champ });
         o.champ = await roChamp(o.champ.id, false);
-      } catch (x: any) {
+      } catch (x: unknown) {
         // any: a thrown error (its message is read)
-        roSay('Could not save: ' + x.message);
+        roSay('Could not save: ' + (x as Error).message);
         return;
       }
       roOver();
@@ -4104,7 +4107,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (mc) {
       session.multiclass = mc;
       const ranked = heats ? heat.overall() : eng.standings(),
-        classRows = heats ? heat.classOverall() : eng.classStandings();
+        classRows = heats ? heat.classOverall() : eng.classStandings!();
       session.standings.forEach((row: SF.Standing, i: number) => {
         row.raceClass = (heats ? people[ranked[i]?.participant] : ranked[i]?.car)?.raceClass || '';
       });
@@ -4209,12 +4212,13 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       } // (the next race is a normal race until a session is loaded again)
       // (2.4.0) Race over: the result as a broadcast graphic, the championship with the points of this race awarded (Undo is there)
       if (typeof RaceOver !== 'undefined') roStart(session, savedId, laps).catch(() => roShow(''));
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
       live.cpOff = false;
       live.saving = false;
       live.rescue = { session, laps }; // (2.5.2: what Save results to a file writes)
-      ui('msg').textContent = 'Could not save the results: ' + x.message + ' Nothing is lost yet: the race stays here until it is saved. ';
+      ui('msg').textContent =
+        'Could not save the results: ' + (x as Error).message + ' Nothing is lost yet: the race stays here until it is saved. ';
       const retry = document.createElement('button');
       retry.className = 'btn primary';
       retry.textContent = 'Retry saving results';
@@ -4298,9 +4302,9 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     let res;
     try {
       res = await api.rescueResults(d.session, d.laps, d.session.setupName);
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
-      res = { saved: false, error: x.message || String(x) };
+      res = { saved: false, error: (x as Error).message || String(x) };
     }
     if (res && res.saved)
       await Dialog.alert(
@@ -5525,9 +5529,9 @@ Undo puts it back while the race runs.`,
     ui('msg').textContent = 'Saving…';
     try {
       await saveStints();
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
-      ui('msg').textContent = 'Could not save recovery data: ' + x.message;
+      ui('msg').textContent = 'Could not save recovery data: ' + (x as Error).message;
     } finally {
       live.tkBusy = false;
     }
@@ -5936,10 +5940,10 @@ Undo puts it back while the race runs.`,
     try {
       if (api.clearResume && !tokens) await api.clearResume();
       return true;
-    } catch (x: any) {
+    } catch (x: unknown) {
       // any: a thrown error (its message is read)
       live.cpOff = false;
-      ui('msg').textContent = 'Could not close recovery data: ' + x.message;
+      ui('msg').textContent = 'Could not close recovery data: ' + (x as Error).message;
       return false;
     }
   }

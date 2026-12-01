@@ -120,9 +120,9 @@ async function renderAudioSets(box: HTMLElement) {
         await api.remove('audiosets', r.id);
         if (box.isConnected !== false && box.onclick === onSetClick) await renderAudioSets(box);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       // any: a thrown error (its message is read)
-      Dialog.alert(error.message);
+      Dialog.alert((error as Error).message);
     } finally {
       b.disabled = false;
     }

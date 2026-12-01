@@ -44,7 +44,7 @@ const SetupWizardLib = (function (root: any) {
     const g = settings && settings.setupGuide;
     if (g === 'done' || g === 'skipped') return false;
     if (g && typeof g === 'object') return true;
-    return !(counts.setups! > 0);
+    return !((counts.setups as number) > 0); // (none counted: undefined > 0 is false)
   }
   const progressOf = (settings: SF.Settings | null | undefined) => {
     const g = settings && settings.setupGuide;
@@ -431,7 +431,7 @@ const SetupWizardLib = (function (root: any) {
       }
       if (what === 'virtual') {
         const hw = Hardware.timingChosen(S.settings);
-        if (hw === 'ds' && !DsTiming.supported(S.settings.dsType!)) await save({ dsType: 'ds300' });
+        if (hw === 'ds' && !DsTiming.supported(S.settings.dsType)) await save({ dsType: 'ds300' });
         b.disabled = true;
         const ok = await (VIRTUAL as Record<string, () => Promise<boolean>>)[hw]();
         if (!ok) msg('The virtual one could not be started. Open its page (App Settings, Timing Hardware) to see why.');

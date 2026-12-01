@@ -7,7 +7,7 @@ declare namespace SF {
     beforeResume?: boolean;
   }
 
-  /** the options of a crossing (engine.ts R.cross, which reads them untyped: this is their shape) */
+  /** the options of a crossing (engine.ts R.cross; race.ts crossCar passes them on, from dstiming.ts or a Trackmate sensor) */
   interface CrossOptions {
     /** a Trackmate sensor: the car may be on its way into the pits */
     holdDue?: boolean;
@@ -58,7 +58,7 @@ declare namespace SF {
     /** Virtual Rivals: the rivals' cars (virtualrival.ts attach) */
     rivals?: Car[];
     /** Multi-Class: the standings per class (multiclass.ts attach) */
-    classStandings(): RaceClassStanding[];
+    classStandings?(): RaceClassStanding[];
     /** the standings as the screens show them (multiclass.ts, virtualrival.ts) */
     displayStandings(): RaceStanding[];
     /** Paddock: the review of the captured cars (paddockrace.ts attach) */
@@ -69,9 +69,10 @@ declare namespace SF {
     factorsOf(i: number): { use: number; rate: number; tank: number };
     tankOf(i: number): number;
     pluginTimeOf(c: Car): number;
-    pitHoldOf(i: number, t: number): { canRelease: boolean; text: string; [field: string]: unknown } | null;
+    pitHoldOf(i: number, t: number): { canRelease: boolean; text: string; [field: string]: unknown } | null; // (pithold.ts view, and randomHold: PitHold is not visible in the types project, where this file is checked too)
   }
-  /** a place in the standings of a class (multiclass.ts classStandings) */
+  /** a place in the standings of a class while the race runs (multiclass.ts classStandings: a live row, with the car); a result saves these as
+   * SF.ClassStanding rows (types/shared/results.d.ts) */
   interface RaceClassStanding extends RaceStanding {
     classPos: number;
     raceClass?: string;
@@ -89,23 +90,13 @@ declare namespace SF {
     rnd: () => number;
   }
   /** a driver of a heat in the heat list (heats.ts listOf) */
-  interface HeatListDriver {
-    p?: number;
-    lane: number | null;
+  interface HeatListDriver extends HeatPlace {
     name: string;
   }
   /** a row of a heat's result in the heat list (heats.ts listOf): the engine's row, with the name and the lane */
-  interface HeatListRow {
-    participant: number;
-    pos: number;
-    points?: number;
-    laps?: number;
-    /** the heat time (ms), and whether the driver finished */
-    tm?: number | null;
-    fin?: boolean;
+  interface HeatListRow extends HeatResultRow {
     name: string;
     lane: number | null;
-    [field: string]: unknown;
   }
   /** a heat (or final) of the heat list (heats.ts listOf) */
   interface HeatListEntry {
@@ -170,19 +161,6 @@ declare namespace SF {
     pluginPoints?: number;
     /** the heats that do not count */
     dropped: unknown[];
-    [field: string]: unknown;
-  }
-  /** a row of the result of one heat (engine/heats.ts H.record: a result's rows), as the race page reads it */
-  interface HeatResultRow {
-    participant: number;
-    pos: number;
-    points: number;
-    laps: number;
-    lane?: number | null;
-    /** the heat time (ms), and whether the driver finished */
-    tm?: number | null;
-    fin?: boolean;
-    driverName?: string;
     [field: string]: unknown;
   }
   /** (merged into SF.RaceEvent, types/shared/race.d.ts) */
@@ -344,13 +322,9 @@ declare namespace SF {
     note?(type: string, r: unknown): void;
   }
 
-  /** a message read from the SlotForge box's byte stream (arduinobox.ts parser): a lane letter, the call button, a clock tick, an [extended] event, or other bytes; raw: its bytes */
-  type BoxMessage =
-    | { type: 'lane'; lane: number; raw: number[] }
-    | { type: 'call'; raw: number[] }
-    | { type: 'tick'; ms: number; raw: number[] }
-    | { type: 'ext'; text: string; raw: number[] }
-    | { type: 'other'; raw: number[] };
+  /** a message read from the SlotForge box's byte stream (arduinobox.ts parser): the messages of a Trackmate (a lane letter, the call button,
+   * a clock tick, other bytes), or an [extended] event; raw: its bytes, always there */
+  type BoxMessage = (TrackmateMessage & { raw: number[] }) | { type: 'ext'; text: string; raw: number[] };
 
   /** the big band of the Timing hardware desk (hwdesk.ts heroHtml): the device, its state, its facts and its buttons */
   interface HwHero {
@@ -420,6 +394,16 @@ declare namespace SF {
     onSafe?(o: { stalled: boolean }): void;
     onReboot?(): void;
     keepalive?: boolean;
+  }
+
+  /** a driver of the line-up of the next heat on the break screen (race.ts roBreak, raceover.ts breakHtml): no lane yet in a final before the lanes are chosen */
+  interface RaceBreakDriver {
+    name: string;
+    car: string;
+    avatar?: string;
+    lane: number | null;
+    /** the points or laps so far */
+    total?: number;
   }
 
   /** what the Race Director adjusts in the review (engine.ts R.adjust): amounts typed in a field, or numbers */

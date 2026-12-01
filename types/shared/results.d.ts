@@ -66,7 +66,39 @@ declare namespace SF {
     heat: number;
     final?: unknown;
     weatherNote?: string;
-    rows: unknown[];
+    rows: HeatResultRow[];
+    [extra: string]: unknown;
+  }
+  /** a row of the result of one heat (engine/heats.ts H.record: a result's rows) */
+  interface HeatResultRow {
+    participant: number;
+    pos: number;
+    points: number;
+    laps: number;
+    lane?: number | null;
+    /** the heat time (ms), and whether the driver finished */
+    tm?: number | null;
+    fin?: boolean;
+    driverName?: string;
+    [field: string]: unknown;
+  }
+
+  /** the tag a session of a championship carries (renderer/championship.ts tagOf; champpoints.ts adds off and awarded) */
+  interface ChampTag {
+    /** the championship (a saved one: tagOf copies its id) */
+    id: string;
+    name?: string;
+    round: number;
+    roundId: string;
+    roundName: string;
+    session: number;
+    sessionId: string;
+    kind: string;
+    share: number;
+    off?: boolean;
+    /** when its points were given (an ISO date) */
+    awarded?: string;
+    /** (read by computed key in champpoints.ts) */
     [extra: string]: unknown;
   }
 
@@ -105,7 +137,7 @@ declare namespace SF {
     classResultBy?: string;
     compareBy?: 'distance';
     endedBy?: string;
-    champ?: { id: string; off?: boolean; [extra: string]: unknown };
+    champ?: ChampTag;
     correction?: Correction[];
     weatherNote?: string;
     solo?: boolean;

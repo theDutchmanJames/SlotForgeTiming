@@ -424,11 +424,10 @@ const SetupWordsLib = (function (root: any) {
   // memory: what the race was before another kind was chosen ({ format, swaps }), so Race comes back as it was. "Over after" (laps, time or distance) goes along with the answer: it is the
   // same question for a race, a race with swaps and a heat, but each has its own setting, so the one that is used from now on gets the answer of the one that was used.
   function pick(
-    s: any,
+    s: any, // any: the setup or the values of its form (every value may be text), read by name
     change: { kind?: string; format?: string; swaps?: boolean } | null | undefined,
     memory: { format?: string; swaps?: boolean } | null | undefined
   ) {
-    // any: the setup or the values of its form (every value may be text), read by name
     s = s || {};
     change = change || {};
     const now = parts(s);
