@@ -493,7 +493,7 @@ declare namespace SF {
     footer?: string;
   }
   /** how a routed piece is built (trackbuilder/routed-spline.ts: piece.routed): its slots, conductors and edges (mm) */
-  interface RoutedSettings {
+  interface RoutedSplineSettings {
     laneCount: number;
     laneSpacingMm: number;
     slotWidthMm: number;
@@ -507,7 +507,7 @@ declare namespace SF {
   /** a flowing (routed spline) piece of a track design (trackbuilder/routed-spline.ts derive): its curve is checked there */
   interface RoutedPiece {
     controlPointsMm: unknown;
-    routed: RoutedSettings;
+    routed: RoutedSplineSettings;
     /** the squeeze of its lanes (routed-spline.ts squeezeSettings checks it) */
     squeeze?: unknown;
     referenceOffsetMm?: number;

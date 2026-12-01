@@ -1940,7 +1940,7 @@ function edDrawing({
   };
   const drawRows = () => {
     if (row) {
-      const components: unknown[] = [];
+      const components: SF.WidgetComponentDescriptor[] = [];
       $('e-preview').innerHTML = Rows.sampleHtml(d, 5, ed.imageSets, { components, chartDesigns: ed.chartDesigns || [] });
       Rows.fitText($('e-preview'));
       WidgetView.updateComponents({ val: $('e-preview') }, { components });

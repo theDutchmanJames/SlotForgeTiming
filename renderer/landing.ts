@@ -881,7 +881,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
           ? `<div class="hs-cline now"><span class="hs-ctag">Now</span><b>No sessions yet</b><span class="muted">Add rounds and sessions in Race Setup › Championships.</span></div>`
           : p.complete && !again
             ? `<div class="hs-cline now done"><span class="hs-ctag">Finished</span><b>${p.skipped ? `${p.driven} driven, ${p.skipped} skipped` : `All ${p.total} sessions driven`}</b><span class="muted">Pick a session to drive it again.</span></div>`
-            : line('now', 'Now', now) +
+            : line('now', 'Now', now!) + // (not empty and not complete: there is a session now)
               (after
                 ? line(
                     'next',

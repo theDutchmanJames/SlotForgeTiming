@@ -3,14 +3,11 @@
 const EditorCanvasLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): Widgets, Frame and requestAnimationFrame are read from it
   'use strict';
-  function latest(
-    fn: (v: number) => void,
-    request = root.requestAnimationFrame?.bind(root),
-    cancel = root.cancelAnimationFrame?.bind(root)
-  ) {
+  // (whatever the caller queues: a number, a pointer event ...)
+  function latest<T>(fn: (v: T) => void, request = root.requestAnimationFrame?.bind(root), cancel = root.cancelAnimationFrame?.bind(root)) {
     let ticket: unknown = null,
       pending = false,
-      value: number | undefined;
+      value: T | undefined;
     const run = () => {
       ticket = null;
       if (!pending) return;
@@ -20,7 +17,7 @@ const EditorCanvasLib = (function (root: any) {
       fn(v!);
     };
     return {
-      push(v: number) {
+      push(v: T) {
         value = v;
         pending = true;
         if (ticket === null) ticket = request(run);

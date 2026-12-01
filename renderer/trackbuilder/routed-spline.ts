@@ -11,7 +11,7 @@
     rad = (d: number) => (d * Math.PI) / 180,
     deg = (r: number) => (r * 180) / Math.PI;
   const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  function clearances(s: SF.RoutedSettings) {
+  function clearances(s: SF.RoutedSplineSettings) {
     const metal = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm;
     return s.constructionMode === 'table' ? { first: metal, last: metal } : { first: s.innerClearanceMm, last: s.outerClearanceMm };
   }
@@ -69,7 +69,7 @@
       }
     return true;
   }
-  function samples(c: number[][], lo: number, hi: number, s: SF.RoutedSettings) {
+  function samples(c: number[][], lo: number, hi: number, s: SF.RoutedSplineSettings) {
     const cache = new Map(),
       at = (t: number) => {
         if (!cache.has(t)) cache.set(t, evaluate(c, t));
@@ -571,7 +571,7 @@
       span = (s.laneCount - 1) * s.laneSpacingMm;
     return [offset(q, -span / 2 - edges.first), offset(q, span / 2 + edges.last)];
   }
-  function preset(name: string, s: SF.RoutedSettings) {
+  function preset(name: string, s: SF.RoutedSplineSettings) {
     const r = Math.max(600, ((s.laneCount - 1) * s.laneSpacingMm + s.innerClearanceMm + s.outerClearanceMm) * 1.1),
       k = 0.5522847498307936;
     if (name === 's-bend')

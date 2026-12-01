@@ -137,8 +137,8 @@ declare namespace SF {
     fastestBonus: number;
     tieBreak: string;
   }
-  /** a row of the overall result of a heat race, as heats.ts scoreText and finalCell read it */
-  interface HeatScoreRow {
+  /** a row of the overall result of a heat race, as heats.ts scoreText and finalCell read it: a standings row with its scoring (a heat race saves these as its standings) */
+  interface HeatScoreRow extends Standing {
     score: number;
     heatScore: number;
     counted: number;
@@ -183,20 +183,6 @@ declare namespace SF {
     tm?: number | null;
     fin?: boolean;
     driverName?: string;
-    [field: string]: unknown;
-  }
-  /** a lap of a Time Token stint (tokens.ts closedList) */
-  interface TokenLap {
-    t: number;
-    late?: boolean;
-    bad?: boolean;
-    invalid?: boolean;
-    removed?: boolean;
-  }
-  /** a Time Token stint that is over (tokens.ts closedList) */
-  interface TokenStint {
-    laps: TokenLap[];
-    who: { driverId?: string; driverName?: string };
     [field: string]: unknown;
   }
   /** (merged into SF.RaceEvent, types/shared/race.d.ts) */

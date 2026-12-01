@@ -454,9 +454,9 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
           case 'points':
             return esc(x.points);
           case 'result':
-            return esc(Heats.scoreText(x, s.scoring, finArg));
+            return esc(Heats.scoreText(x as SF.HeatScoreRow, s.scoring, finArg)); // (a heat race saves its scored rows as its standings)
           case 'final':
-            return esc(Heats.finalCell(x));
+            return esc(Heats.finalCell(x as SF.HeatScoreRow));
           case 'best':
             return esc(RaceEngine.fmtTime(x.best));
           case 'total':

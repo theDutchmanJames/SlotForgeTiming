@@ -1271,7 +1271,7 @@ async function renderRace() {
   const buildCanvas = () => {
     const lay = live.soloLayout ? live.soloLayout() : layout;
     live.nodes = LiveCanvas.build(ui('canvas'), rcOn ? Widgets.withoutControls(lay, lanes).layout : lay, lanes, {
-      onButton: (type: string) => (actions as any)[type](), // any: dynamic key
+      onButton: (type: string) => (actions as Record<string, (...args: never[]) => unknown>)[type](),
       imageSets
     });
   };
@@ -2103,7 +2103,7 @@ async function renderRace() {
       })
     ); // (an Endurance Race: the driver who drove that lap)
     if (tokens)
-      tokens.closedList().forEach((x: SF.TokenStint) =>
+      tokens.closedList().forEach((x: SF.TokenClosedStint) =>
         x.laps.forEach((l: SF.TokenLap) => {
           if (!l.late && !l.bad && !l.invalid && !l.removed) put(x.who.driverId || '', l.t, x.who.driverName || 'Guest');
         })
@@ -2234,7 +2234,7 @@ async function renderRace() {
       if (!live.tkBusy) {
         const h = tokens
           ? Review.stintsHtml(
-              tokens.closedList().filter((x: SF.TokenStint) => x.laps.length),
+              tokens.closedList().filter((x: SF.TokenClosedStint) => x.laps.length),
               { failed: live.tkFailed }
             )
           : Review.finishHtml(eng, {
@@ -5489,7 +5489,7 @@ Undo puts it back while the race runs.`,
   // The session ends: every open stint is finished and the Race Director checks them before anything is saved (a session without a single lap has nothing to check).
   function finishTokens() {
     tokens!.closeAll(raceT());
-    if (!tokens!.closedList().some((x: SF.TokenStint) => x.laps.length)) {
+    if (!tokens!.closedList().some((x: SF.TokenClosedStint) => x.laps.length)) {
       tokens!.discardClosed();
       return endTokens('The session ended. No laps were driven, so nothing was saved.');
     }

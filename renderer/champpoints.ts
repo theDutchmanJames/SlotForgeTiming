@@ -113,7 +113,11 @@ const ChampPtsLib = (function (root: any) {
   // contrib: Map(driverId -> { pts, fast, places }) = what the Drivers standings get from this race (a driver can be in more than one row: the heats of a race of teams)
   // or { ok: false, reason: 'notfound' | 'practice' | 'qualifying' | 'noshare' | 'none' }.
   // `qual` is the saved qualifying session of the round, or null.
-  function sessionResult(c: SF.ChampRules, s: SF.ChampSavedSession, qual: SF.ChampSavedSession | null): SF.ChampRaceResult | SF.ChampNoResult {
+  function sessionResult(
+    c: SF.ChampRules,
+    s: SF.ChampSavedSession,
+    qual: SF.ChampSavedSession | null
+  ): SF.ChampRaceResult | SF.ChampNoResult {
     if (s?.multiclass?.pointsMode === 'class' && !s.classScope) return { ok: false, reason: 'noshare' };
     if (s?.classScope) {
       if (s.multiclass?.pointsMode === 'overall') return { ok: false, reason: 'noshare' };

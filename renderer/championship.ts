@@ -457,8 +457,8 @@ const ChampLib = (function (root: any) {
   function rosterFirst(drivers: SF.Driver[] | null | undefined, c: SF.ChampRecord, round?: number) {
     const list = Array.isArray(drivers) ? drivers : [],
       inRound = (c.roster || []).filter((x: SF.ChampRosterEntry) => x.from <= (round || 1)).map((x: SF.ChampRosterEntry) => x.driver);
-    const roster = inRound.map((d: string) => list.find(x => x.id === d)).filter(Boolean),
-      ids = new Set(roster.map((x: SF.Driver | undefined) => x!.id));
+    const roster = inRound.map((d: string) => list.find(x => x.id === d)).filter(Boolean) as SF.Driver[], // (filter(Boolean): the drivers found)
+      ids = new Set(roster.map((x: SF.Driver) => x.id));
     return { roster, others: list.filter(x => !ids.has(x.id)) };
   }
 
