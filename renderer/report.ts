@@ -391,7 +391,7 @@ const ReportLib = (function (root: any) {
       cell = cellMaker({ session, figs, cols, unit, distUnit, finArg }, true);
     return {
       header: cols.map((c: any) => c.label),
-      rows: (session.standings || []).map((x: any, i: number) => cols.map((c: any) => cell(c.key, x, i)))
+      rows: (session.standings || []).map((x: SF.Standing, i: number) => cols.map((c: any) => cell(c.key, x, i)))
     };
   }
   const csvCell = (v: string) => {
@@ -414,19 +414,19 @@ const ReportLib = (function (root: any) {
   function sessionText({ session, laps }: any) {
     const s = session,
       medal = ['🥇', '🥈', '🥉'],
-      rows = (s.standings || []).filter((x: any) => x && x.driverName),
+      rows = (s.standings || []).filter((x: SF.Standing) => x && x.driverName),
       byLaps = ST.WINNER_TYPES.includes(s.sessionType);
     const fastest = (laps || [])
       .filter((l: any) => !l.invalid && !l.tooSlow && Number(l.time) > 0)
       .reduce((b: any, l: any) => (!b || l.time < b.time ? l : b), null);
     const fastName = fastest
-      ? (rows.find((x: any) => (x.driverId && x.driverId === fastest.driverId) || x.lane === fastest.lane) || {}).driverName
+      ? (rows.find((x: SF.Standing) => (x.driverId && x.driverId === fastest.driverId) || x.lane === fastest.lane) || {}).driverName
       : '';
     return [
       `🏁 ${s.setupName || 'Session'}${s.trackName ? ' · ' + s.trackName : ''}`,
       dateText(s.date),
       '',
-      ...rows.map((x: any, i: number) => {
+      ...rows.map((x: SF.Standing, i: number) => {
         const pos = Number(x.pos) || i + 1;
         const what = byLaps
           ? [x.laps !== undefined && x.laps !== '' ? x.laps + ' laps' : '', x.best ? 'best ' + E.fmtTime(x.best) : '']

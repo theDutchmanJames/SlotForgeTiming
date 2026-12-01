@@ -65,7 +65,7 @@ test('record ties retain earliest saved eligibility and per-driver records do no
  for(const reader of [repo,store]){const p=reader.historyPage('racing');assert.equal(p.personal.items.length,2);assert.ok(p.tracks.items.some((l: any)=>l.id==='a'));assert.ok(!p.tracks.items.some((l: any)=>l.id==='c'||l.id==='d'));}
 });
 test('full selected history retains team/heat metadata and complete statistics across pages',(t: import('node:test').TestContext)=>{
- const Stats=require('../renderer/stats');const {repo,store,db}=fixture(t,(db: any)=>{const s=db.data.sessions[26];s.sessionType='endurance';s.standings[0].asTeam=true;s.standings[0].teamId='team';s.heatResults=[{heat:1,rows:[{pos:1,driverName:'James',laps:120}]}];s.classStandings=[{name:'GT3',rows:[]}];s.resourceSummary={tyresUsed:2};db.data.laps.forEach((l: any,i: number)=>{l.teamId='team';l.heat=i<120?1:2;});});
+ const Stats=require('../renderer/stats');const {repo,store,db}=fixture(t,(db: any)=>{const s=db.data.sessions[26];s.sessionType='endurance';s.standings[0].asTeam=true;s.standings[0].teamId='team';s.heatResults=[{heat:1,rows:[{pos:1,driverName:'James',laps:120}]}];s.classStandings=[{name:'GT3',rows:[]}];s.resourceSummary={tyresUsed:2};db.data.laps.forEach((l: SF.LapFields,i: number)=>{l.teamId='team';l.heat=i<120?1:2;});});
  for(const reader of [repo,store]){const d=reader.historySession('racing','s26',{offset:100});assert.deepEqual(d.session.heatResults,db.data.sessions[26].heatResults);assert.deepEqual(d.session.classStandings,db.data.sessions[26].classStandings);assert.deepEqual(d.figures,Stats.forSession(db.data.sessions[26],db.data.laps.filter((l: any)=>!l.token),db.data.tracks,db.data.slotcars));}
 });
 test('large PDF lap tables compute best laps once per driver without spread overflow',()=>{
@@ -128,7 +128,7 @@ test('existing and older-writer databases rebuild detail projections atomically 
 });
 
 test('native backup restore retains complete token and team history and full exports',(t: import('node:test').TestContext)=>{
- const {store,dir}=fixture(t,(db: any)=>{db.data.sessions[26].standings[0].asTeam=true;db.data.sessions[26].standings[0].teamId='team';db.data.laps.forEach((l: any)=>{l.teamId='team';});});
+ const {store,dir}=fixture(t,(db: any)=>{db.data.sessions[26].standings[0].asTeam=true;db.data.sessions[26].standings[0].teamId='team';db.data.laps.forEach((l: SF.LapFields)=>{l.teamId='team';});});
  const expected=store.historySession('racing','s26',{exportAll:true}),tokens=store.historySession('tokens','s0');
  const backup=path.join(dir,'backup'),restored=path.join(dir,'restored');store.backupSnapshot(backup);require('../sqlite-bulk').restore(backup,restored);
  const reopened=new WorkingStore(restored);try{
@@ -233,7 +233,7 @@ test('record eligibility updates record lists and receipts without touching nume
  for(const table of ['car_stat_totals','car_stat_parts','history_details','home_laps'])for(const op of ['INSERT','UPDATE','DELETE'])s.db.exec(`CREATE TRIGGER block_${table}_${op} BEFORE ${op} ON ${table} BEGIN SELECT RAISE(ABORT,'unnecessary numeric write'); END`);
  s.command({id:'record-flags-only',type:'setLapEligibility',lapId:'l1',expectedRevision:0,flags:{noTrackRecord:true,noPersonalBest:true}});
  assert.deepEqual(s.carStatistics('c'),before);assert.ok(s.receipt('record-flags-only'));assert.equal(s.statement('SELECT track,personal FROM history_laps WHERE id=?').get('l1').track,0);
- s.statement=original;assert.deepEqual(s.historySession('racing','s26').figures,figures);assert.equal(s.historySession('racing','s26').laps.find((l: any)=>l.id==='l1').noPersonalBest,true);
+ s.statement=original;assert.deepEqual(s.historySession('racing','s26').figures,figures);assert.equal(s.historySession('racing','s26').laps.find((l: SF.LapFields)=>l.id==='l1').noPersonalBest,true);
 });
 
 test('transaction-local lap effects retain first inputs and invalidate only actual dependencies',(t: import('node:test').TestContext)=>{

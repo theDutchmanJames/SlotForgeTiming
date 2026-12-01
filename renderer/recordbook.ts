@@ -136,11 +136,12 @@ const RecordBookLib = (function (root: any) {
     return (Array.isArray(sessions) ? sessions : [])
       .filter((s: any) => s && s.sessionType !== 'tokens')
       .filter((s: any) => !f.track || s.trackId === f.track)
-      .filter((s: any) => !f.driver || (s.standings || []).some((x: any) => x && x.driverId === f.driver))
+      .filter((s: any) => !f.driver || (s.standings || []).some((x: SF.Standing) => x && x.driverId === f.driver))
       .filter((s: any) => (Date.parse(s.date) || 0) >= from)
       .filter(kind)
       .filter(
-        (s: any) => !q || fold([s.setupName, s.trackName, ...(s.standings || []).map((x: any) => x && x.driverName)].join(' ')).includes(q)
+        (s: any) =>
+          !q || fold([s.setupName, s.trackName, ...(s.standings || []).map((x: SF.Standing) => x && x.driverName)].join(' ')).includes(q)
       )
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
@@ -172,7 +173,7 @@ const RecordBookLib = (function (root: any) {
     const st = sorted(s.standings),
       win = RACING.includes((s as any).sessionType),
       first = st[0],
-      fast = st.reduce((m: any, x) => (Number(x.best) > 0 && (!m || Number(x.best) < Number(m.best)) ? x : m), null),
+      fast = st.reduce((m: SF.Standing | null, x) => (Number(x.best) > 0 && (!m || Number(x.best) < Number(m.best)) ? x : m), null),
       t = Date.parse((s as any).date),
       d = Number.isFinite(t) ? new Date(t) : null;
     const who = !first
@@ -464,7 +465,7 @@ const RecordBookLib = (function (root: any) {
     const head = ['Date', 'Session', 'Kind', 'Track', 'Championship round', 'Winner', 'Second', 'Third', 'Best lap', 'Best lap by'];
     const lines = sessions.map(s => {
       const st = sorted(s.standings),
-        fast = st.reduce((m: any, x) => (Number(x.best) > 0 && (!m || Number(x.best) < Number(m.best)) ? x : m), null),
+        fast = st.reduce((m: SF.Standing | null, x) => (Number(x.best) > 0 && (!m || Number(x.best) < Number(m.best)) ? x : m), null),
         win = RACING.includes((s as any).sessionType);
       return [
         String(s.date || '')

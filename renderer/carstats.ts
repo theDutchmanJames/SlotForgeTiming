@@ -85,7 +85,7 @@ const CarStatsLib = (function (root: any) {
     const { S } = libs(),
       id = car && car.id,
       sess = new Map<string, Partial<SF.Session>>((sessions || []).filter(Boolean).map(x => [x.id, x]));
-    const mine = id ? (laps || []).filter((l: any) => l && l.carId === id && !l.token) : [],
+    const mine = id ? (laps || []).filter((l: SF.LapFields) => l && l.carId === id && !l.token) : [],
       trackOf = (tid: string): Partial<SF.Track> => (tracks || []).find(t => t.id === tid) || {};
     const dateOf = (l: SF.LapFields): string => (l as any).date || (sess.get((l as any).sessionId) || {}).date;
     const after = mine.filter(l => afterService(car, l, (sess.get((l as any).sessionId) || ({} as Partial<SF.Session>)).date));

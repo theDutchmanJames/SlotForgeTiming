@@ -212,7 +212,7 @@ function reconvert(db: any, s: any) {
   if (neverShared(d))
     prepare(
       s,
-      db.laps.filter((l: any) => l.sessionId === s.id),
+      db.laps.filter((l: SF.LapFields) => l.sessionId === s.id),
       undefined,
       db
     );

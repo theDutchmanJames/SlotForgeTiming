@@ -41,8 +41,8 @@ const rotOpenAtStart = (d: any) => {
 async function rotUsedBy(id: string | null) {
   if (!id) return null;
   return ((await api.list('racesetups')) || [])
-    .filter((x: any) => x.rotation === id)
-    .map((x: any) => String(x.name || '').trim() || '(unnamed)');
+    .filter((x: SF.RaceSetup) => x.rotation === id)
+    .map((x: SF.RaceSetup) => String(x.name || '').trim() || '(unnamed)');
 }
 
 async function renderRotations(box: any) {
@@ -245,7 +245,7 @@ function renderRotationEditor(box: any) {
   const laneHueRo = (i: number) =>
     (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
   const entryLists = ((state.refs && state.refs.racesetups) || [])
-    .map((s: any) => ({
+    .map((s: SF.RaceSetup) => ({
       s,
       ids: ((state.settings.assignments || {})[s.id] || [])
         .map((r: any) => r && r.driverId)

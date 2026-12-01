@@ -17,7 +17,7 @@ function heatEvidence(){
  const e=evidence();e.session.sessionType='heats';e.session.resultBy='points';
  const second=structuredClone(e.session.paddockJournal.heats[0]);second.id='2';second.startedAt+=40000;second.endedAt+=40000;second.entries[0].laps.forEach((l: any)=>l.at+=40000);e.session.paddockJournal.heats.push(second);
  const third=structuredClone(second);third.id='3';third.startedAt+=40000;third.endedAt+=40000;third.entries[0].laps.forEach((l: any)=>l.at+=40000);e.session.paddockJournal.heats.push(third);
- const base=e.laps;e.laps=[1,2,3].flatMap(heat=>base.map((l: any)=>({...l,id:l.id+'-'+heat,heat})));
+ const base=e.laps;e.laps=[1,2,3].flatMap(heat=>base.map((l: SF.Lap)=>({...l,id:l.id+'-'+heat,heat})));
  Object.assign(e.session.standings[0],{participant:0,laps:6,points:30,score:20,counted:1,dropped:[1],heats:2,finalName:'A'});
  e.session.heatResults=[1,2,3].map(heat=>({heat,...(heat===3?{final:'A'}:{}),rows:[{participant:0,pos:1,laps:2,points:10,total:21000,spentPen:21000}]}));
  e.session.paddockJournal.classifiedTimes.local=63000;return e;

@@ -95,12 +95,12 @@ function remove(d: any, entity: string, id: string, removeLapsWhere: any) {
     });
   }
   if (entity === 'slotcars') {
-    removeLapsWhere((l: any) => l.carId === id);
+    removeLapsWhere((l: SF.Lap) => l.carId === id);
     d.sessions.forEach((s: any) => {
       if (Array.isArray(s.standings)) s.standings = s.standings.filter((x: any) => x.carId !== id);
     });
   }
-  if (entity === 'laps') removeLapsWhere((l: any) => l.id === id);
+  if (entity === 'laps') removeLapsWhere((l: SF.Lap | SF.LapFields) => l.id === id);
   for (const [table, definition] of Object.entries<any>(schema))
     for (const field of definition.fields || [])
       if (field.type === 'ref' && field.ref === entity) for (const row of d[table] || []) if (row[field.key] === id) row[field.key] = '';

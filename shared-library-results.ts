@@ -250,7 +250,9 @@ async function detail(base: any, client: any, pool: string, id: string, options:
   // Shared-only sessions retain source-scoped track/driver IDs. Never match a
   // different physical car, track or driver merely by its displayed name.
   const carIds = new Map<any, any>();
-  for (const cid of new Set<any>([...session.standings.map((x: any) => x.carId), ...laps.map((l: any) => l.carId)].filter(Boolean))) {
+  for (const cid of new Set<any>(
+    [...session.standings.map((x: any) => x.carId), ...laps.map((l: SF.Lap | SF.LapFields) => l.carId)].filter(Boolean)
+  )) {
     const origin = await client.handle.origin({ sourceId, entity: 'car', originalId: cid }),
       captured = original?.value.session?.paddockJournal?.captures?.[cid]?.configuration?.carId;
     carIds.set(cid, client.localId(origin?.carId || captured || cid));
@@ -280,7 +282,7 @@ async function detail(base: any, client: any, pool: string, id: string, options:
   if (own) {
     const related = await base.historyReferences([
       { entity: 'tracks', id: session.trackId || '' },
-      ...[...new Set<any>(laps.map((l: any) => l.carId).filter(Boolean))].map(id => ({ entity: 'slotcars', id }))
+      ...[...new Set<any>(laps.map((l: SF.LapFields) => l.carId).filter(Boolean))].map(id => ({ entity: 'slotcars', id }))
     ]);
     if (related[0]) tracks = [related[0]];
     cars.push(...related.slice(1).filter(Boolean));
@@ -308,7 +310,7 @@ async function currentOriginal(client: any, sourceId: string, state: any, raw: a
   // A peer may correct the accepted result without replacing Timing's native
   // companion. Never let that older companion overwrite the current result.
   const carIds = {};
-  for (const id of new Set<any>((raw.laps || []).map((l: any) => l.carId).filter(Boolean))) {
+  for (const id of new Set<any>((raw.laps || []).map((l: SF.Lap | SF.LapFields) => l.carId).filter(Boolean))) {
     const origin = await client.handle.origin({ sourceId, entity: 'car', originalId: id });
     if (origin?.carId) (carIds as any)[id] = origin.carId;
   }

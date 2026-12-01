@@ -232,7 +232,7 @@ function openForm(e: any, item?: any, preset?: any) {
         : null
       : s.used && Array.isArray(state.refs[s.used.entity])
         ? state.refs[s.used.entity]
-            .filter((r: any) => item && r[s.used.key] === item.id)
+            .filter((r: SF.RaceSetup) => item && r[s.used.key] === item.id)
             .map((r: any) => String(r.name || '').trim() || '(unnamed)')
         : null; // (a system: the race setups that choose it)
   // (2.4.0, SlotForgeRestyle.md "Track Sheet", "Driver Sheet", "Team Sheet") a track, a driver or a team: a sheet with a rail (sheets.js)

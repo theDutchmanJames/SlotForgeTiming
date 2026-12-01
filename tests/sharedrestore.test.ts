@@ -51,7 +51,7 @@ for(const backend of ['json','sqlite']){
   t.after(()=>reopened.close());const now=await reopened.status();await storage.setSharedLibraryGuard({databaseId:now.databaseId,recoveryId:now.recoveryId});
   await assert.rejects(peer.historyRead({kind:'detail',sourceId:reopened.installationId,sessionId:sid})); // (the backup was made before this race)
   const after=new(require('../shared-library-delivery'))(reopened,outbox);t.after(()=>after.close());
-  const lap=(await repo.list('laps')).find((l: any)=>l.sessionId===sid);await repo.update('laps',lap.id,{noTrackRecord:true});
+  const lap=(await repo.list('laps')).find((l: SF.Lap)=>l.sessionId===sid);await repo.update('laps',lap.id,{noTrackRecord:true});
   await assert.rejects(after.flush());
   const shown=(await storage.summary()).deliveries.filter((d: any)=>d.transport==='engine'&&d.sessionId===sid);
   assert.equal(shown.length,1);assert.equal(shown[0].status,'attention');assert.ok(shown[0].error.length>0,'the reason is kept for App Settings');

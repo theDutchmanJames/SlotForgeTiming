@@ -58,13 +58,13 @@ test('handoff fixtures are generated from saved Timing evidence, not hand-writte
  for(const f of require('../tools/qa/rich-mapper-fixtures.cts').generated())assert.deepEqual(JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-mapper',f.name+'.json'))),f);
 });
 test('review rejects overlapping empty stints, contradictory eligibility and duplicate classification',()=>{
- const e=evidence();e.laps.forEach((l: any)=>l.heat=1);const h=e.session.paddockJournal.heats[0],duplicate=structuredClone(h);duplicate.id='2';duplicate.entries[0].laps=[];e.session.paddockJournal.heats.push(duplicate);assert.throws(()=>map(e),/stint/);
+ const e=evidence();e.laps.forEach((l: SF.Lap)=>l.heat=1);const h=e.session.paddockJournal.heats[0],duplicate=structuredClone(h);duplicate.id='2';duplicate.entries[0].laps=[];e.session.paddockJournal.heats.push(duplicate);assert.throws(()=>map(e),/stint/);
  const b=map(evidence()).bundle;b.race.participants[0].laps[0].pit=true;assert.throws(()=>M.validate(b),/Ineligible/);
  const c=map(evidence()).bundle;c.context.classification.push(c.context.classification[0]);assert.throws(()=>M.validate(c),/Duplicate/);
 });
 test('manual, foreign-session and mismatched lap evidence cannot silently become measured history',()=>{
  for(const edit of [(e: any)=>e.laps.push({...e.laps[0],id:'manual',lapNumber:3}),(e: any)=>e.laps[0].time=9000,(e: any)=>e.laps[0].sessionId='other',(e: any)=>e.laps[0].virtualRival=true]){const e=evidence();edit(e);assert.throws(()=>map(e));}
- const e=evidence();e.laps.forEach((l: any)=>{delete l.valid;delete l.pit;});assert.equal(map(e).bundle.race.participants[0].laps[0].personalRecordEligible,true,'Actual saved lapRows omit false flags; measured validity comes from the journal');
+ const e=evidence();e.laps.forEach((l: SF.Lap)=>{delete l.valid;delete l.pit;});assert.equal(map(e).bundle.race.participants[0].laps[0].personalRecordEligible,true,'Actual saved lapRows omit false flags; measured validity comes from the journal');
 });
 test('system changes keep unknown wall times; captured heat penalties explain totals only once',()=>{
  const e=heatEvidence();e.session.systemChanges=[{system:'fuel',enabled:false,at:9876}];
@@ -75,7 +75,7 @@ for(const backend of ['json','sqlite'])test(backend+': finalisation/reopen prese
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mapper-reopen-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const Database=require('../db'),db=new Database(path.join(root,'original.json'));db.saveNow();const original=fs.readFileSync(db.file),e=heatEvidence();let session,laps;
  if(backend==='json'){
-  const id=await db.saveSessionAsync(e.session,e.laps);await db.writesIdle();const reopened=new Database(db.file);session=reopened.data.sessions.find((s: any)=>s.id===id);laps=reopened.data.laps.filter((l: any)=>l.sessionId===id);
+  const id=await db.saveSessionAsync(e.session,e.laps);await db.writesIdle();const reopened=new Database(db.file);session=reopened.data.sessions.find((s: any)=>s.id===id);laps=reopened.data.laps.filter((l: SF.Lap)=>l.sessionId===id);
  }else{
   require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});const {forkCopy,WorkingStore}=require('../sqlite-working');forkCopy(path.join(root,'copy'),path.join(root,'work'));let store=new WorkingStore(path.join(root,'work'));
   try{const saved=store.command({id:'mapper-finalize',type:'finalizeSession',session:e.session,laps:e.laps});store.close();store=new WorkingStore(path.join(root,'work'));session=store.get('sessions',saved.sessionId,true).value;const ids=store.statement("SELECT id FROM records WHERE entity='laps' ORDER BY ordinal").all();laps=ids.map((r: any)=>store.get('laps',r.id,true).value);assert.deepEqual(fs.readFileSync(db.file),original);}finally{store.close();}

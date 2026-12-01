@@ -26,7 +26,7 @@ function select(db: any, old: any) {
   const c = db.paddock?.connection;
   return require('./paddock-rich-gate').enabled() && c?.mode === 'local' && c.historyGuard?.richWrites === true;
 }
-function build(db: any, session: any, rows: any, old: any) {
+function build(db: any, session: any, rows: SF.Lap[] | SF.LapFields[], old: any) {
   require('./paddock-rich-gate').assertEnabled();
   const configurations = Object.values<any>(session.paddockJournal?.captures || {})
     .map(x => x?.configuration)

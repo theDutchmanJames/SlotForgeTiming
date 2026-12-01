@@ -158,7 +158,7 @@ function renderChampionshipEditor(box: any) {
   if (!chEd.rail) chEd.rail = 'rounds'; // (the row of the rail that is marked: the section that was opened last)
   const I = (name: string, size?: number) => Icons.svg(name, { size: size || 16, stroke: 2 });
   const kindWord = Champ.KIND_LABEL;
-  const setupOf = (id: string) => L.setups.find((s: any) => s.id === id) || null;
+  const setupOf = (id: string) => L.setups.find((s: SF.RaceSetup) => s.id === id) || null;
   const wctx = () => ({ setups: L.setups, tracks: L.tracks, sessions: L.sessions, id: chEd.id, saved: !!chEd.id });
   const prog = () => Champ.progress({ ...d, id: chEd.id }, L.sessions);
   const nameOf = (list: any, e: string, id: string) => {
@@ -170,14 +170,16 @@ function renderChampionshipEditor(box: any) {
 
   // ---- the rounds, the sessions and the roster ----
   const setupOptions = (s: any) => {
-    const ok = L.setups.filter((x: any) => Champ.kindOf(x)),
-      cur = s.setup && !ok.some((x: any) => x.id === s.setup) ? setupOf(s.setup) : null;
+    const ok = L.setups.filter((x: SF.RaceSetup) => Champ.kindOf(x)),
+      cur = s.setup && !ok.some((x: SF.RaceSetup) => x.id === s.setup) ? setupOf(s.setup) : null;
     return (
       `<option value="">(choose a race setup)</option>` +
       ok
-        .map((x: any) => `<option value="${esc(x.id)}"${x.id === s.setup ? ' selected' : ''}>${esc(x.name || '(unnamed)')}</option>`)
+        .map(
+          (x: SF.RaceSetup) => `<option value="${esc(x.id)}"${x.id === s.setup ? ' selected' : ''}>${esc(x.name || '(unnamed)')}</option>`
+        )
         .join('') +
-      (s.setup && !ok.some((x: any) => x.id === s.setup)
+      (s.setup && !ok.some((x: SF.RaceSetup) => x.id === s.setup)
         ? `<option value="${esc(s.setup)}" selected>${cur ? esc((cur.name || '(unnamed)') + ' (a Time Token Session: not allowed)') : '(this race setup was deleted)'}</option>`
         : '')
     );

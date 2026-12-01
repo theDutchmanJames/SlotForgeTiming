@@ -293,9 +293,9 @@ const HomeStatsLib = (function (root: any) {
       trackId,
       trackName: (ctx.trackName && ctx.trackName(trackId)) || '(deleted)',
       rows: list
-        .sort((a: any, b: any) => Number(a.time) - Number(b.time))
+        .sort((a: SF.LapFields, b: SF.LapFields) => Number(a.time) - Number(b.time))
         .slice(0, count)
-        .map((l: any) => ({
+        .map((l: SF.LapFields) => ({
           driverId: l.driverId,
           driver: (ctx.driverName && ctx.driverName(l.driverId)) || '(deleted)',
           time: Number(l.time),
@@ -309,7 +309,9 @@ const HomeStatsLib = (function (root: any) {
   // ---- the records of all tracks ----
   // ctx: { laps, sessions, trackName(id), driverName(id), carName(id) } -> [{ trackId, trackName, time, text, driver, car, date }] tracks A to Z; a track without a lap is not in it.
   function allRecords(ctx: any) {
-    const ids: string[] = [...new Set<string>((ctx.laps || []).filter((l: any) => racing(l) && l.trackId).map((l: any) => l.trackId))],
+    const ids: string[] = [
+        ...new Set<string>((ctx.laps || []).filter((l: SF.LapFields) => racing(l) && l.trackId).map((l: SF.LapFields) => l.trackId))
+      ],
       out: any[] = [];
     ids.forEach(id => {
       const rec = trackRecord(ctx.laps, id);
@@ -716,7 +718,7 @@ const HomeStatsLib = (function (root: any) {
     const rows = s.standings
       .filter(Boolean)
       .slice()
-      .sort((a: any, b: any) => (a.dq ? 1 : 0) - (b.dq ? 1 : 0) || (Number(a.pos) || 999) - (Number(b.pos) || 999))
+      .sort((a: any, b: SF.Standing) => (a.dq ? 1 : 0) - (b.dq ? 1 : 0) || (Number(a.pos) || 999) - (Number(b.pos) || 999))
       .slice(0, n)
       .map((x: any) => {
         const best = Number(x.best);

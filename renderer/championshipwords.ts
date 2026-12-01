@@ -32,14 +32,14 @@ const ChampWordsLib = (function (root: any) {
     const c = ctx || {};
     return { setups: c.setups || [], tracks: c.tracks || [], sessions: c.sessions || [], id: c.id, saved: c.saved !== false };
   };
-  const setupOf = (c: any, id: string) => c.setups.find((s: any) => s.id === id) || null;
+  const setupOf = (c: any, id: string) => c.setups.find((s: SF.RaceSetup) => s.id === id) || null;
 
   // the rounds that have a race in them that counts for points (a share above 0): they are what "the best 4 of 5 rounds" counts
-  function raceRounds(d: any, setups: any) {
+  function raceRounds(d: any, setups: SF.RaceSetup[]) {
     const Champ = champ(),
       list = setups || [];
     return d.rounds.filter((r: any) =>
-      r.sessions.some((s: any) => s.share > 0 && Champ.kindOf(list.find((x: any) => x.id === s.setup)) === 'race')
+      r.sessions.some((s: any) => s.share > 0 && Champ.kindOf(list.find((x: SF.RaceSetup) => x.id === s.setup)) === 'race')
     ).length;
   }
   function dropParts(d: any, ctx: any) {

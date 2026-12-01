@@ -254,7 +254,7 @@ function dsRace(edit: any) {
     rows = structuredClone(dsRows),
     e = s.paddockJournal.heats[0].entries[0];
   e.laps.forEach((l: any) => (l.measured = true));
-  edit(e, (n: number) => rows.find((r: any) => r.carId === e.carId && r.lapNumber === n));
+  edit(e, (n: number) => rows.find((r: SF.LapFields) => r.carId === e.carId && r.lapNumber === n));
   return { s, rows };
 }
 test('DS: a measured lap a little longer than the gap between two arrivals is accepted, with its time untouched and a note', () => {
@@ -325,7 +325,7 @@ test('a journal from before the marks (a DS race of then) is accepted, with the 
       e = s.paddockJournal.heats[0].entries[0];
     e.laps.forEach((l: any) => delete l.measured); // (no lap says the box measured it)
     e.laps[3].time += 25;
-    rows.find((r: any) => r.carId === e.carId && r.lapNumber === 4).time = e.laps[3].time;
+    rows.find((r: SF.LapFields) => r.carId === e.carId && r.lapNumber === 4).time = e.laps[3].time;
     return { s, rows };
   };
   const a = old();

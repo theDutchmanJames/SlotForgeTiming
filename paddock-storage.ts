@@ -104,7 +104,7 @@ class JsonPaddockStorage {
       evidence: (id: string) =>
         E.capture(
           d.sessions.find((s: any) => s.id === id),
-          d.laps.filter((l: any) => l.sessionId === id)
+          d.laps.filter((l: SF.Lap) => l.sessionId === id)
         ),
       list: () => [...(d[S.ROOT] || [])].reverse().map(S.summary),
       get: (id: string, full = false) => {

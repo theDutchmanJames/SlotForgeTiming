@@ -38,7 +38,7 @@ const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(
 const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };
+const openRace = async (setup: SF.RaceSetup, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };
 const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 (async () => {

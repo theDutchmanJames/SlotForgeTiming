@@ -9,8 +9,8 @@ const db=Object.values<any>(s.paddockJournal.captures)[0].configuration.database
 // 1. The recorded race (crossings at 0.1 ms, lap times from the high-resolution clock) is accepted, with its lap times untouched.
 const {bundle}=M.measured(s,L,db),race=bundle.race,laps=race.participants.flatMap((p: any)=>p.laps);
 assert.equal(laps.length,L.length);
-for(const l of laps)assert(L.some((r: any)=>r.time===l.durationMs),'saved lap time kept exactly');
-assert.equal(laps.filter((l: any)=>l.trackRecordEligible).length,L.filter((r: any)=>!r.tooSlow&&!r.invalid).length,'record-eligible laps reach the library');
+for(const l of laps)assert(L.some((r: SF.LapFields)=>r.time===l.durationMs),'saved lap time kept exactly');
+assert.equal(laps.filter((l: any)=>l.trackRecordEligible).length,L.filter((r: SF.LapFields)=>!r.tooSlow&&!r.invalid).length,'record-eligible laps reach the library');
 const duration=Date.parse(race.endedAt)-Date.parse(race.startedAt);
 assert(race.heats.every((h: any)=>h.endedAtMs<=duration)&&laps.every((l: any)=>l.endedAtMs<=duration),'the session covers its last crossing');
 // every lap starts no earlier than the previous one ended (the library rule), moved by far less than a millisecond
@@ -20,7 +20,7 @@ for(const p of race.participants)for(const l of p.laps){const o=[...original].fi
 
 // 2. A real contradiction (a lap claiming to start 5 ms before the previous crossing) is still refused.
 const broken=structuredClone(s),lap=broken.paddockJournal.heats[0].entries[0].laps[3];lap.time+=5;broken.paddockJournal.marks=1; // (a journal of now, 2.4.0: it says which laps the hardware measured; one from before may move its laps, see racenight.test.js)
-const rows=structuredClone(L);rows.find((r: any)=>r.carId===broken.paddockJournal.heats[0].entries[0].carId&&r.lapNumber===4).time=lap.time;
+const rows=structuredClone(L);rows.find((r: SF.LapFields)=>r.carId===broken.paddockJournal.heats[0].entries[0].carId&&r.lapNumber===4).time=lap.time;
 assert.throws(()=>M.measured(broken,rows,db),/overlap or are incomplete/);
 
 // 3. Finalize and "Delete all data" return to the race page instead of leaving both pages hidden.

@@ -95,7 +95,7 @@ const withRule = (c: any, key: string, v: string | number | boolean) => C.setRul
   ok('...with no bonus (0 points) nobody gets one', all(P.sessionResult(withRule(fl, 'bonusFast', 0), lap(9000, 8000, 9500, 9900), null)) === '25,18,15,12' && !P.sessionResult(withRule(fl, 'bonusFast', 0), lap(9000, 8000, 9500, 9900), null).fastest.got);
 
   // pole
-  const pl = withRule(c, 'bonusPole', 3), qual = (rows: any, o?: any) => S(pl, 0, 1, rows, o);
+  const pl = withRule(c, 'bonusPole', 3), qual = (rows: SF.Standing[], o?: any) => S(pl, 0, 1, rows, o);
   const q1 = qual([R(1, 'c', 8000), R(2, 'a', 8100), R(3, 'b', 8200), R(4, 'd', 8300)]);
   const p1 = P.sessionResult(pl, race(pl, 0, ['a', 'b', 'c', 'd']), q1);
   ok('the driver who was fastest in qualifying gets the pole bonus', all(p1) === '25,18,18,12' && p1.rows[2].pole === 3 && p1.pole.driverId === 'c' && p1.pole.got);

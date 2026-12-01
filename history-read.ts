@@ -109,7 +109,7 @@ function carDetails(car: any, laps: any, trackOf: any, dateOf: any, wins: number
     since = { laps: 0, distance: null };
   let last = NaN,
     deslots = 0;
-  function distance(target: any, l: any, track: any) {
+  function distance(target: any, l: SF.LapFields, track: any) {
     target.laps++;
     const len = Stats.lapLength(track, l);
     if (len > 0) target.distance = (target.distance || 0) + len;
@@ -192,7 +192,7 @@ function jsonPage(db: any, pool: string, value: any) {
     }
   }
   const trackNames = new Map<any, any>(db.data.tracks.map((t: any) => [t.id, C.key(t.name)]));
-  const sort = (a: any, b: any) =>
+  const sort = (a: SF.LapFields, b: SF.LapFields) =>
     C.compare(trackNames.get(a.trackId) || C.key('(deleted)'), trackNames.get(b.trackId) || C.key('(deleted)')) ||
     Number(a.time) - Number(b.time);
   const sections: any = { sessions: page(sessions, opts.sessions?.offset || 0, 12, pool, 'sessions', revision) };
@@ -213,7 +213,7 @@ function detailOptions(value: any = {}) {
     throw Error('Invalid session query.');
   return { offset, revision, exportAll, summaryOnly };
 }
-function lapOrder(a: any, b: any) {
+function lapOrder(a: SF.Lap | SF.LapFields, b: SF.Lap | SF.LapFields) {
   return (Number(a.heat) || 0) - (Number(b.heat) || 0) || (Number(a.lapNumber) || 0) - (Number(b.lapNumber) || 0);
 }
 function sessionValue(s: any) {
@@ -231,7 +231,7 @@ function jsonSession(db: any, pool: string, id: string, value: any) {
   if (!found) return null;
   if (o.summaryOnly) return { revision, session: summary(found), deliveryStatus: found.paddockDelivery?.status || null };
   const session: any = sessionValue(found),
-    laps = db.data.laps.filter((l: any) => l.sessionId === id && !!l.token === (pool === 'tokens')).sort(lapOrder);
+    laps = db.data.laps.filter((l: SF.LapFields) => l.sessionId === id && !!l.token === (pool === 'tokens')).sort(lapOrder);
   const related = refs((...args: any[]) => (jsonGet as any)(db, ...args), laps, [session]);
   return {
     revision,
@@ -248,7 +248,9 @@ function jsonCar(db: any, id: string) {
   if (!car) return null;
   const dates = new Map<any, any>(db.data.sessions.map((s: any) => [s.id, s.date])),
     tracks = new Map<any, any>(db.data.tracks.map((t: any) => [t.id, t]));
-  const wins = db.data.sessions.filter((s: any) => (s.standings || []).some((r: any) => r.carId === id && Stats.isWinner(s, r))).length;
+  const wins = db.data.sessions.filter((s: any) =>
+    (s.standings || []).some((r: SF.Standing) => r.carId === id && Stats.isWinner(s, r))
+  ).length;
   return carDetails(
     car,
     db.data.laps,

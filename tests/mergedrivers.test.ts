@@ -176,7 +176,7 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
   assert.equal(beforeAnna.laps, 0);
   const result = await repo.mergeDrivers('dup', 'anna');
   assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna', laps: 2 });
-  assert.deepEqual(rows(s, 'laps').map((l: any) => [l.id, l.driverId]), [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']], 'laps relabelled in place');
+  assert.deepEqual(rows(s, 'laps').map((l: SF.Lap) => [l.id, l.driverId]), [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']], 'laps relabelled in place');
   assert.equal(rows(s, 'laps')[1].driverName, 'Anna');
   assert.deepEqual(
     s.statement('SELECT id, driverId FROM lap_index ORDER BY id').all().map((r: any) => [r.id, r.driverId]),

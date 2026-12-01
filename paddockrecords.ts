@@ -324,7 +324,7 @@ function withdraw(db: any, s: any, reason: string) {
   s.paddockDelivery = { ...d, payload: next, status: 'withdrawn' };
 }
 // Qualification candidate only: never attached to an outbox or sent automatically.
-function richCandidate(session: any, rows: any, databaseId: string) {
+function richCandidate(session: any, rows: SF.Lap[], databaseId: string) {
   return require('./paddock-rich-mapper').measured(session, rows, databaseId);
 }
 module.exports = { state, build, prepare, revise, withdraw, richCandidate };

@@ -225,7 +225,7 @@ const RowsLib = (function (root: any) {
       s.headerBg,
       d.widgets
         .filter((w: SF.Widget) => Wd.def(w.type))
-        .map((w: any) => {
+        .map((w: SF.Widget) => {
           const t = Wd.titleOf(w);
           return `<div class="lw live rcell${Wd.alignClassOf(w)}" ${root.WidgetView ? root.WidgetView.attributes({ type: 'rowcell' }) : ''}${fontModule()?.attributes(w, d, true) || ''} style="left:${(L.map(w.x) / L.W) * 100}%;top:0;width:${(w.w / L.W) * 100}%;height:100%;font-size:${(((w.titleSize || 12) * 1.4) / 10) * L.k}cqw${fontStyle(w, d, true)}"><span class="lw-val" style="font-weight:var(--wf-title-weight,600)">${esc(t)}</span></div>`;
         })

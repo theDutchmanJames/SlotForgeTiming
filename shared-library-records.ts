@@ -486,7 +486,7 @@ function wrap(base: any, client: any, options: any = {}) {
           }
         }
       : {}),
-    async saveSession(session: any, laps: any) {
+    async saveSession(session: any, laps: SF.NewLap[]) {
       const id = await base.saveSession(session, laps);
       client.scheduleHistory();
       return id;

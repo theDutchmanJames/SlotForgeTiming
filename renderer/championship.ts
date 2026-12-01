@@ -610,7 +610,7 @@ const ChampLib = (function (root: any) {
       s = r && r.sessions[si],
       out = [];
     if (!s) return ['There is no such session.'];
-    const setup = (ctx.setups || []).find((x: any) => x.id === s.setup),
+    const setup = (ctx.setups || []).find((x: SF.RaceSetup) => x.id === s.setup),
       who = `Round ${ri + 1}, session ${si + 1}`;
     if (!s.setup) out.push(`${who} has no race setup. Choose one in Race Setup > Championships.`);
     else if (!setup) out.push(`${who}: its race setup was deleted. Choose another in Race Setup > Championships.`);
@@ -679,7 +679,7 @@ const ChampLib = (function (root: any) {
     if (!at) return null;
     const s = c.rounds[at.ri].sessions[at.si];
     if (s.setup !== setupId) return null;
-    const setup = (setups || []).find((x: any) => x.id === setupId),
+    const setup = (setups || []).find((x: SF.RaceSetup) => x.id === setupId),
       tag = tagOf(c, at.ri, at.si, { setups });
     if (!tag) return null;
     return { c, ri: at.ri, si: at.si, tag, setup, track: trackFor(c.rounds[at.ri], setup, tracks) };

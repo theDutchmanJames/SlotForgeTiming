@@ -6,7 +6,7 @@ const text = (v?: unknown, n = 200) => (typeof v === 'string' ? v.slice(0, n) : 
 const numeric = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
 const iso = (v?: string | number | null) =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
-function capture(session: any, laps: any) {
+function capture(session: any, laps: SF.Lap[]) {
   if (!session || !id(session.id)) throw Error('Saved session not found or its identity is unsupported.');
   if (session.sessionType === 'tokens') throw Error('Token stints are not supported by Historical Review yet.');
   if (session.paddockDelivery?.payload || session.paddockDelivery?.previousPayload || session.paddockDelivery?.receipt)

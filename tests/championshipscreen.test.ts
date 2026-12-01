@@ -239,7 +239,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
   say('...a sprint says so: "Round 2 · Final · Race at 50%", and a round with no track of its own uses the track of the race setup', nowLine(view().innerHTML, 'Round 2 · Final · Race at 50%') && view().innerHTML.includes('Living room</span><span class="hs-chip">') && run('state.settings.champTag.roundId') === 'r2');
   say('...Kim joins in round 2: here she is in the roster part of the driver boxes', (hh => { const a = hh.indexOf('<optgroup label="Club Cup 2026: the roster">'); return a > 0 && hh.slice(a, hh.indexOf('</optgroup>', a)).includes('>Kim<'); })(view().innerHTML));
   { // a session whose race setup is gone cannot be loaded; the lines say why
-    const keep = store.racesetups; store.racesetups = keep.filter((s: any) => s.id !== 's-prac'); run("state.settings.champTag = null; state.settings.lastSetupId = 's-race'; state.settings.champId = 'ch1'; homeChampAuto = ''");
+    const keep = store.racesetups; store.racesetups = keep.filter((s: SF.RaceSetup) => s.id !== 's-prac'); run("state.settings.champTag = null; state.settings.lastSetupId = 's-race'; state.settings.champId = 'ch1'; homeChampAuto = ''");
     const h = await home(); await wait(150);
     say('a session whose race setup was deleted: the lines say so and why, and nothing is loaded', h.includes('Round 1, session 1: its race setup was deleted') && h.includes('(deleted race setup)') && !run('state.settings.champTag'));
     store.racesetups = keep; }

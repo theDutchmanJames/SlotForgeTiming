@@ -50,7 +50,7 @@ for(const backend of ['json','sqlite']){
   const sessions=await client.handle.historyRead({kind:'sessions'});assert.equal(sessions.entries.filter((r: any)=>r.sessionId===sid).length,1);assert.equal((await client.handle.timingRead({kind:'carStatistics',carId:ids.main})).summary.recordedLaps,0);
   const reread=await repo.get('sessions',sid);assert.equal(reread.paddockJournal.captures['old-car'].configuration.carId,ids.old);
   // Correction/withdrawal use the same source/session, never recapture main.
-  const lap=(await repo.list('laps')).find((l: any)=>l.sessionId===sid);await repo.update('laps',lap.id,{noTrackRecord:true});assert.equal((await pump.flush()).sent,1);
+  const lap=(await repo.list('laps')).find((l: SF.Lap)=>l.sessionId===sid);await repo.update('laps',lap.id,{noTrackRecord:true});assert.equal((await pump.flush()).sent,1);
   const corrected=ids.host.read().mergeInclusions.filter((i: any)=>i.late);assert(corrected.some((i: any)=>i.revision>intake.find((x: any)=>x.id===i.id).revision));
   const records=require('../shared-library-records').wrap(repo,client),globalBefore=await records.historyPage('racing');
   for(const i of corrected)assert.equal(ids.command('includeHistory',{id:i.id,expectedRevision:i.revision,include:true}).status,'included');

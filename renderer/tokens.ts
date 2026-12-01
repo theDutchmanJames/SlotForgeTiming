@@ -232,7 +232,7 @@ const TokensLib = (function (root: any) {
       },
       // take time off a lane that is on (a mistake, a refund). Never more than what is left: the lane is then out at once. Returns { ok, taken, out }.
       // The time bought goes down by what was taken, and Undo gives it back.
-      reduce(n: number, ms: any, T: any) {
+      reduce(n: number, ms: string | number | null | undefined, T: number) {
         ms = Number(ms);
         if (!lane(n) || !Number.isFinite(ms) || !(ms > 0)) return { ok: false };
         const st = stateOf(n, T);

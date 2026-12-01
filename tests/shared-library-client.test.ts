@@ -55,7 +55,7 @@ for(const backend of ['json','sqlite']){
    d.laps=d.sessions.flatMap((s: any)=>['old-car','second-car'].flatMap((carId,n)=>[1,2].map(lane=>({id:s.id+'-'+n+'-'+lane,sessionId:s.id,trackId:s.trackId,driverId:'driver',carId,lane,lapNumber:lane,time:n?5000+lane:7000+lane,date:s.date}))));
   });
   const base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
-  const p=await records.historyPage('racing');assert.equal(p.tracks.items.length,40);assert.equal(p.personal.items.length,40);assert(p.tracks.items.every((l: any)=>l.time===5001&&l.carId==='second-car'));
+  const p=await records.historyPage('racing');assert.equal(p.tracks.items.length,40);assert.equal(p.personal.items.length,40);assert(p.tracks.items.every((l: SF.LapFields)=>l.time===5001&&l.carId==='second-car'));
   const next=await records.historyPage('racing',{tracks:p.tracks.next,personal:p.personal.next});assert.equal(next.tracks.items.length,3);assert.equal(next.personal.items.length,3);assert.equal(next.tracks.next,null);
   assert.equal(new Set([...p.personal.items,...next.personal.items].map(l=>l.trackId+'|'+l.driverId)).size,43);
   // The existing lane-specific engine API remains unchanged for other callers.
@@ -71,7 +71,7 @@ for(const backend of ['json','sqlite']){
   const carId=client.canonicalId('old-car'),stats=await peer.historyRead({kind:'statistics',carId});
   assert.equal(stats.validLaps,2);assert.equal(stats.averageLapMs,6908);assert.equal(stats.bestPersonalLapMs,6795);assert.equal(stats.bestTrackLapMs,6795);assert.equal(stats.unknownDistanceLaps,3);assert.equal(stats.distanceComplete,false);
   const base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
-  const page=await records.historyPage('racing'),record=page.tracks.items.find((x: any)=>x.time===6795);assert(record);assert.equal(record.lane,2);assert.equal(record.date,saved);assert.equal(record.dateBasis,'saved');
+  const page=await records.historyPage('racing'),record=page.tracks.items.find((x: SF.LapFields)=>x.time===6795);assert(record);assert.equal(record.lane,2);assert.equal(record.date,saved);assert.equal(record.dateBasis,'saved');
   const carStats=await records.carStatistics('old-car');assert.equal(carStats.mileage.laps,3);assert.equal(carStats.mileage.distance,null);assert.equal(carStats.lastDriven,saved);
   const from=await peer.timingRead({kind:'records',scope:'track',from:'2026-10-25T00:00:00.000Z',to:'2026-10-26T00:00:00.000Z'});assert.equal(from.rows.length,1);assert.equal(from.rows[0].startedAt,null);assert.equal(from.rows[0].savedAt,saved);
   const original=await peer.extensionRead({namespace:'timing.historyOriginals',sourceId:client.installationId,originalId:'legacy-qualifying'});
@@ -122,7 +122,7 @@ for(const backend of ['json','sqlite']){
   e.session.paddockJournal.captures.local=captured.captures['old-car'];e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;await records.saveSession(e.session,e.laps);await pump.flush();
   assert.equal((await records.transferChoices('slotcars')).length,1);assert.equal((await records.get('slotcars','old-car')).custom.keep,'42');assert((await records.customFields('slotcars')).some((f: any)=>f.id==='keep'));const stats=await records.carStatistics('old-car');assert.equal(stats.sessions,1);assert.equal(stats.mileage.laps,2);
   const home=await records.homeStatistics({trackId:'',grid:[],driverIds:[],now:new Date().toISOString(),boards:[{key:'glance',count:5,scope:'all',period:'all'}]});assert.equal(home.cards.glance.glance.laps,2);
-  const page=await records.historyPage('racing');assert(page.tracks.items.length);assert(page.tracks.items.every((l: any)=>l.time>0));
+  const page=await records.historyPage('racing');assert(page.tracks.items.length);assert(page.tracks.items.every((l: SF.LapFields)=>l.time>0));
   const car=await client.car('old-car'),s=await client.status();await peer.carWrite({databaseId:s.databaseId,recoveryId:s.recoveryId,operationId:'peer-export-change',action:'patch',carId:car.id,expectedRevision:car.revision,set:{model:'Current shared model'}});
   const bulk=require('../shared-library-bulk').wrap({},records,client,''),exported=await bulk.collect({slotcars:['old-car']},false);assert.equal(exported.items.slotcars[0].model,'Current shared model');
   const originalBefore=await client.original('old-car');
@@ -190,7 +190,7 @@ for(const backend of ['json','sqlite']){
   assert.equal((await pump.flush()).sent,1);assert.equal(writes,1);client.handle.historyWrite=write;
   let history=await peer.historyRead({kind:'sessions'});assert.equal(history.entries?.length,1,JSON.stringify(history));assert.equal(history.entries[0].sessionId,saved);
   const original=await peer.extensionRead({namespace:'timing.historyOriginals',sourceId:client.installationId,originalId:saved});assert.equal(original.value.laps.length,2);assert.equal(original.value.session.id,saved);
-  const lap=(await repo.list('laps')).find((x: any)=>x.sessionId===saved);await repo.update('laps',lap.id,{noTrackRecord:true});assert.equal((await pump.flush()).sent,1);
+  const lap=(await repo.list('laps')).find((x: SF.Lap)=>x.sessionId===saved);await repo.update('laps',lap.id,{noTrackRecord:true});assert.equal((await pump.flush()).sent,1);
   const corrected=await repo.get('sessions',saved);assert.equal(corrected.paddockDelivery.receipt.revision,2);
   await repo.removeSession(saved);assert.equal((await pump.flush()).sent,1);history=await peer.historyRead({kind:'sessions',state:'withdrawn'});assert.equal(history.entries[0].accepted.state,'withdrawn');
   assert.equal((await peer.extensionRead({namespace:'timing.historyOriginals',sourceId:client.installationId,originalId:saved})).value.laps.length,2);

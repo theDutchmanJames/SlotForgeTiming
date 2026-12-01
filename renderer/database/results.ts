@@ -328,9 +328,9 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
     time: (l: any) => `<strong>${esc(RaceEngine.fmtTime(l.time))}</strong>`,
     car: (l: any) => esc(name(cars, l.carId, 'slotcars')),
     speed: (l: any) => esc(Stats.fmtSpeed(speedOf(l).speed, Speed.unitOf(state.settings))),
-    scalespeed: (l: any) => esc(Stats.fmtScale(speedOf(l).scalespeed, Speed.unitOf(state.settings))),
+    scalespeed: (l: SF.LapFields) => esc(Stats.fmtScale(speedOf(l).scalespeed, Speed.unitOf(state.settings))),
     session: (l: any) => (sessionOf.get(l.sessionId) ? esc(sessionOf.get(l.sessionId).setupName) : '<span class="muted">–</span>'),
-    lane: (l: any) => (l.lane ? esc(l.lane) : '<span class="muted">–</span>'),
+    lane: (l: SF.LapFields) => (l.lane ? esc(l.lane) : '<span class="muted">–</span>'),
     lapno: (l: any) => esc(lapText(l)),
     date: (l: any) => esc(dateText(l.date))
   };
@@ -395,7 +395,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
         <p class="muted">${esc(s.endedBy || '')}${t.carried ? ` · ${esc(boughtText(t.carried))} came over from the driver before` : ''}${t.left ? ` · ${esc(boughtText(t.left))} was not used` : ''}</p>
         <h4>${supplied ? 'Lap times on this page' : 'All lap times'}</h4><p><span class="muted">${
           mine
-            .map((l: any) => {
+            .map((l: SF.LapFields) => {
               const tx = esc(`${l.lapNumber}: ${RaceEngine.fmtTime(l.time)}`);
               return l.late || l.invalid || l.tooSlow
                 ? `<s class="lapbad" title="${l.late ? 'Late lap: driven after the time was up' : l.invalid ? 'Invalid lap' : 'Too slow: not counted for records'}">${tx}</s>`
@@ -683,7 +683,7 @@ async function renderResultsPool(box: any, pool: string, supplied: any = null) {
     const fullSession = (id: string, msg: any): any => {
       // (the answer itself, or a promise of it: see above)
       const s = sessions.find((x: any) => x.id === id);
-      if (!supplied) return { s, mine: laps.filter((l: any) => l.sessionId === s.id), pdfTracks: tracks, pdfCars: cars };
+      if (!supplied) return { s, mine: laps.filter((l: SF.LapFields) => l.sessionId === s.id), pdfTracks: tracks, pdfCars: cars };
       return (async () => {
         try {
           const full = await api.historySession(pool, s.id, { revision: (supplied as any).page.revision, exportAll: true });

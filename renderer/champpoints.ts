@@ -313,8 +313,10 @@ const ChampPtsLib = (function (root: any) {
     }
     return 0;
   };
-  const raceSessions = (c: any, ri: number, setups: any) =>
-    c.rounds[ri].sessions.filter((s: any) => s.share > 0 && (!setups || C.kindOf(setups.find((x: any) => x.id === s.setup)) === 'race'));
+  const raceSessions = (c: any, ri: number, setups: SF.RaceSetup[]) =>
+    c.rounds[ri].sessions.filter(
+      (s: any) => s.share > 0 && (!setups || C.kindOf(setups.find((x: SF.RaceSetup) => x.id === s.setup)) === 'race')
+    );
 
   // The standings of a championship, from its saved sessions. ctx (all optional): drivers, teams (the lists from the database, for the names), setups (to know which rounds have a race).
   // { cols: [{ ri, label, decided }], drivers: [row], teams: [row] | null, board: [round], decided, last, dropNote, results }
@@ -583,7 +585,7 @@ const ChampPtsLib = (function (root: any) {
     return `${d[0].name} leads by ${fmt(d[0].total - d[1].total)}`;
   }
   // The most a driver can still score in the rounds that are left (every race of them: the best place and all the bonuses).
-  function reachOf(c: any, st: any, setups: any) {
+  function reachOf(c: any, st: any, setups: SF.RaceSetup[]) {
     const maxPlace = c.pointsMode === 'beaten' ? Math.max(0, c.roster.length - 1) : Math.max(c.pointsRest, ...c.points);
     const raw = maxPlace + c.bonusFast + c.bonusPole + c.bonusStart;
     let left = 0,
@@ -596,7 +598,7 @@ const ChampPtsLib = (function (root: any) {
     return { left, reach: round2(reach) };
   }
   // The note under the standings: who can still pass the leader, or that nobody can.
-  function remainingNote(c: any, st: any, setups: any) {
+  function remainingNote(c: any, st: any, setups: SF.RaceSetup[]) {
     const d = st && st.drivers;
     if (!d || !d.length || !st.decided) return '';
     const { left, reach } = reachOf(c, st, setups);
@@ -642,9 +644,9 @@ const ChampPtsLib = (function (root: any) {
     if (tag.off) return { state: 'off', ...head };
     if (tag.kind === 'practice' || tag.kind === 'qualifying') {
       const by = rosterOf(c),
-        rows = tag.kind === 'qualifying' ? driverRows(s).filter((r: any) => Number(r.best) > 0) : [],
+        rows = tag.kind === 'qualifying' ? driverRows(s).filter((r: SF.Standing) => Number(r.best) > 0) : [],
         pool = c.guestRule
-          ? rows.filter((r: any) => {
+          ? rows.filter((r: SF.Standing) => {
               const x = by.get(r.driverId);
               return !!x && x.from <= at.ri + 1;
             })

@@ -1605,7 +1605,7 @@ function sideHtml() {
       <label><input type="checkbox" data-theme="${key}" ${v === '' ? 'checked' : ''}> Theme default</label></div></div>`;
   };
   const lane = common((w: SF.Widget) => w.lane),
-    follow = common((w: any) => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
+    follow = common((w: SF.Widget) => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
     allLane = defs.every((d: SF.WidgetKind) => d.perLane) && !row;
   const size = common((w: SF.Widget) => w.textSize),
     tsize = common((w: SF.Widget) => w.titleSize),
