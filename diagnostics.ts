@@ -4,31 +4,40 @@
 // folder is written as %USERPROFILE% (or ~). The person can read the file before sending it.
 
 const SECRET = /pass(word)?|pin\b|pin$|token|secret|key$|apikey|credential/i;
-const PRIVATE = new Set<any>(['appName', 'welcome', 'clubLogo', 'homeHeader', 'directorPassword', 'paddockPassword', 'dealershipPassword']);
+const PRIVATE = new Set<string>([
+  'appName',
+  'welcome',
+  'clubLogo',
+  'homeHeader',
+  'directorPassword',
+  'paddockPassword',
+  'dealershipPassword'
+]);
 const MAX_TEXT = 120;
 
 // settings without secrets, names and pictures; long texts and data are replaced by what they are
-function cleanSettings(settings: any) {
-  const out = {};
-  for (const [k, v] of Object.entries<any>(settings || {})) {
+function cleanSettings(settings: SF.Settings | null | undefined) {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries<unknown>(settings || {})) {
     if (SECRET.test(k) || PRIVATE.has(k)) {
-      (out as any)[k] = v === undefined || v === null || v === '' ? v : '[left out]';
+      out[k] = v === undefined || v === null || v === '' ? v : '[left out]';
       continue;
     }
-    (out as any)[k] = cleanValue(v, 0);
+    out[k] = cleanValue(v, 0);
   }
   return out;
 }
-function cleanValue(v: any, depth: number): any {
+function cleanValue(v: unknown, depth: number): unknown {
   if (typeof v === 'string') {
     if (v.startsWith('data:')) return `[picture or file, ${v.length} characters]`;
     return v.length > MAX_TEXT ? `[text, ${v.length} characters]` : v;
   }
-  if (Array.isArray(v)) return depth > 3 ? `[list of ${v.length}]` : v.slice(0, 50).map((x): any => cleanValue(x, depth + 1));
+  if (Array.isArray(v)) return depth > 3 ? `[list of ${v.length}]` : v.slice(0, 50).map((x): unknown => cleanValue(x, depth + 1));
   if (v && typeof v === 'object') {
     if (depth > 3) return '[object]';
-    const o = {};
-    for (const [k, x] of Object.entries<any>(v)) (o as any)[k] = SECRET.test(k) || PRIVATE.has(k) ? '[left out]' : cleanValue(x, depth + 1);
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries<unknown>(v as Record<string, unknown>))
+      o[k] = SECRET.test(k) || PRIVATE.has(k) ? '[left out]' : cleanValue(x, depth + 1);
     return o;
   }
   return v;
@@ -37,7 +46,7 @@ function cleanValue(v: any, depth: number): any {
 function redactPaths(text: string, home: string) {
   let s = String(text);
   if (home) {
-    const variants = new Set<any>([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\'), home.replace(/\\/g, '\\\\')]);
+    const variants = new Set<string>([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\'), home.replace(/\\/g, '\\\\')]);
     for (const h of variants) if (h.length > 3) s = s.split(h).join(home.includes('\\') ? '%USERPROFILE%' : '~');
   }
   // any other user folder too, also in its short Windows form (C:\Users\THEDUT~1) or with doubled backslashes inside JSON
@@ -45,10 +54,10 @@ function redactPaths(text: string, home: string) {
     /^[A-Za-z]:|\\/.test(m) ? '%USERPROFILE%' : '~'
   );
 }
-const section = (title: string, body: any) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
+const section = (title: string, body: unknown) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
 
 // info: { app, versions, system, storage, settings, timing, network, library, plugins, update, errors: [lines] }; home: the user's folder
-function report(info: any, home: string) {
+function report(info: SF.DiagnosticsInfo, home: string) {
   const parts = [
     'SlotForge Timing diagnostics',
     `Saved: ${new Date(info.when || Date.now()).toISOString()}`,
@@ -64,14 +73,14 @@ function report(info: any, home: string) {
     section('Plugins', info.plugins || []),
     section('Update check', info.update || {}),
     section('Settings (cleaned)', cleanSettings(info.settings)),
-    section('Recent errors and warnings', (info.errors || []).length ? info.errors.join('\n') : '(none)')
+    section('Recent errors and warnings', (info.errors || []).length ? info.errors!.join('\n') : '(none)')
   ];
   return redactPaths(parts.join('\n'), home);
 }
 
 // a small ring of recent errors and warnings (main process and pages), kept in memory only
 function createErrorLog(max = 200) {
-  const lines: any[] = [];
+  const lines: string[] = [];
   const add = (level: string, text: string) => {
     lines.push(`${new Date().toISOString()} ${level} ${String(text).replace(/\s+$/, '').slice(0, 2000)}`);
     if (lines.length > max) lines.splice(0, lines.length - max);

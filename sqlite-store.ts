@@ -7,31 +7,38 @@ const schema = require('./schema');
 const FORMAT = 1,
   APP_ID = 0x5346544d;
 const hash = (value: string | Buffer | Uint8Array) => crypto.createHash('sha256').update(value).digest('hex');
-const object = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const set = (target: any, key: string | number, value: string) =>
+const object = (value: unknown) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const set = (target: object, key: string | number, value: string) =>
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
-function media(value: any) {
+function media(value: unknown) {
   if (typeof value !== 'string') return null;
   const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(value);
   if (!m) return null;
   const bytes = Buffer.from(m[2], 'base64');
   return { mime: m[1], bytes, digest: hash(bytes), original: value === `data:${m[1]};base64,${bytes.toString('base64')}` ? null : value };
 }
-function encode(value: any, entity = '') {
-  const leaves = [],
-    assets: any[] = [];
-  const strip = (v: any, parts: any): any => {
+function encode(value: unknown, entity = '') {
+  const leaves: [string, string][] = [],
+    assets: [string, NonNullable<ReturnType<typeof media>>][] = [];
+  const strip = (
+    v: any, // any: a stored value of any kind (an object, a list, a text...), taken apart here
+    parts: (string | number)[]
+  ): unknown => {
     const m = media(v);
     if (m) {
       assets.push([JSON.stringify(parts), m]);
       return null;
     }
-    if (Array.isArray(v)) return v.map((x, i): any => strip(x, [...parts, i]));
-    if (object(v)) return Object.fromEntries(Object.entries(v).map(([key, x]): any => [key, strip(x, [...parts, key])]));
+    if (Array.isArray(v)) return v.map((x, i): unknown => strip(x, [...parts, i]));
+    if (object(v)) return Object.fromEntries(Object.entries(v).map(([key, x]): [string, unknown] => [key, strip(x, [...parts, key])]));
     return v;
   };
-  const shapeOf = (v: any, parts: any[] = []): any => {
-    if (object(v)) return ['object', Object.entries(v).map(([key, x]): any => [key, shapeOf(x, [...parts, key])])];
+  const shapeOf = (
+    v: any, // any: a stored value of any kind, taken apart here
+    parts: (string | number)[] = []
+  ): SF.SqliteRecordShape => {
+    if (object(v))
+      return ['object', Object.entries(v).map(([key, x]): [string, SF.SqliteRecordShape] => [key, shapeOf(x, [...parts, key])])];
     const key = JSON.stringify(parts);
     // Arrays remain bounded JSON leaves, but embedded media is extracted.
     leaves.push([key, JSON.stringify(strip(v, parts))]);
@@ -40,20 +47,20 @@ function encode(value: any, entity = '') {
   // A measured lap is one historical record, not independently editable fields.
   // Its searchable values live in lap_index; splitting every scalar would add
   // millions of rows without improving the session-correction contract.
-  const shape = entity === 'laps' ? ['field', '[]'] : shapeOf(value);
+  const shape: SF.SqliteRecordShape = entity === 'laps' ? ['field', '[]'] : shapeOf(value);
   if (entity === 'laps') leaves.push(['[]', JSON.stringify(strip(value, []))]);
   return { shape, leaves, assets };
 }
 class SqliteStore {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare db: any;
-  declare file: any;
-  declare statements: any;
+  declare db: import('node:sqlite').DatabaseSync | null;
+  declare file: string;
+  declare statements: Map<string, SF.SqliteStatement>;
   constructor(file: string, { create = false, writable = false } = {}) {
     if (create && writable) throw Error('Create a verified copy before forking a writable database.');
     this.file = file;
     this.db = null;
-    this.statements = new Map<any, any>();
+    this.statements = new Map<string, SF.SqliteStatement>();
     if (create) {
       const fd = fs.openSync(file, 'wx');
       fs.closeSync(fd);
@@ -64,8 +71,8 @@ class SqliteStore {
         const probe = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
         try {
           if (
-            probe.prepare('PRAGMA application_id').get().application_id !== APP_ID ||
-            probe.prepare('PRAGMA user_version').get().user_version !== FORMAT
+            probe.prepare('PRAGMA application_id').get()!.application_id !== APP_ID ||
+            probe.prepare('PRAGMA user_version').get()!.user_version !== FORMAT
           )
             throw Error('Not a supported SQLite working database.');
           require('./sqlite-structure').check(probe);
@@ -77,7 +84,7 @@ class SqliteStore {
       }
       this.db = new DatabaseSync(file, { readOnly: !create && !writable, timeout: 5000 });
       if (create) {
-        this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
+        this.db!.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
           PRAGMA cache_size=-16384; PRAGMA application_id=${APP_ID}; PRAGMA user_version=${FORMAT};
           CREATE TABLE info(key TEXT PRIMARY KEY,value TEXT NOT NULL);
           CREATE TABLE roots(key TEXT PRIMARY KEY,ordinal INTEGER NOT NULL UNIQUE,kind TEXT NOT NULL);
@@ -104,7 +111,7 @@ class SqliteStore {
         require('./sqlite-structure').check(this.db);
         if (this.statement("SELECT value FROM info WHERE key='verified'").get()?.value !== 'true')
           throw Error('SQLite migration is incomplete.');
-        if (writable) this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA cache_size=-16384;');
+        if (writable) this.db!.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA cache_size=-16384;');
       }
     } catch (error) {
       this.close();
@@ -112,25 +119,25 @@ class SqliteStore {
     }
   }
   statement(sql: string) {
-    if (!this.statements.has(sql)) this.statements.set(sql, this.db.prepare(sql));
-    return this.statements.get(sql);
+    if (!this.statements.has(sql)) this.statements.set(sql, this.db!.prepare(sql));
+    return this.statements.get(sql)!;
   }
-  transaction(fn: any) {
-    this.db.exec('BEGIN IMMEDIATE');
+  transaction<T>(fn: () => T) {
+    this.db!.exec('BEGIN IMMEDIATE');
     try {
       const result = fn();
-      this.db.exec('COMMIT');
+      this.db!.exec('COMMIT');
       return result;
     } catch (error) {
       try {
-        this.db.exec('ROLLBACK');
+        this.db!.exec('ROLLBACK');
       } catch {
         /* SQLite may already have rolled back. */
       }
       throw error;
     }
   }
-  putRecord(entity: string, id: string, ordinal: number, value: any) {
+  putRecord(entity: string, id: string, ordinal: number, value: unknown) {
     const { shape, leaves, assets } = encode(value, entity);
     this.statement('INSERT INTO records VALUES(?,?,?,?)').run(entity, id, ordinal, JSON.stringify(shape));
     const field = this.statement('INSERT INTO fields VALUES(?,?,?,?)');
@@ -138,7 +145,10 @@ class SqliteStore {
     const asset = this.statement('INSERT INTO assets VALUES(?,?,?,?,?,?,?)');
     for (const [key, m] of assets) asset.run(entity, id, key, m.mime, m.bytes, m.digest, m.original);
   }
-  import(data: any, checkpoint: (...args: any[]) => any = () => {}) {
+  import(
+    data: any, // any: imported file (a JSON database, checked here)
+    checkpoint: (count: number) => void = () => {}
+  ) {
     if (!object(data)) throw Error('Expected a JSON database object.');
     if (data.version !== undefined && data.version !== 1) throw Error('Unsupported legacy database version.');
     if (
@@ -153,7 +163,7 @@ class SqliteStore {
       if (!object(data.customFields)) throw Error('Invalid custom-field definitions.');
       for (const [entity, definitions] of Object.entries(data.customFields)) {
         if (!Array.isArray(definitions)) throw Error(`Invalid custom-field definitions: ${entity}`);
-        const ids = new Set<any>();
+        const ids = new Set<string>();
         for (const definition of definitions) {
           if (!object(definition) || typeof definition.id !== 'string' || !definition.id || ids.has(definition.id))
             throw Error(`Missing or duplicate custom-field identity: ${entity}`);
@@ -165,6 +175,7 @@ class SqliteStore {
       let ordinal = 0,
         count = 0;
       for (const [key, value] of Object.entries(data) as [string, any][]) {
+        // any: imported file (a collection or a value of any kind, checked below)
         // Internal transfer journals are separate records too: receipt updates
         // must not scan/rewrite the shape or photos of every previous transfer.
         const collection =
@@ -181,7 +192,7 @@ class SqliteStore {
         this.statement('INSERT INTO roots VALUES(?,?,?)').run(key, ordinal++, collection ? 'collection' : 'meta');
         if (!collection) this.putRecord('@meta', key, ordinal, value);
         else {
-          const ids = new Set<any>();
+          const ids = new Set<string>();
           for (const [i, row] of value.entries()) {
             if (!object(row) || typeof row.id !== 'string' || !row.id || ids.has(row.id))
               throw Error(`Missing or duplicate identity in ${key} at row ${i + 1}.`);
@@ -211,25 +222,29 @@ class SqliteStore {
     if (typeof includeMedia !== 'boolean') throw Error('Invalid media selection.');
     const record = this.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(entity, id);
     if (!record) return null;
-    const values = new Map<any, any>(
+    const values = new Map<string, string>(
       this.statement('SELECT path,json FROM fields WHERE entity=? AND id=?')
         .all(entity, id)
-        .map((f: any) => [f.path, f.json])
+        .map((f: { path: string; json: string }) => [f.path, f.json])
     );
-    const used = new Set<any>();
-    const build = (shape: any) => {
+    const used = new Set<string>();
+    const build = (shape: SF.SqliteRecordShape): any => {
+      // any: the stored record, of any kind
+
       if (shape[0] === 'field') {
         if (!values.has(shape[1]) || used.has(shape[1])) throw Error('Invalid stored field shape.');
         used.add(shape[1]);
-        return JSON.parse(values.get(shape[1]));
+        return JSON.parse(values.get(shape[1])!);
       }
-      return Object.fromEntries(shape[1].map(([key, next]: any) => [key, build(next)]));
+      return Object.fromEntries(shape[1].map(([key, next]) => [key, build(next)]));
     };
     let value = build(JSON.parse(record.shape));
     if (used.size !== values.size) throw Error('Unexpected stored fields.');
-    const assets = this.statement('SELECT path,mime,digest,length(bytes) AS size FROM assets WHERE entity=? AND id=? ORDER BY path')
+    const assets: SF.SqliteAssetInfo[] = this.statement(
+      'SELECT path,mime,digest,length(bytes) AS size FROM assets WHERE entity=? AND id=? ORDER BY path'
+    )
       .all(entity, id)
-      .map((a: any) => ({ ...a, path: JSON.parse(a.path) }));
+      .map((a: { path: string; mime: string; digest: string; size: number }) => ({ ...a, path: JSON.parse(a.path) }));
     if (includeMedia)
       for (const asset of assets) {
         const a = this.statement('SELECT bytes,original FROM assets WHERE entity=? AND id=? AND path=?').get(
@@ -242,7 +257,7 @@ class SqliteStore {
         else {
           let parent = value;
           for (const key of asset.path.slice(0, -1)) parent = parent[key];
-          set(parent, asset.path.at(-1), uri);
+          set(parent, asset.path.at(-1)!, uri);
         }
       }
     return { value, assets };
@@ -251,10 +266,10 @@ class SqliteStore {
     if (!Array.isArray(parts) || parts.some(p => typeof p !== 'string')) throw Error('Invalid field path.');
     const row = this.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, JSON.stringify(parts));
     if (!row) return { present: false };
-    const assets = this.statement('SELECT path,mime,digest,length(bytes) AS size FROM assets WHERE entity=? AND id=?')
+    const assets: SF.SqliteAssetInfo[] = this.statement('SELECT path,mime,digest,length(bytes) AS size FROM assets WHERE entity=? AND id=?')
       .all(entity, id)
-      .map((a: any) => ({ ...a, path: JSON.parse(a.path) }))
-      .filter((a: any) => parts.every((p, i) => a.path[i] === p));
+      .map((a: { path: string; mime: string; digest: string; size: number }) => ({ ...a, path: JSON.parse(a.path) }))
+      .filter((a: SF.SqliteAssetInfo) => parts.every((p, i) => a.path[i] === p));
     return { present: true, value: JSON.parse(row.json), ...(assets.length ? { assets } : {}) };
   }
   page(entity: string, after = -1, limit = 50) {
@@ -284,11 +299,14 @@ class SqliteStore {
     );
     return a ? { ...a, bytes: Buffer.from(a.bytes) } : null;
   }
-  verify(data: any) {
+  verify(
+    data: any // any: imported file (the JSON database just imported, compared here)
+  ) {
     if (this.statement('PRAGMA integrity_check').get().integrity_check !== 'ok' || this.statement('PRAGMA foreign_key_check').all().length)
       throw Error('SQLite integrity verification failed.');
     const roots = this.statement('SELECT * FROM roots ORDER BY ordinal').all();
-    if (JSON.stringify(roots.map((r: any) => r.key)) !== JSON.stringify(Object.keys(data))) throw Error('Root ordering mismatch.');
+    if (JSON.stringify(roots.map((r: { key: string }) => r.key)) !== JSON.stringify(Object.keys(data)))
+      throw Error('Root ordering mismatch.');
     let records = 0;
     for (const root of roots) {
       if (root.kind === 'meta') {
@@ -298,7 +316,7 @@ class SqliteStore {
       } else {
         const ids = this.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(root.key);
         if (ids.length !== data[root.key].length) throw Error('Collection count mismatch.');
-        ids.forEach((row: any, i: number) => {
+        ids.forEach((row: { id: string }, i: number) => {
           if (JSON.stringify(this.get(root.key, row.id, true)?.value) !== JSON.stringify(data[root.key][i]))
             throw Error(`Record verification failed: ${root.key}/${row.id}`);
           records++;

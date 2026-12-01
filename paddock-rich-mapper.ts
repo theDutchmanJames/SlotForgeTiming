@@ -8,20 +8,26 @@ const fail = (message: string) => {
   throw Object.assign(Error(message), { code: 'RICH_MAPPING_REQUIRED' });
 };
 const num = (v?: number) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const text = (v: string, n = 200) => (typeof v === 'string' ? [...v].slice(0, n).join('') : '');
+const text = (v: unknown, n = 200) => (typeof v === 'string' ? [...v].slice(0, n).join('') : '');
 const identity = (v?: string) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 const stable = (kind: string, v: string | (string | number)[] | string[]) =>
   kind + '-' + crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 48);
-const nullableId = (v: string) => (identity(v) ? v : null);
+const nullableId = (v?: string) => (identity(v) ? v : null);
 const date = (v?: string | number | null) => {
   const ms = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? Date.parse(v) : NaN;
   const d = new Date(ms);
   return Number.isFinite(d.getTime()) && d.getUTCFullYear() >= 0 && d.getUTCFullYear() <= 9999 ? d.toISOString() : null;
 };
-const flag = (v: any) => (typeof v === 'boolean' ? v : Number.isInteger(v) && v >= 0 ? v > 0 : null);
-const status = (r: any) => (r.dq ? 'disqualified' : r.retired ? 'dnf' : num(r.laps) === null ? 'unknown' : r.laps > 0 ? 'finished' : 'dns');
-function effects(r: any) {
-  const out: any[] = [],
+const flag = (
+  v: any // any: a saved value of any kind, checked here (Number.isInteger does not narrow it)
+) => (typeof v === 'boolean' ? v : Number.isInteger(v) && v >= 0 ? v > 0 : null);
+const status = (
+  r: any // any: a saved standing or heat row, its fields checked here
+) => (r.dq ? 'disqualified' : r.retired ? 'dnf' : num(r.laps) === null ? 'unknown' : r.laps > 0 ? 'finished' : 'dns');
+function effects(
+  r: any // any: a saved standing or heat row, its fields checked here
+) {
+  const out: { kind: string; amount: number; reason: string }[] = [],
     add = (kind: string, value: number | null | undefined, reason: string) => {
       if (value == null || value === 0) return;
       if (num(value) === null) fail('A saved adjustment is not a finite number.');
@@ -40,11 +46,16 @@ function effects(r: any) {
 }
 // Counted is a NUMBER in Timing, not an array of heat IDs. Recover its members
 // only from explicit participant indices, complete heat rows and saved drops.
-function context(s: any, participants: any, heatIds: any, warnings: any) {
-  const teams = new Map<any, any>(),
-    classes = new Map<any, any>(),
-    classification: any[] = [];
-  const byIndex = new Map<any, any>();
+function context(
+  s: any, // any: a saved session with its Paddock journal (engine.ts paddockJournal), read with checks
+  participants: Map<string, any>, // any: a participant of the history-v1 bundle, built here and changed in place (its laps' times are numbers when measured, null in historical evidence)
+  heatIds: Map<string, string>,
+  warnings: Set<string>
+) {
+  const teams = new Map<string, { id: string; name: string }>(),
+    classes = new Map<string, { id: string; name: string }>(),
+    classification: SF.RichAward[] = [];
+  const byIndex = new Map<number, any>(); // any: a participant of the history-v1 bundle, built here and changed in place (its laps' times are numbers when measured, null in historical evidence)
   for (const r of s.standings || []) {
     const p = participants.get(r.carId);
     if (!p) continue;
@@ -57,7 +68,10 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
       teams.set(r.teamId, { id: r.teamId, name: text(r.teamName) || r.teamId });
     }
   }
-  const unit = (r: any, scope: string) => {
+  const unit = (
+    r: any, // any: a saved standing or heat row, its fields checked here
+    scope: string
+  ) => {
     if (['practice', 'qualifying'].includes(s.sessionType)) return 'ms';
     let basis = s.resultBy;
     if (scope === 'class') {
@@ -65,7 +79,7 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
       else if (s.multiclass?.pointsMode === 'class') {
         // Class-only heats can rank overall by laps but classes by points.
         // A saved non-leader gap names its unit; a leader gap does not.
-        const known = ({ time: 'ms', points: 'points', laps: 'laps', distance: 'm' } as any)[r.classGap?.kind];
+        const known = ({ time: 'ms', points: 'points', laps: 'laps', distance: 'm' } as Record<string, string>)[r.classGap?.kind];
         if (known) return known;
         if (num(r.score) !== null) warnings.add('An older class score has no unambiguous saved scoring unit.');
         return null;
@@ -73,32 +87,39 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
     }
     return basis === 'time' ? 'ms' : basis === 'points' ? 'points' : r.measure === 'distance' ? 'm' : basis === 'laps' ? 'laps' : null;
   };
-  const award = (r: any, p: any, scope = 'overall', scopeId = null, classId = null) => {
+  const award = (
+    r: any, // any: a saved standing or heat row, its fields checked here
+    p: any, // any: a participant of the history-v1 bundle, built here and changed in place (its laps' times are numbers when measured, null in historical evidence)
+    scope = 'overall',
+    scopeId: string | null = null,
+    classId: string | null = null
+  ): SF.RichAward => {
     const state = status(r),
       u = unit(r, scope),
       score = ['practice', 'qualifying'].includes(s.sessionType) ? num(r.best) : num(r.score);
     const dropped = Array.isArray(r.dropped) ? r.dropped.map((n: number) => heatIds.get(String(n))).filter(Boolean) : [];
     const driven = (s.heatResults || []).filter(
-      (h: any) => !h.final && h.rows?.some((x: any) => Number.isInteger(x.participant) && byIndex.get(x.participant) === p)
+      (h: SF.HeatResult) =>
+        !h.final && h.rows?.some((x: SF.HeatResultRow) => Number.isInteger(x.participant) && byIndex.get(x.participant) === p)
     );
     const eligible = driven
-      .filter((h: any) => !r.dropped?.includes(h.heat))
-      .map((h: any) => heatIds.get(String(h.heat)))
+      .filter((h: SF.HeatResult) => !r.dropped?.includes(h.heat))
+      .map((h: SF.HeatResult) => heatIds.get(String(h.heat)))
       .filter(Boolean);
     const counted = Number.isInteger(r.counted) && eligible.length === r.counted ? eligible : [];
     const gap = r.classGap,
-      gu = ({ time: 'ms', laps: 'laps', points: 'points', distance: 'm' } as any)[gap?.kind];
+      gu = ({ time: 'ms', laps: 'laps', points: 'points', distance: 'm' } as Record<string, string>)[gap?.kind];
     const elapsed =
       scope === 'overall' || scope === 'class' ? num(s.paddockJournal?.classifiedTimes?.[r.carId]) : num(r.spentPen ?? r.total);
     let effectRow = r;
     if (scope === 'overall' || scope === 'class') {
-      const entries = (s.paddockJournal?.heats || []).flatMap((h: any) => (h.entries || []).filter((e: any) => e.carId === r.carId));
+      const entries = (s.paddockJournal?.heats || []).flatMap((h: any) => (h.entries || []).filter((e: any) => e.carId === r.carId)); // any: saved journal data, checked here; any: the same
       if (
         entries.length &&
-        entries.every((e: any) => num(e.resultEffects?.penaltyMs) !== null && num(e.resultEffects?.pluginMs) !== null)
+        entries.every((e: any) => num(e.resultEffects?.penaltyMs) !== null && num(e.resultEffects?.pluginMs) !== null) // any: saved journal data (engine.ts paddockJournal), checked here
       ) {
-        const penalty = entries.reduce((n: number, e: any) => n + e.resultEffects.penaltyMs, 0),
-          plugin = entries.reduce((n: number, e: any) => n + e.resultEffects.pluginMs, 0);
+        const penalty = entries.reduce((n: number, e: any) => n + e.resultEffects.penaltyMs, 0), // any: saved journal data (engine.ts paddockJournal), checked here
+          plugin = entries.reduce((n: number, e: any) => n + e.resultEffects.pluginMs, 0); // any: saved journal data (engine.ts paddockJournal), checked here
         effectRow = { ...r, penalty: r.penalty ?? penalty + plugin, pluginTimeMs: r.pluginTimeMs ?? plugin };
       }
     }
@@ -153,7 +174,14 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
   }
   if (s.champ) warnings.add('Championship membership is retained locally; it is not a saved championship award.');
   if (s.virtualRivals?.length) warnings.add('Virtual replay summaries remain local; they are not physical lap measurements.');
-  const changes = [...(s.systemChanges || []), ...(s.heatResults || []).flatMap((h: any) => h.systemChanges || [])].map(c => ({
+  const changes = [
+    ...(s.systemChanges || []),
+    ...(s.heatResults || []).flatMap(
+      (
+        h: any // any: a saved heat result (its systemChanges are not in SF.HeatResult)
+      ) => h.systemChanges || []
+    )
+  ].map(c => ({
     system: text(c.system, 100),
     enabled: c.enabled,
     atMs: null
@@ -177,18 +205,25 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
     )
   };
 }
-function validate(bundle: any, { checkBytes = true } = {}) {
+function validate(
+  bundle: any, // any: the history-v1 bundle (made by measured(), or historical evidence), checked by shape() and here
+  { checkBytes = true } = {}
+) {
   const { race: r, context: c } = bundle;
-  const body = { ...bundle, race: { ...r, participants: r.participants.map(({ laps, ...p }: any) => p) } };
+  const body = { ...bundle, race: { ...r, participants: r.participants.map(({ laps, ...p }: any) => p) } }; // any: a participant of the history-v1 bundle, built here and changed in place (its laps' times are numbers when measured, null in historical evidence)
   shape(body, schema.body);
-  const unique = (xs: any) => {
-    if (new Set<any>(xs).size !== xs.length) fail('Duplicate rich-history identity.');
+  const unique = (xs: unknown[]) => {
+    if (new Set<unknown>(xs).size !== xs.length) fail('Duplicate rich-history identity.');
   };
-  unique(r.participants.map((p: any) => p.id));
-  unique(r.participants.filter((p: any) => p.carId).map((p: any) => p.carId));
-  unique(r.heats.map((h: any) => h.id));
-  unique(c.classification.map((a: any) => JSON.stringify([a.participantId, a.scope, a.scopeId, a.classId])));
-  unique(r.track.lanes.map((l: any) => l.lane));
+  unique(r.participants.map((p: { id: string }) => p.id));
+  unique(r.participants.filter((p: { carId?: string | null }) => p.carId).map((p: { carId: string }) => p.carId));
+  unique(r.heats.map((h: { id: string }) => h.id));
+  unique(
+    c.classification.map((a: { participantId: string; scope: string; scopeId: string | null; classId: string | null }) =>
+      JSON.stringify([a.participantId, a.scope, a.scopeId, a.classId])
+    )
+  );
+  unique(r.track.lanes.map((l: { lane: number }) => l.lane));
   const duration = r.startedAt === null ? null : Date.parse(r.endedAt) - Date.parse(r.startedAt),
     all = [];
   if (duration !== null && (duration < 0 || duration > 604800000)) fail('Captured session duration is invalid.');
@@ -197,29 +232,33 @@ function validate(bundle: any, { checkBytes = true } = {}) {
       fail('Invalid heat interval.');
   for (const a of c.classification) {
     if (
-      !r.participants.some((p: any) => p.id === a.participantId) ||
-      (a.classId !== null && !c.classes.some((k: any) => k.id === a.classId)) ||
+      !r.participants.some((p: { id: string }) => p.id === a.participantId) ||
+      (a.classId !== null && !c.classes.some((k: { id: string }) => k.id === a.classId)) ||
       (a.scope === 'class' && a.classId !== a.scopeId) ||
       (a.scope === 'overall' && (a.scopeId !== null || a.classId !== null)) ||
-      (a.scope === 'heat' && !r.heats.some((h: any) => h.id === a.scopeId)) ||
+      (a.scope === 'heat' && !r.heats.some((h: { id: string }) => h.id === a.scopeId)) ||
       (['final', 'championship-award'].includes(a.scope) && a.scopeId === null) ||
       (a.score === null) !== (a.scoreUnit === null) ||
       (a.position === 1 && a.status !== 'finished')
     )
       fail('Invalid saved classification reference.');
     unique(a.countedHeatIds.concat(a.droppedHeatIds));
-    if (a.countedHeatIds.concat(a.droppedHeatIds).some((id: string) => !r.heats.some((h: any) => h.id === id)))
+    if (a.countedHeatIds.concat(a.droppedHeatIds).some((id: string) => !r.heats.some((h: { id: string }) => h.id === id)))
       fail('Invalid counted/dropped heat reference.');
   }
   for (const p of r.participants) {
-    unique(p.stints.map((s: any) => s.id));
-    unique(p.drivers.map((d: any) => d.id));
+    unique(p.stints.map((s: { id: string }) => s.id));
+    unique(p.drivers.map((d: { id: string }) => d.id));
     let prior = null,
       stintEnd = null;
-    if (p.teamId !== null && !c.teams.some((t: any) => t.id === p.teamId)) fail('Unknown saved team.');
+    if (p.teamId !== null && !c.teams.some((t: { id: string }) => t.id === p.teamId)) fail('Unknown saved team.');
     for (const st of p.stints) {
-      const h = r.heats.find((h: any) => h.id === st.heatId);
-      if (!h || !p.drivers.some((d: any) => d.id === st.driverId) || !r.track.lanes.some((l: any) => l.lane === st.lane))
+      const h = r.heats.find((h: { id: string }) => h.id === st.heatId);
+      if (
+        !h ||
+        !p.drivers.some((d: { id: string }) => d.id === st.driverId) ||
+        !r.track.lanes.some((l: { lane: number }) => l.lane === st.lane)
+      )
         fail('Invalid driver stint reference.');
       if (
         st.startedAtMs !== null &&
@@ -232,12 +271,16 @@ function validate(bundle: any, { checkBytes = true } = {}) {
         fail('Overlapping or invalid driver stint.');
       stintEnd = st.endedAtMs;
     }
-    unique(p.laps.filter((l: any) => l.heatId !== null).map((l: any) => JSON.stringify([l.heatId, l.number])));
+    unique(
+      p.laps
+        .filter((l: { heatId?: string | null }) => l.heatId !== null)
+        .map((l: { heatId: string; number: number }) => JSON.stringify([l.heatId, l.number]))
+    );
     for (const l of p.laps) {
       shape(l, schema.lap);
       all.push(l.id);
-      const st = p.stints.find((s: any) => s.id === l.stintId),
-        h = r.heats.find((h: any) => h.id === l.heatId);
+      const st = p.stints.find((s: { id: string }) => s.id === l.stintId),
+        h = r.heats.find((h: { id: string }) => h.id === l.heatId);
       if (
         (l.personalRecordEligible === true || l.trackRecordEligible === true) &&
         (p.kind !== 'physical' || l.valid !== true || l.pit !== false || l.durationMs === null || l.flags.length)
@@ -266,22 +309,32 @@ function validate(bundle: any, { checkBytes = true } = {}) {
     fail('Rich history exceeds the current 50,000-lap / 8 MiB limits.');
   return bundle;
 }
-function measured(session: any, rows: any, databaseId: string) {
+function measured(
+  session: any, // any: a saved session with its Paddock journal (engine.ts paddockJournal), read with checks
+  rows: SF.Lap[],
+  databaseId: string
+) {
   const s = structuredClone(session),
     j = s.paddockJournal;
   if (!identity(s.id) || !identity(databaseId) || s.sessionType === 'tokens') fail('Unsupported saved session identity or type.');
   if (!j?.heats?.length || !Array.isArray(j.lanes)) fail('Original captured timing is required.');
-  const heats = j.heats.slice().sort((a: any, b: any) => a.startedAt - b.startedAt);
-  if (heats.some((h: any) => num(h.startedAt) === null || num(h.endedAt) === null || h.endedAt < h.startedAt))
+  const heats = j.heats.slice().sort((a: any, b: any) => a.startedAt - b.startedAt); // any: saved journal data (engine.ts paddockJournal), checked here; any: the same
+  if (
+    heats.some(
+      (
+        h: any // any: saved journal data (engine.ts paddockJournal), checked here
+      ) => num(h.startedAt) === null || num(h.endedAt) === null || h.endedAt < h.startedAt
+    )
+  )
     fail('Original heat boundaries are missing.');
-  const began = Math.min(...heats.map((h: any) => h.startedAt)),
+  const began = Math.min(...heats.map((h: { startedAt: number }) => h.startedAt)),
     offset = (v: number) => v - began;
-  const heatIds = new Map<any, any>(heats.map((h: any) => [String(h.id), stable('heat', String(h.id))])),
-    participants = new Map<any, any>(),
-    warnings = new Set<any>(),
+  const heatIds = new Map<string, string>(heats.map((h: { id: unknown }) => [String(h.id), stable('heat', String(h.id))])),
+    participants = new Map<string, any>(), // any: a participant of the history-v1 bundle, built here and changed in place (its laps' times are numbers when measured, null in historical evidence)
+    warnings = new Set<string>(),
     hardwareTimed = new WeakSet(); // (the laps whose time the timing hardware measured itself)
-  const saved = new Map<any, any>(),
-    matched = new Set<any>();
+  const saved = new Map<string, SF.Lap>(),
+    matched = new Set<SF.Lap>();
   for (const r of rows) {
     if (r.sessionId && r.sessionId !== s.id) fail('Saved lap belongs to another session.');
     const key = JSON.stringify([r.carId, r.lane, r.lapNumber, String(r.heat ?? '')]);
@@ -321,7 +374,8 @@ function measured(session: any, rows: any, databaseId: string) {
           end = changes[n + 1]?.at ?? h.endedAt;
         if (!identity(c.driverId) || num(c.at) === null || c.at < h.startedAt || end < c.at || end > h.endedAt)
           fail('Original driver boundaries are invalid.');
-        if (!p.drivers.some((d: any) => d.id === c.driverId)) p.drivers.push({ id: c.driverId, name: text(c.driverName) || 'Guest' });
+        if (!p.drivers.some((d: { id: string }) => d.id === c.driverId))
+          p.drivers.push({ id: c.driverId, name: text(c.driverName) || 'Guest' });
         p.stints.push({
           id: stable('stint', [e.carId, h.id, n]),
           heatId: hid,
@@ -336,7 +390,10 @@ function measured(session: any, rows: any, databaseId: string) {
         if (num(l.at) === null || num(l.time) === null || l.time <= 0 || typeof l.valid !== 'boolean' || typeof l.pit !== 'boolean')
           fail('A lap lacks original measured timing or validity.');
         const end = offset(l.at),
-          st = p.stints.find((st: any) => st.heatId === hid && st.driverId === l.driverId && end >= st.startedAtMs && end <= st.endedAtMs);
+          st = p.stints.find(
+            (st: { heatId?: string; driverId: string; startedAtMs: number; endedAtMs: number }) =>
+              st.heatId === hid && st.driverId === l.driverId && end >= st.startedAtMs && end <= st.endedAtMs
+          );
         if (!st) fail('A lap lacks its captured driver boundary.');
         const key = JSON.stringify([e.carId, e.lane, l.number, String(h.id)]),
           r = saved.get(key) || (heats.length === 1 ? saved.get(JSON.stringify([e.carId, e.lane, l.number, ''])) : null);
@@ -349,7 +406,7 @@ function measured(session: any, rows: any, databaseId: string) {
           valid = l.valid && r?.valid !== false && !flags.length,
           eligible = valid && !l.pit;
         p.laps.push({
-          id: stable('lap', identity(r?.id) ? ['saved', r.id] : [e.carId, String(h.id), l.number]),
+          id: stable('lap', identity(r?.id) ? ['saved', r!.id] : [e.carId, String(h.id), l.number]),
           originLapId: nullableId(r?.id),
           stintId: st.id,
           heatId: hid,
@@ -370,17 +427,21 @@ function measured(session: any, rows: any, databaseId: string) {
         if (l.measured === true) hardwareTimed.add(p.laps[p.laps.length - 1]);
       }
     }
-  if (rows.some((r: any) => !matched.has(r))) fail('Some saved laps have no captured measured crossing. Keep them as historical evidence.');
+  if (rows.some((r: SF.Lap) => !matched.has(r)))
+    fail('Some saved laps have no captured measured crossing. Keep them as historical evidence.');
   const c = context(s, participants, heatIds, warnings),
     ps = [...participants.values()];
   if (!ps.length) fail('No measured participants.');
   // Crossing times are clock values of about 1.8e12 ms while lap times are measured and rounded on their own, so "end - lap time"
   // can land a few nanoseconds before the previous crossing. Such an end moves forward by the smallest step (never by 1 ms or more:
   // that is a real contradiction and stays refused), and the driver and heat boundaries follow it.
-  const bounds = new Map<any, any>(
-      heats.map((h: any) => [heatIds.get(String(h.id)), { start: offset(h.startedAt), end: offset(h.endedAt) }])
+  const bounds = new Map<string | undefined, { start: number; end: number }>(
+      heats.map((h: { id: unknown; startedAt: number; endedAt: number }) => [
+        heatIds.get(String(h.id)),
+        { start: offset(h.startedAt), end: offset(h.endedAt) }
+      ])
     ),
-    up = (x: any) => x + Math.max(Math.abs(x) * Number.EPSILON, Number.MIN_VALUE);
+    up = (x: number) => x + Math.max(Math.abs(x) * Number.EPSILON, Number.MIN_VALUE);
   // (2.3.1) A lap time measured by the timing hardware itself (DS) and the moment Timing received that crossing come from two clocks: the serial
   // line delivers a crossing a few to some tens of milliseconds late, unevenly, so a measured lap is often a little longer than the gap between two
   // arrivals. And laps driven while Timing was paused (DS "keep those laps") all arrive at the moment of resuming. The measured lap times are what
@@ -396,7 +457,7 @@ function measured(session: any, rows: any, databaseId: string) {
   for (const p of ps) {
     let prior = null;
     for (const l of p.laps) {
-      const h = bounds.get(l.heatId),
+      const h = bounds.get(l.heatId)!,
         floor = Math.max(prior ?? -Infinity, h.start),
         gap = floor - (l.endedAtMs - l.durationMs);
       if (gap > 0 && (gap < 1 || ((hardwareTimed.has(l) || unmarked) && gap <= SHIFT_MAX))) {
@@ -405,7 +466,7 @@ function measured(session: any, rows: any, databaseId: string) {
         while (e - l.durationMs < floor) e = up(e);
         l.endedAtMs = e;
       }
-      const st = p.stints.find((x: any) => x.id === l.stintId);
+      const st = p.stints.find((x: { id: string }) => x.id === l.stintId);
       if (st && l.endedAtMs > st.endedAtMs) st.endedAtMs = l.endedAtMs;
       if (l.endedAtMs > h.end) h.end = l.endedAtMs;
       prior = l.endedAtMs;
@@ -426,9 +487,16 @@ function measured(session: any, rows: any, databaseId: string) {
     endIso = new Date(Math.floor(began) + Math.ceil(last + began - Math.floor(began))).toISOString();
   const missing = [];
   if (ps.some(p => !p.configuration)) missing.push('configuration');
-  if (ps.some(p => p.laps.some((l: any) => l.personalRecordEligible === null || l.trackRecordEligible === null)))
+  if (
+    ps.some(p =>
+      p.laps.some(
+        (l: { personalRecordEligible: boolean | null; trackRecordEligible: boolean | null }) =>
+          l.personalRecordEligible === null || l.trackRecordEligible === null
+      )
+    )
+  )
     missing.push('record-eligibility');
-  if (track.lanes.some((l: any) => l.lengthM === null)) missing.push('lane-lengths');
+  if (track.lanes.some((l: { lengthM: number | null }) => l.lengthM === null)) missing.push('lane-lengths');
   if (!c.classification.length) missing.push('classification');
   return {
     bundle: validate({
@@ -444,9 +512,9 @@ function measured(session: any, rows: any, databaseId: string) {
         startedAt: startIso,
         endedAt: endIso,
         track,
-        heats: heats.map((h: any) => {
+        heats: heats.map((h: { id: unknown; name?: string }) => {
           const id = heatIds.get(String(h.id)),
-            b = bounds.get(id);
+            b = bounds.get(id)!;
           return { id, name: text(h.name) || 'Heat', startedAtMs: b.start, endedAtMs: b.end };
         }),
         participants: ps
@@ -459,14 +527,18 @@ function measured(session: any, rows: any, databaseId: string) {
 }
 // New explicit historical submissions only. Existing frozen requests are never
 // rebuilt. Historical record eligibility stays false regardless of saved flags.
-function historical(bundle: any, e: any, groups: any) {
-  const map = new Map<any, any>(),
-    warnings = new Set<any>();
+function historical(
+  bundle: any, // any: the history-v1 bundle (made by measured(), or historical evidence), checked by shape() and here
+  e: any, // any: the historical evidence of a session (paddock-historical-evidence.ts), its laps read with checks
+  groups: Map<string, unknown>
+) {
+  const map = new Map<string, any>(), // any: a participant of the history-v1 bundle, built here and changed in place (its laps' times are numbers when measured, null in historical evidence)
+    warnings = new Set<string>();
   for (const [key, p] of groups) {
     const [virtual, carId] = JSON.parse(key);
     if (!virtual && carId) map.set(carId, p);
   }
-  const heatIds = new Map<any, any>();
+  const heatIds = new Map<string, string>();
   for (const l of e.laps)
     if (l.heat != null && l.heat !== '') {
       const key = String(l.heat);

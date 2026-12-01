@@ -3,11 +3,11 @@ const crypto = require('node:crypto');
 const { object } = require('./sqlite-store');
 const { address, profilePatch, validateProfile: validate } = require('./paddock');
 const { setPath, patchRecord, expectMeta } = require('./sqlite-records');
-function ensure(s: any) {
+function ensure(s: SF.SqliteWorkSession) {
   if (!s.get('@meta', 'paddock')) s.replace('@meta', 'paddock', { sourceId: crypto.randomUUID(), connection: null, withdrawals: [] });
 }
 // (audit 2.2.5, #14) the shared library's identity and restore generation, as the library reports it at startup
-function setSharedLibraryGuard(s: any, { guard }: any) {
+function setSharedLibraryGuard(s: SF.SqliteWorkSession, { guard }: { guard: unknown }) {
   const { sharedGuard, nextGuard } = require('./paddock-storage'),
     id = sharedGuard(guard).databaseId;
   ensure(s);
@@ -17,7 +17,7 @@ function setSharedLibraryGuard(s: any, { guard }: any) {
       `SELECT DISTINCT a.json FROM fields a JOIN fields b ON b.entity=a.entity AND b.id=a.id WHERE a.entity='sessions' AND a.path='["paddockJournal","sharedLibrary","recoveryId"]' AND b.path='["paddockJournal","sharedLibrary","databaseId"]' AND b.json=?`
     )
     .all(JSON.stringify(id))
-    .map((r: any) => {
+    .map((r: { json: string }) => {
       try {
         return JSON.parse(r.json);
       } catch {
@@ -29,11 +29,14 @@ function setSharedLibraryGuard(s: any, { guard }: any) {
   setPath(s, '@meta', 'paddock', ['sharedLibraryGuard'], g);
   return { changed: true };
 }
-function connected(s: any, databaseId: string) {
+function connected(s: SF.SqliteWorkSession, databaseId: string) {
   if (!databaseId || s.field('@meta', 'paddock', ['connection', 'databaseId']).value !== databaseId)
     throw Error('Paddock database identity changed.');
 }
-function setPaddockConnection(s: any, { connection, expectedRevision }: any) {
+function setPaddockConnection(
+  s: SF.SqliteWorkSession,
+  { connection, expectedRevision }: any // any: untrusted IPC payload (checked here)
+) {
   expectMeta(s, 'paddock', expectedRevision);
   if (
     connection !== null &&
@@ -49,28 +52,28 @@ function setPaddockConnection(s: any, { connection, expectedRevision }: any) {
   if (connection && old && old !== connection.databaseId)
     throw Error('Forget the old Paddock connection before choosing another database.');
   ensure(s);
-  const value: any = connection && {
+  const value: (SF.PaddockClientConnection & { historyGuard?: object }) | null = connection && {
     address: address(connection.address),
     databaseId: connection.databaseId,
     name: connection.name,
     timing: connection.timing,
     results: connection.results
   };
-  if (connection?.wishlistFiltering === 1) value.wishlistFiltering = 1;
+  if (connection?.wishlistFiltering === 1) value!.wishlistFiltering = 1;
   if (connection?.mode === 'local') {
-    if (!require('./paddock-local-discovery').KEY.test(connection.localKey) || !/^http:\/\/127\.0\.0\.1:\d+$/.test(value.address))
+    if (!require('./paddock-local-discovery').KEY.test(connection.localKey) || !/^http:\/\/127\.0\.0\.1:\d+$/.test(value!.address))
       throw Error('Invalid local library selection.');
-    Object.assign(value, { mode: 'local', localKey: connection.localKey, automatic: connection.automatic !== false });
+    Object.assign(value!, { mode: 'local', localKey: connection.localKey, automatic: connection.automatic !== false });
     if (connection.historyGuard) {
       const h = connection.historyGuard;
       if (
         h.version !== 1 ||
-        h.databaseId !== value.databaseId ||
+        h.databaseId !== value!.databaseId ||
         typeof h.recoveryId !== 'string' ||
         !/^[A-Za-z0-9_-]{1,100}$/.test(h.recoveryId)
       )
         throw Error('Invalid history recovery context.');
-      value.historyGuard = {
+      value!.historyGuard = {
         version: 1,
         databaseId: h.databaseId,
         recoveryId: h.recoveryId,
@@ -83,7 +86,10 @@ function setPaddockConnection(s: any, { connection, expectedRevision }: any) {
   setPath(s, '@meta', 'paddock', ['connection'], value);
   return { revision: s.revision('@meta', 'paddock') };
 }
-function linkPaddockCar(s: any, { profile, localId, expectedRevision, preservePicture = false }: any) {
+function linkPaddockCar(
+  s: SF.SqliteWorkSession,
+  { profile, localId, expectedRevision, preservePicture = false }: any // any: untrusted IPC payload (checked here)
+) {
   validate(profile);
   connected(s, profile.databaseId);
   if (profile.car.archived) throw Error('This car is archived in Paddock.');
@@ -102,8 +108,8 @@ function linkPaddockCar(s: any, { profile, localId, expectedRevision, preservePi
   const classes = s
       .statement("SELECT id,json FROM fields WHERE entity='raceclasses' AND path='[\"name\"]'")
       .all()
-      .map((c: any) => ({ id: c.id, name: JSON.parse(c.json) })),
-    known = new Set<any>(classes.map((c: any) => c.id));
+      .map((c: { id: string; json: string }) => ({ id: c.id, name: JSON.parse(c.json) })),
+    known = new Set<string>(classes.map((c: { id: string }) => c.id));
   const patch = profilePatch(profile, classes);
   if (preservePicture && row) {
     delete patch.picture;
@@ -129,7 +135,10 @@ function linkPaddockCar(s: any, { profile, localId, expectedRevision, preservePi
   s.checkpoint('paddock-car-written');
   return { recordId, revision: s.revision('slotcars', recordId) };
 }
-function applyPaddockCatalogue(s: any, { databaseId, cache, updates, expectedRevision }: any) {
+function applyPaddockCatalogue(
+  s: SF.SqliteWorkSession,
+  { databaseId, cache, updates, expectedRevision }: any // any: untrusted IPC payload (checked here)
+) {
   expectMeta(s, 'paddock', expectedRevision);
   connected(s, databaseId);
   if (
@@ -143,12 +152,12 @@ function applyPaddockCatalogue(s: any, { databaseId, cache, updates, expectedRev
     updates.length > 10000
   )
     throw Error('Invalid Paddock catalogue batch.');
-  const ids = new Set<any>();
+  const ids = new Set<string>();
   for (const row of cache.cars) {
     if (!object(row) || typeof row.id !== 'string' || !row.id || ids.has(row.id)) throw Error('Invalid or duplicate catalogue car.');
     ids.add(row.id);
   }
-  if (new Set<any>(updates.map(u => u.recordId)).size !== updates.length) throw Error('Duplicate linked-car update.');
+  if (new Set<unknown>(updates.map(u => u.recordId)).size !== updates.length) throw Error('Duplicate linked-car update.');
   for (const update of updates) {
     s.expect('slotcars', update.recordId, update.expectedRevision);
     if (s.field('slotcars', update.recordId, ['paddock', 'databaseId']).value !== databaseId)
@@ -163,7 +172,7 @@ function applyPaddockCatalogue(s: any, { databaseId, cache, updates, expectedRev
       });
     } else if (update.catalogueCar) {
       const car = update.catalogueCar,
-        row = s.get('slotcars', update.recordId, true).value;
+        row = s.get('slotcars', update.recordId, true)!.value;
       if (
         car.id !== row.paddock.carId ||
         typeof car.name !== 'string' ||
@@ -176,8 +185,8 @@ function applyPaddockCatalogue(s: any, { databaseId, cache, updates, expectedRev
       const classes = s
           .statement("SELECT id,json FROM fields WHERE entity='raceclasses' AND path='[\"name\"]'")
           .all()
-          .map((c: any) => ({ id: c.id, name: JSON.parse(c.json) })),
-        known = new Set<any>(classes.map((c: any) => c.id));
+          .map((c: { id: string; json: string }) => ({ id: c.id, name: JSON.parse(c.json) })),
+        known = new Set<string>(classes.map((c: { id: string }) => c.id));
       const patch = profilePatch({ databaseId, car, configuration: { technical: car.technical } }, classes);
       if (row.paddock.configuration) patch.paddock.configuration = row.paddock.configuration;
       else delete patch.paddock.configuration;
@@ -191,8 +200,8 @@ function applyPaddockCatalogue(s: any, { databaseId, cache, updates, expectedRev
   s.checkpoint('catalogue-written');
   return { revision: s.revision('@meta', 'paddock') };
 }
-function cachePaddockConfigurations(s: any, { updates }: any) {
-  if (!Array.isArray(updates) || updates.length > 32 || new Set<any>(updates.map(u => u.recordId)).size !== updates.length)
+function cachePaddockConfigurations(s: SF.SqliteWorkSession, { updates }: { updates: unknown }) {
+  if (!Array.isArray(updates) || updates.length > 32 || new Set<unknown>(updates.map(u => u.recordId)).size !== updates.length)
     throw Error('Invalid capture batch.');
   let databaseId;
   for (const update of updates) {
@@ -216,7 +225,7 @@ function cachePaddockConfigurations(s: any, { updates }: any) {
   }
   return { updated: updates.map(u => ({ recordId: u.recordId, revision: s.revision('slotcars', u.recordId) })) };
 }
-function archivePaddockCar(s: any, { recordId, expectedRevision }: any) {
+function archivePaddockCar(s: SF.SqliteWorkSession, { recordId, expectedRevision }: { recordId: string; expectedRevision: number }) {
   s.expect('slotcars', recordId, expectedRevision);
   const id = s.field('slotcars', recordId, ['paddock', 'databaseId']).value;
   connected(s, id);
@@ -225,19 +234,22 @@ function archivePaddockCar(s: any, { recordId, expectedRevision }: any) {
 }
 module.exports = {
   commands: {
-    collectionMigration: (s: any, o: any) => {
+    collectionMigration: (s: SF.SqliteWorkSession, o: { input: unknown }) => {
       const M = require('./paddock-collection-store');
       return M.change(M.sqlAdapter(s), o.input) ?? null;
     },
-    historicalReview: (s: any, o: any) => {
+    historicalReview: (s: SF.SqliteWorkSession, o: { input: unknown }) => {
       const H = require('./paddock-historical-store');
       return H.change(H.sqlAdapter(s), o.input);
     },
-    syncPaddockHistory: (s: any, input: any) => {
+    syncPaddockHistory: (s: SF.SqliteWorkSession, input: unknown) => {
       const S = require('./paddock-history-sync-store');
       return S.apply(S.sqlAdapter(s), input);
     },
-    cachePaddockHistory: (s: any, { row }: any) => {
+    cachePaddockHistory: (
+      s: SF.SqliteWorkSession,
+      { row }: any // any: untrusted IPC payload (checked here)
+    ) => {
       const H = require('./paddock-history');
       if (!row || row.id !== H.key(row.databaseId, row.route) || Buffer.byteLength(JSON.stringify(row)) > 9 * 1024 * 1024)
         throw Error('Invalid history cache entry.');
@@ -246,14 +258,14 @@ module.exports = {
       else s.insert(H.CACHE, row);
       return { cached: true };
     },
-    sharedCarOperation: (s: any, input: any) => require('./paddock-shared-store').sqlCommand(s, input),
+    sharedCarOperation: (s: SF.SqliteWorkSession, input: unknown) => require('./paddock-shared-store').sqlCommand(s, input),
     setSharedLibraryGuard,
     setPaddockConnection,
     linkPaddockCar,
     applyPaddockCatalogue,
     cachePaddockConfigurations,
     archivePaddockCar,
-    localLibraryTransfer: (s: any, input: any) => require('./paddock-local-transfers').sqlCommand(s, input)
+    localLibraryTransfer: (s: SF.SqliteWorkSession, input: unknown) => require('./paddock-local-transfers').sqlCommand(s, input)
   }
 };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -1,7 +1,9 @@
 'use strict';
 const ROOT = 'sharedCarOperations',
   POLICY = 'paddockLocalPolicy';
-function summary(row: any) {
+function summary(
+  row: any // any: a stored shared car operation (sharedCarOperations), as the storage gives it back
+) {
   return {
     id: row.id,
     state: row.state,
@@ -25,7 +27,10 @@ function summary(row: any) {
   };
 }
 const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
-function change(a: any, input: any) {
+function change(
+  a: ReturnType<typeof sqlAdapter>,
+  input: any // any: the input of the storage command (checked here)
+) {
   if (input.action === 'policy') {
     if (typeof input.disabled !== 'boolean') throw Error('Invalid local library preference.');
     a.policy({ disabled: input.disabled });
@@ -103,26 +108,38 @@ function change(a: any, input: any) {
   }
   throw Error('Unsupported shared journal operation.');
 }
-function sqlAdapter(s: any) {
+function sqlAdapter(s: SF.SqliteWorkSession) {
   return {
-    get: (id: any) => s.get(ROOT, id, true)?.value || null,
-    put: (row: any) => {
+    get: (id: string) => s.get(ROOT, id, true)?.value || null,
+    put: (
+      row: any // any: a stored shared car operation (sharedCarOperations), as the storage gives it back
+    ) => {
       const stored = { ...row, summary: summary(row) };
       return s.get(ROOT, row.id) ? s.replace(ROOT, row.id, stored) : s.insert(ROOT, stored);
     },
-    policy: (value: any) => s.replace('@meta', POLICY, value)
+    policy: (value: { disabled: boolean }) => s.replace('@meta', POLICY, value)
   };
 }
-function sqlRead(s: any, o: any) {
+function sqlRead(
+  s: SF.SqliteWorkSession,
+  o: any // any: untrusted IPC payload (the read asked for)
+) {
   if (o.kind === 'policy') return s.get('@meta', POLICY)?.value || {};
   if (o.kind === 'get') return sqlAdapter(s).get(o.id);
   if (o.kind === 'list')
     return s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(ROOT)
-      .map((x: any) => require('./sqlite-catalogue').read(s, ROOT, x.id, ['summary']))
+      .map((x: { id: string }) => require('./sqlite-catalogue').read(s, ROOT, x.id, ['summary']))
       .filter(Boolean);
   throw Error('Invalid shared journal read.');
 }
-module.exports = { ROOT, POLICY, change, summary, sqlRead, sqlCommand: (s: any, input: any) => change(sqlAdapter(s), input) };
+module.exports = {
+  ROOT,
+  POLICY,
+  change,
+  summary,
+  sqlRead,
+  sqlCommand: (s: SF.SqliteWorkSession, input: unknown) => change(sqlAdapter(s), input)
+};
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

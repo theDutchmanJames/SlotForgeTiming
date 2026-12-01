@@ -7,7 +7,11 @@ const ROOT = '/v1/scalable',
 function check(ok: boolean) {
   if (!ok) throw Object.assign(Error('Invalid history change feed. The saved cursor was not advanced.'), { code: 'HISTORY_INVALID' });
 }
-function changes(v: any, db: string, from: string) {
+function changes(
+  v: any, // any: wire data (Paddock's change feed, checked here)
+  db: string,
+  from: string
+) {
   check(
     v?.version === 1 &&
       v.databaseId === db &&
@@ -20,7 +24,7 @@ function changes(v: any, db: string, from: string) {
       v.entries.length <= 512
   );
   check((!v.more && !v.entries.length) || v.cursor !== from);
-  const seen = new Map<any, any>();
+  const seen = new Map<string, unknown>();
   for (const e of v.entries) {
     check(
       e &&
@@ -35,24 +39,29 @@ function changes(v: any, db: string, from: string) {
   check(!v.resetRequired || (!v.more && !v.entries.length));
   return { ...v, entries: [...seen.values()] };
 }
-const pageRoute = (a: any, participantId: string, offset: number) =>
+const pageRoute = (a: { protocol?: string; sourceId: string; sessionId: string; token: unknown }, participantId: string, offset: number) =>
   H.route({ kind: 'laps', protocol: a.protocol, sourceId: a.sourceId, sessionId: a.sessionId, token: a.token, participantId, offset });
 module.exports = {
   changes,
   methods: {
-    async historySyncState(this: any) {
+    async historySyncState(
+      this: any // any: the Paddock client (paddock.ts), whose type cannot be imported (the file sets module.exports, it has no export)
+    ) {
       const c = (await this.connection()).connection;
       return c?.mode === 'local' ? this.storage.historySyncRead({ kind: 'state', databaseId: c.databaseId }) : null;
     },
     // Caller holds the existing Paddock exclusive gate. Four HTTP requests per
     // turn, with each staged page checkpointed; no unbounded startup lap download.
-    async syncHistory(this: any, { budget = 4 } = {}) {
+    async syncHistory(
+      this: any, // any: the Paddock client (paddock.ts), whose type cannot be imported (the file sets module.exports, it has no export)
+      { budget = 4 } = {}
+    ) {
       budget = Math.max(1, Math.min(4, Number.isInteger(budget) ? budget : 4));
       this.historySyncPending = false;
       const c = (await this.connection()).connection;
       if (c?.mode !== 'local' || !c.results || !this.code || !this.scalable || this.stopped || this.quiescing || this.isRacing?.()) return;
       let state = await this.storage.historySyncRead({ kind: 'state', databaseId: c.databaseId });
-      const save = async (action: string, next: any, extra: any = {}) => {
+      const save = async (action: string, next: unknown, extra: Record<string, unknown> = {}) => {
         state = await this.storage.historySyncChange({ action, databaseId: c.databaseId, expected: state.version, next, ...extra });
       };
       const get = async (route: string) => {
@@ -68,7 +77,7 @@ module.exports = {
         check(
           status?.version === 1 && status.databaseId === c.databaseId && typeof status.cursor === 'string' && CURSOR.test(status.cursor)
         );
-        const entries = (await tracked()).map((e: any) => ({
+        const entries = (await tracked()).map((e: { sourceId: string; sessionId: string }) => ({
           sourceId: e.sourceId,
           sessionId: e.sessionId,
           ...(c.historyGuard?.reads ? { protocol: 'shared' } : {}),
@@ -78,7 +87,7 @@ module.exports = {
         await save('begin', { ...state, work: { id: randomUUID(), target: status.cursor, entries, next: 0, active: null, reset: true } });
       };
       try {
-        if (state.work && !c.historyGuard?.reads && state.work.entries.some((e: any) => e.protocol === 'shared'))
+        if (state.work && !c.historyGuard?.reads && state.work.entries.some((e: { protocol?: string }) => e.protocol === 'shared'))
           await save('discard', { ...state, work: null });
         if (!state.work) {
           if (!state.cursor) await startReset();
@@ -90,16 +99,18 @@ module.exports = {
                 c.databaseId,
                 state.cursor
               );
-            } catch (e: any) {
-              if (e.code !== 'INVALID_CURSOR') throw e;
+            } catch (e: unknown) {
+              if ((e as SF.CodedFailure).code !== 'INVALID_CURSOR') throw e;
               delta = { resetRequired: true };
             }
             if (delta.resetRequired) {
               if (!budget) return;
               await startReset();
             } else if (delta.cursor !== state.cursor || delta.entries.length) {
-              const known = new Set<any>(
-                (delta.entries.length ? await tracked() : []).map((e: any) => JSON.stringify([e.sourceId, e.sessionId]))
+              const known = new Set<string>(
+                (delta.entries.length ? await tracked() : []).map((e: { sourceId: string; sessionId: string }) =>
+                  JSON.stringify([e.sourceId, e.sessionId])
+                )
               );
               await save('begin', {
                 ...state,
@@ -108,8 +119,8 @@ module.exports = {
                   target: delta.cursor,
                   more: delta.more,
                   entries: delta.entries
-                    .filter((e: any) => known.has(JSON.stringify([e.sourceId, e.sessionId])))
-                    .map((e: any) => ({ ...e, ...(c.historyGuard?.reads ? { protocol: 'shared' } : {}) })),
+                    .filter((e: { sourceId: string; sessionId: string }) => known.has(JSON.stringify([e.sourceId, e.sessionId])))
+                    .map((e: object) => ({ ...e, ...(c.historyGuard?.reads ? { protocol: 'shared' } : {}) })),
                   next: 0,
                   active: null,
                   reset: false
@@ -152,8 +163,8 @@ module.exports = {
                   '/' +
                   item.sessionId
               );
-            } catch (e: any) {
-              if (e.code === 'SESSION_NOT_FOUND') {
+            } catch (e: unknown) {
+              if ((e as SF.CodedFailure).code === 'SESSION_NOT_FOUND') {
                 await save('publish', advance(), { removed: true });
                 continue;
               }
@@ -215,16 +226,18 @@ module.exports = {
           await save('publish', advance());
         }
         this.historySyncError = '';
-      } catch (e: any) {
-        this.historySyncError = String(e.message || e).slice(0, 500);
+      } catch (e: unknown) {
+        this.historySyncError = String((e as SF.CodedFailure).message || e).slice(0, 500);
         // A correction or restoration during staging invalidates only the unfinished
         // job. Old visible cache and cursor survive; replay/reset discovers the truth.
         if (
-          ['RECOVERY_CHANGED', 'RESULT_CHANGED', 'SESSION_WITHDRAWN', 'SESSION_NOT_FOUND', 'SNAPSHOT_CHANGED'].includes(e.code) &&
+          (['RECOVERY_CHANGED', 'RESULT_CHANGED', 'SESSION_WITHDRAWN', 'SESSION_NOT_FOUND', 'SNAPSHOT_CHANGED'] as unknown[]).includes(
+            (e as SF.CodedFailure).code
+          ) &&
           state.work
         )
           await save('discard', { ...state, work: null });
-        if (['UNAUTHENTICATED', 'INSTANCE_CHANGED', 'DATABASE_MISMATCH'].includes(e.code)) throw e;
+        if ((['UNAUTHENTICATED', 'INSTANCE_CHANGED', 'DATABASE_MISMATCH'] as unknown[]).includes((e as SF.CodedFailure).code)) throw e;
       } finally {
         this.historySyncPending = !!state.work || !!state.more;
       }

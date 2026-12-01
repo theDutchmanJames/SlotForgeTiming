@@ -2,7 +2,7 @@
 const C = require('./catalogue-read'),
   schema = require('./schema');
 const { randomUUID } = require('node:crypto');
-function read(s: any, entity: string, id: string, parts: any) {
+function read(s: SF.SqliteWorkSession, entity: string, id: string, parts: unknown[]) {
   // Scalar leaves are selected directly; framed objects are reconstructed only when requested.
   const path = JSON.stringify(parts),
     leaf = s.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(entity, id, path);
@@ -18,30 +18,30 @@ function read(s: any, entity: string, id: string, parts: any) {
     let target = result;
     for (const k of p.slice(0, -1)) {
       if (!Object.hasOwn(target, k)) Object.defineProperty(target, k, { value: {}, enumerable: true });
-      target = (target as any)[k];
+      target = (target as Record<string, object>)[k];
     }
     Object.defineProperty(target, p.at(-1), { value: JSON.parse(l.json), enumerable: true });
   }
   return result;
 }
 // (audit 2026-11, speed) several top-level fields of one record in one query, each as read() gives it (undefined when it is not there)
-function readFields(s: any, entity: string, id: string, keys: string[]) {
-  const want = new Set<any>(keys),
-    leaves = new Map<any, any>(),
-    trees = new Map<any, any>();
+function readFields(s: SF.SqliteWorkSession, entity: string, id: string, keys: string[]) {
+  const want = new Set<string>(keys),
+    leaves = new Map<string, string>(),
+    trees = new Map<string, [string[], string][]>();
   for (const l of s.statement('SELECT path,json FROM fields WHERE entity=? AND id=?').all(entity, id)) {
     const p = JSON.parse(l.path);
     if (!Array.isArray(p) || !p.length || !want.has(p[0])) continue;
     if (p.length === 1) leaves.set(p[0], l.json);
     else {
       if (!trees.has(p[0])) trees.set(p[0], []);
-      trees.get(p[0]).push([p.slice(1), l.json]);
+      trees.get(p[0])!.push([p.slice(1), l.json]);
     }
   }
   const out = {};
   for (const k of keys) {
     if (leaves.has(k)) {
-      (out as any)[k] = JSON.parse(leaves.get(k));
+      (out as Record<string, unknown>)[k] = JSON.parse(leaves.get(k)!);
       continue;
     }
     const rows = trees.get(k);
@@ -51,15 +51,15 @@ function readFields(s: any, entity: string, id: string, keys: string[]) {
       let target = result;
       for (const x of p.slice(0, -1)) {
         if (!Object.hasOwn(target, x)) Object.defineProperty(target, x, { value: {}, enumerable: true });
-        target = (target as any)[x];
+        target = (target as Record<string, object>)[x];
       }
-      Object.defineProperty(target, p.at(-1), { value: JSON.parse(json), enumerable: true });
+      Object.defineProperty(target, p.at(-1)!, { value: JSON.parse(json), enumerable: true });
     }
-    (out as any)[k] = result;
+    (out as Record<string, unknown>)[k] = result;
   }
   return out;
 }
-function index(s: any, entity: string, id: string) {
+function index(s: SF.SqliteWorkSession, entity: string, id: string) {
   s.statement('DELETE FROM catalogue_index WHERE entity=? AND id=?').run(entity, id);
   if (!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(entity, id)) return;
   const name = C.label(entity, (p: string[]) => read(s, entity, id, p));
@@ -78,7 +78,7 @@ function index(s: any, entity: string, id: string) {
   const local = !linked;
   s.statement('INSERT INTO catalogue_index VALUES(?,?,?,?,?,?)').run(entity, id, C.key(name), C.fold(name), name, local ? 1 : 0);
 }
-function upgrade(s: any) {
+function upgrade(s: SF.SqliteWorkSession) {
   s.transaction(() => {
     const format = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
     if (['3', '4', '5', '6'].includes(format)) {
@@ -100,10 +100,10 @@ function upgrade(s: any) {
     }
   });
 }
-function sync(s: any) {
+function sync(s: SF.SqliteWorkSession) {
   for (const { entity, id } of s.changed.values()) if (C.ENTITIES.includes(entity)) index(s, entity, id);
 }
-function revision(s: any) {
+function revision(s: SF.SqliteWorkSession) {
   return (
     s.statement("SELECT value FROM info WHERE key='catalogueIdentity'").get().value +
     ':' +
@@ -114,13 +114,17 @@ function revision(s: any) {
   );
 }
 // t is a collection, or [collection, id] for one record (for '@meta', of which other records change during every race)
-function touches(c: any, t: string | string[]) {
+function touches(c: { counts: object; requiresRefresh?: unknown; records?: unknown }, t: string | string[]) {
   if (typeof t === 'string') return Object.hasOwn(c.counts, t);
   if (!Object.hasOwn(c.counts, t[0])) return false;
-  return c.requiresRefresh !== false || !Array.isArray(c.records) || c.records.some((r: any) => !r || (r.entity === t[0] && r.id === t[1]));
+  return (
+    c.requiresRefresh !== false ||
+    !Array.isArray(c.records) ||
+    c.records.some((r: { entity?: string; id?: string } | null) => !r || (r.entity === t[0] && r.id === t[1]))
+  );
 }
 // Whether none of these collections changed since that revision (2.2.5: a page cursor or a picture is not stale because laps were saved meanwhile).
-function unchangedSince(store: any, tables: (string | string[])[] | string[][], since: unknown) {
+function unchangedSince(store: SF.SqliteWorkSession, tables: (string | string[])[] | string[][], since: unknown) {
   const now = revision(store);
   if (now === since) return true;
   if (typeof since !== 'string') return false;
@@ -143,7 +147,7 @@ function unchangedSince(store: any, tables: (string | string[])[] | string[][], 
   }
   return true;
 }
-function page(s: any, entity: string, options: any) {
+function page(s: SF.SqliteWorkSession, entity: string, options: unknown) {
   const o = C.options(entity, options);
   return s.transaction(() => {
     const rev = revision(s);
@@ -162,7 +166,7 @@ function page(s: any, entity: string, options: any) {
       .statement(`SELECT id,sortKey FROM catalogue_index WHERE ${where.join(' AND ')} ORDER BY sortKey,id LIMIT ?`)
       .all(...args, o.limit + 1);
     const custom = read(s, '@meta', 'customFields', [entity]) || [];
-    const items = rows.slice(0, o.limit).map((r: any) => ({
+    const items = rows.slice(0, o.limit).map((r: { id: string }) => ({
       record: C.summary(entity, r.id, (p: string[]) => read(s, entity, r.id, p), custom),
       hasPicture:
         !!s
@@ -184,7 +188,7 @@ function page(s: any, entity: string, options: any) {
     };
   });
 }
-function picture(s: any, entity: string, id: string, expected: string) {
+function picture(s: SF.SqliteWorkSession, entity: string, id: string, expected: string) {
   C.check(entity);
   return s.transaction(() => {
     if (!unchangedSince(s, [entity], expected)) throw C.stale();
