@@ -85,10 +85,9 @@ async function rbSaveCsv(text: string, name: string, msgEl?: HTMLElement | null)
   try {
     const r = await api.shareSave(text, name, 'csv');
     if (msgEl) msgEl.textContent = r.saved ? 'Saved to ' + r.path : 'Not saved.';
-  } catch (x: any) {
-    // any: a caught error, its message read
-    if (msgEl) msgEl.textContent = 'Could not save: ' + x.message;
-    else Dialog.alert('Could not save the list: ' + x.message);
+  } catch (x: unknown) {
+    if (msgEl) msgEl.textContent = 'Could not save: ' + (x as Error).message;
+    else Dialog.alert('Could not save the list: ' + (x as Error).message);
   }
 }
 
@@ -99,10 +98,9 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
   let data;
   try {
     data = await rbLoad();
-  } catch (error: any) {
-    // any: a caught error, its message read
+  } catch (error: unknown) {
     if (run !== subRun) return;
-    box.innerHTML = `<p role="alert">Could not load the results: ${esc(error.message)}</p><button class="btn" data-rb-retry>Try again</button>`;
+    box.innerHTML = `<p role="alert">Could not load the results: ${esc((error as Error).message)}</p><button class="btn" data-rb-retry>Try again</button>`;
     box.querySelector('[data-rb-retry]').onclick = () => renderRecordBook(box);
     return;
   }
@@ -130,11 +128,11 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
     const run = ++subRun; // (a second driver clicked while this one opens wins)
     box.innerHTML = `<p role="status" aria-live="polite">Opening ${esc(nameOfDriver(id))}…</p>`;
     box.onclick = box.onchange = box.oninput = box.onkeydown = null;
-    const garage = await readReferenceSet('slotcars').catch(() => ({ items: [], revision: null }));
+    const garage: SF.HomeReferenceGroup = await readReferenceSet('slotcars').catch(() => ({ items: [], revision: null }));
     if (run !== subRun) return;
     return rbDriverPage(box, id, {
-      cars: garage!.items || [],
-      carRevision: garage!.revision || null,
+      cars: garage.items || [],
+      carRevision: garage.revision || null,
       sessions,
       personal,
       records,
@@ -277,11 +275,10 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
   }</aside></div></div>`;
   const redraw = () => renderRecordBook(box);
   let typing = 0;
-  box.oninput = (ev: any) => {
-    // any: a DOM event, its target read as the search field
-    if (!ev.target.matches('[data-rb-q]')) return;
+  box.oninput = (ev: Event) => {
+    if (!(ev.target as HTMLInputElement).matches('[data-rb-q]')) return;
     clearTimeout(typing);
-    const v = ev.target.value;
+    const v = (ev.target as HTMLInputElement).value;
     typing = setTimeout(async () => {
       rbView.q = v;
       rbView.shown = 60;
@@ -293,9 +290,8 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
       }
     }, 300);
   };
-  box.onchange = (ev: any): Promise<void> | void => {
-    // any: a DOM event, its target read as a field of the book
-    const t = ev.target;
+  box.onchange = (ev: Event): Promise<void> | void => {
+    const t = ev.target as SF.FormControl;
     if (t.dataset.rbF !== undefined) {
       (rbView as Record<string, unknown>)[t.dataset.rbF] = t.value;
       rbView.shown = 60;
@@ -310,21 +306,19 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
     const r = recs.find(x => x.track.id === id);
     if (r) rbRecordWindow(r, { helmet, redraw, openRace: (sid: string) => rbOpenRace(box, sid) });
   };
-  box.onkeydown = (ev: any) => {
-    // any: a DOM event, its target read as an element of the book
-    const card = ev.target.closest && ev.target.closest('[data-rec]');
+  box.onkeydown = (ev: KeyboardEvent) => {
+    const card = (ev.target as Element).closest && (ev.target as Element).closest('[data-rec]');
     if (card && ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) {
       ev.preventDefault();
       openRecord(card.dataset.rec);
     }
   };
-  box.onclick = async (ev: any): Promise<void> => {
-    // any: a DOM event, its target read as an element of the book
-    if (ev.target.closest && ev.target.closest('[data-rb-refresh]')) {
+  box.onclick = async (ev: MouseEvent): Promise<void> => {
+    if ((ev.target as Element).closest && (ev.target as Element).closest('[data-rb-refresh]')) {
       rbCache = null; // (2.5.2: read again now)
       return renderRecordBook(box, o);
     }
-    const t = ev.target;
+    const t = ev.target as Element;
     const b = t.closest('button');
     if (b && b.dataset.recMore) {
       const r = recs.find(x => x.track.id === b.dataset.recMore);
@@ -390,9 +384,8 @@ async function rbTakeOut(lapId: string, kind: string) {
     return false;
   try {
     await api.update('laps', lapId, isTrack ? { noTrackRecord: true } : { noPersonalBest: true });
-  } catch (x: any) {
-    // any: a caught error, its message read
-    await Dialog.alert('Could not take the lap out of the records: ' + x.message); // (audit 2026-11)
+  } catch (x: unknown) {
+    await Dialog.alert('Could not take the lap out of the records: ' + (x as Error).message); // (audit 2026-11)
     return false;
   }
   return true;
@@ -417,14 +410,13 @@ function rbRecordWindow(
       .join('')}</div>`,
     foot: `<small>Each time the record of ${esc(r.track.name || 'this track')} was beaten in a race, newest first. A lap taken out of the records is left out.</small><span class="sp"></span>${r.lap.readOnly ? '' : '<button type="button" class="btn" data-rb-out>Take the record out…</button>'}`
   });
-  d.onclick = async (ev: any): Promise<void> => {
-    // any: a DOM event, its target read as an element of the window
-    const row = ev.target.closest('[data-open-race]');
+  d.onclick = async (ev: MouseEvent): Promise<void> => {
+    const row = (ev.target as Element).closest('[data-open-race]');
     if (row) {
       d.close();
       return o.openRace(row.dataset.openRace);
     }
-    if (ev.target.closest('[data-rb-out]') && (await rbTakeOut(r.lap.id, 'track'))) {
+    if ((ev.target as Element).closest('[data-rb-out]') && (await rbTakeOut(r.lap.id, 'track'))) {
       d.close();
       o.redraw();
     }
@@ -645,9 +637,8 @@ ${c.tracks.map((t: { trackId: string; record?: boolean; best: number; races: num
 ${body}</div>`;
     void rbDriverPics(box, o.carRevision);
   };
-  box.onclick = async (ev: any): Promise<void> => {
-    // any: a DOM event, its target read as an element of the page
-    const b = ev.target.closest('button');
+  box.onclick = async (ev: MouseEvent): Promise<void> => {
+    const b = (ev.target as Element).closest('button');
     if (!b || !box.contains(b)) return; // (the click that drew this page, from a race's Back button, still bubbles up to here)
     if (b.hasAttribute('data-rb-back')) return o.back();
     if (b.dataset.dpTab) {
@@ -724,10 +715,9 @@ async function rbOpenRace(box: HTMLElement, id: string | undefined, back?: SF.Re
     try {
       page = await api.historyPage!('racing', {});
       detail = await api.historySession('racing', id, { offset, revision: page.revision });
-    } catch (error: any) {
-      // any: a caught error, its message read
+    } catch (error: unknown) {
       if (run !== subRun) return;
-      box.innerHTML = `<p role="alert">Could not open the race: ${esc(error.message)}</p><button class="btn" data-rb-back>Back</button>`;
+      box.innerHTML = `<p role="alert">Could not open the race: ${esc((error as Error).message)}</p><button class="btn" data-rb-back>Back</button>`;
       box.querySelector('[data-rb-back]').onclick = () => (back ? back() : renderRecordBook(box));
       return;
     }
@@ -757,11 +747,10 @@ async function rbOpenRace(box: HTMLElement, id: string | undefined, back?: SF.Re
     paging.innerHTML = `<span>Lap times ${detail.total ? offset + 1 : 0}–${Math.min(detail.total, offset + 100)} of ${detail.total}</span><button class="btn" data-laps-prev ${offset ? '' : 'disabled'}>Previous laps</button><button class="btn" data-laps-next ${offset + 100 < detail.total ? '' : 'disabled'}>Next laps</button>`;
     const lh = card.querySelector('.rr-laphead');
     if (lh) lh.after(paging);
-    paging.onclick = (ev: any) => {
-      // any: a DOM event, its target read as an element
+    paging.onclick = (ev: MouseEvent) => {
       ev.stopPropagation();
-      if (ev.target.closest('[data-laps-prev]')) offset = Math.max(0, offset - 100);
-      else if (ev.target.closest('[data-laps-next]')) offset += 100;
+      if ((ev.target as Element).closest('[data-laps-prev]')) offset = Math.max(0, offset - 100);
+      else if ((ev.target as Element).closest('[data-laps-next]')) offset += 100;
       else return;
       void draw();
     };
@@ -839,9 +828,8 @@ ${RecordBook.inChamp(s) ? '<div class="rb-champnote">This race is a round of a c
       });
       d.close();
       await done();
-    } catch (x: any) {
-      // any: a caught error, its message read
-      d.querySelector('[data-err]').textContent = 'It could not be saved: ' + x.message;
+    } catch (x: unknown) {
+      d.querySelector('[data-err]').textContent = 'It could not be saved: ' + (x as Error).message;
     }
   };
 }

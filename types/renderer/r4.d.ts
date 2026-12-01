@@ -1,8 +1,6 @@
 // The types of the r4 set of renderer files (TypeScript, phase 8, typed by hand): the shapes those files make and read that the shared types do
 // not name yet. Events and App Settings (app.ts) first, then the championship points (champpoints.ts) and the others, file by file.
 declare namespace SF {
-  /** an event on an element whose kind the screen knows: ev.target is that element (the handlers read ev.target.value, .checked, .files, .closest) */
-  type EventAt<T extends EventTarget = HTMLElement, E extends Event = Event> = E & { target: T };
   /** a setting found by the search of App Settings (settingsindex.js search), or one Help opens (app.ts settingsGo) */
   interface SettingsHit {
     /** the page of App Settings, and where on it: the tab of Connections, the page of Timing Hardware */
@@ -22,44 +20,6 @@ declare namespace SF {
     info: { usbVendorId?: number; usbProductId?: number };
   }
 
-  /** a championship as championship.ts clean() makes it: its rounds, its roster and its rules (champpoints.ts reads it) */
-  interface ChampRules {
-    id?: string;
-    name: string;
-    rounds: ChampRound[];
-    roster: ChampRosterEntry[];
-    guestRule: boolean;
-    points: number[];
-    pointsMode: string;
-    pointsRest: number;
-    bonusFast: number;
-    bonusFastTop: number;
-    bonusPole: number;
-    bonusStart: number;
-    drops: number;
-    teamMode: string;
-    teamBest: number;
-    tie: string;
-    sprintRound: string;
-    teamRace: string;
-    teamMin: number;
-    adjustments?: ChampAdjustmentInput[];
-  }
-  /** a session of a round: the race setup and the share of the points it gives (championship.ts cleanSession) */
-  interface ChampRoundSession {
-    id: string;
-    setup: string;
-    share: number;
-    skipped?: boolean;
-  }
-  /** points given or taken by hand, with the reason (championship.ts cleanAdj) */
-  interface ChampAdjustmentInput {
-    id?: string;
-    driver: string;
-    points: number;
-    reason: string;
-    round?: string;
-  }
   /** a row of a saved session's standings as the championship points read it (race.ts saves the team's drivers and who set the best lap) */
   interface ChampResultRow extends Standing {
     damageOut?: boolean;
@@ -201,7 +161,7 @@ declare namespace SF {
     races: number;
   }
   /** an adjustment with the driver's name and the round's label (champpoints.ts standings) */
-  interface ChampAdjustmentView extends ChampAdjustmentInput {
+  interface ChampAdjustmentView extends ChampAdjustment {
     name: string;
     roundLabel: string;
   }
@@ -282,7 +242,7 @@ declare namespace SF {
     setupName: string;
     hasTrack: boolean;
     hasSetup: boolean;
-    rec: {
+    rec?: {
       record: {
         text: string;
         driver: string;
@@ -295,7 +255,7 @@ declare namespace SF {
       } | null;
       line?: string;
     } | null;
-    last: {
+    last?: {
       podium: { pos: number; name: string; car?: string; detail: string }[];
       emptyReason?: string;
       label: string;
@@ -304,24 +264,24 @@ declare namespace SF {
       setupName: string;
       trackName?: string;
     } | null;
-    glance: { races: number; laps: number; distance: number | null; wins: { name: string; count: number } | null };
+    glance?: { races: number; laps: number; distance: number | null; wins: { name: string; count: number } | null };
     glanceWeeks?: number[];
-    recent: { type?: string; id: string; name: string; kind?: string; date: string; result: string }[];
-    fastest: { tracks: { trackName: string; rows: { driverId?: string; driver: string; text: string; time: number }[] }[] };
+    recent?: { type?: string; id: string; name: string; kind?: string; date: string; result: string }[];
+    fastest?: { tracks: { trackName: string; rows: { driverId?: string; driver: string; text: string; time: number }[] }[] };
     fastestScope?: string;
-    records: { trackId?: string; trackName: string; text: string; driver?: string; car?: string; date: string }[];
+    records?: { trackId?: string; trackName: string; text: string; driver?: string; car?: string; date: string }[];
     topPeriod?: string;
-    top: { name: string; count: number }[];
-    bests: HomeCardBest[];
+    top?: { name: string; count: number }[];
+    bests?: HomeCardBest[];
     /** the lane and the colour of every driver on the grid */
     laneOf?: Record<string, { lane: number; color: string }>;
     laneColor?: (i: number) => string;
     avatarOf?: (driverId: string) => string;
     /** the rules of the race setup: [the rule, its value] */
-    rules: [string, string][];
+    rules?: [string, string][];
     /** the pictures of the picture sets the Weather and Tyres Available cards use */
     images?: { weather?: unknown; conditions?: unknown; tyres?: unknown };
-    mileage?: { name: string; picture?: string; laps: number; distance?: number | null }[];
+    mileage?: { carId: string; name: string; picture?: string; laps: number; distance?: number | null }[];
     service?: { carId: string; name: string; picture?: string; interval: number; since: number; left: number; over: number; due: boolean }[];
     serviceTotal?: number;
     serviceSet?: number;
@@ -363,6 +323,8 @@ declare namespace SF {
     now?: Date;
     milestones?: { name: string; kind: string; now: number; at: number; left: number; tonight?: boolean }[];
   }
+  /** what a card gets: the figures of its own card are there (landing.ts fills a card's figures when the card is on the grid; homecards.ts html) */
+  type HomeCardWith<K extends keyof HomeCardData> = HomeCardData & Required<Pick<HomeCardData, K>>;
   /** the personal best of a driver on the grid (homecards.ts bests) */
   interface HomeCardBest {
     driverId: string;
@@ -476,16 +438,6 @@ declare namespace SF {
     car: number;
     [field: string]: unknown;
   }
-  /** a stint of a Time Token Session: one driver's run on one lane, with its laps (tokens.ts closedList, read by review.ts stintsHtml) */
-  interface ReviewStint {
-    id: number;
-    lane: number;
-    who?: { driverName?: string; carName?: string };
-    laps: { t: number; late?: boolean; invalid?: boolean; removed?: boolean; bad?: boolean }[];
-    bought: number;
-    best?: number | null;
-    closedBy: string;
-  }
 }
 // The Multi-Class System page (multiclassui.ts)
 declare namespace SF {
@@ -494,7 +446,7 @@ declare namespace SF {
     name: string;
     classes: { id: string; name?: string; color?: string; icon?: string; points: number[] }[];
     assignment: string;
-    driverClasses: { driverId: string; classId: string }[];
+    driverClasses: MultiClassDriverClass[];
     heats: string;
     pointsMode: string;
     display: string;
@@ -520,27 +472,7 @@ declare namespace SF {
 // The Virtual Rival System page (virtualrivalui.ts)
 declare namespace SF {
   /** a Virtual Rival System being edited: virtualrival.ts clean() made it, and the form writes its fields by name (virtualrivalui.ts) */
-  interface RivalDraft {
-    name: string;
-    trackId: string;
-    trackName: string;
-    laneLength: number;
-    sourceId: string;
-    sourceDriverId: string;
-    sourceHeat: string;
-    sourceName: string;
-    carName: string;
-    recording: { time: number; lap: number; pit: boolean; invalid: boolean }[];
-    from: number;
-    to: number;
-    includePits: boolean;
-    speed: number;
-    end: string;
-    reference: number;
-    mode: string;
-    canFinish: boolean;
-    [field: string]: unknown;
-  }
+  type RivalDraft = VirtualRivalProfile & { [field: string]: unknown };
   /** the Virtual Rival System page while a system is open (virtualrivalui.ts rivalEditor; editor.ts asks it before leaving) */
   interface RivalEditor {
     id: string | null;
@@ -895,6 +827,8 @@ declare namespace SF {
     defaults?: Record<string, unknown>;
     track?: Track | null;
   }
+  /** the words of one kind of system: its describe or its rail (systemwords.ts ENTITIES); each kind gives its own shape */
+  type SystemWordsOf = (v: SystemFormValues, ctx: SystemWordsContext) => any; // any: the callers (database.ts, set r7) read the words of every kind of system unchecked
   /** a piece of a sentence of the words, bold or not (systemwords.ts T and B) */
   interface SystemWordsBit {
     t: string;

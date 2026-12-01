@@ -307,16 +307,15 @@ const VirtualRivalLib = (function (root: any) {
     };
     R.displayStandings = () => classify(R, R.standings());
   }
-  function classify(R: any, physical: any) {
-    // any: a race of the engine with its rivals; its standings (R.standings()), the rivals' rows joined in
+  function classify(R: any, physical: SF.RivalStandingRow[]) {
+    // any: a race of the engine with its rivals (attach adds them to it)
     if (!R.rivals?.length) return physical;
     const best = R.type === 'practice' || R.type === 'qualifying',
-      all = physical.concat(R.rivals.map((car: any, i: number) => ({ car, index: -1 - i, pos: 0, gap: '' }))), // any: a car of the race or a rival
-      comp = all.filter((x: any) => !x.car.comparisonOnly); // any: a row of the standings: a car of the race or a rival
-    const laps = (c: any) => R.lapsOf(c), // any: a car of the race or a rival
-      time = (c: any) => R.timeOf(c), // any: a car of the race or a rival
-      sum = (c: any, n: number) =>
-        // any: a car of the race or a rival
+      all = physical.concat(R.rivals.map((car: SF.RivalStandingCar, i: number) => ({ car, index: -1 - i, pos: 0, gap: '' }))),
+      comp = all.filter((x: SF.RivalStandingRow) => !x.car.comparisonOnly);
+    const laps = (c: SF.RivalStandingCar) => R.lapsOf(c),
+      time = (c: SF.RivalStandingCar) => R.timeOf(c),
+      sum = (c: SF.RivalStandingCar, n: number) =>
         c.laps.slice(0, n).reduce((a: number, b: number) => a + b, 0) +
         (c.total - c.laps.reduce((a: number, b: number) => a + b, 0)) +
         time(c) -
@@ -324,34 +323,29 @@ const VirtualRivalLib = (function (root: any) {
     // Preserve physical order (including sector/review decisions). Virtual rivals
     // are inserted using the same lap/time or best-lap measure.
     const ds = R.cfg.distance || R.cfg.compare,
-      progress = (c: any) =>
-        // any: a car of the race or a rival
+      progress = (c: SF.RivalStandingCar) =>
         ds
           ? laps(c) *
             (c.virtualRival
-              ? c.profile.laneLength || ds.lanes?.[0]?.length || 0
+              ? (c as SF.VirtualRivalCar).profile.laneLength || ds.lanes?.[0]?.length || 0
               : ds.lanes?.find((l: { lane: number; length?: number }) => l.lane === c.lane)?.length || 0)
           : laps(c);
-    const compare = (a: any, b: any) =>
-      // any: rows of the standings: cars of the race or rivals
+    const compare = (a: SF.RivalStandingRow, b: SF.RivalStandingRow) =>
       Number(!!a.car.dq) - Number(!!b.car.dq) ||
       Number(!!a.car.retired) - Number(!!b.car.retired) ||
       (best ? (a.car.best ?? Infinity) - (b.car.best ?? Infinity) : progress(b.car) - progress(a.car) || time(a.car) - time(b.car));
     const sorted = physical.slice();
-    for (const x of comp.filter((x: any) => x.car.virtualRival)) {
-      // any: a row of the standings: a car of the race or a rival
-      let i = sorted.findIndex((y: any) => compare(x, y) < 0); // any: a row of the standings: a car of the race or a rival
+    for (const x of comp.filter((x: SF.RivalStandingRow) => x.car.virtualRival)) {
+      let i = sorted.findIndex((y: SF.RivalStandingRow) => compare(x, y) < 0);
       if (i < 0) i = sorted.length;
       sorted.splice(i, 0, x);
     }
     const lead = sorted[0]?.car;
-    const gapMs = (c: any) =>
-      // any: a car of the race or a rival
+    const gapMs = (c: SF.RivalStandingCar) =>
       !best && !ds && lead && c !== lead && c.laps.length && !c.dq && !c.retired
         ? Math.max(0, sum(c, c.laps.length) - sum(lead, c.laps.length))
         : null;
-    const gap = (c: any) =>
-      // any: a car of the race or a rival
+    const gap = (c: SF.RivalStandingCar) =>
       c.dq
         ? 'DQ'
         : c.retired
@@ -370,15 +364,18 @@ const VirtualRivalLib = (function (root: any) {
     // If the physical leader is unchanged, retain the engine's precise gap
     // calculations, including distance interpolation and review adjustments.
     return sorted
-      .map((x: any, i: number) => ({
-        // any: a row of the standings: a car of the race or a rival
+      .map((x: SF.RivalStandingRow, i: number): SF.RivalStandingRow => ({
         ...x,
         pos: i + 1,
         physicalPos: x.car.virtualRival ? null : x.pos,
         gapMs: !x.car.virtualRival && lead === physical[0]?.car ? null : gapMs(x.car),
         gap: !x.car.virtualRival && lead === physical[0]?.car ? x.gap : gap(x.car)
       }))
-      .concat(all.filter((x: any) => x.car.comparisonOnly).map((x: any) => ({ ...x, pos: '—', gapMs: gapMs(x.car), gap: gap(x.car) }))); // any: rows of the standings: cars of the race or rivals
+      .concat(
+        all
+          .filter((x: SF.RivalStandingRow) => x.car.comparisonOnly)
+          .map((x: SF.RivalStandingRow) => ({ ...x, pos: '—', gapMs: gapMs(x.car), gap: gap(x.car) }))
+      );
   }
   const fmt = (n: any) => {
     // any: a time in ms (gapMs gives null for none, which is never written)

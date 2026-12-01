@@ -182,9 +182,8 @@
     if (!section) return;
     const m = model(item);
     if (!m) return;
-    section.addEventListener('click', (e: any) => {
-      // any: a DOM event, its target read as an element of the section
-      const button = e.target.closest('[data-pcs-page]');
+    section.addEventListener('click', (e: MouseEvent) => {
+      const button = (e.target as Element).closest('[data-pcs-page]');
       if (!button || !section.contains(button)) return;
       e.preventDefault();
       const page = Number(button.dataset.pcsPage);

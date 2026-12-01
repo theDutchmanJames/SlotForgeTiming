@@ -105,7 +105,7 @@ const HomeCardsLib = (function (root: any) {
           .join('')}</span>`
       : `<b class="hm-odobig">${esc(Number(n).toLocaleString('en-US'))}</b>`;
   };
-  const glance = (d: SF.HomeCardData) => {
+  const glance = (d: SF.HomeCardWith<'glance'>) => {
     const g = d.glance,
       weeks = Array.isArray(d.glanceWeeks) ? d.glanceWeeks : [],
       max = Math.max(1, ...weeks);
@@ -121,7 +121,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Recent races: a race log. A timeline with a stop for every race in the colour of its kind, the result under the name.
-  const recent = (d: SF.HomeCardData) =>
+  const recent = (d: SF.HomeCardWith<'recent'>) =>
     card(
       'hm-recent',
       'Recent races',
@@ -132,7 +132,7 @@ const HomeCardsLib = (function (root: any) {
     );
 
   // Fastest laps this week: a timing tower. Position, the colour of the driver's lane (when he is on the grid), the time and the gap; the fastest in purple.
-  const fastest = (d: SF.HomeCardData) => {
+  const fastest = (d: SF.HomeCardWith<'fastest'>) => {
     const f = d.fastest,
       all = d.fastestScope === 'all',
       rows = f.tracks;
@@ -153,7 +153,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // Records on all tracks: a wall of tiles, the track of the race setup with a red edge.
-  const records = (d: SF.HomeCardData) =>
+  const records = (d: SF.HomeCardWith<'records'>) =>
     card(
       'hm-records',
       'Records on all tracks',
@@ -169,7 +169,7 @@ const HomeCardsLib = (function (root: any) {
     );
 
   // Top drivers: a hall of fame. The leader as a gold banner with the number of wins, the others as bars.
-  const top = (d: SF.HomeCardData) => {
+  const top = (d: SF.HomeCardWith<'top'>) => {
     const year = d.topPeriod !== 'all',
       list = d.top,
       max = list.length ? list[0].count : 1;
@@ -197,7 +197,7 @@ const HomeCardsLib = (function (root: any) {
 
   // (2.5.3, SlotForgeRestyle.md "Timing Screen") two drivers on the grid: two tall columns in their lane colours, each with the picture, the name, the lane, the
   // best lap large with its car and day, and the track record or the gap to it; the gap between the two in a badge between the columns
-  const bestsTwo = (d: SF.HomeCardData) => {
+  const bestsTwo = (d: SF.HomeCardWith<'bests'>) => {
     const ok = (b: SF.HomeCardBest) => b.time !== null && Number.isFinite(b.time) && b.time > 0,
       [x, y] = d.bests,
       rec = d.rec && d.rec.record,
@@ -228,7 +228,7 @@ const HomeCardsLib = (function (root: any) {
           : '';
     return `<section class="card hm-bests hm-ts" style="--a:${esc(colour(x))};--b:${esc(colour(y))}"><h3>Personal Bests for Drivers on the Grid${tag(d.trackName)}</h3><div class="hm-tsv">${col(x, 0)}${col(y, 1)}${gap}</div></section>`;
   };
-  const bests = (d: SF.HomeCardData) =>
+  const bests = (d: SF.HomeCardWith<'bests'>) =>
     d.hasTrack &&
     d.bests &&
     d.bests.length === 2 &&
@@ -287,7 +287,7 @@ const HomeCardsLib = (function (root: any) {
     'Safety car': ['sc', '#ff7a3d'],
     'Push and save': ['ps', '#a3e635']
   };
-  const rules = (d: SF.HomeCardData) =>
+  const rules = (d: SF.HomeCardWith<'rules'>) =>
     card(
       'hm-rules',
       'Rules of this race',
@@ -730,25 +730,26 @@ const HomeCardsLib = (function (root: any) {
 
   // The card for a key, from the figures d (and the board, for the options of the card). Start a race is not made here.
   function html(key: string, d: SF.HomeCardData, board: unknown) {
+    // (the figures of a card are filled when the card is on the grid, and only a card on the grid is drawn: landing.ts cardsHtml)
     switch (key) {
       case 'record':
         return record(d);
       case 'last':
         return last(d);
       case 'glance':
-        return glance(d);
+        return glance(d as SF.HomeCardWith<'glance'>);
       case 'recent':
-        return recent(d);
+        return recent(d as SF.HomeCardWith<'recent'>);
       case 'fastest':
-        return fastest(d);
+        return fastest(d as SF.HomeCardWith<'fastest'>);
       case 'records':
-        return records(d);
+        return records(d as SF.HomeCardWith<'records'>);
       case 'top':
-        return top(d);
+        return top(d as SF.HomeCardWith<'top'>);
       case 'bests':
-        return bests(d);
+        return bests(d as SF.HomeCardWith<'bests'>);
       case 'rules':
-        return rules(d);
+        return rules(d as SF.HomeCardWith<'rules'>);
       case 'shortcuts':
         return shortcuts(d, board);
       case 'weather':

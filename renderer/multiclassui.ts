@@ -16,8 +16,7 @@ async function renderMultiClass(box: HTMLElement) {
     );
     const count = (rows: SF.RecordBase[]) => rows.filter(r => r.raceClass === id).length;
     const linked = systems.filter(
-      (p: any) =>
-        // any: a saved multi-class system: its classes and drivers are not typed in SF.MultiClassSystem
+      (p: SF.MultiClassSystem) =>
         (p.classes || []).some((c: { id: string }) => c.id === id) ||
         (p.driverClasses || []).some((a: { classId: string }) => a.classId === id)
     );
@@ -38,8 +37,7 @@ async function renderMultiClass(box: HTMLElement) {
     box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="mc-new">Add multi-class system</button></div>${
       profiles.length
         ? `<div class="rscards syscards">${profiles
-            .map((p: any) =>
-              // any: a saved multi-class system: its classes and drivers are not typed in SF.MultiClassSystem
+            .map((p: SF.MultiClassSystem) =>
               sysCardHtml({
                 look: 'mc',
                 icon: 'layers',
@@ -100,9 +98,8 @@ async function renderMultiClass(box: HTMLElement) {
           await api.remove('multiclasssystems', p.id);
           return renderMultiClass(box);
         }
-      } catch (x: any) {
-        // any: a caught error
-        Dialog.alert('Could not save: ' + x.message);
+      } catch (x: unknown) {
+        Dialog.alert('Could not save: ' + (x as Error).message);
       }
     };
     return;
@@ -280,9 +277,9 @@ async function renderMultiClass(box: HTMLElement) {
   rows();
   refresh();
   box.oninput = e => {
-    const t = e.target as HTMLInputElement;
+    const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.dataset.mc) {
-      d[t.dataset.mc] = t.type === 'checkbox' ? t.checked : t.value;
+      d[t.dataset.mc] = t.type === 'checkbox' ? (t as HTMLInputElement).checked : t.value;
       ed.dirty = true;
       refresh();
     }
@@ -304,10 +301,10 @@ async function renderMultiClass(box: HTMLElement) {
     }
   };
   box.onchange = e => {
-    if ((e.target as HTMLInputElement).dataset.driverClass) {
-      const id = (e.target as HTMLInputElement).dataset.driverClass!;
+    if ((e.target as HTMLSelectElement).dataset.driverClass) {
+      const id = (e.target as HTMLSelectElement).dataset.driverClass!;
       d.driverClasses = d.driverClasses.filter(a => a.driverId !== id);
-      if ((e.target as HTMLInputElement).value) d.driverClasses.push({ driverId: id, classId: (e.target as HTMLInputElement).value });
+      if ((e.target as HTMLSelectElement).value) d.driverClasses.push({ driverId: id, classId: (e.target as HTMLSelectElement).value });
       ed.dirty = true;
       refresh();
       return;
@@ -337,9 +334,8 @@ async function renderMultiClass(box: HTMLElement) {
           ed.dirty = true;
           await renderMultiClass(box);
         }
-      } catch (x: any) {
-        // any: a caught error
-        Dialog.alert('Could not delete class: ' + x.message);
+      } catch (x: unknown) {
+        Dialog.alert('Could not delete class: ' + (x as Error).message);
       } finally {
         b.disabled = false;
       }
@@ -412,13 +408,12 @@ async function renderMultiClass(box: HTMLElement) {
       ed.saving = false;
       ed.dirty = false;
       renderMultiClass(box);
-    } catch (x: any) {
-      // any: a caught error
+    } catch (x: unknown) {
       ed.saving = false;
       q('#mc-form').inert = false;
       rows();
       refresh();
-      q('#mc-error').textContent = 'Could not save: ' + x.message;
+      q('#mc-error').textContent = 'Could not save: ' + (x as Error).message;
     }
   };
 }

@@ -36,41 +36,39 @@ const ChampWordsLib = (function (root: any) {
   const setupOf = (c: ReturnType<typeof context>, id: string) => c.setups.find((s: SF.RaceSetup) => s.id === id) || null;
 
   // the rounds that have a race in them that counts for points (a share above 0): they are what "the best 4 of 5 rounds" counts
-  function raceRounds(d: SF.ChampionshipEdit, setups: SF.RaceSetup[]) {
+  function raceRounds(d: SF.ChampRecord, setups: SF.RaceSetup[]) {
     const Champ = champ(),
       list = setups || [];
-    return d.rounds.filter((r: SF.ChampionshipRound) =>
-      r.sessions.some(
-        (s: SF.ChampionshipSession) => s.share > 0 && Champ.kindOf(list.find((x: SF.RaceSetup) => x.id === s.setup)) === 'race'
-      )
+    return d.rounds.filter((r: SF.ChampRound) =>
+      r.sessions.some((s: SF.ChampSession) => s.share > 0 && Champ.kindOf(list.find((x: SF.RaceSetup) => x.id === s.setup)) === 'race')
     ).length;
   }
-  function dropParts(d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) {
+  function dropParts(d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) {
     const n = raceRounds(d, context(ctx).setups);
     if (!d.drops) return [T('Every round counts.')];
     return n
       ? [B(`Best ${Math.max(1, n - d.drops)} of ${n} rounds`), T(' count.')]
       : [T('The best results count (there is no race in the rounds yet).')];
   }
-  const dropSaid = (d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) =>
+  const dropSaid = (d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) =>
     dropParts(d, ctx)
       .map(p => p.t)
       .join('');
 
   // what the page shows as problems: the same remarks as the list of championships
-  const remarks = (d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) => {
+  const remarks = (d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) => {
     const c = context(ctx);
     return champ().problems(d, { setups: c.setups, tracks: c.tracks });
   };
   // a round needs a look when it has no session, or one of its sessions can not be raced, or its track is gone (the same checks as championship.js, round by round)
-  function looks(d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) {
+  function looks(d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) {
     const Champ = champ(),
       c = context(ctx);
     return d.rounds.map(
-      (r: SF.ChampionshipRound, i: number) =>
+      (r: SF.ChampRound, i: number) =>
         !r.sessions.length ||
         r.sessions.some(
-          (_: SF.ChampionshipSession, k: number) => Champ.sessionProblems(d, i, k, { setups: c.setups, tracks: c.tracks }).length > 0
+          (_: SF.ChampSession, k: number) => Champ.sessionProblems(d, i, k, { setups: c.setups, tracks: c.tracks }).length > 0
         ) ||
         !!(r.track && !c.tracks.some((t: SF.Track) => t.id === r.track))
     );
@@ -88,14 +86,14 @@ const ChampWordsLib = (function (root: any) {
   }
 
   // everything the words need to know, in one place
-  function facts(d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) {
+  function facts(d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) {
     const Champ = champ(),
       c = context(ctx),
       prog = Champ.progress({ ...d, id: c.id }, c.sessions);
-    const sessions = d.rounds.reduce((a: number, r: SF.ChampionshipRound) => a + r.sessions.length, 0),
+    const sessions = d.rounds.reduce((a: number, r: SF.ChampRound) => a + r.sessions.length, 0),
       teams = new Set(d.roster.map((x: { team: string }) => x.team).filter(Boolean)).size;
-    const sprint = d.rounds.some((r: SF.ChampionshipRound) =>
-      r.sessions.some((s: SF.ChampionshipSession) => s.share === 50 && Champ.kindOf(setupOf(c, s.setup)) === 'race')
+    const sprint = d.rounds.some((r: SF.ChampRound) =>
+      r.sessions.some((s: SF.ChampSession) => s.share === 50 && Champ.kindOf(setupOf(c, s.setup)) === 'race')
     );
     return {
       Champ,
@@ -120,7 +118,7 @@ const ChampWordsLib = (function (root: any) {
   };
   const SPRINT_SAY = { nearest: 'rounded to the nearest', up: 'rounded up', down: 'rounded down', none: 'not rounded' };
 
-  function describe(d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) {
+  function describe(d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) {
     const f = facts(d, ctx),
       Champ = f.Champ,
       name = String(d.name || '').trim() || 'This championship';
@@ -234,13 +232,13 @@ const ChampWordsLib = (function (root: any) {
   }
 
   // the table of points in a few characters: "25-18-15-12-10-8-6-4-2-1" (a long one is cut off: "30-18-17.56-12-10-8-6-4-...")
-  function tableText(d: SF.ChampionshipEdit) {
+  function tableText(d: SF.ChampRecord) {
     if (d.pointsMode === 'beaten') return 'One point per car beaten';
     const list = d.points.map(pts);
     return list.length <= 10 ? list.join('-') : `${list.slice(0, 8).join('-')}-... (${list.length} places)`;
   }
   // the bonus points in a few words: "Fastest lap +1 · Pole +2 · Start +0.5"
-  function bonusBits(d: SF.ChampionshipEdit) {
+  function bonusBits(d: SF.ChampRecord) {
     const out = [];
     if (d.bonusFast > 0) out.push(`Fastest lap +${pts(d.bonusFast)}`);
     if (d.bonusPole > 0) out.push(`Pole +${pts(d.bonusPole)}`);
@@ -248,7 +246,7 @@ const ChampWordsLib = (function (root: any) {
     return out;
   }
   // what is not the standard in the section of the teams, the ties and the sprint
-  function teamBits(d: SF.ChampionshipEdit) {
+  function teamBits(d: SF.ChampRecord) {
     const D = champ().RULE_DEFAULTS,
       out = [];
     if (d.teamMode === 'all') out.push('All drivers count');
@@ -265,7 +263,7 @@ const ChampWordsLib = (function (root: any) {
     return out;
   }
 
-  function rail(d: SF.ChampionshipEdit, ctx: SF.ChampWordsContext | null | undefined) {
+  function rail(d: SF.ChampRecord, ctx: SF.ChampWordsContext | null | undefined) {
     const f = facts(d, ctx),
       bonus = bonusBits(d),
       teams = teamBits(d);

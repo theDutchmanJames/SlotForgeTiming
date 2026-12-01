@@ -102,8 +102,7 @@ function pdfChoice(session: SF.Session, figs: Parameters<typeof Stats.sessionCol
     };
     dlg.addEventListener('close', () => finish(null), { once: true }); // (Escape closes it too)
     dlg.oninput = null;
-    dlg.onchange = (ev: any) => {
-      // any: a DOM event, its target read as a field of the dialog
+    dlg.onchange = (ev: SF.DomEventOn<HTMLInputElement>) => {
       const t = ev.target || {},
         d = t.dataset || {};
       if (d.pdfpage) pages[d.pdfpage] = !!t.checked;
@@ -113,8 +112,7 @@ function pdfChoice(session: SF.Session, figs: Parameters<typeof Stats.sessionCol
         else picked.delete(d.pdfcol);
       }
     };
-    dlg.onclick = async (ev: any) => {
-      // any: a DOM event, its target read as an element of the dialog
+    dlg.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!b) return;
       if (b.dataset && b.dataset.pdfall !== undefined) {
@@ -208,12 +206,11 @@ async function renderHistoryPool(box: HTMLElement, pool: string) {
         nav.setAttribute('aria-label', label + ' pages');
         nav.innerHTML = `<button class="btn" type="button" data-history-prev="${key}"${indices[key] ? '' : ' disabled'}>Previous</button><span role="status">Page ${indices[key] + 1}</span><button class="btn" type="button" data-history-next="${key}"${page[key].next ? '' : ' disabled'}>Next</button>`;
         folder.querySelector('summary').after(nav);
-        nav.onclick = (ev: any) => {
-          // any: a DOM event, its target read as an element
+        nav.onclick = (ev: MouseEvent) => {
           ev.stopPropagation();
           if (rendered !== subRun) return;
-          const prev = ev.target.closest('[data-history-prev]'),
-            next = ev.target.closest('[data-history-next]');
+          const prev = (ev.target as Element).closest('[data-history-prev]'),
+            next = (ev.target as Element).closest('[data-history-next]');
           if (prev && !prev.disabled && indices[key] > 0) {
             indices[key]--;
             void load();
@@ -224,8 +221,7 @@ async function renderHistoryPool(box: HTMLElement, pool: string) {
         };
       }
       for (const element of box.querySelectorAll('[data-history-open]'))
-        element.onclick = (ev: any) => {
-          // any: a DOM event, its target read as an element
+        element.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
           ev.preventDefault();
           ev.stopPropagation();
           if (rendered !== subRun) return;
@@ -244,21 +240,22 @@ async function renderHistoryPool(box: HTMLElement, pool: string) {
           const lh = card.querySelector('.rr-laphead');
           if (lh) lh.after(paging);
           else card.querySelector('.sessbody').prepend(paging); // (2.4.0: right above the lap times they page)
-          paging.onclick = (ev: any) => {
-            // any: a DOM event, its target read as an element
+          paging.onclick = (ev: MouseEvent) => {
             ev.stopPropagation();
             if (rendered !== subRun) return;
-            if (ev.target.closest('[data-laps-prev]')) offset = Math.max(0, offset - 100);
-            else if (ev.target.closest('[data-laps-next]')) offset += 100;
+            if ((ev.target as Element).closest('[data-laps-prev]')) offset = Math.max(0, offset - 100);
+            else if ((ev.target as Element).closest('[data-laps-next]')) offset += 100;
             else return;
             void load();
           };
         }
       }
-    } catch (error: any) {
-      // any: a caught error, its code and message read
+    } catch (error: unknown) {
       if (expected !== subRun) return;
-      if ((error.code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test(error.message)) && ++staleRetries <= 2) {
+      if (
+        ((error as Error & { code?: string }).code === 'CATALOGUE_CHANGED' || /catalogue changed/i.test((error as Error).message)) &&
+        ++staleRetries <= 2
+      ) {
         for (const key of Object.keys(cursors)) {
           cursors[key] = [null];
           indices[key] = 0;
@@ -267,7 +264,7 @@ async function renderHistoryPool(box: HTMLElement, pool: string) {
         notice = 'Results changed. The pages have been refreshed.';
         return load();
       }
-      box.innerHTML = `<p role="alert">Could not load results: ${esc(error.message)}</p><button class="btn" data-history-retry>Try again</button>`;
+      box.innerHTML = `<p role="alert">Could not load results: ${esc((error as Error).message)}</p><button class="btn" data-history-retry>Try again</button>`;
       box.querySelector('[data-history-retry]').onclick = load;
     }
   }
@@ -281,13 +278,13 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
   const run = ++subRun;
   const [allSessions, allLaps, drivers, cars, tracks] = supplied
     ? [
-        (supplied as any).sessions, // any: the sessions as they are given: read loosely below, as an older result may lack any field
+        (supplied as any).sessions, // any: read loosely below (an older result may lack any field): as SF.Session[], some 30 reads of optional fields would each need a check
         supplied.laps,
         supplied.refs.drivers,
         supplied.refs.slotcars,
         supplied.refs.tracks
       ]
-    : await Promise.all(['sessions', 'laps', 'drivers', 'slotcars', 'tracks'].map((x: any) => api.list(x))); // any: a kind of record by its name, given to api.list
+    : await Promise.all(['sessions', 'laps', 'drivers', 'slotcars', 'tracks'].map((x: any) => api.list(x))); // any: a kind of record by its name: typed (x as SF.Entity), every list would be the union of all kinds of record
   if (run !== subRun) return;
   const sessions = allSessions
     .filter((x: SF.Session) => (x.sessionType === 'tokens') === tokenPool)
@@ -386,7 +383,7 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
         // a stint: one driver, one lane, one paid time
         const x = win || {},
           t = s.token || {},
-          mine = laps.filter((l: SF.Lap) => l.sessionId === s.id).sort((a: any, b: any) => a.lapNumber - b.lapNumber); // any: laps, their numbers compared as they are (a missing one too)
+          mine = laps.filter((l: SF.Lap) => l.sessionId === s.id).sort((a: any, b: any) => a.lapNumber - b.lapNumber); // any: a lap, its number (perhaps missing) subtracted as it is; any: the other lap, the same
         const figs = supplied?.detail?.figures || Stats.forSession(s, mine, tracks, cars),
           stintKeys = ViewSet.keys(Stats.STINT_COLUMNS, viewSaved(['results', 'stints']));
         const STCELL = {
@@ -504,7 +501,7 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
           (x: SF.Standing) =>
             Stats.ownLaps(x, laps)
               .filter((l: SF.LapFields) => l.sessionId === s.id)
-              .sort((a: any, b: any) => (a.heat || 0) - (b.heat || 0) || a.lapNumber - b.lapNumber) // any: laps, their heats and numbers compared as they are (a missing one too)
+              .sort((a: any, b: any) => (a.heat || 0) - (b.heat || 0) || a.lapNumber - b.lapNumber) // any: a lap, its number (perhaps missing) subtracted as it is; any: the other lap, the same
         ),
         rowsOf: any[] = [], // any: a row of the lap table: its key, heat and lap number, compared as they are
         seenRow = new Set();
@@ -666,27 +663,26 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
       if (d.scrollIntoView) d.scrollIntoView({ block: 'center' });
     }
   }
-  box.onclick = async (ev: any) => {
-    // any: a DOM event, its target read as an element
-    const fa = ev.target.closest('[data-folderall]');
+  box.onclick = async (ev: MouseEvent) => {
+    const fa = (ev.target as Element).closest('[data-folderall]');
     if (fa) {
       folderAll(folderPage, RES_FOLDERS, fa.dataset.folderall === '1');
       return reload();
     }
-    const vb = ev.target.closest('[data-viewbar]');
+    const vb = (ev.target as Element).closest('[data-viewbar]');
     if (vb) {
       if (viewBars.has(vb.dataset.viewbar)) viewBars.delete(vb.dataset.viewbar);
       else viewBars.add(vb.dataset.viewbar);
       return reload();
     }
-    const vr = ev.target.closest('[data-vsreset]');
+    const vr = (ev.target as Element).closest('[data-vsreset]');
     if (vr) {
       await viewReset([['results', 'records'], sessPath]);
       return reload();
     }
-    const corr = ev.target.closest('[data-correct]');
+    const corr = (ev.target as Element).closest('[data-correct]');
     if (corr) return rbCorrect(corr.dataset.correct, reload);
-    const historical = ev.target.closest('[data-historical-session]');
+    const historical = (ev.target as Element).closest('[data-historical-session]');
     if (historical && typeof PaddockHistorical !== 'undefined') {
       await PaddockHistorical.open(api, historical.dataset.historicalSession);
       return;
@@ -703,14 +699,13 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
           const full = await api.historySession(pool, s.id, { revision: supplied.page.revision, exportAll: true });
           if (!full) throw Error('Session no longer available.');
           return { s: full.session, mine: full.laps, pdfTracks: full.refs.tracks, pdfCars: full.refs.slotcars };
-        } catch (error: any) {
-          // any: a caught error, its message read
-          msg.textContent = 'Could not load the complete session: ' + error.message;
+        } catch (error: unknown) {
+          msg.textContent = 'Could not load the complete session: ' + (error as Error).message;
           return null;
         }
       })();
     };
-    const sh = ev.target.closest('[data-share]');
+    const sh = (ev.target as Element).closest('[data-share]');
     if (sh) {
       const msg = byId('pdfmsg-' + sh.dataset.sid),
         got = await fullSession(sh.dataset.sid, msg);
@@ -736,13 +731,12 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
             csv ? 'csv' : 'html'
           );
         msg.textContent = res.saved ? 'Saved to ' + res.path : 'Not saved.';
-      } catch (x: any) {
-        // any: a caught error, its message read
-        msg.textContent = 'Could not share the results: ' + x.message;
+      } catch (x: unknown) {
+        msg.textContent = 'Could not share the results: ' + (x as Error).message;
       }
       return;
     }
-    const p = ev.target.closest('[data-pdf]');
+    const p = (ev.target as Element).closest('[data-pdf]');
     if (p) {
       const msg = byId('pdfmsg-' + p.dataset.pdf),
         got = supplied ? await fullSession(p.dataset.pdf, msg) : fullSession(p.dataset.pdf, msg);
@@ -765,13 +759,12 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
           Report.fileName(s)
         );
         msg.textContent = res.saved ? 'Saved to ' + res.path : 'Export cancelled.';
-      } catch (x: any) {
-        // any: a caught error, its message read
-        msg.textContent = 'Could not make the PDF: ' + x.message;
+      } catch (x: unknown) {
+        msg.textContent = 'Could not make the PDF: ' + (x as Error).message;
       }
       return;
     }
-    const rec = ev.target.closest('[data-delrec]');
+    const rec = (ev.target as Element).closest('[data-delrec]');
     if (rec) {
       const isTrack = rec.dataset.delrec === 'track';
       if (
@@ -782,15 +775,14 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
       ) {
         try {
           await api.update('laps', rec.dataset.lap, isTrack ? { noTrackRecord: true } : { noPersonalBest: true });
-        } catch (x: any) {
-          // any: a caught error, its message read
-          await Dialog.alert('Could not remove the record: ' + x.message); // (audit 2026-11: said, not lost)
+        } catch (x: unknown) {
+          await Dialog.alert('Could not remove the record: ' + (x as Error).message); // (audit 2026-11: said, not lost)
         }
         reload();
       }
       return;
     }
-    const b = ev.target.closest('[data-delsession]');
+    const b = (ev.target as Element).closest('[data-delsession]');
     if (!b) return;
     if (
       await Dialog.confirm(
@@ -802,17 +794,15 @@ async function renderResultsPool(box: HTMLElement, pool: string, supplied: SF.Re
     ) {
       try {
         await api.removeSession(b.dataset.delsession);
-      } catch (x: any) {
-        // any: a caught error, its message read
-        await Dialog.alert(`Could not delete the ${tokenPool ? 'stint' : 'session'}: ` + x.message); // (audit 2026-11)
+      } catch (x: unknown) {
+        await Dialog.alert(`Could not delete the ${tokenPool ? 'stint' : 'session'}: ` + (x as Error).message); // (audit 2026-11)
       }
       reload();
     }
   };
-  box.onchange = async (ev: any) => {
-    // any: a DOM event, its target read as a field
+  box.onchange = async (ev: Event) => {
     // a check box of the View settings bar
-    const cb = ev.target;
+    const cb = ev.target as HTMLInputElement;
     if (cb && cb.dataset && (cb.dataset.tyshow !== undefined || cb.dataset.tyworn !== undefined)) {
       // the tyre stints: shown or not, and the laps on worn out tyres in red (kept for every session)
       const id = cb.dataset.tyshow !== undefined ? cb.dataset.tyshow : cb.dataset.tyworn;

@@ -45,13 +45,9 @@ declare namespace SF {
     last?: string;
   }
 
-  /** a Virtual Rivals entry of a race setup (virtualrival.ts) */
-  interface RivalEntry {
-    grid?: boolean;
-    driverId?: string;
-    profile?: Record<string, unknown>;
-    [field: string]: unknown;
-  }
+  /** a Virtual Rivals entry of a race setup: SF.VirtualRivalEntry (types/renderer/r3.d.ts), by the name engine.ts and race.ts still use
+   * (they are not in the sets whose review this fixed; use VirtualRivalEntry there when they are next typed, and delete this) */
+  type RivalEntry = VirtualRivalEntry;
 
   /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, Virtual Rivals, Resources and Paddock add) */
   interface RaceScreenEngine extends Race {

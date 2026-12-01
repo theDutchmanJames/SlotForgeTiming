@@ -440,7 +440,7 @@ const AudioCallsLib = (function (root: any) {
     // any: a time that may be missing: Number.isFinite checks it before the comparison
     !Number.isFinite(ms) || ms < 0 ? '' : ms === 0 ? '0 seconds' : root.Announcer.speakSpan(ms) || 'less than a second';
   function driverValues(e: any, c: SF.Car, o: SF.AudioCallOptions = {}, ctx: SF.AudioValuesContext = {}) {
-    // any: the race (SF.Race), read through what the race type gives as unknown (fuelOf, tankOf, pitHoldOf, classStandings, systemOn)
+    // any: the race (SF.RaceScreenEngine), which does not have systemOn and has fuelOf, pitHoldOf(...).remaining and psInfo(...).ref as unknown
     const A = root.Announcer,
       E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine,
       i = e.cars.indexOf(c),
@@ -480,7 +480,7 @@ const AudioCallsLib = (function (root: any) {
       W = typeof module !== 'undefined' ? require!('./tyrewear.js') : root.TyreWear;
     const tl = tyres ? W.left(e.tyrewear, c.tyre, e.wxState || 'dry', c.twLife, e.tyrewear.laneLen?.[c.lane] || 0) : null;
     const sets = e.twOf ? e.twOf(i, at)?.sets : null;
-    const cr = e.classStandings?.().find((x: any) => x.car === c), // any: a row of the race's class standings (multiclass.ts), not typed on SF.Race
+    const cr = e.classStandings?.().find((x: SF.RaceClassStanding) => x.car === c),
       M = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass;
     return {
       classname: cr?.className || '',
@@ -524,7 +524,7 @@ const AudioCallsLib = (function (root: any) {
     if (!definitions.some(([id]) => enabled(id))) return () => {};
     const memory = new Map();
     return function (
-      e: any, // any: the race (SF.Race), read through what the race type gives as unknown (classStandings, pitHoldOf, psInfo, mandOf)
+      e: any, // any: the race (SF.RaceScreenEngine), which does not have systemOn, multiclass or its events' resource fields, and has pitHoldOf as unknown
       ctx: { phase: string; now?: number; hardware?: { id: string; connected: boolean; name?: string } },
       ev: (id: string, v: Record<string, unknown>) => void,
       who: (c: SF.Car) => ReturnType<typeof driverValues>
@@ -536,8 +536,7 @@ const AudioCallsLib = (function (root: any) {
         if (enabled(id)) ev(id, v);
       };
       if (running && e.multiclass?.announcements && e.classStandings) {
-        for (const x of e.classStandings().filter((x: any) => x.classPos === 1 && x.car.laps.length)) {
-          // any: a row of the race's class standings (multiclass.ts), not typed on SF.Race
+        for (const x of e.classStandings().filter((x: SF.RaceClassStanding) => x.classPos === 1 && x.car.laps.length)) {
           const key = 'class:' + x.raceClass,
             old = memory.get(key),
             id = x.car.asTeam ? x.car.teamId : x.car.driverId || x.car.lane;
@@ -811,17 +810,15 @@ const AudioCallsLib = (function (root: any) {
     const W = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx;
     return W.withTyres(e.cfg?.tyrewear?.tyres).tyreName(code);
   };
-  function resultCalls(session: any, options: { spokenDecimals?: number } = {}) {
-    // any: a saved session (SF.Session), whose multi-class setup and class standings are read unchecked
+  function resultCalls(session: SF.Session & { multiclass?: SF.MultiClassProfile }, options: { spokenDecimals?: number } = {}) {
     const rivals = typeof module !== 'undefined' ? require!('./virtualrival.js') : root.VirtualRival;
     const rows = rivals ? rivals.savedStandings(session) : session.standings || [],
       winner = rows.find((r: SF.Standing) => r.pos === 1 && !r.dq && !r.retired),
       out: SF.AudioCallOut[] = [{ call: 'resultsfinal', vars: {} }];
     if (session.multiclass?.announcements)
       (session.classStandings || [])
-        .filter((r: any) => r.classPos === 1 && !r.dq && !r.retired && r.laps > 0) // any: a class standings row, whose laps (Num or null) are compared with 0
-        .forEach((r: any) =>
-          // any: a class standings row, read unchecked
+        .filter((r: any) => r.classPos === 1 && !r.dq && !r.retired && r.laps > 0) // any: a class standings row: its laps (Num or null) are compared with 0, which the types forbid
+        .forEach((r: SF.ClassStanding) =>
           out.push({
             call: 'classwinner',
             vars: { driver: r.driverName || r.teamName, classname: r.className, classposition: 1, classpoints: r.classPoints ?? '' },

@@ -197,9 +197,8 @@
           laneBounds: routeBounds(routes.filter((r: { id: string }) => c!.laneRoutes.includes(r.id))),
           picture: I.picture(doc, { maxDimension: 1600 })
         };
-      } catch (e: any) {
-        // any: a caught error
-        value = { error: e.message };
+      } catch (e: unknown) {
+        value = { error: (e as Error).message };
       }
       cache.set(saved, value);
     }

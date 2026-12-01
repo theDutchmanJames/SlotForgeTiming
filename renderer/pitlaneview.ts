@@ -37,9 +37,8 @@ async function renderPitLane(box: HTMLElement, note = '') {
   let data;
   try {
     data = await plLoad();
-  } catch (e: any) {
-    // any: a caught error
-    box.innerHTML = `<p class="err">Could not read the Paddock connection: ${esc(e.message)}</p>`;
+  } catch (e: unknown) {
+    box.innerHTML = `<p class="err">Could not read the Paddock connection: ${esc((e as Error).message)}</p>`;
     return;
   }
   if (box.isConnected === false) return;
@@ -158,7 +157,7 @@ async function renderPitLane(box: HTMLElement, note = '') {
   const older = `<details class="pl-older" id="paddock-older"><summary>Older connections and repair</summary><p>Linking Paddock cars to your own Timing cars, the local integration service of Paddock before 2.0, forgetting a host, and the delivery log.</p><div data-pl-older></div></details>`;
   box.innerHTML = `<div class="pl">${hero}${trio}${results}${connect}${older}</div>`;
   if (plHosts === null && !(c && data.status.connected)) plFind(box);
-  box.querySelector('#paddock-older').ontoggle = (ev: SF.EventAt<HTMLDetailsElement>) => {
+  box.querySelector('#paddock-older').ontoggle = (ev: SF.DomEventOn<HTMLDetailsElement>) => {
     const host = box.querySelector('[data-pl-older]');
     if (ev.target.open && !host.childElementCount && typeof PaddockUI !== 'undefined') PaddockUI.mount(api, host);
   };
@@ -185,9 +184,8 @@ async function renderPitLane(box: HTMLElement, note = '') {
       try {
         await api.libraryResultsRemove!(q.plLeave);
         return redraw('Left out of Paddock.');
-      } catch (e: any) {
-        // any: a caught error
-        return redraw(PitLane.reason(e.message));
+      } catch (e: unknown) {
+        return redraw(PitLane.reason((e as Error).message));
       }
     }
     const act = q.pl;
@@ -276,9 +274,8 @@ async function plReconnect(box: HTMLElement) {
   let r;
   try {
     r = await api.paddockKeep!('reconnect');
-  } catch (e: any) {
-    // any: a caught error
-    r = { ok: false, reason: e.message };
+  } catch (e: unknown) {
+    r = { ok: false, reason: (e as Error).message };
   } finally {
     plBusy = false;
   }
@@ -322,11 +319,10 @@ async function plConnect(box: HTMLElement, c: SF.PaddockConnection | null) {
     plSteps = PitLane.connectSteps({ name, ok: true });
     plBusy = false;
     return renderPitLane(box, `Connected${name ? ' to ' + name : ''}.${remember ? ' The password is remembered on this computer.' : ''}`);
-  } catch (e: any) {
-    // any: a caught error
-    plSteps = PitLane.connectSteps({ name, error: e.message });
+  } catch (e: unknown) {
+    plSteps = PitLane.connectSteps({ name, error: (e as Error).message });
     plBusy = false;
-    await renderPitLane(box, PitLane.reason(e.message));
+    await renderPitLane(box, PitLane.reason((e as Error).message));
     box.querySelector('#paddock-connect')?.scrollIntoView({ block: 'nearest' });
   }
 }

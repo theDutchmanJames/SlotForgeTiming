@@ -285,7 +285,7 @@ const RowsLib = (function (root: any) {
         const car = x.car,
           st = s.states ? stateOf(car, x.pos) : '';
         const base = st
-          ? { color: (s as any)[st + 'Text'], bg: (s as any)[st + 'Bg'] } // any: a colour of a state, set by its name in settings()
+          ? { color: (s as any)[st + 'Text'], bg: (s as any)[st + 'Bg'] } // any: dynamic key (a state's text colour, by name); any: dynamic key (its background)
           : { color: s.rowText, bg: i % 2 && s.altBg ? s.altBg : s.rowBg };
         const cells = d.widgets
           .filter((w: SF.Widget) => Wd.def(w.type) && Wd.def(w.type).perLane)

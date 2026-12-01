@@ -11,6 +11,8 @@ declare namespace SF {
     /** the shared library is on this computer (landing.ts renderHome) */
     _sameComputerLibrary?: boolean;
   }
+  /** a record Home offers in a list of choices (landing.ts optionsOf): a car, with its link to the shared library, or a team */
+  type HomeOptionRecord = RecordBase & Pick<Slotcar, 'paddock' | '_sameComputerLibrary'>;
   /** where a car of the shared library comes from (paddock.ts link, landing.ts renderHome) */
   interface SlotcarPaddockLink {
     name?: string;
@@ -35,7 +37,7 @@ declare namespace SF {
   /** a list Home reads (app.ts readReferenceSet): the records of one kind and the revision of the catalogue they come from */
   interface HomeReferenceGroup {
     items: any[]; // any: records of eleven kinds in one list of lists; each is typed where landing.ts uses it
-    revision?: unknown;
+    revision?: string | null;
     scope?: string;
   }
   /** the lists of the last drawing of Home, used again for a moment (landing.ts renderHome) */
@@ -48,27 +50,12 @@ declare namespace SF {
     extra: any; // any: the lists of three kinds (Multi-Class Systems, race classes, Rival Setups), typed where landing.ts uses them
   }
 
-  /** a round of a championship (championship.ts cleanRound) */
-  interface ChampionshipRound {
-    id: string;
-    name: string;
-    track: string;
-    date: string;
-    sessions: ChampionshipSession[];
-  }
-  /** a session of a round (championship.ts cleanSession): its race setup, and the share of the points it gives */
-  interface ChampionshipSession {
-    id: string;
-    setup: string;
-    share: number;
-    skipped?: boolean;
-  }
   /** a session of a championship in the order they are driven (landing.ts renderHome champNow): round ri, session si */
   interface ChampionshipPick {
     ri: number;
     si: number;
-    r: ChampionshipRound;
-    s: ChampionshipSession;
+    r: ChampRound;
+    s: ChampSession;
   }
 
   /** a card in the grid of Home (homegrid.ts, livegrid.ts): its corner cell (from 1), the cells it covers, and its options (opt.card: which card) */
@@ -93,13 +80,15 @@ declare namespace SF {
   type HomeGrid = { cols: number; rows: number; boards: HomeGridBoard[] };
   /** a card of Home that shows car pictures, drawn again once the pictures are read (landing.ts renderHome) */
   interface HomePictureCard {
+    /** 'mileage' or 'service' (landing.ts pushes only these) */
     key: string;
-    data: any; // any: the data of the cards, a field per card (HomeCards.html reads them)
+    data: HomeCardData;
     board: HomeGridBoard;
   }
 
-  /** a Multi-Class System with its default class per driver (multiclass.ts cleanAssignments) */
+  /** a saved Multi-Class System with its classes and its default class per driver (multiclass.ts clean, cleanAssignments) */
   interface MultiClassSystem {
+    classes?: MultiClassProfileClass[];
     driverClasses?: MultiClassDriverClass[];
   }
   /** the default class of a driver in a Multi-Class System */
@@ -268,6 +257,19 @@ declare namespace SF {
     retired: boolean;
   }
 
+  /** a car in the standings with the virtual rivals (virtualrival.ts classify): a car of the race, or a rival */
+  type RivalStandingCar = Car | VirtualRivalCar;
+  /** a row of the standings with the virtual rivals joined in (virtualrival.ts classify): a row of R.standings(), or a rival's */
+  interface RivalStandingRow {
+    car: RivalStandingCar;
+    index: number;
+    pos: number | string;
+    gap: string;
+    /** (classified) the place among the cars of the race, and the gap in ms */
+    physicalPos?: number | string | null;
+    gapMs?: number | null;
+  }
+
   /** the fields of a track, driver or team sheet as the form has them now (database/sheets.ts: database.ts formValues) */
   type SheetValues = Partial<Track & Driver & Team>;
   /** what a sheet gets from the form (database.ts sheetCtx, and for wire: the item, its values, its sessions and the More menu) */
@@ -294,31 +296,15 @@ declare namespace SF {
     unit?: string;
   } & ({ grow: true; count?: undefined } | { grow?: false; count(): number });
 
+  // (SF.EnduranceCar, types/shared/race.d.ts, has these loosely: tot and due as unknown, a stint without by. Interface merging cannot narrow a
+  // field it already has, so the precise forms endurance.ts makes and reads are named here on top of it.)
   /** a stint of an Endurance Race (endurance.ts): the driver, where it began (ms0: race clock, l0: laps, m0: metres) and ended; by: what ended it */
-  interface EnduranceStint {
-    d: string;
-    ms0: number;
-    l0: number;
-    m0: number;
-    ms1?: number;
-    l1?: number;
-    m1?: number;
-    by?: string;
-  }
-  /** the Endurance state of a car as endurance.ts keeps it (newCar; the engine's c.en): the stints, each driver's totals, and the swap that is due */
-  interface EnduranceState {
-    d: string;
+  type EnduranceStint = EnduranceCar['stints'][number] & { by?: string };
+  /** the Endurance state of a car as endurance.ts keeps it (newCar; the engine's c.en): each driver's totals, and the swap that is due */
+  interface EnduranceState extends EnduranceCar {
     stints: EnduranceStint[];
     tot: Record<string, { ms: number; laps: number; m: number }>;
-    /** the next moment of the plan */
-    mi: number;
     due: { ms: number; laps: number; why: string } | null;
-    pen: number;
-    nextId: string;
-    picked: boolean;
-    swaps: number;
-    lost: boolean;
-    warned: boolean;
   }
   /** a swap as the engine asks for it (endurance.ts swap): the moment, who steps in (else the one picked or in turn), and how it was confirmed */
   interface EnduranceSwapInput {
@@ -612,28 +598,6 @@ declare namespace SF {
     widthMm: number;
   }
 
-  /** a championship as its editor holds it (championship.ts clean): the rounds, the roster and the rules of the points */
-  type ChampionshipEdit = {
-    id?: string;
-    name: string;
-    rounds: ChampionshipRound[];
-    roster: { driver: string; team: string; from: number }[];
-    guestRule: boolean;
-    points: number[];
-    pointsMode: string;
-    pointsRest: number;
-    bonusFast: number;
-    bonusFastTop: number;
-    bonusPole: number;
-    bonusStart: number;
-    drops: number;
-    teamMode: string;
-    teamBest: number;
-    tie: string;
-    sprintRound: string;
-    teamRace: string;
-    teamMin: number;
-  };
   /** what the championship words know besides the championship (championshipwords.ts context): the setups, tracks and saved sessions, and whether it is saved */
   interface ChampWordsContext {
     setups?: RaceSetup[];
@@ -747,7 +711,7 @@ declare namespace SF {
 
   /** what the Paddock window knows now (paddockui.ts, given to paddocklocalui.ts mount): the connection, the local cars and the shared catalogue */
   interface PaddockLocalState {
-    status: { connection?: { mode?: string; databaseId?: string } | null };
+    status: { connection?: PaddockConnection | null };
     locals: Slotcar[];
     catalog: PaddockCatalogCar[];
   }

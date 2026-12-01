@@ -378,9 +378,9 @@ const DbSheet = (() => {
     };
     // (the window is used again for every form: one listener, of the sheet that is open now)
     if (dlg._tsClick) dlg.removeEventListener('click', dlg._tsClick);
-    dlg._tsClick = (ev: any) => {
-      // any: a DOM event, its target read as an element of the sheet
-      const b = ev.target.closest && ev.target.closest('[data-ts-seg],[data-ts-lanes],[data-ts-step],[data-sheet-act]');
+    dlg._tsClick = (ev: MouseEvent) => {
+      const b =
+        (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-seg],[data-ts-lanes],[data-ts-step],[data-sheet-act]');
       if (!b || !dlg.contains(b) || !form || !form.isConnected) return;
       if (b.dataset.tsSeg) return setVal($('f-' + b.dataset.tsSeg), b.dataset.val);
       if (b.dataset.tsLanes) return setVal($('f-lanes'), b.dataset.tsLanes);
@@ -425,9 +425,8 @@ const DbSheet = (() => {
         box.innerHTML = '<span class="fu-q">Every lane</span><div data-ts-strip></div>';
         anchor.after(box);
         const slot = box.querySelector('[data-ts-strip]');
-        slot.addEventListener('input', (ev: any) => {
-          // any: a DOM event, its target read as a lane box
-          const t = ev.target;
+        slot.addEventListener('input', (ev: Event) => {
+          const t = ev.target as HTMLInputElement;
           if (!t.dataset || t.dataset.tsLane === undefined || !list) return;
           ev.stopPropagation();
           const cur = String(list.value || '')
@@ -520,11 +519,10 @@ const DbSheet = (() => {
           setVal(cs, letters.join('').trimEnd().replace(/ /g, ''));
           if (t.value && t.nextElementSibling && t.nextElementSibling.dataset.tsCs !== undefined) t.nextElementSibling.focus();
         });
-        box.addEventListener('keydown', (ev: any) => {
-          // any: a DOM event, its target read as a letter box
-          const t = ev.target;
+        box.addEventListener('keydown', (ev: KeyboardEvent) => {
+          const t = ev.target as HTMLInputElement;
           if (ev.key === 'Backspace' && t.dataset && t.dataset.tsCs !== undefined && !t.value && t.previousElementSibling)
-            t.previousElementSibling.focus();
+            (t.previousElementSibling as HTMLElement).focus();
         });
         parts.push(() => {
           const v = ctx.values();
@@ -615,9 +613,8 @@ const DbSheet = (() => {
       const del = d.querySelector('[data-del-pick="delete"]'),
         typed = d.querySelector('[data-del-name]');
       if (typed) typed.addEventListener('input', () => (del.disabled = !nameMatches(typed.value, name)));
-      d.addEventListener('click', (ev: any) => {
-        // any: a DOM event, its target read as an element of the window
-        const b = ev.target.closest && ev.target.closest('[data-del-pick]');
+      d.addEventListener('click', (ev: MouseEvent) => {
+        const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-del-pick]');
         if (!b || b.disabled) return;
         done(b.dataset.delPick || null);
       });
@@ -657,9 +654,8 @@ const DbSheet = (() => {
           ? `<button type="button" class="btn small" data-ts-boxadd>+</button><button type="button" class="btn small" data-ts-boxdrop${n <= 1 ? ' disabled' : ''}>−</button>`
           : '');
     };
-    box.addEventListener('input', (ev: any) => {
-      // any: a DOM event, its target read as a box
-      const t = ev.target;
+    box.addEventListener('input', (ev: Event) => {
+      const t = ev.target as HTMLInputElement;
       if (!t.dataset || t.dataset.tsBox === undefined) return;
       ev.stopPropagation();
       const vals = [...box.querySelectorAll('[data-ts-box]')].map(x => x.value);
@@ -667,9 +663,8 @@ const DbSheet = (() => {
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     });
     box.addEventListener('focusout', () => setTimeout(draw, 0));
-    box.addEventListener('click', (ev: any) => {
-      // any: a DOM event, its target read as an element of the boxes
-      const b = ev.target.closest && ev.target.closest('[data-ts-boxadd],[data-ts-boxdrop]');
+    box.addEventListener('click', (ev: MouseEvent) => {
+      const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-boxadd],[data-ts-boxdrop]');
       if (!b) return;
       if (b.dataset.tsBoxadd !== undefined) extra++;
       else {

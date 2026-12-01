@@ -508,7 +508,7 @@ const Review = (() => {
     return !r ? `${m} min` : m ? `${m} min ${r} s` : `${r} s`;
   };
   const STINT_END = { expired: 'Time ran out', cleared: 'Lane switched off', driver: 'Driver changed', session: 'Session ended' };
-  const stintLapsHtml = (s: SF.ReviewStint) =>
+  const stintLapsHtml = (s: SF.TokenClosedStint) =>
     `<div class="rv-laps">${
       s.laps
         .map((l, n: number) => {
@@ -533,7 +533,7 @@ const Review = (() => {
     }</div>`;
 
   // The review at the end of a Time Token Session: every stint (one driver's run on one lane) with its laps. Nothing is saved before Finalize.
-  function stintsHtml(list: SF.ReviewStint[], o: SF.ReviewOptions = {}) {
+  function stintsHtml(list: SF.TokenClosedStint[], o: SF.ReviewOptions = {}) {
     const rows = list
       .map(s => {
         const who = s.who || {},
