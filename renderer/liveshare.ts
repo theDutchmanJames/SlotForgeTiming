@@ -177,7 +177,7 @@ const LiveShare = (() => {
   };
   // Threshold rules use raw numbers, not rounded display strings. Preserve
   // precision for these layouts while retaining compact legacy snapshots.
-  const wireNumber = (c: any) => (c.layout?.widgets?.some((w: any) => w.designRules?.length) ? (v: any) => v : cap);
+  const wireNumber = (c: any) => (c.layout?.widgets?.some((w: SF.Widget) => w.designRules?.length) ? (v: any) => v : cap);
   // everything of the dynamic data that is not a list that grows: c = { raceId, eng, phase, calling, lights, heat, flash, bestAll, bestAllName, bestBy, now }
   function core(c: any) {
     const e = c.eng,

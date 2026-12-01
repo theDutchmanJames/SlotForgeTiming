@@ -134,7 +134,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       return id;
     });
   }
-  addCustomField(entity: string, value: any) {
+  addCustomField(entity: string, value: SF.CustomFieldDef) {
     const field = json(value),
       commandId = randomUUID();
     return this.queue(

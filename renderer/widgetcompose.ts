@@ -229,7 +229,7 @@ const WidgetComposeLib = (function (root: any) {
   }
   function components(scope?: string) {
     return widgets().REGISTRY.filter(
-      (d: any) => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
+      (d: SF.WidgetKind) => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
     );
   }
   const decode = (v: string) =>
@@ -303,7 +303,7 @@ const WidgetComposeLib = (function (root: any) {
           ? `<img src="${esc(n.image)}" alt="${esc(n.label)}" style="object-fit:${n.fit}">`
           : '<span class="wc-label">Choose a picture</span>';
       else if (n.kind === 'component') {
-        const d = components(o.scope).find((d: any) => d.type === n.component);
+        const d = components(o.scope).find((d: SF.WidgetKind) => d.type === n.component);
         const out = d ? o.component?.(n) : null;
         if (out?.render && o.components) o.components.push({ id: n.id, render: out.render, state: out.state });
         const html = typeof out === 'string' ? out : out?.html || '';

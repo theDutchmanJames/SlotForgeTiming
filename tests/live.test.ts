@@ -493,7 +493,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   // ---------- 1.60.8: the pictures of the start lights are made ready when the race screen is built ----------
   { const P1 = 'data:image/png;base64,' + 'A'.repeat(3000), P2 = 'data:image/png;base64,' + 'B'.repeat(3000), P3 = 'data:image/png;base64,' + 'C'.repeat(3000);
     store.imagesets = [{ id: 'isL', name: 'Lights', kind: 'lights', images: { off: P2, on: P1, green: P3 } }];
-    const lay = (id: string, w: any) => ({ id, name: id, ratioW: 16, ratioH: 9, laneColors: [], widgets: w });
+    const lay = (id: string, w: SF.Widget[]) => ({ id, name: id, ratioW: 16, ratioH: 9, laneColors: [], widgets: w });
     store.layouts = [lay('LL', [WD('clock', null, { y: 0 }), WD('lights', null, { y: 100, opt: { imageSet: 'isL' } })]), lay('LN', [WD('clock', null, { y: 0 })])];
     ctx.__prep = []; run("{ const p = PicMemo.prepare; __prepOrig = p; PicMemo.prepare = l => { __prep.push(Array.from(l)); return p(l); }; }");
     await openRace({ name: 'Lights', sessionType: 'practice', layout: 'LL' }, store.tracks[0], rows(1, 2));

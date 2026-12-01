@@ -199,7 +199,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   // the grid cells and the Leaderboard column
   { const DG = vm.runInContext('DriverGrid', ctx), Wd = vm.runInContext('Widgets', ctx);
     say('the Driver stats grid has the cells Pace and Wear now, only in a race with a push and save system', DG.applies('pace', { pushsave: true }) && DG.applies('wearnow', { pushsave: true }) && !DG.applies('pace', {}) && !DG.applies('wearnow', { tyrewear: true }) && DG.cellOf('pace').type === 'pace' && DG.cellOf('wearnow').opt.look === 'wear' && DG.NEEDS.pushsave.includes('Push and Save'));
-    say('the Leaderboard has a Pace column (off to begin with), that shows what the cell made', Wd.def('leaderboard').options.find((o: any) => o.key === 'colPace').default === false && Wd.leaderHtml([{ pos: 1, name: 'Alex', pace: '<span class="pscell">X</span>', flag: '', color: '', bg: '' }], { colPace: true }).includes('<td class="lb-pace"><span class="pscell">X</span></td>') && !Wd.leaderHtml([{ pos: 1, name: 'Alex', pace: 'X' }], {}).includes('lb-pace')); }
+    say('the Leaderboard has a Pace column (off to begin with), that shows what the cell made', Wd.def('leaderboard').options.find((o: SF.WidgetOptionSpec) => o.key === 'colPace').default === false && Wd.leaderHtml([{ pos: 1, name: 'Alex', pace: '<span class="pscell">X</span>', flag: '', color: '', bg: '' }], { colPace: true }).includes('<td class="lb-pace"><span class="pscell">X</span></td>') && !Wd.leaderHtml([{ pos: 1, name: 'Alex', pace: 'X' }], {}).includes('lb-pace')); }
 
   console.log(fails ? fails + ' PUSH AND SAVE SCREEN TESTS FAILED' : 'ALL PUSH AND SAVE SCREEN TESTS PASSED'); process.exit(fails ? 1 : 0);
 })();

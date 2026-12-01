@@ -12,7 +12,7 @@ const S = (over: any = {}) => { const st = eng.standings(); return { eng, now: 1
 
 // the starting design
 const D = Rows.defaultDesign();
-ok('a new design has the usual cells', D.widgets.map((w: any) => w.type).join() === 'position,driverflag,name,lap,bestlap,gap' && D.ratioH === 70 && D.ratioW === 1000);
+ok('a new design has the usual cells', D.widgets.map((w: SF.Widget) => w.type).join() === 'position,driverflag,name,lap,bestlap,gap' && D.ratioH === 70 && D.ratioW === 1000);
 ok('settings fall back to defaults', Rows.settings({}).rowH === 70 && Rows.settings({}).gap === 6 && Rows.settings({}).states === true && Rows.settings({ ratioH: 5 }).rowH === 20 && Rows.settings({ ratioH: 9000 }).rowH === 400);
 
 // rows: one per driver in race order, each cell the driver's own value
@@ -73,11 +73,11 @@ ok('...and when the design was deleted', lb({ design: 'gone' }, [design]).includ
 ok('the space between the columns flows from the widget to the rows too', lb({ design: 'R1', gaps: 0 }, [design]).includes('--rw:985') && !lb({ design: 'R1' }, [design]).includes('--rw') && !lb({ design: 'R1', gaps: 100 }, [design]).includes('--rw'));
 ok('the size of the rows flows from the widget to the rows', lb({ design: 'R1', scale: 50 }, [design]).includes('--rk:0.5') && lb({ design: 'R1' }, [design]).includes('--rk:1') && !lb({ scale: 50 }, [design]).includes('--rk'));
 ok('the old column choices are untouched', lb({ colLast: true }, []).includes('lb-last'));
-ok('the widget has a row design option, and the column options are marked classic', Wd.def('leaderboard').options[0].type === 'rowdesign' && Wd.def('leaderboard').options.filter((o: any) => o.classic).length === 12);
+ok('the widget has a row design option, and the column options are marked classic', Wd.def('leaderboard').options[0].type === 'rowdesign' && Wd.def('leaderboard').options.filter((o: SF.WidgetOptionSpec) => o.classic).length === 12);
 {
-  const sc = Wd.def('leaderboard').options.find((o: any) => o.key === 'scale');
-  ok('the widget has a size slider for the rows, from 20 to 100 percent, shown only with a row design', sc && sc.type === 'range' && sc.min === 20 && sc.max === 100 && sc.default === 100 && sc.unit === '%' && sc.rowsOnly === true && !sc.classic && Wd.def('leaderboard').options.filter((o: any) => o.rowsOnly).length === 3);
-  const gp = Wd.def('leaderboard').options.find((o: any) => o.key === 'gaps');
+  const sc = Wd.def('leaderboard').options.find((o: SF.WidgetOptionSpec) => o.key === 'scale');
+  ok('the widget has a size slider for the rows, from 20 to 100 percent, shown only with a row design', sc && sc.type === 'range' && sc.min === 20 && sc.max === 100 && sc.default === 100 && sc.unit === '%' && sc.rowsOnly === true && !sc.classic && Wd.def('leaderboard').options.filter((o: SF.WidgetOptionSpec) => o.rowsOnly).length === 3);
+  const gp = Wd.def('leaderboard').options.find((o: SF.WidgetOptionSpec) => o.key === 'gaps');
   ok('...and one for the space between the columns, from 0 to 100 percent, 100 when not set, also only with a design', gp && gp.type === 'range' && gp.min === 0 && gp.max === 100 && gp.default === 100 && gp.unit === '%' && gp.rowsOnly === true && !gp.classic);
 }
 
@@ -148,7 +148,7 @@ ok('...more drivers than there are sample names still show something in every ce
 
 // Fill the frame (0.76.0): off (the rows keep their shape), taller rows, or the free height between the rows
 { const cell = (type: string, x: number, w: number, y = 5) => ({ ...Wd.newWidget(type, 0, x, y), x, y, w, h: 60, textSize: 30, showTitle: false }), far = { ...D, widgets: [cell('position', 5, 70), cell('driverflag', 80, 70), cell('callsign', 155, 100), cell('champpoints', 780, 200)] };
-  const fl = Wd.def('leaderboard').options.find((o: any) => o.key === 'fill');
+  const fl = Wd.def('leaderboard').options.find((o: SF.WidgetOptionSpec) => o.key === 'fill');
   ok('the widget has a Fill the frame choice: Off, Taller rows, More space between the rows; off to begin with, and only with a row design', fl && fl.type === 'select' && fl.default === 'off' && fl.rowsOnly === true && !fl.classic && fl.label === 'Fill the frame' && fl.choices.map((c: string[]) => c[0]).join() === 'off,rows,gaps' && fl.choices[1][1] === 'Taller rows' && fl.choices[2][1] === 'More space between the rows');
   ok('...the hint says what each choice does, and that a full frame does not change', /Taller rows/.test(fl.hint) && /More space between the rows/.test(fl.hint) && /does not change/.test(fl.hint) && /Size of the rows/.test(fl.hint));
   ok('anything but rows and gaps is off', ['', undefined, null, 'off', 'ROWS', 'Gaps', 'x', 1, true].every(v => Rows.fillOf(v) === '') && Rows.fillOf('rows') === 'rows' && Rows.fillOf('gaps') === 'gaps');
@@ -199,7 +199,7 @@ ok('...more drivers than there are sample names still show something in every ce
   { const alexGap = e2.standings().find((x: any) => x.car.driverName === 'Alex').gap;
     ok('the other cells keep their own values in an ordered board: Kim\'s best lap is still 3.000 and Alex has the gap of the race, not a gap in the order of the board', !!alexGap && board({ orderBy: 'lane' }).includes('>3.000<') && board({ orderBy: 'lane' }).includes('>' + alexGap + '<') && board({ design: 'R1', orderBy: 'lane' }).includes('>3.000<')); }
   ok('the Leaderboard widget has "Order by" (a choice of values, the race position as the standard) and "Best or worst on top" that only shows when a value is chosen', (() => {
-    const o = Wd.def('leaderboard').options, by = o.find((x: any) => x.key === 'orderBy'), dir = o.find((x: any) => x.key === 'orderDir');
+    const o = Wd.def('leaderboard').options, by = o.find((x: SF.WidgetOptionSpec) => x.key === 'orderBy'), dir = o.find((x: SF.WidgetOptionSpec) => x.key === 'orderDir');
     return by && dir && by.type === 'select' && by.default === 'position' && by.rerender === true && by.choices[0][0] === 'position' && by.choices.length === 18 && by.choices.some((c: string[]) => c[0] === 'totaltime') && by.choices.some((c: string[]) => c[0] === 'totaltimeall') && typeof by.hintOf === 'function' && by.hintOf('best').includes('fastest lap')
       && dir.type === 'select' && dir.default === 'best' && dir.choices.map((c: string[]) => c[0]).join() === 'best,worst' && dir.show({}) === false && dir.show({ orderBy: 'position' }) === false && dir.show({ orderBy: 'best' }) === true && !by.classic && !by.rowsOnly && !dir.classic && !dir.rowsOnly;
   })());

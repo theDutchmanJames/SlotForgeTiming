@@ -73,7 +73,7 @@ class SqliteRepository {
   settings(patch: any, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'setSettings', { patch, expectedRevision });
   }
-  addCustomField(entity: string, field: any, { commandId, expectedRevision }: any) {
+  addCustomField(entity: string, field: SF.CustomFieldDef, { commandId, expectedRevision }: any) {
     return this.execute(commandId, 'addCustomDefinition', { entity, field, expectedRevision });
   }
   removeCustomField(entity: string, fieldId: string, { commandId, expectedRevision }: any) {

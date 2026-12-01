@@ -8,7 +8,7 @@ const view=(e: SF.Race,t: number,more?: any)=>Share.makeShared(context(e,t,more)
 const draw=(e: SF.Race,type: string,opt={},now=55000,more={},lane=0)=>T.content({...W.newWidget(type,lane,0,0),opt},view(e,now,more)).html;
 let count=0;const test=(name: string,fn: any)=>{fn();count++;console.log('ok   '+name);};
 test('seven registered cards, sensible samples, presets and no outer title by default',()=>{
- assert.equal(A.DEFINITIONS.length,7);assert.equal(new Set(W.REGISTRY.map((x: any)=>x.type)).size,W.REGISTRY.length);
+ assert.equal(A.DEFINITIONS.length,7);assert.equal(new Set(W.REGISTRY.map((x: SF.WidgetKind)=>x.type)).size,W.REGISTRY.length);
  for(const [type,label] of A.DEFINITIONS){const d=W.def(type),w=W.newWidget(type,0,0,0);assert.equal(d.label,label);assert.equal(d.group,'All-in-One');assert.equal(w.showTitle,false);assert(W.sampleOf(d,0,w).includes('aio-content'));assert(draw(race(),type).includes('aio-content'));if(d.perLane)assert.equal(draw(race(),type,{},55000,{},7),'');}
  assert.equal(A.clean({preset:'compact'}).avatar,false);assert.equal(A.clean({preset:'detailed'}).last,true);assert.equal(A.clean({preset:'compact',avatar:true}).avatar,true);assert.equal(A.applyPreset({avatar:false},'standard').avatar,true);assert.equal(A.clean({arrangement:'bad'}).arrangement,'auto');
 });

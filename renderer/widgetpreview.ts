@@ -4,8 +4,8 @@ const WidgetPreviewLib = (function (root: any) {
   const dep = (file: string, name: string) => (typeof module !== 'undefined' ? require!('./' + file + '.js') : root[name]);
   const TYPES = new Set(
     dep('widgets', 'Widgets')
-      .REGISTRY.filter((d: any) => !d.button)
-      .map((d: any) => d.type)
+      .REGISTRY.filter((d: SF.WidgetKind) => !d.button)
+      .map((d: SF.WidgetKind) => d.type)
   );
   // Only the fixed scenario keys below are cached. Saved designs/assets are
   // applied to a fresh view on every render, never retained by these engines.

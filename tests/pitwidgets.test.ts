@@ -8,7 +8,7 @@ const context=(eng: SF.Race,now=20000)=>({raceId:'pit-widget-test',eng,now,phase
 const shared=(e: SF.Race,now?: number)=>Share.makeShared(context(e,now));
 const read=(type: string,e: SF.Race,opt={},now=20000)=>P.content(type,shared(e,now),opt).html;
 test('two independent race-wide widgets are registered in Pit Stops and have production previews',()=>{
- for(const type of P.TYPES){const d=W.def(type);assert.equal(d.group,'Pit Stops');assert.equal(d.perLane,false);assert.equal(d.layout,'pitcontrol');assert(Preview.content({type}).html.includes('pcw-row'));assert(d.options.some((o: any)=>o.key==='lanes'));}
+ for(const type of P.TYPES){const d=W.def(type);assert.equal(d.group,'Pit Stops');assert.equal(d.perLane,false);assert.equal(d.layout,'pitcontrol');assert(Preview.content({type}).html.includes('pcw-row'));assert(d.options.some((o: SF.WidgetOptionSpec)=>o.key==='lanes'));}
 });
 test('active alerts are derived from enabled systems, sorted by urgency, and honour lane/category filters',()=>{
  const e=create();e.cars[0].fuel=8;e.cars[1].twLife=15;e.addDamage(0,9,1000);e.cars[1].pending.push({kind:'stopgo',name:'Stop & go',seconds:8});
@@ -178,6 +178,6 @@ test('custom tyre names and every new category remain readable, filterable and e
  assert(read('needsattention',e,{},1000).includes('Club &lt;slick&gt;'));parity(e,1000);
  const fixtures=[{type:'resourceblocked',missing:['tyre:'+code]},{type:'systemtoggle',system:'pushsave',enabled:false},{type:'swapdue'},{type:'weather',state:'wet'}];
  for(const event of fixtures)e.logEvent(event.type,0,2000,event);
- for(const category of ['resources','systems','pits','weather']){assert(P.options('recentevents').some((o: any)=>o.key==='show'+category));assert(P.recent(shared(e),{maxItems:20}).rows.some((r: any)=>r.category===category));assert(!P.recent(shared(e),{['show'+category]:false}).rows.some((r: any)=>r.category===category));}
+ for(const category of ['resources','systems','pits','weather']){assert(P.options('recentevents').some((o: SF.WidgetOptionSpec)=>o.key==='show'+category));assert(P.recent(shared(e),{maxItems:20}).rows.some((r: any)=>r.category===category));assert(!P.recent(shared(e),{['show'+category]:false}).rows.some((r: any)=>r.category===category));}
 });
 console.log('PIT WIDGETS PASSED: '+groups+' groups');

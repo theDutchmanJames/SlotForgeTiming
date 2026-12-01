@@ -19,7 +19,7 @@ const WidgetViewLib = (function (root: any) {
   function kind(w: any) {
     return get('Widgets').layoutOfWidget(w);
   }
-  function classes(w: any) {
+  function classes(w: SF.Widget) {
     const W = get('Widgets'),
       d = W.def(w.type);
     return (
@@ -41,13 +41,18 @@ const WidgetViewLib = (function (root: any) {
     const radius = row ? '' : F.corner(w, l, U);
     return `left:${(w.x / U) * 100}%;top:${(w.y / H) * 100}%;width:${(w.w / U) * 100}%;height:${(w.h / H) * 100}%;font-size:${(w.textSize || d.textSize) / 10}cqw;color:${W.cssVal(c.color) || 'var(--ink)'};${F.css(c.bg, w, 'var(--line)', l, U)};--wf:${F.solidity(w, l)};${radius ? 'border-radius:' + radius + ';' : ''}${stripe?.css || ''}`;
   }
-  function html(w: any, l: any, content: string, { row = false, extraClass = '', attributes = '', decoration = '' } = {}) {
+  function html(
+    w: SF.Widget,
+    l: SF.WidgetLayout,
+    content: string,
+    { row = false, extraClass = '', attributes = '', decoration = '' } = {}
+  ) {
     const W = get('Widgets'),
       F = get('Frame'),
       stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
     return `<div class="lw${extraClass}${classes(w)}${stripe?.cls || ''}" ${attributes} style="${style(w, l, { row })}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
   }
-  function mount(canvas: any, w: any, l: any, o: any = {}) {
+  function mount(canvas: any, w: SF.Widget, l: SF.WidgetLayout, o: any = {}) {
     const W = get('Widgets'),
       F = get('Frame'),
       d = W.def(w.type),

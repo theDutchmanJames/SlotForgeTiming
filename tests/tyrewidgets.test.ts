@@ -13,12 +13,12 @@ const row = (life: number, o: any = {}) => ({ lane: 0, code: 'S', tyre: 'Soft', 
 const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
 
 // ---- the options ----
-{ const o: any = Tyw.OPTIONS, keys = o.map((x: any) => x.key);
-  ok('the widget has every option that was approved: the picture size, look, bar direction and thickness, percentage, laps left, grip effect, tyre name, BOX NOW, and the three colours', ['pictureScale', 'look', 'dir', 'thick', 'showPct', 'showLeft', 'showGrip', 'showName', 'showBox', 'okColor', 'warnColor', 'critColor'].every(k => keys.includes(k)) && keys.includes('imageSet') && Tyw.DEFAULTS.pictureScale === 55 && Tyw.pictureScale({}) === 55 && Tyw.pictureScale({ pictureScale: 2 }) === 20 && Tyw.pictureScale({ pictureScale: 99 }) === 80 && o.find((x: any) => x.key === 'pictureScale').show({ look: 'wear' }) && !o.find((x: any) => x.key === 'pictureScale').show({ look: 'bar' }));
+{ const o: any = Tyw.OPTIONS, keys = o.map((x: SF.WidgetOptionSpec) => x.key);
+  ok('the widget has every option that was approved: the picture size, look, bar direction and thickness, percentage, laps left, grip effect, tyre name, BOX NOW, and the three colours', ['pictureScale', 'look', 'dir', 'thick', 'showPct', 'showLeft', 'showGrip', 'showName', 'showBox', 'okColor', 'warnColor', 'critColor'].every(k => keys.includes(k)) && keys.includes('imageSet') && Tyw.DEFAULTS.pictureScale === 55 && Tyw.pictureScale({}) === 55 && Tyw.pictureScale({ pictureScale: 2 }) === 20 && Tyw.pictureScale({ pictureScale: 99 }) === 80 && o.find((x: SF.WidgetOptionSpec) => x.key === 'pictureScale').show({ look: 'wear' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'pictureScale').show({ look: 'bar' }));
   ok('...four looks: the tyre that wears away, the tyre with a ring, a bar, a number only', Tyw.LOOKS.map((x: string[]) => x[0]).join() === 'wear,ring,bar,number');
-  ok('...the bar options show only for the bar look', o.find((x: any) => x.key === 'dir').show({ look: 'bar' }) && !o.find((x: any) => x.key === 'dir').show({ look: 'wear' }) && o.find((x: any) => x.key === 'thick').show({ look: 'bar' }) && !o.find((x: any) => x.key === 'thick').show({}));
+  ok('...the bar options show only for the bar look', o.find((x: SF.WidgetOptionSpec) => x.key === 'dir').show({ look: 'bar' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'dir').show({ look: 'wear' }) && o.find((x: SF.WidgetOptionSpec) => x.key === 'thick').show({ look: 'bar' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'thick').show({}));
   ok('...the defaults: wears away, percentage, laps left and grip on, the name off, BOX NOW on', Tyw.DEFAULTS.look === 'wear' && Tyw.DEFAULTS.showPct === true && Tyw.DEFAULTS.showLeft === true && Tyw.DEFAULTS.showGrip === true && Tyw.DEFAULTS.showName === false && Tyw.DEFAULTS.showBox === true);
-  ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: any) => x.key === 'imageSet').kind === 'tyres'); }
+  ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: SF.WidgetOptionSpec) => x.key === 'imageSet').kind === 'tyres'); }
 
 // ---- the tyre that wears away ----
 { const a = Tyw.wearSvg('S', 100), b = Tyw.wearSvg('S', 50), c = Tyw.wearSvg('S', 0), d = Tyw.wearSvg('S', 12);
@@ -89,10 +89,10 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   ok('...no tyre wear: a dash; plain text for a PDF', Tyw.cellHtml(null) === '–' && Tyw.cellText(row(62)) === 'S 62%' && Tyw.cellText(null) === '–'); }
 
 // ---- the register ----
-{ const def = Wd.REGISTRY.find((x: any) => x.type === 'tyrelife');
+{ const def = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'tyrelife');
   ok('the register has the Tyre Wear widget: per lane, in the Tyres group, with the options and a sample', !!def && def.perLane && def.group === 'Tyres' && def.options === Tyw.OPTIONS && typeof def.sample === 'function' && def.label === 'Tyre Wear');
   ok('...a picture set of tyres chosen in the widget gives its pictures', (Wd.resolveOpt({ type: 'tyrelife', opt: { imageSet: 's1' } }, [{ id: 's1', kind: 'tyres', images: { S: 'data:x' } }]).tyreImages || {}).S === 'data:x');
-  ok('...the Leaderboard has a Tyre life column that is off to begin with', (Wd.REGISTRY.find((x: any) => x.type === 'leaderboard').options.find((o: any) => o.key === 'colTyres') || {}).default === false);
+  ok('...the Leaderboard has a Tyre life column that is off to begin with', (Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'leaderboard').options.find((o: SF.WidgetOptionSpec) => o.key === 'colTyres') || {}).default === false);
   const rows = [{ pos: 1, name: 'A', laps: '3', best: '9.1', gap: '', tyres: '<b>T</b>' }];
   ok('...and puts the cell in the table when it is ticked, nothing when it is not', Wd.leaderHtml(rows, { colTyres: true }).includes('<td class="lb-tyres"><b>T</b></td>') && !Wd.leaderHtml(rows, {}).includes('lb-tyres')); }
 
@@ -115,12 +115,12 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
 { const raceSets = (rec: any, o = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2).map((e, _i) => ({ ...e, ...((o as any).team ? { teamId: 'tm', teamName: 'Team Red' } : {}) })), tyrewear: T.clean(rec) }); r.start(0); return r; };
   const strip = (h: string) => h.replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>');
   const sRow = (o: any = {}) => ({ lane: 0, code: 'S', own: 'S', sets: { H: 2, M: 1, S: 1, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 0 }, setsStart: { H: 2, M: 2, S: 2, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 2 }, setsTotal: 7, setsMode: 'car', teamName: '', teamDrivers: [], next: { code: 'S', kind: 'same' }, queued: '', fitting: null, ...o });
-  const o = Tyw.SETS_OPTIONS, keys = o.map((x: any) => x.key);
+  const o = Tyw.SETS_OPTIONS, keys = o.map((x: SF.WidgetOptionSpec) => x.key);
   ok('the widget has every option that was approved: the look, the ring, NEXT, dim, hide the tyres that are not allowed, the team name, and the picture set', ['imageSet', 'look', 'showRing', 'showNext', 'dim', 'hideNo', 'showTeam'].every(k => keys.includes(k)) && keys.length === 7);
   ok('...four looks: tyres with a number, tyres with dots, a list, a number only', Tyw.SET_LOOKS.map((x: string[]) => x[0]).join() === 'tyres,dots,list,number');
-  ok('...the ring and NEXT are for the looks with tyres in a row (tyres, dots), not for the list or the number', ['showRing', 'showNext'].every(k => o.find((x: any) => x.key === k).show({}) && o.find((x: any) => x.key === k).show({ look: 'dots' }) && !o.find((x: any) => x.key === k).show({ look: 'list' }) && !o.find((x: any) => x.key === k).show({ look: 'number' })));
+  ok('...the ring and NEXT are for the looks with tyres in a row (tyres, dots), not for the list or the number', ['showRing', 'showNext'].every(k => o.find((x: SF.WidgetOptionSpec) => x.key === k).show({}) && o.find((x: SF.WidgetOptionSpec) => x.key === k).show({ look: 'dots' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === k).show({ look: 'list' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === k).show({ look: 'number' })));
   ok('...the defaults: tyres with a number, ring, NEXT, dim and the team name on, the tyres that are not allowed shown', Tyw.SETS_DEFAULTS.look === 'tyres' && Tyw.SETS_DEFAULTS.showRing === true && Tyw.SETS_DEFAULTS.showNext === true && Tyw.SETS_DEFAULTS.dim === true && Tyw.SETS_DEFAULTS.showTeam === true && Tyw.SETS_DEFAULTS.hideNo === false);
-  ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: any) => x.key === 'imageSet').kind === 'tyres');
+  ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: SF.WidgetOptionSpec) => x.key === 'imageSet').kind === 'tyres');
 
   const a = Tyw.setsRowHtml(sRow({ next: { code: 'SS', kind: 'queued' }, queued: 'SS' }), {}).html;
   ok('tyres with a number: all nine tyres in order, with the number of sets left under each', ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].every(c => a.includes(`data-tyre="${c}"`)) && a.indexOf('data-tyre="H"') < a.indexOf('data-tyre="M"') && a.indexOf('data-tyre="SH"') < a.indexOf('data-tyre="INT"') && a.indexOf('data-tyre="INT"') < a.indexOf('data-tyre="W"')
@@ -161,7 +161,7 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   const tm = raceSets({ setsMode: 'team', sets: { H: 2, M: 2, S: 3, SS: 1, INT: 2, W: 2 } }, { team: true }), tx = Tm.content({ type: 'tyresets', lane: 0, opt: {} }, S(tm, 10000)).html;
   ok('...the team that shares the sets: both lanes say who shares the box, and they show the same numbers (a ring on the tyre that is on that lane\'s car)', (() => { const ty = Tm.content({ type: 'tyresets', lane: 1, opt: {} }, S(tm, 10000)).html, nums = (h: string) => (h.match(/<b class="twav-n">\d+/g) || []).join();
     return tx.includes('Shared by') && tx.includes('Team Red') && tx.includes('D0 and D1') && ty.includes('D0 and D1') && nums(tx) === nums(ty) && /twav-c on" style="--tc:#e8002d"/.test(tx) && /twav-c on" style="--tc:#ffd12e"/.test(ty); })());
-  const reg = Wd.REGISTRY.find((x: any) => x.type === 'tyresets');
+  const reg = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'tyresets');
   ok('it is in the register as Available Tyres, in the folder Tyres, one for every lane, with its options and a sample', reg && reg.label === 'Available Tyres' && reg.group === 'Tyres' && reg.perLane === true && reg.options === Tyw.SETS_OPTIONS && typeof reg.sample === 'function' && reg.sample(0, { opt: {} }).includes('twav'));
   ok('the stock preview follows the production race set allocation', [0,1].every(lane=>reg.sample(lane,{opt:{}})===require('../renderer/widgetpreview').content({type:'tyresets',lane,opt:{}}).html));
   ok('...a picture set of tyres chosen in the widget gives its pictures', (Wd.resolveOpt({ type: 'tyresets', opt: { imageSet: 's1' } }, [{ id: 's1', kind: 'tyres', images: { S: 'data:x' } }]).tyreImages || {}).S === 'data:x'); }

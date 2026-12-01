@@ -1272,7 +1272,8 @@ const WidgetsLib = (function (root: any) {
     { key: 'critAt', label: 'Critical colour below (% of tank)', type: 'number', default: 10, min: 0, max: 100, step: 1 },
     { key: 'critColor', label: 'Critical colour', type: 'color', default: '#d62828' }
   ]; // pictures come from a picture set (Customization > Picture sets)
-  const fuelOpt = (o: any, k: string) => (o && o[k] !== undefined ? o[k] : FUEL_OPTIONS.find((x: any) => x.key === k).default);
+  const fuelOpt = (o: any, k: string) =>
+    o && o[k] !== undefined ? o[k] : FUEL_OPTIONS.find((x: SF.WidgetOptionSpec) => x.key === k).default;
   function fuelIsBar(o: any) {
     const m = fuelOpt(o, 'mode');
     return m === 'bar' || m === 'both';
@@ -1754,13 +1755,13 @@ const WidgetsLib = (function (root: any) {
   };
   // All content previews use the same formatter as the live race. Controls keep
   // their static labels; they have no simulated hardware action.
-  const sampleOf = (d: any, lane: number | null, widget: any) => {
+  const sampleOf = (d: SF.WidgetKind, lane: number | null, widget: any) => {
     if (!d) return '';
     if (d.button) return d.sample || d.label;
     return runtimeSample(d.type)(lane, widget);
   };
   const uid = () => Math.random().toString(36).slice(2, 10);
-  const heightOf = (layout: any) => Math.round((U * layout.ratioH) / layout.ratioW);
+  const heightOf = (layout: SF.WidgetLayout) => Math.round((U * layout.ratioH) / layout.ratioW);
   // A layout as a page without buttons shows it (the Live Race pages, the fullscreen view): the control widgets (Start, Pause, Stop, the flags) are left out,
   // and widgets of lanes the track does not have too. When the controls sat at the bottom, the empty strip they leave is cut off, with the same margin below the
   // widgets as there is above them, so the widgets fill the page. { layout, cut }: the layout to build (the proportions changed when something was cut) and how many units were cut.
@@ -1941,7 +1942,7 @@ const WidgetsLib = (function (root: any) {
         if (v !== 'center') out.valueAlign = swap(v);
       } // (a Leaderboard has no text alignment: valueAlignOf says center)
     }
-    const keys = MIRROR_KEYS.filter(k => (d.options || []).some((o: any) => o.key === k));
+    const keys = MIRROR_KEYS.filter(k => (d.options || []).some((o: SF.WidgetOptionSpec) => o.key === k));
     if (keys.length) {
       out.opt = { ...(w.opt || {}) };
       keys.forEach(k => {
@@ -2136,7 +2137,7 @@ const WidgetsLib = (function (root: any) {
       for (let i = 1; i < all.length; i++) if (pick.has(all[i]) && !pick.has(all[i - 1])) [all[i], all[i - 1]] = [all[i - 1], all[i]];
     return all;
   }
-  const stepFrom = (srcBox: any, copies: any) => {
+  const stepFrom = (srcBox: any, copies: SF.Widget[]) => {
     const b = bbox(copies);
     return { x: b.x - srcBox.x, y: b.y - srcBox.y };
   };
@@ -2178,7 +2179,7 @@ const WidgetsLib = (function (root: any) {
       add('lanecolor', 10, y, 14, h, lane);
       COLS.forEach(([type, x, w]) => add(type, x, y, w, h, lane));
     }
-    L.widgets.forEach((g: any) => {
+    L.widgets.forEach((g: SF.Widget) => {
       if ((g as any).lane !== null && (g as any).lane !== undefined) (g as any).showTitle = false;
     });
     add('start', 10, 490, 150, 62);

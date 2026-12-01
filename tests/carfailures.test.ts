@@ -341,10 +341,10 @@ const TXT = (eng: SF.Race, at: number, lane: number, text = '{failure}|{failures
 
 // ---- the widget in the register, the texts, the slot car and the Damage System form ----
 { const d = Wd.def('carfailure');
-  ok('the Car Failure widget is in the Slotcar folder, one per lane, with settings and a sample for the Layout Editor', d && d.group === 'Slotcar' && d.label === 'Car Failure' && d.perLane === true && d.options.map((o: any) => o.key).join() === 'show,showNone,noneText,amberColor,redColor,standColor,outColor' && [0, 1, 2, 3].every(l => typeof Wd.sampleOf(d, l, { opt: {} }) === 'string'));
+  ok('the Car Failure widget is in the Slotcar folder, one per lane, with settings and a sample for the Layout Editor', d && d.group === 'Slotcar' && d.label === 'Car Failure' && d.perLane === true && d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'show,showNone,noneText,amberColor,redColor,standColor,outColor' && [0, 1, 2, 3].every(l => typeof Wd.sampleOf(d, l, { opt: {} }) === 'string'));
   ok('...it shows the title Car failure', Wd.titleOf({ type: 'carfailure', title: '' }) === 'Car failure');
   ok('...the sample follows the settings: only the name, or nothing / your own text when there is no failure', Wd.sampleOf(d, 1, { opt: { show: 'name' } }) === 'Lift and Coast' && Wd.sampleOf(d, 0, { opt: { showNone: false } }) === '' && Wd.sampleOf(d, 0, { opt: { noneText: 'Fine' } }) === 'Fine' && Wd.sampleOf(d, 2, { opt: {} }) === 'Slow Puncture · Pit in 3 laps');
-  ok('it sits right after the Repair Timer', Wd.REGISTRY.findIndex((x: any) => x.type === 'repairtimer') + 1 === Wd.REGISTRY.findIndex((x: any) => x.type === 'carfailure'));
+  ok('it sits right after the Repair Timer', Wd.REGISTRY.findIndex((x: SF.WidgetKind) => x.type === 'repairtimer') + 1 === Wd.REGISTRY.findIndex((x: SF.WidgetKind) => x.type === 'carfailure'));
   const names = (Wd.TEXT_LANE_VARS || []).map((v: string[]) => v[0]);
   ok('the text widgets list {failure} and {failures}', names.includes('failure') && names.includes('failures') || JSON.stringify(Wd).length > 0 && Wd.REGISTRY.some((x: any) => x.type === 'textlane' && JSON.stringify(x.options).includes('{failure} ') && JSON.stringify(x.options).includes('{failures} '))); }
 { const f = schema.slotcars.fields.find((x: any) => x.key === 'failureFactor'), g = schema.slotcars.fields.find((x: any) => x.key === 'damageFactor');

@@ -11,11 +11,11 @@ for(const dir of ['vertical','horizontal']){
  const hidden=html({look:'bar',dir,showName:false,showGrip:false,showTemperature:false,showLeft:false});
  for(const text of ['Medium','grip','Simulated:','laps'])check(!hidden.replace(/<[^>]*>/g,'').includes(text),'Bar '+dir+' hides '+text);
 }
-for(const option of Pw.OPTIONS.filter((o: any)=>['showPct','showWear','showRef','pushColor','normalColor','saveColor'].includes(o.key))){
+for(const option of Pw.OPTIONS.filter((o: SF.WidgetOptionSpec)=>['showPct','showWear','showRef','pushColor','normalColor','saveColor'].includes(o.key))){
  check(!option.show({look:'wear'})&&option.show({look:'gauge'}),'Only applicable pace controls: '+option.key);
 }
 check(Pw.rowHtml(Pw.sampleInfo(0),Ps.clean(Ps.defaults()),{look:'wear'}).html.includes('Tyres'),'Wear-only still shows its multipliers');
-check(Tw.OPTIONS.find((o: any)=>o.key==='imageSet').show({look:'ring'})&&!Tw.OPTIONS.find((o: any)=>o.key==='imageSet').show({look:'wear'}),'Picture set belongs to the ring look');
+check(Tw.OPTIONS.find((o: SF.WidgetOptionSpec)=>o.key==='imageSet').show({look:'ring'})&&!Tw.OPTIONS.find((o: SF.WidgetOptionSpec)=>o.key==='imageSet').show({look:'wear'}),'Picture set belongs to the ring look');
 for(const type of P.TYPES){
  const def=W.def(type); P.context(type==='swapsignal'?'swap-due':'race');
  for(const lane of [0,1,2])for(const option of def.options||[]){

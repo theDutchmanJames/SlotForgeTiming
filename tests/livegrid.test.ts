@@ -71,13 +71,13 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
   ok('...the list it came from is not changed', list.length === 8); }
 
 // ---- the Leaderboard widget has the two settings ----
-{ const W = require('../renderer/widgets.js'), o = W.def('leaderboard').options, from = o.find((x: any) => x.key === 'from'), to = o.find((x: any) => x.key === 'to');
+{ const W = require('../renderer/widgets.js'), o = W.def('leaderboard').options, from = o.find((x: SF.WidgetOptionSpec) => x.key === 'from'), to = o.find((x: SF.WidgetOptionSpec) => x.key === 'to');
   ok('the Leaderboard widget has From place (1) and To place (0 = to the last), numbers from 0 or 1 to 99', from && to && from.type === 'number' && from.default === 1 && from.min === 1 && to.type === 'number' && to.default === 0 && to.min === 0 && to.max === 99 && from.max === 99);
   ok('...they apply to a row design and to the classic table (they are not "classic only" or "rows only")', !from.classic && !to.classic && !from.rowsOnly && !to.rowsOnly); }
 
 // ---- 1.67.0: the board can count over all heats ----
 { const W = require('../renderer/widgets.js'), G = require('../renderer/livegrid.js'), fs = require('fs'), view = fs.readFileSync(__dirname + '/../renderer/liveview.js', 'utf8');
-  const co = W.def('leaderboard').options.find((x: any) => x.key === 'countOver');
+  const co = W.def('leaderboard').options.find((x: SF.WidgetOptionSpec) => x.key === 'countOver');
   ok('the Leaderboard widget has "Count over": this race or heat (the standard, so every layout stays as it was) or all heats so far', !!co && co.type === 'select' && co.default === 'heat' && co.choices.map((c: string[]) => c[0]).join() === 'heat,all' && /heat/i.test(co.choices[0][1]) && /all heats/i.test(co.choices[1][1]));
   ok('...it is not one of the classic-only settings (the board settings have their own choice for it, so it is not shown twice)', !co.classic);
   ok('...the board settings of the Live Race page have the choice, once, and a change is saved with the board (data-lb="countOver")', (view.match(/data-lb="countOver"/g) || []).length === 1 && /id="lb-over"/.test(view));

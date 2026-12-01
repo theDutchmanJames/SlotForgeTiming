@@ -109,13 +109,13 @@ function editorLeave() {
 function restoreDraft(ed: any, s: any) {
   const d = ed.draft,
     had = new Map();
-  d.widgets.forEach((w: any) => {
+  d.widgets.forEach((w: SF.Widget) => {
     const k = JSON.stringify(w);
     had.set(k, (had.get(k) || 0) + 1);
   });
   Object.keys(d).forEach(k => delete d[k]);
   Object.assign(d, s.draft);
-  ed.sel = d.widgets.filter((w: any) => {
+  ed.sel = d.widgets.filter((w: SF.Widget) => {
     const k = JSON.stringify(w),
       n = had.get(k) || 0;
     if (n) {
@@ -1344,16 +1344,16 @@ async function renderLayoutList(box: any) {
   const sketch = (el: any, l: any) => {
     const ws = (l && l.widgets) || [];
     if (!el || !ws.length) return;
-    const W = Math.max(1, ...ws.map((w: any) => (Number(w.x) || 0) + (Number(w.w) || 0))),
+    const W = Math.max(1, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
       H = Math.max(
         1,
-        ...ws.map((w: any) => (Number(w.y) || 0) + (Number(w.h) || 0)),
+        ...ws.map((w: SF.Widget) => (Number(w.y) || 0) + (Number(w.h) || 0)),
         (W * (Number(l.ratioH) || 9)) / (Number(l.ratioW) || 16)
       );
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${ws
       .slice(0, 120)
       .map(
-        (w: any) =>
+        (w: SF.Widget) =>
           `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"></rect>`
       )
       .join('')}</svg>`;
@@ -1481,7 +1481,7 @@ function editorPreviewContext(ed: any) {
     play: typeof LayoutTry !== 'undefined' ? LayoutTry.shared(ed) : null // (2.4.0, "Try It": the sample race on the canvas, when it plays)
   };
 }
-function previewOf(def: any, w: any) {
+function previewOf(def: SF.WidgetKind, w: SF.Widget) {
   return Widgets.sampleOf(def, w.lane, { ...w, previewContext: editorPreviewContext(state.editing) });
 }
 const TINY = 60; // a widget narrower or lower than this many units (6% of the width) is small on the screen
@@ -1509,7 +1509,7 @@ function widgetHtml(w: any, sel: boolean, single: boolean, d: any) {
 }
 
 // is the picture set with this id one that exists (and fits the widget)? does the widget carry pictures of its own?
-const setIn = (id: string, def: any) =>
+const setIn = (id: string, def: SF.WidgetKind) =>
   !!id &&
   (state.editing.imageSets || []).some(
     (r: any) =>
@@ -1593,24 +1593,24 @@ function sideHtml() {
     ${group('arrange', 'Arrange', `${snapHint}<div class="row"><button class="btn" id="s-tidyall">Tidy all widgets to the grid</button></div>${tidyHint}`)}`;
   const single = sel.length === 1,
     w0 = sel[0],
-    defs = sel.map((w: any) => Widgets.def(w.type)),
+    defs = sel.map((w: SF.Widget) => Widgets.def(w.type)),
     row = state.editing.draft.kind === 'row';
   const common = (get: any) => {
     const v = get(w0);
-    return sel.every((w: any) => get(w) === v) ? v : undefined;
+    return sel.every((w: SF.Widget) => get(w) === v) ? v : undefined;
   };
   const color = (key: string, label: string) => {
     const v = common((w: any) => w[key]);
     return `<div class="field"><label>${label}</label><div class="inline"><input type="color" data-color="${key}" value="${esc(v || '#888888')}" aria-label="${label}">
       <label><input type="checkbox" data-theme="${key}" ${v === '' ? 'checked' : ''}> Theme default</label></div></div>`;
   };
-  const lane = common((w: any) => w.lane),
+  const lane = common((w: SF.Widget) => w.lane),
     follow = common((w: any) => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
-    allLane = defs.every((d: any) => d.perLane) && !row;
-  const size = common((w: any) => w.textSize),
-    tsize = common((w: any) => w.titleSize),
-    showT = common((w: any) => w.showTitle !== false);
-  const sameType = sel.every((w: any) => w.type === w0.type),
+    allLane = defs.every((d: SF.WidgetKind) => d.perLane) && !row;
+  const size = common((w: SF.Widget) => w.textSize),
+    tsize = common((w: SF.Widget) => w.titleSize),
+    showT = common((w: SF.Widget) => w.showTitle !== false);
+  const sameType = sel.every((w: SF.Widget) => w.type === w0.type),
     d0 = defs[0];
   const flagStyle = w0.type === 'flag' ? Widgets.flagStyleOf(w0.opt) : '';
   const opts = w0.opt?.composition
@@ -1639,7 +1639,7 @@ function sideHtml() {
             const v =
                 o.key === 'flagStyle'
                   ? flagStyle
-                  : (common((w: any) => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
+                  : (common((w: SF.Widget) => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
               id = `o-${o.key}`;
             if (o.type === 'imageset')
               return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (plain round lights)' : d0.type === 'avatar' ? 'Standard avatars (built in)' : o.noneLabel || 'None'}</option>${d0.type === 'avatar' ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
@@ -1680,7 +1680,7 @@ function sideHtml() {
                 pic = ((car ? state.editing.cars || [] : team ? state.editing.teams || [] : state.editing.drivers || []).find(
                   (x: any) => x[pk]
                 ) || {})[pk],
-                f = Widgets.frameOf(common((w: any) => (w.opt || {})[o.key]) ?? null);
+                f = Widgets.frameOf(common((w: SF.Widget) => (w.opt || {})[o.key]) ?? null);
               return `<div class="field frame" data-frame="${o.key}"><label>${esc(o.label)}</label>${pic ? '' : `<p class="muted">Add ${car ? 'a slotcar' : team ? 'a team' : 'a driver'} with a picture to see a preview. The setting still applies.</p>`}${frameInner(pic, f, `${w0.w} / ${w0.h}`, false)}</div>`;
             }
             if (o.type === 'image') {
@@ -1709,16 +1709,16 @@ function sideHtml() {
     off: boolean
   ) => `<div class="field"><label for="${id}">${label} <output id="${id}-v">${v}%</output></label>
     <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}"${off ? ' disabled' : ''}>${hint ? `<span class="muted hint">${hint}</span>` : ''}</div>`;
-  const rad = common((w: any) => Frame.cornerPct(w.radius) ?? '');
-  const bmode = common((w: any) => Frame.mode(w)),
-    bshade = common((w: any) => Frame.shade(w)),
-    bcolor = common((w: any) => Frame.colorOf(w)),
-    bwidth = common((w: any) => Frame.widthOf(w) ?? ''),
-    trans = common((w: any) => Frame.transparency(w, state.editing.draft)),
-    followsLayout = common((w: any) => Frame.ownTransparency(w) === null);
+  const rad = common((w: SF.Widget) => Frame.cornerPct(w.radius) ?? '');
+  const bmode = common((w: SF.Widget) => Frame.mode(w)),
+    bshade = common((w: SF.Widget) => Frame.shade(w)),
+    bcolor = common((w: SF.Widget) => Frame.colorOf(w)),
+    bwidth = common((w: SF.Widget) => Frame.widthOf(w) ?? ''),
+    trans = common((w: SF.Widget) => Frame.transparency(w, state.editing.draft)),
+    followsLayout = common((w: SF.Widget) => Frame.ownTransparency(w) === null);
   const alignSelect = (id: string, label: string, v: string | undefined) =>
     `<div class="field"><label for="${id}">${label}</label><select id="${id}">${v === undefined ? '<option value="" selected>(different)</option>' : ''}${Widgets.ALIGNS.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  const titleBox = defs.some((d: any) => !d.button)
+  const titleBox = defs.some((d: SF.WidgetKind) => !d.button)
     ? [
         single
           ? `<div class="field"><label for="s-title">${row ? 'Header text' : 'Title'} (empty = ${esc(d0.title || d0.label)})</label><input id="s-title" type="text" maxlength="40" value="${esc(w0.title || '')}"></div>`
@@ -1727,35 +1727,35 @@ function sideHtml() {
           ? ''
           : `<div class="field"><label class="inline"><input type="checkbox" id="s-showtitle" ${showT === false ? '' : 'checked'}> Show title</label></div>
       <div class="field"><label for="s-tsize">Title size (default 12)</label><input id="s-tsize" type="number" min="3" max="60" value="${esc(tsize || '')}" placeholder="${tsize === undefined ? 'different' : 12}"></div>
-      <div class="field"><label class="inline"><input type="checkbox" id="s-tbold" ${common((w: any) => !!w.titleBold) ? 'checked' : ''}> Title in bold</label></div>
+      <div class="field"><label class="inline"><input type="checkbox" id="s-tbold" ${common((w: SF.Widget) => !!w.titleBold) ? 'checked' : ''}> Title in bold</label></div>
       ${alignSelect(
         's-talign',
         'Title alignment',
-        common((w: any) => Widgets.titleAlignOf(w))
+        common((w: SF.Widget) => Widgets.titleAlignOf(w))
       )}`
       ].join('')
     : '';
   let textBox =
-    (defs.some((d: any) => !d.button)
-      ? `<div class="field"><label class="inline"><input type="checkbox" id="s-vbold" ${common((w: any) => w.valueBold !== false) ? 'checked' : ''}> Value in bold</label>
-      <label class="inline"><input type="checkbox" id="s-vital" ${common((w: any) => !!w.valueItalic) ? 'checked' : ''}> Value in italic</label></div>`
+    (defs.some((d: SF.WidgetKind) => !d.button)
+      ? `<div class="field"><label class="inline"><input type="checkbox" id="s-vbold" ${common((w: SF.Widget) => w.valueBold !== false) ? 'checked' : ''}> Value in bold</label>
+      <label class="inline"><input type="checkbox" id="s-vital" ${common((w: SF.Widget) => !!w.valueItalic) ? 'checked' : ''}> Value in italic</label></div>`
       : '') +
-    (defs.some((d: any) => !d.button && d.type !== 'leaderboard')
+    (defs.some((d: SF.WidgetKind) => !d.button && d.type !== 'leaderboard')
       ? alignSelect(
           's-valign',
           'Text alignment',
-          common((w: any) => Widgets.valueAlignOf(w))
+          common((w: SF.Widget) => Widgets.valueAlignOf(w))
         )
       : '') + // (the Leaderboard has none: its columns come from the layout you make)
     `<div class="field"><label for="s-size">Text size${single ? ` (default ${d0.textSize})` : ''}</label><input id="s-size" type="number" min="5" max="200" value="${esc(size || '')}" placeholder="${size === undefined ? 'different' : single ? d0.textSize : ''}"></div>` +
     color('textColor', 'Text colour');
-  if (defs.every((d: any) => AllInOne.TYPES.has(d.type)))
+  if (defs.every((d: SF.WidgetKind) => AllInOne.TYPES.has(d.type)))
     textBox =
       (typeof WidgetSettings === 'undefined' ? color('textColor', 'Text colour') : '') +
       '<p class="muted">Text sizes and alignment follow the card arrangement. Resize the widget or choose fewer optional fields to keep everything readable.</p>';
-  const ownLaneStyle = common((w: any) => Frame.ownLaneStyle(w));
+  const ownLaneStyle = common((w: SF.Widget) => Frame.ownLaneStyle(w));
   const laneStyleBox =
-    !row && defs.some((d: any) => d.perLane || d.type === 'leaderboard')
+    !row && defs.some((d: SF.WidgetKind) => d.perLane || d.type === 'leaderboard')
       ? `<div class="field"><label for="s-lanestyle">Lane colour style</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing.draft))![1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
       : '';
   const frameBox =
@@ -1904,7 +1904,7 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
       WidgetView.updateComponents({ val: $('e-preview') }, { components });
     }
   };
-  const drawGeometry = (group: any) => {
+  const drawGeometry = (group: SF.Widget[]) => {
     if (!mounted) {
       drawCanvas();
       return;
@@ -1921,7 +1921,7 @@ function edDrawing({ $, Hh, U, d, ed, hasGuides, mark, mounted, paintVersion, ro
       refreshDecorations();
     } else {
       $('canvas').innerHTML =
-        d.widgets.map((w: any) => widgetHtml(w, ed.sel.includes(w), ed.sel.length === 1 && ed.sel[0] === w, d)).join('') +
+        d.widgets.map((w: SF.Widget) => widgetHtml(w, ed.sel.includes(w), ed.sel.length === 1 && ed.sel[0] === w, d)).join('') +
         drawDecorations();
       fitEditorWidgets();
     }
@@ -2046,7 +2046,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
   const addWidget = (type: string) => {
     const def = Widgets.def(type),
       H = Hh();
-    const lane = !def.perLane ? null : row ? 0 : Math.min(Widgets.LANES - 1, d.widgets.filter((w: any) => w.type === type).length);
+    const lane = !def.perLane ? null : row ? 0 : Math.min(Widgets.LANES - 1, d.widgets.filter((w: SF.Widget) => w.type === type).length);
     const g = Widgets.newWidget(type, lane, 20, 20);
     g.w = Math.min(g.w, U);
     g.h = Math.min(g.h, H);
@@ -2145,7 +2145,7 @@ function edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step }: any) {
   window.editorUndo = () => goBack(false);
   window.editorRedo = () => goBack(true);
   const removeSel = () => {
-    d.widgets = d.widgets.filter((w: any) => !ed.sel.includes(w));
+    d.widgets = d.widgets.filter((w: SF.Widget) => !ed.sel.includes(w));
     ed.sel = [];
     step();
     redraw();
@@ -2211,12 +2211,12 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }: any) {
           ? `Flipped ${words} top to bottom.`
           : `Mirrored ${words} ${kind === 'mirror-sel' ? 'in the selection' : 'across the page'}.`;
     } else return;
-    const moved = list.filter((g: any, i: number) => g.x !== nb[i].x || g.y !== nb[i].y).length;
+    const moved = list.filter((g: SF.Widget, i: number) => g.x !== nb[i].x || g.y !== nb[i].y).length;
     if (!moved && !mirrorX) {
       $('e-msg').textContent = 'They were already there.';
       return;
     }
-    list.forEach((g: any, i: number) => {
+    list.forEach((g: SF.Widget, i: number) => {
       Object.assign(g, nb[i]);
       if (mirrorX) Object.assign(g, Widgets.mirrorSettings(g));
     });
@@ -2228,9 +2228,11 @@ function edArranging({ $, Hh, U, d, ed, mark, redraw, step }: any) {
   const tidySel = () => {
     const list = ed.sel.length ? ed.sel : d.widgets,
       nb = Widgets.tidy(list, U, Hh());
-    const changed = list.filter((g: any, i: number) => g.x !== nb[i].x || g.y !== nb[i].y || g.w !== nb[i].w || g.h !== nb[i].h).length;
+    const changed = list.filter(
+      (g: SF.Widget, i: number) => g.x !== nb[i].x || g.y !== nb[i].y || g.w !== nb[i].w || g.h !== nb[i].h
+    ).length;
     if (changed) {
-      list.forEach((g: any, i: number) => Object.assign(g, nb[i]));
+      list.forEach((g: SF.Widget, i: number) => Object.assign(g, nb[i]));
       step();
       redraw();
     }
@@ -2745,7 +2747,7 @@ function edGestures({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, hist, m
     const group = [...ed.sel],
       from = group.map(g => ({ x: g.x, y: g.y, w: g.w, h: g.h })),
       box0 = Widgets.bbox(from);
-    const others = d.widgets.filter((o: any) => !group.includes(o)),
+    const others = d.widgets.filter((o: SF.Widget) => !group.includes(o)),
       sx = e.clientX,
       sy = e.clientY;
     let moved = false;
@@ -2792,7 +2794,7 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
     const w = d.widgets[Number(el.dataset.i)],
       handle = e.target.dataset.h || null;
     if (e.shiftKey) {
-      ed.sel = ed.sel.includes(w) ? ed.sel.filter((x: any) => x !== w) : [...ed.sel, w];
+      ed.sel = ed.sel.includes(w) ? ed.sel.filter((x: SF.Widget) => x !== w) : [...ed.sel, w];
       redraw();
       e.preventDefault();
       return;
@@ -2807,7 +2809,7 @@ function edCanvasPointer({ $, Hh, U, d, drawGeometry, drawRows, drawSide, ed, ge
     const group = [...ed.sel],
       from = group.map(g => ({ x: g.x, y: g.y, w: g.w, h: g.h })),
       box0 = Widgets.bbox(from);
-    const others = d.widgets.filter((o: any) => !group.includes(o)),
+    const others = d.widgets.filter((o: SF.Widget) => !group.includes(o)),
       sx = e.clientX,
       sy = e.clientY;
     let moved = false;
@@ -2915,7 +2917,7 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
       return;
     }
     if (t.id === 's-size')
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.textSize = t.value === '' ? '' : Number(t.value);
       });
     else if (t.id === 's-tsize')
@@ -2924,7 +2926,7 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
       });
     else if (t.id === 's-title') sel[0].title = t.value;
     else if (t.id === 's-bshade') {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.borderShade = Number(t.value);
       });
       const o = $('s-bshade-v');
@@ -2932,21 +2934,21 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
     } else if (t.id === 's-bcolor') {
       const h = Frame.hex(t.value);
       if (h)
-        sel.forEach((w: any) => {
+        sel.forEach((w: SF.Widget) => {
           w.borderColor = h;
         });
     } else if (t.id === 's-bwidth') {
       const v = Frame.widthOf({ borderWidth: t.value });
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.borderWidth = v === null ? '' : v;
       });
     } else if (t.id === 's-radius') {
       const v = Frame.cornerPct(t.value);
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.radius = v === null ? '' : v;
       });
     } else if (t.id === 's-trans') {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.transparency = Number(t.value);
       });
       const o = $('s-trans-v');
@@ -2958,7 +2960,7 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
       const cb = side.querySelector(`[data-theme="${t.dataset.color}"]`);
       if (cb) cb.checked = false;
     } else if (t.dataset.opt)
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.opt = w.opt || {};
         if (t.dataset.opt === 'pluginView')
           Object.keys(w.opt)
@@ -3055,10 +3057,11 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       t.dataset.opt === 'design' ||
       t.dataset.opt === 'imageSet' ||
       t.dataset.opt === 'flagStyle' ||
-      (t.dataset.opt && ((Widgets.def(sel[0].type) || {}).options || []).some((o: any) => o.rerender && o.key === t.dataset.opt))
+      (t.dataset.opt &&
+        ((Widgets.def(sel[0].type) || {}).options || []).some((o: SF.WidgetOptionSpec) => o.rerender && o.key === t.dataset.opt))
     ) {
       if (t.dataset.opt !== 'steps') {
-        sel.forEach((w: any) => {
+        sel.forEach((w: SF.Widget) => {
           w.opt = w.opt || {};
           w.opt[t.dataset.opt] = t.value;
         });
@@ -3072,7 +3075,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       if (!t.files || !t.files[0]) return;
       try {
         const img = await resizeImage(t.files[0], 512, true);
-        sel.forEach((w: any) => {
+        sel.forEach((w: SF.Widget) => {
           w.opt = w.opt || {};
           w.opt[t.dataset.optimg] = img;
         });
@@ -3092,7 +3095,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     } // unticking keeps what it looks like now, as the widget's own setting
     if (t.id === 's-bmode' && Frame.MODES.includes(t.value)) {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.borderMode = t.value;
       });
       step();
@@ -3112,14 +3115,14 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       drawCanvas(sel);
     }
     if (t.id === 's-tbold') {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.titleBold = !!t.checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-talign' && Widgets.ALIGNS.some(a => a[0] === t.value)) {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.titleAlign = t.value;
       });
       step();
@@ -3127,7 +3130,7 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     }
     if (t.id === 's-valign' && Widgets.ALIGNS.some(a => a[0] === t.value)) {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         if (w.type !== 'leaderboard') w.valueAlign = t.value;
       });
       step();
@@ -3135,21 +3138,21 @@ function edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step 
       return;
     }
     if (t.id === 's-vbold') {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.valueBold = !!t.checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-vital') {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.valueItalic = !!t.checked;
       });
       step();
       drawCanvas(sel);
     }
     if (t.id === 's-showtitle') {
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.showTitle = !!t.checked;
       });
       step();
@@ -3322,7 +3325,7 @@ function edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side,
       api.add('imagesets', set).then(async row => {
         ed.imageSets = await EditorData.choices(api, 'imagesets');
         ed.previewLoads = new Map();
-        ed.sel.forEach((x: any) => {
+        ed.sel.forEach((x: SF.Widget) => {
           x.opt = x.opt || {};
           x.opt.imageSet = row.id;
         });

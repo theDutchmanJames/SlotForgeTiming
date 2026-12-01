@@ -421,7 +421,7 @@ const RaceEngineLib = (function (root: any) {
     R.twTeams = {}; // the sets that are left of a team that shares them (Tyre Wear): { teamId: { H: 2, M: 1, ... } }
     let callId = 0,
       callYellow = false; // (2.4.0: the yellow flag that is out was raised by a call)
-    const log = (type: any, i: any, t: any, data?: any) => {
+    const log = (type: string, i: number, t: number, data?: any) => {
       const event = {
         type,
         car: i,
@@ -2741,7 +2741,7 @@ const RaceEngineLib = (function (root: any) {
       ensurePaceEligibility(c);
       const excluded = new Set([...(c.invalid || []), ...(c.removed || []), ...(c.redLaps || [])]);
       const samples = (key: any) =>
-        c.laps.filter((ms: any, n: any) => ms > 0 && !excluded.has(n) && !(c.bad || [])[n] && c.paceEligibility[n]?.[key]);
+        c.laps.filter((ms: any, n: number) => ms > 0 && !excluded.has(n) && !(c.bad || [])[n] && c.paceEligibility[n]?.[key]);
       c.psPace = samples('ps');
       c.twPace = samples('tw');
     }

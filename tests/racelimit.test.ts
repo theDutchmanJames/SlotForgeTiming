@@ -69,7 +69,7 @@ const heat = (idx: number, more: any = {}) => ({ idx, count: 3, by: 'points', li
   { name: 'Heat 2', drivers: [{ lane: 1, name: 'Alex' }, { lane: 0, name: 'Kim' }] },
   { name: 'Heat 3', drivers: [{ lane: 0, name: 'Sam' }, { lane: 1, name: 'Kim' }] }], ...more });
 const N = (h: any, phase: string, opt: any = {}) => Wd.nextHeatHtml(h, phase, opt), text = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
-ok('the widget is in the Race folder, with its settings', (() => { const d = Wd.REGISTRY.find((x: any) => x.type === 'nextheat'); return !!d && d.label === 'Next Heat' && d.group === 'Race' && !d.perLane && d.options.map((o: any) => o.key).join() === 'howmany,title,lanes,layout,countdown'; })());
+ok('the widget is in the Race folder, with its settings', (() => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'nextheat'); return !!d && d.label === 'Next Heat' && d.group === 'Race' && !d.perLane && d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'howmany,title,lanes,layout,countdown'; })());
 ok('before the start the next heat is the first one, with the drivers by lane', text(N(heat(0), 'ready')) === '|Next: Heat 1 of 3|1: Alex|2: Sam|');
 ok('the lanes are in order, whatever the order of the list', text(N(heat(1), 'ready')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|');
 ok('while a heat is racing (countdown, running, paused) or is checked after the finish (review), the next heat is the one after it', ['countdown', 'running', 'paused', 'review'].every(p => text(N(heat(0), p)) === '|Next: Heat 2 of 3|1: Kim|2: Alex|'));
@@ -93,7 +93,7 @@ ok('a final whose lanes are not picked yet shows the names without lane numbers,
   return text(N(h, 'between')) === '|Next: Final A|Alex|Sam|The lanes are picked before the start|'; })());
 ok('names are made safe', N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [{ lane: 0, name: '<b>x</b>' }] }] }, 'ready').includes('&lt;b&gt;x&lt;/b&gt;') && !N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [{ lane: 0, name: '<b>x</b>' }] }] }, 'ready').includes('<b>'));
 ok('a race that is no heat race, or a heat race without heats, shows a dash', N(null, 'running') === '–' && N({ idx: 0, list: [] }, 'running') === '–' && N({ idx: 0 }, 'running') === '–' && N(undefined, 'ready') === '–');
-ok('the sample on the layout page shows a heat with its drivers and the countdown of the break', (() => { const d = Wd.REGISTRY.find((x: any) => x.type === 'nextheat'), s = d.sample(0, { opt: {} }); return s.includes('Next: Heat 2 of 3') && s.includes('Starts in 1:30') && d.sample(0, { opt: { howmany: '2' } }).includes('Heat 3 of 3'); })());
+ok('the sample on the layout page shows a heat with its drivers and the countdown of the break', (() => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'nextheat'), s = d.sample(0, { opt: {} }); return s.includes('Next: Heat 2 of 3') && s.includes('Starts in 1:30') && d.sample(0, { opt: { howmany: '2' } }).includes('Heat 3 of 3'); })());
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log(fails ? fails + ' RACE LIMIT TESTS FAILED' : 'ALL RACE LIMIT TESTS PASSED'); process.exit(fails ? 1 : 0);

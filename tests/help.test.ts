@@ -100,7 +100,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   say(
     'Tyre Wear and Available Tyres help refers to real widgets and the Tyre Change folder',
     ['Tyre Wear', 'Available Tyres', 'Tyre Change'].every(t => tw.includes(t)) &&
-      W.REGISTRY.some((d: any) => d.label === 'Tyre Wear' && d.group === 'Tyres')
+      W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Tyre Wear' && d.group === 'Tyres')
   );
   say(
     'Tyre Wear retains mandatory stops and sets guidance and directs users to Tyre Change',
@@ -110,7 +110,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   );
   say(
     '...the Available Tyres widget it names is real: in the Layout Editor, group Tyres',
-    tw.includes('Available Tyres') && W.REGISTRY.some((d: any) => d.label === 'Available Tyres' && d.group === 'Tyres')
+    tw.includes('Available Tyres') && W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Available Tyres' && d.group === 'Tyres')
   );
   say(
     'Race Setup names Tyre Wear Systems and explains each chosen system has a switch (2.4.0: On at the start, on its own row)',
@@ -437,10 +437,10 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
         Object.keys(Dl.KINDS).filter(k => !Dl.KINDS[k].record && !Dl.KINDS[k].steady).length === 6 &&
         Object.keys(Dl.KINDS)
           .filter(k => !Dl.KINDS[k].record && !Dl.KINDS[k].steady)
-          .every(k => W.def(k).options.some((o: any) => o.key === 'leftShows')) &&
+          .every(k => W.def(k).options.some((o: SF.WidgetOptionSpec) => o.key === 'leftShows')) &&
         Object.keys(Dl.KINDS)
           .filter(k => Dl.KINDS[k].record || Dl.KINDS[k].steady)
-          .every(k => !W.def(k).options.some((o: any) => o.key === 'leftShows'))
+          .every(k => !W.def(k).options.some((o: SF.WidgetOptionSpec) => o.key === 'leftShows'))
     );
   }
   {
@@ -669,7 +669,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
     'Customization names the timing layout and describes its widgets',
     f('custom').includes('Layout Editor') &&
       f('custom').includes('widgets for lap times, flags, fuel, speed') &&
-      require('../renderer/widgets').REGISTRY.some((w: any) => w.label === 'Race Lap Counter')
+      require('../renderer/widgets').REGISTRY.some((w: SF.WidgetKind) => w.label === 'Race Lap Counter')
   );
   say(
     '1.5.0: a folder Weather widgets names the three widgets, the conditions, the units and the picture sets',
@@ -928,7 +928,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   );
   say(
     'Damage widgets, audio and the setup selector match the Help',
-    ['Damage', 'Repair Timer'].every(l => W.REGISTRY.some((d: any) => d.label === l)) &&
+    ['Damage', 'Repair Timer'].every(l => W.REGISTRY.some((d: SF.WidgetKind) => d.label === l)) &&
       A.CALLS.some((c: any) => c.group === 'Damage') &&
       f('setups').includes('Damage Systems')
   ); // (1.71.0: the groups of the form are sections now)
@@ -1412,7 +1412,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
       schema.damagesystems.groups.some((g: any) => g.title === 'Car Failures') &&
       schema.slotcars.fields.some((f: any) => f.key === 'failureFactor' && f.label.startsWith('Failure factor')) &&
       read('renderer/database.js').includes('Add the standard failures') &&
-      W.REGISTRY.some((d: any) => d.label === 'Car Failure' && d.group === 'Slotcar') &&
+      W.REGISTRY.some((d: SF.WidgetKind) => d.label === 'Car Failure' && d.group === 'Slotcar') &&
       W.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'failure') &&
       cf.includes('{failure}')
   );

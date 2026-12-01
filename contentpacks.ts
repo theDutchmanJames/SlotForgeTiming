@@ -206,7 +206,7 @@ function validate(raw: any, appVersion?: string) {
       assert(object(n) && ++count <= 80 && depth <= 6, 'Invalid or oversized widget composition.');
       if (n.kind === 'component')
         assert(
-          Compose.components().some((c: any) => c.type === n.component),
+          Compose.components().some((c: SF.WidgetKind) => c.type === n.component),
           'Unsupported embedded widget.'
         );
       if (n.children !== undefined) {

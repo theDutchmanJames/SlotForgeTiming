@@ -168,7 +168,7 @@ const WidgetDesignLib = (function (root: any) {
         enabled: r.enabled !== false
       }));
   }
-  function evaluate(raw: any, values: any = {}) {
+  function evaluate(raw: SF.DesignRule[], values: any = {}) {
     const rules = cleanRules(raw);
     for (let index = 0; index < rules.length; index++) {
       const r = rules[index],
@@ -320,7 +320,7 @@ const WidgetDesignLib = (function (root: any) {
     l.widgetStyles = [...styles, s];
     return s;
   }
-  function updateStyle(l: any, w: any, id: string) {
+  function updateStyle(l: any, w: SF.Widget, id: string) {
     const styles = cleanStyles(l.widgetStyles),
       s = styles.find(s => s.id === id);
     if (!s) return false;

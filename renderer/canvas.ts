@@ -171,7 +171,7 @@ const LiveCanvas = (() => {
   // The fullscreen view: only the widgets of the layout, as large as the window allows, without the buttons (the race is run with the keys).
   // A small bar with a way out appears when the pointer moves (or the screen is touched) and goes away again after a moment. Esc closes the view.
   // o.onClose runs once, when the view is closed (by the button, Esc or close()). Returns { nodes, root, close }: paint the nodes like those of build().
-  function fullView(layout: any, lanes: number, o: any = {}) {
+  function fullView(layout: SF.WidgetLayout, lanes: number, o: any = {}) {
     const root = document.createElement('div'),
       canvas = document.createElement('div'),
       bar = document.createElement('div'),

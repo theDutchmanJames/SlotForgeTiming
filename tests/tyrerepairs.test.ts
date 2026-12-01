@@ -12,7 +12,7 @@ for(const field of ['showPct','showLeft','showGrip'])for(const dir of ['horizont
  assert(h.includes('fg-single'));assert(!h.includes('<strong class="fg-value"></strong>'));assert(!h.includes('class="fg-detail"'));
  assert(h.includes(field==='showPct'?'62%':field==='showLeft'?'14 laps left':'grip +2%'));
 }
-const style=Ty.OPTIONS.find((o: any)=>o.key==='barStyle'),icon=Ty.OPTIONS.find((o: any)=>o.key==='showIcon');
+const style=Ty.OPTIONS.find((o: SF.WidgetOptionSpec)=>o.key==='barStyle'),icon=Ty.OPTIONS.find((o: SF.WidgetOptionSpec)=>o.key==='showIcon');
 const old={look:'bar',dir:'vertical'},before=JSON.stringify(old),fresh=W.newWidget('tyrelife',0,0,0);
 assert.equal(style.defaultOf(old),'legacy');assert(!icon.show(old));
 assert(!Ty.rowHtml(row,old).html.includes('fuel-gauge'));assert.equal(JSON.stringify(old),before);

@@ -141,7 +141,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
 }
 
 // ---- the setting ----
-{ const d = Wd.def('leaderboard'), o = d.options.find((x: any) => x.key === 'countOver');
+{ const d = Wd.def('leaderboard'), o = d.options.find((x: SF.WidgetOptionSpec) => x.key === 'countOver');
   ok('the Leaderboard widget has "Count over": this race or heat (the standard, so a layout from before looks as it did) or all heats and rounds so far', !!o && o.type === 'select' && o.default === 'heat' && o.choices.map((c: string[]) => c[0]).join() === 'heat,all' && o.choices[0][1] === 'This race or heat' && o.choices[1][1] === 'All heats and rounds so far');
   ok('...with a hint that says what it remembers and what it does not', o.hint.includes('total time') && o.hint.includes('best lap') && o.hint.includes('average') && o.hint.includes('points') && o.hint.includes('dash'));
   ok('...it is not a setting of the classic table only: it shows for a row design and for the classic table alike', !o.classic && !o.rowsOnly);
