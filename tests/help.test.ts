@@ -953,8 +953,7 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
   {
     const folders2 = Help.folders(),
       at = (id: any) => folders2.findIndex((x: any) => x.id === id),
-      sw = plain(folders2.find((x: any) => x.id === 'setupwords').body),
-      db = read('renderer/database.js');
+      sw = plain(folders2.find((x: any) => x.id === 'setupwords').body);
     say(
       '1.69.0: a folder Race Setups in words comes after Race Setup and before Session types, and is short',
       at('setupwords') === at('setups') + 1 && at('types') === at('setupwords') + 1 && sw.length < 1400
@@ -1374,7 +1373,6 @@ const helpHas = (...terms: any[]) => terms.every(t => allHelp.toLowerCase().incl
 }
 {
   const ids = folders.map((x: any) => x.id),
-    g = (id: any) => plain(folders.find((x: any) => x.id === id).body),
     cf = plain(folders.find((x: any) => x.id === 'carfailures').body),
     W = require(R + 'renderer/widgets.js'),
     Fl = require(R + 'renderer/failures.js'),

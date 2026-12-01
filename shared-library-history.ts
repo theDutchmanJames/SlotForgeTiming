@@ -2,8 +2,7 @@
 // Durable local-engine intent, created in the same transaction as Timing's
 // recoverable race evidence. Never uses a network connection or activation gate.
 const { randomUUID } = require('node:crypto');
-const R = require('./paddock-rich-delivery'),
-  H = require('./paddock-history-write');
+const R = require('./paddock-rich-delivery');
 const id = (v: any) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
 function context(s: any) {
   const c = s.paddockJournal?.sharedLibrary;

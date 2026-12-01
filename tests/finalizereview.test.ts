@@ -10,7 +10,7 @@ global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
 (global as any).Icons = { trophy: () => '<svg class="trophy"></svg>' };
 (global as any).AdjustPad = { padsHtml: () => '<div data-pad="time"></div>' };
-global.Distance = { sectorLabel: (s: any, k: any) => 'S' + k };
+global.Distance = { sectorLabel: (_s: any, k: any) => 'S' + k };
 const Review = require('../renderer/review.js');
 const RaceOver = require('../renderer/raceover.js');
 const { code, has } = require('./source.cjs');

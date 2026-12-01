@@ -627,7 +627,7 @@ const ChampLib = (function (root: any) {
     if (!c.rounds.length) out.push('It has no rounds yet.');
     c.rounds.forEach((r: any, i: any) => {
       if (!r.sessions.length) out.push(`Round ${i + 1} has no sessions.`);
-      r.sessions.forEach((s: any, k: any) => sessionProblems(c, i, k, ctx).forEach(t => out.push(t)));
+      r.sessions.forEach((_s: any, k: any) => sessionProblems(c, i, k, ctx).forEach(t => out.push(t)));
       if (r.track && !(ctx.tracks || []).some((t: any) => t.id === r.track))
         out.push(`Round ${i + 1}: its track was deleted, so the track of the race setup is used.`);
     });

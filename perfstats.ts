@@ -57,13 +57,6 @@ function createCollector(d: any) {
       return null;
     }
   };
-  const first = (a: any, f: any) => {
-    for (const x of a) {
-      const v = f(x);
-      if (v) return v;
-    }
-    return '';
-  };
 
   async function gpuDevice() {
     if (st.gpuDevice !== null) return st.gpuDevice;

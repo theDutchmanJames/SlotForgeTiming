@@ -177,7 +177,7 @@ const fileAsDataUrl = (file: any) =>
     r.onerror = () => reject(new Error('That file could not be read.'));
     r.readAsDataURL(file);
   });
-function resizeImage(file: any, max = 256, png = false) {
+function resizeImage(file: any, max = 256, _png = false) {
   // eslint-disable-line no-unused-vars
   return Picture.load(file, max, Picture.levelOf(state.settings && state.settings.pictureQuality), {
     url: { create: (f: any) => URL.createObjectURL(f), revoke: (u: any) => URL.revokeObjectURL(u) },

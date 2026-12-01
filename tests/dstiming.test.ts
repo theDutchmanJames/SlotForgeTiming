@@ -13,7 +13,7 @@ function packet({lane=1,n=1,ticks=50000,marker=false,model='ds300',control}: any
 function harness(config={},model='ds300'){
   let at=0,r=createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}],...config});
   const link=DS.createLink({now:()=>at}),faults: any[]=[];link.setConnected(true,model);
-  const binding=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: any,t: any,held: any,o: any)=>r.cross(i,t,o),onFault:(message: any)=>{faults.push(message);r.setFlag('red',at);}});
+  const binding=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: any,t: any,_held: any,o: any)=>r.cross(i,t,o),onFault:(message: any)=>{faults.push(message);r.setFlag('red',at);}});
   return {get r(){return r;},link,binding,faults,sendRaw(t: any,bytes: any){at=t;link.feed(bytes);},send(t: any,o: any){at=t;link.feed(packet({...o,model}));},start(t=0){at=t;r.start(t);binding.sync();},pause(t: any){at=t;r.pause(t);binding.sync();},resume(t: any){at=t;r.resume(t);binding.sync();},replace(){r=createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});binding.sync();}};
 }
 for(const model of ['ds200','ds300'])test(model+' preserves device precision and uses normal fuel/lap/finish processing',()=>{
@@ -168,7 +168,7 @@ test('a fresh Time Token stint does not inherit the previous stint counter',()=>
 });
 test('unpaid Time Token lanes cannot raise packet faults and can start cleanly when paid',()=>{
  let allowed=false,at=0;const faults=[],link=DS.createLink({now:()=>at}),r=createRace({type:'practice',entries:[{lane:0}]});link.setConnected(true,'ds300');r.start(0);
- const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:1,laneAllowed:()=>allowed,crossCar:(i: any,t: any,held: any,o: any)=>r.cross(i,t,o),onFault:(m: any)=>faults.push(m)});
+ const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:1,laneAllowed:()=>allowed,crossCar:(i: any,t: any,_held: any,o: any)=>r.cross(i,t,o),onFault:(m: any)=>faults.push(m)});
  link.feed(packet({n:1}));link.feed(packet({n:1,ticks:60000}));assert.equal(faults.length,0);assert.equal(r.cars[0].laps.length,0);
  allowed=true;at=100;link.feed(packet({n:40,marker:true}));at=5100;link.feed(packet({n:41}));assert.deepEqual(r.cars[0].laps,[5000]);b.off();
 });

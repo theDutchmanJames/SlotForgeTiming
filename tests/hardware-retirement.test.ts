@@ -8,7 +8,7 @@ test('removed hardware is unavailable and legacy selection cannot auto-connect a
 });
 test('Track Call uses real W packets, expires, retriggers and clears on disconnect without affecting laps',async()=>{
   let now=0,next=0;const timers=new Map(),elements=new Map();
-  for(const id of ['hw-led-call',...Array.from({length:8},(_,i)=>'hw-led-'+i)])elements.set(id,{on:false,attrs:{},classList:{toggle(k: any,v: any){elements.get(id).on=v;}},setAttribute(k: any,v: any){this.attrs[k]=v;}});
+  for(const id of ['hw-led-call',...Array.from({length:8},(_,i)=>'hw-led-'+i)])elements.set(id,{on:false,attrs:{},classList:{toggle(_k: any,v: any){elements.get(id).on=v;}},setAttribute(k: any,v: any){this.attrs[k]=v;}});
   const link=T.createLink({now:()=>now}),events: any[]=[];link.on((e: any)=>events.push(e));link.setConnected(true);
   const context=vm.createContext({Trackmate:{...T,link},Hardware:H,performance:{now:()=>now},document:{getElementById:(id: any)=>elements.get(id)},setTimeout:(f: any,ms: any)=>{timers.set(++next,{f,at:now+ms});return next;},clearTimeout:(id: any)=>timers.delete(id),console});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer/hardwareui.js'),'utf8'),context);

@@ -173,7 +173,7 @@ ok('tidy: ...also in the corner of the page, where it cannot grow outwards', t[0
   const A = box(100, 100, 50, 20), B = box(300, 160, 80, 30), C = box(200, 130, 60, 40), sel3 = [A, B, C], bb = Wd.bbox(sel3); // bb = 100,100 to 380,190
   const col = (list: any, k: any) => list.map((q: any) => q[k]).join();
   ok('align left: every left edge goes to the left edge of the selection', col(Wd.alignRects(sel3, 'left', bb), 'x') === '100,100,100');
-  ok('align right: every right edge goes to the right edge of the selection (380)', Wd.alignRects(sel3, 'right', bb).every((q: any, i: any) => q.x + q.w === 380));
+  ok('align right: every right edge goes to the right edge of the selection (380)', Wd.alignRects(sel3, 'right', bb).every((q: any, _i: any) => q.x + q.w === 380));
   ok('align center: the middle of every widget is the middle of the selection (240)', Wd.alignRects(sel3, 'center', bb).every((q: any) => q.x + q.w / 2 === 240));
   ok('align top, bottom and middle work the same way down the page', col(Wd.alignRects(sel3, 'top', bb), 'y') === '100,100,100' && Wd.alignRects(sel3, 'bottom', bb).every((q: any) => q.y + q.h === 190) && Wd.alignRects(sel3, 'middle', bb).every((q: any) => q.y + q.h / 2 === 145));
   ok('aligning across leaves the places down and the sizes alone', col(Wd.alignRects(sel3, 'left', bb), 'y') === '100,160,130' && col(Wd.alignRects(sel3, 'left', bb), 'w') === '50,80,60');

@@ -105,9 +105,9 @@ ok('...more drivers than there are sample names still show something in every ce
   ok('a cell whose text fits keeps the size of its row (and an old fit is taken away)', cs[0].style.fontSize === '' && cs[2].style.fontSize === '');
   ok('...a text twice as wide as its cell gets half the size', cs[1].style.fontSize === '50%');
   ok('...never smaller than a fifth, and a cell without width (hidden) is left alone', cs[4].style.fontSize === '20%' && cs[3].style.fontSize === '');
-  const t = []; Rows.fitText(mk([cell(), cell()]), (c: any) => { t.push('m'); return { box: 10, text: 5 }; });
+  const t = []; Rows.fitText(mk([cell(), cell()]), (_c: any) => { t.push('m'); return { box: 10, text: 5 }; });
   ok('every cell is measured', t.length === 2);
-  const order: any[] = []; const c2 = [{ style: { set fontSize(v: any) { order.push('set'); } } }, { style: { set fontSize(v: any) { order.push('set'); } } }];
+  const order: any[] = []; const c2 = [{ style: { set fontSize(_v: any) { order.push('set'); } } }, { style: { set fontSize(_v: any) { order.push('set'); } } }];
   Rows.fitText(mk(c2), () => { order.push('measure'); return { box: 10, text: 20 }; });
   ok('...all of them first and then the sizes are set (one layout of the page, not one for every cell)', order.slice(0, 4).join() === 'set,set,measure,measure' && order.slice(4).join() === 'set,set');
 }

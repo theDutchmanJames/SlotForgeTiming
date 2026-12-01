@@ -145,7 +145,7 @@ test('only the sessions of this computer that the library does not have (or has 
       personal: { items: [lap('5', 'held', 4500, 't2')], next: null },
       refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
     }),
-    historySession: async (pool: any, id: any) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as any)[id] || null })
+    historySession: async (_pool: any, id: any) => ({ deliveryStatus: ({ sent: 'delivered', held: 'attention', gone: null } as any)[id] || null })
   };
   const rows = { sent: { state: 'active' }, held: { state: 'active' }, gone: { state: 'withdrawn' } };
   const client = {

@@ -126,7 +126,7 @@ ok('ordinal', A.ordinal(2) === 'second' && A.ordinal(11) === '11th');
   delete set.calls.countdown3; ok('a call missing from an older set uses its ready-made sentence', Sound.choose(set, 'countdown3', {}, () => 0).text === '3');
   set.calls.redflag.on = false; ok('a call that is off says nothing', Sound.choose(set, 'redflag', {}) === null);
   set.calls.yellowflag.lines = [{ text: '  ', file: '' }]; ok('empty lines say nothing', Sound.choose(set, 'yellowflag', {}) === null);
-  const played: any[] = [], waiting: any[] = []; Sound.state.backend = { speak: (t: any, o: any, done: any) => { played.push(t + '@' + o.rate); waiting.push(done); }, file: (u: any, o: any, done: any) => { played.push('file'); waiting.push(done); }, stop: () => { waiting.length = 0; } };
+  const played: any[] = [], waiting: any[] = []; Sound.state.backend = { speak: (t: any, o: any, done: any) => { played.push(t + '@' + o.rate); waiting.push(done); }, file: (_u: any, _o: any, done: any) => { played.push('file'); waiting.push(done); }, stop: () => { waiting.length = 0; } };
   const s2 = Sound.defaultSet('S'); s2.rate = 1.5;
   Sound.say(s2, 'newleader', { driver: 'A' }, () => 0); Sound.say(s2, 'overtake', { driver: 'B', other: 'C', position: 'second' }, () => 0);
   ok('calls wait for each other', played.length === 1 && played[0] === 'A takes the lead@1.5');
@@ -147,7 +147,7 @@ ok('ordinal', A.ordinal(2) === 'second' && A.ordinal(11) === '11th');
   ok('your own sentence or sound file is said instead', Sound.choose({ calls: { prerace: { on: true, lines: [{ text: 'Engines ready', file: '' }] } } }, 'prerace', {}, () => 0).text === 'Engines ready' && Sound.choose({ calls: { prerace: { on: true, lines: [{ text: 'x', file: 'data:audio/wav;base64,AAAA' }] } } }, 'prerace', {}, () => 0).file === 'data:audio/wav;base64,AAAA');
   ok('the pause: 1 second when not set, otherwise 0 to 10', Sound.pauseOf() === 1 && Sound.pauseOf({}) === 1 && Sound.pauseOf({ preDelay: '' }) === 1 && Sound.pauseOf({ preDelay: 'x' }) === 1 && Sound.pauseOf({ preDelay: 0 }) === 0 && Sound.pauseOf({ preDelay: 2.5 }) === 2.5 && Sound.pauseOf({ preDelay: 99 }) === 10 && Sound.pauseOf({ preDelay: -4 }) === 0 && Sound.pauseOf({ preDelay: '3' }) === 3);
   // saying it: the callback comes when it has been said
-  const played: any[] = [], waiting: any[] = []; Sound.state.backend = { speak: (t: any, o: any, done: any) => { played.push(t); waiting.push(done); }, file: (u: any, o: any, done: any) => { played.push('file'); waiting.push(done); }, stop: () => { waiting.length = 0; } };
+  const played: any[] = [], waiting: any[] = []; Sound.state.backend = { speak: (t: any, _o: any, done: any) => { played.push(t); waiting.push(done); }, file: (_u: any, _o: any, done: any) => { played.push('file'); waiting.push(done); }, stop: () => { waiting.length = 0; } };
   Sound.stop(); played.length = 0; let after = 0; const said = Sound.say(set, 'prerace', {}, () => 0, () => { after++; });
   ok('it is spoken at once, and the callback has not come yet', said && said.text.startsWith('Drivers, get ready') && played.length === 1 && after === 0);
   waiting.shift()(); ok('...the callback comes when it has been said, once', after === 1 && (Sound.state.busy === false));
@@ -294,7 +294,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
 // the variables
 {
   const e = mk2({ laps: 3 }, two), a = A.create({ lapLimit: 3, driverBy: 'callsign' }); e.start(0); a.observe(e, { phase: 'running', now: 0 });
-  e.cross(0, 4000); const ev = a.observe(e, { phase: 'running', now: 4000 }); e.cross(1, 5000); const ev2 = a.observe(e, { phase: 'running', now: 5000 });
+  e.cross(0, 4000); a.observe(e, { phase: 'running', now: 4000 }); e.cross(1, 5000); a.observe(e, { phase: 'running', now: 5000 });
   e.cross(0, 8000); const ev3 = a.observe(e, { phase: 'running', now: 8000 });
   const lastlap = ev3.find((x: any) => x.call === 'lastlap');
   ok('the car and the best lap are in the values (the best lap as spoken, the car as entered)', lastlap && lastlap.vars.car === 'NSR GT40' && lastlap.vars.best === '4.00' && lastlap.vars.driver === 'ALX');
@@ -508,7 +508,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
   }
   // not again within
   { const sets = (calls: any, id = 'S1') => ({ id, calls: Object.fromEntries(Object.entries<any>(calls).map(([k, v]) => [k, { on: true, lines: [L(k)], ...v }])) });
-    const played = [], waiting: any[] = []; Sound.state.backend = { speak: (t: any, o: any, done: any) => { played.push(t); waiting.push(done); }, file: (u: any, o: any, done: any) => { played.push('file'); waiting.push(done); }, stop: () => { waiting.length = 0; } };
+    const played = [], waiting: any[] = []; Sound.state.backend = { speak: (t: any, _o: any, done: any) => { played.push(t); waiting.push(done); }, file: (_u: any, _o: any, done: any) => { played.push('file'); waiting.push(done); }, stop: () => { waiting.length = 0; } };
     let clock = 1000; Sound.state.now = () => clock; Sound.stop(); Sound.resetCool();
     const say = (set: any, id: any, facts: any, vars = { driver: 'Alex' }) => { const r = Sound.say(set, id, vars, () => 0, undefined, facts); while (waiting.length) waiting.shift()(); return r; };
     let set = sets({ overtake: { cooldown: 10 } });

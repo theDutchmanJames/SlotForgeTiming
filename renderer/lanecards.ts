@@ -483,7 +483,7 @@ const LaneCards = (() => {
         }
         if (v.failures.length && cd.failRadios.length !== v.failures.length + 1) {
           cd.failList.innerHTML = '';
-          cd.failRadios = [{ k: -1, name: 'At random', chance: '' }, ...v.failures].map((f, i) => {
+          cd.failRadios = [{ k: -1, name: 'At random', chance: '' }, ...v.failures].map((f, _i) => {
             const id = `lcf-${cd.lane}-${f.k}`,
               r = h('input', null, { type: 'radio', name: `lcf-${cd.lane}`, id, value: f.k, 'data-lc-failk': f.k });
             if (f.k === -1) r.checked = true;

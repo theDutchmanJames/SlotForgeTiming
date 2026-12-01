@@ -28,7 +28,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 
 // ---- export and import ----
 { const a = tmp(), d1 = a.add('drivers', { name: 'Alex' }), d2 = a.add('drivers', { name: 'Sam' }), d3 = a.add('drivers', { name: 'Kim' });
-  const team = a.add('teams', { name: 'Red', drivers: [d2.id, d1.id], picture: 'data:y' }), other = a.add('teams', { name: 'Blue', drivers: [d3.id] });
+  const team = a.add('teams', { name: 'Red', drivers: [d2.id, d1.id], picture: 'data:y' }); a.add('teams', { name: 'Blue', drivers: [d3.id] });
   const withDeps = T.collect(a.data, { teams: [team.id] }, true), without = T.collect(a.data, { teams: [team.id] }, false);
   ok('a team brings its drivers (only its own)', withDeps.items.teams.length === 1 && withDeps.items.drivers.map((d: any) => d.name).sort().join() === 'Alex,Sam' && Object.keys(without.items).join() === 'teams');
   ok('what a team uses is listed as a dependency, not required', (dp => dp.drivers.length === 2 && dp.drivers.every((x: any) => x.required === false) && !dp.teams)(T.dependencies(a.data, { teams: [team.id] })));
@@ -90,7 +90,6 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 
 // ---- a rotation whose participants are teams ----
 { const Rot = require('../renderer/rotation.js');
-  const base = Rot.blank ? Rot.blank(4, 2) : null;
   const rec = Rot.clean({ name: 'Endurance', participants: 4, lanes: 2, heats: [{ places: [{ p: 0, lane: 0 }, { p: 1, lane: 1 }] }, { places: [{ p: 2, lane: 0 }, { p: 3, lane: 1 }] }] });
   ok('a rotation has drivers as its participants unless it says teams; the record stays as it was', !('participantsAre' in rec) && !Rot.isTeams(rec) && Rot.nameOf(rec, 0) === 'Participant 1' && Rot.shortOf(rec, 0) === 'P1' && Rot.describe(rec) === '4 participants, 2 lanes, 2 heats');
   let res = Rot.setParticipantsAre(rec, 'teams');

@@ -105,7 +105,7 @@ test('records of races not yet in the library come from the delivery list; with 
         refs: { tracks: [], drivers: [], slotcars: [], sessions: [] }
       }
     ),
-    historySession: async (pool: any, id: any) => (
+    historySession: async (_pool: any, id: any) => (
       read.push(id),
       {
         laps: id === 'held' ? [lap('1', 'held', 't1'), { ...lap('4', 'held', 't1'), time: 4500 }] : [lap('2', 'sent', 't2')],

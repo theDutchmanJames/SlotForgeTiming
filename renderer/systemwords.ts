@@ -85,7 +85,6 @@ const SystemWordsLib = (function (root: any) {
 
   // ---------------------------------------------------------------- Penalty system
   const KIND_NAME = { drivethrough: 'Drivethrough', stopgo: 'Stop-and-Go' };
-  const stepsText = (P: any) => P.steps.map(([p, s]: any) => `${p} = ${round(s)} s`);
   function penaltyOf(v: any) {
     const types = typesOf(v.types);
     const P = eng().penaltyConfig({
@@ -424,7 +423,7 @@ const SystemWordsLib = (function (root: any) {
   }
 
   function describeDamage(v: any) {
-    const { D, levels, incidents, failures, on } = damageOf(v),
+    const { D, levels: _levels, incidents, failures, on } = damageOf(v),
       L = D.levels,
       nFail = failures.length;
     const pills = [{ text: L.length ? `${(VERB as any)[L[0].action]} from ${pts(L[0].from)}` : 'No levels', tone: 'hi' }];
@@ -1244,7 +1243,7 @@ const SystemWordsLib = (function (root: any) {
     };
   }
   function describePushSave(v: any) {
-    const { PS, C, bad } = pushSaveOf(v),
+    const { PS: _PS, C, bad } = pushSaveOf(v),
       t = C.tyres,
       f = C.fuel;
     if (C.mode === 'median') {

@@ -224,7 +224,7 @@
     const sections = [],
       segments = [];
     let total = 0;
-    const order = direction === 1 ? route.sections.map((s: any, i: any) => i) : route.sections.map((s: any, i: any) => i).reverse();
+    const order = direction === 1 ? route.sections.map((_s: any, i: any) => i) : route.sections.map((_s: any, i: any) => i).reverse();
     for (const i of order) {
       const s = route.sections[i],
         old = route.segments[i],

@@ -98,7 +98,7 @@ const RaceControlLib = (function (root: any) {
   // the whole bar at once (the tests, and a first look)
   function barHtml(o: any) {
     const p = parts(o);
-    return shell(o.race).replace(/(data-rc-part="(state|clock|ctl|pills)"[^>]*>)/g, (m, open, k) => open + (p as any)[k]);
+    return shell(o.race).replace(/(data-rc-part="(state|clock|ctl|pills)"[^>]*>)/g, (_m, open, k) => open + (p as any)[k]);
   }
   // the calls that wait: the lane in its colour, who called, when, how long it waits, and the decisions; o.penalty: a penalty system is on
   function callsHtml(calls: any, o: any = {}) {

@@ -331,7 +331,7 @@ const RaceReportLib = (function (root: any) {
         .join('');
     const step = list.length > 150 ? 25 : list.length > 60 ? 10 : 5;
     const xl = list
-      .map((l: any, i: any) =>
+      .map((_l: any, i: any) =>
         (i + 1) % step === 0 || i === 0 ? `<text class="rc-xl" x="${x(i).toFixed(1)}" y="${H - 2}">${i + 1}</text>` : ''
       )
       .join('');
@@ -370,7 +370,7 @@ const RaceReportLib = (function (root: any) {
   // ---- the parts of the pages ----
   const disc = (lane: any, big?: any) =>
     lane ? `<span class="ln${big ? ' ln-big' : ''}" style="--c:${laneColor(lane)}">${lane}</span>` : '';
-  function head({ session, label, dateText, kicker, title, sub, right }: any) {
+  function head({ session, label: _label, dateText: _dateText, kicker, title, sub, right }: any) {
     const d: any = session && session.date ? new Date(session.date) : null; // (isNaN of a Date: its time)
     return `<header class="rp-head"><div class="rp-ht"><span class="rp-k">${esc(kicker)}</span><h1>${esc(title)}</h1><p class="rp-meta">${sub}</p></div><div class="rp-hr">${right || ''}${
       d && !isNaN(d)
@@ -378,7 +378,7 @@ const RaceReportLib = (function (root: any) {
         : ''
     }</div></header><div class="rp-check" aria-hidden="true"></div>`;
   }
-  function podium(session: any, rows: any, figs: any) {
+  function podium(session: any, rows: any, _figs: any) {
     const top = rows.slice(0, 3);
     if (!top.length) return '';
     const card = (x: any, i: any) =>

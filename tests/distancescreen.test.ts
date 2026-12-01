@@ -26,7 +26,6 @@ const saved: any[] = [], writes = [];
 const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
@@ -52,18 +51,13 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
 const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
 
 const events = (type: any) => eng().events.filter((e: any) => e.type === type);
-const give = (lane: any, n: any) => E('dmpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { n: String(n) }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
-const car = (i: any) => eng().cars[i];
 const lookOf0 = (i: any) => eng().enLook(i, nowMs());
-const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), live.phase)');
 
 
 (async () => {
@@ -473,7 +467,7 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
     // the total time of a car that is on track runs on with the clock, so two screens drawn a moment apart can differ in that column only
     const noTotal = (t: any) => t.replace(/(\d+ \S+ \d+ (?:[\d.]+|\u2013) (?:[\d.]+|\u2013)) [\d.]+/g, '$1 T');
     const click = (rv: any, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
-    const viewerBoard = (opt: any, extra?: any) => run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const S = v.shared(performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(opt)} }, { ...S, rowDesigns: ${JSON.stringify(store.rowdesigns)} }).html; })()`);
+    const viewerBoard = (opt: any, _extra?: any) => run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const S = v.shared(performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(opt)} }, { ...S, rowDesigns: ${JSON.stringify(store.rowdesigns)} }).html; })()`);
     kept.snap = null;
     await openRace(oset(), ptrack, rows(1, 2, 3));
     run('state.autoFinalize = false');
@@ -497,7 +491,6 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
     say('...the heat that is kept for a restart holds them too (memoBy: 2 drivers with their lap times)', !!kept.snap && !!kept.snap.heat && Array.isArray(kept.snap.heat.memoBy) && kept.snap.heat.memoBy.length === 2 && kept.snap.heat.memoBy.every((e: any) => e[1].laps.length === 2 && e[1].n === 1));
     say('between the heats the overall board still shows all three drivers with what they did (3, 2 and 0 laps: 1 lap and 3 laps behind the leader)', text(board('lbAll')).includes(out1) && text(board('lbAll')).includes('+1 lap') && text(board('lbAll')).includes('+3 laps'));
     key(' '); await until(() => phase() === 'running', 8000); await wait(60);
-    const third = ['Alex', 'Sam', 'Kim'].filter(n => eng().cars.some((c: any) => c.driverName === n));
     await lapOn(ln(0)); await wait(60);
     const dyn = sent.dyn!.heat;
     say('in heat 2 the order is that of the standing including the heat that runs: the live link carries it (a lap of the first car in heat 2 is counted at once)', Array.isArray(dyn.order) && dyn.order.length === 3 && dyn.ovBy === 'laps' && dyn.order.every((x: any) => x[1] === null || Number.isFinite(x[1])));

@@ -128,7 +128,6 @@ ok('callsign widget', C('callsign', 0).html === 'ALX' && C('callsign', 1).html =
 const ll = C('lastlap', 0, 16000, undefined, { lapsPerColumn: 2, columns: 2 }).html;
 ok('last lap list: newest first (3 laps shown, 5.100 newest)', ll.indexOf('5.100') < ll.indexOf('5.200') && (ll.match(/class="lli(?: ll-newest)?"/g) || []).length === 3);
 ok('last lap list: 2 rows per column, 2 columns', (ll.match(/class="llcol"/g)||[]).length===2 && ll.includes('--ll-cols:2'));
-const many = { lapsPerColumn: 10, columns: 2 };
 const big = require('../renderer/widgets.js').lapListHtml(Array.from({ length: 30 }, (_, i) => 'L' + i), 10, 2);
 ok('10 per column x 2 columns = 20 laps', (big.match(/class="lli(?: ll-newest)?"/g) || []).length === 20 && big.indexOf('L0') < big.indexOf('L1'));
 ok('last lap default: just the newest lap as plain text', C('lastlap', 0).html === '5.100');
@@ -157,7 +156,7 @@ ok('the Race Flag widget always shows a flag, never the countdown: Ready before 
   const W = require('../renderer/widgets.js'), txt = { flagStyle: 'text' }, start = C('flag', null, 0, { phase: 'countdown', lights: 2 }, txt).html; eng.flag = 'red'; const restart = C('flag', null, 0, { phase: 'countdown', lights: 2 }, txt).html; eng.flag = '';
   return start === 'Ready' && restart === 'RED FLAG' && !W.FLAG_STATES.some((x: any) => x[0] === 'countdown') && W.FLAG_STATES.length === 7; })());
 ok('the Race Flag widget draws a flag in the colour of the flag by default, with no yellow or red background', (() => {
-  const W = require('../renderer/widgets.js'), at = (st: any, flag?: any) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }); eng.flag = ''; return r; };
+  require('../renderer/widgets.js'); const at = (st: any, flag?: any) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }); eng.flag = ''; return r; };
   const g = at('running'), y = at('running', 'yellow'), r = at('running', 'red'), p = at('paused'), f = at('finished'), b = at('between'), rd = at('ready');
   const fill = (o: any) => (o.html.match(/<path d="M[^"]*" fill="(#[0-9a-f]{3,6})"/) || [])[1];
   return fill(g) === '#2ecc40' && fill(y) === '#ffd400' && fill(r) === '#d62828' && fill(rd) === '#4c9aff' && fill(p) === '#8a93a0'
@@ -175,7 +174,7 @@ ok('Flag style: a widget made before the choice keeps its look (pictures: Image 
   return f({}) === 'flags' && f(undefined) === 'flags' && f({ imageSet: 'S' }) === 'images' && f({ img_red: 'x.png' }) === 'images' && f({ flagShow: 'text' }) === 'text' && f({ flagStyle: 'leds', imageSet: 'S' }) === 'leds' && f({ flagStyle: 'nonsense' }) === 'flags'; })());
 ok('the Flags style can be mirrored: same flag, flying to the left from a pole on the right', (() => { const a = C('flag', null, 16000, undefined, { flagMirror: true }).html, b = C('flag', null, 16000, undefined, {}).html;
   return a.includes('<g transform="matrix(-1 0 0 1 22 0)">') && !b.includes('<g ') && a.replace(/<g transform="[^"]*">|<\/g>/g, '') === b && C('flag', null, 16000, undefined, { flagStyle: 'leds', flagMirror: true }).html === C('flag', null, 16000, undefined, { flagStyle: 'leds' }).html; })());
-ok('the LED style shows a round lens in the colour of the state: green racing, yellow, red, blue ready, grey with pause bars, a chequered lens at the end', (() => { const W = require('../renderer/widgets.js'), at = (st: any, flag?: any) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }, { flagStyle: 'leds' }); eng.flag = ''; return r; };
+ok('the LED style shows a round lens in the colour of the state: green racing, yellow, red, blue ready, grey with pause bars, a chequered lens at the end', (() => { require('../renderer/widgets.js'); const at = (st: any, flag?: any) => { eng.flag = flag || ''; const r = C('flag', null, 0, { phase: st }, { flagStyle: 'leds' }); eng.flag = ''; return r; };
   const lens = (o: any) => (o.html.match(/<circle cx="11" cy="10.4" r="5.6" fill="(#[0-9a-f]{3,6})"/) || [])[1];
   const g = at('running'), y = at('running', 'yellow'), r = at('running', 'red'), rd = at('ready'), p = at('paused'), f = at('finished'), b = at('between');
   return lens(g) === '#2ecc40' && lens(y) === '#ffd400' && lens(r) === '#d62828' && lens(rd) === '#4c9aff' && lens(p) === '#8a93a0' && lens(f) === '#fff' && lens(b) === '#fff'

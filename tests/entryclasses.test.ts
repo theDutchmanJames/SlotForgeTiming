@@ -7,8 +7,6 @@ const test = require('node:test'),
 const MC = require('../renderer/multiclass.js');
 const { code, has } = require('./source.cjs');
 
-const gt = { id: 'gt', name: 'GT3' },
-  lmp = { id: 'lmp', name: 'LMP' };
 const p = MC.clean({ name: 'GT and LMP', assignment: 'roster', classes: [{ id: 'gt' }, { id: 'lmp' }], driverClasses: [{ driverId: 'anna', classId: 'gt' }] });
 const db = {
   cars: [

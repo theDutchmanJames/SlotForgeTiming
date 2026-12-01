@@ -19,7 +19,7 @@ function qualify(t: any,enabled=true){
 }
 const oldPayload=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/normal.json')));
 for(const kind of ['json','sqlite'])test(kind+': negotiated rich capability survives connection command and reopen, and downgrade clears it without rebinding queued results',async (t: any)=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-negotiation-')),Database=require('../db'),Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{Paddock}=require('../paddock'),{JsonPaddockStorage,SqlitePaddockStorage}=require('../paddock-storage');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-negotiation-')),Database=require('../db'),Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{Paddock}=require('../paddock'),{JsonPaddockStorage: _JsonPaddockStorage,SqlitePaddockStorage}=require('../paddock-storage');
  const originalFile=path.join(root,'original.json'),work=path.join(root,'work');let db=new Database(originalFile),client: any,p: any;
  const base={address:'http://127.0.0.1:51234',databaseId:'paddock-demo',name:'Test host',mode:'local',localKey:'a'.repeat(64)+'.json',automatic:true,timing:true,results:true};
  db.data.paddock={sourceId:'timing',connection:{...base,historyGuard:{version:1,databaseId:base.databaseId,recoveryId:'old-generation'}},withdrawals:[]};

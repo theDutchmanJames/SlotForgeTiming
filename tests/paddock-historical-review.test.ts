@@ -63,7 +63,7 @@ test('review wording and evidence preview are explicit and escape untrusted name
  const ui=require('../renderer/paddockhistorical'),p=E.preview(evidence(),'collection');p.name='<script>';const html=ui.previewHtml(p);assert(html.includes('<header') || html.includes('class="hr-race"'),'2.4.0 Review Sheet: the race as a head');assert(html.includes('class="hr-notice"'),'the notice as a callout');assert(html.includes('<span class="hr-tag warn">No recorded collection identity — not linked automatically</span>'),'a driver without a collection car is tagged as a warning');assert(html.includes('<details class="hr-fine"><summary>What is sent, and the limits</summary>'),'the fine print folded away');assert(html.includes('&lt;script&gt;'));assert(html.includes('Received is not accepted'));assert(html.includes('approval is not available'));assert(html.includes('not linked automatically'));assert(html.includes('virtual replay summaries stay'));
 });
 test('SQLite legacy export/restore and JSON conversion retain immutable evidence and receipts',async (t: any)=>{
- const f=await fixture(t,'json');f.p.call=async(route: any,q: any)=>{if(q)return mockReceipt(q);throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});};const row=await f.submit();await f.db.writesIdle();
+ const f=await fixture(t,'json');f.p.call=async(_route: any,q: any)=>{if(q)return mockReceipt(q);throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});};const row=await f.submit();await f.db.writesIdle();
  const frozen=await f.p.storage.historicalRead({kind:'get',id:row.id,full:true});
  const converted=path.join(f.dir,'converted');require('../sqlite-migration').migrateCopy({source:f.db.file,destination:converted});const work=path.join(f.dir,'converted-work');require('../sqlite-working').forkCopy(converted,work);const worker=new Client();await worker.openWorking(work);
  try{
@@ -96,7 +96,7 @@ test('preview verifies input limits and immutable snapshots with many laps',asyn
  await assert.rejects(f.p.historicalReview({action:'submit',...preview}),/8 MiB/);assert.equal(sent,0);assert.deepEqual(await f.p.historicalReview({action:'list'}),[]);
 });
 test('SQLite polling and status persistence never hydrate frozen lap evidence',async (t: any)=>{
- const f=await fixture(t,'sqlite');f.p.call=async(route: any,q: any)=>{if(q)return mockReceipt(q);throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});};const row=await f.submit();await f.worker().close();
+ const f=await fixture(t,'sqlite');f.p.call=async(_route: any,q: any)=>{if(q)return mockReceipt(q);throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});};const row=await f.submit();await f.worker().close();
  const store=new(require('../sqlite-working').WorkingStore)(path.join(f.dir,'work'));try{
   const before=store.get(S.ROOT,row.id,true).value,original=store.get.bind(store);store.get=(entity: any,id: any,full: any)=>{assert.notEqual(entity,S.ROOT,'lightweight polling must not get the full journal');return original(entity,id,full);};
   const a=S.sqlAdapter(store);assert.equal(S.read(a,{kind:'get',id:row.id}).request.items[0].bundle,undefined);assert.equal(S.read(a,{kind:'list'})[0].state,'pending');
@@ -110,7 +110,7 @@ test('deleted local sessions retain their independent cancellation and recovery 
  assert.equal((await f.p.historicalReview({action:'cancel',id:row.id})).items[0].status,'cancelled');assert.deepEqual((await f.p.storage.historicalRead({kind:'get',id:row.id,full:true})).evidence,before.evidence);
 });
 test('background poll is bounded, defers recently checked receipts and pauses racing',async (t: any)=>{
- const f=await fixture(t,'json');let r: any,calls=0;f.p.call=async(route: any,q: any)=>{calls++;if(q)r=mockReceipt(q);if(!r)throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});return r;};const row=await f.submit();calls=0;
+ const f=await fixture(t,'json');let r: any,calls=0;f.p.call=async(_route: any,q: any)=>{calls++;if(q)r=mockReceipt(q);if(!r)throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});return r;};const row=await f.submit();calls=0;
  await f.p.syncHistoricalReviews();assert.equal(calls,0);f.db.data[S.ROOT][0].nextAttempt=0;f.p.isRacing=()=>true;await f.p.syncHistoricalReviews();assert.equal(calls,0);f.p.isRacing=()=>false;await f.p.syncHistoricalReviews();assert.equal(calls,1);assert.equal((await f.p.historicalReview({action:'list'}))[0].id,row.id);
 });
 

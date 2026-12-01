@@ -6,7 +6,7 @@ const source=JSON.parse(fs.readFileSync(path.resolve(root,'../../source.json')))
 async function request(code: any){for(let n=0;;n++){try{return await js('timing',code);}catch(e: any){if(n===5||!e.message.includes('Wait for the current Paddock operation.'))throw e;await new Promise(r=>setTimeout(r,250*(n+1)));}}}
 async function ready(){await until('timing','!!state.schema.slotcars');await until('timing','!(await api.paddockStatus()).busy');}
 async function stats(){return request("return (await api.paddockHistory({kind:'statistics',carId:'car-a',protocol:'shared'})).value");}
-async function view(id: any,revision: any){
+async function view(_id: any,revision: any){
  await request("state.tab='database';state.sub='results';state.resultsSub='racing';await render();");
  await until('timing',`[...document.querySelectorAll('.central-session')].some(x=>x.textContent.includes('Interrupted measured qualification')&&x.textContent.includes('revision ${revision}'))`);
  await request("[...document.querySelectorAll('.central-session')].find(x=>x.textContent.includes('Interrupted measured qualification')).open=true;");

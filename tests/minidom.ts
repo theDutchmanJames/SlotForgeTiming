@@ -26,7 +26,7 @@ class El {
     this.tag = String(tag).toLowerCase(); this.doc = doc; this.parent = null; this.children = []; this.attrs = {}; this.className = ''; this.hidden = false; this.disabled = false; this.checked = false; this.value = ''; this.style = new Proxy({}, { get: (t, k) => (k in t ? (t as any)[k] : /^(setProperty|removeProperty|getPropertyValue)$/.test(String(k)) ? () => '' : undefined) });
     this.classList = { add: (...c: any[]) => { const l = this.className.split(/\s+/).filter(Boolean); c.forEach(x => { if (!l.includes(x)) l.push(x); }); this.className = l.join(' '); }, remove: (...c: any[]) => { this.className = this.className.split(/\s+/).filter((x: any) => x && !c.includes(x)).join(' '); }, toggle: (c: any, f: any) => { const has = this.className.split(/\s+/).includes(c), on = f === undefined ? !has : !!f; this.classList[on ? 'add' : 'remove'](c); return on; }, contains: (c: any) => this.className.split(/\s+/).includes(c) };
     this._text = ''; this._html = ''; this.isRoot = false; this.focused = false; this.title = '';
-    this.dataset = new Proxy({}, { get: (t, k) => (typeof k === 'string' && this.attrs[kebab(k)] !== undefined ? this.attrs[kebab(k)] : undefined), set: (t, k, v) => { this.attrs[kebab(k)] = String(v); return true; }, has: (t, k) => this.attrs[kebab(k)] !== undefined });
+    this.dataset = new Proxy({}, { get: (_t, k) => (typeof k === 'string' && this.attrs[kebab(k)] !== undefined ? this.attrs[kebab(k)] : undefined), set: (_t, k, v) => { this.attrs[kebab(k)] = String(v); return true; }, has: (_t, k) => this.attrs[kebab(k)] !== undefined });
     doc.created.push(this);
   }
   get textContent() { return this._text; }

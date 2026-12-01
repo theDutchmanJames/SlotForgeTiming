@@ -45,7 +45,7 @@ const PitHoldLib = (function (root: any) {
     h.returned = false;
     h.departureAt = null;
   }
-  function observe(h: any, c: any, at: any, on: any) {
+  function observe(h: any, _c: any, at: any, on: any) {
     if (at < h.observedAt) return;
     const previous = h.covered;
     h.observedAt = at;

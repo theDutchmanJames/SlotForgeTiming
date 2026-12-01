@@ -181,7 +181,6 @@ function drawAudioSetEditor(box: any) {
   const ambCallHtml = (def: any) => {
     const cc = d.calls[def.id] || (d.calls[def.id] = { on: true, lines: [] }),
       o = def.opts || [],
-      hasDriver = def.vars.includes('driver'),
       at = (k: any) => `data-ambopt="${k}:${def.id}"`;
     const vol = cc.vol === undefined ? '' : cc.vol,
       delay = Number(cc.delay) > 0 ? cc.delay : '';
@@ -249,9 +248,6 @@ function drawAudioSetEditor(box: any) {
         Announcer.VARS
       )
         .map(([k, t]) => {
-          const used = Announcer.CALLS.filter(
-            c => c.vars.includes(k) || (Announcer.EVERY_DRIVER.includes(k) && c.vars.includes('driver'))
-          ).map(c => c.label);
           return `<tr><td><code>{${k}}</code></td><td>${esc(t)}</td><td>${esc((Announcer.SAMPLE as any)[k])}</td><td class="muted">${esc(
             Announcer.CALLS.filter(c => AudioCalls.variablesFor(c).includes(k))
               .map(AudioCalls.title)

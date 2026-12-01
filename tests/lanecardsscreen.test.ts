@@ -54,19 +54,13 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
 const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
 
 const car = (i: any) => eng().cars[i];
-const events = (type: any) => eng().events.filter((e: any) => e.type === type);
-const ctrlKey = (n: any) => run('live').key({ key: String(n), code: 'Digit' + n, ctrlKey: true, target: { matches: () => false }, preventDefault() {} });
-const shiftKey = (n: any) => run('live').key({ key: '!', code: 'Digit' + n, shiftKey: true, target: { matches: () => false }, preventDefault() {} });
 const folders = () => [...E('racehost').innerHTML.matchAll(/class="dbfolder dirfolder(?: dir-(\w+))?" data-dirf="(\w+)"(?: id="([\w-]+)")?( open)?>/g)].map(m => ({ tone: m[1] || '', id: m[2], dom: m[3], open: !!m[4] }));
-const btn = (arr: any, i: any) => run(`live.${arr}[${i}].b`);
 const cardOf = (lane: any) => dom.created.filter((e: any) => e.attrs['data-lc-lane'] === String(lane)).pop();
 const padOf = (lane: any, g: any) => cardOf(lane).querySelector(`[data-pad="${g}"]`);
 const plus = (lane: any, g: any) => padOf(lane, g).querySelector('.lc-pp'), minus = (lane: any, g: any) => padOf(lane, g).querySelector('.lc-pm'), value = (lane: any, g: any) => padOf(lane, g).querySelector('.lc-val');

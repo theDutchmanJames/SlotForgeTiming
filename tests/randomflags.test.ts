@@ -133,7 +133,7 @@ const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, r
   R.setFlag('yellow', t); t = drive(R, t, t + 200);
   ok('...at once, as the gap since the last flag was never started', R.flag === 'yellow' && of(R, 'randomflag').length === 1 && of(R, 'randomflag')[0].n === 1); }
 { const R = started(two);
-  drive(R, 0, 14000); R.call(1, 14050); const t = drive(R, 14000, 14200);
+  drive(R, 0, 14000); R.call(1, 14050); drive(R, 14000, 14200);
   ok('a marshal call makes the same yellow flag; the random flag waits behind it and does not take it over', R.flag === 'yellow' && of(R, 'randomflag').length === 0 && R.calls.length === 1); }
 { const R = started(two);
   let t = drive(R, 0, 14100); R.setFlag('red', t + 50);

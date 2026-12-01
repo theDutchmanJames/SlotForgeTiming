@@ -935,7 +935,6 @@ const asyncTests = async () => {
     }
     ok('...and made again after that', later.tables[0].bytes > st.tables[0].bytes + 800000);
     const f0 = d.stats.failed,
-      realWrite = d.save,
       realRename = fs.renameSync;
     fs.renameSync = () => {
       throw new Error('locked');
@@ -1914,8 +1913,7 @@ const asyncTests = async () => {
   }
   {
     // main.js: the background save is switched on from the settings, every change waits for the file, the restore waits for what is on its way, the setting switches it
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'),
-      tr = fs.readFileSync(path.join(__dirname, '..', 'transfer.js'), 'utf8');
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
     ok(
       'main.js initializes JSON background-save mode from persisted settings and skips it for SQLite',
       main.includes('db.bg = backgroundOn(lifecycle.settings())') &&

@@ -1887,7 +1887,7 @@ const WidgetsLib = (function (root: any) {
   function distributeRects(list: any, axis: any) {
     const pos = axis === 'x' ? 'x' : 'y',
       size = axis === 'x' ? 'w' : 'h';
-    const order = list.map((g: any, i: any) => i).sort((a: any, b: any) => list[a][pos] - list[b][pos] || a - b);
+    const order = list.map((_g: any, i: any) => i).sort((a: any, b: any) => list[a][pos] - list[b][pos] || a - b);
     if (order.length < 3) return list.map((g: any) => ({ x: g.x, y: g.y, w: g.w, h: g.h }));
     const first = list[order[0]],
       last = list[order[order.length - 1]];
@@ -1904,7 +1904,7 @@ const WidgetsLib = (function (root: any) {
     return out;
   }
   // Mirrored places. kind: 'sel-x' left to right inside the box of the list, 'page-x' around the middle of the page, 'sel-y' top to bottom inside the box of the list
-  function mirrorRects(list: any, kind: any, W: any, H: any) {
+  function mirrorRects(list: any, kind: any, W: any, _H: any) {
     const b = bbox(list);
     return list.map((g: any) => {
       const q = { x: g.x, y: g.y, w: g.w, h: g.h };

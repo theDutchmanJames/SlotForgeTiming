@@ -1,7 +1,7 @@
 'use strict';
 // Two faults found by running a real keyboard race: the finished race was refused by the shared library for
 // sub-microsecond rounding, and the race page went blank after the director finalized or deleted the results.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict');
 const M=require('../paddock-rich-mapper');
 const {s,L}=require('./fixtures/rich-mapper-rounding/keyboard-race.json');
 const db=Object.values<any>(s.paddockJournal.captures)[0].configuration.databaseId;

@@ -4,7 +4,7 @@ const W = require('../renderer/rotationwords.js'), Rot = require('../renderer/ro
 let fails = 0; const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const text = (parts: any) => parts.map((p: any) => p.t).join('');
 const bold = (parts: any) => parts.filter((p: any) => p.b).map((p: any) => p.t);
-const grid = (rows: any) => rows.map((places: any, i: any) => ({ label: '', locked: false, places: places.map((p: any, lane: any) => ({ p, lane })) }));
+const grid = (rows: any) => rows.map((places: any, _i: any) => ({ label: '', locked: false, places: places.map((p: any, lane: any) => ({ p, lane })) }));
 // the rotation of the design board: 8 participants on 4 lanes, 6 heats of 4, everybody races 3 heats, heat 1 is locked, P7 and P8 race one lane twice
 const board = (o: any = {}) => {
   const heats = grid([[0, 1, 2, 3], [4, 5, 6, 7], [1, 0, 5, 4], [2, 3, 6, 7], [3, 2, 7, 6], [5, 4, 1, 0]]); heats[0].locked = true;

@@ -189,7 +189,7 @@ const Review = (() => {
     return { t, inv, rem, red, pit, short, long, tags, kind, flagged: kind !== 'ok' };
   }
   const cleanMedian = (c: any) =>
-    median(c.laps.filter((t: any, k: any) => !c.invalid.includes(k) && !c.removed.includes(k) && !(c.redLaps || []).includes(k)));
+    median(c.laps.filter((_t: any, k: any) => !c.invalid.includes(k) && !c.removed.includes(k) && !(c.redLaps || []).includes(k)));
   // one bar per lap, its height the lap time: the tiny chart of a row of the classification, and the big one of the explorer
   function lapChart(c: any, o: any) {
     const n = c.laps.length;
@@ -197,7 +197,7 @@ const Review = (() => {
     const med = o.med,
       facts = c.laps.map((_: any, k: any) => lapFacts(c, k, med, o.sc)),
       // (the scale is that of the clean laps: a lap counted twice, a pit stop or a missed crossing does not flatten the others, it runs into the top)
-      clean = c.laps.filter((t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
+      clean = c.laps.filter((_t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
       base = clean.length ? clean : c.laps,
       sorted = [...base].sort((x, y) => x - y),
       q = (f: any) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(f * (sorted.length - 1))))],
@@ -228,7 +228,7 @@ const Review = (() => {
       med = cleanMedian(c),
       sc = !!eng.safetyCar,
       facts = c.laps.map((_: any, k: any) => lapFacts(c, k, med, sc));
-    const clean = c.laps.filter((t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
+    const clean = c.laps.filter((_t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag'),
       avg = clean.length ? clean.reduce((a: any, b: any) => a + b, 0) / clean.length : null,
       sd = clean.length > 1 ? Math.sqrt(clean.reduce((a: any, b: any) => a + (b - avg!) ** 2, 0) / (clean.length - 1)) : null,
       hasBest = c.best !== null && c.best !== undefined,
@@ -236,7 +236,7 @@ const Review = (() => {
       bestSus = bestAt >= 0 && (facts[bestAt].short || facts[bestAt].long),
       // (the best lap counted as such is a lap counted twice: the gaps are measured from the best lap that is not suspect)
       ref = (() => {
-        const ok = c.laps.filter((t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag');
+        const ok = c.laps.filter((_t: any, k: any) => facts[k].kind === 'ok' || facts[k].kind === 'flag');
         return ok.length ? Math.min(...ok) : hasBest ? c.best : null;
       })();
     const is = {
@@ -248,7 +248,7 @@ const Review = (() => {
     };
     const counts = Object.fromEntries(Object.entries<any>(is).map(([k, fn]) => [k, facts.filter(fn).length]));
     const filter = (is as any)[ui.filter] ? ui.filter : 'all',
-      shown = facts.map((f: any, k: any) => k).filter((k: any) => (is as any)[filter](facts[k]));
+      shown = facts.map((_f: any, k: any) => k).filter((k: any) => (is as any)[filter](facts[k]));
     const picked = [...ui.checked].filter(k => k >= 0 && k < n);
     const seg = [
       ['all', 'All'],
@@ -337,7 +337,7 @@ const Review = (() => {
         med = cleanMedian(c);
       const redCount = (c.redLaps || []).filter((n: any) => !c.removed.includes(n)).length,
         marked = new Set([...c.invalid, ...c.removed]).size,
-        sus = c.laps.filter((t: any, k: any) => {
+        sus = c.laps.filter((_t: any, k: any) => {
           const f = lapFacts(c, k, med, !!eng.safetyCar);
           return f.short || f.long;
         }).length;

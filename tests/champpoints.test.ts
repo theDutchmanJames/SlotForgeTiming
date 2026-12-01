@@ -41,7 +41,6 @@ let sid = 0;
 const S = (c: any, ri: any, si: any, rows: any, o?: any) => { o = o || {}; const n = ++sid, tag = C.tagOf(c, ri, si, ctx);
   return { id: 's' + n, date: o.date || `2026-10-${String(10 + n).padStart(2, '0')}T12:00:00.000Z`, standings: rows, champ: { ...tag, ...(o.awarded === false ? {} : { awarded: '2026-10-20T10:00:00.000Z' }), ...(o.off ? { off: true } : {}) } }; };
 const race = (c: any, ri: any, ids: any, o?: any) => S(c, ri, 2, ids.map((x: any, i: any) => (typeof x === 'string' ? R(i + 1, x) : x)), o);
-const pts = (res: any, id: any) => res.rows.find((x: any) => x.driverId === id).pts;
 const all = (res: any) => res.rows.map((x: any) => x.pts).join();
 const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
 
@@ -173,7 +172,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
     && ls.drivers.find((d: any) => d.id === 'b').cells[0].pts === undefined);
 
   // dropped results
-  const dr = champ({ drops: 1 }), pl = (a: any, b: any, c3: any, d: any) => [a, b, c3, d];
+  const dr = champ({ drops: 1 });
   const d1 = [race(dr, 0, ['a', 'b', 'c', 'd']), race(dr, 1, ['b', 'c', 'd', 'a']), race(dr, 2, ['b', 'a', 'c', 'd'])];
   const ds = P.standings(dr, d1, ctx), dby = (id: any) => ds.drivers.find((d: any) => d.id === id);
   ok('the worst result of a driver is dropped (one dropped result: the best 2 of 3 rounds count)', dby('a').cells.map((x: any) => x.pts + (x.dropped ? 'x' : '')).join() === '25,12x,18' && dby('a').total === 43 && dby('b').cells.map((x: any) => x.pts + (x.dropped ? 'x' : '')).join() === '18x,25,25' && dby('b').total === 50);
@@ -224,7 +223,7 @@ const withRule = (c: any, key: any, v: any) => C.setRule(c, key, v).rec;
     ok('...the main race is the one that counts most (the full race, not the sprint before it), and a sprint and a race are added up in the round', s.board[0].winner === 'B' && s.board[0].races === 2 && s.drivers.find((d: any) => d.id === 'a').cells[0].pts === 13 + 18 && s.drivers.find((d: any) => d.id === 'b').cells[0].pts === 9 + 25); } }
 
 // ---------- sentences ----------
-{ const c = champ(), mk = (names: any, totals: any) => ({ decided: 1, drivers: names.map((n: any, i: any) => ({ name: n, total: totals[i] })) });
+{ champ(); const mk = (names: any, totals: any) => ({ decided: 1, drivers: names.map((n: any, i: any) => ({ name: n, total: totals[i] })) });
   ok('"Maria leads by 5"', P.leadText(mk(['Maria', 'Dutch', 'Sam'], [89, 84, 77])) === 'Maria leads by 5' && P.leadText(mk(['Maria', 'Dutch'], [10.5, 10])) === 'Maria leads by 0.5');
   ok('...level: the names of those at the top', P.leadText(mk(['Maria', 'Dutch', 'Sam'], [84, 84, 77])) === 'Maria and Dutch are level' && P.leadText(mk(['A', 'B', 'C'], [4, 4, 4])) === 'A, B and C are level' && P.leadText(mk(['A', 'B', 'C', 'D'], [4, 4, 4, 4])) === 'A, B and 2 more are level');
   ok('...a driver alone leads, and before a race is awarded there is nothing to say', P.leadText(mk(['Maria'], [10])) === 'Maria leads' && P.leadText({ decided: 0, drivers: [{ name: 'A', total: 0 }] }) === '' && P.leadText(null) === '' && P.leadText({ decided: 1, drivers: [] }) === '');

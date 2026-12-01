@@ -5,7 +5,6 @@ const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + 
 const people = (n: any) => Array.from({ length: n }, (_, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 // a finished race without the real race: rows in finishing order, { p: participant, laps, best (ms) }
 const fake = (rows: any) => ({ standings: () => rows.map((r: any, i: any) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps === undefined ? 5 : r.laps).fill(0), total: null, best: r.best === undefined ? null : r.best } })) });
-const lanesOf = (n: any) => Array.from({ length: n }, (_, i) => i);
 // six drivers on a track with four lanes, three heats (points 10, 8, 6, 5, 4, 3):
 //   heat 1: 0 1 2 3   heat 2: 0 4 5 1   heat 3: 2 0 4 5   -> points 0:28  2:16  4:14  1:13  5:11  3:5
 const HEATS = [[0, 1, 2, 3], [0, 4, 5, 1], [2, 0, 4, 5]];

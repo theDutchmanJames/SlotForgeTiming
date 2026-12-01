@@ -154,7 +154,7 @@ const RaceOverLib = (function (root: any) {
     for (let k = 0; k < S.K; k++)
       if (k === 0 || (k + 1) % step === 0) svg += `<text class="ro-xl" x="${x(k).toFixed(1)}" y="${H - 4}">${k + 1}</text>`;
     const colours = f.per.map(
-      (p: any, i: any) => colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
+      (_p: any, i: any) => colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
     );
     for (let i = S.pos.length - 1; i >= 0; i--) {
       const pts = S.pos[i].map((r: any, k: any) => (r ? `${x(k).toFixed(1)},${y(r).toFixed(1)}` : '')).filter(Boolean);

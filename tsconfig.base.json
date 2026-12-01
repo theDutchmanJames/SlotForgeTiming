@@ -12,6 +12,8 @@
     "strict": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noErrorTruncation": true,
     "forceConsistentCasingInFileNames": true
   }

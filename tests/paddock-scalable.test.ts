@@ -62,7 +62,7 @@ for(const kind of ['json','sqlite']){
   r.change('remove');await client.catalogue(true,false);assert.equal((await get(linked.id)).paddock.archived,true);assert.equal((await client.storage.cache()).cars.length,0);await assert.rejects(client.prepare([linked.id]),/no longer available/);
  });
  test(kind+': metadata refresh stays photo-free; interrupted selection preserves offline image',async (t: any)=>{
-  const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'),cache=await client.storage.cache();Object.assign(r.pic,photo('changed'.repeat(50000)));r.change();const call=r.call;r.call=async (route: any)=>{if(route.includes('/media/')&&route.includes('offset=262144'))throw Error('connection lost');return call(route);};
+  const {client,r,get}=await setup(t,kind);await client.catalogue(true,false);const linked=await client.link('car-a'); await client.storage.cache();Object.assign(r.pic,photo('changed'.repeat(50000)));r.change();const call=r.call;r.call=async (route: any)=>{if(route.includes('/media/')&&route.includes('offset=262144'))throw Error('connection lost');return call(route);};
   const view=await client.catalogue(true,false);assert.equal(view.error,'');assert.equal((await client.storage.cache()).scalableCursor,'next');await assert.rejects(client.link('car-a'),/connection lost/);assert.notEqual((await get(linked.id)).picture,r.pic.picture);
   r.call=call;await client.link('car-a');assert.equal((await get(linked.id)).picture,r.pic.picture);
  });

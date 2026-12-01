@@ -3476,8 +3476,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     };
     if (nx && nx.again) {
       // (2.4.0) the race that is run again: said on top, its run that was set aside in a card of its own
-      const runs = live.reruns[heat.idx] || [],
-        lastRun = runs[runs.length - 1];
+      const runs = live.reruns[heat.idx] || [];
       bo.again = true;
       bo.next.line = `${runs.length === 1 ? 'Its first run is' : 'Its runs before are'} not counted · same drivers, same lanes`;
       bo.saved = `<span class="ro-againtxt">↻ ${esc(nx.name)} runs again · nothing of it saved yet</span>`;
@@ -4928,7 +4927,7 @@ Undo puts it back while the race runs.`,
       lights: () => live.lights,
       flag: () => eng.flag,
       setup: { ...setup, boxBeeps: setup.boxBeeps !== 'no', boxLaneLights: setup.boxLaneLights === 'yes' }, // (the race setup form has Yes/No choices, no tick boxes: the box wants true/false)
-      onJump: (lane: any, at: any) => {
+      onJump: (_lane: any, _at: any) => {
         /* a crossing during the countdown: the jump-start handling is not built yet */
       },
       onTrap: (lane: any, ms: any) => {

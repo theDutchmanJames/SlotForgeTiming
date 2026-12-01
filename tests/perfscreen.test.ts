@@ -97,11 +97,6 @@ const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 },
   cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: any) => {
-  const x = { ...d };
-  delete x.seq;
-  return x;
-}; // a whole state without a message number (what an older race window sends): always accepted
 const api: any = {
   liveStatic: (s: any) => {
     sent.stat = JSON.parse(JSON.stringify(structuredClone(s)));
@@ -360,25 +355,12 @@ const until = async (cond: any, ms = 8000) => {
 };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => {
-  const h = node('flag').val.innerHTML;
-  return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"');
-}; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any, extra: any = {}) => {
-  setup = { restartAfterRed: 'resume', ...setup };
-  run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`);
-  await run('render()');
-};
-const Wx_ = () => vm.runInContext('Wx', ctx),
-  same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 (async () => {
   await wait(50);
   run('state.autoFinalize = true');
-  const P = () => vm.runInContext('PerfUI', ctx),
-    Pf = () => vm.runInContext('Perf', ctx);
+  const P = () => vm.runInContext('PerfUI', ctx);
   store.safetycarsystems = [];
   store.penaltysystems = [{ id: 'p1', name: 'Points', timeRule: 'every', everyPoints: 5, everySeconds: 5 }];
   const setup = {
@@ -677,8 +659,8 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
 
   {
     const el = place(mk()),
-      before = iv.size,
-      stop = P().line(el);
+      before = iv.size;
+    P().line(el);
     say('the line has one timer and one watcher', iv.size === before + 1 && P().watching() === 1);
     el.isConnected = false;
     await wait(1200);
@@ -693,8 +675,8 @@ const Wx_ = () => vm.runInContext('Wx', ctx),
       '...stopping it takes its timer away, hides it and lets the watching go',
       iv.size === before && el2.hidden === true && P().watching() === 0
     );
-    const out = place(mk()),
-      pn = P().panel({ out, copy: mk(), msg: mk() });
+    const out = place(mk());
+    P().panel({ out, copy: mk(), msg: mk() });
     say('the report has one timer and one watcher', iv.size === before + 1 && P().watching() === 1);
     out.isConnected = false;
     await wait(1200);

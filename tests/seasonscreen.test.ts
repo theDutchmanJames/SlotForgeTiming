@@ -26,7 +26,6 @@ const saved: any[] = [], writes = [];
 const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
@@ -52,18 +51,11 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
 const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
 
-const events = (type: any) => eng().events.filter((e: any) => e.type === type);
-const give = (lane: any, n: any) => E('dmpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { n: String(n) }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
-const car = (i: any) => eng().cars[i];
-const lookOf0 = (i: any) => eng().enLook(i, nowMs());
-const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), live.phase)');
 
 
 
@@ -101,11 +93,10 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
   const text = (h: any) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const lapOn = async (lane: any) => { key(String(lane + 1)); await wait(60); };
   const click = (rv: any, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
-  const viewerBoard = (opt: any, rd?: any) => run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const S = v.shared(performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(opt)} }, { ...S, rowDesigns: ${JSON.stringify(store.rowdesigns)} }).html; })()`);
+  const viewerBoard = (opt: any, _rd?: any) => run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const S = v.shared(performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(opt)} }, { ...S, rowDesigns: ${JSON.stringify(store.rowdesigns)} }).html; })()`);
   // the total time of a car that is on track runs on with the clock, so two screens drawn a moment apart can differ in that column only
   const noTotal = (t: any) => t.replace(/(\d+ \S+ \d+ [\d.]+ [\d.]+) [\d.]+/g, '$1 T');
   const fmt = (ms: any) => run(`RaceEngine.fmtTime(${ms})`);
-  const dump = (m: any) => console.log('DUMP', m, '|', ['lbAll', 'lbRow', 'lbThis', 'lbDist', 'lbWas'].map(i => text(board(i))).join(' | '));
 
   // ---------- a race of round 3 of the championship ----------
   run('window.__sn = 0; { const o = Season.now; Season.now = (...a) => { window.__sn++; return o(...a); }; }'); // (how often the standings are worked out)
@@ -123,7 +114,6 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
   say('the standings are worked out again only when something in the result changes (nothing happens for a while: no new work)', run('window.__sn') === n0 && n0 >= 1);
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
   await lapOn(1); await lapOn(0); await lapOn(1);
-  const sn1 = run('window.__sn');
   say('Sam has done 2 laps, Alex one, Kim none: the race as it stands is worth 25, 18 and 15 points, so the board is Sam 65, Alex 61, Kim 48 (Sam goes past Alex, and the gap is in points)', /^1 Sam 7 [\d.]+ 2 Alex 7 [\d.]+ −4 3 Kim 5 5\.100 −17$/.test(text(board('lbAll'))) && /^1 Sam 7 [\d.]+ [\d.]+ [\d.]+ 65 2 Alex 7 [\d.]+ [\d.]+ [\d.]+ 61 −4 3 Kim 5 5\.100 5\.320 [\d.]+ 48 −17$/.test(text(board('lbRow'))));
   say('...the laps of the race are added to those of the rounds (7, 7 and 5), the best lap is the best of all of them (a lap of this race: well under a second), the points widget without the race shows the points before it, in the order now', (() => { const sam = run('live.engine().cars[1].best'), t = text(board('lbAll')); return t.includes(' ' + fmt(sam) + ' ') && /^Sam 40 Alex 43 Kim 33$/.test(text(board('lbWas'))); })());
   say('...the average lap is that of all the laps that count: the 6 of Alex\'s rounds and his lap of this race', (() => { const mine = JSON.parse(run('JSON.stringify(RaceEngine.averageLaps(live.engine().cars[0]))')), all = [5200, 5300, 5400, 4900, 5000, 5100, ...mine]; return mine.length === 1 && text(board('lbRow')).includes(' ' + fmt(all.reduce((a, b) => a + b, 0) / all.length) + ' '); })());

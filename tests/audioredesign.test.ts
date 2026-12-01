@@ -108,7 +108,7 @@ test('final results and championship calls use saved classification and awarded 
  let out=C.champCalls(view);assert.equal(has(out,'roundpoints')[0].vars.championshippoints,43);assert.equal(has(out,'champleader').length,1);assert.equal(has(out,'champwinner').length,0);view.decided=2;assert.equal(has(C.champCalls(view),'champwinner').length,1);
 });
 test('sound then speech completes in order; expired commentary cannot displace a service call',()=>{
- const d=S.defaultSet(),played: any[]=[],pending: any[]=[];let clock=0;S.state.now=()=>clock;S.state.backend={stop(){},file(u: any,o: any,done: any){played.push('file');pending.push(done);},speak(t: any,o: any,done: any){played.push(t);pending.push(done);}};
+ const d=S.defaultSet(),played: any[]=[],pending: any[]=[];let clock=0;S.state.now=()=>clock;S.state.backend={stop(){},file(_u: any,_o: any,done: any){played.push('file');pending.push(done);},speak(t: any,_o: any,done: any){played.push(t);pending.push(done);}};
  d.calls.newleader.lines=[{text:'{driver}',file:'data:audio/wav;base64,AA',mode:'both'}];S.say(d,'newleader',{driver:'Alex'});assert.deepEqual(played,['file']);pending.shift()();assert.deepEqual(played,['file','Alex']);
  S.say(d,'overtake',{driver:'Sam',other:'Alex',position:'first'});d.calls.serviceready.on=true;S.say(d,'serviceready',{driver:'Alex'});clock=20000;pending.shift()();assert.match(played.at(-1),/you may leave the pits/);pending.shift()();assert.equal(played.length,3);assert.ok(S.diagnostics.some((x: any)=>x.why==='Expired while waiting'));S.state.now=()=>Date.now();
 });
@@ -118,7 +118,7 @@ test('loop red-flag fade respects opt-in and resumes without starting duplicate 
 });
 test('results finalisation preserves heat-point announcements already waiting',()=>{
  const d=S.defaultSet(),played: any[]=[],next: any[]=[];['heatpoints','resultsfinal','finalwinner'].forEach(id=>d.calls[id].on=true);
- S.state.backend={stop(){},speak(t: any,o: any,done: any){played.push(t);next.push(done);}};
+ S.state.backend={stop(){},speak(t: any,_o: any,done: any){played.push(t);next.push(done);}};
  S.say(d,'heatpoints',{driver:'Alex',heatpoints:10});S.say(d,'heatpoints',{driver:'Sam',heatpoints:8});S.say(d,'resultsfinal',{});S.say(d,'finalwinner',{driver:'Alex'});
  while(next.length)next.shift()();assert.deepEqual(played,['Alex, 10 heat points.','Sam, 8 heat points.','The results are now final.','The confirmed winner is Alex.']);
 });

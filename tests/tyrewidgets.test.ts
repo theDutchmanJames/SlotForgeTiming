@@ -1,9 +1,10 @@
 // 1.40.0: the Tyre Wear widget (tyrewidgets.js), its place in the register, the Leaderboard column, the cells of the Driver stats grid, and what the Tyre Change folder shows (tyreui.js).
-const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), Wx = require('../renderer/weather.js'), Tyw = require('../renderer/tyrewidgets.js'), Wd = require('../renderer/widgets.js'),
+const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js');
+require('../renderer/weather.js');
+const Tyw = require('../renderer/tyrewidgets.js'), Wd = require('../renderer/widgets.js'),
   Tm = require('../renderer/timing.js'), Dg = require('../renderer/drivergrid.js');
 let fails = 0;
 const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const near = (a: any, b: any, d = 1e-6) => Math.abs(a - b) < d;
 
 const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: ['S', 'M', 'H', 'W'][i] }));
 const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2), tyrewear: rec === null ? undefined : T.clean(rec, o.ctx) }); r.start(0); return r; };
@@ -111,7 +112,7 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   ok('...a saved grid with them keeps them', Dg.clean({ cols: 4, rows: 8, boards: [{ c: 1, r: 1, w: 2, h: 1, opt: { cell: 'tyrelife', label: true } }] }).boards.length === 1); }
 
 // ---- 1.41.0: the Available Tyres widget (the sets that are left) ----
-{ const raceSets = (rec: any, o = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2).map((e, i) => ({ ...e, ...((o as any).team ? { teamId: 'tm', teamName: 'Team Red' } : {}) })), tyrewear: T.clean(rec) }); r.start(0); return r; };
+{ const raceSets = (rec: any, o = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2).map((e, _i) => ({ ...e, ...((o as any).team ? { teamId: 'tm', teamName: 'Team Red' } : {}) })), tyrewear: T.clean(rec) }); r.start(0); return r; };
   const strip = (h: any) => h.replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>');
   const sRow = (o: any = {}) => ({ lane: 0, code: 'S', own: 'S', sets: { H: 2, M: 1, S: 1, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 0 }, setsStart: { H: 2, M: 2, S: 2, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 2 }, setsTotal: 7, setsMode: 'car', teamName: '', teamDrivers: [], next: { code: 'S', kind: 'same' }, queued: '', fitting: null, ...o });
   const o = Tyw.SETS_OPTIONS, keys = o.map((x: any) => x.key);
@@ -122,7 +123,6 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: any) => x.key === 'imageSet').kind === 'tyres');
 
   const a = Tyw.setsRowHtml(sRow({ next: { code: 'SS', kind: 'queued' }, queued: 'SS' }), {}).html;
-  const cell = (h: any, code: any) => (new RegExp(`<span class="twav-t[^"]*" data-tyre="${code}">[\\s\\S]*?</span></span>(?=<span class="twav-t|</span></span>)`).exec(h) || [''])[0];
   ok('tyres with a number: all nine tyres in order, with the number of sets left under each', ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].every(c => a.includes(`data-tyre="${c}"`)) && a.indexOf('data-tyre="H"') < a.indexOf('data-tyre="M"') && a.indexOf('data-tyre="SH"') < a.indexOf('data-tyre="INT"') && a.indexOf('data-tyre="INT"') < a.indexOf('data-tyre="W"')
     && [2, 1, 1, 1, 0, 0, 0, 2, 0].every((n, i) => strip(a).split('<b class="twav-n">')[i + 1].startsWith(String(n) + '<')));
   ok('...a ring on the tyre that is on the car (the Soft) and nowhere else', (a.match(/twav-c on/g) || []).length === 1 && /twav-c on" style="--tc:#e8002d"/.test(a));

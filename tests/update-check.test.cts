@@ -245,7 +245,7 @@ test('a missing or odd homepage never stops Circuit from opening', async (t: any
 
 test('a timeout or a quit abandons the check with a clear message', async (t: any) => {
   const f = fixture(t, {
-    reply: (url: any, init: any) =>
+    reply: (_url: any, init: any) =>
       new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Error('aborted')))),
   });
   const pending = f.u.check();

@@ -216,7 +216,7 @@ ok('clock text: minutes and seconds, hours only when needed, rounded up', Tokens
   ok('a snapshot says what Undo would take back on every lane (nothing: null)', JSON.stringify(t.snapshot().lastOp) === '[null,null,null]');
   t.add(0, 5 * MIN, 0); t.add(1, 5 * MIN, 0); t.endNow(1, MIN);
   ok('...an add, or an End time now', JSON.stringify(t.snapshot().lastOp) === '["add","end",null]');
-  const v = (T?: any) => Tokens.view(JSON.parse(JSON.stringify(t.snapshot())));
+  const v = (_T?: any) => Tokens.view(JSON.parse(JSON.stringify(t.snapshot())));
   ok('a view answers canUndo like the clocks themselves do: on a lane with time, after End time now, not on an idle lane', [0, 1, 2].every(n => v().canUndo(n, MIN) === t.canUndo(n, MIN)) && v().canUndo(0, MIN) === true && v().canUndo(1, MIN) === true && v().canUndo(2, MIN) === false);
   ok('...and not for an add once the time is up', v().canUndo(0, 6 * MIN) === false && t.canUndo(0, 6 * MIN) === false);
   t.undo(1, MIN);

@@ -28,7 +28,6 @@ const saved: any[] = [], writes: any[] = [];
 const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
@@ -50,10 +49,6 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
-const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };const Wx_ = () => vm.runInContext('Wx', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 
 (async () => {
@@ -142,7 +137,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   const enduSetup = { sessionType: 'endurance', enduranceBy: 'laps', laps: 10 };
   const lanes3 = (h: any) => (h.match(/class="lane[^"]*threesel[^"]*" data-row/g) || []).length;
   let hh = await home({}, [{ driverId: 'd1', carId: 'c1' }, { driverId: '', carId: '' }]);
-  let r0 = rowsOf(hh)[0], r1 = rowsOf(hh)[1];
+  let r0 = rowsOf(hh)[0];
   say('a normal race has no Team choice, even with teams in the database: a driver and a car on every lane, every driver offered', !hh.includes('data-k="teamId"') && r0.includes('data-k="driverId"') && r0.includes('data-k="carId"') && options(r0, 'driverId')!.length === 5 && options(r0, 'driverId')!.some(o => o.t === 'Lee') && rowsOf(hh).length === 2);
   say('...and the row keeps the two flexible columns (driver and car side by side, no third column)', lanes3(hh) === 0 && hh.includes('class="lane" data-row="0"'));
   hh = await home({}, [{ driverId: 'd1', carId: 'c1', teamId: 'T1' }, { driverId: 'd3', carId: 'c2', teamId: 'T1' }]);

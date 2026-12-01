@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
-const engine=require('../vendor/slotforge-library'),{SharedLibraryClient}=require('../shared-library-client');
+require('../vendor/slotforge-library'); const {SharedLibraryClient}=require('../shared-library-client');
 const {Store}=require('../vendor/slotforge-library/engine/src/store.cjs');
 async function fixture(t: any,backend: any){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-wishlist-')),profile=path.join(root,'private');fs.mkdirSync(profile);

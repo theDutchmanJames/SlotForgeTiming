@@ -607,7 +607,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
       const s = String(v || '').trim();
       if (!s) return '';
       if (/^[a-z]{2}$/i.test(s)) return s.toUpperCase();
-      const hit = countries.find(([c, n]) => String(n).toLowerCase() === s.toLowerCase());
+      const hit = countries.find(([_c, n]) => String(n).toLowerCase() === s.toLowerCase());
       return hit ? hit[0] : '';
     };
     const drivers = [],

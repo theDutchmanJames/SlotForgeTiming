@@ -608,7 +608,7 @@ const ChampPtsLib = (function (root: any) {
   }
 
   // the sessions with one session marked as awarded or not; a session of the same round and session that is awarded is replaced when the new one is awarded
-  function marked(c: any, sessions: any, s: any, on: any) {
+  function marked(_c: any, sessions: any, s: any, on: any) {
     const t = s.champ,
       same = (x: any) => x.champ && x.champ.id === t.id && x.champ.roundId === t.roundId && x.champ.sessionId === t.sessionId;
     const flag = (x: any, v: any) => {

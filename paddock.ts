@@ -4,7 +4,6 @@ const http = require('node:http'),
   dgram = require('node:dgram'),
   os = require('node:os'),
   crypto = require('node:crypto');
-const Records = require('./paddockrecords');
 const RESPONSE_BYTES = Symbol('responseBytes');
 const ID = /^[a-zA-Z0-9_-]{1,100}$/;
 const TERMINAL_CODES = new Set<any>([

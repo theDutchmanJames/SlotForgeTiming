@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const source=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
 const start=source.indexOf("    if (e === 'racesetups' && b.dataset.systemSetup"),end=source.indexOf('    if (b.dataset.rsf)',start);
 function harness(update: any){
@@ -9,7 +9,7 @@ function harness(update: any){
  vm.runInContext('this.click=async b=>{'+source.slice(start,end)+'}',c);return {c,buttons,row,alerts};
 }
 test('pending icon save blocks overlapping writes and the next save keeps the first change',async()=>{
- let release;const writes=[],h=harness(async(e: any,id: any,patch: any)=>{writes.push(patch);await new Promise(r=>{release=r;});});
+ let release;const writes=[],h=harness(async(_e: any,_id: any,patch: any)=>{writes.push(patch);await new Promise(r=>{release=r;});});
  const first=h.c.click(h.buttons[0]);assert(h.buttons.every(b=>b.disabled));await h.c.click(h.buttons[1]);assert.equal(writes.length,1);
  release!();await first;assert(h.buttons.every(b=>!b.disabled));assert.equal(h.row.disabledSystems,'fuel');
  const next=h.c.click(h.buttons[1]);release!();await next;assert.equal(h.row.disabledSystems,'fuel,weather');assert.equal(h.c.mounts,2);

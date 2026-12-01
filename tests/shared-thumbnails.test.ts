@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),zlib=require('node:zlib');
 const fixture=require('./support/shared-library-merge-fixture'),engine=require('../vendor/slotforge-library/index.cjs');
 function png(width: any,height: any,colour=37){
  const chunk=(type: any,body: any)=>{const name=Buffer.from(type),b=Buffer.alloc(body.length+12);b.writeUInt32BE(body.length);name.copy(b,4);body.copy(b,8);b.writeUInt32BE(zlib.crc32(Buffer.concat([name,body])),b.length-4);return b;};
@@ -59,7 +59,7 @@ test('changed and removed photos cannot reuse stale thumbnails',async (t: any)=>
  const {client,options}=await fixture(t,'json',(d: any)=>{d.slotcars[0].picture=original;});let encodes=0;
  const a=await engine.open({application:'thumbnail QA',installationId:'thumb-test',sharedRoot:options.sharedRoot,legacyProfiles:[],thumbnailEncoder:async()=>{encodes++;return thumbnail;}}),carId=client.canonicalId('old-car');
  try{
-  await a.thumbnail({carId});const car=await a.car(carId),s=await a.status();
+  await a.thumbnail({carId});const car=await a.car(carId); await a.status();
   const store=new(require('../vendor/slotforge-library/engine/src/store.cjs').Store)(client.bootstrap.file,{deferred:true});store.mutate('car.save',{id:carId,revision:car.revision,data:{picture:png(1400,800,66)}},{snapshot:false});
   await a.thumbnail({carId});assert.equal(encodes,2);
   const newer=await a.car(carId);const changed=new(require('../vendor/slotforge-library/engine/src/store.cjs').Store)(client.bootstrap.file,{deferred:true});changed.mutate('car.save',{id:carId,revision:newer.revision,data:{picture:''}},{snapshot:false});

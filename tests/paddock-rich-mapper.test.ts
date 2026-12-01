@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const M=require('../paddock-rich-mapper'),Records=require('../paddockrecords'),E=require('../paddock-historical-evidence');
-const Engine=require('../renderer/engine'),Journal=require('../renderer/paddockrace');
+const Engine=require('../renderer/engine'); require('../renderer/paddockrace');
 const fixture=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-history/create.json')));
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
 const {evidence,heatEvidence,cases}=require('../tools/qa/rich-mapper-fixtures.cts');

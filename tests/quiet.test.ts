@@ -119,7 +119,7 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
 { const vm = require('vm'), code = fs.readFileSync(R + 'renderer/quiet.js', 'utf8');
   const page = (withDocument: any) => {
     let n = 0; const ctx = vm.createContext({}); ctx.window = ctx; if (withDocument) ctx.document = {};
-    ctx.Node = class { declare firstChild: any; declare nodeType: any; constructor() { this.nodeType = 1; this.firstChild = null; } get textContent() { return ''; } set textContent(v) { n++; } };
+    ctx.Node = class { declare firstChild: any; declare nodeType: any; constructor() { this.nodeType = 1; this.firstChild = null; } get textContent() { return ''; } set textContent(_v) { n++; } };
     vm.runInContext(code, ctx);
     const el = new ctx.Node(); el.textContent = ''; el.textContent = '';
     return { writes: n, Quiet: ctx.Quiet };

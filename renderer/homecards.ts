@@ -315,7 +315,7 @@ const HomeCardsLib = (function (root: any) {
     live: 'time',
     help: 'dot'
   };
-  const shortcuts = (d: any, board: any) => {
+  const shortcuts = (_d: any, board: any) => {
     const list = G.shortcutsOf(board);
     return card(
       'hm-shortcuts',
@@ -373,7 +373,7 @@ const HomeCardsLib = (function (root: any) {
   };
 
   // 1.28.0 Notes (2.4.0: a race control board): more than one line becomes numbered points; one line stays as it was typed
-  const notes = (d: any, board: any) => {
+  const notes = (_d: any, board: any) => {
     const o = (k: any) => G.optionOf(board, k),
       text = o('text'),
       title = o('showTitle') ? o('title') || 'Notes' : '';

@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const vm=require('vm'),assert=require('node:assert/strict');
 const schema=require('../schema');
 const src=require('./source.cjs').code('renderer/database.js'); // (with its parts in renderer/database/)
 const context=vm.createContext({titleOf:(e: any,x: any)=>schema[e].title.map((k: any)=>x[k]).filter(Boolean).join(' ')||'(unnamed)'});

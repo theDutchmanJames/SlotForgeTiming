@@ -1,6 +1,6 @@
 // 1.67.0: a leaderboard that counts over all heats ("Count over: All heats so far"): the overall standings with the heat that is racing counted as it stands (H.preview, H.overall(extra)),
 // every participant on the board, and the columns that remember the heats before (total time, laps, best lap, average and median lap, points, distance), also on another screen (the live link).
-const E = require('../renderer/engine.js'), T = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Rows = require('../renderer/rows.js'), Bo = require('../renderer/boardorder.js'), LS = require('../renderer/liveshare.js');
+const E = require('../renderer/engine.js'), T = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Rows = require('../renderer/rows.js'); require('../renderer/boardorder.js'); const LS = require('../renderer/liveshare.js');
 let fails = 0; const ok = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 const names = ['Alex', 'Sam', 'Kim'];
@@ -107,7 +107,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   const b = heatEngine(P); finish(b, [[0, 5500, 12000], [1, 7000, 14000]]);
   const info = { idx: P.idx, count: P.count, by: 'points', ovBy: 'points', order: orderOf(P, b), before: P.spentBy(), list: [] };
   const champ = { on: true, list: [10, 6, 3], done: new Map(P.overall().map((o: any) => [o.driverId, o.points])) };
-  const mem = people.map((p, i) => ({ p: i, laps: P.overall().find((o: any) => o.participant === i).laps, pts: P.overall().find((o: any) => o.participant === i).points, best: P.overall().find((o: any) => o.participant === i).best })).filter(x => x.laps > 0);
+  const mem = people.map((_p, i) => ({ p: i, laps: P.overall().find((o: any) => o.participant === i).laps, pts: P.overall().find((o: any) => o.participant === i).points, best: P.overall().find((o: any) => o.participant === i).best })).filter(x => x.laps > 0);
   const S = mkS(b, { heat: info, prior: mem, champ, phase: 'running' }), O = T.overallState(S);
   ok('heats counted by points: the order follows the points as they stand (Sam 16, Alex 10, Kim 6)', O.standings().map((x: any) => x.car.driverName).join() === 'Sam,Alex,Kim');
   ok('...Championship Points is the sum: the points of the heats that are done and what the place in the heat that runs is worth (Sam 6 + 10 for the first place = 16; Alex, who is not on track, has his 10)', show(S, 'champpoints', 'Sam') === '16' && show(S, 'champpoints', 'Alex') === '10');
@@ -149,7 +149,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
 }
 
 // ---- more corners: what the first checks did not pin down ----
-{ const Sx = mkS(q3), O = T.overallState(Sx), carOf = (O_: any, n: any) => O_.standings().find((x: any) => x.car.driverName === n).car;
+{ const Sx = mkS(q3); T.overallState(Sx); const carOf = (O_: any, n: any) => O_.standings().find((x: any) => x.car.driverName === n).car;
   // the laps that do not count in the heat that runs sit behind the laps of the heats before: Kim has 7.000 and 7.000 from heat 2, then 4.000 and 5.000
   const avgKim = (fn: any) => { const q = heatEngine(H); finish(q, [[0, 4000, 9000]]); fn(q.cars[0]); return show(mkS(q), 'avglap', 'Kim'); };
   ok('a lap that does not count (removed, invalid, a pit lap or a bad lap) of the heat that runs is left out at its own place, behind the laps of the heats before: 7.000 7.000 4.000 = 6.000, not 5.750', avgKim(() => {}) === '5.750' && avgKim((c: any) => { c.removed = [1]; }) === '6.000');
@@ -227,7 +227,7 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   Ht.record(q);
   ok('...once the heat is recorded the car that did not finish counts with its laps as before (the rule is for the heat that runs only)', Ht.overall().find((x: any) => x.participant === 1).laps === 1); }
 { const Hs = heatRace(), q = () => heatEngine(Hs), base = Hs.stamp(q());
-  const changes = (name: any, fn: any) => { const x = q(); fn(x.cars[0]); return Hs.stamp(x) !== base; };
+  const changes = (_name: any, fn: any) => { const x = q(); fn(x.cars[0]); return Hs.stamp(x) !== base; };
   ok('the stamp of a race that is racing changes with a lap, a finish, a time, a disqualification, a retirement and a penalty', changes('lap', (c: any) => c.laps.push(5000)) && changes('done', (c: any) => { c.done = true; }) && changes('total', (c: any) => { c.total = 5000; }) && changes('dq', (c: any) => { c.dq = true; }) && changes('retired', (c: any) => { c.retired = true; }) && changes('points', (c: any) => { c.points = 3; }));
   ok('...with what the Race Director corrects in the review (time, laps, points, removed and invalid laps, extra time)', changes('adjMs', (c: any) => { c.adjMs = 500; }) && changes('adjLaps', (c: any) => { c.adjLaps = 1; }) && changes('adjPoints', (c: any) => { c.adjPoints = 2; }) && changes('removed', (c: any) => { c.removed.push(0); }) && changes('invalid', (c: any) => { c.invalid.push(0); }) && changes('extraMs', (c: any) => { c.extraMs = 100; }));
   ok('...with the sector of a car and its order in the sector, and with the best lap', changes('sector', (c: any) => { c.sector = 2; }) && changes('secOrder', (c: any) => { c.secOrder = 1; }) && changes('best', (c: any) => { c.best = 1234; }));

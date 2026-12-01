@@ -16,7 +16,7 @@ async function delayedOwnership(){
   for(const reconnectEarly of [false,true]){
     const l=P.createLink();l.setConnected(true);let finish;const releases: any[]=[],claims: any[]=[],writes: any[]=[];
     const b=PR.bind({link:l,setup:{},cars:()=>[],phase:()=> 'paused',flag:()=>'',lights:()=>0,
-      acquire:(token: any)=>{claims.push(token);return claims.length===1?new Promise(r=>finish=r):Promise.resolve({lease:2});},release:async (token: any)=>releases.push(token),outputs:async (v: any,token: any)=>writes.push(token)});
+      acquire:(token: any)=>{claims.push(token);return claims.length===1?new Promise(r=>finish=r):Promise.resolve({lease:2});},release:async (token: any)=>releases.push(token),outputs:async (_v: any,token: any)=>writes.push(token)});
     l.setConnected(false);if(reconnectEarly)l.setConnected(true);finish!({lease:1});await turn();
     assert.deepEqual(releases,[],'late acknowledgement must retain reservation while a race remains open');
     if(!reconnectEarly){assert(!b.ready());l.setConnected(true);await turn();}

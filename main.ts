@@ -1667,7 +1667,7 @@ function registerResumeAndLiveHandlers() {
         wc.removeListener('did-start-navigation', nav);
         wc.removeListener('destroyed', off);
       };
-      const nav = (ev: any, url: any, inPage: any, isMain: any) => {
+      const nav = (_ev: any, _url: any, inPage: any, isMain: any) => {
         if (isMain !== false && !inPage) off();
       };
       wc.on('render-process-gone', off);
@@ -1774,7 +1774,7 @@ function registerResumeAndLiveHandlers() {
   );
   ipcMain.on(
     'live:command',
-    safe('live:command', (e: any, c: any) => relay('live:command', c, null))
+    safe('live:command', (_e: any, c: any) => relay('live:command', c, null))
   ); // Include the sender: the main window can show Race Director while its race is parked.
   ipcMain.handle('live:get', () => ({ stat: live.stat, dyn: live.dyn, ...(live.closed ? { closed: true } : {}) }));
   // (2.5.0) the race computer left its race (back to Home): the second screen shows Home again; a window that opens later is told so by live:get

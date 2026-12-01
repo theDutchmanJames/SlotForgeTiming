@@ -130,7 +130,7 @@ const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.inclu
   ok('...and the rain starts when 60 s have been raced', q.wxState === 'wet');
   const z = race(T); z.tick(400000);
   ok('a late look goes through the states in order (nothing is skipped), and only once', same(evs(z, 'weather').map((e: any) => e.state), ['cloudy', 'wet', 'clearing', 'dry']) && (z.tick(500000), evs(z, 'weather').length === 4)); }
-{ const r = race(REC, { type: 'timed' }), go = clock(r); drive(r, 3);
+{ const r = race(REC, { type: 'timed' }); clock(r); drive(r, 3);
   ok('a timed race has the weather too (by the laps of the leader)', r.wxState === 'wet'); }
 
 // the Race Director decides
@@ -266,7 +266,7 @@ const lit = (r: any, i: any) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
   const rec = H.record(r), rows = rec.rows;
   ok('the result of a heat says what the weather did in the heat, in words', rec.weatherNote === r.weatherNote() && rec.weatherNote === 'Rain from lap 1');
   ok('the row of a heat says what the tyres did to the car (the penalty points, the change), and has nothing for a car that had nothing', rows.find((x: any) => x.participant === 0).tyreNote === '2 penalty points for the tyres after lap 2' && rows.find((x: any) => x.participant === 1).tyreNote === 'Wet tyres after lap 2'); }
-ok('a stand-in race (no notes) gives rows with no tyre note', (() => { const people = [0].map(i => ({ driverId: 'd', carId: 'c', driverName: 'D', carName: 'car' })); const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }]], resultBy: 'laps', points: [] }); return !('tyreNote' in H.record({ standings: () => [{ pos: 1, car: { participant: 0, laps: [1], total: 1, best: 1 } }] }).rows[0]); })());
+ok('a stand-in race (no notes) gives rows with no tyre note', (() => { const people = [0].map(_i => ({ driverId: 'd', carId: 'c', driverName: 'D', carName: 'car' })); const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }]], resultBy: 'laps', points: [] }); return !('tyreNote' in H.record({ standings: () => [{ pos: 1, car: { participant: 0, laps: [1], total: 1, best: 1 } }] }).rows[0]); })());
 
 // coming into the pits on the lap the time is up
 { const r = race({ ...REC, react: 1 }); drive(r, 3); // wet from lap 3, due on lap 4

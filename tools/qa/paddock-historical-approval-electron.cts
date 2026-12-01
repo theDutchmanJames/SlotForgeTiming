@@ -10,7 +10,7 @@ const threads=require('node:worker_threads'),Worker=threads.Worker;
 threads.Worker=class extends Worker{constructor(file: any,options: any){super(path.resolve(String(file))===path.join(source,'src/domain-worker.cjs')?path.join(source,'tests/support/historical-approval-worker.cjs'):file,options);}};
 const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));
 const pprofile=path.join(isolated,'paddock');fs.mkdirSync(pprofile);const store=new Store(path.join(pprofile,'database.json'));store.persist(store.data);
-const fixture=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(),T=require(path.join(source,'src/timing-integration.cjs'));store.replace(fixture.store.snapshot());
+const fixture=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(); require(path.join(source,'src/timing-integration.cjs'));store.replace(fixture.store.snapshot());
 const host=new LocalLibrary({store,profile:pprofile,folder:require('../../paddock-local-discovery').directory()});
 const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;const timer=setTimeout(()=>app.exit(2),210000);
 app.on('browser-window-created',(_: any,win: any)=>{win.show=()=>{};win.hide();win.webContents.on('console-message',(_e: any,level: any,message: any)=>{if(level>=2)console.error(message);});win.webContents.on('did-finish-load',async()=>{

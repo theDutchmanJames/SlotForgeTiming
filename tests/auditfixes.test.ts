@@ -321,12 +321,12 @@ test('Speed: results remembered while nothing changed, one query per session, on
     ['["laps","0"]', '5000']
   ];
   const fake = {
-    statement: (sql: any) => ({
-      get: (e: any, id: any, path: any) => {
+    statement: (_sql: any) => ({
+      get: (_e: any, _id: any, path: any) => {
         const x = rows.find(y => y[0] === path);
         return x ? { json: x[1] } : undefined;
       },
-      all: (e: any, id: any, n: any, prefix: any) => rows.filter(y => (prefix === undefined ? true : y[0].slice(0, n) === prefix)).map(([path, json]) => ({ path, json }))
+      all: (_e: any, _id: any, n: any, prefix: any) => rows.filter(y => (prefix === undefined ? true : y[0].slice(0, n) === prefix)).map(([path, json]) => ({ path, json }))
     })
   };
   const keys = ['id', 'date', 'champ', 'standings', 'trackId'];

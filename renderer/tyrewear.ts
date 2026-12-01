@@ -372,12 +372,12 @@ const TyreWearLib = (function (root: any) {
     }
     // The form edits a useful target lifetime, then keeps the proven stored representation
     // (percentage wear) underneath. A 50 lap target is 2% wear; 1,000 laps is 0.1%.
-    function wearForLife(unit: any, disp: any, life: any) {
+    function wearForLife(unit: any, _disp: any, life: any) {
       const n = Number(life);
       if (!(n > 0)) return 0;
       return Math.max(0, Math.min(100, Math.round(((unit === 'distance' ? 10000 : 100) / n) * 1e6) / 1e6));
     }
-    function lifeForWear(unit: any, disp: any, wear: any) {
+    function lifeForWear(unit: any, _disp: any, wear: any) {
       const w = Number(wear);
       return w > 0 ? (unit === 'distance' ? 10000 : 100) / w : Infinity;
     }

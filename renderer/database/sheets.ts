@@ -15,7 +15,7 @@ const DbSheet = (() => {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
-  const entry = (rail: any, row: any, state: any) => ({
+  const entry = (rail: any, _row: any, state: any) => ({
     rail,
     row: rail ? rail[0].toUpperCase() + rail.slice(1) : '',
     state: state || 'plain'

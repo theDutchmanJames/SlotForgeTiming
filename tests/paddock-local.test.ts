@@ -13,7 +13,7 @@ async function fixture(t: any,kind: any){
  let descriptor={format:'slotforge-local-library',version:1,instanceId:'instance-1',pid:1,address:'http://127.0.0.1:51000',token:'t'.repeat(43),databaseId:'library-1',name:'Test library',key};
  const receipts=new Map(),requests: any[]=[],calls: any[]=[];let loseResponse=false;
  p.localScan=async()=>descriptor?[{...descriptor}]:[];
- p.hostRequest=async(base: any,route: any,code: any,dbId: any,body: any,limit: any,instance: any)=>{
+ p.hostRequest=async(base: any,route: any,code: any,dbId: any,body: any,_limit: any,instance: any)=>{
   calls.push({route,instance});assert.equal(code,descriptor.token);assert.equal(dbId,descriptor.databaseId);assert.equal(instance,descriptor.instanceId);assert.equal(base,descriptor.address);
   if(route==='/v1/status')return {id:descriptor.databaseId,name:'Test library',localInstanceId:descriptor.instanceId,permissions:{browse:true,timingResults:true,localImport:true},capabilities:{localLibrary:{version:1,imports:'/v1/local-library/imports'},timing:{versions:[1]}}};
   if(route==='/v1/local-library/imports'){

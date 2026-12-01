@@ -10,7 +10,7 @@ const RR = require('../renderer/racereport.js'),
 function race() {
   const names = ['Anna', 'Bjorn', 'Chris'],
     laps: any[] = [];
-  names.forEach((n, d) => {
+  names.forEach((_n, d) => {
     for (let k = 1; k <= 30; k++) {
       let time = 5000 + d * 60 + ((k * 37) % 120) - (k > 20 ? 40 : 0);
       const lap: any = { sessionId: 's1', driverId: 'd' + d, lapNumber: k, lane: ((d + Math.floor((k - 1) / 10)) % 3) + 1, time };

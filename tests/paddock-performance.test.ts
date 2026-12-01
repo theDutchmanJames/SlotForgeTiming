@@ -20,7 +20,7 @@ test('Paddock metadata saves reuse unchanged photo and lap serialization',async 
 });
 test('result receipts invalidate their owning session and persist without touching other rows',async (t: any)=>{
   const {db,client}=setup(t),d=queued(db),unrelated={id:'old',standings:[]};db.data.sessions.push(unrelated);
-  const writes=watch(db,unrelated);client.call=async(route: any,p: any)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
+  const writes=watch(db,unrelated);client.call=async(_route: any,p: any)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
   await client.flush();assert.equal(d.status,'sent');assert.equal(writes(),0);
   const saved=JSON.parse(fs.readFileSync(db.file)).sessions.find((s: any)=>s.id==='race');assert.equal(saved.paddockDelivery.status,'sent');assert.equal(saved.paddockDelivery.receipt.contentHash,hash(d.payload));
   await assert.rejects(client.checkReceipt('race'),/receipt does not match/); // a bad GET response must not lose the accepted receipt
@@ -28,7 +28,7 @@ test('result receipts invalidate their owning session and persist without touchi
 });
 test('withdrawal acknowledgements persist in top-level state',async (t: any)=>{
   const {db,client}=setup(t),d=queued(db);db.data.sessions=[];d.payload={...d.payload,state:'withdrawn'};client.storage.state().withdrawals.push(d);
-  client.call=async(route: any,p: any)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
+  client.call=async(_route: any,p: any)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
   await client.flush();assert.equal(JSON.parse(fs.readFileSync(db.file)).paddock.withdrawals[0].status,'sent');
 });
 test('catalogue metadata omits photo payloads and picture keys reject stale images and hosts',async (t: any)=>{

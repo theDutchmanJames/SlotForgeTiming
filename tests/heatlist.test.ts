@@ -32,7 +32,7 @@ const P = people(3);
 }
 
 // ---- finals ----
-{ const h = make({ finals: 'a', finalA: true }, [sched3[0], sched3[1]]);
+{ make({ finals: 'a', finalA: true }, [sched3[0], sched3[1]]);
   const fin = E.finalsOf({ finals: 'a' });
   const hf = E.createHeatRace({ participants: people(3), schedule: [sched3[0], sched3[1]], resultBy: 'points', points: [10, 8, 6], lanes: 3, ...fin });
   const l = H.listOf(hf, P, {});

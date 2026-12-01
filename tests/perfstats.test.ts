@@ -5,7 +5,6 @@ const { createCollector, STEP, KEEP, IDLE_STOP, STALLS_KEEP } = require('../perf
 const Perf = require('../renderer/perf.js');
 let fails = 0;
 const ok: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 
 const files = { '/proc/device-tree/model': 'Raspberry Pi 5 Model B Rev 1.0\u0000', '/sys/class/thermal/thermal_zone0/temp': '62500\n', '/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq': '2400000\n', '/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq': '2400000\n', '/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor': 'ondemand\n' };
 function deps(over: any = {}) {
@@ -170,7 +169,7 @@ function deps(over: any = {}) {
     const { d: d5 } = deps({ windows: () => Array.from({ length: 20 }, (_, i) => ({ title: 'w' + i, pid: i })) });
     ok('...at most 8 windows are given', (await createCollector(d5).collect()).windows.length === 8); }
   { // the whole way: a stall, a mark and two windows, made safe and put in a report
-    const px = 21, { d, clock } = deps({ app: { getAppMetrics: () => [{ type: 'Tab', pid: 11, cpu: { percentCPUUsage: 15 }, memory: { workingSetSize: 307200 } }, { type: 'Tab', pid: 12, cpu: { percentCPUUsage: 25 }, memory: { workingSetSize: 614400 } }], getGPUFeatureStatus: () => ({ gpu_compositing: 'enabled_on', rasterization: 'enabled_on' }), getGPUInfo: async () => ({}) },
+    const { d, clock } = deps({ app: { getAppMetrics: () => [{ type: 'Tab', pid: 11, cpu: { percentCPUUsage: 15 }, memory: { workingSetSize: 307200 } }, { type: 'Tab', pid: 12, cpu: { percentCPUUsage: 25 }, memory: { workingSetSize: 614400 } }], getGPUFeatureStatus: () => ({ gpu_compositing: 'enabled_on', rasterization: 'enabled_on' }), getGPUInfo: async () => ({}) },
       windows: () => [{ title: 'SlotForge Timing', pid: 11, visible: true }, { title: 'Live Race', pid: 12, live: true, visible: true }] });
     const C = createCollector(d); await C.collect(); C.mark('Live Race window opened (1460 ms in the core)'); clock.t += 1568; C.sample();
     const m = Perf.cleanMain(await C.collect()), rep = Perf.report(null, m, {});
@@ -208,7 +207,7 @@ function deps(over: any = {}) {
     ok('...under 20 ms is left out, exactly 20 is a note', N.length === 2 && N[1] === 'Sent the list of drivers to the window: 1 KB, the core was busy 20 ms');
     S.sent('x'.repeat(80), [1]); t += 50; turns.shift()();
     ok('...a long name is cut at 30 characters', N[2] === 'Sent the list of ' + 'x'.repeat(30) + ' to the window: 1 KB, the core was busy 50 ms');
-    const big = Array.from({ length: 66000 }, () => 0), N2: any[] = [], S2 = createWatcher({ mark: (x: any) => N2.push(x), hr: () => t, soon: (f: any) => turns.push(f), sizeOf: (v: any) => { throw new Error('no'); } });
+    const big = Array.from({ length: 66000 }, () => 0), N2: any[] = [], S2 = createWatcher({ mark: (x: any) => N2.push(x), hr: () => t, soon: (f: any) => turns.push(f), sizeOf: (_v: any) => { throw new Error('no'); } });
     S2.sent('laps', big); t += 30; turns.shift()();
     ok('...when the size cannot be found the time is still a note, with a question mark', N2.length === 1 && N2[0] === 'Sent the list of laps to the window: ?, the core was busy 30 ms');
     const N3: any[] = [], S3 = createWatcher({ mark: (x: any) => N3.push(x), hr: () => t, soon: (f: any) => turns.push(f) }); S3.sent('laps', []); t += 30; turns.shift()();

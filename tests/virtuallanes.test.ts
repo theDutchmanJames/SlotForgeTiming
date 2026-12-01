@@ -46,7 +46,7 @@ test('heats rotate virtual display lanes, omit inactive rivals and exclude them 
  for(let i=0;i<3;i++){
    const r=E.createRace(config(1,{entries:h.entries(),laps:1}));
    assert.equal(r.rivals.length,i<2?1:0);if(i<2)assert.equal(r.rivals[0].lane,1-i);
-   r.start(100);r.cars.forEach((c: any,k: any)=>r.cross(k,10100+k*1000));h.record(r);
+   r.start(100);r.cars.forEach((_c: any,k: any)=>r.cross(k,10100+k*1000));h.record(r);
  }
  assert.deepEqual(h.overall().map((x: any)=>x.driverId).sort(),['h','h2']);
  assert(h.overall().every((x: any)=>x.points>0));

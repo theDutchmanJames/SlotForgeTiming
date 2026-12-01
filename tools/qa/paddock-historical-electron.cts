@@ -5,7 +5,7 @@ const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',i
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(isolated,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t: any,m: any)=>{console.error(t,m);app.exit(1);};
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||path.resolve(__dirname,'../../../../SlotForge Slotcar Database'),{Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));
 const pprofile=path.join(isolated,'paddock');fs.mkdirSync(pprofile);const store=new Store(path.join(pprofile,'database.json'));store.persist(store.data);
-const fixture=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(),T=require(path.join(source,'src/timing-integration.cjs'));store.replace(fixture.store.snapshot());
+const fixture=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(); require(path.join(source,'src/timing-integration.cjs'));store.replace(fixture.store.snapshot());
 const host=new LocalLibrary({store,profile:pprofile,folder:require('../../paddock-local-discovery').directory()});
 const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let done=false;const timer=setTimeout(()=>app.exit(2),210000);
 app.on('browser-window-created',(_: any,win: any)=>{win.show=()=>{};win.hide();win.webContents.on('console-message',(_e: any,level: any,message: any)=>{if(level>=2)console.error(message);});win.webContents.on('did-finish-load',async()=>{

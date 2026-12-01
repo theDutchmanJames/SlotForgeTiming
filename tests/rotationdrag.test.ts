@@ -10,7 +10,7 @@ const Rot = require('../renderer/rotation.js');
 const timers: any[] = [], later: any[] = [], ghosts: any[] = [], keyFns = new Set<any>(), scrolls: any[] = [];
 const document = { createElement: () => { const g = { className: '', textContent: '', style: { props: {}, setProperty(k: any, v: any) { (this.props as any)[k] = v; } }, removed: false, remove() { this.removed = true; } }; ghosts.push(g); return g; },
   addEventListener: (t: any, f: any) => { if (t === 'keydown') keyFns.add(f); }, removeEventListener: (t: any, f: any) => { if (t === 'keydown') keyFns.delete(f); }, elementFromPoint: () => null };
-const win = { innerHeight: 800, scrollBy: (x: any, y: any) => scrolls.push(y) };
+const win = { innerHeight: 800, scrollBy: (_x: any, y: any) => scrolls.push(y) };
 const ctx = vm.createContext({ Rot, document, window: win, console, Math, Number, String, Object, Array, Set,
   setInterval: (f: any) => { timers.push(f); return timers.length; }, clearInterval: (id: any) => { timers[id - 1] = null; }, setTimeout: (f: any) => { later.push(f); return later.length; } });
 const RotDrag = vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/rotationdrag.js'), 'utf8') + '\n;RotDrag', ctx);

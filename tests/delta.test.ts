@@ -155,7 +155,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('...as the race goes: no lap is a dash with a dim dash; one lap shows it with a dim dash (needs two laps); two laps compare the second with the first (5.200 is 0.200 slower); a third lap (4.950) is compared with the second', h0.includes('<span class="dlt-val">–</span>') && h0.includes('dlt-none') && h1.includes('<span class="dlt-val">5.000</span>') && h1.includes('dlt-none') && h1.includes('Needs two laps') && h2.includes('<span class="dlt-val">5.200</span>') && h2.includes('+0.200') && h2.includes('dlt-slow') && h3.includes('<span class="dlt-val">4.950</span>') && h3.includes('−0.250') && h3.includes('dlt-fast'));
   }
   ok('Pitstop Time Delta shows the pit time and its badge', (h => h.includes('>8.200</span>') && h.includes('+1.200'))(C('dpitstop', 1, { targetLane: '1' }).html));
-  ok('the badge says who it is compared with, with a name that cannot break the page', (n => { const old = car(0).driverName; car(0).driverName = 'A<b>"x"'; const h = C('drecordlap', 1, { targetLane: '1' }).html; car(0).driverName = old; return h.includes('lane 1 (A&lt;b&gt;&quot;x&quot;)') && !h.includes('<b>'); })());
+  ok('the badge says who it is compared with, with a name that cannot break the page', (_n => { const old = car(0).driverName; car(0).driverName = 'A<b>"x"'; const h = C('drecordlap', 1, { targetLane: '1' }).html; car(0).driverName = old; return h.includes('lane 1 (A&lt;b&gt;&quot;x&quot;)') && !h.includes('<b>'); })());
   ok('in a Time Token Session a lane whose time is up turns the whole widget the "time is up" colour, as every lane widget does', (o => o.bg === '#ff0000')(T.content({ type: 'drecordlap', lane: 1, opt: {} }, S0({ tokens: { stateOf: (l: any) => (l === 1 ? 'out' : 'running'), outColor: '#ff0000' } }))));
   ok('a Delta Timer is also shown in a row of the Leaderboard (a row design gives every row the lane of its car)', (() => { const Rows = require('../renderer/rows.js'); return typeof Rows.html === 'function' && Wd.def('drecordlap').perLane === true; })());
 }
@@ -186,7 +186,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('the record Delta Timers do not have the setting (they show the record on the left already) and it changes nothing there', left('dsessionrecord', 0, { leftShows: 'ref' }) === null && C('dsessionrecord', 0, { leftShows: 'ref' }).html === C('dsessionrecord', 0, {}).html && !Wd.def('dsessionrecord').options.some((o: any) => o.key === 'leftShows') && !Wd.def('dtrackrecord').options.some((o: any) => o.key === 'leftShows'));
   ok('the setting is in the six other widgets, after "Which lane", with two choices and a hint for each', ['dlaptime', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dpitstop'].every(t => { const o = Wd.def(t).options.find((x: any) => x.key === 'leftShows'); return o && o.default === 'own' && o.choices.map((c: any) => c[0]).join() === 'own,ref' && /own value/.test(o.choices[0][1]) && /compared with/.test(o.choices[1][1]) && o.hintOf('ref') !== o.hintOf('own') && Wd.def(t).options.findIndex((x: any) => x.key === 'leftShows') === Wd.def(t).options.findIndex((x: any) => x.key === 'targetLane') + 1; }));
   ok('in the palette and the editor the sample shows another lane\'s value on the left when it is chosen', Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: { leftShows: 'ref' } }) !== Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: {} }) && Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: { leftShows: 'ref' } }).includes('dlt-badge') && Wd.sampleOf(Wd.def('dsessionrecord'), 0, { opt: { leftShows: 'ref' } }) === Wd.sampleOf(Wd.def('dsessionrecord'), 0, { opt: {} }));
-  ok('a damaged value is never put into the page: the tooltip is made safe', (n => { const old = car(0).driverName; car(0).driverName = 'A<b>"x"'; const h = C('dbestlap', 1, { targetLane: '1', leftShows: 'ref' }).html; car(0).driverName = old; return h.includes('title="Shows lane 1 (A&lt;b&gt;&quot;x&quot;)"') && !h.includes('<b>'); })());
+  ok('a damaged value is never put into the page: the tooltip is made safe', (_n => { const old = car(0).driverName; car(0).driverName = 'A<b>"x"'; const h = C('dbestlap', 1, { targetLane: '1', leftShows: 'ref' }).html; car(0).driverName = old; return h.includes('title="Shows lane 1 (A&lt;b&gt;&quot;x&quot;)"') && !h.includes('<b>'); })());
   ok('wrap keeps its three-argument form (nothing is added without the fourth)', D.wrap('4.9', { ms: -45, who: 'x' }, {}) === D.wrap('4.9', { ms: -45, who: 'x' }, {}, '') && !D.wrap('4.9', { ms: 1, who: 'x' }, {}).includes('title="Shows') && D.wrap('4.9', { ms: 1, who: 'x' }, {}, 'lane 2').includes('title="Shows lane 2"'));
 }
 
@@ -285,7 +285,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('when the first try is not enough (a part of the badge does not scale with the text) it is tried again, and then it fits', calls.n >= 2 && calls.n <= 4 && 300 * emOf(b) / 0.95 + 20 <= 200.5); }
   { const b = badge(''), calls = { n: 0 }; D.fit(rootOf([b]), () => { calls.n++; return { boxW: 10, boxH: 10, w: 1000, h: 1000, em: emOf(b) }; });
     ok('it always stops: at most three tries, and the text never goes to nothing', calls.n <= 3 && emOf(b) > 0 && emOf(b) <= 0.95); }
-  { const b = badge(''); D.fit(rootOf([b]), (b2: any) => ({ boxW: 100, boxH: 30, w: 300, h: 20, em: 0 }));
+  { const b = badge(''); D.fit(rootOf([b]), (_b2: any) => ({ boxW: 100, boxH: 30, w: 300, h: 20, em: 0 }));
     ok('a badge without a known text size (not on the screen) is left as it is', !('font-size' in b.props)); }
   { const a = badge(''), c = badge(''), d2 = badge(''); D.fit(rootOf([a, c, d2]), (b: any) => (b === c ? model(500)(b) : model(150)(b)));
     ok('every badge in a canvas is fitted on its own: the one that fits stays, the others shrink', !('font-size' in c.props) && 300 * emOf(a) / 0.95 <= 150.5 && 300 * emOf(d2) / 0.95 <= 150.5); }
@@ -315,7 +315,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('a badge with another colour class (faster, slower) is measured again', c.n > a);
     const b = c.n; const styled = qbadge('1.23', '', 'dlt-badge dlt-slow', 'font-size:calc(.95em*0.6)'); root.querySelectorAll = () => [styled]; D.fitQuick(root, m);
     ok('...and so is one with another size of its own (the style of the markup)', c.n > b); }
-  { const root = rootOf([qbadge('1.23')]), { c, m } = count(400); let n = 0;
+  { const root = rootOf([qbadge('1.23')]), { c, m } = count(400);
     for (let i = 0; i < D.RECHECK * 3; i++) { D.fitQuick(rootOf2(root, '1.2' + (i % 10)), m); }
     ok('it measures anyway every RECHECK updates (3 x 30 updates: the first, and then once for each 30)', c.n === 3 || c.n === 4, c.n); }
   { const root = rootOf([qbadge('1.23')]), { c, m } = count(400);

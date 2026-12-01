@@ -55,7 +55,7 @@ function freeName(folder: any, name: any) {
 const order = (n: any) =>
   n.replace(
     /-(\d{6})(?:-(\d{1,3}))?(\.json|\.slotforge-backup)$/,
-    (m: any, t: any, k: any, e: any) => `-${t}-${String(k || 1).padStart(3, '0')}${e}`
+    (_m: any, t: any, k: any, e: any) => `-${t}-${String(k || 1).padStart(3, '0')}${e}`
   );
 // the automatic backups in a folder, newest first
 function own(folder: any) {

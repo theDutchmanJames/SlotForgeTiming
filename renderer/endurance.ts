@@ -88,7 +88,7 @@ const EnduranceLib = (function (root: any) {
   const cur = (st: any) => st.stints[st.stints.length - 1];
   const isOpen = (s: any) => s.ms1 === undefined; // (a stint that has not ended: the one at the wheel; after the end of the race every stint is closed)
   // the state of a car at the start of the race: the driver who starts (the first of the roster when the given one is not in it)
-  function newCar(cfg: any, roster: any, startId: any) {
+  function newCar(_cfg: any, roster: any, startId: any) {
     const ids = (roster || []).map((r: any) => r.id),
       d = ids.includes(startId) ? startId : ids[0] || '';
     return {
@@ -261,7 +261,7 @@ const EnduranceLib = (function (root: any) {
   }
 
   // The race is over: the stint at the wheel ends with it (what the driver drove is then in his total, and the stints no longer go on).
-  function close(cfg: any, st: any, el: any, laps: any, m: any) {
+  function close(_cfg: any, st: any, el: any, laps: any, m: any) {
     const s = cur(st);
     if (!isOpen(s)) return false;
     s.ms1 = el;
@@ -274,7 +274,7 @@ const EnduranceLib = (function (root: any) {
   }
 
   // The Race Director picks the driver who steps in next (only a driver of the roster who is not at the wheel). Gives true when it was taken.
-  function pick(cfg: any, st: any, roster: any, id: any, busy: any) {
+  function pick(_cfg: any, st: any, roster: any, id: any, busy: any) {
     if (!(roster || []).some((r: any) => r.id === id) || id === cur(st).d) return false;
     if ((busy instanceof Set ? busy : new Set(busy || [])).has(id)) return false;
     st.nextId = id;

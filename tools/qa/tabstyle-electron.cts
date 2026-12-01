@@ -14,7 +14,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.o
   const report=[];
   for(const theme of [...themes,'custom-dark','custom-light']){
    await run(`state.settings.theme=${JSON.stringify(theme.startsWith('custom')?'custom':theme)};state.settings.customColors=${JSON.stringify(theme==='custom-light'?{bg:'#f2f5f3',panel:'#ffffff',ink:'#15251c',muted:'#52675a',line:'#bccbbf',accent:'#397352'}:{bg:'#141522',panel:'#23243a',ink:'#f5edff',muted:'#b0acc9',line:'#41435e',accent:'#bb9be8'})};applyTheme();`);
-   for(const [page,sub,bar]of [['custom','widgets','customtabs'],['settings','hardware','settingstabs'],['setup','fuel','setuptabs'],['database','tracks','subtabs']]){
+   for(const [page,_sub,bar]of [['custom','widgets','customtabs'],['settings','hardware','settingstabs'],['setup','fuel','setuptabs'],['database','tracks','subtabs']]){
     await run(`state.tab='${page}';state.customSub='widgets';state.settingsSub='hardware';state.hwSub='trackmate';state.setupSub='fuel';state.sub='tracks';await render();scrollTo(0,0);`);
     await wait(40);
     const stats=await run(`

@@ -42,7 +42,7 @@ test('editor cursors reject wrong collections and changed revisions; invalid rea
  for(const args of [['page','laps'],['sample','layouts'],['track','drivers','driver'],['track','tracks',3],['bad','tracks']])assert.throws(()=>store.editorRead(...args));
 });
 test('preview fetches only referenced sets and selected tracks, follows nested rows, caches and retries failed loads',async()=>{
- const calls: any[]=[],api={editorRead:async(k: any,e: any,id: any)=>{calls.push(id);return {id,trackDesign:{document:{}}};},getRecord:async(e: any,id: any)=>{calls.push(id);return {id,images:[picture]};}};
+ const calls: any[]=[],api={editorRead:async(_k: any,_e: any,id: any)=>{calls.push(id);return {id,trackDesign:{document:{}}};},getRecord:async(_e: any,id: any)=>{calls.push(id);return {id,images:[picture]};}};
  const ed: any={draft:{widgets:[{type:'leaderboard',opt:{design:'row'}}]},rowDesigns:[{id:'row',widgets:[{type:'textlane',opt:{composition:{root:{kind:'component',component:'fuel',options:{imageSet:'fuel'}}}}}]}],chartDesigns:[{id:'chart',style:'track'}],imageSets:[{id:'fuel'},{id:'unused'}],previewTracks:[{id:'track'},{id:'other'}],previewTrackId:'track'};
  assert(await UI.refresh(api,ed));assert.deepEqual(calls,['fuel']);assert.equal(await UI.refresh(api,ed),false);
  ed.draft.widgets.push({type:'racechart',opt:{chartDesign:'chart'}});assert(await UI.refresh(api,ed));ed.previewTrackId='other';await UI.refresh(api,ed);assert.deepEqual(calls,['fuel','track','other']);

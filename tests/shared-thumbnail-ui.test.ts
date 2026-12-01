@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),vm=require('node:vm'),fs=require('node:fs');
+const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),vm=require('node:vm');
 test('thumbnail bridge accepts only the main window and rejects interrupted jobs',async()=>{
  const ipcMain=new EventEmitter(),wc=new EventEmitter();wc.mainFrame={};const sent: any[]=[];wc.send=(...args: any[])=>sent.push(args);
  const win={isDestroyed:()=>false,webContents:wc},event={sender:wc,senderFrame:wc.mainFrame};

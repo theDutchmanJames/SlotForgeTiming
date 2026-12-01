@@ -47,7 +47,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.s
   const oldLists=oldChamp.slice(oldChamp.indexOf('async function champLists()'),oldChamp.indexOf('// 1.78.0:'));
   guarded=false;assert(await run(`${oldLists};await renderChampionships(document.getElementById('setupmgr'));return currentChampList===document.getElementById('setupmgr').innerHTML;`));guarded=true;
   await run("await renderChampionships(document.getElementById('setupmgr'));document.querySelector('[data-edit=cup]').click();");await until('!!chEd');await shot('championship-editor');
-  await run("chEd=null;state.tab='database';state.sub='results';state.resultsSub='champs';champView.id='cup';await render();");await until('!!document.getElementById("chs-pick")');const html=await run('return document.getElementById("chs-pick").parentElement.parentElement.parentElement.innerHTML');
+  await run("chEd=null;state.tab='database';state.sub='results';state.resultsSub='champs';champView.id='cup';await render();");await until('!!document.getElementById("chs-pick")');await run('return document.getElementById("chs-pick").parentElement.parentElement.parentElement.innerHTML');
   // Baseline standings and panel output, using the previous full-history reader.
   const oldData=oldChamp.slice(oldChamp.indexOf('async function champData()'),oldChamp.indexOf('let champView ='));
   await run('window.newChampData=champData');guarded=false;await run(`${oldData};window.oldChampData=champData;`);guarded=true;

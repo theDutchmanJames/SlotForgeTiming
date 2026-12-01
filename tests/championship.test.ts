@@ -164,7 +164,7 @@ ok('...no race setup, a race setup that was deleted, a Time Token Session and no
   const c2 = tmp(); T.apply(c2, json({ ...out, items: { championships: out.items.championships } }));
   const lone = c2.data.championships[0];
   ok('...a championship imported without the rest has no track, no race setup and an empty roster (a driver that did not come along is not in it)', lone.rounds[0].track === '' && lone.rounds[0].sessions[0].setup === '' && lone.roster.length === 0);
-  const d = tmp(); a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-02', champ: C.tagOf(C.clean(ch, true), 0, 0, { setups: a.data.racesetups }), standings: [{ driverId: d1.id, carId: '' }] }, []);
+  tmp(); a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-02', champ: C.tagOf(C.clean(ch, true), 0, 0, { setups: a.data.racesetups }), standings: [{ driverId: d1.id, carId: '' }] }, []);
   const withS = T.collect(a.data, { sessions: [a.data.sessions[0].id], championships: [ch.id] }, true), without = T.collect(a.data, { sessions: [a.data.sessions[0].id] }, true);
   ok('a race that counted for a championship does not bring the championship along on its own', !without.items.championships);
   const e = tmp(); T.apply(e, json(withS));

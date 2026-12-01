@@ -38,14 +38,12 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };const Wx_ = () => vm.runInContext('Wx', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 (async () => {
   await wait(50); run('state.autoFinalize = true'); ctx.__sent = sent;
-  const eng = () => run('live.engine()'), settings = () => run('state.settings');
+  const eng = () => run('live.engine()');
   // showers: cloudy from lap 1, rain from lap 2 for 3 laps, clearing for 1 lap; the stop starts at once (0.1 second)
   const sys = { id: 'w1', name: 'Showers', unit: 'laps', startMode: 'point', startAt: 2, rainMode: 'fixed', rainFor: 3, cloudyFor: 1, clearingFor: 1, react: 2, wetPoints: 2, dryPoints: 2 };
   store.weathersystems = [sys];
@@ -169,7 +167,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   run("live.wxCount = 0; (function (f) { live.wxPanel.update = function () { live.wxCount++; return f.apply(this, arguments); }; })(live.wxPanel.update)");
   run('live.actions.weather')('dry');
   say('a press redraws the controls at once', run('live.wxCount') > 0 && state_() === 'dry');
-  { const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }, P = run('WeatherPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), now: () => 0, send: (s: any) => calls.push(s) });
+  { const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }; run('WeatherPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), now: () => 0, send: (s: any) => calls.push(s) });
     const press = (state: any, disabled = false) => box.onclick!({ target: { closest: () => ({ disabled, dataset: { wx: state }, blur() {} }) } });
     press('wet'); press('dry', true); box.onclick!({ target: { closest: () => null } }); box.onclick!({ target: {} });
     say('a press on a button of the controls says which weather; a button that is off, and a click on something else, do nothing', same_(calls, ['wet']) && box.hidden === false); }
@@ -206,7 +204,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     // the Tyre Change panel
     { const sets: any[] = []; const mkSel = (lane: any) => ({ dataset: { tyOwn: String(lane) }, value: 'M', disabled: false, blurred: 0, blur() { this.blurred++; } });
       const box: any = { hidden: true, innerHTML: '', onchange: null, onclick: null, querySelector: () => mk() };
-      const P = run('TyrePanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), weather: true, setTyre: (l: any, c: any, sv: any) => sets.push([l, c, sv]) });
+      run('TyrePanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), weather: true, setTyre: (l: any, c: any, sv: any) => sets.push([l, c, sv]) });
       const html = box.innerHTML;
       say('the Tyre Change panel has a Tyre choice column: a choice for each lane with all nine tyres, and the tick box for the Database', html.includes('<th>Tyre choice</th>') && html.includes('data-ty-own="0"') && html.includes('data-ty-own="1"') && (html.match(/<option /g) || []).length === 18 && ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].every(c => html.includes(`value="${c}"`)) && html.includes('data-ty-save="1"') && html.includes('Also change the tyre choice of the Slotcar in the Database') && html.includes('this race only'));
       say('...in a race with weather Intermediate and Wet can not be chosen (they come from the pit stops), and the panel says so', (html.match(/ disabled>/g) || []).length === 4 && html.includes('value="INT" disabled') && html.includes('value="W" disabled') && !html.includes('value="S" disabled') && html.includes('Wet and Intermediate tyres come from the pit stops'));

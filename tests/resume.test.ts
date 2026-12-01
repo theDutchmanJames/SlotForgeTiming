@@ -12,8 +12,6 @@ const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o
   endurance: o.endurance === null ? undefined : En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapMode: 'every', swapEvery: 5, swapWarn: 1, swapGrace: 30, swapPenalty: 2, swapConfirm: 'button', ...(o.endurance || {}) }),
   penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0), entry(1, { driverId: 'b', driverName: 'Bea' })], minLap: 800 });
 const drive = (R: any, i: any, from: any, to: any, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
-const types = (R: any, ty: any) => R.events.filter((e: any) => e.type === ty);
-const through = (R: any) => JSON.parse(JSON.stringify(R.snapshot(0))); // (plain data, like the file)
 
 // ---- the snapshot ----
 { const R = mk(); R.start(1000);

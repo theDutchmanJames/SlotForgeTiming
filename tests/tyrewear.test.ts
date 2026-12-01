@@ -1,6 +1,6 @@
 // 1.40.0: Tyre Wear. The pure part (tyrewear.js): the defaults per tyre, the ready-made systems, cleaning a record, the wear of a lap (per lap and per distance, with the weather),
 // the grip curve (bonus when new, nothing at the cliff, hindrance when worn out), the levels and the words.
-const T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js');
+const T = require('../renderer/tyrewear.js'); require('../renderer/weather.js');
 let fails = 0;
 const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);

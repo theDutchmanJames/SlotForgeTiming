@@ -93,7 +93,7 @@ test('HTTP 429 protects all client requests, survives disconnect and preserves q
 
 test('failed initial pairing records a cooldown even before any host is saved',async (t: any)=>{
   const http=require('node:http');let hits=0;
-  const host=http.createServer((req: any,res: any)=>{hits++;res.writeHead(429,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'AUTH_RATE_LIMITED',error:'Wait'}));});
+  const host=http.createServer((_req: any,res: any)=>{hits++;res.writeHead(429,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'AUTH_RATE_LIMITED',error:'Wait'}));});
   await new Promise(r=>host.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>host.close(r)));
   const client=new Paddock(database(t));t.after(()=>client.stop());const input={address:'127.0.0.1:'+host.address().port,code:'Club password'};
   await assert.rejects(client.connect(input),(e: any)=>e.httpStatus===429);assert.ok((await client.status()).cooldowns[0].until>Date.now()+55000);assert.equal((await client.status()).connection,null);

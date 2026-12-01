@@ -1094,7 +1094,7 @@ const say: (...args: any[]) => any = (m, c) => {
     await wait();
     say('...with no track length known the distance is a dash', el('f-_mileage').value === '–');
     T[0] = { id: 't1', name: 'Oval', length: 20, lanes: 2 };
-    api.list = async (n: any) => {
+    api.list = async (_n: any) => {
       throw new Error('no');
     };
     run(`openForm('slotcars', ${JSON.stringify(car)})`);
@@ -1392,7 +1392,7 @@ const say: (...args: any[]) => any = (m, c) => {
     run('fitPanels()');
     say('...and nothing happens when no editor is on the page', (side as any).style.maxHeight === 'keep');
     fake();
-    document.querySelector = (sel: any) => ({});
+    document.querySelector = (_sel: any) => ({});
     (side as any).style.maxHeight = 'keep';
     let boom = null;
     try {
@@ -1402,7 +1402,7 @@ const say: (...args: any[]) => any = (m, c) => {
     }
     say('...or when what is found has no panels in it', boom === null && (side as any).style.maxHeight === 'keep');
     // what is kept free under the editor: padding, margin and border of the editor and the boxes around it, up to the page
-    fake((e: any) => ({ paddingBottom: '0px', marginBottom: '0px', borderBottomWidth: '0px' }));
+    fake((_e: any) => ({ paddingBottom: '0px', marginBottom: '0px', borderBottomWidth: '0px' }));
     run('fitPanels()');
     say(
       '...with nothing kept free under the editor the panels keep 8 pixels (the space the sticky panels have at the top)',
@@ -2168,8 +2168,7 @@ const say: (...args: any[]) => any = (m, c) => {
   run("state.refs.layouts=state.refs.layouts||[]; openForm('racesetups', null)");
   say('race setup form lists the saved layout', E('dlg').innerHTML.includes('My layout'));
   // ================= batch A: the layout editor =================
-  const U = 1000,
-    ptr = (over: any = {}) => ({
+  const ptr = (over: any = {}) => ({
       clientX: 0,
       clientY: 0,
       shiftKey: false,
@@ -2469,7 +2468,7 @@ const say: (...args: any[]) => any = (m, c) => {
   api.add = oldAdd;
   {
     const got = [];
-    api.add = async (e: any, it: any) => {
+    api.add = async (e: any, _it: any) => {
       got.push(e);
       await new Promise(r => setTimeout(r, 30));
       return { id: 'LY' };
@@ -3290,7 +3289,6 @@ const say: (...args: any[]) => any = (m, c) => {
     say(
       'the picture does not change what a click does (it is part of the button)',
       (() => {
-        const picked = [];
         run('globalThis.__p=[]');
         run(
           `(() => { const el = { innerHTML: '', onclick: null }; renderTabs(el, [['a', 'A']], 'b', id => globalThis.__p.push(id), { a: 'home' }); el.onclick({ target: { closest: () => ({ dataset: { id: 'a' } }) } }); })()`
@@ -3676,7 +3674,7 @@ const say: (...args: any[]) => any = (m, c) => {
     }
     // choosing the picture
     let sizeArgs = null;
-    ctx.resizeImage = async (f: any, max: any, png: any) => {
+    ctx.resizeImage = async (_f: any, max: any, png: any) => {
       sizeArgs = [max, png];
       return LOGO;
     };
@@ -5751,7 +5749,6 @@ const say: (...args: any[]) => any = (m, c) => {
       Object.assign(c2, { serviceInterval: 300, lapsSinceService: 2, serviceDate: '2026-03-01T12:00:00.000Z' });
       run("state.sub='slotcars'");
       await run('render()');
-      const mileOut = E('vc_mileage');
       E('dlg').innerHTML = '';
       await E('subview').onclick(row('c2'));
       await wait();
@@ -7861,11 +7858,6 @@ const say: (...args: any[]) => any = (m, c) => {
       run(
         "state.refs.racesetups = [{ id: 'r1', name: 'Club race 10 laps', penaltySystem: 'p1', damageSystem: 'dm1' }, { id: 'r2', name: 'Endurance 2 hours', penaltySystem: 'p1' }, { id: 'r3', name: 'Another', penaltySystem: 'zz', damageSystem: 'zz' }, { id: 'r4', name: '', penaltySystem: 'p1' }, { id: 'r5', name: 'Friday night sprint', damageSystem: 'dm1' }]"
       );
-      const PT = [
-        { name: 'Drivethrough', kind: 'drivethrough', seconds: 0, cost: 5, extra: 1, unserved: 10 },
-        { name: 'Stop-and-Go 5 s', kind: 'stopgo', seconds: 5, cost: 5, extra: 1, unserved: 10 },
-        { name: 'Stop-and-Go 10 s', kind: 'stopgo', seconds: 10, cost: 10, extra: 1, unserved: 15 }
-      ];
       const modernPenalty = {
         id: 'p1',
         name: 'Club penalties',
@@ -8532,8 +8524,7 @@ const say: (...args: any[]) => any = (m, c) => {
         twset = (code: any, v: any) => E('dlg').oninput({ target: { dataset: { tws: code }, value: String(v) } }),
         twmul = (st: any, c: any, v: any) => E('dlg').oninput({ target: { dataset: { twm: st, twmc: c }, value: String(v) } });
       const sw = (k: any, on = 'on', off = 'off') => click({ pick: k, on, off }),
-        pick = (k: any, val: any) => click({ pick: k, val }),
-        fgHidden = (id: any) => (reg as any)['[data-fg="' + id + '"]'] && (reg as any)['[data-fg="' + id + '"]'].hidden;
+        pick = (k: any, val: any) => click({ pick: k, val });
       run(
         "state.refs.racesetups = [{ id: 'r1', name: 'Club race 10 laps', tyreWear: 't1' }, { id: 'r2', name: 'Endurance 2 hours', tyreWear: 't1' }, { id: 'r3', name: 'Another', tyreWear: 'zz' }, { id: 'r4', name: '', tyreWear: 't1' }, { id: 'r5', name: 'Friday night sprint' }]"
       );
@@ -8726,7 +8717,7 @@ const say: (...args: any[]) => any = (m, c) => {
               }
             };
             b.classList = {
-              toggle(c: any, on: any) {
+              toggle(_c: any, on: any) {
                 b.on = on;
               }
             };
@@ -9572,7 +9563,7 @@ const say: (...args: any[]) => any = (m, c) => {
               }
             };
             b.classList = {
-              toggle(c: any, on: any) {
+              toggle(_c: any, on: any) {
                 b.on = on;
               }
             };
@@ -10260,7 +10251,7 @@ const say: (...args: any[]) => any = (m, c) => {
   };
   ctx.__root = { querySelectorAll: () => [fbox] };
   ctx.__get = () => stored;
-  ctx.__set = (k: any, f: any) => {
+  ctx.__set = (_k: any, f: any) => {
     stored = f;
   };
   run('attachFrames(__root, __get, __set)');
@@ -10407,8 +10398,7 @@ const say: (...args: any[]) => any = (m, c) => {
     run('state.sub="results"');
   }
   {
-    const keepS = store.sessions,
-      wait = () => new Promise(r => setTimeout(r, 20));
+    const keepS = store.sessions;
     // the winner was deleted from the database: the runner-up is second, and is not called the winner; a session without results (a hand-made file) still shows
     store.sessions = [
       {
@@ -15034,7 +15024,7 @@ const say: (...args: any[]) => any = (m, c) => {
     for (let i = 0; i < 8; i++) {
       const el = E('hw-led-' + i);
       (rec as any)[i] = [];
-      el.classList = { toggle: (c: any, v: any) => (rec as any)[i].push(v), add() {}, remove() {} };
+      el.classList = { toggle: (_c: any, v: any) => (rec as any)[i].push(v), add() {}, remove() {} };
       el.setAttribute = (k: any, v: any) => {
         if (k === 'aria-label') (label as any)[i] = v;
       };
@@ -15299,7 +15289,6 @@ const say: (...args: any[]) => any = (m, c) => {
   // ---- 1.39.0: the timing hardware in use, chosen at the top of Timing Hardware (one at a time) ----
   {
     const wait = (ms: any) => new Promise(r => setTimeout(r, ms)),
-      page = () => E('settingsbox').innerHTML,
       setS = (patch: any) =>
         run(
           `(p => Object.keys(p).forEach(k => { if (p[k] === null) delete state.settings[k]; else state.settings[k] = p[k]; }))(${JSON.stringify(patch)})`
@@ -15453,8 +15442,7 @@ const say: (...args: any[]) => any = (m, c) => {
       'the sub-tabs are in this order: Trackmate, DS Electronics, Forgotten devices',
       at('>Trackmate<') > -1 && at('>Trackmate<') < at('DS Electronics') && at('DS Electronics') < at('Forgotten devices')
     );
-    const pick = new Set(),
-      ds: any = { opened: [], sig: [], writes: [], closes: 0, ctl: null },
+    const ds: any = { opened: [], sig: [], writes: [], closes: 0, ctl: null },
       fresh = () =>
         new ReadableStream({
           start(c) {
@@ -18576,7 +18564,6 @@ const say: (...args: any[]) => any = (m, c) => {
     ];
     const asg = (n: any) => Array.from({ length: n }, (_, i) => ({ driverId: 'hp' + i, carId: 'hc' + i }));
     const clickStart = async () => {
-      const kept = [];
       await E('view').onclick({ target: { closest: (sel: any) => (sel === 'button' ? { id: 'start', dataset: {} } : null) } });
       await new Promise(r => setTimeout(r, 20));
     };

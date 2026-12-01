@@ -32,7 +32,7 @@ const repairs=[['home_totals','home-totals-repaired'],['car_stat_totals','car-to
 function protect(s: any,except: any){for(const {name}of s.statement("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all())if(!except.includes(name))for(const action of ['INSERT','UPDATE','DELETE'])s.db.exec(`CREATE TRIGGER guard_${name}_${action} BEFORE ${action} ON ${name} BEGIN SELECT RAISE(ABORT,'Healthy table changed: ${name}'); END;`);}
 function guards(s: any){return s.statement("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'guard_%' ORDER BY name").all().map((r: any)=>r.name);}
 function unprotect(s: any){for(const name of guards(s))s.db.exec('DROP TRIGGER '+name);}
-for(const [table,phase]of repairs)test('targeted '+table+' recovery preserves healthy tables and subsequent updates',(t: any)=>{
+for(const [table,_phase]of repairs)test('targeted '+table+' recovery preserves healthy tables and subsequent updates',(t: any)=>{
  const f=fixture(t);let s=f.open(),before=dump(s);protect(s,[table]);const expectedGuards=guards(s);s.db.exec('DROP TABLE '+table);s.close();
  // Totals repair must not decode source lap or media bodies.
  const statement=SqliteStore.prototype.statement;

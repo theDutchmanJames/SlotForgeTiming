@@ -14,7 +14,7 @@ function packet({lane=1,n=1,ticks=50000,control}: any={}){
 function rig(){
   let at=0;const r=E.createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});
   const link=DS.createLink({now:()=>at}),faults: any[]=[],ignored: any[]=[],notices: any[]=[];link.setConnected(true,'ds300');
-  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: any,t: any,held: any,o: any)=>r.cross(i,t,o),onFault:(m: any)=>{faults.push(m);r.setFlag('red',at);},onIgnored:(l: any)=>ignored.push(l),onNotice:(m: any)=>notices.push(m)});
+  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: any,t: any,_held: any,o: any)=>r.cross(i,t,o),onFault:(m: any)=>{faults.push(m);r.setFlag('red',at);},onIgnored:(l: any)=>ignored.push(l),onNotice:(m: any)=>notices.push(m)});
   return {r,faults,ignored,notices,send(t: any,o: any){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t: any){at=t;r.pause(t);b.sync();},resume(t: any){at=t;r.resume(t);b.sync();}};
 }
 

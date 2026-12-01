@@ -102,7 +102,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   assert.equal(t.map.key, 'tmLaneMap');
   assert(t.power && t.pits && t.calls);
   const got: any[] = [];
-  t.listen((lane: any, at: any, ms: any, sensor: any) => got.push(['hit', lane, sensor]));
+  t.listen((lane: any, _at: any, _ms: any, sensor: any) => got.push(['hit', lane, sensor]));
   t.pits((lane: any) => got.push(['pit', lane]));
   t.calls(() => got.push(['call']));
   tm.emit({ type: 'hit', lane: 0, at: 1 });

@@ -1,5 +1,4 @@
 'use strict';
-const M = require('./paddock-collection-store');
 const stopped = (p: any) => p.stopped || p.quiescing || p.isRacing?.();
 const terminal = new Set<any>(['linked', 'complete', 'excluded', 'attention']);
 module.exports = {

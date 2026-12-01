@@ -3,7 +3,6 @@
 // (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
 // until then they are untyped (the race object R is any)
 const RaceEngineHeatsLib = (function (root: any) {
-  const B = typeof module !== 'undefined' ? require!('../bop.js') : root.Bop; // Balance of Power
   const Dm = typeof module !== 'undefined' ? require!('../damage.js') : root.Damage; // Damage System
   const Fl = typeof module !== 'undefined' ? require!('../failures.js') : root.Failures; // Car Failures
   const MC = typeof module !== 'undefined' ? require!('../multiclass.js') : root.MultiClass; // Multi-Class

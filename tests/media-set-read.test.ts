@@ -43,7 +43,7 @@ test('invalid media requests and stale or cross-kind cursors are rejected',(t: a
  }
 });
 test('changed metadata pages restart once without duplicates and repeated changes surface an error',async()=>{
- let count=0;const api={editorRead:async(kind: any,entity: any,{cursor}: any)=>{assert.equal(kind,'media');count++;if(count===2)throw Object.assign(Error('changed'),{code:'CATALOGUE_CHANGED'});return cursor?{items:[{id:'b'}],next:null}:{items:[{id:'a'}],next:{ordinal:0}};}};
+ let count=0;const api={editorRead:async(kind: any,_entity: any,{cursor}: any)=>{assert.equal(kind,'media');count++;if(count===2)throw Object.assign(Error('changed'),{code:'CATALOGUE_CHANGED'});return cursor?{items:[{id:'b'}],next:null}:{items:[{id:'a'}],next:{ordinal:0}};}};
  assert.deepEqual(await UI.choices(api,'imagesets','media'),[{id:'a'},{id:'b'}]);assert.equal(count,4);
  await assert.rejects(UI.choices({editorRead:async()=>{throw Object.assign(Error('changed'),{code:'CATALOGUE_CHANGED'});}},'imagesets','media'),/changed/);
 });

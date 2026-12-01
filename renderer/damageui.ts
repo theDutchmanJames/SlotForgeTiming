@@ -13,7 +13,7 @@ const DamagePanel = (() => {
         .map(
           (l: any) => `<tr data-lane="${l}">
         <td><strong>${l + 1}</strong></td><td data-dm="who"></td><td class="num" data-dm="points"></td><td><span class="dmchip dm-ok" data-dm="chip"></span></td><td class="muted" data-dm="note"></td>
-        <td class="actions">${inc.map((x: any, k: any) => `<button class="btn" type="button" data-dm="give" data-n="${x.points}" aria-label="${esc(x.name)}, ${x.points} damage points on lane ${l + 1}">${esc(x.name)} +${x.points}</button>`).join(' ')}
+        <td class="actions">${inc.map((x: any, _k: any) => `<button class="btn" type="button" data-dm="give" data-n="${x.points}" aria-label="${esc(x.name)}, ${x.points} damage points on lane ${l + 1}">${esc(x.name)} +${x.points}</button>`).join(' ')}
           ${inc.length ? '' : `<button class="btn" type="button" data-dm="give" data-n="1" aria-label="One damage point on lane ${l + 1}">+1</button>`}
           <button class="btn" type="button" data-dm="take" data-n="-1" aria-label="Take back one damage point on lane ${l + 1}">−1</button></td></tr>`
         )

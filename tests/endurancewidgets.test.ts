@@ -24,7 +24,6 @@ const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at);
   const due = C(e, min(30.2), 'swaptimer', 0, {});
   ok('...red when the swap is due, and the clock-only version says NOW', due.html === 'SWAP NOW' && due.bg === '#e03131' && C(e, min(30.2), 'swaptimer', 0, { show: 'clock' }).html === 'NOW' && C(e, min(30.2), 'swaptimer', 0, { dueColor: '#123456' }).bg === '#123456');
   ok('...and says how late the team is when the grace time is over', C(e, min(31), 'swaptimer', 0, {}).html === 'SWAP NOW: 60 s late');
-  const w = (type: any, opt: any) => ({ type, lane: 0, opt });
   ok('the custom text variables: {nextdriver}, {swap}, {stint} (a dash for a car that does not swap)', Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'nextdriver') && Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'swap') && Wd.TEXT_LANE_VARS.some((v: any) => v[0] === 'stint')
     && Tm.content({ type: 'textlane', lane: 0, opt: { text: '{nextdriver}|{swap}|{stint}' } }, S(e, min(31))).html === 'Sam|SWAP NOW: 60 s late|31:00' && Tm.content({ type: 'textlane', lane: 1, opt: { text: '{nextdriver}|{swap}|{stint}' } }, S(e, min(31))).html === '–|–|–'); }
 
@@ -32,7 +31,7 @@ const C = (eng: any, at: any, type: any, lane: any, opt: any) => { eng.tick(at);
   ok('a free swap: before the shortest stint the timer says from when, then that a swap is allowed, and never turns red', C(e, min(4), 'swaptimer', 0, {}).html === 'Swap from 6:00' && C(e, min(12), 'swaptimer', 0, {}).html === 'Swap when you like' && !C(e, min(12), 'swaptimer', 0, {}).bg && C(e, min(12), 'swaptimer', 0, { show: 'clock' }).html === ''); }
 { const e = mk({ swapUnit: 'laps', swapEvery: 3 });
   ok('swaps counted in laps: the timer counts laps', C(e, 1000, 'swaptimer', 0, {}).html === 'Swap in 3 laps' && C(e, 1000, 'swaptimer', 0, { show: 'clock' }).html === '3 laps'); }
-{ const e = mk(); e.cross(0, 60000); e.cross(0, 120000); const lk = C(e, min(5), 'swaptimer', 0, { });
+{ const e = mk(); e.cross(0, 60000); e.cross(0, 120000); C(e, min(5), 'swaptimer', 0, { });
   ok('a car that stands on the sensor for a swap shows how long it has to stand still', (() => { const ee = mk({ swapEvery: 1, swapSeconds: 10 }); ee.tick(min(1.2)); ee.block(0, min(1.2)); return C(ee, min(1.2) + 3000, 'swaptimer', 0, {}).html === 'SWAP NOW · stand still 7 s'; })()); }
 
 const d = (k: any) => Wd.def(k);

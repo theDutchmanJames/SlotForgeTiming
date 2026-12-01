@@ -97,7 +97,7 @@ const lastWithdrawal = (d: any) => d.paddock.withdrawals.at(-1);
     p.localScan = async () => { scans++; return descriptor ? [{ ...descriptor }] : []; };
     let offered = true; p.localStill = async (d: any) => offered && !!descriptor && ['instanceId', 'token', 'address', 'databaseId', 'pid'].every(k => (descriptor as any)[k] === d[k]);
     const sentTo = []; 
-    p.hostRequest = async (base: any, route: any, code: any, dbId: any, body: any, limit: any, instance: any) => { sentTo.push(base);
+    p.hostRequest = async (base: any, route: any, code: any, _dbId: any, _body: any, _limit: any, instance: any) => { sentTo.push(base);
       if (!descriptor || base !== descriptor.address || code !== descriptor.token || instance !== descriptor.instanceId) throw Object.assign(Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
       if (route === '/v1/status') return { id: descriptor.databaseId, name: 'Test library', localInstanceId: descriptor.instanceId, permissions: { browse: true }, capabilities: { localLibrary: { version: 1, imports: '/v1/local-library/imports' } } };
       throw Object.assign(Error('Unexpected ' + route), { code: 'NOT_FOUND' });

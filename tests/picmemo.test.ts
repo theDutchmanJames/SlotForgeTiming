@@ -26,7 +26,7 @@ const pic = (n: any, ch = 'A') => 'data:image/jpeg;base64,' + ch.repeat(n);
   // limits: the number of pictures kept, and the amount of text
   const s3 = PM.site(); for (let i = 0; i < PM.MAX_ENTRIES + 5; i++) PM.once(s3, [pic(3000, String.fromCharCode(65 + (i % 26))) + i], () => 'y'.repeat(3000));
   say('only a number of pictures are kept, the newest', s3.list.length === PM.MAX_ENTRIES);
-  const s4 = PM.site(); const hugeBuilder = () => 'z'.repeat(1e6); let k = 0; for (let i = 0; i < 20; i++) PM.once(s4, [pic(3000) + i], hugeBuilder);
+  const s4 = PM.site(); const hugeBuilder = () => 'z'.repeat(1e6); for (let i = 0; i < 20; i++) PM.once(s4, [pic(3000) + i], hugeBuilder);
   say('the text kept is counted: it stays within the limit (here 16 entries of one million characters)', s4.chars === s4.list.reduce((t: any, e: any) => t + e.size, 0) && s4.chars <= PM.MAX_CHARS);
   const s5 = PM.site(); const seventy = () => 'q'.repeat(70e6); PM.once(s5, [pic(3000) + 'a'], seventy); PM.once(s5, [pic(3000) + 'b'], seventy);
   say('when the text kept gets over the limit the oldest is let go, and the count is right after that', s5.list.length === 1 && s5.chars === 70e6 && s5.list[0].deps[0].endsWith('b'));
@@ -72,7 +72,7 @@ const big = pic(6000), frame = { zoom: 1.5 };
   say('...one more light on: another text, with the right pictures', c !== a && c.split(pics.on).length === 4 && c.split(pics.off).length === 3);
   const d = Wd.lightsHtml(2, { on: pic(5000, 'E'), off: pics.off }, '#f00');
   say('...another picture of the same length: another text', d !== a && d.includes(pic(5000, 'E')) && !d.includes(pics.on));
-  const e = Wd.lightsHtml(2, { pick: (i: any, lit: any) => (lit ? pics.on : pics.off) }, '');
+  const e = Wd.lightsHtml(2, { pick: (_i: any, lit: any) => (lit ? pics.on : pics.off) }, '');
   { const nB = count('lights');
     const same1 = Wd.lightsHtml(2, { on: big, off: big }, ''), same2 = Wd.lightsHtml(3, { on: big, off: big }, '');
     say('...the same picture for on and off: one more light on is still another text (the class of the light)', same1 !== same2 && (same2.match(/class="sl on"/g) || []).length === 3 && (same1.match(/class="sl on"/g) || []).length === 2);
@@ -162,7 +162,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
 { // the start lights
   PM.setLinks(true); const lk = PM.link(big3), g0 = gone.length; PM.setLinks(false);
   say('switching the links off lets every link go and the pictures are given as they were again', gone.length === g0 + 1 && gone[gone.length - 1] === lk && PM.linkStats().count === 0 && PM.link(big3) === big3);
-  const onP = 'data:image/png;base64,' + b64(6000, 31), offP = 'data:image/png;base64,' + b64(6001, 37), pics = { pick: (i: any, lit: any) => (lit ? onP : offP) };
+  const onP = 'data:image/png;base64,' + b64(6000, 31), offP = 'data:image/png;base64,' + b64(6001, 37), pics = { pick: (_i: any, lit: any) => (lit ? onP : offP) };
   PM.setLinks(false); PM.clearLinks(); made.length = 0; Wd.picSites.lights.list.length = 0; Wd.picSites.lights.chars = 0;
   const off = Wd.lightsHtml(2, pics, '#f00');
   say('the start lights without links carry the pictures themselves (as before)', off.includes(onP) && off.includes(offP) && off.length > 12000 && made.length === 0);
@@ -340,11 +340,11 @@ async function ready160() {
   PM.clearLinks(); made.length = 0; queued.length = 0;
   // things that go wrong are not allowed to stop anything
   PM.clearLinks(); made.length = 0; queued.length = 0;
-  (global as any).Image = class { set src(v: any) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
+  (global as any).Image = class { set src(_v: any) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
   PM.prepare(pics.slice(0, 2)); drain();
   say('a window that cannot make an image to warm up with does not stop the links', made.length === 2 && PM.linkStats().count === 2);
   PM.clearLinks(); made.length = 0;
-  (global as any).Image = class { set src(v: any) {} decode() { return Promise.reject(new Error('cannot decode')); } };
+  (global as any).Image = class { set src(_v: any) {} decode() { return Promise.reject(new Error('cannot decode')); } };
   PM.prepare(pics.slice(0, 2)); drain(); await new Promise(r => setImmediate(r));
   say('...nor does a picture that cannot be decoded (the rejection is not left unhandled)', made.length === 2);
   PM.clearLinks(); made.length = 0; (global as any).Image = undefined;

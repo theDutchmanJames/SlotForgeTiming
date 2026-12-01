@@ -64,7 +64,7 @@
     if (d.style === 'hist') return { histogram: histogram(samples, Number(d.bin)) };
     if (d.style === 'heat')
       return {
-        baselines: samples.map((a: any, i: any) =>
+        baselines: samples.map((a: any, _i: any) =>
           d.heatReference === 'track'
             ? Number(S.track?.targetLap) > 0
               ? Number(S.track.targetLap)

@@ -5,7 +5,7 @@ const flat = (d: any) => d.say.map((p: any) => p.t).join('');
 const bolds = (d: any) => d.say.filter((p: any) => p.b).map((p: any) => p.t);
 const PT = [{ name: 'Drivethrough', kind: 'drivethrough', seconds: 0, cost: 5, extra: 1, unserved: 10 }, { name: 'Stop-and-Go 5 s', kind: 'stopgo', seconds: 5, cost: 5, extra: 1, unserved: 10 }, { name: 'Stop-and-Go 10 s', kind: 'stopgo', seconds: 10, cost: 10, extra: 1, unserved: 15 }];
 const P0 = { name: 'Club penalties', timeRule: 'every', everyPoints: '5', everySeconds: '5', steps: '5=5, 10=12, 15=30', dqPoints: '20', fuelPoints: '2', types: PT };
-const pen = (o: any, c?: any) => W.describe('penaltysystems', { ...P0, ...o }), penRail = (o: any) => W.rail('penaltysystems', { ...P0, ...o }, { lists: { types: PT } });
+const pen = (o: any, _c?: any) => W.describe('penaltysystems', { ...P0, ...o }), penRail = (o: any) => W.rail('penaltysystems', { ...P0, ...o }, { lists: { types: PT } });
 const DF = Dm.defaults();
 const D0 = { name: 'Club damage', stop: 'overlap', deslotPoints: '1', latePoints: '1', earlyPoints: '1', failuresOn: 'off', failFrom: '10', failTo: '90', failMax: '1', levels: DF.levels, incidents: DF.incidents, failures: DF.failures };
 const dam = (o: any) => W.describe('damagesystems', { ...D0, ...o }), damRail = (o: any) => W.rail('damagesystems', { ...D0, ...o }, { lists: DF, defaults: { latePoints: 1, earlyPoints: 1 } });

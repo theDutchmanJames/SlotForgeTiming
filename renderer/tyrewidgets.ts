@@ -13,7 +13,6 @@ const TyreWidgetsLib = (function (root: any) {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
   };
-  const MINUS = '−';
 
   const LOOKS = [
     ['wear', 'Tyre with a life indicator'],

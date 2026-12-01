@@ -59,7 +59,7 @@ const FAST = { tyres: { S: { wear: 50 }, M: { wear: 50 }, H: { wear: 50 }, W: { 
 // ---- per distance ----
 { const r = race({ unit: 'distance' }, { ctx: { laneLen: [15.4, 20] } }); at(r, 0, 10000); at(r, 1, 10000);
   ok('per distance the wear is per 100 m: a Soft on a lane of 15.4 m loses 0.693% a lap, a Medium on a lane of 20 m 0.6%', near(r.cars[0].twLife, 100 - 4.5 * 0.154) && near(r.cars[1].twLife, 100 - 3 * 0.2));
-  const s = race({ unit: 'distance' }, { ctx: { laneLen: [15.4, 15.4] }, tyres: ['S', 'S'] }); const q = race({ unit: 'distance' }, { ctx: { laneLen: [15.4, 30.8] }, tyres: ['S', 'S'] }); at(q, 0, 10000); at(q, 1, 10000);
+  race({ unit: 'distance' }, { ctx: { laneLen: [15.4, 15.4] }, tyres: ['S', 'S'] }); const q = race({ unit: 'distance' }, { ctx: { laneLen: [15.4, 30.8] }, tyres: ['S', 'S'] }); at(q, 0, 10000); at(q, 1, 10000);
   ok('a lane twice as long wears the same tyre twice as fast per lap', near(100 - q.cars[1].twLife, 2 * (100 - q.cars[0].twLife)));
   const n = race({ unit: 'distance' }, { tyres: ['S', 'S'] }); at(n, 0, 10000);
   ok('without lane lengths the lap is the distance (the numbers count per lap)', near(n.cars[0].twLife, 95.5)); }

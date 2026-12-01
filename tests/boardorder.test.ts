@@ -41,7 +41,7 @@ ok('the rows come out as copies: the place in this board, the place in the race,
   return JSON.stringify(l) === before && names(out) === 'DCBA' && out.map((x: any) => x.pos).join() === '1,2,3,4' && out.map((x: any) => x.racePos).join() === '4,3,2,1' && out.every((x: any) => x.byOrder === true) && out[0].car === l[3].car && out[0].gap === l[3].gap && l.every(x => !('byOrder' in x));
 })());
 ok('...and the rows of the race list are never marked', rows().every((x: any) => !x.byOrder));
-ok('it is sorted once for every row: the value is asked once per row', (() => { let n = 0; B.order(rows(), { orderBy: 'best' }, (x: any) => { n++; return 1; }); return n === 4; })());
+ok('it is sorted once for every row: the value is asked once per row', (() => { let n = 0; B.order(rows(), { orderBy: 'best' }, (_x: any) => { n++; return 1; }); return n === 4; })());
 ok('nothing breaks on strange input: no list, an empty list, rows without a place, no value function', B.order(null, { orderBy: 'best' }, () => 1) === null && B.order([], { orderBy: 'best' }, () => 1).length === 0
   && names(B.order([{ car: { n: 'X' } }, { car: { n: 'Y' } }], { orderBy: 'best' }, (x: any) => (x.car.n === 'Y' ? 1 : 2))) === 'YX' && names(B.order(rows(), { orderBy: 'best' })) === 'ABCD');
 ok('a list of 50 rows is put in order the same way (a big field)', (() => { const l = Array.from({ length: 50 }, (_, i) => ({ pos: i + 1, car: { n: i } })), o = B.order(l, { orderBy: 'best' }, (x: any) => (x.car.n * 7) % 50); return o.map((x: any) => (x.car.n * 7) % 50).every((v: any, i: any, a: any) => !i || a[i - 1] <= v) && o[0].pos === 1 && o[49].pos === 50; })());

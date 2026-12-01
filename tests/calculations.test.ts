@@ -85,7 +85,7 @@ ok('response and estimate choices clean invalid imported numbers and retain defa
   && Ps.estimatePolicy({gapMethod:'other',fuelWindow:999}).fuelWindow===20
   && Ps.estimatePolicy({fuelWindow:1}).fuelWindow===3
   && Ps.calculationSettings().response.combine==='pushsave');
-const Sc = require('../renderer/safetycar'), Strategy = require('../renderer/strategywidgets'), Timing = require('../renderer/timing');
+require('../renderer/safetycar'); const Strategy = require('../renderer/strategywidgets'), Timing = require('../renderer/timing');
 function responseRace(combine: any='both', custom: any=false) {
   const response=Ps.responsePolicy({combine,custom,strength:2,minimum:.75,maximum:1.3});
   const cfg={type:'race',laps:100,entries:[{lane:0,driverName:'A'}],fuel:{on:true,tank:100,perLap:2,rate:5},

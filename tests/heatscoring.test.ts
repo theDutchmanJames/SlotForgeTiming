@@ -102,7 +102,7 @@ const lanes: any = cmp([10, 12]);
   runHeat(H, [ev(7), ev(5)], lanes); runHeat(H, [ev(4), ev(5)], lanes); runHeat(H, [ev(4), ev(4)], lanes);
   const fin = H.entries().map((e: any) => e.participant);
   ok('the final A is raced by the two best of the heats (Sam and Alex)', fin.length === 2 && fin.includes(0) && fin.includes(1));
-  runHeat(H, fin.map((p: any, i: any) => (p === 0 ? ev(2) : ev(6))), lanes);
+  runHeat(H, fin.map((p: any, _i: any) => (p === 0 ? ev(2) : ev(6))), lanes);
   const o = H.overall(), alex = o.find((x: any) => x.driverName === 'Alex'), sam = o.find((x: any) => x.driverName === 'Sam');
   ok('the result of a final that is added comes on top of the heats, in metres: the heats and the final of Sam and Alex', alex.measure === 'distance' && Number.isFinite(alex.finalDist) && sam.finalDist !== alex.finalDist && Math.abs(alex.score - (118 + alex.finalDist)) < 1e-9 && Math.abs(sam.score - (120 + sam.finalDist)) < 1e-9 && alex.heatScore === 118);
   ok('...and the final decides between the heats: the heat result is 118 + the metres of the final', o.length === 3 && o.filter((x: any) => x.finalName === 'A').length === 2); }

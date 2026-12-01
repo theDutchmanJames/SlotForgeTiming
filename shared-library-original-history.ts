@@ -154,7 +154,7 @@ function receipt(r: any, op: any, p = payload(op)) {
     throw Object.assign(Error('The original history receipt does not match the retained evidence.'), { code: 'RECEIPT_MISMATCH' });
   return r;
 }
-const legacy = (r: any, p: any) => ({
+const legacy = (_r: any, p: any) => ({
   ok: true,
   databaseId: p.databaseId,
   sourceId: p.source.id,

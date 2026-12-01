@@ -22,7 +22,7 @@ const UndoLib = (function (root: any) {
     const pics: any[] = [],
       picIds = new Map();
     const pack = (state: any) =>
-      JSON.stringify(state, (k, v) => {
+      JSON.stringify(state, (_k, v) => {
         if (typeof v === 'string' && v.length > BIG) {
           let id = picIds.get(v);
           if (id === undefined) {
@@ -35,7 +35,7 @@ const UndoLib = (function (root: any) {
         return v;
       });
     const unpack = (text: any) =>
-      JSON.parse(text, (k, v) => (v !== null && typeof v === 'object' && typeof v[PIC] === 'number' ? pics[v[PIC]] : v));
+      JSON.parse(text, (_k, v) => (v !== null && typeof v === 'object' && typeof v[PIC] === 'number' ? pics[v[PIC]] : v));
 
     let present = pack(get()),
       saved = opt.clean ? present : null; // present: the state at the last step; saved: the state that is on disk

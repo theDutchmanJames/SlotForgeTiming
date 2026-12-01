@@ -177,7 +177,7 @@ const R0 = { fps: 58, slowest: 41, updates: 10, updateAvg: 0.62, updateMax: 3, u
   ok('...and the average time of an update is rounded to hundredths (0.33 ms)', s.updateAvg === 0.33 && s.updateMax === 0.33); }
 
 // =========================================================== 1.60.1: where the time goes, the worst of the race, the rows, the marks ===========================================================
-const fillUpdates = (M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f(i * 100); }; // (n updates, one every 100 ms)
+const fillUpdates = (_M: any, n: any, f: any) => { for (let i = 0; i < n; i++) f(i * 100); }; // (n updates, one every 100 ms)
 
 // ---- the parts of an update and the widgets ----
 { const M = Perf.createMonitor({ now: () => 0 });

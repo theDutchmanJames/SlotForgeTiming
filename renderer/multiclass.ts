@@ -2,11 +2,10 @@
 // lane indices, race clocks, pit work or the overall finish condition.
 // (TypeScript, phase 2) the race engine, the heats and the profiles are typed when engine.js and race.js are converted: until then these functions take them untyped
 const MultiClassLib = (function (root: any) {
-  const clone = (x: any) => JSON.parse(JSON.stringify(x)),
-    text = (x: any) =>
-      String(x ?? '')
-        .trim()
-        .slice(0, 100);
+  const text = (x: any) =>
+    String(x ?? '')
+      .trim()
+      .slice(0, 100);
   const esc = (x: any) =>
     String(x ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const table = (x: any) =>

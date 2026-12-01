@@ -259,7 +259,7 @@ test('normal car editor sends only changed simulation fields and validates their
 });
 
 test('alias enumeration restarts atomically and bounded selected-car reads do not flood the worker',async()=>{
- let calls=0;const handle={adoptionStatus:async (o: any)=>{calls++;if(calls===2)throw Object.assign(Error('Changed'),{code:'QUERY_CHANGED'});return calls===1?{token:{revision:1},rows:[{entity:'car',originalId:'discarded',carId:'discarded'}],nextOffset:200}:{token:{revision:2},rows:[{entity:'car',originalId:'original',carId:'canonical'}],nextOffset:null};}};
+ let calls=0;const handle={adoptionStatus:async (_o: any)=>{calls++;if(calls===2)throw Object.assign(Error('Changed'),{code:'QUERY_CHANGED'});return calls===1?{token:{revision:1},rows:[{entity:'car',originalId:'discarded',carId:'discarded'}],nextOffset:200}:{token:{revision:2},rows:[{entity:'car',originalId:'original',carId:'canonical'}],nextOffset:null};}};
  const {SharedLibraryClient}=require('../shared-library-client'),client=new SharedLibraryClient(handle,'source',{});await client.loadAliases();assert.equal(calls,3);assert.equal(client.aliases.has('discarded'),false);assert.equal(client.canonicalId('original'),'canonical');
  let active=0,max=0;const later=async (v: any)=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,1));active--;return v;};
  Object.assign(handle,{customRead:async()=>later({values:{},definitions:[]}),serviceRead:async()=>later({service:{}}),timingRead:async()=>({rows:[],nextOffset:null})});

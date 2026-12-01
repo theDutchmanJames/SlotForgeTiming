@@ -37,8 +37,6 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };
 
@@ -96,7 +94,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- pausing ----------
   ops().add(1, 0.2); // a longer time for lane 2
-  const before = tokens().left(1, run('live.engine().elapsed(performance.now())'));
+  tokens().left(1, run('live.engine().elapsed(performance.now())'));
   key(' ');
   say('Pause all: the session is paused', phase() === 'paused');
   const pausedAt = run('live.engine().elapsed(performance.now())');
@@ -108,7 +106,6 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   await wait(150);
 
   // ---------- another driver ----------
-  const stintsBefore = tokSessions().length;
   say('another driver on a lane that is running: the lane keeps its time', ops().who(1, 'd3') === true && eng().cars[1].driverName === 'Kim' && eng().cars[1].driverId === 'd3' && tokens().stintOf(1).who.driverName === 'Kim');
   say('...the name widget shows the new driver', run("live.nodes.find(n=>n.w.type==='name'&&n.w.lane===1).val.innerHTML") === 'Kim');
   say('...the time that was left comes along', tokens().stintOf(1).carried > 5000 && clockOf(1) !== '00:00');
@@ -146,7 +143,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- what other screens get ----------
   await wait(150);
-  const T0 = run('live.engine().elapsed(performance.now())');
+  run('live.engine().elapsed(performance.now())');
   say('the live data holds the token clocks: one number per lane', Array.isArray(sent.dyn!.tokens && sent.dyn!.tokens.ends) && sent.dyn!.tokens.ends.length === 4 && sent.dyn!.tokens.ends[3] === null && sent.dyn!.tokens.warnColor === '#ffb300' && sent.dyn!.tokens.outColor === '#d62828');
   say('a screen that follows the race shows the same clocks and states', run(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); const S = V.shared(performance.now()), T = S.eng.elapsed(S.now), K = live.tokens;
     return [0, 1, 2, 3].every(l => S.tokens.stateOf(l, T) === K.stateOf(l, T) && Math.abs(S.tokens.left(l, T) - K.left(l, T)) < 1) && !!S.tokens; })()`));
@@ -171,7 +168,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('Stop (the key S) asks, then ends the session (the tests finalize at once; the review has its own tests below)', phase() === 'finished' && !run("live.reviewShown"));
   const fin = tokSessions().slice(totalBefore);
   say('every stint that had laps is saved when the session is finalized', fin.length >= 1 && fin.some(([ss]) => ss.standings[0].driverName === 'Kim' && ss.endedBy === 'The session ended'));
-  say('...stints without laps are not saved', tokSessions().every(([ss, ll]) => ll.length > 0));
+  say('...stints without laps are not saved', tokSessions().every(([_ss, ll]) => ll.length > 0));
   say('...the session is no longer kept for a restart', !kept());
   say('...and the message says what was saved', /session ended/i.test(E('msg').textContent) && /saved/i.test(E('msg').textContent));
   const s1 = tokSessions().find(([ss]) => ss.token.stint === 1);
@@ -360,7 +357,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     store.laps = []; store.racesetups = []; }
 
   // ---------- spoken calls ----------
-  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
     store.audiosets = [{ id: 'AU9', name: 'Club', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { tokenwarning: { on: true, lines: [{ text: '{driver}, lane {lane}: {seconds} seconds left', file: '' }] }, tokenout: { on: true, lines: [{ text: 'Out on lane {lane}', file: '' }] } } }];
     run("state.settings = { theme: 'dark', tokenWarnSeconds: 0.6 }");
     await openRace({ ...setupTok, audioSet: 'AU9' }, store.tracks[1], rows(1, 2)); key(' ');
@@ -380,7 +377,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await wait(100); ctx.Sound.stop(); store.audiosets = []; }
 
   // ---------- spoken calls: time added, and a lane that is freed ----------
-  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
     const mine: (...args: any[]) => any = () => spoken.filter(t => /^(Added|Free) /.test(t));
     store.audiosets = [{ id: 'AU8', name: 'Club', rate: 1, pitch: 1, volume: 1, driverBy: 'nickname', calls: { tokenadded: { on: true, lines: [{ text: 'Added {added} to lane {lane}: {seconds} seconds for {driver}', file: '' }] }, tokenfree: { on: true, lines: [{ text: 'Free {lane} {driver}', file: '' }] } } }];
     run("state.settings = { theme: 'dark', tokenWarnSeconds: 0.6 }");
@@ -417,7 +414,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await wait(100); ctx.Sound.stop(); store.audiosets = []; }
 
   // ---------- spoken calls: conditions of a sentence and the wait, for the lanes of a Time Token Session ----------
-  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
     const mine: (...args: any[]) => any = () => spoken.filter(t => /^(Plain|Alex only|Gone|Free) /.test(t));
     store.audiosets = [{ id: 'AU6', name: 'Club', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: {
       tokenadded: { on: true, lines: [{ text: 'Plain added {lane}', file: '' }, { text: 'Alex only added {lane}', file: '', only: { driver: 'd1' } }] },
@@ -436,7 +433,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await wait(100); ctx.Sound.stop(); store.audiosets = []; }
 
   // ---------- spoken calls: no lap for a while, only for lanes that have paid time ----------
-  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  { const spoken: any[] = []; ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
     const mine: (...args: any[]) => any = () => spoken.filter(t => t.startsWith('Stuck '));
     store.audiosets = [{ id: 'AU7', name: 'Club', rate: 1, pitch: 1, volume: 1, driverBy: 'name', noLapSeconds: 5, calls: { nolap: { on: true, lines: [{ text: 'Stuck {driver} lane {lane}', file: '' }] } } }];
     run("state.settings = { theme: 'dark', tokenWarnSeconds: 0.6 }");
@@ -453,7 +450,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     const lr = (op: any, o: any = {}) => E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
     const cmd = (c: any) => run('live.reviewCommand')(c);
     const flags = (lane: any) => { const st = tokens().stintOf(lane), c = eng().cars[lane]; return st.laps.every((l: any, n: any) => c.invalid.includes(n) === !!(l.invalid || l.late) && c.removed.includes(n) === !!l.removed) && c.laps.length === st.laps.length && c.laps.every((t: any, n: any) => t === st.laps[n].t); };
-    const bestWanted = (lane: any) => { const c = eng().cars[lane], g = c.laps.filter((t: any, n: any) => !c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n)); return g.length ? Math.min(...g) : Infinity; };
+    const bestWanted = (lane: any) => { const c = eng().cars[lane], g = c.laps.filter((_t: any, n: any) => !c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n)); return g.length ? Math.min(...g) : Infinity; };
     say('before the session is opened there is nothing to review: no button', E('lapsbtn').hidden === true && E('lapreview').hidden === true);
     key(' '); ops().add(0, 5); ops().add(1, 5);
     await wait(60); key('1'); for (let i = 0; i < 4; i++) { await wait(60); key('1'); }
@@ -510,7 +507,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('the corrections are kept with the session', kept().data.lanes[0].stint.laps.map((l: any) => (l.invalid ? 'i' : '') + (l.removed ? 'r' : '')).join() === ',r,i' && kept().data.lanes[2].stint.laps[1].removed === true);
     const before = JSON.stringify(eng().cars[0].laps);
     await openRace(setupTok, store.tracks[1], rows(1, 2));
-    say('opened again: the laps come back with their corrections', phase() === 'ready' && JSON.stringify(eng().cars[0].laps) === before && eng().cars[0].removed.join() === '1' && eng().cars[0].invalid.join() === '2' && eng().cars[0].best === Math.min(...eng().cars[0].laps.filter((t: any, n: any) => n !== 2)) && flags(0) && eng().cars[2].invalid.join() === '1' && eng().cars[2].removed.join() === '1');
+    say('opened again: the laps come back with their corrections', phase() === 'ready' && JSON.stringify(eng().cars[0].laps) === before && eng().cars[0].removed.join() === '1' && eng().cars[0].invalid.join() === '2' && eng().cars[0].best === Math.min(...eng().cars[0].laps.filter((_t: any, n: any) => n !== 2)) && flags(0) && eng().cars[2].invalid.join() === '1' && eng().cars[2].removed.join() === '1');
     // the Race Director page
     const host = document.createElement('div'); await run('LiveView.mount')(host, {}); run('LiveView.go')('director'); await wait(50);
     const fresh = () => { cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); };
@@ -558,7 +555,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('...the review lists every stint with a laps button, and has Finalize and Delete all data', html().includes('Session review') && (html().match(/data-rv="laps"/g) || []).length === 4 && html().includes('data-rv="finalize"') && html().includes('data-rv="discard"') && html().includes('Alex') && html().includes('Sam') && html().includes('Kim') && html().includes('Guest') && html().includes('5 min'));
     say('...Back to Home is off until the review is done, and the lane controls do nothing', E('back').disabled === true && ops().add(0, 5) === false && ops().clear(0) === false && E('stopbtn').disabled === true);
     say('...the session is kept as waiting for the review', kept().review === true && kept().data.closed.length === 4);
-    const a = stintOf(0), sam = stintOf(1), g = stintOf(2);
+    const a = stintOf(0); stintOf(1); const g = stintOf(2);
     say('(Alex has four laps, Sam two, and the stint of lane 3 has a lap after the time)', a.laps.length === 4 && held().filter((x: any) => x.lane === 1).length === 2 && g.laps.length === 2 && g.laps[1].late === true);
     rv('laps', { sid: String(a.id) });
     say('a stint opens to its laps', html().includes('Mark invalid') && (html().match(/data-rv="tkinvalid"/g) || []).length === 4);

@@ -1,4 +1,4 @@
-const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const fs = require('fs'), os = require('os'), path = require('path');
 const Database = require('../db.js'), T = require('../transfer.js');
 let fails = 0; const ok = (n: any, c: any) => { if (c) console.log('ok  ', n); else { console.log('FAIL', n); fails++; } };
 const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'));

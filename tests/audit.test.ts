@@ -165,8 +165,8 @@ const E = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 
     ok('with the records of the database, heat 1 sets a track record; a next heat that knows heat 1 does not set one with 4.800', first.some(x => x.endsWith('Alex')) && !second.some(x => x.startsWith('trackrecord')));
   }
   { // the sound: a recorded file that plays is stopped by an urgent call or by Stop, and a call that was cut off does not release the next
-    const events: any[] = []; let audio = null, utter = null;
-    (global as any).Audio = function () { audio = this; this.play = () => { events.push('play'); return Promise.resolve(); }; this.pause = () => { events.push('pause'); }; };
+    const events: any[] = []; let utter = null;
+    (global as any).Audio = function () { this.play = () => { events.push('play'); return Promise.resolve(); }; this.pause = () => { events.push('pause'); }; };
     (global as any).speechSynthesis = { cancel() { events.push('cancel'); }, speak(u: any) { utter = u; events.push('speak:' + u.text); }, getVoices: () => [] };
     (global as any).SpeechSynthesisUtterance = function (t: any) { this.text = t; };
     const reset = () => { Sound.state.backend = null; Sound.state.queue = []; Sound.state.busy = false; events.length = 0; };

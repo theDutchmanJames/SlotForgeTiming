@@ -68,7 +68,7 @@ const hidden = (pg: any) => pg.pads.map((p: any) => p.hidden).join();
     entries: [0, 1].map(l => ({ lane: l, driverId: 'd' + l, driverName: 'Driver' + l, carId: 'c' + l })) });
   R.start(0); R.cars.forEach((c: any) => { c.started = true; });
   eng = R; phase = 'running'; champ = false; let dmgOn = true;
-  pg = page(); panel = make(pg, { damage: () => dmgOn, now: () => 1000, send: (g: any, l: any, a: any) => R.addDamage(R.cars.findIndex((c: any) => c.lane === l), a, 1000, 'director') });
+  pg = page(); panel = make(pg, { damage: () => dmgOn, now: () => 1000, send: (_g: any, l: any, a: any) => R.addDamage(R.cars.findIndex((c: any) => c.lane === l), a, 1000, 'director') });
   panel.update();
   say('with a damage system the damage pad is shown (after the penalty points)', hidden(pg) === 'false,false,false,false,true');
   pg.click('[data-adj-lane]', { adjLane: '0' });

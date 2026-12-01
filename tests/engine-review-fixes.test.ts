@@ -1,6 +1,6 @@
 // Review fixes: a mandatory-stop DQ is not undone by penalty points, heats by total time with uneven heat counts, a token stint is a fresh car,
 // a failure keeps its rules when its level is gone, bad Arduino frames are dropped, fmtTime never prints "-0.000".
-const E = require('../renderer/engine.js'), Tw = require('../renderer/tyrewear.js'), Fl = require('../renderer/failures.js'), AB = require('../renderer/arduinobox.js'), Heats = require('../renderer/heats.js');
+const E = require('../renderer/engine.js'), Tw = require('../renderer/tyrewear.js'), Fl = require('../renderer/failures.js'), AB = require('../renderer/arduinobox.js'); require('../renderer/heats.js');
 let fails = 0;
 const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 

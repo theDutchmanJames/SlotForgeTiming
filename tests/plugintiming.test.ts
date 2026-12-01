@@ -1,11 +1,10 @@
 const assert=require('node:assert/strict'),{TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),P=require('../pluginpackage');
 const {make}=require('../tools/fixtures/timing-plugin.cjs');
 const pack=P.validate(make(),'1.99.2'),d=pack.manifest.timing,c=C.config({id:d?'example.simulated-timing':'',outputsOn:true});
-const wait=()=>new Promise(r=>setImmediate(r));
 function fixture(){
  let now=10000,selected=true,racing=false,ack=true;
  const calls: any[]=[],events: any[]=[],record={current:{manifest:pack.manifest,digest:'abc',settings:{}}};
- const runtime={store:{state:{plugins:[record]}},state:()=>({state:'running'}),hardwarePulse(){},hardware:async(id: any,op: any,p: any)=>{calls.push({op,p});if(op==='clock')return {now:now-1000};if(op==='connect'||op==='arm')return {at:now-1000,inputs:C.channels(d).map((x: any)=>({...x,on:false}))};return {ack};}};
+ const runtime={store:{state:{plugins:[record]}},state:()=>({state:'running'}),hardwarePulse(){},hardware:async(_id: any,op: any,p: any)=>{calls.push({op,p});if(op==='clock')return {now:now-1000};if(op==='connect'||op==='arm')return {at:now-1000,inputs:C.channels(d).map((x: any)=>({...x,on:false}))};return {ack};}};
  const h=new TimingHost(runtime,{clock:()=>now,emit:(e: any)=>events.push(e),selected:()=>selected,isRacing:()=>racing});
  return {h,runtime,events,calls,record,advance:(n: any)=>now+=n,selected:(v: any)=>selected=v,racing:(v: any)=>racing=v,ack:(v: any)=>ack=v,input:(extra={})=>h.receive(c.id,{type:'timing-input',connection:h.connection,generation:h.generation,sequence:h.sequence+1,kind:'lap',channel:0,on:true,at:now-1000,...extra})};
 }
@@ -30,6 +29,6 @@ function fixture(){
  f=fixture();h=f.h;
  try{await h.connect({...c,outputsOn:false});const {lease}=await h.race(true,2);await h.outputs({master:true,relay1:true},lease);assert(Object.values(h.values).every(v=>!v));await h.race(false,2,lease);f.advance(30);f.input();f.input({at:9000});assert(!h.connected);assert.match(h.error,/order/);}finally{await h.shutdown();}
  f=fixture();h=f.h;
- try{f.runtime.hardware=async(id,op)=>op==='clock'?{now:9000}:op==='connect'?{at:9000,inputs:[]}:{ack:true};await assert.rejects(()=>h.connect(c),/incomplete/);assert(!h.connected);}finally{await h.shutdown();}
+ try{f.runtime.hardware=async(_id,op)=>op==='clock'?{now:9000}:op==='connect'?{at:9000,inputs:[]}:{ack:true};await assert.rejects(()=>h.connect(c),/incomplete/);assert(!h.connected);}finally{await h.shutdown();}
  console.log('PLUGIN TIMING HOST PASSED: descriptors, configuration, clock conversion, complete baselines, stale messages, ownership, recovery identity, disabled outputs and failures.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

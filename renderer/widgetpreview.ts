@@ -111,7 +111,7 @@ const WidgetPreviewLib = (function (root: any) {
         c.twLife = 9;
       });
     if (scenario === 'pit') {
-      eng.cars.forEach((c: any, i: any) => {
+      eng.cars.forEach((_c: any, i: any) => {
         eng.pitSensor(i, true, 78000);
         eng.block(i, 78000);
       });

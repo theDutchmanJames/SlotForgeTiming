@@ -34,8 +34,8 @@ ok('the note under the picture sets points to the setting', P.NOTE.includes('App
 // load: the whole way from the chosen file to the address that is kept, with a stand-in for the page
 const world = (naturalWidth: any, naturalHeight: any, broken?: any) => { const log: any = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
   const env = { url: { create: () => 'blob:x', revoke: () => { log.revoked++; } },
-    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(v: any) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
-    newCanvas: (w: any, h: any) => ({ getContext: () => ({ set fillStyle(v: any) { log.fill = v; }, fillRect() {}, drawImage: (i: any, x: any, y: any, dw: any, dh: any) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: any, q: any) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
+    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(_v: any) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
+    newCanvas: (w: any, h: any) => ({ getContext: () => ({ set fillStyle(v: any) { log.fill = v; }, fillRect() {}, drawImage: (_i: any, _x: any, _y: any, dw: any, dh: any) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: any, q: any) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
     read: async (f: any) => { log.read++; return 'data:' + f.type + ';base64,ORIGINAL'; } };
   return { env, log }; };
 (async () => {

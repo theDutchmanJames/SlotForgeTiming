@@ -93,7 +93,7 @@ test('the opening screen shows a new status line and title, the newest replacing
   const inserted = new Map();
   let key = 0;
   class Window extends EventEmitter {
-    constructor(options: any) {
+    constructor(_options: any) {
       super();
       win = this;
       this.webContents = new EventEmitter();

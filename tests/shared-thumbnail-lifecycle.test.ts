@@ -6,7 +6,7 @@ const turn=()=>new Promise(r=>setImmediate(r));
 
 test('queued thumbnail requests retain the submitted car, hash and nested snapshot token',async()=>{
  const entered: any=deferred(),release: any=deferred(),reads: any[]=[];
- const client=thumbnails(async(method: any,input: any)=>{reads.push(structuredClone(input));if(reads.length===1){entered.resolve!();await release.promise;}return {data:'preview'};});
+ const client=thumbnails(async(_method: any,input: any)=>{reads.push(structuredClone(input));if(reads.length===1){entered.resolve!();await release.promise;}return {data:'preview'};});
  const first=client.get({carId:'first'});await entered.promise;
  const input={carId:'second',expectedHash:'a'.repeat(64),token:{id:'library',epoch:'epoch',revision:2}};
  const next=client.get(input);input.carId='wrong';input.expectedHash='b'.repeat(64);input.token.revision=99;
@@ -16,7 +16,7 @@ test('queued thumbnail requests retain the submitted car, hash and nested snapsh
 
 test('thumbnail admission is bounded, duplicates share work, and overflow does not prevent shutdown',async()=>{
  const entered: any=deferred(),reads=[];
- const client=thumbnails(async(method: any,input: any)=>{reads.push(input);entered.resolve!();return {data:'preview'};});
+ const client=thumbnails(async(_method: any,input: any)=>{reads.push(input);entered.resolve!();return {data:'preview'};});
  // All requests enter before the promise queue begins running.
  const jobs=Array.from({length:128},(_,i)=>client.get({carId:'car-'+i}));
  const duplicate=client.get({carId:'car-0'});

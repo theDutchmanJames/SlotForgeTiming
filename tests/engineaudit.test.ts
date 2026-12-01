@@ -1,6 +1,6 @@
 // Audit fixes (2.2.5) in the race engine: the finish, the order and the gaps when laps are lost to penalties, red flags over a pause,
 // penalty stops that a finished car can no longer serve, the tyre temperature after a crash restore, and the saved result time.
-const assert = require('assert/strict'), fs = require('fs'), path = require('path');
+const assert = require('assert/strict');
 const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), Temp = require('../renderer/tyretemperature.js');
 let groups = 0; const test = (n: any, f: any) => { f(); groups++; console.log('ok   ' + n); };
 const entries = (n: any) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i }));

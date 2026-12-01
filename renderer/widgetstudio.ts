@@ -42,7 +42,7 @@ const WidgetStudio = (() => {
     );
   }
 
-  function previewComponent(node: any, ed: any, ui: any, d: any) {
+  function previewComponent(node: any, ed: any, ui: any, _d: any) {
     if (ui.scenario === 'missing') return { html: '<span class="wc-label">No data</span>' };
     const s = previewShared(ed, ui),
       w = {
@@ -1004,7 +1004,6 @@ const WidgetStudio = (() => {
   function allNodes(n: any) {
     return [n, ...(n.children || []).flatMap(allNodes)];
   }
-  const allContainers = (n: any) => allNodes(n).filter(x => containers.includes(x.kind));
   function validate(d: any) {
     const scope = d.type === 'textrace' ? 'race' : 'lane',
       keys = new Set(C.catalog(scope).map(x => x.key)),

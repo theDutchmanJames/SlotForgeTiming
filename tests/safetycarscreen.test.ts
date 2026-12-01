@@ -39,10 +39,8 @@ const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
-const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };const Wx_ = () => vm.runInContext('Wx', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-
+const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); };
 (async () => {
   await wait(50); run('state.autoFinalize = true'); ctx.__sent = sent;
   const eng = () => run('live.engine()'), flagText = () => node('textrace').val.innerHTML, SC = () => vm.runInContext('SafetyCar', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
@@ -113,7 +111,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     say('...a Time Token Session never has it', eng().safetyCar === null); }
 
   // ---------- a race: the flag, the laps, the pit stop, the log ----------
-  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
   store.audiosets = [{ id: 'AUS', name: 'Safety', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: Object.fromEntries(Object.entries({ yellowflag: 'MARK flag', yellowtarget: 'MARK target {target}', yellowfast: 'MARK fast {driver} {time} {target}', penalty: 'MARK pen {driver} {points}' }).map(([id, t]) => [id, { on: true, lines: [{ text: t, file: '' }] }])) }];
   ctx.Sound.stop(); run('state.rand = () => 0'); spoken.length = 0;
   const raceSc = { ...setupSc, audioSet: 'AUS' };

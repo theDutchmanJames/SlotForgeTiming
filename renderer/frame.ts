@@ -282,7 +282,7 @@ const FrameLib = (function (root: any) {
             ? 'var(--line)'
             : tint(baseColour(w, l), shade);
   }
-  function modernStyle(eventBg: any, w: any, classic: any, l: any, U: any) {
+  function modernStyle(eventBg: any, w: any, _classic: any, l: any, U: any) {
     const a = appearance(w, l),
       base = baseColour(w, l),
       event = a.highlights && a.highlightTarget === 'background' && safe(eventBg) && safe(eventBg) !== base ? safe(eventBg) : '',

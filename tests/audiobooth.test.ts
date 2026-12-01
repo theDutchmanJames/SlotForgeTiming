@@ -53,11 +53,11 @@ test('the sound engine plays a recorded name inside a sentence, and the speaker 
   const heard: any[] = [];
   Sound.state.backend = {
     voices: () => [],
-    speak: (t: any, o: any, done: any) => {
+    speak: (t: any, _o: any, done: any) => {
       heard.push(t);
       done();
     },
-    file: (u: any, o: any, done: any) => {
+    file: (_u: any, _o: any, done: any) => {
       heard.push('[file]');
       done();
     },

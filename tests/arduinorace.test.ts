@@ -7,7 +7,7 @@ function fake(setup: any) {
   const st = { phase: 'ready', lights: 0, flag: '' };
   const b = R.bind({ link, cars: () => cars, crossCar: (i: any, at: any) => did.push(['cross', i, at]), blockCar: (i: any) => { cars[i].blockAt = 1; did.push(['block', i]); }, unblockCar: (i: any) => { cars[i].blockAt = null; did.push(['unblock', i]); },
     actions: { call: (l: any) => did.push(['call', l]) }, trackcall: () => did.push(['trackcall']), phase: () => st.phase, lights: () => st.lights, flag: () => st.flag, setup, keepalive: false,
-    onJump: (l: any, at: any) => did.push(['jump', l]), onTrap: (l: any, ms: any) => did.push(['trap', l, ms]) });
+    onJump: (l: any, _at: any) => did.push(['jump', l]), onTrap: (l: any, ms: any) => did.push(['trap', l, ms]) });
   return { link, sent, did, cars, st, b };
 }
 { // the lights for every phase

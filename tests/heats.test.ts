@@ -3,7 +3,6 @@ const H = require('../renderer/heats.js');
 const E = require('../renderer/engine.js');
 let fails = 0;
 const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const seeded = (seed: any) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
 // ---- the shuffle that can be played again ----
 { const draw = (seed: any, n = 6) => { const r: any = H.makeRng(seed); return Array.from<any, any>({ length: n }, r); };
@@ -21,7 +20,7 @@ const seeded = (seed: any) => () => { seed = (seed * 1664525 + 1013904223) % 429
 }
 
 // ---- the plan ----
-const people = (n: any) => n, setupOf = (over: any = {}) => ({ heatPlan: 'manual', heats: 3, heatBy: 'laps', laps: 5, ...over });
+const setupOf = (over: any = {}) => ({ heatPlan: 'manual', heats: 3, heatBy: 'laps', laps: 5, ...over });
 { const a = H.plan({ count: 6, lanes: 2, setup: setupOf(), seed: 11 }), b = H.plan({ count: 6, lanes: 2, setup: setupOf(), seed: 11 }), c = H.plan({ count: 6, lanes: 2, setup: setupOf(), seed: 12 });
   ok('the same seed gives the same plan, another seed another plan', JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(a) !== JSON.stringify(c));
   ok('"I choose" 3 heats for 6 drivers on 2 lanes: 3 heats of 2 drivers, everyone races once', a.length === 3 && a.every((h: any) => h.length === 2) && H.stats(a, 6, 2).per.every((x: any) => x.heats === 1));
@@ -262,7 +261,7 @@ const every = (fn: any) => sizes.every(([c, l]) => [1, 2, 3].every(seed => fn(c,
   ok('...the next heat is the one after the heats that are done', B.hasNext() && B.raceName(B.idx) === 'Heat 3' && JSON.stringify(B.entries().map((e: any) => e.participant)) === JSON.stringify([2, 0]));
   done.results.push({ heat: 3, rows: [] }); done.idx = 3; const F = mkH({ finals: 'a' });
   ok('the finals come back: the plan of the final and the lanes that were chosen', (A.finalPlan !== null) && (F.restore({ ...JSON.parse(JSON.stringify(A.snapshot())), picks: { A: [{ p: 0, lane: 1 }] } }) === true) && F.idx === 3 && F.finalPlan.length === 1 && F.finalPlan[0].name === 'A' && F.finalNow().picks.length === 1 && F.finalNow().picks[0].lane === 1 && F.isFinal());
-  const bad = (name: any, change: any, mk2 = () => mkH({ finals: 'a' })) => { const t = mk2(), before = JSON.stringify(t.snapshot()), s2 = JSON.parse(JSON.stringify(snap)); change(s2); return t.restore(s2) === false && JSON.stringify(t.snapshot()) === before; };
+  const bad = (_name: any, change: any, mk2 = () => mkH({ finals: 'a' })) => { const t = mk2(), before = JSON.stringify(t.snapshot()), s2 = JSON.parse(JSON.stringify(snap)); change(s2); return t.restore(s2) === false && JSON.stringify(t.snapshot()) === before; };
   ok('a snapshot that does not fit is refused and changes nothing: nothing at all, another version, no list of results', [null, undefined, 'x', {}].every(x => mkH().restore(x) === false) && bad('v', (s2: any) => { s2.v = 2; }) && bad('results', (s2: any) => { delete s2.results; }));
   ok('...a number of heats that is not the number of results, or more than there are', bad('count', (s2: any) => { s2.idx = 1; }) && bad('many', (s2: any) => { s2.idx = 9; s2.results = new Array(9).fill({ rows: [] }); }) && bad('neg', (s2: any) => { s2.idx = -1; s2.results = []; }));
   ok('...other heats (another plan, so other drivers or lanes)', bad('plan', (s2: any) => { s2.schedule = sched.slice(0, 2); }) && bad('lane', (s2: any) => { s2.schedule = [[{ p: 0, lane: 1 }, { p: 1, lane: 0 }], ...sched.slice(1)]; }));

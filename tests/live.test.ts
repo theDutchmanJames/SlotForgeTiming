@@ -85,7 +85,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('record lap widget starts from the saved personal best', run("live.nodes.find(n=>n.w.type==='recordlap'&&n.w.lane===0).val.innerHTML") === '9.000');
   E('sim').checked = true; key(' '); await until(() => phase() === 'running');
   await until(() => run('live.flash.size') > 0);
-  const lt = run("live.nodes.find(n=>n.w.type==='laptime'&&n.w.lane===0)");
+  run("live.nodes.find(n=>n.w.type==='laptime'&&n.w.lane===0)");
   const f = [...run('live.flash').values()][0];
   say('a lap faster than every saved lap is a track record (purple by default)', f.kind === 'record');
   say('lap time receives a shared record pulse without replacing its background', run("live.nodes.filter(n=>n.w.type==='laptime').some(n=>String(n.el.dataset.lapPulse||'').endsWith(':record'))"));
@@ -342,7 +342,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('...and the message says what to do', msg() === 'Heat 2 finished. Choose the lanes for Final B first, then press Space.');
     key(' ');
     say('Space before the lanes are chosen does not start the final', phase() === 'between' && msg().includes('Choose the lanes for Final B first'));
-    const first = lanesNow();
+    lanesNow();
     click('lane', '1');
     say('the best-placed driver takes lane 2; the other driver gets the lane that is left (nothing to choose)', pickBox().innerHTML.includes('All lanes are chosen') && /^0:.+,1:.+$/.test(lanesNow()) && lanesNow() !== undefined && pickBox().innerHTML.includes('Lane 2: ') && pickBox().innerHTML.includes('Lane 1: '));
     say('...now the final can start, and the start button is available', node('start').val.disabled === false && msg() === 'Heat 2 finished. Press Space for final B.');
@@ -469,7 +469,6 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   store.layouts = [{ id: 'C1', name: 'Corners', ratioW: 16, ratioH: 9, laneColors: [], radius: 20,
     widgets: [WD('clock', null, { y: 0, w: 400, h: 100 }), WD('bestlap', 0, { y: 100, w: 100, h: 100, radius: 50 }), WD('name', 0, { y: 200, radius: 0 }), WD('lap', 0, { y: 300, radius: '' })] }];
   await openRace({ name: 'Corners', sessionType: 'practice', layout: 'C1' }, store.tracks[0], rows(1, 2));
-  const u = Math.round(100 * 100 / 1000 * 100) / 100;
   say('the layout\'s corner radius is a percent of the widget\'s shorter side', nodeOf('clock', null).el.style.borderRadius === '2cqw' && nodeOf('lap', 0).el.style.borderRadius === '1.6cqw');
   say('a widget\'s own radius wins: 50 on a square widget is fully round, 0 is square', nodeOf('bestlap', 0).el.style.borderRadius === '5cqw' && nodeOf('name', 0).el.style.borderRadius === '0cqw');
   store.layouts = [{ id: 'C2', name: 'Classic', ratioW: 16, ratioH: 9, laneColors: [], widgets: [WD('clock', null, { y: 0 }), WD('start', null, { y: 400 })] }];
@@ -1334,7 +1333,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await openRace({ name: 'Mid', sessionType: 'race', laps: 3, endRule: 'all', layout: '' }, store.tracks[0], rows(1, 2));
     const E2 = () => run('live.engine()'), lr = (op: any, o: any = {}) => E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
     const cmd = (c: any) => run('live.reviewCommand')(c), best = (id: any) => run(`live.bestBy.get('${id}')`);
-    const wanted = (c: any) => { const g = c.laps.filter((t: any, n: any) => !c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n)); return g.length ? Math.min(...g) : undefined; };
+    const wanted = (c: any) => { const g = c.laps.filter((_t: any, n: any) => !c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n)); return g.length ? Math.min(...g) : undefined; };
     say('before the start there is nothing to review: no button, no panel', E('lapsbtn').hidden === true && E('lapreview').hidden === true);
     key(' '); await until(() => phase() === 'running'); await wait(60);
     for (let k = 0; k < 20 && E2().cars[0].laps.length < 2; k++) { await wait(60); key('1'); key('2'); }
@@ -1408,7 +1407,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('after heat 1 the best laps of the heat are kept for the next ones', heat1.by.size === 2 && Number.isFinite(heat1.all) && run('live.priorAll') === heat1.all && run('live.priorBy.size') === 2);
     key(' '); await until(() => phase() === 'running'); await wait(60);
     for (let k = 0; k < 6 && E2().cars[0].laps.length < 1; k++) { await wait(60); key('1'); key('2'); }
-    const car0 = E2().cars[0], id0 = car0.driverId, before0 = run(`live.bestBy.get('${id0}')`);
+    const car0 = E2().cars[0], id0 = car0.driverId; run(`live.bestBy.get('${id0}')`);
     cmd({ op: 'invalid', car: 0, lap: 0, on: true });
     const prior = heat1.by.get(id0);
     say('a lap of heat 2 marked invalid: the best laps of heat 1 are still there', run(`live.bestBy.get('${id0}')`) === (prior === undefined ? undefined : prior) && run('live.bestAll') <= heat1.all + 1e-9);
@@ -1418,7 +1417,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   run('state.autoFinalize = true');
 
   // ---------- audio: announcements while racing ----------
-  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
   store.audiosets = [{ id: 'AU1', name: 'Test', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { prerace: { on: true, lines: [{ text: 'Ready now', file: '' }] }, lightsout: { on: true, lines: [{ text: 'Away we go', file: '' }] }, yellowflag: { on: true, lines: [{ text: 'Yellow out', file: '' }] }, redflag: { on: false, lines: [{ text: 'Red out', file: '' }] } } }];
   run('state.rand = () => 0');
   await openRace({ name: 'AU', sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0, audioSet: 'AU1' }, store.tracks[0], rows(1, 2));
@@ -1433,7 +1432,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- the pre-race call: said when Start is pressed; the lights wait until it has been said ----------
   {
-    const holds: any[] = []; ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); holds.push(done); }, file: (u: any, o: any, done: any) => { spoken.push('file'); holds.push(done); }, stop: () => { holds.length = 0; } };
+    const holds: any[] = []; ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); holds.push(done); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); holds.push(done); }, stop: () => { holds.length = 0; } };
     const mkSet = (pre: any, over: any = {}) => ({ id: 'AU2', name: 'Pre', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { prerace: pre }, ...over });
     const call = { on: true, lines: [{ text: 'Get ready now', file: '' }] };
     const said = () => spoken.filter(t => t.startsWith('Get ready') || t.startsWith('Drivers, get ready')).length; // (the countdown numbers are said too)
@@ -1491,7 +1490,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     ctx.Sound.state.backend = { speak: () => { throw new Error('no voice'); }, file: () => { throw new Error('no file'); }, stop: () => {} };
     await open('PR12', mkSet(call)); key(' '); await until(() => phase() === 'running', 3000);
     say('a sound that breaks does not hold up the start', phase() === 'running' && run('live.calling') === false); key('s'); await wait(60);
-    ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, o: any, done: any) => { spoken.push(t); done(); }, file: (u: any, o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} }; // (as before this block)
+    ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} }; // (as before this block)
     store.audiosets = [{ id: 'AU1', name: 'Test', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { prerace: { on: true, lines: [{ text: 'Ready now', file: '' }] }, lightsout: { on: true, lines: [{ text: 'Away we go', file: '' }] }, yellowflag: { on: true, lines: [{ text: 'Yellow out', file: '' }] }, redflag: { on: false, lines: [{ text: 'Red out', file: '' }] } } }];
     store.layouts = keepLayouts; run('state.rand = null');
   }
@@ -1650,7 +1649,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   run('live.trackcall'); key('s'); await wait(100);
   run('Trackmate.link.setConnected(false)');
   // Trackcall as the track power switch
-  const sentTm = []; run('globalThis.__tm = []; hw.writer = { write: async b => { __tm.push(Array.from(b).map(x => String.fromCharCode(x)).join("").trim()); } }; Trackmate.link.setConnected(true)');
+  run('globalThis.__tm = []; hw.writer = { write: async b => { __tm.push(Array.from(b).map(x => String.fromCharCode(x)).join("").trim()); } }; Trackmate.link.setConnected(true)');
   await openRace({ name: 'TM3', sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0, trackcall: 'power' }, store.tracks[0], rows(1, 2));
   await wait(450); run('globalThis.__tm.length = 0'); // the setup that is sent when the race opens
   feed('W'); await wait(150); feed('W'); await wait(150); feed('W'); await wait(150);

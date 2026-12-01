@@ -2,11 +2,6 @@
   'use strict';
   const esc = (v: any) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const groups = [
-    ['Car details', ['name', 'maker', 'marque', 'model', 'reference', 'scale', 'number', 'livery', 'raceClass', 'availability']],
-    ['Fitted specification', ['motor', 'motorLayout', 'rearTyres', 'frontTyres', 'guide', 'braids', 'chassis', 'body', 'pod']],
-    ['Measurements', ['pinion', 'gear', 'weight', 'rearDiameter', 'frontDiameter', 'ratedRpm', 'ratedVoltage']]
-  ];
   const labels = {
     maker: 'Slotcar manufacturer',
     marque: 'Car make',
@@ -22,19 +17,6 @@
     ratedRpm: 'Rated motor RPM',
     ratedVoltage: 'Rated voltage (V)'
   };
-  function timingControls(t: any) {
-    if (!t) return '';
-    return `<details open class="shared-car-group"><summary>Timing race settings</summary><p class="muted">Simulation settings for this car. Physical specifications remain in the sections above.</p><div class="shared-car-fields">${t.fields
-      .map((f: any) => {
-        const value = t.values[f.key] ?? f.default ?? '';
-        const input =
-          f.type === 'select'
-            ? `<select data-timing="${f.key}">${f.options.map(([v, label]: any) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`
-            : `<input data-timing="${f.key}" type="number" min="${f.min}" step="${f.step}" value="${esc(value)}">`;
-        return `<label>${esc(f.label)}${input}<small>${esc(f.hint)}</small></label>`;
-      })
-      .join('')}</div></details>`;
-  }
   function timingChanges(t: any, values: any) {
     if (!t) return null;
     const patch = {};
@@ -321,7 +303,7 @@
         ? `<div class="bs-f s3"><span class="bs-l">Livery colours</span><span class="gx-swatches bs-looks">${G()
             .LANES.concat(['#ffffff', '#22262c'])
             .map(
-              (c: any, n: any) =>
+              (c: any, _n: any) =>
                 `<button type="button" class="gx-sw${looks.colors.includes(c) ? ' on' : ''}" style="--sw:${c}" data-look="${c}" aria-pressed="${looks.colors.includes(c)}" aria-label="Colour ${c}"></button>`
             )
             .join('')}<small class="muted">Up to two: the body, then the stripe. Kept by Timing.</small></span></div>`

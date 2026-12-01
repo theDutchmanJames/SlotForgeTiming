@@ -111,7 +111,7 @@ function sync(s: any) {
 // time; and the first lap ever run there is the smallest ordinal of the group. Ranking every lap took 3 s a list with 450,000 laps, and
 // a Results page asks for both lists three times. The same laps in the same order. (?1 the token list, ?2 the order of a deleted track,
 // ?3 and ?4 the page)
-function RECORDS(group: any, field: any, token: any) {
+function RECORDS(group: any, field: any, _token: any) {
   const extra = field === 'personal' ? " AND driverId<>''" : '', // (audit 2026-11: a Guest has no personal best in either list)
     same = group
       .split(',')

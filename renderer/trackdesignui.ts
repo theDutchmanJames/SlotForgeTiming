@@ -144,7 +144,7 @@
               ['drift', 'Visual body drift (degrees)', 0, 30, 1]
             ]
               .map(
-                ([key, label, min, max, step]) =>
+                ([key, label, min, max, _step]) =>
                   `<label class="field">${label}<input type="number" data-profile="${key}" min="${min}" max="${max}" step="any" value="${doc.profile[key]}"></label>`
               )
               .join('')}</div>`

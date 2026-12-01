@@ -66,7 +66,7 @@ const AudioBoothLib = (function (root: any) {
     return out.filter((p: any) => p.file || String(p.text).trim());
   }
   const plainText = (text: any, names: any) =>
-    String(text || '').replace(MARK, (m, id) => {
+    String(text || '').replace(MARK, (_m, id) => {
       const n = (names && names[id]) || {};
       return n.say || n.name || '';
     });
@@ -106,7 +106,7 @@ const AudioBoothLib = (function (root: any) {
       { at: 58, id: 'winner', title: 'Winner', vars: { driver: nm(0), name: nm(0), leader: nm(0), track } }
     ];
   }
-  function sampleHtml(steps: any, now: any, said: any, o: any = {}) {
+  function sampleHtml(steps: any, _now: any, said: any, o: any = {}) {
     const shown = steps.filter((s: any) => s.title);
     return `<div class="ab-tl" role="list">${shown
       .map((s: any) => {

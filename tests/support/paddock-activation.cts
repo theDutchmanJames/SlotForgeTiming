@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
-const Database=require('../../db'),Client=require('../../sqlite-client'),Records=require('../../paddockrecords'),R=require('../../paddock-rich-delivery'),H=require('../../paddock-history-write');
+const Database=require('../../db'),Client=require('../../sqlite-client'); require('../../paddockrecords'); const R=require('../../paddock-rich-delivery'),H=require('../../paddock-history-write');
 const {evidence}=require('../../tools/qa/rich-mapper-fixtures.cts');
 const [root,flag]=process.argv.slice(2),enabled=flag==='true';
 assert(root&&path.dirname(path.resolve(root))===path.resolve(require('node:os').tmpdir())&&path.basename(root).startsWith('timing-activation-'),'Only a disposable activation profile is allowed');

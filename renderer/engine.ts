@@ -26,16 +26,16 @@ const RaceEngineLib = (function (root: any) {
   const {
     fmtTime,
     num,
-    fuelConfig,
-    yellowConfig,
+    fuelConfig: _fuelConfig,
+    yellowConfig: _yellowConfig,
     fuelUse,
-    penaltyConfig,
+    penaltyConfig: _penaltyConfig,
     penaltyEffects,
     penaltyMs,
     goodLaps,
-    averageLaps,
-    stampOf,
-    memoStep,
+    averageLaps: _averageLaps,
+    stampOf: _stampOf,
+    memoStep: _memoStep,
     MIN_LAP
   } = Basics;
 

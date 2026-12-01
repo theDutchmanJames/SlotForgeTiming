@@ -21,7 +21,7 @@ test('selected SQLite never falls back to stale JSON; missing old identity remai
 });
 test('SQLite snapshot is stable while another writer changes a car; finish detects the new generation',(t: any)=>{
  const f=fixture(t,'sqlite'),r=R.open({profile:f.profile}),Store=require('../sqlite-working').WorkingStore;let writer;try{
-  writer=new Store(f.work);const car=writer.get('slotcars','car-1',true).value;writer.command({id:'concurrent-edit',type:'updateRecord',entity:'slotcars',recordId:'car-1',expectedRevision:writer.revision('slotcars','car-1'),patch:{model:'Changed elsewhere'}});writer.close();writer=null;
+  writer=new Store(f.work);writer.get('slotcars','car-1',true);writer.command({id:'concurrent-edit',type:'updateRecord',entity:'slotcars',recordId:'car-1',expectedRevision:writer.revision('slotcars','car-1'),patch:{model:'Changed elsewhere'}});writer.close();writer=null;
   assert.equal(r.get('slotcars','car-1').model,'Historic');assert.equal(r.finish().unchanged,false);
  }finally{writer?.close();r.close();}
 });

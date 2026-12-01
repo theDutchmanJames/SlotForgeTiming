@@ -4,8 +4,6 @@
 // type: text | longtext | number | date | choice | country | image | tracklength (metres, with a calculator) | gallery (extra pictures)
 // the kinds of session that are raced (a Time Token Session has no start lights, laps, fuel or penalties)
 const RACING = [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'] }];
-// the same, in a race setup that has no safety car system (a system replaces the Yellow flag settings: 1.53.0)
-const NO_SAFETYCAR = [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'], safetyCar: [''] }];
 // a heat-based race: a Heat-based race, or an Endurance Race that is heat-based (extra: the other conditions that must match)
 const HEATED = (extra: any = {}) => [
   { sessionType: ['heats'], ...extra },

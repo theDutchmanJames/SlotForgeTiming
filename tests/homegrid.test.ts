@@ -2,7 +2,7 @@
 // 2.4.0: Start a race is not in it, it runs across the top of Home), the changes Customize makes, and the grid Home has until one is saved.
 const fs = require('fs');
 const G = require('../renderer/homegrid.js');
-const LG = require('../renderer/livegrid.js');
+require('../renderer/livegrid.js');
 let fails = 0;
 const ok = (name: any, cond: any) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);

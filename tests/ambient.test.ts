@@ -43,7 +43,7 @@ const S = Sound.state, FILE = 'data:audio/wav;base64,AAAA', FILE2 = 'data:audio/
 const fake = () => { // the ambient player, the voice, and the clock of the delay: all in the test
   const plays: any[] = [], spoken: any[] = [], waiting: any[] = [], timers: any[] = []; let clock = 1000;
   S.ambBackend = { play(url: any, vol: any, ended: any, o: any) { const h = { url, vol, ended, loop: !!(o && o.loop), stopped: false, stop() { h.stopped = true; }, volume(v: any) { h.vol = v; } }; plays.push(h); return h; } };
-  S.backend = { speak(text: any, o: any, done: any) { spoken.push(text); waiting.push(done); }, file(url: any, o: any, done: any) { spoken.push('file'); waiting.push(done); }, stop() { waiting.length = 0; } };
+  S.backend = { speak(text: any, _o: any, done: any) { spoken.push(text); waiting.push(done); }, file(_url: any, _o: any, done: any) { spoken.push('file'); waiting.push(done); }, stop() { waiting.length = 0; } };
   S.later = (fn: any, ms: any) => { timers.push({ fn, ms, off: false }); return timers.length - 1; }; S.unlater = (t: any) => { if (timers[t]) timers[t].off = true; };
   S.now = () => clock; S.queue = []; S.busy = false; S.cool = new Map(); S.amb.items = []; S.amb.pending = []; S.amb.duck = false; S.amb.log = [];
   return { plays, spoken, waiting, timers, tick: (ms: any) => { clock += ms; }, fire: (n: any) => { const t = timers[n]; if (t && !t.off) { t.off = true; t.fn(); } } };
@@ -199,7 +199,7 @@ const rnd0 = () => 0;
   let said = null, threw = false; try { said = Sound.say(setOf({ ambleader: snd(FILE) }), 'newleader', { driver: 'Alex' }, rnd0, undefined, {}); } catch (e) { threw = true; }
   ok('a player that cannot play: the call is still said, nothing is left in the list', !threw && !!said && f.spoken.length === 1 && S.amb.items.length === 0);
   Sound.stop();
-  const g = fake(); S.ambBackend = { play(url: any, vol: any, ended: any) { ended(); return null; } };
+  const g = fake(); S.ambBackend = { play(_url: any, _vol: any, ended: any) { ended(); return null; } };
   Sound.say(setOf({ ambpass: snd(FILE) }), 'lapdone', { driver: 'A', lane: 1 }, rnd0, undefined, {});
   ok('a file that cannot be read (the browser says it has ended at once) takes no place', S.amb.items.length === 0 && g.plays.length === 0);
   Sound.stop();
@@ -231,9 +231,9 @@ const rnd0 = () => 0;
   const obs = (ctx: any) => an.observe(eng, ctx).forEach((e: any) => evs.push(e));
   obs({ phase: 'ready' }); for (let n = 1; n <= 5; n++) obs({ phase: 'countdown', lights: n });
   eng.start(0); obs({ phase: 'running' }); eng.cross(0, 5000); obs({ phase: 'running' }); eng.cross(1, 5800); obs({ phase: 'running' }); eng.cross(0, 10000); obs({ phase: 'running' }); eng.cross(1, 11000); obs({ phase: 'running' }); obs({ phase: 'finished' });
-  const f = fake(), every = setOf(Object.fromEntries(A.AMBIENT.map((d: any) => [d.id, snd(FILE)])), { ambMax: 16 });
+  fake(); const every = setOf(Object.fromEntries(A.AMBIENT.map((d: any) => [d.id, snd(FILE)])), { ambMax: 16 });
   evs.forEach(e => Sound.say(every, e.call, e.vars, rnd0, undefined, e.facts));
-  const count = (id: any) => f.plays.filter(h => h.id === id).length, played: any = {}; S.amb.log.forEach((x: any) => { played[x.id] = (played[x.id] || 0) + 1; });
+  const played: any = {}; S.amb.log.forEach((x: any) => { played[x.id] = (played[x.id] || 0) + 1; });
   ok('a short race goes through the channel: five start lights, lights out, a sound for each of the four laps, the crowd that begins at lights out, the finish, the winner and the podium; and not the sounds of what did not happen', played.ambbeep === 5 && played.amblightsout === 1 && played.ambpass === 4 && played.ambfinish === 1 && played.ambwinner === 1 && played.ambpodium === 1 && played.amblastlap === 1 && played.ambcrowd === 1 && !played.ambparaddock && !played.ambrain && !played.ambpitin && !played.ambdamagehit && !played.ambout && !played.ambtokenout && !played.ambnextheat);
   Sound.stop();
 }

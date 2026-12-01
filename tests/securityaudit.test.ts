@@ -40,7 +40,7 @@ ok('...they deny new windows and navigation to any other page than the one they 
 { // the guard itself, with a stand-in window: the same page (another #view) passes, any other page is stopped; Windows paths with a lower-case drive or % pass as Electron wrote them
   const src = main.slice(main.indexOf('function guardWindow'), main.indexOf('async function createWindow'));
   const guard = new Function('path', src + '; return guardWindow;')(path);
-  const check = (loaded: any, to: any) => { let h = null, stopped = false; guard({ webContents: { setWindowOpenHandler: () => {}, on: (n: any, f: any) => { h = f; }, getURL: () => loaded } }); h!({ preventDefault: () => { stopped = true; } }, to); return !stopped; };
+  const check = (loaded: any, to: any) => { let h = null, stopped = false; guard({ webContents: { setWindowOpenHandler: () => {}, on: (_n: any, f: any) => { h = f; }, getURL: () => loaded } }); h!({ preventDefault: () => { stopped = true; } }, to); return !stopped; };
   const home = 'file:///c:/Program%20Files/Slot%Forge/resources/app.asar/renderer/index.html';
   ok('the window guard lets the page go to another part of itself', check(home, home + '#live') && check(home + '#live', home) && check(home + '?qa=1', home + '#x'));
   ok('...and stops any other page, file or web address', !check(home, 'file:///c:/Users/me/Downloads/evil.html') && !check(home, 'https://example.com/') && !check(home, home.replace('index.html', 'startup.html')));
@@ -68,7 +68,7 @@ ok('a public web address is refused (DNS rebinding)', !['evil.com', 'a.b.evil.co
 ok("a driver's date of birth is left out of the list other devices read", JSON.stringify(publicList('drivers', [{ id: 'd', name: 'Ann', dateOfBirth: '2001-02-03', flag: 'nl' }])) === '[{"id":"d","name":"Ann","flag":"nl"}]');
 ok('...other lists are unchanged', JSON.stringify(publicList('tracks', [{ id: 't', dateOfBirth: 'x' }])) === '[{"id":"t","dateOfBirth":"x"}]' && publicList('drivers', null) === null);
 
-const srv = createServer({ maxLagMs: 300, root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({}), list: (e: any) => [{ id: 'd1', name: 'Ann', dateOfBirth: '2001-02-03' }], customFields: () => [], getLive: () => ({}), command: () => true });
+const srv = createServer({ maxLagMs: 300, root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({}), list: (_e: any) => [{ id: 'd1', name: 'Ann', dateOfBirth: '2001-02-03' }], customFields: () => [], getLive: () => ({}), command: () => true });
 const raw = (port: any, text: any) => new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: any[] = []; s.on('data', (d: any) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
 const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 (async () => {

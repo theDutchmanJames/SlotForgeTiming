@@ -64,7 +64,7 @@ test('tool remains locked through display refresh and empty numeric input stays 
 test('missing timing sequence faults the connection while retaining race ownership',async()=>{
  const {TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),pack=P.validate(require('../tools/fixtures/timing-plugin.cjs').make()),descriptor=pack.manifest.timing;
  const events: any[]=[],calls: any[]=[],config=C.config({id:pack.manifest.id});let now=10000;
- const runtime={store:{state:{plugins:[{current:{manifest:pack.manifest,digest:'abc',settings:{}}}]}},state:()=>({state:'running'}),hardware:async(id: any,op: any)=>{calls.push(op);return op==='clock'?{now}:['arm','connect'].includes(op)?{at:now,inputs:C.channels(descriptor).map((x: any)=>({...x,on:false}))}:{ack:true};}};
+ const runtime={store:{state:{plugins:[{current:{manifest:pack.manifest,digest:'abc',settings:{}}}]}},state:()=>({state:'running'}),hardware:async(_id: any,op: any)=>{calls.push(op);return op==='clock'?{now}:['arm','connect'].includes(op)?{at:now,inputs:C.channels(descriptor).map((x: any)=>({...x,on:false}))}:{ack:true};}};
  const host=new TimingHost(runtime,{clock:()=>now,selected:()=>true,emit:(e: any)=>events.push(e)});
  try{await host.connect(config);const {lease}=await host.race(true,2);now++;
   host.receive(pack.manifest.id,{type:'timing-input',connection:host.connection,generation:host.generation,sequence:2,kind:'lap',channel:0,on:true,at:now});

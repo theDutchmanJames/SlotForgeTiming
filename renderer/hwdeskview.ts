@@ -24,7 +24,7 @@ const HwLive = (() => {
     off = null;
     if (!T || T.lanes !== n) T = SensorTest.createTally(n);
     if (src && on)
-      off = src.listen((lane: any, at: any, measured: any) => {
+      off = src.listen((lane: any, _at: any, measured: any) => {
         SensorTest.hit(T, lane, typeof performance !== 'undefined' ? performance.now() : Date.now(), measured);
         listeners.forEach(f => {
           try {

@@ -139,7 +139,7 @@ ok('the winner\'s cup follows the adjusted laps: a winner who has no laps left h
 ok('text in the panel is safe', (() => { const q = race(); q.cars[1].driverName = 'Z<b>'; Review.ui.adjust.add(1); const x = Review.html(q, {}); return !x.includes('Z<b>') && x.includes('Z&lt;b&gt;'); })());
 
 // the clicks
-const sent: any[] = [], redraws = []; let box;
+const sent: any[] = [], redraws = [];
 const click = (d: any, typed?: any) => { const b = { dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) }; (root as any).onclick({ target: { closest: () => b } }); }; // (a button of a pad; typed: what is in the field "other" of its pad)
 const root = {};
 Review.bind(root, (c: any) => sent.push(c), () => redraws.push(1));

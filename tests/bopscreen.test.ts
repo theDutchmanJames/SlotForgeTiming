@@ -19,7 +19,6 @@ const saved: any[] = [];
 const sent: any = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, cbs: any = { stat: [], dyn: [], cmd: [] }, cmds: any[] = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push((({ raceId, want, cid, ...x }) => x)(c)); /* (audit 2026-11: the race id and the way of Pause are checked by the race, not here) */ cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
@@ -38,8 +37,6 @@ const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
 const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };
 const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
@@ -183,7 +180,7 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
   await lap();
   say('laps go on as before, with the fuel of the car that has it: the hindered car started with the 75 litres of its smaller tank and uses 2.5 litres a lap, the helped car 1.5 (it was helped after the start, so it still has the 100 litres it started with)', car(0).laps.length === 2 && car(1).laps.length === 2 && Math.abs(car(0).fuel - 70) < 1e-6 && Math.abs(car(1).fuel - 97) < 1e-6);
   { // pressing the buttons of the controls (the panel is one built with the real code; the page's own box is a stand-in that does not keep its parts)
-    const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }, P = run('BopPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), send: (l: any, h: any) => calls.push([l, h]) });
+    const calls: any[] = []; const box: any = { hidden: true, innerHTML: '', onclick: null, querySelector: () => mk() }; run('BopPanel').build(box, { eng: () => eng(), lanes: [0, 1], phase: () => phase(), send: (l: any, h: any) => calls.push([l, h]) });
     const press = (lane: any, how: any, disabled = false) => box.onclick!({ target: { closest: () => ({ disabled, dataset: { bop: how }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
     press(1, 'hinder'); press(0, 'off'); press(0, 'accept', true); box.onclick!({ target: { closest: () => null } }); box.onclick!({ target: {} });
     say('a press on a button of the controls says which lane and which button; a button that is off, and a click on something else, do nothing', same_(calls, [[1, 'hinder'], [0, 'off']]) && box.hidden === false); }

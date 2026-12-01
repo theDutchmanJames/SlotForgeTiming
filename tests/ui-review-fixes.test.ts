@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const R = path.join(__dirname, '..'), read = (f: any) => fs.readFileSync(path.join(R, f), 'utf8');
 global.RaceEngine = require('../renderer/engine.js');
 global.Stats = require('../renderer/stats.js');
-let groups = 0; const group = (name: any, fn: any) => { fn(); groups++; };
+let groups = 0; const group = (_name: any, fn: any) => { fn(); groups++; };
 
 group('Race Results: Average lap leaves pit laps out, as Help and Statistics.figures say', () => {
   const Results = require('../renderer/resultsview.js');
@@ -75,7 +75,7 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
   const make = ({ answer, response = 0, quitWaiting = false }: any) => {
     const ipc = new Map(), log = { quits: 0, dialogs: 0 }, handlers: any = {};
     const ipcMain = { on: (c: any, f: any) => ipc.set(c, f), removeListener: (c: any) => ipc.delete(c) };
-    const wc = { isCrashed: () => false, isLoading: () => false, send: (c: any, token: any) => { if (answer) setTimeout(() => ipc.get('app:unsaved-reply')?.({ sender: wc }, token, answer), 5); } };
+    const wc = { isCrashed: () => false, isLoading: () => false, send: (_c: any, token: any) => { if (answer) setTimeout(() => ipc.get('app:unsaved-reply')?.({ sender: wc }, token, answer), 5); } };
     const win = { isDestroyed: () => false, webContents: wc, on: (n: any, f: any) => { handlers[n] = f; } };
     const dialog = { showMessageBox: async () => { log.dialogs++; return { response }; } };
     const app = { quit: () => { log.quits++; } };

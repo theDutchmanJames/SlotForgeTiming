@@ -81,7 +81,7 @@ test('B1, C1: greyed-out drivers and cars, a deleted layout or system in the rac
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'landing.js'), 'utf8'),
     start = src.indexOf('const optionsOf = '),
     end = src.indexOf('\n\n', start);
-  const ctx: any = { esc: (x: any) => String(x), titleOf: (e: any, i: any) => i.name };
+  const ctx: any = { esc: (x: any) => String(x), titleOf: (_e: any, i: any) => i.name };
   vm.createContext(ctx);
   vm.runInContext(src.slice(start, end) + ';this.o=optionsOf;', ctx);
   const html = ctx.o('slotcars', [{ id: 'a', name: 'Audi' }, { id: 'b', name: 'BMW' }], 'a', '(choose)', new Map([['b', 'on lane 2']]));

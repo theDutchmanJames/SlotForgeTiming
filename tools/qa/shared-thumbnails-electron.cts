@@ -32,7 +32,7 @@ app.on('browser-window-created',(_: any,win: any)=>{win.hide();win.webContents.s
   assert(await run("return [...document.querySelectorAll('#subview img')].every(i=>!i.naturalWidth||i.naturalWidth<=512)"));
   await wait(300);assert.equal(encodes,1,'Identical originals share a persisted derivative');
   win.setContentSize(1400,900);await wait(100);fs.writeFileSync(path.join(out,'overview-dark.png'),(await win.webContents.capturePage()).toPNG());
-  trace('images ready');const id=await run("return document.querySelector('#subview [data-view]').dataset.view");
+  trace('images ready');await run("return document.querySelector('#subview [data-view]').dataset.view");
   trace('opening detail');await run("document.querySelector('#subview [data-view]').click()");await until('dlg.open');
   await until("[...dlg.querySelectorAll('img')].some(i=>i.naturalWidth===1600)");
   trace('full-size detail ready');await until("!dlg.querySelector('#vc_byTrack').textContent.includes('Calculating')");await wait(250);fs.writeFileSync(path.join(out,'full-picture.png'),(await win.webContents.capturePage()).toPNG());await run('dlg.close()');await wait(500);
