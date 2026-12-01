@@ -4,15 +4,17 @@ const C = require('./sqlite-catalogue'),
 // Reconstruct only the requested top-level field, including its own media.
 // Galleries, Paddock captures and other unrelated fields never enter memory.
 function field(s: any, e: string, id: string, key: string, media = false) {
+  // any: the working store (sqlite-working.ts, a required class)
   if (!media) return C.read(s, e, id, [key]);
   const record = s.statement('SELECT shape FROM records WHERE entity=? AND id=?').get(e, id);
   if (!record) return undefined;
-  const shape = JSON.parse(record.shape)[1].find(([name]: any) => name === key)?.[1];
+  const shape = JSON.parse(record.shape)[1].find(([name]: [string, unknown]) => name === key)?.[1];
   if (!shape) return undefined;
   const build = (node: any) =>
+    // any: parsed JSON (a stored shape: a field, or an object of shapes)
     node[0] === 'field'
       ? JSON.parse(s.statement('SELECT json FROM fields WHERE entity=? AND id=? AND path=?').get(e, id, node[1]).json)
-      : Object.fromEntries(node[1].map(([name, next]: any) => [name, build(next)]));
+      : Object.fromEntries(node[1].map(([name, next]: [string, unknown]) => [name, build(next)]));
   let result = build(shape);
   const path = JSON.stringify([key]),
     prefix = path.slice(0, -1) + ',';
@@ -30,7 +32,8 @@ function field(s: any, e: string, id: string, key: string, media = false) {
   }
   return result;
 }
-function read(s: any, kind: string, entity: string, value: any) {
+function read(s: any, kind: string, entity: string, value: unknown) {
+  // any: the working store (sqlite-working.ts, a required class)
   const history = require('./setup-history-read');
   if (history.KINDS.includes(kind)) return history.sqlite(s, kind, entity, value);
   return s.transaction(() =>
@@ -40,7 +43,7 @@ function read(s: any, kind: string, entity: string, value: any) {
         revision: () => C.revision(s),
         rows: (e: string, after: number, limit: number) => s.page(e, after, limit),
         exists: (e: string, id: string) => !!s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
-        field: (...args: any[]) => (field as any)(s, ...args),
+        field: (...args: [e: string, id: string, key: string, media?: boolean]) => field(s, ...args),
         count: (e: string, id: string, key: string) =>
           s
             .statement(

@@ -11,14 +11,24 @@ const MOVED = 'LIBRARY_MOVED',
   BUSY = 'LIBRARY_BUSY';
 
 // first: the open engine handle; reopen(): opens the library again; o: { busyWaitMs, busyTries, onMoved(info), wait }
-function relocatable(first: any, reopen: any, o: any = {}) {
+function relocatable(
+  first: any, // any: an engine handle of the shared library (its methods are called by name)
+  reopen: () => Promise<any>, // any: an engine handle of the shared library (its methods are called by name)
+  o: {
+    busyWaitMs?: number;
+    busyTries?: number;
+    onMoved?: (info: { movedTo: unknown }) => void;
+    wait?: (ms: number) => Promise<unknown>;
+  } = {}
+) {
   let current = first,
-    reopening: any = null,
+    reopening: Promise<void> | null = null,
     closed = false;
   const busyWaitMs = o.busyWaitMs ?? 500,
     busyTries = o.busyTries ?? 60,
-    wait = o.wait || ((ms: any) => new Promise(r => setTimeout(r, ms)));
-  async function follow(stale: any, error: any) {
+    wait = o.wait || ((ms: number) => new Promise(r => setTimeout(r, ms)));
+  async function follow(stale: any, error: unknown) {
+    // any: an engine handle of the shared library (its methods are called by name)
     if (current !== stale) return; // (another call has opened it again already)
     if (!reopening)
       reopening = (async () => {
@@ -29,8 +39,8 @@ function relocatable(first: any, reopen: any, o: any = {}) {
           try {
             next = await reopen();
             break;
-          } catch (e: any) {
-            if (e?.code !== BUSY || busy >= busyTries || closed) throw e;
+          } catch (e: unknown) {
+            if ((e as { code?: unknown } | null | undefined)?.code !== BUSY || busy >= busyTries || closed) throw e;
             await wait(busyWaitMs);
           }
         if (closed) {
@@ -43,7 +53,7 @@ function relocatable(first: any, reopen: any, o: any = {}) {
         } catch {
           /* the old handle may already be gone */
         }
-        if (o.onMoved) o.onMoved({ movedTo: error?.details?.movedTo || null });
+        if (o.onMoved) o.onMoved({ movedTo: (error as { details?: { movedTo?: unknown } } | null | undefined)?.details?.movedTo || null });
       })().finally(() => {
         reopening = null;
       });
@@ -51,7 +61,8 @@ function relocatable(first: any, reopen: any, o: any = {}) {
   }
   // (fn: the function as it was taken from the handle; it is used for as long as that handle is the one in use, so a method that was replaced by
   // a stand-in and called from it does not call the stand-in again)
-  async function call(name: any, args: any, from: any, fn: any) {
+  async function call(name: string | symbol, args: unknown[], from: any, fn: (...args: unknown[]) => unknown) {
+    // any: an engine handle of the shared library (its methods are called by name)
     let moves = 0,
       busy = 0;
     for (;;) {
@@ -61,11 +72,11 @@ function relocatable(first: any, reopen: any, o: any = {}) {
         return await (handle === from ? fn : handle[name]).apply(handle, args);
       } catch (e) {
         if (closed) throw e;
-        if (e && (e as any).code === MOVED && moves++ < 3) {
+        if (e && (e as { code?: unknown }).code === MOVED && moves++ < 3) {
           await follow(handle, e);
           continue;
         }
-        if (e && (e as any).code === BUSY && busy++ < busyTries) {
+        if (e && (e as { code?: unknown }).code === BUSY && busy++ < busyTries) {
           await wait(busyWaitMs);
           continue;
         }
@@ -86,7 +97,7 @@ function relocatable(first: any, reopen: any, o: any = {}) {
         if (name === 'then') return undefined; // (not a promise)
         const from = current,
           value = from[name];
-        return typeof value === 'function' ? (...args: any[]) => call(name, args, from, value) : value;
+        return typeof value === 'function' ? (...args: unknown[]) => call(name, args, from, value) : value;
       },
       has(_, name) {
         return name in current;

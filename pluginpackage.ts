@@ -6,8 +6,8 @@ const FORMAT = 'slotforge-code-plugin',
 const ok = (condition: string | boolean | null, message: string) => {
   if (!condition) throw Error(message);
 };
-const object = (x: any) => !!x && typeof x === 'object' && !Array.isArray(x);
-const clone = (x: any) => JSON.parse(JSON.stringify(x));
+const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
+const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 const version = (x: unknown) => typeof x === 'string' && /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(x);
 const compare = (a: string, b: string) => {
   const x = a.split('.').map(Number),
@@ -15,11 +15,13 @@ const compare = (a: string, b: string) => {
   return Math.sign(x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
 };
 const id = (x: unknown) => typeof x === 'string' && /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(x) && x.length <= 80;
-function keys(value: any, allowed: any, label: string) {
+function keys(value: any, allowed: string[], label: string) {
+  // any: imported file (a plugin package, checked here)
   ok(object(value), 'Invalid ' + label + '.');
   for (const k of Object.keys(value)) ok(allowed.includes(k), 'Unsupported ' + label + ' field: ' + k);
 }
 function text(value: any, label: string, max = 200, optional = false) {
+  // any: imported file (a plugin package, checked here)
   if (optional && value === undefined) return '';
   ok(
     typeof value === 'string' && value.length <= max && (optional || value.trim()) && !/[<>\x00-\x1f]/.test(value),
@@ -44,6 +46,7 @@ function relative(file: string) {
   return file;
 }
 function manifest(raw: any) {
+  // any: imported file (a plugin package, checked here)
   keys(
     raw,
     [
@@ -93,7 +96,7 @@ function manifest(raw: any) {
     Array.isArray(commands) && commands.length <= 16 && Array.isArray(settings) && settings.length <= 24,
     'Too many commands or settings.'
   );
-  const identifiers = new Set<any>();
+  const identifiers = new Set<string>();
   const fieldId = (v: string, prefix: string) => {
     ok(
       typeof v === 'string' &&
@@ -106,13 +109,19 @@ function manifest(raw: any) {
     return v;
   };
   const cleanCommands = commands.map((c: any) => {
+    // any: imported file (a plugin package, checked here)
     keys(c, ['id', 'label'], 'command');
     return { id: fieldId(c.id, 'c'), label: text(c.label, 'command label', 80) };
   });
   const cleanSettings = settings.map((f: any) => {
+    // any: imported file (a plugin package, checked here)
     keys(f, ['id', 'label', 'type', 'default', 'min', 'max', 'choices'], 'setting');
     ok(['text', 'number', 'boolean', 'select'].includes(f.type), 'Unsupported setting type.');
-    const n: any = { id: fieldId(f.id, 's'), label: text(f.label, 'setting label', 80), type: f.type };
+    const n: { id: string; label: string; type: string; min?: number; max?: number; choices?: string[]; default?: unknown } = {
+      id: fieldId(f.id, 's'),
+      label: text(f.label, 'setting label', 80),
+      type: f.type
+    };
     if (f.type === 'number') {
       ok(
         Number.isFinite(f.min) && Number.isFinite(f.max) && f.min <= f.max && Math.abs(f.min) <= 1e9 && Math.abs(f.max) <= 1e9,
@@ -123,8 +132,8 @@ function manifest(raw: any) {
     }
     if (f.type === 'select') {
       ok(Array.isArray(f.choices) && f.choices.length > 0 && f.choices.length <= 30, 'Invalid setting choices.');
-      n.choices = f.choices.map((v: any) => text(v, 'choice', 80));
-      ok(new Set<any>(n.choices).size === n.choices.length, 'Duplicate setting choices.');
+      n.choices = f.choices.map((v: unknown) => text(v, 'choice', 80));
+      ok(new Set<string>(n.choices).size === n.choices!.length, 'Duplicate setting choices.');
     }
     n.default = setting(n, f.default);
     return n;
@@ -149,6 +158,7 @@ function manifest(raw: any) {
   };
 }
 function setting(field: any, value: string | number | boolean) {
+  // any: a setting of the manifest (its min, max or choices are there for its type only)
   if (field.type === 'text') return text(value, 'setting ' + field.id, 1000, true);
   if (field.type === 'boolean') {
     ok(typeof value === 'boolean', 'Setting ' + field.id + ' must be on or off.');
@@ -164,15 +174,23 @@ function setting(field: any, value: string | number | boolean) {
   ok(field.choices.includes(value), 'Invalid choice for ' + field.id + '.');
   return value;
 }
-function settings(m: any, raw: any = {}) {
+function settings(m: ReturnType<typeof manifest>, raw: any = {}) {
+  // any: untrusted IPC payload (the settings of a plugin, checked here)
   keys(
     raw,
-    m.settings.map((f: any) => f.id),
+    m.settings.map(
+      (f: { id: string; label: string; type: string; min?: number; max?: number; choices?: string[]; default?: unknown }) => f.id
+    ),
     'settings'
   );
-  return Object.fromEntries(m.settings.map((f: any) => [f.id, setting(f, raw[f.id] === undefined ? f.default : raw[f.id])]));
+  return Object.fromEntries(
+    m.settings.map((f: { id: string; label: string; type: string; min?: number; max?: number; choices?: string[]; default?: unknown }) => [
+      f.id,
+      setting(f, raw[f.id] === undefined ? f.default : raw[f.id])
+    ])
+  );
 }
-function compatible(m: any, appVersion: string, platform = process.platform, arch = process.arch) {
+function compatible(m: ReturnType<typeof manifest>, appVersion: string, platform = process.platform, arch = process.arch) {
   ok(
     compare(appVersion, m.minAppVersion) >= 0 && (!m.maxAppVersion || compare(appVersion, m.maxAppVersion) <= 0),
     'Plugin is incompatible with this SlotForge version.'
@@ -180,6 +198,7 @@ function compatible(m: any, appVersion: string, platform = process.platform, arc
   ok(m.platforms.includes(platform) && m.architectures.includes(arch), 'Plugin does not support this platform and architecture.');
 }
 function validate(raw: any, appVersion?: string) {
+  // any: imported file (a plugin package, checked here)
   ok(Buffer.byteLength(JSON.stringify(raw) || '') <= MAX_BYTES, 'Plugin exceeds 32 MB.');
   keys(raw, ['format', 'apiVersion', 'manifest', 'entry', 'files'], 'plugin package');
   ok(
@@ -190,10 +209,10 @@ function validate(raw: any, appVersion?: string) {
   if (appVersion) compatible(m, appVersion);
   keys(raw.files, Object.keys(raw.files || {}), 'files');
   const names = Object.keys(raw.files).sort(),
-    seen = new Set<any>();
+    seen = new Set<string>();
   let total = 0;
   ok(names.length > 0 && names.length <= 256, 'A plugin needs 1–256 files.');
-  const files = {};
+  const files: Record<string, string> = {};
   for (const name of names) {
     relative(name);
     const lower = name.toLowerCase();
@@ -211,7 +230,7 @@ function validate(raw: any, appVersion?: string) {
     ok(bytes.toString('base64') === encoded, 'Invalid base64 encoding.');
     total += bytes.length;
     ok(total <= 20 * 1024 * 1024, 'Decoded plugin exceeds 20 MB.');
-    (files as any)[name] = encoded;
+    files[name] = encoded;
   }
   for (const name of seen) {
     let p = name;
@@ -224,12 +243,12 @@ function validate(raw: any, appVersion?: string) {
   ok(raw.entry.endsWith('.cjs') && Object.hasOwn(files, raw.entry), 'Entry point must be a packaged .cjs file.');
   return { format: FORMAT, apiVersion: API, manifest: m, entry: raw.entry, files };
 }
-const digest = (pack: any) => crypto.createHash('sha256').update(JSON.stringify(pack)).digest('hex');
-const summary = (pack: any) => ({
+const digest = (pack: unknown) => crypto.createHash('sha256').update(JSON.stringify(pack)).digest('hex');
+const summary = (pack: { manifest: unknown; files: Record<string, string> }) => ({
   manifest: clone(pack.manifest),
   digest: digest(pack),
   fileCount: Object.keys(pack.files).length,
-  bytes: Object.values<any>(pack.files).reduce((n, v) => n + Buffer.byteLength(v, 'base64'), 0)
+  bytes: Object.values(pack.files).reduce((n, v) => n + Buffer.byteLength(v, 'base64'), 0)
 });
 module.exports = {
   FORMAT,

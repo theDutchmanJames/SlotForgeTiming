@@ -79,8 +79,9 @@ const COMMANDS = [
   'system'
 ];
 // The plain buttons of the Race Director page that carry something: a lane is a whole number from 0 to 15, a penalty a number of points, a call has an id and is answered with one word.
-const LANE = (l: any) => Number.isInteger(l) && l >= 0 && l <= 15;
+const LANE = (l: any) => Number.isInteger(l) && l >= 0 && l <= 15; // any: wire data (a lane, checked here)
 function plainCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type === 'system') return require('./renderer/racesystems').KEYS.includes(c.key) && typeof c.enabled === 'boolean';
   if (c.type === 'penalty')
     return LANE(c.lane) && (c.n === undefined || (typeof c.n === 'number' && Number.isFinite(c.n) && Math.abs(c.n) <= 1000));
@@ -94,6 +95,7 @@ function plainCommand(c: any) {
 // the minutes to add are a number above 0 and at most 1440 (a day), a driver is the id of a driver (or '' for a Guest).
 const TOKEN_COMMANDS = ['addtime', 'reducetime', 'undotime', 'endtime', 'cleartime', 'setdriver'];
 function tokenCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (!TOKEN_COMMANDS.includes(c.type)) return true;
   if (!Number.isInteger(c.lane) || c.lane < 0 || c.lane > 15) return false;
   if (c.type === 'addtime' || c.type === 'reducetime')
@@ -107,6 +109,7 @@ const BOP_HOW = ['hinder', 'help', 'off', 'auto', 'accept'];
 const WX_STATES = ['dry', 'cloudy', 'wet', 'clearing'];
 // the Race Director sets the weather: one of the four states
 function weatherCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'weather') return true;
   return typeof c.state === 'string' && WX_STATES.includes(c.state);
 }
@@ -114,6 +117,7 @@ function weatherCommand(c: any) {
 // refuses Intermediate and Wet when the race has weather, because those come from the pit stops), and save (also change the Slotcar in the Database) true or false when it is there
 const TYRE_CODES = require('./renderer/weather').TYRES.map((t: SF.TyreDef) => t.code);
 function tyreCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'tyre') return true;
   return (
     Number.isInteger(c.lane) &&
@@ -126,6 +130,7 @@ function tyreCommand(c: any) {
 }
 // the Race Director queues a tyre for the next stop of a car (Tyre Wear, 1.41.0): a lane from 0 to 15, and the tyre one of the six, or an empty text for "the same tyre"
 function tyreNextCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'tyrenext') return true;
   return (
     Number.isInteger(c.lane) &&
@@ -137,6 +142,7 @@ function tyreNextCommand(c: any) {
 }
 // The commands of an Endurance Race: a lane is a whole number from 0 to 15; the driver who steps in (swap) is the id of a driver, or left out; swapnext needs the id of the driver who is next.
 function swapCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'swap' && c.type !== 'swapnext') return true;
   if (!Number.isInteger(c.lane) || c.lane < 0 || c.lane > 15) return false;
   const id = c.type === 'swap' ? c.to : c.id;
@@ -145,11 +151,13 @@ function swapCommand(c: any) {
 }
 // The command of the Damage System: a lane is a whole number from 0 to 15, and the damage points are a whole number from -20 to 20, not 0 (negative: taken back).
 function damageCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'damage') return true;
   return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15 && Number.isInteger(c.n) && c.n >= -20 && c.n <= 20 && c.n !== 0;
 }
 // The commands of Car Failures (1.44.0): a lane is a whole number from 0 to 15. 'failure' gives the car a failure: k is its number in the list of the Damage System (0 to 99), or -1 for a random one; 'failureclear' clears the failure of the car.
 function failureCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type === 'failureclear') return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15;
   if (c.type !== 'failure') return true;
   return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15 && Number.isInteger(c.k) && c.k >= -1 && c.k <= 99;
@@ -157,6 +165,7 @@ function failureCommand(c: any) {
 // The command of the adjust pads: a group, a lane (a whole number from 0 to 15) and an amount that is not 0 and not more than 100000 (seconds, laps or points; negative takes off); damage points are a whole number from -20 to 20, as the damage command.
 const PAD_GROUPS = ['points', 'damage', 'time', 'laps', 'champ'];
 function padCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'pad') return true;
   return (
     typeof c.group === 'string' &&
@@ -172,16 +181,17 @@ function padCommand(c: any) {
   );
 }
 function bopCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (c.type !== 'bop') return true;
   return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15 && typeof c.how === 'string' && BOP_HOW.includes(c.how);
 }
 // The corrections of the review (renderer/review.js apply, and the stints of a Time Token Session): only the known ones, each with only its own fields, all of the right kind.
 // A car, a lap, a penalty (k) and a stint (sid) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
-const own = (o: any, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const KEY = (k: unknown) =>
   typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
-const IDX = (v: any) => Number.isSafeInteger(v) && v >= 0,
-  OPT = (f: any) => (v?: string | number | boolean | null) => v === undefined || f(v),
+const IDX = (v: any) => Number.isSafeInteger(v) && v >= 0, // any: wire data (a field of a command, checked here)
+  OPT = (f: (v: unknown) => boolean) => (v?: string | number | boolean | null) => v === undefined || f(v),
   BOOL = OPT((v: unknown) => typeof v === 'boolean'),
   NUM = (max: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const DAY_MS = 864e5,
@@ -197,10 +207,11 @@ const REVIEW_OPS = {
   dnf: CAR,
   adjustreset: CAR,
   forgive: { car: IDX, k: IDX },
-  addtime: { car: IDX, ms: (v: any) => NUM(DAY_MS)(v) && v > 0 },
+  addtime: { car: IDX, ms: (v: any) => NUM(DAY_MS)(v) && v > 0 }, // any: wire data (checked here)
   adjust: { car: IDX, ms: OPT((v: unknown) => Number.isInteger(v) && NUM(DAY_MS)(v)), laps: OPT(NUM(100000)), points: OPT(NUM(100000)) },
   invalid: { car: IDX, lap: IDX, on: BOOL },
   removelap: { car: IDX, lap: IDX, recalc: BOOL },
+  // any: wire data (checked here)
   sector: { car: IDX, sector: (v: any) => v === undefined || v === null || (Number.isInteger(v) && v >= 0 && v <= 1000) },
   sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 },
   tkinvalid: { sid: IDX, lap: IDX, on: BOOL },
@@ -251,15 +262,16 @@ const PRIVATE_KEYS = [
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // a clean copy of a command that may go to the race, or null
 function cleanCommand(c: any) {
+  // any: wire data (a Race Director command, checked here)
   if (!c || typeof c !== 'object' || Array.isArray(c) || !KEY(c.type) || !COMMANDS.includes(c.type)) return null;
-  const out: any = { type: c.type };
+  const out: Record<string, unknown> = { type: c.type };
   // (audit 2026-11) the race the phone saw: the race window does nothing with a command meant for an earlier heat
   if (typeof c.raceId === 'string' && /^[0-9a-z]{1,40}$/.test(c.raceId)) out.raceId = c.raceId;
   if (typeof c.cid === 'string' && /^[0-9a-z]{4,24}$/.test(c.cid)) out.cid = c.cid; // (2.5.2: the phone's id of the command, for its answer)
   if (c.type === 'review') {
     if (!KEY(c.op) || !own(REVIEW_OPS, c.op)) return null;
     out.op = c.op;
-    const spec = (REVIEW_OPS as any)[c.op];
+    const spec = (REVIEW_OPS as Record<string, Record<string, (v: unknown) => boolean>>)[c.op];
     for (const f of Object.keys(spec)) {
       const v = own(c, f) ? c[f] : undefined;
       if (!spec[f](v)) return null;
@@ -269,7 +281,7 @@ function cleanCommand(c: any) {
     return out;
   }
   if (c.type === 'system' && !KEY(c.key)) return null;
-  for (const f of (FIELDS as any)[c.type] || []) if (own(c, f) && c[f] !== undefined) out[f] = c[f];
+  for (const f of (FIELDS as Record<string, string[]>)[c.type] || []) if (own(c, f) && c[f] !== undefined) out[f] = c[f];
   if (c.type === 'stop' && (c.how === 'heat' || c.how === 'event')) out.how = c.how; // (2.5.2: End this heat or End the event)
   if (c.type === 'pause' && (c.want === 'pause' || c.want === 'resume')) out.want = c.want; // (audit 2026-11: what the button meant, so a second tap does not undo it)
   return out;
@@ -310,9 +322,9 @@ const sameOrigin = (req: import('node:http').IncomingMessage) => {
     return false;
   }
 };
-const loopback = (a: string) => /^(127\.|::1$|::ffff:127\.)/.test(String(a || ''));
+const loopback = (a: string | undefined) => /^(127\.|::1$|::ffff:127\.)/.test(String(a || ''));
 // what other devices see of a record: a driver's date of birth stays on this computer
-function publicList(entity: string, rows: any) {
+function publicList(entity: string, rows: unknown) {
   if (entity !== 'drivers' || !Array.isArray(rows)) return rows;
   return rows.map(r => {
     if (!r || typeof r !== 'object' || !('dateOfBirth' in r)) return r;
@@ -320,17 +332,17 @@ function publicList(entity: string, rows: any) {
     return rest;
   });
 }
-function createServer(o: any) {
+function createServer(o: SF.NetServerOptions) {
   const work = new (require('./work-gate').WorkGate)(),
-    requests = new Set<any>();
+    requests = new Set<import('node:http').IncomingMessage>();
   let closing;
-  const clients = new Set<any>(),
-    tokens = o.tokens || new Map<any, any>(); // (audit 2026-11: main.js keeps the map, so changing the port or another network setting does not log the phones out) // token -> { pw: the password it was given for (a changed password logs everyone out), at: when }
+  const clients = new Set<import('node:http').ServerResponse & { addr?: string; lagSince?: number }>(),
+    tokens = o.tokens || new Map<string, SF.RaceDirectorLogin>(); // (audit 2026-11: main.js keeps the map, so changing the port or another network setting does not log the phones out) // token -> { pw: the password it was given for (a changed password logs everyone out), at: when }
   const TOKEN_MS = o.tokenMs ?? 12 * 3600e3,
     MAX_TOKENS = 32;
   // Pairing a phone by QR code (2.3.0): a one-time code, valid for a few minutes, that logs one device in as the password would. It is made on this
   // computer only (App Settings), is tied to the password of that moment, and a wrong code counts as a wrong password.
-  const pairs = new Map<any, any>(), // code -> { pw, at }
+  const pairs = new Map<string, { pw: string; at: number }>(), // code -> { pw, at }
     PAIR_MS = o.pairMs ?? 10 * 60e3,
     MAX_PAIRS = 8;
   const issueToken = (pw: string) => {
@@ -357,37 +369,37 @@ function createServer(o: any) {
   };
   // Guessing the password: one try at a time (each wrong one waits failDelay), and after a few wrong ones from a device, or many from all devices together,
   // nothing is tried for a while that doubles with every further wrong one (up to lockMaxMs). A right password resets it; a quiet hour forgets it.
-  const AUTH = { chain: Promise.resolve(), waiting: 0, all: { n: 0, until: 0, last: 0 }, by: new Map<any, any>() },
+  const AUTH = { chain: Promise.resolve(), waiting: 0, all: { n: 0, until: 0, last: 0 }, by: new Map<string, SF.PasswordTries>() },
     LOCK_MS = o.lockMs ?? 2000,
     LOCK_MAX = o.lockMaxMs ?? 15 * 60e3,
     FORGET_MS = 3600e3;
-  const lockOf = (r: any, after: number) => {
+  const lockOf = (r: SF.PasswordTries, after: number) => {
     r.n++;
     r.last = Date.now();
     if (r.n >= after) r.until = r.last + Math.min(LOCK_MAX, LOCK_MS * 2 ** Math.min(30, r.n - after));
   };
   const recOf = (addr: string) => {
-    let r = AUTH.by.get(addr);
+    let r: SF.PasswordTries | null | undefined = AUTH.by.get(addr);
     if (r && Date.now() - r.last > FORGET_MS) r = null;
     if (!r) {
       r = { n: 0, until: 0, last: 0 };
       AUTH.by.delete(addr);
-      if (AUTH.by.size >= 1000) AUTH.by.delete(AUTH.by.keys().next().value);
+      if (AUTH.by.size >= 1000) AUTH.by.delete(AUTH.by.keys().next().value!);
       AUTH.by.set(addr, r);
     }
     return r;
   };
   // (2.4.0) the lock for all devices does not shut out this computer or a device that already logged in: twenty wrong guesses from
   // somewhere on the wifi must not keep the Race Director out for the whole race (each device still has its own lock)
-  const trusted = new Set<any>(),
+  const trusted = new Set<string>(),
     trust = (addr: string) => {
       trusted.delete(addr);
-      if (trusted.size >= 64) trusted.delete(trusted.values().next().value);
+      if (trusted.size >= 64) trusted.delete(trusted.values().next().value!);
       trusted.add(addr);
     },
     allUntil = (addr: string) => (loopback(addr) || trusted.has(addr) ? 0 : AUTH.all.until);
   const MAX_PER_ADDR = o.maxPerAddress ?? 8;
-  const send = (res: import('node:http').ServerResponse, code: number, body: any, type = 'application/json') => {
+  const send = (res: import('node:http').ServerResponse, code: number, body: unknown, type = 'application/json') => {
     res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
@@ -395,7 +407,7 @@ function createServer(o: any) {
   const body = (req: import('node:http').IncomingMessage) =>
     new Promise((resolve, reject) => {
       let n = 0;
-      const parts: any[] = [];
+      const parts: Buffer[] = [];
       req.on('data', (c: Buffer) => {
         n += c.length;
         if (n > 1e6) {
@@ -419,7 +431,7 @@ function createServer(o: any) {
   const MAX_CLIENTS = 64,
     MAX_BACKLOG = 16 * 1024 * 1024,
     maxLagMs = o.maxLagMs ?? 30000;
-  const deliver = (c: any, msg: any) => {
+  const deliver = (c: import('node:http').ServerResponse & { addr?: string; lagSince?: number }, msg: string) => {
     try {
       if (c.writableLength > MAX_BACKLOG) {
         c.lagSince = c.lagSince || Date.now();
@@ -444,7 +456,8 @@ function createServer(o: any) {
 
   function serveFile(res: import('node:http').ServerResponse, file: string) {
     return fs.promises.readFile(file).then(
-      (data: Buffer) => send(res, 200, data, (MIME as any)[path.extname(file).toLowerCase()] || 'application/octet-stream'),
+      (data: Buffer) =>
+        send(res, 200, data, (MIME as Record<string, string>)[path.extname(file).toLowerCase()] || 'application/octet-stream'),
       () => send(res, 404, { error: 'not found' })
     );
   }
@@ -454,11 +467,14 @@ function createServer(o: any) {
     return f === b || f.startsWith(b + path.sep) ? f : null;
   }
 
-  async function handler(req: any, res: any) {
+  async function handler(
+    req: import('node:http').IncomingMessage,
+    res: import('node:http').ServerResponse & { addr?: string; lagSince?: number }
+  ) {
     try {
       if (work.closing && !req.complete) return send(res, 503, { error: 'Timing is closing', code: 'APP_CLOSING' });
       if (!localHost(req.headers.host)) return send(res, 421, { error: 'Open this page by the address of the timing computer' }); // (a page from an outside web address may not read the race: DNS rebinding)
-      const url = new URL(req.url, 'http://x'),
+      const url = new URL(req.url!, 'http://x'),
         p = decodeURIComponent(url.pathname);
       if (req.method === 'GET' && p === '/events') {
         // live updates (server-sent events)
@@ -501,7 +517,7 @@ function createServer(o: any) {
       }
       if (req.method === 'POST' && p === '/api/pair') {
         // log in with the one-time code of a QR code (the same guards as a password)
-        const b: any = await body(req),
+        const b: any = await body(req), // any: parsed JSON, checked below
           pw = password(),
           addr = String(req.socket.remoteAddress || ''),
           mine = recOf(addr);
@@ -528,7 +544,7 @@ function createServer(o: any) {
       }
       if (req.method === 'POST' && p === '/api/auth') {
         // log in to the Race Director page
-        const b: any = await body(req),
+        const b: any = await body(req), // any: parsed JSON, checked below
           pw = password(),
           addr = String(req.socket.remoteAddress || ''),
           mine = recOf(addr);
@@ -568,7 +584,7 @@ function createServer(o: any) {
         return await turn;
       }
       if (req.method === 'POST' && p === '/api/command') {
-        const b: any = await body(req),
+        const b: any = await body(req), // any: parsed JSON, checked below
           pw = password();
         if (!pw || !b || !tokenOk(b.token, pw)) return send(res, 401, { error: 'login' });
         if (!b.cmd || typeof b.cmd !== 'object' || !COMMANDS.includes(b.cmd.type)) return send(res, 400, { error: 'unknown command' });
@@ -602,9 +618,14 @@ function createServer(o: any) {
         return serveFile(res, file);
       }
       send(res, 405, { error: 'no' });
-    } catch (e: any) {
+    } catch (e: unknown) {
       // (2.4.0) a phone gets the known request errors only; anything else (a storage or file error, with paths of this computer) stays here
-      const known = e instanceof SyntaxError ? 'bad JSON' : ['too big', 'Request interrupted.'].includes(e && e.message) ? e.message : '';
+      const known =
+        e instanceof SyntaxError
+          ? 'bad JSON'
+          : ['too big', 'Request interrupted.'].includes((e as Error) && (e as Error).message)
+            ? (e as Error).message
+            : '';
       if (!known) console.error('[server]', e);
       send(res, 400, { error: known || 'bad request' });
     }
@@ -651,7 +672,7 @@ function createServer(o: any) {
         });
       })()),
     // tell every connected browser: event 'static' or 'push'
-    broadcast: (event: string, data: any) => {
+    broadcast: (event: string, data: unknown) => {
       if (!clients.size) return;
       const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
       clients.forEach(c => deliver(c, msg));
@@ -662,7 +683,7 @@ function createServer(o: any) {
       const pw = password();
       if (!pw) return null;
       for (const [c, e] of pairs) if (Date.now() - e.at > PAIR_MS) pairs.delete(c);
-      while (pairs.size >= MAX_PAIRS) pairs.delete(pairs.keys().next().value);
+      while (pairs.size >= MAX_PAIRS) pairs.delete(pairs.keys().next().value!);
       const code = crypto.randomBytes(16).toString('hex'),
         at = Date.now();
       pairs.set(code, { pw, at });

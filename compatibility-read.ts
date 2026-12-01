@@ -5,8 +5,9 @@ const MAX_ROWS = 100000,
   MAX_BYTES = 256 * 1024 * 1024;
 class SqliteCompatibilityReads {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare client: any;
+  declare client: any; // any: a SqliteClient of sqlite-client.ts (a required class)
   constructor(client: any) {
+    // any: a SqliteClient of sqlite-client.ts (a required class)
     this.client = client;
   }
   // (audit 2.2.5) a collection that changed between two pages is read again from the start, a few times
@@ -14,8 +15,8 @@ class SqliteCompatibilityReads {
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.collectOnce(entity, mode);
-      } catch (error: any) {
-        if (error?.code !== 'CATALOGUE_CHANGED' || attempt >= 4) throw error;
+      } catch (error: unknown) {
+        if ((error as { code?: unknown } | null | undefined)?.code !== 'CATALOGUE_CHANGED' || attempt >= 4) throw error;
       }
     }
   }
@@ -24,7 +25,10 @@ class SqliteCompatibilityReads {
     let cursor = null,
       bytes = 0;
     do {
-      const page: any = await this.client.compatibilityRead('page', entity, { mode, cursor });
+      const page: { bytes: number; items: unknown[]; next: unknown } = await this.client.compatibilityRead('page', entity, {
+        mode,
+        cursor
+      });
       bytes += page.bytes;
       if (bytes > MAX_BYTES || items.length + page.items.length > MAX_ROWS)
         throw Error('This collection is too large for a compatibility list. Use a paged or targeted view.');

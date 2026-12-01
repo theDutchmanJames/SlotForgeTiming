@@ -13,6 +13,7 @@ async function plainPath(file: unknown, type?: string) {
   }
 }
 async function validate(v: any, name: string) {
+  // any: a launcher registration read from disk (checked here)
   if (
     !v ||
     v.format !== 'slotforge-local-library-launcher' ||
@@ -38,9 +39,10 @@ async function validate(v: any, name: string) {
   if (v.args.length === 2) await plainPath(v.args[0]);
   return v;
 }
-const scan = (options: any) =>
+const scan = (options: { folder?: string; [option: string]: unknown } | undefined) =>
   Discovery.scan({ ...options, folder: options?.folder || path.join(Discovery.directory(), 'launchers'), validate });
 async function launch(v: any) {
+  // any: a launcher registration read from disk (checked again by validate)
   // Revalidate immediately before spawning. Never use a shell or inherit an Electron/Node override.
   await validate(v, v.libraryKey + '.json');
   const env = { ...process.env };

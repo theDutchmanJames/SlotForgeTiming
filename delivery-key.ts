@@ -2,6 +2,7 @@
 const { createHash } = require('node:crypto');
 // Stable identity shared by the JSON sender and SQLite outbox; no storage imports.
 function keyOf(p: any) {
+  // any: a delivery payload (checked here)
   if (
     !p ||
     typeof p.databaseId !== 'string' ||

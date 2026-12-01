@@ -29,9 +29,12 @@ function figures(times: number[]) {
   };
 }
 // laps: [{ trackId, time, date?, sessionId, invalid, tooSlow, late, pit, token }]; o: { dateOf(sessionId) -> iso, trackName(trackId) -> name }
-function progress(laps: any, o: any = {}) {
-  const tracks = new Map<any, any>(),
-    sessions = new Set<any>();
+function progress(
+  laps: SF.Lap[] | null | undefined,
+  o: { dateOf?: (sessionId: string | undefined) => string | undefined; trackName?: (trackId: string) => string | undefined } = {}
+) {
+  const tracks = new Map<string, Map<string, number[]>>(),
+    sessions = new Set<string>();
   let first = '',
     last = '';
   for (const l of laps || []) {
@@ -45,10 +48,10 @@ function progress(laps: any, o: any = {}) {
     if (!first || date < first) first = date;
     if (!last || date > last) last = date;
     const key = l.trackId || '';
-    if (!tracks.has(key)) tracks.set(key, new Map<any, any>());
-    const months = tracks.get(key);
+    if (!tracks.has(key)) tracks.set(key, new Map<string, number[]>());
+    const months = tracks.get(key)!;
     if (!months.has(month)) months.set(month, []);
-    months.get(month).push(time);
+    months.get(month)!.push(time);
   }
   const out = [...tracks.entries()].map(([trackId, months]) => {
     const rows = [...months.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([month, times]) => ({ month, ...figures(times) }));
@@ -77,16 +80,18 @@ function progress(laps: any, o: any = {}) {
 }
 // ---- the readers of the two storages ----
 function jsonDriver(db: any, id: string) {
-  if (!db.data.drivers.some((d: any) => d.id === id)) return null;
-  const dates = new Map<any, any>(db.data.sessions.map((s: any) => [s.id, s.date])),
-    names = new Map<any, any>(db.data.tracks.map((t: any) => [t.id, t.name]));
+  // any: the JSON database (db.ts, a required class)
+  if (!db.data.drivers.some((d: SF.Driver) => d.id === id)) return null;
+  const dates = new Map<string | undefined, string | undefined>(db.data.sessions.map((s: SF.Session) => [s.id, s.date])),
+    names = new Map<string, string | undefined>(db.data.tracks.map((t: SF.Track) => [t.id, t.name]));
   return progress(
-    db.data.laps.filter((l: any) => l && l.driverId === id),
-    { dateOf: (sid: string) => dates.get(sid), trackName: (tid: string) => names.get(tid) }
+    db.data.laps.filter((l: SF.Lap | null) => l && l.driverId === id),
+    { dateOf: (sid: string | undefined) => dates.get(sid), trackName: (tid: string) => names.get(tid) }
   );
 }
 // s: the SQLite working session (sqlite-working.js); the lap index history_laps has the driver of every lap, the fields table the lap itself
 function sqliteDriver(s: any, id: unknown) {
+  // any: the working store (sqlite-working.ts, a required class)
   return s.transaction(() => {
     if (typeof id !== 'string' || !s.statement("SELECT 1 FROM records WHERE entity='drivers' AND id=?").get(id)) return null;
     const laps = s
@@ -94,11 +99,11 @@ function sqliteDriver(s: any, id: unknown) {
         "SELECT f.json FROM history_laps h JOIN fields f ON f.entity='laps' AND f.id=h.id AND f.path='[]' WHERE h.driverId=? AND h.token=0"
       )
       .all(id)
-      .map((r: any) => JSON.parse(r.json));
+      .map((r: { json: string }) => JSON.parse(r.json));
     const H = require('./sqlite-history'),
-      dates = new Map<any, any>(),
-      names = new Map<any, any>();
-    const dateOf = (sid: string) => {
+      dates = new Map<string | undefined, string>(),
+      names = new Map<string, string>();
+    const dateOf = (sid: string | undefined) => {
       if (!dates.has(sid)) dates.set(sid, (sid && H.selected(s, 'sessions', sid, ['date'])?.date) || '');
       return dates.get(sid);
     };

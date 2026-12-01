@@ -9,10 +9,10 @@ const fs = require('node:fs'),
 
 class PaddockKeep {
   // (TypeScript: the fields the methods set, type-only; typed later)
-  declare crypt: any;
-  declare file: any;
+  declare crypt: SF.SecretCrypt | null | undefined;
+  declare file: string;
   // file: where it is kept; crypt: { available(), encrypt(text) -> Buffer, decrypt(Buffer) -> text }
-  constructor(file: string, crypt: any) {
+  constructor(file: string, crypt: SF.SecretCrypt | null | undefined) {
     this.file = file;
     this.crypt = crypt;
   }
@@ -36,7 +36,7 @@ class PaddockKeep {
     const v = this.read();
     if (!v || (databaseId && v.databaseId !== databaseId) || !this.available()) return '';
     try {
-      return String(this.crypt.decrypt(Buffer.from(v.secret, 'base64')) || '');
+      return String(this.crypt!.decrypt(Buffer.from(v.secret, 'base64')) || '');
     } catch {
       return '';
     }
@@ -45,9 +45,9 @@ class PaddockKeep {
     const v = this.read();
     return !!v && (!databaseId || v.databaseId === databaseId);
   }
-  remember(connection: any, code: string) {
+  remember(connection: { databaseId?: string; name?: string } | null | undefined, code: string) {
     if (!connection?.databaseId || !code || !this.available()) return false;
-    const secret = Buffer.from(this.crypt.encrypt(String(code))).toString('base64');
+    const secret = Buffer.from(this.crypt!.encrypt(String(code))).toString('base64');
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
     fs.writeFileSync(
@@ -65,7 +65,11 @@ class PaddockKeep {
 }
 
 // one try to connect again with the remembered password: { tried, ok, how ('saved' | 'found'), reason }
-async function reconnect(paddock: any, keep: any, discover: any) {
+async function reconnect(
+  paddock: any, // any: the Paddock (paddock.ts, a required class)
+  keep: PaddockKeep,
+  discover: () => Promise<{ id: string; address: string }[]>
+) {
   const s = await paddock.status();
   const c = s.connection;
   if (!c || c.mode === 'local') return { tried: false, reason: 'no-dealership' };
@@ -76,7 +80,9 @@ async function reconnect(paddock: any, keep: any, discover: any) {
   if (paddock.busy || paddock.isRacing?.()) return { tried: false, reason: 'busy' };
   const code = keep.code(c.databaseId);
   if (!code) return { tried: false, reason: 'no-password' };
-  const wrong = (e: any) => e && (e.code === 'UNAUTHENTICATED' || /password|unauthori[sz]ed/i.test(e.message || ''));
+  const wrong = (e: any) =>
+    // any: a thrown value (its code and message are read)
+    e && (e.code === 'UNAUTHENTICATED' || /password|unauthori[sz]ed/i.test(e.message || ''));
   try {
     await paddock.connect({ address: c.address, code });
     return { tried: true, ok: true, how: 'saved' };
@@ -96,8 +102,8 @@ async function reconnect(paddock: any, keep: any, discover: any) {
   const score = (a: string) =>
     /\/\/192\.168\./.test(a) ? 0 : /\/\/10\./.test(a) ? 1 : /\/\/172\./.test(a) ? 2 : /\/\/(127\.|localhost)/.test(a) ? 4 : 3;
   const host = found
-    .filter((h: any) => h.id === c.databaseId && h.address !== c.address)
-    .sort((a: any, b: any) => score(a.address) - score(b.address))[0];
+    .filter((h: { id: string; address: string }) => h.id === c.databaseId && h.address !== c.address)
+    .sort((a: { address: string }, b: { address: string }) => score(a.address) - score(b.address))[0];
   if (!host) return { tried: true, ok: false, reason: 'not-found' };
   try {
     await paddock.connect({ address: host.address, code });

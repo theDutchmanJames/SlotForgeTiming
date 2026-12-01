@@ -1,6 +1,7 @@
 'use strict';
 // Finalization identities outlive deleted results so stale recovery cannot re-create them.
 function upgrade(s: any) {
+  // any: the working store (sqlite-working.ts, a required class)
   s.transaction(() => {
     const version = s.statement("SELECT value FROM info WHERE key='workingFormat'").get().value;
     if (['5', '6'].includes(version)) {
@@ -26,25 +27,31 @@ function upgrade(s: any) {
   });
 }
 function saved(s: any, key?: unknown) {
+  // any: the working store (sqlite-working.ts, a required class)
   return typeof key === 'string' ? s.statement('SELECT sessionId FROM session_finalizations WHERE saveKey=?').get(key) : null;
 }
 function tokenSettings(s: any, all: any) {
+  // any: the working store (sqlite-working.ts, a required class); any: the stored Time Token sessions (checked here)
   if (!all || typeof all !== 'object' || Array.isArray(all)) return all;
   const next = structuredClone(all);
   for (const [id, run] of Object.entries(next) as [string, any][]) {
+    // any: a stored Time Token run (checked here)
     if (!run?.storageRunId || !Array.isArray(run.data?.closed)) continue;
-    run.data.closed = run.data.closed.filter((stint: any) => !saved(s, run.storageRunId + ':' + stint.id));
-    if (!run.data.closed.length && Array.isArray(run.data.lanes) && run.data.lanes.every((l: any) => !l?.stint)) delete next[id];
+    run.data.closed = run.data.closed.filter((stint: { id: string }) => !saved(s, run.storageRunId + ':' + stint.id));
+    if (!run.data.closed.length && Array.isArray(run.data.lanes) && run.data.lanes.every((l: { stint?: unknown } | null) => !l?.stint))
+      delete next[id];
   }
   return next;
 }
 function complete(s: any, key: unknown, id: string) {
+  // any: the working store (sqlite-working.ts, a required class)
   if (typeof key !== 'string' || !key || key.length > 200) throw Error('Invalid finalization identity.');
   s.statement('INSERT INTO session_finalizations VALUES(?,?)').run(key, id);
   reconcile(s);
   s.checkpoint('finalization-reconciled');
 }
 function reconcile(s: any) {
+  // any: the working store (sqlite-working.ts, a required class)
   const resume = s.field('@meta', 'raceResume', ['race', 'storageRunId']);
   if (saved(s, resume.value)) s.replace('@meta', 'raceResume', null);
   const tokens = s.get('@meta', 'settings')?.value?.tokenSessions;

@@ -3,15 +3,16 @@ const schema = require('./schema');
 const MARK = 'slotforge-timing-backup';
 const OLD_MARKS = ['slot-lap-timer-backup']; // backups made before the app was renamed still restore
 const SAFE_ID = /^[\w-]{1,64}$/; // the ids of custom fields are made by the app (8 hex digits); anything else in a file could add HTML to a screen
-const plain = (x: any) => typeof x === 'object' && x !== null && !Array.isArray(x);
+const plain = (x: unknown) => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 // info: { version } the app version that makes the backup
-function make(data: any, info: any = {}) {
+function make(data: unknown, info: { version?: string } = {}) {
   return { app: MARK, appVersion: info.version || '', date: new Date().toISOString(), data };
 }
 
 // Is this a backup file from this app? On success: a summary with the number of items per kind.
 function check(bundle: any) {
+  // any: parsed JSON (a backup file, checked here)
   if (!bundle || typeof bundle !== 'object' || (bundle.app !== MARK && !OLD_MARKS.includes(bundle.app)))
     return { ok: false, error: 'This is not a backup file from this app. (Items exported with Export are added with Import instead.)' };
   const d = bundle.data;
@@ -22,7 +23,7 @@ function check(bundle: any) {
     if (!d[name].every(plain)) return { ok: false, error: `The backup file is damaged: "${name}" has an item that cannot be read.` };
     if (!d[name].every(r => typeof r.id === 'string' && r.id))
       return { ok: false, error: `The backup file is damaged: "${name}" has an item without an identity.` };
-    if (new Set<any>(d[name].map(r => r.id)).size !== d[name].length)
+    if (new Set<unknown>(d[name].map(r => r.id)).size !== d[name].length)
       return { ok: false, error: `The backup file is damaged: "${name}" has two items with the same identity.` };
   }
   if (d.settings !== undefined && !plain(d.settings))
@@ -31,14 +32,14 @@ function check(bundle: any) {
     d.customFields !== undefined &&
     !(
       plain(d.customFields) &&
-      Object.values<any>(d.customFields).every(
+      Object.values<unknown>(d.customFields).every(
         list => Array.isArray(list) && list.every(f => plain(f) && typeof f.id === 'string' && SAFE_ID.test(f.id))
       )
     )
   )
     return { ok: false, error: 'The backup file is damaged: the custom fields are not readable.' };
-  const counts = {};
-  for (const name of Object.keys(schema)) if (Array.isArray(d[name]) && d[name].length) (counts as any)[name] = d[name].length;
+  const counts: Record<string, number> = {};
+  for (const name of Object.keys(schema)) if (Array.isArray(d[name]) && d[name].length) counts[name] = d[name].length;
   return {
     ok: true,
     date: bundle.date || '',

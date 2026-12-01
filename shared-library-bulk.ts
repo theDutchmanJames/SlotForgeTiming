@@ -1,10 +1,15 @@
 'use strict';
 const T = require('./transfer');
-function wrap(bulk: any, records: any, client: any, profile: string) {
-  async function collect(picks: any, deps = true, info: any = {}) {
-    const data: any = { customFields: {} },
+function wrap(
+  bulk: any, // any: the JSON or SQLite bulk storage (bulk-storage.ts, a required class)
+  records: any, // any: the repository (a required class)
+  client: any, // any: the shared library client (a required class)
+  profile: string
+) {
+  async function collect(picks: Record<string, unknown> | null | undefined, deps = true, info: unknown = {}) {
+    const data: any = { customFields: {} }, // any: the tables by name and their custom fields, as an export holds them
       queue = [],
-      seen = new Set<any>();
+      seen = new Set<string>();
     let bytes = 0;
     for (const e of T.ORDER) {
       data[e] = [];
@@ -28,6 +33,7 @@ function wrap(bulk: any, records: any, client: any, profile: string) {
     for (let n = 0; n < queue.length; n++) {
       const [e, row, follow] = queue[n];
       if (e === 'sessions') {
+        // any: a race of the store with its laps (they join the queue of evidence, whose rows are read by field)
         const detail: any = await records.historySession(row.sessionType === 'tokens' ? 'tokens' : 'racing', row.id, { exportAll: true });
         for (const lap of detail?.laps || []) {
           bytes += Buffer.byteLength(JSON.stringify(lap));
@@ -45,27 +51,33 @@ function wrap(bulk: any, records: any, client: any, profile: string) {
   }
   const adapter = {
     collect,
-    async dependencies(picks: any) {
+    async dependencies(picks: Record<string, unknown[]> | null | undefined) {
       const all = (await collect(picks, true)).items,
         required = (await collect({ sessions: picks?.sessions || [] }, false)).items,
-        out = {};
+        out: Record<string, { id: string; required: boolean }[]> = {};
       for (const e of T.ORDER) {
         if (e === 'laps' || !all[e]) continue;
-        const own = new Set<any>(picks?.[e] || []),
-          need = new Set<any>((required[e] || []).map((x: any) => x.id));
-        const rows = all[e].filter((r: any) => !own.has(r.id)).map((r: any) => ({ id: r.id, required: need.has(r.id) }));
-        if (rows.length) (out as any)[e] = rows;
+        const own = new Set<unknown>(picks?.[e] || []),
+          need = new Set<unknown>((required[e] || []).map((x: { id: string }) => x.id));
+        const rows = all[e]
+          .filter((r: { id: string }) => !own.has(r.id))
+          .map((r: { id: string }) => ({ id: r.id, required: need.has(r.id) }));
+        if (rows.length) out[e] = rows;
       }
       return out;
     },
-    async importItems(bundle: any) {
+    async importItems(bundle: unknown) {
       await require('./shared-library-import').prepare(client, profile, bundle);
       return require('./shared-library-import').resume(client, records, profile);
     }
   };
   return new Proxy(bulk, {
     get(target, key) {
-      return key in adapter ? (adapter as any)[key] : typeof target[key] === 'function' ? target[key].bind(target) : target[key];
+      return key in adapter
+        ? (adapter as Record<string | symbol, unknown>)[key]
+        : typeof target[key] === 'function'
+          ? target[key].bind(target)
+          : target[key];
     }
   });
 }

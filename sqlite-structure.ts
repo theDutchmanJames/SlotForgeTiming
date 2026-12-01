@@ -53,22 +53,22 @@ function fault(detail: string) {
     { code: 'STORAGE_STRUCTURE_INVALID' }
   );
 }
-function tables(db: any, definitions: any) {
-  for (const [name, columns] of Object.entries(definitions) as [string, any][]) {
+function tables(db: import('node:sqlite').DatabaseSync, definitions: Record<string, string[]>) {
+  for (const [name, columns] of Object.entries(definitions)) {
     if (db.prepare('SELECT type FROM sqlite_master WHERE name=?').get(name)?.type !== 'table') throw fault(name);
-    const found = new Set<any>(
+    const found = new Set<unknown>(
       db
         .prepare('PRAGMA table_info(' + name + ')')
         .all()
-        .map((r: any) => r.name)
+        .map((r: Record<string, unknown>) => r.name)
     );
     for (const column of columns) if (!found.has(column)) throw fault(name + '.' + column);
   }
 }
-function check(db: any) {
+function check(db: import('node:sqlite').DatabaseSync) {
   tables(db, base);
   const raw = db.prepare("SELECT value FROM info WHERE key='workingFormat'").get()?.value;
-  if (raw !== undefined && !['1', '2', '3', '4', '5', '6'].includes(raw)) throw fault('unsupported working format');
+  if (raw !== undefined && !(['1', '2', '3', '4', '5', '6'] as unknown[]).includes(raw)) throw fault('unsupported working format');
   const version = raw === undefined ? 0 : Number(raw);
   tables(db, version >= 6 ? media : legacyMedia);
   if (version) {
