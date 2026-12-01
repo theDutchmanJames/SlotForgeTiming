@@ -5,6 +5,13 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 const So = require('../renderer/engine/solo.js');
 const { code, has } = require('./source.cjs');
+/** A row of what solo.js table gives: a lane with its laps, best and average. */
+interface SoloTestRow {
+  lane: number;
+  laps: number;
+  best: number;
+  avg: number;
+}
 
 test('a Solo setup runs as a Free practice that knows it is solo', () => {
   assert.equal(So.on({ sessionType: 'solo' }), true);
@@ -23,10 +30,10 @@ test('a Solo setup runs as a Free practice that knows it is solo', () => {
   assert.equal(So.auto({}), false, 'the button is the standard');
   const f = require('../schema.js').racesetups.fields;
   assert.deepEqual(
-    f.find((x: any) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
+    f.find((x: SF.SchemaFieldDef) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
     ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens', 'solo']
   );
-  const sw = f.find((x: any) => x.key === 'soloSwitch');
+  const sw = f.find((x: SF.SchemaFieldDef) => x.key === 'soloSwitch');
   assert.equal(sw.default, 'button');
   assert.deepEqual(sw.showIf, [{ sessionType: ['solo'] }]);
 });
@@ -43,7 +50,7 @@ test('the lanes: the same driver and car on every lane, a lane switch goes round
   const lay = { name: 'Mine', widgets: [{ type: 'laptime', lane: 0, follow: true }, { type: 'laptime', lane: 1 }, { type: 'clock' }] };
   const on2 = So.layout(lay, 1);
   assert.deepEqual(
-    on2.widgets.map((w: any) => w.lane),
+    on2.widgets.map((w: { lane?: number }) => w.lane),
     [1, 1, undefined]
   );
   assert.equal(lay.widgets[0].lane, 0, 'the layout itself is not changed');
@@ -67,7 +74,7 @@ test('by lane and car: laps driven, the best and the average of the laps that co
     { lane: 2, carId: 'c1', carName: 'NSR Mosler', laps: [], bad: [] }
   ]);
   assert.deepEqual(
-    t.rows.map((r: any) => [r.lane, r.laps, r.best, r.avg]),
+    t.rows.map((r: SoloTestRow) => [r.lane, r.laps, r.best, r.avg]),
     [
       [1, 4, 9031, 9110],
       [2, 2, 9180, 9180]

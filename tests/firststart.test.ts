@@ -43,7 +43,7 @@ test('the laps of a race, a driver or a track are found through the lap index fi
     db
       .prepare('EXPLAIN QUERY PLAN ' + sql)
       .all('s7', -1, 101)
-      .map((r: any) => r.detail)[0];
+      .map((r: { detail: string }) => r.detail)[0];
   const q = (j: string) =>
     `SELECT r.id,r.ordinal FROM lap_index l ${j} records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?`;
   assert.match(plan(q('CROSS JOIN')), /^SEARCH l USING COVERING INDEX lap_session/);
@@ -94,7 +94,7 @@ test('the opening screen shows a new status line and title, the newest replacing
   const inserted = new Map();
   let key = 0;
   class Window extends EventEmitter {
-    constructor(_options: any) {
+    constructor(_options: unknown) {
       super();
       win = this;
       this.webContents = new EventEmitter();

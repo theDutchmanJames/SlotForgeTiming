@@ -1,27 +1,36 @@
 // 1.5.0: the weather widgets (weatherwidgets.js): Tyres, Weather Forecast and Track Conditions: what they show in a race and in the layout editor, the pictures that are drawn,
 // the picture sets (Tyres, Weather, Conditions), the values of the widget itself, the units, and the {variables} of the custom text.
 const E = require('../renderer/engine.js'), W = require('../renderer/weather.js'), WW = require('../renderer/weatherwidgets.js'), Wd = require('../renderer/widgets.js'), T = require('../renderer/timing.js');
+/** A number option of the Track Conditions widget: it is shown only when the widget has values of its own (renderer/weatherwidgets.js). */
+interface WxShownOptionSpec extends SF.WidgetOptionSpec {
+  show(o: SF.WidgetOptions): boolean;
+}
+/** A stand-in for the value box of a weather widget, as WW.fit reads and sizes it. */
+interface WxFitFake {
+  className: string;
+  style: { fontSize: string };
+}
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const TYRES = ['S', 'M', 'H', 'W'];
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: TYRES[i] }));
 const REC = { startAt: 3, rainFor: 3, cloudyFor: 1, clearingFor: 2 }; // cloudy@2 wet@3 clearing@6 dry@8
-const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2), weather: rec === null ? undefined : W.clean(rec, 1) }); r.start(0); return r; };
+const race = (rec: Record<string, unknown> | null, o: { cars?: number } = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2), weather: rec === null ? undefined : W.clean(rec, 1) }); r.start(0); return r; };
 const at = (r: SF.Race, i: number, t: number) => r.cross(i, t), pit = (r: SF.Race, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
-const S = (eng: SF.Race, over: any = {}) => ({ eng, now: 20000, phase: 'running', setup: { sessionType: 'race', laps: 60 }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x) => x.car === c), flashOf: () => null, personalBest: () => Infinity, ...over });
-const wd = (type: string, lane: number | null, opt: any) => ({ type, lane, opt });
-const C = (eng: SF.Race, type: string, lane: number | null, opt?: any, over?: any) => T.content(wd(type, lane, opt), S(eng, over));
+const S = (eng: SF.Race, over: Record<string, unknown> = {}) => ({ eng, now: 20000, phase: 'running', setup: { sessionType: 'race', laps: 60 }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x) => x.car === c), flashOf: () => null, personalBest: () => Infinity, ...over });
+const wd = (type: string, lane: number | null, opt: Record<string, unknown> | undefined) => ({ type, lane, opt });
+const C = (eng: SF.Race, type: string, lane: number | null, opt?: Record<string, unknown>, over?: Record<string, unknown>) => T.content(wd(type, lane, opt), S(eng, over));
 const count = (h: string, re: RegExp) => (h.match(re) || []).length;
 // the race is at the end of the first lap: 'laps' crossings for both cars
 const lap = (r: SF.Race, n: number) => { for (let k = 1; k <= n; k++) r.cars.forEach((_: SF.Car, i: number) => at(r, i, k * 10000)); };
 
 // ---- the pictures that are drawn ----
-{ const tyres = W.TYRES.map((t: SF.TyreDef) => WW.tyreSvg(t.code, 'x')), svgs = W.STATES.map(([s]: any) => WW.stateSvg(s, 'x')), conds = ['tracktemp', 'airtemp', 'windspeed', 'winddir'].map(k => WW.condSvg(k, 0, 'x'));
+{ const tyres = W.TYRES.map((t: SF.TyreDef) => WW.tyreSvg(t.code, 'x')), svgs = W.STATES.map(([s]: string[]) => WW.stateSvg(s, 'x')), conds = ['tracktemp', 'airtemp', 'windspeed', 'winddir'].map(k => WW.condSvg(k, 0, 'x'));
   ok('a tyre is drawn for each modern and historical compound, with its colour and screen-reader name', W.TYRES.every((t: SF.TyreDef, i: number) => tyres[i].startsWith('<svg') && tyres[i].includes(`fill="${t.color}"`) && tyres[i].includes(`aria-label="${t.name} tyres"`)));
   ok('...the icon prints the compound code, while Intermediate is I; unknown tyres are Medium', ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'I', 'W'].every((l, i) => tyres[i].includes('data-tyre-letter="' + l + '"')) && WW.tyreSvg('x', 'x').includes('aria-label="Medium tyres"') && WW.tyreSvg(undefined, 'x').includes('data-tyre-letter="M"'));
   ok('...the class is the one that is asked for', tyres.every((h: string) => h.includes('class="x"')) && WW.tyreSvg('S', 'wxic').includes('class="wxic"'));
-  ok('the weather is drawn for the four states, each with its own picture and its name (the sun, a cloud, a cloud with rain, the sun behind a cloud)', svgs.length === 4 && new Set(svgs).size === 4 && W.STATES.every(([_s, n]: any, i: number) => svgs[i].includes(`aria-label="${n}"`)) && svgs[0].includes('#ffc400') && !svgs[1].includes('#ffc400') && svgs[2].includes('#3b82f6') && svgs[3].includes('#ffc400') && svgs[3].includes('#cdd5e0') && WW.stateSvg('x', 'c').includes('aria-label="Dry"'));
+  ok('the weather is drawn for the four states, each with its own picture and its name (the sun, a cloud, a cloud with rain, the sun behind a cloud)', svgs.length === 4 && new Set(svgs).size === 4 && W.STATES.every(([_s, n]: string[], i: number) => svgs[i].includes(`aria-label="${n}"`)) && svgs[0].includes('#ffc400') && !svgs[1].includes('#ffc400') && svgs[2].includes('#3b82f6') && svgs[3].includes('#ffc400') && svgs[3].includes('#cdd5e0') && WW.stateSvg('x', 'c').includes('aria-label="Dry"'));
   ok('the conditions are drawn: a thermometer by a road, a thermometer, the wind, an arrow; each with its name', new Set(conds).size === 4 && ['Track temperature', 'Air temperature', 'Wind speed', 'Wind direction'].every((n, i) => conds[i].includes(`aria-label="${n}"`)) && conds[0].includes('#6b7280') && !conds[1].includes('#6b7280'));
   ok('the arrow points the way the wind blows: a wind from the north (0) points south (turned 180), from the east (90) points west (270), from the south (180) points north (0), from the west (270) points east (90); any number of degrees', [[0, 180], [90, 270], [180, 0], [270, 90], [225, 45], [360, 180], [-90, 90], [450, 270]].every(([d, r]) => WW.rotationOf(d) === r) && WW.rotationOf('x') === 180 && WW.condSvg('winddir', 90, 'x').includes('rotate(270deg)') && !WW.condSvg('airtemp', 90, 'x').includes('rotate')); }
 
@@ -115,19 +124,19 @@ const lap = (r: SF.Race, n: number) => { for (let k = 1; k <= n; k++) r.cars.for
   ok('the widgets of the register use them (and every widget has a sample)', ['tyre', 'wxforecast', 'wxconditions'].every(t => String(Wd.sampleOf(Wd.def(t), 0, { opt: {} })).length > 20) && Wd.sampleOf(Wd.def('wxconditions'), 0, { opt: { units: 'imperial' } }).includes('°F') && Wd.sampleOf(Wd.def('tyre'), 1, { opt: {} }).includes('Medium')); }
 
 // ---- the register ----
-{ const d: any = ['tyre', 'wxforecast', 'wxconditions'].map(Wd.def);
+{ const d: any = ['tyre', 'wxforecast', 'wxconditions'].map(Wd.def); // any: the registry's entries, read past their optional members (an option found by key, its show and defaultOf) without a check
   ok('Current Tyres (one for each lane) is in the Tyres folder; Weather Forecast and Track Conditions are in the Weather folder', d[0].group === 'Tyres' && d[1].group === 'Weather' && d[2].group === 'Weather' && d[0].perLane === true && !d[1].perLane && !d[2].perLane && d.map((x: SF.WidgetKind) => x.label).join() === 'Current Tyres,Weather Forecast,Track Conditions');
-  ok('...each has a picture set option of its own kind, with its own "none"', d.map((x: any) => x.options[0]).every((o: any) => o.key === 'imageSet' && o.type === 'imageset') && d.map((x: any) => x.options[0].kind).join() === 'tyres,weather,conditions' && d.every((x: any) => /^None/.test(x.options[0].noneLabel)));
+  ok('...each has a picture set option of its own kind, with its own "none"', d.map((x: SF.WidgetKind) => x.options[0]).every((o: SF.WidgetOptionSpec) => o.key === 'imageSet' && o.type === 'imageset') && d.map((x: SF.WidgetKind) => x.options[0].kind).join() === 'tyres,weather,conditions' && d.every((x: SF.WidgetKind) => /^None/.test(x.options[0].noneLabel!)));
   ok('...the options of the Tyres: how it is shown, the warning; of the forecast: how it is shown, what is next; of the conditions: the values, the units, the four parts, the degrees, the layout, the note, and 16 numbers of its own', d[0].options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'imageSet,tyreShow,tyreWarn' && d[1].options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'imageSet,show,showNext'
     && d[2].options.map((o: SF.WidgetOptionSpec) => o.key).slice(0, 10).join() === 'imageSet,values,units,showTrack,showAir,showWind,showDir,showDegrees,layout,ownnote' && d[2].options.length === 26 && d[2].options.filter((o: SF.WidgetOptionSpec) => o.type === 'number').length === 16);
   const val = d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'values'), un = d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'units'), note = d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'ownnote'), nums = d[2].options.filter((o: SF.WidgetOptionSpec) => o.type === 'number');
-  ok('...the choice of the values and of the units redraws the options (the numbers of its own show only when it says so, and their standard follows the units)', val.rerender === true && un.rerender === true && val.default === 'system' && un.default === 'system' && note.show({ values: 'own' }) === true && note.show({ values: 'system' }) === false && nums.every((o: any) => o.show({ values: 'own' }) === true && o.show({}) === false)
+  ok('...the choice of the values and of the units redraws the options (the numbers of its own show only when it says so, and their standard follows the units)', val.rerender === true && un.rerender === true && val.default === 'system' && un.default === 'system' && note.show({ values: 'own' }) === true && note.show({ values: 'system' }) === false && nums.every((o: WxShownOptionSpec) => o.show({ values: 'own' }) === true && o.show({}) === false)
     && nums[0].key === 'ownDryTrack' && nums[0].default === 30 && nums[0].defaultOf({}) === 30 && nums[0].defaultOf({ units: 'imperial' }) === 86 && nums[2].defaultOf({ units: 'imperial' }) === 6 && nums[3].defaultOf({ units: 'imperial' }) === 225 && nums[3].max === 359 && nums[3].min === 0 && nums[0].min === -60 && nums[2].min === 0);
   ok('...the options of the Tyres and of the Weather Forecast offer the choices that are explained', d[0].options[1].choices.map((c: string[]) => c[0]).join() === 'icon,name,both' && d[0].options[2].default === true && d[1].options[1].choices.map((c: string[]) => c[0]).join() === 'icon,text,both' && d[1].options[1].default === 'both' && d[1].options[2].default === true && d[2].options[8].choices.map((c: string[]) => c[0]).join() === 'row,column,grid'); }
 
 // ---- the Tyres widget in the rows of a Leaderboard row design (the only one of the three that belongs to one lane) ----
 { const Rows = require('../renderer/rows.js'), r = race(REC, { cars: 3 }), design = { ...Rows.defaultDesign(), widgets: [{ id: 'n', type: 'name', lane: 0, x: 0, y: 0, w: 400, h: 70, opt: {} }, { id: 'ty', type: 'tyre', lane: 0, x: 400, y: 0, w: 140, h: 70, opt: {} }, { id: 'ty2', type: 'tyre', lane: 0, x: 560, y: 0, w: 200, h: 70, opt: { tyreShow: 'name' } }] };
-  const rowsHtml = () => { const st = r.standings(); return Rows.html(design, S(r, { standings: () => st, rowOf: (c: any) => st.find((x: any) => x.car === c) })); };
+  const rowsHtml = () => { const st = r.standings(); return Rows.html(design, S(r, { standings: () => st, rowOf: (c: SF.Car) => st.find((x: SF.RaceStanding) => x.car === c) })); };
   let h = rowsHtml();
   ok('a row design can have a Tyres cell and shows the tyre of the car of each row (Soft, Medium, Hard)', (h.match(/class="rrow /g) || []).length === 3 && ['Soft', 'Medium', 'Hard'].every(n => h.includes(`aria-label="${n} tyres"`)) && h.includes('background:#e8002d') && h.includes('background:#ffd12e'));
   lap(r, 3); h = rowsHtml();
@@ -156,7 +165,7 @@ const lap = (r: SF.Race, n: number) => { for (let k = 1; k <= n; k++) r.cars.for
 { const conds = ['tracktemp', 'airtemp', 'windspeed', 'winddir'].map(k => WW.condSvg(k, 0, 'x'));
   ok('the wind speed is drawn as wind (curls, no arrow, never turned); only the direction is an arrow that turns', !conds[2].includes('rotate') && conds[2].includes('stroke-linecap="round"') && conds[3].includes('rotate(180deg)') && conds[3].includes('fill="currentColor"') && !conds[0].includes('rotate') && !conds[1].includes('rotate') && !conds[2].includes('M24 5l12 33')); }
 ok('the arrow turns round whatever the number: -200 degrees is 340, 90.4 is 270 (the number is rounded), 90.6 is 271, 540 is 0', [[-200, 340], [90.4, 270], [90.6, 271], [540, 0], [-540, 0], [719, 179]].every(([d, r]) => WW.rotationOf(d) === r));
-{ const d: any = ['tyre', 'wxforecast', 'wxconditions'].map(Wd.def);
+{ const d: any = ['tyre', 'wxforecast', 'wxconditions'].map(Wd.def); // any: the registry's entries, read past their optional members (an option found by key, its show and defaultOf) without a check
   ok('the standard of the options: the tyre as a picture, the forecast as picture and text, the conditions in a row without the degrees, from the weather system and in its units', d[0].options[1].default === 'icon' && d[1].options[1].default === 'both' && d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'layout').default === 'row' && d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'showDegrees').default === false && d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'values').default === 'system' && d[2].options.find((o: SF.WidgetOptionSpec) => o.key === 'units').default === 'system'
     && d[2].options.filter((o: SF.WidgetOptionSpec) => /^show[TAWD]/.test(o.key) && o.key !== 'showDegrees').every((o: SF.WidgetOptionSpec) => o.default === true)); }
 { const r = race(REC, { cars: 1 });
@@ -172,7 +181,7 @@ ok('the arrow turns round whatever the number: -200 degrees is 340, 90.4 is 270 
   ok('...and a forecast in laps does not care about the clock', h.includes('Cloudy in 2 laps') && C(r, 'wxforecast', null, { show: 'text' }, { now: 900000 }).html.includes('Cloudy in 2 laps')); }
 
 // 1.16.1: a small widget: the picture and the text are made smaller until they fit (a longer word, such as Cloudy, no longer pushes the picture out of the widget)
-{ const el = (cls: string, fs = '') => ({ className: cls, style: { fontSize: fs } }), val = (child: any) => ({ firstElementChild: child }), m = (boxW: number, boxH: number, w: number, h: number) => () => ({ boxW, boxH, w, h });
+{ const el = (cls: string, fs = '') => ({ className: cls, style: { fontSize: fs } }), val = (child: WxFitFake | null) => ({ firstElementChild: child }), m = (boxW: number, boxH: number, w: number, h: number) => () => ({ boxW, boxH, w, h });
   const a = el('wxw'); WW.fit(val(a), m(200, 80, 150, 60));
   ok('1.16.1: a widget with room for its picture and text is left as it is', a.style.fontSize === '');
   const b = el('wxw'); WW.fit(val(b), m(100, 80, 150, 60));
@@ -192,13 +201,13 @@ ok('the arrow turns round whatever the number: -200 degrees is 340, 90.4 is 270 
   const i = el('rrows', '10%'), j = el('cdw'); WW.fit(val(i), m(10, 10, 100, 100)); WW.fit(val(j), m(10, 10, 100, 100));
   ok('...other content (a leaderboard, the conditions row, plain text, nothing) is not touched', i.style.fontSize === '10%' && j.style.fontSize === '' && (() => { WW.fit(val(null), m(1, 1, 5, 5)); WW.fit(null); WW.fit({}); return true; })());
   const k = el('wxw'), l = el('wxw'), seen = [];
-  WW.fitAll({ querySelectorAll: (sel: string) => (sel === '.lw-val' ? [val(k), val(l), val(null)] : []) }, (x: any, _v: any) => { seen.push(x); return { boxW: 100, boxH: 100, w: 200, h: 50 }; });
+  WW.fitAll({ querySelectorAll: (sel: string) => (sel === '.lw-val' ? [val(k), val(l), val(null)] : []) }, (x: unknown, _v: unknown) => { seen.push(x); return { boxW: 100, boxH: 100, w: 200, h: 50 }; });
   ok('...fitAll goes over every value box of a page (here three, one empty)', seen.length === 2 && k.style.fontSize === '50%' && l.style.fontSize === '50%');
   ok('...and does nothing without a page', (() => { WW.fitAll(null); WW.fitAll({}); return true; })()); }
 // the pages that draw the widgets call it: the live page after the content changed (and when the widget gets its size), the layout editor after it drew the canvas
 { const vm = require('vm'), fs = require('fs'), path = require('path'), src = (f: string) => fs.readFileSync(path.join(__dirname, '../renderer/' + f), 'utf8');
-  const fitted: any[] = []; let html = '<span class="wxw"><svg></svg><span class="wxt">Cloudy<small>Rain in 1 lap</small></span></span>';
-  const ctx = vm.createContext({ LapHighlights:require('../renderer/laphighlights'), Timing: { content: () => ({ html }) }, Frame: { style: () => ({}), present(){}, fit(){} }, WxW: { fit: (v: any) => fitted.push(v) }, Widgets: {layoutOfWidget:(w: any)=>w.type==='wxforecast'?'weather':'text'}, Backdrop: {}, document: {}, console });
+  const fitted: unknown[] = []; let html = '<span class="wxw"><svg></svg><span class="wxt">Cloudy<small>Rain in 1 lap</small></span></span>';
+  const ctx = vm.createContext({ LapHighlights:require('../renderer/laphighlights'), Timing: { content: () => ({ html }) }, Frame: { style: () => ({}), present(){}, fit(){} }, WxW: { fit: (v: unknown) => fitted.push(v) }, Widgets: {layoutOfWidget:(w: SF.Widget)=>w.type==='wxforecast'?'weather':'text'}, Backdrop: {}, document: {}, console });
   vm.runInContext(src('widgetview.js'),ctx);
   const LC = vm.runInContext(src('canvas.js') + '\n;LiveCanvas', ctx), node = () => ({ w: { type: 'wxforecast' }, el: { style: {}, classList:{add(){},remove(){}} }, val: { innerHTML: '',style:{} }, base: {}, layout: {}, last: null });
   const n = node(); LC.paint([n], {});

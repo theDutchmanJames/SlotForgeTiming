@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const B=require('../renderer/arduinobox'),C=require('../renderer/widgetcompose'),T=require('../renderer/timing'),P=require('../renderer/widgetpreview'),Charts=require('../renderer/chartwidgets');
 async function main(){
-  const writes: any[]=[],timers: any[]=[];
-  const ctx=vm.createContext({ArduinoBox:B,document:{getElementById:()=>null},performance:{now:()=>0},Hardware:{line:()=>''},setTimeout:(fn: any)=>timers.push(fn),clearTimeout(){},setInterval(){},clearInterval(){}});
+  const writes: string[]=[],timers: (() => void)[]=[];
+  const ctx=vm.createContext({ArduinoBox:B,document:{getElementById:()=>null},performance:{now:()=>0},Hardware:{line:()=>''},setTimeout:(fn: () => void)=>timers.push(fn),clearTimeout(){},setInterval(){},clearInterval(){}});
   vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../renderer/arduinoui.js'),'utf8'),ctx);
   vm.runInContext('let kept=false;let live=null;const raceKept=()=>kept;ab.open=true;',ctx);
   ctx.writer={write:async (bytes: Uint8Array)=>writes.push(Buffer.from(bytes).toString())};
@@ -24,7 +24,7 @@ async function main(){
   await new Promise(setImmediate);
   assert.equal(writes.length,2,'test starts outside a race');
   vm.runInContext('kept=true;abCancelTests();kept=false',ctx);
-  timers.shift()();await test;
+  timers.shift()!();await test;
   assert.equal(writes.length,2,'test cannot resume after a race opened and closed');
   const ui=fs.readFileSync(require('node:path').join(__dirname, '../renderer/arduinoui.js'),'utf8');
   assert(ui.includes('live?.actions?.hardwareStop?.()'),'emergency off never toggles the red flag');
@@ -43,7 +43,7 @@ async function main(){
       const R=require('../renderer/rows'),row={...R.defaultDesign(),id:'row',widgets:[{...w,x:0,y:0,w:1000,h:300}],ratioH:300};
       const nested=T.content({type:'leaderboard',opt:{design:'row'}},{...S,rowDesigns:[row]});
       assert(nested.components.length>1,'all leaderboard rows keep embedded charts');
-      assert.equal(new Set(nested.components.map((c: any)=>c.id)).size,nested.components.length,'row component identities do not collide');
+      assert.equal(new Set(nested.components.map((c: { id: string })=>c.id)).size,nested.components.length,'row component identities do not collide');
       for(const descriptor of nested.components)assert(nested.html.includes('data-wc-component="'+descriptor.id+'"'));
     }
   }

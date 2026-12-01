@@ -3,8 +3,35 @@ const { createRace } = require('../renderer/engine.js');
 const D = require('../renderer/delta.js');
 const T = require('../renderer/timing.js');
 const Wd = require('../renderer/widgets.js');
+/** The settings of a widget (its opt), as the tests give them to Delta and Timing. */
+type DeltaTestOpt = Record<string, unknown>;
+/** A Delta Timer in the widget register: each has its own title (the test checks it). */
+interface DeltaTestKind extends SF.WidgetKind { title: string }
+/** A badge of a Delta Timer made of fake parts (badge() below): its style is kept in props, as Delta.fit and Delta.fitQuick set it. */
+interface DeltaTestBadge {
+  dataset: Record<string, string>;
+  props: Record<string, string>;
+  style: { getPropertyValue(k: string): string; setProperty(k: string, v: string, pr?: string | null): void; removeProperty(k: string): void };
+  textContent?: string;
+  className?: string;
+  getAttribute?: (k: string) => string | null;
+}
+/** A widget with badges (or things that are no badge) in it, as Delta.fit and Delta.fitQuick read it (rootOf() below). */
+interface DeltaTestRoot { querySelectorAll: (sel: string) => unknown[] }
+/** What a measure of a badge gives (the model the tests hand to Delta.fit and Delta.fitQuick, or Delta.measureBadge). */
+interface DeltaTestMeasure { boxW: number; boxH: number; w: number; h: number; em: number; row?: boolean }
+/** How a badge is measured in the tests: a model of the page. */
+type DeltaTestModel = (b: DeltaTestBadge) => DeltaTestMeasure;
+/** A count of the measures a model made. */
+interface DeltaTestCalls { n: number }
+/** What Delta.fitQuick tells the Performance report about a badge: a badge left alone ("skip") has only why and how; a measured one has the rest. */
+interface DeltaTestFitNote { why: string; how?: string; steps?: number; m?: DeltaTestMeasure | null; key?: string; prev?: string | null }
+/** A part of the fake page of Delta.measureBadge (mk() below): its computed style and the width of its text. */
+interface DeltaTestPageNode { _cs: unknown; _t: number }
+/** The page globals Delta.measureBadge uses, which the tools project (no DOM) does not declare on globalThis. */
+interface DeltaTestPageGlobals { document?: unknown; getComputedStyle?: unknown }
 let fails = 0;
-const ok: (...args: any[]) => any = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const ok: (name: string, cond: unknown, more?: unknown) => void = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // ---- the size of a difference ----
 {
@@ -26,16 +53,16 @@ const eng = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people 
 [4800, 10300].forEach(t => eng.cross(2, t));          // lane 3: 4800, 5500: best 4800, average 5150, median 5150, last 5500
 const PB = { d0: 4900, d1: 5900, d2: 4700 };
 const pits = { 0: 7000, 1: 8200 };
-const S0 = (over: any = {}) => {
-  const e = Object.create(eng); e.pitTime = (i: number) => ((pits as any)[i] !== undefined ? { ms: (pits as any)[i], live: false } : null); // (a stop of 7.000 for lane 1, 8.200 for lane 2, none for lane 3)
+const S0 = (over: Record<string, unknown> = {}) => {
+  const e = Object.create(eng); e.pitTime = (i: number) => ((pits as Record<number, number>)[i] !== undefined ? { ms: (pits as Record<number, number>)[i], live: false } : null); // (a stop of 7.000 for lane 1, 8.200 for lane 2, none for lane 3)
   const st = eng.standings();
   return { eng: e, now: 16000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track: {},
-    carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), standings: () => st, flashOf: () => null,
-    personalBest: (id: string) => (PB as any)[id] ?? Infinity, sessionRecord: () => ({ time: 4800, name: 'Kim' }), trackRecord: () => ({ time: 4500, name: 'Old' }), ...over };
+    carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: SF.RaceStanding) => r.car === c), standings: () => st, flashOf: () => null,
+    personalBest: (id: string) => (PB as Record<string, number>)[id] ?? Infinity, sessionRecord: () => ({ time: 4800, name: 'Kim' }), trackRecord: () => ({ time: 4500, name: 'Old' }), ...over };
 };
 const S = S0(), car = (l: number) => eng.cars[l];
-const dm = (type: string, lane: number, opt?: any, over?: any) => D.compute(type, opt, car(lane), over || S, 16000);   // the difference in ms (null: nothing to show)
-const v = (type: string, lane: number, opt?: any, over?: any) => dm(type, lane, opt, over).ms;
+const dm = (type: string, lane: number, opt?: DeltaTestOpt, over?: Record<string, unknown>) => D.compute(type, opt, car(lane), over || S, 16000);   // the difference in ms (null: nothing to show)
+const v = (type: string, lane: number, opt?: DeltaTestOpt, over?: Record<string, unknown>) => dm(type, lane, opt, over).ms;
 ok('the race is as the comments say', car(0).best === 5000 && car(1).laps.join() === '6000,6100' && car(2).laps.join() === '4800,5500' && S.standings()[0].car === car(0));
 
 // ---- Personal Best Delta ----
@@ -53,8 +80,8 @@ ok('a choice that is not one of the choices falls back to the first: the measure
 {
   ok('Lap to Lap Delta: the last lap against the lap before it: lane 1 (5.200 then 5.100) is 0.100 faster, lane 2 (6.000 then 6.100) 0.100 slower, lane 3 (4.800 then 5.500) 0.700 slower', v('dlaplap', 0) === -100 && v('dlaplap', 1) === 100 && v('dlaplap', 2) === 700 && dm('dlaplap', 0).who === 'the lap before it');
   ok('...it needs no other lane and no choice: the comparison, the lane, the measure and "left value shows" change nothing', [{ compare: 'leader', targetLane: '2' }, { measure: 'static', compare: 'track' }, { measure: 'self', leftShows: 'ref' }, { compare: 'bogus', targetLane: '9' }].every(o => v('dlaplap', 1, o) === 100 && v('dlaplap', 0, o) === -100));
-  const fake = (laps: any) => ({ lane: 0, laps, best: null });
-  const f2 = (laps: any) => D.compute('dlaplap', {}, fake(laps), S, 16000);
+  const fake = (laps: number[]) => ({ lane: 0, laps, best: null });
+  const f2 = (laps: number[]) => D.compute('dlaplap', {}, fake(laps), S, 16000);
   ok('...a lane on lap 10 has driven 9 laps: the 9th against the 8th (5.050 after 5.100 is 0.050 faster), and only the last two laps count', f2([5000, 5300, 5200, 5100, 5000, 5400, 5100, 5100, 5050]).ms === -50 && f2([5000, 5300, 5200, 5100, 5000, 5400, 5100, 5100, 5050]).ms === f2([9999, 5100, 5050]).ms && f2([5100, 5100]).ms === 0);
   ok('...with one lap there is nothing to compare with ("before"), with no lap there is no time ("mine"), and a lap that is not a number is no lap', f2([5000]).ms === null && f2([5000]).why === 'before' && f2([]).why === 'mine' && f2([NaN, 5000]).why === 'before' && f2([5000, NaN]).why === 'mine' && D.compute('dlaplap', {}, null, S, 16000).why === 'mine');
   ok('...and the dash says why: two laps are needed', D.badge(f2([5000])).includes('dlt-none') && D.badge(f2([5000])).includes('Needs two laps') && D.WHY.before.endsWith('.'));
@@ -79,7 +106,7 @@ ok('the record widgets are always compared with their record: a lane or a leader
 {
   const blank = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); blank.start(0);
   const SB = S0({ eng: blank, carByLane: (l: number) => blank.cars.find((c: SF.Car) => c.lane === l) || null, standings: () => blank.standings(), personalBest: () => Infinity, sessionRecord: () => null, trackRecord: () => null });
-  const w = (type: string, lane: number, opt: any) => D.compute(type, opt, blank.cars[lane], SB, 1000);
+  const w = (type: string, lane: number, opt: DeltaTestOpt) => D.compute(type, opt, blank.cars[lane], SB, 1000);
   ok('a lane without a lap has no number: "mine"', ['dlaptime', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord'].every(t => w(t, 0, {}).ms === null && w(t, 0, {}).why === 'mine'));
   ok('...and a lap against a record that does not exist yet has nothing to compare with: "ref"', (() => { blank.cross(0, 5000); return w('dsessionrecord', 0, {}).why === 'ref' && w('dtrackrecord', 0, { measure: 'live' }).why === 'ref' && w('dbestlap', 0, { compare: 'track' }).why === 'ref' && w('dbestlap', 0, { compare: 'session' }).why === 'ref'; })());
   ok('another lane without a number to compare with is "ref" too', w('dbestlap', 0, { targetLane: '2' }).why === 'ref' && w('dbestlap', 0, { compare: 'leader' }).why === 'self');
@@ -87,16 +114,16 @@ ok('the record widgets are always compared with their record: a lane or a leader
 ok('a chosen lane without a car: "nolane"', dm('drecordlap', 1, { targetLane: '6' }).why === 'nolane' && dm('drecordlap', 1, { targetLane: '8' }).ms === null);
 ok('a lane compared with itself: "self"', dm('drecordlap', 1, { targetLane: '2' }).why === 'self' && dm('drecordlap', 1, { targetLane: '2' }).ms === null);
 ok('a lane with no car at all gives nothing', D.compute('drecordlap', {}, null, S, 0).ms === null);
-ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join() === 'before,mine,nolane,ref,self' && Object.values<any>(D.WHY).every(t => /\.$/.test(t)));
+ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join() === 'before,mine,nolane,ref,self' && Object.values<string>(D.WHY).every(t => /\.$/.test(t)));
 
 // ---- the badge ----
 {
-  const b: any = (ms: number, opt?: any, who?: any) => D.badge({ ms, who: who || 'lane 2 (Sam)' }, opt);
+  const b = (ms: number, opt?: DeltaTestOpt, who?: string) => D.badge({ ms, who: who || 'lane 2 (Sam)' }, opt);
   ok('faster: a green badge, an arrow pointing up, a minus sign, black text', b(-45).includes('class="dlt-badge dlt-fast"') && b(-45).includes('background:#2ee57f;color:#000') && b(-45).includes('▲') && b(-45).includes('−0.045') && !b(-45).includes('▼'));
   ok('slower: a red badge, an arrow pointing down, a plus sign, white text', b(321).includes('class="dlt-badge dlt-slow"') && b(321).includes('background:#d62828;color:#fff') && b(321).includes('▼') && b(321).includes('+0.321') && !b(321).includes('▲'));
   ok('equal: a grey badge, no arrow, no sign', b(0).includes('dlt-equal') && b(0).includes('background:#6b7380') && !b(0).includes('▲') && !b(0).includes('▼') && />0\.000<\/span>$/.test(b(0)));
   ok('the arrow can be switched off, the colours and the decimals can be chosen', !b(-45, { arrow: 'none' }).includes('▲') && b(-45, { arrow: 'none' }).includes('−0.045') && b(-45, { fasterColor: '#112233' }).includes('background:#112233;color:#fff') && b(321, { decimals: 1 }).includes('+0.3<') && b(-5, { decimals: 2 }).includes('−0.01'));
-  { const o = (ms: number, opt?: any) => b(ms, { style: 'outlined', ...opt });
+  { const o = (ms: number, opt?: DeltaTestOpt) => b(ms, { style: 'outlined', ...opt });
     ok('the arrow can also point the other way round (down for faster), and a widget from 0.91.0 (true / false) still works', b(-45, { arrow: 'down' }).includes('▼') && !b(-45, { arrow: 'down' }).includes('▲') && b(321, { arrow: 'down' }).includes('▲') && b(-45, { arrow: false }).includes('−0.045') && !/[▲▼]/.test(b(-45, { arrow: false })) && b(-45, { arrow: true }).includes('▲') && b(-45, { arrow: 'sideways' }).includes('▲')
       && D.arrowOf({ arrow: 'none' }) === 'none' && D.arrowOf(undefined) === 'up' && D.arrowOf({ arrow: 'down' }) === 'down');
     ok('outlined: only the outline and the text have the colour (faster green, slower red, equal grey), the inside is empty, and the class says so', o(-45).includes('class="dlt-badge dlt-fast dlt-outlined"') && o(-45).includes('background:transparent;color:#2ee57f;border-color:#2ee57f') && o(321).includes('background:transparent;color:#d62828;border-color:#d62828') && o(0).includes('background:transparent;color:#6b7380;border-color:#6b7380') && o(-45).includes('▲</span>−0.045'));
@@ -125,9 +152,9 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
 
 // ---- on the live timing page ----
 {
-  const C = (type: string, lane: number, opt: any, over?: any, w: any = {}) => T.content({ type, lane, opt, ...w }, S0(over));
+  const C = (type: string, lane: number, opt: DeltaTestOpt, over?: Record<string, unknown>, w: Record<string, unknown> = {}) => T.content({ type, lane, opt, ...w }, S0(over));
   const ordinary = { dlaptime: 'laptime', davglap: 'avglap', dmedlap: 'medlap', dbestlap: 'bestlap', drecordlap: 'recordlap', dpitstop: 'pitstop', dsessionrecord: 'sessionrecord', dtrackrecord: 'trackrecord' };
-  ok('every Delta Timer shows what the ordinary widget shows, on the left', Object.keys(ordinary).every(t => [0, 1].every(l => C(t, l, {}).html.startsWith(`<span class="dlt"><span class="dlt-val">${T.content({ type: (ordinary as any)[t], lane: l, opt: {} }, S0()).html}</span>`))));
+  ok('every Delta Timer shows what the ordinary widget shows, on the left', Object.keys(ordinary).every(t => [0, 1].every(l => C(t, l, {}).html.startsWith(`<span class="dlt"><span class="dlt-val">${T.content({ type: (ordinary as Record<string, string>)[t], lane: l, opt: {} }, S0()).html}</span>`))));
   const p = C('drecordlap', 1, { measure: 'static', targetLane: '1' });
   ok('Personal Best Delta on lane 2: its personal best 5.900 and a red badge +1.000', p.html.includes('>5.900</span>') && p.html.includes('+1.000') && p.html.includes('dlt-slow') && p.html.includes('▼'));
   const g = C('drecordlap', 2, { targetLane: '1' });
@@ -144,11 +171,11 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('...the left side is not the running clock of the lap that is being driven (the Laptime Delta shows that one)', !l0.includes('0.700<') && C('dlaptime', 0, { targetLane: '3' }).html.includes('<span class="dlt-val">0.700</span>') && C('dlaplap', 0, {}, { now: 19000 }).html.includes('<span class="dlt-val">5.100</span>'));
     ok('...the badge says it in words: "0.100 s faster than the lap before it"', l0.includes('title="0.100 s faster than the lap before it"') && l1.includes('title="0.100 s slower than the lap before it"'));
     ok('...the settings of the badge work as on every Delta Timer (colours, decimals, arrow, top and bottom)', (h => h.includes('background:#ff00ff') && h.includes('+0.7<') && !h.includes('▼') && h.includes('dlt dlt-col'))(C('dlaplap', 2, { slowerColor: '#ff00ff', decimals: '1', arrow: 'none', direction: 'column' }).html));
-    const hot = (kind: string, at: number, o?: any) => T.content({ type: 'dlaplap', lane: 0, opt: o || {} }, S0({ flashOf: (c: any) => (c === car(0) ? { at, time: 5100, kind } : null) }));
+    const hot = (kind: string, at: number, o?: DeltaTestOpt) => T.content({ type: 'dlaplap', lane: 0, opt: o || {} }, S0({ flashOf: (c: SF.Car) => (c === car(0) ? { at, time: 5100, kind } : null) }));
     ok('Lap to Lap Delta preserves its background while shared highlights animate', ['pb','record'].every(kind=>[11100,12900,15900].every(at=>hot(kind,at).bg===undefined&&hot(kind,at).color===undefined)));
     ok('...a lane without a car shows nothing, as every lane widget does', C('dlaplap', 6, {}).html === '');
     const e3 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); e3.start(0);
-    const L = (over?: any, lane = 0) => T.content({ type: 'dlaplap', lane, opt: {} }, S0({ eng: Object.assign(Object.create(e3), { pitTime: () => null }), carByLane: (l: number) => e3.cars.find((c: SF.Car) => c.lane === l) || null, ...over }));
+    const L = (over?: Record<string, unknown>, lane = 0) => T.content({ type: 'dlaplap', lane, opt: {} }, S0({ eng: Object.assign(Object.create(e3), { pitTime: () => null }), carByLane: (l: number) => e3.cars.find((c: SF.Car) => c.lane === l) || null, ...over }));
     const h0 = L().html; e3.cross(0, 5000); const h1 = L().html; e3.cross(0, 10200); const h2 = L().html; e3.cross(0, 15150); const h3 = L().html;
     e3.cars[1].laps.push(NaN); const hn = L({}, 1).html; e3.cars[1].laps.length = 0;
     ok('...a lap that is not a number is no lap: a dash on the left, not NaN', hn.includes('<span class="dlt-val">–</span>') && !hn.includes('NaN'));
@@ -162,8 +189,8 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
 
 // ---- the left side can show the value it is compared with (0.99.0) ----
 {
-  const C = (type: string, lane: number, opt: any, over?: any, w: any = {}) => T.content({ type, lane, opt, ...w }, S0(over));
-  const left = (type: string, lane: number, opt: any, over?: any) => D.leftOf(type, opt, car(lane), D.compute(type, opt, car(lane), over || S, 16000));
+  const C = (type: string, lane: number, opt: DeltaTestOpt, over?: Record<string, unknown>, w: Record<string, unknown> = {}) => T.content({ type, lane, opt, ...w }, S0(over));
+  const left = (type: string, lane: number, opt: DeltaTestOpt, over?: Record<string, unknown>) => D.leftOf(type, opt, car(lane), D.compute(type, opt, car(lane), over || S, 16000));
   ok('the left side shows this lane\'s own value unless "the value it is compared with" is chosen (a damaged value counts as own)', D.leftShowsOf({}) === 'own' && D.leftShowsOf(undefined) === 'own' && D.leftShowsOf({ leftShows: 'bogus' }) === 'own' && D.leftShowsOf({ leftShows: 'ref' }) === 'ref' && left('dbestlap', 1, { targetLane: '1' }) === null && left('dbestlap', 1, { targetLane: '1', leftShows: 'own' }) === null);
   // lane 2 (index 1): best lap 6.000. lane 1 best 5.000, lane 3 best 4.800.
   const a = C('dbestlap', 1, { targetLane: '1', leftShows: 'ref' }).html;
@@ -196,7 +223,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('96 widgets in the register: the 40 before, the 9 Delta Timers (Lap to Lap Delta came with 1.29.0), the Race Laps widget (1.2.0), Balance of Power (1.3.0), Tyres, Weather Forecast and Track Conditions (1.5.0), the Heat List (1.7.0) Team Name and Team Picture (1.8.0), Current Driver, Next Driver and Swap Timer (1.9.0), and Damage and Repair Timer (1.10.0), and Distance Driven, Distance To Go and Laps To Go (1.35.0), and the Swap Signal (1.35.1), and Tyre Degradation (1.40.0), and Available Tyres (1.41.0), and the Car Failure widget (1.43.0), and the Pace meter (1.54.0), and the Next Heat (1.62.0), and Total Time (1.63.0)', Wd.REGISTRY.length === 96 && dl.length === 9 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 96 && Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'racelaps'));
   ok('the Delta Timers folder holds the seven per-lane times and the two records, in this order (Lap to Lap Delta right after Lap Time Delta)', dl.map((d: SF.WidgetKind) => d.label).join() === 'Lap Time Delta,Lap to Lap Delta,Average Lap Delta,Median Lap Delta,Best Lap Delta,Personal Best Delta,Pitstop Time Delta,Session Record Delta,Track Record Delta');
   ok('the last laps widget has no Delta version (it is a list of times)', !Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'dlastlap') && !Object.keys(D.KINDS).includes('dlastlap'));
-  ok('every Delta Timer is a lane widget, wide enough for the time and the badge, with a sample and its own title', dl.every((d: any) => d.perLane && d.w >= 280 && d.h === 60 && String(Wd.sampleOf(d, 0, { opt: {} })).includes('dlt-badge') && /delta$/i.test(d.title)));
+  ok('every Delta Timer is a lane widget, wide enough for the time and the badge, with a sample and its own title', dl.every((d: DeltaTestKind) => d.perLane && d.w >= 280 && d.h === 60 && String(Wd.sampleOf(d, 0, { opt: {} })).includes('dlt-badge') && /delta$/i.test(d.title)));
   ok('Wd.titleOf gives the title of a Delta Timer', Wd.titleOf({ type: 'drecordlap', title: '' }) === 'Personal best delta' && Wd.titleOf({ type: 'dtrackrecord', title: 'My gap' }) === 'My gap');
   const keys = (t: string) => Wd.def(t).options.map((o: SF.WidgetOptionSpec) => o.key).join();
   ok('the settings: what is compared, compare with, which lane, what the left side shows, left and right or top and bottom, decimals, look, arrow, three colours', keys('drecordlap') === 'measure,compare,targetLane,leftShows,direction,decimals,style,badgeScale,badgeOutline,badgeBold,badgeItalic,arrow,fasterColor,slowerColor,equalColor' && keys('dbestlap') === keys('drecordlap') && keys('davglap') === keys('drecordlap'));
@@ -207,7 +234,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('which lane: nothing chosen (the next lane) and lane 1 to 8', o('drecordlap', 'targetLane').choices.length === 9 && o('drecordlap', 'targetLane').choices[0][0] === '' && o('drecordlap', 'targetLane').choices[8][0] === '8');
   ok('compare with and which lane are only offered when they matter: not for "its own", and the lane only for "a chosen lane"', o('drecordlap', 'compare').show({}) === true && o('drecordlap', 'compare').show({ measure: 'live' }) === true && o('drecordlap', 'compare').show({ measure: 'self' }) === false && o('drecordlap', 'targetLane').show({}) === true && o('drecordlap', 'targetLane').show({ compare: 'leader' }) === false && o('drecordlap', 'targetLane').show({ measure: 'self' }) === false && o('drecordlap', 'targetLane').show({ compare: 'bogus' }) === true && o('dlaptime', 'compare').show({ measure: 'self' }) === false);
   ok('changing what is compared or the comparison redraws the settings', o('drecordlap', 'measure').rerender === true && o('drecordlap', 'compare').rerender === true && !o('drecordlap', 'targetLane').rerender);
-  ok('all the choices of every widget are in words and none is empty', dl.every((d: SF.WidgetKind) => d.options.every((x: any) => x.type !== 'select' || x.choices.every((c: string[]) => typeof c[1] === 'string' && c[1].length > 3))));
+  ok('all the choices of every widget are in words and none is empty', dl.every((d: SF.WidgetKind) => d.options.every((x: SF.WidgetOptionSpec) => x.type !== 'select' || x.choices!.every((c: [string | number, string]) => typeof c[1] === 'string' && c[1].length > 3))));
 }
 
 // ---- the average and the median leave out the laps that do not count (the same as the ordinary widgets) ----
@@ -234,7 +261,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
 
 // ---- 1.18.0: the value on top and the badge below it ----
 {
-  const wrapped = (opt: any, base = '<b>5.123</b>') => D.wrap(base, { ms: -45, who: 'lane 2' }, opt);
+  const wrapped = (opt: DeltaTestOpt | undefined, base = '<b>5.123</b>') => D.wrap(base, { ms: -45, who: 'lane 2' }, opt);
   ok('the standard is left and right: the value, then the badge, and no column class (a widget from before looks exactly as before)', D.layoutOf({}) === 'row' && D.layoutOf(null) === 'row' && D.layoutOf({ direction: 'row' }) === 'row' && wrapped({}).startsWith('<span class="dlt"><span class="dlt-val">') && !wrapped({}).includes('dlt-col') && wrapped(undefined) === wrapped({}));
   ok('"column" puts the class on the widget: the value stays first, the badge second, so the stylesheet can stack them', D.layoutOf({ direction: 'column' }) === 'column' && wrapped({ direction: 'column' }).startsWith('<span class="dlt dlt-col"><span class="dlt-val"><b>5.123</b></span><span class="dlt-badge dlt-fast"'));
   ok('...anything else is the standard (a damaged or imported file never gets a strange class)', ['sideways', 'COLUMN', 1, true, '', null, undefined].every(v => D.layoutOf({ direction: v }) === 'row' && !wrapped({ direction: v }).includes('dlt-col')));
@@ -249,7 +276,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('the setting of the value is called left (or top), because it is on top in the column', D.optionsFor('dbestlap').find((x: SF.WidgetOptionSpec) => x.key === 'leftShows').label === 'Left (or top) value shows');
   ok('the sample of the palette and the editor follows the choice', Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: { direction: 'column' } }).includes('dlt dlt-col') && !Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: {} }).includes('dlt-col'));
   { // the live timing page draws it the same way (timing.js): the widget's content with the badge below the value
-    const draw = (type: string, lane: number, opt: any) => T.content({ type, lane, opt }, S0()).html;
+    const draw = (type: string, lane: number, opt: DeltaTestOpt) => T.content({ type, lane, opt }, S0()).html;
     ok('...on the live timing page the column widget carries the class (also with the left side showing another lane) and the row widget does not', draw('dbestlap', 0, { direction: 'column' }).startsWith('<span class="dlt dlt-col"><span class="dlt-val">') && draw('dbestlap', 0, { direction: 'column', leftShows: 'ref' }).includes('class="dlt dlt-col"')
       && draw('dtrackrecord', 1, { direction: 'column' }).includes('class="dlt dlt-col"') && draw('dbestlap', 0, {}).startsWith('<span class="dlt"><span class="dlt-val">') && !draw('dbestlap', 0, {}).includes('dlt-col'));
     ok('...and the number in it is the same as in the row: only the arrangement changes', draw('dbestlap', 0, { direction: 'column' }).replace(' dlt-col', '') === draw('dbestlap', 0, {})); }
@@ -266,42 +293,42 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('a badge that is not on the screen (no size yet) or has nothing to measure gives 1: nothing is changed', [null, undefined, {}, { boxW: 0, boxH: 0, w: 50, h: 20 }, { boxW: 100, boxH: 30, w: 0, h: 0 }, { boxW: NaN, boxH: 30, w: 150, h: 20 }, { boxW: -5, boxH: 30, w: 150, h: 20 }].every(m => F(m) === 1));
 
   // a badge made of fake parts: its text is 300 px wide at the standard size (.95em) and grows and shrinks with the size; the room is what it is told
-  const badge = (own?: string) => { const props = {}; if (own) (props as any)['font-size'] = own; return { dataset: {}, props, style: { getPropertyValue: (k: string) => (props as any)[k] || '', setProperty(k: string, v: string, pr?: string | null) { (props as any)[k] = v; (props as any)[k + '!'] = pr || ''; }, removeProperty(k: string) { delete (props as any)[k]; delete (props as any)[k + '!']; } } }; };
-  const emOf: (...args: any[]) => any = (b: any) => { const v = b.props['font-size'] || ''; const m = /calc\(\.95em\*([\d.]+)\)/.exec(v); return /^[\d.]+em$/.test(v) ? parseFloat(v) : m ? 0.95 * parseFloat(m[1]) : 0.95; };
-  const model = (room: number, extra = 0, calls?: any) => (b: any) => { if (calls) calls.n++; const em = emOf(b); return { boxW: room, boxH: 60, w: 300 * em / 0.95 + extra, h: 20 * em / 0.95, em }; };
-  const rootOf = (list: any) => ({ querySelectorAll: (sel: string) => (sel === '.dlt-badge' ? list : []) });
+  const badge = (own?: string): DeltaTestBadge => { const props: Record<string, string> = {}; if (own) props['font-size'] = own; return { dataset: {}, props, style: { getPropertyValue: (k: string) => props[k] || '', setProperty(k: string, v: string, pr?: string | null) { props[k] = v; props[k + '!'] = pr || ''; }, removeProperty(k: string) { delete props[k]; delete props[k + '!']; } } }; };
+  const emOf: (b: DeltaTestBadge) => number = (b) => { const v = b.props['font-size'] || ''; const m = /calc\(\.95em\*([\d.]+)\)/.exec(v); return /^[\d.]+em$/.test(v) ? parseFloat(v) : m ? 0.95 * parseFloat(m[1]) : 0.95; };
+  const model = (room: number, extra = 0, calls?: DeltaTestCalls) => (b: DeltaTestBadge) => { if (calls) calls.n++; const em = emOf(b); return { boxW: room, boxH: 60, w: 300 * em / 0.95 + extra, h: 20 * em / 0.95, em }; };
+  const rootOf = (list: unknown[]): DeltaTestRoot => ({ querySelectorAll: (sel: string) => (sel === '.dlt-badge' ? list : []) });
 
   { const b = badge(''); D.fit(rootOf([b]), model(200));
-    ok('a badge that is too narrow gets a smaller text in em of the widget, and the size is set so it wins over the one of the markup', (b.props as any)['font-size'] === '0.6270em' && (b.props as any)['font-size!'] === 'important' && 300 * emOf(b) / 0.95 <= 200.5);
+    ok('a badge that is too narrow gets a smaller text in em of the widget, and the size is set so it wins over the one of the markup', b.props['font-size'] === '0.6270em' && b.props['font-size!'] === 'important' && 300 * emOf(b) / 0.95 <= 200.5);
     D.fit(rootOf([b]), model(400));
     ok('...when the widget gets bigger again the text gets its full size back (the size of the markup is put back, here none)', !('font-size' in b.props) && emOf(b) === 0.95);
     D.fit(rootOf([b]), model(100));
     ok('...and shrinks again when it gets smaller', 300 * emOf(b) / 0.95 <= 100.5 && emOf(b) < 0.4); }
   { const b = badge('calc(.95em*0.6)'); D.fit(rootOf([b]), model(100));
-    ok('a badge with its own size (the "Size of the badge" setting) shrinks from that size, and gets it back when it fits', 300 * emOf(b) / 0.95 <= 100.5 && emOf(b) < 0.57 && (D.fit(rootOf([b]), model(500)), (b.props as any)['font-size'] === 'calc(.95em*0.6)' && (b.props as any)['font-size!'] === '')); }
-  { const b: any = badge(''); D.fit(rootOf([b]), model(500));
+    ok('a badge with its own size (the "Size of the badge" setting) shrinks from that size, and gets it back when it fits', 300 * emOf(b) / 0.95 <= 100.5 && emOf(b) < 0.57 && (D.fit(rootOf([b]), model(500)), b.props['font-size'] === 'calc(.95em*0.6)' && b.props['font-size!'] === '')); }
+  { const b = badge(''); D.fit(rootOf([b]), model(500));
     ok('a badge that fits is not touched at all', Object.keys(b.props).length === 0 && b.dataset.fit === ''); }
   { const b = badge(''), calls = { n: 0 }; D.fit(rootOf([b]), model(200, 20, calls));
     ok('when the first try is not enough (a part of the badge does not scale with the text) it is tried again, and then it fits', calls.n >= 2 && calls.n <= 4 && 300 * emOf(b) / 0.95 + 20 <= 200.5); }
   { const b = badge(''), calls = { n: 0 }; D.fit(rootOf([b]), () => { calls.n++; return { boxW: 10, boxH: 10, w: 1000, h: 1000, em: emOf(b) }; });
     ok('it always stops: at most three tries, and the text never goes to nothing', calls.n <= 3 && emOf(b) > 0 && emOf(b) <= 0.95); }
-  { const b = badge(''); D.fit(rootOf([b]), (_b2: any) => ({ boxW: 100, boxH: 30, w: 300, h: 20, em: 0 }));
+  { const b = badge(''); D.fit(rootOf([b]), (_b2: DeltaTestBadge) => ({ boxW: 100, boxH: 30, w: 300, h: 20, em: 0 }));
     ok('a badge without a known text size (not on the screen) is left as it is', !('font-size' in b.props)); }
-  { const a = badge(''), c = badge(''), d2 = badge(''); D.fit(rootOf([a, c, d2]), (b: any) => (b === c ? model(500)(b) : model(150)(b)));
+  { const a = badge(''), c = badge(''), d2 = badge(''); D.fit(rootOf([a, c, d2]), (b: DeltaTestBadge) => (b === c ? model(500)(b) : model(150)(b)));
     ok('every badge in a canvas is fitted on its own: the one that fits stays, the others shrink', !('font-size' in c.props) && 300 * emOf(a) / 0.95 <= 150.5 && 300 * emOf(d2) / 0.95 <= 150.5); }
   ok('nothing breaks without a canvas, or with something that is no badge (a page that is not drawn yet)', (() => { try { D.fit(null); D.fit(undefined); D.fit({}); D.fit(rootOf([null, {}, { style: {} }, { style: {}, dataset: undefined }]), model(10)); return true; } catch (e) { return false; } })());
 
 
   // ---- 1.60.3: fitQuick, the fit of the race screen: a badge with room to spare is not measured again while its text keeps the same shape
-  const qbadge = (text: string, own?: string, cls = 'dlt-badge dlt-fast', st = '') => { const b: any = badge(own); b.textContent = text; b.className = cls; b.getAttribute = (k: string) => (k === 'style' ? st : null); return b; };
-  const count = (room: number, extra?: any) => { const c = { n: 0 }; return { c, m: model(room, extra, c) }; };
+  const qbadge = (text: string, own?: string, cls = 'dlt-badge dlt-fast', st = '') => { const b = badge(own); b.textContent = text; b.className = cls; b.getAttribute = (k: string) => (k === 'style' ? st : null); return b; };
+  const count = (room: number, extra?: number) => { const c = { n: 0 }; return { c, m: model(room, extra, c) }; };
   ok('fitQuick is there, and so are its two numbers (a tenth of room to spare, a measure every 30 updates)', typeof D.fitQuick === 'function' && D.SLACK === 0.1 && D.RECHECK === 30);
   { const root = rootOf([qbadge('▼ -0.45')]), { c, m } = count(400);
     D.fitQuick(root, m); const first = c.n;
-    ok('the first time a badge is seen it is measured (and it has room to spare, so nothing is changed)', first === 1 && Object.keys(root.querySelectorAll('.dlt-badge')[0].props).length === 0);
+    ok('the first time a badge is seen it is measured (and it has room to spare, so nothing is changed)', first === 1 && Object.keys((root.querySelectorAll('.dlt-badge')[0] as DeltaTestBadge).props).length === 0);
     for (let i = 0; i < 10; i++) D.fitQuick(rootOf2(root, '▼ -0.4' + (i % 10)), m);
     ok('...after that the same shape is not measured again: ten more updates with other figures cost no measure at all', c.n === first); }
-  function rootOf2(root: any, text: string) { const b = qbadge(text); root.querySelectorAll = (sel: string) => (sel === '.dlt-badge' ? [b] : []); return root; } // (the page draws a new badge at each update: the root is what keeps the memory)
+  function rootOf2(root: DeltaTestRoot, text: string) { const b = qbadge(text); root.querySelectorAll = (sel: string) => (sel === '.dlt-badge' ? [b] : []); return root; } // (the page draws a new badge at each update: the root is what keeps the memory)
   { const root = rootOf([qbadge('▼ -0.45')]), { c, m } = count(400);
     D.fitQuick(root, m); const a = c.n;
     D.fitQuick(rootOf2(root, '▲ +0.45'), m);
@@ -332,8 +359,8 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     for (let i = 0; i < 3; i++) D.fitQuick(rootOf2(root, '123.4' + i), m);
     ok('...and one that needed shrinking is not measured again while its text keeps the shape (1.60.7): the next badges get the size that was found', c.n === a); }
   { // a badge that is too TALL shrinks, and is then narrow enough to have room to spare: that is no reason to skip it next time (the next badge is a new one, with the full text size again)
-    const tall = (b: any) => { const em = emOf(b); return { boxW: 400, boxH: 10, w: 300 * em / 0.95, h: 20 * em / 0.95, em }; };
-    const root = rootOf([]), c = { n: 0 }, m = (b: any) => { c.n++; return tall(b); };
+    const tall = (b: DeltaTestBadge) => { const em = emOf(b); return { boxW: 400, boxH: 10, w: 300 * em / 0.95, h: 20 * em / 0.95, em }; };
+    const root = rootOf([]), c = { n: 0 }, m = (b: DeltaTestBadge) => { c.n++; return tall(b); };
     let sizes = [];
     for (let i = 0; i < 6; i++) { const b = qbadge('1.2' + i); root.querySelectorAll = () => [b]; D.fitQuick(root, m); sizes.push(emOf(b)); }
     ok('a badge that was made smaller to fit (here by its height) is measured once (1.60.7), and every new badge comes out small again at the very same size', c.n >= 1 && c.n <= 3 && sizes.every(x => x < 0.5 && x === sizes[0]), JSON.stringify([c.n, sizes])); }
@@ -352,26 +379,26 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('roomyOf: in a row (value and badge side by side) the width is the text\'s own and the height does not depend on the figures, so a badge that fitted can be left alone', D.roomyOf({ row: true, boxW: 59, w: 58.7, boxH: 97, h: 40 }) === true && D.roomyOf({ row: true, boxW: 59, w: 58.7, boxH: 40.4, h: 40 }) === true && D.roomyOf({ row: true, boxW: 59, w: 58.7, boxH: 42, h: 40.1 }) === true);
   ok('...in a column (value on top, badge below) the height is the text\'s own, so only a tenth of spare width counts', D.roomyOf({ row: false, boxW: 300, w: 90, boxH: 30, h: 29.5 }) === true && D.roomyOf({ row: false, boxW: 95, w: 90, boxH: 30, h: 29.5 }) === false && D.roomyOf({ row: false, boxW: 100, w: 90, boxH: 30, h: 29.5 }) === true && D.roomyOf({ row: false, boxW: 99.9, w: 90, boxH: 30, h: 29.5 }) === false);
   ok('...and when it is not known which (a stand-in, a markup of another kind) both must have a tenth to spare, as in 1.60.3', D.roomyOf({ boxW: 300, w: 90, boxH: 97, h: 40 }) === true && D.roomyOf({ boxW: 59, w: 58.7, boxH: 97, h: 40 }) === false && D.roomyOf({ boxW: 300, w: 90, boxH: 41, h: 40 }) === false && D.roomyOf({ row: undefined, boxW: 59, w: 58.7, boxH: 97, h: 40 }) === false);
-  { const rowModel = (calls: any) => (b: any) => { calls.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95 + 1, boxH: 97, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
+  { const rowModel = (calls: DeltaTestCalls) => (b: DeltaTestBadge) => { calls.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95 + 1, boxH: 97, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
     const root = rootOf([]), c = { n: 0 }, m = rowModel(c);
     for (let i = 0; i < 60; i++) { const b = qbadge('1.2' + (i % 10)); root.querySelectorAll = () => [b]; D.fitQuick(root, m); }
     ok('a badge in a row, as wide as its text with room in height, is measured at the start and then only every RECHECK updates (60 updates: 2 measures), not at every update', c.n === 2, c.n); }
-  { const rowModel = (c: any, boxH: number) => (b: any) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95, boxH, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
+  { const rowModel = (c: DeltaTestCalls, boxH: number) => (b: DeltaTestBadge) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95, boxH, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
     const root = rootOf([]), c = { n: 0 }, m = rowModel(c, 41);
     for (let i = 0; i < 10; i++) { const b = qbadge('1.2' + i); root.querySelectorAll = () => [b]; D.fitQuick(root, m); }
     ok('...also when its height is only just enough (the figures do not change the height): measured once, then left alone', c.n === 1, c.n); }
-  { const root = rootOf([]), c = { n: 0 }, m = (b: any) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95, boxH: 20, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
-    const sizes: any[] = [];
+  { const root = rootOf([]), c = { n: 0 }, m = (b: DeltaTestBadge) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95, boxH: 20, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
+    const sizes: number[] = [];
     for (let i = 0; i < 6; i++) { const b = qbadge('1.2' + i); root.querySelectorAll = () => [b]; D.fitQuick(root, m); sizes.push(emOf(b)); }
     ok('...and one in a row that had to shrink to its height is measured once (1.60.7: at the first look, the second try shows it fits), and every new badge (full size again) comes out small again at that size', c.n === 2 && sizes.every(x => x < 0.5 && x > 0.4 && x === sizes[0]), JSON.stringify([c.n, sizes])); }
-  { const root = rootOf([]), c = { n: 0 }, m = (b: any) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95, boxH: 20, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
+  { const root = rootOf([]), c = { n: 0 }, m = (b: DeltaTestBadge) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95, boxH: 20, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
     const b = qbadge('1.23'); root.querySelectorAll = () => [b]; D.fitQuick(root, m);
     ok('...a badge in a row that is too high still shrinks to its height, as before (the width of the row does not matter)', emOf(b) < 0.5 && emOf(b) > 0.4, emOf(b)); }
   { // the same, with the room and the text measured from a fake page by measureBadge itself
-    const mk = (parent: any, own: any, box: number[], text: number) => ({ parentNode: { _cs: parent }, _cs: own, clientWidth: box[0], clientHeight: box[1], _t: text });
-    const realDoc = (global as any).document, realCs = (global as any).getComputedStyle;
-    (global as any).document = { createRange: () => { let node: any; return { selectNodeContents: (n: any) => { node = n; }, getBoundingClientRect: () => ({ width: node._t }) }; } };
-    (global as any).getComputedStyle = (n: any) => n._cs;
+    const mk = (parent: Record<string, string>, own: Record<string, string>, box: number[], text: number) => ({ parentNode: { _cs: parent }, _cs: own, clientWidth: box[0], clientHeight: box[1], _t: text });
+    const realDoc = (global as DeltaTestPageGlobals).document, realCs = (global as DeltaTestPageGlobals).getComputedStyle;
+    (global as DeltaTestPageGlobals).document = { createRange: () => { let node: DeltaTestPageNode; return { selectNodeContents: (n: DeltaTestPageNode) => { node = n; }, getBoundingClientRect: () => ({ width: node._t }) }; } };
+    (global as DeltaTestPageGlobals).getComputedStyle = (n: DeltaTestPageNode) => n._cs;
     try {
       const own = { paddingLeft: '8', paddingRight: '8', paddingTop: '0', paddingBottom: '0', fontSize: '20', flexGrow: '0' };
       const rowP = { fontSize: '25', display: 'flex', flexDirection: 'row' }, colP = { fontSize: '25', display: 'flex', flexDirection: 'column' };
@@ -381,30 +408,30 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
         D.measureBadge(mk({ ...rowP, display: 'block' }, own, [59, 97], 40)).row === undefined && D.measureBadge(mk(rowP, { ...own, flexGrow: '1' }, [59, 97], 40)).row === undefined &&
         D.measureBadge(mk({ ...rowP, flexDirection: 'row-reverse' }, own, [59, 97], 40)).row === true && D.measureBadge(mk({ ...colP, flexDirection: 'column-reverse' }, own, [59, 97], 40)).row === false &&
         D.measureBadge({ ...mk(rowP, own, [59, 97], 40), parentNode: null }).row === undefined);
-    } finally { (global as any).document = realDoc; (global as any).getComputedStyle = realCs; } }
+    } finally { (global as DeltaTestPageGlobals).document = realDoc; (global as DeltaTestPageGlobals).getComputedStyle = realCs; } }
   { const cssAll = src('styles.css');
     ok('what this relies on is in the style sheet: the badge does not grow or shrink (flex:0 0 auto) and is as high as the widget (stretch), the widget is a row, the "value on top" widget a column', /\.dlt-badge\{flex:0 0 auto;[^}]*align-self:stretch/.test(cssAll) && /\.dlt\{display:flex;/.test(cssAll) && !/\.dlt\{[^}]*flex-direction/.test(cssAll) && /\.dlt\.dlt-col\{flex-direction:column/.test(cssAll)); }
 
   // ---- 1.60.5: fitQuick tells the Performance report what happened to each badge (why it was measured or left alone, and how it came out); it changes nothing ----
-  { const rowM = (c: any, boxH = 97, wide = 1) => (b: any) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95 * wide, boxH, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
-    const notes: any[] = []; const note = (x: any) => notes.push(x);
+  { const rowM = (c: DeltaTestCalls, boxH = 97, wide = 1) => (b: DeltaTestBadge) => { c.n++; const em = emOf(b); return { row: true, boxW: 300 * em / 0.95 * wide, boxH, w: 300 * em / 0.95, h: 40 * em / 0.95, em }; };
+    const notes: DeltaTestFitNote[] = []; const note = (x: DeltaTestFitNote) => notes.push(x);
     const root = rootOf([]), c = { n: 0 }, m = rowM(c);
-    const go = (text: string, mm: any = m, r: any = root) => { const b = qbadge(text); r.querySelectorAll = () => [b]; D.fitQuick(r, mm, note); return b; };
+    const go = (text: string, mm: DeltaTestModel = m, r: DeltaTestRoot = root) => { const b = qbadge(text); r.querySelectorAll = () => [b]; D.fitQuick(r, mm, note); return b; };
     go('▼ +1.23'); go('▼ +1.24'); go('▼ +1.25');
     ok('note: the first time a badge is seen it says "first" and "roomy" (it fitted at full size, in a row), then "skip" while the text keeps its shape', notes.length === 3 && notes[0].why === 'first' && notes[0].how === 'roomy' && notes[0].steps === 0 && notes[1].why === 'skip' && notes[2].why === 'skip' && notes[1].how === undefined);
     ok('...a measured badge says the first measure it took: the box and the text, and whether it is in a row', notes[0].m && notes[0].m.row === true && notes[0].m.boxH === 97 && notes[0].m.h === 40 && Math.round(notes[0].m.w) === 300);
     notes.length = 0; go('▲ -1.23');
-    ok('...a text of another shape (the sign and the arrow) says "shape", with the shape now and the one before (digits as 0)', notes.length === 1 && notes[0].why === 'shape' && notes[0].key.startsWith('▲ -0.00|') && notes[0].prev.startsWith('▼ +0.00|'), JSON.stringify(notes));
+    ok('...a text of another shape (the sign and the arrow) says "shape", with the shape now and the one before (digits as 0)', notes.length === 1 && notes[0].why === 'shape' && notes[0].key!.startsWith('▲ -0.00|') && notes[0].prev!.startsWith('▼ +0.00|'), JSON.stringify(notes));
     notes.length = 0; for (let i = 0; i < D.RECHECK; i++) go('▲ -1.2' + (i % 10));
     ok('...every RECHECK-th time it says "recheck"', notes.filter(x => x.why === 'recheck').length === 1 && notes.filter(x => x.why === 'skip').length === D.RECHECK - 1 && notes[D.RECHECK - 1].why === 'recheck' && notes[D.RECHECK - 1].how === 'roomy', JSON.stringify(notes.map(x => x.why)));
     notes.length = 0; const tight = rowM({ n: 0 }, 20);
     const rt = rootOf([]); go('▼ +1.23', tight, rt); go('▼ +1.24', tight, rt); go('▼ +1.25', tight, rt);
-    ok('...a badge that had to shrink says "shrunk" with how many steps; after that it is left alone and says "skip" with how "kept" (1.60.7: it was given the smaller size that was found)', notes.length === 3 && notes[0].how === 'shrunk' && notes[0].steps >= 1 && notes[0].why === 'first' && notes[1].why === 'skip' && notes[1].how === 'kept' && notes[2].why === 'skip' && notes[2].how === 'kept', JSON.stringify(notes.map(x => [x.why, x.how, x.steps])));
-    notes.length = 0; const col = (b: any) => { const em = emOf(b); return { row: false, boxW: 300 * em / 0.95 + 5, boxH: 60, w: 300 * em / 0.95, h: 20, em }; };
+    ok('...a badge that had to shrink says "shrunk" with how many steps; after that it is left alone and says "skip" with how "kept" (1.60.7: it was given the smaller size that was found)', notes.length === 3 && notes[0].how === 'shrunk' && notes[0].steps! >= 1 && notes[0].why === 'first' && notes[1].why === 'skip' && notes[1].how === 'kept' && notes[2].why === 'skip' && notes[2].how === 'kept', JSON.stringify(notes.map(x => [x.why, x.how, x.steps])));
+    notes.length = 0; const col = (b: DeltaTestBadge) => { const em = emOf(b); return { row: false, boxW: 300 * em / 0.95 + 5, boxH: 60, w: 300 * em / 0.95, h: 20, em }; };
     const rc = rootOf([]); go('▼ +1.23', col, rc); go('▼ +1.24', col, rc);
     ok('...a badge in a column that fits without a tenth of spare width says "tight" (not roomy, not shrunk) and is measured again', notes.length === 2 && notes[0].how === 'tight' && notes[0].steps === 0 && notes[1].why === 'again' && notes[1].how === 'tight', JSON.stringify(notes));
     notes.length = 0; const rs = rootOf([]); go('▼ +1.23', tight, rs);
-    ok('...the note carries the FIRST measure (the full-size text), not the one after the shrink', notes.length === 1 && notes[0].how === 'shrunk' && Math.round(notes[0].m.w) === 300 && notes[0].steps >= 1, JSON.stringify(notes[0].m));
+    ok('...the note carries the FIRST measure (the full-size text), not the one after the shrink', notes.length === 1 && notes[0].how === 'shrunk' && Math.round(notes[0].m!.w) === 300 && notes[0].steps! >= 1, JSON.stringify(notes[0].m));
     ok('...a measure with any of box width, box height, text width, text height at 0 is "unknown"', [{ boxW: 0, boxH: 60, w: 50, h: 20, em: 0.95 }, { boxW: 100, boxH: 0, w: 50, h: 20, em: 0.95 }, { boxW: 100, boxH: 60, w: 0, h: 20, em: 0.95 }, { boxW: 100, boxH: 60, w: 50, h: 0, em: 0.95 }].every((bad) => { notes.length = 0; go('▼ +1.23', () => bad, rootOf([])); return notes.length === 1 && notes[0].how === 'unknown'; }));
     notes.length = 0; go('▼ +1.23', () => ({ boxW: 0, boxH: 0, w: 0, h: 0, em: 0 }), rootOf([]));
     ok('...a badge that is not on the screen yet (nothing to measure) says "unknown"', notes.length === 1 && notes[0].how === 'unknown' && notes[0].steps === 0, JSON.stringify(notes));
@@ -419,20 +446,20 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('...a widget with two badges tells about each of them', notes.map(x => x.why).join() === 'first,first,skip,skip'); }
 
   // ---- 1.60.7: a badge that had to be made smaller keeps the size it came out at (for the same shape of text and the same widget), and is not measured at every update ----
-  { const lenModel = (room: number, c?: any, boxH = 60) => (b: any) => { if (c) c.n++; const em = emOf(b), len = (b.textContent || '').length; return { boxW: room, boxH, w: 50 * len * em / 0.95, h: 20 * em / 0.95, em }; }; // (the text is as wide as it is long)
-    const go = (r: any, text: string, m: any, own?: string, cls?: any, st?: any, note?: any) => { const b = qbadge(text, own, cls, st === undefined && own ? 'font-size:' + own : st); r.querySelectorAll = () => [b]; D.fitQuick(r, m, note); return b; };
-    { const root = rootOf([]), c = { n: 0 }, m = lenModel(200, c), notes: any[] = [];
-      const first = go(root, '▼ +1.23', m, '', undefined, undefined, (x: any) => notes.push(x)), n1 = c.n;
+  { const lenModel = (room: number, c?: DeltaTestCalls, boxH = 60) => (b: DeltaTestBadge) => { if (c) c.n++; const em = emOf(b), len = (b.textContent || '').length; return { boxW: room, boxH, w: 50 * len * em / 0.95, h: 20 * em / 0.95, em }; }; // (the text is as wide as it is long)
+    const go = (r: DeltaTestRoot, text: string, m: DeltaTestModel, own?: string, cls?: string, st?: string, note?: (x: DeltaTestFitNote) => void) => { const b = qbadge(text, own, cls, st === undefined && own ? 'font-size:' + own : st); r.querySelectorAll = () => [b]; D.fitQuick(r, m, note); return b; };
+    { const root = rootOf([]), c = { n: 0 }, m = lenModel(200, c), notes: DeltaTestFitNote[] = [];
+      const first = go(root, '▼ +1.23', m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x)), n1 = c.n;
       ok('a badge that is too wide is made smaller at its first look, as before', first.props['font-size!'] === 'important' && /^[\d.]+em$/.test(first.props['font-size']) && 50 * 7 * emOf(first) / 0.95 <= 200.5 && emOf(first) < 0.6 && n1 >= 2 && n1 <= 3, JSON.stringify([n1, first.props]));
-      const later = []; for (let i = 0; i < 10; i++) later.push(go(root, '▼ +1.2' + (i % 10), m, '', undefined, undefined, (x: any) => notes.push(x)));
+      const later = []; for (let i = 0; i < 10; i++) later.push(go(root, '▼ +1.2' + (i % 10), m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x)));
       ok('...the next badges (new elements, full size again) of the same shape get that very size, set so it wins over the markup, without a measure', c.n === n1 && later.every(b => b.props['font-size'] === first.props['font-size'] && b.props['font-size!'] === 'important'), JSON.stringify([c.n, n1]));
       ok('...they remember the size of the markup too (here none), so a later fit() can give the full size back', later.every(b => b.dataset.fit === ''));
       ok('...and the report hears "skip" with "kept" for each of them', notes.slice(1).length === 10 && notes.slice(1).every(x => x.why === 'skip' && x.how === 'kept') && notes[0].why === 'first' && notes[0].how === 'shrunk', JSON.stringify(notes.map(x => [x.why, x.how])));
     }
     { const root = rootOf([]), c = { n: 0 }, m = lenModel(200, c), own = 'calc(.95em*0.9)';
-      const first = go(root, '▼ +1.23', m, own); const n1 = c.n; const next: any = go(root, '▼ +1.24', m, own);
+      const first = go(root, '▼ +1.23', m, own); const n1 = c.n; const next = go(root, '▼ +1.24', m, own);
       ok('a badge with a size of its own (the "Size of the badge" setting) is kept at the smaller size too, and still remembers its own size', c.n === n1 && next.props['font-size'] === first.props['font-size'] && next.props['font-size!'] === 'important' && next.dataset.fit === own && first.props['font-size'] !== own && /em$/.test(next.props['font-size']));
-      const bigger: any = go(root, '▼ +1.24', m, 'calc(.95em*0.5)');
+      const bigger = go(root, '▼ +1.24', m, 'calc(.95em*0.5)');
       ok('...but a badge with another size of its own (its style says so) is another shape and is measured again', c.n > n1 && bigger.dataset.fit === 'calc(.95em*0.5)'); }
     { const root = rootOf([]), c = { n: 0 }, m = lenModel(200, c);
       go(root, '▼ +1.23', m); const n1 = c.n; const longer = go(root, '▼ +10.23', m), n2 = c.n;
@@ -441,42 +468,42 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
       ok('...and that size is kept for that shape, in turn', c.n === n2 && again.props['font-size'] === longer.props['font-size']);
       const back = go(root, '▼ +1.50', m);
       ok('...going back to the first shape measures it again (only the last shape is remembered) and gives the first size', c.n > n2 && 50 * 7 * emOf(back) / 0.95 <= 200.5 && emOf(back) > emOf(longer)); }
-    { const root = rootOf([]), c = { n: 0 }, notes: any[] = [], note = (x: any) => notes.push(x); let room = 200;
-      const m = (b: any) => lenModel(room, c)(b);
+    { const root = rootOf([]), c = { n: 0 }, notes: DeltaTestFitNote[] = [], note = (x: DeltaTestFitNote) => notes.push(x); let room = 200;
+      const m = (b: DeltaTestBadge) => lenModel(room, c)(b);
       go(root, '▼ +1.23', m, '', undefined, undefined, note); const n1 = c.n; let last;
       room = 100; // (the room became smaller without anybody telling: nothing is measured until the regular check)
       for (let i = 1; i < D.RECHECK; i++) last = go(root, '▼ +1.2' + (i % 10), m, '', undefined, undefined, note);
-      ok('how long it is kept: until the RECHECK-th look, not for ever; up to there the size found before is used (also when the room has changed)', c.n === n1 && 50 * 7 * emOf(last) / 0.95 > 100.5 && notes.slice(1).every(x => x.why === 'skip' && x.how === 'kept') && notes.length === D.RECHECK);
+      ok('how long it is kept: until the RECHECK-th look, not for ever; up to there the size found before is used (also when the room has changed)', c.n === n1 && 50 * 7 * emOf(last!) / 0.95 > 100.5 && notes.slice(1).every(x => x.why === 'skip' && x.how === 'kept') && notes.length === D.RECHECK);
       last = go(root, '▼ +1.29', m, '', undefined, undefined, note);
       ok('...at the RECHECK-th look it is measured again ("recheck", how "shrunk"), and the size follows the room', c.n > n1 && notes[notes.length - 1].why === 'recheck' && notes[notes.length - 1].how === 'shrunk' && 50 * 7 * emOf(last) / 0.95 <= 100.5, JSON.stringify(notes[notes.length - 1]));
       const n2 = c.n; for (let i = 0; i < 5; i++) go(root, '▼ +1.2' + i, m);
       ok('...and the new size is kept in turn', c.n === n2); }
-    { const root = rootOf([]), c = { n: 0 }; let room = 200; const m = (b: any) => lenModel(room, c)(b);
+    { const root = rootOf([]), c = { n: 0 }; let room = 200; const m = (b: DeltaTestBadge) => lenModel(room, c)(b);
       const a = go(root, '▼ +1.23', m); const n1 = c.n; room = 120;
       const rb = go(root, '▼ +1.24', m); D.fit(root, m); // the widget or the window changed size: the ResizeObserver calls fit() (here it fits the badge that is there)
       ok('when the widget changes size (fit(), the ResizeObserver) the kept size is forgotten: the badge is measured again and fits the new room', c.n > n1 && 50 * 7 * emOf(rb) / 0.95 <= 120.5 && emOf(rb) < emOf(a));
       const n2 = c.n, after = go(root, '▼ +1.25', m);
       ok('...the next update measures it once more (nothing is kept after a resize) and then keeps the new size', c.n > n2 && 50 * 7 * emOf(after) / 0.95 <= 120.5 && (go(root, '▼ +1.26', m), c.n === n2 + (c.n - n2)) && (() => { const k = c.n; go(root, '▼ +1.27', m); return c.n === k; })()); }
-    { const root = rootOf([]), c = { n: 0 }, notes: any[] = [];
-      const m = (b: any) => { c.n++; const em = emOf(b); return { boxW: 200, boxH: 60, w: 300 * em / 0.95 + 150, h: 20, em }; }; // (a part of the badge does not scale with the text: three tries are not enough to make it fit)
-      for (let i = 0; i < 6; i++) go(root, '1.2' + i, m, '', undefined, undefined, (x: any) => notes.push(x));
+    { const root = rootOf([]), c = { n: 0 }, notes: DeltaTestFitNote[] = [];
+      const m = (b: DeltaTestBadge) => { c.n++; const em = emOf(b); return { boxW: 200, boxH: 60, w: 300 * em / 0.95 + 150, h: 20, em }; }; // (a part of the badge does not scale with the text: three tries are not enough to make it fit)
+      for (let i = 0; i < 6; i++) go(root, '1.2' + i, m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x));
       ok('a badge that does not fit in the end (three tries were not enough) is not kept: it is measured at every update, as before', c.n >= 12 && notes.every(x => x.why !== 'skip') && notes.every(x => x.steps === 3), JSON.stringify([c.n, notes.map(x => [x.why, x.steps])])); }
-    { const root = rootOf([]), c = { n: 0 }, notes: any[] = [];
-      const m = (b: any) => { c.n++; return { boxW: 10, boxH: 10, w: 1000, h: 1000, em: emOf(b) }; }; // (it never fits, however small: the smallest size, a fifth)
-      const sizes = []; for (let i = 0; i < 6; i++) sizes.push(emOf(go(root, '1.2' + i, m, '', undefined, undefined, (x: any) => notes.push(x))));
+    { const root = rootOf([]), c = { n: 0 }, notes: DeltaTestFitNote[] = [];
+      const m = (b: DeltaTestBadge) => { c.n++; return { boxW: 10, boxH: 10, w: 1000, h: 1000, em: emOf(b) }; }; // (it never fits, however small: the smallest size, a fifth)
+      const sizes = []; for (let i = 0; i < 6; i++) sizes.push(emOf(go(root, '1.2' + i, m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x))));
       ok('a badge at the smallest size (a fifth) cannot get any smaller by being measured again: it is kept at that size like any other', c.n === 1 && sizes.every(x => Math.abs(x - 0.19) < 1e-9) && notes.slice(1).every(x => x.why === 'skip' && x.how === 'kept'), JSON.stringify([c.n, sizes, notes.map(x => x.why)]));
-      go(root, '▲ +10.23', m, '', undefined, undefined, (x: any) => notes.push(x));
+      go(root, '▲ +10.23', m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x));
       ok('...but a new shape is measured again, and at the regular check too', c.n === 2 && notes[notes.length - 1].why === 'shape'); }
-    { const root = rootOf([]), c = { n: 0 }, notes: any[] = [];
-      const m = (b: any) => { c.n++; if (c.n % 2 === 0) return { boxW: 0, boxH: 0, w: 0, h: 0, em: 0 }; return lenModel(200)(b); }; // (the badge cannot be measured any more after the first step: it was never seen to fit)
-      for (let i = 0; i < 6; i++) go(root, '▼ +1.2' + i, m, '', undefined, undefined, (x: any) => notes.push(x));
+    { const root = rootOf([]), c = { n: 0 }, notes: DeltaTestFitNote[] = [];
+      const m = (b: DeltaTestBadge) => { c.n++; if (c.n % 2 === 0) return { boxW: 0, boxH: 0, w: 0, h: 0, em: 0 }; return lenModel(200)(b); }; // (the badge cannot be measured any more after the first step: it was never seen to fit)
+      for (let i = 0; i < 6; i++) go(root, '▼ +1.2' + i, m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x));
       ok('a badge that was made smaller but could not be measured afterwards (so it was never seen to fit) is not kept: it is measured at every update', notes.every(x => x.why !== 'skip') && c.n >= 6, JSON.stringify(notes.map(x => x.why))); }
-    { const root = rootOf([]), c = { n: 0 }, notes: any[] = [];
-      const m = (b: any) => { c.n++; const em = emOf(b), len = (b.textContent || '').length; return { boxW: 50 * len * em / 0.95 + 5, boxH: 60, w: 50 * len * em / 0.95, h: 20, em }; }; // (fits without a tenth to spare)
-      for (let i = 0; i < 6; i++) go(root, '1.2' + i, m, '', undefined, undefined, (x: any) => notes.push(x));
+    { const root = rootOf([]), c = { n: 0 }, notes: DeltaTestFitNote[] = [];
+      const m = (b: DeltaTestBadge) => { c.n++; const em = emOf(b), len = (b.textContent || '').length; return { boxW: 50 * len * em / 0.95 + 5, boxH: 60, w: 50 * len * em / 0.95, h: 20, em }; }; // (fits without a tenth to spare)
+      for (let i = 0; i < 6; i++) go(root, '1.2' + i, m, '', undefined, undefined, (x: DeltaTestFitNote) => notes.push(x));
       ok('a badge that fitted at once without room to spare ("tight", nothing to remember) is still measured at every update', c.n === 6 && notes.every(x => x.how === 'tight')); }
-    { const root = rootOf([]), c = { n: 0 }; let both: any = [qbadge('▼ +1.23'), qbadge('1.23')]; root.querySelectorAll = () => both;
-      const m = (b: any) => { c.n++; const em = emOf(b), len = (b.textContent || '').length; return { boxW: len > 5 ? 200 : 900, boxH: 60, w: 50 * len * em / 0.95, h: 20 * em / 0.95, em }; };
+    { const root = rootOf([]), c = { n: 0 }; let both: DeltaTestBadge[] = [qbadge('▼ +1.23'), qbadge('1.23')]; root.querySelectorAll = () => both;
+      const m = (b: DeltaTestBadge) => { c.n++; const em = emOf(b), len = (b.textContent || '').length; return { boxW: len > 5 ? 200 : 900, boxH: 60, w: 50 * len * em / 0.95, h: 20 * em / 0.95, em }; };
       D.fitQuick(root, m); const n1 = c.n; const p = both; both = [qbadge('▼ +1.24'), qbadge('1.24')]; D.fitQuick(root, m);
       ok('a widget with two badges keeps each on its own: the one that had to shrink gets its size, the one that did not stays as it is', c.n === n1 && both[0].props['font-size'] === p[0].props['font-size'] && both[0].props['font-size'] !== undefined && both[1].props['font-size'] === undefined && both[1].dataset.fit === undefined); }
     { // the same sequence with the memory (fitQuick) and without (every badge measured: fit on a fresh badge): the badges come out the same, however the texts and the room change

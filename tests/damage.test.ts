@@ -1,17 +1,19 @@
 // 1.10.0: the Damage System. The pure rules (damage.js): the levels of a Damage System, the level damage points have reached, the damage points a hit gives (a fragile car),
 // the lap by which a car should be in the pits, the moment a repair is done and the words.
 const D = require('../renderer/damage.js');
+/** A level of a cleaned Damage System (D.clean, renderer/damage.js). */
+type DamageLevelRule = SF.DamageSettings['levels'][number];
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---- the record ----
 ok('no record: no rules', D.clean(null) === null && D.clean(undefined) === null && D.clean('x') === null);
 { const c = D.clean({ ...D.defaults(), stop: 'overlap' }, 25);
   ok('the defaults are the four examples: 3 light (10 s), 6 medium (15 s), 9 heavy (20 s, as fast as you can), 10 critical (retire)',
-    same(c.levels.map((l: any) => [l.name, l.from, l.seconds, l.urgent, l.action]), [['Light damage', 3, 10, false, 'repair'], ['Medium damage', 6, 15, false, 'repair'], ['Heavy damage', 9, 20, true, 'repair'], ['Critical damage', 10, 0, true, 'retire']]));
-  ok('...a level has its time in milliseconds', same(c.levels.map((l: any) => l.ms), [10000, 15000, 20000, 0]));
-  ok('...heavy damage must be in the pits within 3 laps, critical within 1', same(c.levels.map((l: any) => l.within), [0, 0, 3, 1]));
+    same(c.levels.map((l: DamageLevelRule) => [l.name, l.from, l.seconds, l.urgent, l.action]), [['Light damage', 3, 10, false, 'repair'], ['Medium damage', 6, 15, false, 'repair'], ['Heavy damage', 9, 20, true, 'repair'], ['Critical damage', 10, 0, true, 'retire']]));
+  ok('...a level has its time in milliseconds', same(c.levels.map((l: DamageLevelRule) => l.ms), [10000, 15000, 20000, 0]));
+  ok('...heavy damage must be in the pits within 3 laps, critical within 1', same(c.levels.map((l: DamageLevelRule) => l.within), [0, 0, 3, 1]));
   ok('...and the incidents are Deslot 1, Contact 2 and Hard crash 4', same(c.incidents, [{ name: 'Deslot', points: 1 }, { name: 'Contact', points: 2 }, { name: 'Hard crash', points: 4 }]));
   ok('the deslot time of the track (seconds) is kept in milliseconds', c.deslotMs === 25000 && D.clean({}, 0).deslotMs === 0 && D.clean({}, '').deslotMs === 0 && D.clean({}, -3).deslotMs === 0);
   ok('...the standard settings of a record: at the same time, 1 point for a deslot, 1 for every late lap, 1 for leaving early', c.stop === 'overlap' && c.deslotPoints === 1 && c.latePoints === 1 && c.earlyPoints === 1 && c.on === true); }
@@ -20,7 +22,7 @@ ok('no record: no rules', D.clean(null) === null && D.clean(undefined) === null 
   ok('a record without a deslot setting gives 1 point; 0 means none', D.clean({}).deslotPoints === 1 && D.clean({ deslotPoints: 0 }).deslotPoints === 0 && D.clean({ deslotPoints: '' }).deslotPoints === 1);
   ok('anything but "add" is at the same time', D.clean({ stop: 'x' }).stop === 'overlap' && D.clean({ stop: 'overlap' }).stop === 'overlap'); }
 { const c = D.clean({ levels: [{ name: ' B ', from: 6, seconds: '15', urgency: 'asap', within: '2.7', action: 'dq' }, { name: 'A', from: 3.9, seconds: 5, urgency: 'whenever', within: 0, action: 'weird' }, { name: 'dup', from: 6, seconds: 1 }, { name: 'zero', from: 0 }, { name: 'neg', from: -2 }, null, { name: '', from: 9 }] });
-  ok('levels are sorted by their points, a level that starts at 0 or below is left out, and so is a second level with the same points', same(c.levels.map((l: any) => l.from), [3, 6, 9]));
+  ok('levels are sorted by their points, a level that starts at 0 or below is left out, and so is a second level with the same points', same(c.levels.map((l: DamageLevelRule) => l.from), [3, 6, 9]));
   ok('...points are whole numbers (3.9 is 3), a name is trimmed, a missing name is "Level N" by its place', c.levels[0].name === 'A' && c.levels[1].name === 'B' && c.levels[2].name === 'Level 3');
   ok('...an unknown action is a repair; dq and retire stay', c.levels[0].action === 'repair' && c.levels[1].action === 'dq');
   ok('...the seconds and the deadline (laps, a whole number) are read', c.levels[1].seconds === 15 && c.levels[1].ms === 15000 && c.levels[1].within === 2 && c.levels[1].urgent === true && c.levels[0].urgent === false);
@@ -67,7 +69,7 @@ ok('taking points back is not scaled; nothing is nothing', D.scale(-2, 3) === -2
   ok('seconds as a clock, rounded up', D.secClock(0) === '0:00' && D.secClock(1) === '0:01' && D.secClock(9100) === '0:10' && D.secClock(65000) === '1:05' && D.secClock(-5) === '0:00'); }
 
 // ---- noteOf: the result in words ----
-{ const car = (o: any) => ({ dmg: 0, dmgTotal: 0, dmgOut: '', repairs: [], ...o });
+{ const car = (o: Record<string, unknown>) => ({ dmg: 0, dmgTotal: 0, dmgOut: '', repairs: [], ...o });
   ok('nothing happened: no note', D.noteOf(car({}), [], 0) === '' && D.noteOf(null, [], 0) === '');
   ok('points only, one point is singular', D.noteOf(car({ dmgTotal: 1, dmg: 1 }), [], 0) === '1 damage point, 1 damage point not repaired');
   ok('repairs with the time in the pits', D.noteOf(car({ dmgTotal: 9, repairs: [{ ms: 10000 }, { ms: 15500 }] }), [], 0) === '9 damage points, 2 repairs (25.5 seconds in the pits)');
@@ -75,7 +77,7 @@ ok('taking points back is not scaled; nothing is nothing', D.scale(-2, 3) === -2
   ok('a car that damage put out; the stop that did it is no repair', D.noteOf(car({ dmgTotal: 10, dmg: 10, dmgOut: 'retire', repairs: [{ ms: 0, out: 'retire' }] }), [], 0) === '10 damage points, retired by damage' && D.noteOf(car({ dmgTotal: 10, dmgOut: 'dq' }), [], 0) === '10 damage points, disqualified by damage'); }
 
 // ---- 1.23.0: the damage of a driver in a heat race, added up over its heats and its final ----
-{ const row = (o: any) => ({ damagePoints: 0, repairs: 0, repairMs: 0, ...o });
+{ const row = (o: Record<string, unknown>) => ({ damagePoints: 0, repairs: 0, repairMs: 0, ...o });
   ok('no damage in any heat: no note (and rows that are not there are no trouble)', D.totalNote([], null) === '' && D.totalNote([row({}), {}], null) === '' && D.totalNote(null, undefined) === '' && D.totalNote([row({})], row({})) === '');
   ok('points in one heat', D.totalNote([row({ damagePoints: 1 })], null) === '1 damage point in 1 heat');
   ok('points in several heats (a heat without damage is not counted), a repair with its time in the pits', D.totalNote([row({ damagePoints: 4, repairs: 1, repairMs: 10000 }), row({}), row({ damagePoints: 2 })], null) === '6 damage points in 2 heats, 1 repair (10 seconds in the pits)');

@@ -1,14 +1,27 @@
 // 1.9.0: a race that is interrupted (a crash, a power cut) can be carried on. The engine makes a snapshot of everything that changes in a race and puts it back into an engine made with the same
 // settings; the race comes back paused with its clock where it was. The file that keeps the snapshot sits next to the database.
+/** What mk below is given to make a race (every field has a default). */
+interface ResumeTestOptions {
+  type?: string;
+  duration?: number;
+  laps?: number;
+  /** the Endurance settings on top of the defaults; null: not an Endurance Race */
+  endurance?: Record<string, unknown> | null;
+  entries?: unknown[];
+}
+/** A car of an Endurance Race: the endurance system keeps its swap state in en. */
+interface ResumeTestCar extends SF.Car {
+  en: SF.EnduranceCar;
+}
 const fs = require('fs'), os = require('os'), path = require('path');
 const RE = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), Database = require('../db.js');
 let fails = 0;
-const ok: (...args: any[]) => any = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const ok: (name: string, cond: unknown, more?: unknown) => void = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000, MIN = 60000;
 const roster = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }, { id: 'c', name: 'Cy' }];
-const entry = (lane: number, over?: any) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T' + lane, teamName: 'Team ' + lane, roster, ...over });
-const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 20 : o.duration, laps: o.laps || 0,
+const entry = (lane: number, over?: Record<string, unknown>) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T' + lane, teamName: 'Team ' + lane, roster, ...over });
+const mk = (o: ResumeTestOptions = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 20 : o.duration, laps: o.laps || 0,
   endurance: o.endurance === null ? undefined : En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapMode: 'every', swapEvery: 5, swapWarn: 1, swapGrace: 30, swapPenalty: 2, swapConfirm: 'button', ...(o.endurance || {}) }),
   penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0), entry(1, { driverId: 'b', driverName: 'Bea' })], minLap: 800 });
 const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
@@ -33,7 +46,7 @@ const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC
   ok('...the race is back, paused, with its clock where it was (the race was running when the snapshot was made)', B.status === 'paused' && B.pausedAt === at && B.t0 === 1000 && B.elapsed(0) === at - 1000);
   ok('...the cars have their laps, the driver at the wheel, the points and the swap state', same(B.cars.map((c: SF.Car) => c.laps), A.cars.map((c: SF.Car) => c.laps)) && B.cars[0].driverId === 'c' && B.cars[0].driverName === 'Cy' && B.cars[0].en.swaps === 1 && B.cars[1].points === 3 && same(B.cars[0].en, A.cars[0].en));
   ok('...the log of the race is back, and the engine says how often the race was continued', same(B.events, A.events) && B.resumes === 1 && A.resumes === 0);
-  ok('...the standings are those of the race when it was saved', same(B.standings().map((x: any) => [x.pos, x.car.lane, B.lapsOf(x.car)]), A.standings().map((x: any) => [x.pos, x.car.lane, A.lapsOf(x.car)])));
+  ok('...the standings are those of the race when it was saved', same(B.standings().map((x: SF.RaceStanding) => [x.pos, x.car.lane, B.lapsOf(x.car)]), A.standings().map((x: SF.RaceStanding) => [x.pos, x.car.lane, A.lapsOf(x.car)])));
   // carry on: 90 seconds went by while the app was away (the new clock starts at 500)
   B.resume(500 + 90 * SEC); ok('...resuming shifts the clock, as after any pause: the race time goes on from where it was', B.status === 'running' && B.elapsed(500 + 90 * SEC) === at - 1000 && B.elapsed(500 + 100 * SEC) === at - 1000 + 10 * SEC);
   const n0 = B.cars[1].laps.length, last0 = B.cars[1].last;
@@ -91,9 +104,9 @@ const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC
     return R;
   };
   const plain = run(false), cut = run(true);
-  ok('a race that was interrupted and carried on ends where the same race without the interruption ends: the same laps, swaps and drivers', same(plain.cars.map((c: any) => [c.laps.length, c.en.swaps, c.driverId]), cut.cars.map((c: any) => [c.laps.length, c.en.swaps, c.driverId])));
+  ok('a race that was interrupted and carried on ends where the same race without the interruption ends: the same laps, swaps and drivers', same(plain.cars.map((c: ResumeTestCar) => [c.laps.length, c.en.swaps, c.driverId]), cut.cars.map((c: ResumeTestCar) => [c.laps.length, c.en.swaps, c.driverId])));
   ok('...only the lap that was being driven is left out of the records (one lap per car)', cut.cars.every((c: SF.Car) => c.bad.filter(Boolean).length === 1) && plain.cars.every((c: SF.Car) => c.bad.every((b: boolean) => !b)));
-  ok('...the stints are the same too', same(plain.cars.map((c: any) => c.en.stints.map((q: any) => [q.d, q.l0])), cut.cars.map((c: any) => c.en.stints.map((q: any) => [q.d, q.l0]))));
+  ok('...the stints are the same too', same(plain.cars.map((c: ResumeTestCar) => c.en.stints.map((q: SF.EnduranceCar['stints'][number]) => [q.d, q.l0])), cut.cars.map((c: ResumeTestCar) => c.en.stints.map((q: SF.EnduranceCar['stints'][number]) => [q.d, q.l0]))));
 }
 
 // ---- the file ----
@@ -122,10 +135,10 @@ const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC
 // The save point (the snapshot of the race, every few seconds) compared every field of every car with the entry by turning both into text. For a picture of a megabyte that is two megabytes of text per field per car,
 // at every save point: on the test setup 90 to 160 ms of the screen update. A field that is the very same value is left alone now.
 { const PIC = 'data:image/jpeg;base64,' + 'QUJD'.repeat(500000); // 2 million characters
-  const withPic = (lane: number, over?: any) => entry(lane, { carPicture: PIC, avatar: PIC + 'x'.repeat(lane), ...over });
+  const withPic = (lane: number, over?: Record<string, unknown>) => entry(lane, { carPicture: PIC, avatar: PIC + 'x'.repeat(lane), ...over });
   const A = mk({ entries: [withPic(0), withPic(1, { driverId: 'b', driverName: 'Bea' })] }); A.start(1000); drive(A, 0, 1000, 1000 + 2 * MIN); A.cross(1, 1000 + 40 * SEC);
   const real = JSON.stringify; let biggest = 0, calls = 0;
-  JSON.stringify = function (v, ...r) { calls++; if (typeof v === 'string') biggest = Math.max(biggest, v.length); return (real as any).call(this, v, ...r); };
+  JSON.stringify = function (v, ...r) { calls++; if (typeof v === 'string') biggest = Math.max(biggest, v.length); return (real as (this: unknown, value: unknown, ...rest: unknown[]) => string).call(this, v, ...r); };
   let snap; try { snap = A.snapshot(1000 + 2 * MIN + 100); } finally { JSON.stringify = real; }
   ok('a snapshot of cars with pictures of 2 million characters never turns one of them into text', biggest < 100000 && calls > 0, biggest);
   ok('...the pictures are not in it (they are made again from the entry), the laps are', !('carPicture' in snap.cars[0]) && !('avatar' in snap.cars[1]) && snap.cars[0].laps.length === 4 && snap.cars[1].laps.length === 1 && real(snap).length < 5000);

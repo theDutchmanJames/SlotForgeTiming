@@ -9,10 +9,23 @@ const { code, has } = require('./source.cjs');
 const LT = require('../renderer/layouttry.js');
 
 // a small stand-in for the page: elements, text, a template that reads simple markup, and a walker over elements and text
-function node(type: number, props: any) {
+/** A node of the stand-in page: an element (1), a text (3) or a fragment (11), with what layouttry.js and the test read of it. */
+interface EditorSpeedNode {
+  nodeType: number;
+  nodeName?: string;
+  data?: string;
+  ownerDocument?: unknown;
+  childNodes: EditorSpeedNode[];
+  attributes: { name: string; value: string }[];
+  /** an element only */
+  getAttribute?(this: EditorSpeedNode, n: string): string | null;
+  /** an element only */
+  setAttribute?(this: EditorSpeedNode, n: string, v: string): void;
+}
+function node(type: number, props: Partial<EditorSpeedNode>): EditorSpeedNode {
   return { nodeType: type, childNodes: [], attributes: [], ...props };
 }
-function parse(html: string, doc: any) {
+function parse(html: string, doc: unknown): EditorSpeedNode {
   const root = node(11, { ownerDocument: doc }),
     stack = [root];
   for (const m of html.matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
@@ -24,12 +37,12 @@ function parse(html: string, doc: any) {
       const el = node(1, {
         nodeName: m[2].toUpperCase(),
         attributes: attrs,
-        getAttribute(n: string) {
-          const a = this.attributes.find((x: any) => x.name === n);
+        getAttribute(this: EditorSpeedNode, n: string) {
+          const a = this.attributes.find(x => x.name === n);
           return a ? a.value : null;
         },
-        setAttribute(n: string, v: string) {
-          const a = this.attributes.find((x: any) => x.name === n);
+        setAttribute(this: EditorSpeedNode, n: string, v: string) {
+          const a = this.attributes.find(x => x.name === n);
           if (a) a.value = v;
           else this.attributes.push({ name: n, value: v });
         }
@@ -43,19 +56,19 @@ function parse(html: string, doc: any) {
 const doc = {
   createElement: () => ({
     set innerHTML(h: string) {
-      (this as any).content = parse(h, doc);
+      (this as { content?: EditorSpeedNode }).content = parse(h, doc);
     }
   }),
-  createTreeWalker(root: any) {
-    const list: any[] = [];
-    const walk = (n: any) => n.childNodes.forEach((c: any) => (list.push(c), walk(c)));
+  createTreeWalker(root: EditorSpeedNode) {
+    const list: EditorSpeedNode[] = [];
+    const walk = (n: EditorSpeedNode): void => n.childNodes.forEach(c => (list.push(c), walk(c)));
     walk(root);
     let i = -1;
     return { nextNode: () => list[++i] || null };
   }
 };
 const live = (html: string) => Object.assign(parse(html, doc), { ownerDocument: doc });
-const texts = (n: any) => n.childNodes.map((c: any) => (c.nodeType === 3 ? c.data : texts(c))).join('');
+const texts = (n: EditorSpeedNode): string => n.childNodes.map(c => (c.nodeType === 3 ? c.data : texts(c))).join('');
 
 test('only the numbers moved: they are written into the widget as it stands, and the sizes a fit set are kept', () => {
   const last = '<div class="aio-box"><b>Lap 3</b> <span data-p="42">9.734</span></div>',
@@ -65,8 +78,8 @@ test('only the numbers moved: they are written into the widget as it stands, and
   box.attributes.push({ name: 'style', value: '--aio-primary:31px' }); // (set by the last fit)
   assert.equal(LT.patchDigits(val, last, next), true);
   assert.equal(texts(val), 'Lap 4 9.559');
-  assert.equal(box.getAttribute('style'), '--aio-primary:31px', 'the fit is kept');
-  assert.equal(box.childNodes[2].getAttribute('data-p'), '47', 'a number in an attribute follows too');
+  assert.equal(box.getAttribute!('style'), '--aio-primary:31px', 'the fit is kept');
+  assert.equal(box.childNodes[2].getAttribute!('data-p'), '47', 'a number in an attribute follows too');
 });
 
 test('anything but the numbers changed: drawn and fitted afresh', () => {

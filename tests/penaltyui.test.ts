@@ -1,6 +1,51 @@
 // 1.15.0: the penalty panel (renderer/penaltyui.js) on its own: the table of points and penalties for each lane, what the buttons do and when they are off, the log, and what happens when the drivers change.
 // The panel is the same on the Race Director page and on the Race tab; the screen tests (live, racefolders) check it in place, this one checks the rules with stand-in rows.
 const vm = require('vm'), fs = require('fs'), path = require('path');
+/** A stand-in button of the penalty panel: a special penalty to give (page() below). */
+interface PenaltyFakeButton {
+  disabled: boolean;
+  dataset?: { type: string };
+}
+/** A stand-in row of the penalty table, made for every data-row of its html (page() below). */
+interface PenaltyFakeRow {
+  pts: { textContent: string };
+  sec: { textContent: string };
+  pend: { textContent: string };
+  plus: PenaltyFakeButton;
+  minus: PenaltyFakeButton;
+  assigns: PenaltyFakeButton[];
+  querySelector?: (sel: string) => unknown;
+  querySelectorAll?: (sel: string) => PenaltyFakeButton[];
+}
+/** The stand-in box the panel is built in: its html, its rows and the log, and the click handler the panel puts on it. */
+interface PenaltyFakeBox {
+  innerHTML: string;
+  querySelector: (sel: string) => PenaltyFakeRow | { innerHTML: string } | null;
+  onclick: (e: { target: unknown }) => void;
+}
+/** The stand-in page page() makes: the rows by lane, the log, how often the html was set, the commands sent, and a click on a button. */
+interface PenaltyFakePage {
+  rows: Record<number, PenaltyFakeRow>;
+  log: { innerHTML: string };
+  sets: number;
+  sent: unknown[];
+  box: PenaltyFakeBox;
+  click: (cmd: string, lane: number, extra?: Record<string, string>, disabled?: boolean) => void;
+}
+/** A car of the stand-in engine: the fields the panel reads. */
+interface PenaltyFakeCar {
+  lane: number;
+  driverName: string;
+  points: number;
+  dq: boolean;
+  pending: { name: string }[];
+}
+/** The stand-in engine the panel is given: its cars, its events and the time a car's points cost. */
+interface PenaltyFakeEngine {
+  cars: PenaltyFakeCar[];
+  events: Record<string, unknown>[];
+  penMs: (c: PenaltyFakeCar) => number;
+}
 let fails = 0;
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const ctx = vm.createContext({ console, TyreWear: require('../renderer/tyrewear.js'), SafetyCar: require('../renderer/safetycar.js') }); // (the app has TyreWear in the same page: the log words a missed mandatory stop with it)
@@ -8,7 +53,7 @@ const PenaltyPanel = vm.runInContext(fs.readFileSync(path.join(__dirname, '../re
 
 // a stand-in for the page: when the html is set, a row with its cells and buttons is made for every data-row in it
 function page() {
-  const pg: any = { rows: {}, log: { innerHTML: '' }, sets: 0, sent: [] };
+  const pg = { rows: {}, log: { innerHTML: '' }, sets: 0, sent: [] as unknown[] } as PenaltyFakePage; // (box and click are added below)
   let html = '';
   pg.box = {
     get innerHTML() { return html; },
@@ -16,7 +61,7 @@ function page() {
       html = h; pg.sets++; pg.rows = {};
       const parts = h.split('data-row="').slice(1);
       parts.forEach(chunk => {
-        const lane = Number(chunk.slice(0, chunk.indexOf('"'))), r: any = { pts: { textContent: '' }, sec: { textContent: '' }, pend: { textContent: '' }, plus: { disabled: false }, minus: { disabled: false }, assigns: [] };
+        const lane = Number(chunk.slice(0, chunk.indexOf('"'))), r: PenaltyFakeRow = { pts: { textContent: '' }, sec: { textContent: '' }, pend: { textContent: '' }, plus: { disabled: false }, minus: { disabled: false }, assigns: [] };
         const n = (chunk.split('</tr>')[0].match(/data-cmd="assign"/g) || []).length; for (let i = 0; i < n; i++) r.assigns.push({ disabled: false, dataset: { type: String(i) } });
         r.querySelector = (sel: string) => (sel === '.dir-pts' ? r.pts : sel === '.dir-sec' ? r.sec : sel === '.dir-pend' ? r.pend : sel === '[data-n="1"]' ? r.plus : sel === '[data-n="-1"]' ? r.minus : null);
         r.querySelectorAll = (sel: string) => (sel === '[data-cmd="assign"]' ? r.assigns : []);
@@ -24,12 +69,12 @@ function page() {
       });
     },
     querySelector: (sel: string) => (sel === '#dir-log' ? pg.log : (/^\[data-row="(\d+)"\]$/.exec(sel) ? pg.rows[Number(/(\d+)/.exec(sel)![1])] || null : null)),
-  };
-  pg.click = (cmd: string, lane: number, extra: any = {}, disabled = false) => pg.box.onclick({ target: { closest: (s: string) => (s === '[data-cmd]' ? { dataset: { cmd, lane: String(lane), ...extra }, disabled } : null) } });
+  } as PenaltyFakeBox;
+  pg.click = (cmd: string, lane: number, extra: Record<string, string> = {}, disabled = false) => pg.box.onclick({ target: { closest: (s: string) => (s === '[data-cmd]' ? { dataset: { cmd, lane: String(lane), ...extra }, disabled } : null) } });
   return pg;
 }
-const car = (lane: number, over: any = {}) => ({ lane, driverName: 'D' + (lane + 1), points: 0, dq: false, pending: [], ...over });
-const mkEng = (cars: any, events = []) => ({ cars, events, penMs: (c: any) => c.points * 1000 });
+const car = (lane: number, over: Partial<PenaltyFakeCar> = {}): PenaltyFakeCar => ({ lane, driverName: 'D' + (lane + 1), points: 0, dq: false, pending: [], ...over });
+const mkEng = (cars: PenaltyFakeCar[], events: Record<string, unknown>[] = []): PenaltyFakeEngine => ({ cars, events, penMs: (c: PenaltyFakeCar) => c.points * 1000 });
 const types = [{ name: 'Drivethrough', cost: 2 }, { name: 'Stop-and-Go', cost: 4 }];
 const cfg = { on: true, types };
 
@@ -44,7 +89,7 @@ say('without special penalties the row has the two point buttons only', !Penalty
 // ---- a race without a penalty system ----
 {
   const pg = page(), eng = mkEng([car(0)]);
-  const p = PenaltyPanel.build(pg.box, { eng: () => eng, entries, cfg: () => ({ on: false, types: [] }), phase: () => 'running', send: (x: any) => pg.sent.push(x) });
+  const p = PenaltyPanel.build(pg.box, { eng: () => eng, entries, cfg: () => ({ on: false, types: [] }), phase: () => 'running', send: (x: unknown) => pg.sent.push(x) });
   p.update();
   say('no penalty system: the panel says so and does nothing else', pg.box.innerHTML === PenaltyPanel.NONE && pg.box.innerHTML.includes('no penalty system') && pg.sent.length === 0);
 }
@@ -52,18 +97,18 @@ say('without special penalties the row has the two point buttons only', !Penalty
 // ---- the numbers and which buttons are on ----
 {
   const pg = page(), cars = [car(0, { points: 3, pending: [{ name: 'Drivethrough' }] }), car(1, { points: 0 }), car(2, { points: 12, dq: true })];
-  let phase = 'running'; const eng: any = mkEng(cars);
+  let phase = 'running'; const eng: PenaltyFakeEngine = mkEng(cars);
   const es = [0, 1, 2].map(l => ({ lane: l, driverName: 'D' + (l + 1) }));
-  const p = PenaltyPanel.build(pg.box, { eng: () => eng, entries: es, cfg: () => cfg, phase: () => phase, send: (x: any) => pg.sent.push(x) });
+  const p = PenaltyPanel.build(pg.box, { eng: () => eng, entries: es, cfg: () => cfg, phase: () => phase, send: (x: unknown) => pg.sent.push(x) });
   say('points, the time penalty and what is not served yet are shown for each lane', pg.rows[0].pts.textContent === '3' && pg.rows[0].sec.textContent === '+3 s' && pg.rows[0].pend.textContent === 'Drivethrough' && pg.rows[1].pts.textContent === '0' && pg.rows[1].sec.textContent === '–' && pg.rows[1].pend.textContent === '–');
   say('a disqualified car shows DQ', pg.rows[2].pts.textContent === 'DQ');
   say('while the race runs: +1 is on, −1 only with points to take back, a special penalty only when the points pay for it', pg.rows[0].plus.disabled === false && pg.rows[0].minus.disabled === false && pg.rows[1].plus.disabled === false && pg.rows[1].minus.disabled === true
-    && pg.rows[0].assigns[0].disabled === false && pg.rows[0].assigns[1].disabled === true && pg.rows[1].assigns.every((b: any) => b.disabled === true));
-  say('a disqualified car can be given nothing', pg.rows[2].plus.disabled === true && pg.rows[2].assigns.every((b: any) => b.disabled === true));
+    && pg.rows[0].assigns[0].disabled === false && pg.rows[0].assigns[1].disabled === true && pg.rows[1].assigns.every((b: PenaltyFakeButton) => b.disabled === true));
+  say('a disqualified car can be given nothing', pg.rows[2].plus.disabled === true && pg.rows[2].assigns.every((b: PenaltyFakeButton) => b.disabled === true));
   phase = 'paused'; p.update();
   say('paused: the same as while it runs', pg.rows[0].plus.disabled === false && pg.rows[0].assigns[0].disabled === false);
   phase = 'ready'; p.update();
-  say('before the start and after the end every button is off', [0, 1, 2].every(l => pg.rows[l].plus.disabled && pg.rows[l].minus.disabled && pg.rows[l].assigns.every((b: any) => b.disabled)));
+  say('before the start and after the end every button is off', [0, 1, 2].every(l => pg.rows[l].plus.disabled && pg.rows[l].minus.disabled && pg.rows[l].assigns.every((b: PenaltyFakeButton) => b.disabled)));
   phase = 'running'; cars[1].points = 2.5; cars[1].pending = [{ name: 'A' }, { name: 'B' }]; p.update();
   say('...and they follow the race: more points, more waiting penalties', pg.rows[1].pts.textContent === '2.5' && pg.rows[1].sec.textContent === '+2.5 s' && pg.rows[1].pend.textContent === 'A, B' && pg.rows[1].minus.disabled === false && pg.rows[1].assigns[0].disabled === false);
 
@@ -74,7 +119,7 @@ say('without special penalties the row has the two point buttons only', !Penalty
   say('a button that is off, and a click somewhere else, send nothing', pg.sent.length === 0);
 
   // ---- the log ----
-  const events: any[] = Array.from({ length: 14 }, (_, i) => ({ type: 'penalty', car: 0, delta: 1, points: i + 1, ms: 0 }));
+  const events: Record<string, unknown>[] = Array.from({ length: 14 }, (_, i) => ({ type: 'penalty', car: 0, delta: 1, points: i + 1, ms: 0 }));
   events.push({ type: 'assigned', car: 1, name: 'Stop & Go' }, { type: 'served', car: 1, name: 'Stop & Go' }, { type: 'disqualified', car: 2 }, { type: 'lap', car: 0 });
   eng.events = events; p.update();
   const lines = pg.log.innerHTML.match(/<li>/g) || [];
@@ -114,7 +159,7 @@ say('without special penalties the row has the two point buttons only', !Penalty
 
 // ---- without taking the clicks (the page does it) ----
 {
-  const pg = page(), p = PenaltyPanel.build(pg.box, { eng: () => mkEng([car(0)]), entries: [{ lane: 0, driverName: 'A' }], cfg: () => cfg, phase: () => 'running', send: (x: any) => pg.sent.push(x), bind: false });
+  const pg = page(), p = PenaltyPanel.build(pg.box, { eng: () => mkEng([car(0)]), entries: [{ lane: 0, driverName: 'A' }], cfg: () => cfg, phase: () => 'running', send: (x: unknown) => pg.sent.push(x), bind: false });
   say('with bind false the panel does not take the clicks, and click() still works', pg.box.onclick === undefined && (p.click({ closest: () => ({ dataset: { cmd: 'penalty', lane: '0', n: '1' }, disabled: false }) }), pg.sent.length === 1));
 }
 
