@@ -3,6 +3,13 @@
 const fs = require('fs'),
   path = require('path');
 const A = require('../renderer/adjustpad.js');
+/** A group of adjust pads as adjustpad.js GROUPS lists it: its id, title, setting and standard values. */
+interface AdjustPadTestGroup {
+  id: string;
+  title: string;
+  key: string;
+  defaults: number[];
+}
 let fails = 0;
 const ok = (name: string, cond: boolean) => {
   console.log((cond ? 'ok   ' : 'FAIL ') + name);
@@ -13,11 +20,11 @@ const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 // ---- the groups ----
 ok(
   'five groups, in this order: penalty points, damage points, time, laps, championship points',
-  A.GROUPS.map((g: any) => g.id).join() === 'points,damage,time,laps,champ'
+  A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ'
 );
 ok(
   '...each with a title, a setting of its own and standard values',
-  A.GROUPS.every((g: any) => g.title && /^pad[A-Z]/.test(g.key) && g.defaults.length > 0 && new Set(A.GROUPS.map((x: any) => x.key)).size === 5)
+  A.GROUPS.every((g: AdjustPadTestGroup) => g.title && /^pad[A-Z]/.test(g.key) && g.defaults.length > 0 && new Set(A.GROUPS.map((x: AdjustPadTestGroup) => x.key)).size === 5)
 );
 ok(
   '...the standard values',
@@ -114,18 +121,18 @@ ok(
 );
 ok(
   'the minus button is the same colour, darker and less coloured than the plus button (in every group)',
-  A.GROUPS.every((g: any) => {
+  A.GROUPS.every((g: AdjustPadTestGroup) => {
     const l = A.look(g.id);
     return A.lum(l.minus) < A.lum(l.plus) && hsl(l.minus).S < hsl(l.plus).S && hsl(l.minus).L < hsl(l.plus).L;
   })
 );
 ok(
   '...but not grey: it is still recognisably the same hue family (the minus buttons of two groups differ)',
-  new Set(A.GROUPS.map((g: any) => A.look(g.id).minus)).size === 5
+  new Set(A.GROUPS.map((g: AdjustPadTestGroup) => A.look(g.id).minus)).size === 5
 );
 ok(
   'the letters on every button can be read (contrast of at least 4.4 to 1), dark on light and white on dark',
-  A.GROUPS.every((g: any) => {
+  A.GROUPS.every((g: AdjustPadTestGroup) => {
     const l = A.look(g.id);
     return A.contrast(l.plus, l.plusText) >= 4.4 && A.contrast(l.minus, l.minusText) >= 4.4;
   }) && A.look('points').plusText === '#111418'
@@ -253,7 +260,7 @@ ok(
 );
 
 // ---- a click ----
-const btn = (d: any, typed?: string | null) => ({ dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) });
+const btn = (d: Record<string, string>, typed?: string | null) => ({ dataset: d, closest: () => ({ querySelector: () => (typed === undefined ? null : { value: typed }) }) });
 ok(
   'a + button reads as a positive amount of its group, a − button as a negative one',
   JSON.stringify(A.read(btn({ padDo: 'time', v: '10', sign: '1' }))) === '{"group":"time","amount":10}' &&
@@ -288,19 +295,19 @@ ok(
 // ---- Undo ----
 {
   const val = {};
-  const get = (l: number, g: string) => (`${l}:${g}` in val ? (val as any)[`${l}:${g}`] : null);
+  const get = (l: number, g: string) => (`${l}:${g}` in val ? (val as Record<string, number>)[`${l}:${g}`] : null);
   const h = A.history(5, 1000);
   ok(
     'a new history has nothing to undo and says so',
     !h.canUndo() && h.undo() === null && h.line() === 'Nothing adjusted yet.' && h.size() === 0
   );
-  (val as any)['1:time'] = 0;
+  (val as Record<string, number>)['1:time'] = 0;
   h.push({ lane: 1, group: 'time', amount: 10, text: '+10 s to Sam', before: 0, at: 0 });
   ok(
     'an action that the race has not shown yet can be seen in the line but not undone (yet)',
     h.line() === 'Last: +10 s to Sam' && !h.canUndo()
   );
-  (val as any)['1:time'] = 10;
+  (val as Record<string, number>)['1:time'] = 10;
   h.settle(get, 100);
   ok(
     'when the numbers show it, it can be undone: the pad command with the opposite amount',
@@ -309,20 +316,20 @@ ok(
       h.line() === 'Undone: +10 s to Sam' &&
       !h.canUndo()
   );
-  (val as any)['0:points'] = 2;
+  (val as Record<string, number>)['0:points'] = 2;
   h.push({ lane: 0, group: 'points', amount: -5, text: '−5 penalty points from Alex', before: 2, at: 0 });
-  (val as any)['0:points'] = 0;
+  (val as Record<string, number>)['0:points'] = 0;
   h.settle(get, 50);
   ok('a deduction that stopped at zero is undone by what was really taken (2, not 5)', h.undo().amount === 2);
   h.push({ lane: 0, group: 'laps', amount: 1, text: 'x', before: 0, at: 0 });
-  (val as any)['0:laps'] = 0;
+  (val as Record<string, number>)['0:laps'] = 0;
   h.settle(get, 900);
   ok('an action that changed nothing is kept for a moment (the race may be slow), and then dropped', h.size() === 1);
   h.settle(get, 1100);
   ok('...dropped: nothing to undo, nothing in the line', h.size() === 0 && h.line() === 'Nothing adjusted yet.' && !h.canUndo());
   h.push({ lane: 0, group: 'laps', amount: 1, text: 'a', before: 0, at: 0 });
   h.push({ lane: 0, group: 'laps', amount: 1, text: 'b', before: 0, at: 10 });
-  (val as any)['0:laps'] = 2;
+  (val as Record<string, number>)['0:laps'] = 2;
   h.settle(get, 100);
   ok(
     'two presses before the race answers each count for themselves (the second starts where the first ends)',
@@ -330,14 +337,14 @@ ok(
   );
   for (let k = 0; k < 8; k++) {
     h.push({ lane: 0, group: 'time', amount: 1, text: 't' + k, before: k, at: 0 });
-    (val as any)['0:time'] = k + 1;
+    (val as Record<string, number>)['0:time'] = k + 1;
     h.settle(get, 1);
   }
   ok('only the last five are kept (the limit of this history)', h.size() === 5 && h.line() === 'Last: t7');
   h.push({ lane: 2, group: 'champ', amount: 1, text: 'c', before: 0, at: 0 });
   h.clear();
   ok('clear forgets everything (a new race)', h.size() === 0 && h.line() === 'Nothing adjusted yet.');
-  (val as any)['0:champ'] = 0.5;
+  (val as Record<string, number>)['0:champ'] = 0.5;
   h.push({ lane: 0, group: 'champ', amount: 2, text: 'c', before: 0, at: 0 });
   h.settle(get, 5);
   ok('fractions: 0.5 points where 2 were added is a limit, so 0.5 is what is undone', h.undo().amount === -0.5);
@@ -345,7 +352,7 @@ ok(
 
 // ---- 1.20.0: values per race setup ----
 {
-  const j = (x: any) => JSON.stringify(x);
+  const j = (x: unknown) => JSON.stringify(x);
   ok(
     'ownOf: the text of a race setup is a list of its own - sorted, without doubles ("3, 1, 10, 1" is 1, 3, 10)',
     j(A.ownOf({ padPoints: '3, 1, 10, 1' }, 'points')) === '[1,3,10]'
@@ -487,16 +494,16 @@ ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'A
   const sch = require('../schema.js'),
     db = R('renderer/database.js'),
     padui = R('renderer/padui.js');
-  const f = sch.racesetups.fields.filter((x: any) => x.group === 'pads');
+  const f = sch.racesetups.fields.filter((x: { group?: string }) => x.group === 'pads');
   ok(
     'Race Setups no longer expose retired Adjust Pads overrides',
-    !sch.racesetups.groups.some((g: any) => g.id === 'pads') &&
+    !sch.racesetups.groups.some((g: { id: string }) => g.id === 'pads') &&
       f.length === 0 &&
-      A.GROUPS.every((g: any) => !sch.racesetups.fields.some((x: any) => x.key === g.key))
+      A.GROUPS.every((g: AdjustPadTestGroup) => !sch.racesetups.fields.some((x: { key: string }) => x.key === g.key))
   );
   ok(
     'App Settings keeps all five configurable adjustment pads',
-    A.GROUPS.map((g: any) => g.id).join() === 'points,damage,time,laps,champ' && padui.includes('AdjustPad')
+    A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ' && padui.includes('AdjustPad')
   );
   ok(
     'main-screen review and remote director use App Settings for pad values',

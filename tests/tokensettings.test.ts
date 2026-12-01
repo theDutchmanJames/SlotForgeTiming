@@ -23,11 +23,12 @@ async function check() {
   assert.equal(T.describe({...standard,warnSeconds:3600}).running,'1:01:15');
   assert.equal(T.describe({...standard,warnSeconds:.6}).warning,'00:01','Use the real Token Clock rounding for fractional seconds');
 
-  const elements = new Map();const document: any={activeElement:null,getElementById(id: string){if(!elements.has(id))elements.set(id,element(id));return elements.get(id);}};
-  function element(this: any, id: string) {return {id,innerHTML:'',textContent:'',value:'',hidden:false,disabled:false,open:true,isConnected:true,style:{},dataset:{},attributes:{},classList:{toggle(){}},setAttribute(k: string,v: string){(this.attributes as any)[k]=v;},removeAttribute(k: string){delete (this.attributes as any)[k];},focus(){document.activeElement=this;},scrollIntoView(){(this as any).scrolled=true;}};}
-  const writes: any[]=[];let fail=false;
-  const state: any={tab:'setup',setupSub:'tokens',settings:{theme:'ocean',unrelated:'kept'}};
-  const api={async setSettings(patch: any){writes.push(structuredClone(patch));if(fail)throw Error('disk full');return {...state.settings,...patch};}};
+  const elements = new Map();const document: any={ // any: test fake (the page's scripts set handlers on its elements, which the test calls)
+  activeElement:null,getElementById(id: string){if(!elements.has(id))elements.set(id,element(id));return elements.get(id);}};
+  function element(this: unknown, id: string) {return {id,innerHTML:'',textContent:'',value:'',hidden:false,disabled:false,open:true,isConnected:true,style:{},dataset:{},attributes:{},classList:{toggle(){}},setAttribute(k: string,v: string){(this.attributes as Record<string, string>)[k]=v;},removeAttribute(k: string){delete (this.attributes as Record<string, string>)[k];},focus(){document.activeElement=this;},scrollIntoView(){(this as Record<string, unknown>).scrolled=true;}};}
+  const writes: Record<string, unknown>[]=[];let fail=false;
+  const state: any={tab:'setup',setupSub:'tokens',settings:{theme:'ocean',unrelated:'kept'}}; // any: test fake (the app state tokenui.js changes; its settings are read below without checks)
+  const api={async setSettings(patch: Record<string, unknown>){writes.push(structuredClone(patch));if(fail)throw Error('disk full');return {...state.settings,...patch};}};
   const ctx=vm.createContext({document,state,api,console,Promise,Set,Icons:{svg:()=>''},esc:(s: string)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')});ctx.window=ctx;
   for (const f of require('./renderer-scripts.cjs').expand(['listnum.js','tokens.js','railform.js','tokenui.js']))vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer',f),'utf8'),ctx,{filename:f});
   const E=(id: string)=>document.getElementById(id),box=E('setupmgr');
@@ -37,7 +38,7 @@ async function check() {
   E('tk-section-warning').ontoggle();assert.equal(box.tokenPage.rail,'add','Initial open events keep the first rail row selected');
   const shell=box.innerHTML;
   const set=async(id: string,value: string)=>{E(id).value=String(value);return E(id).onchange({target:E(id)});};
-  const click=async (data: any)=>box.onclick({target:{closest:()=>({dataset:data})}});
+  const click=async (data: Record<string, string>)=>box.onclick({target:{closest:()=>({dataset:data})}});
   E('tk-add-0').value='7,5';E('tk-add-0').oninput();
   assert.equal(writes.length,0,'Typing previews before committing');assert.ok(E('tk-preview').innerHTML.includes('+7,5 min'));
   E('tk-add-0').focus();await set('tk-add-0','7,5');

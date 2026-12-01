@@ -24,7 +24,7 @@ for(const kind of ['json','sqlite']){
   assert.equal(await lifecycle.saveResume({v:2,race:{},eng:{}}),false);assert.deepEqual(await lifecycle.resume(),heat);
  });
  test(kind+': shutdown drains pending settings/recovery and rejects new work',async (t: import('node:test').TestContext)=>{
-  const {lifecycle,backend,work,db}=await fixture(t,kind);let release;const original=backend.saveSettings.bind(backend);backend.saveSettings=async(...args: any[])=>{await new Promise(r=>release=r);return original(...args);};
+  const {lifecycle,backend,work,db}=await fixture(t,kind);let release;const original=backend.saveSettings.bind(backend);backend.saveSettings=async(...args: unknown[])=>{await new Promise(r=>release=r);return original(...args);};
   const write=lifecycle.updateSettings({theme:'dark'});await new Promise(r=>setImmediate(r));const save=lifecycle.saveResume(snap('Final snapshot'));let finished=false;const stop=lifecycle.shutdown().then(()=>finished=true);await new Promise(r=>setImmediate(r));assert.equal(finished,false);await assert.rejects(lifecycle.updateSettings({theme:'light'}),/shutting down/);release!();await Promise.all([write,save,stop]);
   if(kind==='sqlite'){const reopened=new WorkingStore(work);try{assert.equal(reopened.get('@meta','settings').value.theme,'dark');assert.equal(reopened.get('@meta','raceResume').value.race.name,'Final snapshot');}finally{reopened.close();}}
   else{assert.equal(JSON.parse(fs.readFileSync(db.settingsPath)).theme,'dark');assert.equal(db.getResume().race.name,'Final snapshot');}
@@ -52,7 +52,7 @@ test('SQLite diagnostics do not reconstruct the catalogue or recovery contents',
  const {work,lifecycle}=await fixture(t);await lifecycle.shutdown();const store=new WorkingStore(work);try{store.get=()=>{throw Error('No record reconstruction for diagnostics');};const stats=store.lifecycleDiagnostics();assert.equal(stats.backend,'sqlite');assert(stats.database.physicalBytes>0);assert.equal(stats.save.persistentRecovery,true);assert(!JSON.stringify(stats).includes('YWJjZA'));}finally{store.close();}
 });
 test('resource and ordinary recovery share one queue, with resource priority and complete clear',async()=>{
- let ordinary: any=snap('old'),resource: any={v:1,race:{resources:{runId:'run'}},eng:{v:1}},calls: any[]=[];
+ let ordinary: ReturnType<typeof snap> | null=snap('old'),resource: { v: number; race: { resources: { runId: string } }; eng: { v: number } } | null={v:1,race:{resources:{runId:'run'}},eng:{v:1}},calls: string[]=[];
  const service=await new StorageLifecycle({settings:()=>({}),pending:()=>false,idle:async()=>{},resume:async()=>ordinary,clearResume:async()=>{ordinary=null;calls.push('ordinary');return true;}},{resources:{read:async()=>({checkpoint:resource}),clear:async()=>{resource=null;calls.push('resources');},idle:async()=>{}}}).initialize();
  assert.equal((await service.resume()).race.resources.runId,'run');await service.clearResume();assert.deepEqual(calls,['resources','ordinary']);assert.equal(await service.resume(),null);await service.shutdown();
 });
@@ -60,12 +60,12 @@ test('resource and ordinary recovery share one queue, with resource priority and
 
 test('JSON failed recovery deletion is reported and its snapshot remains recoverable',async (t: import('node:test').TestContext)=>{
  const {db,lifecycle}=await fixture(t,'json');const unlink=fs.promises.unlink;
- fs.promises.unlink=async function(file: string,...args: any[]){if(file===db.resumeFile())throw Object.assign(Error('Access denied'),{code:'EACCES'});return unlink.call(this,file,...args);};
+ fs.promises.unlink=async function(file: string,...args: unknown[]){if(file===db.resumeFile())throw Object.assign(Error('Access denied'),{code:'EACCES'});return unlink.call(this,file,...args);};
  try{await assert.rejects(lifecycle.clearResume(),/Could not remove/);assert.equal((await lifecycle.resume()).race.name,'Imported race');}finally{fs.promises.unlink=unlink;}
  await lifecycle.clearResume();assert.equal(await lifecycle.resume(),null);
 });
 test('SQLite rejected settings command leaves cache and durable settings unchanged',async (t: import('node:test').TestContext)=>{
- const {lifecycle,client}=await fixture(t),before=lifecycle.settings(),command=client.command.bind(client);client.command=async (c: any)=>{if(c.type==='setSettings')throw Error('Write refused');return command(c);};
+ const {lifecycle,client}=await fixture(t),before=lifecycle.settings(),command=client.command.bind(client);client.command=async (c: { type: string })=>{if(c.type==='setSettings')throw Error('Write refused');return command(c);};
  await assert.rejects(lifecycle.updateSettings({theme:'lost'}),/Write refused/);assert.deepEqual(lifecycle.settings(),before);assert.deepEqual((await client.snapshot('@meta','settings',true)).record.value,before);
  client.command=command;await lifecycle.updateSettings({theme:'dark'});assert.equal(lifecycle.settings().theme,'dark');
 });
@@ -77,12 +77,12 @@ test('SQLite rejects resource snapshots on ordinary recovery command without mod
  assert.deepEqual(await lifecycle.resume(),before);
 });
 test('queued settings writes are bounded and shutdown drains accepted work',async()=>{
- let release;const gate=new Promise(r=>release=r);let settings={};const service=await new StorageLifecycle({settings:()=>settings,pending:()=>false,idle:async()=>{},saveSettings:async (patch: any)=>{await gate;return settings={...settings,...patch};}}).initialize();
+ let release;const gate=new Promise(r=>release=r);let settings={};const service=await new StorageLifecycle({settings:()=>settings,pending:()=>false,idle:async()=>{},saveSettings:async (patch: Record<string, unknown>)=>{await gate;return settings={...settings,...patch};}}).initialize();
  const accepted=Array.from({length:32},(_,i)=>service.updateSettings({value:i}));await assert.rejects(service.updateSettings({value:32}),/queue is full/);
  const stop=service.shutdown();release!();await Promise.all([...accepted,stop]);assert.equal(service.settings().value,31);
 });
 test('settings refresh publishes externally restored settings without retaining stale values',async (t: import('node:test').TestContext)=>{
  const {db,lifecycle}=await fixture(t,'json');await lifecycle.updateSettings({discard:'later edit'});db.replaceAll({...db.data,settings:{theme:'dark'}});await db.writesIdle();await lifecycle.refreshSettings();assert.equal(lifecycle.settings().theme,'dark');assert.equal(lifecycle.settings().discard,undefined);
  assert.throws(()=>lifecycle.updateSettings(JSON.parse('{"__proto__":{"polluted":true}}')),/Invalid settings/);
- const bad: any=snap('circular');bad.eng.self=bad;assert.equal(await lifecycle.saveResume(bad),false);
+ const bad: ReturnType<typeof snap> & { eng: { self?: unknown } }=snap('circular');bad.eng.self=bad;assert.equal(await lifecycle.saveResume(bad),false);
 });

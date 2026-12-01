@@ -6,6 +6,14 @@ const test = require('node:test'),
   fs = require('fs'),
   path = require('path');
 const R = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+/** A line of a call of the audio set as the test hands it to audioPreview: its words, how it plays, its sound file. */
+interface CueCardTestLine { text: string; mode?: string; file?: string }
+/** A call of the announcer stand-in below: its id and the race values it knows. */
+interface CueCardTestCall { id: string; vars: string[] }
+/** What the part of audiostudio.js run here leaves on the page: audioPreview, given a stand-in page and an audio set. */
+interface CueCardTestGlobals {
+  __preview: (root: unknown, set: { calls: Record<string, { lines: CueCardTestLine[] }> }) => void;
+}
 const studio = R('renderer/audiostudio.js'),
   css = R('renderer/styles.css');
 
@@ -31,23 +39,23 @@ test('the card: Plays when, What it says with every line, ▶ and ⋯ (how it pl
 });
 
 test('"Sounds like" only when a line has a race value, and what is wrong when it can not be said', () => {
-  (global as any).window = global;
-  (global as any).esc = (s: any) => String(s);
-  (global as any).Sound = { defaultSet: () => ({}) };
-  (global as any).Announcer = {
+  (global as Record<string, unknown>).window = global;
+  (global as Record<string, unknown>).esc = (s: unknown) => String(s);
+  (global as Record<string, unknown>).Sound = { defaultSet: () => ({}) };
+  (global as Record<string, unknown>).Announcer = {
     CALLS: [{ id: 'newleader', vars: ['driver'] }],
     SAMPLE: { driver: 'Alex' },
-    fill: (t: string, s: any) => t.replace('{driver}', s.driver)
+    fill: (t: string, s: { driver: string }) => t.replace('{driver}', s.driver)
   };
-  (global as any).AudioCalls = {
-    variablesFor: (c: any) => c.vars,
-    inspect: (t: string, c: any) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: string) => x.slice(1, -1)).filter((k: string) => !c.vars.includes(k)), missing: [] })
+  (global as Record<string, unknown>).AudioCalls = {
+    variablesFor: (c: CueCardTestCall) => c.vars,
+    inspect: (t: string, c: CueCardTestCall) => ({ unknown: (t.match(/\{(\w+)\}/g) || []).map((x: string) => x.slice(1, -1)).filter((k: string) => !c.vars.includes(k)), missing: [] })
   };
   const src = studio.slice(0, studio.indexOf('function audioFolder('));
   new Function(src + '\nglobal.__preview = audioPreview;')();
-  const say = (line: any) => {
+  const say = (line: CueCardTestLine) => {
     const el = { dataset: { messagePreview: 'newleader:0' }, classList: { toggle() {} }, textContent: '', hidden: false };
-    (global as any).__preview({ nodeType: 1, querySelectorAll: () => [el] }, { calls: { newleader: { lines: [line] } } });
+    (global as typeof globalThis & CueCardTestGlobals).__preview({ nodeType: 1, querySelectorAll: () => [el] }, { calls: { newleader: { lines: [line] } } });
     return el;
   };
   assert.equal(say({ text: '{driver} takes the lead' }).textContent, 'Sounds like: “Alex takes the lead”');

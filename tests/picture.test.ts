@@ -3,7 +3,11 @@ const P = require('../renderer/picture.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const MB = 1024 * 1024;
-const f: (...args: any[]) => any = (type, size) => ({ type, size });
+/** The stand-in picture of world() below: its size, and the handlers picture.js sets before it gives it an address. */
+interface PictureTestImage { naturalWidth: number; naturalHeight: number; src: string; onload?: () => void; onerror?: () => void }
+/** What the stand-in page of world() saw: revoked addresses, the size drawn, the ground colour, what was saved, how often a file was read. */
+interface PictureTestLog { revoked: number; drawn: number[] | null; fill: string | null; saved: (string | number)[] | null; read: number }
+const f: (type: string, size: number, ...more: unknown[]) => { type: string; size: number } = (type, size) => ({ type, size });
 const d = (width: number, height: number) => ({ width, height });
 
 ok('the standard quality is Original, an unknown value is Original too', P.DEFAULT_LEVEL === 'original' && P.levelOf(undefined) === 'original' && P.levelOf('banana') === 'original' && P.levelOf('high') === 'high' && P.levelOf('standard') === 'standard');
@@ -32,11 +36,11 @@ ok('missing or zero sizes never give a picture of 0 px', (() => { const p = P.pl
 ok('the note under the picture sets points to the setting', P.NOTE.includes('App Settings') && P.NOTE.includes('Pictures'));
 
 // load: the whole way from the chosen file to the address that is kept, with a stand-in for the page
-const world = (naturalWidth: number, naturalHeight: number, broken?: boolean) => { const log: any = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
+const world = (naturalWidth: number, naturalHeight: number, broken?: boolean) => { const log: PictureTestLog = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };
   const env = { url: { create: () => 'blob:x', revoke: () => { log.revoked++; } },
-    newImage: () => { const im: any = { naturalWidth, naturalHeight, set src(_v: string) { setTimeout(() => (broken ? im.onerror() : im.onload()), 0); } }; return im; },
-    newCanvas: (w: number, h: number) => ({ getContext: () => ({ set fillStyle(v: string) { log.fill = v; }, fillRect() {}, drawImage: (_i: any, _x: number, _y: number, dw: number, dh: number) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: string, q: number) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
-    read: async (f: any) => { log.read++; return 'data:' + f.type + ';base64,ORIGINAL'; } };
+    newImage: () => { const im: PictureTestImage = { naturalWidth, naturalHeight, set src(_v: string) { setTimeout(() => (broken ? im.onerror!() : im.onload!()), 0); } }; return im; },
+    newCanvas: (w: number, h: number) => ({ getContext: () => ({ set fillStyle(v: string) { log.fill = v; }, fillRect() {}, drawImage: (_i: unknown, _x: number, _y: number, dw: number, dh: number) => { log.drawn = [dw, dh]; } }), toDataURL: (mime: string, q: number) => { log.saved = [mime, q, w, h]; return 'data:' + mime + ';base64,NEW'; } }),
+    read: async (f: { type: string }) => { log.read++; return 'data:' + f.type + ';base64,ORIGINAL'; } };
   return { env, log }; };
 (async () => {
   let w = world(3000, 2000);
@@ -48,10 +52,10 @@ const world = (naturalWidth: number, naturalHeight: number, broken?: boolean) =>
   w = world(800, 600);
   ok('load, standard: a JPEG is saved at 85% and the size the place was made for', await P.load(f('image/jpeg', 200000), 512, 'standard', w.env) === 'data:image/jpeg;base64,NEW' && JSON.stringify(w.log.saved) === '["image/jpeg",0.85,512,384]');
   w = world(10, 10, true);
-  let err = ''; try { await P.load(f('text/plain', 5), 512, 'original', w.env); } catch (x: any) { err = x.message; }
+  let err = ''; try { await P.load(f('text/plain', 5), 512, 'original', w.env); } catch (x: unknown) { err = (x as Error).message; }
   ok('load: a file that is not a picture says so (and gives the temporary address back)', err === 'That file is not a picture.' && w.log.revoked === 1);
   w = world(100, 100); w.env.read = async () => { throw new Error('That file could not be read.'); };
-  err = ''; try { await P.load(f('image/png', 10), 512, 'original', w.env); } catch (x: any) { err = x.message; }
+  err = ''; try { await P.load(f('image/png', 10), 512, 'original', w.env); } catch (x: unknown) { err = (x as Error).message; }
   ok('load: a file that cannot be read is an error, not a silent empty picture', err === 'That file could not be read.');
   console.log(fails ? `\n${fails} PICTURE TESTS FAILED` : '\npicture: all PASSED');
   process.exit(fails ? 1 : 0);

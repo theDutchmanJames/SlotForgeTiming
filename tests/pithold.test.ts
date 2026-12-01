@@ -1,8 +1,12 @@
 const assert = require('assert/strict'), E = require('../renderer/engine'), P = require('../renderer/pithold'), T = require('../renderer/tyrewear'), D = require('../renderer/damage');
 let groups = 0;
-const test = (name: string, fn: any) => { fn(); groups++; console.log('ok   ' + name); };
+/** A stop that was served by a car (car.served of engine.js), the part read here. */
+interface PitHoldServed { servedAt: number }
+/** A car of engine.js that has made a stop: its last stop is there. */
+interface PitHoldStoppedCar { lastPit: { duration: number } }
+const test = (name: string, fn: () => unknown) => { fn(); groups++; console.log('ok   ' + name); };
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
-const mk = (mode = 'manual', extra: any = {}) => { const r = E.createRace({ type: 'race', laps: 50, entries: [{ lane: 0, driverName: 'A', tyre: 'S' }, { lane: 1, driverName: 'B', tyre: 'M' }], fuel: { on: true, tank: 100, perLap: 2, rate: 1, pitHold: 2000 }, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra }); r.start(1000); return r; };
+const mk = (mode = 'manual', extra: Record<string, unknown> = {}) => { const r = E.createRace({ type: 'race', laps: 50, entries: [{ lane: 0, driverName: 'A', tyre: 'S' }, { lane: 1, driverName: 'B', tyre: 'M' }], fuel: { on: true, tank: 100, perLap: 2, rate: 1, pitHold: 2000 }, pitControl: { mode, seconds: 30, waitReturn: true }, ...extra }); r.start(1000); return r; };
 const pit = (r: SF.Race, on: boolean | null | undefined = true) => { if (on !== null) r.pitSensor(0, on, 10000); r.block(0, 10000); r.tick(12000); };
 const due = 42000;
 
@@ -72,7 +76,7 @@ test('penalties are additive after service, including multiple penalties and new
   r.tick(due); assert.equal(r.cars[0].served.length, 0); assert.equal(r.pitHoldOf(0, due).text, 'Serving penalty'); near(r.pitHoldOf(0, due).remaining, 20000);
   r.tick(52000); assert.equal(r.cars[0].served.length, 1); assert.equal(r.pitRelease(0, 52000, false, 'timer'), false);
   r.assign(0, 0, 53000); r.tick(72001); assert.equal(r.cars[0].served.length, 3); assert.equal(r.cars[0].lastPit.duration, 62000);
-  assert.deepEqual(r.cars[0].served.map((p: any) => p.servedAt), [52000, 62000, 72000]);
+  assert.deepEqual(r.cars[0].served.map((p: PitHoldServed) => p.servedAt), [52000, 62000, 72000]);
 });
 test('early release is logged, keeps incomplete work and applies early-departure penalties', () => {
   const r = mk('manual', { penalty: E.penaltyConfig({ types: [{ name: 'SG', kind: 'stopgo', seconds: 10, extra: 2 }] }) });
@@ -118,7 +122,7 @@ test('director releases any mode before deadline, retaining fuel and leaving unf
 test('timer releases both lanes at equal service durations despite lane lengths and late ticks', () => {
   const r=mk('auto',{laneLengths:[10,11],distance:{lanes:[{lane:0,length:10,laps:50},{lane:1,length:11,laps:46}]},tyrewear:T.clean({changeSeconds:90,effect:'off'},{laneLen:[10,11]})});
   pit(r);r.pitSensor(1,true,10400);r.block(1,10400);r.tick(12400);r.tick(100000);
-  assert.deepEqual(r.cars.map((c: any)=>c.lastPit.duration),[32000,32000]);assert.deepEqual(r.cars.map((c: any)=>c.twStops),[0,0]);
+  assert.deepEqual(r.cars.map((c: PitHoldStoppedCar)=>c.lastPit.duration),[32000,32000]);assert.deepEqual(r.cars.map((c: SF.Car)=>c.twStops),[0,0]);
   assert.deepEqual(r.events.filter((e: SF.RaceEvent)=>e.type==='pitrelease').map((e: SF.RaceEvent)=>e.t),[42000,42400]);
 });
 test('15 seconds of fuel then 2 seconds of tyres finish at 17, and wait to 30 in timer mode', () => {
