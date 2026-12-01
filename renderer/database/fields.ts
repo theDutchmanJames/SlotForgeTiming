@@ -1,6 +1,7 @@
 // database: form fields: one input of a form, pictures (resized), galleries
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 function fieldHtml(f: any, v: any, extra: any) {
+  // any: a field of schema.ts (the field lists come untyped: state.schema); any: its value as the form keeps it; any: what the form adds (the words, the race setup's parts, a value reader)
   if (f.ui && FormUI.has(f.ui))
     return FormUI.field(f, v, {
       label: f.ask || ffl(f),
@@ -51,10 +52,10 @@ function fieldHtml(f: any, v: any, extra: any) {
       break;
     }
     case 'select':
-      inp = `<select id="${id}">${f.options.map(([k, l]: any) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+      inp = `<select id="${id}">${f.options.map(([k, l]: [string, string]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
       break;
     case 'ref': {
-      const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref] || []).map((r: any) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref, r))}</option>`).join('')}</select>`;
+      const pick = `<select id="${id}"><option value="">${esc(f.blank || '(none)')}</option>${(state.refs[f.ref] || []).map((r: SF.RecordBase) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(titleOf(f.ref, r))}</option>`).join('')}</select>`;
       inp = f.createClass
         ? pick +
           `<div class="row class-create"><input id="${id}-new" maxlength="60" placeholder="New class, e.g. GT3 or Prototype" aria-label="New Race Class name"><button type="button" class="btn" data-class-create="${f.id}">Create class</button></div>`
@@ -165,22 +166,22 @@ function fieldHtml(f: any, v: any, extra: any) {
 }
 
 // A field with showIf is shown when any one of its conditions matches the current form values.
-const isShown = (f: any, get: any) =>
-  !f.showIf || f.showIf.some((c: any) => Object.entries<any>(c).every(([k, vs]) => vs.includes(get(k) ?? ''))); // (a setting that has no value yet is empty: a race setup from before the setting existed)
+const isShown = (f: { showIf?: Record<string, unknown[]>[] }, get: SF.FormGet) =>
+  !f.showIf || f.showIf.some((c: Record<string, unknown[]>) => Object.entries<unknown[]>(c).every(([k, vs]) => vs.includes(get(k) ?? ''))); // (a setting that has no value yet is empty: a race setup from before the setting existed)
 
 // A picture file as the address to keep in the database. How much it is shrunk depends on the picture quality setting (picture.js, App Settings > General > Pictures):
 // by default it is kept as it was uploaded. `max` is the size the place was made for (used by the standard quality); `png` is not needed any more: a picture is kept in the kind it came in.
-const fileAsDataUrl = (file: any) =>
+const fileAsDataUrl = (file: Blob) =>
   new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
     r.onerror = () => reject(new Error('That file could not be read.'));
     r.readAsDataURL(file);
   });
-function resizeImage(file: any, max = 256, _png = false) {
+function resizeImage(file: Blob, max = 256, _png = false) {
   // eslint-disable-line no-unused-vars
   return Picture.load(file, max, Picture.levelOf(state.settings && state.settings.pictureQuality), {
-    url: { create: (f: any) => URL.createObjectURL(f), revoke: (u: string) => URL.revokeObjectURL(u) },
+    url: { create: (f: Blob) => URL.createObjectURL(f), revoke: (u: string) => URL.revokeObjectURL(u) },
     newImage: () => new Image(),
     read: fileAsDataUrl,
     newCanvas: (w: number, h: number) => {

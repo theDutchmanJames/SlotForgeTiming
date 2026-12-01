@@ -3,10 +3,10 @@
 // Help (help.js, helpview.js) keeps the articles; this file keeps what you read lately, the figures of your first race, and the drawer.
 const HelpDesk = (() => {
   const RECENT_KEY = 'sf-help-recent';
-  let box: any = null,
-    view: any = null,
+  let box: HTMLDialogElement | null = null,
+    view: any = null, // any: Help's view (helpview.ts create), with its working state
     progressAt = 0,
-    progressP: any = null;
+    progressP: Promise<{ tracks: number; drivers: number; cars: number; setups: number; races: number }> | null = null;
   const HV = () => (typeof HelpView !== 'undefined' ? HelpView : null);
   // ---- what you read lately (this computer only; nothing breaks without it) ----
   function recent() {
@@ -17,7 +17,7 @@ const HelpDesk = (() => {
       return [];
     }
   }
-  function read(id: any) {
+  function read(id: string) {
     try {
       localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter(x => x !== id)].slice(0, 6)));
     } catch {
@@ -25,9 +25,9 @@ const HelpDesk = (() => {
     }
   }
   // the settings that match a search of Help: they open where they are
-  function settings(q: any) {
+  function settings(q: string) {
     if (typeof SettingsIndex === 'undefined' || !String(q || '').trim()) return [];
-    return SettingsIndex.search(q, 6).map((e: any) => ({
+    return SettingsIndex.search(q, 6).map((e: { where?: string }) => ({
       ...e,
       where: e.where || (SettingsIndex.where ? SettingsIndex.where(e) : 'App Settings')
     }));
@@ -36,13 +36,13 @@ const HelpDesk = (() => {
   function progress() {
     if (progressP && Date.now() - progressAt < 30000) return progressP;
     progressAt = Date.now();
-    const n = (e: any) =>
+    const n = (e: SF.Entity) =>
       typeof api !== 'undefined' && api.list
         ? Promise.resolve(api.list(e))
             .then(l => (Array.isArray(l) ? l.length : 0))
             .catch(() => 0)
         : Promise.resolve(0);
-    progressP = Promise.all(['tracks', 'drivers', 'slotcars', 'racesetups', 'sessions'].map(n)).then(
+    progressP = Promise.all((['tracks', 'drivers', 'slotcars', 'racesetups', 'sessions'] as SF.Entity[]).map(n)).then(
       ([tracks, drivers, cars, setups, races]) => ({
         tracks,
         drivers,
@@ -70,7 +70,7 @@ const HelpDesk = (() => {
     }
     return HV() && typeof state !== 'undefined' ? HV()!.topicOfPage(state) : '';
   }
-  const go = async (dest: any) => {
+  const go = async (dest: Partial<SF.AppState>) => {
     if (typeof MainBar !== 'undefined' && MainBar.leave && !(await MainBar.leave())) return; // (unsaved layout changes are asked about first)
     Object.assign(state, dest);
     await render();
@@ -83,7 +83,7 @@ const HelpDesk = (() => {
       box.className = 'hlp-drawer';
       box.setAttribute('aria-label', 'Help');
       document.body.append(box);
-      box.addEventListener('cancel', (ev: any) => {
+      box.addEventListener('cancel', (ev: Event) => {
         ev.preventDefault();
         close();
       });
@@ -107,14 +107,14 @@ const HelpDesk = (() => {
       view.render(box, {
         progress: progress(),
         onClose: close,
-        onFull: (id: any) => full(id),
-        onNavigate: async (dest: any) => {
+        onFull: (id: string) => full(id),
+        onNavigate: async (dest: Partial<SF.AppState>) => {
           if (view.state.locked) return; // (over a form: the page stays)
           await go(dest);
           view.state.page = HV()!.topicOfPage(state);
           draw();
         },
-        onSetting: async (e: any) => {
+        onSetting: async (e: unknown) => {
           if (view.state.locked) return;
           close();
           await go({ tab: 'settings' });
@@ -138,7 +138,7 @@ const HelpDesk = (() => {
   }
   const isOpen = () => !!(box && box.open);
   // Open in Help: the article in App Settings, Help
-  async function full(id: any) {
+  async function full(id: string) {
     close();
     if (typeof Help !== 'undefined' && id) Help.view().select(id);
     await go({ tab: 'settings', settingsSub: 'help' });
@@ -164,7 +164,7 @@ const HelpDesk = (() => {
   }
   // (2.4.0, design pass: "Page Note, folded") a page note shows its first line; More opens the rest (and stays open for that note while the app runs)
   const opened = new Set();
-  const noteKey = (n: any) => ((n.querySelector(':scope > .sn-lead') || {}).textContent || '').trim().slice(0, 80);
+  const noteKey = (n: Element) => ((n.querySelector(':scope > .sn-lead') || {}).textContent || '').trim().slice(0, 80);
   function foldNotes() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     document.querySelectorAll('#view .sn, dialog[open] .sn').forEach(n => {
@@ -174,7 +174,7 @@ const HelpDesk = (() => {
       if (n.dataset.fold === key) return; // (the Race Setup note is one element whose words change with the page: folded again for new words)
       n.dataset.fold = key;
       n.classList.remove('sn-fold', 'sn-open');
-      n.querySelectorAll(':scope > .sn-toggle').forEach((x: any) => x.remove());
+      n.querySelectorAll(':scope > .sn-toggle').forEach((x: Element) => x.remove());
       const more = n.querySelector(':scope > .sn-more, :scope > .sn-use'),
         lh = parseFloat(getComputedStyle(lead).lineHeight) || 20;
       if (!more && lead.scrollHeight <= lh * 1.6) return; // (one line and nothing under it: nothing to fold)
@@ -189,7 +189,7 @@ const HelpDesk = (() => {
     });
   }
   if (typeof document !== 'undefined') {
-    document.addEventListener('click', (ev: any) => {
+    document.addEventListener('click', (ev: any) => { // any: a click anywhere: its target is read loosely (closest)
       const t = ev.target && ev.target.closest ? ev.target.closest('.sn-toggle') : null;
       if (!t) return;
       const n = t.closest('.sn'),
@@ -199,7 +199,7 @@ const HelpDesk = (() => {
       t.textContent = open ? 'Less ▴' : 'More ▾';
       t.setAttribute('aria-expanded', String(open));
     });
-    document.addEventListener('click', (ev: any) => {
+    document.addEventListener('click', (ev: any) => { // any: a click anywhere: its target is read loosely (closest)
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-hlp-open]') : null;
       if (!b) return;
       ev.preventDefault();
@@ -224,7 +224,7 @@ const HelpDesk = (() => {
       new MutationObserver(() => {
         if (queued) return;
         queued = true;
-        (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: any) => setTimeout(f, 0))(() => {
+        (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: () => void) => setTimeout(f, 0))(() => {
           queued = false;
           foldNotes();
         });

@@ -48,9 +48,9 @@ const SettingsOverview = (() => {
   const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
   // what every tile says. S: the settings; x (all may be missing): { hw: { name, id, device }, backups: (api.backupList), library, paddock, plugins,
   // packs, version, lib: { uiScale, depth, speed, dist } (the words of the levels) } -> { page: { line, tone: 'ok' | 'warn' | '', note } }
-  function tiles(S: any, x: any = {}) {
+  function tiles(S: SF.Settings | null | undefined, x: any = {}) { // any: the facts gather() collects, read with a fallback of {} (every one may be missing: a test gives a few)
     S = S || {};
-    const t: any = {};
+    const t: Record<string, SF.SettingsTile> = {};
     const L = x.lib || {};
     t.display = {
       line: [L.uiScale || '', L.depth || '', L.speed || '', L.dist || ''].filter(Boolean).join(' · ') || 'size, depth and units'
@@ -124,12 +124,12 @@ const SettingsOverview = (() => {
     return t;
   }
   // the band on top: ready for race night, and what to look at
-  function band(t: any) {
+  function band(t: Record<string, SF.SettingsTile>) {
     const ready = t.hardware.tone === 'ok';
     const look = Object.keys(t).filter(k => t[k].tone === 'warn');
-    return { ready, look: look.map(k => t[k].note || (NAME as any)[k]) };
+    return { ready, look: look.map(k => t[k].note || (NAME as Record<string, string>)[k]) };
   }
-  function html(t: any) {
+  function html(t: Record<string, SF.SettingsTile>) {
     const ico = (n: string) => (typeof Icons !== 'undefined' ? Icons.svg(n, { size: 20, stroke: 1.7 }) : '');
     const b = band(t);
     return `<div class="so"><div class="so-hd"><h2>App Settings</h2><p>Grouped by what you are doing. Every part says how it stands; a dot asks for a look.</p></div>
@@ -143,14 +143,14 @@ const SettingsOverview = (() => {
           `<section class="so-grp"><div class="so-gh"><h3>${h(g)}</h3><small>${h(sub)}</small></div><div class="so-tiles">${ids
             .map(id => {
               const x = t[id] || { line: '' };
-              return `<button type="button" class="so-t" data-so-go="${id}"><span class="so-ic">${ico((ICON as any)[id])}</span><b>${h((NAME as any)[id])}</b><small>${h(x.line)}</small>${x.tone ? `<i class="so-dot ${x.tone}" aria-label="${x.tone === 'ok' ? 'Set' : 'Look at it'}"></i>` : ''}${x.tone === 'warn' && x.note ? `<span class="so-note">⚠ ${h(x.note)}</span>` : ''}</button>`;
+              return `<button type="button" class="so-t" data-so-go="${id}"><span class="so-ic">${ico((ICON as Record<string, string>)[id])}</span><b>${h((NAME as Record<string, string>)[id])}</b><small>${h(x.line)}</small>${x.tone ? `<i class="so-dot ${x.tone}" aria-label="${x.tone === 'ok' ? 'Set' : 'Look at it'}"></i>` : ''}${x.tone === 'warn' && x.note ? `<span class="so-note">⚠ ${h(x.note)}</span>` : ''}</button>`;
             })
             .join('')}</div></section>`
       ).join('')}</div>`;
   }
   async function gather() {
     const S = (typeof state !== 'undefined' && state.settings) || {};
-    const safe = async (f: any, d = null) => {
+    const safe = async <T>(f: () => T | Promise<T>, d = null) => {
       try {
         return await f();
       } catch {
@@ -160,7 +160,7 @@ const SettingsOverview = (() => {
     const id = typeof Hardware !== 'undefined' ? Hardware.timingChosen(S) : '';
     const hwName =
       typeof Hardware !== 'undefined' ? ((Hardware.TIMING.find(x => x[0] === id) || [])[1] || '').replace(/\s*\(.*\)$/, '') : '';
-    const level = (L: any, v: any) => (L ? ((L.LEVELS || []).find((x: any) => x[0] === v) || [])[1] || '' : '');
+    const level = (L: { LEVELS?: unknown[][] } | null | undefined, v: unknown) => (L ? ((L.LEVELS || []).find((x: unknown[]) => x[0] === v) || [])[1] || '' : '');
     const store = api.storageStatus ? await safe(() => api.storageStatus!()) : null;
     const lib = await safe(() => (api.libraryStatus ? api.libraryStatus() : null));
     const plugins = await safe(() => (api.pluginsList ? api.pluginsList() : null));
@@ -184,19 +184,19 @@ const SettingsOverview = (() => {
       }
     };
   }
-  async function render(box: any): Promise<void> {
+  async function render(box: HTMLElement | null | undefined): Promise<void> {
     if (!box) return;
     const S = (typeof state !== 'undefined' && state.settings) || {};
     box.innerHTML = html(tiles(S, {}));
-    const ticket = ((render as any).n = ((render as any).n || 0) + 1); // (a count kept on the function: the last drawing wins)
-    box.onclick = (ev: any) => {
+    const ticket = ((render as typeof render & { n?: number }).n = ((render as typeof render & { n?: number }).n || 0) + 1); // (a count kept on the function: the last drawing wins)
+    box.onclick = (ev: any) => { // any: a click on the page: its target is read loosely (closest)
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-so-go]') : null;
       if (!b) return;
       state.settingsSub = b.dataset.soGo;
       renderSettings();
     };
     const x = await gather();
-    if (ticket !== (render as any).n || (typeof state !== 'undefined' && state.settingsSub !== 'overview') || box.isConnected === false) return;
+    if (ticket !== (render as typeof render & { n?: number }).n || (typeof state !== 'undefined' && state.settingsSub !== 'overview') || box.isConnected === false) return;
     box.innerHTML = html(tiles(S, x));
   }
   return { tiles, band, html, render, GROUPS, NAME };

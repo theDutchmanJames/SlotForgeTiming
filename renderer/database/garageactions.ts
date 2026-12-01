@@ -5,11 +5,11 @@
 
 // ---- the looks of a car: settings.garage.cars[id] = { colors: ['#rrggbb', …], log: [{ date, note, laps }] } ----
 const GarageLooks = {
-  of(id: any) {
+  of(id: string): SF.CarLookRecord {
     const g = state.settings && state.settings.garage;
     return (g && g.cars && g.cars[id]) || {};
   },
-  async set(id: any, patch: any) {
+  async set(id: string, patch: SF.CarLookRecord) {
     const g = (state.settings && state.settings.garage) || {},
       cars = { ...(g.cars || {}) };
     const next = { ...(cars[id] || {}), ...patch };
@@ -19,19 +19,20 @@ const GarageLooks = {
     else delete cars[id];
     state.settings = await api.setSettings({ garage: { ...g, cars } });
   },
-  async log(id: string, entry: any) {
+  async log(id: string, entry: { note?: string; laps?: number }) {
     await GarageLooks.set(id, { log: Garage.logAdd(GarageLooks.of(id).log, { date: new Date().toISOString(), ...entry }) });
   }
 };
 // the lane colours as swatches (the field type 'color' of a form, and the livery of a car): a click sets the hidden box, and tells the form it changed
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', (ev: any) => {
+    // any: a click anywhere: its target is read loosely (closest)
     const b = ev.target && ev.target.closest && ev.target.closest('[data-swatch]');
     if (!b) return;
     const box = document.getElementById(b.dataset.for);
     if (!box) return;
     box.value = b.dataset.swatch;
-    b.parentElement.querySelectorAll('[data-swatch]').forEach((x: any) => {
+    b.parentElement.querySelectorAll('[data-swatch]').forEach((x: HTMLElement) => {
       x.classList.toggle('on', x === b);
       x.setAttribute('aria-pressed', String(x === b));
     });
@@ -39,12 +40,13 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     box.dispatchEvent(new Event('change', { bubbles: true }));
   });
   document.addEventListener('input', (ev: any) => {
+    // any: an input anywhere: its target is read loosely (matches)
     const own = ev.target && ev.target.matches && ev.target.matches('[data-swatch-own]') ? ev.target : null;
     if (!own) return;
     const box = document.getElementById(own.dataset.for);
     if (!box) return;
     box.value = own.value;
-    own.parentElement.querySelectorAll('[data-swatch]').forEach((x: any) => {
+    own.parentElement.querySelectorAll('[data-swatch]').forEach((x: HTMLElement) => {
       x.classList.remove('on');
       x.setAttribute('aria-pressed', 'false');
     });
@@ -54,20 +56,20 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 
 // a small window of the app with a title, words, a body and buttons; resolves with the button pressed (its value) or null
-function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, read = () => true }: any) {
+function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, read = () => true }: SF.GarageAskOptions) {
   return new Promise(resolve => {
     const d = document.createElement('dialog');
     d.className = 'appdlg gx-ask';
     d.innerHTML = `<h3>${esc(title)}</h3><div class="appdlg-body">${lead ? `<p>${esc(lead)}</p>` : ''}${body}</div><p class="error" data-err role="alert"></p><div class="row appdlg-buttons"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn ${okDanger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button></div>`;
     document.body.appendChild(d);
-    const done = (v: any) => {
+    const done = (v: unknown) => {
       d.close();
       d.remove();
       resolve(v);
     };
     d.querySelector('[data-no]').onclick = () => done(null);
     d.querySelector('[data-ok]').onclick = () => {
-      const v: any = read(d);
+      const v: unknown = read(d);
       if (v === false || v === undefined) return;
       if (typeof v === 'string' && v.startsWith('!')) {
         d.querySelector('[data-err]').textContent = v.slice(1);
@@ -86,8 +88,8 @@ function garageAsk({ title, lead = '', body = '', ok = 'OK', okDanger = false, r
 
 // ---- cars ----
 // a car of the shared library: its record, revision and service counters (the editor's own reading)
-const libraryRead = (id: any) => api.libraryCar(id);
-async function librarySaveOne(id: any, action: any, delta: any = {}) {
+const libraryRead = (id: string) => api.libraryCar(id);
+async function librarySaveOne(id: string, action: string, delta: Record<string, unknown> = {}) {
   const loaded = await libraryRead(id),
     { schema, car } = loaded;
   if (!car) throw Error('This car is no longer in the library.');
@@ -103,7 +105,7 @@ async function librarySaveOne(id: any, action: any, delta: any = {}) {
   return r;
 }
 // mark a car serviced: the laps since the last service start again at 0, the day is today, one more service; a line in its service log
-async function garageServiced(e: any, item: any, direct: any, note = '') {
+async function garageServiced(e: SF.Entity, item: SF.Slotcar, direct: boolean, note = '') {
   let before = CarStats.sinceOf(item);
   if (direct) {
     const loaded = await libraryRead(item.id);
@@ -127,17 +129,17 @@ async function garageServiced(e: any, item: any, direct: any, note = '') {
   await GarageLooks.log(item.id, { note, laps: before });
 }
 // a race class for many cars at once (or none)
-async function garageSetClass(e: any, items: any, direct: any) {
+async function garageSetClass(e: SF.Entity, items: SF.Slotcar[], direct: boolean) {
   const classes = state.refs.raceclasses || [];
-  const v: any = await garageAsk({
+  const v = (await garageAsk({
     title: `Race class for ${items.length} ${items.length === 1 ? 'car' : 'cars'}`,
     lead: 'Choose the class these cars race in.',
-    body: `<label class="gx-asklab">Race class<select data-class><option value="">No class</option>${classes.map((c: any) => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
+    body: `<label class="gx-asklab">Race class<select data-class><option value="">No class</option>${classes.map((c: SF.RaceClass) => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
     ok: 'Set class',
-    read: (d: any) => ({ id: d.querySelector('[data-class]').value })
-  });
+    read: (d: HTMLDialogElement) => ({ id: d.querySelector('[data-class]').value })
+  })) as { id: string } | null;
   if (!v) return false;
-  const name = (classes.find((c: any) => c.id === v.id) || {}).name || '';
+  const name = (classes.find((c: SF.RaceClass) => c.id === v.id) || {}).name || '';
   for (const i of items)
     if (direct) await librarySaveOne(i.id, 'patch', name ? { set: { raceClass: name }, clear: [] } : { set: {}, clear: ['raceClass'] });
     else await api.update(e, i.id, { raceClass: v.id });
@@ -159,25 +161,26 @@ const COPY_SKIP = [
   'revision'
 ];
 function carCopy(full: any) {
-  const out: any = {};
+  // any: a record as stored, copied field by field (its custom fields too)
+  const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(full || {})) if (!COPY_SKIP.includes(k) && v !== undefined && v !== null) out[k] = v;
   if (full && full.custom) out.custom = { ...full.custom };
   return out;
 }
 
 // ---- drivers ----
-async function garageRetire(items: any, retired: any) {
+async function garageRetire(items: SF.Driver[], retired: boolean) {
   for (const i of items) await api.update('drivers', i.id, { retired: retired ? 'retired' : '' });
 }
 // merge a driver into another: the other keeps the name and gets every race, lap and record of this one; this one is gone
-async function garageMerge(from: any, all: any) {
+async function garageMerge(from: SF.Driver, all: SF.Driver[]) {
   if (typeof api.mergeDrivers !== 'function') {
     await Dialog.alert('This version of Timing cannot merge drivers.');
     return false;
   }
-  const others = all.filter((d: any) => d.id !== from.id),
-    alike = Garage.lookAlikes(from, others).map((d: any) => d.id),
-    ordered = [...others.filter((d: any) => alike.includes(d.id)), ...others.filter((d: any) => !alike.includes(d.id))];
+  const others = all.filter((d: SF.Driver) => d.id !== from.id),
+    alike = Garage.lookAlikes(from, others).map((d: SF.Driver) => d.id),
+    ordered = [...others.filter((d: SF.Driver) => alike.includes(d.id)), ...others.filter((d: SF.Driver) => !alike.includes(d.id))];
   if (!ordered.length) {
     await Dialog.alert('There is no other driver to merge with.');
     return false;
@@ -188,7 +191,7 @@ async function garageMerge(from: any, all: any) {
     body: `<label class="gx-asklab">Keep<select data-into>${ordered.map((d, n) => `<option value="${esc(d.id)}">${esc(d.name || 'Unnamed')}${n < alike.length ? ' · looks the same' : ''}</option>`).join('')}</select></label><p class="muted">This can't be undone. Make a backup first if you are unsure (App Settings › Import and Export).</p>`,
     ok: 'Merge drivers',
     okDanger: true,
-    read: (d: any) => d.querySelector('[data-into]').value
+    read: (d: HTMLDialogElement) => d.querySelector('[data-into]').value
   });
   if (!v) return false;
   const r = await api.mergeDrivers(from.id, v);
@@ -200,13 +203,13 @@ async function garageMerge(from: any, all: any) {
 }
 // read a club list (CSV) and add the drivers that are new
 async function garageImport() {
-  const file: any = await new Promise(resolve => {
+  const file = (await new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.csv,.txt,text/csv';
     input.onchange = () => resolve(input.files && input.files[0]);
     input.click();
-  });
+  })) as File | null | undefined;
   if (!file) return false;
   if (file.size > 2e6) {
     await Dialog.alert('That file is too big for a club list (more than 2 MB).');
@@ -253,8 +256,10 @@ async function garageImport() {
 // ---- the page ----
 // what the cards of a list need to know: names, figures from the races, classes, service, the looks of a car
 const garageView = { filter: {}, sort: {}, picked: new Map() };
-function garageContext(e: any, items: any, stats: any, direct: any) {
-  const map = ({ slotcars: 'cars', drivers: 'drivers', tracks: 'tracks', teams: 'teams' } as any)[e],
+function garageContext(e: string, items: { id: string }[], stats: ReturnType<typeof Garage.statsOf>, direct: boolean) {
+  const map = (
+      { slotcars: 'cars', drivers: 'drivers', tracks: 'tracks', teams: 'teams' } as Record<string, 'cars' | 'drivers' | 'tracks' | 'teams'>
+    )[e],
     of = stats[map] || new Map();
   let most = '';
   if (e === 'tracks') {
@@ -270,33 +275,33 @@ function garageContext(e: any, items: any, stats: any, direct: any) {
   return {
     direct,
     most,
-    title: (i: any) => titleOf(e, i),
-    stat: (i: any) => of.get(i.id),
-    laps: (i: any) => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
-    due: (i: any) => e === 'slotcars' && CarStats.status(i).due,
-    archived: (i: any) => !!(i.archived || (i.paddock && i.paddock.archived)),
-    className: (i: any) => {
+    title: (i: SF.RecordBase) => titleOf(e, i),
+    stat: (i: SF.RecordBase) => of.get(i.id),
+    laps: (i: SF.Slotcar) => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
+    due: (i: SF.Slotcar) => e === 'slotcars' && CarStats.status(i).due,
+    archived: (i: any) => !!(i.archived || (i.paddock && i.paddock.archived)), // any: a record of the list: a car of the shared library is archived in its paddock part
+    className: (i: SF.Slotcar) => {
       if (!i.raceClass) return '';
-      const c = (state.refs.raceclasses || []).find((x: any) => x.id === i.raceClass);
+      const c = (state.refs.raceclasses || []).find((x: SF.RaceClass) => x.id === i.raceClass);
       return c
         ? c.name || ''
         : typeof i.raceClass === 'string' && i.raceClass.length < 40 && !/^[0-9a-f-]{20,}$/i.test(i.raceClass)
           ? i.raceClass
           : '';
     },
-    colors: (i: any) => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined),
-    dist: (n: any) => (typeof Distance !== 'undefined' ? Distance.text(n, dUnit()) : n + ' m')
+    colors: (i: SF.Slotcar) => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined),
+    dist: (n: number) => (typeof Distance !== 'undefined' ? Distance.text(n, dUnit()) : n + ' m')
   };
 }
 // a menu that opens under its button; a click on an item calls act(name); a click elsewhere or Escape closes it
 let garageMenuClose = () => {};
-function garageMenu(button: any, items: any, act: any) {
+function garageMenu(button: HTMLElement, items: ('-' | SF.GarageMenuItem)[], act: (name: string) => void) {
   garageMenuClose();
   const layer = document.createElement('div');
   layer.className = 'gx-menulayer';
   layer.innerHTML = Garage.menuHtml(items);
   document.body.appendChild(layer);
-  const menu: any = layer.firstElementChild,
+  const menu = layer.firstElementChild as HTMLElement,
     r = button.getBoundingClientRect();
   const w = menu.offsetWidth || 220,
     h = menu.offsetHeight || 200;
@@ -310,10 +315,10 @@ function garageMenu(button: any, items: any, act: any) {
     document.removeEventListener('keydown', key, true);
     garageMenuClose = () => {};
   };
-  const away = (ev: any) => {
-    if (!menu.contains(ev.target)) close();
+  const away = (ev: MouseEvent) => {
+    if (!menu.contains(ev.target as Node)) close();
   };
-  const key = (ev: any) => {
+  const key = (ev: KeyboardEvent) => {
     if (ev.key === 'Escape') {
       ev.preventDefault();
       close();
@@ -327,6 +332,7 @@ function garageMenu(button: any, items: any, act: any) {
     }
   };
   menu.onclick = (ev: any) => {
+    // any: a click in the menu: its target is read loosely (closest)
     const b = ev.target.closest('[data-act]');
     if (!b || b.disabled) return;
     close();
@@ -338,7 +344,7 @@ function garageMenu(button: any, items: any, act: any) {
   menu.querySelector('button:not([disabled])')?.focus();
 }
 // the items of the More menu of a card
-function garageCardMenu(e: any, i: any, direct: any) {
+function garageCardMenu(e: string, i: SF.RecordBase, direct: boolean): ('-' | SF.GarageMenuItem)[] {
   if (e === 'slotcars')
     return [
       { act: 'edit', label: 'Edit' },

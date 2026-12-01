@@ -1,5 +1,6 @@
 // One connection for the life of the main window; changing tabs never replaces its timing link.
 const pp: any = {
+  // any: the parallel-port connection, read and set by the Parallel page (parallelui.ts) too
   initialized: false,
   opening: false,
   busy: false,
@@ -15,7 +16,7 @@ const pp: any = {
   t0: 0
 };
 const ppSettings = () => ParallelPort.config(state.settings.parallelPort);
-const ppNotify = () => pp.listeners.forEach((f: any) => f());
+const ppNotify = () => pp.listeners.forEach((f: () => void) => f());
 const ppLog = (text: string) => {
   pp.logs.push(text);
   if (pp.logs.length > 1000) pp.logs.splice(0, 200);
@@ -38,6 +39,7 @@ function ppInit() {
       });
   if (typeof MainClock !== 'undefined') MainClock.sync(api); // (2.4.0 review: the offset to the main process's clock, measured once)
   api.onParallel((event: any) => {
+    // any: untrusted IPC payload (an event of the parallel port)
     if (event.type === 'sample') {
       const sample = { ...event, at: typeof MainClock !== 'undefined' ? MainClock.toLocal(event.at) : event.at - performance.timeOrigin }; // (2.4.0 review: on this window's clock)
       const raw = event.status + ':' + event.control;
@@ -74,6 +76,7 @@ function ppInit() {
       if (pp.backend.connected) api.parallelAlive!().catch(() => {});
     }, 500);
   ParallelPort.link.on((event: any) => {
+    // any: wire data (an event of the link)
     const stamp = ((event.at - pp.t0) / 1000).toFixed(3).padStart(9);
     ppLog(
       stamp +
@@ -83,9 +86,12 @@ function ppInit() {
           : 'Lane ' +
             (event.lane + 1) +
             ' · ' +
-            (({ hit: 'crossing', block: 'pit hold reached', free: 'sensor clear', pit: event.in ? 'pit entered' : 'pit left' } as any)[
-              event.type
-            ] || event.type))
+            ((
+              { hit: 'crossing', block: 'pit hold reached', free: 'sensor clear', pit: event.in ? 'pit entered' : 'pit left' } as Record<
+                string,
+                string
+              >
+            )[event.type] || event.type))
     );
   });
 }
@@ -117,6 +123,7 @@ async function ppConnect() {
     ppLog('Connected to ' + config.name + '. Clock alignment uncertainty ±' + Number(result.clockUncertainty || 0).toFixed(3) + ' ms.');
     return true;
   } catch (x: any) {
+    // any: a thrown error
     ParallelPort.link.setConnected(false);
     pp.error = x.message;
     ppLog('Connection failed: ' + x.message);

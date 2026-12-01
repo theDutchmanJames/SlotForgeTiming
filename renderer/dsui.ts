@@ -2,6 +2,7 @@
 // No protocol commands are sent. Timing remains the race controller.
 // Settings kept: dsType (the model that was chosen) and dsSerial (2.4.0: the serial settings, remembered like the model).
 let dsc: any = {
+  // any: the DS connection: its Web Serial port and streams (no DOM types yet), the capture, and the open port choice; other pages read it too
   dev: null,
   info: {},
   open: false,
@@ -39,7 +40,7 @@ const dscShow = () => {
   }
 };
 // Serial traffic must not rebuild the entire monitor for every incoming chunk.
-let dscPaint: any = null;
+let dscPaint: ReturnType<typeof setTimeout> | null = null;
 const dscRefresh = () => {
   if (dscPaint === null)
     dscPaint = setTimeout(() => {
@@ -109,7 +110,7 @@ function dscReceive(bytes: Uint8Array) {
 // the control lines (CTS, DSR, DCD, RI) are written to the log whenever one of them changes: some units signal with them
 async function dscPoll() {
   const names = { clearToSend: 'CTS', dataSetReady: 'DSR', dataCarrierDetect: 'DCD', ringIndicator: 'RI' };
-  let last: any = null;
+  let last: string | null = null;
   const gen = dsc.gen,
     dev = dsc.dev;
   const tick = async () => {
@@ -118,7 +119,7 @@ async function dscPoll() {
       const sg = await dev.getSignals();
       if (!dsc.open || dsc.gen !== gen) return;
       const cur = Object.keys(names)
-        .map(k => `${(names as any)[k]}=${sg[k] ? 1 : 0}`)
+        .map(k => `${(names as Record<string, string>)[k]}=${sg[k] ? 1 : 0}`)
         .join(' ');
       if (cur !== last) {
         dscPush(`${dscSecs()}  LINES  ${cur}`);
@@ -140,12 +141,14 @@ let dscOpening = false,
   dscFinding = false,
   dscSaving = false;
 async function dscReleasePort(dev: any) {
+  // any: a Web Serial port (navigator.serial has no DOM types yet)
   dsc.needsClose = dev;
   try {
     await dev.close();
     dsc.needsClose = null;
     return true;
   } catch (x: any) {
+    // any: a thrown error
     dscMsg('Could not close the port: ' + x.message + '. Use Retry disconnect before reconnecting.');
     return false;
   }
@@ -187,6 +190,7 @@ async function dscOpenNow() {
     try {
       await dev.setSignals({ dataTerminalReady: c.dtr, requestToSend: c.rts });
     } catch (x: any) {
+      // any: a thrown error
       dscError('Could not set DTR/RTS: ' + x.message);
     }
     dscPoll();
@@ -204,6 +208,7 @@ async function dscOpenNow() {
               if (dsc.open && value && value.length) dscReceive(value);
             }
           } catch (x: any) {
+            // any: a thrown error
             dscError(x.name ? `${x.name}: ${x.message}` : x.message);
           } finally {
             reader.releaseLock();
@@ -212,6 +217,7 @@ async function dscOpenNow() {
           if (dev.readable === stream) break;
         }
       } catch (x: any) {
+        // any: a thrown error
         dscError('Read failed: ' + x.message);
       }
       if (dsc.open) {
@@ -230,6 +236,7 @@ async function dscOpenNow() {
     })();
     return true;
   } catch (x: any) {
+    // any: a thrown error
     dsc.open = false;
     dsc.gen++;
     DsTiming.link.setConnected(false);
@@ -256,6 +263,7 @@ async function dscClose() {
     if (dsc.loop) await dsc.loop;
     if (await dscReleasePort(dev)) dscMsg('');
   } catch (x: any) {
+    // any: a thrown error
     dsc.needsClose = dev;
     dscMsg('Could not close the port: ' + x.message + '. Use Retry disconnect.');
   } finally {
@@ -271,6 +279,7 @@ async function dscClose() {
 
 // (2.3.0) a port that was found by itself (hwdetect.js) or remembered: connected for timing with the model that was chosen. -> connected?
 async function dscUsePort(port: any) {
+  // any: a Web Serial port
   if (!port || dsc.open || dsc.needsClose || dscOpening || dscClosing || !DsTiming.supported(dscType())) return false;
   dsc.dev = port;
   dsc.info = port.getInfo ? port.getInfo() : {};
@@ -291,6 +300,7 @@ async function dscAutoConnect() {
     if (!d || dsc.open || Hardware.timingChosen(state.settings) !== 'ds' || typeof navigator === 'undefined' || !navigator.serial)
       return false;
     const port = (await navigator.serial.getPorts()).find((p: any) => {
+      // any: a Web Serial port
       const i = p.getInfo ? p.getInfo() : {};
       return i.usbVendorId === d.vid && i.usbProductId === d.pid;
     });
@@ -311,8 +321,9 @@ function dscDrawPick() {
     return;
   }
   const list = p.list;
-  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${list.length ? list.map((d: any, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable, or the adapter.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
+  el.innerHTML = `<div class="card"><strong>Choose a port</strong>${list.length ? list.map((d: SF.HwPickDevice, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.portName || 'Port')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No ports found. Check the cable, or the adapter.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
   el.onclick = (ev: any) => {
+    // any: a click in the list: its target is read loosely (closest)
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
     const i = Number(b.dataset.pick);
@@ -322,13 +333,13 @@ function dscDrawPick() {
     p.res(i >= 0 && list[i] ? list[i].portId || list[i].deviceId : '');
   };
 }
-function renderDsSettings(box: any) {
+function renderDsSettings(box: HTMLElement) {
   const H = Hardware,
     can = typeof navigator !== 'undefined' && !!navigator.serial,
     type = dscType(),
     c = dscSavedCfg(),
     $ = (id: string) => document.getElementById(id),
-    save = (patch: any) =>
+    save = (patch: Partial<SF.Settings>) =>
       api.setSettings(patch).then(s => {
         state.settings = s;
       });
@@ -432,7 +443,7 @@ function renderDsSettings(box: any) {
 
   // the main process lists the ports it found; the person picks one here
   // (2.4.0 review) the open question is kept in dsc.pick, so a redraw of the page shows it again instead of leaving it unanswered
-  const choose = (list: any) =>
+  const choose = (list: SF.HwPickDevice[]) =>
     new Promise(res => {
       if (dsc.pick) dsc.pick.res(null);
       if (!$('ds-pick')) {
@@ -444,7 +455,7 @@ function renderDsSettings(box: any) {
     });
   dscDrawPick();
   if (api.onHwChoose)
-    api.onHwChoose(async (_kind: string, list: any) => {
+    api.onHwChoose(async (_kind: string, list: SF.HwPickDevice[]) => {
       const id = await choose(list);
       if (id !== null) api.hwChosen(id); // (null: an older question the main process already dropped)
     });
@@ -462,6 +473,7 @@ function renderDsSettings(box: any) {
       dscMsg(''); // (the name the person picked, such as COM10, goes into saved captures)
       if (dsc.info.usbVendorId !== undefined) await save({ dsDevice: { vid: dsc.info.usbVendorId, pid: dsc.info.usbProductId } }); // (2.3.0: remembered, so it connects by itself next time)
     } catch (x: any) {
+      // any: a thrown error
       dscMsg(x.name === 'NotFoundError' ? 'No port chosen.' : 'Could not find a port: ' + x.message);
     } finally {
       dscFinding = false;
@@ -473,13 +485,14 @@ function renderDsSettings(box: any) {
     await dscUseVirtual();
     dscRedraw();
   };
-  $('ds-pause').onchange = (e: any) => save({ dsPause: e.target.value === 'count' ? 'count' : 'stop' });
+  $('ds-pause').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => save({ dsPause: e.target.value === 'count' ? 'count' : 'stop' });
   $('ds-conn').onclick = async () => {
     if (dsc.open || dsc.needsClose) await dscClose();
     else if (dscType()) await dscOpen();
     dscRedraw();
   };
   box.onchange = async (ev: any) => {
+    // any: a change in the page: its target is read loosely (name, value)
     const t = ev.target;
     if (
       !dsc.open &&
@@ -498,6 +511,7 @@ function renderDsSettings(box: any) {
       try {
         await save({ dsType: type });
       } catch (x: any) {
+        // any: a thrown error
         dscMsg('Could not save model: ' + x.message);
       } finally {
         dscSaving = false;
@@ -505,17 +519,17 @@ function renderDsSettings(box: any) {
       }
     }
   };
-  const cfgSet = (patch: any) => {
+  const cfgSet = (patch: Record<string, unknown>) => {
     dsc.cfg = Hardware.serialConfig({ ...dscSavedCfg(), ...patch });
     api.setSettings({ dsSerial: dsc.cfg }).then(
       x => (state.settings = x),
       () => {}
     ); // (2.4.0: remembered)
   };
-  $('ds-baud').onchange = (e: any) => cfgSet({ baud: Number(e.target.value) });
-  $('ds-data').onchange = (e: any) => cfgSet({ data: Number(e.target.value) });
-  $('ds-parity').onchange = (e: any) => cfgSet({ parity: e.target.value });
-  $('ds-stop').onchange = (e: any) => cfgSet({ stop: Number(e.target.value) });
+  $('ds-baud').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => cfgSet({ baud: Number(e.target.value) });
+  $('ds-data').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => cfgSet({ data: Number(e.target.value) });
+  $('ds-parity').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => cfgSet({ parity: e.target.value });
+  $('ds-stop').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => cfgSet({ stop: Number(e.target.value) });
   if ($('ds-preset'))
     $('ds-preset').onclick = () => {
       if (dsc.open || dsc.needsClose || dscOpening || dscClosing || dscFinding || dscSaving) return;
@@ -531,15 +545,16 @@ function renderDsSettings(box: any) {
         await dev.setSignals({ dataTerminalReady: cfg.dtr, requestToSend: cfg.rts });
         if (dsc.open && dsc.gen === gen) dscNote(`-- DTR ${cfg.dtr ? 'on' : 'off'}, RTS ${cfg.rts ? 'on' : 'off'} --`);
       } catch (x: any) {
+        // any: a thrown error
         if (dsc.open && dsc.gen === gen) dscMsg('Could not set the signals: ' + x.message);
       }
     }
   };
-  $('ds-dtr').onchange = (e: any) => {
+  $('ds-dtr').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     cfgSet({ dtr: e.target.checked });
     setSig();
   };
-  $('ds-rts').onchange = (e: any) => {
+  $('ds-rts').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     cfgSet({ rts: e.target.checked });
     setSig();
   };
@@ -551,7 +566,7 @@ function renderDsSettings(box: any) {
     f.value = '';
   };
   $('ds-addnote').onclick = addNote;
-  $('ds-note').onkeydown = (e: any) => {
+  $('ds-note').onkeydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       addNote();
@@ -579,6 +594,7 @@ function renderDsSettings(box: any) {
       await navigator.clipboard.writeText(text());
       dscMsg('Copied.');
     } catch (x: any) {
+      // any: a thrown error
       dscMsg('Could not copy: ' + x.message);
     }
   };
@@ -593,7 +609,7 @@ function renderDsSettings(box: any) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   let checkRequest = 0;
-  $('ds-check').onchange = async (e: any) => {
+  $('ds-check').onchange = async (e: SF.DomEventOn<HTMLInputElement>) => {
     const request = ++checkRequest,
       output = $('ds-check-result'),
       file = e.target.files?.[0];
@@ -605,6 +621,7 @@ function renderDsSettings(box: any) {
       if (request !== checkRequest || !output.isConnected) return;
       output.textContent = `${result.bytes} byte(s) in ${result.chunks} receive row(s), ${result.sessions} connection marker(s). ${result.chunks ? 'Hex data and byte counts agree.' : 'No received data to check.'}${result.omitted ? ` Incomplete capture: ${result.omitted} log lines were omitted.` : ''} This is not a protocol or hardware validation.`;
     } catch (x: any) {
+      // any: a thrown error
       if (request === checkRequest && output.isConnected) output.textContent = 'Could not check capture: ' + x.message;
     }
   };
