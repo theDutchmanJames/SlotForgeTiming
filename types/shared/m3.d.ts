@@ -677,4 +677,6 @@ declare namespace SF {
     databaseId: string;
     name: string;
   }
+  /** a local Paddock library found by a scan (paddock-local-discovery.ts): its checked descriptor, with the key it was found under */
+  type PaddockLocalFound = PaddockLocalDescriptor & { key: string };
 }

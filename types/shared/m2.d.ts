@@ -64,15 +64,6 @@ declare namespace SF {
     roster?: { driver?: string; team?: string; [field: string]: unknown }[];
   }
 
-  /** a local Paddock library found on this computer (paddock-local-discovery.ts scan: its descriptor file), as paddock-local.ts uses it */
-  interface PaddockLocalDescriptor {
-    key: string;
-    address: string;
-    token: string;
-    databaseId: string;
-    instanceId: string;
-    name?: string;
-  }
   /** the stored connection to a local Paddock library (paddock-local.ts connectLocal saves it; the Paddock storage keeps it) */
   interface PaddockLocalConnection {
     mode?: string;

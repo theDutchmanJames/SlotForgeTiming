@@ -158,7 +158,7 @@ async function scan({
 // (audit 2.2.5) Whether the descriptor of a library found before is still there, unchanged: a plain read of that one file (no PowerShell). The
 // library that was found by a full scan is only asked again while Paddock still offers it in the private folder; otherwise a full scan follows.
 async function still(
-  d: (SF.PaddockLocalDescriptor & { key: string }) | null | undefined,
+  d: SF.PaddockLocalFound | null | undefined,
   { folder = directory(), platform = process.platform, uid = process.getuid?.() } = {}
 ) {
   const mine = (x: import('node:fs').Stats) => platform === 'win32' || (x.uid === uid && (x.mode & 0o077) === 0);

@@ -10,7 +10,7 @@ function safeError(e: unknown) {
     : (e as Error).message;
 }
 module.exports = {
-  async negotiateHistory(d: SF.PaddockLocalDescriptor) {
+  async negotiateHistory(d: SF.PaddockLocalFound) {
     const H = require('./paddock-history-write'),
       status = await this.hostRequest(
         d.address,
@@ -49,7 +49,7 @@ module.exports = {
   },
   async discoverLocal() {
     const entries = await this.localChoices();
-    return entries.map((d: SF.PaddockLocalDescriptor) => ({ key: d.key, databaseId: d.databaseId, name: d.name }));
+    return entries.map((d: SF.PaddockLocalFound) => ({ key: d.key, databaseId: d.databaseId, name: d.name }));
   },
   async ensureLocal(connection: SF.PaddockLocalConnection | null | undefined) {
     if (connection?.mode !== 'local' || connection.automatic === false) throw Error('Reconnect the local Paddock library first.');
@@ -69,7 +69,7 @@ module.exports = {
       }
     if (!d) {
       const entries = await (this.localScan || Discovery.scan)();
-      d = entries.find((x: SF.PaddockLocalDescriptor) => x.key === connection.localKey);
+      d = entries.find((x: SF.PaddockLocalFound) => x.key === connection.localKey);
       if (!d)
         throw Object.assign(
           Error('Local library unavailable. Keep Paddock running and enable Local library access in its Connections page.'),

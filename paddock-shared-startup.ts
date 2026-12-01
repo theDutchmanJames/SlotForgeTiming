@@ -33,7 +33,7 @@ module.exports = {
     do {
       if (this.stopped || this.quiescing || this.isRacing?.()) throw Error('Local library startup paused.');
       const live = await (this.localScan || Discovery.scan)();
-      const d = live.find((x: SF.PaddockLocalDescriptor) => x.key === selection.localKey);
+      const d = live.find((x: SF.PaddockLocalFound) => x.key === selection.localKey);
       if (d) {
         if (d.databaseId !== selection.databaseId) throw Error('Paddock now contains a different database. Reconnect deliberately.');
         try {
