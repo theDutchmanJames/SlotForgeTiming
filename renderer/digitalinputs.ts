@@ -1,8 +1,10 @@
 // Digital level processing shared by timing plugins. No native hardware dependency.
 const DigitalInputsLib = (function (root: any) {
-  const key = (address: string) => (typeof address === 'string' ? address : '');
+  // any: the page's window or Node's globalThis, given its global by name
+  const key = (address: unknown) => (typeof address === 'string' ? address : '');
   const sensor = () => ({ address: null, active: true });
   function config(v: any = {}) {
+    // any: a timing plugin's config: its own fields are kept, the known ones get their defaults
     return {
       ...v,
       lanes: v.lanes ?? 2,
@@ -15,23 +17,26 @@ const DigitalInputsLib = (function (root: any) {
       rearm: v.rearm ?? 0
     };
   }
-  function assignments(c: any) {
-    const a = c.lap.slice(0, c.lanes).map((s: any, lane: number) => ({ ...s, kind: 'lap', lane }));
-    if (c.pitMode === 'separate') a.push(...c.pit.slice(0, c.lanes).map((s: any, lane: number) => ({ ...s, kind: 'pit', lane })));
+  function assignments(c: ReturnType<typeof config>) {
+    const a = c.lap.slice(0, c.lanes).map((s: { address: string | null; active: boolean }, lane: number) => ({ ...s, kind: 'lap', lane }));
+    if (c.pitMode === 'separate')
+      a.push(
+        ...c.pit.slice(0, c.lanes).map((s: { address: string | null; active: boolean }, lane: number) => ({ ...s, kind: 'pit', lane }))
+      );
     if (c.trackcall) a.push({ ...c.call, kind: 'call' });
     return a;
   }
-  function createLink(o: any = {}) {
-    const listeners = new Set(),
-      statuses = new Set(),
-      observers = new Set();
+  function createLink(o: { config?: unknown; onError?: (x: unknown) => void } = {}) {
+    const listeners = new Set<(e: unknown) => void>(),
+      statuses = new Set<(e: unknown) => void>(),
+      observers = new Set<(e: unknown) => void>();
     let c = config(o.config),
       sensors = new Map(),
       hold = 2000,
       last = -Infinity;
-    const L: any = { connected: false, power: null, config: c, counts: Array(8).fill(0), total: 0, lastAt: null };
-    const publish = (set: Set<unknown>, e: any) =>
-      set.forEach((f: any) => {
+    const L: any = { connected: false, power: null, config: c, counts: Array(8).fill(0), total: 0, lastAt: null }; // any: the link: its methods are added to it one by one below, as on the other hardware links
+    const publish = (set: Set<(e: unknown) => void>, e: unknown) =>
+      set.forEach((f: (e: unknown) => void) => {
         try {
           f(e);
         } catch (x) {
@@ -39,10 +44,10 @@ const DigitalInputsLib = (function (root: any) {
           else console.error(x);
         }
       });
-    L.on = (f: any) => (listeners.add(f), () => listeners.delete(f));
-    L.onStatus = (f: any) => (statuses.add(f), () => statuses.delete(f));
-    L.onSensor = (f: any) => (observers.add(f), () => observers.delete(f));
-    L.configure = (v: any) => {
+    L.on = (f: (e: unknown) => void) => (listeners.add(f), () => listeners.delete(f));
+    L.onStatus = (f: (e: unknown) => void) => (statuses.add(f), () => statuses.delete(f));
+    L.onSensor = (f: (e: unknown) => void) => (observers.add(f), () => observers.delete(f));
+    L.configure = (v: unknown) => {
       c = config(v);
       L.config = c;
       sensors.clear();
@@ -65,7 +70,7 @@ const DigitalInputsLib = (function (root: any) {
     L.setHold = (ms: number) => {
       hold = Number.isFinite(ms) ? Math.max(0, ms) : 2000;
     };
-    L.rearm = (options: any = {}) => {
+    L.rearm = (options: { keepBlocked?: number[] } = {}) => {
       const keep = new Set(options.keepBlocked || []);
       for (const a of assignments(c)) {
         const st = sensors.get(key(a.address));
@@ -82,15 +87,16 @@ const DigitalInputsLib = (function (root: any) {
     };
     L.sensorLevels = () =>
       assignments(c)
-        .filter((a: any) => ['lap', 'pit', 'call'].includes(a.kind))
-        .map((a: any) => ({
+        .filter((a: { kind: string }) => ['lap', 'pit', 'call'].includes(a.kind))
+        .map((a: { address: string | null; kind: string; lane?: number }) => ({
           lane: a.lane,
           kind: a.kind,
           on: sensors.get(key(a.address))?.on ?? null,
           value: sensors.get(key(a.address))?.value ?? null,
           type: 'digital'
         }));
-    const presence = (a: any, on: boolean, at: number) => publish(observers, { lane: a.lane, kind: a.kind, on, at });
+    const presence = (a: { kind: string; lane?: number }, on: boolean, at: number) =>
+      publish(observers, { lane: a.lane, kind: a.kind, on, at });
     L.tick = (at: number) => {
       if (!L.connected || !Number.isFinite(at)) return;
       for (const a of assignments(c)) {
@@ -101,9 +107,9 @@ const DigitalInputsLib = (function (root: any) {
         }
       }
     };
-    L.feed = (e: any) => {
+    L.feed = (e: { key: string; value: unknown; at: number } | null | undefined) => {
       if (!L.connected || !e || !Number.isFinite(e.at) || e.at < last) return false;
-      const a = assignments(c).find((a: any) => a.kind !== 'output' && key(a.address) === e.key);
+      const a = assignments(c).find((a: { address: string | null; kind: string }) => a.kind !== 'output' && key(a.address) === e.key);
       if (!a || !Number.isFinite(e.value)) return false;
       if (e.value !== 0 && e.value !== 1) return false;
       last = e.at;

@@ -45,7 +45,7 @@ const CAR_TRACKS = {
   hint: 'The valid laps of this car on each track: how many, the best lap and the average.'
 };
 // what the statistics say, in words: [id of the field] = text; the table of the tracks; and the loader (the laps, the sessions and the tracks of the database)
-const carStatTexts = (d: any) => ({
+const carStatTexts = (d: ReturnType<typeof CarStats.details>) => ({
   _mileage: Stats.fmtDist(d.mileage.distance, dUnit()),
   _mileageSince: Stats.fmtDist(d.mileageSince.distance, dUnit()),
   _lastDriven: d.lastDriven ? plainDate(d.lastDriven) : 'Never',
@@ -54,18 +54,18 @@ const carStatTexts = (d: any) => ({
   _deslots: d.deslots === null ? 'Not available' : String(d.deslots),
   _fastest: d.fastest ? `${Stats.fmtMs(d.fastest.time)}${d.fastest.trackName ? ' on ' + d.fastest.trackName : ''}` : '–'
 });
-const carTracksHtml = (d: any) =>
+const carTracksHtml = (d: ReturnType<typeof CarStats.details>) =>
   !d.tracks.length
     ? '<span class="muted">No valid laps yet.</span>'
-    : `<table class="fields svc-tracks"><thead><tr><th>Track</th><th>Laps</th><th>Best</th><th>Average</th></tr></thead><tbody>${d.tracks.map((t: any) => `<tr><td>${esc(t.name || '–')}</td><td>${t.laps}</td><td>${esc(Stats.fmtMs(t.best))}</td><td>${esc(Stats.fmtMs(t.avg))}</td></tr>`).join('')}</tbody></table>`;
-const loadCarStats = (item: any) =>
+    : `<table class="fields svc-tracks"><thead><tr><th>Track</th><th>Laps</th><th>Best</th><th>Average</th></tr></thead><tbody>${d.tracks.map((t: ReturnType<typeof CarStats.details>['tracks'][number]) => `<tr><td>${esc(t.name || '–')}</td><td>${t.laps}</td><td>${esc(Stats.fmtMs(t.best))}</td><td>${esc(Stats.fmtMs(t.avg))}</td></tr>`).join('')}</tbody></table>`;
+const loadCarStats = (item: NonNullable<Parameters<typeof CarStats.details>[0]>) =>
   api.carStatistics
     ? api.carStatistics(item.id)
     : Promise.all([api.list('laps'), api.list('sessions'), api.list('tracks')]).then(([laps, sessions, tracks]) =>
         CarStats.details(item, laps, sessions, tracks)
       );
 // a mark for the list and the cards of the slotcars that need servicing
-const rowMark = (e: string, i: any) =>
+const rowMark = (e: string, i: Parameters<typeof CarStats.status>[0] & { paddock?: { archived?: boolean } }) =>
   (e === 'slotcars' && i.paddock
     ? `<span class="badge paddock-source" title="Details managed in SlotForge Paddock">Paddock${i.paddock.archived ? ' · unavailable' : ''}</span>`
     : '') +

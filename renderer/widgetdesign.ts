@@ -1,9 +1,13 @@
 // Optional presentation tools. Never write to the timing engine or race data.
 const WidgetDesignLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, given its global by name
   const frame = () => root.Frame || (typeof require === 'function' ? require('./frame.js') : null);
   const esc = (v: string | number | null | undefined) =>
-    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const finite = (v: any) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  const finite = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
   const num = (v: number | undefined, min: number, max: number, fallback: number) =>
     finite(v) ? Math.min(max, Math.max(min, Number(v))) : fallback;
   const FORMAT_TYPES = new Set([
@@ -44,6 +48,7 @@ const WidgetDesignLib = (function (root: any) {
     'aioresults'
   ]);
   function formatOptions(raw: any = {}) {
+    // any: a number format as stored or as the form gives it (each field is checked here)
     return {
       digits: Math.round(num(raw.digits, -1, 3, -1)),
       units: ['beside', 'below', 'hidden'].includes(raw.units) ? raw.units : 'beside',
@@ -52,7 +57,8 @@ const WidgetDesignLib = (function (root: any) {
       clock: raw.clock === true
     };
   }
-  function formatValue(text: string, raw: any = {}): any {
+  function formatValue(text: string, raw: any = {}): string | null {
+    // any: a number format as stored or as the form gives it (formatOptions checks it)
     const f = formatOptions(raw);
     const ratio = /^(\d+)\/(\d+)$/.exec(String(text).trim());
     if (ratio) return formatValue(ratio[1], { ...f, clock: false }) + ' / ' + formatValue(ratio[2], { ...f, sign: false, clock: false });
@@ -87,7 +93,7 @@ const WidgetDesignLib = (function (root: any) {
     return unit && f.units === 'below' ? `<span class="wd-value">${reading}</span>` : reading;
   }
   const formatted = new WeakMap();
-  function formatDOM(el: any, w: any) {
+  function formatDOM(el: HTMLElement | null | undefined, w: SF.Widget) {
     if (!el?.querySelectorAll || !FORMAT_TYPES.has(w.type)) return;
     // Digital clocks own their segment geometry; their original formatting remains explicit.
     if (w.type === 'clock' && w.opt?.style && w.opt.style !== 'classic') return;
@@ -155,7 +161,7 @@ const WidgetDesignLib = (function (root: any) {
     ['accent', 'Accent stripe'],
     ['background', 'Background']
   ];
-  function cleanRules(raw: any) {
+  function cleanRules(raw: unknown) {
     return (Array.isArray(raw) ? raw : [])
       .slice(0, 12)
       .filter(r => r && FIELDS.some(f => f[0] === r.field))
@@ -168,7 +174,7 @@ const WidgetDesignLib = (function (root: any) {
         enabled: r.enabled !== false
       }));
   }
-  function evaluate(raw: SF.DesignRule[], values: any = {}) {
+  function evaluate(raw: SF.DesignRule[], values: Record<string, unknown> = {}) {
     const rules = cleanRules(raw);
     for (let index = 0; index < rules.length; index++) {
       const r = rules[index],
@@ -179,14 +185,19 @@ const WidgetDesignLib = (function (root: any) {
       if (type === 'number' && finite(v) && finite(r.value)) {
         const a = Number(v),
           b = Number(r.value);
-        matches = ({ lt: a < b, lte: a <= b, eq: a === b, gte: a >= b, gt: a > b } as any)[r.op];
+        matches = ({ lt: a < b, lte: a <= b, eq: a === b, gte: a >= b, gt: a > b } as Record<string, boolean>)[r.op];
       } else if (type === 'boolean' && ['true', 'false'].includes(r.value)) matches = r.op === 'eq' && v === (r.value === 'true');
       else if (type === 'text') matches = r.op === 'eq' && String(v).toLowerCase() === r.value.toLowerCase();
       if (matches) return { ...r, index };
     }
     return null;
   }
-  function decorate(el: any, w: any, out: any = {}, layout: any = {}) {
+  function decorate(
+    el: any, // any: a widget's element, or a test's stand-in (checked for style and querySelector)
+    w: SF.Widget,
+    out: { designRule?: { index: number; target: string; color: string } | null } = {},
+    layout: Partial<SF.WidgetLayout> = {}
+  ) {
     if (!el?.style || !el.querySelector) return;
     const t = frame().typography(w),
       val = el.querySelector(':scope > .lw-val'),
@@ -240,8 +251,9 @@ const WidgetDesignLib = (function (root: any) {
     'valueBold',
     'valueItalic'
   ];
-  const clone = (v: any) => JSON.parse(JSON.stringify(v));
+  const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
   function snapshot(w: any, l: any) {
+    // any: dynamic key (a widget's style fields, by name); any: the layout (its radius and fonts, read with a check)
     const a = frame().appearance(w, l);
     if (a.radiusPixels === null) {
       const r = frame().cornerPct(w.radius) ?? frame().cornerPct(l?.radius);
@@ -262,8 +274,9 @@ const WidgetDesignLib = (function (root: any) {
     };
   }
   function cleanStyle(raw: any) {
+    // any: parsed JSON, checked below (a style as stored or imported)
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const out: any = {},
+    const out: Record<string, unknown> = {},
       F = frame();
     if (raw.appearance && typeof raw.appearance === 'object' && !Array.isArray(raw.appearance))
       out.appearance = F.cleanAppearance(raw.appearance);
@@ -282,7 +295,7 @@ const WidgetDesignLib = (function (root: any) {
     for (const k of ['titleBold', 'valueBold', 'valueItalic']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
     return out;
   }
-  function cleanStyles(raw: any) {
+  function cleanStyles(raw: unknown) {
     const seen = new Set();
     return (Array.isArray(raw) ? raw : []).slice(0, 50).flatMap(s => {
       if (!s || typeof s.id !== 'string' || !s.id || s.id.length >= 100 || seen.has(s.id)) return [];
@@ -292,7 +305,8 @@ const WidgetDesignLib = (function (root: any) {
       return [{ id: s.id, name: String(s.name || 'Untitled style').slice(0, 80), style }];
     });
   }
-  function applyStyle(w: any, s: any, linked = false) {
+  function applyStyle(w: any, s: { id: string; style: Record<string, unknown> }, linked = false) {
+    // any: dynamic key (a widget's style fields, by name)
     const own = w.typography;
     for (const key of STYLE_KEYS) {
       if (Object.hasOwn(s.style, key)) w[key] = clone(s.style[key]);
@@ -305,11 +319,11 @@ const WidgetDesignLib = (function (root: any) {
     if (linked) w.appearanceStyle = s.id;
     else delete w.appearanceStyle;
   }
-  function saveStyle(l: any, w: any, name: string) {
+  function saveStyle(l: SF.StyledLayout, w: SF.Widget, name: string) {
     const styles = cleanStyles(l.widgetStyles),
       id = 'style-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     if (styles.length >= 50) return null;
-    const s = {
+    const s: { id: string; name: string; style: Record<string, unknown> } = {
       id,
       name:
         String(name || 'New style')
@@ -320,7 +334,7 @@ const WidgetDesignLib = (function (root: any) {
     l.widgetStyles = [...styles, s];
     return s;
   }
-  function updateStyle(l: any, w: SF.Widget, id: string) {
+  function updateStyle(l: SF.StyledLayout, w: SF.Widget, id: string) {
     const styles = cleanStyles(l.widgetStyles),
       s = styles.find(s => s.id === id);
     if (!s) return false;
@@ -329,14 +343,14 @@ const WidgetDesignLib = (function (root: any) {
     for (const widget of l.widgets || []) if (widget.appearanceStyle === id) applyStyle(widget, s, true);
     return true;
   }
-  function deleteStyle(l: any, id: string) {
+  function deleteStyle(l: SF.StyledLayout, id: string) {
     l.widgetStyles = cleanStyles(l.widgetStyles).filter(s => s.id !== id);
     for (const w of l.widgets || []) if (w.appearanceStyle === id) delete w.appearanceStyle;
   }
   const select = (data: string, value: string | number, choices: (string | number)[][] | string[][]) =>
-    `<select ${data}>${choices.map(([v, n]: any) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    `<select ${data}>${choices.map(([v, n]: (string | number)[]) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const field = (label: string, body: string) => `<label class="ws-control"><span>${label}</span>${body}</label>`;
-  function panels(w: any, l: any) {
+  function panels(w: SF.Widget, l: Partial<SF.WidgetLayout> | null | undefined) {
     const f = formatOptions(w.numberFormat),
       styles = cleanStyles(l?.widgetStyles),
       r = cleanRules(w.designRules);
@@ -416,7 +430,7 @@ const WidgetDesignLib = (function (root: any) {
         `<button class="btn" data-wd-action="rule-add" ${r.length >= 12 ? 'disabled' : ''}>Add appearance rule</button><div class="wd-rule-preview">Rule colour preview · 10.423</div>`
     };
   }
-  function input(w: any, t: any) {
+  function input(w: SF.Widget, t: HTMLInputElement) {
     if (t.dataset.wdFormat) {
       w.numberFormat = formatOptions({ ...w.numberFormat, [t.dataset.wdFormat]: t.type === 'checkbox' ? t.checked : t.value });
       return true;
@@ -425,7 +439,7 @@ const WidgetDesignLib = (function (root: any) {
       const rules = cleanRules(w.designRules),
         r = rules[Number(t.dataset.wdRule)];
       if (!r) return false;
-      (r as any)[t.dataset.key] = t.type === 'checkbox' ? t.checked : t.value;
+      (r as Record<string, unknown>)[t.dataset.key!] = t.type === 'checkbox' ? t.checked : t.value;
       if (t.dataset.key === 'field') {
         r.op = FIELDS.find(f => f[0] === r.field)![2] === 'number' ? 'lt' : 'eq';
         r.value = r.field === 'inpit' ? 'true' : r.field === 'driverstatus' ? 'Finished' : r.field === 'flag' ? 'Red flag' : '20';
@@ -435,7 +449,7 @@ const WidgetDesignLib = (function (root: any) {
     }
     return false;
   }
-  function action(name: any, sel: any, l: any, box: any, index: any) {
+  function action(name: string, sel: SF.Widget[], l: SF.StyledLayout, box: ParentNode, index: number) {
     const w = sel[0],
       id = box.querySelector('[data-wd-style]')?.value,
       s = cleanStyles(l.widgetStyles).find(s => s.id === id);
@@ -445,7 +459,7 @@ const WidgetDesignLib = (function (root: any) {
     }
     if (['apply-style', 'link-style', 'update-style', 'delete-style', 'rename-style'].includes(name) && !s)
       return 'Choose a saved style first.';
-    if (name === 'apply-style' || name === 'link-style') sel.forEach((w: any) => applyStyle(w, s, name === 'link-style'));
+    if (name === 'apply-style' || name === 'link-style') sel.forEach((w: SF.Widget) => applyStyle(w, s!, name === 'link-style'));
     if (name === 'rename-style') {
       const name = box.querySelector('[data-wd-name]')?.value?.trim();
       if (!name) return 'Enter a style name first.';
@@ -453,8 +467,8 @@ const WidgetDesignLib = (function (root: any) {
     }
     if (name === 'update-style') updateStyle(l, w, id);
     if (name === 'delete-style') deleteStyle(l, id);
-    if (name === 'detach-style') sel.forEach((w: any) => delete w.appearanceStyle);
-    if (name === 'format-reset') sel.forEach((w: any) => delete w.numberFormat);
+    if (name === 'detach-style') sel.forEach((w: SF.Widget) => delete w.appearanceStyle);
+    if (name === 'format-reset') sel.forEach((w: SF.Widget) => delete w.numberFormat);
     if (name.startsWith('rule-'))
       for (const w of sel) {
         const r = cleanRules(w.designRules);

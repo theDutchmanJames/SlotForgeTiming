@@ -1,6 +1,6 @@
 // Timing Hardware: the connection to the Trackmate (kept while the app runs, used by the race) and the App Settings screen for it.
 // Settings kept: tmAuto (connect by itself), tmDevice ({ vid, pid } of the remembered USB device), tmNC (sensors normally closed), tmDeb (debounce 0-9), tmLanes (lanes used outside a race).
-let hw: any = {
+let hw: SF.TrackmateState = {
   kind: '',
   dev: null,
   info: {},
@@ -22,7 +22,7 @@ let hw: any = {
 };
 
 const tmSettings = () => {
-  const s: any = (typeof state !== 'undefined' && state.settings) || {};
+  const s: any = (typeof state !== 'undefined' && state.settings) || {}; // any: the settings (tmDeb may be the '' a form kept)
   return {
     auto: s.tmAuto !== false,
     nc: s.tmNC !== false,
@@ -111,7 +111,7 @@ const tmNote = (text: string) => {
   tmShow();
 };
 // (audit 2026-11) drawn at most every 100 ms, as the DS log: every lane letter used to join all 3000 lines and lay the page out again
-let tmShowT: any = null;
+let tmShowT: ReturnType<typeof setTimeout> | null = null;
 const tmShow = () => {
   if (!hw.open) {
     // (not connected: nothing streams in, so it is drawn at once and no timer is left behind)
@@ -146,10 +146,10 @@ const tmSleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 async function tmSend(list: Uint8Array[]) {
   for (const b of list) {
     try {
-      await hw.writer.write(b);
+      await hw.writer!.write(b);
       tmLog('->', b, 'command');
-    } catch (x: any) {
-      tmMsg('Could not send: ' + x.message);
+    } catch (x: unknown) {
+      tmMsg('Could not send: ' + (x as Error).message);
       return false;
     }
     await tmSleep(60);
@@ -167,7 +167,7 @@ async function tmPower(on: boolean) {
   return ok;
 }
 // (2.4.0, "Sensor Bench") the Track power tab: the state, the switch, what a race does (the race setup chosen on Home), the relay
-let tmPowerSetup: any = null;
+let tmPowerSetup: SF.RaceSetup | null = null;
 function tmPowerDraw() {
   const el = typeof document !== 'undefined' && typeof document.getElementById === 'function' && document.getElementById('tmx-pw');
   if (!el || typeof TmMonitor === 'undefined') return;
@@ -195,14 +195,14 @@ let tmRaceLanes = 0; // the lanes of the race that is open: a reconnect or "Send
 const tmUseLanes = (n: number) => {
   tmRaceLanes = Number(n) > 0 ? Number(n) : 0;
 };
-const tmSetup: (lanes?: any) => any = lanes => {
+const tmSetup: (lanes?: number) => Promise<boolean> = lanes => {
   const t = tmSettings();
   return tmSend(Hardware.trackmateInit({ lanes: lanes || tmRaceLanes || t.lanes, closed: t.nc, debounce: t.deb }));
 };
 
 // bytes from the port -> whole messages for the monitor, and race events through Trackmate.link
 function tmReceive(bytes: Uint8Array) {
-  Trackmate.link.feed(bytes).forEach((e: any) => {
+  Trackmate.link.feed(bytes).forEach((e: { type: string; lane: number; ms: number; raw: number[] }) => {
     if (e.type === 'lane' && hw.mon && typeof TmMonitor !== 'undefined') {
       const t = tmSettings();
       if (
@@ -236,14 +236,14 @@ function tmReceive(bytes: Uint8Array) {
 }
 async function tmPollSignals() {
   const names = { clearToSend: 'CTS', dataSetReady: 'DSR', dataCarrierDetect: 'DCD', ringIndicator: 'RI' };
-  let last: any = null;
+  let last: string | null = null;
   const gen = (hw.gen = (hw.gen || 0) + 1);
   const tick = async () => {
     if (!hw.open || hw.gen !== gen || hw.kind !== 'serial') return;
     try {
       const sg = await hw.dev.getSignals(),
         cur = Object.keys(names)
-          .map(k => `${(names as any)[k]}=${sg[k] ? 1 : 0}`)
+          .map(k => `${(names as Record<string, string>)[k]}=${sg[k] ? 1 : 0}`)
           .join(' ');
       if (cur !== last) {
         hw.lines.push(`${((performance.now() - hw.t0) / 1000).toFixed(3).padStart(9)}  LINES  ${cur}`);
@@ -259,7 +259,7 @@ async function tmPollSignals() {
 }
 // open the chosen device. setup: also send the Trackmate setup (a COM port device only).
 let tmOpening = false; // (one Connect at a time, as on the Arduino page)
-async function tmOpen(setup: any) {
+async function tmOpen(setup: boolean) {
   if (tmOpening) return false;
   tmOpening = true;
   try {
@@ -268,7 +268,7 @@ async function tmOpen(setup: any) {
     tmOpening = false;
   }
 }
-async function tmOpenNow(setup: any) {
+async function tmOpenNow(setup: boolean) {
   hw.prevTick = undefined;
   hw.prevCall = undefined;
   tmClearLeds();
@@ -293,15 +293,15 @@ async function tmOpenNow(setup: any) {
           hw.reader = hw.dev.readable.getReader();
           try {
             for (;;) {
-              const { value, done } = await hw.reader.read();
+              const { value, done } = await hw.reader!.read();
               if (done) break;
               if (hw.open && value && value.length) tmReceive(value); // (2.4.0 review: bytes read after Disconnect are not race events)
             }
-          } catch (x: any) {
-            hw.lines.push(`${((performance.now() - hw.t0) / 1000).toFixed(3).padStart(9)}  ERROR  ${x.message}`);
+          } catch (x: unknown) {
+            hw.lines.push(`${((performance.now() - hw.t0) / 1000).toFixed(3).padStart(9)}  ERROR  ${(x as Error).message}`);
             tmShow();
           } finally {
-            hw.reader.releaseLock();
+            hw.reader!.releaseLock();
           }
         }
         if (hw.open) {
@@ -326,18 +326,20 @@ async function tmOpenNow(setup: any) {
       hw.open = true;
       tmNote('-- connected to the USB device --');
       (hw.dev.collections || []).forEach((c: any) =>
+        // any: a HID collection of the device (WebHID is not in the DOM types)
         tmNote(
-          `   collection: usage page ${c.usagePage} usage ${c.usage}, input reports: ${(c.inputReports || []).map((r: any) => r.reportId).join(',') || 'none'}`
+          `   collection: usage page ${c.usagePage} usage ${c.usage}, input reports: ${(c.inputReports || []).map((r: any) => r.reportId).join(',') || 'none'}` // any: a HID report of the device (WebHID is not in the DOM types)
         )
       );
       hw.dev.oninputreport = (e: any) =>
+        // any: a HID input report (WebHID is not in the DOM types)
         tmLog('<-', new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength), `report ${e.reportId}`);
     }
     return true;
-  } catch (x: any) {
+  } catch (x: unknown) {
     hw.open = false;
     Trackmate.link.setConnected(false);
-    tmMsg('Could not connect: ' + x.message + (hw.kind === 'serial' ? ' (is another program using this port?)' : ''));
+    tmMsg('Could not connect: ' + (x as Error).message + (hw.kind === 'serial' ? ' (is another program using this port?)' : ''));
     return false;
   }
 }
@@ -385,6 +387,7 @@ async function tmAutoConnect(force = false) {
       return false; // (only the timing hardware in use connects by itself)
     const ports = await navigator.serial.getPorts();
     const port = ports.find((p: any) => {
+      // any: a Web Serial port (not in the DOM types)
       const i = p.getInfo ? p.getInfo() : {};
       return i.usbVendorId === t.device.vid && i.usbProductId === t.device.pid;
     });
@@ -404,6 +407,7 @@ async function tmAutoConnect(force = false) {
 
 // (2.3.0) a port that was found by itself (hwdetect.js): connected as the Trackmate. -> connected?
 async function tmUsePort(port: any) {
+  // any: a Web Serial port (not in the DOM types)
   if (!port || hw.open) return false;
   hw.kind = 'serial';
   hw.dev = port;
@@ -437,8 +441,8 @@ function tmDrawPick() {
     el.onclick = null;
     return;
   }
-  el.innerHTML = `<div class="card"><strong>Choose a device</strong>${p.list.length ? p.list.map((d: any, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.deviceName || d.portName || d.productName || 'Device')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No devices found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
-  el.onclick = (ev: any) => {
+  el.innerHTML = `<div class="card"><strong>Choose a device</strong>${p.list.length ? p.list.map((d: SF.HwPickDevice, i: number) => `<div class="row"><button class="btn" data-pick="${i}">${esc(d.displayName || d.name || d.deviceName || d.portName || d.productName || 'Device')} <span class="muted">${esc(d.portName || '')} ${d.vendorId !== undefined ? '(' + Hardware.hex4(d.vendorId) + ':' + Hardware.hex4(d.productId) + ')' : ''}</span></button></div>`).join('') : '<p class="muted">No devices found. Check the cable.</p>'}<button class="btn" data-pick="-1">Cancel</button></div>`;
+  el.onclick = (ev: SF.DomEventOn) => {
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
     const i = Number(b.dataset.pick),
@@ -449,6 +453,7 @@ function tmDrawPick() {
   };
 }
 function renderHardwareSettings(box: any) {
+  // any: the page's box; it is also given an expando (_tmx)
   const laneMap = Trackmate.laneMap(state.settings.tmLaneMap),
     H = Hardware,
     can = { serial: typeof navigator !== 'undefined' && !!navigator.serial, hid: typeof navigator !== 'undefined' && !!navigator.hid },
@@ -500,26 +505,26 @@ function renderHardwareSettings(box: any) {
         <label class="inline"><input type="checkbox" id="hw-hide" ${hw.hide === false ? '' : 'checked'}> Hide the steady 200 ms ticks</label><span id="hw-ticks" class="muted"></span>
         <button class="btn" id="hw-copy">Copy log</button><button class="btn" id="hw-save">Save log</button><button class="btn" id="hw-clear">Clear</button></div><pre id="hw-log" class="hwlog tm-log" tabindex="0" aria-label="Data received from the device"></pre></div></details></main></div></div></section>`;
   const $ = (id: string) => document.getElementById(id),
-    save = (patch: any) =>
+    save = (patch: Partial<SF.Settings>) =>
       api.setSettings(patch).then(s => {
         state.settings = s;
       });
   tmShow();
   if (box.querySelectorAll)
-    box.querySelectorAll('[data-tm-go]').forEach((button: any) => {
+    box.querySelectorAll('[data-tm-go]').forEach((button: HTMLElement) => {
       button.onclick = () => {
         const id = button.dataset.tmGo,
           section = box.querySelector(`[data-tm-section="${id}"]`);
         if (!section) return;
         section.open = true;
-        box.querySelectorAll('[data-tm-go]').forEach((item: any) => item.classList.toggle('active', item === button));
+        box.querySelectorAll('[data-tm-go]').forEach((item: Element) => item.classList.toggle('active', item === button));
         section.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       };
     });
 
   // the main process lists the devices it found; the user picks one here
   // (2.4.0 review) the open question is kept in hw.pick, so a redraw of the page shows it again instead of leaving it unanswered
-  const choose = (list: any) =>
+  const choose = (list: SF.HwPickDevice[]) =>
     new Promise(res => {
       if (hw.pick) hw.pick.res(null);
       if (!$('hw-pick')) {
@@ -531,12 +536,12 @@ function renderHardwareSettings(box: any) {
     });
   tmDrawPick();
   if (api.onHwChoose)
-    api.onHwChoose(async (_kind: string, list: any) => {
+    api.onHwChoose(async (_kind: string, list: SF.HwPickDevice[]) => {
       const id = await choose(list);
       if (id !== null) api.hwChosen(id); // (null: an older question the main process already dropped)
     });
 
-  const find = async (kind: any) => {
+  const find = async (kind: string) => {
     try {
       let dev = null,
         info = {};
@@ -562,8 +567,8 @@ function renderHardwareSettings(box: any) {
         hw.stop = 1;
       }
       renderHardwareSettings(box);
-    } catch (x: any) {
-      tmMsg(x.name === 'NotFoundError' ? 'No device chosen.' : 'Could not find a device: ' + x.message);
+    } catch (x: unknown) {
+      tmMsg((x as Error).name === 'NotFoundError' ? 'No device chosen.' : 'Could not find a device: ' + (x as Error).message);
     }
   };
   // (audit 2026-11) while a race is open the Trackmate keeps its connection, sensors and lanes: a change would end the race or count laps for the wrong car
@@ -587,32 +592,33 @@ function renderHardwareSettings(box: any) {
       const el = $(id);
       if (el) el.disabled = true;
     });
-    box.querySelectorAll('[data-sensor],[data-tmx-relay]').forEach((el: any) => (el.disabled = true));
+    box.querySelectorAll('[data-sensor],[data-tmx-relay]').forEach((el: HTMLInputElement) => (el.disabled = true));
     tmMsg('A race is open: the Trackmate connection, sensors and lanes stay as they are until it is finished or left.');
   }
   $('hw-serial').onclick = () => (tmLocked() ? lockedSay() : find('serial'));
-  $('hw-virtual').onclick = async (): Promise<any> => {
+  $('hw-virtual').onclick = async (): Promise<boolean | void> => {
     if (tmLocked()) return lockedSay();
     await tmUseVirtual();
     renderHardwareSettings(box);
   };
   $('hw-hid').onclick = () => (tmLocked() ? lockedSay() : find('hid'));
-  $('hw-conn').onclick = async (): Promise<any> => {
+  $('hw-conn').onclick = async (): Promise<boolean | void> => {
     if (tmLocked() && hw.open) return lockedSay();
     if (hw.open) await tmClose();
     else await tmOpen(hw.kind === 'serial');
     renderHardwareSettings(box);
   };
-  $('hw-auto').onchange = (e: any) => save({ tmAuto: e.target.checked });
-  $('hw-lanes').onchange = async (e: any): Promise<any> => {
+  $('hw-auto').onchange = (e: SF.DomEventOn<HTMLInputElement>) => save({ tmAuto: e.target.checked });
+  $('hw-lanes').onchange = async (e: SF.DomEventOn<HTMLInputElement>): Promise<boolean | void> => {
     if (tmLocked()) return lockedSay();
     await save({ tmLanes: Math.max(1, Math.min(8, Math.round(Number(e.target.value)) || 2)) });
     if (hw.open && hw.kind === 'serial') await tmSetup();
     renderHardwareSettings(box);
   }; // a connected Trackmate hears the new number of lanes at once
-  $('hw-nc').onchange = (e: any) => (tmLocked() ? lockedSay() : save({ tmNC: e.target.value === '1' }));
-  $('hw-deb').onchange = (e: any) => save({ tmDeb: Math.max(0, Math.min(9, Math.round(Number(e.target.value)) || 0)) });
-  box.onchange = async (ev: any) => {
+  $('hw-nc').onchange = (e: SF.DomEventOn<HTMLInputElement>) => (tmLocked() ? lockedSay() : save({ tmNC: e.target.value === '1' }));
+  $('hw-deb').onchange = (e: SF.DomEventOn<HTMLInputElement>) =>
+    save({ tmDeb: Math.max(0, Math.min(9, Math.round(Number(e.target.value)) || 0)) });
+  box.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     // a sensor gets another lane
     const t = ev.target;
     if (!t || !t.dataset || t.dataset.sensor === undefined) return;
@@ -627,7 +633,7 @@ function renderHardwareSettings(box: any) {
   tmPowerLoad();
   if (box.addEventListener && !box._tmx) {
     box._tmx = true;
-    box.addEventListener('click', async (ev: any) => {
+    box.addEventListener('click', async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-tmx-clear],[data-tmx-power],[data-tmx-relay]') : null;
       if (!b) return;
       if (b.hasAttribute('data-tmx-clear')) {
@@ -642,16 +648,16 @@ function renderHardwareSettings(box: any) {
       }
     });
   }
-  $('hw-baud').onchange = (e: any) => {
+  $('hw-baud').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.baud = Number(e.target.value);
   };
-  $('hw-data').onchange = (e: any) => {
+  $('hw-data').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.data = Number(e.target.value);
   };
-  $('hw-parity').onchange = (e: any) => {
+  $('hw-parity').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.parity = e.target.value;
   };
-  $('hw-stop').onchange = (e: any) => {
+  $('hw-stop').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.stop = Number(e.target.value);
   };
   const setSig = async () => {
@@ -659,16 +665,16 @@ function renderHardwareSettings(box: any) {
       try {
         await hw.dev.setSignals({ dataTerminalReady: hw.dtr, requestToSend: hw.rts });
         tmNote(`-- DTR ${hw.dtr ? 'on' : 'off'}, RTS ${hw.rts ? 'on' : 'off'} --`);
-      } catch (x: any) {
-        tmMsg('Could not set the signals: ' + x.message);
+      } catch (x: unknown) {
+        tmMsg('Could not set the signals: ' + (x as Error).message);
       }
     }
   };
-  $('hw-dtr').onchange = (e: any) => {
+  $('hw-dtr').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.dtr = e.target.checked;
     setSig();
   };
-  $('hw-rts').onchange = (e: any) => {
+  $('hw-rts').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.rts = e.target.checked;
     setSig();
   };
@@ -676,15 +682,15 @@ function renderHardwareSettings(box: any) {
     const b = H.parseHex($('hw-send').value);
     if (!b) return tmMsg('Type bytes as hex, for example 01 02 FF.');
     try {
-      if (hw.kind === 'serial') await hw.writer.write(b);
+      if (hw.kind === 'serial') await hw.writer!.write(b);
       else await hw.dev.sendReport(b[0], b.slice(1));
       tmLog('->', b);
       tmMsg('');
-    } catch (x: any) {
-      tmMsg('Could not send: ' + x.message);
+    } catch (x: unknown) {
+      tmMsg('Could not send: ' + (x as Error).message);
     }
   };
-  $('hw-hide').onchange = (e: any) => {
+  $('hw-hide').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     hw.hide = e.target.checked;
   };
   $('hw-clear').onclick = () => {
@@ -695,8 +701,8 @@ function renderHardwareSettings(box: any) {
     try {
       await navigator.clipboard.writeText(hw.lines.join('\n'));
       tmMsg('Copied.');
-    } catch (x: any) {
-      tmMsg('Could not copy: ' + x.message);
+    } catch (x: unknown) {
+      tmMsg('Could not copy: ' + (x as Error).message);
     }
   };
   $('hw-save').onclick = () => {
@@ -716,29 +722,29 @@ const HardwarePage = (() => {
     if (!views.has(key)) views.set(key, { active: 'connection', open: {} });
     return views.get(key);
   }
-  function html(o: any) {
+  function html(o: SF.InterfacePage) {
     const v = view(o.key);
     const nav = o.sections
       .map(
-        (s: any) =>
+        (s: SF.InterfaceSection) =>
           `${s.optional ? '<div class="tm-railcap tm-optional">Only if you need it</div>' : ''}<button type="button" class="tm-nav${v.active === s.id ? ' active' : ''}" data-interface-go="${s.id}" aria-controls="${o.key}-${s.id}-section"${v.active === s.id ? ' aria-current="true"' : ''}><i aria-hidden="true">${s.icon}</i><span><b>${esc(s.title)}</b><small>${esc(s.note)}</small></span><em class="tm-dot${s.ready ? ' on' : ''}" aria-hidden="true"></em></button>`
       )
       .join('');
     const sections = o.sections
       .map(
-        (s: any) =>
+        (s: SF.InterfaceSection) =>
           `<details class="tm-section" id="${o.key}-${s.id}-section" data-interface-section="${s.id}"${(v.open[s.id] ?? s.open ?? false) ? ' open' : ''}><summary><i aria-hidden="true">${s.icon}</i><strong>${esc(s.title)}</strong><span>${esc(s.note)}</span><b aria-hidden="true">⌄</b></summary><div class="tm-content">${s.body}</div></details>`
       )
       .join('');
     return `<section class="tm-setup interface-setup ${o.key}-setup" aria-label="${esc(o.title)} setup"><div class="tm-frame"><header class="tm-header"><div class="tm-tile" aria-hidden="true">${o.icon}</div><div class="tm-heading"><div class="tm-eyebrow">${esc(o.eyebrow || 'Timing interface')}</div><h2>${esc(o.title)}</h2><div class="tm-pills">${o.pills.map((p: string) => `<span>${esc(p)}</span>`).join('')}</div></div><div class="tm-headerstate" role="status"><i class="tm-dot${o.connected ? ' on' : ''}" aria-hidden="true"></i>${esc(o.status)}</div></header><div class="tm-body"><nav class="tm-rail" aria-label="${esc(o.title)} sections"><div class="tm-railcap">${esc(o.railTitle || 'Set up the interface')}</div>${nav}<aside class="tm-railhelp"><b>${esc(o.helpTitle)}</b><p>${esc(o.help)}</p></aside></nav><main class="tm-main"><div class="tm-say"><i aria-hidden="true">▸</i><div><div class="tm-eyebrow">In plain words</div><p>${o.description}</p></div></div>${sections}</main></div>${o.footer ? `<footer class="interface-footer">${o.footer}</footer>` : ''}</div></section>`;
   }
-  function bind(box: any, key: string) {
+  function bind(box: ParentNode, key: string) {
     const v = view(key),
-      sections: any[] = [],
-      buttons: any[] = [];
-    box.querySelectorAll('[data-interface-section]').forEach((s: any) => sections.push(s));
-    box.querySelectorAll('[data-interface-go]').forEach((b: any) => buttons.push(b));
-    const highlight = (id: any) => {
+      sections: HTMLDetailsElement[] = [],
+      buttons: HTMLElement[] = [];
+    box.querySelectorAll('[data-interface-section]').forEach((s: HTMLDetailsElement) => sections.push(s));
+    box.querySelectorAll('[data-interface-go]').forEach((b: HTMLElement) => buttons.push(b));
+    const highlight = (id: string) => {
       v.active = id;
       buttons.forEach(b => {
         const active = b.dataset.interfaceGo === id;
@@ -749,12 +755,12 @@ const HardwarePage = (() => {
     };
     sections.forEach(section => {
       section.querySelector('summary').onclick = () => {
-        v.open[section.dataset.interfaceSection] = !section.open;
-        if (!section.open) highlight(section.dataset.interfaceSection);
+        v.open[section.dataset.interfaceSection!] = !section.open;
+        if (!section.open) highlight(section.dataset.interfaceSection!);
       };
       section.ontoggle = () => {
         if (!section.isConnected) return;
-        v.open[section.dataset.interfaceSection] = section.open;
+        v.open[section.dataset.interfaceSection!] = section.open;
         if (!section.open && v.active === section.dataset.interfaceSection)
           highlight(sections.find(s => s.open)?.dataset.interfaceSection || '');
       };
@@ -764,8 +770,8 @@ const HardwarePage = (() => {
         const section = sections.find(s => s.dataset.interfaceSection === b.dataset.interfaceGo);
         if (!section) return;
         section.open = true;
-        v.open[b.dataset.interfaceGo] = true;
-        highlight(b.dataset.interfaceGo);
+        v.open[b.dataset.interfaceGo!] = true;
+        highlight(b.dataset.interfaceGo!);
         section.scrollIntoView({ block: 'start', behavior: 'auto' });
         section.querySelector('summary')?.focus({ preventScroll: true });
       };

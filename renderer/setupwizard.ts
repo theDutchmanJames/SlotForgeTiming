@@ -5,7 +5,9 @@
 // to the same step. 'done' / 'skipped': it is over.
 // Pure part (tested without a screen): shouldShow, setupRecord, assignmentRows. render() draws a step into Home and uses the app's globals.
 const SetupWizardLib = (function (root: any) {
-  const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+  // any: the page's window or Node's globalThis, given its global by name
+  const esc = (s: unknown) =>
+    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
   const STEPS = [
     ['welcome', 'Welcome'],
     ['track', 'Your track'],
@@ -25,7 +27,7 @@ const SetupWizardLib = (function (root: any) {
     ['Broadcast', 'Everything, like TV: gaps, battles, pit stops and records.', 'Chris is three tenths behind Anna, and closing!']
   ];
   // (2.4.0) connect a port chosen in the guide: as the hardware page does
-  const USE_PORT = { trackmate: (p: any) => tmUsePort(p), arduino: (p: any) => abUsePort(p), ds: (p: any) => dscUsePort(p) };
+  const USE_PORT = { trackmate: (p: unknown) => tmUsePort(p), arduino: (p: unknown) => abUsePort(p), ds: (p: unknown) => dscUsePort(p) };
   const TEST_LAPS = 3;
   const HW_WORDS = {
     none: 'No hardware: you count laps with the keyboard, or let simulated cars drive.',
@@ -38,13 +40,13 @@ const SetupWizardLib = (function (root: any) {
   const VIRTUAL = { trackmate: () => tmUseVirtual(), arduino: () => abUseVirtual(), ds: () => dscUseVirtual() }; // (the virtual box of each, for this app session)
 
   // settings; counts: { setups } -> show the guide on Home?
-  function shouldShow(settings: any, counts: any = {}) {
+  function shouldShow(settings: SF.Settings | null | undefined, counts: { setups?: number } = {}) {
     const g = settings && settings.setupGuide;
     if (g === 'done' || g === 'skipped') return false;
     if (g && typeof g === 'object') return true;
-    return !(counts.setups > 0);
+    return !(counts.setups! > 0);
   }
-  const progressOf = (settings: any) => {
+  const progressOf = (settings: SF.Settings | null | undefined) => {
     const g = settings && settings.setupGuide;
     const ids = (v?: unknown) => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []);
     if (!(g && typeof g === 'object')) return { step: 0, trackId: '', driverIds: [], carIds: [] };
@@ -71,10 +73,12 @@ const SetupWizardLib = (function (root: any) {
   };
   // the 3-lap test race: every setting at the value a new race setup starts with, a race over 3 laps on the track
   function setupRecord(schema: any, trackId: string): any {
+    // any: the field lists of schema.ts (state.schema is untyped); any: a race setup record made from them (their defaults, by key)
     const fields = (schema && schema.racesetups && schema.racesetups.fields) || [],
-      r = {};
+      r: Record<string, unknown> = {};
     fields.forEach((f: any) => {
-      if (f && f.key && !f.custom && f.default !== undefined) (r as any)[f.key] = Array.isArray(f.default) ? f.default.slice() : f.default;
+      // any: a field of schema.ts
+      if (f && f.key && !f.custom && f.default !== undefined) r[f.key] = Array.isArray(f.default) ? f.default.slice() : f.default;
     });
     return Object.assign(r, {
       name: `Test race (${TEST_LAPS} laps)`,
@@ -85,7 +89,7 @@ const SetupWizardLib = (function (root: any) {
     });
   }
   // a driver (and a car) on every lane, in order; lanes without a driver stay empty
-  function assignmentRows(lanes: number, driverIds: string[], carIds: any) {
+  function assignmentRows(lanes: number, driverIds: string[], carIds: string[]) {
     return Array.from({ length: Math.max(0, lanes) }, (_, i) => ({
       driverId: driverIds[i] || '',
       carId: driverIds[i] ? carIds[i] || '' : ''
@@ -100,28 +104,29 @@ const SetupWizardLib = (function (root: any) {
   };
 
   // ---- drawing (uses the app: api, state, render, setTimingHw, Hardware, SensorTest, TIMING_NAMES) ----
-  let sensors: any = null; // the sensor test panel while it listens
+  let sensors: ReturnType<typeof SensorTest.mount> | null = null; // the sensor test panel while it listens
   const stopSensors = () => {
     if (sensors) sensors.close();
     sensors = null;
   };
-  async function save(patch: any) {
+  async function save(patch: Partial<SF.Settings>) {
     state.settings = await api.setSettings(patch);
   }
-  const keep = (p: any, more: any = {}) => save({ setupGuide: { ...p, ...more, v: VERSION } });
+  const keep = (p: object, more: object = {}) => save({ setupGuide: { ...p, ...more, v: VERSION } });
   let showHwCards = false; // (2.4.0) the hardware step: all interfaces as cards, or the big card of the chosen one
-  async function finish(how: any) {
+  async function finish(how: string) {
     stopSensors();
     await save({ setupGuide: how });
   }
 
   // view: the Home element; o: { tracks, drivers, cars } (the lists Home has read)
-  async function draw(view: any, o: any = {}) {
+  async function draw(view: any, o: SF.SetupGuideLists = {}) {
+    // any: the Home element; its handlers are set in bind
     stopSensors();
     const S = state,
       p = progressOf(S.settings),
       step = STEPS[p.step][0],
-      track = (o.tracks || []).find((t: any) => t.id === p.trackId) || null,
+      track = (o.tracks || []).find((t: SF.Track) => t.id === p.trackId) || null,
       lanes = Math.max(1, Math.min(8, Math.floor(Number(track && track.lanes)) || 0)) || 0;
     // Start Lights (2.4.0): the steps as a gantry of lights that come on one by one, green at the test race
     const head = `<div class="wz-top"><span class="wz-eyebrow">Setup guide${p.step ? ` · step ${p.step} of ${STEPS.length - 1}` : ''}</span><div class="wz-steps${p.step === STEPS.length - 1 ? ' wz-go' : ''}" aria-label="Steps">${STEPS.map(
@@ -130,9 +135,9 @@ const SetupWizardLib = (function (root: any) {
     ).join('')}</div></div>`;
     const nav = (next = 'Next', back = true, extra = '') =>
       `<div class="row wz-nav">${back && p.step > 0 ? '<button type="button" class="btn" data-wz="back">Back</button>' : ''}<span class="hm-grow"></span>${extra}<button type="button" class="btn wz-skip" data-wz="skip">Skip the guide</button><button type="button" class="btn primary" data-wz="next">${esc(next)}</button></div>`;
-    const hue = (i: any) => (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
-    const laneTile = (i: any) => `<i class="wz-lane" style="--c:${esc(hue(i))}" aria-hidden="true">${i + 1}</i>`;
-    const ico = (id: any, size = 18) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(id) ? Icons.svg(id, { size }) : '');
+    const hue = (i: number) => (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
+    const laneTile = (i: number) => `<i class="wz-lane" style="--c:${esc(hue(i))}" aria-hidden="true">${i + 1}</i>`;
+    const ico = (id: string, size = 18) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(id) ? Icons.svg(id, { size }) : '');
     const HW_ICON = { none: 'car', trackmate: 'timing', arduino: 'bolt', parallel: 'parallel', ds: 'gauge', plugin: 'layers' };
     const STEP_ICON = ['', 'pin', 'users', 'car', 'bolt', 'check', '', 'flag'];
     let body = '';
@@ -144,11 +149,11 @@ const SetupWizardLib = (function (root: any) {
           .join('')}</ol></div>
         <div class="row wz-nav"><span class="hm-grow"></span><button type="button" class="btn wz-skip" data-wz="skip">Skip the guide, I’ll set it up myself</button><button type="button" class="btn primary" data-wz="next">Start</button></div>`;
     else if (step === 'track') {
-      const others = (o.tracks || []).filter((t: any) => t.id !== p.trackId);
+      const others = (o.tracks || []).filter((t: SF.Track) => t.id !== p.trackId);
       body = `<h2>Your track</h2><p class="muted">The number of lanes decides how many cars race at once. The length is optional: with it the app shows speeds and distances.</p>
         ${
           others.length || track
-            ? `<div class="field" style="max-width:420px"><label for="wz-trackpick">Track</label><select id="wz-trackpick"><option value="">A new track</option>${(o.tracks || []).map((t: any) => `<option value="${esc(t.id)}"${t.id === p.trackId ? ' selected' : ''}>${esc(t.name || '(unnamed)')} · ${esc(t.lanes || '?')} lanes</option>`).join('')}</select></div>`
+            ? `<div class="field" style="max-width:420px"><label for="wz-trackpick">Track</label><select id="wz-trackpick"><option value="">A new track</option>${(o.tracks || []).map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === p.trackId ? ' selected' : ''}>${esc(t.name || '(unnamed)')} · ${esc(t.lanes || '?')} lanes</option>`).join('')}</select></div>`
             : ''
         }
         <div id="wz-newtrack"${track ? ' hidden' : ''}><div class="field" style="max-width:420px"><label for="wz-tname">Name</label><input id="wz-tname" type="text" maxlength="60" placeholder="My track" value=""></div>
@@ -156,26 +161,26 @@ const SetupWizardLib = (function (root: any) {
         <div class="field"><label for="wz-tlen">Length in metres (optional)</label><input id="wz-tlen" type="number" min="0" step="0.01" placeholder="for example 24.5" style="width:10em"></div></div></div>
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav()}`;
     } else if (step === 'drivers') {
-      const chosen = (o.drivers || []).filter((d: any) => p.driverIds.includes(d.id)),
+      const chosen = (o.drivers || []).filter((d: SF.Driver) => p.driverIds.includes(d.id)),
         n = Math.max(lanes || 2, 1);
       body = `<h2>Drivers</h2><p class="muted">One name per box: the first one drives in lane 1, and so on. You can add avatars, callsigns and more later in Database, Drivers.</p>
-        ${chosen.length ? `<p>Already added: <b>${chosen.map((d: any) => esc(d.name)).join(', ')}</b>. Add more below, or go on.</p><div class="wz-added" aria-hidden="true">${chosen.map((d: any, i: any) => `<span>${laneTile(i)}${esc(d.name)}</span>`).join('')}</div>` : ''}
+        ${chosen.length ? `<p>Already added: <b>${chosen.map((d: SF.Driver) => esc(d.name)).join(', ')}</b>. Add more below, or go on.</p><div class="wz-added" aria-hidden="true">${chosen.map((d: SF.Driver, i: number) => `<span>${laneTile(i)}${esc(d.name)}</span>`).join('')}</div>` : ''}
         <div class="wz-names">${Array.from({ length: chosen.length ? Math.max(0, n - chosen.length) || 1 : n }, (_, i) => `<label class="wz-lanerow">${laneTile(chosen.length + i)}<input type="text" maxlength="40" data-wzname aria-label="Driver ${chosen.length + i + 1}" placeholder="Driver ${chosen.length + i + 1}"></label>`).join('')}</div>
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav(chosen.length ? 'Next' : 'Add the drivers')}`;
     } else if (step === 'cars') {
       // (2.4.0 review) _k: the place of the driver in the guide's list, where its car is kept (a driver deleted meanwhile leaves a gap, not a shift)
       const drivers = p.driverIds
         .map((id, k) => {
-          const d = (o.drivers || []).find((x: any) => x.id === id);
+          const d = (o.drivers || []).find((x: SF.Driver) => x.id === id);
           return d ? { ...d, _k: k } : null;
         })
-        .filter(Boolean);
+        .filter(Boolean) as (SF.Driver & { _k: number })[]; // (filter(Boolean) drops the nulls)
       const library = api.libraryStatus ? await api.libraryStatus().catch(() => null) : null;
       if (library && library.available) {
         // (2.4.0) the cars of the shared library, chosen here for every driver
-        const all = (await api.list('slotcars').catch(() => [])).filter((c: any) => !c.retired && !(c.paddock && c.paddock.archived));
-        const nameOf = (c: any) => [c.make || c.brand, c.model || c.name].filter(Boolean).join(' ') || c.name || 'Car';
-        const opts = (cur: any) =>
+        const all = (await api.list('slotcars').catch(() => [])).filter((c: any) => !c.retired && !(c.paddock && c.paddock.archived)); // any: a slotcar of the list (its Paddock link is read with a check)
+        const nameOf = (c: any) => [c.make || c.brand, c.model || c.name].filter(Boolean).join(' ') || c.name || 'Car'; // any: a slotcar: its make or brand, model or name, read with fallbacks
+        const opts = (cur: string) =>
           `<option value="">No car yet</option>${all
             .slice()
             .sort((x, y) => nameOf(x).localeCompare(nameOf(y)))
@@ -194,18 +199,19 @@ const SetupWizardLib = (function (root: any) {
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav('Next')}`;
       } else
         body = `<h2>Cars</h2><p class="muted">Optional: give each driver a car, so the results and the statistics know which car drove. A name is enough, such as “Scalextric Porsche 911”. Pictures, motors and tyres can follow in Database, Slotcars.</p>
-        ${drivers.length ? `<div class="wz-names">${drivers.map((d, i) => `<label class="wz-carrow">${laneTile(i)}<span>${esc(d.name)}</span><input type="text" maxlength="60" data-wzcar="${d._k}" placeholder="No car" value="${esc(((o.cars || []).find((c: any) => c.id === p.carIds[d._k]) || {}).model || '')}"${p.carIds[d._k] ? ' disabled' : ''} aria-label="Car for ${esc(d.name)}"></label>`).join('')}</div>` : '<p class="muted">Add drivers first (step 2), then give them cars here.</p>'}
+        ${drivers.length ? `<div class="wz-names">${drivers.map((d, i) => `<label class="wz-carrow">${laneTile(i)}<span>${esc(d.name)}</span><input type="text" maxlength="60" data-wzcar="${d._k}" placeholder="No car" value="${esc(((o.cars || []).find((c: SF.Slotcar) => c.id === p.carIds[d._k]) || {}).model || '')}"${p.carIds[d._k] ? ' disabled' : ''} aria-label="Car for ${esc(d.name)}"></label>`).join('')}</div>` : '<p class="muted">Add drivers first (step 2), then give them cars here.</p>'}
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav('Next')}`;
     } else if (step === 'hardware') {
       const chosen = Hardware.timingChosen(S.settings),
-        on = typeof timingConnectedNow === 'function' ? !!(timingConnectedNow() as any)[chosen] : false,
-        name = (TIMING_NAMES as any)[chosen] || chosen;
+        on = typeof timingConnectedNow === 'function' ? !!(timingConnectedNow() as Record<string, boolean>)[chosen] : false,
+        name = (TIMING_NAMES as Record<string, string>)[chosen] || chosen;
       const cards = `<div class="wz-hw" role="radiogroup" aria-label="Timing hardware">${Hardware.TIMING.map(
         ([id, nm]) =>
-          `<label class="wz-hwopt${id === chosen ? ' wz-on' : ''}"><input type="radio" name="wzhw" value="${id}"${id === chosen ? ' checked' : ''}><span class="wz-hwico">${ico((HW_ICON as any)[id] || 'timing', 20)}</span><span><b>${esc(nm)}</b><small>${esc((HW_WORDS as any)[id] || '')}</small></span></label>`
+          `<label class="wz-hwopt${id === chosen ? ' wz-on' : ''}"><input type="radio" name="wzhw" value="${id}"${id === chosen ? ' checked' : ''}><span class="wz-hwico">${ico((HW_ICON as Record<string, string>)[id] || 'timing', 20)}</span><span><b>${esc(nm)}</b><small>${esc((HW_WORDS as Record<string, string>)[id] || '')}</small></span></label>`
       ).join('')}</div>`;
-      const remembered = ({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice' } as any)[chosen];
-      const port = !!(USE_PORT as any)[chosen] && typeof navigator !== 'undefined' && !!navigator.serial;
+      const remembered = ({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice' } as Record<string, string>)[chosen];
+      const port =
+        !!(USE_PORT as Record<string, (p: unknown) => unknown>)[chosen] && typeof navigator !== 'undefined' && !!navigator.serial;
       const how =
         chosen === 'trackmate'
           ? [
@@ -235,10 +241,10 @@ const SetupWizardLib = (function (root: any) {
           ? `<h2>Timing hardware</h2><p class="muted">What counts the laps? Choose one; you can change it at any time in App Settings, Timing Hardware.</p>${cards}
         <p class="wz-msg muted" id="wz-msg" role="status"></p>${nav('Next')}`
           : `<h2>Timing hardware</h2><p class="muted">What counts the laps? Connect it here; the guide goes on when it is connected.</p>
-        <div class="wz-hwcard${on ? ' wz-hwon' : ''}"><span class="wz-hwdev">${ico((HW_ICON as any)[chosen] || 'timing', 30)}</span><div><span class="wz-k">${esc(name)}</span><h3>${on ? 'Connected' : remembered && S.settings[remembered] ? 'Connect it again' : 'Plug it in, then connect'}</h3><span class="wz-pill ${on ? 'wz-pon' : 'wz-poff'}"><i aria-hidden="true"></i>${on ? 'Connected' : 'Not connected'}</span></div><div class="wz-hwacts">${
+        <div class="wz-hwcard${on ? ' wz-hwon' : ''}"><span class="wz-hwdev">${ico((HW_ICON as Record<string, string>)[chosen] || 'timing', 30)}</span><div><span class="wz-k">${esc(name)}</span><h3>${on ? 'Connected' : remembered && S.settings[remembered] ? 'Connect it again' : 'Plug it in, then connect'}</h3><span class="wz-pill ${on ? 'wz-pon' : 'wz-poff'}"><i aria-hidden="true"></i>${on ? 'Connected' : 'Not connected'}</span></div><div class="wz-hwacts">${
           on
             ? '<button type="button" class="btn primary" data-wz="next">Next: the lanes</button>'
-            : `${remembered && S.settings[remembered] ? '<button type="button" class="btn primary" data-wz="reconnect">Connect</button>' : ''}${port ? `<button type="button" class="btn${remembered && S.settings[remembered] ? '' : ' primary'}" data-wz="port">Choose its port…</button>` : `<button type="button" class="btn primary" data-wz="connect">Open its page</button>`}${(VIRTUAL as any)[chosen] ? '<button type="button" class="btn" data-wz="virtual">No hardware at hand: a virtual one</button>' : ''}`
+            : `${remembered && S.settings[remembered] ? '<button type="button" class="btn primary" data-wz="reconnect">Connect</button>' : ''}${port ? `<button type="button" class="btn${remembered && S.settings[remembered] ? '' : ' primary'}" data-wz="port">Choose its port…</button>` : `<button type="button" class="btn primary" data-wz="connect">Open its page</button>`}${(VIRTUAL as Record<string, () => unknown>)[chosen] ? '<button type="button" class="btn" data-wz="virtual">No hardware at hand: a virtual one</button>' : ''}`
         }</div></div>
         ${on ? '' : `<div class="wz-how">${how.map((t, i) => `<div><b>${i + 1}</b>${esc(t)}</div>`).join('')}</div>`}
         <p class="wz-other">Not a ${esc(name)}? <button type="button" class="wz-link" data-wz="pickhw">Choose another interface</button>${port ? ' · <button type="button" class="wz-link" data-wz="connect">Open its page</button> for more settings (the pill at the bottom brings you back).' : ''}</p>
@@ -251,7 +257,7 @@ const SetupWizardLib = (function (root: any) {
       sensors = SensorTest.mount(document.getElementById('wz-sensors'), {
         lanes: lanes || 2,
         hw,
-        name: (TIMING_NAMES as any)[hw] || hw,
+        name: (TIMING_NAMES as Record<string, string>)[hw] || hw,
         settings: S.settings
       });
       bind(view, o, p, lanes);
@@ -261,9 +267,9 @@ const SetupWizardLib = (function (root: any) {
       const A = p.audio || { preset: 'Club', voice: '', setId: '', own: '', none: false };
       const own = (await api.list('audiosets').catch(() => [])).filter(x => !(A.setId && x.id === A.setId));
       const voices = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : [];
-      if (!voices.length && typeof speechSynthesis !== 'undefined' && !(draw as any).waitVoices) {
+      if (!voices.length && typeof speechSynthesis !== 'undefined' && !(draw as typeof draw & { waitVoices?: boolean }).waitVoices) {
         // (Windows gives the voices a moment after the start: the step is drawn again when they come)
-        (draw as any).waitVoices = true;
+        (draw as typeof draw & { waitVoices?: boolean }).waitVoices = true;
         speechSynthesis.addEventListener(
           'voiceschanged',
           () => {
@@ -272,10 +278,10 @@ const SetupWizardLib = (function (root: any) {
           { once: true }
         );
       }
-      const count = (name: any) => {
+      const count = (name: string) => {
         try {
           const set = Sound.profile(Sound.defaultSet(), name);
-          return Object.values<any>(set.calls || {}).filter(c => c && c.on).length;
+          return Object.values<SF.AudioCall>(set.calls || {}).filter(c => c && c.on).length;
         } catch (e) {
           return 0;
         }
@@ -305,29 +311,31 @@ const SetupWizardLib = (function (root: any) {
     if (first && step !== 'hardware') first.focus();
   }
 
-  const A_list = (e: any) => api.list(e).catch(() => []);
-  const A_upd = (e: any, id: any, patch: any) => api.update(e, id, patch);
-  function bind(view: any, o: any, p: any, lanes: any) {
-    const S: any = state,
+  const A_list = (e: SF.Entity) => api.list(e).catch(() => []);
+  const A_upd = (e: SF.Entity, id: string, patch: object) => api.update(e, id, patch);
+  function bind(view: any, o: SF.SetupGuideLists, p: ReturnType<typeof progressOf>, lanes: number) {
+    // any: the Home element; its handlers read the element they come from
+    const S: SF.AppState = state,
       A = api,
       step = STEPS[p.step][0],
-      $ = (id: any) => document.getElementById(id),
-      msg = (t: any) => {
+      $ = (id: string) => document.getElementById(id),
+      msg = (t: string) => {
         const m = $('wz-msg');
         if (m) m.textContent = t;
       },
-      go = async (n: any, more: any = {}) => {
+      go = async (n: number, more: object = {}) => {
         await keep(p, { ...more, step: n });
         await render();
       };
     const pick = $('wz-trackpick');
     if (pick) pick.onchange = () => ($('wz-newtrack').hidden = !!pick.value);
     const audioNow = () => ({ ...(p.audio || { preset: 'Club', voice: '', setId: '', own: '', none: false }) });
-    const keepAudio = async (patch: any) => {
+    const keepAudio = async (patch: { voice?: string; own?: string; none?: boolean; preset?: string }) => {
       p.audio = { ...audioNow(), ...patch };
       await keep(p);
     };
     view.onchange = async (ev: any) => {
+      // any: a change event; its target is read with a fallback ({})
       const t = ev.target || {};
       if (t.id === 'wz-voice') return keepAudio({ voice: t.value });
       if (t.id === 'wz-ownset') {
@@ -343,14 +351,14 @@ const SetupWizardLib = (function (root: any) {
         try {
           if ((await setTimingHw(ev.target.value)) === false) return;
         } catch (e) {
-          msg(String(e && (e as any).message ? (e as any).message : e).replace(/^.*Error: /, '')); // (a race that is still open keeps its timing hardware)
+          msg(String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '')); // (a race that is still open keeps its timing hardware)
           ev.target.checked = false;
           return;
         }
         await render();
       }
     };
-    view.onclick = async (ev: any) => {
+    view.onclick = async (ev: SF.DomEventOn) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-wz]') : null;
       if (!b || b.disabled) return;
       const what = b.dataset.wz;
@@ -376,16 +384,17 @@ const SetupWizardLib = (function (root: any) {
         try {
           if (what === 'port') {
             const port = await navigator.serial.requestPort();
-            ok = await (USE_PORT as any)[hw](port);
-          } else if (typeof DESK_CONNECT !== 'undefined' && (DESK_CONNECT as any)[hw]) ok = await (DESK_CONNECT as any)[hw]();
+            ok = await (USE_PORT as Record<string, (p: unknown) => Promise<boolean>>)[hw](port);
+          } else if (typeof DESK_CONNECT !== 'undefined' && (DESK_CONNECT as Record<string, () => Promise<boolean>>)[hw])
+            ok = await (DESK_CONNECT as Record<string, () => Promise<boolean>>)[hw]();
         } catch (e) {
-          if (!/No port selected|NotFoundError/i.test(String(e && ((e as any).name || '') + ' ' + ((e as any).message || ''))))
-            msg('Could not connect: ' + (e && (e as any).message ? (e as any).message : e));
+          if (!/No port selected|NotFoundError/i.test(String(e && ((e as Error).name || '') + ' ' + ((e as Error).message || ''))))
+            msg('Could not connect: ' + (e && (e as Error).message ? (e as Error).message : e));
           if (b.isConnected) b.disabled = false;
           return;
         }
         await new Promise(r => setTimeout(r, 400));
-        const on = typeof timingConnectedNow === 'function' && !!(timingConnectedNow() as any)[hw];
+        const on = typeof timingConnectedNow === 'function' && !!(timingConnectedNow() as Record<string, boolean>)[hw];
         if (on) return go(5);
         if (b.isConnected) b.disabled = false;
         msg(
@@ -408,7 +417,7 @@ const SetupWizardLib = (function (root: any) {
           Sound.stop();
           Sound.say({ ...set, calls: { prerace: { on: true, lines: [{ text, mode: 'text' }] } } }, 'prerace', {});
         } catch (e) {
-          msg('The voice could not speak: ' + (e && (e as any).message ? (e as any).message : e));
+          msg('The voice could not speak: ' + (e && (e as Error).message ? (e as Error).message : e));
         }
         return;
       }
@@ -422,9 +431,9 @@ const SetupWizardLib = (function (root: any) {
       }
       if (what === 'virtual') {
         const hw = Hardware.timingChosen(S.settings);
-        if (hw === 'ds' && !DsTiming.supported(S.settings.dsType)) await save({ dsType: 'ds300' });
+        if (hw === 'ds' && !DsTiming.supported(S.settings.dsType!)) await save({ dsType: 'ds300' });
         b.disabled = true;
-        const ok = await (VIRTUAL as any)[hw]();
+        const ok = await (VIRTUAL as Record<string, () => Promise<boolean>>)[hw]();
         if (!ok) msg('The virtual one could not be started. Open its page (App Settings, Timing Hardware) to see why.');
         else await render();
         return;
@@ -446,11 +455,11 @@ const SetupWizardLib = (function (root: any) {
           return await go(2, { trackId: row.id });
         }
         if (step === 'drivers') {
-          const known = new Set((o.drivers || []).map((d: any) => String(d.name || '').toLocaleLowerCase()));
+          const known = new Set((o.drivers || []).map((d: SF.Driver) => String(d.name || '').toLocaleLowerCase()));
           const names = namesOf([...view.querySelectorAll('[data-wzname]')].map(i => i.value));
           const ids = p.driverIds.slice();
           for (const name of names) {
-            const same = (o.drivers || []).find((d: any) => String(d.name || '').toLocaleLowerCase() === name.toLocaleLowerCase());
+            const same = (o.drivers || []).find((d: SF.Driver) => String(d.name || '').toLocaleLowerCase() === name.toLocaleLowerCase());
             if (same && !ids.includes(same.id))
               ids.push(same.id); // (a driver who is already in the database is not made twice)
             else if (!known.has(name.toLocaleLowerCase())) ids.push((await A.add('drivers', { name })).id);
@@ -490,7 +499,7 @@ const SetupWizardLib = (function (root: any) {
           return await go(7, { audio: A });
         }
         if (step === 'sensors') {
-          const s: any = sensors ? SensorTest.summary(sensors.tally) : { ok: true };
+          const s: { ok: boolean; text?: string } = sensors ? SensorTest.summary(sensors.tally) : { ok: true };
           if (
             !s.ok &&
             !(await Dialog.confirm(s.text + '\n\nGo on anyway? You can test again on Home before a race.', {
@@ -503,7 +512,7 @@ const SetupWizardLib = (function (root: any) {
           return await go(6);
         }
         if (step === 'finish') {
-          const track = (o.tracks || []).find((t: any) => t.id === p.trackId);
+          const track = (o.tracks || []).find((t: SF.Track) => t.id === p.trackId);
           if (track) {
             const au = p.audio && !p.audio.none ? p.audio.own || p.audio.setId : '';
             const setup = await A.add('racesetups', { ...setupRecord(S.schema, track.id), ...(au ? { audioSet: au } : {}) });
@@ -514,7 +523,7 @@ const SetupWizardLib = (function (root: any) {
           return render();
         }
       } catch (e) {
-        msg('Could not save: ' + (e && (e as any).message ? (e as any).message : e));
+        msg('Could not save: ' + (e && (e as Error).message ? (e as Error).message : e));
       } finally {
         if (b.isConnected) b.disabled = false;
       }
@@ -539,7 +548,7 @@ const SetupWizardLib = (function (root: any) {
       el.setAttribute('role', 'region');
       el.setAttribute('aria-label', 'Setup guide');
       document.body.appendChild(el);
-      el.onclick = (ev: any) => {
+      el.onclick = (ev: SF.DomEventOn) => {
         if (!(ev.target && ev.target.closest && ev.target.closest('[data-wzback]'))) return;
         S.guideBack = null;
         S.tab = 'home';

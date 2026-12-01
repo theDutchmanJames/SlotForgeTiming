@@ -2,6 +2,7 @@
 // in, words out) so they can be tested without a screen. calculationsui.js lays the page out: Try it (nothing is saved) beside Your rules (one save bar),
 // then How it is worked out.
 const CalcBenchLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, given its global by name
   'use strict';
   // each topic as a question, with one line on what it covers
   const HEAD = {
@@ -16,21 +17,30 @@ const CalcBenchLib = (function (root: any) {
     estimates: ['How far can it go?', 'Fuel range, tyre life, gaps and distance: the estimates the race screen shows.'],
     results: ['Who scores what?', 'Which laps count, how races are classified and how heats and championships give points.']
   };
-  const head = (id: string) => (HEAD as any)[id] || ['Calculations', ''];
+  const head = (id: string) => (HEAD as Record<string, string[]>)[id] || ['Calculations', ''];
 
   // the race setups that use a saved system: the setup field that points to its kind (from the schema), and its id
-  function usedBy(setups: any, fields: any, entity: string, id: string) {
-    const keys = (fields || []).filter((f: any) => f.ref === entity).map((f: any) => f.key);
+  function usedBy(
+    setups: SF.RecordBase[] | null | undefined,
+    fields: { ref?: string; key: string }[] | null | undefined,
+    entity: string,
+    id: string
+  ) {
+    const keys = (fields || [])
+      .filter((f: { ref?: string; key: string }) => f.ref === entity)
+      .map((f: { ref?: string; key: string }) => f.key);
     if (!keys.length || !id) return [];
-    return (setups || []).filter((s: any) => keys.some((k: string) => s && s[k] === id)).map((s: any) => s.name || 'Race setup');
+    return (setups || [])
+      .filter((s: SF.RecordBase) => keys.some((k: string) => s && s[k] === id))
+      .map((s: SF.RecordBase) => s.name || 'Race setup');
   }
-  const usedText = (names: any) =>
+  const usedText = (names: unknown[]) =>
     !names.length
       ? 'Not used by a race setup yet'
       : `Used by ${names.slice(0, 3).join(' · ')}${names.length > 3 ? ` +${names.length - 3}` : ''}`;
 
   // the formulas of every topic, to find one: [{ topic, title, text }] (from the cards: their title, equation, words and example)
-  function index(topics: any) {
+  function index(topics: SF.CalcTopic[] | null | undefined) {
     const out = [];
     for (const t of topics || [])
       for (const f of t.formulas || [])
@@ -38,26 +48,26 @@ const CalcBenchLib = (function (root: any) {
     return out;
   }
   // the formulas that match the words typed (every word must be in the formula; the title counts double)
-  function find(idx: any, query: string | null | undefined) {
+  function find(idx: SF.CalcIndexEntry[] | null | undefined, query: string | null | undefined) {
     const words = String(query || '')
       .toLowerCase()
       .split(/[^a-z0-9%]+/i)
       .filter(w => w.length > 1);
     if (!words.length) return [];
     return (idx || [])
-      .map((f: any) => {
+      .map((f: SF.CalcIndexEntry) => {
         const hay = f.text.toLowerCase(),
           title = f.title.toLowerCase();
         if (!words.every(w => hay.includes(w))) return null;
         return { ...f, score: words.reduce((s, w) => s + (title.includes(w) ? 2 : 1), 0) };
       })
       .filter(Boolean)
-      .sort((a: any, b: any) => b.score - a.score || a.title.localeCompare(b.title))
+      .sort((a: any, b: any) => b.score - a.score || a.title.localeCompare(b.title)) // any: a match (the nulls were filtered out, which does not narrow them away)
       .slice(0, 8);
   }
 
   // the earlier laps as bars, with the benchmark line and the new lap: { bars: [{ s, pct, out }], ref: { s, pct }, lap: { s, pct }, min, max }
-  function lapBars(laps: any, refSec: number, lapSec: number, left = []) {
+  function lapBars(laps: number[], refSec: number, lapSec: number, left = []) {
     const all = [...laps, lapSec, refSec].filter(n => Number.isFinite(n) && n > 0);
     if (!all.length) return null;
     const lo = Math.min(...all),
@@ -75,7 +85,7 @@ const CalcBenchLib = (function (root: any) {
     };
   }
   // the words of a lap against its benchmark, from the pace difference and the multipliers of Push & Save
-  function verdict(pace: number | null | undefined, effect: any) {
+  function verdict(pace: number | null | undefined, effect: { tyres: number; full?: boolean | null } | null | undefined) {
     if (pace === null || pace === undefined || !Number.isFinite(pace)) return { head: 'No benchmark yet', state: 'normal' };
     const fast = pace < 0,
       size = `${Math.abs(pace).toFixed(1)}% ${fast ? 'faster' : pace > 0 ? 'slower' : ''}`.trim();
@@ -88,15 +98,18 @@ const CalcBenchLib = (function (root: any) {
   const pctOf = (m: number) => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 1000) / 10}%`;
 
   // the formula sheet: every topic and its formulas as one page to print or save (a complete HTML document)
-  function sheetHtml(topics: any, o: any = {}) {
+  function sheetHtml(topics: SF.CalcTopic[] | null | undefined, o: { title?: string; sub?: string } = {}) {
     const e = (s: string | null | undefined) =>
-      String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
+      String(s ?? '').replace(
+        /[&<>"']/g,
+        c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+      );
     const body = (topics || [])
       .map(
-        (t: any) =>
+        (t: SF.CalcTopic) =>
           `<section><h2>${e(t.title)}</h2><p class="q">${e(head(t.id)[0])} ${e(head(t.id)[1])}</p>${(t.formulas || [])
             .map(
-              (f: any) =>
+              (f: SF.CalcFormula) =>
                 `<article><h3>${e(f.title)}</h3><pre>${e(f.equation)}</pre><p>${e(f.text)}</p>${f.worked ? `<p class="ex"><b>Example</b> ${e(f.worked)}</p>` : ''}</article>`
             )
             .join('')}</section>`

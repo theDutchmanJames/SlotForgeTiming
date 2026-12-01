@@ -8,6 +8,7 @@
 //   nothing is left to show is not drawn at all, so a phone does not waste a row on it (layout below).
 // - The lane a device was on is remembered too (driverLane), unless the device is told not to (driverRemember).
 const DriverGridLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, given its global by name
   const LG = typeof module !== 'undefined' ? require!('./livegrid.js') : root.LiveGrid;
   const G = LG.make(4, 8);
 
@@ -76,9 +77,9 @@ const DriverGridLib = (function (root: any) {
   };
   const BY = {};
   CELLS.forEach(c => {
-    (BY as any)[c.key] = c;
+    (BY as Record<string, (typeof CELLS)[number]>)[c.key] = c;
   });
-  const cellOf = (key: string) => (Object.prototype.hasOwnProperty.call(BY, key) ? (BY as any)[key] : null);
+  const cellOf = (key: string) => (Object.prototype.hasOwnProperty.call(BY, key) ? (BY as any)[key] : null); // any: a cell of CELLS (liveview.ts reads the one it asks for without a check)
 
   // The grid until a device has its own (and the computer has saved one): the layout of the mock-up, a swap signal across the top, the position, the laps, the gaps, the swaps,
   // the car, the flag, and the list of laps at the bottom. Cells that the race does not need (no swaps, no fuel...) leave no gap.
@@ -105,38 +106,40 @@ const DriverGridLib = (function (root: any) {
   ];
 
   // Any grid (from the settings, a file, a mistake) made into one that holds together: the rules of livegrid.js, and then only the cells it knows, with a cell and a label each.
-  function clean(g: any) {
+  function clean(g: unknown) {
     const c = G.clean(g);
     return G.clean({
       cols: c.cols,
       rows: c.rows,
       boards: c.boards
-        .filter((x: any) => cellOf(x.opt.cell))
-        .map((x: any) => ({ c: x.c, r: x.r, w: x.w, h: x.h, opt: { cell: x.opt.cell, label: x.opt.label !== false } }))
+        .filter((x: SF.DriverGridBoard) => cellOf(x.opt.cell))
+        .map((x: SF.DriverGridBoard) => ({ c: x.c, r: x.r, w: x.w, h: x.h, opt: { cell: x.opt.cell, label: x.opt.label !== false } }))
     });
   }
   const DEFAULT = () => clean({ cols: 4, rows: 8, boards: DEFAULT_BOARDS });
   // The grid the settings ask for: the saved one (an empty grid too: you may take every cell away), or DEFAULT when none was saved or what was saved is not a grid.
-  const gridOf = (s: any) =>
+  const gridOf = (s: SF.Settings | null | undefined) =>
     s && s.driverGrid && typeof s.driverGrid === 'object' && Array.isArray(s.driverGrid.boards) ? clean(s.driverGrid) : DEFAULT();
 
   // The changes. Each gives a new grid and leaves the old one alone; a change that cannot be made gives the grid back as it was.
-  const next = (g: any, r: any) => (r === g ? g : clean(r)); // (a change that could not be made gives the same grid back)
-  const resize = (g: any, cols: number, rows: number) => next(g, G.resize(g, cols, rows));
-  const add = (g: any, c: number, r: number, key: string) => (cellOf(key) ? next(g, G.add(g, c, r, { cell: key, label: true })) : g);
-  const remove = (g: any, i: number) => next(g, G.remove(g, i));
-  const setSpan = (g: any, i: number, w: string | number, h: string | number) => next(g, G.setSpan(g, i, w, h));
-  const setCell = (g: any, i: number, key: string) => (cellOf(key) ? next(g, G.setOpt(g, i, { cell: key })) : g);
-  const setLabel = (g: any, i: number, on?: boolean) => next(g, G.setOpt(g, i, { label: on !== false }));
+  const next = (g: SF.DriverGridDef, r: unknown) => (r === g ? g : clean(r)); // (a change that could not be made gives the same grid back)
+  const resize = (g: SF.DriverGridDef, cols: number, rows: number) => next(g, G.resize(g, cols, rows));
+  const add = (g: SF.DriverGridDef, c: number, r: number, key: string) =>
+    cellOf(key) ? next(g, G.add(g, c, r, { cell: key, label: true })) : g;
+  const remove = (g: SF.DriverGridDef, i: number) => next(g, G.remove(g, i));
+  const setSpan = (g: SF.DriverGridDef, i: number, w: string | number, h: string | number) => next(g, G.setSpan(g, i, w, h));
+  const setCell = (g: SF.DriverGridDef, i: number, key: string) => (cellOf(key) ? next(g, G.setOpt(g, i, { cell: key })) : g);
+  const setLabel = (g: SF.DriverGridDef, i: number, on?: boolean) => next(g, G.setOpt(g, i, { label: on !== false }));
 
   // What to draw. show(key) says whether a cell has something to show in this race. A row where no cell shows anything is left out (the rows after it move up), a cell that
   // shows nothing stays blank (quiet) in a row that is drawn, and a cell is as tall as the rows of it that are drawn (none: it is not drawn). Rows: how many rows are drawn.
-  function layout(g: any, show: any) {
-    const on = g.boards.map((x: any) => !!show(x.opt.cell)),
-      rows: any[] = [];
-    for (let r = 1; r <= g.rows; r++) if (g.boards.some((x: any, i: number) => on[i] && r >= x.r && r < x.r + x.h)) rows.push(r);
-    const cells: any[] = [];
-    g.boards.forEach((x: any, i: number) => {
+  function layout(g: SF.DriverGridDef, show: (key: string) => unknown) {
+    const on = g.boards.map((x: SF.DriverGridBoard) => !!show(x.opt.cell)),
+      rows: number[] = [];
+    for (let r = 1; r <= g.rows; r++)
+      if (g.boards.some((x: SF.DriverGridBoard, i: number) => on[i] && r >= x.r && r < x.r + x.h)) rows.push(r);
+    const cells: { index: number; key: string; label: boolean; c: number; w: number; r: number; h: number; quiet: boolean }[] = [];
+    g.boards.forEach((x: SF.DriverGridBoard, i: number) => {
       const mine = rows.filter(r => r >= x.r && r < x.r + x.h);
       if (mine.length)
         cells.push({
@@ -152,16 +155,17 @@ const DriverGridLib = (function (root: any) {
     });
     return { cols: g.cols, rows: rows.length, cells };
   }
-  const applies = (key: string, facts: any) => {
+  const applies = (key: string, facts: Record<string, unknown> | null | undefined) => {
     const d = cellOf(key);
     return !!d && (!d.needs || !!(facts && facts[d.needs]));
   };
 
   // The lane to show: the one that is on (while it is in the race), else the one this device remembers, else the first. lanes: the lanes in the race.
-  const laneFor = (lanes: any, current: number | null, saved: number | null) =>
+  const laneFor = (lanes: (number | null)[], current: number | null, saved: number | null) =>
     lanes.includes(current) ? current : lanes.includes(saved) ? saved : lanes.length ? lanes[0] : null;
-  const rememberOn = (s: any) => !s || s.driverRemember !== false;
-  const savedLane = (s: any) => (rememberOn(s) && s && Number.isInteger(s.driverLane) && s.driverLane >= 0 ? s.driverLane : null);
+  const rememberOn = (s: SF.Settings | null | undefined) => !s || s.driverRemember !== false;
+  const savedLane = (s: SF.Settings | null | undefined) =>
+    rememberOn(s) && s && Number.isInteger(s.driverLane) && s.driverLane >= 0 ? s.driverLane : null;
 
   const api = {
     MAXC: G.MAXC,
