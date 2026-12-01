@@ -78,7 +78,7 @@ const RaceEngineBasicsLib = (function (root: any) {
   }
   // Retained only for a Fuel System saved before 1.87. New systems use a fixed amount;
   // Push & Save applies its own multiplier when it is enabled.
-  const fuelUse = (F: any, lapMs: number) => {
+  const fuelUse = (F: SF.FuelSettings, lapMs: number) => {
     if (!F.target || !(lapMs > 0)) return F.perLap;
     const factor = Math.min(1 + (F.extra || 0), Math.max(1 - (F.saving || 0), F.target / lapMs));
     return Math.round(F.perLap * factor * 1e6) / 1e6;

@@ -226,7 +226,7 @@ async function renderBopSettings(box: any, page?: any) {
     sections: sections.map(x => ({ ...x, domId: 'bop-section-' + x.id, open: page.open.has(x.id), body: (bodies as any)[x.id] })),
     foot: `<span class="muted rsdef">Every change is kept as you make it.</span><span id="bop-msg" role="status"></span><button class="btn" type="button" id="bop-reset">${I('undo')} Back to the standard settings</button>`
   });
-  const frame = (s: any) => {
+  const frame = (s: SF.BopSettings) => {
     const w = BopSettings.describe(s);
     el('rspills').innerHTML = w.pills.map((p, i) => `<span class="rspill${i ? '' : ' hi'}">${esc(p)}</span>`).join('');
     el('rssay').innerHTML = sayHtml(w);

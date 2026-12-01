@@ -106,8 +106,12 @@ const DamageLib = (function (root: any) {
 
   // The moment (race clock) a repair is done. The car stands on the sensor from blockAt. With "at the same time" the seconds count from there, with "one after the other" from the moment the other work
   // in the stop (the refuelling, a driver swap) is done, which the engine works out (otherDoneAt).
-  const doneAt = (cfg: any, level: { ms?: number } | null | undefined, blockAt: number, otherDoneAt?: number | null): number =>
-    (cfg && cfg.stop === 'add' ? Math.max(blockAt, otherDoneAt ?? blockAt) : blockAt) + (level ? level.ms : 0)!;
+  const doneAt = (
+    cfg: SF.DamageSettings,
+    level: { ms?: number } | null | undefined,
+    blockAt: number,
+    otherDoneAt?: number | null
+  ): number => (cfg && cfg.stop === 'add' ? Math.max(blockAt, otherDoneAt ?? blockAt) : blockAt) + (level ? level.ms : 0)!;
 
   // ---- words ----
   const secText = (s: number): string => `${Math.round(s * 10) / 10} second${Math.round(s * 10) / 10 === 1 ? '' : 's'}`;

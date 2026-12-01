@@ -804,7 +804,7 @@ const SystemWordsLib = (function (root: any) {
     });
     return out;
   };
-  const zeroPill = (C: any) =>
+  const zeroPill = (C: SF.TyreWearSettings) =>
     C.zero === 'points'
       ? C.zeroPoints > 0
         ? `At 0%: ${plural(C.zeroPoints, 'point', 'points')} a lap`
@@ -1422,7 +1422,7 @@ const SystemWordsLib = (function (root: any) {
     return { F, laps, fill, track: ctx && ctx.track };
   }
   const rounded = (n: any) => (Number.isInteger(n) ? String(n) : String(round(n * 10) / 10));
-  const paceName = (F: any, track: any) =>
+  const paceName = (F: SF.FuelSettings, track: any) =>
     F.paceSource === 'track'
       ? track && text(track.name).trim()
         ? text(track.name).trim()

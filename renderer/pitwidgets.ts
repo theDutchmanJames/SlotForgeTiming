@@ -48,7 +48,8 @@ const PitWidgetsLib = (function (root: any) {
   const bound = (v: any, d: number, min: number, max: number) =>
     Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d;
   const selected = (lane: number, opt: any) => opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
-  const enabled = (e: SF.Race, key: string, fallback: any) => (e.systemEnabled ? e.systemEnabled(key) : !!fallback);
+  const enabled = (e: SF.Race, key: string, fallback: boolean | SF.DamageSettings | SF.TyreWearSettings | SF.WeatherSettings | null) =>
+    e.systemEnabled ? e.systemEnabled(key) : !!fallback;
   const tone = (category: string) => CATEGORIES.find(c => c[0] === category)?.[2] || '#aab3be';
   const tyreName = (e: SF.Race, code: string) => e.cfg?.tyrewear?.tyres?.[code]?.name || code || '';
   const clock = (ms: any) =>

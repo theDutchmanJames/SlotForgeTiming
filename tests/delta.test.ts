@@ -207,7 +207,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('which lane: nothing chosen (the next lane) and lane 1 to 8', o('drecordlap', 'targetLane').choices.length === 9 && o('drecordlap', 'targetLane').choices[0][0] === '' && o('drecordlap', 'targetLane').choices[8][0] === '8');
   ok('compare with and which lane are only offered when they matter: not for "its own", and the lane only for "a chosen lane"', o('drecordlap', 'compare').show({}) === true && o('drecordlap', 'compare').show({ measure: 'live' }) === true && o('drecordlap', 'compare').show({ measure: 'self' }) === false && o('drecordlap', 'targetLane').show({}) === true && o('drecordlap', 'targetLane').show({ compare: 'leader' }) === false && o('drecordlap', 'targetLane').show({ measure: 'self' }) === false && o('drecordlap', 'targetLane').show({ compare: 'bogus' }) === true && o('dlaptime', 'compare').show({ measure: 'self' }) === false);
   ok('changing what is compared or the comparison redraws the settings', o('drecordlap', 'measure').rerender === true && o('drecordlap', 'compare').rerender === true && !o('drecordlap', 'targetLane').rerender);
-  ok('all the choices of every widget are in words and none is empty', dl.every((d: any) => d.options.every((x: any) => x.type !== 'select' || x.choices.every((c: string[]) => typeof c[1] === 'string' && c[1].length > 3))));
+  ok('all the choices of every widget are in words and none is empty', dl.every((d: SF.WidgetKind) => d.options.every((x: any) => x.type !== 'select' || x.choices.every((c: string[]) => typeof c[1] === 'string' && c[1].length > 3))));
 }
 
 // ---- the average and the median leave out the laps that do not count (the same as the ordinary widgets) ----

@@ -1522,7 +1522,7 @@ const setIn = (id: string | undefined, def: SF.WidgetKind) =>
         (def.type === 'wxforecast' && r.kind === 'weather') ||
         (def.type === 'wxconditions' && r.kind === 'conditions'))
   );
-const ownPictures = (w: any) =>
+const ownPictures = (w: SF.Widget) =>
   w.type === 'fuel'
     ? ((w.opt || {}).stepImages || []).some(Boolean)
     : w.type === 'flag'
@@ -2924,7 +2924,7 @@ function edSideInput({ $, Hh, U, d, drawCanvas, ed, hist, mark, side }: any) {
         w.textSize = t.value === '' ? '' : Number(t.value);
       });
     else if (t.id === 's-tsize')
-      sel.forEach((w: any) => {
+      sel.forEach((w: SF.Widget) => {
         w.titleSize = t.value === '' ? '' : Number(t.value);
       });
     else if (t.id === 's-title') sel[0].title = t.value;

@@ -380,22 +380,32 @@ declare namespace SF {
     /** set once the Race Director switches a system off */
     systemState?: SystemState;
     // the systems' settings: each the cleaned record of its system, or null when the race has none
-    fuel: any; // untyped: the Fuel settings (typed with the systems, phase 8)
-    penalty: any; // untyped: the Penalty settings (typed with the systems, phase 8)
-    yellow: any; // untyped: the Yellow flag settings (typed with the systems, phase 8)
-    bop: any; // untyped: Balance of Power (typed with the systems, phase 8)
-    damage: any; // untyped: the Damage System (typed with the systems, phase 8)
-    failures: any; // untyped: Car Failures (typed with the systems, phase 8)
-    weather: any; // untyped: the Weather System (typed with the systems, phase 8)
-    tyrewear: any; // untyped: the Tyre Wear System (typed with the systems, phase 8)
-    pushSave: any; // untyped: Push and Save (typed with the systems, phase 8)
-    safetyCar: any; // untyped: the Safety Car (typed with the systems, phase 8)
+    fuel: FuelSettings;
+    penalty: PenaltySettings;
+    yellow: YellowSettings;
+    /** (null: the race has none, or the Race Director switched it off) */
+    bop: BopSettings | null;
+    /** (null: the race has none, or the Race Director switched it off) */
+    damage: DamageSettings | null;
+    /** (null: the race has none, or the Race Director switched it off) */
+    failures: FailureSettings | null;
+    /** (null: the race has none, or the Race Director switched it off) */
+    weather: WeatherSettings | null;
+    /** (null: the race has none, or the Race Director switched it off) */
+    tyrewear: TyreWearSettings | null;
+    /** (null: the race has none, or the Race Director switched it off) */
+    pushSave: PushSaveSettings | null;
+    /** (null: the race has none, or the Race Director switched it off) */
+    safetyCar: SafetyCarSettings | null;
     randomFlags: any; // untyped: Random Flags (typed with the systems, phase 8)
-    endurance: any; // untyped: Endurance (typed with the systems, phase 8)
-    pitControl: any; // untyped: Pit control (typed with the systems, phase 8)
-    distance: any; // untyped: the Distance Race settings (typed with the systems, phase 8)
+    /** (null: the race has none) */
+    endurance: EnduranceSettings | null;
+    /** (missing: the race has none) */
+    pitControl?: PitControlSettings | null;
+    /** (null: the race has none) */
+    distance: DistanceSettings | null;
     compare: any; // untyped: comparing by distance (typed with the systems, phase 8)
-    resources?: any; // untyped: Resources (typed with the systems, phase 8)
+    resources?: { profile: ResourceSettings; [field: string]: unknown };
     /** the laps of a car that count */
     goodLaps(c: Car): number[];
     /** a car's time penalty from its penalty points (ms) */

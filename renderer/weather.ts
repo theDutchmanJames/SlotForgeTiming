@@ -260,7 +260,7 @@ const WxLib = (function (root: any) {
     }
     // cfg: from clean(). Gives { unit, director, stages: [{ state, at }] }: at is a lap count of the leader (laps) or milliseconds from the start (time); a state begins when the leader has completed that many laps / that much time has gone.
     // A state with no length is left out (no Cloudy when the warning is 0, no Clearing when it is 0).
-    function plan(cfg: any, seed?: number) {
+    function plan(cfg?: SF.WeatherSettings | null, seed?: number) {
       if (!cfg) return null;
       const laps = cfg.unit === 'laps',
         rnd = rng(seed === undefined ? cfg.seed : seed),
@@ -304,7 +304,7 @@ const WxLib = (function (root: any) {
 
     // ---- tyres ----
     // The tyre a car gets in a pit stop in a weather state: Wet in Cloudy (or Intermediate, when the system says so) and in Wet; its own tyre in Dry and in Clearing (or Intermediate in Clearing)
-    function tyreFor(cfg: any, state: string, own?: string) {
+    function tyreFor(cfg: SF.WeatherSettings | null, state: string, own?: string) {
       if (!cfg) return cleanTyre(own);
       if (state === 'wet') return 'W';
       if (state === 'cloudy') return cfg.cloudyTyre === 'inter' ? 'INT' : 'W';
@@ -318,7 +318,7 @@ const WxLib = (function (root: any) {
       return '';
     }
     // How many percent a car is hindered, by the weather and its tyres (0 to 90; 0 when the system does not hinder)
-    const hinderOf = (cfg: any, state: string, tyre: string) =>
+    const hinderOf = (cfg: SF.WeatherSettings | null | undefined, state: string, tyre: string) =>
       cfg && cfg.hinder && cfg.table[state] ? Math.min(MAXP, Math.max(0, Number(cfg.table[state][classOf(tyre)]) || 0)) : 0;
 
     // ---- the words ----
